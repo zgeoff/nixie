@@ -26,9 +26,9 @@ export function makeHostAnswer(
 
   const handler = new RPCHandler(
     implementer.router({
-      health: implementer.health.handler(() => ({
-        status: readParts()?.health.readStatus() ?? 'unready',
-      })),
+      health: implementer.health.handler(
+        () => readParts()?.commands.readHealth() ?? { status: 'unready', parts: [] },
+      ),
       issueCode: implementer.issueCode.handler((call) => requireCommands(call.errors).issueCode()),
       ping: implementer.ping.handler((call) => {
         requireCommands(call.errors);

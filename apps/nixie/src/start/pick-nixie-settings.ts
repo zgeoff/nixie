@@ -19,6 +19,10 @@ export interface NixieSettings extends Pick<NixiePlanOptions, 'ownerName' | 'wak
   // Null runs the host with no server, as when NIXIE_PORT is unset.
   readonly serve: NixieServeSettings | null;
 
+  // The file of the tokens that a dashboard or a probe reads with. Null takes none, and install never
+  // reads it.
+  readonly readerTokensPath: string | null;
+
   // Null runs no turn, as when NIXIE_MODEL_API is unset, and install never reads it.
   readonly model: NixieModelSettings | null;
 
@@ -68,6 +72,7 @@ export function pickNixieSettings(
         rootKeyPath,
         zone,
         serve: null,
+        readerTokensPath: null,
         model: null,
         encoderDir: null,
         filesDir: null,
@@ -118,6 +123,7 @@ export function pickNixieSettings(
       rootKeyPath,
       zone,
       serve: pickServeSettings(settings),
+      readerTokensPath: settings.NIXIE_READER_TOKENS ?? null,
       model: model.kind === 'set' ? model.settings : null,
       encoderDir: settings.NIXIE_ENCODER_DIR ?? null,
       filesDir: settings.NIXIE_FILES_DIR ?? null,

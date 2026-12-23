@@ -8,7 +8,7 @@ import { createLiveFeeds } from './create-live-feeds.ts';
 import { hubKey } from './hub-key.ts';
 import { readLiveEvents } from './read-live-events.ts';
 
-async function setupTest() {
+function setupTest() {
   const you = createCapabilityStandIn({});
 
   const controller = new AbortController();
@@ -24,15 +24,11 @@ async function setupTest() {
 
   const clock = createFakeClock({ startMs: 1000 });
   const sessions = createSessionStandIn();
-
-  sessions.issueCode('code-1');
-
   const live = createLiveFeeds({ clock, ids: { uuid: () => 'feed-1' }, log: () => {} });
 
   const ports = {
     openCapability: () => you,
     live,
-    actor: { id: 'actor-you', label: 'you' },
     signedIn: sessions,
     readHeadSeq: you.readHeadSeq,
     readCurrentPreviews: () => Promise.resolve(current.previews),
@@ -43,7 +39,7 @@ async function setupTest() {
     log: () => {},
   };
 
-  await sessions.enrol({ clientActionID: 'enrol-1', code: 'code-1', deviceName: 'Laptop' });
+  const signedIn = sessions.signIn();
 
   const errors = {
     UNAUTHORIZED: () => new Error('unauthorized'),
@@ -56,7 +52,7 @@ async function setupTest() {
       ports,
       live[hubKey],
       {
-        session: { sessionID: 'session-1', tokenSource: 'bearer', token: 'token-1' },
+        session: { ...signedIn, sessionKind: 'app', tokenSource: 'bearer' },
         afterSeq,
         previews,
         signal: controller.signal,
@@ -73,7 +69,7 @@ async function setupTest() {
 }
 
 test('it reads the log no further than the event a slow client takes next', async () => {
-  const ctx = await setupTest();
+  const ctx = setupTest();
 
   for (const id of ['note-1', 'note-2', 'note-3', 'note-4', 'note-5']) {
     ctx.you.append({ kind: 'example.written', subject: { type: 'example.note', id }, clear: {} });
@@ -94,8 +90,7 @@ test('it reads the log no further than the event a slow client takes next', asyn
 });
 
 test('it tells a stream that opens in the middle of a turn of the turn, then of its wait', async () => {
-  const ctx = await setupTest();
-
+  const ctx = setupTest();
   const turn = { kind: 'turn-started', threadID: 'thread-1', turnID: 'turn-1' } as const;
 
   const wait = {
@@ -121,8 +116,7 @@ test('it tells a stream that opens in the middle of a turn of the turn, then of 
 });
 
 test('it ends as stopped when a stop closes the store under its first read', async () => {
-  const ctx = await setupTest();
-
+  const ctx = setupTest();
   const head = Promise.withResolvers<number>();
 
   ctx.ports.readHeadSeq = () => head.promise;

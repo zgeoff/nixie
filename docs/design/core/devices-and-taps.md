@@ -108,8 +108,10 @@ interface DevicesOptions {
 type SessionEnd = 'signed-out' | 'lapsed' | 'restored';
 
 interface SessionKind {
-  name: string; // also a column of the capabilities table
-  actor: Actor; // one for the kind; the session in the cause says which device
+  name: string; // the distribution gives each kind a column of its capabilities table
+  // One for the kind; the session in the cause says which device. A start adds a missing actor to
+  // the store.
+  actor: Actor;
   hasFeed?: true; // the first kind alone
   staysWhileOpen?: true; // an open connection counts as use
 }
@@ -133,7 +135,12 @@ type CheckedSession =
     }
   | { kind: 'refused'; sessionID: string | null } // the ended session, or null for an unknown token
   | { kind: 'stopped' } // before the start and after the stop: the client keeps its session
-  | { kind: 'failed'; reason: string };
+  | { kind: 'failed'; step: 'read-session' | 'record-use'; error: unknown };
+
+await signedIn.waitForClose({ sessionID, until: 'ended', signal }); // → 'ended'. A stop rejects it
+await signedIn.sessions.readDeviceName(sessionID); // → string or null
+await signedIn.sessions.checkCode(code); // → 'open' | 'closed' | 'stopped'. 'open' until it lapses
+signedIn.sessionKinds; // as declared, the first kind first
 
 // These run in the caller's transaction.
 isSessionLive: WiredReadPort<[sessionID: string], boolean>;
@@ -210,10 +217,14 @@ type SetUpRefusal = 'bad-code' | 'code-used' | 'no-proof' | 'lapsed' | 'session-
 
 ```ts
 'devices.issue-code'; // { clientActionID, sessionKind?: 'app' }
+// …or refused { kind: 'wrong-session' }
 'devices.issue-operator-code'; // { sessionKind?: 'app' }, for the host
 'devices.rename'; // { sessionID, deviceName } → null, or refused { kind: 'not-found' }
 'devices.list'; // each gains sessionKind, isThisOne, lock, and issuedOn: the session whose code made it
-'devices.revoke'; // { sessionID } → { ended: ['laptop', 'kitchen screen'] }. Its own clientActionID goes
+'devices.revoke'; // { sessionID } → { ended: ['laptop', 'kitchen screen'] }
+// …with null for a name nixie can't read, or refused { kind: 'not-found' }. It no longer takes a
+// clientActionID.
+'devices.sign-out'; // {} → the same as revoke, for the session that asks
 'devices.sign-out-all'; // {} → { ended: number }. The host's column alone
 ```
 
@@ -224,8 +235,10 @@ type SetUpRefusal = 'bad-code' | 'code-used' | 'no-proof' | 'lapsed' | 'session-
 type NewDeviceEvents = {
   'devices.code-issued': { /* …existing fields */ sessionKind?: string; issuedOn?: string }; // issuedOn: the session
   'devices.enrolled': { /* …existing fields */ sessionKind?: string; issuedOn?: string };
+  'devices.code-ended': Record<string, never>; // on the code, when its maker or a restore ends it
+  'devices.revoked': { how?: SessionEnd }; // absent in an older event, which was always a sign-out
   'devices.renamed': { deviceName: string };
-  'devices.token-refused': Record<string, never>; // on the session, or on one subject for unknown tokens
+  'devices.token-refused': Record<string, never>; // on the session, or on 'devices.unknown-token'
   'devices.passkey-added': {
     credentialID: string;
     publicKey: string;

@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { readRejection } from '@heynixie/storage/test-utils';
 import { Kysely, sql } from 'kysely';
 import { z } from 'zod';
 import { buildSqliteWorkerDialect } from './build-sqlite-worker-dialect.ts';
@@ -88,7 +89,9 @@ test('it reads a database that the caller opens read-only, and refuses a write t
 
   expect(rows.rows).toStrictEqual([{ title: 'kept' }]);
 
-  await expect(insert).rejects.toMatchObject({ name: 'DatabaseError', code: 'SQLITE_READONLY' });
+  const rejection = await readRejection(insert);
+
+  expect(rejection).toMatchObject({ name: 'DatabaseError', code: 'SQLITE_READONLY' });
 });
 
 test('it refuses a missing database that the caller opens read-only, and creates no file', async () => {
@@ -104,7 +107,9 @@ test('it refuses a missing database that the caller opens read-only, and creates
 
   const select = sql`select 1`.execute(reader);
 
-  await expect(select).rejects.toMatchObject({ name: 'DatabaseError', code: 'SQLITE_CANTOPEN' });
+  const rejection = await readRejection(select);
+
+  expect(rejection).toMatchObject({ name: 'DatabaseError', code: 'SQLITE_CANTOPEN' });
 
   const created = await Bun.file(missing).exists();
 
@@ -146,7 +151,9 @@ test('it rejects a failed statement with the SQLite result code', async () => {
 
   const insert = sql`insert into notes (title) values ('same')`.execute(ctx.db);
 
-  await expect(insert).rejects.toMatchObject({
+  const rejection = await readRejection(insert);
+
+  expect(rejection).toMatchObject({
     name: 'DatabaseError',
     code: 'SQLITE_CONSTRAINT_UNIQUE',
   });
@@ -247,9 +254,9 @@ test('it refuses a parameter that bun:sqlite cannot bind', async () => {
 
   const insert = sql`insert into notes (written) values (${new Date(0)})`.execute(ctx.db);
 
-  await expect(insert).rejects.toStrictEqual(
-    new TypeError('bun:sqlite cannot bind a parameter of type Date'),
-  );
+  const rejection = await readRejection(insert);
+
+  expect(rejection).toStrictEqual(new TypeError('bun:sqlite cannot bind a parameter of type Date'));
 
   const notes = await sql`select id from notes`.execute(ctx.db);
 
@@ -264,7 +271,9 @@ test('it refuses a transaction with an isolation level', async () => {
     .setIsolationLevel('serializable')
     .execute(() => Promise.resolve());
 
-  await expect(transaction).rejects.toStrictEqual(
+  const rejection = await readRejection(transaction);
+
+  expect(rejection).toStrictEqual(
     new Error('SQLite transactions take no isolation level or access mode'),
   );
 });
@@ -284,7 +293,9 @@ test('it fails the rest of a transaction that SQLite rolled back on its own, and
     await sql`insert into notes (id) values ('after')`.execute(tx);
   });
 
-  await expect(transaction).rejects.toMatchObject({
+  const rejection = await readRejection(transaction);
+
+  expect(rejection).toMatchObject({
     name: 'DatabaseError',
     message: 'SQLite rolled the transaction back after an earlier error',
   });
@@ -318,7 +329,9 @@ test('it rejects the next query of a transaction that was open when the database
 
   closed.resolve();
 
-  await expect(transaction).rejects.toStrictEqual(new Error('the SQLite worker has stopped'));
+  const rejection = await readRejection(transaction);
+
+  expect(rejection).toStrictEqual(new Error('the SQLite worker has stopped'));
 });
 
 test('it rejects a query that waited on the worker while the database closed', async () => {
@@ -345,7 +358,9 @@ test('it rejects a query that waited on the worker while the database closed', a
 
   await destroyed;
 
-  await expect(transaction).rejects.toStrictEqual(new Error('the SQLite worker has stopped'));
+  const rejection = await readRejection(transaction);
+
+  expect(rejection).toStrictEqual(new Error('the SQLite worker has stopped'));
 });
 
 test('it runs every statement of a block of SQL without parameters', async () => {

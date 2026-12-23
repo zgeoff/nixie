@@ -78,6 +78,13 @@ test.each<{ from: string; specifier: string; names: string[] }>([
     names: ['module', 'core-service'],
   },
   { from: 'modules/http-surface/src/a.ts', specifier: '@heynixie/files', names: ['core-service'] },
+  {
+    from: 'modules/http-surface/src/a.ts',
+    specifier: '@heynixie/devices',
+    names: ['core-service'],
+  },
+  { from: 'modules/devices/src/a.ts', specifier: '@heynixie/secrets', names: ['core-service'] },
+  { from: 'modules/devices/src/a.ts', specifier: '@heynixie/kernel', names: [] },
   { from: 'modules/http-surface/src/a.ts', specifier: '@heynixie/kernel', names: [] },
   { from: 'modules/kernel/src/a.ts', specifier: '@heynixie/timers', names: ['kernel'] },
   { from: 'modules/events/src/a.ts', specifier: '@heynixie/kernel', names: ['events'] },

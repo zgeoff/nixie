@@ -112,6 +112,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/events": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
         "@heynixie/logger": "workspace:*",
         "@heynixie/storage": "workspace:*",
         "@zgeoff/kysely-bun-sqlite": "catalog:",
@@ -139,6 +140,7 @@
         "@heynixie/environment": "workspace:*",
         "@heynixie/events": "workspace:*",
         "@heynixie/files": "workspace:*",
+        "@heynixie/health": "workspace:*",
         "@heynixie/http-surface": "workspace:*",
         "@heynixie/instructions": "workspace:*",
         "@heynixie/kernel": "workspace:*",
@@ -187,6 +189,7 @@
       "dependencies": {
         "@heynixie/devices": "workspace:*",
         "@heynixie/environment": "workspace:*",
+        "@heynixie/health": "workspace:*",
         "@heynixie/kernel": "workspace:*",
         "@heynixie/local-server": "workspace:*",
         "@heynixie/logger": "workspace:*",
@@ -558,6 +561,7 @@
       },
       "devDependencies": {
         "@heynixie/events": "workspace:*",
+        "@zgeoff/testing": "catalog:",
       },
     },
     "modules/events": {
@@ -583,6 +587,20 @@
         "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
         "zod": "catalog:",
+      },
+    },
+    "modules/health": {
+      "name": "@heynixie/health",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/logger": "workspace:*",
+        "tiny-invariant": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/events": "workspace:*",
+        "@heynixie/storage": "workspace:*",
       },
     },
     "modules/http-surface": {
@@ -1127,6 +1145,8 @@
     "@heynixie/events": ["@heynixie/events@workspace:modules/events"],
 
     "@heynixie/files": ["@heynixie/files@workspace:modules/files"],
+
+    "@heynixie/health": ["@heynixie/health@workspace:modules/health"],
 
     "@heynixie/http-surface": ["@heynixie/http-surface@workspace:modules/http-surface"],
 
