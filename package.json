@@ -24,7 +24,7 @@
       "!research/voice-latency"
     ],
     "catalog": {
-      "@atcx/client": "10.0.0-rc.4",
+      "@atcx/client": "10.0.0-rc.5",
       "@atcx/contract": "10.0.0-rc.4",
       "@babel/core": "8.1.5",
       "@cfworker/json-schema": "4.1.8",

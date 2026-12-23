@@ -1612,7 +1612,7 @@
     "happy-dom": "21.0.4",
   },
   "catalog": {
-    "@atcx/client": "10.0.0-rc.4",
+    "@atcx/client": "10.0.0-rc.5",
     "@atcx/contract": "10.0.0-rc.4",
     "@babel/core": "8.1.5",
     "@cfworker/json-schema": "4.1.8",
@@ -1700,7 +1700,7 @@
 
     "@anthropic-ai/sdk": ["@anthropic-ai/sdk@0.129.0", "", { "dependencies": { "json-schema-to-ts": "^3.1.1", "standardwebhooks": "^1.0.0" }, "peerDependencies": { "zod": "^3.25.0 || ^4.0.0" }, "optionalPeers": ["zod"], "bin": { "anthropic-ai-sdk": "bin/cli" } }, "sha512-MH7LB20kNpGLUpPTe2OG5XvL/KhX8HUO9XyBaFjgFk6TLS4Xjt0VPIuMKywe7POKKPslX+QxSlVok9e+8kG5Nw=="],
 
-    "@atcx/client": ["@atcx/client@10.0.0-rc.4", "", { "dependencies": { "@atcx/contract": "^10.0.0-rc.4", "@orpc/client": "2.0.0-beta.55", "@standard-server/peer": "0.16.0" } }, "sha512-dWWidXOBBLmP2oeOxJqAjmbPmdCXd7m5PgVOLXHdpMzex8T4LsdlJLDylWufKKidFaUFy/FNPYLtkcf4JmtWEg=="],
+    "@atcx/client": ["@atcx/client@10.0.0-rc.5", "", { "dependencies": { "@atcx/contract": "^10.0.0-rc.5", "@orpc/client": "2.0.0-beta.55", "@standard-server/peer": "0.16.0" } }, "sha512-5p0bf3hWkcA1WHF0XoZgMoS2kVOjN3vn1EPZKve46CZJOHGl4ythz/r/hzYxdQB/gg76S1nYaQ6bIdpG++fGxw=="],
 
     "@atcx/contract": ["@atcx/contract@10.0.0-rc.4", "", { "dependencies": { "@orpc/contract": "2.0.0-beta.55", "zod": "4.6.7" } }, "sha512-i+iU4LWXYANSZD1cOhvktFwYN+GUs/HNsd33XImdBlab3PsjraNvJTf+M1Uu9m/uF/F81haOAJ32arJUDGDmxg=="],
 
@@ -3967,6 +3967,8 @@
     "zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
 
     "zwitch": ["zwitch@2.0.4", "", {}, "sha512-bXE4cR/kVZhKZX/RjPEflHaKVhUVl85noU3v6b8apfQEc1x4A+zBxjZ4lN8LqGd6WZ3dl98pY4o717VFmoPp+A=="],
+
+    "@atcx/client/@atcx/contract": ["@atcx/contract@10.0.0-rc.5", "", { "dependencies": { "@orpc/contract": "2.0.0-beta.55", "zod": "4.6.7" } }, "sha512-AttZNHcm46+2YXGUQ9k4wulsAD8IoVsS6HR/nrmFlE8hyUuqlRxR44Z0aeTEqPrRUlV89LCwnNMRPnafgmFU7Q=="],
 
     "@aws-sdk/client-bedrock-runtime/@smithy/node-http-handler": ["@smithy/node-http-handler@4.14.2", "", { "dependencies": { "@smithy/core": "^3.39.0", "@smithy/types": "^4.20.0", "tslib": "^2.6.2" } }, "sha512-i1uORV1v3qBqP43ayRKzIdm1q5x14tf8N4Dd06/QUX1Szm6VxHMrTsu20X5E63UFsaNZCRjI4SXG0jDmqYa+3w=="],
 
