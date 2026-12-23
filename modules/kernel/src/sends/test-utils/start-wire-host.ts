@@ -149,12 +149,38 @@ export async function startWireHost(line: Line, options: WireHostOptions = {}) {
 
       await waitForQuiet();
     },
+
+    // Takes the store's one turn and keeps it until released, so the work queued behind waits.
+    holdStore: async () => {
+      const entered = Promise.withResolvers<undefined>();
+      const gate = Promise.withResolvers<undefined>();
+
+      const held = running.host.store.withReadTransaction(async () => {
+        entered.resolve(undefined);
+
+        await gate.promise;
+      });
+
+      await entered.promise;
+
+      return () => {
+        gate.resolve(undefined);
+
+        return held;
+      };
+    },
     readStatus: async () => {
       const status = await you().act('kernel.status', {});
 
       invariant(status.kind === 'done', `the status read ended ${status.kind}`);
 
       return status.value;
+    },
+
+    countNotes: async () => {
+      const notes = await running.host.readKindPayloads('wire.noted');
+
+      return notes.length;
     },
 
     // The words that the outcomes still hold, for a test of what a forget leaves.
