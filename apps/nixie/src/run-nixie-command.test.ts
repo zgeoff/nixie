@@ -1490,6 +1490,19 @@ test('it refuses a restore of a backup that holds files when NIXIE_FILES_DIR nam
   });
 });
 
+test('it makes the files folder that the backup job looks for, before any file comes', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  await ctx.startRunning({
+    NIXIE_BACKUP_DIR: join(ctx.folder, 'shared'),
+    NIXIE_FILES_DIR: join(ctx.folder, 'kept-files'),
+  });
+
+  expect(ctx.readFiles('kept-files')).toStrictEqual([]);
+});
+
 test('it clears the sets in NIXIE_BACKUP_DIR when it restores a backup', async () => {
   const ctx = setupTest();
 

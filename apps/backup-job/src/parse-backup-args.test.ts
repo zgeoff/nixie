@@ -1,0 +1,20 @@
+import { expect, test } from 'bun:test';
+import { parseBackupArgs } from './parse-backup-args.ts';
+
+test.each([
+  [['run'], { command: 'run' }],
+  [['fetch', '--to', 'spare'], { command: 'fetch', to: 'spare', dataSnapshotID: null }],
+  [
+    ['fetch', '--data-snapshot', 'd1', '--to', 'spare'],
+    { command: 'fetch', to: 'spare', dataSnapshotID: 'd1' },
+  ],
+  [[], null],
+  [['run', '--now'], null],
+  [['fetch'], null],
+  [['fetch', '--to'], null],
+  [['fetch', '--to', '--data-snapshot'], null],
+  [['fetch', '--to', 'spare', '--to', 'other'], null],
+  [['loop'], null],
+])('it reads %j', (argv, expected) => {
+  expect<unknown>(parseBackupArgs(argv)).toStrictEqual(expected);
+});

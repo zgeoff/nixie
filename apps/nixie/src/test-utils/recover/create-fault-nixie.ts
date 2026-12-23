@@ -77,7 +77,7 @@ export async function createFaultNixie(
       invariant(requested.kind === 'issued', `nixie gave no code: ${JSON.stringify(requested)}`);
 
       const enrolled = await buildClient(nixie.url, {}).session.enrol({
-        clientActionID: 'enrol-laptop',
+        clientActionID: `enrol-laptop-${crypto.randomUUID()}`,
         code: requested.code,
         deviceName: 'Laptop',
         tokenDelivery: 'bearer',

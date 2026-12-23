@@ -74,6 +74,7 @@ import extension, and `./guest-main` is the entry that runs inside a sandbox.
 | `adapters/sandbox-imp`      | adapter      | sandboxes on impd                                                                                                                                | `./test-utils`                 |
 | `adapters/store-sqlite`     | adapter      | nixie's data folder: the SQLite store, its writer lock and root key, backups, restores, the files folder and the heartbeat                       | `./test-utils`                 |
 | `apps/web`                  | client       | the web client, which speaks to nixie only through the contract                                                                                  | `./modules`                    |
+| `apps/backup-job`           | distribution | the `nixie-backup` bin, a program apart from nixie that encrypts the staged backups, ships them to storage and fetches them back                 |                                |
 | `apps/nixie`                | distribution | the standard distribution, which wires every feature, and the `nixie` bin                                                                        | `./test-utils`                 |
 | `apps/small`                | distribution | a second, smaller distribution with a policy of its own, which proves that the packages serve more than one distribution                         |                                |
 | `migration/v1-cli`          | migration    | the `nixie-v1-import` bin                                                                                                                        |                                |
@@ -105,6 +106,7 @@ tests included.
 | --------------- | ---------------------------------------------------------------------------------------- | --------------------------------------------- |
 | `lib`           | `libs/`                                                                                  | lib                                           |
 | `client`        | `apps/web`                                                                               | lib                                           |
+| `backup-job`    | `apps/backup-job`                                                                        | lib                                           |
 | `module`        | `modules/`                                                                               | core, lib                                     |
 | `storage`       | `modules/storage`                                                                        | lib                                           |
 | `events`        | `modules/events`                                                                         | storage, lib                                  |

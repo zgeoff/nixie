@@ -1,0 +1,64 @@
+import type { CopyMark } from '@heynixie/backup-set';
+
+export interface Retention {
+  readonly hourly: number;
+  readonly daily: number;
+  readonly weekly: number;
+  readonly monthly: number;
+}
+
+// What the tags of a snapshot say of the copy in it.
+export interface SnapshotMark extends CopyMark {
+  // Counted up in storage, so it never goes back, as a set's own number does after a restore.
+  readonly publish: number;
+}
+
+export interface Snapshot {
+  readonly snapshotID: string;
+
+  // Null for a snapshot that this job didn't write.
+  readonly mark: SnapshotMark | null;
+
+  // Where in the snapshot each file or folder is that it was taken of.
+  readonly paths: readonly string[];
+}
+
+// What went wrong in storage, in words that hold no password and no address.
+export class RepositoryError extends Error {
+  override readonly name = 'RepositoryError';
+}
+
+// One encrypted repository of snapshots. Each call throws a RepositoryError when storage fails it.
+export interface Repository {
+  // Lists the snapshots, and makes the repository when there is none. A wrong password throws, and
+  // makes no other.
+  readonly open: () => Promise<readonly Snapshot[]>;
+
+  // Throws when there is no repository.
+  readonly listSnapshots: () => Promise<readonly Snapshot[]>;
+
+  // Each resolves to the new snapshot's ID. One that can't read all it was given leaves none.
+  readonly writeFile: (path: string, name: string, mark: SnapshotMark) => Promise<string>;
+  readonly writePaths: (paths: readonly string[], mark: SnapshotMark) => Promise<string>;
+
+  // Leaves none of their bytes behind.
+  readonly removeSnapshots: (snapshotIDs: readonly string[]) => Promise<void>;
+  readonly removeOldSnapshots: (retention: Retention) => Promise<void>;
+
+  // Reads every byte back, and throws when one is damaged.
+  readonly check: () => Promise<void>;
+
+  // Writes what a folder of the snapshot holds into a folder of this machine.
+  readonly restore: (snapshotID: string, folder: string, to: string) => Promise<void>;
+
+  // The names of the files right in a folder of the snapshot.
+  readonly listFileNames: (snapshotID: string, folder: string) => Promise<readonly string[]>;
+}
+
+export interface Repositories {
+  // Keeps many copies of the data, sealed without its keys.
+  readonly data: Repository;
+
+  // Keeps the newest keys alone, so a forgotten key leaves every backup.
+  readonly keys: Repository;
+}

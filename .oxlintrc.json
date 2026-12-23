@@ -76,6 +76,7 @@
           "timers": ["modules/timers{,/**}"],
           "adapter": ["adapters/**"],
           "client": ["apps/web{,/**}"],
+          "backup-job": ["apps/backup-job{,/**}"],
           "distribution": ["apps/{nixie,small}{,/**}"],
           // the entry that a distribution's web client starts from, with the list of its pages
           "web-entry": ["apps/{nixie,small}/web/**"],
@@ -112,6 +113,13 @@
             "allow": ["lib"],
             "allowWithin": "*/*",
             "reason": "a client speaks to nixie only through the contract"
+          },
+          {
+            "name": "backup-job",
+            "from": ["backup-job"],
+            "allow": ["lib"],
+            "allowWithin": "*/*",
+            "reason": "the job holds the storage's credentials, so it is a program apart from nixie, and shares only the files of the folder between them"
           },
           {
             "name": "module",
@@ -281,8 +289,16 @@
           {
             "name": "unzoned",
             "from": ["product"],
-            "zones": ["lib", "module", "adapter", "client", "distribution", "migration"],
-            "reason": "a package in no zone could import anything; a new app joins the distribution or the client zone"
+            "zones": [
+              "lib",
+              "module",
+              "adapter",
+              "client",
+              "backup-job",
+              "distribution",
+              "migration"
+            ],
+            "reason": "a package in no zone could import anything; a new app joins the distribution or the client zone, or gets a zone of its own"
           }
         ],
         "unresolved": [
@@ -337,7 +353,7 @@
     {
       // Programs of their own: an app's entry, CI's image checks, the v1 recorder, and test code.
       "files": [
-        "apps/{nixie,small}/src/main.ts",
+        "apps/{backup-job,nixie,small}/src/main.ts",
         "apps/nixie/src/image/run-{image,preview}-check.ts",
         "migration/v1-comparison/src/recording/run-v1-recording.ts",
         "**/*.test.ts",

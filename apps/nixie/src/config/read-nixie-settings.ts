@@ -12,6 +12,7 @@ export function readNixieSettings(env: NixieEnv): SettingsRead<NixieEnvSettings>
     schema: nixieEnvSchema,
     elsewhere: {
       NIXIE_BACKUP_DATA_PASSWORD: 'it belongs to the backup job, and nixie must not hold it',
+      NIXIE_BACKUP_KEY_PASSWORD: 'it belongs to the backup job, and nixie must not hold it',
     },
   });
 }

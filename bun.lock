@@ -137,6 +137,25 @@
         "@zgeoff/testing": "catalog:",
       },
     },
+    "apps/backup-job": {
+      "name": "@heynixie/backup-job",
+      "version": "0.0.0",
+      "bin": {
+        "nixie-backup": "./src/main.ts",
+      },
+      "dependencies": {
+        "@heynixie/backup-set": "workspace:*",
+        "@heynixie/environment": "workspace:*",
+        "@heynixie/logger": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/rig": "catalog:",
+        "@zgeoff/testing": "catalog:",
+      },
+    },
     "apps/nixie": {
       "name": "@heynixie/nixie",
       "version": "0.0.0",
@@ -1175,6 +1194,8 @@
     "@hexagon/base64": ["@hexagon/base64@1.1.28", "", {}, "sha512-lhqDEAvWixy3bZ+UOYbPwUbBkwBq5C1LAJ/xPC8Oi+lL54oyakv/npbA0aU2hgCsx/1NUd4IBvV03+aUBWxerw=="],
 
     "@heynixie/agent": ["@heynixie/agent@workspace:modules/agent"],
+
+    "@heynixie/backup-job": ["@heynixie/backup-job@workspace:apps/backup-job"],
 
     "@heynixie/backup-set": ["@heynixie/backup-set@workspace:libs/backup-set"],
 

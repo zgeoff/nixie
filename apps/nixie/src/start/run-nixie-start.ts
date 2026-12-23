@@ -1,3 +1,4 @@
+import { mkdir } from 'node:fs/promises';
 import { createFolderStorage } from '@heynixie/files';
 import { createLiveFeeds } from '@heynixie/http-surface';
 import type { LiveFeeds } from '@heynixie/http-surface';
@@ -214,6 +215,11 @@ async function openHost(
   }
 
   const encoder = pickNixieEncoder(settings.encoderDir);
+
+  // The backup job refuses a files folder that isn't there, since a missing mount looks the same.
+  if (settings.backup !== null && settings.filesDir !== null) {
+    await mkdir(settings.filesDir, { recursive: true });
+  }
 
   // Closes the store itself when it refuses or throws.
   const hosted = await openCopiedHost(opened.store, opened.keyRing, settings, {
