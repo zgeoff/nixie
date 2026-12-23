@@ -6,16 +6,25 @@ import type { ThreadsTables } from '../types.ts';
 import { parseThreadClear } from './parse-thread-clear.ts';
 import type { DeliveredClear } from './thread-schemas.ts';
 
+// The events that each add a message.
+const MESSAGE_KINDS: ReadonlySet<string> = new Set([
+  THREAD_KINDS.delivered,
+  THREAD_KINDS.said,
+  THREAD_KINDS.heard,
+]);
+
 // Every row comes from an event's clear fields. A forget erases what a message says, and the thread
 // still knows that it came, but a message with nothing to say starts no step.
 export const THREADS_PROJECTION: Projection<ThreadsTables> = {
   name: 'threads',
-  version: 3,
+  version: 4,
   kinds: Object.values(THREAD_KINDS),
   reset: async (db) => {
     await db.deleteFrom('threads_awaited').execute();
     await db.deleteFrom('threads_messages').execute();
     await db.deleteFrom('threads_threads').execute();
+    await db.deleteFrom('threads_counted').execute();
+    await db.deleteFrom('threads_restored').execute();
   },
   apply: (db, event) => writeThreadEvent(db, event),
 
@@ -28,7 +37,7 @@ export const THREADS_PROJECTION: Projection<ThreadsTables> = {
       .where('message_id', '=', event.subject.id)
       .executeTakeFirst();
 
-    if (event.kind === THREAD_KINDS.delivered || event.kind === THREAD_KINDS.said) {
+    if (MESSAGE_KINDS.has(event.kind)) {
       if (message === undefined) {
         await writeThreadEvent(db, event);
       }
@@ -71,10 +80,14 @@ async function writeThreadEvent(
           run_id: null,
           operations: null,
           only_uses: '[]',
+          max_actions: '{}',
+          followed: clear.followed === undefined ? null : JSON.stringify(clear.followed),
           epoch: 0,
           is_stepping: 0,
           is_interrupted: 0,
           next_at_ms: null,
+          is_user_turn: 0,
+          is_turn_open: 0,
           wakes_in_row: 0,
           wakes_in_row_from: null,
           woken_by: null,
@@ -91,10 +104,13 @@ async function writeThreadEvent(
           run_id: clear.run.id,
           operations: clear.operations === null ? null : JSON.stringify(clear.operations),
           only_uses: JSON.stringify(clear.onlyUses),
+          max_actions: JSON.stringify(clear.maxActions ?? {}),
           epoch: eb('epoch', '+', 1),
           is_stepping: 0,
           is_interrupted: 0,
           next_at_ms: null,
+          is_user_turn: 0,
+          is_turn_open: 0,
           woken_by: null,
         }))
         .where('thread_id', '=', id)
@@ -113,10 +129,13 @@ async function writeThreadEvent(
           run_id: null,
           operations: null,
           only_uses: '[]',
+          max_actions: '{}',
           epoch: eb('epoch', '+', 1),
           is_stepping: 0,
           is_interrupted: 0,
           next_at_ms: null,
+          is_user_turn: 0,
+          is_turn_open: 0,
           woken_by: null,
         }))
         .where('thread_id', '=', id)
@@ -175,6 +194,22 @@ async function writeThreadEvent(
         state: 'taken',
       });
     })
+    .with({ kind: THREAD_KINDS.heard }, async (parsed) => {
+      const clear = parsed.clear;
+
+      await writeMessageRow(db, event, {
+        threadID: clear.threadID,
+        sender: clear.sender,
+        type: 'threads.text',
+        keyDigest: id,
+        from: { kind: 'heard', id: clear.sender, actionID: null },
+        wakes: false,
+        wakesAtMs: 0,
+        wakesInRow: 0,
+        actionID: null,
+        state: 'taken',
+      });
+    })
     .with({ kind: THREAD_KINDS.stepWoken }, async (parsed) => {
       const clear = parsed.clear;
 
@@ -202,6 +237,19 @@ async function writeThreadEvent(
         .set({ is_stepping: 1, next_at_ms: null })
         .where('thread_id', '=', id)
         .execute();
+
+      // The user's message opened the turn or joined it.
+      await db
+        .updateTable('threads_threads')
+        .set({ is_user_turn: 1 })
+        .where('thread_id', 'in', (eb) =>
+          eb
+            .selectFrom('threads_messages')
+            .select('thread_id')
+            .where('message_id', 'in', clear.messageIDs)
+            .where('from_kind', '=', 'user'),
+        )
+        .execute();
     })
     .with({ kind: THREAD_KINDS.dropped }, async () => {
       await db
@@ -222,6 +270,7 @@ async function writeThreadEvent(
     })
     .with({ kind: THREAD_KINDS.stepEnded }, async (parsed) => {
       const clear = parsed.clear;
+      const isTurnOpen = clear.isTurnOpen ?? clear.nextAtMs !== null;
 
       await db
         .updateTable('threads_threads')
@@ -229,12 +278,67 @@ async function writeThreadEvent(
           is_stepping: 0,
           next_at_ms: clear.nextAtMs,
           woken_by: null,
+          is_turn_open: isTurnOpen ? 1 : 0,
+          ...(isTurnOpen ? {} : { is_user_turn: 0 }),
           ...(clear.heardInterrupt ? { is_interrupted: 0 } : {}),
         })
         .where('thread_id', '=', id)
         .execute();
 
       await writeReleased(db, id);
+    })
+    .with({ kind: THREAD_KINDS.actionCounted }, async (parsed) => {
+      const clear = parsed.clear;
+
+      await db
+        .insertInto('threads_counted')
+        .values(
+          clear.runs.map((run) => ({
+            run_type: run.type,
+            run_id: run.id,
+            operation: clear.operation,
+            key_digest: clear.keyDigest,
+            state: 'taken' as const,
+          })),
+        )
+        .execute();
+    })
+    .with({ kind: THREAD_KINDS.actionSettled }, async (parsed) => {
+      const clear = parsed.clear;
+
+      for (const run of clear.runs) {
+        if (clear.isKept) {
+          await db
+            .updateTable('threads_counted')
+            .set({ state: 'kept' })
+            .where('run_type', '=', run.type)
+            .where('run_id', '=', run.id)
+            .where('operation', '=', clear.operation)
+            .where('key_digest', '=', clear.keyDigest)
+            .execute();
+        } else {
+          await db
+            .deleteFrom('threads_counted')
+            .where('run_type', '=', run.type)
+            .where('run_id', '=', run.id)
+            .where('operation', '=', clear.operation)
+            .where('key_digest', '=', clear.keyDigest)
+            .execute();
+        }
+      }
+    })
+    .with({ kind: THREAD_KINDS.restored }, async (parsed) => {
+      const clear = parsed.clear;
+
+      await db
+        .insertInto('threads_restored')
+        .values({
+          copy_id: id,
+          seq: event.seq,
+          copied_at_ms: clear.copiedAtMs,
+          threads: JSON.stringify(clear.threads),
+        })
+        .execute();
     })
     .exhaustive();
 }

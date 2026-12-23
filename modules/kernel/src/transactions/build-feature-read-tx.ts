@@ -4,6 +4,7 @@ import { buildTextDigest } from '../act/build-text-digest.ts';
 import { freezeDeep } from '../act/freeze-deep.ts';
 import { readIntactEnvelopes } from '../act/read-intact-envelopes.ts';
 import { readLastCredited } from '../act/read-last-credited.ts';
+import { readOpenActionCounts } from '../act/read-open-action-counts.ts';
 import type { OwnAction } from '../act/types.ts';
 import type {
   AttachmentOpened,
@@ -71,6 +72,18 @@ export function buildFeatureReadTx(tx: ReadTransaction, scope: FeatureTxScope): 
       return readLastCredited(
         buildKernelReadTx(tx, { owner: KERNEL_OWNER, nowMs: scope.nowMs }),
         subjects,
+      );
+    },
+    readOpenActionCounts: (subjectType) => {
+      if (!subjectType.startsWith(`${scope.feature}.`)) {
+        throw new Error(
+          `${scope.feature} may not count the actions of each ${subjectType}, which another owner holds`,
+        );
+      }
+
+      return readOpenActionCounts(
+        buildKernelReadTx(tx, { owner: KERNEL_OWNER, nowMs: scope.nowMs }),
+        subjectType,
       );
     },
     wired: scope.wireRead(tx),

@@ -7,6 +7,7 @@ import { text } from './own-types.ts';
 // A copy would lose a key such as __proto__, which the type that declared the value may take.
 const jsonValue = z.custom<JsonValue>((value) => value !== undefined);
 const storedText = z.object({ value: text.value });
+const storedSaid = storedText.extend({ isCutShort: z.boolean().optional() });
 
 const storedDelivered = z.object({
   type: z.string(),
@@ -16,7 +17,7 @@ const storedDelivered = z.object({
   isPastLimit: z.boolean().optional(),
 });
 
-type MessageKind = typeof THREAD_KINDS.delivered | typeof THREAD_KINDS.said;
+type MessageKind = (typeof THREAD_KINDS)['delivered' | 'said' | 'heard'];
 
 export interface MessagePayload {
   readonly type: string;
@@ -26,18 +27,24 @@ export interface MessagePayload {
   readonly hasWords: boolean;
   readonly dueAtMs: number | null;
   readonly isPastLimit: boolean;
+
+  // Whoever heard it may not have heard it all.
+  readonly isCutShort: boolean;
 }
 
 // The one reader of what a message says. It throws UnreadableEventError for one that doesn't fit.
 // Words are checked here, and any other value belongs to the feature that declared its type.
 export function parseMessagePayload(kind: MessageKind, payload: unknown): MessagePayload {
-  if (kind === THREAD_KINDS.said) {
+  if (kind !== THREAD_KINDS.delivered) {
+    const words = parseStored(kind, storedSaid, payload);
+
     return {
       type: TEXT_TYPE,
-      value: parseStored(kind, storedText, payload).value,
+      value: words.value,
       hasWords: false,
       dueAtMs: null,
       isPastLimit: false,
+      isCutShort: words.isCutShort === true,
     };
   }
 
@@ -50,5 +57,6 @@ export function parseMessagePayload(kind: MessageKind, payload: unknown): Messag
     hasWords: stored.hasWords === true,
     dueAtMs: stored.dueAtMs ?? null,
     isPastLimit: stored.isPastLimit === true,
+    isCutShort: false,
   };
 }

@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { EVENTS_OWNER, openLocalKeyRing } from '@heynixie/events';
 import { defineFeature, done } from '@heynixie/kernel';
-import type { AttemptContext, Clock, ProbeResult, RetryRule } from '@heynixie/kernel';
+import type { AttemptContext, Clock, ProbeResult, RetryRule, Service } from '@heynixie/kernel';
 import { capabilityAllExcept, startInstalledHost } from '@heynixie/kernel/test-utils';
 import type { Migration, Store } from '@heynixie/storage';
 import invariant from 'tiny-invariant';
@@ -30,12 +30,15 @@ export interface BarnPlan {
   // version 1, which can.
   readonly notes?: { readonly version: number; readonly isReadable: boolean };
 
+  // The services beside the barn. Left out, none.
+  readonly services?: readonly Service[];
+
   // Copies the store beside it before an upgrade, as nixie start does.
   readonly isUpgradeCopied?: boolean;
 }
 
 // One key for every start, so each opens the same log.
-const ROOT_KEY = Uint8Array.from({ length: 32 }, (_, index) => index + 9);
+export const BARN_ROOT_KEY = Uint8Array.from({ length: 32 }, (_, index) => index + 9);
 
 // The kernel on a SQLite file, with one feature that posts letters and keeps notes it can forget.
 // Time stands still at the plan's time, so a test sets the time of each start.
@@ -61,7 +64,7 @@ export async function startBarnHost(plan: BarnPlan) {
 
   const started = await startInstalledHost(store, {
     isNew,
-    keyRing: openLocalKeyRing(ROOT_KEY),
+    keyRing: openLocalKeyRing(BARN_ROOT_KEY),
     clock,
     ids,
     ...(plan.isUpgradeCopied === true
@@ -69,6 +72,7 @@ export async function startBarnHost(plan: BarnPlan) {
       : {}),
     roles: { owner: 'Owner' },
     features: [barn],
+    ...(plan.services === undefined ? {} : { services: plan.services }),
   });
 
   invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);

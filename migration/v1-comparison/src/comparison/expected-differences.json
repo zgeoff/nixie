@@ -156,6 +156,29 @@
       ]
     },
     {
+      "what": "v2 offers backups_stage and backups_read, which ask for a backup and tell how the backups went",
+      "why": {
+        "kind": "choice",
+        "choice": "The agreed design of the backups gives both operations to the conversation"
+      },
+      "parts": [
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool backups_stage",
+          "digest": "ff7b4222398b",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool backups_read",
+          "digest": "affd1111b3c8",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        }
+      ]
+    },
+    {
       "what": "v1 offers prompt_read and the forget tools, which v2 lacks",
       "why": {
         "kind": "feature",

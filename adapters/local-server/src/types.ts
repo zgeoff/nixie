@@ -3,6 +3,7 @@ import type {
   ExportAnswer,
   HealthAnswer,
   OperatorCode,
+  StageBackupAnswer,
 } from '@heynixie/contract/host';
 import type { HTTPTransport } from '@heynixie/http-surface';
 import type { Clock, HealthPort, Log } from '@heynixie/kernel';
@@ -38,6 +39,7 @@ export interface HostCommands {
 
   // Left out where a distribution has no such command, and the call answers UNSUPPORTED.
   readonly backup?: (folder: string) => Promise<BackupAnswer>;
+  readonly stageBackup?: () => Promise<StageBackupAnswer>;
   readonly exportLog?: (path: string) => Promise<ExportAnswer>;
 }
 

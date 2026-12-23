@@ -58,6 +58,22 @@ export function parseThreadClear(kind: string, clear: unknown): ThreadClear {
       kind: named,
       clear: parseStored(named, THREAD_SCHEMAS.stepEnded, clear),
     }))
+    .with(THREAD_KINDS.heard, (named) => ({
+      kind: named,
+      clear: parseStored(named, THREAD_SCHEMAS.heard, clear),
+    }))
+    .with(THREAD_KINDS.actionCounted, (named) => ({
+      kind: named,
+      clear: parseStored(named, THREAD_SCHEMAS.actionCounted, clear),
+    }))
+    .with(THREAD_KINDS.actionSettled, (named) => ({
+      kind: named,
+      clear: parseStored(named, THREAD_SCHEMAS.actionSettled, clear),
+    }))
+    .with(THREAD_KINDS.restored, (named) => ({
+      kind: named,
+      clear: parseStored(named, THREAD_SCHEMAS.restored, clear),
+    }))
     .with(THREAD_KINDS.interrupted, THREAD_KINDS.dropped, (named) => ({ kind: named }))
     .otherwise(() => {
       throw new Error(`${kind} is not a threads event kind`);

@@ -91,6 +91,7 @@ const historyMessage = z.object({
   zone: z.string().exactOptional(),
   session: z.string().exactOptional(),
   writtenAtMs: z.number().exactOptional(),
+  isSpoken: z.literal(true).exactOptional(),
   blockID: z.string().exactOptional(),
 });
 

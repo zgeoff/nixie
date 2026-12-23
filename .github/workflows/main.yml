@@ -95,6 +95,9 @@ jobs:
       - name: Pull the image the tests run their containers from
         run: bun run --silent ci:test-docker:pull-image
 
+      - name: Install the restic that the backup tests run
+        run: bun run --silent ci:test-e2e:install-restic
+
       - name: End-to-end tests
         run: bun run test:e2e
 

@@ -133,6 +133,45 @@ test('it keeps a probe from a place that a rule denies since, and from none that
   ]);
 });
 
+test('it lets a probe read a reply past the time limit while its bytes keep coming', async () => {
+  const ctx = await setupTest();
+
+  const bytes = new TransformStream<Uint8Array, Uint8Array>();
+
+  const writer = bytes.writable.getWriter();
+  const read: string[] = [];
+
+  ctx.net.answers.set('https://tide.example', () => new Response(bytes.readable));
+
+  ctx.harbour.look = async (_route, context) => {
+    const reply = await context.network.fetch('https://tide.example/tickets');
+    const text = await reply.text();
+
+    read.push(text);
+
+    return 'landed';
+  };
+
+  await ctx.cross();
+
+  ctx.clock.advance(60_000);
+
+  await waitForQuiet();
+
+  for (let part = 0; part < 3; part += 1) {
+    ctx.clock.advance(40_000);
+    void writer.write(new TextEncoder().encode('row '));
+
+    await waitForQuiet();
+  }
+
+  void writer.close();
+
+  await waitForQuiet();
+
+  expect(read).toStrictEqual(['row row row ']);
+});
+
 test('it cuts off a probe that is out when its action is forgotten', async () => {
   const ctx = await setupTest();
 

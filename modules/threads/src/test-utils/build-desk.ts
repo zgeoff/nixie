@@ -4,7 +4,7 @@ import { sql } from 'kysely';
 import { z } from 'zod';
 import { lateResult, runStopped, text, wakeLimitReached } from '../messages/own-types.ts';
 import { threads } from '../threads.ts';
-import type { Message, Step } from '../types.ts';
+import type { Message, OverLimit, Step } from '../types.ts';
 
 interface DeskCall {
   readonly id: string;
@@ -376,7 +376,7 @@ function describeSender(message: Message): string {
 }
 
 // The parts of a result that stay the same on every run of a test.
-function pickShown(result: ActionResult, later: LateNotice['later']): object {
+function pickShown(result: ActionResult | OverLimit, later: LateNotice['later']): object {
   return {
     kind: result.kind,
     ...(later === undefined ? {} : { isBack: later.isBack }),

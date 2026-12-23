@@ -182,8 +182,9 @@ export interface Store {
   // file or its write-ahead log, and throws while a reader holds the log.
   readonly scrub: () => Promise<void>;
 
-  // Copies the store as it stands at one moment into two new files. Refused inside a transaction.
-  readonly writeCopy: (request: CopyRequest) => Promise<void>;
+  // Copies the store as it stands at one moment into two new files, and returns the mark that both
+  // carry. The store reads and writes meanwhile, but scrub throws. Refused inside a transaction.
+  readonly writeCopy: (request: CopyRequest) => Promise<CopyMark>;
 
   // The mark of the copy this store was opened from, until removeCopyMark; null for a store that is
   // no copy.
@@ -201,6 +202,12 @@ export interface Store {
 // What an engine adapter hands storage.
 export interface StoreEngine {
   readonly db: Kysely<unknown>;
+
+  // Opens a read-only connection of its own on the store's file, so a long read holds up no write.
+  readonly openReader: () => Kysely<unknown>;
+
+  // Opens a connection on an empty database of its own, for work on other files.
+  readonly openScratch: () => Kysely<unknown>;
 
   // Gets each error a commit hook threw. The write that queued the hook still returns its result.
   readonly onCommitHookError: (error: unknown) => void;

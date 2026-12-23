@@ -37,6 +37,7 @@ function setupTest() {
       'kernel.pause': ['you'],
       'kernel.resume': ['you'],
       'kernel.status': ['you'],
+      'threads.read-restored': ['you'],
     });
 
   const searchable = threads.create({
@@ -73,8 +74,8 @@ test('it offers no threads.read and uses no search unless the record is searchab
   }));
 
   expect(read).toStrictEqual([
-    { operations: [], uses: [] },
-    { operations: ['threads.read'], uses: ['search'] },
+    { operations: ['threads.read-restored'], uses: [] },
+    { operations: ['threads.read', 'threads.read-restored'], uses: ['search'] },
   ]);
 });
 

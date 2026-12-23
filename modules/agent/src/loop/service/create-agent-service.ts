@@ -207,7 +207,9 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
             writeHeard: () => ctx.write((tx) => writeInterrupt(tx, active, threadID)),
           });
 
-          return ended.nextAtMs === null ? undefined : { nextAtMs: ended.nextAtMs };
+          return ended.nextAtMs === null
+            ? undefined
+            : { nextAtMs: ended.nextAtMs, isTurnOpen: ended.isTurnOpen };
         } finally {
           await guests.close();
         }

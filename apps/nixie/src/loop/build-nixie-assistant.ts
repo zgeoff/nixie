@@ -70,7 +70,7 @@ export function buildNixieAssistant(
     userID: actors.owner.id,
     operationsFor: (kind) => [...reach.forKind(kind), ...contextOperations],
     isKindNamed: reach.isKindNamed,
-    wakeLimit: { times: WAKE_LIMIT, tells: CONVERSATION_FEATURE },
+    wakeLimit: { times: WAKE_LIMIT, tells: CONVERSATION_THREAD_ID },
     isRecordSearchable: true,
     giveFiles: parts.files.give,
   });

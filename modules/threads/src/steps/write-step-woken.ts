@@ -3,20 +3,26 @@ import { THREAD_KINDS, THREAD_SUBJECT_TYPE } from '../constants.ts';
 import type { ThreadRow } from '../state/read-thread-row.ts';
 import type { ThreadsScope } from '../types.ts';
 import { pickLowestWakesInRow } from './pick-lowest-wakes-in-row.ts';
+import type { StepScope } from './pick-step-scope.ts';
 
-// Fixes the count of wakes in a row that a step answers as the step begins: the lowest count of the
-// messages due that woke it. Nothing the step takes later changes it, such as a timer that comes
-// due while it runs. A step that nothing woke carries the last count on.
-export async function writeStepWoken(tx: WriteTx<ThreadsScope>, thread: ThreadRow): Promise<void> {
-  const due = await tx.db
+// Fixes the count of wakes in a row that a step answers as the step begins: the lowest of the messages
+// due that woke it, or the last count when none did. In a pause that leaves the thread to the user, only
+// a message of theirs wakes a step.
+export async function writeStepWoken(
+  tx: WriteTx<ThreadsScope>,
+  thread: ThreadRow,
+  scope: StepScope,
+): Promise<void> {
+  const waking = tx.db
     .selectFrom('threads_messages')
     .select(['message_id', 'type', 'wakes_in_row'])
     .where('thread_id', '=', thread.thread_id)
     .where('state', '=', 'unread')
     .where('wakes', '=', 1)
     .where('wakes_at_ms', '<=', tx.nowMs)
-    .orderBy('seq')
-    .execute();
+    .orderBy('seq');
+
+  const due = await (scope === 'user' ? waking.where('from_kind', '=', 'user') : waking).execute();
 
   // A step cut after it took what woke it runs again as woken by that message too, beside any
   // that came due since.

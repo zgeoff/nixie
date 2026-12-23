@@ -180,7 +180,7 @@ test('it fills the copy that an older store was restored from when the store ope
     {
       kind: 'kernel.restored',
       subject: { type: 'kernel.everything', id: 'everything' },
-      clear: { copyID: 'copy-1' },
+      clear: { copyID: 'copy-1', takenAtMs: 500 },
     },
     1000,
   );
@@ -189,5 +189,5 @@ test('it fills the copy that an older store was restored from when the store ope
 
   const rows = await older.readRestoredRows();
 
-  expect(rows).toStrictEqual([{ copy_id: 'copy-1' }]);
+  expect(rows).toStrictEqual([{ copy_id: 'copy-1', taken_at_ms: 500 }]);
 });

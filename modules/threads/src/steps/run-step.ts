@@ -14,14 +14,19 @@ import type {
 import { MESSAGE_SUBJECT_TYPE, THREAD_KINDS, THREAD_SUBJECT_TYPE } from '../constants.ts';
 import { readPast } from '../messages/read-past.ts';
 import { readUnread } from '../messages/read-unread.ts';
+import { collectLimitedRuns, collectRunLimits } from '../runs/collect-run-limits.ts';
 import { pickAllowed } from '../runs/pick-allowed.ts';
+import { writeActionCounted, writeActionSettled } from '../runs/write-action-counted.ts';
 import { collectThreadSubjects } from '../state/collect-thread-subjects.ts';
 import { readThreadRow } from '../state/read-thread-row.ts';
 import type { ThreadRow } from '../state/read-thread-row.ts';
 import type { AnyMessageType, RunnerOptions, Step, ThreadsScope } from '../types.ts';
 import type { ForgetWatch } from './create-forget-watch.ts';
-import { isCauseHeld } from './is-cause-held.ts';
+import { pickStepScope } from './pick-step-scope.ts';
+import type { StepScope } from './pick-step-scope.ts';
+import { readUserWork } from './read-user-work.ts';
 import { StepOverError } from './step-over-error.ts';
+import type { Hearing } from './write-heard-words.ts';
 import type { Saying } from './write-said.ts';
 import { writeStepWoken } from './write-step-woken.ts';
 import type { Taking } from './write-taken.ts';
@@ -58,11 +63,12 @@ export interface StepDeps {
   readonly take: WiredPort<[taking: Taking], void>;
   readonly forgets: ForgetWatch;
   readonly say: WiredPort<[saying: Saying], string>;
+  readonly hear: WiredPort<[hearing: Hearing], string>;
 }
 
 // revoked: the thread's cause was stopped, so every step of it ends at once, and stepping it again
 // this round would only end the same way.
-export type StepEnd = 'ended' | 'revoked';
+export type StepOutcome = 'ended' | 'revoked';
 
 // Runs one step of one thread. Everything it keeps goes through commit, which checks that the thread
 // has not finished, no new run has begun and its cause was not stopped since the step began, so a
@@ -72,7 +78,7 @@ export async function runStep(
   ctx: WorkerContext<ThreadsScope>,
   threadID: string,
   running: RunningStep,
-): Promise<StepEnd> {
+): Promise<StepOutcome> {
   const stepping = await ctx.write((tx) => writeSteppingThread(deps, tx, threadID));
 
   // The thread finished, a hold came, or its cause was stopped, since it was listed.
@@ -94,6 +100,7 @@ export async function runStep(
 
   const cause = collectThreadSubjects(thread);
   const allowed = pickAllowed(thread, deps.operationsFor, deps.isTrigger);
+  const limitedRuns = collectLimitedRuns(thread);
 
   const capability = deps.makeCapability(allowed.operations, cause, {
     onlyUses: allowed.onlyUses,
@@ -159,6 +166,7 @@ export async function runStep(
           }
         },
         say: (said) => deps.say(ftx.wired, { threadID, sender: deps.binding.feature, said }),
+        hear: (heard) => deps.hear(ftx.wired, { threadID, sender: deps.binding.feature, heard }),
       }),
     );
 
@@ -210,9 +218,24 @@ export async function runStep(
         return { kind: 'unreachable', operation };
       }
 
-      const result = await capability.actByName(operation, input, {
-        once: `${threadID}/${key}`,
-      });
+      const once = `${threadID}/${key}`;
+      const limits = collectRunLimits(limitedRuns, operation);
+      const counting = { threadID, operation, once, limits };
+      let hasBegun = false;
+
+      if (limits.length > 0) {
+        const earlier = await capability.findAction(operation, once);
+
+        hasBegun = earlier !== null;
+
+        const over = await commit((tx) => writeActionCounted(tx, counting, earlier !== null));
+
+        if (over !== null) {
+          return over;
+        }
+      }
+
+      const result = await capability.actByName(operation, input, { once });
 
       if (result.kind === 'revoked') {
         isRevoked = true;
@@ -223,7 +246,11 @@ export async function runStep(
         throw new StepOverError(threadID);
       }
 
-      const hasHeard = await commit((tx) => writeHeard(tx, threadID, result));
+      const hasHeard = await commit(async (tx) => {
+        await writeActionSettled(tx, counting, { result, hasBegun });
+
+        return writeHeard(tx, threadID, result);
+      });
 
       hasTaken ||= hasHeard;
 
@@ -266,18 +293,30 @@ export async function runStep(
     interrupted: AbortSignal.any([running.interrupt.signal, roundOver.signal]),
   };
 
-  const unreadBefore = await readWakingIDs(ctx, threadID);
+  const unreadBefore = await readWakingIDs(ctx, threadID, stepping.scope);
 
   let heardInterrupt = false;
+  let hasFinishedTurn = false;
 
   try {
     const next = await deps.options.runStep(step);
 
     heardInterrupt = running.interrupt.signal.aborted;
 
-    await commit((tx) =>
-      writeStepEnded(tx, threadID, { nextAtMs: next?.nextAtMs ?? null, heardInterrupt }),
-    );
+    const nextAtMs = next?.nextAtMs ?? null;
+    const isTurnOpen = next?.isTurnOpen === true;
+
+    const endedAtMs = await commit(async (tx) => {
+      await writeStepEnded(tx, threadID, { nextAtMs, isTurnOpen, heardInterrupt });
+
+      return tx.nowMs;
+    });
+
+    // The step went on with what an earlier one left, and asks for no time that is due already.
+    hasFinishedTurn =
+      (thread.is_stepping === 1 || thread.is_turn_open === 1) &&
+      !isTurnOpen &&
+      (nextAtMs === null || nextAtMs > endedAtMs);
   } catch (error) {
     // The thread finished or its cause was stopped under the step, and whoever did it decided what
     // comes next.
@@ -299,13 +338,13 @@ export async function runStep(
     return 'ended';
   }
 
-  const unreadAfter = await readWakingIDs(ctx, threadID);
+  const unreadAfter = await readWakingIDs(ctx, threadID, stepping.scope);
 
   const left = unreadBefore.filter((id) => unreadAfter.includes(id));
 
-  // What a step leaves beside a message it took wakes the next step at once. A step that took
-  // none would step again for good, whatever time it asked to look again.
-  const isStuck = left.length > 0 && !hasTaken;
+  // What a step leaves beside a message it took wakes the next step at once, and so does what it leaves
+  // once it finished an earlier turn. Any other step that took none would step again for good.
+  const isStuck = left.length > 0 && !hasTaken && !hasFinishedTurn;
 
   if (isStuck) {
     throw new Error(
@@ -317,8 +356,8 @@ export async function runStep(
 }
 
 type SteppingThread =
-  | { readonly kind: 'open'; readonly thread: ThreadRow }
-  | { readonly kind: 'over'; readonly end: StepEnd };
+  | { readonly kind: 'open'; readonly thread: ThreadRow; readonly scope: StepScope }
+  | { readonly kind: 'over'; readonly end: StepOutcome };
 
 // The thread as the step begins, or how the step ends at once: the thread is no longer open, a hold
 // came since it was listed, or its cause was stopped. The holds and stops are read again here, so
@@ -334,10 +373,19 @@ async function writeSteppingThread(
     return { kind: 'over', end: 'ended' };
   }
 
-  const before = await readCauseEnd(deps, tx, thread);
+  const before = await readCauseScope(deps, tx, thread);
 
-  if (before !== null) {
-    return { kind: 'over', end: before };
+  if (before === 'revoked' || before === 'none') {
+    return { kind: 'over', end: before === 'revoked' ? 'revoked' : 'ended' };
+  }
+
+  // A pause came since the thread was listed, and nothing of the user's waits on it.
+  if (before === 'user') {
+    const work = await readUserWork(tx, thread);
+
+    if (!work.isTurnDue && work.messageSeq === null) {
+      return { kind: 'over', end: 'ended' };
+    }
   }
 
   const stepping = await writeWokenRun(deps, tx, thread);
@@ -349,35 +397,31 @@ async function writeSteppingThread(
   // The feature may have begun a run and held or stopped it in the same transaction. The run it
   // began stays, and the thread steps once that run is free.
   if (stepping.run_id !== thread.run_id) {
-    const after = await readCauseEnd(deps, tx, stepping);
+    const after = await readCauseScope(deps, tx, stepping);
 
-    if (after !== null) {
-      return { kind: 'over', end: after };
+    if (after === 'revoked' || after === 'none') {
+      return { kind: 'over', end: after === 'revoked' ? 'revoked' : 'ended' };
     }
   }
 
-  await writeStepWoken(tx, stepping);
+  await writeStepWoken(tx, stepping, before);
 
-  return { kind: 'open', thread: stepping };
+  return { kind: 'open', thread: stepping, scope: before };
 }
 
-// How the step ends at once because of the thread's cause, or null when nothing stops or holds it.
-async function readCauseEnd(
+// What may start a step of the thread, or revoked once its cause was stopped.
+async function readCauseScope(
   deps: StepDeps,
   tx: WriteTx<ThreadsScope>,
   thread: ThreadRow,
-): Promise<StepEnd | null> {
+): Promise<StepScope | 'revoked'> {
   const state = await tx.readCauseState(collectThreadSubjects(thread));
 
   if (state.stopped !== null) {
     return 'revoked';
   }
 
-  if (isCauseHeld(state.held, deps.options.runsWhileHeld === true)) {
-    return 'ended';
-  }
-
-  return null;
+  return pickStepScope(state.held, deps.options.runsWhileHeld);
 }
 
 // The thread once its feature has had the chance to begin a run for what woke it, or null when the
@@ -465,27 +509,33 @@ async function writeHeard(
   return late.some((message) => message.state === 'unread');
 }
 
-// The waking messages due now. One that wakes later starts no step before its time.
+// The messages due now that may wake a step in this scope. One that wakes later starts no step before
+// its time.
 async function readWakingIDs(
   ctx: WorkerContext<ThreadsScope>,
   threadID: string,
+  scope: StepScope,
 ): Promise<readonly string[]> {
-  const rows = await ctx.read((tx) =>
-    tx.db
+  const rows = await ctx.read((tx) => {
+    const waking = tx.db
       .selectFrom('threads_messages')
       .select('message_id')
       .where('thread_id', '=', threadID)
       .where('state', '=', 'unread')
       .where('wakes', '=', 1)
-      .where('wakes_at_ms', '<=', tx.nowMs)
-      .execute(),
-  );
+      .where('wakes_at_ms', '<=', tx.nowMs);
+
+    return (scope === 'user' ? waking.where('from_kind', '=', 'user') : waking).execute();
+  });
 
   return rows.map((row) => row.message_id);
 }
 
 interface StepEnded {
   readonly nextAtMs: number | null;
+
+  // The time belongs to a turn that isn't finished.
+  readonly isTurnOpen: boolean;
 
   // false leaves an interrupt that committed as the step ended for the thread's next step.
   readonly heardInterrupt: boolean;
@@ -504,7 +554,9 @@ async function writeStepEnded(
   if (
     thread?.is_stepping === 0 &&
     thread.is_interrupted === 0 &&
-    thread.next_at_ms === ended.nextAtMs
+    thread.next_at_ms === ended.nextAtMs &&
+    thread.is_turn_open === (ended.isTurnOpen ? 1 : 0) &&
+    (ended.isTurnOpen || thread.is_user_turn === 0)
   ) {
     return;
   }
@@ -512,6 +564,10 @@ async function writeStepEnded(
   await tx.append({
     kind: THREAD_KINDS.stepEnded,
     subject: { type: THREAD_SUBJECT_TYPE, id: threadID },
-    clear: { nextAtMs: ended.nextAtMs, heardInterrupt: ended.heardInterrupt },
+    clear: {
+      nextAtMs: ended.nextAtMs,
+      heardInterrupt: ended.heardInterrupt,
+      isTurnOpen: ended.isTurnOpen,
+    },
   });
 }

@@ -1,6 +1,6 @@
 import type { ActionResult } from '@heynixie/kernel';
+import type { Message, OverLimit } from '@heynixie/threads';
 import { lateResult, text } from '@heynixie/threads';
-import type { Message } from '@heynixie/threads';
 import { z } from 'zod';
 import type { ToolHolder, ToolOutcome, ToolUse } from '../../types.ts';
 import type { AgentSurface } from '../service/types.ts';
@@ -100,7 +100,7 @@ function makeGardenUse(
   };
 }
 
-function toOutcome(result: ActionResult): ToolOutcome {
+function toOutcome(result: ActionResult | OverLimit): ToolOutcome {
   return {
     kind: result.kind,
     text: wordResult(result),
@@ -111,7 +111,7 @@ function toOutcome(result: ActionResult): ToolOutcome {
   };
 }
 
-function wordResult(result: ActionResult): string {
+function wordResult(result: ActionResult | OverLimit): string {
   if (result.kind === 'done') {
     return String(result.value);
   }

@@ -1,6 +1,6 @@
 import type { ReadTx } from '@heynixie/kernel';
 import { THREAD_SUBJECT_TYPE } from '../constants.ts';
-import { pickAllowed } from '../runs/pick-allowed.ts';
+import { pickAllowed, pickColumnKind } from '../runs/pick-allowed.ts';
 import type { OperationsFor } from '../runs/pick-allowed.ts';
 import { readThreadRow } from '../state/read-thread-row.ts';
 import { OPERATION_LIST } from '../state/thread-schemas.ts';
@@ -29,15 +29,16 @@ export async function readNewGrant(
   }
 
   const allowed = pickAllowed(thread, operationsFor, () => false);
+  const column = pickColumnKind(thread);
 
   const withheld = [
     ...OPERATION_LIST.parse(JSON.parse(thread.withheld)),
-    ...operationsFor(thread.kind).filter((name) => !allowed.operations.includes(name)),
+    ...operationsFor(column).filter((name) => !allowed.operations.includes(name)),
   ];
 
   return {
     kind: feature,
     operations,
-    ceiling: { kind: thread.kind, withheld: [...new Set(withheld)] },
+    ceiling: { kind: column, withheld: [...new Set(withheld)] },
   };
 }

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
+import type { Manifest } from '../types.ts';
 import { parseManifest } from './parse-manifest.ts';
-import type { Manifest } from './types.ts';
 
 function setupTest() {
   const manifest: Manifest = {
@@ -8,6 +8,7 @@ function setupTest() {
     set: 41,
     why: 'forget',
     stagedAtMs: 5000,
+    hasFilesFolder: true,
     copyID: 'copy-41',
     logSeq: 4170,
     lines: [{ lineID: 'first', fromSeq: 0 }],

@@ -29,9 +29,11 @@ await restoreBackup(
   {
     ...RESTORE_STEPS,
     writeCopy: async (store, request) => {
-      await RESTORE_STEPS.writeCopy(store, request);
+      const mark = await RESTORE_STEPS.writeCopy(store, request);
 
       killAfter('writeCopy');
+
+      return mark;
     },
     restoreCopy: async (request) => {
       const joined = await RESTORE_STEPS.restoreCopy(request);

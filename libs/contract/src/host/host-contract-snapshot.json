@@ -285,5 +285,71 @@
         "data": null
       }
     }
+  },
+  "stageBackup": {
+    "input": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      }
+    ],
+    "output": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "staging"
+              }
+            },
+            "required": ["kind"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "asked"
+              }
+            },
+            "required": ["kind"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "refused"
+              },
+              "reason": {
+                "type": "string",
+                "enum": ["off", "set-waits", "restore-waits", "denied", "failed"]
+              },
+              "detail": {
+                "type": "string"
+              }
+            },
+            "required": ["kind", "reason", "detail"],
+            "additionalProperties": false
+          }
+        ]
+      }
+    ],
+    "errors": {
+      "STARTING": {
+        "status": null,
+        "data": null
+      },
+      "UNSUPPORTED": {
+        "status": null,
+        "data": null
+      }
+    }
   }
 }

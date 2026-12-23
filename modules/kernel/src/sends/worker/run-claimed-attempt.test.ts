@@ -179,6 +179,148 @@ test('it leaves the outcome unknown when a place is refused after an earlier req
   }).toStrictEqual({ asked: ['unknown-send'], tries: ['north'] });
 });
 
+test('it lets a reply go on past the time limit while its bytes keep coming', async () => {
+  const ctx = await setupTest();
+
+  const bytes = new TransformStream<Uint8Array, Uint8Array>();
+
+  const writer = bytes.writable.getWriter();
+
+  ctx.net.answers.set('https://north.example', () => new Response(bytes.readable));
+
+  ctx.harbour.cross = async (_route, context) => {
+    const reply = await context.network.fetch('https://north.example/tickets');
+
+    return reply.text();
+  };
+
+  const actionID = await ctx.cross();
+
+  for (let part = 0; part < 6; part += 1) {
+    ctx.clock.advance(30_000);
+    void writer.write(new TextEncoder().encode('row'));
+
+    await waitForQuiet();
+  }
+
+  void writer.close();
+
+  await waitForQuiet();
+
+  const read = await ctx.you.act('kernel.result', { actionID });
+
+  invariant(read.kind === 'done', read.kind);
+
+  expect(read.value.result).toStrictEqual({
+    kind: 'done',
+    actionID,
+    sources: [],
+    value: { log: 'rowrowrowrowrowrow' },
+  });
+});
+
+test.each([
+  {
+    name: 'makes no request',
+    readReply: () => new Promise<string>(() => {}),
+  },
+  {
+    name: 'holds a socket open',
+    readReply: async (network: FeatureNetwork) => {
+      const socket = await network.connect('wss://north.example/tickets');
+
+      const said: string[] = [];
+
+      for await (const message of socket.messages) {
+        said.push(String(message));
+      }
+
+      return said.join('');
+    },
+  },
+  {
+    name: 'gets a reply that goes silent',
+    readReply: async (network: FeatureNetwork) => {
+      const reply = await network.fetch('https://north.example/tickets');
+
+      return reply.text();
+    },
+  },
+])('it ends an attempt at the time limit when it $name', async (row) => {
+  const ctx = await setupTest();
+
+  const signals: AbortSignal[] = [];
+
+  ctx.net.answers.set(
+    'https://north.example',
+    () => new Response(new ReadableStream<Uint8Array>({})),
+  );
+
+  ctx.harbour.cross = (_route, context) => {
+    signals.push(context.signal);
+
+    return row.readReply(context.network);
+  };
+
+  await ctx.cross();
+
+  ctx.clock.advance(59_999);
+
+  await waitForQuiet();
+
+  const before = signals.map((signal) => signal.aborted);
+
+  ctx.clock.advance(1);
+
+  await waitForQuiet();
+
+  const after = signals.map((signal) => signal.aborted);
+
+  // the five seconds an attempt gets to wind up, then the minute before its probe
+  ctx.clock.advance(5000);
+
+  await waitForQuiet();
+
+  ctx.clock.advance(60_000);
+
+  await waitForQuiet();
+
+  const questions = await ctx.readQuestions();
+
+  expect({ before, after, asked: questions.map((one) => one.reason.kind) }).toStrictEqual({
+    before: [false],
+    after: [true],
+    asked: ['unknown-send'],
+  });
+});
+
+test('it ends an attempt at the time limit when all it does is ask for a place that is refused', async () => {
+  const ctx = await setupTest();
+
+  const signals: AbortSignal[] = [];
+
+  ctx.harbour.cross = async (_route, context) => {
+    signals.push(context.signal);
+
+    await ctx.clock.sleep(50_000, context.signal);
+    await Promise.allSettled([context.network.fetch('https://south.example/tickets')]);
+
+    return new Promise<string>(() => {});
+  };
+
+  await ctx.cross();
+
+  ctx.clock.advance(50_000);
+
+  await waitForQuiet();
+
+  ctx.clock.advance(10_000);
+
+  await waitForQuiet();
+
+  expect(signals.map((signal) => signal.aborted)).toStrictEqual([true]);
+});
+
 test('it believes a refusal that the feature gives itself after a request', async () => {
   const ctx = await setupTest();
 

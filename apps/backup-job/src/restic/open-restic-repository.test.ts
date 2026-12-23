@@ -1,0 +1,177 @@
+import { expect, test } from 'bun:test';
+import { openResticRepository } from './open-restic-repository.ts';
+import type { ResticCall, ResticEnd } from './types.ts';
+
+function setupTest() {
+  const calls: ResticCall[] = [];
+  const ends: Partial<ResticEnd>[] = [];
+
+  const mark = {
+    publish: 2,
+    logSeq: 9,
+    copyID: 'copy',
+    lines: [{ lineID: 'first', fromSeq: 0 }],
+  };
+
+  const open = (access: 'reads' | 'writes') =>
+    openResticRepository({
+      label: 'data',
+      settings: { address: 'rest:https://sam:gate@shed.test/data', password: 'open sesame' },
+      resticPath: 'restic',
+      storageEnv: {
+        AWS_REGION: 'garden',
+        AZURE_ACCOUNT_SAS: 'larkspur',
+
+        // Each is a part of the address or of a failure's words.
+        SHED_TOKEN: 'shed.test',
+        USER: 'backup',
+      },
+      access,
+      startRestic: (call) => {
+        calls.push(call);
+
+        return Promise.resolve({ exitCode: 0, stdout: '', stderr: '', ...ends.shift() });
+      },
+    });
+
+  return {
+    mark,
+    calls,
+    open,
+
+    // What each next call to restic ends with.
+    end: (...next: readonly Partial<ResticEnd>[]) => {
+      ends.push(...next);
+    },
+    readArgs: () => calls.map((call) => call.command.slice(2).join(' ')),
+  };
+}
+
+test('it finds no repository where there is none, and makes one when asked', async () => {
+  const ctx = setupTest();
+  const repository = ctx.open('writes');
+
+  ctx.end({ exitCode: 10 });
+
+  const found = await repository.readSnapshots();
+
+  await repository.create();
+
+  expect({ found, args: ctx.readArgs() }).toStrictEqual({
+    found: null,
+    args: ['snapshots --json', 'init'],
+  });
+});
+
+test('it never removes the newest snapshot, whatever its time', async () => {
+  const ctx = setupTest();
+  const retention = { hourly: 24, daily: 7, weekly: 4, monthly: 6 };
+
+  await ctx.open('writes').removeOldSnapshots(retention, ctx.mark);
+
+  expect(ctx.readArgs()).toStrictEqual([
+    'forget --group-by  --keep-hourly 24 --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --keep-tag publish-2 --prune',
+  ]);
+});
+
+test('it refuses a repository whose password is wrong, rather than making another', async () => {
+  const ctx = setupTest();
+
+  ctx.end({ exitCode: 12, stderr: 'wrong password' });
+
+  await expect(ctx.open('writes').readSnapshots()).rejects.toThrow('exited 12: wrong password');
+
+  expect(ctx.readArgs()).toStrictEqual(['snapshots --json']);
+});
+
+test('it gives restic the password by its environment alone', async () => {
+  const ctx = setupTest();
+
+  await ctx.open('writes').check();
+
+  expect(ctx.calls).toStrictEqual([
+    {
+      command: ['restic', '--no-cache', 'check', '--read-data'],
+      env: {
+        AWS_REGION: 'garden',
+        AZURE_ACCOUNT_SAS: 'larkspur',
+        SHED_TOKEN: 'shed.test',
+        USER: 'backup',
+        RESTIC_REPOSITORY: 'rest:https://sam:gate@shed.test/data',
+        RESTIC_PASSWORD: 'open sesame',
+      },
+      stdinPath: null,
+    },
+  ]);
+});
+
+test("it keeps the password, the address and the storage's own secrets out of a failure", async () => {
+  const ctx = setupTest();
+
+  ctx.end({
+    exitCode: 1,
+    stderr:
+      'cannot open rest:https://sam:gate@shed.test/data with open sesame and larkspur, tried https://sam:gate@mirror.test',
+  });
+
+  await expect(ctx.open('writes').check()).rejects.toThrow(
+    'restic check in the data repository exited 1: cannot open <data repository> with <password> and <credential>, tried https://<credential>@mirror.test',
+  );
+});
+
+test('it keeps the whole address out of a failure, and leaves the plain settings in', async () => {
+  const ctx = setupTest();
+
+  ctx.end({
+    exitCode: 1,
+    stderr: 'backup: no answer from rest:https://sam:gate@shed.test/data in garden',
+  });
+
+  await expect(ctx.open('writes').check()).rejects.toThrow(
+    'exited 1: backup: no answer from <data repository> in garden',
+  );
+});
+
+test('it lists and restores with no lock for a reader', async () => {
+  const ctx = setupTest();
+  const repository = ctx.open('reads');
+
+  ctx.end({ stdout: '[]' });
+
+  await repository.listSnapshots();
+  await repository.restore('d1', '/files', '/to');
+
+  expect(ctx.readArgs()).toStrictEqual([
+    '--no-lock snapshots --json',
+    '--no-lock restore d1:/files --target /to',
+  ]);
+});
+
+test('it clears the lock that a killed job left, and tries once more', async () => {
+  const ctx = setupTest();
+
+  ctx.end({ exitCode: 11 });
+
+  await ctx.open('writes').check();
+
+  expect(ctx.readArgs()).toStrictEqual(['check --read-data', 'unlock', 'check --read-data']);
+});
+
+test('it removes the snapshot of a backup that could not read all of it, and fails', async () => {
+  const ctx = setupTest();
+
+  ctx.end({
+    exitCode: 3,
+    stdout: '{"message_type":"summary","snapshot_id":"half"}',
+    stderr: 'a source file could not be read',
+  });
+
+  const writing = ctx.open('writes').writePaths(['/files'], ctx.mark);
+
+  await expect(writing).rejects.toThrow('a source file could not be read');
+
+  expect(ctx.readArgs()).toStrictEqual([
+    'backup --json --quiet --host nixie --group-by host --tag publish-2 --tag seq-9 --tag copy-copy --tag line-0-0-first --exclude *.partial -- /files',
+    'forget half --prune --max-unused 0',
+  ]);
+});

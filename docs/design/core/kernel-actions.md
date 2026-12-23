@@ -159,7 +159,20 @@ interface ReadTx<S extends Scope> {
   // When each of the feature's own subjects last decided a ruling, by ID. No entry for never.
   // Another owner's subject throws.
   readLastCredited: (subjects: readonly SubjectRef[]) => Promise<ReadonlyMap<string, number>>;
+
+  // How many actions each subject caused that haven't ended, by ID, for one of the feature's own
+  // types. No entry for none. Another owner's type throws.
+  readOpenActionCounts: (subjectType: string) => Promise<ReadonlyMap<string, number>>;
 }
+
+interface RunningService {
+  // …existing members. The start of a restored store calls it once nixie is held, before it settles
+  // anything that the copy cut. A start cut in between calls it again.
+  onRestored?: () => Promise<void>;
+}
+
+// readHolds says which copy a restored store came from, and when that copy was made.
+type HoldReason = /* …existing */ { kind: 'restored'; copyID: string; takenAtMs: number };
 
 interface WiredRead {
   // …existing members. For a policy, which judges a server's tool that arrives while nixie runs.

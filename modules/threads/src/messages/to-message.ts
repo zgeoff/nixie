@@ -21,6 +21,7 @@ export function toMessage(
     wakesAtMs: row.wakes === 1 ? Math.max(row.wakes_at_ms, row.at_ms) : null,
     ...(dueAtMs === null ? {} : { dueAtMs }),
     from: toSender(row),
+    ...(said?.isCutShort === true ? { isCutShort: true } : {}),
     [typeKey]: types.get(row.type) ?? null,
   };
 }
@@ -32,6 +33,10 @@ function toSender(row: MessageRow): Sender {
 
   if (row.from_kind === 'self') {
     return { kind: 'thread', threadID: row.thread_id };
+  }
+
+  if (row.from_kind === 'heard') {
+    return { kind: 'heard', feature: row.from_id };
   }
 
   return row.from_kind === 'thread'

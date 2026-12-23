@@ -132,6 +132,13 @@ An outside server's events come through one fixed trigger, such as `mcp.event` w
 `{ server, event, where }`. Its `checkWait` refuses an event that the server doesn't list, and says
 which it does.
 
+### A thread's own waits
+
+```ts
+// On threads.runners.use, about the feature's own threads. It counts the waits that can still fire.
+await kit.uses.runner.countWaits(wired, threadID); // → 1
+```
+
 ### Whoever asked hears the answer
 
 ```ts
@@ -309,7 +316,7 @@ Setting and ending:
 2. The two times of a firing. `readListeners` stops comparing the clock with the end, and the worker
    stops ending a wait at its end.
 3. Forgotten waits end, `readCopies`, and causes without their task run.
-4. `readRecent`, the three operations, then `setForAsker` and its two companions.
+4. `readRecent`, the three operations, then `setForAsker` and its two companions, and `countWaits`.
 5. The hour's absence and `threads.wait-broken`.
 
 First tests, each on a real store: a poll 20 minutes late wakes a wait of 5 minutes; a forget of an

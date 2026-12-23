@@ -11,6 +11,8 @@ import type { CarriedTask } from '../loop/build-nixie-assistant-features.ts';
 import type { NixieFeatureOptions, NixieModelDeps } from './build-nixie-features.ts';
 import { buildNixieFeatures } from './build-nixie-features.ts';
 import { RESULTS_KEPT_MS } from './constants.ts';
+import { NO_BACKUPS } from './no-backups.ts';
+import type { NixieBackups } from './open-nixie-backups.ts';
 import type { NetworkSettings } from './pick-network-settings.ts';
 import type { Actors } from './types.ts';
 
@@ -26,6 +28,9 @@ export interface NixieHostDeps {
   // The health of what the start opened, such as the store and its disk. Left out, health tells of
   // failing work alone.
   readonly checks?: readonly HealthCheck[];
+
+  // What backups reach the store and the disk through. Left out, backups are off.
+  readonly backups?: NixieBackups;
 
   // The deployment's model binding. Left out, each turn waits for one, as install and import need.
   readonly model?: NixieModelDeps;
@@ -124,6 +129,7 @@ export function toFeatureOptions(parts: NixieParts): NixieFeatureOptions {
     origin: parts.origin ?? null,
     logExport: parts.logExport ?? null,
     log: parts.log,
+    backups: parts.backups ?? NO_BACKUPS,
     checks: parts.checks ?? [],
   };
 }

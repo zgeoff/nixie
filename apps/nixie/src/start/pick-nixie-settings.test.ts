@@ -33,6 +33,7 @@ test('it reads the zone as UTC and serves nothing when neither is set', () => {
       model: null,
       encoderDir: null,
       filesDir: null,
+      backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
     },
   });
@@ -62,6 +63,7 @@ test('it reads the owner zone, the port, the address browsers open and the web f
       model: null,
       encoderDir: null,
       filesDir: null,
+      backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
     },
   });
@@ -88,6 +90,7 @@ test('it starts with the encoder folder set, which nixie check-encoder reads in 
       model: null,
       encoderDir: '/app/encoder',
       filesDir: null,
+      backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
     },
   });
@@ -114,6 +117,7 @@ test('it starts with the files folder set, so the files keep their bytes there',
       model: null,
       encoderDir: null,
       filesDir: '/data/files',
+      backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
     },
   });
@@ -142,6 +146,7 @@ test("it reads what a start's network may reach", () => {
       model: null,
       encoderDir: null,
       filesDir: null,
+      backup: null,
       network: {
         hostAddresses: ['203.0.113.7/24'],
         deniedRanges: ['198.51.100.0/24'],
@@ -189,6 +194,7 @@ test('it reads the owner name a start shows the model, with no model set', () =>
       model: null,
       encoderDir: null,
       filesDir: null,
+      backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
       ownerName: 'Robin Ashgrove',
     },
@@ -259,6 +265,7 @@ test('it installs with an owner name and an idle wake but no model, since instal
       model: null,
       encoderDir: null,
       filesDir: null,
+      backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
     },
   });
@@ -338,6 +345,7 @@ test('it installs with model and serve settings set, since install runs and serv
       model: null,
       encoderDir: null,
       filesDir: null,
+      backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
     },
   });
@@ -418,6 +426,7 @@ test.each([
       model: null,
       encoderDir: null,
       filesDir: null,
+      backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
     },
   });
@@ -495,6 +504,7 @@ test('it installs with an owner token, an unwired setting and a code image with 
       model: null,
       encoderDir: null,
       filesDir: null,
+      backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
     },
   });
@@ -514,4 +524,32 @@ test('it reads the file of reader tokens for a start, and leaves it out of an in
   });
 
   expect(picked).toStrictEqual(['/keys/readers', null]);
+});
+
+test.each([
+  ['backs up every hour by default', { NIXIE_BACKUP_DIR: '/backup' }, 3_600_000],
+  [
+    'backs up as often as you set',
+    { NIXIE_BACKUP_DIR: '/backup', NIXIE_BACKUP_EVERY: '30m' },
+    1_800_000,
+  ],
+  [
+    'makes no backups when you turn them off',
+    { NIXIE_BACKUP_DIR: '/backup', NIXIE_BACKUP_EVERY: 'off' },
+    null,
+  ],
+  ['makes no backups with no folder to put them in', { NIXIE_BACKUP_EVERY: '30m' }, null],
+])('it %s', (_name, env, everyMs) => {
+  const picked = pickNixieSettings(
+    readNixieSettings({
+      NIXIE_DATA_PATH: '/data/nixie.db',
+      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+      ...env,
+    }).settings,
+    'start',
+  );
+
+  expect(picked).toMatchObject({
+    settings: { backup: everyMs === null ? null : { folder: '/backup', everyMs } },
+  });
 });

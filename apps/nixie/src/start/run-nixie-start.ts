@@ -1,3 +1,4 @@
+import { mkdir } from 'node:fs/promises';
 import { createFolderStorage } from '@heynixie/files';
 import { createLiveFeeds } from '@heynixie/http-surface';
 import type { LiveFeeds } from '@heynixie/http-surface';
@@ -11,6 +12,7 @@ import {
   createStoreCheck,
   openInstalledStore,
   openNodeFolder,
+  readFoldersIssue,
   readOutage,
   readWayBack,
   startHeartbeat,
@@ -24,6 +26,7 @@ import type { CommandIO } from '../run-nixie-command.ts';
 import { serveWeb } from '../serve/serve-web.ts';
 import { DISK_FULL_PERCENT, NIXIE_STOP_GRACE_MS } from './constants.ts';
 import { openCopiedHost } from './open-copied-host.ts';
+import { openNixieBackups } from './open-nixie-backups.ts';
 import type { NixieHost } from './open-nixie-host.ts';
 import { openNixieModel } from './open-nixie-model.ts';
 import { pickNixieEncoder } from './pick-nixie-encoder.ts';
@@ -45,12 +48,34 @@ export async function runNixieStart(
   deps: NixieStartDeps,
 ): Promise<number> {
   // Before the socket, which opens beside the data file and would refuse a missing folder first.
-  const issue = checkDataFile(settings.dataPath);
+  const issue =
+    checkDataFile(settings.dataPath) ??
+    readFoldersIssue({
+      filesDir: settings.filesDir,
+      backupDir: settings.backup?.folder ?? null,
+      dataPath: settings.dataPath,
+      rootKeyPath: settings.rootKeyPath,
+      sources: [],
+    });
 
   if (issue !== null) {
     logRefusal(deps.log, issue);
 
     return 1;
+  }
+
+  // The backup job refuses a files folder that isn't there, since a missing mount looks the same.
+  if (settings.backup !== null && settings.filesDir !== null) {
+    const made = await toSettledResult(mkdir(settings.filesDir, { recursive: true, mode: 0o700 }));
+
+    if (made.status === 'rejected') {
+      logRefusal(deps.log, {
+        reason: 'no-files-folder',
+        detail: `nixie can't make the folder ${settings.filesDir} that NIXIE_FILES_DIR names; set it to a folder that nixie can write`,
+      });
+
+      return 1;
+    }
   }
 
   const served = await serveStarting({
@@ -216,11 +241,23 @@ async function openHost(
     checks: [
       createStoreCheck(opened.store),
       createDiskCheck({
-        paths: [settings.dataPath, ...(settings.filesDir === null ? [] : [settings.filesDir])],
+        paths: [settings.dataPath, settings.filesDir, settings.backup?.folder].filter(
+          (path) => path !== null && path !== undefined,
+        ),
         fullPercent: DISK_FULL_PERCENT,
       }),
     ],
     ...started.model,
+    ...(settings.backup === null
+      ? {}
+      : {
+          backups: openNixieBackups(
+            opened.store,
+            opened.keyRing,
+            { dataPath: settings.dataPath, backup: settings.backup },
+            deps,
+          ),
+        }),
     ...(encoder === null ? {} : { encoder }),
     ...(settings.filesDir === null
       ? {}
@@ -294,7 +331,7 @@ async function runUntilStopped(
   const listening = running.listening;
   const deps = running.deps;
 
-  // A backup copies the store this start holds, and holds its writes while it copies.
+  // A backup copies the store this start holds, which reads and writes meanwhile.
   const backup = async (folder: string) => {
     const written = await writeBackup(running.store, {
       folder,

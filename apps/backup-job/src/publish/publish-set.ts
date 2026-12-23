@@ -1,0 +1,214 @@
+import { join } from 'node:path';
+import { SET_FILES } from '@heynixie/backup-set';
+import type { Manifest, Receipt } from '@heynixie/backup-set';
+import { toSettledResult } from '@zgeoff/std';
+import { RepositoryError } from '../types.ts';
+import type { Repositories, Retention, Snapshot, SnapshotMark } from '../types.ts';
+
+export interface PublishRequest {
+  readonly folder: string;
+  readonly manifest: Manifest;
+
+  // The folder of nixie's files, which the data's snapshot reads in place. Null when they are in the
+  // store.
+  readonly filesDir: string | null;
+  readonly retention: Retention;
+
+  // Whether nixie took the set back, because of a forget after its copy.
+  readonly readIsWithdrawn: () => Promise<boolean>;
+}
+
+// Ships one set: the keys, then the data. Nothing older goes before the last look at whether nixie
+// took the set back, so a set taken back removes its own snapshots alone, and gets no receipt.
+export async function publishSet(
+  repositories: Repositories,
+  request: PublishRequest,
+): Promise<Receipt | null> {
+  const data = repositories.data;
+  const keys = repositories.keys;
+  const set = request.manifest.set;
+  const fail = (failure: string): Receipt => ({ format: 1, set, outcome: 'failed', failure });
+
+  const counted = await readFailure(() => readPublishNumber(repositories));
+
+  if (counted.kind === 'failed') {
+    return fail(counted.failure);
+  }
+
+  const mark: SnapshotMark = {
+    publish: counted.value,
+    copyID: request.manifest.copyID,
+    logSeq: request.manifest.logSeq,
+    lines: request.manifest.lines,
+  };
+
+  const keysWritten = await readFailure(() =>
+    keys.writeFile(join(request.folder, SET_FILES.keys), SET_FILES.keys, mark),
+  );
+
+  if (keysWritten.kind === 'failed') {
+    return fail(keysWritten.failure);
+  }
+
+  const keysID = keysWritten.value;
+
+  // Two addresses can name one repository, where the removal of older keys would take the data too.
+  const listed = await readFailure(data.listSnapshots);
+  const isWithdrawnEarly = await removeWithdrawn(repositories, request, { keysID, dataID: null });
+
+  if (isWithdrawnEarly) {
+    return null;
+  }
+
+  if (listed.kind === 'done' && listed.value.some((snapshot) => snapshot.snapshotID === keysID)) {
+    await keys.removeSnapshots([keysID]);
+
+    return fail('the data and the keys go to one repository; give the keys one of their own');
+  }
+
+  const paths = [
+    join(request.folder, SET_FILES.data),
+    ...(request.filesDir === null ? [] : [request.filesDir]),
+  ];
+
+  // Nothing tells the repositories apart while the data's can't be listed.
+  const dataWritten =
+    listed.kind === 'failed' ? listed : await readFailure(() => data.writePaths(paths, mark));
+
+  const dataID = dataWritten.kind === 'done' ? dataWritten.value : null;
+
+  const isWithdrawn = await removeWithdrawn(repositories, request, { keysID, dataID });
+
+  if (isWithdrawn) {
+    return null;
+  }
+
+  // The older keys go also when the data failed, because they still open what was forgotten.
+  const [thinned, cleared] = await Promise.all([
+    dataWritten.kind === 'failed'
+      ? dataWritten
+      : readFailure(() => data.removeOldSnapshots(request.retention, mark)),
+    readFailure(() => removeOlderKeys(repositories, keysID)),
+  ]);
+
+  const failures = [thinned, cleared].flatMap((step) =>
+    step.kind === 'failed' ? [step.failure] : [],
+  );
+
+  return failures.length === 0
+    ? { format: 1, set, outcome: 'published', publish: mark.publish }
+    : fail(failures.join('; '));
+}
+
+type Step<T> =
+  | { readonly kind: 'done'; readonly value: T }
+  | { readonly kind: 'failed'; readonly failure: string };
+
+// What storage refuses goes into the receipt. Any other error is a fault of the job, and leaves the
+// set to wait.
+async function readFailure<T>(step: () => Promise<T>): Promise<Step<T>> {
+  const settled = await toSettledResult(step());
+
+  if (settled.status === 'fulfilled') {
+    return { kind: 'done', value: settled.value };
+  }
+
+  if (settled.reason instanceof RepositoryError) {
+    return { kind: 'failed', failure: settled.reason.message };
+  }
+
+  throw settled.reason;
+}
+
+// One above the highest in either repository. While the data can't be listed, the keys alone give it,
+// because newer keys must still replace the older ones.
+async function readPublishNumber(repositories: Repositories): Promise<number> {
+  const [inKeys, listed] = await Promise.all([
+    repositories.keys.readSnapshots(),
+    readFailure(repositories.data.readSnapshots),
+  ]);
+
+  const inData = listed.kind === 'done' ? listed.value : [];
+  const highest = pickHighest([...(inKeys ?? []), ...(inData ?? [])]);
+
+  if (listed.kind === 'failed' && highest === 0) {
+    throw new RepositoryError(listed.failure);
+  }
+
+  // At a mistyped address, new keys would pass for the only ones while the old ones stay.
+  if ((inKeys ?? []).length === 0 && inData !== null && inData.length > 0) {
+    throw new RepositoryError(
+      'the data repository holds backups, but there are no keys at the address of theirs; correct the address, or give both new ones to start again',
+    );
+  }
+
+  await Promise.all([
+    inKeys === null ? repositories.keys.create() : null,
+    inData === null ? repositories.data.create() : null,
+  ]);
+
+  return highest + 1;
+}
+
+function pickHighest(snapshots: readonly Snapshot[]): number {
+  return Math.max(0, ...snapshots.map((snapshot) => snapshot.mark?.publish ?? 0));
+}
+
+interface OwnSnapshots {
+  readonly keysID: string;
+  readonly dataID: string | null;
+}
+
+// Removes the set's own snapshots when nixie took it back, and says whether it did. When it can't
+// tell, it removes them too, because they may hold what was forgotten, and throws.
+async function removeWithdrawn(
+  repositories: Repositories,
+  request: PublishRequest,
+  own: OwnSnapshots,
+): Promise<boolean> {
+  const read = await toSettledResult(request.readIsWithdrawn());
+
+  if (read.status === 'fulfilled' && !read.value) {
+    return false;
+  }
+
+  // One that fails doesn't keep the other.
+  const removals = await Promise.allSettled([
+    repositories.keys.removeSnapshots([own.keysID]),
+    own.dataID === null ? null : repositories.data.removeSnapshots([own.dataID]),
+  ]);
+
+  const failed = [read, ...removals].find((step) => step.status === 'rejected');
+
+  if (failed !== undefined) {
+    throw failed.reason;
+  }
+
+  return true;
+}
+
+async function removeOlderKeys(repositories: Repositories, newestID: string): Promise<void> {
+  const keys = repositories.keys;
+
+  const listed = await keys.listSnapshots();
+
+  if (listed.some((snapshot) => snapshot.paths.join('\n') !== `/${SET_FILES.keys}`)) {
+    throw new RepositoryError(
+      'the key repository holds something else than keys, so nothing was removed; give the keys a repository of their own',
+    );
+  }
+
+  const olderIDs = listed.map((snapshot) => snapshot.snapshotID).filter((id) => id !== newestID);
+
+  await keys.removeSnapshots(olderIDs);
+
+  const left = await keys.listSnapshots();
+
+  if (left.length !== 1 || left[0]?.snapshotID !== newestID) {
+    throw new RepositoryError(
+      `the key repository holds ${String(left.length)} snapshots after the older ones were removed`,
+    );
+  }
+
+  await keys.check();
+}

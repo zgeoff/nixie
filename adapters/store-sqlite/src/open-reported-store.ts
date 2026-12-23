@@ -8,9 +8,6 @@ import type { HeldWriterLock } from './open-writer-lock.ts';
 import { buildSqliteWorkerDialect } from './sqlite/build-sqlite-worker-dialect.ts';
 
 export interface SqliteStore extends Store {
-  // True from the call that starts a copy until the copy ends. Every read waits for it.
-  readonly isCopying: () => boolean;
-
   // Resolves once the thread that runs the queries has ended and nobody closed the store. Every call
   // to the store fails from then on.
   readonly ended: Promise<void>;
@@ -67,28 +64,21 @@ export async function openReportedStore(
     return opened;
   }
 
-  const store = createStore({ db: opened.db, onCommitHookError: options.onCommitHookError });
+  const store = createStore({
+    db: opened.db,
+    openReader: () =>
+      new Kysely<unknown>({ dialect: buildSqliteWorkerDialect(lock.realPath, { readonly: true }) }),
+    openScratch: () => new Kysely<unknown>({ dialect: buildSqliteWorkerDialect(':memory:') }),
+    onCommitHookError: options.onCommitHookError,
+  });
 
-  const life: { closing: Promise<void> | undefined; copies: number } = {
-    closing: undefined,
-    copies: 0,
-  };
+  const life: { closing: Promise<void> | undefined } = { closing: undefined };
 
   return {
     kind: 'opened',
     store: {
       ...store,
-      isCopying: () => life.copies > 0,
       ended: ended.promise,
-      writeCopy: async (request) => {
-        life.copies += 1;
-
-        try {
-          await store.writeCopy(request);
-        } finally {
-          life.copies -= 1;
-        }
-      },
 
       // The first call closes the store and then releases the lock; every later call shares it.
       close: () => {

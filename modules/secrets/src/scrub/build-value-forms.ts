@@ -53,12 +53,56 @@ export function buildValueForms(
   ];
 }
 
-// Each digit plain or percent-encoded, with no digit of either kind on either side.
+// The hex digits of an ID, which come in one case.
+const HEX_CASES = [String.raw`\da-f`, String.raw`\dA-F`];
+const HYPHEN = '(?:-|%2[Dd])';
+const UNDERSCORE = '(?:_|%5[Ff])';
+
+// Each ID shape that no word can fill, so a code written beside a word or a mark is still found. A
+// short ID counts only with a letter after its prefix, because cvc_4821 can be a label and its code.
+const ID_SHAPES = [
+  ...HEX_CASES.flatMap((hex) => [
+    {
+      whole: `[${hex}]{8}(?:${HYPHEN}[${hex}]{4}){3}${HYPHEN}[${hex}]{12}`,
+      start: `(?:[${hex}]|${HYPHEN}){0,35}`,
+    },
+    { whole: `[${hex}]{12,64}`, start: `[${hex}]{0,63}` },
+  ]),
+  {
+    whole: `[a-z]{3}${UNDERSCORE}(?=\\d{0,3}[a-z])[\\da-z]{4}`,
+    start: `[a-z]{3}${UNDERSCORE}[\\da-z]{0,3}`,
+  },
+];
+
+// An escape of an ASCII mark. The escape of a percent sign is left out, because what follows it is an
+// escape too, once the text is decoded.
+const ESCAPED_MARK = String.raw`%(?:[01][\dA-Fa-f]|2[0-46-9A-Fa-f]|3[A-Fa-f]|40|5[B-Fb-f]|60|7[B-Fb-f])`;
+
+// The UTF-8 bytes of a dash, a curly quote, a no-break space or a like mark, which people write beside
+// an ID. Any other byte from 80 up may belong to a letter.
+const WIDE_MARK = String.raw`(?:\xc2[\xa0\xa1\xa7\xab\xb7\xbb\xbf]|\xe2\x80[\x80-\xbf]|\xe3\x80[\x80-\x83\x88-\x91])`;
+
+// What stands beside an ID is a mark or the end of the text.
+const MARK = `(?:${ESCAPED_MARK}|${WIDE_MARK})`;
+const BESIDE = String.raw`\dA-Za-z\x80-\xff%`;
+const ID_START = `(?:(?<![${BESIDE}])|(?<=${MARK}))`;
+const ID_END = `(?:(?![${BESIDE}])|(?=${MARK}))`;
+
+// Looks back from the code for the start of an ID that reaches past it.
+const NOT_IN_ID = ID_SHAPES.map(
+  (shape) => `(?<!${ID_START}(?=${shape.whole}${ID_END})${shape.start})`,
+).join('');
+
+// Each digit plain or percent-encoded, with no digit of either kind on either side, and never inside
+// a whole random ID, which a cut would leave naming nothing.
 function buildCodePattern(code: string): RegExp {
   const digits = Array.from(code, (digit) => `(?:%3${digit}|${digit})`).join('');
   const plain = String.raw`(?<!%)(?<!%[\dA-Fa-f])\d`;
 
-  return new RegExp(String.raw`(?<!${plain}|%3\d)${digits}(?!\d|%3\d)`, 'gu');
+  return new RegExp(
+    String.raw`(?=${digits})(?<!${plain}|%3\d)${NOT_IN_ID}${digits}(?!\d|%3\d)`,
+    'gu',
+  );
 }
 
 function toForm(parts: readonly FormPart[], mark: Mark, isEncoded = false): ValueForm {

@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { SET_FILES } from './constants.ts';
+import { SET_FILES } from '../constants.ts';
+import type { Manifest } from '../types.ts';
 import { parseFile } from './parse-file.ts';
-import type { Manifest } from './types.ts';
 
 const wholeNumber = z.int().nonnegative();
 const lineSchema = z.strictObject({ lineID: z.string(), fromSeq: wholeNumber });
@@ -17,6 +17,7 @@ const manifestSchema: z.ZodType<Manifest> = z.strictObject({
   set: z.int().positive(),
   why: z.enum(['schedule', 'forget', 'asked']),
   stagedAtMs: z.int(),
+  hasFilesFolder: z.boolean(),
   copyID: z.string(),
   logSeq: wholeNumber,
   lines: z.array(lineSchema),

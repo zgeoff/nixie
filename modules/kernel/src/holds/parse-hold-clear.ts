@@ -9,7 +9,7 @@ const clears = {
   [HOLD_KINDS.held]: holdClear,
   [HOLD_KINDS.released]: holdClear,
   [HOLD_KINDS.letThrough]: z.object({ subject }),
-  [HOLD_KINDS.restored]: z.object({ copyID: z.string() }),
+  [HOLD_KINDS.restored]: z.object({ copyID: z.string(), takenAtMs: z.number() }),
 };
 
 export type HoldClears = {

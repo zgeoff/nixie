@@ -88,4 +88,39 @@ export const THREADS_MIGRATIONS: readonly Migration[] = [
       await sql`CREATE TABLE threads_waits_ended (wait_id TEXT PRIMARY KEY) STRICT`.execute(db);
     },
   },
+  {
+    // The projection's new version fills each column at the next start.
+    name: 'add-turns-limits-and-restores',
+    up: async (db) => {
+      await sql`ALTER TABLE threads_threads ADD COLUMN is_user_turn INTEGER NOT NULL DEFAULT 0`.execute(
+        db,
+      );
+
+      await sql`ALTER TABLE threads_threads ADD COLUMN is_turn_open INTEGER NOT NULL DEFAULT 0`.execute(
+        db,
+      );
+
+      await sql`ALTER TABLE threads_threads ADD COLUMN max_actions TEXT NOT NULL DEFAULT '{}'`.execute(
+        db,
+      );
+
+      await sql`ALTER TABLE threads_threads ADD COLUMN followed TEXT`.execute(db);
+
+      await sql`CREATE TABLE threads_counted (
+        run_type TEXT NOT NULL,
+        run_id TEXT NOT NULL,
+        operation TEXT NOT NULL,
+        key_digest TEXT NOT NULL,
+        state TEXT NOT NULL CHECK (state IN ('taken', 'kept')),
+        PRIMARY KEY (run_type, run_id, operation, key_digest)
+      ) STRICT`.execute(db);
+
+      await sql`CREATE TABLE threads_restored (
+        copy_id TEXT PRIMARY KEY,
+        seq INTEGER NOT NULL,
+        copied_at_ms INTEGER NOT NULL,
+        threads TEXT NOT NULL
+      ) STRICT`.execute(db);
+    },
+  },
 ];

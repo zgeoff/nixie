@@ -37,14 +37,3 @@ test('it throws when the store is closed', async () => {
 
   expect(rejection).toBeInstanceOf(Error);
 });
-
-test('it is ready at once while the store copies, and waits for no read', async () => {
-  const check = createStoreCheck({
-    isCopying: () => true,
-    readLineID: () => Promise.withResolvers<never>().promise,
-  });
-
-  const report = await check.check(new AbortController().signal);
-
-  expect(report).toStrictEqual({ isReady: true });
-});

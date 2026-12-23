@@ -1,5 +1,7 @@
 import type { UnwrittenKinds } from './types.ts';
 
+const NO_PART = 'the part of the story for its owner is not written yet';
+
 const NO_SEND =
   'neither the standard nor the small distribution has an operation that sends, so no store holds one until a feature that sends ships, and the part of that feature writes it';
 
@@ -7,6 +9,11 @@ const NO_SEND =
 export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'agent.cursor':
     'only the import of a v1 store writes it, and the story starts from a new install',
+  'backups.asked': NO_PART,
+  'backups.checked': NO_PART,
+  'backups.received': NO_PART,
+  'backups.staged': NO_PART,
+  'backups.withdrawn': NO_PART,
   'code.run-imported':
     'only the one-time import from v1 writes it, straight into the log, and no operation or worker of a running nixie does',
   'instructions.prompt-flagged': 'no operation, worker or import of instructions flags a prompt',
@@ -33,8 +40,14 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'skills.skill-flagged': 'no operation, worker or import of skills flags a skill',
   'tasks.tool-gone':
     'a task has to lose a tool it was given. The standard distribution installs no feature whose tools come and go while it runs, so only a release that drops a tool does that, and the story runs one release',
+  'threads.action-counted':
+    'no feature of the standard distribution limits how often a run may act',
+  'threads.action-settled':
+    'no feature of the standard distribution limits how often a run may act',
   'threads.dropped':
     'only a step that repeats an action after nixie was killed drops the late message of its result, and the story never kills nixie',
+  'threads.heard': 'only a call hears the user speak, and the standard distribution has no calls',
+  'threads.restored': 'the story restores no store from a copy',
   'threads.wait-broken':
     'only a release with other triggers, capabilities or match rules marks it, because the standard distribution changes none of them while it runs, and a task ends its wait before its thread ends',
   'threads.wait-gone':

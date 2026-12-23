@@ -8,7 +8,7 @@ import type { HoldClears } from './parse-hold-clear.ts';
 
 export const HOLDS_PROJECTION: Projection<KernelTables> = {
   name: 'kernel-holds',
-  version: 5,
+  version: 6,
   kinds: [HOLD_KINDS.held, HOLD_KINDS.released, HOLD_KINDS.letThrough, HOLD_KINDS.restored],
   reset: async (db) => {
     await db.deleteFrom('kernel_holds').execute();
@@ -72,9 +72,11 @@ export const HOLDS_PROJECTION: Projection<KernelTables> = {
         // A copy restored over one that still waits takes its place.
         await db.deleteFrom('kernel_restored_from').execute();
 
+        const copy = parseHoldClear(HOLD_KINDS.restored, event.clear);
+
         await db
           .insertInto('kernel_restored_from')
-          .values({ copy_id: parseHoldClear(HOLD_KINDS.restored, event.clear).copyID })
+          .values({ copy_id: copy.copyID, taken_at_ms: copy.takenAtMs })
           .execute();
       })
       .otherwise(() => Promise.resolve());

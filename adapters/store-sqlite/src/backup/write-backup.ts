@@ -1,11 +1,10 @@
-import { existsSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, realpathSync, renameSync, rmSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 import type { BackupAnswer } from '@heynixie/contract/host';
-import { KEY_TABLES, LOG_SEQ } from '@heynixie/events';
 import type { Clock, IDSource } from '@heynixie/kernel';
 import type { Store } from '@heynixie/storage';
 import invariant from 'tiny-invariant';
-import { writeStoreCopy } from '../write-store-copy.ts';
+import { copyStore } from '../staging/copy-store.ts';
 import { BACKUP_FILES_FOLDER } from './constants.ts';
 import { readStoreNames } from './read-store-names.ts';
 import { writeFilesCopy } from './write-files-copy.ts';
@@ -26,8 +25,7 @@ export interface BackupRequest {
 }
 
 // Copies the store with its keys in a file apart, as an upgrade copy does, so a backup never holds
-// the keys of an upgrade copy beside the store. Once the copy is whole, it records the backup beside
-// the data file, for the health check to read.
+// the keys of an upgrade copy beside the store.
 export async function writeBackup(store: Store, request: BackupRequest): Promise<BackupAnswer> {
   if (!isAbsolute(request.folder)) {
     return {
@@ -89,19 +87,15 @@ export async function writeBackup(store: Store, request: BackupRequest): Promise
   // With the files in a folder, the backup is whole only once they are in it too, so the store's
   // copy goes into the .partial folder that the rename names last.
   const copyFolder = request.filesDir === null ? request.folder : `${request.folder}.partial`;
-  const copyID = request.ids.uuid();
-  const takenAtMs = request.clock.now();
+  const startedAtMs = request.clock.now();
 
-  await writeStoreCopy(store, {
+  const mark = await copyStore(store, {
     folder: copyFolder,
-    copyID,
-    takenAtMs,
-    apart: KEY_TABLES,
-    seqFrom: LOG_SEQ,
-    lineID: request.ids.uuid(),
+    clock: request.clock,
+    ids: request.ids,
   });
 
-  const copyMs = request.clock.now() - takenAtMs;
+  const copyMs = request.clock.now() - startedAtMs;
 
   // After the store, so each file the copied store names was in the folder before the copy began.
   if (request.filesDir !== null) {
@@ -121,33 +115,11 @@ export async function writeBackup(store: Store, request: BackupRequest): Promise
     renameSync(copyFolder, request.folder);
   }
 
-  writeBackupRecord(`${request.dataPath}.last-backup`, {
-    version: 1,
-    copyID,
-    takenAtMs,
-    folder: request.folder,
-  });
-
-  return { kind: 'written', copyID, copyMs };
+  return { kind: 'written', copyID: mark.copyID, copyMs };
 }
 
 // A restore refuses a folder that ends in .partial, and nixie removes or reuses what sits beside the
 // store under the store's own name, such as an upgrade copy or what a restore leaves.
 function isReservedFolder(folder: string, storeNames: readonly string[]): boolean {
   return folder.endsWith('.partial') || storeNames.some((store) => folder.startsWith(`${store}.`));
-}
-
-interface BackupRecord {
-  readonly version: 1;
-  readonly copyID: string;
-  readonly takenAtMs: number;
-  readonly folder: string;
-}
-
-// Written whole by a rename, so a reader never meets half a record.
-function writeBackupRecord(path: string, record: BackupRecord): void {
-  const partial = `${path}.partial`;
-
-  writeFileSync(partial, `${JSON.stringify(record)}\n`, { mode: 0o600 });
-  renameSync(partial, path);
 }

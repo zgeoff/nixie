@@ -6,7 +6,7 @@ test.each([
   ['kernel.held', { subject: { type: 'garden.bed', id: 'bed-1' }, reason: 'kernel.paused' }],
   ['kernel.released', { subject: { type: 'garden.bed', id: 'bed-1' }, reason: 'kernel.paused' }],
   ['kernel.let-through', { subject: { type: 'garden.bed', id: 'bed-1' } }],
-  ['kernel.restored', { copyID: 'copy-1' }],
+  ['kernel.restored', { copyID: 'copy-1', takenAtMs: 5 }],
 ] as const)('it reads the fields of %s %o', (kind, stored) => {
   const read: unknown = parseHoldClear(kind, stored);
 
@@ -14,9 +14,13 @@ test.each([
 });
 
 test('it drops a field it does not know', () => {
-  const clear = parseHoldClear('kernel.restored', { copyID: 'copy-1', takenAtMs: 5 });
+  const clear = parseHoldClear('kernel.restored', {
+    copyID: 'copy-1',
+    takenAtMs: 5,
+    note: 'kept',
+  });
 
-  expect(clear).toStrictEqual({ copyID: 'copy-1' });
+  expect(clear).toStrictEqual({ copyID: 'copy-1', takenAtMs: 5 });
 });
 
 test.each([

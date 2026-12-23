@@ -2,13 +2,21 @@ import { expect, test } from 'bun:test';
 import type { Actor, SubjectRef, WriteTx } from '@heynixie/kernel';
 import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { buildBench, buildDesk, buildScript, buildYard } from '../test-utils/index.ts';
-import type { DeskModel, DeskScope } from '../test-utils/index.ts';
+import type { BenchScope, DeskModel, DeskScope } from '../test-utils/index.ts';
 import { threads } from '../threads.ts';
+import type { Step } from '../types.ts';
 
 async function setupTest() {
   const user: Actor = { id: 'user', label: 'User' };
   const assistant: Actor = { id: 'assistant', label: 'Assistant' };
-  const script: { model: DeskModel; asked: number } = { model: buildScript({}), asked: 0 };
+
+  const script: {
+    model: DeskModel;
+    asked: number;
+
+    // Runs inside each step of the bench, before it takes anything.
+    during: (step: Step<BenchScope>) => Promise<void>;
+  } = { model: buildScript({}), asked: 0, during: () => Promise.resolve() };
 
   // The threads of the bench, which steps through a pause of all of nixie, as each step began.
   const benchStepped: string[] = [];
@@ -25,6 +33,8 @@ async function setupTest() {
     runsWhileHeld: true,
     runStep: async (step) => {
       benchStepped.push(step.thread.id);
+
+      await script.during(step);
 
       const unread = await step.unread();
 
@@ -247,6 +257,30 @@ test("it starts no step of a task's thread while nixie is paused, and steps the 
   const task = await ctx.readTranscript('task');
 
   expect({ task, stepped: ctx.benchStepped }).toStrictEqual({ task: [], stepped: ['chat'] });
+});
+
+test('it goes on with a step under way of a runner that steps through a pause, and lets it hear what comes', async () => {
+  const ctx = await setupTest();
+
+  const heard: { isStopped: boolean; count: number }[] = [];
+
+  ctx.script.during = async (step) => {
+    await ctx.pause();
+    await ctx.tell('chat', 'and the peas');
+
+    const unread = await step.unread();
+
+    await step.commit((tx) => tx.hear({ text: 'Water the beans.' }));
+
+    heard.push({ isStopped: step.stopped.aborted, count: unread.length });
+  };
+
+  await ctx.openBench('chat');
+  await ctx.tell('chat', 'hello');
+  await ctx.waitForQuiet();
+  await ctx.waitForQuiet();
+
+  expect(heard).toStrictEqual([{ isStopped: false, count: 2 }]);
 });
 
 test('it keeps a thread paused on its own held once nixie resumes', async () => {

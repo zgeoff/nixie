@@ -25,6 +25,14 @@ export async function addRestoredFrom(db: Kysely<unknown>): Promise<void> {
     .execute();
 }
 
+// The projection's new version fills it at the next start.
+export async function addRestoredTakenAt(db: Kysely<unknown>): Promise<void> {
+  await db.schema
+    .alterTable('kernel_restored_from')
+    .addColumn('taken_at_ms', 'integer', (column) => column.notNull().defaultTo(0))
+    .execute();
+}
+
 export async function createHoldTables(db: Kysely<unknown>): Promise<void> {
   await db.schema
     .createTable('kernel_holds')

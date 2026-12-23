@@ -1,5 +1,5 @@
 import type { ActionResult, Scope, ShortIDs, WiredRead } from '@heynixie/kernel';
-import type { Message, Step } from '@heynixie/threads';
+import type { Message, OverLimit, Step } from '@heynixie/threads';
 import { match } from 'ts-pattern';
 import type { RequestVerdict, ThreadMessage, ToolSurfaceFor, ToolUse } from '../../types.ts';
 import { CUT_ACTION_TEXT } from '../constants.ts';
@@ -66,7 +66,7 @@ export function buildStepThread<S extends Scope>(
   // found no action.
   const useThrough = async (
     use: ToolUse,
-    ask: (operation: string, input: unknown) => Promise<ActionResult | null>,
+    ask: (operation: string, input: unknown) => Promise<ActionResult | OverLimit | null>,
   ): Promise<KeyedUse | null> => {
     const heard: { isCut: boolean; isMissing: boolean; questionShortID: string | null } = {
       isCut: false,
@@ -187,6 +187,8 @@ export function buildStepThread<S extends Scope>(
     step: {
       start: parts.start,
       isLasting: run === null,
+
+      // A pause under 'user' holds every message but the user's.
       runsWhileHeld: options.runsWhileHeld === true,
       knownTurns: parts.knownTurns,
       readKept: async (key, toolName) => {
@@ -238,7 +240,7 @@ async function runOnce<S extends Scope>(
   key: string,
   operation: string,
   input: unknown,
-): Promise<ActionResult> {
+): Promise<ActionResult | OverLimit> {
   const result = await step.act(key, operation, input);
 
   if (result.kind !== 'diverged') {
