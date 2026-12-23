@@ -20,7 +20,7 @@ const storedClear = z.object({
   bytes: z.int(),
   threadIDs: z.array(z.string()),
 
-  // Each is absent unless the save set it, as in every older event.
+  // Each is absent unless the save set it.
   isShared: z.boolean().optional(),
   isListed: z.boolean().optional(),
 });

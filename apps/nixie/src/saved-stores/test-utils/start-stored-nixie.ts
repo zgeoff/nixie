@@ -1,4 +1,5 @@
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
+import type { BackupStaging } from '@heynixie/backup-set';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import { openEventLog, openLocalKeyRing } from '@heynixie/events';
 import type { EventLog } from '@heynixie/events';
@@ -11,10 +12,11 @@ import type {
   HostPlan,
   JsonValue,
   Log,
+  Presence,
   SubjectRef,
   UntypedCapability,
 } from '@heynixie/kernel';
-import { startManualHost } from '@heynixie/kernel/test-utils';
+import { startManualHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import type { Store } from '@heynixie/storage';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import invariant from 'tiny-invariant';
@@ -23,10 +25,11 @@ import { closeUnstartedSearch } from '../../start/close-unstarted-search.ts';
 import { NIXIE_ROLES } from '../../start/constants.ts';
 import { systemIDs } from '../../start/system-ids.ts';
 import { buildTestNixie } from '../../start/test-utils/start-test-nixie.ts';
+import type { NixieRuntime } from '../../types.ts';
 import { answerStoryRequest } from './answer-story-request.ts';
 import { buildStoryModel } from './build-story-model.ts';
 import { buildStoryShed } from './build-story-shed.ts';
-import { IDLE_WAKE_MS, JSON_VALUE, STORY_ROOT_KEY } from './constants.ts';
+import { HOUR_MS, IDLE_WAKE_MS, JSON_VALUE, STORY_ROOT_KEY } from './constants.ts';
 import type { ChangeFeatures, StoryNixie } from './types.ts';
 
 interface StoredNixiePlan {
@@ -37,6 +40,12 @@ interface StoredNixiePlan {
   readonly purpose: 'write' | 'check';
   readonly origin?: string;
   readonly changeFeatures?: ChangeFeatures;
+
+  // Holds the sandboxes, which outlive a restart.
+  readonly runtime: NixieRuntime;
+
+  // The folder nixie shares with the backup job, which outlives a restart too.
+  readonly staging: BackupStaging;
 
   // Gets each line, such as one for a commit hook that threw in an index in memory.
   readonly log: Log;
@@ -52,10 +61,14 @@ export type StoredNixie =
       readonly upload: StoryNixie['upload'];
       readonly signedIn: StoryNixie['signedIn'];
       readonly runWorker: StoryNixie['runWorker'];
+      readonly failWorker: StoryNixie['failWorker'];
       readonly queueAnswers: StoryNixie['queueAnswers'];
 
       // What is wrong with the answers queued so far, or null once each request took one.
       readonly findAnswersIssue: () => string | null;
+
+      // Resolves once the log holds each change in what fails, which nixie writes on its own.
+      readonly finishWrites: () => Promise<void>;
 
       // A second log on the same store, which opens every event.
       readonly source: { readonly store: Store; readonly log: EventLog };
@@ -63,11 +76,13 @@ export type StoredNixie =
     }
   | { readonly kind: 'refused'; readonly reason: string; readonly detail: string };
 
+// The line of history that each copy of the store is on.
+const LINE_ID = 'story';
 const uploadRoom = z.object({ file: z.string() });
 
 // Starts the standard distribution on a store with the story's key, with a model that answers
-// only what is queued, a stand-in for the network, a feature that keeps secrets and saves files, and
-// no worker running. The caller stops it.
+// only what is queued, stand-ins for the network and for each copy of the store, a feature that keeps
+// secrets and saves files, and no worker running. The caller stops it.
 export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNixie> {
   const opened = await openSqliteStore(plan.dataPath, {
     log: plan.log,
@@ -95,6 +110,7 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
     return installation;
   }
 
+  const log = openEventLog({ keyRing, ids: systemIDs, projections: [], inMemory: [] });
   const scripted = buildScriptedProvider();
   const queued = { count: 0 };
 
@@ -107,8 +123,20 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       log: plan.log,
       fileStorage: createStoreStorage(store),
       ...(plan.origin === undefined ? {} : { origin: plan.origin }),
-      model: buildStoryModel(scripted.provider),
+      model: buildStoryModel(scripted.provider, plan.runtime),
+      code: { runtime: plan.runtime, image: 'orchard-code' },
       wakeAfterMs: IDLE_WAKE_MS,
+      backups: {
+        everyMs: HOUR_MS,
+        staging: plan.staging,
+        copyStore: async () => {
+          const logSeq = await store.withReadTransaction((tx) => log.readHeadSeq(tx));
+
+          return { copyID: 'copy', logSeq, lines: [{ lineID: LINE_ID, fromSeq: 0 }] };
+        },
+        readLineID: () => Promise.resolve(LINE_ID),
+        openCopy: () => Promise.resolve({ kind: 'opens', takenAtMs: plan.clock.now() }),
+      },
       network: {
         localOrigins: new Set(),
         fetch: async (pass, url) => {
@@ -165,8 +193,13 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
         operation,
         input,
       ),
-    actOn: (sessionID, operation, input) =>
-      runAct(makeYours([{ type: SESSION_SUBJECT_TYPE, id: sessionID }]), operation, input),
+    actOn: (sessionID, operation, input, presence) =>
+      runAct(
+        makeYours([{ type: SESSION_SUBJECT_TYPE, id: sessionID }]),
+        operation,
+        input,
+        presence,
+      ),
     checkToken: async (token) => {
       const signedIn = nixie.built.signedIn;
 
@@ -206,6 +239,7 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
         rounds.delete(round);
       }
     },
+    failWorker: started.failWorker,
     queueAnswers: (...answers) => {
       queued.count += answers.length;
 
@@ -215,10 +249,13 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       scripted.requests.length === queued.count && scripted.countLeft() === 0
         ? null
         : `the model was asked ${scripted.requests.length} times and had ${queued.count} answers, of which ${scripted.countLeft()} are left`,
-    source: {
-      store,
-      log: openEventLog({ keyRing, ids: systemIDs, projections: [], inMemory: [] }),
+    finishWrites: async () => {
+      await waitForQuiet();
+
+      // The store writes in order, so this one lands after those that nixie began.
+      await host.writePorts(() => Promise.resolve());
     },
+    source: { store, log },
     stop: async () => {
       stopping.abort();
 
@@ -236,8 +273,11 @@ async function runAct(
   capability: UntypedCapability,
   operation: string,
   input: JsonValue,
+  presence?: Presence,
 ): Promise<JsonValue> {
-  const result = await capability.actByName(operation, input);
+  const options = presence === undefined ? {} : { presence };
+
+  const result = await capability.actByName(operation, input, options);
 
   if (result.kind !== 'done') {
     throw new Error(`${operation} was not done: ${JSON.stringify(result)}`);

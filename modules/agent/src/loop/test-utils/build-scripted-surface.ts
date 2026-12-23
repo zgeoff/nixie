@@ -1,15 +1,15 @@
-import type { ToolHolder, ToolOutcome, ToolSpec, ToolSurfaceFor, ToolUse } from '../../types.ts';
+import type { ToolOutcome, ToolSpec, ToolStep, ToolSurface, ToolUse } from '../../types.ts';
 
 // What a scripted tool answers a use with: a fixed outcome, or one built from the use.
 export type ScriptedTool = ToolSpec & {
   readonly answer: (use: ToolUse) => ToolOutcome | Promise<ToolOutcome>;
 
   // Offers the tool only to the threads this accepts; every thread when left out.
-  readonly offers?: (thread: ToolHolder) => boolean;
+  readonly offers?: (step: ToolStep) => boolean;
 };
 
 export interface ScriptedSurface {
-  readonly tools: ToolSurfaceFor;
+  readonly forStep: (step: ToolStep) => ToolSurface;
 
   // Each use the loop handed a surface, in order, without its abort signal.
   readonly uses: Omit<ToolUse, 'signal'>[];
@@ -22,8 +22,8 @@ export function buildScriptedSurface(scripted: readonly ScriptedTool[]): Scripte
 
   return {
     uses,
-    tools: (thread) => {
-      const offered = scripted.filter((tool) => tool.offers?.(thread) ?? true);
+    forStep: (step) => {
+      const offered = scripted.filter((tool) => tool.offers?.(step) ?? true);
 
       const answerToolUse = (use: ToolUse): Promise<ToolOutcome> => {
         const { signal: _signal, ...seen } = use;
@@ -46,14 +46,14 @@ export function buildScriptedSurface(scripted: readonly ScriptedTool[]): Scripte
       };
 
       return {
-        specs: () =>
-          Promise.resolve(
-            offered.map((tool) => ({
+        readTools: () =>
+          Promise.resolve({
+            loaded: offered.map((tool) => ({
               name: tool.name,
               description: tool.description,
               inputSchema: tool.inputSchema,
             })),
-          ),
+          }),
         use: answerToolUse,
       };
     },

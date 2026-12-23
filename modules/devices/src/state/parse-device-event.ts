@@ -10,8 +10,8 @@ const storedCodeIssued = z.object({
   expiresAtMs: z.int(),
   issuedBy: text.nullable(),
   actionDigest: text.nullable(),
-  sessionKind: text.exactOptional(),
-  issuedOn: text.exactOptional(),
+  sessionKind: text,
+  issuedOn: text.nullable(),
 });
 
 const storedEnrolled = z.object({
@@ -20,8 +20,8 @@ const storedEnrolled = z.object({
   tokenDigest: text,
   actionDigest: text,
   inputDigest: text,
-  sessionKind: text.exactOptional(),
-  issuedOn: text.exactOptional(),
+  sessionKind: text,
+  issuedOn: text.nullable(),
 });
 
 const storedRenamed = z.object({ deviceName: text });
@@ -32,7 +32,7 @@ const storedEmpty = z.object({});
 const storedRevoked = z.object({
   revokedBy: text,
   actionDigest: text.nullable(),
-  how: z.enum(['signed-out', 'lapsed', 'restored']).exactOptional(),
+  how: z.enum(['signed-out', 'lapsed', 'restored']),
 });
 
 const storedAllowedBy = z.discriminatedUnion('kind', [
@@ -52,6 +52,9 @@ const storedPasskeyAdded = z.object({
 });
 
 const storedPasskeyUsed = z.object({ counter: z.int() });
+const storedUnlocked = z.object({ passkeyID: text });
+const storedAutoLockSet = z.object({ afterMinutes: z.int().nullable() });
+const storedInputSeen = z.object({ atMs: z.int() });
 const storedPasskeyEnded = z.object({ how: z.enum(['revoked', 'replaced']), by: text });
 
 export type DeviceEvent =
@@ -67,7 +70,11 @@ export type DeviceEvent =
     }
   | { readonly kind: 'devices.renamed'; readonly payload: z.output<typeof storedRenamed> }
   | {
-      readonly kind: 'devices.code-ended' | 'devices.token-refused' | 'devices.used';
+      readonly kind:
+        | 'devices.code-ended'
+        | 'devices.locked'
+        | 'devices.token-refused'
+        | 'devices.used';
       readonly payload: z.output<typeof storedEmpty>;
     }
   | { readonly kind: 'devices.revoked'; readonly payload: z.output<typeof storedRevoked> }
@@ -82,7 +89,13 @@ export type DeviceEvent =
   | {
       readonly kind: 'devices.passkey-ended';
       readonly payload: z.output<typeof storedPasskeyEnded>;
-    };
+    }
+  | { readonly kind: 'devices.unlocked'; readonly payload: z.output<typeof storedUnlocked> }
+  | {
+      readonly kind: 'devices.auto-lock-set';
+      readonly payload: z.output<typeof storedAutoLockSet>;
+    }
+  | { readonly kind: 'devices.input-seen'; readonly payload: z.output<typeof storedInputSeen> };
 
 // The one reader of each devices event. It takes every shape a kept store holds and gives today's,
 // and throws UnreadableEventError for one that doesn't fit.
@@ -109,9 +122,24 @@ export function parseDeviceEvent(kind: string, payload: JsonObject): DeviceEvent
       kind: named,
       payload: parseStored(named, storedTokenReplaced, payload),
     }))
-    .with('devices.code-ended', 'devices.token-refused', 'devices.used', (named) => ({
+    .with(
+      'devices.code-ended',
+      'devices.locked',
+      'devices.token-refused',
+      'devices.used',
+      (named) => ({ kind: named, payload: parseStored(named, storedEmpty, payload) }),
+    )
+    .with('devices.unlocked', (named) => ({
       kind: named,
-      payload: parseStored(named, storedEmpty, payload),
+      payload: parseStored(named, storedUnlocked, payload),
+    }))
+    .with('devices.auto-lock-set', (named) => ({
+      kind: named,
+      payload: parseStored(named, storedAutoLockSet, payload),
+    }))
+    .with('devices.input-seen', (named) => ({
+      kind: named,
+      payload: parseStored(named, storedInputSeen, payload),
     }))
     .with('devices.revoked', (named) => ({
       kind: named,

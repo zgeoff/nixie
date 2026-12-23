@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { readTableRows } from '@heynixie/store-sqlite/test-utils';
 import { z } from 'zod';
 import { collectDataKeys } from './collect-data-keys.ts';
 import { collectShapeIssues } from './collect-shape-issues.ts';
@@ -108,6 +109,27 @@ test('it fails when a part restarts nixie before the model gave an answer it que
   await expect(written).rejects.toThrow(
     'the reminders part went wrong: the model was asked 0 times and had 1 answers, of which 1 are left',
   );
+});
+
+test('it restores a backup as often as a part asks', async () => {
+  const ctx = await setupTest();
+
+  const story = await writeStory(
+    ctx.story,
+    {
+      ...REMINDERS_STORY,
+      write: async (nixie) => {
+        await nixie.restoreBackup();
+        await nixie.restoreBackup();
+      },
+      reads: [{ operation: 'kernel.status', input: {} }],
+    },
+    new Map(),
+  );
+
+  const events = readTableRows(story.dataPath, 'events_log');
+
+  expect(events.filter((event) => event['kind'] === 'kernel.restored')).toBeArrayOfSize(2);
 });
 
 test('it fails when a part queues an answer that the model is never asked for', async () => {

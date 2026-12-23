@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { tapRefusedWhy } from './tap-refused-why.ts';
 
 // What an act answers when a passkey tap decides it, in place of an action's result. Neither uses up
 // the press, so it is sent again under its clientActionID.
@@ -14,6 +15,6 @@ export const tapAnswer = z.discriminatedUnion('kind', [
   }),
   z.object({
     kind: z.literal('tap-refused'),
-    why: z.enum(['malformed', 'unknown-challenge', 'lapsed', 'other-purpose', 'no-proof']),
+    why: tapRefusedWhy,
   }),
 ]);

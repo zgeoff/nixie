@@ -9,18 +9,19 @@ export const EDITED_KIND = 'memory.item-edited';
 export const CITES_ROLE = 'cites';
 export const PINNED_FLAG = 'pinned';
 
-// The namespace of memory's context marks; the loop passes back marks of every namespace.
-export const CONTEXT_MARK_NAMESPACE = 'memory';
+// The namespace of the items memory showed in context; the loop passes back shown items of every
+// namespace.
+export const SHOWN_MEMORY_NAMESPACE = 'memory';
 
-// The namespace of the marks that say which items a thread was told are pinned. Version 0 says that the
+// The namespace of the shown items that say which items a thread was told are pinned. Version 0 says that the
 // item is pinned no more.
-export const PIN_MARK_NAMESPACE = 'memory-pinned';
+export const SHOWN_PIN_NAMESPACE = 'memory-pinned';
 
-// The namespace of the marks that say which pinned items a thread was told would not open.
-export const UNREAD_PIN_MARK_NAMESPACE = 'memory-pinned-unread';
+// The namespace of the shown items that say which pinned items a thread was told would not open.
+export const SHOWN_UNREAD_PIN_NAMESPACE = 'memory-pinned-unread';
 
-// The mark of a block that told of every pinned item, so the marks after it hold the changes since.
-export const PINS_TOLD_MARK = 'memory-pinned:all@0';
+// The shown item of a block that told of every pinned item, so the shown items after it hold the changes since.
+export const ALL_PINS_SHOWN = 'memory-pinned:all@0';
 
 // The clear field that holds memory's own envelope fields beside the versions helpers' own.
 export const MEMORY_CLEAR_KEY = 'memory';
@@ -48,7 +49,7 @@ export const MAX_ID_LENGTH = 64;
 export const DEFAULT_RECALL_LIMIT = 20;
 export const MAX_RECALL_LIMIT = 50;
 export const MAX_QUERY_LENGTH = 2000;
-export const MAX_GIVEN_MARKS = 1000;
+export const MAX_GIVEN_ITEMS = 1000;
 export const DEFAULT_PINNED_CORE_TOKENS = 2000;
 export const DEFAULT_NOTICE_LIMIT = 50;
 export const MAX_NOTICE_LIMIT = 200;

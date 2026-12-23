@@ -178,6 +178,26 @@ test('it throws a refusal of the session at once, and starts no other try', asyn
   expect(ctx.timer.countPending()).toBe(0);
 });
 
+test('it keeps the ID of a press that a lock kept the answer of', async () => {
+  const ctx = setupTest();
+  const gate = ctx.stub.hold('reminders.cancel');
+
+  gate.reject(new ORPCError('SESSION_LOCKED'));
+
+  await act(async () => {
+    await expect(ctx.press()).rejects.toMatchObject({ code: 'SESSION_LOCKED' });
+  });
+
+  ctx.stub.release('reminders.cancel');
+
+  await act(() => ctx.press());
+
+  expect({ sent: ctx.readIDs().length, ids: new Set(ctx.readIDs()).size }).toStrictEqual({
+    sent: 2,
+    ids: 1,
+  });
+});
+
 test('it stops after a minute when a request stays open with no answer', async () => {
   const ctx = setupTest();
 

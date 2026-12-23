@@ -1,74 +1,13 @@
-import { parseStored } from '@heynixie/events';
 import type { Transaction } from 'kysely';
 import { match } from 'ts-pattern';
-import { z } from 'zod';
 import type { EventEnvelope, JsonObject, Projection } from '../core-tier/types.ts';
 import type { KernelTables } from '../schema/kernel-tables.ts';
 import { defaultSettlesWithinMs } from './constants.ts';
 import { isAskedMidway } from './decide/is-asked-midway.ts';
 import { isOwnerRetry } from './decide/is-owner-retry.ts';
-import { RETRY_RULE } from './parse-retry-rule.ts';
-import type { SendClears, SendEventKind, SendRow } from './types.ts';
-
-const timeMs = z.int();
-const subject = z.object({ type: z.string(), id: z.string() });
-
-export const sendClearSchemas = {
-  'kernel.send-queued': z.object({
-    actionID: z.string(),
-    operation: z.string(),
-    askedAtMs: timeMs.nullable(),
-    approvedAtMs: timeMs.nullable(),
-    uses: z.array(subject).exactOptional(),
-    retry: RETRY_RULE.exactOptional(),
-    whenUnknown: z.enum(['ask', 'fail']).exactOptional(),
-    broughtBy: z.string().exactOptional(),
-  }),
-  'kernel.send-restored': z.object({ takenAtMs: timeMs }),
-  'kernel.send-held': z.object({
-    attempt: z.int(),
-    isRefusal: z.boolean(),
-    mayHaveChanged: z.literal(true).exactOptional(),
-  }),
-  'kernel.send-answered': z.object({
-    choice: z.enum(['approve', 'retry']),
-    hasGiven: z.boolean(),
-    givenAtMs: timeMs.exactOptional(),
-  }),
-  'kernel.send-attempt-started': z.object({ attempt: z.int(), key: z.string() }),
-  'kernel.send-retry-scheduled': z.object({ nextAtMs: timeMs, isRefusal: z.boolean() }),
-  'kernel.send-unknown': z.object({
-    attempts: z.int(),
-    streak: z.int(),
-    probeAtMs: timeMs.nullable(),
-    reason: z
-      .enum([
-        'unknown-streak',
-        'no-retry',
-        'key-expired',
-        'probe-unknown',
-        'retries-exhausted',
-        'intent-missing',
-        'attempt-closed',
-        'operation-gone',
-        'refused',
-        'restored',
-      ])
-      .nullable(),
-  }),
-  'kernel.send-working': z.object({ attempt: z.int(), lookAtMs: timeMs }),
-  'kernel.send-probed': z.object({
-    found: z.enum(['landed', 'missing', 'working', 'unknown']),
-  }),
-  'kernel.send-outcome': z.object({
-    kind: z.enum(['done', 'failed', 'abandoned']),
-    by: z.enum(['owner', 'forget', 'ruling', 'stop']).nullable(),
-    confirmedBy: z.string().nullable(),
-    mayHaveGone: z.literal(true).exactOptional(),
-    tooLate: z.literal(true).exactOptional(),
-    foundDigest: z.string().exactOptional(),
-  }),
-} satisfies { readonly [Kind in SendEventKind]: z.ZodType<SendClears[Kind]> };
+import { parseSendClear } from './parse-send-clear.ts';
+import { sendClearSchemas } from './send-clear-schemas.ts';
+import type { SendEventKind, SendRow } from './types.ts';
 
 const sendEventKinds = Object.keys(sendClearSchemas).filter(
   (kind): kind is SendEventKind => kind in sendClearSchemas,
@@ -78,7 +17,7 @@ const sendEventKinds = Object.keys(sendClearSchemas).filter(
 // took it live, and a forget of an event the row already holds changes nothing.
 export const sendsProjection: Projection<KernelTables> = {
   name: 'kernel-sends',
-  version: 6,
+  version: 7,
   kinds: sendEventKinds,
   reset: async (db) => {
     await db.deleteFrom('kernel_sends').execute();
@@ -129,7 +68,7 @@ async function writeNewSendEvent(
 
   await match(event.kind)
     .with('kernel.send-queued', async (kind) => {
-      const queued = parseStored(kind, sendClearSchemas[kind], clear);
+      const queued = parseSendClear(kind, clear);
 
       await db
         .insertInto('kernel_sends')
@@ -169,7 +108,7 @@ async function writeNewSendEvent(
         .execute();
     })
     .with('kernel.send-restored', async (kind) => {
-      const restored = parseStored(kind, sendClearSchemas[kind], clear);
+      const restored = parseSendClear(kind, clear);
 
       const held = await readRow();
 
@@ -194,7 +133,7 @@ async function writeNewSendEvent(
         .execute();
     })
     .with('kernel.send-held', async (kind) => {
-      const held = parseStored(kind, sendClearSchemas[kind], clear);
+      const held = parseSendClear(kind, clear);
       const count = held.isRefusal ? 1 : 0;
 
       const row = await readRow();
@@ -221,7 +160,7 @@ async function writeNewSendEvent(
         .execute();
     })
     .with('kernel.send-answered', async (kind) => {
-      const answered = parseStored(kind, sendClearSchemas[kind], clear);
+      const answered = parseSendClear(kind, clear);
 
       const held = await readRow();
 
@@ -250,7 +189,7 @@ async function writeNewSendEvent(
       return update(values);
     })
     .with('kernel.send-attempt-started', async (kind) => {
-      const started = parseStored(kind, sendClearSchemas[kind], clear);
+      const started = parseSendClear(kind, clear);
 
       const held = await readRow();
 
@@ -272,7 +211,7 @@ async function writeNewSendEvent(
         .execute();
     })
     .with('kernel.send-retry-scheduled', async (kind) => {
-      const retry = parseStored(kind, sendClearSchemas[kind], clear);
+      const retry = parseSendClear(kind, clear);
 
       const held = await readRow();
 
@@ -294,7 +233,7 @@ async function writeNewSendEvent(
       });
     })
     .with('kernel.send-unknown', async (kind) => {
-      const unknown = parseStored(kind, sendClearSchemas[kind], clear);
+      const unknown = parseSendClear(kind, clear);
 
       const held = await readRow();
 
@@ -313,13 +252,13 @@ async function writeNewSendEvent(
 
       await update({
         state: 'working',
-        next_attempt_at_ms: parseStored(kind, sendClearSchemas[kind], clear).lookAtMs,
+        next_attempt_at_ms: parseSendClear(kind, clear).lookAtMs,
         may_have_gone: 1,
         ...pickSpentAnswer(held),
       });
     })
     .with('kernel.send-probed', async (kind) => {
-      const found = parseStored(kind, sendClearSchemas[kind], clear).found;
+      const found = parseSendClear(kind, clear).found;
 
       const held = await readRow();
 
@@ -332,7 +271,7 @@ async function writeNewSendEvent(
       });
     })
     .with('kernel.send-outcome', (kind) => {
-      const outcome = parseStored(kind, sendClearSchemas[kind], clear);
+      const outcome = parseSendClear(kind, clear);
 
       return update({
         state: outcome.kind,

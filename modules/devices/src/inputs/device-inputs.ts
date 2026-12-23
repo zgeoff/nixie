@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_AUTO_LOCK_MINUTES, MIN_AUTO_LOCK_MINUTES } from '../constants.ts';
 import type { SessionKinds } from '../session-kinds/resolve-session-kinds.ts';
 import { buildStrictInput } from './build-strict-input.ts';
 import { buildTextField } from './build-text-field.ts';
@@ -15,6 +16,15 @@ const passkeyID = buildTextField(
   'set passkeyID to a passkey that devices.list-passkeys returned',
 );
 
+const minutesIssue =
+  'set afterMinutes to a whole number of minutes from 1 to 1440, or null for never';
+
+const afterMinutes = z
+  .int({ error: minutesIssue })
+  .min(MIN_AUTO_LOCK_MINUTES, { error: minutesIssue })
+  .max(MAX_AUTO_LOCK_MINUTES, { error: minutesIssue })
+  .nullable();
+
 const deviceName = buildTextField(100, 'set deviceName to a name of 1 to 100 characters');
 
 export const deviceInputs = {
@@ -30,6 +40,7 @@ export const deviceInputs = {
   rename: buildStrictInput({ sessionID, deviceName }),
   revoke: buildStrictInput({ sessionID }),
   revokePasskey: buildStrictInput({ passkeyID }),
+  setAutoLock: buildStrictInput({ afterMinutes }),
   none: buildStrictInput({}),
 };
 

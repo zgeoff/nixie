@@ -38,6 +38,7 @@ export function describeCallError(error: unknown): string {
       'UNAUTHORIZED',
       () => 'Your session ended. Enrol this browser again with a code from nixie enrol-code.',
     )
+    .with('SESSION_LOCKED', () => 'This browser is locked, so nothing changed.')
     .with('FORBIDDEN', () => 'This screen may not do that, so nothing changed.')
     .with(
       'ENROLMENT_CODE_INVALID',

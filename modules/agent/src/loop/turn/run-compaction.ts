@@ -69,7 +69,10 @@ export async function runCompaction(run: StepRun, turnID: string): Promise<Moved
 
   await run.ctx.write(async (tx) => {
     const kind = isSummary ? LOOP_KINDS.compacted : LOOP_KINDS.requestEnded;
-    const parts = isSummary ? buildCompacted(ended, summary) : buildNoSummary(ended);
+
+    const parts = isSummary
+      ? buildCompacted(ended, summary, run.runtime.timeZone)
+      : buildNoSummary(ended);
 
     if (isSummary) {
       await run.runtime.guests.giveUp(tx.wired, request.cacheKey);
@@ -86,8 +89,11 @@ export async function runCompaction(run: StepRun, turnID: string): Promise<Moved
   return 'continue';
 }
 
-function buildCompacted(ended: RequestEnded, summary: string): EventParts {
-  return { clear: { turnID: ended.turnID, requestID: ended.requestID }, payload: { summary } };
+function buildCompacted(ended: RequestEnded, summary: string, zone: string): EventParts {
+  return {
+    clear: { turnID: ended.turnID, requestID: ended.requestID, zone },
+    payload: { summary },
+  };
 }
 
 function buildNoSummary(ended: RequestEnded): EventParts {

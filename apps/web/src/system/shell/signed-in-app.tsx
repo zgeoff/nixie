@@ -3,11 +3,13 @@ import { ORPCError } from '@orpc/client';
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { CatchBoundary, RouterProvider } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { YouContext } from '../actors/you-context.ts';
 import { describeCallError } from '../errors/describe-call-error.ts';
 import { browserPageView } from '../live/browser-page-view.ts';
 import { LiveProvider } from '../live/live-provider.tsx';
+import { BrowserLockContext } from '../lock/browser-lock-context.ts';
+import type { BrowserLock } from '../lock/types.ts';
 import type { WebModule } from '../modules/types.ts';
 import { WebModulesContext } from '../modules/web-modules-context.ts';
 import { browserPasskeyPrompts } from '../passkeys/browser-passkey-prompts.ts';
@@ -27,6 +29,7 @@ import { buildRouter } from './build-router.tsx';
 
 export interface SignedInAppProps {
   readonly client: ContractNixieClient;
+  readonly lock: BrowserLock;
 
   // the content modules this build includes, in the order the bar lists them
   readonly modules: readonly WebModule[];
@@ -46,12 +49,12 @@ export interface SignedInAppProps {
   readonly onSignedOut: (notice: string | null) => void;
 }
 
-// Everything the pages need, built once per enrolment: the query cache, the live stream, each
+// Everything the pages need, built once per enrolment and once more after each unlock: the query cache, the live stream, each
 // module's own state, and the router. A refused session anywhere signs the owner out; a stopping
 // nixie keeps the session while the reads try again.
 export function SignedInApp(props: SignedInAppProps): ReactNode {
   const [app] = useState(() => {
-    const page = { isCleared: false, isSigningOut: false, hasEnded: false };
+    const page = { isCleared: false, isGone: false, isSigningOut: false, hasEnded: false };
 
     // The one way out of the signed-in page. Several calls can be refused at once, and only the first
     // clears it, so none can clear the page of a later enrolment.
@@ -76,8 +79,12 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
     };
 
     const onError = (error: Error): void => {
-      if (pickSessionFailure(error) === 'signed-out') {
+      const failure = pickSessionFailure(error);
+
+      if (failure === 'signed-out') {
         endSession();
+      } else if (failure === 'locked') {
+        props.lock.cover();
       }
     };
 
@@ -90,10 +97,10 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
       page: browserPageView,
       passkeys: { prompts: browserPasskeyPrompts, request: desk.request },
 
-      // a press that waits to go out again ends with the session that made it
+      // a press that waits to go out again ends with the session that made it, and at a lock
       startTimer: (onTimeout, delayMs) =>
         startPlatformTimer(() => {
-          if (!page.isCleared) {
+          if (!page.isCleared && !page.isGone) {
             onTimeout();
           }
         }, delayMs),
@@ -140,8 +147,27 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
       queryClient,
       router: buildRouter({ signOut }, props.modules),
       endSession,
+      page,
     };
   });
+
+  useEffect(() => {
+    const page = app.page;
+
+    page.isGone = false;
+
+    return () => {
+      page.isGone = true;
+
+      // A lock leaves nothing that nixie told the page in its memory. Later, because React takes a page
+      // down and up again at once in development.
+      queueMicrotask(() => {
+        if (page.isGone) {
+          app.queryClient.clear();
+        }
+      });
+    };
+  }, [app]);
 
   // a module whose provider throws loses its own pages alone
   const pages = props.modules.reduceRight<ReactNode>(
@@ -165,12 +191,14 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
       <NixieClientContext value={app.nixie}>
         <YouContext value={props.you}>
           <WebModulesContext value={props.modules}>
-            <LiveProvider onRefused={app.endSession}>
-              <UnsentProvider onSignedOut={app.endSession} sessionID={props.sessionID}>
-                {pages}
-                <PasskeyGate desk={app.desk} isNewlySignedIn={props.isNewlySignedIn === true} />
-              </UnsentProvider>
-            </LiveProvider>
+            <BrowserLockContext value={props.lock}>
+              <LiveProvider onLocked={props.lock.cover} onRefused={app.endSession}>
+                <UnsentProvider onSignedOut={app.endSession} sessionID={props.sessionID}>
+                  {pages}
+                  <PasskeyGate desk={app.desk} isNewlySignedIn={props.isNewlySignedIn === true} />
+                </UnsentProvider>
+              </LiveProvider>
+            </BrowserLockContext>
           </WebModulesContext>
         </YouContext>
       </NixieClientContext>

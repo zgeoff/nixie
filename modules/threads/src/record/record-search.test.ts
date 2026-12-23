@@ -6,8 +6,7 @@ import { search } from '@heynixie/search';
 import { buildFakeEncoderSession, buildFakeKeywordIndex } from '@heynixie/search/test-utils';
 import { RECORD_SEARCH } from './record-search.ts';
 
-// The record's search on a stand-in for threads, so a test can write a delivered event in the
-// shape an older writer left, with its type in the clear fields alone.
+// The record's search on a stand-in for threads, so a test can write a delivered event by itself.
 async function setupTest() {
   const session = buildFakeEncoderSession({ meanings: { basil: 1, herbs: 1 } });
 
@@ -80,24 +79,18 @@ test.each([
     'water the basil',
   ],
   [
-    'an older text, whose payload names no type',
+    'a text whose words are a number',
     'threads.text',
-    { value: { text: 'water the basil' } },
-    'water the basil',
+    { type: 'threads.text', value: { text: 42 } },
+    null,
   ],
-  ['a text whose words are a number', 'threads.text', { value: { text: 42 } }, null],
   [
     'a typed value with a text field',
     'jobs.memo',
     { type: 'jobs.memo', value: { text: 'the gate code' } },
     null,
   ],
-  [
-    'an older typed value with a text field, whose payload names no type',
-    'jobs.memo',
-    { value: { text: 'the gate code' } },
-    null,
-  ],
+  ['a payload that names no type', 'threads.text', { value: { text: 'the gate code' } }, null],
 ] as const)(
   'it gives the words of %s to the index as a delivered message',
   (_name, type, payload, expected) => {
@@ -127,12 +120,16 @@ test('it reads the same words of a delivered message for its meaning as for its 
   expect(delivered?.vectors).toBe(delivered?.keywords);
 });
 
-test('it finds an older text by its words and its meaning, and an older typed value holds up no search by meaning', async () => {
+test('it finds a text by its words and its meaning, and a typed value holds up no search by meaning', async () => {
   const ctx = await setupTest();
-  const text = await ctx.deliver('threads.text', { value: { text: 'water the basil' } });
+
+  const text = await ctx.deliver('threads.text', {
+    type: 'threads.text',
+    value: { text: 'water the basil' },
+  });
 
   await ctx.encode();
-  await ctx.deliver('jobs.memo', { value: { text: 'the basil code' } });
+  await ctx.deliver('jobs.memo', { type: 'jobs.memo', value: { text: 'the basil code' } });
 
   const read = {
     byWords: await ctx.readHits('basil', ''),

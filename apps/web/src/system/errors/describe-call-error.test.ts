@@ -19,6 +19,7 @@ test.each([
     undefined,
     'That code is unknown, used or lapsed. Run nixie enrol-code on the host for a new one.',
   ],
+  ['SESSION_LOCKED', undefined, 'This browser is locked, so nothing changed.'],
   ['FORBIDDEN', undefined, 'This screen may not do that, so nothing changed.'],
   ['NOT_FOUND', undefined, 'nixie has no record of it. It may be gone already.'],
   ['NOT_A_FILE', undefined, 'nixie has no file for this.'],

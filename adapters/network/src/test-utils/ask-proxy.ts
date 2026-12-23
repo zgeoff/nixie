@@ -1,7 +1,7 @@
 import { connect } from 'node:net';
 
 // Writes raw bytes to a proxy, and returns all it sends back until the connection closes.
-export function askProxy(port: number, request: string): Promise<string> {
+export function askProxy(port: number, request: string | Uint8Array): Promise<string> {
   const answered = Promise.withResolvers<string>();
   const socket = connect({ host: '127.0.0.1', port });
   let text = '';

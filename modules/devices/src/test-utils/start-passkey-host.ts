@@ -1,4 +1,5 @@
-import type { InputOf, OutputOf } from '@heynixie/kernel';
+import { EVENTS_OWNER } from '@heynixie/events';
+import type { InputOf, OutputOf, WiredTx } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { SESSION_SUBJECT_TYPE } from '../constants.ts';
@@ -17,8 +18,17 @@ const OWNER = { id: 'owner', label: 'Owner' };
 // A host with the devices service alone, served at one address, with helpers that throw unless the
 // call ends as the happy path.
 export async function startPasskeyHost(origin = 'https://nixie.example') {
+  const lockedByHand: string[] = [];
+
   const create = (address: string) =>
     createDevices({
+      onLockByHand: [
+        (_wired: WiredTx, sessionID: string) => {
+          lockedByHand.push(sessionID);
+
+          return Promise.resolve();
+        },
+      ],
       sessionKinds: [
         { name: 'app', actor: OWNER, hasFeed: true },
         { name: 'screen', actor: { id: 'screen', label: 'Screen' } },
@@ -36,19 +46,30 @@ export async function startPasskeyHost(origin = 'https://nixie.example') {
     startMs: Date.parse('2026-12-16T09:00:00.000Z'),
   });
 
+  const act = <Name extends keyof DeviceOperations>(
+    name: Name,
+    input: InputOf<DeviceOperations[Name]>,
+    sessionID?: string,
+  ) => {
+    const cause = sessionID === undefined ? [] : [{ type: SESSION_SUBJECT_TYPE, id: sessionID }];
+
+    return testHost.capability(undefined, { cause }).act(name, input);
+  };
+
   const call = async <Name extends keyof DeviceOperations>(
     name: Name,
     input: InputOf<DeviceOperations[Name]>,
     sessionID?: string,
   ): Promise<OutputOf<DeviceOperations[Name]>> => {
-    const cause = sessionID === undefined ? [] : [{ type: SESSION_SUBJECT_TYPE, id: sessionID }];
-
-    const result = await testHost.capability(undefined, { cause }).act(name, input);
+    const result = await act(name, input, sessionID);
 
     invariant(result.kind === 'done', `${name} ended ${JSON.stringify(result)}`);
 
     return result.value;
   };
+
+  // the token of each session
+  const tokens = new Map<string, string>();
 
   const issueHostCode = async (sessionKind = 'app'): Promise<string> => {
     const issued = await call('devices.issue-operator-code', { sessionKind });
@@ -64,6 +85,8 @@ export async function startPasskeyHost(origin = 'https://nixie.example') {
     });
 
     invariant(enrolled.kind === 'enrolled', `devices.enrol ended ${enrolled.kind}`);
+
+    tokens.set(enrolled.sessionID, enrolled.token);
 
     return enrolled.sessionID;
   };
@@ -106,7 +129,43 @@ export async function startPasskeyHost(origin = 'https://nixie.example') {
   return {
     clock: testHost.clock,
     device: () => device,
+    act,
     call,
+
+    // Checks the session's token, as the web server does for each request.
+    checkCall: (sessionID: string) =>
+      device.sessions.check(tokens.get(sessionID) ?? '', { for: 'call' }),
+
+    // The session of each lock that was pressed, as whatever a lock ends hears of it.
+    lockedByHand,
+
+    // The answers of the ports that other packages ask in a transaction of their own.
+    readPorts: (sessionID: string) =>
+      testHost.host.readPorts(async (wired) => ({
+        isLive: await device.isSessionLive(wired, sessionID),
+        isOpen: await device.isSessionOpen(wired, sessionID),
+        hasLock: await device.hasLock(wired, sessionID),
+      })),
+    countEvents: async (kind: string): Promise<number> => {
+      const rows = await testHost.store.withReadTransaction((tx) =>
+        EVENTS_OWNER.toTables(tx)
+          .selectFrom('events_log')
+          .select('kind')
+          .where('kind', '=', kind)
+          .execute(),
+      );
+
+      return rows.length;
+    },
+
+    // Answers the lock of that number with the passkey, as the cover does.
+    unlock: async (sessionID: string, authenticator: TestAuthenticator, lockNumber: number) => {
+      const asked = await ask(sessionID, { kind: 'unlock', lockNumber });
+      const evidence = await authenticator.assert(asked, { origin });
+
+      return device.unlock({ sessionID, lockNumber, evidence });
+    },
+    stop: () => testHost.host.stop({ graceMs: 0 }),
     issueHostCode,
     enrol,
     signIn: async (deviceName: string, sessionKind = 'app') => {

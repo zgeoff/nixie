@@ -35,6 +35,10 @@ export interface RecordBase {
   readonly eventID: string;
   readonly atMs: number;
   readonly erased: boolean;
+
+  // The zone that each request words the record's times in. Left out by a version that didn't record
+  // it, and by a kind whose time no request words.
+  readonly zone?: string;
 }
 
 // One transcript record as its row tells it, with no words.
@@ -61,8 +65,8 @@ export type LoopRecord = RecordBase &
         // What the turn acts for, such as a task's run.
         readonly scopeID?: string;
 
-        // The marks of what the message showed the model, left out when it showed none.
-        readonly marks?: readonly string[];
+        // The items the message showed the model, left out when it showed none.
+        readonly shownItems?: readonly string[];
       }
     | {
         readonly kind: 'input';
@@ -77,7 +81,7 @@ export type LoopRecord = RecordBase &
         readonly kind: 'context';
         readonly turnID: string;
         readonly sources: readonly SubjectRef[];
-        readonly marks: readonly string[];
+        readonly shownItems: readonly string[];
       }
 
     // The prompt, the tools and the status lines that every request of the transcript sends. It names no
@@ -102,8 +106,8 @@ export type LoopRecord = RecordBase &
         // The message that cut the retry's wait short before this request, so it cuts no other.
         readonly cutBy?: string;
 
-        // The context window of the model it went to, left out by a version that didn't record it.
-        readonly contextWindow?: number;
+        // The context window of the model it went to.
+        readonly contextWindow: number;
       }
     | {
         readonly kind: 'message';
@@ -131,7 +135,7 @@ export type LoopRecord = RecordBase &
         readonly sources: readonly SubjectRef[];
 
         // The items the result delivered, as namespace:id@version, while it stays in context.
-        readonly marks: readonly string[];
+        readonly shownItems: readonly string[];
 
         // The surface marked the tool use's words as the assistant's alone.
         readonly isPrivate: boolean;

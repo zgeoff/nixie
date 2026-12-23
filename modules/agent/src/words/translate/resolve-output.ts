@@ -1,0 +1,96 @@
+import { isRecord } from '@zgeoff/std';
+import { OUTSIDE_TEXT_MARK } from '../constants.ts';
+import { renderZonedTime } from '../time/render-zoned-time.ts';
+import type { BoundShortIDs, DamagedFile, ShownOutput, ThreadFileInfo } from '../types.ts';
+import { buildReplacedValue } from './build-replaced-value.ts';
+import type { Replacement } from './build-replaced-value.ts';
+import { collectFieldSlots } from './collect-field-slots.ts';
+import { resolveShownFiles } from './resolve-shown-files.ts';
+
+export interface OutputReads {
+  readonly shortIDs: BoundShortIDs;
+  readonly readZone: () => Promise<string>;
+
+  // null for a file that shows by its ID alone.
+  readonly readFile: (fileID: string) => Promise<ThreadFileInfo | DamagedFile | null>;
+}
+
+// Turns an operation's output into what a model reads. An ID or a record with no short ID stays
+// whole. Every read comes before a time is worded, so a time that no words can show is never taken for
+// a read that failed.
+export async function resolveOutput(
+  schema: unknown,
+  output: unknown,
+  reads: OutputReads,
+): Promise<ShownOutput> {
+  const replacements: Replacement[] = [];
+
+  for (const slot of collectFieldSlots(schema, output, 'id')) {
+    const shortID = await readAnyShortID(reads.shortIDs, slot.subjectTypes, slot.value);
+
+    if (shortID !== null) {
+      replacements.push({ path: slot.path, value: shortID });
+    }
+  }
+
+  for (const slot of collectFieldSlots(schema, output, 'subject')) {
+    const shortID = await readSubjectShortID(reads.shortIDs, slot.value);
+
+    if (shortID !== null) {
+      replacements.push({ path: slot.path, value: shortID });
+    }
+  }
+
+  const files = await resolveShownFiles(schema, output, reads);
+
+  const times = collectFieldSlots(schema, output, 'time');
+  const zone = times.length === 0 ? '' : await reads.readZone();
+
+  for (const slot of times) {
+    if (typeof slot.value === 'number') {
+      replacements.push({ path: slot.path, value: renderZonedTime(slot.value, zone) });
+    }
+  }
+
+  const outside = collectFieldSlots(schema, output, OUTSIDE_TEXT_MARK, 'any-branch').map(
+    (slot) => ({
+      path: slot.path,
+      value: typeof slot.value === 'string' ? slot.value : JSON.stringify(slot.value),
+    }),
+  );
+
+  return {
+    value: buildReplacedValue(output, [...replacements, ...files.replacements]),
+    outside: [...outside, ...files.names],
+  };
+}
+
+// An ID field of a union may name any of its branches' subject types; the first that holds the ID
+// gives its short ID.
+async function readAnyShortID(
+  shortIDs: BoundShortIDs,
+  subjectTypes: readonly string[],
+  id: unknown,
+): Promise<string | null> {
+  if (typeof id !== 'string') {
+    return null;
+  }
+
+  for (const type of subjectTypes) {
+    const shortID = await shortIDs.readShortID({ type, id });
+
+    if (shortID !== null) {
+      return shortID;
+    }
+  }
+
+  return null;
+}
+
+function readSubjectShortID(shortIDs: BoundShortIDs, value: unknown): Promise<string | null> {
+  if (!isRecord(value) || typeof value['type'] !== 'string' || typeof value['id'] !== 'string') {
+    return Promise.resolve(null);
+  }
+
+  return shortIDs.readShortID({ type: value['type'], id: value['id'] });
+}

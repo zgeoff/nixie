@@ -6,6 +6,7 @@ import { DEFAULT_OWNER_NAME } from '@heynixie/instructions';
 import type { Feature, WiredRead } from '@heynixie/kernel';
 import { makeMemoryContext } from '@heynixie/memory';
 import type { ProviderProfile } from '@heynixie/model-provider';
+import { renderHeld } from '@heynixie/rules';
 import type { createRules } from '@heynixie/rules';
 import { sandboxes } from '@heynixie/sandboxes';
 import { threads } from '@heynixie/threads';
@@ -162,13 +163,22 @@ export function buildNixieAssistant(
     },
     readContext,
     contextOperations,
-    zone: options.zone(),
+    words: built.words,
+    newFence: options.newFence,
+    homeZone: options.zone(),
     ownerName,
     ...(options.onUpdate === undefined ? {} : { onUpdate: options.onUpdate }),
-    buildSurface: (host) => built.buildSurface(host, threading.readTriggers),
+    buildSurface: (host) =>
+      built.buildSurface(host, {
+        readTriggers: threading.readTriggers,
+        readTaskName: tasked.readTaskName,
+        wordRuling: renderHeld,
+      }),
     appVersion: NIXIE_VERSION,
     outage: options.outage,
   });
+
+  built.held.agent = running;
 
   const tools = listTools();
 

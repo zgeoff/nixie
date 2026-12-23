@@ -20,7 +20,7 @@ test('it posts the operation with its own input under the ID, and answers the va
       text: 'Plant the beans first.',
       files: [],
       zone: 'UTC',
-      writtenAtMs: null,
+      writtenAtMs: 1_800_000_000_000,
     },
     'press-1',
   );

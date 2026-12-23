@@ -1,10 +1,11 @@
 import type { Policy, PolicyInput, Ruling } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { findCauseSession } from '../life/find-cause-session.ts';
+import type { InputTimes } from '../lock/create-input-times.ts';
 import type { SessionKinds } from '../session-kinds/resolve-session-kinds.ts';
 import { isSessionLive } from '../state/is-session-live.ts';
 import { readSession } from '../state/read-session.ts';
-import type { DeviceKit } from '../types.ts';
+import type { DeviceKit, DevicesService } from '../types.ts';
 import { readStandingInput } from './read-standing-input.ts';
 
 const SIGNED_OUT: Ruling = {
@@ -19,17 +20,28 @@ const SIGN_OUT_ALL: Ruling = {
   reason: { text: 'The host may always sign every device out.', credits: [] },
 };
 
-// Puts the check of a session, and of the passkey behind a tap, in front of the distribution's
-// policy. The kernel asks the policy again in the write that commits, so an action whose session ended
-// while it prepared writes nothing.
-export function makeGuard(
-  kit: DeviceKit,
-  kinds: SessionKinds,
-  transport: string,
-): (policy: Policy) => Policy {
+// It uses up no key, so the same press goes through once the browser is open again.
+const LOCKED: Ruling = {
+  kind: 'deny',
+  reason: { text: 'The browser that asked for this is locked.', credits: [] },
+  canRetry: true,
+};
+
+export interface GuardParts {
+  readonly kinds: SessionKinds;
+  readonly transport: string;
+  readonly inputs: InputTimes;
+  readonly canRunLocked: DevicesService['canRunLocked'];
+}
+
+// Puts the check of a session and its lock, and of the passkey behind a tap, in front of the
+// distribution's policy. The kernel asks the policy again in the write that commits, so an action
+// whose session ended or was locked while it prepared writes nothing.
+export function makeGuard(kit: DeviceKit, parts: GuardParts): (policy: Policy) => Policy {
   return (policy) =>
     kit.policy(async (input, tx) => {
-      const sessionID = findActingSession(input, kinds.actorIDs);
+      const sessionID = findActingSession(input, parts.kinds.actorIDs);
+      let lockNumber: number | null = null;
 
       if (sessionID !== null) {
         const session = await readSession(tx, 'session_id', sessionID);
@@ -37,13 +49,25 @@ export function makeGuard(
         if (session === undefined || !isSessionLive(session, tx.nowMs)) {
           return SIGNED_OUT;
         }
+
+        const lock = parts.inputs.getLock(session, tx.nowMs);
+        const running = input.check.kind === 'answer' ? 'kernel.answer' : input.operation;
+
+        if (lock.by !== 'open' && !parts.canRunLocked(running, lock.by)) {
+          return LOCKED;
+        }
+
+        lockNumber = lock.lockNumber;
       }
 
-      if (input.operation === 'devices.sign-out-all' && !kinds.actorIDs.has(input.actor.id)) {
+      if (input.operation === 'devices.sign-out-all' && !parts.kinds.actorIDs.has(input.actor.id)) {
         return SIGN_OUT_ALL;
       }
 
-      const standing = await readStandingInput(tx, input, transport);
+      const standing = await readStandingInput(tx, input, {
+        transport: parts.transport,
+        lockNumber,
+      });
 
       return policy(tx.wired, standing);
     });

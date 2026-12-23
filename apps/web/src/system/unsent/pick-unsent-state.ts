@@ -25,7 +25,7 @@ export function pickUnsentState(
     return message.refusal.kind;
   }
 
-  const isOld = message.writtenAtMs === null || view.nowMs - message.writtenAtMs > longestWaitMs;
+  const isOld = view.nowMs - message.writtenAtMs > longestWaitMs;
 
   return isOld && !message.isChosen && view.looked.has(message.clientActionID) ? 'held' : 'waiting';
 }

@@ -424,6 +424,10 @@
         "status": null,
         "data": null
       },
+      "SESSION_LOCKED": {
+        "status": null,
+        "data": null
+      },
       "STOPPED": {
         "status": null,
         "data": null
@@ -465,6 +469,10 @@
         "data": null
       },
       "NOT_FOUND": {
+        "status": null,
+        "data": null
+      },
+      "SESSION_LOCKED": {
         "status": null,
         "data": null
       },
@@ -1085,6 +1093,10 @@
         "status": null,
         "data": null
       },
+      "SESSION_LOCKED": {
+        "status": null,
+        "data": null
+      },
       "STOPPED": {
         "status": null,
         "data": null
@@ -1626,6 +1638,10 @@
           ]
         }
       },
+      "SESSION_LOCKED": {
+        "status": null,
+        "data": null
+      },
       "STOPPED": {
         "status": null,
         "data": null
@@ -2165,6 +2181,10 @@
         "status": null,
         "data": null
       },
+      "SESSION_LOCKED": {
+        "status": null,
+        "data": null
+      },
       "STOPPED": {
         "status": null,
         "data": null
@@ -2250,6 +2270,10 @@
         "status": null,
         "data": null
       },
+      "SESSION_LOCKED": {
+        "status": null,
+        "data": null
+      },
       "STOPPED": {
         "status": null,
         "data": null
@@ -2283,6 +2307,21 @@
                   "input": {}
                 },
                 "required": ["kind", "operation", "input"]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "unlock"
+                  },
+                  "lockNumber": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": ["kind", "lockNumber"]
               },
               {
                 "type": "object",
@@ -2408,6 +2447,10 @@
     ],
     "errors": {
       "FORBIDDEN": {
+        "status": null,
+        "data": null
+      },
+      "SESSION_LOCKED": {
         "status": null,
         "data": null
       },
@@ -2668,6 +2711,10 @@
         "status": null,
         "data": null
       },
+      "SESSION_LOCKED": {
+        "status": null,
+        "data": null
+      },
       "STOPPED": {
         "status": null,
         "data": null
@@ -2712,14 +2759,51 @@
             },
             "required": ["id", "label"],
             "additionalProperties": false
+          },
+          "lock": {
+            "type": "object",
+            "properties": {
+              "isLocked": {
+                "type": "boolean"
+              },
+              "lockNumber": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "afterMinutes": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "locksAtMs": {
+                "type": ["number", "null"]
+              },
+              "nowMs": {
+                "type": "number"
+              }
+            },
+            "required": ["isLocked", "lockNumber", "afterMinutes", "locksAtMs", "nowMs"],
+            "additionalProperties": false
           }
         },
-        "required": ["sessionID", "sessionKind", "deviceName", "actor"],
+        "required": ["sessionID", "sessionKind", "deviceName", "actor", "lock"],
         "additionalProperties": false
       }
     ],
     "errors": {
       "FORBIDDEN": {
+        "status": null,
+        "data": null
+      },
+      "SESSION_LOCKED": {
         "status": null,
         "data": null
       },
@@ -2788,6 +2872,10 @@
         "data": null
       },
       "FORBIDDEN": {
+        "status": null,
+        "data": null
+      },
+      "SESSION_LOCKED": {
         "status": null,
         "data": null
       },
@@ -2917,6 +3005,64 @@
         "status": null,
         "data": null
       },
+      "SESSION_LOCKED": {
+        "status": null,
+        "data": null
+      },
+      "STOPPED": {
+        "status": null,
+        "data": null
+      },
+      "UNAUTHORIZED": {
+        "status": null,
+        "data": null
+      }
+    }
+  },
+  "session.recordInput": {
+    "input": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "lockNumber": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": ["lockNumber"]
+      }
+    ],
+    "output": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "locksAtMs": {
+                "type": ["number", "null"]
+              }
+            },
+            "required": ["locksAtMs"],
+            "additionalProperties": false
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    ],
+    "errors": {
+      "FORBIDDEN": {
+        "status": null,
+        "data": null
+      },
+      "SESSION_LOCKED": {
+        "status": null,
+        "data": null
+      },
       "STOPPED": {
         "status": null,
         "data": null
@@ -2953,6 +3099,204 @@
     ],
     "errors": {
       "FORBIDDEN": {
+        "status": null,
+        "data": null
+      },
+      "SESSION_LOCKED": {
+        "status": null,
+        "data": null
+      },
+      "STOPPED": {
+        "status": null,
+        "data": null
+      },
+      "UNAUTHORIZED": {
+        "status": null,
+        "data": null
+      }
+    }
+  },
+  "session.unlock": {
+    "input": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "lockNumber": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "evidence": {
+            "$ref": "#/$defs/__schema0"
+          }
+        },
+        "required": ["lockNumber", "evidence"],
+        "$defs": {
+          "__schema0": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema0"
+                }
+              },
+              {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "$ref": "#/$defs/__schema0"
+                }
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "output": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "open"
+              },
+              "lock": {
+                "type": "object",
+                "properties": {
+                  "isLocked": {
+                    "type": "boolean"
+                  },
+                  "lockNumber": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "afterMinutes": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "locksAtMs": {
+                    "type": ["number", "null"]
+                  },
+                  "nowMs": {
+                    "type": "number"
+                  }
+                },
+                "required": ["isLocked", "lockNumber", "afterMinutes", "locksAtMs", "nowMs"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["kind", "lock"],
+            "additionalProperties": false
+          },
+          {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "refused"
+                  },
+                  "why": {
+                    "type": "string",
+                    "enum": [
+                      "malformed",
+                      "unknown-challenge",
+                      "lapsed",
+                      "other-purpose",
+                      "no-proof"
+                    ]
+                  }
+                },
+                "required": ["kind", "why"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "refused"
+                  },
+                  "why": {
+                    "type": "string",
+                    "const": "newer-lock"
+                  },
+                  "lock": {
+                    "type": "object",
+                    "properties": {
+                      "isLocked": {
+                        "type": "boolean"
+                      },
+                      "lockNumber": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "afterMinutes": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "locksAtMs": {
+                        "type": ["number", "null"]
+                      },
+                      "nowMs": {
+                        "type": "number"
+                      }
+                    },
+                    "required": ["isLocked", "lockNumber", "afterMinutes", "locksAtMs", "nowMs"],
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["kind", "why", "lock"],
+                "additionalProperties": false
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "errors": {
+      "FORBIDDEN": {
+        "status": null,
+        "data": null
+      },
+      "SESSION_LOCKED": {
         "status": null,
         "data": null
       },

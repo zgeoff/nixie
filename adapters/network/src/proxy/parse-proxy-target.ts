@@ -4,11 +4,12 @@ export interface ProxyTarget {
   readonly host: string;
   readonly port: number;
 
-  // The host as the Host header has it, and the path. Both are empty for a tunnel.
+  // The host and its port as nixie goes to them, and the path, which is empty for a tunnel.
   readonly authority: string;
   readonly path: string;
 
-  // What the scan reads.
+  // The address as the guest wrote it. Parsing lowercases a host, which can hide a secret in it, so
+  // the scan reads this beside what goes out.
   readonly url: string;
 }
 
@@ -26,10 +27,12 @@ function parseTunnel(target: string): ProxyTarget | null {
     return null;
   }
 
+  const port = url.port === '' ? 443 : Number(url.port);
+
   return {
     host: toBareHost(url.hostname),
-    port: url.port === '' ? 443 : Number(url.port),
-    authority: '',
+    port,
+    authority: `${url.hostname}:${String(port)}`,
     path: '',
     url: `https://${target.replace(/:443$/u, '')}/`,
   };

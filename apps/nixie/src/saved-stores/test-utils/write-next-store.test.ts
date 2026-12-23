@@ -73,18 +73,17 @@ test('it saves the store on the next try when a save failed', async () => {
   // A folder that takes no new file makes the save fail.
   await chmod(ctx.folder, 0o500);
 
-  await expect(writeNextStore({ folder: ctx.folder, parts, isFirst: false })).rejects.toThrow(
-    /EACCES/u,
+  // Under expect().rejects, Bun runs no setImmediate, which the story waits on.
+  const failed = await writeNextStore({ folder: ctx.folder, parts, isFirst: false }).catch(
+    (error: unknown) => error,
   );
 
   await chmod(ctx.folder, 0o700);
 
   const retried = await writeNextStore({ folder: ctx.folder, parts, isFirst: false });
 
-  expect(retried).toStrictEqual({
-    kind: 'save',
-    store: '0002',
-    parts: ['reminders'],
-    lines: expect.any(Array),
+  expect({ failed, retried }).toStrictEqual({
+    failed: expect.objectContaining({ code: 'EACCES' }),
+    retried: { kind: 'save', store: '0002', parts: ['reminders'], lines: expect.any(Array) },
   });
 });

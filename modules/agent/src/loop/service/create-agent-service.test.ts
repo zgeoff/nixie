@@ -964,13 +964,27 @@ test('it interrupts the turn of a message that an interrupted step read and did 
 
   ctx.script({ text: 'One', gate: new Promise(() => {}) });
 
+  const reached = Promise.withResolvers<void>();
+  const queued = Promise.withResolvers<void>();
+
   ctx.hooks.reading = async () => {
     delete ctx.hooks.reading;
+    reached.resolve();
 
-    await ctx.interrupt();
+    await queued.promise;
   };
 
   await ctx.say('Hi.');
+
+  await reached.promise;
+
+  // The message is read in a transaction, so the interrupt waits for it and commits just after.
+  const interrupted = ctx.interrupt();
+
+  queued.resolve();
+
+  await interrupted;
+
   await ctx.settle();
   await ctx.interrupt();
   await ctx.settle();

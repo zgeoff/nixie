@@ -83,54 +83,6 @@ export const QUESTION_SCHEMAS = {
     z.object({ kind: z.literal('asker') }),
     z.object({ kind: z.literal('changed'), subject: subjectRef }),
   ]),
-  raisedClear: z.object({
-    actionID: z.string(),
-    reason: z.enum(['ruling', 'unknown-send']),
-    reasonJSON: z.string(),
-    sendID: z.string().nullable(),
-    choicesJSON: z.string(),
-    expiresAtMs: z.number().nullable(),
-    expirySource: z.enum(['operation', 'policy']).nullable(),
-    descriptionVersion: z.string().nullable(),
-    uses: z.array(subjectRef).exactOptional(),
-
-    // The operation's own deadline, which the expiry may come before, and which putting the
-    // question off never moves.
-    deadlineMs: z.number().nullable().exactOptional(),
-  }),
-  laterClear: z.object({
-    untilMs: z.number(),
-    expiresAtMs: z.number().nullable(),
-    expirySource: z.enum(['operation', 'policy']).nullable(),
-  }),
-
-  droppedClear: z.object({
-    // The time an open question has to answer again. An event with none leaves the time as it was.
-    reopened: z
-      .object({
-        atMs: z.number(),
-        expiresAtMs: z.number().nullable(),
-        expirySource: z.enum(['operation', 'policy']).nullable(),
-      })
-      .exactOptional(),
-  }),
-  laterPayload: z.object({ note: z.string().exactOptional() }),
-  seenClear: z.object({ atMs: z.number() }),
-  raisedPayload: z.object({
-    descriptionJSON: z.string().exactOptional(),
-    reasonJSON: z.string().exactOptional(),
-  }),
-  answeredClear: z.object({
-    choice: z.string(),
-    byActorID: z.string(),
-    presenceJSON: z.string(),
-
-    // When the user gave the answer, for one that was held until its work went on. Left out for an
-    // answer that was recorded as the user gave it.
-    givenAtMs: z.number().exactOptional(),
-  }),
-  expiredClear: z.object({ source: z.enum(['operation', 'policy']) }),
-  withdrawnClear: z.object({ byJSON: z.string() }),
 };
 
 function isNonEmptyString(value: unknown): value is string {

@@ -4,7 +4,7 @@ import { CUT_ACTION_TEXT, FORGOTTEN_RESULT_TEXT, LOOP_KINDS } from '../constants
 import type { ToolUseRef } from '../state/types.ts';
 import type { LoopScope } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
-import { pickMarkIssue } from './pick-mark-issue.ts';
+import { pickShownItemIssue } from './pick-shown-item-issue.ts';
 import { readHasForgotten } from './read-has-forgotten.ts';
 import { sendToolUseEnded } from './send-tool-use-ended.ts';
 import type { KeyedUse, Moved, StepRun } from './types.ts';
@@ -26,15 +26,15 @@ export function writeKeyedEnd(run: StepRun, end: KeyedEnd): Promise<Moved> {
     : writeToolUseEnd(run, end);
 }
 
-// Keeps a tool use's result. Its marks sit in the clear, which a forget keeps, so a result with a
-// mark that could hold words is never kept.
+// Keeps a tool use's result. Its shown items sit in the clear, which a forget keeps, so a result with a
+// shown item that could hold words is never kept.
 async function writeToolUseEnd(run: StepRun, end: KeyedEnd): Promise<Moved> {
   const turnID = end.turnID;
   const ref = end.ref;
   const used = end.used;
-  const issue = pickMarkIssue(used.outcome.marks ?? []);
+  const issue = pickShownItemIssue(used.outcome.shownItems ?? []);
 
-  // A repeat would bring the same mark, so the tool use ends here and the turn goes on.
+  // A repeat would bring the same shown item, so the tool use ends here and the turn goes on.
   if (issue !== null) {
     return writeToolUseText(run, turnID, ref, {
       outcome: 'unknown',
@@ -70,7 +70,7 @@ async function readCurrentOutcome(
   const hasForgotten = await readHasForgotten(tx, [...sources, ...action], startSeq);
 
   return hasForgotten
-    ? { ...outcome, text: FORGOTTEN_RESULT_TEXT, sources: [], marks: [] }
+    ? { ...outcome, text: FORGOTTEN_RESULT_TEXT, sources: [], shownItems: [] }
     : outcome;
 }
 
@@ -80,7 +80,7 @@ type EndedUse = Pick<KeyedUse, 'outcome' | 'questionShortID'>;
 function buildToolUseEnd(turnID: string, toolUseID: string, used: EndedUse) {
   const outcome = used.outcome;
   const sources = outcome.sources === 'untraced' ? [] : outcome.sources;
-  const marks = outcome.marks ?? [];
+  const shownItems = outcome.shownItems ?? [];
 
   return {
     clear: {
@@ -88,7 +88,7 @@ function buildToolUseEnd(turnID: string, toolUseID: string, used: EndedUse) {
       toolUseID,
       outcome: outcome.kind,
       sources: sources.map((source) => ({ type: source.type, id: source.id })),
-      ...(marks.length > 0 ? { marks: [...marks] } : {}),
+      ...(shownItems.length > 0 ? { shownItems: [...shownItems] } : {}),
       ...(outcome.isPrivate ? { private: true } : {}),
       ...(outcome.sources === 'untraced' ? { untraced: true } : {}),
       ...(used.questionShortID === null ? {} : { questionShortID: used.questionShortID }),

@@ -6,6 +6,7 @@ import type {
   WireActionResult,
 } from '@heynixie/contract';
 import { buildNixieClient } from '@heynixie/contract';
+import type { LockAnswer } from '../lock/types.ts';
 import type { NixieClient } from '../types.ts';
 import { pickField } from '../utils/pick-field.ts';
 import { buildStubDevice } from './build-stub-device.ts';
@@ -52,6 +53,18 @@ export interface StubNixie {
   // Signs the browser in anew. It starts on session-1.
   readonly updateSession: (sessionID: string) => void;
 
+  // Answers this lock from the next call on. It starts open, and never locks itself.
+  readonly updateLock: (lock: Partial<LockAnswer>) => void;
+
+  // The lock number of each input the page sent, in order. nixie answers null to an older one.
+  readonly inputs: readonly unknown[];
+
+  // How often the page signed out.
+  readonly signOuts: { readonly count: number };
+
+  // How often the page asked which operations it may run. nixie answers none.
+  readonly lists: { readonly count: number };
+
   // Loses the next answer of the operation, once nixie has done it.
   readonly loseAnswer: (name: OperationName) => void;
 
@@ -93,7 +106,15 @@ export function buildStubNixie(
   // what each press became, by its ID
   const became = new Map<unknown, unknown>();
 
-  const signedIn = { sessionID: 'session-1' };
+  const signedIn = { sessionID: 'session-1', actor: { id: 'actor-you', label: 'You' } };
+
+  const state: { lock: LockAnswer } = {
+    lock: { isLocked: false, lockNumber: 0, afterMinutes: null, locksAtMs: null, nowMs: 0 },
+  };
+
+  const inputs: unknown[] = [];
+  const signOuts = { count: 0 };
+  const lists = { count: 0 };
 
   const client = buildNixieClient({
     baseURL: 'http://127.0.0.1',
@@ -109,7 +130,19 @@ export function buildStubNixie(
       if (new URL(url).pathname.endsWith('/session/current')) {
         await gates.get('session.current');
 
-        return Response.json({ json: { ...signedIn } });
+        return Response.json({ json: { ...signedIn, lock: state.lock } });
+      }
+
+      if (new URL(url).pathname.endsWith('/session/signOut')) {
+        signOuts.count += 1;
+
+        return Response.json({ json: { ended: [] } });
+      }
+
+      if (new URL(url).pathname.endsWith('/operations/list')) {
+        lists.count += 1;
+
+        return Response.json({ json: { operations: [] } });
       }
 
       const sent: unknown = await new Response(init.body).json();
@@ -140,6 +173,27 @@ export function buildStubNixie(
         };
 
         return Response.json({ json: tapAnswer.current ?? { kind: 'asked', options } });
+      }
+
+      if (new URL(url).pathname.endsWith('/session/recordInput')) {
+        const lockNumber = pickField(body, 'lockNumber');
+
+        inputs.push(lockNumber);
+
+        const isCurrent = lockNumber === state.lock.lockNumber;
+
+        return Response.json({ json: isCurrent ? { locksAtMs: state.lock.locksAtMs } : null });
+      }
+
+      // it takes any passkey, for the lock as it stands
+      if (new URL(url).pathname.endsWith('/session/unlock')) {
+        if (pickField(body, 'lockNumber') !== state.lock.lockNumber) {
+          return Response.json({ json: { kind: 'refused', why: 'newer-lock', lock: state.lock } });
+        }
+
+        state.lock = { ...state.lock, isLocked: false, lockNumber: state.lock.lockNumber + 1 };
+
+        return Response.json({ json: { kind: 'open', lock: state.lock } });
       }
 
       const tap = pickField(body, 'tap');
@@ -198,6 +252,12 @@ export function buildStubNixie(
     updateSession: (sessionID) => {
       signedIn.sessionID = sessionID;
     },
+    updateLock: (lock) => {
+      state.lock = { ...state.lock, ...lock };
+    },
+    inputs,
+    signOuts,
+    lists,
     updateAskedTap: (answer) => {
       tapAnswer.current = answer;
     },

@@ -37,6 +37,7 @@ export async function readSignIn(
       sessionKind: checked.sessionKind,
       tokenSource: presented.source,
       token: presented.token,
+      lock: checked.lock,
     },
   };
 }

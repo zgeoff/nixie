@@ -29,6 +29,7 @@ function setupTest() {
       turnID: 't-1',
       requestID: 'r-1',
       purpose: 'turn',
+      contextWindow: 1000,
     },
     {
       seq: 2,

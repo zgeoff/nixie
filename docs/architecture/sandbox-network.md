@@ -64,8 +64,9 @@ reply why any other request was refused.
 
 A proxy can't read an encrypted request, so an ordinary one refuses every encrypted tunnel. A kind
 can name one account of its guest in `tunnels`, such as the account of a browser. That kind gets a
-second proxy on a port of its own. The second proxy scans the host that a tunnel names and checks
-its address, then opens the tunnel without reading what goes through.
+second proxy on a port of its own. The second proxy scans the host that a tunnel names, both as the
+guest wrote it and as nixie looks it up. It checks the address of that host, then opens the tunnel
+without reading what goes through.
 
 Here nixie relies on a program of its own inside the guest, the driver of that account. Before the
 driver lets a request be encrypted, it asks the second proxy to scan it, and the proxy answers with
@@ -81,7 +82,8 @@ have moved, so a kind that starts to name one takes a new name when its older im
 
 ## What this leaves open
 
-The scan finds a secret in the forms it knows, so a program that encrypts one first can get it out.
-It finds no secret that is too short for the log's scrubbing to look for. A program in a public
-sandbox gets a secret only when nixie wrote the program. A page in a browser can also load parts
-from a site that a rule denies, because the action that opened the browser allowed any.
+The scan finds a secret only in the forms it knows, so a program can get one out by encrypting it
+first, or by splitting it, such as over the labels of a host name. It finds no secret that is too
+short for the log's scrubbing to look for. A program in a public sandbox gets a secret only when
+nixie wrote the program. A page in a browser can also load parts from a site that a rule denies,
+because the action that opened the browser allowed any.

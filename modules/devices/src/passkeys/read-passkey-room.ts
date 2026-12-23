@@ -1,5 +1,6 @@
 import type { ReadTx } from '@heynixie/kernel';
 import { MAX_PASSKEYS } from '../constants.ts';
+import type { InputTimes } from '../lock/create-input-times.ts';
 import { isSessionLive } from '../state/is-session-live.ts';
 import { readLivePasskeys } from '../state/read-live-passkeys.ts';
 import { readSession } from '../state/read-session.ts';
@@ -12,20 +13,23 @@ export type PasskeyRoom =
 
       // The code that signed the session in.
       readonly codeID: string;
+      readonly lockNumber: number;
     }
   | { readonly kind: 'refused'; readonly why: PasskeyRefusal };
 
 // Whether one more passkey fits, before anything that allows it is asked or used up.
 export async function readPasskeyRoom(
   tx: ReadTx<DeviceScope>,
-  setUp: Omit<SetUp, 'by'>,
+  inputs: InputTimes,
+  setUp: Omit<SetUp, 'by' | 'lockNumber'>,
 ): Promise<PasskeyRoom> {
   const session = await readSession(tx, 'session_id', setUp.sessionID);
 
   if (
     session === undefined ||
     !isSessionLive(session, tx.nowMs) ||
-    (session.session_kind ?? setUp.firstKind) !== setUp.firstKind
+    inputs.getLock(session, tx.nowMs).by !== 'open' ||
+    session.session_kind !== setUp.firstKind
   ) {
     return { kind: 'refused', why: 'session-changed' };
   }
@@ -40,5 +44,5 @@ export async function readPasskeyRoom(
     return { kind: 'refused', why: 'too-many' };
   }
 
-  return { kind: 'free', live, codeID: session.code_id };
+  return { kind: 'free', live, codeID: session.code_id, lockNumber: session.lock_number };
 }

@@ -193,6 +193,7 @@ export async function startGardenSmall(page: (origin: string) => FrameAnswer) {
 
     return {
       origin,
+      clock: parts.clock,
       watching: built.garden.watching,
 
       // A code for one sign-in in the web client.
@@ -218,6 +219,18 @@ export async function startGardenSmall(page: (origin: string) => FrameAnswer) {
         return {
           sessionID,
           token: enrolled.value.token,
+
+          // Has the browser lock itself once nobody has touched it for a minute.
+          lockAfterMinute: async (): Promise<void> => {
+            const own = host.capability(actors.owner, ['devices.set-auto-lock'], {
+              cause: [{ type: SESSION_SUBJECT_TYPE, id: sessionID }],
+              transport: 'http',
+            });
+
+            const locking = await own.act('devices.set-auto-lock', { afterMinutes: 1 });
+
+            invariant(locking.kind === 'done', `the setting ended ${JSON.stringify(locking)}`);
+          },
           openPage: async (): Promise<string> => {
             const opened = await makeOwn(sessionID, sessionKind).act('garden.open-page', {});
 

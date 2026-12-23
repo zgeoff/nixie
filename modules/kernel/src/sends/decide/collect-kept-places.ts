@@ -10,7 +10,7 @@ export type PlaceRecord =
       // It ruled on a place that an attempt found, in place of the action's own.
       readonly isFound: boolean;
 
-      // Null for a ruling that kept none, such as one an older nixie wrote.
+      // Null for a ruling that can't be read.
       readonly contacts: JudgedImpact['contacts'] | null;
     }
   | { readonly kind: 'started' }

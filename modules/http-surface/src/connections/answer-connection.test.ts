@@ -29,6 +29,14 @@ function setupTest(options: Partial<Pick<HTTPTransportOptions, 'origin'>> = {}) 
         return { kind: 'done', actionID: 'action-1', value: input };
       },
     },
+    'beds.hum': {
+      listing: { description: 'Hums to a bed.', input: {}, output: {}, refusal: null },
+      run: (input) => {
+        running.onRun();
+
+        return { kind: 'done', actionID: 'action-3', value: input };
+      },
+    },
     'beds.dig': {
       listing: { description: 'Digs a bed.', input: {}, output: {}, refusal: null },
       run: () => ({ kind: 'failed', actionID: 'action-2', reason: 'the ground is frozen' }),
@@ -79,6 +87,7 @@ function setupTest(options: Partial<Pick<HTTPTransportOptions, 'origin'>> = {}) 
         open: (value, socket) => watch.open(value, socket),
       },
       { operation: 'beds.dig', open: openWatch },
+      { operation: 'beds.hum', staysWhenLocked: true, open: openWatch },
     ],
     framePages: [],
     origin: options.origin ?? null,
@@ -644,4 +653,118 @@ test('it asks for a WebSocket when a plain request reaches a connection, and run
   );
 
   expect({ status: response.status, acts: ctx.acts }).toStrictEqual({ status: 426, acts: [] });
+});
+
+test('it closes with 4423 before any message of the feature when a lock falls while the operation runs', async () => {
+  const ctx = setupTest();
+
+  ctx.running.onRun = () => {
+    ctx.sessions.lock(ctx.signedIn.sessionID, 'idle');
+  };
+
+  const connection = await ctx.open();
+
+  expect({ client: connection.client, feature: ctx.feature }).toStrictEqual({
+    client: { sent: [], codes: [4423], pings: 0, waitingBytes: 0 },
+    feature: { opened: [], received: [], closed: 0 },
+  });
+});
+
+test('it closes a live connection with 4423 at a lock, and sends nothing more', async () => {
+  const ctx = setupTest();
+
+  const connection = await ctx.open();
+
+  ctx.sessions.lock(ctx.signedIn.sessionID, 'idle');
+
+  await waitFor(() => {
+    expect(connection.client.codes).toStrictEqual([4423]);
+  });
+
+  const isSent = ctx.held.socket?.send('water');
+
+  expect({ isSent, sent: connection.client.sent.length, closed: ctx.feature.closed }).toStrictEqual(
+    {
+      isSent: false,
+      sent: 1,
+      closed: 1,
+    },
+  );
+});
+
+test('it sends no message that comes between a lock and the moment its wait hears of it', async () => {
+  const ctx = setupTest();
+
+  const connection = await ctx.open();
+
+  ctx.sessions.lock(ctx.signedIn.sessionID, 'idle');
+
+  const isSent = ctx.held.socket?.send('water');
+
+  expect({ isSent, sent: connection.client.sent.length }).toStrictEqual({ isSent: false, sent: 1 });
+});
+
+test('it finds a lock that nothing told it of at its next check, and closes with 4423', async () => {
+  const ctx = setupTest();
+
+  const connection = await ctx.open();
+
+  ctx.sessions.lockQuietly(ctx.signedIn.sessionID);
+
+  await ctx.advance(45_000);
+
+  await waitFor(() => {
+    expect(connection.client.codes).toStrictEqual([4423]);
+  });
+});
+
+test('it leaves a staying connection open after an idle lock, and closes it with 4401 when the session ends', async () => {
+  const ctx = setupTest();
+
+  const connection = await ctx.open('beds.hum');
+
+  ctx.sessions.lock(ctx.signedIn.sessionID, 'idle');
+
+  await ctx.advance(45_000);
+
+  const isSent = ctx.held.socket?.send(new Uint8Array([1]));
+  const whileLocked = [...connection.client.codes];
+
+  ctx.sessions.revoke(ctx.signedIn.sessionID);
+
+  await waitFor(() => {
+    expect(connection.client.codes).toStrictEqual([4401]);
+  });
+
+  expect({ isSent, whileLocked }).toStrictEqual({ isSent: true, whileLocked: [] });
+});
+
+test('it leaves a staying connection open when the wait for the end of its session fails', async () => {
+  const ctx = setupTest();
+
+  const connection = await ctx.open('beds.hum');
+
+  ctx.sessions.failWaits('the wait broke');
+
+  await waitFor(() => {
+    expect(ctx.lines).toStrictEqual([{ event: 'web.session_wait_failed', error: 'Error' }]);
+  });
+
+  expect(connection.client.codes).toStrictEqual([]);
+});
+
+test.each([
+  { path: 'beds.watch', what: 'one that a lock closes', by: 'idle', codes: [4423] },
+  { path: 'beds.hum', what: 'a staying one after an idle lock', by: 'idle', codes: [] },
+  { path: 'beds.hum', what: 'a staying one after a pressed lock', by: 'by-user', codes: [4423] },
+] as const)('it answers a locked browser that opens $what with $codes', async (row) => {
+  const ctx = setupTest();
+
+  ctx.sessions.allowWhileLocked('beds.watch', 'idle');
+  ctx.sessions.allowWhileLocked('beds.hum', 'idle');
+  ctx.sessions.lock(ctx.signedIn.sessionID, row.by);
+
+  const connection = await ctx.open(row.path);
+
+  expect(connection.client.codes).toStrictEqual([...row.codes]);
 });

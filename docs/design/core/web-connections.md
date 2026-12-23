@@ -167,8 +167,8 @@ adds the session.
 - A frame's page answers GET alone, and needs no client header, because a frame can't send one.
 - Every private ticket ends after a short time that its feature sets, and with the session that made
   it, and is refused while that session is locked. The feature owns its tickets, and asks devices'
-  `isSessionLive` and `hasLock`. It checks the session and uses the ticket in one write, and only
-  then answers with the page.
+  `isSessionOpen`. It checks the session and uses the ticket in one write, and only then answers
+  with the page.
 - Every answer carries `nosniff`, `no-store` and no referrer. An HTML page carries
   `sandbox allow-scripts`, its policy starts from `default-src 'none'`, and only nixie's own pages
   may frame it.

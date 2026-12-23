@@ -77,6 +77,7 @@ test('it returns missing when the route holds no bytes for the file', async () =
 
 test.each([
   [401, 'UNAUTHORIZED'],
+  [423, 'SESSION_LOCKED'],
   [503, 'SERVICE_UNAVAILABLE'],
 ])('it throws the oRPC error that HTTP %i names', async (status, code) => {
   const ctx = setupTest(() => new Response(null, { status }));

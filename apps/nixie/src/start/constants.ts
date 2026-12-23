@@ -65,10 +65,12 @@ export const LONG_QUESTION_OPERATIONS = [
 export const WEB_TRANSPORT = 'http';
 
 // What takes another tap than the usual one, which is a tap in the last ten minutes for whatever widens
-// access. A code for one more browser takes none. Removing a passkey takes a tap of its own.
+// access. A code for one more browser takes none. Removing a passkey, and changing when a
+// browser locks itself, each take a tap of their own.
 export const TAP_LEVELS = {
   'devices.issue-code': 'none',
   'devices.revoke-passkey': 'fresh',
+  'devices.set-auto-lock': 'fresh',
 } as const;
 
 // How long nixie keeps what each action returned before it erases it.

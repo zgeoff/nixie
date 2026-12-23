@@ -1,10 +1,11 @@
 import { isDamagedRecord } from '@heynixie/events';
+import { parseOrNull } from '../../act/parse-or-null.ts';
 import { readIntactEnvelopes } from '../../act/read-intact-envelopes.ts';
 import { readSubjectEvents } from '../../act/read-subject-events.ts';
 import type { EventEnvelope, EventLog } from '../../core-tier/types.ts';
 import type { KernelReadTx } from '../../kernel-parts.ts';
 import type { ProbeCheck } from '../../types.ts';
-import { sendClearSchemas } from '../sends-projection.ts';
+import { parseSendClear } from '../parse-send-clear.ts';
 import type { UnknownReason } from '../types.ts';
 
 export interface SendChecks {
@@ -27,19 +28,19 @@ export async function readSendChecks(
   const probes = events.flatMap((event) => {
     const probed =
       event.kind === 'kernel.send-probed'
-        ? sendClearSchemas[event.kind].safeParse(event.clear)
+        ? parseOrNull(() => parseSendClear('kernel.send-probed', event.clear))
         : null;
 
-    return probed?.success === true ? [{ found: probed.data.found, atMs: event.atMs }] : [];
+    return probed === null ? [] : [{ found: probed.found, atMs: event.atMs }];
   });
 
   const reasons = events.flatMap((event) => {
     const unknown =
       event.kind === 'kernel.send-unknown'
-        ? sendClearSchemas[event.kind].safeParse(event.clear)
+        ? parseOrNull(() => parseSendClear('kernel.send-unknown', event.clear))
         : null;
 
-    return unknown?.success === true ? [unknown.data.reason] : [];
+    return unknown === null ? [] : [unknown.reason];
   });
 
   return { why: reasons.findLast((reason) => reason !== null) ?? null, probes };

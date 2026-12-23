@@ -81,6 +81,43 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
     );
   };
 
+  const addAuthenticator = async (): Promise<void> => {
+    await view.cdp('WebAuthn.enable');
+
+    await view.cdp('WebAuthn.addVirtualAuthenticator', {
+      options: {
+        protocol: 'ctap2',
+        transport: 'internal',
+        hasResidentKey: true,
+        hasUserVerification: true,
+        isUserVerified: true,
+        automaticPresenceSimulation: true,
+      },
+    });
+  };
+
+  // Clicks as a person does, so a button that is hidden, transparent or covered fails the test.
+  const clickButton = async (label: string): Promise<void> => {
+    const script = `(() => {
+      const button = [...document.querySelectorAll('button')].find((b) => b.textContent === ${JSON.stringify(label)} && b.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
+      document.querySelector('[data-clicked-by-test]')?.removeAttribute('data-clicked-by-test');
+      button?.setAttribute('data-clicked-by-test', '');
+      button?.scrollIntoView({ block: 'nearest' });
+      return button !== undefined;
+    })()`;
+
+    await waitFor(
+      async () => {
+        const isFound: unknown = await view.evaluate(script);
+
+        expect(isFound).toBe(true);
+      },
+      { label },
+    );
+
+    await view.click('[data-clicked-by-test]');
+  };
+
   return {
     view,
     waitForText,
@@ -89,19 +126,27 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
     enrol,
 
     // Gives the browser a passkey holder that says yes to every sheet, as a person with a finger on it.
-    addAuthenticator: async () => {
-      await view.cdp('WebAuthn.enable');
+    addAuthenticator,
 
-      await view.cdp('WebAuthn.addVirtualAuthenticator', {
-        options: {
-          protocol: 'ctap2',
-          transport: 'internal',
-          hasResidentKey: true,
-          hasUserVerification: true,
-          isUserVerified: true,
-          automaticPresenceSimulation: true,
-        },
-      });
+    // Enrols the browser and adds its first passkey, on a passkey holder of its own.
+    signInWithPasskey: async () => {
+      const code = await readCode();
+
+      await view.navigate(`${url}/`);
+
+      await addAuthenticator();
+      await waitForSelector('input[autocomplete=one-time-code]');
+      await enrol(code);
+      await clickButton('Add a passkey');
+      await waitForSelector('body:not(:has([role=dialog]))');
+    },
+
+    // Lets the page's own clock read later than it is, as after a sleep, and starts no timer early.
+    advancePageClock: async (durationMs: number) => {
+      await view.evaluate(`(() => {
+        const readNow = Date.now.bind(Date);
+        Date.now = () => readNow() + ${String(durationMs)};
+      })()`);
     },
 
     // Counts the passkey sheets that this page opens from now on, for readSheetCount.
@@ -154,27 +199,7 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
       await view.press('Enter');
     },
 
-    // Clicks as a person does, so a button that is hidden, transparent or covered fails the test.
-    clickButton: async (label: string) => {
-      const script = `(() => {
-        const button = [...document.querySelectorAll('button')].find((b) => b.textContent === ${JSON.stringify(label)} && b.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
-        document.querySelector('[data-clicked-by-test]')?.removeAttribute('data-clicked-by-test');
-        button?.setAttribute('data-clicked-by-test', '');
-        button?.scrollIntoView({ block: 'nearest' });
-        return button !== undefined;
-      })()`;
-
-      await waitFor(
-        async () => {
-          const isFound: unknown = await view.evaluate(script);
-
-          expect(isFound).toBe(true);
-        },
-        { label },
-      );
-
-      await view.click('[data-clicked-by-test]');
-    },
+    clickButton,
 
     // Holds each reply that names the operation in its request, until releaseReplies lets them go.
     holdReplies: async (operation: string) => {

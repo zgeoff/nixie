@@ -1075,6 +1075,7 @@ test('it shows a message that nixie posted before its answer was lost, and waits
       operation: 'conversation.post',
       text: 'Water the ferns.',
       sessionID: 'session-1',
+      writtenAtMs: 1_800_000_000_000,
     }),
   );
 

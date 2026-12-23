@@ -7,6 +7,9 @@ feature that renames a field or makes a new one required can stop nixie from sta
 store. In this design every reader accepts every shape a kept store holds, and a check that opens
 real older stores catches an author who forgets. A start that is refused tells you the way back.
 
+No saved store is kept until the user asks for the first one, on the day they move to v2. Until
+then, change a stored shape freely, and write no reader for the old one.
+
 [Events and forgetting](events-and-forgetting.md) covers what erases an event.
 
 ## Shape
@@ -121,14 +124,24 @@ interface StoryPart {
 interface StoryNixie {
   act: (operation: string, input: JsonValue) => Promise<JsonValue>; // as the user. Throws unless done
   actAs: (caller: 'host' | 'sign-in', operation: string, input: JsonValue) => Promise<JsonValue>;
-  actOn: (sessionID: string, operation: string, input: JsonValue) => Promise<JsonValue>; // as the user on a device
+  // as the user on a device; presence is what a passkey tap gave
+  actOn: (
+    sessionID: string,
+    operation: string,
+    input: JsonValue,
+    presence?: Presence,
+  ) => Promise<JsonValue>;
   checkToken: (token: string) => Promise<void>; // as each request of a device does
   upload: (file: StoryUpload) => Promise<string>; // sends a file as a client does, and gives its ID
   runWorker: (name: string) => Promise<void>;
+  failWorker: (name: string, reason: string) => Promise<void>; // a round that failed, as nixie logs it
   addRead: (read: { operation: string; input: JsonValue }) => void; // names an ID the store gave
   advance: (ms: number) => void;
   queueAnswers: (...answers: ScriptedReply[]) => void; // what the model says next, tool uses included
   restart: () => Promise<void>; // stops nixie, which cuts an open model request, and starts it again
+  loseSandboxes: () => void; // as after the sandbox host's disk is lost
+  backupJob: Pick<TestStaging, 'answer' | 'answerFetch'>; // answers as the backup job does
+  restoreBackup: () => Promise<void>; // backs nixie up, restores that backup and starts on it, held
 }
 
 // reads.json
@@ -144,6 +157,8 @@ type UnwrittenKinds = Readonly<Record<string, string>>;
 ## Constraints
 
 ### Changing a shape
+
+These rules hold for each shape that a kept store may hold.
 
 - A new field is optional to the reader. Its default is filled in the kind's one parser.
 - A renamed field is read under both names. A writer writes only the new one.
@@ -169,7 +184,8 @@ type UnwrittenKinds = Readonly<Record<string, string>>;
 
 ### Shapes that the core designs add
 
-Give each one its reader's default, its projection's new version and its line in `shapes.txt`.
+Give each one its projection's new version and its line in `shapes.txt`. One that comes after the
+first kept store needs its reader's default too.
 
 | What is stored                                                                | New field                                      | What a reader takes when it is absent        |
 | ----------------------------------------------------------------------------- | ---------------------------------------------- | -------------------------------------------- |
@@ -219,8 +235,8 @@ Give each one its reader's default, its projection's new version and its line in
   stays inside the limit of one test, and no part depends on what another wrote.
 - The story, `shapes.txt` and its checks run from the first pull request. Until store 0001 exists, a
   line may change freely.
-- The user asks for store 0001 before nixie first holds data that they mean to keep. Old data keeps
-  opening from that store on.
+- The user asks for store 0001 on the day they move to v2. Old data keeps opening from that store
+  on.
 - Until then, a test saves a store in a temporary folder and opens it, so the check itself is
   proven.
 - CI opens a copy of every saved store with today's code, a clock stopped at `atMs` and no worker
@@ -231,9 +247,6 @@ Give each one its reader's default, its projection's new version and its line in
 - The story fails when it writes a shape that `shapes.txt` lacks, and its message gives the command.
 - Each kind that a projection or a worker names is in `shapes.txt` or in the unwritten kinds, or the
   check fails and names it.
-- Once store 0001 exists, a pull request that removes or changes a line of `shapes.txt` or any file
-  of a saved store needs a `!` in its title. `breaking-change.yml` prints the lines, and the path
-  and object ID of each file, in its compare step.
 - A saved store holds invented text only, and a fixed root key that the test code states.
 - No feature of the standard distribution keeps a secret yet, so the story adds a feature that does.
   It also saves files, because running the program that saves one needs a sandbox. The check adds it
@@ -285,18 +298,20 @@ Give each one its reader's default, its projection's new version and its line in
 
 - **A story that skips a rare branch misses its shape.** A store that holds such an event is refused
   at start, which names the kind and field and gives the way back.
+- **No check compares the saved stores between two commits.** An author can edit or remove one, and
+  only review notices.
 
 ## Build order
 
-Give each feature its one parser and its story part in a pull request of its own. That is most of
-the work: about 30 projections and 76 operations.
+Give each feature its one parser and its story part. That is most of the work: about 30 projections
+and 76 operations.
 
 1. Take the copy before a rebuild, compare versions as numbers, and refuse a newer store.
 2. Test a restore after a refused rebuild. Then word the refusal, and put a failed upgrade back with
    no hold, in the restore as it is built today.
 3. Add `parseStored`, and give the kernel's kinds and reminders one parser each.
 4. Build the shape writer, the story and the opening check with reminders alone.
-5. Add the other features one at a time. Then add the compare step to `breaking-change.yml`.
+5. Add the other features.
 
 ## First tests
 

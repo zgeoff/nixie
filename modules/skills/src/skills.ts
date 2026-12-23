@@ -21,7 +21,7 @@ import {
   writeOutputSchema,
 } from './schema/constants.ts';
 import type { ReadInput, ReadOutput } from './schema/constants.ts';
-import { buildSkillMark } from './state/build-skill-mark.ts';
+import { buildShownSkill } from './state/build-shown-skill.ts';
 import { createHeldSkills } from './state/create-held-skills.ts';
 import { createSkillVersions } from './state/create-skill-versions.ts';
 import type { SkillVersions, SkillsScope, SkillsTables } from './state/create-skill-versions.ts';
@@ -233,9 +233,9 @@ export function skills(options: SkillsOptions) {
 
   const listAssistantSkills = () => pickSkillView(held.list(), 'assistant');
 
-  // The marks a tool result gives the model: one for the instructions of a skill, so the gate knows
+  // The shown items a tool result gives the model: one for the instructions of a skill, so the gate knows
   // the model holds them, and none for a file or a miss.
-  const collectResultMarks = (operation: string, value: unknown): readonly string[] => {
+  const listShownItems = (operation: string, value: unknown): readonly string[] => {
     const parsed = readOutputSchema.safeParse(value);
 
     if (operation !== 'skills.read' || parsed.data?.kind !== 'skill') {
@@ -246,12 +246,12 @@ export function skills(options: SkillsOptions) {
 
     return listAssistantSkills()
       .filter((skill) => skill.name === read.skill && skill.version === read.version)
-      .map((skill) => buildSkillMark(skill));
+      .map((skill) => buildShownSkill(skill));
   };
 
   return {
     feature,
-    collectResultMarks,
+    listShownItems,
     gate: skillsGate({
       conversationThreadID: options.conversationThreadID,
       list: listAssistantSkills,

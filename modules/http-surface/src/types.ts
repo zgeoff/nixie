@@ -89,6 +89,9 @@ export interface FailedCheck {
   readonly error: unknown;
 }
 
+// How a session is locked: not at all, by a lock you pressed, or by itself after its idle time.
+export type LockedBy = 'open' | 'by-user' | 'idle';
+
 export type CheckedSession =
   | {
       readonly kind: 'live';
@@ -96,6 +99,7 @@ export type CheckedSession =
       // Null for a token that the settings hold, which has no session.
       readonly sessionID: string | null;
       readonly sessionKind: string;
+      readonly lock: LockedBy;
     }
 
   // The ended session, or null for a token nixie never issued.
@@ -110,8 +114,13 @@ interface CheckOptions {
 
 interface WaitRequest {
   readonly sessionID: string;
-  readonly until: 'ended';
+
+  // With ended, a lock doesn't answer the wait.
+  readonly until: 'ended' | 'locked';
   readonly signal: AbortSignal;
+
+  // Hears of the close before the wait answers, in the same moment that the wait ends.
+  readonly onClose?: (close: 'ended' | 'locked') => void;
 }
 
 interface SessionKind {
@@ -126,6 +135,7 @@ type SessionOutputs = ContractOutputs['session'];
 
 type TapPurpose =
   | { readonly kind: 'act'; readonly operation: string; readonly inputDigest: string }
+  | { readonly kind: 'unlock'; readonly lockNumber: number }
   | { readonly kind: 'add-passkey' };
 
 interface TapRequest {
@@ -187,13 +197,30 @@ export interface SessionPort {
     // Whether a sign-in with the code can succeed, asked before the sign-in is recorded.
     readonly checkCode: (code: string) => Promise<'closed' | 'open' | 'stopped'>;
     readonly readDeviceName: (sessionID: string) => Promise<string | null>;
+
+    // Null for a session that has ended.
+    readonly readLock: (sessionID: string) => Promise<SessionOutputs['current']['lock'] | null>;
   };
   readonly taps: TapPort;
   readonly passkeys: PasskeyPort;
   readonly recordRefusedToken: (sessionID: string | null) => Promise<void>;
 
-  // Resolves once the session has ended, at once when it already has.
-  readonly waitForClose: (request: WaitRequest) => Promise<'ended'>;
+  // Resolves once the session has ended or, when asked for, is locked, at once when it already is.
+  readonly waitForClose: (request: WaitRequest) => Promise<'ended' | 'locked'>;
+
+  // How a session closed that something waits on until its lock, or null while it is open. It answers
+  // at once, where the wait tells of it a moment later.
+  readonly findClose: (sessionID: string) => 'ended' | 'locked' | null;
+  readonly unlock: (
+    request: ContractInputs['session']['unlock'] & { readonly sessionID: string },
+  ) => Promise<SessionOutputs['unlock']>;
+  readonly recordInput: (
+    sessionID: string,
+    lockNumber: number,
+  ) => Promise<SessionOutputs['recordInput']>;
+
+  // Whether a session that is locked that way may still run the operation.
+  readonly canRunLocked: (operation: string, lockedBy: Exclude<LockedBy, 'open'>) => boolean;
 }
 
 // Who sent a request, as the distribution picks a capability by.
@@ -272,7 +299,7 @@ export interface LiveFeeds {
   readonly watchers: Watchers;
 
   // When a page of any session last said that it was on screen, or null when none has since nixie
-  // started. An open feed alone never counts.
+  // started. A lock forgets it for that session. An open feed alone never counts.
   readonly readLastShownAtMs: () => number | null;
 
   // Sends what a feature is doing now to each page that listens, under the feature's name. Nothing
@@ -292,6 +319,9 @@ export interface LiveConnection {
 
   // How much a client may leave unread before it is cut off. 1 MiB when left out.
   readonly maxWaitingBytes?: number;
+
+  // A lock leaves it open. Its feature ends it for a lock you press, which it hears of from devices.
+  readonly staysWhenLocked?: true;
 
   // Gets what the operation answered. The page has that already, as the first message.
   readonly open: (value: unknown, socket: ConnectionSocket) => ConnectionHandlers;
@@ -416,6 +446,9 @@ export interface RequestSession {
 
   // Kept only for this request, so a long feed can check its session again.
   readonly token: string;
+
+  // As the request came in.
+  readonly lock: LockedBy;
 }
 
 export type SignIn =
@@ -433,6 +466,6 @@ export interface RequestContext {
   readonly resHeaders?: Headers;
 }
 
-// Why a feed or a file closes: its session ended, or nixie stops or can't tell, and then the page
-// keeps its session and comes back.
-export type FeedEnd = 'signed-out' | 'stopped';
+// Why a feed closes: its session ended, its browser was locked, or nixie stops. After the last two the
+// page keeps its session. A wait that failed reads as a lock, and the page asks how it stands.
+export type FeedEnd = 'signed-out' | 'locked' | 'stopped';

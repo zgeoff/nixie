@@ -268,7 +268,7 @@ test('it checks a signed-in session as live, and an unknown token as refused, wi
   const headSeqAfter = await nixie.host.readHeadSeq();
 
   expect({ checked, unknown, headSeqAfter }).toStrictEqual({
-    checked: { kind: 'live', sessionID: tablet.sessionID, sessionKind: 'app' },
+    checked: { kind: 'live', sessionID: tablet.sessionID, sessionKind: 'app', lock: 'open' },
     unknown: { kind: 'refused', sessionID: null },
     headSeqAfter: headSeq,
   });

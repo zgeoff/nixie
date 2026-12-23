@@ -44,7 +44,7 @@ test("it frames each message as the live transcript does: the owner's in v1's ow
         ],
       },
     },
-    { timeZone: 'Australia/Sydney', ownerName: 'Robin' },
+    { homeZone: 'Australia/Sydney', ownerName: 'Robin' },
   );
 
   expect(rendered).toBe(
@@ -76,7 +76,7 @@ test('it frames a delivered message with no type as a message', () => {
         ],
       },
     },
-    { timeZone: 'Australia/Sydney', ownerName: 'Robin' },
+    { homeZone: 'Australia/Sydney', ownerName: 'Robin' },
   );
 
   expect(rendered).toEndWith(
@@ -102,7 +102,7 @@ test('it marks what the owner said aloud as spoken', () => {
         ],
       },
     },
-    { timeZone: 'Australia/Sydney', ownerName: 'Robin' },
+    { homeZone: 'Australia/Sydney', ownerName: 'Robin' },
   );
 
   expect(rendered).toEndWith(
@@ -114,7 +114,7 @@ test('it renders nothing for an erased renewal', () => {
   const ctx = setupTest();
 
   expect(
-    renderRenewal(ctx.record, { kind: 'erased' }, { timeZone: 'UTC', ownerName: 'Robin' }),
+    renderRenewal(ctx.record, { kind: 'erased' }, { homeZone: 'UTC', ownerName: 'Robin' }),
   ).toBeNull();
 });
 
@@ -127,7 +127,7 @@ test.each([
   const rendered = renderRenewal(
     ctx.record,
     { kind: 'present', payload: { messages } },
-    { timeZone: 'Australia/Sydney', ownerName: 'Robin' },
+    { homeZone: 'Australia/Sydney', ownerName: 'Robin' },
   );
 
   expect(rendered).toBeNull();

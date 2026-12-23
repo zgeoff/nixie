@@ -8,6 +8,7 @@ import type { WebModule } from '../modules/types.ts';
 import { buildLiveStreams } from '../test-utils/build-live-streams.ts';
 import { buildMockQuestion } from '../test-utils/build-mock-question.ts';
 import { buildMockWireEvent } from '../test-utils/build-mock-wire-event.ts';
+import { buildStubLock } from '../test-utils/build-stub-lock.ts';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
 import { SignedInApp } from './signed-in-app.tsx';
 
@@ -27,6 +28,7 @@ test('it opens the list of what keeps failing from the line on the home page', a
   const rendered = render(
     <SignedInApp
       client={{ ...stub.nixie.client, follow: buildLiveStreams().clientFollow }}
+      lock={buildStubLock().lock}
       modules={[]}
       now={() => 600_000}
       onSignedOut={() => {}}
@@ -63,6 +65,7 @@ test('it opens the list of what keeps failing from the activity page', async () 
   const rendered = render(
     <SignedInApp
       client={{ ...stub.nixie.client, follow: buildLiveStreams().clientFollow }}
+      lock={buildStubLock().lock}
       modules={[]}
       now={() => 600_000}
       onSignedOut={() => {}}
@@ -97,6 +100,7 @@ test('it shows a page only once it knows what the lines above it say', async () 
   const rendered = render(
     <SignedInApp
       client={{ ...stub.nixie.client, follow: buildLiveStreams().clientFollow }}
+      lock={buildStubLock().lock}
       modules={[]}
       now={() => 600_000}
       onSignedOut={() => {}}
@@ -128,6 +132,7 @@ test('it shows a page at once when the first read of the status fails, while tha
   const rendered = render(
     <SignedInApp
       client={{ ...stub.nixie.client, follow: buildLiveStreams().clientFollow }}
+      lock={buildStubLock().lock}
       modules={[]}
       now={() => 600_000}
       onSignedOut={() => {}}
@@ -157,6 +162,7 @@ test('it keeps the page you are on while it reads the status again after a faile
   const rendered = render(
     <SignedInApp
       client={{ ...stub.nixie.client, follow: streams.clientFollow }}
+      lock={buildStubLock().lock}
       modules={[]}
       now={() => 600_000}
       onSignedOut={() => {}}
@@ -218,6 +224,7 @@ test('it turns the buttons of a card on when the read behind a name fails once, 
   const rendered = render(
     <SignedInApp
       client={{ ...stub.nixie.client, follow: buildLiveStreams().clientFollow }}
+      lock={buildStubLock().lock}
       modules={[garden]}
       now={() => 600_000}
       onSignedOut={() => {}}
@@ -271,6 +278,7 @@ test('it keeps the buttons of a card off when a live event cancels the read behi
   const rendered = render(
     <SignedInApp
       client={{ ...stub.nixie.client, follow: streams.clientFollow }}
+      lock={buildStubLock().lock}
       modules={[garden]}
       now={() => 600_000}
       onSignedOut={() => {}}
@@ -312,6 +320,7 @@ test('it clears the page once when nixie refuses the session on several calls', 
   const rendered = render(
     <SignedInApp
       client={{ ...stub.nixie.client, follow: streams.clientFollow }}
+      lock={buildStubLock().lock}
       modules={[]}
       now={() => 600_000}
       onSignedOut={onSignedOut}
@@ -388,6 +397,7 @@ test.each([
   const rendered = render(
     <SignedInApp
       client={{ ...stub.nixie.client, follow: buildLiveStreams().clientFollow }}
+      lock={buildStubLock().lock}
       modules={[garden, shed, weather]}
       now={() => 600_000}
       onSignedOut={() => {}}
@@ -416,6 +426,7 @@ test('it says at the address of a page the session cannot use that it has no suc
   const rendered = render(
     <SignedInApp
       client={{ ...stub.nixie.client, follow: buildLiveStreams().clientFollow }}
+      lock={buildStubLock().lock}
       modules={[garden]}
       now={() => 600_000}
       onSignedOut={() => {}}
@@ -463,6 +474,7 @@ test('it keeps the bar working when a module throws while it draws its page', as
   const rendered = render(
     <SignedInApp
       client={{ ...stub.nixie.client, follow: buildLiveStreams().clientFollow }}
+      lock={buildStubLock().lock}
       modules={[garden]}
       now={() => 600_000}
       onSignedOut={() => {}}
@@ -503,6 +515,7 @@ test('it keeps every other page working when the provider of a module throws', a
   const rendered = render(
     <SignedInApp
       client={{ ...stub.nixie.client, follow: buildLiveStreams().clientFollow }}
+      lock={buildStubLock().lock}
       modules={[garden]}
       now={() => 600_000}
       onSignedOut={() => {}}
@@ -536,6 +549,8 @@ test('it says how many messages nixie may not have before you sign out, and remo
       clientActionID: 'press-1',
       operation: 'conversation.post',
       text: 'Water the ferns.',
+      sessionID: 'session-2',
+      writtenAtMs: 600_000,
     }),
   );
 
@@ -547,6 +562,7 @@ test('it says how many messages nixie may not have before you sign out, and remo
   const rendered = render(
     <SignedInApp
       client={{ ...stub.nixie.client, follow: buildLiveStreams().clientFollow }}
+      lock={buildStubLock().lock}
       modules={[]}
       now={() => 600_000}
       onSignedOut={onSignedOut}
@@ -591,6 +607,8 @@ test('it keeps you signed in with your unsent messages when you choose to stay',
       clientActionID: 'press-1',
       operation: 'conversation.post',
       text: 'Water the ferns.',
+      sessionID: 'session-2',
+      writtenAtMs: 600_000,
     }),
   );
 
@@ -602,6 +620,7 @@ test('it keeps you signed in with your unsent messages when you choose to stay',
   const rendered = render(
     <SignedInApp
       client={{ ...stub.nixie.client, follow: buildLiveStreams().clientFollow }}
+      lock={buildStubLock().lock}
       modules={[]}
       now={() => 600_000}
       onSignedOut={() => {}}
@@ -644,6 +663,7 @@ test('it takes no more words on the page while a sign-out is under way', async (
   const rendered = render(
     <SignedInApp
       client={{ ...client, session, follow: buildLiveStreams().clientFollow }}
+      lock={buildStubLock().lock}
       modules={[]}
       now={() => 600_000}
       onSignedOut={() => {}}
@@ -705,6 +725,7 @@ test.each([
           follow: streams.clientFollow,
           session: { ...client.session, signOut },
         }}
+        lock={buildStubLock().lock}
         modules={[]}
         now={() => 600_000}
         onSignedOut={onSignedOut}

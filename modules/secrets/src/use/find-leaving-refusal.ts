@@ -1,3 +1,4 @@
+import { buildHostTexts } from '../scan/build-host-texts.ts';
 import { scrubText } from '../scrub/scrub-text.ts';
 import type { SecretScrub } from '../types.ts';
 import type { HeldOnPage } from './create-typed-values.ts';
@@ -20,6 +21,13 @@ export function findLeavingRefusal(facts: LeavingFacts, request: LeavingRequest)
 
   if (carried.some((value) => !value.origins.includes(origin))) {
     return 'the request carries a secret to a site it is not for';
+  }
+
+  // A site that a typed value is for has a host that no page chose.
+  const isOwnSite = facts.held.some((value) => value.origins.includes(origin));
+
+  if (!isOwnSite && buildHostTexts(request.url).some((host) => facts.scrub.isInHost(host))) {
+    return 'the request names a host that holds one of nixie’s secrets';
   }
 
   // What is left once the values that may go are scrubbed holds only nixie's other secrets.
