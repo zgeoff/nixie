@@ -1,11 +1,11 @@
 // The kill test's nixie process. cut: write the desk's profile on the old image, start on the new
-// one, and die at the armed point of the image change. resume: start on the new image, open the
-// desk, wait until the clean-up leaves one note, and print the profile and notes.
+// one, and die at the armed point of the image change. resume: start on the new image, wait until one
+// sandbox is left, on that image, open the desk, and print the profile and notes.
 import { CUT_POINTS, RUNTIME_NAMES, startSandboxesHost } from './start-sandboxes-host.ts';
 
 const checkMs = 20;
 
-// About 5 s on Docker and 30 s on imp, inside each lane's limit, so a clean-up that never ends
+// About 5 s on Docker and 30 s on imp, inside each lane's limit, so an image change that never ends
 // fails with its notes.
 const checksOn = { docker: 250, imp: 1500 } as const;
 
@@ -30,31 +30,36 @@ if (mode === 'cut') {
   await before.writeProfile('signed in');
   await before.stop();
 
-  const after = await startSandboxesHost(runtimeName, dataPath, nextImage, cutAt);
+  await startSandboxesHost(runtimeName, dataPath, nextImage, cutAt);
 
-  await after.readProfile();
+  // The files move with nobody opening the desk, and the armed point kills this process.
+  await Bun.sleep(checkMs * checksOn[runtimeName]);
 
   throw new Error(`the image change never reached ${cutAt}`);
 }
 
 if (mode === 'resume') {
   const started = await startSandboxesHost(runtimeName, dataPath, image, null);
-  const profile = await started.readProfile();
+
+  const wanted = `studio.desk ready ${image}`;
+
   let notes = await started.readNotes();
 
   let checked = 0;
 
-  while (notes.length !== 1) {
+  while (notes.length !== 1 || notes[0] !== wanted) {
     checked += 1;
 
     if (checked > checksOn[runtimeName]) {
-      throw new Error(`the clean-up never left one note: ${JSON.stringify(notes)}`);
+      throw new Error(`the image change never left one note: ${JSON.stringify(notes)}`);
     }
 
     await Bun.sleep(checkMs);
 
     notes = await started.readNotes();
   }
+
+  const profile = await started.readProfile();
 
   await started.stop();
 

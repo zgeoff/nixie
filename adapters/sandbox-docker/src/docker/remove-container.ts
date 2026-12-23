@@ -25,7 +25,7 @@ async function waitUntilRemoved(dockerPath: string, name: string): Promise<void>
     const inspected = await askDocker(dockerPath, ['inspect', '--format', '{{.Id}}', name]);
 
     // docker 29 answers an inspect of a missing container with "no such object", in lower case
-    if (inspected.code !== 0 && inspected.stderr.toLowerCase().includes('no such')) {
+    if (inspected.code !== 0 && /no such (?:container|object)/iu.test(inspected.stderr)) {
       return;
     }
 

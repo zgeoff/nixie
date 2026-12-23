@@ -57,8 +57,9 @@ export interface SandboxesService extends Service<typeof SANDBOXES_SERVICE> {
 const CLEAN_UP_EVERY_MS = 60 * 60 * 1000;
 const CLEAN_UP_BACK_OFF_MS = 10_000;
 
-// How soon a sandbox on an older image is looked at again while the host takes the new one.
+// The longest that a sandbox which could move waits for another whose image the host doesn't hold.
 const IMAGE_LOOK_MS = 5000;
+const IMAGE_BACK_OFF_MS = 1000;
 
 // The sandboxes service: it notes each sandbox before the runtime makes it, finds persistent ones
 // again, and cleans up what nobody holds.
@@ -251,14 +252,20 @@ export function createSandboxesService(options: SandboxesOptions): SandboxesServ
       const carrying = kit.worker({
         name: 'carry-over',
         everyMs: CLEAN_UP_EVERY_MS,
-        backOffMs: CLEAN_UP_BACK_OFF_MS,
+        backOffMs: IMAGE_BACK_OFF_MS,
 
         // A sandbox on an older image can move once it sleeps.
         wakesOn: { kinds: [SANDBOX_KINDS.slept] },
         work: async (ctx) => {
           const ended = await runCarryOvers(life, persistent, ctx.closing);
 
-          return { nextAtMs: ended === 'waits' ? clock.now() + IMAGE_LOOK_MS : null };
+          if (ended === 'settled') {
+            return { nextAtMs: null };
+          }
+
+          await images.waitForNext(IMAGE_LOOK_MS, ctx.closing);
+
+          return { nextAtMs: clock.now() };
         },
       });
 

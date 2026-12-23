@@ -229,7 +229,7 @@ async function readStatus(
     return outcome.stdout.trim();
   }
 
-  if (outcome.stderr.toLowerCase().includes('no such')) {
+  if (/no such (?:container|object)/iu.test(outcome.stderr)) {
     return null;
   }
 
