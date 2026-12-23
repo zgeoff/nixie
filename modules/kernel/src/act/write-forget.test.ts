@@ -268,6 +268,7 @@ async function setupTest() {
       send: {
         intent: z.object({ seeds: z.string() }),
         retry: isShopSilent ? { kind: 'never' } : { kind: 'with-key', windowMs: 60_000 },
+        ...(isShopSilent ? { probe: () => Promise.resolve({ kind: 'unknown' as const }) } : {}),
         attempt: () => {
           const failure = isShopSilent
             ? new Error('the shop never answered')
@@ -514,29 +515,43 @@ async function setupTest() {
       testHost
         .capability(undefined, { cause: [{ type: 'garden.bed', id: bedID }] })
         .act('garden.plant', { seeds: 'carrots' }),
-    order: async (operation: 'garden.order' | 'garden.order-unanswered', eventID: string) => {
-      const sent = await testHost.capability().act(operation, { eventID });
+    order: async (eventID: string) => {
+      const sent = await testHost.capability().act('garden.order', { eventID });
 
       invariant(sent.kind === 'sending', `the order ended ${sent.kind}`);
 
-      // The first attempt is over, so the send waits for its next one or for the user.
+      // The first attempt is over, so the send waits for its next one.
       await waitFor(async () => {
         const row = await readSendRow(sent.actionID);
 
-        expect(row).toMatchObject({
-          state: operation === 'garden.order-unanswered' ? 'unknown' : 'queued',
-          attempts: 1,
-        });
+        expect(row).toStrictEqual({ state: 'queued', attempts: 1 });
       });
 
       return sent.actionID;
     },
-    readUnknownEventID: async () => {
+
+    // An order that no answer came to, and that the shop could not say more about when asked.
+    orderUnanswered: async (eventID: string) => {
+      const sent = await testHost.capability().act('garden.order-unanswered', { eventID });
+
+      invariant(sent.kind === 'sending', `the order ended ${sent.kind}`);
+
+      await waitFor(async () => {
+        testHost.clock.advance(60_000);
+
+        const listed = await testHost.capability().act('kernel.questions', { state: 'open' });
+
+        expect(listed).toMatchObject({ kind: 'done', value: [{ actionID: sent.actionID }] });
+      });
+
+      return sent.actionID;
+    },
+    readEventID: async (kind: string) => {
       const row = await testHost.store.withReadTransaction((tx) =>
         EVENTS_OWNER.toTables(tx)
           .selectFrom('events_log')
           .select('event_id')
-          .where('kind', '=', 'kernel.send-unknown')
+          .where('kind', '=', kind)
           .executeTakeFirstOrThrow(),
       );
 
@@ -546,6 +561,20 @@ async function setupTest() {
       const row = await readSendRow(actionID);
 
       return row.state;
+    },
+    readOpenQuestions: async () => {
+      const listed = await testHost.capability().act('kernel.questions', { state: 'open' });
+
+      invariant(listed.kind === 'done', `the question list ended ${listed.kind}`);
+
+      return listed.value.map((question) => ({
+        actionID: question.actionID,
+        description: question.description.kind,
+        probes:
+          question.reason.kind === 'unknown-send'
+            ? question.reason.probes.map((probe) => probe.found)
+            : [],
+      }));
     },
     readQuestionStates: async (actionID: string) => {
       const rows = await testHost.store.withReadTransaction((tx) =>
@@ -718,7 +747,7 @@ test.each([
 ])('#forget ends the queued send of an action it erases that has damaged $damaged', async (row) => {
   const ctx = await setupTest();
   const planted = await ctx.plantBed('north');
-  const actionID = await ctx.order('garden.order', planted.eventID);
+  const actionID = await ctx.order(planted.eventID);
   const startedEventID = await ctx.readStartedEventID(actionID);
 
   await row.seed(ctx.store, startedEventID);
@@ -749,7 +778,7 @@ test.each([
   const ctx = await setupTest();
   const planted = await ctx.plantBed('north');
   const other = await ctx.plantBed('south');
-  const actionID = await ctx.order('garden.order', other.eventID);
+  const actionID = await ctx.order(other.eventID);
   const startedEventID = await ctx.readStartedEventID(actionID);
 
   await row.seed(ctx.store, startedEventID);
@@ -773,47 +802,93 @@ test.each([
   async (row) => {
     const ctx = await setupTest();
     const planted = await ctx.plantBed('north');
-    const actionID = await ctx.order('garden.order-unanswered', planted.eventID);
+    const actionID = await ctx.orderUnanswered(planted.eventID);
     const startedEventID = await ctx.readStartedEventID(actionID);
 
     await row.seed(ctx.store, startedEventID);
 
     const result = await ctx.forget(planted.subject.id);
-    const questions = await ctx.readQuestionStates(actionID);
+    const states = await ctx.readQuestionStates(actionID);
+    const open = await ctx.readOpenQuestions();
     const send = await ctx.readSendState(actionID);
 
-    expect({ result, questions, send }).toStrictEqual({
+    expect({ result, states, open, send }).toStrictEqual({
       result: {
         erasedEvents: expect.any(Number),
         erasedResults: 0,
         withdrawnQuestions: 1,
         abandonedSends: 0,
       },
-      questions: ['open', 'withdrawn'],
+      states: ['open', 'withdrawn'],
+      open: [{ actionID, description: 'failed', probes: ['unknown'] }],
       send: 'unknown',
     });
   },
 );
 
-test('#forget asks again whether a send happened when a record of the send is damaged', async () => {
+test('#forget asks again whether a send happened, and keeps each check, when the record of a check is damaged', async () => {
   const ctx = await setupTest();
   const planted = await ctx.plantBed('north');
-  const actionID = await ctx.order('garden.order-unanswered', planted.eventID);
-  const unknownEventID = await ctx.readUnknownEventID();
+  const actionID = await ctx.orderUnanswered(planted.eventID);
+  const probedEventID = await ctx.readEventID('kernel.send-probed');
 
-  await seedDamagedClear(ctx.store, unknownEventID);
+  await seedDamagedClear(ctx.store, probedEventID);
 
   const result = await ctx.forget(planted.subject.id);
-  const questions = await ctx.readQuestionStates(actionID);
+  const open = await ctx.readOpenQuestions();
 
-  expect({ result, questions }).toStrictEqual({
+  expect({ result, open }).toStrictEqual({
     result: {
       erasedEvents: expect.any(Number),
       erasedResults: 0,
       withdrawnQuestions: 1,
       abandonedSends: 0,
     },
-    questions: ['open', 'withdrawn'],
+    open: [{ actionID, description: 'drawn', probes: ['unknown'] }],
+  });
+});
+
+test('#forget tells that a quote may stay when the record of a send it ends has damaged clear fields', async () => {
+  const ctx = await setupTest();
+  const planted = await ctx.plantBed('north');
+
+  await ctx.order(planted.eventID);
+
+  const queuedEventID = await ctx.readEventID('kernel.send-queued');
+
+  await seedDamagedClear(ctx.store, queuedEventID);
+
+  const result = await ctx.forget(planted.subject.id);
+
+  expect(result).toStrictEqual({
+    erasedEvents: expect.any(Number),
+    erasedResults: 1,
+    withdrawnQuestions: 0,
+    abandonedSends: 1,
+    mayLeaveQuotes: true,
+  });
+});
+
+test('#forget takes over a subject whose dropped event has damaged clear fields', async () => {
+  const ctx = await setupTest();
+  const planted = await ctx.plantBed('north');
+
+  await ctx.dropBed(planted.subject.id);
+
+  await seedDamagedClear(ctx.store, planted.eventID);
+
+  const result = await ctx.forget(planted.subject.id);
+  const bed = await ctx.readBedState(planted.subject.id);
+
+  expect({ result, state: bed.state }).toStrictEqual({
+    result: {
+      erasedEvents: 1,
+      erasedResults: 0,
+      withdrawnQuestions: 0,
+      abandonedSends: 0,
+      mayLeaveQuotes: true,
+    },
+    state: 'erased',
   });
 });
 

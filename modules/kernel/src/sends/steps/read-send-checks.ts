@@ -1,5 +1,7 @@
+import { isDamagedRecord } from '@heynixie/events';
 import { readIntactEnvelopes } from '../../act/read-intact-envelopes.ts';
-import type { EventLog } from '../../core-tier/types.ts';
+import { readSubjectEvents } from '../../act/read-subject-events.ts';
+import type { EventEnvelope, EventLog } from '../../core-tier/types.ts';
 import type { KernelReadTx } from '../../kernel-parts.ts';
 import type { ProbeCheck } from '../../types.ts';
 import { sendClearSchemas } from '../sends-projection.ts';
@@ -20,20 +22,7 @@ export async function readSendChecks(
   log: EventLog,
   sendID: string,
 ): Promise<SendChecks> {
-  const send = { type: 'kernel.send', id: sendID };
-
-  // The stored rows name the events, because a page of envelopes fails on one that is damaged.
-  const traced = await log.traceCopies(ktx.tx, [send]);
-
-  const read = await readIntactEnvelopes(
-    log,
-    ktx.tx,
-    traced.events
-      .filter((event) => event.subject.type === send.type && event.subject.id === send.id)
-      .map((event) => event.eventID),
-  );
-
-  const events = read.envelopes.toSorted((left, right) => left.seq - right.seq);
+  const events = await readSendEvents(ktx, log, sendID);
 
   const probes = events.flatMap((event) => {
     const probed =
@@ -54,4 +43,31 @@ export async function readSendChecks(
   });
 
   return { why: reasons.findLast((reason) => reason !== null) ?? null, probes };
+}
+
+async function readSendEvents(
+  ktx: Pick<KernelReadTx, 'tx'>,
+  log: EventLog,
+  sendID: string,
+): Promise<readonly EventEnvelope[]> {
+  const send = { type: 'kernel.send', id: sendID };
+
+  try {
+    return await readSubjectEvents(log, ktx.tx, send);
+  } catch (error) {
+    if (!isDamagedRecord(error)) {
+      throw error;
+    }
+  }
+
+  // The stored rows name the events, because one that is damaged fails a page of envelopes.
+  const traced = await log.traceCopies(ktx.tx, [send]);
+
+  const own = traced.events
+    .filter((event) => event.subject.type === send.type && event.subject.id === send.id)
+    .map((event) => event.eventID);
+
+  const read = await readIntactEnvelopes(log, ktx.tx, own);
+
+  return read.envelopes.toSorted((left, right) => left.seq - right.seq);
 }

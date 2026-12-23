@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { EVENTS_OWNER } from '@heynixie/events';
 import { seedDamagedClear } from '@heynixie/events/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -130,6 +131,19 @@ async function setupTest() {
       await seedDamagedClear(testHost.store, row.started_event_id);
 
       return asked.actionID;
+    },
+
+    // Damages the record of the one answer given so far.
+    damageAnswer: async () => {
+      const row = await testHost.store.withReadTransaction((tx) =>
+        EVENTS_OWNER.toTables(tx)
+          .selectFrom('events_log')
+          .select('event_id')
+          .where('kind', '=', 'kernel.question-answered')
+          .executeTakeFirstOrThrow(),
+      );
+
+      await seedDamagedClear(testHost.store, row.event_id);
     },
 
     // Approves a parcel that the carrier has no room for yet, so its send waits.
@@ -265,6 +279,28 @@ test('it delivers the notice of a forgotten action whose record was damaged, and
   ).toIncludeSameMembers([
     { actionID: damagedID, result: 'failed' },
     { actionID: rejectedID, result: 'rejected' },
+  ]);
+});
+
+test('it delivers the notice of an approved action whose answer has a damaged record, and the notices beside it', async () => {
+  const ctx = await setupTest();
+  const approvedID = await ctx.approveParcel();
+
+  await ctx.damageAnswer();
+  await ctx.forgetAction(approvedID);
+
+  const rejectedID = await ctx.rejectLetter();
+
+  await ctx.runWorker('kernel.due');
+
+  expect(
+    ctx.notices.map((notice) => ({
+      actionID: notice.actionID,
+      approvedAtMs: notice.question?.approvedAtMs,
+    })),
+  ).toIncludeSameMembers([
+    { actionID: approvedID, approvedAtMs: 1_000_000 },
+    { actionID: rejectedID, approvedAtMs: undefined },
   ]);
 });
 

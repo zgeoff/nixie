@@ -1,6 +1,8 @@
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { collectTouched } from '../act/collect-sources.ts';
+import { describeError } from '../act/describe-error.ts';
+import { isUnreadableRecord } from '../act/is-unreadable-record.ts';
 import type { JsonObject } from '../core-tier/types.ts';
 import { runHeldAnswers } from '../holds/run-held-answers.ts';
 import type {
@@ -10,6 +12,7 @@ import type {
   KernelWriteTx,
   QuestionDraft,
   Questions,
+  StoredInput,
 } from '../kernel-parts.ts';
 import { readSendChecks } from '../sends/steps/read-send-checks.ts';
 import { readSendRow } from '../sends/steps/read-send-row.ts';
@@ -249,7 +252,7 @@ async function readQuestions(
   const cause = filter.cause;
 
   for (const row of rows) {
-    const action = await parts().actions.readAction(
+    const action = await parts().actions.readActionFacts(
       ktx,
       QUESTION_SCHEMAS.actionID.parse(row.action_id),
     );
@@ -310,10 +313,7 @@ async function readOpenCard(
   parts: KernelParts,
   row: QuestionRow,
 ): Promise<OpenCard> {
-  const stored = await parts().actions.readInput(
-    ktx,
-    QUESTION_SCHEMAS.actionID.parse(row.action_id),
-  );
+  const stored = await readInputOrDamage(ktx, parts, row);
 
   if (stored.kind !== 'present' && stored.kind !== 'gone') {
     return { description: { kind: 'failed' }, isGone: false };
@@ -324,6 +324,24 @@ async function readOpenCard(
   const card = await readCurrentCard(ktx, parts, row, input);
 
   return { description: card.description, isGone: stored.kind === 'gone' };
+}
+
+// A damaged record reads as an input nixie can't read, so its question shows no description and the
+// others still list.
+async function readInputOrDamage(
+  ktx: KernelReadTx,
+  parts: KernelParts,
+  row: QuestionRow,
+): Promise<StoredInput> {
+  try {
+    return await parts().actions.readInput(ktx, QUESTION_SCHEMAS.actionID.parse(row.action_id));
+  } catch (error) {
+    if (isUnreadableRecord(error)) {
+      return { kind: 'unreadable', detail: describeError(error) };
+    }
+
+    throw error;
+  }
 }
 
 // Each expiry commits on its own, so one that fails leaves the others expired, and the round throws

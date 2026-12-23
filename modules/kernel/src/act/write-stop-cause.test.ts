@@ -96,8 +96,13 @@ async function setupTest() {
     },
   });
 
+  // Once unset, the log keeps each settled action without its result.
+  const stored = { hasResults: true };
+
   const testHost = await startTestHost({
     features: [chores],
+    scrubPayload: (event) =>
+      event.kind === 'kernel.action-settled' && !stored.hasResults ? {} : event.payload,
     policy: (_wired, input) => {
       if (input.operation === 'chores.mow' && input.check.kind === 'new') {
         return Promise.resolve({ kind: 'ask', reason: { text: 'ask before mowing', credits: [] } });
@@ -112,6 +117,7 @@ async function setupTest() {
   return {
     ...testHost,
     prepares,
+    stored,
     release: () => {
       held.resolve(undefined);
     },
@@ -247,7 +253,27 @@ test('#stopCause ends the question and the send of its cause alone when the reco
 
   const stopped = await ctx.stopInWrite('task-1');
 
-  expect(stopped).toMatchObject({ withdrawnQuestions: 1, abandonedSends: 1 });
+  expect(stopped).toStrictEqual({
+    withdrawnQuestions: 1,
+    abandonedSends: 1,
+    revokedCapabilities: 2,
+  });
+});
+
+test('#stopCause ends a send whose action holds a result of a shape nixie never wrote', async () => {
+  const ctx = await setupTest();
+
+  ctx.stored.hasResults = false;
+
+  await ctx.orderMulch('task-1');
+
+  const stopped = await ctx.stopInWrite('task-1');
+
+  expect(stopped).toStrictEqual({
+    withdrawnQuestions: 0,
+    abandonedSends: 1,
+    revokedCapabilities: 1,
+  });
 });
 
 test('#stopCause in a write transaction withdraws the questions of the cause and revokes its capabilities', async () => {

@@ -6,6 +6,7 @@ import { checkApplied } from '../../act/apply-action.ts';
 import { collectSources, collectTouched } from '../../act/collect-sources.ts';
 import { pickRefusalSentence } from '../../act/pick-refusal-sentence.ts';
 import { pickResultTrace } from '../../act/pick-result-trace.ts';
+import { readEventsAfter } from '../../act/read-events-after.ts';
 import { scrubOutcome } from '../../act/scrub-result.ts';
 import type { JsonObject, JsonValue } from '../../core-tier/types.ts';
 import type {
@@ -245,36 +246,26 @@ async function eraseEndedSend(
 
   const traced = await deps.context.log.traceCopies(ktx.tx, forgotten);
 
-  const recordedIDs =
-    recordedAfterSeq === null ? [] : await readIDsAfter(ktx, deps, recordedAfterSeq);
+  const recorded =
+    recordedAfterSeq === null
+      ? []
+      : await readEventsAfter(deps.context.log, ktx.tx, recordedAfterSeq);
 
   await deps.context.log.erase(
     ktx.tx,
-    { subject: send, eventIDs: [...traced.events.map((event) => event.eventID), ...recordedIDs] },
+    {
+      subject: send,
+      eventIDs: [
+        ...traced.events.map((event) => event.eventID),
+        ...recorded.map((event) => event.eventID),
+      ],
+    },
     { actorID: 'kernel', atMs: ktx.nowMs },
   );
 
   ktx.afterCommit(() => {
     void deps.context.store.scrub();
   });
-}
-
-async function readIDsAfter(
-  ktx: KernelWriteTx,
-  deps: SendsDeps,
-  afterSeq: number,
-): Promise<readonly string[]> {
-  const eventIDs: string[] = [];
-
-  let page = await deps.context.log.read(ktx.tx, { afterSeq });
-
-  while (page.length > 0) {
-    eventIDs.push(...page.map((event) => event.eventID));
-
-    page = await deps.context.log.read(ktx.tx, { afterSeq: page.at(-1)?.seq ?? afterSeq });
-  }
-
-  return eventIDs;
 }
 
 // Tells the action's caller how its send stands when no record ran, such as an unknown outcome.

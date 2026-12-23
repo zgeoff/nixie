@@ -12,6 +12,7 @@ import { createWaker } from '../wake/create-waker.ts';
 import { isAskedMidway } from './decide/is-asked-midway.ts';
 import { resolveProbeAt } from './resolve-probe-at.ts';
 import { resolveStartBefore } from './resolve-start-before.ts';
+import { readAskedProbes } from './steps/read-asked-probes.ts';
 import { readSendIntent } from './steps/read-send-intent.ts';
 import { readSendRow } from './steps/read-send-row.ts';
 import { writeSendLost } from './steps/write-send-lost.ts';
@@ -388,7 +389,12 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
       const row = await readSendRow(ktx, sendID);
 
       if (row?.state === 'unknown' && row.next_attempt_at_ms === null && state === 'withdrawn') {
-        await writeUnknownQuestion(ktx, deps, row, row.unknown_reason ?? 'probe-unknown');
+        const probes = await readAskedProbes(ktx, context.log, sendID);
+
+        await writeUnknownQuestion(ktx, deps, row, {
+          why: row.unknown_reason ?? 'probe-unknown',
+          probes,
+        });
 
         return;
       }
