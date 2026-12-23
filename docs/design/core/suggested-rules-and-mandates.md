@@ -41,8 +41,9 @@ flowchart LR
 ### How an offered rule pins an argument
 
 ```ts
-// A check beside eq and matches. It fits the words given, and those words with more after them, and
-// never a text that starts a second command.
+// A check beside eq and matches. In an allow it fits one plain command that starts with these words,
+// and never a text that starts a second command. In an ask or a deny it fits a text where any command
+// starts with them.
 { arg: 'command', op: 'first-words', value: 'git status' }
 ```
 
@@ -115,8 +116,8 @@ await capability.act('rules.end-mandate', { mandate: 'man_4k2' });
 - An offered rule pins each contact beside the destinations, so the next same action is covered and
   one through another provider asks.
 - An action with `contacts: 'any'` gets no offer, unless `pins` holds one of its arguments to a
-  command's first words. That rule names the operation and the first words, and no place. Its words
-  say that the command can contact any site.
+  command's first words and it reaches no site by name. That rule names the operation, the first
+  words and each person the action reaches. Its words say that the command can contact any site.
 
 ### Keeping an answer
 

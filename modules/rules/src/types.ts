@@ -47,19 +47,25 @@ export interface StoredRule {
   readonly issues: readonly string[];
 }
 
-// A place an action reaches, with the name of each list that holds it, such as @known. A site that a
-// request goes to over plain https, on the usual port and with no range, is of the kind host. Any
-// other is of the kind origin.
+// A list that holds a place, such as @known, and when the place joined it. sinceMs is null when the
+// list couldn't be read, so the place may be on it.
+export interface HeldList {
+  readonly name: string;
+  readonly sinceMs: number | null;
+}
+
+// A place an action reaches, with each list that holds it. A site that a request goes to over plain
+// https, on the usual port and with no range, is of the kind host. Any other is of the kind origin.
 export interface RuledPlace {
   readonly kind: string;
   readonly id: string;
 
   // the private range an origin's address must be in
   readonly within?: string;
-  readonly lists?: readonly string[];
+  readonly lists?: readonly HeldList[];
 
   // the lists that hold the host of an origin
-  readonly hostLists?: readonly string[];
+  readonly hostLists?: readonly HeldList[];
 }
 
 // A thing an action uses, by the short ID a rule names it with; null for one that has none yet,

@@ -131,6 +131,64 @@ test.each<UsesRow>([
   expect(ctx.match(rule, { uses: row.held })).toBe(row.result);
 });
 
+interface UnreadRow {
+  readonly title: string;
+  readonly rule: Pick<RuleBody, 'ruling' | 'impact' | 'except'>;
+  readonly result: RuleMatch;
+}
+
+test.each<UnreadRow>([
+  {
+    title: 'an allow for the list',
+    rule: { ruling: 'allow', impact: { destinations: [{ kind: 'email', in: ['@known'] }] } },
+    result: 'miss',
+  },
+  {
+    title: 'a deny on the list',
+    rule: { ruling: 'deny', impact: { destinations: [{ kind: 'email', in: ['@known'] }] } },
+    result: 'error',
+  },
+  {
+    title: 'an allow for the list or the place itself',
+    rule: {
+      ruling: 'allow',
+      impact: { destinations: [{ kind: 'email', in: ['@known', 'sam@school.example'] }] },
+    },
+    result: 'match',
+  },
+  {
+    title: 'a deny on another list',
+    rule: { ruling: 'deny', impact: { destinations: [{ kind: 'email', in: ['@blocked'] }] } },
+    result: 'miss',
+  },
+  {
+    title: 'a deny on everything but the list',
+    rule: {
+      ruling: 'deny',
+      except: [{ impact: { destinations: [{ kind: 'email', in: ['@known'] }] } }],
+    },
+    result: 'error',
+  },
+  {
+    title: 'an allow for everything but the list',
+    rule: {
+      ruling: 'allow',
+      except: [{ impact: { destinations: [{ kind: 'email', in: ['@known'] }] } }],
+    },
+    result: 'miss',
+  },
+])("#matchRule reads $title, when the list can't be read, as a $result", (row) => {
+  const ctx = setupTest();
+
+  const place = {
+    kind: 'email',
+    id: 'sam@school.example',
+    lists: [{ name: '@known', sinceMs: null }],
+  };
+
+  expect(ctx.match({ name: 'people', ...row.rule }, { destinations: [place] })).toBe(row.result);
+});
+
 test.each<[string, RuleMatch, string[]]>([
   ['a place on the list', 'match', ['@known']],
   ['a place on another list', 'miss', ['@task']],
@@ -144,7 +202,11 @@ test.each<[string, RuleMatch, string[]]>([
     impact: { destinations: [{ kind: 'email', in: ['@known'] }] },
   };
 
-  const place = { kind: 'email', id: 'sam@school.example', lists };
+  const place = {
+    kind: 'email',
+    id: 'sam@school.example',
+    lists: lists.map((name) => ({ name, sinceMs: 0 })),
+  };
 
   expect(ctx.match(rule, { destinations: [place] })).toBe(result);
 });

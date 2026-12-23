@@ -59,7 +59,9 @@ export function renderRuleWords(
       ? ''
       : `, except when ${joinOr(rule.except.map((block) => joinAnd(collectPhrases(block, !isAllow, renderValue))))}`;
 
-  return `${lead} ${subject}${when}${until}${condition}${except}.`;
+  const reach = isAllow && isOpenCommand(rule) ? ' The command can contact any site.' : '';
+
+  return `${lead} ${subject}${when}${until}${condition}${except}.${reach}`;
 }
 
 function joinOr(items: readonly string[]): string {
@@ -173,6 +175,7 @@ function renderCheck(check: RuleCheck, renderValue: RenderValue): string {
       (within) => `${arg} is ${joinOr(within.value.map((value) => renderValue(String(value))))}`,
     )
     .with({ op: 'matches' }, (pattern) => `${arg} matches ${renderValue(pattern.value)}`)
+    .with({ op: 'first-words' }, (first) => `${arg} starts with ${renderValue(first.value)}`)
     .with({ op: 'lt' }, (below) => `${arg} is below ${below.value}`)
     .with({ op: 'gt' }, (above) => `${arg} is above ${above.value}`)
     .exhaustive();
@@ -180,4 +183,16 @@ function renderCheck(check: RuleCheck, renderValue: RenderValue): string {
 
 function joinAnd(items: readonly string[]): string {
   return joinList(items, 'and');
+}
+
+// Whether an allow holds a command to its first words and names no site, so it says nothing of where
+// the command goes.
+function isOpenCommand(rule: WordedRule): boolean {
+  const destinations = rule.impact?.destinations;
+
+  const namesSite =
+    destinations === 'none' ||
+    destinations?.some((entry) => entry.kind === 'host' || entry.kind === 'origin') === true;
+
+  return !namesSite && (rule.checks ?? []).some((check) => check.op === 'first-words');
 }

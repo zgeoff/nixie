@@ -1,20 +1,19 @@
 import type { WiredRead } from '@heynixie/kernel';
-import type { RuledPlace } from '../types.ts';
+import type { HeldList, RuledPlace } from '../types.ts';
 import type { ListKeeper } from './types.ts';
 
-// Each place, with the name of each list that holds it, and for an origin each that holds its host.
+// Each place, with each list that holds it, and for an origin each that holds its host. A list whose
+// keeper throws is there with no time, because the place may be on it.
 export function readPlaces(
   wired: WiredRead,
   places: readonly RuledPlace[],
   lists: Readonly<Record<string, ListKeeper>>,
 ): Promise<readonly RuledPlace[]> {
-  const readLists = async (place: RuledPlace): Promise<readonly string[]> => {
+  const readLists = async (place: RuledPlace): Promise<readonly HeldList[]> => {
     const held = await Promise.all(
-      Object.entries(lists).map(async ([name, keeper]) => {
-        const isListed = await keeper(wired, { kind: place.kind, id: place.id });
-
-        return isListed ? [name] : [];
-      }),
+      Object.entries(lists).map(([name, keeper]) =>
+        readList(name, () => keeper(wired, { kind: place.kind, id: place.id })),
+      ),
     );
 
     return held.flat();
@@ -36,4 +35,17 @@ export function readPlaces(
       ...(await readHostLists(place)),
     })),
   );
+}
+
+async function readList(
+  name: string,
+  readHeld: () => ReturnType<ListKeeper>,
+): Promise<readonly HeldList[]> {
+  try {
+    const held = await readHeld();
+
+    return held === null ? [] : [{ name, sinceMs: held.sinceMs }];
+  } catch {
+    return [{ name, sinceMs: null }];
+  }
 }

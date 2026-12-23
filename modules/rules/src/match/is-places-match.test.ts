@@ -232,7 +232,12 @@ test.each<PlacesRow>([
     listed: [{ kind: 'host', in: ['@blocked'] }],
     destinations: [{ kind: 'address', id: 'robin@post.example' }],
     contacts: [
-      { kind: 'origin', id: 'https://shop.example:8443', lists: [], hostLists: ['@blocked'] },
+      {
+        kind: 'origin',
+        id: 'https://shop.example:8443',
+        lists: [],
+        hostLists: [{ name: '@blocked', sinceMs: 0 }],
+      },
     ],
     covers: false,
     catches: true,

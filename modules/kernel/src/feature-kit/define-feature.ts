@@ -100,6 +100,10 @@ function buildKit<S extends Scope, Uses extends NamedUses<S>>(
       (wired, ...args) =>
         impl(readBinding().enterRead(wired), ...args),
     policy: (impl) => (wired, input) => impl(input, readBinding().enterPolicy(wired)),
+    policyPort:
+      (impl) =>
+      (wired, ...args) =>
+        impl(readBinding().enterPolicy(wired), ...args),
   };
 }
 

@@ -1,4 +1,12 @@
-import type { InvalidInput, ReadTx, WiredRead, WiredReadPort, WriteTx } from '@heynixie/kernel';
+import type {
+  InvalidInput,
+  PolicyInput,
+  ReadTx,
+  SubjectRef,
+  WiredRead,
+  WiredReadPort,
+  WriteTx,
+} from '@heynixie/kernel';
 import { defineFeature, done, invalid, parseImpactPlaces, refuse } from '@heynixie/kernel';
 import { versioned } from '@heynixie/versions';
 import invariant from 'tiny-invariant';
@@ -16,16 +24,20 @@ import type { RuledTask } from './grant/types.ts';
 import { buildListStanding } from './mandate/build-list-standing.ts';
 import { buildProposeMandate } from './mandate/build-propose-mandate.ts';
 import { collectRuleIssues } from './match/collect-rule-issues.ts';
+import { isLooserUse } from './match/is-looser-use.ts';
 import { pickRuling } from './match/pick-ruling.ts';
 import type { RulesRuling } from './match/pick-ruling.ts';
+import { buildOfferedAsk } from './policy/build-offered-ask.ts';
 import { collectRulesSince } from './policy/collect-rules-since.ts';
+import { pickAlwaysAsk } from './policy/pick-always-ask.ts';
 import { pickConsent } from './policy/pick-consent.ts';
+import { readCardOffers } from './policy/read-card-offers.ts';
 import { readConditionZone } from './policy/read-condition-zone.ts';
 import { readContacts } from './policy/read-contacts.ts';
 import { readPlaces } from './policy/read-places.ts';
 import { readUses } from './policy/read-uses.ts';
 import { toConditionInput, toRuledAction } from './policy/to-ruled-action.ts';
-import type { ConsentOptions, ListKeeper } from './policy/types.ts';
+import type { CardOffer, ConsentOptions, ListKeeper } from './policy/types.ts';
 import { buildLapsesMigration } from './schema/build-lapses-migration.ts';
 import { buildLapsesProjection } from './schema/build-lapses-projection.ts';
 import { buildMandateRulesMigration } from './schema/build-mandate-rules-migration.ts';
@@ -75,6 +87,9 @@ export interface RulesOptions {
 
   // the keeper of each list of places a rule can name, such as @known for the places the user knows
   readonly placeLists?: Readonly<Record<`@${string}`, ListKeeper>>;
+
+  // What else a card can do about the action it asks about, such as marking a place known.
+  readonly cardOffers?: WiredReadPort<[asked: PolicyInput], readonly CardOffer[]>;
 
   // the zone your local time reads in, for a condition, a mandate's end and the words of both
   readonly readZone: WiredReadPort<[], string>;
@@ -350,7 +365,7 @@ export function createRules(options: RulesOptions) {
 
     'rules.test': kit.operation({
       description:
-        'Shows how the rules in force, and the rules with a draft in place, would decide one action, without running it or changing a rule. Reads the rules alone, before the consent the distribution adds.',
+        'Shows how the rules in force, and the rules with a draft in place, would decide one action, without running it or changing a rule. An action that always asks reads as asking whatever the rules allow.',
       input: testInputSchema,
       output: testOutputSchema,
       refusal: missingSchema,
@@ -399,8 +414,18 @@ export function createRules(options: RulesOptions) {
 
         const condition = toConditionInput(action);
 
-        const decide = (inForce: readonly StoredRule[]): RulesRuling =>
-          pickRuling(inForce, action, () => ({ condition }));
+        const always =
+          action.actorID === consent.you
+            ? null
+            : pickAlwaysAsk(consent, { ...action, widensAccess: tested.widensAccess });
+
+        const decide = (inForce: readonly StoredRule[]): RulesRuling => {
+          const ruled = pickRuling(inForce, action, () => ({ condition }));
+
+          return always === null || ruled.kind === 'deny'
+            ? ruled
+            : { kind: 'ask', text: always, credits: [] };
+        };
 
         const toTested = (ruled: RulesRuling) => ({
           kind: ruled.kind,
@@ -478,19 +503,46 @@ export function createRules(options: RulesOptions) {
     const zone = hasCondition ? await readConditionZone(readZone, tx.wired) : null;
     const action = toRuledAction(input, zone, { places, contacts, uses });
     const condition = toConditionInput(action);
+    const listed = readListed(tx.wired, input.operation);
 
-    return pickConsent(consent, {
+    const ruling = pickConsent(consent, {
       input,
       ruleRuling: (latestAfterMs) =>
-        pickRuling(collectRulesSince(stored, latestAfterMs), action, () => ({ condition })),
+        pickRuling(collectRulesSince(stored, action, latestAfterMs), action, () => ({ condition })),
       uses,
-      isBrought: readListed(tx.wired, input.operation)?.broughtBy !== undefined,
+      pins: listed?.pins ?? {},
+      isBrought: listed?.broughtBy !== undefined,
     });
+
+    // Nobody sees a question from work with no action.
+    if (ruling.kind !== 'ask' || input.check.kind === 'reach') {
+      return ruling;
+    }
+
+    const offers = await readCardOffers(options.cardOffers, tx.wired, input);
+
+    return buildOfferedAsk(ruling, offers);
   });
 
   return {
     feature,
     policy,
+
+    // Whether nixie would let more through for some action that uses the second thing in place of the
+    // first, so moving something from one group to the other widens access.
+    isWider: kit.policyPort(async (tx, from: SubjectRef, to: SubjectRef) => {
+      const stored = await readStoredRules(tx, 'active');
+      const [before, after] = await readUses([from, to], tx.readShortID);
+
+      invariant(before !== undefined && after !== undefined, 'each thing reads as one use');
+
+      return stored.some(
+        (rule) =>
+          rule.body !== null &&
+          (rule.body.expiresAtMs === undefined || tx.nowMs < rule.body.expiresAtMs) &&
+          isLooserUse(rule.body, before, after),
+      );
+    }),
 
     // The rules that would let the task run without asking now, in words. It writes none of them.
     readTaskProposal: kit.readPort(grants.readProposal),

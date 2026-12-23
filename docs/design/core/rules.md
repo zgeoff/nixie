@@ -174,8 +174,9 @@ interface CardOffer {
 renderHeld(reason, 'held'); // → 'Held by the rule ask-exports.', and a line for each condition that failed
 renderHeld(reason, 'denied'); // → "The owner's rules refuse this call: …", with the same lines, and never null
 
-// For the feature that keeps groups. True when an allow in force covers some action that uses the
-// second and wouldn't with the first, so moving a thing there widens access.
+// For the feature that keeps groups. True when a rule in force would let more through for some action
+// that uses the second in place of the first, so moving a thing there widens access: an allow comes to
+// cover the action, or an ask or a deny stops catching it.
 rules.isWider: WiredReadPort<[from: SubjectRef, to: SubjectRef], boolean>;
 ```
 

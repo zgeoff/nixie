@@ -4,22 +4,42 @@ import { pickTap } from './pick-tap.ts';
 test.each([
   {
     title: 'no tap when nothing names it and it widens nothing',
-    action: { operation: 'notebook.write', effects: ['notebook.write'], widensAccess: false },
+    action: {
+      operation: 'notebook.write',
+      effects: ['notebook.write'],
+      widensAccess: false,
+      alwaysAsks: false,
+    },
     expected: 'none',
   },
   {
     title: 'a recent tap when nothing names it and it widens access',
-    action: { operation: 'rules.change', effects: ['rules.change'], widensAccess: true },
+    action: {
+      operation: 'rules.change',
+      effects: ['rules.change'],
+      widensAccess: true,
+      alwaysAsks: false,
+    },
+    expected: 'recent',
+  },
+  {
+    title: 'a recent tap when nothing names it and it always asks',
+    action: {
+      operation: 'vault.add-site',
+      effects: ['vault.add-site'],
+      widensAccess: false,
+      alwaysAsks: true,
+    },
     expected: 'recent',
   },
   {
     title: 'the level of its operation',
-    action: { operation: 'vault.reveal', effects: [], widensAccess: false },
+    action: { operation: 'vault.reveal', effects: [], widensAccess: false, alwaysAsks: false },
     expected: 'fresh',
   },
   {
     title: 'no tap when a name says none, though it widens access',
-    action: { operation: 'devices.issue-code', effects: [], widensAccess: true },
+    action: { operation: 'devices.issue-code', effects: [], widensAccess: true, alwaysAsks: false },
     expected: 'none',
   },
   {
@@ -28,6 +48,7 @@ test.each([
       operation: 'wallet.pay',
       effects: ['wallet.spend', 'vault.reveal'],
       widensAccess: false,
+      alwaysAsks: false,
     },
     expected: 'fresh',
   },
@@ -37,6 +58,7 @@ test.each([
       operation: 'vault.export',
       effects: ['devices.issue-code', 'vault.reveal'],
       widensAccess: true,
+      alwaysAsks: false,
     },
     expected: 'fresh',
   },
@@ -50,7 +72,12 @@ test.each([
 });
 
 test('it takes no tap for anything when nixie has no way to take one', () => {
-  const action = { operation: 'rules.change', effects: ['rules.change'], widensAccess: true };
+  const action = {
+    operation: 'rules.change',
+    effects: ['rules.change'],
+    widensAccess: true,
+    alwaysAsks: false,
+  };
 
   expect(pickTap('none', action)).toBe('none');
 });

@@ -21,6 +21,8 @@ function setupTest() {
           you: 'owner',
           widensAccess: 'ask',
           widenByRule: [],
+          alwaysAsk: [],
+          neverStanding: [],
           tapLevels: {},
           isPresent: (presence, level) =>
             presence.evidence === 'fresh' || presence.evidence === level,
@@ -30,6 +32,7 @@ function setupTest() {
         },
         {
           uses: [],
+          pins: {},
           isBrought: false,
           ruleRuling: () => ({ kind: 'ask', text: 'no rule allows it', credits: [] }),
           ...facts,

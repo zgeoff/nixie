@@ -1,4 +1,12 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>zgeoff/tools"]
+  "extends": ["github>zgeoff/tools"],
+  "packageRules": [
+    {
+      "description": "A new version of the CEL library can change what the condition of a rule answers, and so what nixie does without asking. Each update opens a pull request of its own, outside every group, and a person merges it.",
+      "matchPackageNames": ["@marcbachmann/cel-js"],
+      "groupName": null,
+      "automerge": false
+    }
+  ]
 }

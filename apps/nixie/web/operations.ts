@@ -3168,6 +3168,11 @@ declare module '@heynixie/contract' {
                   }
                 | {
                     readonly arg: string;
+                    readonly op: 'first-words';
+                    readonly value: string;
+                  }
+                | {
+                    readonly arg: string;
                     readonly op: 'lt';
                     readonly value: number;
                   }
@@ -3219,6 +3224,11 @@ declare module '@heynixie/contract' {
                   | {
                       readonly arg: string;
                       readonly op: 'matches';
+                      readonly value: string;
+                    }
+                  | {
+                      readonly arg: string;
+                      readonly op: 'first-words';
                       readonly value: string;
                     }
                   | {
@@ -3290,6 +3300,11 @@ declare module '@heynixie/contract' {
                   }
                 | {
                     readonly arg: string;
+                    readonly op: 'first-words';
+                    readonly value: string;
+                  }
+                | {
+                    readonly arg: string;
                     readonly op: 'lt';
                     readonly value: number;
                   }
@@ -3341,6 +3356,11 @@ declare module '@heynixie/contract' {
                   | {
                       readonly arg: string;
                       readonly op: 'matches';
+                      readonly value: string;
+                    }
+                  | {
+                      readonly arg: string;
+                      readonly op: 'first-words';
                       readonly value: string;
                     }
                   | {
@@ -3465,6 +3485,11 @@ declare module '@heynixie/contract' {
               }
             | {
                 readonly arg: string;
+                readonly op: 'first-words';
+                readonly value: string;
+              }
+            | {
+                readonly arg: string;
                 readonly op: 'lt';
                 readonly value: number;
               }
@@ -3516,6 +3541,11 @@ declare module '@heynixie/contract' {
               | {
                   readonly arg: string;
                   readonly op: 'matches';
+                  readonly value: string;
+                }
+              | {
+                  readonly arg: string;
+                  readonly op: 'first-words';
                   readonly value: string;
                 }
               | {
@@ -3600,6 +3630,11 @@ declare module '@heynixie/contract' {
               }
             | {
                 readonly arg: string;
+                readonly op: 'first-words';
+                readonly value: string;
+              }
+            | {
+                readonly arg: string;
                 readonly op: 'lt';
                 readonly value: number;
               }
@@ -3651,6 +3686,11 @@ declare module '@heynixie/contract' {
               | {
                   readonly arg: string;
                   readonly op: 'matches';
+                  readonly value: string;
+                }
+              | {
+                  readonly arg: string;
+                  readonly op: 'first-words';
                   readonly value: string;
                 }
               | {
@@ -3761,6 +3801,11 @@ declare module '@heynixie/contract' {
               }
             | {
                 readonly arg: string;
+                readonly op: 'first-words';
+                readonly value: string;
+              }
+            | {
+                readonly arg: string;
                 readonly op: 'lt';
                 readonly value: number;
               }
@@ -3816,6 +3861,11 @@ declare module '@heynixie/contract' {
                 }
               | {
                   readonly arg: string;
+                  readonly op: 'first-words';
+                  readonly value: string;
+                }
+              | {
+                  readonly arg: string;
                   readonly op: 'lt';
                   readonly value: number;
                 }
@@ -3850,7 +3900,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Shows how the rules in force, and the rules with a draft in place, would decide one action, without running it or changing a rule. Reads the rules alone, before the consent the distribution adds.
+    // Shows how the rules in force, and the rules with a draft in place, would decide one action, without running it or changing a rule. An action that always asks reads as asking whatever the rules allow.
     // effects: rules.test
     readonly 'rules.test': {
       readonly input: {
@@ -3900,6 +3950,11 @@ declare module '@heynixie/contract' {
               | {
                   readonly arg: string;
                   readonly op: 'matches';
+                  readonly value: string;
+                }
+              | {
+                  readonly arg: string;
+                  readonly op: 'first-words';
                   readonly value: string;
                 }
               | {
@@ -3955,6 +4010,11 @@ declare module '@heynixie/contract' {
                 | {
                     readonly arg: string;
                     readonly op: 'matches';
+                    readonly value: string;
+                  }
+                | {
+                    readonly arg: string;
+                    readonly op: 'first-words';
                     readonly value: string;
                   }
                 | {

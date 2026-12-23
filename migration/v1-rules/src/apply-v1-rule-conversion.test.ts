@@ -35,6 +35,8 @@ async function setupTest() {
       you: 'owner',
       widensAccess: 'ask',
       widenByRule: [],
+      alwaysAsk: [],
+      neverStanding: [],
       tapLevels: 'none',
       isPresent: () => false,
       latestWordWins: true,

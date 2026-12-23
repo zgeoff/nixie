@@ -1,4 +1,4 @@
-import type { PolicyInput, Presence, Ruling } from '@heynixie/kernel';
+import type { Listing, PolicyInput, Presence, Ruling } from '@heynixie/kernel';
 import { isRecord } from '@zgeoff/std';
 import { P, match } from 'ts-pattern';
 import { z } from 'zod';
@@ -6,6 +6,8 @@ import { renderRuleWords } from '../mandate/render-rule-words.ts';
 import type { RulesRuling } from '../match/pick-ruling.ts';
 import { buildAlwaysAllowRule } from '../propose/build-always-allow-rule.ts';
 import type { RuledUse } from '../types.ts';
+import { isNamed } from './is-named.ts';
+import { pickAlwaysAsk } from './pick-always-ask.ts';
 import { pickTap } from './pick-tap.ts';
 import { toContactPlace } from './to-contact-place.ts';
 import type { ConsentOptions, Tap } from './types.ts';
@@ -16,15 +18,16 @@ export interface ConsentFacts {
   // the rules' ruling on this action
   readonly ruleRuling: (latestAfterMs: number | null) => RulesRuling;
 
-  // what an offered rule pins: the things the action uses, by short ID, and whether a feature that
-  // another feature brought declares the operation
+  // what an offered rule pins: the things the action uses, by short ID, how the operation has each
+  // argument pinned, and whether a feature that another feature brought declares it
   readonly uses: readonly RuledUse[];
+  readonly pins: Listing['pins'];
   readonly isBrought: boolean;
 }
 
 // What the standard consent decides before and around the rules: your own action runs, with the tap
 // that approving it would take; an answer stands, with the tap its action takes; a matching deny
-// refuses, and otherwise an action that widens access asks.
+// refuses, and otherwise an action that widens access or always asks becomes a question.
 export function pickConsent(consent: ConsentOptions, facts: ConsentFacts): Ruling {
   const input = facts.input;
 
@@ -104,6 +107,7 @@ function pickInputTap(consent: ConsentOptions, input: PolicyInput): Tap {
     operation: action.operation,
     effects: action.effects,
     widensAccess: input.impact.widensAccess,
+    alwaysAsks: isNamed(consent.alwaysAsk, action),
   });
 }
 
@@ -154,14 +158,16 @@ function pickByRules(consent: ConsentOptions, facts: ConsentFacts): Ruling {
     return buildRuledDeny(ruled);
   }
 
-  const isByRule =
-    consent.widensAccess === 'by-rule' ||
-    consent.widenByRule.some(
-      (entry) => entry.actorID === input.actor.id && entry.operations.includes(input.operation),
-    );
+  const always = pickAlwaysAsk(consent, {
+    operation: input.operation,
+    effects: input.effects,
+    actorID: input.actor.id,
+    widensAccess: input.impact.widensAccess,
+  });
 
-  if (input.impact.widensAccess && !isByRule && input.check.kind === 'new') {
-    const ask = buildAsk(consent, input, 'it widens access, so it always asks', []);
+  // A later attempt of an approved action is judged by the rules alone, such as at a redirect.
+  if (always !== null && input.check.kind === 'new') {
+    const ask = buildAsk(consent, input, always, []);
 
     return withDetail(ask, pickErrors(ruled));
   }
@@ -203,7 +209,9 @@ function buildRuledAsk(
   const input = facts.input;
   const ask = buildAsk(consent, input, ruled.text, credits);
   const held = ruled.held === undefined ? {} : { held: { ...ruled.held, effects: input.effects } };
-  const always = credits.length > 0 ? null : buildOffer(facts);
+
+  const always =
+    credits.length > 0 || isNamed(consent.neverStanding, input) ? null : buildOffer(facts);
 
   // an offered rule never ends, so its words hold no time for a zone to read
   const offered =
@@ -226,6 +234,7 @@ function buildOffer(facts: ConsentFacts) {
     actorID: input.actor.id,
     input: input.input,
     contentArgs: input.contentArgs === null ? 'unmarked' : new Set(input.contentArgs),
+    pins: facts.pins,
     isBrought: facts.isBrought,
     destinations: input.impact.destinations,
     contacts:
