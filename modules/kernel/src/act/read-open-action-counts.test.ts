@@ -58,6 +58,7 @@ test('it counts the actions of each subject that wait, and gives no entry for on
 
 test("it refuses to count the actions of another owner's subjects", async () => {
   const ctx = await setupTest();
+
   const read = ctx.readCounts('fence.shift');
 
   await expect(read).rejects.toThrow();
