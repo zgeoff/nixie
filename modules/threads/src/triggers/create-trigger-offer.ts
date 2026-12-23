@@ -19,6 +19,12 @@ export function createTriggerOffer<S extends Scope, const Offers extends Trigger
     service: THREADS_SERVICE,
     fire: (wired, name, firing) =>
       attachment.getPorts().fire(wired, { feature: attachment.getBinding().feature, name, firing }),
+    setForAsker: (wired, action, wait) =>
+      attachment.getPorts().setAskerWait(wired, attachment.getBinding().feature, action, wait),
+    endForAsker: (wired, key, untilMs) =>
+      attachment.getPorts().endAskerWait(wired, attachment.getBinding().feature, key, untilMs),
+    stopForAsker: (wired, key) =>
+      attachment.getPorts().stopAskerWait(wired, attachment.getBinding().feature, key),
     mayStop: (wired, waitID, by) =>
       attachment
         .getPorts()

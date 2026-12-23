@@ -1,16 +1,16 @@
+import { isUseAllowed } from '@heynixie/kernel';
 import type { WriteTx } from '@heynixie/kernel';
 import { z } from 'zod';
 import { WAIT_KINDS, WAIT_SUBJECT_TYPE } from '../constants.ts';
 import { SUBJECT_LIST } from '../state/thread-schemas.ts';
-import type { Firing, ThreadsScope, WaitBreak } from '../types.ts';
-import type { Offer, Waiter } from './collect-triggers.ts';
+import type { FireResult, Fired, Firing, ThreadsScope, WaitBreak } from '../types.ts';
+import { canWaitFire } from './can-wait-fire.ts';
+import type { KnownTriggers, Offer } from './collect-triggers.ts';
 import { pickHearings } from './pick-hearings.ts';
 import { pickLastingBreak } from './pick-lasting-break.ts';
-import { pickWaitTriggers } from './pick-wait-triggers.ts';
 import { readWaitMatch } from './read-wait-match.ts';
-import { readWaitRow } from './read-wait-row.ts';
 import { toWaitGrant } from './to-wait-grant.ts';
-import type { Heard, TriggerDeps, WaitRow } from './types.ts';
+import type { HearTarget, Heard, TriggerDeps, WaitRow } from './types.ts';
 import { writeWaitBroken } from './write-wait-broken.ts';
 import { writeWaitMended } from './write-wait-mended.ts';
 import { writeWaitStopped } from './write-wait-stopped.ts';
@@ -22,14 +22,14 @@ export interface FiringRequest {
   readonly firing: Firing;
 }
 
-// Delivers a firing to the thread each wait that hears it names, in the firing feature's commit. A
-// wait hears one key once, only inside its time, only while its grant allows the trigger and its
-// cause runs, and only for what it asks.
+// Delivers a firing, in the firing feature's commit, to the thread of each wait that hears it: news
+// from inside the wait's time that it asks for and may use, once for each key, while its cause runs.
+// A waiter that is busy hears nothing, so the same key fired again reaches it.
 export async function writeFiring(
   tx: WriteTx<ThreadsScope>,
   deps: TriggerDeps,
   request: FiringRequest,
-): Promise<void> {
+): Promise<FireResult> {
   const on = `${request.feature}.${request.name}`;
   const offer = deps.getKnown().offers.get(on);
 
@@ -46,18 +46,17 @@ export async function writeFiring(
   // The wake each thread got from this firing, which a later wait on the same thread joins.
   const wakes = new Map<string, number | null>();
 
+  let isBusy = false;
+
   for (const hearing of pickHearings(listeners, tx.nowMs)) {
     const row = hearing.wait;
     const isLast = firing.isLast?.(row.wait_id) ?? false;
 
     const heard = await deps.hear(tx.wired, {
-      waiter: row.waiter,
-      fired: {
-        key: row.key,
-        waitID: row.wait_id,
+      target: getHearTarget(deps.getKnown(), row, {
         whileRunning: offer.trigger.whileRunning,
         isLast,
-      },
+      }),
       sender: offer.feature,
       type: offer.type,
       delivery: {
@@ -68,6 +67,11 @@ export async function writeFiring(
         wake: hearing.wakeAtMs <= tx.nowMs ? true : { atMs: hearing.wakeAtMs },
       },
     });
+
+    if (heard.kind === 'busy') {
+      isBusy = true;
+      continue;
+    }
 
     const wakeAtMs = pickHeardWake(heard, hearing.wakeAtMs, wakes);
 
@@ -92,6 +96,8 @@ export async function writeFiring(
       await writeLastHeard(tx, deps, row);
     }
   }
+
+  return { kind: isBusy ? 'busy' : 'fired' };
 }
 
 interface Listening {
@@ -101,8 +107,6 @@ interface Listening {
 }
 
 interface Listener extends WaitRow {
-  readonly waiter: Waiter;
-
   // For pickHearings.
   readonly windowMs: number;
   readonly lastWakeAtMs: number | null;
@@ -126,9 +130,10 @@ async function readListeners(
     .where('is_forgotten', '=', 0)
     .where('since_ms', '<=', firing.atMs)
 
-    // A wait past its end hears nothing, whenever its news happened, as the sweep that ends it would.
+    // By when the news happened and never by the clock, so a source that looks late still wakes a
+    // wait whose end has passed since.
     .where((eb) =>
-      eb.or([eb('until_ms', 'is', null), eb('until_ms', '>', Math.max(firing.atMs, tx.nowMs))]),
+      eb.or([eb('until_ms', 'is', null), eb('until_ms', '>', firing.fromMs ?? firing.atMs)]),
     )
     .orderBy('since_ms')
     .orderBy('wait_id')
@@ -137,13 +142,13 @@ async function readListeners(
   const listeners: Listener[] = [];
 
   for (const row of rows) {
-    const waiter = known.waiters.get(row.feature);
+    const hasHearer = row.thread_id !== null || known.waiters.has(row.feature);
+    const onlyUses = toWaitGrant(row).onlyUses;
 
-    const isAllowed = pickWaitTriggers(toWaitGrant(row), deps.operationsFor, (name) =>
-      known.offers.has(name),
-    ).includes(offer.on);
+    const isAllowed =
+      canWaitFire(deps, row) && (firing.uses ?? []).every((used) => isUseAllowed(onlyUses, used));
 
-    if (waiter === undefined || !isAllowed) {
+    if (!hasHearer || !isAllowed) {
       await writeLastMissed(tx, deps, listening, row);
 
       continue;
@@ -173,7 +178,6 @@ async function readListeners(
         ...row,
         gone_since_ms: null,
         broken,
-        waiter,
         windowMs: row.window_ms,
         lastWakeAtMs: row.last_wake_at_ms,
       });
@@ -253,6 +257,25 @@ async function writeBreakTold(
   }
 }
 
+// Who hears the wait: its thread, or its waiter.
+function getHearTarget(
+  known: KnownTriggers,
+  row: WaitRow,
+  facts: Pick<Fired, 'whileRunning' | 'isLast'>,
+): HearTarget {
+  if (row.thread_id !== null) {
+    return { kind: 'thread', threadID: row.thread_id };
+  }
+
+  const waiter = known.waiters.get(row.feature);
+
+  if (waiter === undefined) {
+    throw new Error(`${row.feature} waits, and lists no use of waits`);
+  }
+
+  return { kind: 'waiter', waiter, fired: { key: row.key, waitID: row.wait_id, ...facts } };
+}
+
 // When the thread wakes for the message: the time this wait asked for, or the time an earlier wait
 // of this firing gave the same thread, or null when the message wakes nothing.
 function pickHeardWake(
@@ -277,7 +300,11 @@ async function writeLastHeard(
   deps: TriggerDeps,
   heard: WaitRow,
 ): Promise<void> {
-  const row = await readWaitRow(tx, heard.feature, heard.key);
+  const row = await tx.db
+    .selectFrom('threads_waits')
+    .selectAll()
+    .where('wait_id', '=', heard.wait_id)
+    .executeTakeFirst();
 
   if (row?.event_id === heard.event_id) {
     await writeWaitStopped(tx, deps, row);

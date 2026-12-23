@@ -21,13 +21,23 @@ export const RECORD_CUT_AT = 2000;
 // reads whole, with room for the rest of the result.
 export const RECORD_PAGE_BYTES = 20_000;
 
+// How long a wait past its end still hears news from before it, since a source may look late.
+export const ENDED_WAIT_KEPT_MS = 7 * 24 * 60 * 60 * 1000;
+
 export const WAIT_KINDS = {
   set: 'threads.wait-set',
   heard: 'threads.wait-heard',
   gone: 'threads.wait-gone',
   broken: 'threads.wait-broken',
+  untilSet: 'threads.wait-until-set',
   ended: 'threads.wait-ended',
 } as const;
+
+// Whoever may ask for it may stop, skip or move any wait that threads.list-waits shows.
+export const STOP_WAIT_OPERATION = 'threads.stop-wait';
+
+// The service's own notice that a wait of the thread can no longer fire.
+export const WAIT_BROKEN_TYPE = 'threads.wait-broken';
 
 // The service's own notice that threads woke each other more times in a row than the limit allows.
 export const WAKE_LIMIT_REACHED_TYPE = 'threads.wakeLimitReached';

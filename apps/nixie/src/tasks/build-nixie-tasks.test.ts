@@ -593,6 +593,9 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'skills_read',
       'skills_retire',
       'skills_write',
+      'threads_list_waits',
+      'threads_stop_wait',
+      'threads_wait',
       'time_now',
     ],
     task: [
@@ -625,6 +628,9 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'skills_retire',
       'skills_write',
       'tasks_message',
+      'threads_list_waits',
+      'threads_stop_wait',
+      'threads_wait',
       'time_now',
       'turn_end_silently',
     ],
@@ -668,6 +674,9 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'tasks_list',
       'tasks_message',
       'tasks_stop',
+      'threads_list_waits',
+      'threads_stop_wait',
+      'threads_wait',
       'time_now',
       'time_postpone',
       'time_skip',
@@ -873,6 +882,7 @@ test('it asks a task for a readable time only in the fields that carry a time', 
     'notebook_list',
     'reminders_reschedule',
     'reminders_set',
+    'threads_wait',
   ]);
 });
 

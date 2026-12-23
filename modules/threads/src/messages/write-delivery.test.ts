@@ -3,7 +3,7 @@ import { defineFeature, field } from '@heynixie/kernel';
 import type { Actor } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { z } from 'zod';
-import type { ThreadsOptions } from '../service/create-threads-service.ts';
+import type { ThreadsOptions } from '../service/types.ts';
 import { buildDesk } from '../test-utils/build-desk.ts';
 import { buildScript } from '../test-utils/build-script.ts';
 import { threads } from '../threads.ts';

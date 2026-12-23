@@ -62,6 +62,7 @@ const DEFAULT_WAKE_LIMIT = 20;
 const TASK_TOOLS = new Set(WORK.filter((name) => name !== 'conversation.quiet'));
 
 const TRIGGERS = ['time.at', 'time.repeats'];
+const WAITS = ['threads.wait', 'threads.list-waits', 'threads.stop-wait'];
 
 // What the servers that the user opens bring.
 const SERVERS = toBroughtReach('market');
@@ -73,6 +74,7 @@ const COLUMNS = new Map([
     [
       ...WORK,
       ...TRIGGERS,
+      ...WAITS,
       'tasks.create',
       'tasks.stop',
       'tasks.list',
@@ -81,7 +83,10 @@ const COLUMNS = new Map([
       'rules.grant-task',
     ],
   ],
-  ['tasks', [...WORK, SERVERS, ...TRIGGERS, 'tasks.send', 'tasks.end', 'kernel.withdraw']],
+  [
+    'tasks',
+    [...WORK, SERVERS, ...TRIGGERS, ...WAITS, 'tasks.send', 'tasks.end', 'kernel.withdraw'],
+  ],
 ]);
 
 export interface AssistantHostOptions {

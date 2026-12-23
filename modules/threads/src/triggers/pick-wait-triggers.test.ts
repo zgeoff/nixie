@@ -24,7 +24,7 @@ test.each([
     ['clock.ticked'],
   ],
   ['nothing for a kind no row names', { kind: 'pond', operations: null, ceiling: null }, []],
-] satisfies [string, WaitGrant, string[]][])(
+] satisfies [string, Omit<WaitGrant, 'onlyUses'>, string[]][])(
   '#pickWaitTriggers allows %s',
   (_case, grant, triggers) => {
     const columns = new Map([

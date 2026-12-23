@@ -1,6 +1,7 @@
 import type { WriteTx } from '@heynixie/kernel';
 import { THREAD_KINDS, THREAD_SUBJECT_TYPE } from '../constants.ts';
 import { collectLimitedRuns } from '../runs/collect-run-limits.ts';
+import { collectWithheld } from '../runs/collect-withheld.ts';
 import { parseFollowed, pickAllowed, pickColumnKind } from '../runs/pick-allowed.ts';
 import type { OperationsFor } from '../runs/pick-allowed.ts';
 import { readThreadRow } from '../state/read-thread-row.ts';
@@ -54,15 +55,7 @@ export async function writeThreadOpened(
 
   // The table may give this kind what the starter's kind never has, so what the starter's own
   // column holds and it was not given stays out of everything it starts.
-  const withheld =
-    starter === null || allowed === null
-      ? []
-      : [
-          ...OPERATION_LIST.parse(JSON.parse(starter.withheld)),
-          ...operationsFor(pickColumnKind(starter)).filter(
-            (name) => !allowed.operations.includes(name),
-          ),
-        ];
+  const withheld = starter === null ? [] : collectWithheld(starter, operationsFor);
 
   await tx.append({
     kind: THREAD_KINDS.opened,
@@ -73,7 +66,7 @@ export async function writeThreadOpened(
       kind: feature,
       cause: thread.cause.map((subject) => ({ type: subject.type, id: subject.id })),
       startedBy: thread.startedBy ?? null,
-      withheld: [...new Set(withheld)],
+      withheld: [...withheld],
       inheritedUses: (allowed?.onlyUses ?? []).map((limit) => ({
         type: limit.type,
         in: [...limit.in],

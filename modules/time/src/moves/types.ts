@@ -9,7 +9,7 @@ export interface MovePorts {
   readonly mayStop: (
     wired: WiredRead,
     waitID: string,
-    by: Pick<ActionOrigin, 'actor' | 'cause'>,
+    by: Pick<ActionOrigin, 'actor' | 'cause' | 'holds'>,
   ) => Promise<boolean>;
   readonly readZone: ReadZone;
 }

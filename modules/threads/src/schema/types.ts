@@ -1,5 +1,7 @@
 import type { Sender, ThreadState, WaitBreak } from '../types.ts';
 
+export type WaitOwner = 'waiter' | 'asker' | 'thread';
+
 export interface ThreadsTables {
   threads_threads: {
     thread_id: string;
@@ -128,7 +130,8 @@ export interface ThreadsTables {
     threads: string;
   };
 
-  // The waits that stand. What one asks for stays in its event's payload, since it may hold words.
+  // The waits that stand, and those past their end that may still hear late news. What one asks for
+  // stays in its event's payload, since it may hold words.
   threads_waits: {
     wait_id: string;
     event_id: string;
@@ -136,9 +139,14 @@ export interface ThreadsTables {
     // The log position of that event, which tells a forget whether a later set replaced it.
     set_seq: number;
 
-    // The waiter, and its own key.
+    // Whose key it is: waiter for a feature's own wait, asker for one that the feature offering the
+    // trigger set for the thread that asked it, thread for one a thread set.
+    owner: WaitOwner;
     feature: string;
     key: string;
+
+    // The thread that hears it, or null when the waiter picks one at each firing.
+    thread_id: string | null;
     trigger_name: string;
 
     // The grant it hears by: the waiter's kind of thread, the narrowing, and the ceiling of the
@@ -151,6 +159,9 @@ export interface ThreadsTables {
 
     // JSON: what the ceiling thread's column holds and it was not given.
     ceiling_withheld: string;
+
+    // JSON: the only things of a type that a firing it hears may use.
+    only_uses: string;
 
     // JSON: the cause it was set in.
     cause: string;

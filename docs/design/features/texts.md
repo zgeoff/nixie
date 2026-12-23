@@ -42,8 +42,7 @@ await act('texts.list', { from: '+15550100001', limit: 20 });
 await act('texts.read', { textID });
 await act('texts.forget', { textID });
 await act('threads.wait', {
-  on: 'texts.arrived',
-  match: { body: 'garden' },
+  when: { on: 'texts.arrived', match: { body: 'garden' } },
   until,
   windowMinutes: 1,
 });

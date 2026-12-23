@@ -4,7 +4,7 @@ import type { ThreadsScope } from '../types.ts';
 import { readWaitMatch } from './read-wait-match.ts';
 import type { TriggerDeps, WaitRow } from './types.ts';
 
-// Ends a wait, and tells the feature that offers its trigger in the same commit. A feature that has
+// Ends a wait for good, and tells the feature that offers its trigger in the same commit. A feature that has
 // gone hears nothing.
 export async function writeWaitStopped(
   tx: WriteTx<ThreadsScope>,

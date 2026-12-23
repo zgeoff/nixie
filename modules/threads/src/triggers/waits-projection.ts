@@ -9,7 +9,7 @@ import { parseWaitClear } from './parse-wait-clear.ts';
 // it never fires again.
 export const WAITS_PROJECTION: Projection<ThreadsTables> = {
   name: 'waits',
-  version: 2,
+  version: 3,
   kinds: Object.values(WAIT_KINDS),
   reset: async (db) => {
     await db.deleteFrom('threads_heard').execute();
@@ -63,13 +63,16 @@ async function writeWaitEvent(db: Transaction<ThreadsTables>, event: EventEnvelo
       const row = {
         event_id: event.eventID,
         set_seq: event.seq,
+        owner: clear.owner,
         feature: clear.feature,
         key: clear.key,
+        thread_id: clear.threadID,
         trigger_name: clear.on,
         kind: clear.kind,
         operations: clear.operations === null ? null : JSON.stringify(clear.operations),
         ceiling_kind: clear.ceiling?.kind ?? null,
         ceiling_withheld: JSON.stringify(clear.ceiling?.withheld ?? []),
+        only_uses: JSON.stringify(clear.onlyUses),
         cause: JSON.stringify(clear.cause),
         since_ms: clear.sinceMs,
         until_ms: clear.untilMs,
@@ -128,6 +131,15 @@ async function writeWaitEvent(db: Transaction<ThreadsTables>, event: EventEnvelo
       await db
         .updateTable('threads_waits')
         .set({ broken: clear.reason })
+        .where('wait_id', '=', waitID)
+        .execute();
+    })
+    .with({ kind: WAIT_KINDS.untilSet }, async (parsed) => {
+      const clear = parsed.clear;
+
+      await db
+        .updateTable('threads_waits')
+        .set({ until_ms: clear.untilMs })
         .where('wait_id', '=', waitID)
         .execute();
     })

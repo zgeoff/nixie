@@ -6,7 +6,7 @@ import { buildLetters } from '../test-utils/build-letters.ts';
 import type { LettersOffers } from '../test-utils/build-letters.ts';
 import { threads } from '../threads.ts';
 import type { TriggersOf } from '../types.ts';
-import type { ThreadsService } from './create-threads-service.ts';
+import type { ThreadsService } from './types.ts';
 
 function setupTest() {
   const letters = buildLetters({ readLetters: () => [] });
@@ -38,6 +38,9 @@ function setupTest() {
       'kernel.resume': ['you'],
       'kernel.status': ['you'],
       'threads.read-restored': ['you'],
+      'threads.wait': [],
+      'threads.list-waits': [],
+      'threads.stop-wait': [],
     });
 
   const searchable = threads.create({
@@ -74,8 +77,25 @@ test('it offers no threads.read and uses no search unless the record is searchab
   }));
 
   expect(read).toStrictEqual([
-    { operations: ['threads.read-restored'], uses: [] },
-    { operations: ['threads.read', 'threads.read-restored'], uses: ['search'] },
+    {
+      operations: [
+        'threads.read-restored',
+        'threads.wait',
+        'threads.list-waits',
+        'threads.stop-wait',
+      ],
+      uses: [],
+    },
+    {
+      operations: [
+        'threads.read',
+        'threads.read-restored',
+        'threads.wait',
+        'threads.list-waits',
+        'threads.stop-wait',
+      ],
+      uses: ['search'],
+    },
   ]);
 });
 
