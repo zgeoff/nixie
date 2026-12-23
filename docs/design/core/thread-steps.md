@@ -157,9 +157,9 @@ Limits on a task run:
 
 - An action counts from the moment `act` first takes its key. The same key again never counts.
 - An action that ends `invalid`, `unreachable`, `denied`, `refused` or `failed` inside `act` gives
-  its place back. So does one that ends `rejected` because you had said no before. Every other
-  result keeps its place, even when you then say no. So does one that failed when a crash cut its
-  step, because part of it may have run.
+  its place back. So does one whose send ends `failed` there without `mayHaveGone`, and one that
+  ends `rejected` because you had said no before. Every other result keeps its place, even when you
+  then say no. So does one that failed when a crash cut its step, because part of it may have run.
 - A limit names only operations the task run has, and is a whole number of 1 or more.
 - An action at the limit writes nothing and asks nothing. The task run goes on.
 
