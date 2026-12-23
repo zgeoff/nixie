@@ -32,6 +32,7 @@ wrong and get the same answer.
 ```ts
 // The distribution. Each check comes from the package that knows the answer.
 const health = createHealth({
+  clock, // the host's own, which tells how old an answer is
   checks: [
     createStoreCheck(store), // required
     createDiskCheck({ paths: [dataPath, filesDir, backupDir], fullPercent: 90 }), // dependency

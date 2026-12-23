@@ -1,5 +1,5 @@
 import { renameSync } from 'node:fs';
-import { readSocketPath, requestOperatorCode } from '@heynixie/local-server';
+import { readSocketPath, requestHealth, requestOperatorCode } from '@heynixie/local-server';
 import { createLog, toErrorFields } from '@heynixie/logger';
 import {
   COPY_FILES,
@@ -19,6 +19,7 @@ import { writeMissingFiles } from './backup/write-missing-files.ts';
 import { readNixieSettings } from './config/read-nixie-settings.ts';
 import { parseExportArgs } from './export/parse-export-args.ts';
 import { runExport } from './export/run-export.ts';
+import { runHealth } from './health/run-health.ts';
 import { HOST_BACKUP_TIMEOUT_MS, HOST_EXPORT_TIMEOUT_MS } from './host/constants.ts';
 import { checkNixieEncoder } from './start/check-nixie-encoder.ts';
 import { installNixieHost } from './start/install-nixie-host.ts';
@@ -47,7 +48,7 @@ export interface CommandIO extends Pick<NixieModelPorts, 'openRuntime' | 'readGu
 }
 
 const usage =
-  'usage: nixie install | nixie start | nixie enrol-code | nixie backup --to <folder> | nixie restore --from <folder> --yes | nixie export --to <file>, with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set; to serve the API and web client on loopback, set NIXIE_PORT (in a container, reach it on the host network) and NIXIE_WEB_DIR as needed, then sign a browser in with a code from nixie enrol-code; NIXIE_OWNER_ZONE (default UTC) sets the zone your rules read the time in; NIXIE_OWNER_NAME is the name the model calls you, and NIXIE_WAKE_AFTER, a duration such as 15m, wakes the idle conversation; NIXIE_ENCODER_DIR names the folder of the search model, which nixie check-encoder checks; without it, start searches by keywords alone';
+  'usage: nixie install | nixie start | nixie enrol-code | nixie backup --to <folder> | nixie restore --from <folder> --yes | nixie export --to <file> | nixie health [--live], with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set; to serve the API and web client on loopback, set NIXIE_PORT (in a container, reach it on the host network) and NIXIE_WEB_DIR as needed, then sign a browser in with a code from nixie enrol-code; NIXIE_OWNER_ZONE (default UTC) sets the zone your rules read the time in; NIXIE_OWNER_NAME is the name the model calls you, and NIXIE_WAKE_AFTER, a duration such as 15m, wakes the idle conversation; NIXIE_ENCODER_DIR names the folder of the search model, which nixie check-encoder checks; without it, start searches by keywords alone';
 
 const COMMANDS = [
   'install',
@@ -57,18 +58,25 @@ const COMMANDS = [
   'backup',
   'restore',
   'export',
+  'health',
 ] as const;
 
+// These read the rest of the command line themselves.
+const FLAG_COMMANDS = ['backup', 'restore', 'export', 'health'] as const;
+
 // These go on past a refused setting, because you may need them to get back in.
-const LENIENT_COMMANDS = ['enrol-code', 'check-encoder'] as const;
+const LENIENT_COMMANDS = ['enrol-code', 'check-encoder', 'health'] as const;
 
 // Returns the process exit code: 0 done, 1 refused, failed or stopped with an error, 2 a usage
 // mistake.
 export async function runNixieCommand(io: CommandIO): Promise<number> {
   const [command, ...args] = io.argv;
-  const takesFlags = command === 'backup' || command === 'restore' || command === 'export';
 
-  if (command === undefined || !isOneOf(command, COMMANDS) || (args.length > 0 && !takesFlags)) {
+  if (
+    command === undefined ||
+    !isOneOf(command, COMMANDS) ||
+    (args.length > 0 && !isOneOf(command, FLAG_COMMANDS))
+  ) {
     io.print(usage);
 
     return 2;
@@ -121,6 +129,24 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
       send: io.fetch,
       print: io.print,
       hostDeadlineMs: HOST_EXPORT_TIMEOUT_MS,
+    });
+  }
+
+  if (command === 'health') {
+    const dataPath = settings.NIXIE_DATA_PATH;
+    const isLiveOnly = args.length === 1 && args[0] === '--live';
+
+    if ((args.length > 0 && !isLiveOnly) || dataPath === undefined) {
+      io.print(usage);
+
+      return 2;
+    }
+
+    return runHealth({
+      requestHealth: (socketPath) => requestHealth(socketPath, io.fetch),
+      socketPath: readSocketPath(dataPath),
+      isLiveOnly,
+      print: io.print,
     });
   }
 

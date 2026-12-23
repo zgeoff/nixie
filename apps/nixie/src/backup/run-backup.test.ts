@@ -81,7 +81,7 @@ test('it refuses a backup that a running nixie took on and did not finish within
   // A host that answers its ping, then never answers the backup it was asked for.
   const handler = new RPCHandler(
     implementer.router({
-      health: implementer.health.handler(() => ({ status: 'ready' })),
+      health: implementer.health.handler(() => ({ status: 'ready', parts: [] })),
       issueCode: implementer.issueCode.handler(() => ({ code: 'unused', expiresAtMs: 0 })),
       ping: implementer.ping.handler(() => ({})),
       backup: implementer.backup.handler(() => new Promise<never>(() => {})),

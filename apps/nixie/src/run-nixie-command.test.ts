@@ -22,7 +22,12 @@ import { parseLogLines } from '@heynixie/logger';
 import { startImpRuntime } from '@heynixie/sandbox-imp';
 import { startHostImpd } from '@heynixie/sandbox-imp/test-utils';
 import { openRootKeyRing, openSqliteStore, openWriterLock } from '@heynixie/store-sqlite';
-import { openBusyReader, readTableRows, throwHookFailure } from '@heynixie/store-sqlite/test-utils';
+import {
+  openBusyReader,
+  readTableRows,
+  recordWorkers,
+  throwHookFailure,
+} from '@heynixie/store-sqlite/test-utils';
 import { systemClock, toSettledResult } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import { claimFreePorts } from '@zgeoff/testing/process';
@@ -132,6 +137,24 @@ function setupTest() {
       });
 
       return started;
+    },
+
+    // asks nixie health over and over, as a deployment does, from the moment the host socket opens
+    // until nixie runs, and gives each exit code it saw
+    readExitsUntilRunning: async (args: readonly string[]) => {
+      const codes = new Set<number>();
+
+      await waitFor(() => {
+        invariant(existsSync(`${dataPath}.host.sock`), 'the host socket is not open yet');
+      });
+
+      while (!parseLogLines(lines.join('\n')).some((line) => line.event === 'nixie.running')) {
+        const code = await run(['health', ...args], {}, { print: () => {} });
+
+        codes.add(code);
+      }
+
+      return [...codes];
     },
 
     // holds the store's writer lock, as a restore does while it runs
@@ -716,14 +739,14 @@ test('it refuses an operator code as not-running when a crashed nixie left its s
   });
 });
 
-test('it names backup, restore and export with their flags in the usage line', async () => {
+test('it names backup, restore, export and health with their flags in the usage line', async () => {
   const ctx = setupTest();
 
   await ctx.run([]);
 
   expect(ctx.lines).toStrictEqual([
     expect.stringMatching(
-      /^usage: nixie install \| nixie start \| nixie enrol-code \| nixie backup --to <folder> \| nixie restore --from <folder> --yes \| nixie export --to <file>, /u,
+      /^usage: nixie install \| nixie start \| nixie enrol-code \| nixie backup --to <folder> \| nixie restore --from <folder> --yes \| nixie export --to <file> \| nixie health \[--live\], /u,
     ),
   ]);
 });
@@ -2285,3 +2308,99 @@ test('it leaves no port, socket, lock or loop after a start that throws once the
     store: 'opened',
   });
 });
+
+test("it exits when the store's thread ends", async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  const workers = recordWorkers();
+
+  const stopRequested = new Promise<void>(() => {});
+
+  const exit = ctx.run(['start'], {}, { stopRequested });
+
+  await waitFor(() => {
+    expect(ctx.readLog()).toStrictEqual([{ event: 'nixie.running', dataPath: ctx.dataPath }]);
+  });
+
+  workers[0]?.terminate();
+
+  const code = await exit;
+
+  const events = ctx.readLog().map((line) => line.event);
+
+  expect({ code, ended: events[1], last: events.at(-1) }).toStrictEqual({
+    code: 1,
+    ended: 'store.ended',
+    last: 'nixie.stopped',
+  });
+});
+
+test('it answers health --live with 0 through a whole start that copies and upgrades the store', async () => {
+  const ctx = setupTest();
+
+  await ctx.installOneMigrationBehind();
+
+  const started = ctx.startUntilStopped({});
+
+  const codes = await ctx.readExitsUntilRunning(['--live']);
+
+  const copies = ctx.readUpgradeCopies().length;
+
+  await started.stop();
+
+  expect({ codes, copies }).toStrictEqual({ codes: [0], copies: 1 });
+});
+
+test('it answers health with each part once a start has checked it', async () => {
+  const ctx = setupTest();
+  const printed: string[] = [];
+
+  await ctx.writeInstalledStore();
+  await ctx.startRunning();
+
+  const code = await waitFor(async () => {
+    const exit = await ctx.run(
+      ['health'],
+      {},
+      {
+        print: (line) => {
+          printed.push(line);
+        },
+      },
+    );
+
+    expect(exit).toBe(0);
+
+    return exit;
+  });
+
+  const report: unknown = JSON.parse(printed.at(-1) ?? '');
+
+  expect({ code, report }).toStrictEqual({
+    code: 0,
+    report: {
+      status: 'ready',
+      parts: [
+        { part: 'store', isReady: true },
+        { part: 'disk', isReady: true },
+        { part: 'work', isReady: true },
+      ],
+    },
+  });
+});
+
+test.each([[['health', '--now']], [['health', '--live', '--live']]])(
+  'it answers %j with the usage line',
+  async (argv) => {
+    const ctx = setupTest();
+
+    const code = await ctx.run(argv);
+
+    expect({ code, lines: ctx.lines }).toStrictEqual({
+      code: 2,
+      lines: [expect.stringMatching(/^usage: .* \| nixie health \[--live\], with /u)],
+    });
+  },
+);

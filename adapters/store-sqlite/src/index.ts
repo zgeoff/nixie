@@ -5,7 +5,9 @@ export type { KeywordIndex, KeywordMatch, KeywordQuery } from './open-keyword-in
 export { openNewStore } from './opening/open-new-store.ts';
 export { openRootKeyRing } from './opening/open-root-key-ring.ts';
 export { openSqliteStore, type SqliteStoreOptions } from './open-sqlite-store.ts';
-export type { OpenStore } from './open-reported-store.ts';
+export type { OpenStore, SqliteStore } from './open-reported-store.ts';
+export { createDiskCheck, type DiskCheckOptions } from './checks/create-disk-check.ts';
+export { createStoreCheck } from './checks/create-store-check.ts';
 export { openWriterLock, type HeldWriterLock, type WriterLock } from './open-writer-lock.ts';
 export { sqliteWorkerEntry } from './sqlite/sqlite-worker-entry.ts';
 export { restoreStoreCopy, type RestoreRequest } from './restore-store-copy.ts';

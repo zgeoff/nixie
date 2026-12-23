@@ -27,6 +27,7 @@ import invariant from 'tiny-invariant';
 import { openSqliteStore } from './open-sqlite-store.ts';
 import { openBusyReader } from './test-utils/open-busy-reader.ts';
 import { openTestStore } from './test-utils/open-test-store.ts';
+import { recordWorkers } from './test-utils/record-workers.ts';
 
 test.each([...storeContractCases, ...commitScopeCases, ...migrationRunnerCases])(
   '#openSqliteStore $name',
@@ -531,5 +532,88 @@ test('it rolls back a write whose work waits a turn outside the database between
     iterationEnd: expect.objectContaining({ message: 'this transaction has ended' }),
     seen: ['item-1', 'item-2'],
     items: [{ id: 'item-1' }],
+  });
+});
+
+test('it logs once that the thread ended, and refuses every later call', async () => {
+  const ctx = setupTest();
+  const workers = recordWorkers();
+  const logged: unknown[] = [];
+
+  const opened = await openSqliteStore(ctx.path, {
+    log: (event, fields, level) => {
+      logged.push([event, fields, level]);
+    },
+  });
+
+  invariant(opened.kind === 'opened', 'the store opened');
+
+  const store = opened.store;
+
+  workers[0]?.terminate();
+
+  await store.ended;
+
+  const later = await readRejection(store.readLineID());
+
+  await store.close().catch(() => {});
+
+  expect({ isRefused: later instanceof Error, logged }).toStrictEqual({
+    isRefused: true,
+    logged: [['store.ended', {}, 'error']],
+  });
+});
+
+test('it logs nothing when the store closes', async () => {
+  const ctx = setupTest();
+  const workers = recordWorkers();
+  const logged: unknown[] = [];
+
+  const opened = await openSqliteStore(ctx.path, {
+    log: (event) => {
+      logged.push(event);
+    },
+  });
+
+  invariant(opened.kind === 'opened', 'the store opened');
+
+  const ended = Promise.withResolvers<void>();
+
+  workers[0]?.addEventListener('close', () => {
+    ended.resolve();
+  });
+
+  await opened.store.close();
+
+  await ended.promise;
+
+  expect(logged).toStrictEqual([]);
+});
+
+test('it says that it copies until the copy ends', async () => {
+  const ctx = setupTest();
+
+  const store = await ctx.openStore();
+
+  const before = store.isCopying();
+
+  const copying = store.writeCopy({
+    copyID: 'copy-1',
+    takenAtMs: 0,
+    lineID: 'line-1',
+    apart: [],
+    seqFrom: { table: 'demo_items', column: 'rowid' },
+    dataPath: join(ctx.folder, 'copy.db'),
+    apartPath: join(ctx.folder, 'keys.db'),
+  });
+
+  const during = store.isCopying();
+
+  await copying;
+
+  expect({ before, during, after: store.isCopying() }).toStrictEqual({
+    before: false,
+    during: true,
+    after: false,
   });
 });

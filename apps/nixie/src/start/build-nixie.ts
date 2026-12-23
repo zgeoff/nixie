@@ -1,6 +1,6 @@
 import type { Outage, WriteUpdate } from '@heynixie/agent';
 import type { FileStorage } from '@heynixie/files';
-import type { Clock, HostPlan, IDSource, Log } from '@heynixie/kernel';
+import type { Clock, HealthCheck, HostPlan, IDSource, Log } from '@heynixie/kernel';
 import type { LogExportPorts } from '@heynixie/log-export';
 import type { WaysOut } from '@heynixie/network';
 import type { Encoder } from '@heynixie/search';
@@ -19,6 +19,10 @@ export interface NixieHostDeps {
 
   // Where each line goes. The plan's own log cuts every secret the vault knows first.
   readonly log: Log;
+
+  // The health of what the start opened, such as the store and its disk. Left out, health tells of
+  // failing work alone.
+  readonly checks?: readonly HealthCheck[];
 
   // The deployment's model binding. Left out, each turn waits for one, as install and import need.
   readonly model?: NixieModelDeps;
@@ -106,6 +110,7 @@ export function toFeatureOptions(parts: NixieParts): NixieFeatureOptions {
     mountedSecrets: parts.mountedSecrets ?? new Set(),
     logExport: parts.logExport ?? null,
     log: parts.log,
+    checks: parts.checks ?? [],
   };
 }
 
@@ -128,5 +133,6 @@ export function assembleNixie(built: NixieFeatures): Nixie {
     scrubPayload: built.vault.scrubPayload,
     outbox: built.assistant.outbox,
     log: built.log,
+    ports: built.ports,
   };
 }

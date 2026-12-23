@@ -55,6 +55,9 @@ export const LONG_QUESTION_OPERATIONS = [
 // How long nixie keeps what each action returned before it erases it.
 export const RESULTS_KEPT_MS = 365 * 24 * 60 * 60 * 1000;
 
+// How much of a volume that nixie writes to is used, in percent, from which health says it is full.
+export const DISK_FULL_PERCENT = 90;
+
 // How long a stop waits on each worker, and then on search, before it reports them as abandoned.
 export const NIXIE_STOP_TIMEOUT_MS = 5000;
 

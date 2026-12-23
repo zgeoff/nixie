@@ -1,5 +1,5 @@
 import type { KeyRing } from '@heynixie/events';
-import type { Store } from '@heynixie/storage';
+import type { SqliteStore } from '../open-reported-store.ts';
 
 export interface StoreFiles {
   readonly dataPath: string;
@@ -9,5 +9,5 @@ export interface StoreFiles {
 }
 
 export type OpenedKeyedStore =
-  | { readonly kind: 'opened'; readonly store: Store; readonly keyRing: KeyRing }
+  | { readonly kind: 'opened'; readonly store: SqliteStore; readonly keyRing: KeyRing }
   | { readonly kind: 'refused'; readonly reason: string; readonly detail: string };

@@ -6,10 +6,15 @@ import { DatabaseError } from './database-error.ts';
 import { getSqliteWorkerFile } from './get-sqlite-worker-file.ts';
 import type { DatabaseOptions, WorkerQueryResult, WorkerRequest, WorkerResponse } from './types.ts';
 
-export function buildSqliteWorkerDialect(path: string, options: DatabaseOptions = {}): Dialect {
+// Calls onEnded when the worker's thread ends and nobody stopped it.
+export function buildSqliteWorkerDialect(
+  path: string,
+  options: DatabaseOptions = {},
+  onEnded: () => void = () => {},
+): Dialect {
   return {
     createAdapter: () => new SqliteAdapter(),
-    createDriver: () => buildDriver(path, options),
+    createDriver: () => buildDriver(path, options, onEnded),
     createIntrospector: (db) => new SqliteIntrospector(db),
     createQueryCompiler: () => new SqliteQueryCompiler(),
   };
@@ -27,14 +32,14 @@ interface DriverState {
   connection: DatabaseConnection | null;
 }
 
-function buildDriver(path: string, options: DatabaseOptions): Driver {
+function buildDriver(path: string, options: DatabaseOptions, onEnded: () => void): Driver {
   const state: DriverState = { worker: null, connection: null };
 
   return {
     // A failed open stops the worker here, because Kysely's destroy skips a driver whose init
     // failed, and a live worker keeps the process running.
     async init() {
-      const worker = startSqliteWorker();
+      const worker = startSqliteWorker(onEnded);
 
       try {
         await worker.send({ kind: 'open', path, options });
@@ -72,7 +77,7 @@ interface PendingRequest {
   readonly reject: (error: Error) => void;
 }
 
-function startSqliteWorker(): SqliteWorker {
+function startSqliteWorker(onEnded: () => void): SqliteWorker {
   const ids = { next: 0 };
 
   const pending = new Map<number, PendingRequest>();
@@ -88,10 +93,8 @@ function startSqliteWorker(): SqliteWorker {
 
   const life = { isStopped: false };
 
-  // A crashed worker answers nothing more, so it is stopped and every later request fails at once.
-  worker.addEventListener('error', (event: ErrorEvent) => {
-    const error = new Error(`the SQLite worker failed: ${event.message}`);
-
+  // Every request under way fails, and every later one fails at once.
+  const end = (error: Error): void => {
     life.isStopped = true;
 
     worker.terminate();
@@ -101,6 +104,21 @@ function startSqliteWorker(): SqliteWorker {
     }
 
     pending.clear();
+  };
+
+  // A crashed worker answers nothing more, and the close that its end brings finds it stopped.
+  worker.addEventListener('error', (event: ErrorEvent) => {
+    if (!life.isStopped) {
+      end(new Error(`the SQLite worker failed: ${event.message}`));
+      onEnded();
+    }
+  });
+
+  worker.addEventListener('close', () => {
+    if (!life.isStopped) {
+      end(new Error('the SQLite worker ended'));
+      onEnded();
+    }
   });
 
   return {
@@ -129,17 +147,7 @@ function startSqliteWorker(): SqliteWorker {
       try {
         await this.send({ kind: 'close' });
       } finally {
-        life.isStopped = true;
-
-        worker.terminate();
-
-        const error = new Error('the SQLite worker has stopped');
-
-        for (const request of pending.values()) {
-          request.reject(error);
-        }
-
-        pending.clear();
+        end(new Error('the SQLite worker has stopped'));
       }
     },
   };
