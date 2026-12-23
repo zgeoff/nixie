@@ -3,8 +3,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationKey, buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
+import { usePress } from '../../system/act/use-press.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -67,12 +70,12 @@ interface ReminderRowProps {
 
 function ReminderRow(props: ReminderRowProps): ReactNode {
   const reminder = props.reminder;
-  const nixie = useNixieClient();
+  const press = usePress('reminders.cancel');
   const queryClient = useQueryClient();
   const [isOpen, setOpen] = useState(false);
 
   const cancel = useMutation({
-    mutationFn: () => runOperation(nixie, 'reminders.cancel', { reminderID: reminder.reminderID }),
+    mutationFn: () => runOperation(press, { reminderID: reminder.reminderID }),
     onSuccess: () => {
       setOpen(false);
     },
@@ -124,8 +127,9 @@ function ReminderRow(props: ReminderRowProps): ReactNode {
           </button>
         </div>
       ) : null}
+      <PressWait state={press.state} />
       {cancel.isError ? (
-        <p role="alert">The reminder did not cancel. {describeCallError(cancel.error)}</p>
+        <p role="alert">{describePressError('The reminder did not cancel.', cancel.error)}</p>
       ) : null}
     </li>
   );

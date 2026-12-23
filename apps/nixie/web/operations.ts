@@ -2953,6 +2953,7 @@ declare module '@heynixie/contract' {
                   | readonly {
                       readonly kind: string;
                       readonly in?: readonly string[];
+                      readonly within?: string;
                     }[];
                 readonly price?: {
                   readonly atMost?: number;
@@ -3007,6 +3008,7 @@ declare module '@heynixie/contract' {
                     | readonly {
                         readonly kind: string;
                         readonly in?: readonly string[];
+                        readonly within?: string;
                       }[];
                   readonly price?: {
                     readonly atMost?: number;
@@ -3073,6 +3075,7 @@ declare module '@heynixie/contract' {
                   | readonly {
                       readonly kind: string;
                       readonly in?: readonly string[];
+                      readonly within?: string;
                     }[];
                 readonly price?: {
                   readonly atMost?: number;
@@ -3127,6 +3130,7 @@ declare module '@heynixie/contract' {
                     | readonly {
                         readonly kind: string;
                         readonly in?: readonly string[];
+                        readonly within?: string;
                       }[];
                   readonly price?: {
                     readonly atMost?: number;
@@ -3246,6 +3250,7 @@ declare module '@heynixie/contract' {
               | readonly {
                   readonly kind: string;
                   readonly in?: readonly string[];
+                  readonly within?: string;
                 }[];
             readonly price?: {
               readonly atMost?: number;
@@ -3300,6 +3305,7 @@ declare module '@heynixie/contract' {
                 | readonly {
                     readonly kind: string;
                     readonly in?: readonly string[];
+                    readonly within?: string;
                   }[];
               readonly price?: {
                 readonly atMost?: number;
@@ -3379,6 +3385,7 @@ declare module '@heynixie/contract' {
               | readonly {
                   readonly kind: string;
                   readonly in?: readonly string[];
+                  readonly within?: string;
                 }[];
             readonly price?: {
               readonly atMost?: number;
@@ -3433,6 +3440,7 @@ declare module '@heynixie/contract' {
                 | readonly {
                     readonly kind: string;
                     readonly in?: readonly string[];
+                    readonly within?: string;
                   }[];
               readonly price?: {
                 readonly atMost?: number;
@@ -3538,6 +3546,7 @@ declare module '@heynixie/contract' {
               | readonly {
                   readonly kind: string;
                   readonly in?: readonly string[];
+                  readonly within?: string;
                 }[];
             readonly price?: {
               readonly atMost?: number;
@@ -3592,6 +3601,7 @@ declare module '@heynixie/contract' {
                 | readonly {
                     readonly kind: string;
                     readonly in?: readonly string[];
+                    readonly within?: string;
                   }[];
               readonly price?: {
                 readonly atMost?: number;
@@ -3679,6 +3689,7 @@ declare module '@heynixie/contract' {
                 | readonly {
                     readonly kind: string;
                     readonly in?: readonly string[];
+                    readonly within?: string;
                   }[];
               readonly price?: {
                 readonly atMost?: number;
@@ -3733,6 +3744,7 @@ declare module '@heynixie/contract' {
                   | readonly {
                       readonly kind: string;
                       readonly in?: readonly string[];
+                      readonly within?: string;
                     }[];
                 readonly price?: {
                   readonly atMost?: number;
@@ -3798,6 +3810,15 @@ declare module '@heynixie/contract' {
               readonly kind: string;
               readonly id: string;
             }[];
+            readonly contacts?:
+              | 'any'
+              | readonly (
+                  | string
+                  | {
+                      readonly origin: string;
+                      readonly within: string;
+                    }
+                )[];
             readonly uses?: readonly {
               readonly type: string;
               readonly id: string;

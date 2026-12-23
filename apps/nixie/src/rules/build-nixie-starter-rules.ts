@@ -10,8 +10,8 @@ export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
     {
       name: 'allow-reads',
       ruling: 'allow',
-      impact: { changesData: false, destinations: 'none' },
-      note: 'Reading inside nixie never asks.',
+      impact: { changesData: false },
+      note: 'Reading never asks, inside nixie or outside it.',
     },
     {
       name: 'allow-undoable-changes',

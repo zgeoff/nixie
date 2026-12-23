@@ -28,7 +28,7 @@ test('it says that a failed turn waits for you, and tries again when you press R
 
   expect({ alert, calls: stub.calls }).toStrictEqual({
     alert: 'nixie failed to answer. It waits until you retry or send a message.',
-    calls: [{ operation: 'conversation.retry', input: {} }],
+    calls: [{ operation: 'conversation.retry', clientActionID: expect.any(String), input: {} }],
   });
 });
 
