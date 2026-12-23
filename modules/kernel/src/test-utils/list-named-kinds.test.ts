@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { defineFeature } from '../feature-kit/define-feature.ts';
 import { listNamedKinds } from './list-named-kinds.ts';
 
-test("#listNamedKinds lists the kinds of the kernel and of a feature's projections and workers once each", () => {
+test("it lists the kinds of the kernel and of a feature's projections and workers once each", () => {
   const kit = defineFeature()({ name: 'garden', subjects: {}, migrations: [] });
 
   const garden = kit.feature({

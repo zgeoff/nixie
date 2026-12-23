@@ -40,12 +40,13 @@ export async function writeNextStore(request: NextStoreRequest): Promise<SaveSte
       isFirst: request.isFirst,
     });
 
-    if (step.kind !== 'nothing') {
-      await writeFile(shapesPath, `${step.lines.join('\n')}\n`);
-    }
-
+    // The store comes first, so a save that fails leaves its shapes unrecorded and can run again.
     if (step.kind === 'save') {
       await writeSavedStore(join(request.folder, step.store), story);
+    }
+
+    if (step.kind !== 'nothing') {
+      await writeFile(shapesPath, `${step.lines.join('\n')}\n`);
     }
 
     return step;

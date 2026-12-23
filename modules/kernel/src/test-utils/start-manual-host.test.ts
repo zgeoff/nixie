@@ -5,12 +5,15 @@ import invariant from 'tiny-invariant';
 import { defineFeature } from '../feature-kit/define-feature.ts';
 import { createInstallation } from '../installation/create-installation.ts';
 import { openInstallation } from '../installation/open-installation.ts';
+import { buildTestPost } from '../sends/test-utils/build-test-post.ts';
+import type { Outside } from '../sends/test-utils/build-test-post.ts';
 import { createTestIDs } from './create-test-ids.ts';
 import { manualClock } from './manual-clock.ts';
 import { buildTestPlan } from './start-installed-host.ts';
 import { startManualHost } from './start-manual-host.ts';
+import { waitForQuiet } from './wait-for-quiet.ts';
 
-async function setupTest() {
+async function setupTest(sends: 'running' | 'held' = 'running') {
   const store = await createTestStore([]);
 
   const clock = manualClock(0);
@@ -32,7 +35,12 @@ async function setupTest() {
     ],
   });
 
-  const plan = buildTestPlan({ features: [garden] });
+  const outside: Outside = {
+    asked: [],
+    answer: () => Promise.resolve({ kind: 'page', text: 'Sow in April' }),
+  };
+
+  const plan = buildTestPlan({ features: [garden, buildTestPost(outside)] });
 
   const opening = {
     keyRing: openLocalKeyRing(new Uint8Array(32).fill(1)),
@@ -50,7 +58,7 @@ async function setupTest() {
 
   invariant(installation.kind === 'opened', 'the installation opens');
 
-  const started = await startManualHost(installation, plan);
+  const started = await startManualHost(installation, plan, sends);
 
   invariant(started.kind === 'started', 'the host starts');
 
@@ -58,10 +66,10 @@ async function setupTest() {
     await started.host.stop();
   });
 
-  return { started, clock, rounds };
+  return { started, clock, rounds, outside, actors: installation.actors };
 }
 
-test('#startManualHost runs a worker only when asked, at the time on the clock', async () => {
+test('it runs a worker only when asked, at the time on the clock', async () => {
   const ctx = await setupTest();
 
   ctx.clock.advance(5000);
@@ -71,10 +79,25 @@ test('#startManualHost runs a worker only when asked, at the time on the clock',
   expect({ nextAtMs, rounds: ctx.rounds }).toStrictEqual({ nextAtMs: 5500, rounds: [5000] });
 });
 
-test('#startManualHost refuses to run a worker that no feature has', async () => {
+test('it refuses to run a worker that no feature has', async () => {
   const ctx = await setupTest();
 
   await expect(ctx.started.runWorker('garden.weed')).rejects.toThrow(
     'no worker is named garden.weed',
   );
+});
+
+test.each([
+  { sends: 'running', asked: ['https://garden.test/peas'] },
+  { sends: 'held', asked: [] },
+] as const)('it attempts $asked with its sends $sends', async (row) => {
+  const ctx = await setupTest(row.sends);
+
+  await ctx.started.host
+    .capability(ctx.actors.owner, ['post.fetch'])
+    .act('post.fetch', { url: 'https://garden.test/peas' }, { waitForOutcomeMs: 0 });
+
+  await waitForQuiet();
+
+  expect(ctx.outside.asked).toStrictEqual([...row.asked]);
 });

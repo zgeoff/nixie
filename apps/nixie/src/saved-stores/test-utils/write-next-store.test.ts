@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { chmod, mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { REMINDERS_STORY } from './reminders-story.ts';
@@ -48,4 +48,25 @@ test('it saves the next store when the story writes a new shape, and nothing whe
       'shapes.txt',
     ],
   });
+});
+
+test('it saves the store on the next try when a save failed', async () => {
+  const ctx = await setupTest();
+
+  const parts = [REMINDERS_STORY];
+
+  await writeNextStore({ folder: ctx.folder, parts: [ctx.empty], isFirst: true });
+
+  // A folder that takes no new file makes the save fail.
+  await chmod(ctx.folder, 0o500);
+
+  await expect(writeNextStore({ folder: ctx.folder, parts, isFirst: false })).rejects.toThrow(
+    /EACCES/u,
+  );
+
+  await chmod(ctx.folder, 0o700);
+
+  const retried = await writeNextStore({ folder: ctx.folder, parts, isFirst: false });
+
+  expect(retried).toStrictEqual({ kind: 'save', store: '0002', lines: expect.any(Array) });
 });

@@ -41,7 +41,7 @@ export async function writeStory(
   const nixie = await startStoredNixie({
     dataPath,
     clock,
-    isRebuilt: false,
+    purpose: 'write',
     onCommitHookError: throwHookError,
   });
 

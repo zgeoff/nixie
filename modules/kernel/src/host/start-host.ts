@@ -124,6 +124,9 @@ export interface KernelStartOptions extends StartOptions {
   // The test kit starts no worker loop, and runs each worker's work when a test asks.
   readonly workers: 'running' | 'manual';
 
+  // held attempts no send, for a test that must leave a store as it found it; running by default.
+  readonly sends?: 'running' | 'held';
+
   // Copies the store before a feature's migration or a rebuild, and ends the upgrade once the host is whole.
   readonly upgrade?: Pick<HeldInstallation, 'beforeUpgrade' | 'endUpgrade'>;
 }
@@ -386,7 +389,7 @@ async function runStart<
     workers: conversion ? 'manual' : options.workers,
     scrubber,
     actors: refusal.installation.actors,
-    sends: conversion ? 'held' : 'running',
+    sends: conversion ? 'held' : (options.sends ?? 'running'),
     gate,
   });
 

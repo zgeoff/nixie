@@ -1,19 +1,9 @@
 import { parseStored } from '@heynixie/events';
-import { z } from 'zod';
 import type { KernelReadTx, KernelWriteTx } from '../kernel-parts.ts';
 import type { ActionID, ActionResult } from '../types.ts';
 import { ACTION_SETTLED, RESULT_EXPIRY_ACTOR } from './constants.ts';
+import { SETTLED_PAYLOAD_SCHEMA } from './settled-payload-schema.ts';
 import type { ActDeps } from './types.ts';
-
-const STORED_RESULT = z.union([
-  z.object({
-    result: z.custom<ActionResult>(
-      (value) => typeof value === 'object' && value !== null && 'kind' in value,
-    ),
-  }),
-  z.object({ routine: z.literal(true) }),
-  z.object({ kept: z.literal('kind') }),
-]);
 
 // v1's log says an entry's text went because it grew old, and that this is no error, apart from one
 // a forget erased.
@@ -42,7 +32,7 @@ export async function readActionResult(
   const read = await deps.context.log.readPayload(ktx.tx, row.settled_event_id);
 
   if (read.kind === 'present') {
-    const stored = parseStored(ACTION_SETTLED, STORED_RESULT, read.payload);
+    const stored = parseStored(ACTION_SETTLED, SETTLED_PAYLOAD_SCHEMA, read.payload);
 
     if ('routine' in stored) {
       return { kind: 'failed', actionID, reason: 'nixie keeps no result of a routine read' };

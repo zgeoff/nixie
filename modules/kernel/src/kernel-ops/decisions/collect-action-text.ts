@@ -1,9 +1,9 @@
 import { isRecord } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import { parseSummary } from '../../act/parse-summary.ts';
+import { SETTLED_PAYLOAD_SCHEMA } from '../../act/settled-payload-schema.ts';
 import type { PayloadRead } from '../../core-tier/types.ts';
 import type { ActionResult } from '../../types.ts';
-import { KERNEL_OP_SCHEMAS } from '../kernel-op-schemas.ts';
 import { isPrivateResult } from './is-private-result.ts';
 
 export interface ActionTextFacts {
@@ -44,12 +44,13 @@ function collectResultText(facts: ActionTextFacts): string[] {
     return [];
   }
 
-  const result = KERNEL_OP_SCHEMAS.resultRead.safeParse(facts.settled.payload).data?.result;
+  const stored = SETTLED_PAYLOAD_SCHEMA.safeParse(facts.settled.payload).data;
 
-  if (result === undefined || result === null) {
+  if (stored === undefined || !('result' in stored)) {
     return [];
   }
 
+  const result = stored.result;
   const isPrivate = isPrivateResult(result, facts.isSummaryPrivate || facts.mayBePrivate);
 
   if (isPrivate && !facts.isAsker) {

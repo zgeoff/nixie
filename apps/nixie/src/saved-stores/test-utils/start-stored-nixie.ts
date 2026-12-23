@@ -19,8 +19,8 @@ interface StoredNixiePlan {
   readonly dataPath: string;
   readonly clock: Clock;
 
-  // Rebuilds every projection from the log.
-  readonly isRebuilt: boolean;
+  // write runs the story. check rebuilds every projection from the log, and holds every send.
+  readonly purpose: 'write' | 'check';
   readonly changeFeatures?: ChangeFeatures;
 
   // Gets each error that a commit hook threw, such as one from an index in memory.
@@ -51,7 +51,7 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
   const store = opened.store;
   const keyRing = openLocalKeyRing(STORY_ROOT_KEY);
 
-  if (plan.isRebuilt) {
+  if (plan.purpose === 'check') {
     await seedStaleProjections(store);
   }
 
@@ -80,7 +80,9 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
     features: plan.changeFeatures?.(nixie.features) ?? nixie.features,
   };
 
-  const started = await startManualHost(installation, hostPlan);
+  const sends = plan.purpose === 'check' ? 'held' : 'running';
+
+  const started = await startManualHost(installation, hostPlan, sends);
 
   if (started.kind === 'refused') {
     await closeUnstartedSearch(nixie.built.search);

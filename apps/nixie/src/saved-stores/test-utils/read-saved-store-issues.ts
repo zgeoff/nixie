@@ -38,7 +38,7 @@ export async function readSavedStoreIssues(
     const nixie = await startStoredNixie({
       dataPath,
       clock: manualClock(saved.atMs),
-      isRebuilt: true,
+      purpose: 'check',
       onCommitHookError: (error) => {
         hookIssues.push(`a commit hook threw: ${String(error)}`);
       },

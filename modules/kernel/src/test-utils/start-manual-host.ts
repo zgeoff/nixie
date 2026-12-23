@@ -1,5 +1,6 @@
 import invariant from 'tiny-invariant';
 import { startKernelHost, toKernelPlan } from '../host/start-host.ts';
+import type { KernelStartOptions } from '../host/start-host.ts';
 import { installationKey } from '../installation/installation-key.ts';
 import type { OpenedInstallation } from '../installation/open-installation.ts';
 import type { Feature, HostPlan, OperationsOf, Service, StartResult } from '../types.ts';
@@ -18,19 +19,22 @@ export type ManualStart<Features extends readonly Feature[], Services extends re
   | Extract<StartResult<never>, { kind: 'refused' }>;
 
 // Starts a distribution's plan on its opened installation as startHost does, but starts no worker
-// loop: a worker works only when the test runs it. A refusal closes the store.
+// loop: a worker works only when the test runs it. held sends attempt nothing either. A refusal
+// closes the store.
 export async function startManualHost<
   const Features extends readonly Feature[],
   const Services extends readonly Service[] = readonly [],
 >(
   installation: OpenedInstallation,
   plan: HostPlan<Features, Services>,
+  sends: NonNullable<KernelStartOptions['sends']>,
 ): Promise<ManualStart<Features, Services>> {
   const held = installation[installationKey];
 
   const started = await startKernelHost(toKernelPlan(installation, plan), {
     step: 'start',
     workers: 'manual',
+    sends,
     upgrade: held,
   });
 
