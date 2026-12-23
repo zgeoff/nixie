@@ -90,6 +90,7 @@ async function writeSkill(nixie: StoryNixie, name: string, description: string):
 const subjectSchema = z.object({ type: z.string(), id: z.string() });
 const record = z.object({ reads: z.tuple([subjectSchema]) });
 const activityPage = z.object({ records: z.tuple([record]) });
+const forgotten = z.object({ erasedEvents: z.int().positive() });
 
 // No skills operation answers with a skill's ID, so the forget takes it from the record of the
 // last write, which must be of this skill.
@@ -99,7 +100,9 @@ async function writeForgottenSkill(nixie: StoryNixie, name: string): Promise<voi
   const [newest] = activityPage.parse(page).records;
   const [subject] = newest.reads;
 
-  await nixie.act('kernel.forget', { subject });
+  const forget = await nixie.act('kernel.forget', { subject });
+
+  forgotten.parse(forget);
 
   await writeStoryStep(nixie, 'not-listed', 'skills.read', { name });
 }
