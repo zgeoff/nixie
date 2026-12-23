@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { openLocalKeyRing } from '@heynixie/events';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
 import { defineFeature } from '../feature-kit/define-feature.ts';
 import { startHost } from '../host/start-host.ts';
 import { buildMarket } from '../test-utils/build-market.ts';
@@ -172,19 +173,22 @@ test('#openInstallation keeps the IDs of the actors the installation imported', 
   });
 });
 
-test('#openInstallation refuses a role the installation has no actor for, and mints none', async () => {
+test('#openInstallation makes an actor for a role that is new to the installation, and the next start keeps it', async () => {
   const ctx = await setupTest();
 
   await ctx.create([], { you: 'you' });
 
-  const installation = await openInstallation(ctx.store, { ...ctx.platform, roles: ctx.roles });
+  const first = await openInstallation(ctx.store, { ...ctx.platform, roles: ctx.roles });
+  const second = await openInstallation(ctx.store, { ...ctx.platform, roles: ctx.roles });
 
-  expect(installation).toStrictEqual({
-    kind: 'refused',
-    reason: 'actors',
-    detail:
-      'the installation has no actor for the role assistant; create a new installation, or import one that holds the role',
+  invariant(first.kind === 'opened' && second.kind === 'opened', 'the store did not open');
+
+  expect(first.actors.assistant).toStrictEqual({
+    id: expect.any(String),
+    label: ctx.roles.assistant,
   });
+
+  expect(second.actors).toStrictEqual(first.actors);
 });
 
 test('#openInstallation refuses a store with no installation, and one that another key made', async () => {

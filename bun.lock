@@ -561,6 +561,7 @@
       },
       "devDependencies": {
         "@heynixie/events": "workspace:*",
+        "@zgeoff/testing": "catalog:",
       },
     },
     "modules/events": {

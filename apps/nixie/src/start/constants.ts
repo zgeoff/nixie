@@ -1,11 +1,12 @@
-// The roles every installation stores an actor for, each with its label. The kernel mints each
-// one's ID at install. The host runs the commands typed on the host, such as issuing the first
-// sign-in code, and sign-in signs a browser in before it has a session.
+// The roles every installation stores an actor for, each with its label. The host runs the commands
+// typed on the host, sign-in signs a browser in before it has a session, and a reader is a
+// dashboard or a probe that holds a token of the settings.
 export const NIXIE_ROLES = {
   owner: 'you',
   assistant: 'the assistant',
   host: 'the host',
   'sign-in': 'sign-in',
+  reader: 'a reader',
 } as const;
 
 // Stand-in actors for reading what the features are, such as their tables, operations and tools,
@@ -15,7 +16,15 @@ export const LISTED_ACTORS = {
   assistant: { id: 'assistant', label: 'the assistant' },
   host: { id: 'host', label: 'the host' },
   'sign-in': { id: 'sign-in', label: 'sign-in' },
+  reader: { id: 'reader', label: 'a reader' },
 };
+
+// The kind of session that a sign-in code gives, which acts as you.
+export const APP_KIND = 'app';
+
+// The kind of session that a token of the settings gives, which is also its caller's name in the
+// capabilities table.
+export const READER_KIND = 'reader';
 
 // The kinds of thread, by the feature that runs each, as the capabilities table names them.
 export const CONVERSATION_FEATURE = 'conversation';

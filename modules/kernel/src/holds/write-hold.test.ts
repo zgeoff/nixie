@@ -29,17 +29,49 @@ async function setupTest() {
   // How long the rules give each question, or null for no limit.
   const rules: { limitMs: number | null } = { limitMs: null };
   const build = () => buildTestPump(outside);
+
+  // How many more times the policy lets an answer through, or null while it always does, and whether
+  // it then waits on something outside the database in place of a refusal.
+  const answers: { left: number | null; waits: boolean } = { left: null, waits: false };
+
+  const pickAnswerRuling = () => {
+    if (answers.left === null) {
+      return 'allow';
+    }
+
+    answers.left -= 1;
+
+    return answers.left < 0 ? 'deny' : 'allow';
+  };
+
+  const pickRuling = (operation: string, check: string) => {
+    if (operation === 'kernel.answer') {
+      return pickAnswerRuling();
+    }
+
+    return check === 'new' && asks.has(operation) ? 'ask' : 'allow';
+  };
+
   const pump = build();
 
   const first = await startTestHost({
     features: [pump],
     workers: 'running',
-    policy: (_wired, input) =>
-      Promise.resolve({
-        kind: input.check.kind === 'new' && asks.has(input.operation) ? 'ask' : 'allow',
+    policy: async (_wired, input) => {
+      const kind = pickRuling(input.operation, input.check.kind);
+
+      if (kind === 'deny' && answers.waits) {
+        await new Promise<void>((resolve) => {
+          setImmediate(resolve);
+        });
+      }
+
+      return {
+        kind,
         reason: { text: 'as set', credits: [] },
         ...(rules.limitMs === null ? {} : { expiresAtMs: input.atMs + rules.limitMs }),
-      }),
+      };
+    },
   });
 
   const running = { host: first };
@@ -116,6 +148,17 @@ async function setupTest() {
     },
     readCard,
     readExpiry,
+
+    // Lets the next answer begin, then stops allowing it, as a sign-out in between does.
+    denyAnswersOnceBegun: () => {
+      answers.left = 2;
+    },
+
+    // Lets the next answer begin, then has the policy wait outside the database.
+    waitOnAnswersOnceBegun: () => {
+      answers.left = 2;
+      answers.waits = true;
+    },
 
     // The database refuses to let go of the approval that was held first.
     jamOldestAnswer: () =>
@@ -758,4 +801,63 @@ test('it starts no worker while nixie is paused, and starts it at once when resu
   });
 
   expect(during).toBe(before);
+});
+
+test.each(['approve', 'reject'] as const)(
+  'it keeps no answer to %s, held or not, once the policy stops allowing it before the write',
+  async (choice) => {
+    const ctx = await setupTest();
+
+    ctx.askAbout('pump.sow');
+
+    await ctx.act('pump.sow', 'beans');
+    await ctx.pause();
+
+    const card = await ctx.readCard();
+
+    ctx.denyAnswersOnceBegun();
+
+    const answered = await ctx.answer(choice);
+
+    await ctx.resume();
+
+    const stillOpen = await ctx.readCard();
+
+    expect({ answered, stillOpen, sown: ctx.outside.sown }).toStrictEqual({
+      answered: {
+        kind: 'denied',
+        actionID: expect.any(String),
+        reason: { text: 'as set', credits: [] },
+      },
+      stillOpen: card,
+      sown: [],
+    });
+  },
+);
+
+test('it denies an answer, and keeps none, when the policy waits outside the database as it rules again', async () => {
+  const ctx = await setupTest();
+
+  ctx.askAbout('pump.sow');
+
+  await ctx.act('pump.sow', 'beans');
+
+  const card = await ctx.readCard();
+
+  ctx.waitOnAnswersOnceBegun();
+
+  const answered = await ctx.answer('reject');
+  const stillOpen = await ctx.readCard();
+
+  expect({ answered, stillOpen }).toStrictEqual({
+    answered: {
+      kind: 'denied',
+      actionID: expect.any(String),
+      reason: {
+        text: 'the policy waited on something outside the database, so it could not rule at the commit check',
+        credits: [],
+      },
+    },
+    stillOpen: card,
+  });
 });

@@ -129,7 +129,11 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
     exportLog: () =>
       nixie.hostCommands.act('log.export', { path: join(realpathSync(folder), 'log.db') }),
     enrol: (code: string) =>
-      nixie.sessions.enrol({ clientActionID: 'enrol-laptop', code, deviceName: 'Laptop' }),
+      nixie.openCapability({ kind: 'signed-out' }).actByName('devices.enrol', {
+        clientActionID: 'enrol-laptop',
+        code,
+        deviceName: 'Laptop',
+      }),
 
     // Opens a file by the ID v1 gave it, as the assistant in a thread.
     openFile: async (v1FileID: string, threadID: string) => {
@@ -307,7 +311,7 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
     revokeAsAssistant: (sessionID: string) =>
       nixie.host
         .capability(nixie.actors.assistant, ['devices.revoke'])
-        .act('devices.revoke', { clientActionID: 'revoke-1', sessionID }),
+        .act('devices.revoke', { sessionID }),
   };
 }
 
@@ -806,7 +810,10 @@ test('it signs a device in with that code, unasked, on an imported store', async
 
   const enrolled = await ctx.enrol(issued.value.code);
 
-  expect(enrolled).toMatchObject({ kind: 'enrolled', sessionID: expect.any(String) });
+  expect(enrolled).toMatchObject({
+    kind: 'done',
+    value: { kind: 'enrolled', sessionID: expect.any(String) },
+  });
 });
 
 test.each([
@@ -1560,8 +1567,10 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'devices.issue-code',
     'devices.issue-operator-code',
     'devices.list',
+    'devices.rename',
     'devices.revoke',
     'devices.sign-out',
+    'devices.sign-out-all',
     'files.list',
     'files.open',
     'files.upload',

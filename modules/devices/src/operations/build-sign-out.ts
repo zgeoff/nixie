@@ -1,36 +1,38 @@
-import { done, field } from '@heynixie/kernel';
-import { z } from 'zod';
+import { done, refuse } from '@heynixie/kernel';
 import { SESSION_IMPACT } from '../constants.ts';
 import { deviceInputs } from '../inputs/device-inputs.ts';
+import { findCauseSession } from '../life/find-cause-session.ts';
+import { writeSessionEnds } from '../life/write-session-ends.ts';
+import type { EndParts } from '../life/write-session-ends.ts';
+import { readSessionNames } from '../state/read-session-names.ts';
 import type { DeviceKit } from '../types.ts';
-import { writeRevocation } from './write-revocation.ts';
+import { endedOutput } from './ended-output.ts';
+import { unknownSessionRefusal } from './unknown-session-refusal.ts';
 
-const output = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('signed-out'), signedOutAtMs: field.time() }),
-  z.object({ kind: z.literal('not-found') }),
-]);
-
-type SignedOut = z.infer<typeof output>;
-
-// A session ends itself: the same revocation as revoke, with no client action to keep.
-export function buildSignOut(kit: DeviceKit) {
+// A session ends itself, with every session made from its codes.
+export function buildSignOut(kit: DeviceKit, endParts: EndParts) {
   return kit.operation({
-    description: 'Ends the session that asks.',
-    input: deviceInputs.signOut,
-    output,
+    description:
+      'Signs out the device that asks, with every device that was signed in from it, and names each one signed out.',
+    input: deviceInputs.none,
+    output: endedOutput,
+    ...unknownSessionRefusal,
     impact: () => SESSION_IMPACT,
     describe: () => ({ sentence: 'Sign this device out', fields: [] }),
-    apply: async (tx, input) => {
-      const signedOutAtMs = await writeRevocation(tx, {
-        sessionID: input.sessionID,
-        revokedBy: tx.action.actor.id,
-        actionDigest: null,
+    apply: async (tx) => {
+      const sessionID = findCauseSession(tx.action.cause);
+
+      if (sessionID === null) {
+        return refuse({ kind: 'not-found' });
+      }
+
+      const ended = await writeSessionEnds(tx, endParts, {
+        sessionIDs: [sessionID],
+        how: 'signed-out',
+        by: tx.action.actor.id,
       });
 
-      const signedOut: SignedOut =
-        signedOutAtMs === null ? { kind: 'not-found' } : { kind: 'signed-out', signedOutAtMs };
-
-      return done(signedOut);
+      return done({ ended: [...(await readSessionNames(tx, ended))] });
     },
   });
 }

@@ -1,10 +1,10 @@
 import type { ReadTx } from '@heynixie/kernel';
 import type { DeviceScope } from '../types.ts';
-import { pickDeviceName } from './pick-device-name.ts';
+import { readSessionNames } from './read-session-names.ts';
 import { readSession } from './read-session.ts';
 
 // The name of the device that the session signed in on, or null for a session that nixie does not know
-// or whose name was forgotten.
+// or whose name can't be read.
 export async function readDeviceName(
   tx: ReadTx<DeviceScope>,
   sessionID: string,
@@ -15,7 +15,7 @@ export async function readDeviceName(
     return null;
   }
 
-  const opened = await tx.readPayload(session.enrolled_event_id);
+  const [name = null] = await readSessionNames(tx, [session]);
 
-  return pickDeviceName(opened);
+  return name;
 }
