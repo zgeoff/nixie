@@ -3,6 +3,8 @@ import type { DevicesService } from '@heynixie/devices';
 import type { LiveConnection } from '@heynixie/http-surface';
 import { defineFeature, done } from '@heynixie/kernel';
 import type { Impact } from '@heynixie/kernel';
+import { secrets } from '@heynixie/secrets';
+import type { FailedSignIn } from '@heynixie/secrets';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 
@@ -14,15 +16,49 @@ const LOOKS: Impact = {
 };
 
 const TICKET_MS = 60_000;
+const ACCOUNTS = 'https://accounts.garden.test';
+
+interface GardenScope {
+  readonly name: 'garden';
+  readonly tables: object;
+  readonly subjects: never;
+}
 
 interface Ticket {
   readonly sessionID: string;
   readonly untilMs: number;
 }
 
-// A made-up feature that watches a bed over a live connection, and shows a page of it in a frame.
+// A made-up feature that watches a bed over a live connection, shows a page of it in a frame, and
+// signs in to a garden service in your browser.
 export function createGardenFeature(signedIn: Pick<DevicesService, 'isSessionOpen'>) {
-  const kit = defineFeature<object>()({ name: 'garden', subjects: {}, migrations: [] });
+  // what it heard of each sign-in
+  const signIns: { kept: number; readonly failed: FailedSignIn['reason'][] } = {
+    kept: 0,
+    failed: [],
+  };
+
+  const kit = defineFeature<object>()({
+    name: 'garden',
+    subjects: {},
+    migrations: [],
+    uses: {
+      accounts: secrets.signIns.use<GardenScope>({
+        type: 'account',
+        onSignedIn: () => {
+          signIns.kept += 1;
+
+          return Promise.resolve();
+        },
+        onFailed: (_tx, failed) => {
+          signIns.failed.push(failed.reason);
+
+          return Promise.resolve();
+        },
+        onChanged: () => Promise.resolve(),
+      }),
+    },
+  });
 
   // A ticket lasts a minute, so none needs to outlive a restart.
   const tickets = new Map<string, Ticket>();
@@ -61,6 +97,34 @@ export function createGardenFeature(signedIn: Pick<DevicesService, 'isSessionOpe
       });
 
       return Promise.resolve(done({ ticket }));
+    },
+  });
+
+  const connect = kit.operation({
+    description: 'Signs in to the garden service.',
+    input: z.object({}),
+    output: z.object({ signIn: z.string(), authorizeURL: z.string(), expiresAtMs: z.number() }),
+    secret: { output: ['authorizeURL'] },
+    impact: () => ({ ...LOOKS, changesData: true, contacts: [ACCOUNTS] }),
+    describe: () => ({ sentence: 'Sign in to the garden service.', fields: [] }),
+    apply: async (tx) => {
+      const begun = await kit.uses.accounts.begin(tx, {
+        provider: {
+          authorizeURL: `${ACCOUNTS}/auth`,
+          tokenURL: `${ACCOUNTS}/token`,
+          issuer: ACCOUNTS,
+        },
+        client: { id: 'nixie-garden' },
+        scopes: ['beds.read'],
+        sites: {
+          origins: ['https://beds.garden.test'],
+          methods: ['GET'],
+          placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
+        },
+        returnTo: '/garden',
+      });
+
+      return done(begun);
     },
   });
 
@@ -111,10 +175,15 @@ export function createGardenFeature(signedIn: Pick<DevicesService, 'isSessionOpe
 
   return {
     feature: kit.feature({
-      operations: { 'garden.watch': watch, 'garden.open-page': openPage },
+      operations: {
+        'garden.watch': watch,
+        'garden.open-page': openPage,
+        'garden.connect': connect,
+      },
     }),
     live,
     takeTicket,
     watching,
+    signIns,
   };
 }

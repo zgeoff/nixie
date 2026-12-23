@@ -1323,3 +1323,26 @@ test('it covers a browser that is offline at once, and tells nixie of the lock w
 
   expect(offline).not.toInclude('Pause nixie');
 });
+
+test('it brings a return from an outside sign-in to the page that finishes it, and keeps no code in the address', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+
+  await page.view.navigate(
+    new URL(
+      '/sign-in/return?state=s1&code=code-foxglove&iss=https%3A%2F%2Faccounts.test',
+      served.url,
+    ).href,
+  );
+
+  // no sign-in waits, so nixie answers that it knows of none
+  await page.waitForText('No sign-in waits for this page.');
+
+  const address: unknown = await page.view.evaluate('location.href');
+
+  expect(address).toBe(new URL('/sign-in/finish', served.url).href);
+});

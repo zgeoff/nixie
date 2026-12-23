@@ -110,6 +110,15 @@ export function createSessionProcedures(ports: HTTPTransportOptions) {
       return ports.signedIn.recordInput(session.sessionID, options.input.lockNumber);
     }),
 
+    // Any kind of session may have started one.
+    finishSignIn: transportImplementer.session.finishSignIn.handler((options) => {
+      const session = requireSession(options.context.signIn, options.errors);
+
+      return ports.finishSignIn === null
+        ? { kind: 'refused', reason: 'not-found' }
+        : ports.finishSignIn({ ...options.input, sessionID: session.sessionID });
+    }),
+
     signOut: transportImplementer.session.signOut.handler(async (options) => {
       const errors = options.errors;
       const session = requireLockableSession(options.context.signIn, errors);

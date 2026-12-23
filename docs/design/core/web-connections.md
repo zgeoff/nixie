@@ -186,8 +186,8 @@ adds the session.
 - The return page answers without a session and changes nothing. Only `session.finishSignIn` does,
   as the session that started the sign-in, once that session is open.
 - The server logs and stores no part of the return's address.
-- Each reason that secrets gives reaches the page unchanged. After `not-found`, the page opens the
-  connections page, because a return sent twice has already finished.
+- Each reason that secrets gives reaches the page unchanged. After `not-found`, the page says that
+  the sign-in may have finished already, because the first of two returns finishes it.
 
 ### What arrives in the middle
 

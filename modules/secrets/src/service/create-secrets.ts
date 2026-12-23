@@ -46,7 +46,6 @@ import type { SealedFor } from './to-secret-use.ts';
 import type { SecretsOptions, SecretsService } from './types.ts';
 import { writeSignInAction } from './write-sign-in-action.ts';
 
-
 interface NewValue {
   readonly value: string;
   readonly label: string;

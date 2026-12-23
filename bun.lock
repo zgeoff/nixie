@@ -233,7 +233,9 @@
         "zod": "catalog:",
       },
       "devDependencies": {
+        "@heynixie/contract": "workspace:*",
         "@heynixie/http-surface": "workspace:*",
+        "@heynixie/secrets": "workspace:*",
         "@zgeoff/testing": "catalog:",
         "tiny-invariant": "catalog:",
       },

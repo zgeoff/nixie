@@ -185,8 +185,8 @@ type UnsentState =
 - A page opens a feed when it comes on screen and closes it when hidden. While on screen it calls
   `live.show` on each change of thread and every 60 seconds.
 - `/sign-in/finish` clears the address's fragment, waits for an unlock, and then calls
-  `session.finishSignIn`. It opens `to` when the sign-in finished, and the connections page after
-  `not-found`. Any other refusal shows its reason and the way on.
+  `session.finishSignIn`. It opens `to` when the sign-in finished. A refusal shows its reason and
+  the way on.
 
 ### Forgetting
 

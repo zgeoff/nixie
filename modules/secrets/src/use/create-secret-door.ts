@@ -228,8 +228,9 @@ export function createSecretDoor(plan: SecretDoorPlan): SecretDoor {
         signal,
       }).catch(() => null);
 
-      // A provider says yes to ending a token it has already replaced, so that yes proves nothing.
-      if (reply === null || (reply.isOK && read.isUnsure)) {
+      // A provider says yes to ending a token it has already replaced, so that yes proves nothing. One
+      // that fails may have ended it.
+      if (reply === null || reply.status >= 500 || (reply.isOK && read.isUnsure)) {
         return 'unknown';
       }
 

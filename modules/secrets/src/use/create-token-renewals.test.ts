@@ -128,7 +128,7 @@ test('it gives up on a provider that holds the renewal for 30 seconds', async ()
   await expect(reading).rejects.toThrow('the account service gave no answer within 30000 ms');
 });
 
-test('it renews a token 5 minutes before it ends, and not sooner', async () => {
+test('it refreshes before the token expires, and not before', async () => {
   const ctx = setupTest(() =>
     Promise.resolve(Response.json({ access_token: 'access-turnip-1', expires_in: 3600 })),
   );
@@ -151,7 +151,7 @@ test('it renews a token 5 minutes before it ends, and not sooner', async () => {
   });
 });
 
-test('it renews a token 7 days after its last renewal, though it has not ended', async () => {
+test('it refreshes a token at least every 7 days', async () => {
   const ctx = setupTest(() =>
     Promise.resolve(
       Response.json({ access_token: 'access-turnip-1', expires_in: 30 * 24 * 60 * 60 }),

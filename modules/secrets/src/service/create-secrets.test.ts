@@ -875,6 +875,28 @@ test('it tells a provider of a removal once, and erases a sign-in that it never 
   });
 });
 
+test.each([
+  { status: 400, outcome: 'refused' },
+  { status: 503, outcome: 'unknown' },
+])('it records a removal as $outcome when the revoke endpoint answers $status', async (row) => {
+  const ctx = await setupTest();
+
+  const ref = await ctx.host.host.writePorts((wired) =>
+    ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail' }),
+  );
+
+  await ctx.host.host.writePorts((wired) => ctx.signIn.remove({ wired }, ref));
+
+  ctx.provider.answer = () =>
+    Promise.resolve(Response.json({ error: 'invalid_token' }, { status: row.status }));
+
+  await ctx.host.runWorker('secrets.remove-secrets');
+
+  const list = await ctx.host.host.readPorts((wired) => ctx.signIn.list({ wired }));
+
+  expect(list).toMatchObject({ kept: [], removed: [{ ref, outcome: row.outcome }] });
+});
+
 test('it tells a provider of a removal as the removal commits, before the next round is due', async () => {
   const ctx = await setupTest({ workers: 'running' });
 

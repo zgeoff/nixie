@@ -43,7 +43,7 @@ flowchart LR
 | Renews once for requests that arrive together                                      | kept, built | `it runs one refresh per credential at a time`                                                                                           |
 | Marks a sign-in failing after 3 renewals that fail, and working once one works     | kept        | `it marks the credential failing after 3 failed refreshes in a row`, `it returns a failing credential to active when a refresh succeeds` |
 | Asks for a new sign-in after a crash during a renewal                              | changed     | v2 tries again, and asks only when the provider refuses                                                                                  |
-| Tells the provider when a sign-in is removed                                       | kept, built | `it answers refused with the provider error when the revoke endpoint answers 400`                                                        |
+| Tells the provider when a sign-in is removed, and keeps what it answered           | changed     | v2 keeps the outcome without the provider's words. `it records a removal as $outcome when the revoke endpoint answers $status`           |
 
 ## Contracts
 
@@ -86,7 +86,7 @@ interface SignIn {
   account?: { issuer: string; subject: string };
 }
 
-// Each hook runs as its feature, with the asking action as its cause. It has no tx.action and no tx.send.
+// Each hook runs as its feature, in the write that it tells of. It has no tx.action and no tx.send.
 interface SignInOptions<S extends Scope> {
   type: string;
 
@@ -120,7 +120,8 @@ type SignInFailure =
   | 'nothing-lasting'
   | 'removal-under-way'
   | 'provider-refused'
-  | 'provider-unreachable';
+  | 'provider-unreachable'
+  | 'not-kept'; // the browser locked or signed out before the token came, or onSignedIn threw
 
 // These three change nothing and call no hook. try-again: the code never left nixie.
 type SignInRefusal = 'not-found' | 'other-session' | 'try-again' | SignInFailure;
@@ -142,8 +143,16 @@ type FinishSignIn = (asked: {
 
 ```ts
 type NewSignInEvents = {
-  'secrets.sign-in-asked': { expiresAtMs: number; sessionID: string }; // sealed: verifier, provider, client, returnTo
-  'secrets.sign-in-ended': { outcome: 'signed-in' | SignInFailure };
+  // holder is the feature and its type. Sealed: verifier, provider, client, sites, returnTo
+  'secrets.sign-in-asked': {
+    holder: string;
+    sessionID: string;
+    stateDigest: string;
+    expiresAtMs: number;
+  };
+  // Written before the code goes, and again with false when it never left.
+  'secrets.sign-in-sent': { mayHaveLeft: boolean };
+  'secrets.sign-in-ended': { outcome: 'signed-in' | 'replaced' | SignInFailure };
   'secrets.trouble-changed': {
     ref: string;
     version: number;
@@ -158,7 +167,8 @@ type NewSignInEvents = {
 ### Asking and returning
 
 - `begin` belongs to the session in its action's cause. For an action that waited on a card, that is
-  the session that approved it. The tap is taken by that action.
+  the session that approved it, which the action names in `approvedBy`. The tap is taken by that
+  action.
 - The state is 32 random bytes, kept as a digest. The verifier is kept sealed. PKCE is always S256.
 - A sign-in lasts 10 minutes. A return after that is refused as `expired`. Nothing watches for the
   end: the page works it out from `expiresAtMs`.
@@ -171,7 +181,7 @@ type NewSignInEvents = {
 - A feature sets `namesNoIssuer` only for a provider that its own code names, never from what a
   server says about itself.
 - The state is marked used just before the code is sent. When nothing could be sent, the answer is
-  `try-again`, and the state still works.
+  `try-again`, and the state still works. A return to a browser that is locked is `try-again` too.
 - Once the code may have left, a silent provider or a crash ends the sign-in as
   `provider-unreachable`. A code is never sent twice.
 - The account comes only from an ID token that the token site itself returned, after its issuer,
