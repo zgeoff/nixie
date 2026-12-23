@@ -38,8 +38,13 @@ export function createUnsentStore(storage: TabStorage): UnsentStore {
       .filter((message) => !held.has(message.clientActionID));
 
     return [...stored, ...held.values()]
-      .filter((message) => !discarded.has(message.clientActionID))
+      .filter((message) => !discarded.has(message.filesID))
       .toSorted((first, second) => first.order - second.order);
+  };
+
+  const remove = (clientActionID: string): void => {
+    held.delete(clientActionID);
+    storage.remove(`${MESSAGE_PREFIX}${clientActionID}`);
   };
 
   const put = (message: UnsentMessage): void => {
@@ -50,14 +55,14 @@ export function createUnsentStore(storage: TabStorage): UnsentStore {
 
     if (isStored) {
       held.delete(message.clientActionID);
+
+      // another tab may have discarded it since this one read it
+      if (readDiscards(storage).includes(message.filesID)) {
+        remove(message.clientActionID);
+      }
     } else {
       held.set(message.clientActionID, message);
     }
-  };
-
-  const remove = (clientActionID: string): void => {
-    held.delete(clientActionID);
-    storage.remove(`${MESSAGE_PREFIX}${clientActionID}`);
   };
 
   return {
@@ -81,7 +86,11 @@ export function createUnsentStore(storage: TabStorage): UnsentStore {
       }
     },
     discard: (clientActionID) => {
-      const discards = [...readDiscards(storage), clientActionID].slice(-keptDiscards);
+      const message = list().find((candidate) => candidate.clientActionID === clientActionID);
+
+      // the first ID stays the same when the message takes a new one
+      const id = message?.filesID ?? clientActionID;
+      const discards = [...readDiscards(storage), id].slice(-keptDiscards);
 
       storage.write(DISCARDS_KEY, JSON.stringify(discards));
 

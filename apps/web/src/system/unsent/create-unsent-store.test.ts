@@ -88,3 +88,14 @@ test('it keeps the newest 500 discards', () => {
     ]),
   );
 });
+
+test('it stores nothing of a discarded message that takes a new ID in another tab', () => {
+  const ctx = setupTest();
+  const message = ctx.buildMessage('press-1', 1);
+
+  ctx.first.put(message);
+  ctx.second.discard('press-1');
+  ctx.first.put({ ...message, clientActionID: 'press-1.1' });
+
+  expect([...ctx.device.texts.keys()]).toStrictEqual([DISCARDS_KEY]);
+});

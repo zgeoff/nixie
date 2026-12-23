@@ -31,7 +31,8 @@ export interface UnsentMessage {
   readonly zone: string;
   readonly writtenAtMs: number | null;
 
-  // The key of its files in the browser's database, which stays when the message takes a new ID.
+  // Its first ID, which stays when it takes a new one: the key of its files in the browser's
+  // database, and what a discard names.
   readonly filesID: string;
   readonly files: readonly UnsentFile[];
 

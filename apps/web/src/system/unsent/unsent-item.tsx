@@ -110,7 +110,7 @@ function RetryCountdown(props: RetryCountdownProps): ReactNode {
 
   const seconds = Math.max(Math.ceil((props.retryAt - now) / 1000), 1);
 
-  return <span role="status">Not sent · next try in {seconds} s</span>;
+  return <span role="status">No answer yet · next try in {seconds} s</span>;
 }
 
 function UnsentChoices(props: UnsentItemProps): ReactNode {

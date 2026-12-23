@@ -904,3 +904,100 @@ test('it ends the other tabs of a session that signed out, and leaves none of th
 
   expect([...ctx.device.texts.keys()]).toStrictEqual(['nixie.unsent.signed-out']);
 });
+
+test('it sends nothing again when another tab signs in anew while nixie is asked', async () => {
+  const ctx = setupTest();
+  const page = ctx.openPage();
+
+  ctx.stub.loseAnswer('conversation.post');
+  page.add({ operation: 'conversation.post', about: null, text: 'Water the ferns.' });
+
+  await waitFor(() => {
+    expect(page.list()[0]?.message.failures).toBe(1);
+  });
+
+  const gate = ctx.stub.hold('operations.find');
+
+  page.wake();
+
+  await waitFor(() => {
+    expect(ctx.stub.finds).toHaveLength(1);
+  });
+
+  ctx.stub.updateSession('session-2');
+  gate.resolve();
+
+  await waitFor(() => {
+    expect(ctx.signedOut).toStrictEqual(['session-1']);
+  });
+
+  expect(ctx.stub.calls).toHaveLength(1);
+});
+
+test('it asks again about a message when its approval comes while nixie is asked', async () => {
+  const ctx = setupTest();
+  const page = ctx.openPage();
+
+  ctx.stub.updateResult('conversation.post', {
+    kind: 'asked',
+    actionID: 'action-1',
+    questionID: 'question-1',
+    shortID: 'q1',
+  });
+
+  page.add({ operation: 'conversation.post', about: null, text: 'Water the ferns.' });
+
+  await waitFor(() => {
+    expect(page.readStates()).toStrictEqual([['Water the ferns.', 'asked']]);
+  });
+
+  const gate = ctx.stub.hold('operations.find');
+
+  page.lookAtAsked();
+
+  await waitFor(() => {
+    expect(ctx.stub.finds).toHaveLength(1);
+  });
+
+  ctx.stub.settlePress(page.findID('Water the ferns.'), {
+    kind: 'done',
+    actionID: 'action-1',
+    value: { messageID: 'message-1' },
+  });
+
+  page.lookAtAsked();
+  gate.resolve();
+
+  await waitFor(() => {
+    expect(page.readStates()).toStrictEqual([]);
+  });
+});
+
+test('it keeps what a new sign-in wrote when an old tab hears of the sign-out late', async () => {
+  const ctx = setupTest();
+  const old = ctx.openPage();
+
+  ctx.stub.hold('conversation.post');
+  old.add({ operation: 'conversation.post', about: null, text: 'Water the ferns.' });
+
+  ctx.device.texts.set(
+    'nixie.unsent.message.press-new',
+    JSON.stringify({
+      clientActionID: 'press-new',
+      operation: 'conversation.post',
+      text: 'Sow the peas.',
+      sessionID: 'session-2',
+    }),
+  );
+
+  ctx.device.buildTab().write('nixie.unsent.signed-out', 'session-1');
+
+  await waitFor(() => {
+    expect(ctx.signedOut).toStrictEqual(['session-1']);
+  });
+
+  expect([...ctx.device.texts.keys()]).toStrictEqual([
+    'nixie.unsent.message.press-new',
+    'nixie.unsent.signed-out',
+  ]);
+});

@@ -240,7 +240,7 @@ type UnsentState =
 - A discard reaches every tab through the browser's storage. The 500 newest discards are kept.
 - Signing out removes every unsent message, after the page says how many there are. It also ends the
   session's other tabs, so none of them stores another message.
-- Before the client asks `find`, it checks that the browser still holds the page's own session. When
+- With each `find`, the client checks that the browser still holds the page's own session. When
   another tab has signed in anew, the old page ends.
 - A lock hides unsent messages, and nothing is sent while the browser is locked.
 - When the browser's storage is full or refused, the page says that the message is kept only until

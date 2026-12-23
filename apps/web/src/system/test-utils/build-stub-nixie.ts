@@ -100,11 +100,13 @@ export function buildStubNixie(
       const clientActionID = pickField(body, 'clientActionID');
 
       if (new URL(url).pathname.endsWith('/operations/find')) {
-        await gates.get('operations.find');
-
         finds.push(clientActionID);
 
-        return Response.json({ json: became.get(clientActionID) ?? null });
+        const found = became.get(clientActionID) ?? null;
+
+        await gates.get('operations.find');
+
+        return Response.json({ json: found });
       }
 
       calls.push({

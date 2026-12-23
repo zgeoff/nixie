@@ -12,7 +12,6 @@ import type { NextStep } from './pick-next-step.ts';
 import { pickRetryDelay } from './pick-retry-delay.ts';
 import { pickSendOutcome } from './pick-send-outcome.ts';
 import { pickUnsentState } from './pick-unsent-state.ts';
-import { removeUnsentMessages } from './remove-unsent-messages.ts';
 import type { UnsentDraft, UnsentEntry, UnsentMessage, UnsentRefusal } from './types.ts';
 
 export interface UnsentSenderOptions {
@@ -72,8 +71,11 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
   const timers = new Map<string, () => void>();
   const listeners = new Set<() => void>();
 
-  const state: { isOpen: boolean; entries: readonly UnsentEntry[] } = {
+  const state: { isOpen: boolean; asks: number; entries: readonly UnsentEntry[] } = {
     isOpen: false,
+
+    // how often something happened that makes nixie's earlier answers old
+    asks: 0,
     entries: [],
   };
 
@@ -136,8 +138,10 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
   };
 
   const lookUp = async (message: UnsentMessage, send: MessageSend): Promise<void> => {
-    // Another tab may have signed in anew, and the browser would send this under that session, which
-    // knows nothing of the ID.
+    const isPosted = await send.readPosted(nixie.client, message.clientActionID);
+
+    // Another tab may have signed in anew, and that session knows nothing of the ID. Asked last, so
+    // the answer above came from this session.
     const current = await nixie.client.session.current({});
 
     if (current.sessionID !== options.sessionID) {
@@ -145,8 +149,6 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
 
       return;
     }
-
-    const isPosted = await send.readPosted(nixie.client, message.clientActionID);
 
     if (isPosted) {
       removeMessage(message);
@@ -303,6 +305,8 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
       refresh();
     }
 
+    const asksSoFar = state.asks;
+
     try {
       await match(step.kind)
         .with('look', () => lookUp(message, send))
@@ -317,6 +321,11 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
       }
     } finally {
       sending.delete(message.clientActionID);
+
+      // an answer from before something ended or was forgotten may be out of date
+      if (asksSoFar !== state.asks) {
+        looked.delete(message.clientActionID);
+      }
 
       refresh();
     }
@@ -526,6 +535,8 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
       runAll();
     },
     lookAtAsked: () => {
+      state.asks += 1;
+
       const asked = store.list().filter((message) => message.refusal?.kind === 'asked');
 
       for (const message of asked) {
@@ -535,6 +546,8 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
       runAll();
     },
     lookAgain: () => {
+      state.asks += 1;
+
       looked.clear();
 
       refresh();
@@ -546,7 +559,12 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
       const stopListening = storage.subscribe(() => {
         // you signed out in another tab
         if (storage.read(SIGNED_OUT_KEY) === options.sessionID && state.isOpen) {
-          void removeUnsentMessages(storage, options.sessionID);
+          for (const message of store.list()) {
+            if (message.sessionID === options.sessionID) {
+              removeMessage(message);
+            }
+          }
+
           endSession();
 
           return;
