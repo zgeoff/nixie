@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { parseStored } from '@heynixie/kernel';
 import type { Feature, JsonObject } from '@heynixie/kernel';
 import { z } from 'zod';
-import { SAVED_FILES, SAVED_STORES_FOLDER } from './constants.ts';
+import { SAVED_FILES, SAVED_STORES_FOLDER, STORY_MARK } from './constants.ts';
 import { listSavedStores } from './list-saved-stores.ts';
 import { readSavedStoreIssues } from './read-saved-store-issues.ts';
 import { REMINDERS_STORY } from './reminders-story.ts';
@@ -158,5 +158,42 @@ test('it reports an index in memory that stopped on the store', async () => {
   expect(issues).toStrictEqual([
     'a commit hook threw: {"error":"Error"}',
     expect.stringMatching(/^words is failing: .*the index is full/u),
+  ]);
+});
+
+test('it reports each line of the log that holds a text of the story', async () => {
+  const ctx = await setupTest();
+
+  const issues = await readSavedStoreIssues(ctx.saved, (features) =>
+    features.map((feature) =>
+      feature.name === 'reminders'
+        ? {
+            ...feature,
+            inMemory: [
+              {
+                // The log names each index that stopped.
+                name: STORY_MARK,
+                kinds: ['reminders.set'],
+                apply: () => {
+                  throw new Error('the index is full');
+                },
+                forget: () => {},
+                clear: () => {},
+              },
+            ],
+          }
+        : feature,
+    ),
+  );
+
+  expect(issues).toStrictEqual([
+    expect.stringMatching(
+      new RegExp(
+        `^the log holds a text of the story: .*kernel\\.index_stopped.*${STORY_MARK}`,
+        'u',
+      ),
+    ),
+    'a commit hook threw: {"error":"Error"}',
+    expect.stringMatching(/ is failing: the index is full$/u),
   ]);
 });
