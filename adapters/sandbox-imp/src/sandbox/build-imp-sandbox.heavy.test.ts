@@ -72,7 +72,15 @@ test('it lets a turn that starts during an idle sleep reach the tool endpoint on
 
   expect(ctx.imp.events).toStrictEqual([`wait wake ${sandbox.id}`]);
 
-  expect(ctx.readCalls().map((call) => [call.procedure, call.input])).toIncludeAllMembers([
+  expect(
+    ctx
+      .readCalls()
+      .filter((call) => call.procedure === 'imps/sleep' || call.procedure === 'imps/wake')
+      .map((call) => [call.procedure, call.input]),
+  ).toStrictEqual([
+    // the create and the read of the tool route each wake the imp before the sleep starts
+    ['imps/wake', { name: sandbox.id, restartError: true }],
+    ['imps/wake', { name: sandbox.id, restartError: true }],
     ['imps/sleep', { name: sandbox.id }],
     ['imps/wake', { name: sandbox.id, restartError: true }],
   ]);
