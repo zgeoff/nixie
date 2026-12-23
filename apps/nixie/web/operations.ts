@@ -273,6 +273,7 @@ declare module '@heynixie/contract' {
     readonly 'devices.issue-code': {
       readonly input: {
         readonly clientActionID: string;
+        readonly sessionKind?: 'app';
       };
       readonly output:
         | {
@@ -285,7 +286,9 @@ declare module '@heynixie/contract' {
         | {
             readonly kind: 'reused';
           };
-      readonly refusal: never;
+      readonly refusal: {
+        readonly kind: 'wrong-session';
+      };
     };
 
     // Lists the signed-in devices, oldest first. A revoked or lapsed session is left out.
@@ -294,6 +297,7 @@ declare module '@heynixie/contract' {
       readonly input: Readonly<Record<string, never>>;
       readonly output: readonly {
         readonly sessionID: string;
+        readonly sessionKind: string;
         readonly deviceName: string | null;
 
         // field: time
@@ -301,50 +305,49 @@ declare module '@heynixie/contract' {
 
         // field: time
         readonly lastUsedAtMs: number;
+        readonly isThisOne: boolean;
+        readonly issuedOn: string | null;
       }[];
       readonly refusal: never;
     };
 
-    // Signs a device out by its session ID from devices.list. Revoking a revoked session answers the time of the first revoke.
+    // Renames a signed-in device by its session ID from devices.list.
+    // effects: devices.rename
+    readonly 'devices.rename': {
+      readonly input: {
+        readonly sessionID: string;
+        readonly deviceName: string;
+      };
+      readonly output: null;
+      readonly refusal: {
+        readonly kind: 'not-found';
+      };
+    };
+
+    // Signs a device out by its session ID from devices.list, with every device that was signed in from it, and names each one signed out.
     // effects: devices.revoke
     readonly 'devices.revoke': {
       readonly input: {
-        readonly clientActionID: string;
         readonly sessionID: string;
       };
-      readonly output:
-        | {
-            readonly kind: 'revoked';
-
-            // field: time
-            readonly revokedAtMs: number;
-          }
-        | {
-            readonly kind: 'not-found';
-          }
-        | {
-            readonly kind: 'reused';
-          };
-      readonly refusal: never;
+      readonly output: {
+        readonly ended: readonly (string | null)[];
+      };
+      readonly refusal: {
+        readonly kind: 'not-found';
+      };
     };
 
-    // Ends the session that asks.
+    // Signs out the device that asks, with every device that was signed in from it, and names each one signed out.
     // effects: devices.sign-out
     readonly 'devices.sign-out': {
-      readonly input: {
-        readonly sessionID: string;
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly ended: readonly (string | null)[];
       };
-      readonly output:
-        | {
-            readonly kind: 'signed-out';
-
-            // field: time
-            readonly signedOutAtMs: number;
-          }
-        | {
-            readonly kind: 'not-found';
-          };
-      readonly refusal: never;
+      readonly refusal: {
+        readonly kind: 'not-found';
+      };
     };
 
     // Lists the files nixie keeps, the last saved first, each with its name, type and size, when it was saved and what it was made with. Pass the next of a page as after for the page that follows. A file whose record is damaged has no name.
@@ -416,6 +419,28 @@ declare module '@heynixie/contract' {
             readonly kind: 'too-big';
             readonly maxBytes: number;
           };
+    };
+
+    // Returns whether nixie works: one status for the whole, and each part with the reason it is not ready or a note.
+    // effects: health.read
+    readonly 'health.read': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly status: 'ready' | 'degraded' | 'unready';
+        readonly parts: readonly (
+          | {
+              readonly part: string;
+              readonly isReady: true;
+              readonly note?: string;
+            }
+          | {
+              readonly part: string;
+              readonly isReady: false;
+              readonly reason: string;
+            }
+        )[];
+      };
+      readonly refusal: never;
     };
 
     // Sets the persona, or the override of one prompt, against the version you read. Leave base null when there is none yet.

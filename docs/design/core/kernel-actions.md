@@ -64,7 +64,10 @@ interface PolicyInput {
 type Check = /* …existing kinds */ {
   kind: 'answer';
   /* …existing fields */ cause: readonly SubjectRef[];
+  wasHeld?: true; // it was given during a pause, so the session that gave it may have ended since
 };
+// The policy also judges `kernel.answer` again in the write that rejects, retries or holds, so an
+// answer from a session that ended in between changes nothing.
 ```
 
 ### Who is asking
@@ -172,7 +175,7 @@ interface WiredTx {
 
 ```ts
 const ports = createKernelPorts(); // the distribution's first line
-const health = createHealth({ checks: [createWorkCheck(ports.readStatus) /* … */] });
+const health = createHealth({ clock, checks: [createWorkCheck(ports.readStatus) /* … */] });
 const started = await startHost(installation, { /* …existing plan */ ports });
 await started.host.stop({ graceMs: 30_000 });
 ```

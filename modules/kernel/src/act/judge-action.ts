@@ -31,7 +31,7 @@ export interface JudgeRequest {
 }
 
 // A policy that waited outside the database at the commit check is a fault, like one that is late.
-const POLICY_WAITED =
+export const POLICY_WAITED =
   'the policy waited on something outside the database, so it could not rule at the commit check';
 
 export type Judgement =

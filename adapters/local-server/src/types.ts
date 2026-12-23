@@ -1,4 +1,9 @@
-import type { BackupAnswer, ExportAnswer, OperatorCode } from '@heynixie/contract/host';
+import type {
+  BackupAnswer,
+  ExportAnswer,
+  HealthAnswer,
+  OperatorCode,
+} from '@heynixie/contract/host';
 import type { HTTPTransport } from '@heynixie/http-surface';
 import type { Clock, HealthPort } from '@heynixie/kernel';
 
@@ -24,6 +29,9 @@ export interface ServeStartingOptions {
 // What the operator's commands run on the host.
 export interface HostCommands {
   readonly issueCode: () => Promise<OperatorCode>;
+
+  // Each part and what is wrong with it, from memory. The network gets the status word alone.
+  readonly readHealth: () => HealthAnswer;
 
   // Left out where a distribution has no such command, and the call answers UNSUPPORTED.
   readonly backup?: (folder: string) => Promise<BackupAnswer>;

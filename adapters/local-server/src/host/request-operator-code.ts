@@ -1,34 +1,24 @@
-import { existsSync } from 'node:fs';
-import { HOST_ANSWER_TIMEOUT_MS, buildHostClient } from '@heynixie/contract/host';
-import { ORPCError } from '@orpc/client';
+import type { HostRequested } from './request-host.ts';
+import { requestHost } from './request-host.ts';
 
 export type RequestedCode =
   | { readonly kind: 'issued'; readonly code: string; readonly expiresAtMs: number }
-  | { readonly kind: 'not-running'; readonly detail: string }
-  | { readonly kind: 'failed'; readonly detail: string };
+  | Exclude<HostRequested<never>, { readonly kind: 'answered' }>;
 
-// Asks the running host for an enrolment code over its socket. A missing, stale or silent socket
-// means no nixie answers; an error the host sends back means it answered and failed.
+// Asks the running host for an enrolment code over its socket.
 export async function requestOperatorCode(
   socketPath: string,
   send: typeof fetch,
 ): Promise<RequestedCode> {
-  if (!existsSync(socketPath)) {
-    return { kind: 'not-running', detail: 'no socket' };
-  }
+  const requested = await requestHost(socketPath, send, (client, options) =>
+    client.issueCode({}, options),
+  );
 
-  const client = buildHostClient(socketPath, send);
-
-  try {
-    const issued = await client.issueCode(
-      {},
-      { signal: AbortSignal.timeout(HOST_ANSWER_TIMEOUT_MS) },
-    );
-
-    return { kind: 'issued', code: issued.code, expiresAtMs: issued.expiresAtMs };
-  } catch (error) {
-    return error instanceof ORPCError
-      ? { kind: 'failed', detail: error.message }
-      : { kind: 'not-running', detail: String(error) };
-  }
+  return requested.kind === 'answered'
+    ? {
+        kind: 'issued',
+        code: requested.value.code,
+        expiresAtMs: requested.value.expiresAtMs,
+      }
+    : requested;
 }
