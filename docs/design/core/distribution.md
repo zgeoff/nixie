@@ -73,7 +73,8 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
     guestProxies: parts.guestProxies,
     scan: ({ url, headers, body, isPage }) =>
       vault.scanText(url, { shapes: !isPage, isAddress: true }) ??
-      vault.scanText([headers, body].join('\n'), { shapes: !isPage }),
+      vault.scanText(headers, { shapes: !isPage }) ??
+      vault.scanText(body, { shapes: !isPage }),
   });
   const threading = threads.create({
     operationsFor: (kind): readonly string[] => capabilities.forKind(kind),

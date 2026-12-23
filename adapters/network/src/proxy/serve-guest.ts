@@ -1,3 +1,4 @@
+import { isUtf8 } from 'node:buffer';
 import type { Socket } from 'node:net';
 import type { FindAddressRefusal } from '../address/types.ts';
 import type { NetworkOptions } from '../types.ts';
@@ -217,8 +218,8 @@ async function serveRequest(
   // The head as the site gets it, because reading the address can change how it is written.
   const site = await openSite(client, asked.target, proxy, {
     url: asked.target.url,
-    headers: toText(sent),
-    body: body.toString('utf8'),
+    headers: toText(Buffer.from(sent, 'latin1')),
+    body: toText(body),
     isPage: proxy.canTunnel,
   });
 
@@ -235,7 +236,10 @@ async function serveRequest(
   client.socket.resume();
 }
 
-// The head's characters each stand for a byte, and a secret in it is UTF-8.
-function toText(latin1: string): string {
-  return Buffer.from(latin1, 'latin1').toString('utf8');
+// The bytes as UTF-8. A site can read bytes that are no UTF-8 as latin1, which is how a program writes
+// a header, so the scan then gets both.
+function toText(bytes: Buffer): string {
+  const text = bytes.toString('utf8');
+
+  return isUtf8(bytes) ? text : `${text}\n${bytes.toString('latin1')}`;
 }

@@ -13,6 +13,12 @@ test.each([
   expect(scrubText(row.host, forms)).toBe('[secret removed].pages.test');
 });
 
+test('it finds a value in Greek capitals in a host, which spells its last letter in its own way', () => {
+  const forms = buildHostForms('ΜΙΚΡΌΣ-ΚΉΠΟΣ', buildValueForms('ΜΙΚΡΌΣ-ΚΉΠΟΣ'));
+
+  expect(scrubText('μικρόσ-κήποσ.pages.test', forms)).toBe('[secret removed].pages.test');
+});
+
 test('it finds nothing in a host that holds no form of the value', () => {
   const forms = buildHostForms('Marrowfat-Kept-7', buildValueForms('Marrowfat-Kept-7'));
 
