@@ -6,8 +6,13 @@ import { EVENTS_OWNER } from '../log/events-owner.ts';
 import { openEventLog } from '../open-event-log.ts';
 import { buildOwnedProjections } from '../projections/build-owned-projections.ts';
 import { NOTES_OWNER, buildNotesProjection } from '../test-utils/build-notes-projection.ts';
-import { seedDamagedPayload } from '../test-utils/index.ts';
-import type { AppendDraft, MemoryProjection, StoppedProjection } from '../types.ts';
+import { seedDamagedClear, seedDamagedPayload } from '../test-utils/index.ts';
+import type {
+  AppendDraft,
+  MarkedProjection,
+  MemoryProjection,
+  StoppedProjection,
+} from '../types.ts';
 
 async function setupTest() {
   const rootKey = crypto.getRandomValues(new Uint8Array(32));
@@ -34,6 +39,7 @@ async function setupTest() {
     forget: (event) => {
       seen.push(`forget ${event.eventID}`);
     },
+    clear: () => {},
   };
 
   const log = openEventLog({
@@ -47,6 +53,41 @@ async function setupTest() {
 
   const pairSeen: string[] = [];
   const stopped: StoppedProjection[] = [];
+  const skipped: MarkedProjection[] = [];
+
+  const words = new Map<string, unknown>();
+
+  // Holds each note's text, and can't forget one that is stuck.
+  const index: MemoryProjection = {
+    name: 'index',
+    kinds: ['notes.written'],
+    apply: (event) => {
+      words.set(event.eventID, event.data['text']);
+    },
+    forget: (event) => {
+      if (event.eventID.startsWith('stuck')) {
+        throw new Error(`the index is stuck on ${event.eventID}`);
+      }
+
+      words.delete(event.eventID);
+    },
+    clear: () => {
+      words.clear();
+    },
+  };
+
+  const indexLog = openEventLog({
+    keyRing: openLocalKeyRing(rootKey),
+    ids: { uuid: () => crypto.randomUUID() },
+    projections: [buildOwnedProjections(NOTES_OWNER, [buildNotesProjection(1)])],
+    inMemory: [index],
+    onProjectionStopped: (projection) => {
+      stopped.push(projection);
+    },
+    onProjectionMarked: (projection) => {
+      skipped.push(projection);
+    },
+  });
 
   const fragile: MemoryProjection = {
     name: 'fragile',
@@ -57,6 +98,7 @@ async function setupTest() {
       }
     },
     forget: () => {},
+    clear: () => {},
   };
 
   const steady: MemoryProjection = {
@@ -68,6 +110,7 @@ async function setupTest() {
     forget: (event) => {
       pairSeen.push(`steady forget ${event.kind} ${event.subject.id}`);
     },
+    clear: () => {},
   };
 
   const pairLog = openEventLog({
@@ -87,6 +130,9 @@ async function setupTest() {
     pairLog,
     pairSeen,
     stopped,
+    skipped,
+    words,
+    indexLog,
     buildNote: (eventID: string, text: string): AppendDraft => ({
       eventID,
       atMs: 1,
@@ -116,7 +162,7 @@ test('it replays committed events into a memory projection once, after the repla
   });
 
   expect({ replay, seen: ctx.seen }).toStrictEqual({
-    replay: { result: { kind: 'replayed', events: 2 }, seenInside: [] },
+    replay: { result: { events: 2 }, seenInside: [] },
     seen: ['forget e-1', 'load e-2 {"text":"second"}'],
   });
 });
@@ -254,24 +300,30 @@ test('it refuses a second replay once the first committed', async () => {
   );
 });
 
-test('it reports a replay that cannot open a payload, naming the projection and the event', async () => {
+test.each([
+  { damaged: 'payload', seed: seedDamagedPayload },
+  { damaged: 'clear part', seed: seedDamagedClear },
+])('it skips an event with a damaged $damaged in the replay, and feeds the others', async (row) => {
   const ctx = await setupTest();
 
-  await ctx.write((tx) => ctx.log.append(tx, ctx.buildNote('e-1', 'damaged')));
+  await ctx.write(async (tx) => {
+    await ctx.indexLog.append(tx, ctx.buildNote('e-1', 'damaged'));
+    await ctx.indexLog.append(tx, ctx.buildNote('e-2', 'buy seed'));
+  });
 
-  await seedDamagedPayload(ctx.store, 'e-1');
+  await row.seed(ctx.store, 'e-1');
+  await ctx.write((tx) => ctx.indexLog.replayInMemory(tx));
 
   expect({
-    replay: await ctx.write((tx) => ctx.log.replayInMemory(tx)),
-    seen: ctx.seen,
+    errors: ctx.takeHookErrors().length,
+    words: [...ctx.words.keys()],
+    stopped: ctx.stopped,
+    skipped: ctx.skipped,
   }).toStrictEqual({
-    replay: {
-      kind: 'failed',
-      name: 'recorder',
-      eventID: 'e-1',
-      detail: 'payload could not be opened for event e-1',
-    },
-    seen: [],
+    errors: 1,
+    words: ['e-2'],
+    stopped: [],
+    skipped: [{ name: 'index', reason: expect.stringContaining('it skipped event e-1: ') }],
   });
 });
 
@@ -370,4 +422,56 @@ test('it feeds a memory projection that lists the erasure kind the erasure recor
     'steady forget notes.written e-1',
     'steady load events.erased e-1',
   ]);
+});
+
+test('it clears a memory projection that throws from a forget, and feeds it nothing more', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write((tx) => ctx.indexLog.replayInMemory(tx));
+
+  await ctx.write(async (tx) => {
+    await ctx.indexLog.append(tx, ctx.buildNote('stuck-1', 'the gate code'));
+    await ctx.indexLog.append(tx, ctx.buildNote('e-2', 'buy seed'));
+  });
+
+  await ctx.write((tx) =>
+    ctx.indexLog.erase(tx, { eventID: 'stuck-1' }, { actorID: 'actor-a', atMs: 2 }),
+  );
+
+  await ctx.write((tx) => ctx.indexLog.append(tx, ctx.buildNote('e-3', 'sow peas')));
+
+  expect({
+    errors: ctx.takeHookErrors().length,
+    words: [...ctx.words],
+    stopped: ctx.stopped,
+  }).toStrictEqual({
+    errors: 1,
+    words: [],
+    stopped: [{ name: 'index', reason: 'the index is stuck on stuck-1' }],
+  });
+});
+
+test('it skips an erased event that a memory projection cannot forget in the replay, and goes on feeding it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write(async (tx) => {
+    await ctx.indexLog.append(tx, ctx.buildNote('stuck-1', 'the gate code'));
+    await ctx.indexLog.append(tx, ctx.buildNote('e-2', 'buy seed'));
+    await ctx.indexLog.erase(tx, { eventID: 'stuck-1' }, { actorID: 'actor-a', atMs: 2 });
+  });
+
+  await ctx.write((tx) => ctx.indexLog.replayInMemory(tx));
+  await ctx.write((tx) => ctx.indexLog.append(tx, ctx.buildNote('e-3', 'sow peas')));
+
+  expect({
+    errors: ctx.takeHookErrors().length,
+    words: [...ctx.words.keys()],
+    stopped: ctx.stopped,
+    skipped: ctx.skipped,
+  }).toStrictEqual({
+    errors: 1,
+    words: ['e-2', 'e-3'],
+    stopped: [],
+    skipped: [{ name: 'index', reason: 'it skipped event stuck-1: the index is stuck on stuck-1' }],
+  });
 });

@@ -13,6 +13,7 @@ export interface Actor {
 
 // Who the session acts as, and the operations it may run.
 interface SignedInAs {
+  readonly sessionID: string;
   readonly you: Actor;
   readonly heldOperations: ReadonlySet<string>;
 }
@@ -49,6 +50,7 @@ export function useSession(client: NixieClient, startTimer: StartTimer): Session
         const [current, listed] = await Promise.all([client.session.current({}), client.list({})]);
 
         as = {
+          sessionID: current.sessionID,
           you: current.actor,
           heldOperations: new Set(listed.operations.map((listing) => listing.operation)),
         };

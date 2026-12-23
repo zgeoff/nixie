@@ -13,10 +13,21 @@ import {
 import type { Encoder, QueryVector, SearchFailure, SearchRequest } from './types.ts';
 
 async function setupTest() {
-  const store = await createTestStore([EVENTS_OWNER]);
+  const hookErrors: unknown[] = [];
+
+  const store = await createTestStore([EVENTS_OWNER], {
+    onCommitHookError: (error) => {
+      hookErrors.push(error);
+    },
+  });
+
+  onTestFinished(() => {
+    expect(hookErrors).toStrictEqual([]);
+  });
 
   const keyRing = openLocalKeyRing(crypto.getRandomValues(new Uint8Array(32)));
   const reported: SearchFailure[] = [];
+  const faults = { isRemoveBroken: false };
 
   const session = buildFakeEncoderSession({
     meanings: { train: 1, rail: 1, railway: 1, boiler: 2, heating: 2, radiator: 2 },
@@ -75,7 +86,20 @@ async function setupTest() {
           ],
         },
       ],
-      openKeywordIndex: buildFakeKeywordIndex,
+      openKeywordIndex: () => {
+        const index = buildFakeKeywordIndex();
+
+        return {
+          ...index,
+          remove: (key) => {
+            if (faults.isRemoveBroken) {
+              throw new Error('the index is locked');
+            }
+
+            index.remove(key);
+          },
+        };
+      },
       encoder: wired,
       excludedWords: ['Robin'],
       report: (failure) => {
@@ -167,6 +191,8 @@ async function setupTest() {
   };
 
   return {
+    faults,
+    takeHookErrors: () => hookErrors.splice(0),
     store,
     session,
     encoder,
@@ -259,6 +285,28 @@ test('it finds nothing by words for a request that asks for every word and keeps
   );
 
   expect(found).toStrictEqual({ hits: [], mode: 'keyword' });
+});
+
+test('it finds none of the forgotten words when its index threw during the forget', async () => {
+  const ctx = await setupTest();
+  const host = await ctx.openHost(null);
+
+  await ctx.write((tx) =>
+    host.log.append(tx, ctx.buildEvent('garden.planted', 'e-1', 'bed-1', 'beans by the gate')),
+  );
+
+  ctx.faults.isRemoveBroken = true;
+
+  await ctx.write((tx) => host.log.erase(tx, { eventID: 'e-1' }, { actorID: 'actor-a', atMs: 2 }));
+
+  const found = host.garden.readHits(
+    ctx.buildRequest('beans', { kind: 'none', reason: 'no-encoder' }),
+  );
+
+  expect({ hits: found.hits, errors: ctx.takeHookErrors().length }).toStrictEqual({
+    hits: [],
+    errors: 1,
+  });
 });
 
 test('it never indexes an event whose transaction rolled back', async () => {

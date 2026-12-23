@@ -291,7 +291,7 @@ test('it erases what you filled in when the action is forgotten', async () => {
 
   const answered = await ctx.readKindPayloads('kernel.send-answered');
 
-  expect(answered).toStrictEqual([{ kind: 'erased', erasedAtMs: 0 }]);
+  expect(answered).toStrictEqual([{ kind: 'erased', erasedAtMs: 0, why: 'forget' }]);
 });
 
 test('it keeps asking you, and never fails the mail, when the service asks five times in a row', async () => {

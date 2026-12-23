@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { HOUR_MS } from './constants.ts';
 import type { StoryNixie, StoryPart } from './types.ts';
 
-// A tablet in use, a phone you revoked, a laptop that signed out, and a camera you forgot.
+// A tablet in use, a phone you revoked and a laptop that signed out. nixie never forgets a device.
 export const DEVICES_STORY: StoryPart = {
   feature: 'devices',
   write: async (nixie) => {
@@ -35,17 +35,8 @@ export const DEVICES_STORY: StoryPart = {
       laptopCode,
     );
 
-    const cameraCode = await nixie.act('devices.issue-code', { clientActionID: 'camera-code' });
-
-    const cameraID = await enrolDevice(
-      nixie,
-      { clientActionID: 'camera-1', deviceName: 'Hedgehog camera' },
-      cameraCode,
-    );
-
     await nixie.act('devices.revoke', { clientActionID: 'phone-2', sessionID: phoneID });
     await nixie.actOn(laptopID, 'devices.sign-out', { sessionID: laptopID });
-    await nixie.act('kernel.forget', { subject: { type: 'devices.session', id: cameraID } });
 
     nixie.advance(HOUR_MS);
 
