@@ -21,7 +21,7 @@ test('it refuses a data path with no store and leaves the path empty', () => {
   expect({ issue, created: existsSync(ctx.dataPath) }).toStrictEqual({
     issue: {
       reason: 'not-installed',
-      detail: `no store at ${ctx.dataPath}; run nixie install first`,
+      detail: `no store at ${ctx.dataPath}; run the install first`,
     },
     created: false,
   });
@@ -44,4 +44,17 @@ test('it passes a data path that holds a file with content', () => {
   writeFileSync(ctx.dataPath, 'SQLite format 3');
 
   expect(checkDataFile(ctx.dataPath)).toBeNull();
+});
+
+test('it refuses a data path that leads through a file', () => {
+  const ctx = setupTest();
+
+  writeFileSync(ctx.dataPath, 'SQLite format 3');
+
+  const dataPath = join(ctx.dataPath, 'nixie.db');
+
+  expect(checkDataFile(dataPath)).toStrictEqual({
+    reason: 'unreadable',
+    detail: expect.stringContaining(dataPath),
+  });
 });

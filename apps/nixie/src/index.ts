@@ -10,7 +10,6 @@ export {
 
 export { buildNixieBaseRules, buildNixieStarterRules } from './rules/build-nixie-starter-rules.ts';
 export { LISTED_ACTORS, NIXIE_ROLES } from './start/constants.ts';
-export { openNixieKeyRing, type OpenedKeyRing } from './start/open-nixie-key-ring.ts';
 export type { NixieOperations } from './start/open-nixie-host.ts';
 export type { Actors, NixieRole } from './start/types.ts';
 export { startNixieHost, type NixieStartDeps } from './start/start-nixie-host.ts';

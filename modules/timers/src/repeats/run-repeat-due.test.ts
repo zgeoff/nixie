@@ -1,11 +1,9 @@
 import { expect, test } from 'bun:test';
-import { createDeferred } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { createTimerParts } from '../create-timer-parts.ts';
 import type { RepeatSchedule } from '../schedule/types.ts';
 import { buildGardenFeature, recordDelivery } from '../test-utils/build-garden-feature.ts';
 import type { GardenAnswer, GardenTx } from '../test-utils/build-garden-feature.ts';
-import type { Timers } from '../types.ts';
 
 async function setupTest(startAt: string) {
   const key = 'garden/water';
@@ -23,7 +21,6 @@ async function setupTest(startAt: string) {
 
   const createParts = () => {
     const garden = buildGardenFeature();
-    const timers = createDeferred<Timers>();
 
     const scheduled = createTimerParts({
       handlers: {
@@ -36,8 +33,6 @@ async function setupTest(startAt: string) {
       },
       readZone: () => Promise.resolve(user.zone),
     });
-
-    timers.resolve(scheduled.timers);
 
     return { garden, scheduled, features: [scheduled.feature, garden.feature] as const };
   };

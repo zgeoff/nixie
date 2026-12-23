@@ -198,7 +198,9 @@ On SIGTERM, in this order:
 ## Build order
 
 1. Add `libs/environment` and move the settings built today onto it, under the names they have.
-2. Add `adapters/local-server`, with `serveStarting` and the host socket.
+2. Add `adapters/local-server`, with `serveStarting` and the host socket. Move the `enrol-code` of
+   [the small distribution](distribution.md) onto that socket, so it works while that distribution
+   is running.
 3. Build the kernel's `stop({ graceMs })`, then the order of the stop.
 4. Join the start as above, all but `endRestoredSessions`, which
    [backup and restore](backup-and-health.md) adds. Change the verify CLI to read the

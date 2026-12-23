@@ -95,6 +95,7 @@
       "name": "@heynixie/store-sqlite",
       "version": "0.0.0",
       "dependencies": {
+        "@heynixie/events": "workspace:*",
         "@heynixie/storage": "workspace:*",
         "@zgeoff/kysely-bun-sqlite": "catalog:",
         "@zgeoff/std": "catalog:",
@@ -156,6 +157,23 @@
         "@heynixie/sandbox-docker": "workspace:*",
         "@zgeoff/rig": "catalog:",
         "@zgeoff/testing": "catalog:",
+      },
+    },
+    "apps/small": {
+      "name": "@heynixie/small",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/devices": "workspace:*",
+        "@heynixie/environment": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/store-sqlite": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+        "tiny-invariant": "catalog:",
       },
     },
     "apps/web": {
@@ -1120,6 +1138,8 @@
     "@heynixie/settings": ["@heynixie/settings@workspace:modules/settings"],
 
     "@heynixie/skills": ["@heynixie/skills@workspace:modules/skills"],
+
+    "@heynixie/small": ["@heynixie/small@workspace:apps/small"],
 
     "@heynixie/storage": ["@heynixie/storage@workspace:modules/storage"],
 

@@ -41,7 +41,6 @@ import type {
   Check,
   ChoiceSpec,
   Clock,
-  Deferred,
   Description,
   Destination,
   Effect,
@@ -258,7 +257,7 @@ export interface KernelContext {
 
   // What the services ask of every input, before the operation's own check.
   readonly inputChecks: readonly InputCheck[];
-  readonly outbox: Deferred<Outbox>;
+  readonly outbox: Outbox;
 
   // The name and type of a file a card shows, or null when the distribution reads none.
   readonly readFileFacts: (ktx: KernelReadTx, file: SubjectRef) => Promise<FileFacts | null>;

@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { existsSync, linkSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { openSqliteStore, writeStoreCopy } from '@heynixie/store-sqlite';
+import { checkDataFile, openSqliteStore, writeStoreCopy } from '@heynixie/store-sqlite';
 import { implement } from '@orpc/server';
 import { RPCHandler } from '@orpc/server/fetch';
 import invariant from 'tiny-invariant';
@@ -48,6 +48,7 @@ async function setupTest() {
         clock: { now: () => 5000, sleep: () => Promise.resolve() },
         ids: systemIDs,
         writeCopy: writeStoreCopy,
+        checkFile: checkDataFile,
         openStore: (path) => openSqliteStore(path, { onCommitHookError: () => {} }),
       }),
     readHasFile: (name: string) => existsSync(join(folder, name)),
