@@ -84,21 +84,24 @@ test.each([
   expect(ctx.collect(ctx.staged)).toStrictEqual([]);
 });
 
-test('it reports a timer event of a kind that the import never writes', () => {
-  const ctx = setupTest({ kind: 'pending', isOverdue: true });
-  const [event] = ctx.staged.timerEvents.get('reminders/o-1') ?? [];
+test.each(['timers.unknown', 'reminders.set'])(
+  'it reports %s in place of a timer event that the import writes',
+  (kind) => {
+    const ctx = setupTest({ kind: 'pending', isOverdue: true });
+    const [event] = ctx.staged.timerEvents.get('reminders/o-1') ?? [];
 
-  invariant(event, 'a pending reminder has its timer');
+    invariant(event, 'a pending reminder has its timer');
 
-  const timerEvents = new Map([['reminders/o-1', [{ ...event, kind: 'timers.unknown' }]]]);
+    const timerEvents = new Map([['reminders/o-1', [{ ...event, kind }]]]);
 
-  expect(ctx.collect({ ...ctx.staged, timerEvents })).toStrictEqual([
-    {
-      what: 'reminder 00000000-0000-4000-8000-000000000001',
-      detail: 'its timers.set differs from v1 in kind',
-    },
-  ]);
-});
+    expect(ctx.collect({ ...ctx.staged, timerEvents })).toStrictEqual([
+      {
+        what: 'reminder 00000000-0000-4000-8000-000000000001',
+        detail: 'its timers.set differs from v1 in kind',
+      },
+    ]);
+  },
+);
 
 test('it reports a timer event that the timers feature can not read', () => {
   const ctx = setupTest({ kind: 'pending', isOverdue: true });

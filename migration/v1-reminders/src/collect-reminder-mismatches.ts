@@ -157,7 +157,9 @@ function collectUnreadableTimerEvents(
   events: readonly StagedEvent[],
   expected: readonly ImportRecord[],
 ): readonly string[] {
-  const kinds = new Set(expected.map((record) => record.kind));
+  const timerRecords = expected.filter((record) => record.subject.type === timerSubjectType);
+
+  const kinds = new Set(timerRecords.map((record) => record.kind));
 
   return events.flatMap((event) => {
     if (event.payload === null || !kinds.has(event.kind)) {
