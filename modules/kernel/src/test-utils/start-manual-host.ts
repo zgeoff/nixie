@@ -4,7 +4,7 @@ import type { KernelStartOptions } from '../host/start-host.ts';
 import { installationKey } from '../installation/installation-key.ts';
 import type { OpenedInstallation } from '../installation/open-installation.ts';
 import type { Feature, HostPlan, OperationsOf, Service, StartResult } from '../types.ts';
-import { makeReportRound } from './make-report-round.ts';
+import { makeFailWorker } from './make-fail-worker.ts';
 import { makeRunWorker } from './make-run-worker.ts';
 
 type Started<Features extends readonly Feature[], Services extends readonly Service[]> = Extract<
@@ -17,8 +17,8 @@ export type ManualStart<Features extends readonly Feature[], Services extends re
       // Does one round of a worker's work, such as kernel.due or garden.water, at the clock's time.
       readonly runWorker: (name: string) => Promise<number | null>;
 
-      // Reports a round as the worker's own loop would: failed for the reason, or good for null.
-      readonly reportRound: (name: string, failedFor: string | null) => Promise<void>;
+      // Reports a round that failed for the reason, as the worker's own loop would.
+      readonly failWorker: (name: string, reason: string) => Promise<void>;
     })
   | Extract<StartResult<never>, { kind: 'refused' }>;
 
@@ -55,6 +55,6 @@ export async function startManualHost<
   return {
     ...started.result,
     runWorker: makeRunWorker(plan, { opened, services: started.services, deps }),
-    reportRound: makeReportRound(opened),
+    failWorker: makeFailWorker(opened),
   };
 }

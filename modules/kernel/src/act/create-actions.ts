@@ -6,6 +6,7 @@ import type {
   PolicyCheck,
   PolicyCheckRequest,
 } from '../kernel-parts.ts';
+import { parseJSONText } from '../questions/decisions/parse-json-text.ts';
 import { parseQuestionPayload } from '../questions/parse-question-payload.ts';
 import { QUESTION_SCHEMAS } from '../questions/question-schemas.ts';
 import { buildFeatureReadTx } from '../transactions/build-feature-read-tx.ts';
@@ -100,9 +101,7 @@ export function createActions(deps: ActDeps): KernelActions {
         return null;
       }
 
-      const description = QUESTION_SCHEMAS.description.safeParse(JSON.parse(text));
-
-      return description.success ? description.data : null;
+      return parseJSONText(text, QUESTION_SCHEMAS.description);
     },
     readInput: async (ktx, actionID) => {
       const view = await readActionView(deps, ktx, actionID);

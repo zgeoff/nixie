@@ -6,7 +6,6 @@ import { parseOrNull } from '../../act/parse-or-null.ts';
 import { parseSummary } from '../../act/parse-summary.ts';
 import type { PayloadRead } from '../../core-tier/types.ts';
 import type { ActionResult } from '../../types.ts';
-import { KERNEL_OP_SCHEMAS } from '../kernel-op-schemas.ts';
 import { isPrivateResult } from './is-private-result.ts';
 
 export interface ActionTextFacts {
@@ -51,17 +50,12 @@ function collectResultText(facts: ActionTextFacts): string[] {
 
   const stored = parseOrNull(() => parseActionPayload(ACTION_SETTLED, settled.payload));
 
+  // A damaged result has no text to search, and never fails the search.
   if (stored === null || !('result' in stored)) {
     return [];
   }
 
-  // A result that is damaged further in has no text to search, and never fails the search.
-  const result = KERNEL_OP_SCHEMAS.resultOutput.shape.result.safeParse(stored.result).data ?? null;
-
-  if (result === null) {
-    return [];
-  }
-
+  const result = stored.result;
   const isPrivate = isPrivateResult(result, facts.isSummaryPrivate || facts.mayBePrivate);
 
   if (isPrivate && !facts.isAsker) {

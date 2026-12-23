@@ -11,7 +11,8 @@ interface StartedHost {
 }
 
 // Makes the function that does one round of a worker's work on a host whose loops never started, and
-// returns the next due time the work gave, or null when it gave none.
+// returns the next due time the work gave, or null when it gave none. A round that worked ends the
+// worker's failure, as in a running host.
 export function makeRunWorker(
   plan: HostPlan<readonly Feature[]>,
   started: StartedHost,
@@ -40,6 +41,11 @@ export function makeRunWorker(
     };
 
     const ended = await loop.work(started.deps.clock.now(), signals);
+
+    // A round that a hold kept from running leaves the worker's failure as it was.
+    if (ended?.isWaiting !== true) {
+      started.opened.context.failures.clearWorker(name);
+    }
 
     return ended?.nextAtMs ?? null;
   };

@@ -37,14 +37,16 @@ test('it drops a field it does not know, at every level', () => {
   });
 });
 
-test('it keeps every field of a result, whose own readers know its shape', () => {
+test('it drops a field of a result that it does not know, and keeps the whole value', () => {
   const stored = {
     result: { kind: 'done', actionID: 'action-1', value: { bed: 'north' }, extra: 1 },
   };
 
   const read: unknown = parseActionPayload('kernel.action-settled', stored);
 
-  expect(read).toStrictEqual(stored);
+  expect(read).toStrictEqual({
+    result: { kind: 'done', actionID: 'action-1', value: { bed: 'north' } },
+  });
 });
 
 test.each([
@@ -53,6 +55,8 @@ test.each([
   ['kernel.action-described', { sentence: 'Plant a bed' }, 'fields'],
   ['kernel.action-edited', 'south', 'content'],
   ['kernel.action-settled', { result: 'done' }, 'content'],
+  ['kernel.action-settled', { result: { kind: 42 } }, 'content'],
+  ['kernel.action-settled', { result: { kind: 'done', actionID: 'action-1' } }, 'content'],
 ] as const)('it refuses %s with %o, and names the field', (kind, stored, field) => {
   expect(() => parseActionPayload(kind, stored)).toThrowWithMessage(
     UnreadableEventError,

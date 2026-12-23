@@ -7,7 +7,7 @@ import { parseActionClear } from './parse-action-clear.ts';
 // stopped after its subject is forgotten and after a rebuild.
 export const STOPPED_CAUSES_PROJECTION: Projection<KernelTables> = {
   name: 'stopped-causes',
-  version: 2,
+  version: 3,
   kinds: [CAUSE_STOPPED],
   reset: async (db) => {
     await db.deleteFrom('kernel_stopped_causes').execute();

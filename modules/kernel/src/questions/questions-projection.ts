@@ -18,7 +18,7 @@ const QUESTION_EVENT_KINDS = [
 
 export const QUESTIONS_PROJECTION: Projection<KernelTables> = {
   name: 'kernel-questions',
-  version: 5,
+  version: 6,
   kinds: QUESTION_EVENT_KINDS,
   reset: async (db) => {
     await db.deleteFrom('kernel_questions').execute();

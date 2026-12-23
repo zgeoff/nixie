@@ -1,6 +1,6 @@
 import { parseStored } from '@heynixie/events';
 import { z } from 'zod';
-import type { ActionResult } from '../types.ts';
+import { KERNEL_OP_SCHEMAS } from '../kernel-ops/kernel-op-schemas.ts';
 import {
   ACTION_DESCRIBED,
   ACTION_EDITED,
@@ -28,11 +28,7 @@ const describedPayload = z.object({ sentence: z.string(), fields: z.array(summar
 // A routine read keeps no result, and an action whose operation keeps its results to itself holds
 // only that.
 const settledPayload = z.union([
-  z.object({
-    result: z.custom<ActionResult>(
-      (value) => typeof value === 'object' && value !== null && 'kind' in value,
-    ),
-  }),
+  z.object({ result: KERNEL_OP_SCHEMAS.actionResult }),
   z.object({ routine: z.literal(true) }),
   z.object({ kept: z.literal('kind') }),
 ]);

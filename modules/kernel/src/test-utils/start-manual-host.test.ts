@@ -121,15 +121,37 @@ test.each([
   expect(ctx.outside.asked).toStrictEqual([...row.asked]);
 });
 
-test('it logs a worker that keeps failing and then works again', async () => {
+test('it leaves a worker failing when a pause keeps its round from running', async () => {
   const ctx = await setupTest();
 
-  await ctx.started.reportRound('garden.water', 'the can leaks');
-  await ctx.started.reportRound('garden.water', 'the can leaks');
+  await ctx.started.failWorker('garden.water', 'the can leaks');
+  await ctx.started.failWorker('garden.water', 'the can leaks');
+
+  await ctx.started.host
+    .capability(ctx.actors.owner, ['kernel.pause'])
+    .actByName('kernel.pause', {});
+
+  await ctx.started.runWorker('garden.water');
 
   await waitForQuiet();
 
-  await ctx.started.reportRound('garden.water', null);
+  const kinds = await ctx.readKinds();
+
+  expect({ rounds: ctx.rounds, last: kinds.at(-1) }).toStrictEqual({
+    rounds: [],
+    last: 'kernel.action-settled',
+  });
+});
+
+test('it logs a worker that keeps failing and then works again', async () => {
+  const ctx = await setupTest();
+
+  await ctx.started.failWorker('garden.water', 'the can leaks');
+  await ctx.started.failWorker('garden.water', 'the can leaks');
+
+  await waitForQuiet();
+
+  await ctx.started.runWorker('garden.water');
 
   await waitForQuiet();
 

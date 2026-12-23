@@ -38,6 +38,25 @@ test.each(STORY_PARTS)(
   },
 );
 
+test('it restores a backup as often as a part asks', async () => {
+  const ctx = await setupTest();
+
+  const story = await writeStory(
+    ctx.story,
+    {
+      ...REMINDERS_STORY,
+      write: async (nixie) => {
+        await nixie.restoreBackup();
+        await nixie.restoreBackup();
+      },
+      reads: [{ operation: 'kernel.status', input: {} }],
+    },
+    new Map(),
+  );
+
+  expect(story.lines.filter((line) => line.startsWith('kernel.restored '))).toBeArrayOfSize(1);
+});
+
 test('it fails when a part queues an answer that the model is never asked for', async () => {
   const ctx = await setupTest();
 

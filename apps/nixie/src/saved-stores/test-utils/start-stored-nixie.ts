@@ -127,9 +127,8 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
     },
     runWorker: async (name) => {
       await started.runWorker(name);
-      await started.reportRound(name, null);
     },
-    failWorker: started.reportRound,
+    failWorker: started.failWorker,
     queueAnswers: (...answers) => {
       queued.count += answers.length;
 

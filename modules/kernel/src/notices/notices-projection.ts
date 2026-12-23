@@ -5,7 +5,7 @@ import { parseNoticeClear } from './parse-notice-clear.ts';
 
 export const NOTICES_PROJECTION: Projection<KernelTables> = {
   name: 'kernel-notices',
-  version: 3,
+  version: 4,
   kinds: [
     'kernel.notice-queued',
     'kernel.notice-waiting',

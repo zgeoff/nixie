@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Clock } from '@heynixie/kernel';
 import { manualClock } from '@heynixie/kernel/test-utils';
@@ -77,6 +77,7 @@ export async function writeStory(
         await running.nixie.stop();
 
         await writeRestoredBackup(place);
+        await rm(place.folder, { recursive: true });
 
         running.nixie = await startStoryNixie(dataPath, clock);
       },
