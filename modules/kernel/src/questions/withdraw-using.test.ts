@@ -1,9 +1,11 @@
 import { expect, test } from 'bun:test';
+import { seedDamagedClear } from '@heynixie/events/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { done } from '../authoring/done.ts';
 import type { SubjectRef } from '../core-tier/types.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
+import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
 
 async function setupTest() {
@@ -101,6 +103,28 @@ async function setupTest() {
   return {
     owner,
     capabilityFor,
+    damageStart: async (actionID: string) => {
+      const row = await testHost.store.withReadTransaction((tx) =>
+        KERNEL_OWNER.toTables(tx)
+          .selectFrom('kernel_actions')
+          .select('started_event_id')
+          .where('action_id', '=', actionID)
+          .executeTakeFirstOrThrow(),
+      );
+
+      await seedDamagedClear(testHost.store, row.started_event_id);
+    },
+    readQuestionState: async (questionID: string) => {
+      const row = await testHost.store.withReadTransaction((tx) =>
+        KERNEL_OWNER.toTables(tx)
+          .selectFrom('kernel_questions')
+          .select('state')
+          .where('question_id', '=', questionID)
+          .executeTakeFirstOrThrow(),
+      );
+
+      return row.state;
+    },
     readQuestions: async () => {
       const read = await owner.act('kernel.questions', {});
 
@@ -179,6 +203,23 @@ test.each([
     { operation: 'garden.plan', state: { kind: 'open' } },
     { operation: 'garden.plan', state: { kind: 'open' } },
   ]);
+});
+
+test('it withdraws the older card for a newer proposal when the record of the older action is damaged', async () => {
+  const ctx = await setupTest();
+
+  const helper = ctx.capabilityFor('helper', [{ type: 'garden.season', id: 'spring' }]);
+
+  const older = await helper.act('garden.plan', { bed: 'north', crop: 'beans' });
+
+  invariant(older.kind === 'asked', `the plan ended ${older.kind}`);
+
+  await ctx.damageStart(older.actionID);
+
+  const newer = await helper.act('garden.plan', { bed: 'north', crop: 'peas' });
+  const state = await ctx.readQuestionState(older.questionID);
+
+  expect({ newer: newer.kind, older: state }).toStrictEqual({ newer: 'asked', older: 'withdrawn' });
 });
 
 test('it keeps the older card when the newer proposal is allowed outright', async () => {

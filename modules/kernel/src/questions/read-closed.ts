@@ -1,3 +1,4 @@
+import { isUnreadableRecord } from '../act/is-unreadable-record.ts';
 import type { KernelContext, KernelReadTx } from '../kernel-parts.ts';
 import type { ActionID, LateNotice } from '../types.ts';
 import { readGivenAtMs } from './read-given-at-ms.ts';
@@ -28,10 +29,25 @@ export async function readClosed(
 
   const approved = closed.find((row) => row.choice === 'approve');
 
-  return {
-    shortID: latest.short_id,
-    ...(approved === undefined
-      ? {}
-      : { approvedAtMs: await readGivenAtMs(ktx, context, approved.question_id) }),
-  };
+  const approvedAtMs =
+    approved === undefined ? null : await readApprovedAtMs(ktx, context, approved.question_id);
+
+  return { shortID: latest.short_id, ...(approvedAtMs === null ? {} : { approvedAtMs }) };
+}
+
+// Null for an answer whose record is damaged, because the time its question closed can be much later.
+async function readApprovedAtMs(
+  ktx: KernelReadTx,
+  context: KernelContext,
+  questionID: string,
+): Promise<number | null> {
+  try {
+    return await readGivenAtMs(ktx, context, questionID);
+  } catch (error) {
+    if (isUnreadableRecord(error)) {
+      return null;
+    }
+
+    throw error;
+  }
 }

@@ -45,6 +45,7 @@ test('it reads the status that kernel.status returns, and still does after a res
       ],
       failing: [],
       leftOut: [],
+      refusedPlaces: [],
     },
     after: status,
     listed: { kind: 'done', actionID: expect.any(String), value: status, sources: [] },
@@ -91,7 +92,7 @@ test("it leaves a refused host's features free to start again", async () => {
 
   expect({ restoredFrom: retried.host.restoredFrom, status }).toStrictEqual({
     restoredFrom: null,
-    status: { holds: [], failing: [], leftOut: [] },
+    status: { holds: [], failing: [], leftOut: [], refusedPlaces: [] },
   });
 });
 
