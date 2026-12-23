@@ -167,3 +167,26 @@ test('it keeps the mark of a value when one that took its mark is named again', 
     '[key removed: key_4m9x] [sign-in removed: acc_7k2d]',
   ]);
 });
+
+test('it cuts a value from bytes that are no text, and changes no other byte', () => {
+  const scrub = createSecretScrub();
+
+  scrub.add('sow-deep-7');
+
+  const scrubbed = scrub.scrubBytes(
+    Uint8Array.from([0xff, 0x00, ...Buffer.from('sow-deep-7'), 0xfe]),
+  );
+
+  expect(Uint8Array.from(scrubbed)).toStrictEqual(
+    Uint8Array.from([0xff, 0x00, ...Buffer.from('[secret removed]'), 0xfe]),
+  );
+});
+
+test('it gives back the same bytes when they hold no value', () => {
+  const scrub = createSecretScrub();
+  const bytes = Uint8Array.of(0xff, 0x00, 0xfe);
+
+  scrub.add('sow-deep-7');
+
+  expect(scrub.scrubBytes(bytes)).toBe(bytes);
+});
