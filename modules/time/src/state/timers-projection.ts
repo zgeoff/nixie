@@ -1,29 +1,27 @@
 import type { Projection } from '@heynixie/kernel';
-import { z } from 'zod';
 import { TIMER_KINDS } from '../constants.ts';
 import type { TimeTables } from '../types.ts';
-
-const ARMED = z.object({ name: z.enum(['at', 'repeats']), timerKey: z.string() });
+import { parseTimerClear } from './parse-timer-clear.ts';
 
 // The timer that each wait has now. An event names its wait as its subject, and holds no words.
 export const TIMERS_PROJECTION: Projection<TimeTables> = {
   name: 'timers',
-  version: 1,
+  version: 2,
   kinds: Object.values(TIMER_KINDS),
   reset: async (db) => {
     await db.deleteFrom('time_timers').execute();
   },
   apply: async (db, event) => {
     const waitID = event.subject.id;
+    const parsed = parseTimerClear(event.kind, event.clear);
 
-    if (event.kind === TIMER_KINDS.cleared) {
+    if (parsed.kind === TIMER_KINDS.cleared) {
       await db.deleteFrom('time_timers').where('wait_id', '=', waitID).execute();
 
       return;
     }
 
-    const armed = ARMED.parse(event.clear);
-    const row = { name: armed.name, timer_key: armed.timerKey };
+    const row = { name: parsed.clear.name, timer_key: parsed.clear.timerKey };
 
     await db
       .insertInto('time_timers')

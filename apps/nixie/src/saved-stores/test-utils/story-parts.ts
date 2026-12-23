@@ -2,6 +2,7 @@ import { AGENT_STORY } from './agent-story.ts';
 import { MODELS_STORY } from './models-story.ts';
 import { REMINDERS_STORY } from './reminders-story.ts';
 import { THREADS_STORY } from './threads-story.ts';
+import { TIME_STORY } from './time-story.ts';
 import type { StoryPart } from './types.ts';
 
 // Every feature's part, each written on a store of its own.
@@ -10,4 +11,5 @@ export const STORY_PARTS: readonly StoryPart[] = [
   MODELS_STORY,
   THREADS_STORY,
   AGENT_STORY,
+  TIME_STORY,
 ];

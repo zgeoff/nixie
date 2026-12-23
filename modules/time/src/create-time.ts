@@ -5,7 +5,6 @@ import type { StoppedWait, Wait } from '@heynixie/threads';
 import { timers } from '@heynixie/timers';
 import type { DueTime } from '@heynixie/timers';
 import invariant from 'tiny-invariant';
-import { z } from 'zod';
 import { TIMER_KINDS, TIMER_SUBJECT_TYPE } from './constants.ts';
 import { buildPostponeTime } from './moves/build-postpone-time.ts';
 import { buildSkipTime } from './moves/build-skip-time.ts';
@@ -14,12 +13,10 @@ import { TIME_MIGRATIONS } from './schema/time-migrations.ts';
 import { readTimerRow } from './state/read-timer-row.ts';
 import { TIMERS_PROJECTION } from './state/timers-projection.ts';
 import { findTimeRefusal } from './triggers/find-time-refusal.ts';
+import { parseDuePayload } from './triggers/parse-due-payload.ts';
 import { pickCheckedSchedule } from './triggers/pick-checked-schedule.ts';
 import { TIME_OFFERS, atMatch, came, repeatsMatch } from './triggers/time-offers.ts';
 import type { CreateTimeOptions, TimeScope, TimeTables, TriggerName } from './types.ts';
-
-// What each timer carries back when it comes due.
-const DUE = z.object({ waitID: z.string(), name: z.enum(['at', 'repeats']) });
 
 // A time heard later than this after it was due came late.
 const LATE_MS = 60_000;
@@ -122,7 +119,7 @@ export function createTime(options: CreateTimeOptions) {
   };
 
   const writeDue = async (tx: WriteTx<TimeScope>, due: DueTime): Promise<void> => {
-    const timer = DUE.parse(due.payload);
+    const timer = parseDuePayload(due.payload);
     const waitID = timer.waitID;
     const isLast = timer.name === 'at';
 
