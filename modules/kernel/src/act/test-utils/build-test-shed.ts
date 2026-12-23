@@ -156,7 +156,7 @@ export function buildTestShed(outside: ShedOutside, labelField: LabelField = 'na
 
   const jobs = kit.projection({
     name: 'jobs',
-    version: '1',
+    version: 1,
     kinds: ['shed.job-noted'],
     reset: () => Promise.resolve(),
     apply: () => Promise.resolve(),

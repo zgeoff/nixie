@@ -10,7 +10,7 @@ import { parseReminderEvent } from './parse-reminder-event.ts';
 // An event for a reminder whose reminders.set was erased finds no row and changes nothing.
 export const reminderProjection: Projection<RemindersTables> = {
   name: 'items',
-  version: '3',
+  version: 3,
   kinds: REMINDER_EVENT_KINDS,
   reset: async (db) => {
     await db.deleteFrom('reminders_items').execute();

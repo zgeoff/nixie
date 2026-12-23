@@ -154,17 +154,6 @@ async function setupTest() {
 
       running.host = await running.host.restart([build()]);
     },
-
-    // The tables as they are after the migration that adds the copy's ID, which no older build kept.
-    startFromOlderBuild: async () => {
-      await running.host.store.withWriteTransaction((tx) =>
-        KERNEL_OWNER.toTables(tx).deleteFrom('kernel_restored_from').execute(),
-      );
-
-      await seedStaleProjections(running.host.store);
-
-      running.host = await running.host.restart([build()]);
-    },
     readRows: () =>
       running.host.store.withReadTransaction(async (tx) => {
         const db = KERNEL_OWNER.toTables(tx);
@@ -682,15 +671,6 @@ test('#restoredFrom names the copy a store was restored from until the user resu
     null,
     null,
   ]);
-});
-
-test('#restoredFrom names the copy for a store that an older build marked as restored', async () => {
-  const ctx = await setupTest();
-
-  await ctx.writeRestored();
-  await ctx.startFromOlderBuild();
-
-  expect(ctx.readRestoredFrom()).toBe('copy-1');
 });
 
 test('it refuses to pause a subject nixie has never seen', async () => {

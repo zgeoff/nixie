@@ -8,7 +8,7 @@ import { parseWorkEvent } from './parse-work-event.ts';
 // Each task and each of its runs. A forgotten task's rows go with the event that created it.
 export const WORK_PROJECTION: Projection<TasksTables> = {
   name: 'work',
-  version: '1',
+  version: 1,
   kinds: Object.values(TASK_KINDS),
   reset: async (db) => {
     await db.deleteFrom('tasks_runs').execute();

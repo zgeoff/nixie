@@ -37,6 +37,7 @@ import { createMemoryFeed } from './projections/create-memory-feed.ts';
 import { findAbsentProjection } from './projections/find-absent-projection.ts';
 import { forgetInProjections } from './projections/forget-in-projections.ts';
 import { readProjectionLedger } from './projections/read-projection-ledger.ts';
+import { readProjectionVersions } from './projections/read-projection-versions.ts';
 import { syncAllProjections } from './projections/sync-all-projections.ts';
 import { writeAbsentProjectionsStale } from './projections/write-absent-projections-stale.ts';
 import type {
@@ -431,6 +432,8 @@ export function openEventLog(options: EventLogOptions): EventLog {
 
       return row?.short_id ?? null;
     },
+
+    readProjectionVersions: (tx) => readProjectionVersions(tx, projections),
 
     syncProjections: async (tx) => {
       await refuseUnboundKeyRing(tx, 'sync projections');

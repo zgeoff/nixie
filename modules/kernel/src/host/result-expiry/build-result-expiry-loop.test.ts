@@ -60,7 +60,7 @@ async function setupTest() {
     projections: [
       kit.projection({
         name: 'logs',
-        version: '1',
+        version: 1,
         kinds: ['shed.log-written'],
         reset: () => Promise.resolve(),
         apply: () => Promise.resolve(),

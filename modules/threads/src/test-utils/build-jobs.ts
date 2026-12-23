@@ -62,7 +62,7 @@ export function buildJobs(desk: Desk) {
     projections: [
       kit.projection({
         name: 'jobs',
-        version: '1',
+        version: 1,
         kinds: ['jobs.started', 'jobs.noted'],
         reset: async () => {},
         apply: async () => {},

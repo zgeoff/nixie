@@ -48,7 +48,7 @@ export function buildTestPost(outside: Outside) {
 
   const items = kit.projection({
     name: 'items',
-    version: '1',
+    version: 1,
     kinds: ['post.fetched', 'post.sent'],
     reset: async (db) => {
       await db.deleteFrom('post_items').execute();

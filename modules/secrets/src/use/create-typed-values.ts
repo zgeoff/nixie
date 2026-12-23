@@ -1,5 +1,4 @@
-import type { ValueForm } from '../scrub/build-value-forms.ts';
-import { buildValueForms } from '../scrub/build-value-forms.ts';
+import type { ValueForm } from '../scrub/types.ts';
 import type { CardPart, SecretScrub } from '../types.ts';
 import { findLeavingRefusal } from './find-leaving-refusal.ts';
 import type { PageChecks } from './types.ts';
@@ -49,7 +48,7 @@ export function createTypedValues(scrub: SecretScrub): TypedValues {
       const added = typed.map((entry) => ({
         tab: entry.tab,
         origins: entry.origins,
-        forms: buildValueForms(entry.value, entry.cardPart),
+        forms: scrub.buildForms(entry.value, entry.cardPart),
         release: scrub.hold(entry.value, entry.cardPart),
       }));
 

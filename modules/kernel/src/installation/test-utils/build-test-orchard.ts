@@ -88,7 +88,7 @@ export function buildTestOrchard(options: OrchardOptions) {
 
   const trees = kit.projection({
     name: 'trees',
-    version: '1',
+    version: 1,
     kinds: ['orchard.tree-planted'],
     reset: async (db) => {
       if (options.failsReset) {

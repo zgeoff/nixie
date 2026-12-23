@@ -7,7 +7,7 @@ import type { RulesTables } from './rules-tables.ts';
 export function buildMandateRulesProjection(): Projection<RulesTables> {
   return {
     name: 'rule-mandate-rules',
-    version: '1',
+    version: 1,
     kinds: [MANDATE_RULE_WRITTEN_KIND],
     reset: async (db) => {
       await db.deleteFrom('rules_mandate_rules').execute();

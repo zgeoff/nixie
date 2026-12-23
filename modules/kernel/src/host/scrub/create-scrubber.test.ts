@@ -48,7 +48,7 @@ function setupTest() {
 
   const weedings = kit.projection({
     name: 'weedings',
-    version: '1',
+    version: 1,
     kinds: ['garden.weeded'],
     reset: async (db) => {
       await db.deleteFrom('garden_weedings').execute();

@@ -244,7 +244,7 @@ export function buildCrew(
     projections: [
       kit.projection({
         name: 'sessions',
-        version: '1',
+        version: 1,
         kinds: ['crew.bound'],
         reset: async (db) => {
           await db.deleteFrom('crew_sessions').execute();

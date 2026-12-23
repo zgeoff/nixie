@@ -3,7 +3,7 @@ import type { LateRuntime } from '@heynixie/sandboxes';
 import type { NixieModelSettings } from '../model-guest/pick-model-settings.ts';
 import type { NixieRuntime } from '../types.ts';
 import type { NixieSandboxImages } from './open-nixie-model.ts';
-import { readTrimmedFile } from './read-trimmed-file.ts';
+import { readMountedSecret } from './read-mounted-secret.ts';
 
 type ImpdSettings = Pick<NixieModelSettings, 'impdURL' | 'impdTokenPath'>;
 
@@ -19,8 +19,9 @@ const LATE_ADD_LIMIT_MS = 60 * 60_000;
 export async function openImpdRuntime(
   settings: ImpdSettings,
   images: NixieSandboxImages,
+  mountedSecrets: Set<string>,
 ): Promise<NixieRuntime> {
-  const plan = { settings, images };
+  const plan = { settings, images, mountedSecrets };
 
   const opened = await openOnce(plan, { imageAddLimitMs: START_ADD_LIMIT_MS });
 
@@ -47,6 +48,7 @@ export async function openImpdRuntime(
 interface OpenPlan {
   readonly settings: ImpdSettings;
   readonly images: NixieSandboxImages;
+  readonly mountedSecrets: Set<string>;
 }
 
 interface OpenLimits {
@@ -60,7 +62,7 @@ interface OpenLimits {
 async function openOnce(plan: OpenPlan, limits: OpenLimits): ReturnType<typeof openImpRuntime> {
   const images = plan.images;
 
-  const token = await readTrimmedFile(plan.settings.impdTokenPath);
+  const token = await readMountedSecret(plan.settings.impdTokenPath, plan.mountedSecrets);
 
   return openImpRuntime({
     port: buildImpPort({ url: plan.settings.impdURL, token }),

@@ -322,12 +322,14 @@ test('it scrubs the secret from an error the reply body fails with', async () =>
     ),
   ]);
 
-  const sent = ctx.boundFetch('https://model.test/v1/messages', {
+  const reply = await ctx.boundFetch('https://model.test/v1/messages', {
     method: 'POST',
     headers: { 'x-api-key': 'nixie-stand-in' },
   });
 
-  await expect(sent).rejects.toThrowWithMessage(Error, 'the host dropped [secret removed]');
+  const reading = reply.text();
+
+  await expect(reading).rejects.toThrowWithMessage(Error, 'the host dropped [secret removed]');
 });
 
 test('it scrubs the secret from an error an event stream fails with after the reply returned', async () => {
@@ -467,4 +469,46 @@ test('it scrubs a secret that arrives split across two chunks of a stream', asyn
   const text = await reply.text();
 
   expect(text).toBe('data: [secret removed]\n\n');
+});
+
+test('it scrubs a secret of 4 characters from the reply to its own request', async () => {
+  const ctx = setupTest([new Response('bad key pea7')]);
+
+  ctx.held.read = { kind: 'present', value: 'pea7' };
+
+  const reply = await ctx.boundFetch('https://model.test/v1/messages', {
+    method: 'POST',
+    headers: { 'x-api-key': 'nixie-stand-in' },
+  });
+
+  const text = await reply.text();
+
+  expect(text).toBe('bad key [secret removed]');
+});
+
+test('it sends a refused request once alone when nothing renews its secret', async () => {
+  const ctx = setupTest([new Response('denied', { status: 401 }), new Response('{}')]);
+
+  const reply = await ctx.boundFetch('https://model.test/v1/messages', {
+    method: 'POST',
+    headers: { 'x-api-key': 'nixie-stand-in' },
+  });
+
+  expect({ status: reply.status, requests: ctx.recorded.requests.length }).toStrictEqual({
+    status: 401,
+    requests: 1,
+  });
+});
+
+test('it says why it has no secret to send', async () => {
+  const ctx = setupTest([]);
+
+  ctx.held.read = { kind: 'missing' };
+
+  const sent = ctx.boundFetch('https://model.test/v1/messages', {
+    method: 'POST',
+    headers: { 'x-api-key': 'nixie-stand-in' },
+  });
+
+  await expect(sent).rejects.toMatchObject({ why: 'missing', canClear: false });
 });

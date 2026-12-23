@@ -374,6 +374,54 @@ test('it keeps the keys of the upgrade copy apart from its data, and through a f
   });
 });
 
+test('it takes an upgrade copy before a rebuild when no migration is pending', async () => {
+  const ctx = setupTest();
+
+  const original = await ctx.start('nixie.db', 1000, { isUpgradeCopied: true });
+
+  await original.capability.act('barn.note', { note: 'buy seed' });
+  await original.stop();
+
+  const refused = ctx.start('nixie.db', 2000, {
+    isUpgradeCopied: true,
+    notes: { version: 2, isReadable: false },
+  });
+
+  await expect(refused).rejects.toThrow('barn.noted has no usable words');
+
+  expect(ctx.readUpgradeCopy().files).toStrictEqual(['keys.db', 'nixie.db']);
+});
+
+test('it takes no upgrade copy when every projection has the version the store holds', async () => {
+  const ctx = setupTest();
+
+  const original = await ctx.start('nixie.db', 1000, { isUpgradeCopied: true });
+
+  await original.stop();
+  await ctx.start('nixie.db', 2000, { isUpgradeCopied: true });
+
+  expect(() => ctx.readUpgradeCopy()).toThrow();
+});
+
+test('it refuses a store whose projection a newer release rebuilt, and takes no copy', async () => {
+  const ctx = setupTest();
+
+  const newer = await ctx.start('nixie.db', 1000, { notes: { version: 10, isReadable: true } });
+
+  await newer.stop();
+
+  const refused = ctx.start('nixie.db', 2000, {
+    isUpgradeCopied: true,
+    notes: { version: 9, isReadable: true },
+  });
+
+  await expect(refused).rejects.toThrow(
+    'a newer release wrote this store: it holds version 10 of barn.notes, and this release has version 9',
+  );
+
+  expect(() => ctx.readUpgradeCopy()).toThrow();
+});
+
 test('it asks once when the first start was cut before it finished', async () => {
   const ctx = setupTest();
 

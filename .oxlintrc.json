@@ -12,7 +12,9 @@
     ".reviews/**",
     ".worktrees/**",
     "apps/web/src/styled-system/**",
-    "migration/v1-comparison/recorder/**"
+    "migration/v1-comparison/recorder/**",
+    // another project's list of patterns, as data
+    "modules/secrets/src/scan/public-rules.generated.ts"
   ],
   "rules": {
     // a library contract fixes each name; the project-code-style skill gives the reasons
@@ -46,6 +48,7 @@
           "onnx-runtime": ["adapters/encoder-onnx/**"],
           "imp-client": ["adapters/sandbox-imp/**"],
           "cel": ["modules/rules/**"],
+          "key-shapes": ["modules/secrets/src/scan/**"],
           // the guest half of the model adapter runs inside the sandbox
           "provider-package": ["adapters/model-provider/src/guest/**"],
           "test-utils": ["**/test-utils", "**/test-utils/**"],
@@ -235,6 +238,12 @@
             "modules": ["@marcbachmann/cel-js"],
             "allow": ["cel"],
             "reason": "only modules/rules evaluates CEL; take a ruling through the policy the rules feature builds"
+          },
+          {
+            "name": "key-shapes",
+            "modules": ["re2js"],
+            "allow": ["key-shapes"],
+            "reason": "only the scan in modules/secrets runs the shapes of keys, so its engine can change; call scanText of the secrets service"
           },
           {
             "name": "cipher",

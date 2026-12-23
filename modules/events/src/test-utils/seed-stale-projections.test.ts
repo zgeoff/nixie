@@ -15,7 +15,7 @@ async function setupTest() {
   const log = openEventLog({
     keyRing: openLocalKeyRing(rootKey),
     ids: { uuid: () => crypto.randomUUID() },
-    projections: [buildOwnedProjections(NOTES_OWNER, [buildNotesProjection('1')])],
+    projections: [buildOwnedProjections(NOTES_OWNER, [buildNotesProjection(1)])],
     inMemory: [],
   });
 

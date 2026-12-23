@@ -1,3 +1,5 @@
+import type { KnownAs, ValueForm } from './scrub/types.ts';
+
 // The shape of the global fetch that the bound fetch sends through. The distribution passes the
 // network's, which owns address checks; a test passes a recorder.
 export type HttpSend = (url: string, init: RequestInit) => Promise<Response>;
@@ -49,13 +51,21 @@ export type SecretRead =
 // Read at each request, so a rotated value takes effect with no restart.
 export interface SecretSource {
   readonly read: (signal: AbortSignal) => Promise<SecretRead>;
+
+  // The value to try once more with, after the site answered 401 to the refused one. Left out for a
+  // value that nothing renews, which is never tried twice.
+  readonly readAfterRefusal?: (refused: string, signal: AbortSignal) => Promise<SecretRead>;
 }
 
 // Every secret value the host has read, scrubbed from every text it is given.
 export interface SecretScrub {
   // A card's code takes a form that matches it only where it stands alone, so it is known however
   // short it is. Any other value, a card's expiry too, is known only when it is long enough.
-  readonly add: (value: string, cardPart?: CardPart) => void;
+  readonly add: (value: string, known?: KnownAs) => void;
+
+  // The forms of one value at any length, with the mark it is known by, for what comes back from a
+  // place that the value went to.
+  readonly buildForms: (value: string, cardPart?: CardPart) => readonly ValueForm[];
 
   // Scrubs a value until the function it returns is called, for one that nixie must not go on
   // knowing, such as a value on a page that the tab has left.

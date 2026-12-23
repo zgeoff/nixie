@@ -85,7 +85,7 @@ function buildPostFeature() {
 
   const records = kit.projection({
     name: 'records',
-    version: '1',
+    version: 1,
     kinds: ['post.recorded'],
     reset: async (db) => {
       await db.deleteFrom('post_records').execute();

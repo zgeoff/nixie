@@ -129,7 +129,7 @@ export function water() {
 
   const glasses = kit.projection({
     name: 'glasses',
-    version: '1',
+    version: 1,
     kinds: ['water.drank'],
     reset: async (db) => {
       await db.deleteFrom('water_glasses').execute();

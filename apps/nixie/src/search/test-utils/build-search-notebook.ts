@@ -60,7 +60,7 @@ export function buildSearchNotebook(name: NotebookName) {
     projections: [
       kit.projection({
         name: 'notes',
-        version: '1',
+        version: 1,
         kinds: [`${name}.note-written`],
         reset: () => Promise.resolve(),
         apply: () => Promise.resolve(),

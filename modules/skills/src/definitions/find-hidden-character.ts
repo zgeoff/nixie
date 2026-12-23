@@ -1,22 +1,30 @@
+const LINE_FEED = 10;
+const LAST_16_BIT = 0xff_ff;
+
 export interface HiddenCharacter {
   readonly line: number;
   readonly codePoint: string;
 }
 
-// The first character that hides text or turns its direction, with its line.
+// The first character that hides text or turns its direction, with its line. A `for…of` over the
+// text makes a string for each emoji and other character past the 16-bit range, and 10 MiB of them
+// leaves over 100 MiB for the garbage collector.
 export function findHiddenCharacter(text: string): HiddenCharacter | null {
   let line = 1;
+  let index = 0;
 
-  for (const character of text) {
-    const codePoint = character.codePointAt(0) ?? 0;
+  while (index < text.length) {
+    const codePoint = text.codePointAt(index) ?? 0;
 
     if (isHidden(codePoint)) {
       return { line, codePoint: `U+${codePoint.toString(16).toUpperCase().padStart(4, '0')}` };
     }
 
-    if (character === '\n') {
+    if (codePoint === LINE_FEED) {
       line += 1;
     }
+
+    index += codePoint > LAST_16_BIT ? 2 : 1;
   }
 
   return null;
@@ -42,6 +50,14 @@ const HIDDEN_RANGES: readonly (readonly [number, number])[] = [
   [0xe_01_00, 0xe_01_ef],
 ];
 
+// `some` with a callback here makes a closure for every character of the text, and 10 MiB of text
+// then leaves hundreds of MiB for the garbage collector.
 function isHidden(codePoint: number): boolean {
-  return HIDDEN_RANGES.some(([first, last]) => codePoint >= first && codePoint <= last);
+  for (const [first, last] of HIDDEN_RANGES) {
+    if (codePoint >= first && codePoint <= last) {
+      return true;
+    }
+  }
+
+  return false;
 }

@@ -100,7 +100,7 @@ function setupTest() {
       projections: [
         kit.projection({
           name: 'letters',
-          version: '1',
+          version: 1,
           kinds: ['post.noted', 'post.mailed', 'post.backed-off'],
           reset: () => Promise.resolve(),
           apply: () => Promise.resolve(),

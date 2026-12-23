@@ -29,21 +29,21 @@ are services that the distribution starts.
 
 ## Behaviours
 
-| What v1 does                                                                          | v2                              | v1 test to carry across, or the reason for a change                                                           |
-| ------------------------------------------------------------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Refuses a second process on the same data                                             | kept, built                     | v2 tests the same behaviour, through a symlink too                                                            |
-| Refuses an edit made from an older version                                            | kept, built                     | `it refuses a skill whose version in force moved since the call read it`                                      |
-| Keeps every version of a note and a skill whole, and reads any of them                | kept, built. Prompts gain it    | `it stores each version whole, so an older version stays readable`                                            |
-| Searches by words and by meaning, and falls back to words while vectors are missing   | kept, built                     | `it records keyword-fallback when the trigger vectors are unavailable, whatever the other pushes find`        |
-| Scores an item by the best of its phrases                                             | kept, built                     | `it keeps the best phrase of an item so its other phrases never fill the limit`                               |
-| Leaves the assistant's and your name out of a query                                   | kept, built                     | `it ignores a name word the caller excludes`                                                                  |
-| Rebuilds every vector at each start                                                   | changed, built                  | Vectors are stored sealed beside their event, so a restart loads them and a forget takes them                 |
-| Destroys at start what an earlier process left                                        | kept, built                     | `it destroys the code sandbox of a call that a restart cut short`                                             |
-| Replaces a kept sandbox whose image has changed                                       | kept, built                     | `it destroys a kept owner’s sandbox on an image the release does not hold`                                    |
-| Moves the files to a new image before anyone opens the sandbox                        | kept, not built                 | The tests of a background move in `ready-sandbox.heavy.test.ts`                                               |
-| Tries every 60 seconds to destroy a code run's sandbox, and holds its slot until then | kept, built, for every kind     | `it retries a failed destroy every 60 s, and holds the slot until it succeeds`                                |
-| Starts while the sandbox host is down, and works once it answers                      | kept, built                     | `it builds a release bundle that answers live, and degraded while impd does not answer`                       |
-| Logs when the kernel killed a program in a sandbox for its memory                     | kept, not built, for every kind | `it logs one memory kill line for a turn that ends after the count rose, and none when the count is the same` |
+| What v1 does                                                                          | v2                              | v1 test to carry across, or the reason for a change                                                                                                                                                   |
+| ------------------------------------------------------------------------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Refuses a second process on the same data                                             | kept, built                     | v2 tests the same behaviour, through a symlink too                                                                                                                                                    |
+| Refuses an edit made from an older version                                            | kept, built                     | `it refuses a skill whose version in force moved since the call read it`                                                                                                                              |
+| Keeps every version of a note and a skill whole, and reads any of them                | kept, built. Prompts gain it    | `it stores each version whole, so an older version stays readable`                                                                                                                                    |
+| Searches by words and by meaning, and falls back to words while vectors are missing   | kept, built                     | `it records keyword-fallback when the trigger vectors are unavailable, whatever the other pushes find`                                                                                                |
+| Scores an item by the best of its phrases                                             | kept, built                     | `it keeps the best phrase of an item so its other phrases never fill the limit`                                                                                                                       |
+| Leaves the assistant's and your name out of a query                                   | kept, built                     | `it ignores a name word the caller excludes`                                                                                                                                                          |
+| Rebuilds every vector at each start                                                   | changed, built                  | Vectors are stored sealed beside their event, so a restart loads them and a forget takes them                                                                                                         |
+| Destroys at start what an earlier process left                                        | kept, built                     | `it destroys the code sandbox of a call that a restart cut short`                                                                                                                                     |
+| Replaces a kept sandbox whose image has changed                                       | kept, built                     | `it destroys a kept owner’s sandbox on an image the release does not hold`                                                                                                                            |
+| Moves the files to a new image before anyone opens the sandbox                        | changed, not built              | The tests of a background move in `ready-sandbox.heavy.test.ts`, except those where a watch or a call starts or retries a move, and `copy-computer-folder.heavy.test.ts`. An open never starts a copy |
+| Tries every 60 seconds to destroy a code run's sandbox, and holds its slot until then | kept, built, for every kind     | `it retries a failed destroy every 60 s, and holds the slot until it succeeds`                                                                                                                        |
+| Starts while the sandbox host is down, and works once it answers                      | kept, built                     | `it builds a release bundle that answers live, and degraded while impd does not answer`                                                                                                               |
+| Logs when the kernel killed a program in a sandbox for its memory                     | kept, not built, for every kind | `it logs one memory kill line for a turn that ends after the count rose, and none when the count is the same`                                                                                         |
 
 ## Contracts
 
@@ -209,14 +209,21 @@ class HostSilentError extends Error {} // thrown by any call that can't reach th
 - The service calls `takeImage` for each kind's image at the start, and again after a refusal. Once
   it settles, the service carries over each key that has a sandbox on an older image, when its kind
   has a `carryOver`, with nobody waiting. A key with no sandbox gets none.
-- A carry-over waits until every handle on the old sandbox is closed, or a late write would be lost.
-  The new sandbox takes over only after the whole copy, and sleeps when nobody has it open.
+- A carry-over starts only while the old sandbox sleeps, or a late write and the open pages would be
+  lost. Until it starts, each open shares the old sandbox and never waits for the move.
+- The new sandbox takes over only after the whole copy, and sleeps when nobody has it open.
+- Each command that a carry-over runs in either sandbox ends within 120 seconds. The whole copy has
+  no limit, because a large disk takes minutes.
 - An open waits for a carry-over that is under way. One with `whenMoving: 'refuse'` gets `null` at
-  once, decided in the key's own turn.
-- A carry-over that fails leaves the old sandbox in use. The next open tries again, except one with
-  `whenMoving: 'refuse'`, which opens the old sandbox. So a page that keeps asking starts no copy.
-- Once a `remove` commits, no carry-over starts for its key. The worker stops one under way and
-  waits for it to settle, then destroys both sandboxes. It never waits inside the transaction.
+  once, before its contacts are checked. The key's turn covers only the start of a carry-over and
+  the switch to the new sandbox.
+- A carry-over that fails leaves the old sandbox in use. The service tries again once somebody has
+  used the old sandbox and it sleeps again, and at the next start. An open never starts a copy, so a
+  page that keeps asking doesn't either.
+- Once a `remove` commits, no carry-over starts for its key. The worker ends the running command of
+  one under way and refuses the next. It waits at most 120 seconds for the copy to settle, then
+  destroys both sandboxes. The switch commits only while the old sandbox is still the key's own, so
+  the new one never takes over after a `remove`. It never waits inside the transaction.
 - A kind with no `carryOver` loses its sandbox after 24 hours unused.
 - Each call to the runtime ends within 120 seconds.
 - `destroy` never waits behind another call for the same sandbox. The Docker runtime runs the calls
@@ -303,6 +310,9 @@ class HostSilentError extends Error {} // thrown by any call that can't reach th
   A retry works.
 - **A host that fails shows as ready for up to a minute.** Whoever opens a sandbox in that minute
   sees the failure first.
+- **After a failed carry-over, the computer works on its old image until it next sleeps.** A live
+  view left open keeps it awake. The log names the failure, and closing the view lets the copy run
+  again.
 
 ## Builder decides
 
@@ -339,5 +349,8 @@ The builder writes these tests first:
 - `healthCheck` names a refused image, and turns ready once the host takes it.
 - With an old sandbox and a new image, the carry-over ends with no open. A `remove` while the new
   sandbox is still being made leaves no sandbox.
+- A copy of many short commands that takes longer than 120 seconds still finishes.
+- While somebody has the old sandbox open, a second open shares it at once, and the carry-over
+  starts after both close and it sleeps.
 - On Docker, a sandbox whose `open` never settles is still destroyed.
 - `readIsHostReady` is gone from the repo.

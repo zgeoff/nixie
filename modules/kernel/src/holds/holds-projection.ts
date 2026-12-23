@@ -14,7 +14,7 @@ import {
 
 export const HOLDS_PROJECTION: Projection<KernelTables> = {
   name: 'kernel-holds',
-  version: '3',
+  version: 3,
   kinds: [HOLD_KINDS.held, HOLD_KINDS.released, HOLD_KINDS.letThrough, HOLD_KINDS.restored],
   reset: async (db) => {
     await db.deleteFrom('kernel_holds').execute();

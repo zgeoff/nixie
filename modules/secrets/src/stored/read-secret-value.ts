@@ -132,9 +132,7 @@ function parseSealedValue(opened: Exclude<PayloadOpened, { readonly kind: 'erase
 
 // The sealed label of one version, or null when its payload can't be opened.
 export function findSecretLabel(opened: PayloadOpened | undefined): string | null {
-  if (opened?.kind !== 'present' || typeof opened.payload['label'] !== 'string') {
-    return null;
-  }
+  const label = opened?.kind === 'present' ? opened.payload['label'] : null;
 
-  return opened.payload['label'];
+  return typeof label === 'string' ? label : null;
 }

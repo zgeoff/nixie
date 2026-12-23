@@ -15,6 +15,7 @@ import type {
   PageFill,
   SecretSocket,
   SecretUse,
+  SignInTrouble,
   SocketRequest,
 } from './types.ts';
 
@@ -44,6 +45,9 @@ export interface SecretDoor {
   // Ends every use of a secret that was removed or given a new value.
   readonly cut: (ref: string) => void;
 
+  // Why a sign-in's renewals fail, or null.
+  readonly getTrouble: (ref: string) => SignInTrouble | null;
+
   // Renews a sign-in now, though nobody uses it. Throws what the renewal met.
   readonly renew: (use: SecretUse) => Promise<void>;
 
@@ -67,7 +71,11 @@ export function createSecretDoor(plan: SecretDoorPlan): SecretDoor {
 
     return grant === undefined
       ? use.source
-      : { read: (signal) => waitOrStop(renewals.read(use.ref, grant), signal) };
+      : {
+          read: (signal) => waitOrStop(renewals.read(use.ref, grant), signal),
+          readAfterRefusal: (refused, signal) =>
+            waitOrStop(renewals.readAfterRefusal(use.ref, grant, refused), signal),
+        };
   };
 
   return {
@@ -89,10 +97,6 @@ export function createSecretDoor(plan: SecretDoorPlan): SecretDoor {
       } catch (error) {
         request.end();
         throw error;
-      }
-
-      if (reply.status === 401) {
-        renewals.dropRefused(use.ref);
       }
 
       return endWithBody(reply, request);
@@ -128,6 +132,8 @@ export function createSecretDoor(plan: SecretDoorPlan): SecretDoor {
       requests.cut(ref);
       renewals.drop(ref);
     },
+
+    getTrouble: renewals.getTrouble,
 
     renew: async (use) => {
       if (use.grant !== undefined) {

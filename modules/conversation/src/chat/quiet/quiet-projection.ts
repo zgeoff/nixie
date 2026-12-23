@@ -9,7 +9,7 @@ const ARMED = z.object({ timerKey: z.string() });
 // and holds no words.
 export const QUIET_PROJECTION: Projection<ChatTables> = {
   name: 'quiet',
-  version: '1',
+  version: 1,
   kinds: Object.values(QUIET_KINDS),
   reset: async (db) => {
     await db.deleteFrom('conversation_quiet').execute();

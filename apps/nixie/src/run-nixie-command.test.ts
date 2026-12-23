@@ -14,6 +14,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { buildNixieClient, clientHeaderName } from '@heynixie/contract';
+import { seedRecordedVersion } from '@heynixie/events/test-utils';
 import { createFolderStorage } from '@heynixie/files';
 import { encodeTestPicture } from '@heynixie/files/test-utils';
 import { startImpRuntime } from '@heynixie/sandbox-imp';
@@ -233,6 +234,21 @@ function setupTest() {
       );
 
       invariant(created.kind === 'created', `the store did not install: ${created.kind}`);
+    },
+
+    // records a version of the reminders projection that only a later release has
+    writeNewerVersion: async () => {
+      const opened = await openSqliteStore(dataPath, {
+        onCommitHookError: (error) => {
+          throw error;
+        },
+      });
+
+      invariant(opened.kind === 'opened', 'the installed store did not open');
+
+      await seedRecordedVersion(opened.store, 'reminders', 900);
+
+      await opened.store.close();
     },
 
     // each folder beside the store that holds an upgrade copy, with the files in it
@@ -476,6 +492,26 @@ test('it copies a store it upgrades beside the data file, and takes the keys out
     code: 0,
     lines: [`running ${ctx.dataPath}`, 'stopped'],
     copies: [{ name: expect.stringMatching(/^nixie\.db\.schema-\d+$/u), files: ['nixie.db'] }],
+  });
+});
+
+test('it refuses a store that a newer release wrote, changes nothing, and says which release to start', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+  await ctx.writeNewerVersion();
+
+  const code = await ctx.run(['start']);
+
+  expect({ code, lines: ctx.lines, copies: ctx.readUpgradeCopies() }).toStrictEqual({
+    code: 1,
+    lines: [
+      expect.stringMatching(
+        /^refused newer-store: a newer release wrote this store: it holds version 900 of reminders\.\w+, and this release has version \d+$/u,
+      ),
+      'Nothing in the store was changed. Start the release that wrote it, or a later one.',
+    ],
+    copies: [],
   });
 });
 
@@ -1487,6 +1523,33 @@ test('it refuses a model whose impd token file is missing, naming the settings t
     ),
     later: 0,
   });
+});
+
+test('it reads the sandbox host token and the root key into the secrets that the vault scrubs', async () => {
+  const ctx = setupTest();
+
+  const imp = await startHostImpd();
+
+  await ctx.run(['install']);
+
+  writeFileSync(ctx.modelEnv.NIXIE_IMPD_TOKEN_PATH, imp.token);
+
+  const read: string[] = [];
+
+  await ctx.run(
+    ['start'],
+    { ...ctx.modelEnv, NIXIE_IMPD_URL: imp.impd.url },
+    {
+      openRuntime: async (settings, images, mountedSecrets) => {
+        await openImpdRuntime(settings, images, mountedSecrets).catch(() => null);
+
+        read.push(...mountedSecrets);
+        throw new Error('the test opens no runtime');
+      },
+    },
+  );
+
+  expect(read).toIncludeAllMembers([readFileSync(ctx.rootKeyPath).toString('hex'), imp.token]);
 });
 
 test('it refuses a start with a token that impd refuses', async () => {

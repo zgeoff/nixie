@@ -30,7 +30,7 @@ async function setupTest() {
 
   const labels = kit.projection({
     name: 'labels',
-    version: '1',
+    version: 1,
     kinds: ['garden.label-written'],
     reset: async (db) => {
       await db.deleteFrom('garden_labels').execute();

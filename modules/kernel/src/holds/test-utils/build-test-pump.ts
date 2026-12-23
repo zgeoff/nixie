@@ -38,7 +38,7 @@ export function buildTestPump(outside: PumpOutside) {
     projections: [
       kit.projection({
         name: 'jobs',
-        version: '1',
+        version: 1,
         kinds: ['pump.job-opened'],
         reset: () => Promise.resolve(),
         apply: () => Promise.resolve(),

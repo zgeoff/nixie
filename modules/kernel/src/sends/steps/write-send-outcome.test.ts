@@ -115,7 +115,7 @@ async function setupTest() {
     projections: [
       kit.projection({
         name: 'boards',
-        version: '1',
+        version: 1,
         kinds: ['post.board-opened'],
         reset: () => Promise.resolve(),
         apply: () => Promise.resolve(),

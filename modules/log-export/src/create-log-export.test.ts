@@ -29,7 +29,7 @@ async function setupTest(rules: Partial<ExportRules> = {}) {
       {
         owner: 'garden',
         name: 'beds',
-        version: '1',
+        version: 1,
         kinds: ['garden.planted'],
         reset: () => Promise.resolve(),
         apply: () => Promise.resolve(),

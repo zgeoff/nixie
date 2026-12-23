@@ -293,7 +293,7 @@ export function buildDesk(options: DeskOptions) {
     projections: [
       kit.projection({
         name: 'records',
-        version: '2',
+        version: 2,
         kinds: ['desk.recorded'],
         reset: async (db) => {
           await db.deleteFrom('desk_records').execute();

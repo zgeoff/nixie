@@ -13,7 +13,7 @@ export function buildSettingsProjection<Tables extends TableShape<Tables>>(
 ): Projection<Tables> {
   return {
     name: `${type}-settings`,
-    version: '1',
+    version: 1,
     kinds: [kind],
 
     reset: async (db) => {

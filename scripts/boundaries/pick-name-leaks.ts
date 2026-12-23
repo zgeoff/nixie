@@ -59,6 +59,11 @@ const exceptions = [
     reason: "the agent runs threads, as the design's table allows",
   },
   {
+    where: 'modules/secrets/src/scan/public-rules.generated.ts',
+    names: ['agent', 'code', 'memory', 'notebook', 'search', 'time'],
+    reason: "they are keywords and values in another project's patterns of public keys",
+  },
+  {
     where: 'modules/threads/src/record',
     names: ['search'],
     reason:

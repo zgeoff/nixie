@@ -59,7 +59,7 @@ async function setupTest(policy: Policy = allowAll) {
 
   const beds = kit.projection({
     name: 'beds',
-    version: '1',
+    version: 1,
     kinds: ['garden.bed-planted'],
     reset: async (db) => {
       await db.deleteFrom('garden_beds').execute();
