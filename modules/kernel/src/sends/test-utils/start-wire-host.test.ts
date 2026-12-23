@@ -618,7 +618,7 @@ test('it settles two alike wires, of which one arrived, as one done and one unkn
   const questions = await host.readQuestions();
 
   expect({
-    sends: sends.map((send) => send.outcome).toSorted((left, right) => left.localeCompare(right)),
+    sends: sends.map((send) => send.outcome),
     reasons: questions.map((question) => question.reason),
   }).toMatchObject({
     sends: ['done', 'unknown'],
