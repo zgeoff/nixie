@@ -14,7 +14,7 @@ export interface StoryPart {
   readonly dataKeys?: readonly string[];
 }
 
-export interface StoryUpload {
+interface StoryUpload {
   readonly name: string;
   readonly mediaType: string;
   readonly bytes: Uint8Array;
