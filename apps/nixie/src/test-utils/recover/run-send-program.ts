@@ -60,9 +60,11 @@ const sending = you.act(
 );
 
 // nixie sets when a send that a kill cut goes again only once it has started. The time stands still
-// from the attempt on, so its limit never cuts it.
+// from the attempt on, so its limit never cuts it, and before the service would forget the key.
 while (!progress.isAttempting) {
-  clock.advance(RETRY_WAIT_MS);
+  if (clock.now() < HOUR_MS / 2) {
+    clock.advance(RETRY_WAIT_MS);
+  }
 
   await Bun.sleep(20);
 }

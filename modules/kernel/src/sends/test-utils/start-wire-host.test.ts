@@ -1457,3 +1457,27 @@ test('it sends a wire no more when its work is stopped after the word that a pau
     looks: 1,
   });
 });
+
+test.each([
+  ['happened', { outcome: 'done' }],
+  ['drop', { outcome: 'abandoned', mayHaveGone: true }],
+])('it keeps your word "%s" on a wire until a pause ends', async (choice, end) => {
+  const ctx = setupTest();
+  const line = ctx.buildLine();
+
+  const begun = await ctx.seed['your answer whether it went'](line);
+
+  await begun.host.pause();
+  await begun.host.answer(choice);
+
+  const held = await ctx.readEnd(begun.host, line);
+
+  await begun.host.resume();
+
+  const resumed = await ctx.readEnd(begun.host, line);
+
+  expect<unknown>({ held, resumed }).toStrictEqual({
+    held: { sends: [{ outcome: 'unknown' }], questions: ['unknown-send'], attempts: 1, looks: 1 },
+    resumed: { sends: [end], questions: [], attempts: 1, looks: 1 },
+  });
+});

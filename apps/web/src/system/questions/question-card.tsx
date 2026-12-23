@@ -21,14 +21,15 @@ import { collectFailedConditions } from './collect-failed-conditions.ts';
 import type { OfferedRule } from './find-rule-offer.ts';
 import { findRuleOffer } from './find-rule-offer.ts';
 import { formatAnswer } from './format-answer.ts';
-import { formatProbeResult } from './format-probe-result.ts';
 import { formatQuestionReason } from './format-question-reason.ts';
+import { formatReleased } from './format-released.ts';
 import { pickAnsweredField } from './pick-answered-field.ts';
 import { pickFieldDraft } from './pick-field-draft.ts';
 import type { CardOutcome, PageAnswer } from './pick-question-cards.ts';
 import { QuestionField } from './question-field.tsx';
 import { QuestionLaterMenu } from './question-later-menu.tsx';
 import { RuleSentence } from './rule-sentence.tsx';
+import { SendChecks } from './send-checks.tsx';
 import type { Question } from './types.ts';
 import { useCardNames } from './use-card-names.ts';
 import { useCardSeen } from './use-card-seen.ts';
@@ -238,7 +239,6 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   const areChoicesOff =
     isCatchingUp || answer.isPending || !props.areNamesSettled || props.isRedrawDue === true;
 
-  const probes = question.reason.kind === 'unknown-send' ? question.reason.probes : [];
   const isApprovable = canApproveQuestion(question);
   const drawn = question.description.kind === 'drawn' ? question.description.value : null;
   const isApproved = isApproval(outcome);
@@ -285,17 +285,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
             </>
           )}
         </p>
-        {probes.length === 0 ? null : (
-          <ul aria-label="Checks" className={meta}>
-            {probes.map((probe, index) => (
-              <li key={index}>
-                nixie checked at{' '}
-                <time dateTime={new Date(probe.atMs).toISOString()}>{formatTime(probe.atMs)}</time>:{' '}
-                {formatProbeResult(probe.found)}.
-              </li>
-            ))}
-          </ul>
-        )}
+        <SendChecks reason={question.reason} />
         {description === null ? (
           <p className={meta}>nixie could not describe this action.</p>
         ) : (
@@ -517,9 +507,9 @@ function renderOutcome(outcome: CardOutcome): ReactNode {
         </Link>
       </p>
     ))
-    .with({ kind: 'released' }, () => (
+    .with({ kind: 'released' }, (released) => (
       <p role="status">
-        Approved. nixie no longer holds this.{' '}
+        {formatReleased(released.choice)}{' '}
         <Link className={link} to="/activity">
           See Activity for how it ended.
         </Link>
