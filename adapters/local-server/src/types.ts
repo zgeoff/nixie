@@ -5,7 +5,7 @@ import type {
   OperatorCode,
 } from '@heynixie/contract/host';
 import type { HTTPTransport } from '@heynixie/http-surface';
-import type { Clock, HealthPort } from '@heynixie/kernel';
+import type { Clock, HealthPort, Log } from '@heynixie/kernel';
 
 export interface ListenAddress {
   readonly hostname: string;
@@ -24,6 +24,9 @@ export interface ServeStartingOptions {
 
   // Times how long a stop waits for the last answers to leave.
   readonly clock: Clock;
+
+  // Hears of each request that failed in a way nixie did not expect, by the class of its error alone.
+  readonly log: Log;
 }
 
 // What the operator's commands run on the host.

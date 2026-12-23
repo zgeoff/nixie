@@ -1,7 +1,9 @@
 import type { AcceptSocket, SocketEvents } from '@heynixie/http-surface';
 import type { Clock } from '@heynixie/kernel';
+import { PAGE_HEADERS } from './constants.ts';
 import { makeHostAnswer } from './host/make-host-answer.ts';
 import { openHostSocket } from './host/open-host-socket.ts';
+import { makeFaultLog } from './make-fault-log.ts';
 import type {
   AttachedParts,
   ListenAddress,
@@ -10,7 +12,7 @@ import type {
   ServedStart,
 } from './types.ts';
 import { answerWebRequest } from './web/answer-web-request.ts';
-import { socketHandler } from './web/socket-handler.ts';
+import { buildSocketHandler } from './web/build-socket-handler.ts';
 
 // Opens the host socket, then the port, before anything else of nixie. So health answers through a
 // long start, and a second nixie on the same data refuses here and leaves the first one alone.
@@ -19,17 +21,24 @@ export async function serveStarting(options: ServeStartingOptions): Promise<Serv
 
   // Null before the host runs, and again once it begins to stop.
   const readParts = () => (held.isEnding ? null : held.parts);
+  const onHostFault = makeFaultLog(options.log, 'host.request_failed');
 
-  const socket = await openHostSocket(options.socketPath, makeHostAnswer(readParts));
+  const socket = await openHostSocket(
+    options.socketPath,
+    makeHostAnswer(readParts, onHostFault),
+    onHostFault,
+  );
 
   if (socket.kind === 'refused') {
     return socket;
   }
 
-  const answerRequest = (request: Request, accept: AcceptSocket) =>
-    answerWebRequest({ parts: readParts(), webDir: options.webDir }, request, accept);
+  const onFault = makeFaultLog(options.log, 'web.request_failed');
 
-  const opened = openPort(options.listen, answerRequest);
+  const answerRequest = (request: Request, accept: AcceptSocket) =>
+    answerWebRequest({ parts: readParts(), webDir: options.webDir, onFault }, request, accept);
+
+  const opened = openPort(options.listen, answerRequest, onFault);
 
   if (opened.kind === 'refused') {
     await socket.close();
@@ -66,6 +75,7 @@ type Server = Bun.Server<SocketEvents>;
 function openPort(
   listen: ListenAddress | null,
   answerRequest: (request: Request, accept: AcceptSocket) => Promise<Response | null>,
+  onFault: (error: unknown) => void,
 ): { readonly kind: 'open'; readonly server: Server | null } | ServeRefusal {
   if (listen === null) {
     return { kind: 'open', server: null };
@@ -88,7 +98,16 @@ function openPort(
       // A live stream can sit quiet longer than Bun's 10 s default.
       idleTimeout: 0,
       fetch: answerOrAccept,
-      websocket: socketHandler,
+      websocket: buildSocketHandler(onFault),
+
+      // Never Bun's own error page, which holds file paths and source.
+      development: false,
+      error: (error) => {
+        onFault(error);
+
+        // One word, because the failed address may be a health address, which anybody can read.
+        return Response.json({ status: 'unready' }, { status: 500, headers: PAGE_HEADERS });
+      },
     });
 
     return { kind: 'open', server };

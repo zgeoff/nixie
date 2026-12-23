@@ -15,6 +15,7 @@ const LOCK_WAIT_MS = 1000;
 export async function openHostSocket(
   socketPath: string,
   answerRequest: (request: Request) => Promise<Response>,
+  onFault: (error: unknown) => void,
 ): Promise<OpenedSocket> {
   const lockPath = `${socketPath}.lock`;
 
@@ -38,7 +39,7 @@ export async function openHostSocket(
 
         rmSync(socketPath, { force: true });
 
-        const server = serveOwnerOnly(socketPath, answerRequest);
+        const server = serveOwnerOnly(socketPath, answerRequest, onFault);
 
         return {
           kind: 'open',
@@ -90,6 +91,7 @@ const OWNER_ONLY_UMASK = 0o177;
 function serveOwnerOnly(
   socketPath: string,
   answerRequest: (request: Request) => Promise<Response>,
+  onFault: (error: unknown) => void,
 ): Bun.Server<undefined> {
   const previousUmask = process.umask(OWNER_ONLY_UMASK);
 
@@ -100,6 +102,12 @@ function serveOwnerOnly(
       // The copy of a large store runs past Bun's default idle limit, which would cut its answer.
       idleTimeout: 0,
       fetch: answerRequest,
+      development: false,
+      error: (error) => {
+        onFault(error);
+
+        return new Response(null, { status: 500 });
+      },
     });
   } finally {
     process.umask(previousUmask);
