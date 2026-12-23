@@ -14,7 +14,6 @@ test('it sends a retry with the zone and the time the message was first sent', (
     }),
   ).toStrictEqual({
     text: 'Prune the figs',
-    key: 'sent-1',
     zone: 'Europe/Lisbon',
     writtenAtMs: 1_799_999_000_000,
   });
