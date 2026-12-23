@@ -5,7 +5,10 @@ import { digestResult, wireActionResult } from './wire-action-result.ts';
 import { wireListing } from './wire-listing.ts';
 import { wireLiveEvent } from './wire-live-event.ts';
 
-const clientActionIDSchema = z.string().trim().min(1).max(200);
+const enrolmentIDSchema = z.string().trim().min(1).max(200);
+
+// Kept as it came, so two IDs that differ at all name two presses.
+const clientActionIDSchema = z.string().min(1).max(200);
 
 const clientActionIDReused = {
   message: 'This client action ID was used for a different action',
@@ -31,7 +34,7 @@ export const contract = {
       })
       .input(
         z.object({
-          clientActionID: clientActionIDSchema,
+          clientActionID: enrolmentIDSchema,
           code: z.string().min(1).max(100),
           deviceName: z.string().trim().min(1).max(100),
           tokenDelivery: z.enum(['cookie', 'bearer']),

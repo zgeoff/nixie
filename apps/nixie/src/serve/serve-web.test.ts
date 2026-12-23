@@ -255,15 +255,14 @@ test('it posts once when the answer was lost, nixie restarted and the page sent 
 
   ctx.attach(restarted);
 
-  const found = await phone.client.find('conversation.post', 'press-1');
   const again = await press();
   const read = await phone.client.act('conversation.read', {});
 
   invariant(read.kind === 'done', `the read ended ${read.kind}`);
 
-  expect({ lost: lost.status, found, posted: read.value.length }).toStrictEqual({
+  expect({ lost: lost.status, again: again.kind, posted: read.value.length }).toStrictEqual({
     lost: 'rejected',
-    found: again,
+    again: 'done',
     posted: 1,
   });
 });
@@ -280,11 +279,9 @@ test('it refuses a client action ID that came before for another input with CLIE
 
   await phone.client.act('conversation.post', { text: 'Water the ferns.' }, press);
 
-  const reused = await toSettledResult(
-    phone.client.act('conversation.post', { text: 'Water the moss.' }, press),
-  );
-
-  const failure = reused.status === 'rejected' ? reused.reason : null;
+  const failure = await phone.client
+    .act('conversation.post', { text: 'Water the moss.' }, press)
+    .catch((error: unknown) => error);
 
   expect({ failure, status: readErrorStatus(failure) }).toStrictEqual({
     failure: expect.objectContaining({ code: 'CLIENT_ACTION_ID_REUSED' }),
@@ -314,4 +311,55 @@ test('it takes one client action ID from two sessions as two presses', async () 
   invariant(read.kind === 'done', `the read ended ${read.kind}`);
 
   expect({ found, posted: read.value.length }).toStrictEqual({ found: null, posted: 2 });
+});
+
+test('it finds what a press became whose answer was lost, and posts nothing by looking', async () => {
+  const ctx = await setupTest();
+  const nixie = await ctx.startHost();
+
+  ctx.attach(nixie);
+
+  const phone = await ctx.signIn(nixie, 'phone');
+
+  ctx.network.losesNext = true;
+
+  await toSettledResult(
+    phone.client.act(
+      'conversation.post',
+      { text: 'Water the ferns.' },
+      { clientActionID: 'press-1' },
+    ),
+  );
+
+  const found = await phone.client.find('conversation.post', 'press-1');
+  const missed = await phone.client.find('conversation.post', 'press-2');
+  const read = await phone.client.act('conversation.read', {});
+
+  invariant(read.kind === 'done', `the read ended ${read.kind}`);
+
+  expect({ found: found?.kind, missed, posted: read.value.length }).toStrictEqual({
+    found: 'done',
+    missed: null,
+    posted: 1,
+  });
+});
+
+test('it refuses a client action ID for an operation that names its own repeats, and issues no code', async () => {
+  const ctx = await setupTest();
+  const nixie = await ctx.startHost();
+
+  ctx.attach(nixie);
+
+  const phone = await ctx.signIn(nixie, 'phone');
+
+  const issued = await phone.client.act(
+    'devices.issue-code',
+    { clientActionID: 'code-1' },
+    { clientActionID: 'press-1' },
+  );
+
+  expect(issued).toStrictEqual({
+    kind: 'invalid',
+    issues: [{ path: ['clientActionID'], message: expect.any(String) }],
+  });
 });
