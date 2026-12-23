@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { createSessionStandIn } from '../test-utils/create-session-stand-in.ts';
 import { createLiveFeeds } from './create-live-feeds.ts';
@@ -42,6 +43,7 @@ function setupTest() {
     lines,
     live,
     changes,
+    sessions,
     open: (sessionID: string) => hub.subscribe(true, sessionID),
     show: (feedID: string, threadID: string | null, sessionID = 'session-1') =>
       hub.show({ feedID, sessionID, threadID }, { log, signedIn: sessions }),
@@ -230,4 +232,22 @@ test('it forgets what a browser showed once it is locked, and not what another o
     alone: { count: 0, at: null },
     withLaptop: { count: 1, at: 1000 },
   });
+});
+
+test('it forgets a page that says it is on screen just after its browser was locked', async () => {
+  const ctx = setupTest();
+  const feed = ctx.open('session-1');
+
+  // the feed has not heard of the lock yet
+  ctx.sessions.lockQuietly('session-1');
+
+  const isShown = ctx.show('feed-1', 'thread-1');
+
+  feed.leave();
+
+  await waitFor(() => {
+    expect(ctx.live.readLastShownAtMs()).toBeNull();
+  });
+
+  expect(isShown).toBeTrue();
 });

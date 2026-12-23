@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { buildRPCLink, clientHeaderName, readErrorStatus } from '@heynixie/contract';
 import type { ContractClient, ContractInputs } from '@heynixie/contract';
 import { createORPCClient } from '@orpc/client';
-import { isRecord, toSettledResult } from '@zgeoff/std';
+import { isRecord } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
@@ -1272,23 +1272,13 @@ test('#live.show counts a browser as gone once it locks after its feed closed, a
 
   ctx.sessions.lock(phone.sessionID);
 
-  const afterLock = ctx.live.readLastShownAtMs();
-
-  // the wait of the laptop's page, and of its feed
-  await waitFor(() => {
-    expect(ctx.sessions.countWaits()).toBe(2);
+  expect({ beforeLock, afterLock: ctx.live.readLastShownAtMs() }).toStrictEqual({
+    beforeLock: 1500,
+    afterLock: 1000,
   });
-
-  await ctx.sessions.unlock({ sessionID: phone.sessionID, lockNumber: 1, evidence: null });
-
-  expect({
-    beforeLock,
-    afterLock,
-    afterUnlock: ctx.live.readLastShownAtMs(),
-  }).toStrictEqual({ beforeLock: 1500, afterLock: 1000, afterUnlock: 1000 });
 });
 
-test('#live.show leaves no time behind when it arrives as the browser locks', async () => {
+test('#live.show counts a browser as gone after it is unlocked too, until its page says that it is on screen again', async () => {
   const ctx = setupTest();
 
   const phone = await ctx.signIn('code-1');
@@ -1298,11 +1288,16 @@ test('#live.show leaves no time behind when it arrives as the browser locks', as
     expect(feed.events).toHaveLength(1);
   });
 
-  ctx.sessions.lockAfterNextCheck(phone.sessionID);
-
-  await toSettledResult(phone.client.live.show({ feedID: 'feed-1', threadID: null }));
-
+  await phone.client.live.show({ feedID: 'feed-1', threadID: null });
   await feed.leave();
+
+  ctx.sessions.lock(phone.sessionID);
+
+  await waitFor(() => {
+    expect(ctx.sessions.countWaits()).toBe(0);
+  });
+
+  await ctx.sessions.unlock({ sessionID: phone.sessionID, lockNumber: 1, evidence: null });
 
   expect(ctx.live.readLastShownAtMs()).toBeNull();
 });
