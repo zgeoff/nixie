@@ -85,3 +85,28 @@ test.each([
       .map(([name]) => name),
   ).toStrictEqual([row.handler]);
 });
+
+test("it also calls the caller's own key handler", async () => {
+  const user = userEvent.setup();
+  const handleKeyDown = mock();
+
+  const rendered = render(
+    <ApprovalBar
+      job="For the garden job"
+      onAlwaysAllow={mock()}
+      onApprove={mock()}
+      onDecline={mock()}
+      onDefer={mock()}
+      onEdit={mock()}
+      onKeyDown={handleKeyDown}
+      reason="It books a slot in your name."
+      title="Book the tip run"
+    />,
+  );
+
+  rendered.getByRole('button', { name: 'Approve' }).focus();
+
+  await user.keyboard('{Escape}');
+
+  expect(handleKeyDown).toHaveBeenCalledTimes(1);
+});

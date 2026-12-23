@@ -44,7 +44,7 @@ export interface SearchFieldProps extends Omit<
 }
 
 export function SearchField(props: SearchFieldProps) {
-  const { defaultValue = '', label, onSearch, ...inputProps } = props;
+  const { defaultValue = '', label, onKeyDown, onSearch, ...inputProps } = props;
   const [words, setWords] = useState(defaultValue);
 
   const handleWords = (next: string) => {
@@ -56,7 +56,9 @@ export function SearchField(props: SearchFieldProps) {
     handleWords(event.target.value);
   };
 
-  const handleKeyDown = (event: KeyboardEvent) => {
+  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    onKeyDown?.(event);
+
     if (event.key === 'Escape') {
       event.preventDefault();
 

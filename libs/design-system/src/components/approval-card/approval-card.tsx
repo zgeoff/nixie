@@ -77,12 +77,13 @@ export function ApprovalCard(props: ApprovalCardProps) {
     props;
 
   const [height, setHeight] = useState(HEIGHT);
-  const boxRef = useRef<HTMLElement>(null);
+  const shapeRef = useRef<SVGSVGElement>(null);
   const titleID = useId();
 
   // the words decide the height, so the shape follows the box
   useEffect(() => {
-    const box = boxRef.current;
+    // found from the shape, so the article's own ref stays the caller's
+    const box = shapeRef.current?.parentElement ?? null;
 
     const observer = new ResizeObserver(() => {
       if (box !== null && box.offsetHeight > 0) {
@@ -100,8 +101,8 @@ export function ApprovalCard(props: ApprovalCardProps) {
   const path = buildApprovalPath(WIDTH, height);
 
   return (
-    <article aria-labelledby={titleID} {...articleProps} className={cardStyles} ref={boxRef}>
-      <svg aria-hidden="true" className={shapeStyles} height={height} width={WIDTH}>
+    <article aria-labelledby={titleID} {...articleProps} className={cardStyles}>
+      <svg aria-hidden="true" className={shapeStyles} height={height} ref={shapeRef} width={WIDTH}>
         <path className={slipStyles} d={path} transform="translate(9 10)" />
         <path className={faceStyles} d={path} />
       </svg>

@@ -1,6 +1,7 @@
 import { expect, mock, test } from 'bun:test';
 import { render } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import { createRef } from 'react';
 import { ApprovalCard } from './approval-card.tsx';
 
 test.each([
@@ -39,4 +40,23 @@ test.each([
       .filter(([, handler]) => handler.mock.calls.length > 0)
       .map(([name]) => name),
   ).toStrictEqual([row.handler]);
+});
+
+test('it hands its article to the ref the caller passes', () => {
+  const ref = createRef<HTMLElement>();
+
+  const rendered = render(
+    <ApprovalCard
+      onAlwaysAllow={mock()}
+      onApprove={mock()}
+      onDecline={mock()}
+      onDefer={mock()}
+      onEdit={mock()}
+      reason="It books a slot in your name."
+      ref={ref}
+      title="Book the tip run"
+    />,
+  );
+
+  expect(ref.current).toBe(rendered.getByRole('article'));
 });

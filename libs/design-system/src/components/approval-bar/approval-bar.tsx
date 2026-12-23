@@ -77,6 +77,7 @@ export function ApprovalBar(props: ApprovalBarProps) {
     onDecline,
     onDefer,
     onEdit,
+    onKeyDown,
     onOpenChange,
     reason,
     title,
@@ -92,7 +93,9 @@ export function ApprovalBar(props: ApprovalBarProps) {
     onOpenChange?.(next);
   };
 
-  const handleKeyDown = (event: KeyboardEvent) => {
+  const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    onKeyDown?.(event);
+
     if (event.key === 'Escape' && isOpen) {
       handleOpen(false);
       moreRef.current?.focus();

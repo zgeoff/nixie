@@ -31,7 +31,10 @@ interface SharedBlockProps {
 interface PressBlockProps
   extends
     SharedBlockProps,
-    Omit<ComponentProps<'button'>, 'children' | 'className' | 'onClick' | 'style'> {
+    Omit<
+      ComponentProps<'button'>,
+      'aria-expanded' | 'children' | 'className' | 'onClick' | 'style'
+    > {
   readonly isOpen: boolean;
   readonly onPress: () => void;
 }

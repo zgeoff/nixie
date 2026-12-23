@@ -23,3 +23,16 @@ test('it clears on Escape', async () => {
 
   expect([handleSearch.mock.lastCall, field.getAttribute('value')]).toStrictEqual([[''], '']);
 });
+
+test("it also calls the caller's own key handler", async () => {
+  const user = userEvent.setup();
+  const handleKeyDown = mock();
+
+  const rendered = render(
+    <SearchField label="Search the shelves" onKeyDown={handleKeyDown} onSearch={mock()} />,
+  );
+
+  await user.type(rendered.getByRole('searchbox', { name: 'Search the shelves' }), 'f');
+
+  expect(handleKeyDown).toHaveBeenCalledTimes(1);
+});
