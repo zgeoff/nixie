@@ -1,9 +1,8 @@
-import type { JsonObject } from '@heynixie/kernel';
-import invariant from 'tiny-invariant';
+import { parseStored } from '@heynixie/kernel';
 import { z } from 'zod';
 import { VERSIONS_CLEAR_KEY } from '../constants.ts';
 
-const versionsClearSchema = z.object({
+const versionsFieldsSchema = z.object({
   change: z.enum(['write', 'edit', 'retire', 'restore', 'flag']),
   version: z.int().positive(),
   flag: z.string().optional(),
@@ -12,14 +11,12 @@ const versionsClearSchema = z.object({
   undoes: z.string().optional(),
 });
 
-export type VersionsClear = z.infer<typeof versionsClearSchema>;
+const versionsClearSchema = z.object({ [VERSIONS_CLEAR_KEY]: versionsFieldsSchema });
+
+export type VersionsClear = z.infer<typeof versionsFieldsSchema>;
 
 // The projection builds rows from the envelope's clear fields alone, so a rebuild over erased
 // payloads gives the same rows as the live path.
-export function parseVersionsClear(clear: JsonObject | null, eventID: string): VersionsClear {
-  const parsed = versionsClearSchema.safeParse(clear?.[VERSIONS_CLEAR_KEY]);
-
-  invariant(parsed.success, () => `versions event ${eventID} lacks its clear fields`);
-
-  return parsed.data;
+export function parseVersionsClear(eventKind: string, clear: unknown): VersionsClear {
+  return parseStored(eventKind, versionsClearSchema, clear)[VERSIONS_CLEAR_KEY];
 }

@@ -1,3 +1,4 @@
+import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { openEventLog, openLocalKeyRing } from '@heynixie/events';
 import type { EventLog } from '@heynixie/events';
 import { seedStaleProjections } from '@heynixie/events/test-utils';
@@ -12,6 +13,7 @@ import { closeUnstartedSearch } from '../../start/close-unstarted-search.ts';
 import { NIXIE_ROLES } from '../../start/constants.ts';
 import { systemIDs } from '../../start/system-ids.ts';
 import { buildTestNixie } from '../../start/test-utils/start-test-nixie.ts';
+import { buildStoryModel } from './build-story-model.ts';
 import { JSON_VALUE, STORY_ROOT_KEY } from './constants.ts';
 import type { ChangeFeatures, StoryNixie } from './types.ts';
 
@@ -39,8 +41,8 @@ export type StoredNixie =
     }
   | { readonly kind: 'refused'; readonly reason: string; readonly detail: string };
 
-// Starts the standard distribution on a store with the story's key, with no model, no network and no
-// worker running. The caller stops it.
+// Starts the standard distribution on a store with the story's key, with a model that answers
+// nothing, no network and no worker running. The caller stops it.
 export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNixie> {
   const opened = await openSqliteStore(plan.dataPath, {
     onCommitHookError: plan.onCommitHookError,
@@ -73,6 +75,7 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
     clock: plan.clock,
     ids: systemIDs,
     fileStorage: createStoreStorage(store),
+    model: buildStoryModel(buildScriptedProvider().provider),
   });
 
   const hostPlan: HostPlan<readonly Feature[]> = {

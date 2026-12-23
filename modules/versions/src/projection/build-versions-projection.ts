@@ -25,7 +25,7 @@ export function buildVersionsProjection<Tables extends TableShape<Tables>>(
 ): Projection<Tables> {
   return {
     name: `${type}-versions`,
-    version: 1,
+    version: 2,
     kinds,
 
     reset: async (db) => {
@@ -49,7 +49,7 @@ async function applyVersionsEvent(
   names: TableNames,
   event: ProjectedEvent,
 ): Promise<void> {
-  const clear = parseVersionsClear(event.clear, event.eventID);
+  const clear = parseVersionsClear(event.kind, event.clear);
   const itemID = event.subject.id;
   const items = toTableWriter<ItemRow>(db);
 
@@ -202,7 +202,7 @@ async function forgetVersionsEvent(
   names: TableNames,
   envelope: EventEnvelope,
 ): Promise<void> {
-  const clear = parseVersionsClear(envelope.clear, envelope.eventID);
+  const clear = parseVersionsClear(envelope.kind, envelope.clear);
 
   const applied = await toTableWriter<ChangeRow>(db)
     .selectFrom(names.changes)

@@ -79,7 +79,6 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'memory.item-restored': NO_PART,
   'memory.item-retired': NO_PART,
   'memory.item-written': NO_PART,
-  'models.settings-changed': NO_PART,
   'notebook.linked': NO_PART,
   'notebook.note-edited': NO_PART,
   'notebook.note-flagged': NO_PART,
