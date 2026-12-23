@@ -1,9 +1,12 @@
+import type { NixieClient } from '@heynixie/contract';
 import type { ReactNode } from 'react';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { buildBrowserClient } from './system/client/build-browser-client.ts';
+import { pickUsableModules } from './system/modules/pick-usable-modules.ts';
+import type { WebModule } from './system/modules/types.ts';
 import { EnrolForm } from './system/session/enrol-form.tsx';
 import { SessionWait } from './system/session/session-wait.tsx';
 import { useSession } from './system/session/use-session.ts';
@@ -12,26 +15,39 @@ import { SignedInApp } from './system/shell/signed-in-app.tsx';
 import { themeStorageKey } from './system/theme/theme-storage-key.ts';
 import { updateDocumentTheme } from './system/theme/update-document-theme.ts';
 import { startPlatformTimer } from './system/utils/start-platform-timer.ts';
-import { webModules } from './web-modules.ts';
 
-updateDocumentTheme(themeStorageKey);
+export interface WebOptions {
+  // the pages of this distribution's features, in the order the bar lists them
+  readonly modules: readonly WebModule[];
+}
 
-const root = globalThis.document.querySelector('#root');
+// Starts the web client in the page that the build made. A distribution's web entry calls it once.
+export function startWeb(options: WebOptions): void {
+  updateDocumentTheme(themeStorageKey);
 
-invariant(root, 'index.html holds the root element');
+  const root = globalThis.document.querySelector('#root');
 
-globalThis.document.body.className = documentBody;
+  invariant(root, 'index.html holds the root element');
 
-// a bare fetch reference loses its `this` in a browser, so wrap it
-const client = buildBrowserClient((url, init) => fetch(url, init));
+  globalThis.document.body.className = documentBody;
 
-createRoot(root).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+  // a bare fetch reference loses its `this` in a browser, so wrap it
+  const client = buildBrowserClient((url, init) => fetch(url, init));
 
-function App(): ReactNode {
+  createRoot(root).render(
+    <StrictMode>
+      <App client={client} modules={options.modules} />
+    </StrictMode>,
+  );
+}
+
+interface AppProps {
+  readonly client: NixieClient;
+  readonly modules: readonly WebModule[];
+}
+
+function App(props: AppProps): ReactNode {
+  const client = props.client;
   const session = useSession(client, startPlatformTimer);
 
   return match(session.state)
@@ -46,7 +62,7 @@ function App(): ReactNode {
       <SignedInApp
         client={client}
         key={signedIn.generation}
-        modules={webModules}
+        modules={pickUsableModules(props.modules, signedIn.heldOperations)}
         now={readNow}
         onSignedOut={session.markSignedOut}
         you={signedIn.you}

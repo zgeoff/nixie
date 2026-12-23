@@ -151,7 +151,11 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
     readNewestActivity: () => nixie.you.act('kernel.activity', { newestFirst: true }),
 
     // How the rules in force decide one action of the assistant's in the conversation.
-    testRuling: (row: Pick<RulingRow, 'operation' | 'changesData' | 'undoable'>) =>
+    testRuling: (
+      row: Pick<RulingRow, 'operation' | 'changesData' | 'undoable'> & {
+        readonly destinations?: { kind: string; id: string }[];
+      },
+    ) =>
       nixie.you.act('rules.test', {
         draft: { body: { name: 'nothing', ruling: 'deny', effects: ['nothing.matches'] } },
         action: {
@@ -163,7 +167,8 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
             changesData: row.changesData,
             undoable: row.undoable,
             widensAccess: false,
-            destinations: [],
+            destinations: row.destinations ?? [],
+            contacts: (row.destinations ?? []).map((place) => `https://${place.id}`),
           },
         },
       }),
@@ -854,7 +859,7 @@ test.each(['notebook.read', 'memory.recall'])(
     const rules = await ctx.readRules();
     const tested = await ctx.testRuling({ operation, changesData: false, undoable: true });
 
-    const reads = `the rule allow-reads allows ${operation} (Reading inside nixie never asks.)`;
+    const reads = `the rule allow-reads allows ${operation} (Reading never asks, inside nixie or outside it.)`;
     const undoable = `the rule allow-undoable-changes allows ${operation} (A change that stays inside nixie and can be undone never asks.)`;
 
     const ruling = {
@@ -1158,4 +1163,23 @@ test('it asks before the assistant forgets a memory, because no starter rule all
       detail: { answerTakes: 'none', held: { by: 'no-rule', effects: ['memory.forget'] } },
     },
   });
+});
+
+test('it lets the assistant read a site outside nixie with no question, and asks about a change there', async () => {
+  const ctx = await setupTest();
+
+  const site = { destinations: [{ kind: 'host', id: 'garden.example' }] };
+
+  const testAt = async (changesData: boolean) => {
+    const tested = await ctx.testRuling({
+      operation: 'web.open',
+      changesData,
+      undoable: true,
+      ...site,
+    });
+
+    return tested.kind === 'done' ? tested.value.current.kind : tested.kind;
+  };
+
+  expect([await testAt(false), await testAt(true)]).toStrictEqual(['allow', 'ask']);
 });

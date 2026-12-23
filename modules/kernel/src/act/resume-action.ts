@@ -15,13 +15,14 @@ import { buildStoredInput } from './build-stored-input.ts';
 import { ACTION_EDITED, FORGOTTEN_REASON } from './constants.ts';
 import type { CauseRun } from './create-cause-grants.ts';
 import { judgeAction } from './judge-action.ts';
+import type { Judgement } from './judge-action.ts';
 import { parseActInput } from './parse-act-input.ts';
 import type { ActInput } from './parse-act-input.ts';
 import { readActionResult } from './read-action-result.ts';
 import { readActionView } from './read-action-view.ts';
 import { runPrepare } from './run-prepare.ts';
 import type { Prepared } from './run-prepare.ts';
-import type { ActDeps, WaitMarks } from './types.ts';
+import type { ActDeps, CardContacts, WaitMarks } from './types.ts';
 import { withWriteSkippingWait } from './with-write-skipping-wait.ts';
 import { ActionStoppedError } from './write-new-action.ts';
 import { writeRuled } from './write-ruled.ts';
@@ -105,7 +106,11 @@ async function writeResume(
     }
 
     if (error instanceof LiftableDenyError) {
-      return writeRefusedAnswer(deps, request, { phase: 'commit', ruling: error.ruling });
+      return writeRefusedAnswer(deps, request, {
+        phase: 'commit',
+        ruling: error.ruling,
+        cardContacts: error.cardContacts,
+      });
     }
 
     throw error;
@@ -161,11 +166,14 @@ async function readUnclaimed(
 class LiftableDenyError extends Error {
   readonly ruling: Deny;
 
-  constructor(ruling: Deny) {
+  readonly cardContacts: CardContacts;
+
+  constructor(ruling: Deny, cardContacts: CardContacts) {
     super('the policy refused the answer at its commit, and better evidence may lift that');
 
     this.name = 'LiftableDenyError';
     this.ruling = ruling;
+    this.cardContacts = cardContacts;
   }
 }
 
@@ -174,6 +182,7 @@ type Deny = Extract<Ruling, { kind: 'deny' }>;
 interface RefusedAnswer {
   readonly phase: 'before-prepare' | 'commit';
   readonly ruling: Deny;
+  readonly cardContacts: CardContacts;
 }
 
 // An answer refused before anything began runs nothing and leaves the question open; the
@@ -193,6 +202,8 @@ async function writeRefusedAnswer(
       check: request.check.kind,
       phase: refused.phase,
       ruling,
+      contacts: refused.cardContacts.contacts,
+      copies: refused.cardContacts.reads,
       routine: false,
     });
   });
@@ -264,7 +275,11 @@ async function runApproval(
   }
 
   if (judged.ruling.kind === 'deny') {
-    return writeRefusedAnswer(deps, request, { phase: 'before-prepare', ruling: judged.ruling });
+    return writeRefusedAnswer(deps, request, {
+      phase: 'before-prepare',
+      ruling: judged.ruling,
+      cardContacts: judged.cardContacts,
+    });
   }
 
   const uses = judged.impact.uses ?? [];
@@ -322,7 +337,7 @@ async function runApproval(
       plain: input.plain,
       inputDigest,
       prepared,
-      before: judged.ruling,
+      before: judged,
       isClaimed,
       run: approval.run,
     }),
@@ -354,7 +369,7 @@ interface Approved {
   readonly plain: JsonValue;
   readonly inputDigest: string;
   readonly prepared: Extract<Prepared, { kind: 'prepared' }>;
-  readonly before: Ruling;
+  readonly before: Extract<Judgement, { kind: 'ruled' }>;
 
   // The question is already claimed, so no better answer can come to it.
   readonly isClaimed: boolean;
@@ -375,7 +390,9 @@ async function writeApproved(
     position: await readRulingCount(ktx, request.actionID),
     check: request.check.kind,
     phase: 'before-prepare',
-    ruling: approved.before,
+    ruling: approved.before.ruling,
+    contacts: approved.before.cardContacts.contacts,
+    copies: approved.before.cardContacts.reads,
     routine: false,
   });
 
@@ -416,7 +433,7 @@ async function writeApproved(
   }
 
   if (judged.ruling.kind === 'deny' && judged.ruling.canRetry === true && !approved.isClaimed) {
-    throw new LiftableDenyError(judged.ruling);
+    throw new LiftableDenyError(judged.ruling, judged.cardContacts);
   }
 
   await writeRuled(ktx, {
@@ -425,6 +442,8 @@ async function writeApproved(
     check: request.check.kind,
     phase: 'commit',
     ruling: judged.ruling,
+    contacts: judged.cardContacts.contacts,
+    copies: judged.cardContacts.reads,
     routine: false,
   });
 
@@ -448,6 +467,8 @@ async function writeApproved(
     startedSeq: view.startedSeq,
     value: approved.value,
     impact: judged.impact,
+    cardContacts: judged.cardContacts,
+    namesNoPlace: judged.namesNoPlace,
     prepared: approved.prepared.value,
     reads: approved.prepared.reads,
     marks,
