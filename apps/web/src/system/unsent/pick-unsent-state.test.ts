@@ -41,6 +41,12 @@ test.each([
     state: 'held',
   },
   {
+    name: 'a refused one of another session',
+    change: { sessionID: 'session-2', refusal: { kind: 'refused', reason: 'quiet hours' } },
+    looked: [],
+    state: 'held',
+  },
+  {
     name: 'one nixie refused',
     change: { refusal: { kind: 'maybe-sent', reason: 'it stopped partway' } },
     looked: ['press-1'],

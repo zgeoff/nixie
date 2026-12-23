@@ -254,7 +254,10 @@ export function AppShell(props: AppShellProps): ReactNode {
           </p>
         ) : null}
       </div>
-      <div className={page}>{isStatusSettled ? props.children : null}</div>
+      {/* nothing written while you sign out could be asked about */}
+      <div className={page} inert={signOut.isPending}>
+        {isStatusSettled ? props.children : null}
+      </div>
     </div>
   );
 }

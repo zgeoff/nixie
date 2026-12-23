@@ -37,7 +37,7 @@ test('it posts the operation with its own input under the ID, and answers the va
   });
 });
 
-test('it reads what a post became, and null for one that nixie never began', async () => {
+test('it says whether nixie posted a message under the ID', async () => {
   const stub = buildStubNixie({ 'conversation.post': { messageID: 'message-1' } });
   const send = buildMessageSend('conversation.post', (message) => ({ text: message.text }));
 
@@ -50,10 +50,7 @@ test('it reads what a post became, and null for one that nixie never began', asy
   const posted = await send.readPosted(stub.nixie.client, 'press-1');
   const unknown = await send.readPosted(stub.nixie.client, 'press-2');
 
-  expect({ posted, unknown }).toStrictEqual({
-    posted: { value: { messageID: 'message-1' } },
-    unknown: null,
-  });
+  expect({ posted, unknown }).toStrictEqual({ posted: true, unknown: false });
 });
 
 test('it throws how a post ended that posted nothing', async () => {

@@ -17,12 +17,12 @@ export function pickUnsentState(
   message: UnsentMessage,
   view: UnsentView,
 ): Exclude<UnsentState, 'sending' | 'sent'> {
-  if (message.refusal !== null) {
-    return message.refusal.kind;
-  }
-
   if (message.sessionID !== view.sessionID) {
     return 'held';
+  }
+
+  if (message.refusal !== null) {
+    return message.refusal.kind;
   }
 
   const isOld = message.writtenAtMs === null || view.nowMs - message.writtenAtMs > longestWaitMs;

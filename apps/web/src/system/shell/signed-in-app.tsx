@@ -108,7 +108,7 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
 
       // the words you wrote leave this browser with the session
       try {
-        await removeUnsentMessages(nixie.storage);
+        await removeUnsentMessages(nixie.storage, props.sessionID);
       } catch (error) {
         globalThis.reportError(error);
       }

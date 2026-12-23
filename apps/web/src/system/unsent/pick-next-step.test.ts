@@ -97,3 +97,32 @@ test('it passes over a message that waits for you, and has nothing to do with no
     { kind: 'none' },
   ]);
 });
+
+test('it asks nixie once about a message that waits for you, before the wait for another', () => {
+  const messages = [
+    { clientActionID: 'press-1', refusal: { kind: 'asked', reason: 'It waits.' } },
+    { clientActionID: 'press-2', retryAtMs: 1_002_000 },
+  ]
+    .map((message) =>
+      parseUnsentMessage(
+        JSON.stringify({
+          operation: 'conversation.post',
+          text: 'Water the ferns.',
+          sessionID: 'session-1',
+          writtenAtMs: 1_000_000,
+          ...message,
+        }),
+      ),
+    )
+    .filter((message) => message !== null);
+
+  const view = { sessionID: 'session-1', nowMs: 1_000_000 };
+
+  expect([
+    pickNextStep(messages, { ...view, looked: new Set() }),
+    pickNextStep(messages, { ...view, looked: new Set(['press-1']) }),
+  ]).toStrictEqual([
+    { kind: 'look', message: expect.objectContaining({ clientActionID: 'press-1' }) },
+    { kind: 'wait', untilMs: 1_002_000 },
+  ]);
+});

@@ -15,8 +15,8 @@ export interface WrittenMessage {
   readonly writtenAtMs: number | null;
 }
 
-// One operation that posts what you write. post and readPosted answer the operation's value, and throw how
-// it ended otherwise.
+// One operation that posts what you write. post answers its value. Both throw how a post ended that
+// posted nothing.
 export interface MessageSend {
   readonly operation: string;
   readonly post: (
@@ -25,11 +25,8 @@ export interface MessageSend {
     clientActionID: string,
   ) => Promise<unknown>;
 
-  // null when nixie never began to post it
-  readonly readPosted: (
-    client: NixieClient,
-    clientActionID: string,
-  ) => Promise<{ readonly value: unknown } | null>;
+  // Whether nixie posted the message under the ID. false when nixie never began to.
+  readonly readPosted: (client: NixieClient, clientActionID: string) => Promise<boolean>;
 }
 
 // Names the operation that posts the messages you write on a module's page, and says how it takes
@@ -49,7 +46,13 @@ export function buildMessageSend<Name extends OperationName>(
       // oxlint-disable-next-line unicorn/no-array-method-this-argument, unicorn/no-array-callback-reference -- the client's find asks nixie, and is no array's
       const result = await client.find(operation, clientActionID);
 
-      return result === null ? null : { value: readDone(operation, result) };
+      if (result === null) {
+        return false;
+      }
+
+      readDone(operation, result);
+
+      return true;
     },
   };
 }

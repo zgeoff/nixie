@@ -6,6 +6,7 @@ import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
 import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
 import { buildMessageSend } from './build-message-send.ts';
 import { createUnsentSender } from './create-unsent-sender.ts';
+import { removeUnsentMessages } from './remove-unsent-messages.ts';
 
 function setupTest() {
   const device = buildStubDevice();
@@ -558,7 +559,7 @@ test('it keeps a stored message unsent when its files do not read back after a r
   expect(ctx.stub.calls).toHaveLength(0);
 });
 
-test('it holds a message of another session, looks nothing up for it, and sends it under a new ID', async () => {
+test('it holds a message of another session, asks nothing about its old ID, and sends it under a new one', async () => {
   const ctx = setupTest();
   const page = ctx.openPage('session-1');
 
@@ -571,20 +572,26 @@ test('it holds a message of another session, looks nothing up for it, and sends 
 
   page.close();
   ctx.stub.release('conversation.post');
+  ctx.stub.updateSession('session-2');
 
   const later = ctx.openPage('session-2');
   const held = later.readStates();
+  const oldID = later.findID('Water the ferns.');
 
-  later.send(later.findID('Water the ferns.'));
+  later.send(oldID);
 
   await waitFor(() => {
     expect(later.readStates()).toStrictEqual([['Water the ferns.', 'sent']]);
   });
 
-  expect({ held, names: ctx.readIDs().size, finds: ctx.stub.finds }).toStrictEqual({
+  expect({
+    held,
+    names: ctx.readIDs().size,
+    asksAboutOld: ctx.stub.finds.includes(oldID),
+  }).toStrictEqual({
     held: [['Water the ferns.', 'held']],
     names: 2,
-    finds: [],
+    asksAboutOld: false,
   });
 });
 
@@ -662,4 +669,238 @@ test('it says that the feature is gone for a message no module sends any more', 
   await waitFor(() => {
     expect(page.readStates()).toStrictEqual([['Water the ferns.', 'refused']]);
   });
+});
+
+test('it sends nothing again from an old tab once another tab signed in anew', async () => {
+  const ctx = setupTest();
+  const old = ctx.openPage('session-1');
+
+  ctx.stub.loseAnswer('conversation.post');
+  old.add({ operation: 'conversation.post', about: null, text: 'Water the ferns.' });
+
+  await waitFor(() => {
+    expect(old.list()[0]?.message.failures).toBe(1);
+  });
+
+  ctx.stub.updateSession('session-2');
+  old.wake();
+
+  await waitFor(() => {
+    expect(ctx.signedOut).toStrictEqual(['session-1']);
+  });
+
+  const later = ctx.openPage('session-2');
+
+  expect({ posts: ctx.stub.calls.length, left: later.readStates() }).toStrictEqual({
+    posts: 1,
+    left: [['Water the ferns.', 'held']],
+  });
+});
+
+test('it posts once a refused message that you press Send on in two tabs', async () => {
+  const ctx = setupTest();
+  const first = ctx.openPage();
+  const second = ctx.openPage();
+
+  ctx.stub.updateResult('conversation.post', {
+    kind: 'failed',
+    actionID: 'action-1',
+    reason: 'the disk is full',
+  });
+
+  first.add({ operation: 'conversation.post', about: null, text: 'Water the ferns.' });
+
+  await waitFor(() => {
+    expect([first.readStates(), second.readStates()]).toStrictEqual([
+      [['Water the ferns.', 'refused']],
+      [['Water the ferns.', 'refused']],
+    ]);
+  });
+
+  ctx.stub.updateValue('conversation.post', { messageID: 'message-1' });
+
+  const id = first.findID('Water the ferns.');
+  const stored = [...ctx.device.texts];
+
+  first.send(id);
+
+  // the second tab read the message before the first changed it
+  for (const [key, text] of stored) {
+    ctx.device.texts.set(key, text);
+  }
+
+  second.send(id);
+
+  await waitFor(() => {
+    expect(ctx.device.texts.size).toBe(0);
+  });
+
+  expect(ctx.readIDs()).toHaveProperty('size', 2);
+});
+
+test('it never brings back a message discarded in another tab while its post was answered no-file', async () => {
+  const ctx = setupTest();
+  const first = ctx.openPage();
+  const second = ctx.openPage();
+  const gate = ctx.stub.hold('conversation.post');
+
+  ctx.stub.updateResult('conversation.post', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'no-file', fileID: 'file-1' },
+    sentence: 'nixie has no such file.',
+  });
+
+  first.add({
+    operation: 'conversation.post',
+    about: null,
+    text: 'What is this?',
+    files: [new File(['a leaf'], 'leaf.png', { type: 'image/png' })],
+  });
+
+  await waitFor(() => {
+    expect(ctx.stub.calls).toHaveLength(1);
+    expect(second.readStates()).toHaveLength(1);
+  });
+
+  second.discard(second.findID('What is this?'));
+  gate.resolve();
+
+  await waitFor(() => {
+    expect(first.readStates()).toStrictEqual([]);
+  });
+
+  expect(ctx.stub.calls).toHaveLength(1);
+});
+
+test('it uploads the files again when you send a message whose file nixie refused twice', async () => {
+  const ctx = setupTest();
+  const page = ctx.openPage();
+
+  ctx.stub.updateResult('conversation.post', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'no-file', fileID: 'file-1' },
+    sentence: 'nixie has no such file.',
+  });
+
+  page.add({
+    operation: 'conversation.post',
+    about: null,
+    text: 'What is this?',
+    files: [new File(['a leaf'], 'leaf.png', { type: 'image/png' })],
+  });
+
+  await waitFor(() => {
+    expect(page.readStates()).toStrictEqual([['What is this?', 'refused']]);
+  });
+
+  ctx.stub.updateValue('conversation.post', { messageID: 'message-1' });
+  page.send(page.findID('What is this?'));
+
+  await waitFor(() => {
+    expect(page.readStates()).toStrictEqual([['What is this?', 'sent']]);
+  });
+
+  expect(ctx.readPosted().at(-1)).toMatchObject({ files: ['file-3'] });
+});
+
+test('it drops a message that waited for your approval once nixie posted it', async () => {
+  const ctx = setupTest();
+  const page = ctx.openPage();
+
+  ctx.stub.updateResult('conversation.post', {
+    kind: 'asked',
+    actionID: 'action-1',
+    questionID: 'question-1',
+    shortID: 'q1',
+  });
+
+  page.add({ operation: 'conversation.post', about: null, text: 'Water the ferns.' });
+
+  await waitFor(() => {
+    expect(page.readStates()).toStrictEqual([['Water the ferns.', 'asked']]);
+  });
+
+  ctx.stub.settlePress(page.findID('Water the ferns.'), {
+    kind: 'done',
+    actionID: 'action-1',
+    value: { messageID: 'message-1' },
+  });
+
+  page.lookAtAsked();
+
+  await waitFor(() => {
+    expect(page.readStates()).toStrictEqual([]);
+  });
+
+  expect(ctx.stub.calls).toHaveLength(1);
+});
+
+test('it drops a maybe sent message once you had nixie forget it', async () => {
+  const ctx = setupTest();
+  const page = ctx.openPage();
+
+  ctx.stub.updateResult('conversation.post', { kind: 'stopped', hasBegun: true });
+  page.add({ operation: 'conversation.post', about: null, text: 'Water the ferns.' });
+
+  await waitFor(() => {
+    expect(page.readStates()).toStrictEqual([['Water the ferns.', 'maybe-sent']]);
+  });
+
+  ctx.stub.settlePress(page.findID('Water the ferns.'), {
+    kind: 'failed',
+    actionID: 'action-1',
+    reason: 'the record of this action was forgotten',
+  });
+
+  page.lookAgain();
+
+  await waitFor(() => {
+    expect(ctx.device.texts.size).toBe(0);
+  });
+});
+
+test('it says that a message waits, and not that nixie has none, while its lost answer ages', async () => {
+  const ctx = setupTest();
+  const page = ctx.openPage();
+
+  ctx.stub.loseAnswer('conversation.post');
+  page.add({ operation: 'conversation.post', about: null, text: 'Water the ferns.' });
+
+  await waitFor(() => {
+    expect(page.list()[0]?.message.failures).toBe(1);
+  });
+
+  ctx.stub.hold('operations.find').reject(new TypeError('Failed to fetch'));
+  ctx.timer.advance(120_001);
+
+  await waitFor(() => {
+    expect(page.list()[0]).toMatchObject({ state: 'waiting', message: { failures: 2 } });
+  });
+
+  ctx.stub.release('operations.find');
+  page.wake();
+
+  await waitFor(() => {
+    expect(page.readStates()).toStrictEqual([]);
+  });
+
+  expect(ctx.stub.calls).toHaveLength(1);
+});
+
+test('it ends the other tabs of a session that signed out, and leaves none of their messages', async () => {
+  const ctx = setupTest();
+  const other = ctx.openPage();
+
+  ctx.stub.hold('conversation.post');
+  other.add({ operation: 'conversation.post', about: null, text: 'Water the ferns.' });
+
+  await removeUnsentMessages(ctx.device.buildTab(), 'session-1');
+
+  await waitFor(() => {
+    expect(ctx.signedOut).toStrictEqual(['session-1']);
+  });
+
+  expect([...ctx.device.texts.keys()]).toStrictEqual(['nixie.unsent.signed-out']);
 });

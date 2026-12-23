@@ -217,10 +217,12 @@ type UnsentState =
 ### Unsent messages
 
 - A message is stored before its first send.
-- After a reload, the client asks `operations.find` before it sends. A posted message leaves the
-  list. A failed one shows as refused, with nixie's reason, and your Send gives it a new ID.
-- When the feed says that something was forgotten, the client asks `find` again about each waiting
-  message. Every tab drops a message whose record was forgotten.
+- After a reload or a lost answer, the client asks `operations.find` before it sends. A posted
+  message leaves the list. A failed one shows as refused, with nixie's reason, and your Send gives
+  it a new ID.
+- When the feed says that something was forgotten, the client asks `find` again about each message
+  it keeps. Every tab drops a message whose record was forgotten. When an action ends, the client
+  asks again about each message that waited for your approval.
 - A message shows as maybe sent, with Discard alone, when nixie may have posted it or no longer
   keeps its result.
 - A message written over 2 minutes ago waits for Send or Discard, and shows its age. The client asks
@@ -236,7 +238,10 @@ type UnsentState =
   `no-file`, the client uploads again and posts once more under a new ID. A second `no-file` shows
   as refused.
 - A discard reaches every tab through the browser's storage. The 500 newest discards are kept.
-- Signing out removes every unsent message, after the page says how many there are.
+- Signing out removes every unsent message, after the page says how many there are. It also ends the
+  session's other tabs, so none of them stores another message.
+- Before the client asks `find`, it checks that the browser still holds the page's own session. When
+  another tab has signed in anew, the old page ends.
 - A lock hides unsent messages, and nothing is sent while the browser is locked.
 - When the browser's storage is full or refused, the page says that the message is kept only until
   you close it.
@@ -276,6 +281,9 @@ type UnsentState =
 - **A message can read as not sent after it was posted and forgotten.** This takes a lost answer,
   then a forget, and then a new sign-in in this browser. The new session can't ask about the old
   session's message, so the page says that it may already be posted, and you discard it.
+- **A file can be uploaded twice when the answer to its upload is lost.** The second upload takes
+  time. The [files](files.md) service removes the first after an hour, because no message arrives
+  for it.
 - **A picture is lost when the browser clears its own database.** You see the message with its files
   marked missing, and add them again.
 - **A press whose answer never came is lost on a reload.** The page shows what nixie holds, and you

@@ -52,11 +52,12 @@ export function UnsentProvider(props: UnsentProviderProps): ReactNode {
   useEffect(
     () =>
       feed.subscribe((event) => {
-        if (
-          event.kind === 'opened' ||
-          (event.kind === 'event' && event.event.eventKind === 'events.erased')
-        ) {
+        const eventKind = event.kind === 'event' ? event.event.eventKind : null;
+
+        if (event.kind === 'opened' || eventKind === 'events.erased') {
           sender.lookAgain();
+        } else if (eventKind === 'kernel.action-settled') {
+          sender.lookAtAsked();
         }
       }),
     [feed, sender],

@@ -13,6 +13,7 @@ test.each([
   },
   { result: { kind: 'too-big' }, expected: 'A file is too big.' },
   { result: { kind: 'too-long' }, expected: 'A recording is too long.' },
+  { result: { kind: 'empty' }, expected: 'A file is empty.' },
   { result: undefined, expected: 'nixie refused a file.' },
 ])('it says "$expected"', (row) => {
   expect(describeUploadRefusal(row.result)).toBe(row.expected);

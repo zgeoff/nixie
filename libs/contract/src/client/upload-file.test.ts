@@ -74,3 +74,20 @@ test('it throws a refused session as an oRPC call does', async () => {
     code: 'UNAUTHORIZED',
   });
 });
+
+test('it refuses an empty file, and sends nothing for it', async () => {
+  const asked: string[] = [];
+
+  const ctx = setupTest(() => {
+    asked.push('upload');
+
+    return Response.json({ file: 'file-1' });
+  });
+
+  const uploaded = await ctx.upload(new File([], 'leaf.png', { type: 'image/png' }));
+
+  expect({ uploaded, asked }).toStrictEqual({
+    uploaded: { kind: 'refused', result: { kind: 'empty' } },
+    asked: [],
+  });
+});

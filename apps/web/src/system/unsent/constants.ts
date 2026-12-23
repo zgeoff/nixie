@@ -1,6 +1,9 @@
 export const MESSAGE_PREFIX = 'nixie.unsent.message.';
 export const DISCARDS_KEY = 'nixie.unsent.discards';
 
+// the session that signed out last, which tells its other tabs to end
+export const SIGNED_OUT_KEY = 'nixie.unsent.signed-out';
+
 // What the kernel says of an action whose record it no longer holds, word for word.
 export const FORGOTTEN_REASON = 'the record of this action was forgotten';
 

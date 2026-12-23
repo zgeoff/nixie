@@ -1,5 +1,5 @@
 import { ORPCError } from '@orpc/client';
-import { match } from 'ts-pattern';
+import { P, match } from 'ts-pattern';
 import { ActionFailureError } from '../act/action-failure-error.ts';
 import { isUnanswered } from '../act/is-unanswered.ts';
 import { SendEndingError } from '../act/send-ending-error.ts';
@@ -67,5 +67,11 @@ function isMaybePosted(error: unknown): boolean {
     .with({ kind: 'stopped' }, () => true)
     .with({ kind: 'sent', outcome: { kind: 'unknown' } }, () => true)
     .with({ kind: 'sent', outcome: { mayHaveGone: true } }, () => true)
-    .otherwise(() => false);
+    .with(
+      { kind: 'sent' },
+      { kind: P.union('refused', 'denied', 'rejected', 'asked', 'withdrawn', 'expired') },
+      { kind: P.union('invalid', 'unreachable', 'revoked', 'failed') },
+      () => false,
+    )
+    .exhaustive();
 }

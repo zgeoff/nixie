@@ -568,12 +568,12 @@ test('it says how many messages nixie may not have before you sign out, and remo
     expect(onSignedOut).toHaveBeenCalledOnce();
   });
 
-  expect({ text, before, left: globalThis.localStorage.length }).toStrictEqual({
+  expect({ text, before, left: Object.keys(globalThis.localStorage) }).toStrictEqual({
     text: expect.stringContaining(
       'nixie may not have 1 message you wrote. Signing out removes it from this browser.',
     ),
     before: 0,
-    left: 0,
+    left: ['nixie.unsent.signed-out'],
   });
 });
 
@@ -618,4 +618,48 @@ test('it keeps you signed in with your unsent messages when you choose to stay',
     isAsking: rendered.queryByRole('group', { name: 'Sign out' }) !== null,
     kept: globalThis.localStorage.length,
   }).toStrictEqual({ isAsking: false, kept: 1 });
+});
+
+test('it takes no more words on the page while a sign-out is under way', async () => {
+  const user = userEvent.setup();
+  const answer = Promise.withResolvers<{ signedOutAtMs: number }>();
+
+  // the test's browser has no database of files to clear
+  const reported = spyOn(globalThis, 'reportError').mockImplementation(() => {});
+
+  onTestFinished(() => {
+    reported.mockRestore();
+    globalThis.localStorage.clear();
+  });
+
+  const stub = buildStubNixie({
+    'kernel.questions': [],
+    'kernel.status': { holds: [], failing: [], leftOut: [] },
+  });
+
+  const client = stub.nixie.client;
+  const session = { ...client.session, signOut: () => answer.promise };
+
+  const rendered = render(
+    <SignedInApp
+      client={{ ...client, session, follow: buildLiveStreams().clientFollow }}
+      modules={[]}
+      now={() => 600_000}
+      onSignedOut={() => {}}
+      sessionID="session-1"
+      you={{ id: 'actor-you', label: 'You' }}
+    />,
+  );
+
+  const signOut = await rendered.findByRole('button', { name: 'Sign out' });
+
+  const before = rendered.container.querySelector('[inert]');
+
+  await user.click(signOut);
+
+  const during = rendered.container.querySelector('[inert]');
+
+  answer.resolve({ signedOutAtMs: 600_000 });
+
+  expect({ before, isHeld: during !== null }).toStrictEqual({ before: null, isHeld: true });
 });

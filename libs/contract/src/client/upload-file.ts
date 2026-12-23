@@ -16,6 +16,11 @@ const answerSchema = z.object({ file: z.string() });
 // failed answer, such as a refused session, throws the oRPC error its status names, as an oRPC call
 // does.
 export async function uploadFile(options: NixieLinkOptions, file: File): Promise<UploadedFile> {
+  // the route takes no body without a length
+  if (file.size === 0) {
+    return { kind: 'refused', result: { kind: 'empty' } };
+  }
+
   const send = makeLinkFetch(options.fetch);
 
   const request = await readFileRequest(options, {
