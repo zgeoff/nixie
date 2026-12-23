@@ -2,6 +2,10 @@ import { expect, test } from 'bun:test';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { checkONNXEncoder } from './check-onnx-encoder.ts';
 
+// The model files never download in a test, so a test that needs them runs only where this names a
+// folder that holds them.
+const modelDir = process.env['NIXIE_ENCODER_DIR'] ?? '';
+
 test('it refuses a folder that holds no model, and says which folder', async () => {
   const folder = createTempDir('encoder-check').path;
 
@@ -13,8 +17,7 @@ test('it refuses a folder that holds no model, and says which folder', async () 
   });
 });
 
-// The model files never download in a test; this runs only where NIXIE_ENCODER_DIR holds them.
-test.skipIf((process.env['NIXIE_ENCODER_DIR'] ?? '') === '')(
+test.skipIf(modelDir === '')(
   'it matches a question to the note it means, with the real encoder',
   async () => {
     const checked = await checkONNXEncoder(process.env['NIXIE_ENCODER_DIR'] ?? '');

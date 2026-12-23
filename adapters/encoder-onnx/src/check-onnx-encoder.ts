@@ -1,7 +1,7 @@
 import { toSettledResult } from '@zgeoff/std';
 import { startONNXEncoder } from './start-onnx-encoder.ts';
 
-export type EncoderCheck =
+type EncoderCheck =
   | { readonly kind: 'works'; readonly width: number }
   | { readonly kind: 'refused'; readonly detail: string };
 

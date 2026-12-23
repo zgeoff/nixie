@@ -4,6 +4,7 @@ import { createLog, toErrorFields } from '@heynixie/logger';
 import { checkDataFile, openSqliteStore, restoreBackup, writeBackup } from '@heynixie/store-sqlite';
 import { isOneOf, systemClock } from '@zgeoff/std';
 import type { Clock } from '@zgeoff/std';
+import { match } from 'ts-pattern';
 import { parseCopyArgs } from './backup/parse-copy-args.ts';
 import type { CopyArgs } from './backup/parse-copy-args.ts';
 import { runBackup } from './backup/run-backup.ts';
@@ -287,17 +288,20 @@ function runCopyCommand(
 async function runEncoderCheck(encoderDir: string, print: CommandIO['print']): Promise<number> {
   const checked = await checkONNXEncoder(encoderDir);
 
-  if (checked.kind === 'refused') {
-    print(`refused encoder: ${checked.detail}`);
+  return match(checked)
+    .with({ kind: 'refused' }, (refused) => {
+      print(`refused encoder: ${refused.detail}`);
 
-    return 1;
-  }
+      return 1;
+    })
+    .with({ kind: 'works' }, (works) => {
+      print(
+        `the encoder in ${encoderDir} encoded a query as ${String(works.width)} numbers and matched it by meaning`,
+      );
 
-  print(
-    `the encoder in ${encoderDir} encoded a query as ${String(checked.width)} numbers and matched it by meaning`,
-  );
-
-  return 0;
+      return 0;
+    })
+    .exhaustive();
 }
 
 // The operator's way to enrol a device: it works while other devices are signed in, so an owner

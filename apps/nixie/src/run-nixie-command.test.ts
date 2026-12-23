@@ -48,6 +48,10 @@ import { systemIDs } from './start/system-ids.ts';
 import { findServingURL } from './test-utils/find-serving-url.ts';
 import { writeInstalledStore } from './test-utils/write-installed-store.ts';
 
+// The model files never download in a test, so a test that needs them runs only where this names a
+// folder that holds them.
+const encoderDir = process.env['NIXIE_ENCODER_DIR'] ?? '';
+
 function setupTest() {
   const stack = new AsyncDisposableStack();
 
@@ -1580,6 +1584,23 @@ test('it refuses check-encoder on a folder that holds no model with exit code 1'
     ],
   });
 });
+
+test.skipIf(encoderDir === '')(
+  'it reports check-encoder on the real model with exit code 0',
+  async () => {
+    const ctx = setupTest();
+    const modelDir = process.env['NIXIE_ENCODER_DIR'] ?? '';
+
+    const code = await ctx.run(['check-encoder'], { NIXIE_ENCODER_DIR: modelDir });
+
+    expect({ code, lines: ctx.lines }).toStrictEqual({
+      code: 0,
+      lines: [
+        `the encoder in ${modelDir} encoded a query as 768 numbers and matched it by meaning`,
+      ],
+    });
+  },
+);
 
 test('it exits 1 when the host socket cannot open, and a later start works', async () => {
   const ctx = setupTest();
