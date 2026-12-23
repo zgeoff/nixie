@@ -25,9 +25,10 @@ export async function writeWebClientBuild(folder: string): Promise<string> {
   return webDir;
 }
 
-// The distribution serves the client's build and never imports the client's code, so the tests
-// build it from its folder by path.
+// The distribution serves the client's build, so the tests build it from the client's folder by path,
+// with the distribution's own web entry.
 const clientFolder = join(import.meta.dir, '..', '..', '..', '..', 'apps', 'web');
+const webEntry = join(import.meta.dir, '..', '..', 'web', 'main.ts');
 
 async function createClientBuild(): Promise<ClientBuild> {
   const outFolder = await mkdtemp(join(tmpdir(), 'web-client-build-'));
@@ -35,7 +36,12 @@ async function createClientBuild(): Promise<ClientBuild> {
   try {
     const build = Bun.spawn(
       ['bun', 'x', 'vite', 'build', '--outDir', outFolder, '--emptyOutDir', '--logLevel', 'error'],
-      { cwd: clientFolder, stdout: 'ignore', stderr: 'pipe' },
+      {
+        cwd: clientFolder,
+        env: { ...process.env, WEB_ENTRY: webEntry },
+        stdout: 'ignore',
+        stderr: 'pipe',
+      },
     );
 
     const [exitCode, stderr] = await Promise.all([build.exited, new Response(build.stderr).text()]);

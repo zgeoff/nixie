@@ -111,6 +111,7 @@ tests included.
 | `agent`         | `modules/agent`                                                                  | kernel, events, storage, threads, lib         |
 | `adapter`       | `adapters/`                                                                      | core, lib                                     |
 | `distribution`  | `apps/{nixie,small}`                                                             | module, lib, adapter                          |
+| `web-entry`     | `apps/{nixie,small}/web/`                                                        | client, lib                                   |
 | `migration`     | `migration/`                                                                     | module, lib, adapter, distribution, migration |
 | `verify`        | `verify`                                                                         | core, lib, adapter, verify                    |
 
@@ -121,7 +122,8 @@ edge. Each edge in the table lets a package import its own files. Each name unde
 zone, a named set of folders: `core` holds the packages of the kind core, `module` holds every
 package under `modules/`, `distribution` holds `apps/nixie` and `apps/small`, and each other zone
 holds the package or folder it is named for. The `threads` edge leaves out tests and test helpers,
-which `threads-tests` covers.
+which `threads-tests` covers. The `distribution` edge leaves out a distribution's `web/` folder,
+which `web-entry` covers: the entry there starts the web client with that distribution's pages.
 
 Each folder gives its packages one kind: a package under `libs/` is a lib, under `adapters/` an
 adapter, under `modules/` a feature, and under `apps/` a distribution. `verify/` is one package, of

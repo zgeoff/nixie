@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { buildActQuery } from '../../system/act/build-act-query.ts';
+import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import type { TimelineNote, TimelineNotes } from '../../system/modules/types.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { MemoryNotice } from './memory-notice.tsx';
@@ -10,7 +10,7 @@ const noticeLimit = 100;
 // The list reads again on any memory event and when the stream opens again.
 export function useMemoryNotices(): TimelineNotes {
   const nixie = useNixieClient();
-  const notices = useQuery(buildActQuery(nixie, 'memory.notices', { limit: noticeLimit }));
+  const notices = useQuery(buildOperationQuery(nixie, 'memory.notices', { limit: noticeLimit }));
   const listed = notices.data?.notices ?? [];
 
   return {

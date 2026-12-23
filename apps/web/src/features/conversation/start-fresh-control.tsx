@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
-import { runAct } from '../../system/act/run-act.ts';
+import { runOperation } from '../../system/act/run-operation.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import type { Message } from './types.ts';
@@ -57,7 +57,7 @@ export function StartFreshControl(props: StartFreshControlProps): ReactNode {
   const [pressedBelowID, setPressedBelowID] = useState<string>();
 
   const start = useMutation({
-    mutationFn: () => runAct(nixie, 'conversation.start-fresh', {}),
+    mutationFn: () => runOperation(nixie, 'conversation.start-fresh', {}),
     onSuccess: props.onStarted,
 
     // By default a press made offline waits, and would start fresh below messages written since.

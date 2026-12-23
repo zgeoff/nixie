@@ -2,8 +2,8 @@ import type { OutputOf } from '@heynixie/contract';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { buildActKey, buildActQuery } from '../../system/act/build-act-query.ts';
-import { runAct } from '../../system/act/run-act.ts';
+import { buildOperationKey, buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { runOperation } from '../../system/act/run-operation.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
@@ -16,7 +16,7 @@ export function RemindersPage(): ReactNode {
   const nixie = useNixieClient();
   const [isAll, setAll] = useState(false);
   const include = isAll ? 'all' : 'upcoming';
-  const listed = useQuery(buildActQuery(nixie, 'reminders.list', { include }));
+  const listed = useQuery(buildOperationQuery(nixie, 'reminders.list', { include }));
   const reminders = listed.data ?? [];
 
   return (
@@ -72,11 +72,12 @@ function ReminderRow(props: ReminderRowProps): ReactNode {
   const [isOpen, setOpen] = useState(false);
 
   const cancel = useMutation({
-    mutationFn: () => runAct(nixie, 'reminders.cancel', { reminderID: reminder.reminderID }),
+    mutationFn: () => runOperation(nixie, 'reminders.cancel', { reminderID: reminder.reminderID }),
     onSuccess: () => {
       setOpen(false);
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: buildActKey('reminders.list') }),
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: buildOperationKey('reminders.list') }),
   });
 
   const isCancellable = reminder.state === 'scheduled';

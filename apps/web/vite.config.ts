@@ -1,8 +1,34 @@
+import { resolve } from 'node:path';
 import viteReact from '@vitejs/plugin-react';
+import type { Plugin } from 'vite';
 import { defineConfig } from 'vite';
+
+const entryMark = '%WEB_ENTRY%';
+
+// Puts the distribution's web entry in the page. WEB_ENTRY names it, relative to this folder, because
+// the client belongs to no distribution.
+const webEntry: Plugin = {
+  name: 'web-entry',
+  transformIndexHtml: {
+    order: 'pre',
+    handler: (html, context) => {
+      const named = process.env['WEB_ENTRY'];
+
+      if (named === undefined || named === '') {
+        throw new Error(
+          "set WEB_ENTRY to a distribution's web entry, such as WEB_ENTRY=../nixie/web/main.ts",
+        );
+      }
+
+      const entry = resolve(import.meta.dirname, named);
+
+      return html.replace(entryMark, () => (context.server === undefined ? entry : `/@fs${entry}`));
+    },
+  },
+};
 
 // The build is a folder of static files: index.html and hashed assets, which the distribution
 // serves on the same origin as the API.
 export default defineConfig({
-  plugins: [viteReact()],
+  plugins: [webEntry, viteReact()],
 });

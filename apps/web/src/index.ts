@@ -1,5 +1,9 @@
-import { fileURLToPath } from 'node:url';
-
-// The folder the build writes: index.html and its hashed assets, which the distribution serves on
-// the same origin as the API.
-export const webBuildFolder = fileURLToPath(new URL('../dist/', import.meta.url));
+export { startWeb, type WebOptions } from './start-web.tsx';
+export type { WebModule } from './system/modules/types.ts';
+export { conversationModule } from './features/conversation/conversation-module.ts';
+export { filesModule } from './features/files/files-module.ts';
+export { memoryModule } from './features/memory/memory-module.tsx';
+export { notebookModule } from './features/notebook/notebook-module.tsx';
+export { remindersModule } from './features/reminders/reminders-module.ts';
+export { rulesModule } from './features/rules/rules-module.tsx';
+export { tasksModule } from './features/tasks/tasks-module.ts';

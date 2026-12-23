@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { readOperationNames } from '@heynixie/contract/test-utils';
 import { userEvent } from '@testing-library/user-event';
+import { conversationModule, filesModule, notebookModule } from './index.ts';
 import { BACKUPS_KEEP_FORGOTTEN_TEXT } from './system/forget/constants.ts';
 import { LiveProvider } from './system/live/live-provider.tsx';
 import type { CardOutcome } from './system/questions/pick-question-cards.ts';
@@ -11,23 +11,6 @@ import { buildMockWireEvent } from './system/test-utils/build-mock-wire-event.ts
 import { buildStubNixie } from './system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from './system/test-utils/render-with-router.tsx';
 import { render } from './system/test-utils/render.tsx';
-import { webModules } from './web-modules.ts';
-
-test('it lists every operation that erases your text, so its card says older backups keep it', async () => {
-  const names = await readOperationNames();
-
-  const listed = new Set<string>(webModules.flatMap((module) => module.erasingOperations ?? []));
-
-  // the kernel's own forget belongs to no feature
-  const missing = names
-    .filter((name) => name.endsWith('.forget') && name !== 'kernel.forget' && !listed.has(name))
-    .map(
-      (name) =>
-        `add ${name} to erasingOperations in the web module of its feature, under apps/web/src/features/`,
-    );
-
-  expect(missing).toStrictEqual([]);
-});
 
 test('it says older backups keep a note on the card that forgets it', () => {
   const rendered = render(
@@ -37,7 +20,7 @@ test('it says older backups keep a note on the card that forgets it', () => {
       outcome={null}
       question={buildMockQuestion({ operation: 'notebook.forget' })}
     />,
-    { nixie: buildStubNixie({ 'kernel.actors': [] }).nixie, modules: webModules },
+    { nixie: buildStubNixie({ 'kernel.actors': [] }).nixie, modules: [notebookModule] },
   );
 
   expect(rendered.getByText(BACKUPS_KEEP_FORGOTTEN_TEXT)).toBeInTheDocument();
@@ -76,7 +59,7 @@ test.each<{ readonly title: string; readonly outcome: CardOutcome }>([
         },
       })}
     />,
-    { nixie: buildStubNixie({ 'kernel.actors': [] }).nixie, modules: webModules },
+    { nixie: buildStubNixie({ 'kernel.actors': [] }).nixie, modules: [notebookModule] },
   );
 
   await expect(rendered.findByText('Forget note')).resolves.toBeInTheDocument();
@@ -92,7 +75,7 @@ test('it says that a question came from the conversation by name', async () => {
       outcome={null}
       question={buildMockQuestion({ cause: [{ type: 'threads.thread', id: 'conversation' }] })}
     />,
-    { nixie: buildStubNixie({ 'kernel.actors': [] }).nixie, modules: webModules },
+    { nixie: buildStubNixie({ 'kernel.actors': [] }).nixie, modules: [conversationModule] },
   );
 
   await expect(
@@ -108,7 +91,7 @@ test('it says nothing of backups on the card that retires a note', () => {
       outcome={null}
       question={buildMockQuestion({ operation: 'notebook.retire' })}
     />,
-    { nixie: buildStubNixie({ 'kernel.actors': [] }).nixie, modules: webModules },
+    { nixie: buildStubNixie({ 'kernel.actors': [] }).nixie, modules: [notebookModule] },
   );
 
   expect(rendered.queryByText(BACKUPS_KEEP_FORGOTTEN_TEXT)).not.toBeInTheDocument();
@@ -129,7 +112,7 @@ test('it says nothing of backups when approving a forget changes nothing', () =>
         },
       })}
     />,
-    { nixie: buildStubNixie({ 'kernel.actors': [] }).nixie, modules: webModules },
+    { nixie: buildStubNixie({ 'kernel.actors': [] }).nixie, modules: [notebookModule] },
   );
 
   expect(rendered.queryByText(BACKUPS_KEEP_FORGOTTEN_TEXT)).not.toBeInTheDocument();
@@ -159,7 +142,7 @@ test('it keeps the program off the card that asks to run code until you open it,
     </LiveProvider>,
     {
       nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } },
-      modules: webModules,
+      modules: [filesModule],
     },
   );
 

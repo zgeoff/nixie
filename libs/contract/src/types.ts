@@ -9,7 +9,7 @@ import type { wireActionResult } from './contract/wire-action-result.ts';
 import type { wireListing } from './contract/wire-listing.ts';
 import type { wireEvent, wireLiveEvent } from './contract/wire-live-event.ts';
 import type { wirePreview } from './contract/wire-preview.ts';
-import type { Operations } from './generated/operations.ts';
+import type { Operations } from './operations.ts';
 
 export type ContractClient = ContractRouterClient<typeof contract>;
 

@@ -2,8 +2,8 @@ import type { OutputOf } from '@heynixie/contract';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { buildActKey, buildActQuery } from '../../system/act/build-act-query.ts';
-import { runAct } from '../../system/act/run-act.ts';
+import { buildOperationKey, buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { runOperation } from '../../system/act/run-operation.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -18,7 +18,7 @@ export function TasksPage(): ReactNode {
   const nixie = useNixieClient();
   const [isAll, setAll] = useState(false);
   const include = isAll ? 'all' : 'open';
-  const listed = useQuery(buildActQuery(nixie, 'tasks.list', { include }));
+  const listed = useQuery(buildOperationQuery(nixie, 'tasks.list', { include }));
   const tasks = listed.data?.tasks ?? [];
 
   return (
@@ -76,14 +76,14 @@ function TaskRow(props: TaskRowProps): ReactNode {
   const [isOpen, setOpen] = useState(false);
 
   const stop = useMutation({
-    mutationFn: () => runAct(nixie, 'tasks.stop', { taskID: task.taskID }),
+    mutationFn: () => runOperation(nixie, 'tasks.stop', { taskID: task.taskID }),
     onSuccess: () => {
       setOpen(false);
     },
     onSettled: () =>
       Promise.all([
-        queryClient.invalidateQueries({ queryKey: buildActKey('tasks.list') }),
-        queryClient.invalidateQueries({ queryKey: buildActKey('kernel.questions') }),
+        queryClient.invalidateQueries({ queryKey: buildOperationKey('tasks.list') }),
+        queryClient.invalidateQueries({ queryKey: buildOperationKey('kernel.questions') }),
       ]),
   });
 
