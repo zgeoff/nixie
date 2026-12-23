@@ -7,7 +7,7 @@ import { render } from '../test-utils/render.tsx';
 import { PauseBanner } from './pause-banner.tsx';
 
 function setupTest() {
-  const running = { holds: [], failing: [], leftOut: [] };
+  const running = { holds: [], failing: [], leftOut: [], refusedPlaces: [] };
   const timer = buildStubTimer();
 
   const stub = buildStubNixie({
