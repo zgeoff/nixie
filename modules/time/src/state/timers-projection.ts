@@ -1,4 +1,5 @@
 import type { Projection } from '@heynixie/kernel';
+import { match } from 'ts-pattern';
 import { TIMER_KINDS } from '../constants.ts';
 import type { TimeTables } from '../types.ts';
 import { parseTimerClear } from './parse-timer-clear.ts';
@@ -13,21 +14,21 @@ export const TIMERS_PROJECTION: Projection<TimeTables> = {
   },
   apply: async (db, event) => {
     const waitID = event.subject.id;
-    const parsed = parseTimerClear(event.kind, event.clear);
 
-    if (parsed.kind === TIMER_KINDS.cleared) {
-      await db.deleteFrom('time_timers').where('wait_id', '=', waitID).execute();
+    await match(parseTimerClear(event.kind, event.clear))
+      .with({ kind: TIMER_KINDS.cleared }, () =>
+        db.deleteFrom('time_timers').where('wait_id', '=', waitID).execute(),
+      )
+      .with({ kind: TIMER_KINDS.armed }, (armed) => {
+        const row = { name: armed.clear.name, timer_key: armed.clear.timerKey };
 
-      return;
-    }
-
-    const row = { name: parsed.clear.name, timer_key: parsed.clear.timerKey };
-
-    await db
-      .insertInto('time_timers')
-      .values({ wait_id: waitID, ...row })
-      .onConflict((conflict) => conflict.column('wait_id').doUpdateSet(row))
-      .execute();
+        return db
+          .insertInto('time_timers')
+          .values({ wait_id: waitID, ...row })
+          .onConflict((conflict) => conflict.column('wait_id').doUpdateSet(row))
+          .execute();
+      })
+      .exhaustive();
   },
   forget: async (db, event) => {
     await db.deleteFrom('time_timers').where('wait_id', '=', event.subject.id).execute();

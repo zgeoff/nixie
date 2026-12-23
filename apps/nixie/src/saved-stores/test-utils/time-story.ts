@@ -14,7 +14,6 @@ export const TIME_STORY: StoryPart = {
   },
   reads: [
     // The next time shows here.
-    { operation: 'tasks.list', input: {} },
     { operation: 'tasks.list', input: { include: 'all' } },
   ],
 };
