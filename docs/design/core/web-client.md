@@ -300,6 +300,9 @@ type UnsentState =
 - **A message can leave the page for a moment when the browser's storage is full.** This happens
   only when a second open tab posts the message and has no room to tell the first. The message comes
   back when the page next reads the conversation.
+- **A message can show twice, or leave the page, for a moment when your browser's clock is wrong.**
+  This happens only when you send it while the conversation still loads, because the page then has
+  only your browser's time to compare. The next read or answer puts it right.
 - **A picture is lost when the browser clears its own database.** You see the message with its files
   marked missing, and add them again.
 - **A press whose answer never came is lost on a reload.** The page shows what nixie holds, and you
