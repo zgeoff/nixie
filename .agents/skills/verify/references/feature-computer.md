@@ -100,8 +100,9 @@ Run `use-computer` with `browser-two-tabs`, `browser-navigate`, `fetch-and-open`
 ## Gotchas
 
 - `local` can't move the computer to a new image, because every run starts with no earlier disk. To
-  check a move, run the computer's unit tests and the computer page's tests.
-
+  check a move, run `bun run test:heavy` with the paths of the
+  [move tests](../../../../modules/connectors/src/computer/ready-sandbox.heavy.test.ts) and the
+  [computer page tests](../../../../apps/web/src/components/computer-view.heavy.test.tsx).
 - Only the first computer call after `up` finds the disk new. Run `up --restart` to drive a new
   disk.
 - A click lands on the tab that an earlier `--kind browser` left open. With no tab, the card names
