@@ -3,6 +3,7 @@ import { EVENTS_OWNER, openEventLog, openLocalKeyRing } from '@heynixie/events';
 import type { KeyRing } from '@heynixie/events';
 import type { Store } from '@heynixie/storage';
 import { openSqliteStore } from '@heynixie/store-sqlite';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import type { ConversionResult } from '../extension/types.ts';
 import type { ImportSummary, ImportTarget, ImportedActor, StagedTarget } from '../run/types.ts';
 
@@ -111,9 +112,7 @@ export function createTestTarget(options: TestTargetOptions = {}): TestTarget {
     }),
     openStore: async (path) => {
       const opened = await openSqliteStore(path, {
-        onCommitHookError: (error) => {
-          throw error;
-        },
+        log: throwHookFailure,
       });
 
       if (opened.kind !== 'opened') {

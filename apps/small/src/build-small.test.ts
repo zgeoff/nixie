@@ -7,11 +7,14 @@ test('it builds the distribution with no file, process or network', () => {
   const first = readOutside();
   const before = readOutside();
 
-  buildSmall({
-    owner: { id: 'you', label: 'you' },
-    host: { id: 'host', label: 'the host' },
-    'sign-in': { id: 'sign-in', label: 'sign-in' },
-  });
+  buildSmall(
+    {
+      owner: { id: 'you', label: 'you' },
+      host: { id: 'host', label: 'the host' },
+      'sign-in': { id: 'sign-in', label: 'sign-in' },
+    },
+    () => {},
+  );
 
   const after = readOutside();
 

@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { installNixieHost } from '../start/install-nixie-host.ts';
@@ -63,7 +64,7 @@ async function createTemplate(installedAtMs: number): Promise<StoreTemplate> {
       {
         clock: { now: () => installedAtMs, sleep: systemClock.sleep },
         ids: systemIDs,
-        onCommitHookError: throwCommitHookError,
+        log: throwHookFailure,
       },
     );
 
@@ -83,8 +84,4 @@ async function createTemplate(installedAtMs: number): Promise<StoreTemplate> {
 
 function getStorePaths(folder: string): InstalledStore {
   return { dataPath: join(folder, 'nixie.db'), rootKeyPath: join(folder, 'root.key') };
-}
-
-function throwCommitHookError(error: unknown): never {
-  throw error;
 }

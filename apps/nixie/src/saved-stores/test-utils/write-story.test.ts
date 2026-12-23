@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import { collectDataKeys } from './collect-data-keys.ts';
 import { collectShapeIssues } from './collect-shape-issues.ts';
-import { SAVED_FILES, SAVED_STORES_FOLDER, STORY_START_MS } from './constants.ts';
+import { SAVED_FILES, SAVED_STORES_FOLDER, STORY_MARK, STORY_START_MS } from './constants.ts';
 import { readSavedStoreIssues } from './read-saved-store-issues.ts';
 import { REMINDERS_STORY } from './reminders-story.ts';
 import { STORY_PARTS } from './story-parts.ts';
@@ -21,9 +21,9 @@ async function setupTest() {
   return { story: join(folder, 'story'), saved: join(folder, '0001') };
 }
 
-// One test for both checks, because running a part takes most of the time that a test has.
+// One test for every check, because running a part takes most of the time that a test has.
 test.each(STORY_PARTS)(
-  'it writes only shapes that shapes.txt holds for $feature, and opens that store with the same answers',
+  'it writes only shapes that shapes.txt holds for $feature, opens that store with the same answers, and logs no text of it',
   async (part) => {
     const ctx = await setupTest();
     const shapes = await Bun.file(join(SAVED_STORES_FOLDER, SAVED_FILES.shapes)).text();
@@ -36,7 +36,8 @@ test.each(STORY_PARTS)(
     expect({
       shapes: collectShapeIssues(story.lines, shapes.split('\n')),
       store: issues,
-    }).toStrictEqual({ shapes: [], store: [] });
+      leaked: story.logged.filter((line) => line.includes(STORY_MARK)),
+    }).toStrictEqual({ shapes: [], store: [], leaked: [] });
   },
 );
 
@@ -72,8 +73,8 @@ test('it acts a read that a part added with an ID the store gave', async () => {
           shortID: expect.any(String),
           version: 1,
           state: 'active',
-          title: 'Seed swap',
-          body: 'Bring peas.',
+          title: `${STORY_MARK} Seed swap ${STORY_MARK}`,
+          body: `${STORY_MARK} Bring peas. ${STORY_MARK}`,
           tags: [],
           isPrivate: false,
           createdAtMs: STORY_START_MS,

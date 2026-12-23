@@ -32,6 +32,7 @@ import type {
   Clock,
   Feature,
   IDSource,
+  Log,
   Outbox,
   Policy,
   ReadFileFacts,
@@ -44,6 +45,7 @@ import { createInstalledOperations } from './create-installed-operations.ts';
 export interface KernelOpening {
   readonly store: Store;
   readonly log: EventLog;
+  readonly writeLine: Log;
   readonly keyRing: KeyRing;
   readonly clock: Clock;
   readonly ids: IDSource;
@@ -118,6 +120,7 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
   const context: KernelContext = {
     store: opening.store,
     log,
+    writeLine: opening.writeLine,
     clock: opening.clock,
     ids: opening.ids,
     policy: opening.policy,

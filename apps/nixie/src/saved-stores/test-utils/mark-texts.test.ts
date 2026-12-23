@@ -1,0 +1,87 @@
+import { expect, test } from 'bun:test';
+import type { ScriptedReply } from '@heynixie/agent/test-utils';
+import type { JsonValue } from '@heynixie/kernel';
+import { STORY_MARK } from './constants.ts';
+import { markTexts } from './mark-texts.ts';
+
+function setupTest() {
+  const acted: JsonValue[] = [];
+  const answers: ScriptedReply[] = [];
+
+  const recordInput = (input: JsonValue) => {
+    acted.push(input);
+
+    return Promise.resolve(null);
+  };
+
+  const nixie = markTexts({
+    act: (_operation, input) => recordInput(input),
+    actAs: (_caller, _operation, input) => recordInput(input),
+    actOn: (_sessionID, _operation, input) => recordInput(input),
+    recordUse: () => Promise.resolve(),
+    runWorker: () => Promise.resolve(),
+    addRead: () => {},
+    advance: () => {},
+    queueAnswers: (...queued) => {
+      answers.push(...queued);
+    },
+  });
+
+  return { nixie, acted, answers };
+}
+
+test('it marks both ends of each text of an input, however deep, and leaves a value with no space in it', async () => {
+  const ctx = setupTest();
+
+  await ctx.nixie.act('tasks.create', {
+    name: 'Count the slugs',
+    zone: 'Europe/London',
+    when: { at: 5, notes: ['by the wall', null, true] },
+  });
+
+  expect(ctx.acted).toStrictEqual([
+    {
+      name: `${STORY_MARK} Count the slugs ${STORY_MARK}`,
+      zone: 'Europe/London',
+      when: { at: 5, notes: [`${STORY_MARK} by the wall ${STORY_MARK}`, null, true] },
+    },
+  ]);
+});
+
+test('it marks a text that a device or the sign-in page writes', async () => {
+  const ctx = setupTest();
+
+  await ctx.nixie.actAs('sign-in', 'devices.enrol', { deviceName: 'Shed phone' });
+  await ctx.nixie.actOn('laptop', 'devices.sign-out', { why: 'to be sure' });
+
+  expect(ctx.acted).toStrictEqual([
+    { deviceName: `${STORY_MARK} Shed phone ${STORY_MARK}` },
+    { why: `${STORY_MARK} to be sure ${STORY_MARK}` },
+  ]);
+});
+
+test('it leaves a text that holds the mark already', async () => {
+  const ctx = setupTest();
+  const text = `---\nname: mulching\n---\n${STORY_MARK} Go slowly.`;
+
+  await ctx.nixie.act('skills.write', { text });
+
+  expect(ctx.acted).toStrictEqual([{ text }]);
+});
+
+test("it marks a model answer's text, its failure and what it gives a tool", () => {
+  const ctx = setupTest();
+
+  ctx.nixie.queueAnswers(
+    { text: 'Kale.', toolUses: [{ name: 'time_now', input: { why: 'to be sure' } }] },
+    { fail: { error: 'overloaded', detail: 'the shed is full' } },
+  );
+
+  expect(ctx.answers).toStrictEqual([
+    {
+      text: `${STORY_MARK} Kale. ${STORY_MARK}`,
+      toolUses: [{ name: 'time_now', input: { why: `${STORY_MARK} to be sure ${STORY_MARK}` } }],
+    },
+    { fail: { error: 'overloaded', detail: `${STORY_MARK} the shed is full ${STORY_MARK}` } },
+  ]);
+});
