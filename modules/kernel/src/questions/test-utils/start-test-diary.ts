@@ -69,6 +69,10 @@ export async function startTestDiary() {
     open: (actionID: ActionID) => you.act('kernel.result', { actionID, showPrivate: true }),
     readOpenedAtMs: (type: 'diary.page' | 'diary.book', id: string) =>
       testHost.read(diary, (tx) => tx.readPrivateOpenedAtMs({ type, id })),
+    readWaitingOn: (book: string) =>
+      testHost.read(diary, (tx) =>
+        tx.readOpenQuestions({ uses: { type: 'diary.book', id: book } }),
+      ),
     readOpenings: () => testHost.readKindPayloads('kernel.private-opened'),
 
     // What every reader of the card and the record gets.

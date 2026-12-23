@@ -3,8 +3,8 @@
 - **Decision records:** [0066](../../decisions/0066-presence-is-opaque-evidence.md),
   [0068](../../decisions/0068-an-action-runs-once-under-its-callers-key.md),
   [0078](../../decisions/0078-one-check-before-the-rules.md)
-- **Read with:** [cards and answers](cards-and-answers.md), which owns what you see and press, and
-  [sends](sends.md), which owns everything after an action leaves nixie
+- **Read with:** [cards and answers](../../architecture/cards-and-answers.md), which owns what you
+  see and press, and [sends](sends.md), which owns everything after an action leaves nixie
 
 Everything nixie does is an action: one run of an operation, judged by the rules and recorded. The
 path from the request to its result is built, and
@@ -297,8 +297,7 @@ collectMarkedValues(schema, value); // → [{ path: ['photo'], mark: { kind: 'fi
 
 ### What arrives in the middle
 
-[Cards and answers](cards-and-answers.md#what-arrives-in-the-middle) covers an action once it has a
-card.
+[Cards and answers](../../architecture/cards-and-answers.md) covers an action once it has a card.
 
 | Arrives                  | Before the rules allow it                                                     | `prepare` runs                                                          |
 | ------------------------ | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------- |

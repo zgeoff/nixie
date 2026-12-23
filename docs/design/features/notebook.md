@@ -168,7 +168,8 @@ forgets: { operation: 'notebook.forget', toInput: (note) => ({ noteID: note.id }
 
 ## Core designs it uses
 
-- [Cards and answers](../core/cards-and-answers.md): private lines, and when you opened them.
+- [Cards and answers](../../architecture/cards-and-answers.md): private lines, and when you opened
+  them.
 - [Actions](../core/kernel-actions.md): `recordsUse`, and `holds` for a caller of a port.
 - [Events and forgetting](../core/events-and-forgetting.md): what a forget of a note takes.
 - [The web client](../core/web-client.md): `describeForget` and `forgets`.

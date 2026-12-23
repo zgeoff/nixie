@@ -238,7 +238,8 @@ kit.worker({
 - [Sends](../core/sends.md): the desktop's lane, `startBeforeMs` and `runsWhileHeld`.
 - [Outside access](../core/outside-access.md): `contacts` and `checkDestination`.
 - [Connections](../core/web-connections.md): the live view, which ends with your session.
-- [Cards and answers](../core/cards-and-answers.md): `readOpenQuestions` by what a card uses.
+- [Cards and answers](../../architecture/cards-and-answers.md): `readOpenQuestions` by what a card
+  uses.
 - [Rules](../core/rules.md): `neverStanding`, and the starter rule for reads.
 - [Locked secrets](../core/locked-secrets.md) and [secrets](../core/secrets.md): page fills and
   `scanText`.

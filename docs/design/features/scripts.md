@@ -106,13 +106,8 @@ output: z.object({
 The model sees at most 4 of the pictures, and reads the ID of every file. Inside a script the same
 result is data, and `nixie.scripts.show` puts a picture in front of the model.
 
-The files page asks every module's `describeFile` and shows each line. The web module of `code` says
-that a code run sent the file, and tasks names the task whose thread the file is in. The code
-module's `describeForget` offers to forget the whole of what the program made:
-
-```ts
-describeForget?: (subject: SubjectRef, read: ReadAct) => Promise<ForgetDescription | null>;
-```
+The [files page](files.md#forgetting-from-the-page) says that a code run wrote a file, and forgets
+the whole of what the program made with it.
 
 ## A program over a note, interrupted
 
