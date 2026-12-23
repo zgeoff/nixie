@@ -1,6 +1,7 @@
-import { css } from '@heynixie/styled-system';
+import { css, cx } from '@heynixie/styled-system';
 import type { ChangeEvent, ComponentProps, KeyboardEvent } from 'react';
-import { useState } from 'react';
+import { useRef } from 'react';
+import { focusRingStyles } from '../focus-ring/focus-ring-styles.ts';
 import { Icon } from '../icon/icon.tsx';
 
 const fieldStyles = css({
@@ -10,22 +11,30 @@ const fieldStyles = css({
     outlineStyle: 'solid',
     outlineWidth: '[3px]',
   },
+  _phone: { gap: '10', height: '48', paddingInline: '[15px]' },
   alignItems: 'center',
   borderColor: 'border.slip',
   borderRadius: 'round',
   borderStyle: 'solid',
-  borderWidth: 'block',
-  boxShadow: '[inset 0 0 0 0.25px {colors.border.slip}]',
+  borderWidth: 'thin',
+  boxShadow: '[inset 0 0 0 0.75px {colors.border.slip}]',
   display: 'flex',
-  gap: '10',
-  height: '46',
-  paddingInline: '16',
+  gap: '12',
+  height: '[52px]',
+  paddingInline: '[19px]',
   width: 'full',
+});
+
+const iconStyles = css({
+  '&:has(+ input:placeholder-shown)': { color: 'text.muted' },
+  display: 'flex',
 });
 
 const inputStyles = css({
   '&::-webkit-search-cancel-button': { appearance: 'none' },
+  _phone: { textStyle: 'fieldPhone' },
   _placeholder: { color: 'text.muted' },
+  alignSelf: 'stretch',
   backgroundColor: '[transparent]',
   color: 'text',
   flex: '[1]',
@@ -34,26 +43,46 @@ const inputStyles = css({
   textStyle: 'field',
 });
 
+// 44 each way to the touch, with the extra pulled back
+const clearStyles = css({
+  _hoverable: { _hover: { color: 'text' } },
+  alignItems: 'center',
+  backgroundColor: '[transparent]',
+  borderRadius: 'round',
+  color: 'text.muted',
+  cursor: 'pointer',
+  display: 'flex',
+  flexShrink: 0,
+  height: '44',
+  justifyContent: 'center',
+  marginInline: '[-12px]',
+  padding: '0',
+  width: '44',
+});
+
 export interface SearchFieldProps extends Omit<
   ComponentProps<'input'>,
-  'aria-label' | 'className' | 'onChange' | 'size' | 'style' | 'type' | 'value'
+  | 'aria-label'
+  | 'className'
+  | 'defaultValue'
+  | 'onChange'
+  | 'ref'
+  | 'size'
+  | 'style'
+  | 'type'
+  | 'value'
 > {
-  readonly defaultValue?: string;
   readonly label: string;
   readonly onSearch: (words: string) => void;
+  readonly words: string;
 }
 
 export function SearchField(props: SearchFieldProps) {
-  const { defaultValue = '', label, onKeyDown, onSearch, ...inputProps } = props;
-  const [words, setWords] = useState(defaultValue);
-
-  const handleWords = (next: string) => {
-    setWords(next);
-    onSearch(next);
-  };
+  const { label, onKeyDown, onSearch, words, ...inputProps } = props;
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
-    handleWords(event.target.value);
+    onSearch(event.target.value);
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -62,13 +91,20 @@ export function SearchField(props: SearchFieldProps) {
     if (event.key === 'Escape') {
       event.preventDefault();
 
-      handleWords('');
+      onSearch('');
     }
+  };
+
+  const handleClear = () => {
+    onSearch('');
+    inputRef.current?.focus();
   };
 
   return (
     <div className={fieldStyles}>
-      <Icon name="search" size="22" />
+      <span className={iconStyles}>
+        <Icon name="search" size="22" />
+      </span>
       <input
         placeholder={label}
         {...inputProps}
@@ -76,9 +112,20 @@ export function SearchField(props: SearchFieldProps) {
         className={inputStyles}
         onChange={handleChange}
         onKeyDown={handleKeyDown}
+        ref={inputRef}
         type="search"
         value={words}
       />
+      {words !== '' && (
+        <button
+          aria-label="Clear the search"
+          className={cx(clearStyles, focusRingStyles)}
+          onClick={handleClear}
+          type="button"
+        >
+          <Icon name="close" size="20" />
+        </button>
+      )}
     </div>
   );
 }

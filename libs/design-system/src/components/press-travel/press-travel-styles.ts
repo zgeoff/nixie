@@ -18,7 +18,6 @@ export const pressTravelStyles = css({
   _hoverable: { _hover: { '--lift': '-1px' } },
   alignItems: 'flex-start',
   backgroundColor: '[transparent]',
-  borderRadius: 'round',
   cursor: 'pointer',
   display: 'inline-flex',
   flexShrink: 0,

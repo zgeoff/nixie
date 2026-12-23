@@ -3,6 +3,7 @@ import type { ComponentProps, MouseEvent } from 'react';
 import { match } from 'ts-pattern';
 import { focusRingStyles } from '../focus-ring/focus-ring-styles.ts';
 import { PictureBlock } from '../picture-block/picture-block.tsx';
+import { SlippedName } from '../slipped-name/slipped-name.tsx';
 
 export type MenuPlace =
   | 'connections'
@@ -141,38 +142,8 @@ const linkStyles = cva({
   ],
 });
 
-// the current place is an outline whose fill has slipped, one pixel over its row on each side
-const selectedStyles = css({
-  display: 'inline-block',
-  flexShrink: 0,
-  marginBlock: '[-1px]',
-  position: 'relative',
-});
-
-const selectedFillStyles = css({
-  backgroundColor: 'bg.slip',
-  borderRadius: 'block',
-  height: 'full',
-  left: '6',
-  position: 'absolute',
-  top: '6',
-  width: 'full',
-});
-
-const selectedNameStyles = css({
-  alignItems: 'center',
-  borderColor: 'border.slip',
-  borderRadius: 'block',
-  borderStyle: 'solid',
-  borderWidth: 'thin',
-  boxShadow: '[inset 0 0 0 0.75px {colors.border.slip}]',
-  display: 'flex',
-  height: '32',
-  paddingLeft: '[13px]',
-  paddingRight: '[15px]',
-  position: 'relative',
-  textStyle: 'menuPlace',
-});
+// one pixel over its row on each side
+const selectedStyles = css({ display: 'flex', marginBlock: '[-1px]' });
 
 interface MenuLinkProps {
   readonly entry: MenuEntry;
@@ -198,8 +169,7 @@ function MenuLink(props: MenuLinkProps) {
     >
       {isSelected ? (
         <span className={selectedStyles}>
-          <span aria-hidden="true" className={selectedFillStyles} />
-          <span className={selectedNameStyles}>{props.entry.name}</span>
+          <SlippedName>{props.entry.name}</SlippedName>
         </span>
       ) : (
         props.entry.name

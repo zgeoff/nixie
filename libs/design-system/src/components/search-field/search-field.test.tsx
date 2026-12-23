@@ -3,36 +3,59 @@ import { render } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { SearchField } from './search-field.tsx';
 
+function setupTest(words: string) {
+  const handlers = {
+    onKeyDown: mock(() => {}),
+    onSearch: mock<(text: string) => void>(),
+  };
+
+  const rendered = render(<SearchField label="Search the beds" words={words} {...handlers} />);
+
+  return {
+    field: rendered.getByRole('searchbox', { name: 'Search the beds' }),
+    handlers,
+    rendered,
+    user: userEvent.setup(),
+  };
+}
+
 test('it calls its handler with the text as the user types', async () => {
-  const user = userEvent.setup();
-  const handleSearch = mock<(text: string) => void>();
-  const rendered = render(<SearchField label="Search the shelves" onSearch={handleSearch} />);
+  const ctx = setupTest('fer');
 
-  await user.type(rendered.getByRole('searchbox', { name: 'Search the shelves' }), 'fern');
+  await ctx.user.type(ctx.field, 'n');
 
-  expect(handleSearch).toHaveBeenLastCalledWith('fern');
+  expect(ctx.handlers.onSearch.mock.calls).toStrictEqual([['fern']]);
 });
 
 test('it clears on Escape', async () => {
-  const user = userEvent.setup();
-  const handleSearch = mock<(text: string) => void>();
-  const rendered = render(<SearchField label="Search the shelves" onSearch={handleSearch} />);
-  const field = rendered.getByRole('searchbox', { name: 'Search the shelves' });
+  const ctx = setupTest('fern');
 
-  await user.type(field, 'fern{Escape}');
+  await ctx.user.type(ctx.field, '{Escape}');
 
-  expect([handleSearch.mock.lastCall, field.getAttribute('value')]).toStrictEqual([[''], '']);
+  expect(ctx.handlers.onSearch.mock.calls).toStrictEqual([['']]);
+});
+
+test('it clears from its button and goes back to the field', async () => {
+  const ctx = setupTest('fern');
+
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Clear the search' }));
+
+  expect([ctx.handlers.onSearch.mock.calls, document.activeElement]).toStrictEqual([
+    [['']],
+    ctx.field,
+  ]);
+});
+
+test('it has no button to clear an empty field', () => {
+  const ctx = setupTest('');
+
+  expect(ctx.rendered.queryByRole('button')).toBeNull();
 });
 
 test("it also calls the caller's own key handler", async () => {
-  const user = userEvent.setup();
-  const handleKeyDown = mock(() => {});
+  const ctx = setupTest('');
 
-  const rendered = render(
-    <SearchField label="Search the shelves" onKeyDown={handleKeyDown} onSearch={mock(() => {})} />,
-  );
+  await ctx.user.type(ctx.field, 'f');
 
-  await user.type(rendered.getByRole('searchbox', { name: 'Search the shelves' }), 'f');
-
-  expect(handleKeyDown).toHaveBeenCalledTimes(1);
+  expect(ctx.handlers.onKeyDown).toHaveBeenCalledTimes(1);
 });

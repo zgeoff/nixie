@@ -14,6 +14,14 @@ export function Card() {
   );
 }
 
+export function Panel() {
+  return (
+    <SlippedCard variant="panel">
+      <div className={insideStyles}>A panel</div>
+    </SlippedCard>
+  );
+}
+
 export function Bubble() {
   return (
     <SlippedCard variant="bubble">

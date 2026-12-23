@@ -14,13 +14,14 @@ const wordsStyles = cva({
   variants: {
     variant: {
       quote: {
-        fontFamily: 'words',
-        fontSize: '[16px]',
-        lineHeight: '[1.45]',
-        maxWidth: '[328px]',
-        paddingBlock: '[11px]',
-        paddingLeft: '[19px]',
-        paddingRight: '[17px]',
+        _phone: {
+          paddingBlock: '[8px]',
+          paddingInline: '[13px]',
+          textStyle: 'reason',
+        },
+        paddingBlock: '10',
+        paddingInline: '[19px]',
+        textStyle: 'listWords',
       },
       turn: {
         _phone: { textStyle: 'messagePhone' },

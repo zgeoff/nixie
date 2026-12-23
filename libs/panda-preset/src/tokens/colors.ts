@@ -23,6 +23,7 @@ export const colors = {
     slip: { value: { base: '#1d2140', _dark: '#9c9eaa', _light: '#1d2140' } },
     block: { value: { base: '#1d2140', _dark: 'transparent', _light: '#1d2140' } },
     ground: { value: { base: '#1d2140', _dark: '#4c4d56', _light: '#1d2140' } },
+    hairline: { value: { base: '#d9dcea', _dark: '#34353c', _light: '#d9dcea' } },
     waiting: { value: { base: '#e2f2ff', _dark: '#8fcbfa', _light: '#e2f2ff' } },
     approval: { value: { base: '#1d2140', _dark: '#25262b', _light: '#1d2140' } },
     done: { value: { base: '#1d2140', _dark: '#8fcbfa', _light: '#1d2140' } },

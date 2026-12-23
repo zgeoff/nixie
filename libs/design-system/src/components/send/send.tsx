@@ -5,8 +5,14 @@ import { pressShellStyles } from '../press-travel/press-shell-styles.ts';
 import { pressTravelStyles } from '../press-travel/press-travel-styles.ts';
 import { Sheen } from '../sheen/sheen.tsx';
 
-const buttonStyles = css({ _phone: { height: '38', width: '38' }, height: '44', width: '44' });
-const shellStyles = css({ backgroundColor: 'lip.pink' });
+const buttonStyles = css({
+  _phone: { height: '38', width: '38' },
+  borderRadius: 'round',
+  height: '44',
+  width: '44',
+});
+
+const shellStyles = css({ backgroundColor: 'lip.pink', borderRadius: 'round' });
 
 // a circle as wide as the button, less the ring of a light one, and 5 up, so the lip shows under it
 const faceStyles = css({

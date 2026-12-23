@@ -1,7 +1,8 @@
 import { css, cva, cx } from '@heynixie/styled-system';
 import type { ComponentProps } from 'react';
 
-// 44 high to the touch, with the extra pulled back, so it takes the room of its line alone. The
+// 44 high to the touch, and 8 past the words on each side, with the extra pulled back, so it takes
+// the room of its words alone. The
 // ring goes round the words.
 const actionStyles = css({
   '&:is(:focus-visible, [data-focus-visible]) > span': {
@@ -20,13 +21,16 @@ const actionStyles = css({
   flexShrink: 0,
   height: '44',
   marginBlock: '[calc((1lh - 44px) / 2)]',
-  padding: '0',
+  marginInline: '[-8px]',
+  paddingBlock: '0',
+  paddingInline: '8',
   whiteSpace: 'nowrap',
 });
 
 const sizeStyles = cva({
   variants: {
     size: {
+      detail: { textStyle: 'listAction' },
       medium: { textStyle: 'more' },
       note: { textStyle: 'noteStrong' },
       quiet: { textStyle: 'quietAction' },
@@ -46,7 +50,7 @@ const wordsStyles = css({
 });
 
 export interface TextActionProps extends Omit<ComponentProps<'button'>, 'className' | 'style'> {
-  readonly size: 'medium' | 'note' | 'quiet';
+  readonly size: 'detail' | 'medium' | 'note' | 'quiet';
 }
 
 export function TextAction(props: TextActionProps) {

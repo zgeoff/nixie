@@ -14,6 +14,10 @@ export function All() {
       <Icon name="menu" size="22" />
       <Icon name="mic" size="24" />
       <Icon name="search" size="22" />
+      <Icon name="back" size="20" />
+      <Icon name="close" size="20" />
+      <Icon name="download" size="20" />
+      <Icon name="tick" size="17" />
     </div>
   );
 }

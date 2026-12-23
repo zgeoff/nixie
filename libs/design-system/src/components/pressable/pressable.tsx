@@ -9,6 +9,7 @@ import { pressTravelStyles } from '../press-travel/press-travel-styles.ts';
 import { Sheen } from '../sheen/sheen.tsx';
 
 const buttonStyles = cva({
+  base: { borderRadius: 'round' },
   variants: {
     shape: { pill: {}, round: {} },
     size: {
@@ -30,6 +31,7 @@ const buttonStyles = cva({
 });
 
 const shellStyles = cva({
+  base: { borderRadius: 'round' },
   variants: {
     kind: {
       pink: { backgroundColor: 'lip.pink' },

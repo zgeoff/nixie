@@ -27,7 +27,10 @@ const sheenStyles = cva({
   },
 });
 
+const arcs = { block: 'M6.2 13.4q0.9-5 5.8-6.6', round: 'M8.6 16.4q1.2-5.2 6-7.8' };
+
 export interface SheenProps {
+  readonly shape?: keyof typeof arcs;
   readonly size: '38' | '40' | '44' | '46' | '48';
   readonly tone: 'bright' | 'plain';
 }
@@ -39,7 +42,7 @@ export function Sheen(props: SheenProps) {
       className={sheenStyles({ size: props.size, tone: props.tone })}
       viewBox="0 0 42 42"
     >
-      <path d="M8.6 16.4q1.2-5.2 6-7.8" />
+      <path d={arcs[props.shape ?? 'round']} />
     </svg>
   );
 }

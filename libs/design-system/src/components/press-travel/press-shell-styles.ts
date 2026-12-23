@@ -4,7 +4,6 @@ import { css } from '@heynixie/styled-system';
 export const pressShellStyles = css({
   _calm: { translate: '[none]' },
   borderColor: 'border.press',
-  borderRadius: 'round',
   borderStyle: 'solid',
   borderWidth: 'press',
   boxShadow: '[0 0 0 0.5px {colors.border.press}]',

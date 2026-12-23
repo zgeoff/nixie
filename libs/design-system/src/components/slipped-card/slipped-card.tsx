@@ -1,12 +1,20 @@
-import { css, cva } from '@heynixie/styled-system';
+import { cva } from '@heynixie/styled-system';
 import type { ComponentProps } from 'react';
 
-const rootStyles = css({
-  display: 'flex',
-  flexDirection: 'column',
-  maxWidth: 'full',
-  position: 'relative',
-  width: '[fit-content]',
+const rootStyles = cva({
+  base: {
+    display: 'flex',
+    flexDirection: 'column',
+    maxWidth: 'full',
+    position: 'relative',
+  },
+  variants: {
+    variant: {
+      bubble: { width: '[fit-content]' },
+      card: { width: '[fit-content]' },
+      panel: { width: 'full' },
+    },
+  },
 });
 
 // the slip takes no room in the layout, so a parent leaves room for it
@@ -19,7 +27,13 @@ const slipStyles = cva({
     top: 'slipY',
     width: 'full',
   },
-  variants: { variant: { bubble: { borderRadius: 'bubble' }, card: { borderRadius: 'card' } } },
+  variants: {
+    variant: {
+      bubble: { borderRadius: 'bubble' },
+      card: { borderRadius: 'card' },
+      panel: { borderRadius: 'panel' },
+    },
+  },
 });
 
 // A browser draws a border in whole pixels, rounding down, so each part that has a finer line adds the
@@ -41,19 +55,26 @@ const boxStyles = cva({
         borderWidth: 'block',
         boxShadow: '[inset 0 0 0 0.25px {colors.border.card}]',
       },
+      panel: {
+        backgroundColor: 'bg.card',
+        borderColor: 'border.slip',
+        borderRadius: 'panel',
+        borderWidth: 'thin',
+        boxShadow: '[inset 0 0 0 0.75px {colors.border.slip}]',
+      },
     },
   },
 });
 
 export interface SlippedCardProps extends Omit<ComponentProps<'div'>, 'className' | 'style'> {
-  readonly variant: 'bubble' | 'card';
+  readonly variant: 'bubble' | 'card' | 'panel';
 }
 
 export function SlippedCard(props: SlippedCardProps) {
   const { children, variant, ...divProps } = props;
 
   return (
-    <div {...divProps} className={rootStyles}>
+    <div {...divProps} className={rootStyles({ variant })}>
       <div aria-hidden="true" className={slipStyles({ variant })} />
       <div className={boxStyles({ variant })}>{children}</div>
     </div>

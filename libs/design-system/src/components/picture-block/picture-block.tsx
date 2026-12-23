@@ -26,7 +26,7 @@ interface PictureShape {
   readonly y: number;
 }
 
-export type PictureTone = 'bare' | 'blank' | 'ground' | 'pink' | 'raised' | 'sky' | 'yellow';
+type PictureTone = 'bare' | 'blank' | 'ground' | 'pink' | 'raised' | 'sky' | 'yellow';
 
 export interface PictureBlockProps extends PictureShape {
   readonly border?: number;

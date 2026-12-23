@@ -1,19 +1,25 @@
-// One thing nixie remembers. A shelf holds the memories of one topic.
+export type MemorySource = 'email' | 'guess' | 'told' | 'web';
+
+// One thing nixie remembers
 export interface Memory {
+  // only when the words changed after nixie learned them, such as `9 November`
+  readonly changedOn?: string;
   readonly id: string;
-  readonly isPinned: boolean;
 
-  // the whole memory
+  // read before every reply
+  readonly isKept: boolean;
+
+  // kept out of every reply until the user brings it back
+  readonly isPutAway: boolean;
+
+  // the month, such as `October`
+  readonly learnedIn: string;
+
+  // the day, such as `6 October`
+  readonly learnedOn: string;
+
+  // what nixie read or heard, in its own words
+  readonly quote?: string;
+  readonly source: MemorySource;
   readonly text: string;
-  readonly owner: 'nixie' | 'user';
-
-  // where it came from
-  readonly source: string;
-  readonly title: string;
-
-  // how long it holds, only when it has an end
-  readonly until?: string;
-
-  // the user's own words
-  readonly words: string;
 }

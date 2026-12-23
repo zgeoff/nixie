@@ -12,7 +12,23 @@ export const textStyles = {
   pageTitlePhone: {
     value: {
       fontFamily: '{fonts.name}',
-      fontSize: '36px',
+      fontSize: '34px',
+      fontWeight: '600',
+      lineHeight: 'normal',
+    },
+  },
+  listTitle: {
+    value: {
+      fontFamily: '{fonts.name}',
+      fontSize: '24px',
+      fontWeight: '600',
+      lineHeight: 'normal',
+    },
+  },
+  listTitlePhone: {
+    value: {
+      fontFamily: '{fonts.name}',
+      fontSize: '20px',
       fontWeight: '600',
       lineHeight: 'normal',
     },
@@ -28,18 +44,18 @@ export const textStyles = {
       lineHeight: 'normal',
     },
   },
-  waitingTitle: {
+  panelTitle: {
     value: {
       fontFamily: '{fonts.name}',
-      fontSize: '17.5px',
+      fontSize: '18px',
       fontWeight: '600',
       lineHeight: 'normal',
     },
   },
-  shelfName: {
+  waitingTitle: {
     value: {
       fontFamily: '{fonts.name}',
-      fontSize: '17px',
+      fontSize: '17.5px',
       fontWeight: '600',
       lineHeight: 'normal',
     },
@@ -60,11 +76,19 @@ export const textStyles = {
       lineHeight: 'normal',
     },
   },
-  block: {
+  memoryBlock: {
+    value: {
+      fontFamily: '{fonts.name}',
+      fontSize: '16px',
+      fontWeight: '500',
+      lineHeight: 'normal',
+    },
+  },
+  memoryBlockPhone: {
     value: {
       fontFamily: '{fonts.name}',
       fontSize: '15.5px',
-      fontWeight: '600',
+      fontWeight: '500',
       lineHeight: 'normal',
     },
   },
@@ -161,15 +185,6 @@ export const textStyles = {
       lineHeight: 'normal',
     },
   },
-  leadPhone: {
-    value: {
-      fontKerning: 'none',
-      fontFamily: '{fonts.words}',
-      fontSize: '17px',
-      fontWeight: '400',
-      lineHeight: '1.4',
-    },
-  },
   field: {
     value: {
       fontKerning: 'none',
@@ -179,13 +194,67 @@ export const textStyles = {
       lineHeight: 'normal',
     },
   },
-  memoryWords: {
+  fieldPhone: {
     value: {
       fontKerning: 'none',
       fontFamily: '{fonts.words}',
       fontSize: '16.5px',
       fontWeight: '400',
-      lineHeight: '1.5',
+      lineHeight: 'normal',
+    },
+  },
+  panelField: {
+    value: {
+      fontKerning: 'none',
+      fontFamily: '{fonts.words}',
+      fontSize: '18px',
+      fontWeight: '400',
+      lineHeight: 'normal',
+    },
+  },
+  panelFieldPhone: {
+    value: {
+      fontKerning: 'none',
+      fontFamily: '{fonts.words}',
+      fontSize: '17px',
+      fontWeight: '400',
+      lineHeight: '1.45',
+    },
+  },
+  listWords: {
+    value: {
+      fontKerning: 'none',
+      fontFamily: '{fonts.words}',
+      fontSize: '16.5px',
+      fontWeight: '400',
+      lineHeight: '1.45',
+    },
+  },
+  listWordsPhone: {
+    value: {
+      fontKerning: 'none',
+      fontFamily: '{fonts.words}',
+      fontSize: '16px',
+      fontWeight: '400',
+      lineHeight: '1.45',
+    },
+  },
+  listDetail: {
+    value: {
+      fontKerning: 'none',
+      fontFamily: '{fonts.words}',
+      fontSize: '15px',
+      fontWeight: '400',
+      lineHeight: 'normal',
+    },
+  },
+  listAction: {
+    value: {
+      fontKerning: 'none',
+      fontFamily: '{fonts.words}',
+      fontSize: '15px',
+      fontWeight: '500',
+      lineHeight: 'normal',
     },
   },
   menuItem: {

@@ -12,6 +12,5 @@ export const motion = {
     // a part that opens measures its content, and gives the height as --height
     expand: { from: { height: '0' }, to: { height: 'var(--height)' } },
     collapse: { from: { height: 'var(--height)' }, to: { height: '0' } },
-    fall: { from: { translate: '0 -4px' }, to: { translate: '0 0' } },
   },
 };
