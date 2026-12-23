@@ -1,1 +1,10 @@
 @layer reset, base, tokens, recipes, utilities;
+
+/* a whole-screen story is fixed to the window. This makes it fixed to the story area instead, so it
+   leaves Ladle's sidebar in view, and the area scrolls to what it cannot fit */
+.ladle-main {
+  box-sizing: border-box;
+  height: 100vh;
+  overflow: auto;
+  transform: translate(0);
+}
