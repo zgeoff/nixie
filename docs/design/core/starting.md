@@ -134,8 +134,8 @@ These settings join the ones built. A deployment changes nothing else from outsi
 - With no `NIXIE_ORIGIN`, the start passes `http://localhost:<port>` to devices and logs that
   address, so a passkey works with no setting.
 - `nixie start` writes log lines alone, and says where it serves in
-  `{"event":"nixie.serving","url":"…"}`, which the verify CLI reads. Every other command prints
-  plain lines, and so does a refused setting, because no log exists yet.
+  `{"time":"…","event":"nixie.serving","url":"…"}`, which the verify CLI reads. Every other command
+  prints plain lines, and so does a refused setting, because no log exists yet.
 
 ### Stopping
 

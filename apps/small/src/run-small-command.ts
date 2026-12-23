@@ -1,6 +1,7 @@
 import { readSettings } from '@heynixie/environment';
 import { readSocketPath, requestOperatorCode, serveStarting } from '@heynixie/local-server';
 import type { Listening } from '@heynixie/local-server';
+import { createLog } from '@heynixie/logger';
 import { checkDataFile } from '@heynixie/store-sqlite';
 import { isOneOf, toSettledResult } from '@zgeoff/std';
 import { match } from 'ts-pattern';
@@ -72,9 +73,14 @@ export async function runSmallCommand(io: SmallCommandIO): Promise<number> {
     files: { dataPath, rootKeyPath },
     clock: io.clock,
     ids: io.ids,
-    onCommitHookError: (error) => {
-      io.print(`warning: a commit hook failed: ${String(error)}`);
-    },
+    log: createLog({
+      // print ends each line itself.
+      write: (text) => {
+        io.print(text.trimEnd());
+      },
+      clock: io.clock,
+      level: 'info',
+    }),
   };
 
   const code = await match(command)

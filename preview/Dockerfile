@@ -22,7 +22,7 @@ RUN bun install --frozen-lockfile --ignore-scripts \
   && bun apps/nixie/src/test-utils/recover/write-fault-build.ts \
   && (cd apps/web \
     && bun x panda codegen --silent \
-    && bun x vite build --outDir /opt/web --emptyOutDir --logLevel error) \
+    && WEB_ENTRY=../nixie/web/main.ts bun x vite build --outDir /opt/web --emptyOutDir --logLevel error) \
   && ORT=$(echo node_modules/.bun/onnxruntime-node@*/node_modules/onnxruntime-node) \
   && COMMON=$(echo node_modules/.bun/onnxruntime-common@*/node_modules/onnxruntime-common) \
   && OUT=apps/nixie/dist/fault-build/node_modules \

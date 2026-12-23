@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { join } from 'node:path';
 import type { NixieClient } from '@heynixie/contract';
 import { TEST_IMAGE } from '@heynixie/sandbox-docker/test-utils';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -68,9 +69,7 @@ async function setupTest() {
         {
           clock: { ...systemClock, now: () => systemClock.now() - 2 * dayMs },
           ids: systemIDs,
-          onCommitHookError: (error) => {
-            throw error;
-          },
+          log: throwHookFailure,
         },
       );
 

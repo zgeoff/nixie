@@ -58,11 +58,11 @@ async function setupTest() {
 test('it reads the model guest beside the bundled command, then starts and waits for impd, when it starts with a model', async () => {
   const ctx = await setupTest();
   const nixie = await ctx.startWithModel();
-  const waiting = await nixie.waitForLine(/^worker warning: /u);
+  const waiting = await nixie.waitForLine(/"event":"kernel\.worker_failed"/u);
   const exitCode = await nixie.stop();
 
   expect({ waiting, exitCode }).toStrictEqual({
-    waiting: expect.stringMatching(/^worker warning: sandboxes\.host: ECONNREFUSED: /u),
+    waiting: expect.stringContaining('"worker":"sandboxes.host"'),
     exitCode: 0,
   });
 });
@@ -76,8 +76,8 @@ test('it refuses the model, naming the guest file, when the bundle has no guest 
 
   expect(result).toStrictEqual({
     exitCode: 1,
-    stdout: expect.stringContaining(
-      `refused model: ENOENT: no such file or directory, open '${ctx.guestPath}'`,
+    stdout: expect.stringMatching(
+      /"event":"nixie\.start_refused","level":"error","reason":"model",.*"code":"ENOENT","path":"[^"]*model-guest\.js"/u,
     ),
     stderr: '',
   });

@@ -1,6 +1,6 @@
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { HOUR_MS, IDLE_WAKE_MS } from './constants.ts';
+import { HOUR_MS, IDLE_WAKE_MS, STORY_MARK } from './constants.ts';
 import type { StoryNixie, StoryPart } from './types.ts';
 
 // The assistant answers with tools and with memory, loses words to a forget, fills its transcript,
@@ -42,7 +42,7 @@ async function writeToolUses(nixie: StoryNixie): Promise<void> {
     files: [
       {
         path: 'SKILL.md',
-        text: '---\nname: pruning\ndescription: Prunes the pear tree.\n---\nCut above a bud.\n',
+        text: `---\nname: pruning\ndescription: Prunes the pear tree ${STORY_MARK}.\n---\n${STORY_MARK} Cut above a bud. ${STORY_MARK}\n`,
       },
     ],
   });

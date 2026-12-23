@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, readdir, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { startNixieHost } from '../start/start-nixie-host.ts';
@@ -23,9 +24,7 @@ async function setupTest() {
         {
           clock: systemClock,
           ids: systemIDs,
-          onCommitHookError: (error: unknown) => {
-            throw error;
-          },
+          log: throwHookFailure,
         },
       );
 

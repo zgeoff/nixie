@@ -6,7 +6,6 @@ import type { OutboxEntry } from './types.ts';
 export function buildPostInput(entry: OutboxEntry): InputOf<'conversation.post'> {
   return {
     text: entry.text,
-    key: entry.clientMessageID,
     zone: entry.zone,
     writtenAtMs: entry.writtenAtMs,
   };

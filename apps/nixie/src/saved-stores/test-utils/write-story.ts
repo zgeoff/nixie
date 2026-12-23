@@ -1,9 +1,13 @@
 import { existsSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
+import type { Log } from '@heynixie/kernel';
 import { manualClock } from '@heynixie/kernel/test-utils';
+import { createLog } from '@heynixie/logger';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import invariant from 'tiny-invariant';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 import { STORY_ROOT_KEY, STORY_START_MS } from './constants.ts';
+import { markTexts } from './mark-texts.ts';
 import { readEventShapes } from './read-event-shapes.ts';
 import { startStoredNixie } from './start-stored-nixie.ts';
 import type { SavedRead, SavedReads, StoryPart } from './types.ts';
@@ -16,6 +20,9 @@ export interface WrittenStory {
 
   // The line of shapes.txt for each shape that the story wrote.
   readonly lines: readonly string[];
+
+  // Every line that nixie logs after its install, those of the lowest level too.
+  readonly logged: readonly string[];
 }
 
 // Copies a new install of nixie into a new folder and writes the part's events there. Then acts the
@@ -32,6 +39,21 @@ export async function writeStory(
 
   const store = await writeInstalledStore(folder, STORY_START_MS, STORY_ROOT_KEY);
 
+  const logged: string[] = [];
+
+  const writeLine = createLog({
+    write: (text) => {
+      logged.push(text);
+    },
+    clock,
+    level: 'debug',
+  });
+
+  const log: Log = (event, fields, level) => {
+    writeLine(event, fields, level);
+    throwHookFailure(event, fields);
+  };
+
   const dataPath = store.dataPath;
 
   const start = async () => {
@@ -39,7 +61,7 @@ export async function writeStory(
       dataPath,
       clock,
       purpose: 'write',
-      onCommitHookError: throwHookError,
+      log,
     });
 
     invariant(started.kind === 'started', () => `not started: ${JSON.stringify(started)}`);
@@ -61,21 +83,23 @@ export async function writeStory(
   let lines: readonly string[] = [];
 
   try {
-    await part.write({
-      act: (operation, input) => nixie.act(operation, input),
-      runWorker: (name) => nixie.runWorker(name),
-      advance: clock.advance,
-      queueAnswers: (...answers) => {
-        nixie.queueAnswers(...answers);
-      },
-      restart: async () => {
-        throwAnswersIssue();
+    await part.write(
+      markTexts({
+        act: (operation, input) => nixie.act(operation, input),
+        runWorker: (name) => nixie.runWorker(name),
+        advance: clock.advance,
+        queueAnswers: (...answers) => {
+          nixie.queueAnswers(...answers);
+        },
+        restart: async () => {
+          throwAnswersIssue();
 
-        await nixie.stop();
+          await nixie.stop();
 
-        nixie = await start();
-      },
-    });
+          nixie = await start();
+        },
+      }),
+    );
 
     throwAnswersIssue();
 
@@ -93,9 +117,5 @@ export async function writeStory(
   // A write-ahead log left beside the data file holds commits that a copy of the file would miss.
   invariant(!existsSync(`${dataPath}-wal`), 'the story left a write-ahead log');
 
-  return { feature: part.feature, dataPath, saved: { atMs: clock.now(), reads }, lines };
-}
-
-function throwHookError(error: unknown): never {
-  throw error;
+  return { feature: part.feature, dataPath, saved: { atMs: clock.now(), reads }, lines, logged };
 }

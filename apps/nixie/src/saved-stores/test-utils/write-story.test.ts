@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { collectDataKeys } from './collect-data-keys.ts';
 import { collectShapeIssues } from './collect-shape-issues.ts';
-import { SAVED_FILES, SAVED_STORES_FOLDER } from './constants.ts';
+import { SAVED_FILES, SAVED_STORES_FOLDER, STORY_MARK } from './constants.ts';
 import { readSavedStoreIssues } from './read-saved-store-issues.ts';
 import { REMINDERS_STORY } from './reminders-story.ts';
 import { STORY_PARTS } from './story-parts.ts';
@@ -19,9 +19,9 @@ async function setupTest() {
   return { story: join(folder, 'story'), saved: join(folder, '0001') };
 }
 
-// One test for both checks, because running a part takes most of the time that a test has.
+// One test for every check, because running a part takes most of the time that a test has.
 test.each(STORY_PARTS)(
-  'it writes only shapes that shapes.txt holds for $feature, and opens that store with the same answers',
+  'it writes only shapes that shapes.txt holds for $feature, opens that store with the same answers, and logs no text of it',
   async (part) => {
     const ctx = await setupTest();
     const shapes = await Bun.file(join(SAVED_STORES_FOLDER, SAVED_FILES.shapes)).text();
@@ -34,7 +34,8 @@ test.each(STORY_PARTS)(
     expect({
       shapes: collectShapeIssues(story.lines, shapes.split('\n')),
       store: issues,
-    }).toStrictEqual({ shapes: [], store: [] });
+      leaked: story.logged.filter((line) => line.includes(STORY_MARK)),
+    }).toStrictEqual({ shapes: [], store: [], leaked: [] });
   },
 );
 

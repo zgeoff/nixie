@@ -14,6 +14,7 @@ import { startInstalledHost } from '@heynixie/kernel/test-utils';
 import { buildOwner } from '@heynixie/storage';
 import type { Store } from '@heynixie/storage';
 import { openSqliteStore } from '@heynixie/store-sqlite';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 
@@ -73,9 +74,7 @@ export async function startOnceHost(plan: OnceHostPlan): Promise<StartedOnceHost
   const isNew = !existsSync(plan.dataPath);
 
   const opened = await openSqliteStore(plan.dataPath, {
-    onCommitHookError: (error) => {
-      console.error(error);
-    },
+    log: throwHookFailure,
   });
 
   invariant(opened.kind === 'opened', `the store did not open: ${opened.kind}`);

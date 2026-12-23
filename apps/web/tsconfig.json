@@ -10,6 +10,8 @@
     "src/**/*.tsx",
     "panda.config.ts",
     "postcss.config.js",
-    "vite.config.ts"
+    "vite.config.ts",
+    // the types of the operations that the standard distribution installs, which every page calls
+    "../nixie/web/operations.ts"
   ]
 }

@@ -1,5 +1,6 @@
 import { renameSync } from 'node:fs';
 import { readSocketPath, requestOperatorCode } from '@heynixie/local-server';
+import { createLog, toErrorFields } from '@heynixie/logger';
 import {
   COPY_FILES,
   checkDataFile,
@@ -21,6 +22,7 @@ import { runExport } from './export/run-export.ts';
 import { HOST_BACKUP_TIMEOUT_MS, HOST_EXPORT_TIMEOUT_MS } from './host/constants.ts';
 import { checkNixieEncoder } from './start/check-nixie-encoder.ts';
 import { installNixieHost } from './start/install-nixie-host.ts';
+import { makePlainLog } from './start/make-plain-log.ts';
 import type { NixieModelPorts } from './start/open-nixie-model.ts';
 import { pickNixieSettings } from './start/pick-nixie-settings.ts';
 import type { NixieSettings } from './start/pick-nixie-settings.ts';
@@ -164,19 +166,31 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
 
   const clock = io.clock ?? systemClock;
 
-  const deps: NixieStartDeps = {
-    clock,
-    ids: systemIDs,
-    onCommitHookError: (error) => {
-      io.print(`warning: a commit hook failed: ${String(error)}`);
+  if (command === 'install') {
+    return runInstall(io, picked.settings, { clock, ids: systemIDs, log: makePlainLog(io.print) });
+  }
+
+  const log = createLog({
+    // print ends each line itself.
+    write: (text) => {
+      io.print(text.trimEnd());
     },
-  };
+    clock,
+    level: settings.NIXIE_LOG_LEVEL ?? 'info',
+  });
 
-  const exitCode = await (command === 'install'
-    ? runInstall(io, picked.settings, deps)
-    : runNixieStart(io, { ...picked.settings, webDir: settings.NIXIE_WEB_DIR ?? null }, deps));
+  const webDir = settings.NIXIE_WEB_DIR ?? null;
 
-  return exitCode;
+  try {
+    const deps = { clock, ids: systemIDs, log };
+
+    return await runNixieStart(io, { ...picked.settings, webDir }, deps);
+  } catch (error) {
+    // Left to the runtime, it would print the error's message.
+    log('nixie.failed', { ...toErrorFields(error) }, 'error');
+
+    return 1;
+  }
 }
 
 interface CopyPaths {
@@ -210,12 +224,7 @@ function runCopyCommand(
       ids: systemIDs,
       writeCopy: writeStoreCopy,
       checkFile: checkDataFile,
-      openStore: (path) =>
-        openSqliteStore(path, {
-          onCommitHookError: (error) => {
-            io.print(`warning: a commit hook failed: ${String(error)}`);
-          },
-        }),
+      openStore: (path) => openSqliteStore(path, { log: makePlainLog(io.print) }),
     });
   }
 
@@ -225,6 +234,7 @@ function runCopyCommand(
     filesDir: paths.filesDir,
     isConfirmed: parsed.isConfirmed,
     print: io.print,
+    log: makePlainLog(io.print),
     clock,
     ids: systemIDs,
     openLock: openWriterLock,

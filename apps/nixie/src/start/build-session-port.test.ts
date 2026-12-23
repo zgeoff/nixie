@@ -217,7 +217,8 @@ test('it fails a check whose use could not be recorded on a running host', async
 
   expect(checked).toStrictEqual({
     kind: 'failed',
-    reason: "recording the session's use failed: devices_sessions is damaged",
+    step: 'record-use',
+    error: expect.objectContaining({ message: 'devices_sessions is damaged' }),
   });
 });
 
@@ -253,7 +254,7 @@ test.each([
   expect(checked).toStrictEqual({ kind: 'refused' });
 });
 
-test('it fails a check whose session could not be read, with the reason', async () => {
+test('it fails a check whose session could not be read, with the error', async () => {
   const ctx = await setupTest();
 
   await ctx.breakReads();
@@ -262,6 +263,7 @@ test('it fails a check whose session could not be read, with the reason', async 
 
   expect(checked).toStrictEqual({
     kind: 'failed',
-    reason: expect.stringMatching(/^reading the session failed: ./u),
+    step: 'read-session',
+    error: expect.any(Error),
   });
 });

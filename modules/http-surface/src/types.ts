@@ -1,5 +1,5 @@
 import type { WireActionResult, WireListing, WirePreview } from '@heynixie/contract';
-import type { Actor, Clock, JsonValue } from '@heynixie/kernel';
+import type { Actor, Clock, JsonValue, Log } from '@heynixie/kernel';
 import type { LiveHub, hubKey } from './live/hub-key.ts';
 
 interface SubjectRef {
@@ -42,13 +42,15 @@ export type DigestResult =
     };
 
 export interface ActOptions {
+  // Names the action for good, so a repeat under the same key acts no second time.
+  readonly once?: string;
   readonly presence?: Presence;
   readonly waitForOutcomeMs?: number;
   readonly signal?: AbortSignal;
 }
 
-// Only a repeat under a key diverges, and the transport passes no key.
-interface Diverged {
+// Other input came under a key that already acted.
+export interface Diverged {
   readonly kind: 'diverged';
   readonly operation: string;
   readonly once: string;
@@ -62,15 +64,28 @@ export interface OperationCapability {
     input: unknown,
     options?: ActOptions,
   ) => Promise<WireActionResult | Diverged>;
+
+  // False for an operation whose repeat can't give its result again, such as a new secret.
+  readonly isResultKept: (name: string) => boolean;
+
+  // What the action under the key became, or null when none began. It never acts.
+  readonly findAction: (name: string, once: string) => Promise<WireActionResult | Diverged | null>;
   readonly digest: (name: string, input: unknown) => DigestResult;
   readonly follow: (afterSeq: number, signal: AbortSignal) => AsyncIterable<EventEnvelope>;
+}
+
+// The session could not be read, or its use not recorded.
+export interface FailedCheck {
+  readonly kind: 'failed';
+  readonly step: 'read-session' | 'record-use';
+  readonly error: unknown;
 }
 
 export type CheckedSession =
   | { readonly kind: 'live'; readonly sessionID: string }
   | { readonly kind: 'refused' }
   | { readonly kind: 'stopped' }
-  | { readonly kind: 'failed'; readonly reason: string };
+  | FailedCheck;
 
 type Enrolled =
   | { readonly kind: 'enrolled'; readonly sessionID: string; readonly token: string }
@@ -95,8 +110,7 @@ interface CheckOptions {
 }
 
 // Sessions as the distribution keeps them. check records no action, so a client that calls or follows
-// adds nothing to the log by its checks, but for a session's use, once an hour. A failure's reason is
-// printed, so it never holds the token.
+// adds nothing to the log by its checks, but for a session's use, once an hour.
 export interface SessionPort {
   readonly check: (token: string, options: CheckOptions) => Promise<CheckedSession>;
   readonly enrol: (input: EnrolInput) => Promise<Enrolled>;
@@ -209,9 +223,8 @@ export interface HTTPTransportOptions {
   // The bytes of uploads and opened files, or null for a nixie that takes no files.
   readonly files: FilesPort | null;
 
-  // Prints a failure that no response explains, such as a failed session check. A line names the
-  // reason and never the session token.
-  readonly printFailure: (line: string) => void;
+  // Gets a line for each failure that no response explains, such as a failed session check.
+  readonly log: Log;
 }
 
 export interface HTTPTransport {
@@ -235,7 +248,7 @@ export type SignIn =
   | { readonly kind: 'signed-in'; readonly session: RequestSession }
   | { readonly kind: 'signed-out' }
   | { readonly kind: 'stopped' }
-  | { readonly kind: 'failed'; readonly reason: string };
+  | FailedCheck;
 
 export interface RequestContext {
   readonly request: Request;

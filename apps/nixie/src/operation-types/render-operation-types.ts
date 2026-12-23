@@ -8,7 +8,7 @@ const HEADER = [
 ].join('\n');
 
 // The TypeScript types of each operation's input, output and refusal, printed from the JSON Schema of
-// its listing, so the web client is typed by the operations and keeps no copy of its own.
+// its listing, which fill the contract's open interface for the web client and every other client in the build.
 export function renderOperationTypes(listings: readonly WireListing[]): string {
   const entries = listings
     .toSorted((left, right) => left.operation.localeCompare(right.operation))
@@ -16,7 +16,7 @@ export function renderOperationTypes(listings: readonly WireListing[]): string {
 
   const body = entries.length === 0 ? '' : `\n${entries.join('\n\n')}\n`;
 
-  return `${HEADER}export interface Operations {${body}}\n`;
+  return `${HEADER}declare module '@heynixie/contract' {\ninterface Operations {${body}}\n}\n`;
 }
 
 function renderEntry(listing: WireListing): string {

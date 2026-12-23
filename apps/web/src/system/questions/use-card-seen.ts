@@ -1,6 +1,6 @@
 import type { RefObject } from 'react';
 import { useEffect, useRef } from 'react';
-import { runAct } from '../act/run-act.ts';
+import { runOperation } from '../act/run-operation.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { createSeenWatch } from './create-seen-watch.ts';
 
@@ -39,7 +39,7 @@ export function useCardSeen(questionID: string, isOpen: boolean): RefObject<HTML
     const watch = createSeenWatch({
       startTimer: nixie.startTimer,
       writeSeen: async () => {
-        await runAct(nixie, 'kernel.mark-seen', { questionID });
+        await runOperation(nixie, 'kernel.mark-seen', { questionID });
       },
       onDone: () => {
         observer.disconnect();
