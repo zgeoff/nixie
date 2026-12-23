@@ -36,13 +36,13 @@ metadata:
 
 ## Test commands
 
-| Files                                                   | Command                       | Limit | In CI                          |
-| ------------------------------------------------------- | ----------------------------- | ----- | ------------------------------ |
-| `*.docker.test.ts`, which need Docker                   | `bun run test:docker <file>`  | 15 s  | `main.yml`, as `test-docker`   |
-| `apps/nixie/e2e/*.test.ts`, which run the real nixie    | `bun run test:e2e <file>`     | 15 s  | `main.yml`, as `test-e2e`      |
-| `*.browser.test.ts`, which need Chrome                  | `bun run test:browser <file>` | 10 s  | `main.yml`, as `test-browser`  |
-| `*.imp.test.ts`, which need a real impd                 | `bun run test:imp <file>`     | 60 s  | never: you run them by hand    |
-| every other `*.test.ts` or `*.test.tsx`: the unit tests | `bun run test <file>`         | 5 s   | every pull request, `main.yml` |
+| Files                                                   | Command                       | Limit | In CI                                       |
+| ------------------------------------------------------- | ----------------------------- | ----- | ------------------------------------------- |
+| `*.docker.test.ts`, which need Docker                   | `bun run test:docker <file>`  | 15 s  | `main.yml`, as `test-docker`                |
+| `apps/nixie/e2e/*.test.ts`, which run the real nixie    | `bun run test:e2e <file>`     | 15 s  | `main.yml`, as `test-e2e`                   |
+| `*.browser.test.ts`, which need Chrome                  | `bun run test:browser <file>` | 10 s  | `main.yml`, as `test-browser`               |
+| `*.imp.test.ts`, which need a real impd                 | `bun run test:imp <file>`     | 60 s  | `main.yml`, as `test-imp`, daily or by name |
+| every other `*.test.ts` or `*.test.tsx`: the unit tests | `bun run test <file>`         | 5 s   | every pull request, `main.yml`              |
 
 - Put a test that must kill nixie, or that only the real nixie can prove, in `apps/nixie/e2e/`.
   Write a test that starts a whole nixie in the test's own process as a unit test, unless it needs
@@ -51,7 +51,9 @@ metadata:
   request runs them, so yours stays green when you break one.
 - Before your first Docker test, pull the tests' image with `bun run ci:test-docker:pull-image`, so
   the pull never counts against a test's limit.
-- Before an imp test, set up its impd and variables as
+- When you change what an imp test covers, run `test-imp` on your branch, as
+  [the imp tests runbook](../../../docs/runbooks/imp-isolation-tests.md) says, because no pull
+  request or push runs it. Before you run an imp test yourself, set up its impd and variables as
   [the imp tests runbook](../../../docs/runbooks/imp-isolation-tests.md) says. Put a test of what a
   sandbox's guest runs or reaches in the imp lane: `startHostImpd` runs each guest command on the
   host.
