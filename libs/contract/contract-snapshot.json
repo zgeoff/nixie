@@ -246,6 +246,7 @@
                             "diverged",
                             "gated",
                             "interrupted",
+                            "over-limit",
                             "unknown"
                           ]
                         }

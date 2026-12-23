@@ -18,7 +18,12 @@ export function createRunnerUse<S extends Scope>(
 
   return {
     service: THREADS_SERVICE,
-    open: (wired, thread) => attachment.getPorts().open(wired, getFeature(), thread),
+    open: (wired, thread) =>
+      attachment.getPorts().open(wired, {
+        feature: getFeature(),
+        thread,
+        followsStarter: options.followsStarter === true,
+      }),
     begin: (wired, threadID, run) =>
       attachment.getPorts().begin(wired, { feature: getFeature(), threadID, run }),
     finish: (wired, threadID, after) =>
@@ -40,7 +45,7 @@ export function createRunnerUse<S extends Scope>(
     readWaiting: (wired, threadID) => attachment.getPorts().readWaiting(wired, threadID),
     readAllowed: (wired, threadID) => attachment.getPorts().readAllowed(wired, threadID),
     readRecord: (wired, threadID, query) =>
-      attachment.getPorts().readRecord(wired, { feature: getFeature(), threadID, query }),
+      attachment.getPorts().readRecord(wired, getFeature(), { threadID, query }),
     forgetMessage: (wired, threadID, messageID) =>
       attachment.getPorts().forgetMessage(wired, { feature: getFeature(), threadID, messageID }),
     [useKey]: { bind: attachment.bind },

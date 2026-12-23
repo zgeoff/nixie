@@ -26,6 +26,15 @@ export interface Text {
 export interface Said {
   readonly text: string;
   readonly copies?: readonly SubjectRef[];
+
+  // Whoever heard it may not have heard it all, such as a reply that the user spoke over.
+  readonly isCutShort?: true;
+}
+
+// Words that a runner heard the user say, such as on a call, and its own copies of them.
+export interface Heard {
+  readonly text: string;
+  readonly copies?: readonly SubjectRef[];
 }
 
 // The first file that kept the message from going: the sender may not open it, or it is one more

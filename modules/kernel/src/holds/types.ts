@@ -2,8 +2,9 @@ import type { SubjectRef } from '../core-tier/types.ts';
 
 // Why a hold stands: the store started from a copy, the user paused nixie, or a feature held one of
 // its own subjects, with its reason as <feature>.<reason>.
+// A restored one names the copy, and when it was taken.
 export type HoldReason =
-  | { readonly kind: 'restored' }
+  | { readonly kind: 'restored'; readonly copyID: string; readonly takenAtMs: number }
   | { readonly kind: 'paused' }
   | { readonly kind: 'feature'; readonly reason: string };
 
@@ -25,7 +26,7 @@ export interface PastHold {
 
 export interface HoldsTables {
   // The copy the store was restored from, until the user resumes nixie. It holds at most one row.
-  readonly kernel_restored_from: { copy_id: string };
+  readonly kernel_restored_from: { copy_id: string; taken_at_ms: number };
   readonly kernel_holds: {
     subject_type: string;
     subject_id: string;

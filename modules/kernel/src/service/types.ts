@@ -82,6 +82,10 @@ export interface RunningService {
   // the service loads after it starts. A rejection fails the start.
   readonly ready?: Promise<void>;
 
+  // Start calls it on a store restored from a copy, once nixie is held and before anything the copy cut
+  // is settled or goes on, such as to note what that was. A start cut in between calls it again.
+  readonly onRestored?: () => Promise<void>;
+
   // Gets the host's stop timeout, and returns each step that failed, for the stop report.
   readonly stop?: (timeoutMs: number) => Promise<readonly string[]>;
 }

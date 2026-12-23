@@ -124,6 +124,21 @@ test('it opens the network of a step that goes on while a restored store waits f
   expect(ctx.net.sockets).toBeArrayOfSize(1);
 });
 
+test("it keeps a step's socket open through a pause of nixie", async () => {
+  const ctx = await setupTest();
+
+  ctx.holdSocket();
+
+  await ctx.call();
+  await ctx.capability().actByName('kernel.pause', {});
+
+  ctx.clock.advance(120_000);
+
+  await waitForQuiet();
+
+  expect(ctx.net.sockets.map((socket) => socket.over.aborted)).toStrictEqual([false]);
+});
+
 test("it closes a step's socket within a minute of a deny", async () => {
   const ctx = await setupTest();
 

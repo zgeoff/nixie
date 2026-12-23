@@ -60,6 +60,9 @@ const JOINED_STEPS: ReadonlySet<Step['kind']> = new Set([
 export interface ThreadWorkEnd {
   // When the thread may next go on with no commit, or null when only a commit lets it.
   readonly nextAtMs: number | null;
+
+  // The time belongs to a turn that isn't finished, and not to an idle wake.
+  readonly isTurnOpen: boolean;
 }
 
 // Runs one thread until it waits: for a new message, for a retry, or for the host to stop.
@@ -71,6 +74,9 @@ export async function runThreadWork(
 ): Promise<ThreadWorkEnd> {
   const threadStep = thread.step;
 
+  // Whether this step has gone on with a turn.
+  let hasRunTurn = false;
+
   while (!ctx.signal.aborted) {
     const read = await ctx.read(async (tx) => ({
       records: await readThreadRecords(tx, thread.threadID),
@@ -79,6 +85,14 @@ export async function runThreadWork(
 
     const records = pickCurrentTranscript(read.records);
     const turn = collectOpenTurn(records);
+
+    // A step ends with its turn, so whatever came since starts a step of its own, or waits in a pause.
+    if (turn === null && hasRunTurn && !threadStep.isInterrupted()) {
+      return { nextAtMs: pickIdleWakeAtMs(read.records, thread.idleWake), isTurnOpen: false };
+    }
+
+    hasRunTurn ||= turn !== null;
+
     const found = turn === null ? null : await runtime.readModel();
     const waitsFor = found !== null && 'waitsFor' in found ? found.waitsFor : null;
     const model = found !== null && 'waitsFor' in found ? null : found;
@@ -154,6 +168,11 @@ export async function runThreadWork(
       return endForRecheck(ctx, recheckMs);
     }
 
+    // A turn that only ends here, such as one of an earlier run, leaves the step to what woke it.
+    if (step.kind === 'end-turn' && step.end.outcome === 'interrupted') {
+      hasRunTurn = false;
+    }
+
     const moved = await runStep(run, step);
 
     if (moved === 'recheck') {
@@ -163,18 +182,17 @@ export async function runThreadWork(
     if (moved === 'wait') {
       // An interrupted step opens no turn, so the next one looks at once at what came since.
       if (step.kind !== 'wait' && threadStep.isInterrupted()) {
-        return { nextAtMs: read.nowMs };
+        return { nextAtMs: read.nowMs, isTurnOpen: false };
       }
 
-      const nextAtMs =
-        step.kind === 'wait' ? step.untilMs : pickIdleWakeAtMs(read.records, thread.idleWake);
-
-      return { nextAtMs };
+      return step.kind === 'wait'
+        ? { nextAtMs: step.untilMs, isTurnOpen: true }
+        : { nextAtMs: pickIdleWakeAtMs(read.records, thread.idleWake), isTurnOpen: false };
     }
   }
 
   // The work was cut short, so the thread is due now.
-  return { nextAtMs: ctx.atMs };
+  return { nextAtMs: ctx.atMs, isTurnOpen: true };
 }
 
 function buildStepRuntime(runtime: LoopRuntime, model: LoopModel | null): StepRuntime {
@@ -279,7 +297,7 @@ function pickRecheckMs(
 async function endForRecheck(ctx: WorkContext, recheckMs: number): Promise<ThreadWorkEnd> {
   const nextAtMs = await readRecheckAtMs(ctx, recheckMs);
 
-  return { nextAtMs };
+  return { nextAtMs, isTurnOpen: true };
 }
 
 function runStep(run: StepRun, step: Step): Promise<Moved> {

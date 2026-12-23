@@ -2,7 +2,7 @@ import type { InstalledUse } from '@heynixie/kernel';
 import { z } from 'zod';
 import { TEXT_TYPE } from '../constants.ts';
 import { hasUnclearFileMark } from '../messages/has-unclear-file-mark.ts';
-import { isRunnable } from '../runners/runner-key.ts';
+import { isRunnable, runnerKey } from '../runners/runner-key.ts';
 import { collectTriggers } from '../triggers/collect-triggers.ts';
 import { isOffering } from '../triggers/offer-key.ts';
 import { isWaiting } from '../triggers/wait-key.ts';
@@ -43,7 +43,8 @@ export function findUsesIssue(
 
     const kind = installed.feature;
 
-    if (!isKindNamed(kind)) {
+    // A thread that follows its starter has the starter's column.
+    if (use[runnerKey].options.followsStarter !== true && !isKindNamed(kind)) {
       return `${installed.feature} runs threads of the kind ${kind}, which no row of the capabilities table names`;
     }
 

@@ -347,9 +347,58 @@ test('it shows the user and the model a reminder that came through a pause of ni
   await ctx.act('kernel.pause', {});
   await ctx.remind('water the beans');
 
-  expect({ input: ctx.readLastInput(), texts: await ctx.readTexts() }).toStrictEqual({
-    input: expect.stringMatching(/^<system-message[^>]*reminder[\s\S]*water the beans/u),
+  const paused = ctx.requests.length;
+
+  await ctx.act('kernel.resume', {});
+  await ctx.settle();
+
+  expect({ paused, input: ctx.readLastInput(), texts: await ctx.readTexts() }).toStrictEqual({
+    paused: 0,
+    input: expect.stringMatching(/<system-message[^>]*reminder[\s\S]*water the beans/u),
     texts: [expect.stringContaining('water the beans'), 'Time to water.'],
+  });
+});
+
+test('it starts no turn in a pause of nixie for a reminder that came while the model answered the user', async () => {
+  const ctx = await setupTest();
+
+  const gate = Promise.withResolvers<void>();
+
+  ctx.script({ text: 'In March.', gate: gate.promise }, { text: 'Time to water.' });
+
+  await ctx.act('kernel.pause', {});
+  await ctx.post({ text: 'When do I sow beans?' });
+  await ctx.remind('water the beans');
+
+  gate.resolve();
+
+  await ctx.settle();
+
+  const paused = ctx.requests.length;
+
+  await ctx.act('kernel.resume', {});
+  await ctx.settle();
+
+  expect({ paused, resumed: ctx.requests.length }).toStrictEqual({ paused: 1, resumed: 2 });
+});
+
+test('it tries a turn of the user again in a pause of nixie, while a reminder that comes later waits', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ fail: { error: 'overloaded', detail: 'busy' } }, { text: 'In March.' });
+
+  await ctx.act('kernel.pause', {});
+  await ctx.post({ text: 'When do I sow beans?' });
+
+  const failed = ctx.requests.length;
+
+  await ctx.pass(3_600_000);
+  await ctx.remind('water the beans');
+
+  expect({ failed, tried: ctx.requests.length, texts: await ctx.readTexts() }).toStrictEqual({
+    failed: 1,
+    tried: 2,
+    texts: ['When do I sow beans?', 'In March.', expect.stringContaining('water the beans')],
   });
 });
 

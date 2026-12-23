@@ -8,6 +8,7 @@ import type {
   useKey,
 } from '@heynixie/kernel';
 import type { Guest } from '@heynixie/sandbox';
+import type { OverLimit } from '@heynixie/threads';
 
 // Threads, as the model reads them and as a feature hears of their turns.
 
@@ -36,6 +37,9 @@ export interface ThreadMessage {
   readonly zone?: string;
   readonly session?: string;
   readonly writtenAtMs?: number;
+
+  // The owner said it aloud, such as on a call, so a word may have been misheard.
+  readonly isSpoken?: true;
 
   // When what the message tells of was due, where that is not when it came.
   readonly dueAtMs?: number;
@@ -113,8 +117,13 @@ export interface ToolHolder {
   readonly threadID: string;
   readonly capability: Pick<
     UntypedCapability,
-    'actByName' | 'cause' | 'listOffered' | 'findListing' | 'onlyUses'
-  >;
+    'cause' | 'listOffered' | 'findListing' | 'onlyUses'
+  > & {
+    // over-limit: the thread's run may do no more of the operation, and nothing ran.
+    readonly actByName: (
+      ...args: Parameters<UntypedCapability['actByName']>
+    ) => Promise<ActionResult | OverLimit>;
+  };
 }
 
 // Context sources, such as memory and the skill catalog.
@@ -155,7 +164,7 @@ export interface ContextQuery {
 
   // Runs an operation the distribution lets a source run, for the thread and under its rules, so a
   // stopped run stops a source's reads too. The model never sees it as a tool.
-  readonly act: (operation: string, input: unknown) => Promise<ActionResult>;
+  readonly act: (operation: string, input: unknown) => Promise<ActionResult | OverLimit>;
 }
 
 export interface ContextBlock {
@@ -233,7 +242,7 @@ export interface ToolUse {
 
 export interface ToolOutcome {
   // The tool use's action result kind, or gated when the instruction gate stopped it.
-  readonly kind: ActionResult['kind'] | 'gated' | 'interrupted';
+  readonly kind: ActionResult['kind'] | OverLimit['kind'] | 'gated' | 'interrupted';
   readonly text: string;
   readonly isError: boolean;
 

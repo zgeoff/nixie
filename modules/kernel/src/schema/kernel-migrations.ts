@@ -1,7 +1,12 @@
 import type { Kysely } from 'kysely';
 import { sql } from 'kysely';
 import type { Migration } from '../core-tier/types.ts';
-import { addPastHolds, addRestoredFrom, createHoldTables } from '../holds/create-hold-tables.ts';
+import {
+  addPastHolds,
+  addRestoredFrom,
+  addRestoredTakenAt,
+  createHoldTables,
+} from '../holds/create-hold-tables.ts';
 import { createInstallationTables } from '../installation/create-installation-tables.ts';
 import { createNoticeTables } from '../notices/create-notice-tables.ts';
 import { createQuestionTables } from '../questions/create-question-tables.ts';
@@ -28,6 +33,7 @@ export const KERNEL_MIGRATIONS: readonly Migration[] = [
   { name: 'add-send-last-seq', up: addSendLastSeq },
   { name: 'create-reach-rulings', up: createReachTables },
   { name: 'add-action-reach-and-credits', up: addActionReachAndCredits },
+  { name: 'add-restored-taken-at', up: addRestoredTakenAt },
 ];
 
 async function createActionTables(db: Kysely<unknown>): Promise<void> {

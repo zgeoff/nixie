@@ -231,8 +231,9 @@ A task compares prices each Monday at 09:00, with a limit of 50 cents.
 
 ## Core designs it uses
 
-- [Threads and triggers](../core/threads-and-triggers.md): `waits.set`, `recent` and `onWaitBroken`.
-- [Thread steps](../core/thread-steps.md): `begin` with `maxActions`, `countWaits`, and holds.
+- [Threads and triggers](../core/threads-and-triggers.md): `waits.set`, `recent`, `countWaits` and
+  `onWaitBroken`.
+- [Thread steps](../core/thread-steps.md): `begin` with `maxActions`, and holds.
 - [Timers](../core/timers-and-zone.md): how late a repeat may come, and why one went by.
 - [The agent](../core/agent.md) and [model providers](../core/model-providers.md): the model of a
   thread, its price and its waits.

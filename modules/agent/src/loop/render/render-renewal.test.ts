@@ -84,6 +84,32 @@ test('it frames a delivered message with no type as a message', () => {
   );
 });
 
+test('it marks what the owner said aloud as spoken', () => {
+  const ctx = setupTest();
+
+  const rendered = renderRenewal(
+    ctx.record,
+    {
+      kind: 'present',
+      payload: {
+        messages: [
+          {
+            from: 'owner',
+            isSpoken: true,
+            atMs: Date.parse('2026-10-13T04:00:00Z'),
+            text: 'Water the beans.',
+          },
+        ],
+      },
+    },
+    { timeZone: 'Australia/Sydney', ownerName: 'Robin' },
+  );
+
+  expect(rendered).toEndWith(
+    '<owner-message from="Robin" sent="Tue 13 Oct, 15:00, Sydney" spoken="true">\nWater the beans.\n</owner-message>',
+  );
+});
+
 test('it renders nothing for an erased renewal', () => {
   const ctx = setupTest();
 

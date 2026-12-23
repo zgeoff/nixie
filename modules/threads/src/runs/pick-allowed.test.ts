@@ -24,7 +24,7 @@ test.each([
   ],
 ])('#pickAllowed allows %s', (_case, facts, operations) => {
   const allowed = pickAllowed(
-    { kind: 'desk', only_uses: '[]', inherited_uses: '[]', ...facts },
+    { kind: 'desk', only_uses: '[]', inherited_uses: '[]', followed: null, ...facts },
     () => ['yard.dig', 'yard.fetch', 'yard.plant'],
     () => false,
   );
@@ -50,12 +50,29 @@ test.each([
   ],
 ])('#pickAllowed allows %s', (_case, facts, names) => {
   const allowed = pickAllowed(
-    { kind: 'desk', only_uses: '[]', inherited_uses: '[]', ...facts },
+    { kind: 'desk', only_uses: '[]', inherited_uses: '[]', followed: null, ...facts },
     () => ['yard.dig', 'post.arrived', 'clock.ticked'],
     (name) => name === 'post.arrived' || name === 'clock.ticked',
   );
 
   expect(allowed).toStrictEqual({ ...names, onlyUses: [] });
+});
+
+test("#pickAllowed gives a thread that follows its starter the starter's column, less what either was not given", () => {
+  const allowed = pickAllowed(
+    {
+      kind: 'scripts',
+      operations: '["yard.dig","yard.plant"]',
+      withheld: '["yard.fetch"]',
+      inherited_uses: '[]',
+      only_uses: '[]',
+      followed: '{"kind":"desk","operations":["yard.dig","yard.fetch","yard.mow"],"limits":[]}',
+    },
+    (kind) => (kind === 'desk' ? ['yard.dig', 'yard.fetch', 'yard.plant', 'yard.mow'] : []),
+    () => false,
+  );
+
+  expect(allowed).toStrictEqual({ operations: ['yard.dig'], triggers: [], onlyUses: [] });
 });
 
 test('#pickAllowed holds a thread to its starter onlyUses and its run onlyUses', () => {
@@ -64,6 +81,7 @@ test('#pickAllowed holds a thread to its starter onlyUses and its run onlyUses',
       kind: 'desk',
       operations: null,
       withheld: '[]',
+      followed: null,
       inherited_uses: '[{"type":"yard.seed","in":["peas","beans"]}]',
       only_uses: '[{"type":"yard.seed","in":["peas"]}]',
     },

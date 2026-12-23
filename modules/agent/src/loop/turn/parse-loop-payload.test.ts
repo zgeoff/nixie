@@ -64,6 +64,7 @@ test.each([
     {
       messages: [
         { from: 'owner', atMs: 900, text: 'Water the beans.', shortID: 'k3f9', zone: 'UTC' },
+        { from: 'owner', atMs: 920, text: 'And the peas.', isSpoken: true },
         { from: 'sender', atMs: 950, text: 'Rain.', messageType: 'weather', blockID: 'b-1' },
       ],
       news: [

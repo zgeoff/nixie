@@ -15,6 +15,7 @@ export const RECORD_SEARCH: SearchUseOptions = {
   declarations: [
     { kind: THREAD_KINDS.delivered, keywords: pickSentWords, vectors: pickSentWords },
     { kind: THREAD_KINDS.said, keywords: pickSaidWords, vectors: pickSaidWords },
+    { kind: THREAD_KINDS.heard, keywords: pickHeardWords, vectors: pickHeardWords },
   ],
 };
 
@@ -42,5 +43,11 @@ function pickWords(message: MessagePayload | null): string | null {
 function pickSaidWords(payload: JsonObject): string | null {
   return pickWords(
     pickRowPayload({ from_kind: 'self', type: TEXT_TYPE }, { kind: 'present', payload }),
+  );
+}
+
+function pickHeardWords(payload: JsonObject): string | null {
+  return pickWords(
+    pickRowPayload({ from_kind: 'heard', type: TEXT_TYPE }, { kind: 'present', payload }),
   );
 }

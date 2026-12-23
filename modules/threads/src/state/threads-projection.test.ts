@@ -13,7 +13,14 @@ async function setupTest() {
       db
         .selectFrom('threads_threads as thread')
         .leftJoin('threads_messages as message', 'message.thread_id', 'thread.thread_id')
-        .select(['thread.thread_id', 'thread.is_stepping', 'message.message_id', 'message.state'])
+        .select([
+          'thread.thread_id',
+          'thread.is_stepping',
+          'thread.is_user_turn',
+          'thread.is_turn_open',
+          'message.message_id',
+          'message.state',
+        ])
         .orderBy('message.seq')
         .execute(),
   });
@@ -83,8 +90,26 @@ test.each([
     const rows = await ctx.readLiveAndRebuilt();
 
     expect(rows).toStrictEqual({
-      live: [{ thread_id: 'home', is_stepping: 0, message_id: 'late-1', state }],
-      rebuilt: [{ thread_id: 'home', is_stepping: 0, message_id: 'late-1', state }],
+      live: [
+        {
+          thread_id: 'home',
+          is_stepping: 0,
+          is_user_turn: 0,
+          is_turn_open: 0,
+          message_id: 'late-1',
+          state,
+        },
+      ],
+      rebuilt: [
+        {
+          thread_id: 'home',
+          is_stepping: 0,
+          is_user_turn: 0,
+          is_turn_open: 0,
+          message_id: 'late-1',
+          state,
+        },
+      ],
     });
   },
 );
@@ -125,8 +150,26 @@ test.each([
     const rows = await ctx.readLiveAndRebuilt();
 
     expect(rows).toStrictEqual({
-      live: [{ thread_id: 'home', is_stepping: 0, message_id: 'letter-1', state: 'unread' }],
-      rebuilt: [{ thread_id: 'home', is_stepping: 0, message_id: 'letter-1', state: 'unread' }],
+      live: [
+        {
+          thread_id: 'home',
+          is_stepping: 0,
+          is_user_turn: 0,
+          is_turn_open: 0,
+          message_id: 'letter-1',
+          state: 'unread',
+        },
+      ],
+      rebuilt: [
+        {
+          thread_id: 'home',
+          is_stepping: 0,
+          is_user_turn: 0,
+          is_turn_open: 0,
+          message_id: 'letter-1',
+          state: 'unread',
+        },
+      ],
     });
   },
 );
@@ -163,7 +206,70 @@ test('it drops the news a window holds on a thread that ends, live and rebuilt a
   const rows = await ctx.readLiveAndRebuilt();
 
   expect(rows).toStrictEqual({
-    live: [{ thread_id: 'home', is_stepping: 0, message_id: 'letter-1', state: 'dropped' }],
-    rebuilt: [{ thread_id: 'home', is_stepping: 0, message_id: 'letter-1', state: 'dropped' }],
+    live: [
+      {
+        thread_id: 'home',
+        is_stepping: 0,
+        is_user_turn: 0,
+        is_turn_open: 0,
+        message_id: 'letter-1',
+        state: 'dropped',
+      },
+    ],
+    rebuilt: [
+      {
+        thread_id: 'home',
+        is_stepping: 0,
+        is_user_turn: 0,
+        is_turn_open: 0,
+        message_id: 'letter-1',
+        state: 'dropped',
+      },
+    ],
   });
 });
+
+test.each([
+  ['a time with no word of its turn, as an older event has', { nextAtMs: 9000 }, 1 as const],
+  ['a time of its open turn', { nextAtMs: 9000, isTurnOpen: true }, 1 as const],
+  ['a time of its own, such as an idle wake', { nextAtMs: 9000, isTurnOpen: false }, 0 as const],
+  ['no time', { nextAtMs: null }, 0 as const],
+])(
+  'it keeps the turn of the user open by %s, live and rebuilt',
+  async (_case, ended, isUserTurn) => {
+    const ctx = await setupTest();
+
+    await ctx.appendToThread('threads.opened', 'home', {
+      feature: 'desk',
+      kind: 'desk',
+      cause: [],
+      startedBy: null,
+      withheld: [],
+      inheritedUses: [],
+    });
+
+    await ctx.appendToMessage('threads.delivered', 'note-1', {
+      threadID: 'home',
+      type: 'threads.text',
+      sender: 'desk',
+      keyDigest: 'digest-1',
+      from: { kind: 'user', id: 'user', actionID: 'action-1' },
+      wakes: true,
+      wakesAtMs: 0,
+      wakesInRow: 0,
+      actionID: null,
+      isHeld: false,
+      isForUser: false,
+    });
+
+    await ctx.appendToThread('threads.taken', 'home', { messageIDs: ['note-1'] });
+    await ctx.appendToThread('threads.step-ended', 'home', { heardInterrupt: false, ...ended });
+
+    const rows = await ctx.readLiveAndRebuilt();
+
+    expect({
+      live: rows.live.map((row) => [row.is_user_turn, row.is_turn_open]),
+      rebuilt: rows.rebuilt.map((row) => [row.is_user_turn, row.is_turn_open]),
+    }).toStrictEqual({ live: [[isUserTurn, isUserTurn]], rebuilt: [[isUserTurn, isUserTurn]] });
+  },
+);

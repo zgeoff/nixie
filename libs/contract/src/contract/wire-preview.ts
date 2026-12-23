@@ -35,6 +35,7 @@ export const wirePreview = z.discriminatedUnion('kind', [
       'diverged',
       'gated',
       'interrupted',
+      'over-limit',
 
       // A use that a restart cut before its result was recorded, so it may or may not have run.
       'unknown',

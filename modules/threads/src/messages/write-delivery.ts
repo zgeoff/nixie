@@ -215,7 +215,7 @@ function toGiver(request: DeliveryRequest): GivenFiles['from'] {
 }
 
 interface StoredFrom {
-  readonly kind: Sender['kind'];
+  readonly kind: Exclude<Sender['kind'], 'heard'>;
   readonly id: string;
   readonly actionID: string | null;
 }

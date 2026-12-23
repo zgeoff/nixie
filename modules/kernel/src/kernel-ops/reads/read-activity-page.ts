@@ -5,6 +5,7 @@ import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { ACTION_SETTLED, ACTION_SETTLED_CLEAR } from '../../act/constants.ts';
 import { parseSummary } from '../../act/parse-summary.ts';
+import { selectWaitingIDs } from '../../act/select-waiting-ids.ts';
 import type { EventEnvelope, PayloadRead } from '../../core-tier/types.ts';
 import type { KernelContext, KernelReadTx } from '../../kernel-parts.ts';
 import type { KernelTables } from '../../schema/kernel-tables.ts';
@@ -88,9 +89,6 @@ export async function readActivityPage(
   return buildActivityPage(listed, page, found.stoppedAtSeq);
 }
 
-const OPEN_STATES = ['asked', 'sending'] as const;
-const PENDING_SENDS = ['queued', 'waiting-answer', 'attempting', 'working'] as const;
-
 // Rows from the page's cursor, in the page's order.
 function readActionRows(ktx: KernelReadTx, page: PageRequest, filter: RowFilter, most: number) {
   const actionID = filter.actionID;
@@ -161,23 +159,13 @@ function readActionRows(ktx: KernelReadTx, page: PageRequest, filter: RowFilter,
 
 // Each part finds its few rows by an index, so an open read never walks the history.
 function selectOpenIDs(ktx: KernelReadTx, startedAtSeq: number) {
-  return ktx.db
-    .selectFrom('kernel_actions')
-    .select('action_id')
-    .where('state', 'in', OPEN_STATES)
-    .unionAll(
-      ktx.db
-        .selectFrom('kernel_actions')
-        .select('action_id')
-        .where('state', '=', 'preparing')
-        .where('started_seq', '>', startedAtSeq),
-    )
-    .unionAll(
-      ktx.db.selectFrom('kernel_sends').select('action_id').where('state', 'in', PENDING_SENDS),
-    )
-    .unionAll(
-      ktx.db.selectFrom('kernel_questions').select('action_id').where('state', '=', 'open'),
-    );
+  return selectWaitingIDs(ktx).unionAll(
+    ktx.db
+      .selectFrom('kernel_actions')
+      .select('action_id')
+      .where('state', '=', 'preparing')
+      .where('started_seq', '>', startedAtSeq),
+  );
 }
 
 type ActionRow = Awaited<ReturnType<typeof readActionRows>>[number];

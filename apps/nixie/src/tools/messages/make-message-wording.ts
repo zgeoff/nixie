@@ -35,7 +35,7 @@ export function makeMessageWording(options: MessageWordingOptions) {
     }
 
     if (message.value === null) {
-      return { ...base, from: message.from.kind === 'user' ? 'owner' : 'sender', text: null };
+      return { ...base, from: isFromOwner(message) ? 'owner' : 'sender', text: null };
     }
 
     try {
@@ -53,6 +53,10 @@ export function makeMessageWording(options: MessageWordingOptions) {
   };
 }
 
+function isFromOwner(message: Message): boolean {
+  return message.from.kind === 'user' || message.from.kind === 'heard';
+}
+
 async function resolveSaid(
   options: MessageWordingOptions,
   message: Message,
@@ -61,7 +65,12 @@ async function resolveSaid(
   if (isOwnersWords(message)) {
     const typed = await resolveTypedWords(options, message, reader.threadID);
 
-    return { from: 'owner', text: typed.text, ...pickDevice(message.value) };
+    return {
+      from: 'owner',
+      text: typed.text,
+      ...pickDevice(message.value),
+      ...(message.from.kind === 'heard' ? { isSpoken: true } : {}),
+    };
   }
 
   const words = await resolveWords(options, message, reader);
@@ -76,10 +85,10 @@ async function resolveSaid(
 
 const OWNER_ELEMENT = 'owner';
 
-// Whether these are words the user typed, or words a feature sends in their place. A press of the
+// Whether these are words the user typed or said, or words a feature sends in their place. A press of the
 // user's, such as Retry, is nixie's to tell.
 function isOwnersWords(message: Message): boolean {
-  if (message.from.kind === 'user' && text.is(message)) {
+  if (isFromOwner(message) && text.is(message)) {
     return true;
   }
 

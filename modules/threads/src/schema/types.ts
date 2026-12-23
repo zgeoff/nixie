@@ -28,6 +28,12 @@ export interface ThreadsTables {
     // JSON: the run's own onlyUses.
     only_uses: string;
 
+    // JSON: how often the run may act, by operation.
+    max_actions: string;
+
+    // JSON: whose permissions the thread has in place of its own column's, or null for its own.
+    followed: string | null;
+
     // Changes whenever the thread finishes or a run begins, so a step can tell that its thread still
     // stands as it began.
     epoch: number;
@@ -39,6 +45,14 @@ export interface ThreadsTables {
     // 1 from an interrupt until a step hears it, so a restart still ends the turn.
     is_interrupted: 0 | 1;
     next_at_ms: number | null;
+
+    // 1 from the step that takes a message of the user's until the turn it is in ends, so a pause
+    // can let that turn go on.
+    is_user_turn: 0 | 1;
+
+    // 1 from a step that ends with its turn unfinished, such as for a retry, until one ends with it
+    // finished.
+    is_turn_open: 0 | 1;
 
     // How many wakes in a row between threads led to the thread's step now running, or else to its
     // last step. A step fixes it as it begins, and nothing it takes later changes it.
@@ -94,6 +108,26 @@ export interface ThreadsTables {
   // The actions whose step kept that the answer is still to come.
   threads_awaited: { action_id: string };
 
+  // Each action that has a place in a run's limits, under a digest of its key, which may hold words.
+  // taken: its step doesn't know yet what it became. kept: the place stays taken for good.
+  threads_counted: {
+    run_type: string;
+    run_id: string;
+    operation: string;
+    key_digest: string;
+    state: 'taken' | 'kept';
+  };
+
+  // Each copy the store was restored from, with what was under way in it.
+  threads_restored: {
+    copy_id: string;
+    seq: number;
+    copied_at_ms: number;
+
+    // JSON: the threads that were in the middle of something.
+    threads: string;
+  };
+
   // The waits that stand. What one asks for stays in its event's payload, since it may hold words.
   threads_waits: {
     wait_id: string;
@@ -141,5 +175,5 @@ export interface ThreadsTables {
 export interface ThreadsScope {
   readonly name: 'threads';
   readonly tables: ThreadsTables;
-  readonly subjects: 'threads.thread' | 'threads.message' | 'threads.wait';
+  readonly subjects: 'threads.thread' | 'threads.message' | 'threads.wait' | 'threads.restore';
 }

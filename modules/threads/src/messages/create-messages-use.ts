@@ -49,6 +49,12 @@ export function createMessagesUse<const Types extends MessageTypes>(
       });
     },
     readThread: (wired, threadID) => attachment.getPorts().readThread(wired, threadID),
+    readDelivered: (wired, threadID, keys) =>
+      attachment
+        .getPorts()
+        .readDelivered(wired, { sender: attachment.getBinding().feature, threadID, keys }),
+    readThreadsThatMay: (wired, operations) =>
+      attachment.getPorts().readThreadsThatMay(wired, operations),
     [useKey]: { bind: attachment.bind },
     [attachKey]: { attach: attachment.attach, types },
   };

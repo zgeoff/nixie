@@ -41,8 +41,14 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'skills.skill-flagged': 'no operation, worker or import of skills flags a skill',
   'tasks.tool-gone':
     'a task has to lose a tool it was given. The standard distribution installs no feature whose tools come and go while it runs, so only a release that drops a tool does that, and the story runs one release',
+  'threads.action-counted':
+    'no feature of the standard distribution limits how often a run may act',
+  'threads.action-settled':
+    'no feature of the standard distribution limits how often a run may act',
   'threads.dropped':
     'only a step that repeats an action after nixie was killed drops the late message of its result, and the story never kills nixie',
+  'threads.heard': 'only a call hears the user speak, and the standard distribution has no calls',
+  'threads.restored': 'the story restores no store from a copy',
   'threads.wait-broken':
     'only a release with other triggers, capabilities or match rules marks it, because the standard distribution changes none of them while it runs, and a task ends its wait before its thread ends',
   'threads.wait-gone':

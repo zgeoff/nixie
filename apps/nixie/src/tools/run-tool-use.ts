@@ -1,5 +1,6 @@
 import type { GateDecision, ToolHolder, ToolOutcome, ToolUse } from '@heynixie/agent';
 import type { ActionResult, Listing } from '@heynixie/kernel';
+import type { OverLimit } from '@heynixie/threads';
 import { resolveToolOutcome } from './resolve-tool-outcome.ts';
 import { fillTriggerFields } from './schema/fill-trigger-fields.ts';
 import { resolveToolInput } from './translate/resolve-tool-input.ts';
@@ -58,10 +59,20 @@ export async function runToolUse(
     options.zone(),
   );
 
-  const result: ActionResult =
+  const result: ActionResult | OverLimit =
     translated.kind === 'invalid'
       ? translated
       : await capability.actByName(listing.operation, translated.value, { signal: use.signal });
+
+  if (result.kind === 'over-limit') {
+    return {
+      kind: 'over-limit',
+      text: `This run has used its ${formatCallCount(result.max)} to ${use.name}.`,
+      isError: true,
+      sources: [],
+      isPrivate: false,
+    };
+  }
 
   return resolveToolOutcome(listing, result, options, {
     threadID: use.threadID,
@@ -78,4 +89,8 @@ function fillListing(listing: Listing, triggers: readonly TriggerListing[]): Lis
     output: fillTriggerFields(listing.output, triggers),
     refusal: listing.refusal === null ? null : fillTriggerFields(listing.refusal, triggers),
   };
+}
+
+function formatCallCount(count: number): string {
+  return count === 1 ? '1 call' : `${String(count)} calls`;
 }

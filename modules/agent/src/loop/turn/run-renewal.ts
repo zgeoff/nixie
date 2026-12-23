@@ -138,6 +138,7 @@ function toHistoryItem(message: ThreadMessage, newID: () => string): JsonObject 
     ...(message.sender === undefined ? {} : { sender: message.sender }),
     ...pickMessageTags(message),
     ...pickDeviceFacts(message),
+    ...(message.isSpoken === true ? { isSpoken: true } : {}),
     ...(message.from === 'sender' ? { blockID: toBlockID(newID()) } : {}),
   };
 }

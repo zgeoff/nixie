@@ -857,6 +857,33 @@ test('it marks the result of a private operation private', async () => {
   });
 });
 
+test.each([
+  [3, 'This run has used its 3 calls to garden_dig.'],
+  [1, 'This run has used its 1 call to garden_dig.'],
+])('it tells the model that its run has used its %i calls to a tool', async (max, text) => {
+  const ctx = await setupTest();
+
+  const holder = ctx.openThread(['garden.dig']);
+
+  const surface = ctx.makeSurface(null)({
+    ...holder,
+    capability: {
+      ...holder.capability,
+      actByName: (operation) => Promise.resolve({ kind: 'over-limit', operation, max }),
+    },
+  });
+
+  const outcome = await surface.use(ctx.buildUse('garden_dig', {}));
+
+  expect(outcome).toStrictEqual({
+    kind: 'over-limit',
+    text,
+    isError: true,
+    sources: [],
+    isPrivate: false,
+  });
+});
+
 test('it tells the model the rules refused a call, copying no subject', async () => {
   const ctx = await setupTest();
 
