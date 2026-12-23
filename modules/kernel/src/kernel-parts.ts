@@ -493,12 +493,12 @@ export interface Questions {
   readonly read: (ktx: KernelReadTx, filter: QuestionsFilter) => Promise<readonly Question[]>;
   readonly readOpen: (ktx: KernelReadTx, cause: SubjectRef) => Promise<OpenQuestions>;
 
-  // Gives each approval held while its work was held again, once nothing holds it.
-  readonly runHeld: (write: KernelContext['write']) => Promise<void>;
+  // Gives each approval held while its work was held again, once nothing holds it. It gives no other
+  // once closing aborts, and the rest stay held for the next start.
+  readonly runHeld: (write: KernelContext['write'], closing: AbortSignal) => Promise<void>;
 
-  // Writes each expiry through write, which a worker passes to own those commits; the kernel's own
-  // write by default.
-  readonly expireDue: (write?: KernelContext['write']) => Promise<void>;
+  // Writes each expiry through write, so the worker owns those commits, and none once closing aborts.
+  readonly expireDue: (write: KernelContext['write'], closing: AbortSignal) => Promise<void>;
 
   // The earliest expiry of an open question, or null when none expires.
   readonly readNextExpiryAtMs: (ktx: KernelReadTx) => Promise<number | null>;
