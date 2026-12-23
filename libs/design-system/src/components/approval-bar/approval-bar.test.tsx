@@ -111,6 +111,19 @@ test("it also calls the caller's own key handler", async () => {
   expect(handleKeyDown).toHaveBeenCalledTimes(1);
 });
 
+test('it takes the answers out of the tab order at once on Escape, before they finish closing', async () => {
+  const ctx = setupTest();
+
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'More' }));
+
+  const answer = ctx.rendered.getByRole('button', { name: 'Always allow' });
+
+  await ctx.user.keyboard('{Escape}');
+
+  // user-event's Tab ignores inert, which a browser obeys, so check what the browser reads
+  expect(answer.closest('[inert]')).not.toBeNull();
+});
+
 test('it moves from More into the answers it reveals on Tab', async () => {
   const ctx = setupTest();
 

@@ -33,10 +33,13 @@ const openedStyles = css({
   '&[data-state=open]': { animation: '[expand {durations.open} {easings.open}]' },
   gridColumn: '[1 / -1]',
   gridRow: '[1]',
+
+  // room for the focus ring of the first answer, which the hidden overflow would cut
+  marginInline: '[-6px]',
   overflow: 'hidden',
 });
 
-const openedInsideStyles = css({ paddingBottom: '14', paddingTop: '18' });
+const openedInsideStyles = css({ paddingBottom: '14', paddingInline: '6', paddingTop: '18' });
 const reasonStyles = css({ textStyle: 'reason' });
 const answersStyles = css({ alignItems: 'center', display: 'flex', gap: '22', marginTop: '14' });
 
@@ -135,7 +138,7 @@ export function ApprovalBar(props: ApprovalBarProps) {
             </TextAction>
           </Collapsible.Trigger>
         </span>
-        <Collapsible.Content className={openedStyles}>
+        <Collapsible.Content className={openedStyles} inert={!isOpen}>
           <div className={openedInsideStyles}>
             <p className={reasonStyles}>{reason}</p>
             <div className={answersStyles}>
