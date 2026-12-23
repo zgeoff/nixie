@@ -25,7 +25,6 @@ const ranges = buildSetting(
   parseIPRanges,
 );
 
-// Every setting that a nixie command reads, under its full name.
 export const nixieEnvSchema = z.object({
   NIXIE_DATA_PATH: text,
   NIXIE_ROOT_KEY_PATH: text,

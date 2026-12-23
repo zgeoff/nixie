@@ -11,17 +11,16 @@ export function findClosestName(name: string, known: readonly string[]): string 
   return closest?.candidate ?? null;
 }
 
-// How many letters to add, drop or change to turn one name into the other.
 function countEdits(from: string, to: string): number {
   let row = Array.from({ length: to.length + 1 }, (_, index) => index);
 
-  for (const [index, letter] of [...from].entries()) {
+  for (let index = 0; index < from.length; index += 1) {
     const next = [index + 1];
 
-    for (const [column, other] of [...to].entries()) {
+    for (let column = 0; column < to.length; column += 1) {
       const dropped = (row[column + 1] ?? 0) + 1;
       const added = (next[column] ?? 0) + 1;
-      const changed = (row[column] ?? 0) + (letter === other ? 0 : 1);
+      const changed = (row[column] ?? 0) + (from.charAt(index) === to.charAt(column) ? 0 : 1);
 
       next.push(Math.min(dropped, added, changed));
     }

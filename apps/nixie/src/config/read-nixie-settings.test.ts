@@ -120,3 +120,19 @@ test.each([
     settings: { NIXIE_DATA_PATH: '/data/nixie.db', NIXIE_OWNER_ZONE: 'UTC' },
   });
 });
+
+test.each([
+  ['NIXIE_PORT', ' 80 ', 80],
+  ['NIXIE_PORT', '0x50', 80],
+  ['NIXIE_PORT', '8e1', 80],
+  ['NIXIE_PORT', '80.0', 80],
+  ['NIXIE_PORT', ' ', 0],
+  ['NIXIE_MODEL_CONTEXT_WINDOW', '2e5', 200_000],
+  ['NIXIE_MODEL_CONTEXT_WINDOW', ' 200000 ', 200_000],
+  ['NIXIE_MODEL_CONTEXT_WINDOW', '0x30d40', 200_000],
+])('it reads %s written %p as %p', (name, written, value) => {
+  expect(readNixieSettings({ [name]: written })).toStrictEqual({
+    kind: 'read',
+    settings: { [name]: value, NIXIE_OWNER_ZONE: 'UTC' },
+  });
+});

@@ -573,9 +573,12 @@ test.each(['15', '0m', '1.5h', 'soon'])(
 
     const code = await ctx.run(['start'], { NIXIE_WAKE_AFTER: wakeAfter });
 
-    expect({ code, line: ctx.lines.at(-1) }).toStrictEqual({
+    expect({ code, lines: ctx.lines }).toStrictEqual({
       code: 1,
-      line: 'refused bad-setting: NIXIE_WAKE_AFTER must be a duration such as 500ms, 5s, 10m or 24h',
+      lines: [
+        `installed ${ctx.dataPath}`,
+        'refused bad-setting: NIXIE_WAKE_AFTER must be a duration such as 500ms, 5s, 10m or 24h',
+      ],
     });
   },
 );

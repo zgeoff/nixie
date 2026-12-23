@@ -32,7 +32,9 @@ test('it reads each setting, fills in a default, and leaves other variables alon
 test('it counts an empty value as left out, for a name it knows and one it does not', () => {
   const ctx = setupTest();
 
-  expect(ctx.read({ SHED_ROOF_COLOUR: '', SHED_WINDOW: '', SHED_KEY: '' })).toStrictEqual({
+  expect(
+    ctx.read({ SHED_ROOF_COLOUR: '', SHED_DOOR: undefined, SHED_WINDOW: '', SHED_KEY: '' }),
+  ).toStrictEqual({
     kind: 'read',
     settings: { SHED_ROOF_COLOUR: 'green' },
   });
@@ -86,6 +88,18 @@ test('it says how to stop Kubernetes setting a port that nixie reads itself', ()
     kind: 'refused',
     lines: [
       'refused bad-setting: SHED_PORT holds an address that Kubernetes adds: set enableServiceLinks: false on the pod',
+    ],
+    settings: { SHED_ROOF_COLOUR: 'green' },
+  });
+});
+
+test('it keeps its own advice for an address set on a setting that is no port', () => {
+  const ctx = setupTest();
+
+  expect(ctx.read({ SHED_ROOF_COLOR: 'tcp://10.0.0.7:80' })).toStrictEqual({
+    kind: 'refused',
+    lines: [
+      'refused unknown-setting: nixie reads no setting named SHED_ROOF_COLOR. Did you mean SHED_ROOF_COLOUR?',
     ],
     settings: { SHED_ROOF_COLOUR: 'green' },
   });

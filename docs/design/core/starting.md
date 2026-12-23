@@ -112,7 +112,7 @@ These settings join the ones built. A deployment changes nothing else from outsi
 - A value nixie can't read refuses the same way, after the unknown names. The schema gives the words
   for each setting, and none of them repeats the value.
 - The schema requires no setting, so a command can go on with what was read. Each command checks for
-  the settings it needs.
+  the settings it needs, and `start` alone checks that the model's settings fit together.
 - `install`, `start`, `backup`, `stage-backup`, `restore` and `export` refuse. `enrol-code`,
   `health` and `check-encoder` print the same lines and go on, because you may need them to get back
   in.

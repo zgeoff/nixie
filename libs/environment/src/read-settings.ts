@@ -20,7 +20,8 @@ interface SettingsSource<Schema extends z.ZodObject> {
   // What every setting's name starts with, such as NIXIE_. Any other variable is left alone.
   readonly prefix: string;
 
-  // Its keys are the settings' full names, and it requires none of them. Each message completes
+  // Its keys are the settings' full names, it requires none of them, and each of its checks covers
+  // one setting, so that dropping a refused one always leaves a readable rest. Each message completes
   // a sentence that starts with the name, and never repeats the value.
   readonly schema: Schema;
 
@@ -63,7 +64,7 @@ export function readSettings<Schema extends z.ZodObject>(
   );
 
   const badLines = [...badMessages].map(([name, message]) =>
-    isServiceAddress(values.get(name) ?? '')
+    isServicePort(name, values.get(name) ?? '')
       ? `refused bad-setting: ${name} holds an address that Kubernetes adds: ${SERVICE_LINKS_FIX}`
       : `refused bad-setting: ${name} ${message}`,
   );
@@ -89,7 +90,7 @@ function formatUnknown(
     return `${refusal}: ${reason}`;
   }
 
-  if (isServiceName(name) || isServiceAddress(value)) {
+  if (isServiceName(name) || isServicePort(name, value)) {
     return `${refusal}. Kubernetes adds it: ${SERVICE_LINKS_FIX}`;
   }
 
@@ -109,6 +110,6 @@ function isServiceName(name: string): boolean {
 }
 
 // Kubernetes also sets <service>_PORT, to an address such as tcp://10.0.0.7:80.
-function isServiceAddress(value: string): boolean {
-  return /^(?:tcp|udp|sctp):\/\//u.test(value);
+function isServicePort(name: string, value: string): boolean {
+  return name.endsWith('_PORT') && /^(?:tcp|udp|sctp):\/\//u.test(value);
 }

@@ -18,13 +18,11 @@ function setupTest() {
   };
 }
 
-test('it runs no model when NIXIE_MODEL_API is unset or empty', () => {
+test.each(['', undefined])('it runs no model when NIXIE_MODEL_API is %p', (api) => {
   const full = setupTest().full;
+  const settings = readNixieSettings({ ...full, NIXIE_MODEL_API: api }).settings;
 
-  expect([
-    pickModelSettings(readNixieSettings({}).settings),
-    pickModelSettings(readNixieSettings({ ...full, NIXIE_MODEL_API: '' }).settings),
-  ]).toStrictEqual([{ kind: 'none' }, { kind: 'none' }]);
+  expect(pickModelSettings(settings)).toStrictEqual({ kind: 'none' });
 });
 
 test('it reads every model setting, with the key and the token left in their files', () => {
@@ -63,20 +61,22 @@ test('it reads the code image a model runs its code in', () => {
   expect(codeImage).toBe(`code@sha256:${'b'.repeat(64)}`);
 });
 
-test('it refuses a code image with no model, and runs none for an empty one', () => {
-  const codeImage = `code@sha256:${'b'.repeat(64)}`;
+test('it refuses a code image with no model', () => {
+  const settings = readNixieSettings({
+    NIXIE_CODE_IMAGE: `code@sha256:${'b'.repeat(64)}`,
+  }).settings;
 
-  expect([
-    pickModelSettings(readNixieSettings({ NIXIE_CODE_IMAGE: codeImage }).settings),
-    pickModelSettings(readNixieSettings({ NIXIE_CODE_IMAGE: '' }).settings),
-  ]).toStrictEqual([
-    {
-      kind: 'invalid',
-      issue:
-        "NIXIE_CODE_IMAGE runs the model's code, so set NIXIE_MODEL_API and the model's settings too, or unset NIXIE_CODE_IMAGE",
-    },
-    { kind: 'none' },
-  ]);
+  expect(pickModelSettings(settings)).toStrictEqual({
+    kind: 'invalid',
+    issue:
+      "NIXIE_CODE_IMAGE runs the model's code, so set NIXIE_MODEL_API and the model's settings too, or unset NIXIE_CODE_IMAGE",
+  });
+});
+
+test('it runs no model for an empty code image', () => {
+  const settings = readNixieSettings({ NIXIE_CODE_IMAGE: '' }).settings;
+
+  expect(pickModelSettings(settings)).toStrictEqual({ kind: 'none' });
 });
 
 test.each([
@@ -104,21 +104,6 @@ test.each([
   expect(pickModelSettings(readNixieSettings(env).settings)).toStrictEqual({
     kind: 'invalid',
     issue,
-  });
-});
-
-test.each([
-  ['2e5', 200_000],
-  [' 200000 ', 200_000],
-  ['0x30d40', 200_000],
-])('it reads a context window written %p as %p tokens', (written, tokens) => {
-  const full = setupTest().full;
-
-  expect(
-    pickModelSettings(readNixieSettings({ ...full, NIXIE_MODEL_CONTEXT_WINDOW: written }).settings),
-  ).toMatchObject({
-    kind: 'set',
-    settings: { contextWindow: tokens },
   });
 });
 

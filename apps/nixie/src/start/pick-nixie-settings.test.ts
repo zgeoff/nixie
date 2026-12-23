@@ -383,16 +383,17 @@ test.each([
   'NIXIE_DEFINITIONS_DIR',
   'NIXIE_MODEL_API',
   'NIXIE_CODE_IMAGE',
-])('it reads %s as unset whether it is absent, empty or undefined', (name) => {
-  const base = { NIXIE_DATA_PATH: '/data/nixie.db', NIXIE_ROOT_KEY_PATH: '/keys/root.key' };
+])('it reads an empty %s as unset', (name) => {
+  const picked = pickNixieSettings(
+    readNixieSettings({
+      NIXIE_DATA_PATH: '/data/nixie.db',
+      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+      [name]: '',
+    }).settings,
+    'start',
+  );
 
-  const picked = [
-    pickNixieSettings(readNixieSettings(base).settings, 'start'),
-    pickNixieSettings(readNixieSettings({ ...base, [name]: '' }).settings, 'start'),
-    pickNixieSettings(readNixieSettings({ ...base, [name]: undefined }).settings, 'start'),
-  ];
-
-  const unset = {
+  expect(picked).toStrictEqual({
     kind: 'picked',
     settings: {
       dataPath: '/data/nixie.db',
@@ -404,9 +405,7 @@ test.each([
       filesDir: null,
       deniedRanges: [],
     },
-  } as const;
-
-  expect(picked).toStrictEqual([unset, unset, unset]);
+  });
 });
 
 test.each(['NIXIE_DATA_PATH', 'NIXIE_ROOT_KEY_PATH'])(
@@ -424,19 +423,6 @@ test.each(['NIXIE_DATA_PATH', 'NIXIE_ROOT_KEY_PATH'])(
     expect(picked).toStrictEqual({ kind: 'usage', issue: null });
   },
 );
-
-test.each([' 80 ', '0x50', '8e1', '80.0'])('it reads NIXIE_PORT %p as port 80', (port) => {
-  const picked = pickNixieSettings(
-    readNixieSettings({
-      NIXIE_DATA_PATH: '/data/nixie.db',
-      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
-      NIXIE_PORT: port,
-    }).settings,
-    'start',
-  );
-
-  expect(picked).toMatchObject({ kind: 'picked', settings: { serve: { port: 80 } } });
-});
 
 test.each([
   [
@@ -496,17 +482,4 @@ test('it installs with an owner token, an unwired setting and a code image with 
       deniedRanges: [],
     },
   });
-});
-
-test('it reads a NIXIE_PORT of one space as port 0, which picks a free port', () => {
-  const picked = pickNixieSettings(
-    readNixieSettings({
-      NIXIE_DATA_PATH: '/data/nixie.db',
-      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
-      NIXIE_PORT: ' ',
-    }).settings,
-    'start',
-  );
-
-  expect(picked).toMatchObject({ kind: 'picked', settings: { serve: { port: 0 } } });
 });
