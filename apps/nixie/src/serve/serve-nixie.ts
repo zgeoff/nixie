@@ -1,6 +1,6 @@
 import { join } from 'node:path';
+import type { HTTPTransport } from '@heynixie/http-surface';
 import type { Clock } from '@heynixie/kernel';
-import type { HTTPTransport } from '../transport/types.ts';
 
 export interface NixieServePlan {
   readonly api: Pick<HTTPTransport, 'answerRequest'>;

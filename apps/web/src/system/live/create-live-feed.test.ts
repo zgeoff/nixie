@@ -92,7 +92,7 @@ test('it reads every watched read again when its first stream opens', async () =
     expect(ctx.streams.opened).toHaveLength(1);
   });
 
-  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0 });
+  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'feed-1' });
 
   await waitFor(() => {
     expect(ctx.invalidate.mock.calls).toStrictEqual([[null]]);
@@ -108,7 +108,7 @@ test('it reads again what watches the kind of an event the stream sent', async (
     expect(ctx.streams.opened).toHaveLength(1);
   });
 
-  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0 });
+  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'feed-1' });
 
   ctx.streams.opened[0]?.push({
     kind: 'event',
@@ -129,7 +129,7 @@ test('it reads nothing again for a routine event, so a view reading nixie never 
     expect(ctx.streams.opened).toHaveLength(1);
   });
 
-  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0 });
+  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'feed-1' });
 
   ctx.streams.opened[0]?.push({
     kind: 'event',
@@ -168,7 +168,7 @@ test('it sends each event to a subscriber, in the order the stream sent them', a
     expect(ctx.streams.opened).toHaveLength(1);
   });
 
-  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0 });
+  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'feed-1' });
 
   ctx.streams.opened[0]?.push({
     kind: 'preview',
@@ -182,7 +182,7 @@ test('it sends each event to a subscriber, in the order the stream sent them', a
 
   await waitFor(() => {
     expect(received).toStrictEqual([
-      { kind: 'opened', headSeq: 0 },
+      { kind: 'opened', headSeq: 0, feedID: 'feed-1' },
       {
         kind: 'preview',
         preview: { kind: 'turn-started', threadID: 'thread-1', turnID: 'turn-1' },
@@ -204,7 +204,7 @@ test('it follows again after a wake from the last event it delivered, and reads 
     expect(ctx.streams.opened).toHaveLength(1);
   });
 
-  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0 });
+  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'feed-1' });
   ctx.streams.opened[0]?.push({ kind: 'event', event: buildMockWireEvent({ seq: 7 }) });
 
   await waitFor(() => {
@@ -217,7 +217,7 @@ test('it follows again after a wake from the last event it delivered, and reads 
     expect(ctx.streams.opened).toHaveLength(2);
   });
 
-  ctx.streams.opened[1]?.push({ kind: 'opened', headSeq: 0 });
+  ctx.streams.opened[1]?.push({ kind: 'opened', headSeq: 0, feedID: 'feed-1' });
 
   await waitFor(() => {
     expect(ctx.invalidate).toHaveBeenCalledTimes(3);
@@ -238,7 +238,7 @@ test('it follows again after a wake from the head the stream opened at, when it 
     expect(ctx.streams.opened).toHaveLength(1);
   });
 
-  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 5 });
+  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 5, feedID: 'feed-1' });
 
   await waitFor(() => {
     expect(ctx.invalidate).toHaveBeenCalledOnce();
@@ -296,7 +296,7 @@ test('it catches the page up through the reads when a stream neither opens nor f
 
   const isAvailableWhileSilent = ctx.feed.isAvailable();
 
-  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0 });
+  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'feed-1' });
 
   await waitFor(() => {
     expect(ctx.feed.isAvailable()).toBeTrue();
@@ -328,7 +328,7 @@ test('it stops the 60 s reads once a stream opens again', async () => {
     expect(ctx.streams.opened).toHaveLength(1);
   });
 
-  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0 });
+  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'feed-1' });
 
   await waitFor(() => {
     expect(ctx.feed.isAvailable()).toBeTrue();
@@ -349,7 +349,7 @@ test('it follows from the head when the log has no event at its cursor', async (
     expect(ctx.streams.opened).toHaveLength(1);
   });
 
-  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0 });
+  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'feed-1' });
   ctx.streams.opened[0]?.push({ kind: 'event', event: buildMockWireEvent({ seq: 7 }) });
 
   await waitFor(() => {
@@ -416,7 +416,7 @@ test('it ends the stream as the page hides, and follows from the last event once
     expect(ctx.streams.opened).toHaveLength(1);
   });
 
-  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0 });
+  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'feed-1' });
   ctx.streams.opened[0]?.push({ kind: 'event', event: buildMockWireEvent({ seq: 7 }) });
 
   await waitFor(() => {
@@ -539,7 +539,7 @@ test('it catches up from a hide until the stream has opened, and holds each oper
 
   const beforeOpened = ctx.feed.collectLateOperations();
 
-  ctx.streams.opened.at(-1)?.push({ kind: 'opened', headSeq: 0 });
+  ctx.streams.opened.at(-1)?.push({ kind: 'opened', headSeq: 0, feedID: 'feed-1' });
 
   await waitFor(() => {
     expect(ctx.feed.collectLateOperations()).toStrictEqual(['kernel.questions']);
@@ -585,7 +585,7 @@ test.each([
     expect(ctx.streams.opened).toHaveLength(1);
   });
 
-  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0 });
+  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'feed-1' });
 
   await waitFor(() => {
     expect(ctx.invalidate).toHaveBeenCalledOnce();
@@ -617,7 +617,7 @@ test('it stops trying a failed read again once the page hides', async () => {
     expect(ctx.streams.opened).toHaveLength(1);
   });
 
-  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0 });
+  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'feed-1' });
 
   await ctx.timer.advanceToNext();
 

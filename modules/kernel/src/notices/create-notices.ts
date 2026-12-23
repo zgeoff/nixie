@@ -58,7 +58,7 @@ export function createNotices(context: KernelContext, parts: KernelParts): Notic
       let delivered = 0;
 
       for (const row of due) {
-        const outcome = await deliverNotice(ktx, parts, context.outbox.get(), row);
+        const outcome = await deliverNotice(ktx, parts, context.outbox, row);
 
         // The asker just heard that the question was put off, so it hears again when it is back.
         if (outcome.backAtMs !== null) {

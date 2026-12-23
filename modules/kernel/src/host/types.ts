@@ -395,10 +395,6 @@ export type OperationsOf<
   UnionToIntersection<OwnOperationsOf<Services[number]>> &
   KernelOperations;
 
-export interface Deferred<T> {
-  readonly get: () => T;
-}
-
 // What start checks of the capabilities table: its rows, its callers, and each bringer's usableBy.
 export interface TableFacts {
   readonly rows: readonly string[];
@@ -440,7 +436,7 @@ export interface HostPlan<
   // event that a feature, a service or the kernel appends. A distribution that has none passes the
   // payload back unchanged.
   readonly scrubPayload: ScrubPayload;
-  readonly outbox: Deferred<Outbox>;
+  readonly outbox: Outbox;
 
   // The name and type of a file a card shows, or null when nothing holds it. Left out, a card shows
   // no file's name.

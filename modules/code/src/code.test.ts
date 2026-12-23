@@ -544,7 +544,7 @@ test('it looks at one corner of a photo that you sent to a task, and sends it to
   const ctx = await setupTest();
   const photo = await ctx.sendPhotoToTask('fence');
 
-  const region = { left: 0, top: 0, width: 0.5, height: 0.5 };
+  const region = { left: 0, top: 0, width: 0.5, height: 0.25 };
 
   const looked = await ctx.looker.actByName('files.look', { file: photo, region });
   const corner = await ctx.readPicture(photo, region);
@@ -553,7 +553,7 @@ test('it looks at one corner of a photo that you sent to a task, and sends it to
 
   expect({ looked, corner, sent: sent.kind, shown }).toMatchObject({
     looked: { kind: 'done', value: { picture: { file: photo, region } } },
-    corner: { kind: 'picture', width: 80, height: 60 },
+    corner: { kind: 'picture', width: 80, height: 32 },
     sent: 'done',
     shown: [{ value: { fileIDs: [photo] } }],
   });

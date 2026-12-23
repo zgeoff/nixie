@@ -35,6 +35,7 @@ import { readRepeatedType } from './read-repeated-type.ts';
 import { SITES_KINDS, SITES_MIGRATION, SITES_PROJECTION } from './sites-projection.ts';
 import type { RemovalOutcome, ServiceTables } from './sites-projection.ts';
 import { toDefaultSignIn } from './to-default-sign-in.ts';
+import { waitForTellTimeout } from './wait-for-tell-timeout.ts';
 
 export interface SecretsOptions {
   // What a renewal and the last word to a provider leave through. The network adapter's, which
@@ -409,6 +410,10 @@ export function createSecrets(options: SecretsOptions): SecretsService {
       const failed: unknown[] = [];
 
       for (const ref of refs) {
+        if (context.closing.aborted) {
+          break;
+        }
+
         const own = holders.get(toHolderPrefix(ref));
 
         const late = new AbortController();
@@ -420,7 +425,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
             ? 'not-attempted'
             : await Promise.race([
                 tellProvider(ref, own, signal).catch(() => 'unknown' as const),
-                waitForTimeout(getRunning().context, signal),
+                waitForTellTimeout(getRunning().context.clock, signal),
               ]);
 
         late.abort();
@@ -615,15 +620,6 @@ export function createSecrets(options: SecretsOptions): SecretsService {
 // The start of a ref that names its feature and type, as each holder is kept by.
 function toHolderPrefix(ref: string): string {
   return ref.slice(0, ref.lastIndexOf('/') + 1);
-}
-
-// How long a provider has to answer that it ended a secret.
-const TELL_TIMEOUT_MS = 30_000;
-
-async function waitForTimeout(context: ServiceContext, signal: AbortSignal): Promise<'unknown'> {
-  await context.clock.sleep(TELL_TIMEOUT_MS, signal);
-
-  return 'unknown';
 }
 
 const RETRY_MOST_MS = 5 * 60_000;

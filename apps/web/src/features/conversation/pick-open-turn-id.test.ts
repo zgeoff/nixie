@@ -11,7 +11,11 @@ test('it holds the turn that the stream tells of', () => {
 });
 
 test.each([
-  ['drops the turn when the stream opens again', { kind: 'opened', headSeq: 4 }, null],
+  [
+    'drops the turn when the stream opens again',
+    { kind: 'opened', headSeq: 4, feedID: 'feed-1' },
+    null,
+  ],
   [
     'drops the turn when it ends',
     {

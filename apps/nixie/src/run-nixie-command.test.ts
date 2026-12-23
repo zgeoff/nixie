@@ -19,7 +19,7 @@ import { createFolderStorage } from '@heynixie/files';
 import { encodeTestPicture } from '@heynixie/files/test-utils';
 import { startImpRuntime } from '@heynixie/sandbox-imp';
 import { startHostImpd } from '@heynixie/sandbox-imp/test-utils';
-import { openSqliteStore, openWriterLock } from '@heynixie/store-sqlite';
+import { openRootKeyRing, openSqliteStore, openWriterLock } from '@heynixie/store-sqlite';
 import { openBusyReader, readTableRows } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
@@ -31,7 +31,6 @@ import { runNixieCommand } from './run-nixie-command.ts';
 import type { CommandIO } from './run-nixie-command.ts';
 import { createNixieInstallation } from './start/install-nixie-host.ts';
 import { openImpdRuntime } from './start/open-impd-runtime.ts';
-import { openNixieKeyRing } from './start/open-nixie-key-ring.ts';
 import { startNixieHost } from './start/start-nixie-host.ts';
 import { systemIDs } from './start/system-ids.ts';
 import { writeInstalledStore } from './test-utils/write-installed-store.ts';
@@ -200,7 +199,7 @@ function setupTest() {
     // installs the store as a release without the timers' last migration would, so the next start
     // upgrades it; an install writes no timer, so it runs without that migration
     installOneMigrationBehind: async () => {
-      const key = openNixieKeyRing(rootKeyPath);
+      const key = openRootKeyRing(rootKeyPath);
 
       invariant(key.kind === 'opened', 'the root key did not open');
       writeFileSync(dataPath, '');
@@ -464,7 +463,7 @@ test('it refuses to start a store nobody installed, and says to install first', 
 
   expect({ code, lines: ctx.lines }).toStrictEqual({
     code: 1,
-    lines: [`refused not-installed: no store at ${ctx.dataPath}; run nixie install first`],
+    lines: [`refused not-installed: no store at ${ctx.dataPath}; run the install first`],
   });
 });
 
@@ -1221,7 +1220,7 @@ test('it refuses a backup of a data path with no store, and says to install firs
 
   expect({ code, lines: ctx.lines }).toStrictEqual({
     code: 1,
-    lines: [`refused not-installed: no store at ${ctx.dataPath}; run nixie install first`],
+    lines: [`refused not-installed: no store at ${ctx.dataPath}; run the install first`],
   });
 });
 
@@ -1664,7 +1663,7 @@ test('it refuses to start a store nobody installed before it reads the model set
 
   expect({ code, lines: ctx.lines }).toStrictEqual({
     code: 1,
-    lines: [`refused not-installed: no store at ${ctx.dataPath}; run nixie install first`],
+    lines: [`refused not-installed: no store at ${ctx.dataPath}; run the install first`],
   });
 });
 

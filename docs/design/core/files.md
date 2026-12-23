@@ -35,7 +35,7 @@ behaviour.
 | Reads a recording's type and length from its bytes                                          | kept, built    | `#conversation.send reads the type from the bytes, whatever type the client claims`, `#conversation.send stores an MP3 under the message, and the thread lists its type, length and name` |
 | Shrinks your photo to 1568 pixels on the device and drops its location                      | changed, built | The server does it, so every client gets it, and the original leaves the device                                                                                                           |
 | Keeps a file name with no path and no control character, cut to 100 characters              | changed, built | The limit is 255                                                                                                                                                                          |
-| Refuses a recording while nothing can listen to it                                          | kept, built    | `#conversation.send refuses audio when the listen feature is off`                                                                                                                         |
+| Refuses a recording while nothing can listen to it                                          | kept, built    | `#conversation.send refuses audio when the listen feature is off`. The [voice](../features/voice.md) design turns the rule on                                                             |
 | Decodes and encodes each picture a tool shows, so a broken one can't stall the conversation | kept, built    | `it returns a JPEG cut off halfway as a whole JPEG the model can read`, `it returns a PNG whose header reads cleanly but whose pixels never arrive as unreadable`                         |
 | Scrubs each known secret from the files a tool makes                                        | changed, built | `it cuts a value from each attachment and keeps an attachment that holds none`. A picture stays whole, because a cut breaks it                                                            |
 | Opens a file only to the thread that made it                                                | kept, built    | `it refuses a file of another thread`                                                                                                                                                     |
@@ -283,7 +283,8 @@ holds the photo, so it uploads again and sends the same message.
 ### Uploads
 
 - The name of an upload reaches nixie with its bytes. No action's input, card or activity row holds
-  it, so a forget of the file leaves no name behind.
+  it, so a forget of the file leaves no name behind. A read that keeps its result, such as one under
+  a key, names the file as its source, so the result goes with the file.
 - A name keeps the part after its last slash or backslash. Each control character becomes a space,
   and the rest is cut to 255 characters. An empty name becomes `file`. The same holds for a file a
   feature stages.

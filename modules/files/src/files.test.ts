@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { EVENTS_OWNER } from '@heynixie/events';
 import { field } from '@heynixie/kernel';
 import type { Actor, Ruling, SubjectRef, WiredTx } from '@heynixie/kernel';
-import { buildSubjectsService, startTestHost } from '@heynixie/kernel/test-utils';
+import { buildSubjectsService, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { files } from './files.ts';
@@ -18,7 +18,7 @@ import { PNG, createOutsideStorage, createShed, readStoredFiles } from './test-u
 import type { StorageMoment } from './test-utils/index.ts';
 import type { FileStorage, NewFile, StagedFile } from './types.ts';
 
-async function setupTest() {
+async function setupTest(workers: 'running' | 'manual' = 'manual') {
   const user: Actor = { id: 'user', label: 'you' };
   const assistant: Actor = { id: 'assistant', label: 'the assistant' };
   const outside = createOutsideStorage();
@@ -70,6 +70,7 @@ async function setupTest() {
     features: [current.parts.shed.feature],
     services: [current.parts.service, current.parts.threadOwner],
     actors: [user, assistant],
+    workers,
     policy: (_wired, input) => {
       const ruling: Ruling =
         input.check.kind === 'new' && asks.has(input.operation)
@@ -282,6 +283,29 @@ async function setupTest() {
     // What was cut stays unanswered, since a killed process runs nothing more.
     crash: async () => {
       running.host = await endHost('crash');
+    },
+
+    // Starts nixie again, and keeps the first remove waiting until released.
+    restartHoldingRemove: async () => {
+      const removed: string[] = [];
+      const reached = Promise.withResolvers<void>();
+      const gate = Promise.withResolvers<void>();
+      const restarting = endHost('restart');
+
+      outside.at = async (moment, id) => {
+        if (moment === 'remove') {
+          removed.push(id);
+          reached.resolve();
+
+          await gate.promise;
+        }
+      };
+
+      running.host = await restarting;
+
+      await reached.promise;
+
+      return { removed, release: gate.resolve };
     },
 
     cutAt: (moment: StorageMoment | 'before-save') => {
@@ -947,6 +971,40 @@ test.each(['remove', 'removed'] as const)(
     });
   },
 );
+
+test('it removes no other file that a restored copy had staged once nixie begins to stop, and removes it after the next start', async () => {
+  const ctx = await setupTest('running');
+
+  ctx.useOwnStore();
+
+  await ctx.stagePicture();
+  await ctx.stagePicture();
+  await ctx.host.writeRestored({ copyID: 'copy-1', takenAtMs: ctx.host.clock.now() });
+
+  const removing = await ctx.restartHoldingRemove();
+
+  const stopping = ctx.host.host.stop({ graceMs: 30_000 });
+
+  removing.release();
+
+  await stopping;
+
+  const removedAtStop = removing.removed.length;
+
+  const again = await ctx.restartHoldingRemove();
+
+  again.release();
+
+  await waitForQuiet();
+
+  const kept = await ctx.readKept();
+
+  expect({ removedAtStop, removedAfterStart: again.removed.length, kept }).toStrictEqual({
+    removedAtStop: 1,
+    removedAfterStart: 1,
+    kept: { files: [], bytes: 0 },
+  });
+});
 
 test('it leaves a staged file alone while its action goes on', async () => {
   const ctx = await setupTest();

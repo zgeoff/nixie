@@ -559,6 +559,7 @@ export function createFilesService(options: FilesOptions): FilesService {
             heldFiles,
             writing,
             nowMs: ctx.atMs,
+            closing: ctx.closing,
             read: ctx.read,
             write: ctx.write,
           });

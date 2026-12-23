@@ -173,7 +173,7 @@ function buildChooseInStart() {
       type: 'problem',
       messages: {
         chosen:
-          'Only start/ or a process entry file chooses {{what}}. Choose it in apps/nixie/src/start/, or in the entry file of the process that runs this code, and pass it in as a value.',
+          'Only the files that start a distribution, or a process entry file, choose {{what}}. Choose it there, such as in apps/nixie/src/start/, and pass it in as a value.',
       },
       schema: [
         {

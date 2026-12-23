@@ -60,13 +60,13 @@
           "module": ["modules/**"],
           // the packages that scripts/boundaries/reserved-kinds.ts names as core
           "core": [
-            "modules/{agent,events,files,kernel,sandboxes,search,secrets,settings,storage,threads,timers,versions}{,/**}"
+            "modules/{agent,events,files,http-surface,kernel,sandboxes,search,secrets,settings,storage,threads,timers,versions}{,/**}"
           ],
           "storage": ["modules/storage{,/**}"],
           "events": ["modules/events{,/**}"],
           "kernel": ["modules/kernel{,/**}"],
           "core-service": [
-            "modules/{files,sandboxes,search,secrets,settings,timers,versions}{,/**}"
+            "modules/{files,http-surface,sandboxes,search,secrets,settings,timers,versions}{,/**}"
           ],
           "threads": ["modules/threads{,/**}"],
           "agent": ["modules/agent{,/**}"],
@@ -74,7 +74,7 @@
           "timers": ["modules/timers{,/**}"],
           "adapter": ["adapters/**"],
           "client": ["apps/web{,/**}"],
-          "distribution": ["apps/nixie{,/**}"],
+          "distribution": ["apps/{nixie,small}{,/**}"],
           "migration": ["migration/**"],
           "verify": ["verify{,/**}"],
           // only a relative import resolves to a file under src/
@@ -179,7 +179,7 @@
             "from": ["distribution"],
             "allow": ["module", "lib", "adapter"],
             "allowWithin": "*/*",
-            "reason": "a distribution wires modules and adapters together, and never depends on a client or the migration"
+            "reason": "a distribution wires modules and adapters together, and never depends on a client, the migration or another distribution; move what two distributions need to a package"
           },
           {
             "name": "migration",
@@ -336,9 +336,26 @@
                 "movedBy": "the end of the core",
                 "files": [
                   "apps/nixie/src/release/write-release-bundle.ts",
-                  "apps/nixie/src/transport/operation-types/read-nixie-listings.ts"
+                  "apps/nixie/src/operation-types/read-nixie-listings.ts"
                 ]
               }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // The small distribution's entry point chooses its clock and ID source, and its install and
+      // start open the store.
+      "files": ["apps/small/src/**"],
+      "rules": {
+        "nixie/choose-in-start": [
+          "error",
+          {
+            "allow": [
+              "apps/small/src/main.ts",
+              "apps/small/src/install-small.ts",
+              "apps/small/src/start-small.ts"
             ]
           }
         ]
@@ -360,6 +377,23 @@
         "modules/files/src/pictures/read-fitting-upload.ts"
       ],
       "rules": { "zgeoff/no-domain-io": ["error", { "allow": ["Bun.Image"] }] }
+    },
+    {
+      // the build of the small distribution reaches no file, process or network
+      "files": ["apps/small/src/{build-small,decide}.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["node:*", "bun", "bun:*"],
+                "message": "the build reaches nothing outside; open files and connections in start-small.ts, and pass them in"
+              }
+            ]
+          }
+        ]
+      }
     },
     {
       // printed by bun run contract:operations, one entry per operation, so its length follows the

@@ -4,12 +4,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { KEY_TABLES } from '@heynixie/events';
 import type { OwnerSchema, Store } from '@heynixie/storage';
-import { COPY_FILES, restoreStoreCopy } from '@heynixie/store-sqlite';
+import { COPY_FILES, openInstalledStore, restoreStoreCopy } from '@heynixie/store-sqlite';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { openCopiedHost } from './open-copied-host.ts';
-import { openNixieStore } from './open-nixie-store.ts';
 import { startNixieHost } from './start-nixie-host.ts';
 import { systemIDs } from './system-ids.ts';
 
@@ -101,7 +100,7 @@ async function setupTest() {
 
       const config = buildConfig(folder);
 
-      const opened = await openNixieStore(config, deps);
+      const opened = await openInstalledStore(config, deps);
 
       invariant(opened.kind === 'opened', 'the installed store did not open');
 

@@ -10,7 +10,7 @@ import { createFakeRuntime, createPress, createStudio } from './test-utils/index
 import type { RuntimeMoment } from './test-utils/index.ts';
 import type { DisposableKind, OpenSandbox, SandboxFailure } from './types.ts';
 
-async function setupTest() {
+async function setupTest(workers: 'running' | 'manual' = 'manual') {
   const fake = createFakeRuntime();
   const failures: SandboxFailure[] = [];
 
@@ -93,6 +93,7 @@ async function setupTest() {
   const first = await startTestHost({
     features: current.parts.features,
     services: [current.parts.service],
+    workers,
   });
 
   const running = { host: first };
@@ -107,6 +108,25 @@ async function setupTest() {
     clock: first.clock,
     getParts: () => current.parts,
     getHost: () => running.host,
+    stop: () => running.host.host.stop({ graceMs: 30_000 }),
+
+    // Keeps the runtime from answering at that moment until released.
+    holdRuntimeAt: (held: RuntimeMoment) => {
+      const reached = Promise.withResolvers<void>();
+      const gate = Promise.withResolvers<void>();
+
+      fake.at = (moment) => {
+        if (moment !== held) {
+          return Promise.resolve();
+        }
+
+        reached.resolve();
+
+        return gate.promise;
+      };
+
+      return { reached: reached.promise, release: gate.resolve };
+    },
     cleanUp: () => running.host.runWorker('sandboxes.clean-up'),
     restart: async () => {
       cut.at = null;
@@ -835,6 +855,62 @@ test('it leaves no disposable sandbox when nixie dies while it is in use', async
   const notes = await ctx.readNotes();
 
   expect({ held: ctx.listHeld(), notes }).toStrictEqual({ held: [], notes: [] });
+});
+
+test.each([
+  {
+    title: 'destroys no other sandbox that an earlier nixie left',
+    moment: 'destroy',
+    leave: async (parts) => {
+      await parts.press.runs.open();
+      await parts.press.runs.open();
+    },
+    atStop: ['press:1 awake'],
+    afterStart: [],
+  },
+  {
+    title: 'puts no other kept sandbox to sleep',
+    moment: 'sleep',
+    leave: async (parts) => {
+      await parts.guest.open('thread-1');
+      await parts.guest.open('thread-2');
+    },
+    atStop: ['guest:1 asleep', 'guest:1 awake'],
+    afterStart: ['guest:1 asleep', 'guest:1 asleep'],
+  },
+] satisfies {
+  title: string;
+  moment: RuntimeMoment;
+  leave: (parts: ReturnType<Awaited<ReturnType<typeof setupTest>>['getParts']>) => Promise<void>;
+  atStop: string[];
+  afterStart: string[];
+}[])('it $title once nixie begins to stop, and does after the next start', async (row) => {
+  const ctx = await setupTest('running');
+
+  await row.leave(ctx.getParts());
+
+  const held = ctx.holdRuntimeAt(row.moment);
+
+  await ctx.restart();
+
+  await held.reached;
+
+  const stopping = ctx.stop();
+
+  held.release();
+
+  await stopping;
+
+  const atStop = ctx.listHeld();
+
+  await ctx.restart();
+
+  await waitForQuiet();
+
+  expect({ atStop: atStop.toSorted(), afterStart: ctx.listHeld() }).toStrictEqual({
+    atStop: row.atStop,
+    afterStart: row.afterStart,
+  });
 });
 
 test('it leaves a disposable sandbox alone while it is in use', async () => {

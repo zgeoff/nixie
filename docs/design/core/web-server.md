@@ -58,8 +58,8 @@ flowchart LR
 ### Building the server
 
 ```ts
-// Before the features, with nothing but a clock.
-const live = createLiveFeeds({ clock });
+// Before the features. A dropped preview is a line for printFailure.
+const live = createLiveFeeds({ clock, ids, printFailure });
 live.watchers; // the working line
 live.readLastShownAtMs(); // the notifier. Of any session; null since nixie started
 live.previewsFor('working-line'); // → (preview) => void. Adds the feature's name
@@ -70,7 +70,9 @@ const web = createHTTPTransport({
   signedIn, // the devices service
   live,
   openCapability: (caller) => openColumn(caller),
+  actor: actors.owner, // for session.current, until each kind of session has its own
   readHeadSeq: host.readHeadSeq, // for a feed's first event
+  readCurrentPreviews, // what holds as a feed opens, such as the running turn
   finishSignIn: secrets.finishSignIn,
   locks: { readNeeds: secrets.readLockNeeds, run: secrets.runWithTapKey, read: secrets.readLock },
   files: files.web, // or null, like locks

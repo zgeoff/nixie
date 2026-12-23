@@ -3,17 +3,17 @@ import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import { createStoreStorage } from '@heynixie/files';
 import type { FilesWeb } from '@heynixie/files';
+import type { SessionPort } from '@heynixie/http-surface';
 import type { Capability, Host, KeyRing, OpenedInstallation, SubjectRef } from '@heynixie/kernel';
 import { listOperations, openInstallation, startHost } from '@heynixie/kernel';
 import type { LogExportPorts } from '@heynixie/log-export';
 import { openNetwork, resolveHostAddresses } from '@heynixie/network';
 import type { WaysOut } from '@heynixie/network';
 import type { Store } from '@heynixie/storage';
-import { buildSessionPort } from '../transport/sessions/build-session-port.ts';
-import type { SessionPort } from '../transport/types.ts';
 import type { NixieOperations } from './build-nixie-features.ts';
 import { buildNixie } from './build-nixie.ts';
 import type { Nixie, NixieHostDeps, NixieParts, NixiePlanOptions } from './build-nixie.ts';
+import { buildSessionPort } from './build-session-port.ts';
 import { buildStoppableWaysOut } from './build-stoppable-ways-out.ts';
 import { LONG_QUESTION_OPERATIONS, NIXIE_ROLES, NIXIE_STOP_TIMEOUT_MS } from './constants.ts';
 import { findConsentIssue } from './find-consent-issue.ts';
@@ -237,12 +237,17 @@ async function startNixie(
       youOn: (sessionID) => makeYours([{ type: SESSION_SUBJECT_TYPE, id: sessionID }]),
       sessions: buildSessionPort({
         signIn,
-        you: host.capability(
-          actors.owner,
-          capabilities
-            .for('you')
-            .filter((name): name is 'devices.sign-out' => name === 'devices.sign-out'),
-        ),
+        openSignOut: (sessionID) =>
+          host.capability(
+            actors.owner,
+            capabilities
+              .for('you')
+              .filter((name): name is 'devices.sign-out' => name === 'devices.sign-out'),
+            {
+              transport: 'http',
+              cause: [{ type: SESSION_SUBJECT_TYPE, id: sessionID }],
+            },
+          ),
         isStopping: () => isStopping,
         readTokenSession: (token) =>
           host.readPorts((wired) => nixie.built.signIn.readTokenSession(wired, token)),
