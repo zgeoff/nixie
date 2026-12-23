@@ -188,7 +188,7 @@ The three ways to set a wait share one table. They differ only here:
 
 |                        | `threads.wait`                                                                                                                                            | `setForAsker`                     | `waits.set`                                                              |
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------ |
-| Its key belongs to     | the woken thread: a keyed digest of the trigger and the match                                                                                             | the offering feature              | the waiting feature                                                      |
+| Its key belongs to     | the woken thread: a keyed digest of the trigger, the thread, the match and the limits                                                                     | the offering feature              | the waiting feature                                                      |
 | Who hears              | the woken thread                                                                                                                                          | the asker                         | the thread `onFired` picks, or opens                                     |
 | Checked at each firing | the woken thread's column of the capabilities table, the `operations` of the task run that was open when it was set, what the setter may hear, `onlyUses` | the asker's column and `onlyUses` | the feature's column, `operations`, what the setter may hear, `onlyUses` |
 | Ends with              | a stop, its end, its last firing, or the thread's end for good                                                                                            | the same                          | a stop, its end or its last firing                                       |
@@ -313,7 +313,7 @@ Setting and ending:
 - **A wait set on an idle ongoing task hears by the task's column, and not by the fewer actions its
   next task run gets.** Whoever set it may hear the same news, and could pass it on in a message.
 - **An approval card for a wait shows its match after a forget of what the match is about,** until
-  you answer the card. `checkWait` then refuses the wait, because the account is gone.
+  you answer the card. `checkWait` then refuses the wait, because what the match names is gone.
 - **A thread that may no longer hear a trigger is still told that its one firing came.** It learns
   that the time passed, and nothing of the message.
 
