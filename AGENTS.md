@@ -146,17 +146,17 @@ a secret value, and never write one to a file in the repo.
   preload refuse a wide test run and say why. Never set `RIG_ALLOW_WIDE_RUN=1` to get past the
   refusal.
 - lefthook runs the light checks before a commit, and the pre-push hook is the local check before a
-  push. Leave a check of the whole repo to CI, because the host may have little memory, unless this
-  section says to run it.
+  push. Apart from `bun run typecheck`, leave each check of the whole repo to CI, because the host
+  may have little memory.
 - `bun run lint` runs oxlint on its syntax rules. `bun run lint:full` adds the type-aware pass and
   its type check. Both call oxlint. oxlint finds `tsrs-lint`, a binary the `tsrs` package ships, and
   runs it in tsgolint's place, because stock tsgolint runs out of memory under 2 GiB. The script
   sets `TSRS_FAST=1`, tsrs's fast mode. `lint:full` is CI-only: never run it locally.
 - Run `bun run typecheck` over the whole repo whenever you want a check. The pre-push hook runs it
-  too, when you push a file that it reads. It runs `tsrs --fast` twice: over `tsconfig.json`, then
-  over `tsconfig.web.json` for `apps/web`, which is browser code. In one pass, a global that one
-  package declares reaches every package. `lint:full` checks each file under the nearest
-  `tsconfig.json`, so it catches a use of another package's global.
+  too, when you push a file that the typecheck reads. The script runs `tsrs --fast` twice: over
+  `tsconfig.json`, then over `tsconfig.web.json` for `apps/web`, which is browser code. Within each
+  pass, a global that one package declares reaches every package in that pass. `lint:full` checks
+  each file under the nearest `tsconfig.json`, so it catches a use of another package's global.
 - A bare `bun run lint` refuses outside CI. CI runs it on the whole repo, and the pre-push hook
   lints the files you push. To check your work earlier, lint named files with
   `bun run lint <file>...`.
