@@ -23,6 +23,7 @@ import { TurnTroubleNotice } from './turn-trouble-notice.tsx';
 import { useConversation } from './use-conversation.ts';
 import { useSharedOutbox } from './use-shared-outbox.ts';
 import { useTurnRecords } from './use-turn-records.ts';
+import { useUnshownEntries } from './use-unshown-entries.ts';
 
 const layout = css({
   display: 'flex',
@@ -56,6 +57,7 @@ export function Conversation(): ReactNode {
   const outbox = useSharedOutbox();
   const notes = useModuleTimelineNotes();
   const actors = useActors();
+  const unshown = useUnshownEntries(outbox.entries, conversation, actors.youID);
   const [sends, setSends] = useState(0);
 
   // Without live updates, only the transcript tells that the turn on the page ended.
@@ -151,7 +153,7 @@ export function Conversation(): ReactNode {
         <ConversationList
           actors={actors}
           endedTurns={conversation.endedTurns}
-          entries={outbox.entries}
+          entries={unshown}
           isWorking={working}
           isWaiting={retryWait !== null}
           messages={conversation.messages}

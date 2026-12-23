@@ -1176,3 +1176,73 @@ test('it stops a later turn under a new ID after a stop that got no answer', asy
     });
   });
 });
+
+test('it shows a message once when the conversation reads it before the answer to its post', async () => {
+  const user = userEvent.setup();
+  const streams = buildLiveStreams();
+
+  const stub = buildStubNixie({
+    'conversation.read': [],
+    'conversation.post': { messageID: 'msg-1' },
+    'agent.transcript': [],
+    'kernel.actors': [],
+    'kernel.questions': [],
+  });
+
+  const rendered = render(
+    <LiveProvider onRefused={() => {}}>
+      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
+        <OutboxProvider>
+          <Conversation />
+        </OutboxProvider>
+      </UnsentProvider>
+    </LiveProvider>,
+    {
+      modules: [conversationModule],
+      nixie: {
+        ...stub.nixie,
+        client: { ...stub.nixie.client, follow: streams.clientFollow },
+      },
+    },
+  );
+
+  await rendered.findByText('No messages yet. Write to nixie below.');
+
+  const answer = stub.hold('conversation.post');
+
+  await user.type(rendered.getByRole('textbox', { name: 'Message' }), 'How do the beans look?');
+  await user.click(rendered.getByRole('button', { name: 'Send' }));
+  await rendered.findByText('Sending…');
+
+  // nixie tells of the message, and the conversation reads it
+  stub.updateValue('conversation.read', [
+    buildMockMessage({
+      text: 'How do the beans look?',
+      author: { kind: 'actor', actorID: 'actor-you' },
+    }),
+  ]);
+
+  streams.opened[0]?.push({ kind: 'opened', headSeq: 1, feedID: 'feed-1' });
+
+  streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({ eventKind: 'threads.said', clear: { threadID: 'conversation' } }),
+  });
+
+  await waitFor(() => {
+    expect(rendered.queryByText('Sending…')).toBeNull();
+  });
+
+  const beforeAnswer = rendered.queryAllByText('How do the beans look?').length;
+
+  await act(async () => {
+    answer.resolve();
+
+    await answer.promise;
+  });
+
+  expect({
+    beforeAnswer,
+    afterAnswer: rendered.queryAllByText('How do the beans look?').length,
+  }).toStrictEqual({ beforeAnswer: 1, afterAnswer: 1 });
+});

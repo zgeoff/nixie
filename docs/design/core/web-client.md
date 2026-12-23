@@ -248,6 +248,8 @@ type UnsentState =
   as refused.
 - A page on screen keeps showing a message that another tab posted, until the page reads the
   conversation again.
+- The conversation can read a message before the answer to its post arrives. The page then takes a
+  new message of yours with the same words to be the one on its way, and shows it once.
 - A discard reaches every tab through the browser's storage. The 500 newest discards are kept.
 - Signing out removes every unsent message, after the page says how many there are. It also ends the
   session's other tabs, so none of them stores another message.

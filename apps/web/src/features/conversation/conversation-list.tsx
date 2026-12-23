@@ -8,7 +8,6 @@ import type { UnsentEntry } from '../../system/unsent/types.ts';
 import { UnsentItem } from '../../system/unsent/unsent-item.tsx';
 import { formatTurnActivity } from './format-turn-activity.ts';
 import { MessageItem } from './message-item.tsx';
-import { pickPostedMessageID } from './pick-posted-message-id.ts';
 import { placeTimelineNotes } from './place-timeline-notes.ts';
 import { TurnSummary } from './turn-summary.tsx';
 import type { EndedTurn, Message, TurnPreview } from './types.ts';
@@ -60,13 +59,6 @@ const preview = css({ color: 'textMuted' });
 
 export function ConversationList(props: ConversationListProps): ReactNode {
   const shown = new Set(props.messages.map((message) => message.messageID));
-
-  const unshown = props.entries.filter((entry) => {
-    const messageID = pickPostedMessageID(entry);
-
-    return messageID === null || !shown.has(messageID);
-  });
-
   const placed = new Set(props.endedTurns.map((turn) => turn.afterMessageID));
 
   const activity = props.isWaiting ? null : formatTurnActivity(props.turn);
@@ -101,7 +93,7 @@ export function ConversationList(props: ConversationListProps): ReactNode {
             })}
           </Fragment>
         ))}
-        {unshown.map((entry) => (
+        {props.entries.map((entry) => (
           <UnsentItem
             entry={entry}
             key={entry.message.clientActionID}
