@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import type { Sandbox } from '@heynixie/sandbox';
+import { collectCopyBatches } from './collect-copy-batches';
 
 // what a computer disk keeps under the guest's home: Chromium's profile and the assistant's files
 export const computerFolders = ['profile', 'files'] as const;
@@ -12,6 +13,14 @@ export interface FolderEnds {
   readonly to: Sandbox;
   readonly toEnv: Readonly<Record<string, string>>;
   readonly folder: ComputerFolder;
+
+  // stops the copy between its steps, and ends the exec that runs
+  readonly signal?: AbortSignal;
+}
+
+export interface CopiedFolder {
+  readonly files: number;
+  readonly bytes: number;
 }
 
 interface CopyOptions {
@@ -22,40 +31,67 @@ interface CopyOptions {
 // the entries one listing returns, which keeps its output under the 1 MiB limit of one exec
 const pageEntries = 200;
 
-// Copies one folder of one sandbox into another, with file bytes and modes, directory modes and
-// symlinks, and moves a file of any size in pieces. It throws unless the new folder lists the same
-// entries as the old one. It removes nothing from the old disk.
+// Chromium's caches, which it builds again, by their path from the profile's root
+const profileCaches = [
+  'Default/Cache',
+  'Default/Code Cache',
+  'Default/GPUCache',
+  'Default/DawnWebGPUCache',
+  'Default/DawnGraphiteCache',
+] as const;
+
+// Copies one folder into another sandbox, with file bytes and modes, directory modes and symlinks,
+// less the browser's caches of the profile. It throws unless the new folder lists the same entries
+// as the old one, and removes nothing from the old disk.
 export async function copyComputerFolder(
   ends: FolderEnds,
   options: CopyOptions = {},
-): Promise<void> {
+): Promise<CopiedFolder> {
   const fromHome = await ends.from.resolveHome(ends.fromEnv);
   const toHome = await ends.to.resolveHome(ends.toEnv);
 
   const source = toRootPath(join(fromHome.copyPath, ends.folder));
   const target = toRootPath(join(toHome.copyPath, ends.folder));
   const pageSize = options.pageEntries ?? pageEntries;
+  const skipped = ends.folder === 'profile' ? profileCaches : [];
+  const listing = { pageSize, skipped, signal: ends.signal };
 
-  const entries = await readFolderEntries(ends.from, source, pageSize);
+  const entries = await readFolderEntries(ends.from, source, listing);
 
   // a failed earlier copy may have left some of the folder behind
-  await runStep(ends.to, ['sh', '-c', 'rm -rf -- "$1" && mkdir -p -- "$1"', 'sh', target]);
+  await runStep(ends.to, ['sh', '-c', 'rm -rf -- "$1" && mkdir -p -- "$1"', 'sh', target], {
+    signal: ends.signal,
+  });
 
-  for (const entry of entries) {
-    await copyEntry(ends, { source, target }, entry);
+  const paths = { source, target };
+  const dirs = entries.filter((entry) => entry.kind === 'dir');
+
+  await writeDirs(ends, paths, dirs);
+
+  const plan = collectCopyBatches(entries);
+
+  for (const batch of plan.batches) {
+    await copyBatch(ends, paths, batch);
   }
 
-  for (const entry of entries.filter((candidate) => candidate.kind === 'dir').toReversed()) {
-    await runStep(ends.to, ['chmod', '--', entry.mode, join(target, entry.path)]);
+  for (const entry of plan.large) {
+    await copyFile(ends, { from: join(source, entry.path), to: join(target, entry.path) }, entry);
   }
 
-  const held = await readFolderEntries(ends.to, target, pageSize);
+  // a folder whose mode forbids writing takes no more, so the modes go on last
+  await writeDirModes(ends, paths, dirs);
+
+  const held = await readFolderEntries(ends.to, target, listing);
 
   const mismatch = findMismatch(entries, held);
 
   if (mismatch !== null) {
     throw new Error(`the new disk differs from the old one in ${ends.folder}: ${mismatch}`);
   }
+
+  const files = entries.filter((entry) => entry.kind === 'file');
+
+  return { files: files.length, bytes: files.reduce((sum, entry) => sum + entry.bytes, 0) };
 }
 
 // The guest's exec runs from the root, so a path below it reads the same for every adapter.
@@ -79,31 +115,36 @@ export interface FolderEntry {
 
 const fieldsPerEntry = 5;
 
-// A folder lists a page of its entries at a time. It keeps files, directories and symlinks: a
-// socket or a pipe holds no data.
-const listScript =
-  String.raw`[ -d "$1" ] || exit 0; cd -- "$1" && find . -mindepth 1 \( -type f -o -type d -o -type l \) ` +
-  String.raw`-printf '%y\0%m\0%s\0%l\0%P\0' | tail -z -n +"$2" | head -z -n "$3"`;
+interface Listing {
+  readonly pageSize: number;
+  readonly skipped: readonly string[];
+  readonly signal: AbortSignal | undefined;
+}
 
 async function readFolderEntries(
   sandbox: Sandbox,
   folder: string,
-  pageSize: number,
+  listing: Listing,
 ): Promise<FolderEntry[]> {
   const entries: FolderEntry[] = [];
+  const script = buildListScript(listing.skipped);
 
   for (;;) {
     const firstField = entries.length * fieldsPerEntry + 1;
 
-    const result = await runStep(sandbox, [
-      'sh',
-      '-c',
-      listScript,
-      'sh',
-      folder,
-      String(firstField),
-      String(pageSize * fieldsPerEntry),
-    ]);
+    const result = await runStep(
+      sandbox,
+      [
+        'sh',
+        '-c',
+        script,
+        'sh',
+        folder,
+        String(firstField),
+        String(listing.pageSize * fieldsPerEntry),
+      ],
+      { signal: listing.signal },
+    );
 
     if (result.isCut) {
       throw new Error(`the listing of ${folder} passes the output limit of one exec`);
@@ -113,10 +154,26 @@ async function readFolderEntries(
 
     entries.push(...page);
 
-    if (page.length < pageSize) {
+    if (page.length < listing.pageSize) {
       return entries;
     }
   }
+}
+
+// A folder lists a page of its entries at a time. It keeps files, directories and symlinks: a
+// socket or a pipe holds no data. It never enters a skipped path.
+function buildListScript(skipped: readonly string[]): string {
+  const prune =
+    skipped.length === 0
+      ? ''
+      : `\\( ${skipped.map((path) => `-path './${path}'`).join(' -o ')} \\) -prune -o `;
+
+  return (
+    String.raw`[ -d "$1" ] || exit 0; cd -- "$1" && find . -mindepth 1 ` +
+    prune +
+    String.raw`\( -type f -o -type d -o -type l \) ` +
+    String.raw`-printf '%y\0%m\0%s\0%l\0%P\0' | tail -z -n +"$2" | head -z -n "$3"`
+  );
 }
 
 interface StepOutput {
@@ -124,12 +181,22 @@ interface StepOutput {
   readonly isCut: boolean;
 }
 
+interface StepInput {
+  readonly stdin?: Uint8Array | undefined;
+  readonly signal?: AbortSignal | undefined;
+}
+
 async function runStep(
   sandbox: Sandbox,
   argv: readonly string[],
-  stdin?: Uint8Array,
+  input: StepInput = {},
 ): Promise<StepOutput> {
-  const result = await sandbox.exec({ argv, cwd: '/', ...(stdin === undefined ? {} : { stdin }) });
+  input.signal?.throwIfAborted();
+
+  const result = await sandbox.exec(
+    { argv, cwd: '/', ...(input.stdin === undefined ? {} : { stdin: input.stdin }) },
+    input.signal,
+  );
 
   if (result.code !== 0) {
     const stderr = new TextDecoder().decode(result.stderr.bytes);
@@ -198,22 +265,85 @@ interface FolderPaths {
   readonly target: string;
 }
 
-async function copyEntry(ends: FolderEnds, paths: FolderPaths, entry: FolderEntry): Promise<void> {
-  const to = join(paths.target, entry.path);
+async function writeDirs(
+  ends: FolderEnds,
+  paths: FolderPaths,
+  dirs: readonly FolderEntry[],
+): Promise<void> {
+  const names = dirs.map((entry) => `${join(paths.target, entry.path)}\0`);
 
-  if (entry.kind === 'dir') {
-    await runStep(ends.to, ['mkdir', '-p', '--', to]);
+  for (const stdin of collectNameLists(names)) {
+    await runStep(ends.to, ['xargs', '-0', 'mkdir', '-p', '--'], { stdin, signal: ends.signal });
+  }
+}
 
-    return;
+// the most bytes of names that one exec takes on its standard input
+const nameListBytes = 512 * 1024;
+
+// Joins the items into standard inputs of a bounded size, and never splits one.
+function collectNameLists(items: readonly string[]): Uint8Array[] {
+  const lists: string[] = [];
+  let current = '';
+
+  for (const item of items) {
+    if (current !== '' && Buffer.byteLength(current + item) > nameListBytes) {
+      lists.push(current);
+
+      current = '';
+    }
+
+    current += item;
   }
 
-  if (entry.kind === 'link') {
-    await runStep(ends.to, ['ln', '-s', '--', entry.target, to]);
-
-    return;
+  if (current !== '') {
+    lists.push(current);
   }
 
-  await copyFile(ends, { from: join(paths.source, entry.path), to }, entry);
+  return lists.map((list) => new TextEncoder().encode(list));
+}
+
+// One archive of the old disk's files goes to the new disk on standard input, so neither disk holds
+// it. The names go NUL-separated on standard input, so no name reads as an option.
+async function copyBatch(
+  ends: FolderEnds,
+  paths: FolderPaths,
+  batch: readonly FolderEntry[],
+): Promise<void> {
+  const names = new TextEncoder().encode(batch.map((entry) => `${entry.path}\0`).join(''));
+
+  const archive = await runStep(
+    ends.from,
+    [
+      'tar',
+      '--create',
+      '--file=-',
+      '--format=gnu',
+      '--hard-dereference',
+      '--no-recursion',
+      '--null',
+      '--verbatim-files-from',
+      `--directory=${paths.source}`,
+      '--files-from=-',
+    ],
+    { stdin: names, signal: ends.signal },
+  );
+
+  if (archive.isCut) {
+    throw new Error(`an archive of ${ends.folder} passes the output limit of one exec`);
+  }
+
+  await runStep(
+    ends.to,
+    [
+      'tar',
+      '--extract',
+      '--file=-',
+      '--preserve-permissions',
+      '--no-same-owner',
+      `--directory=${paths.target}`,
+    ],
+    { stdin: archive.bytes, signal: ends.signal },
+  );
 }
 
 // One exec of a sandbox returns at most 1 MiB of output, so a file moves in pieces of that size.
@@ -235,14 +365,11 @@ async function copyFile(ends: FolderEnds, paths: FilePaths, entry: FolderEntry):
   for (let index = 0; index < chunks; index += 1) {
     const expectedBytes = Math.min(chunkBytes, entry.bytes - index * chunkBytes);
 
-    const read = await runStep(ends.from, [
-      'sh',
-      '-c',
-      readChunkScript,
-      'sh',
-      paths.from,
-      String(index),
-    ]);
+    const read = await runStep(
+      ends.from,
+      ['sh', '-c', readChunkScript, 'sh', paths.from, String(index)],
+      { signal: ends.signal },
+    );
 
     if (read.isCut || read.bytes.byteLength !== expectedBytes) {
       throw new Error(`the old disk gave ${String(read.bytes.byteLength)} bytes of ${entry.path}`);
@@ -251,7 +378,28 @@ async function copyFile(ends: FolderEnds, paths: FilePaths, entry: FolderEntry):
     const script = index === 0 ? startFileScript : appendFileScript;
     const mode = index === chunks - 1 ? entry.mode : '';
 
-    await runStep(ends.to, ['sh', '-c', script, 'sh', paths.to, mode], read.bytes);
+    await runStep(ends.to, ['sh', '-c', script, 'sh', paths.to, mode], {
+      stdin: read.bytes,
+      signal: ends.signal,
+    });
+  }
+}
+
+// Deepest first, as the listing names a folder before what it holds. Each pair is a mode and a path.
+async function writeDirModes(
+  ends: FolderEnds,
+  paths: FolderPaths,
+  dirs: readonly FolderEntry[],
+): Promise<void> {
+  const pairs = dirs
+    .toReversed()
+    .map((entry) => `${entry.mode}\0${join(paths.target, entry.path)}\0`);
+
+  for (const stdin of collectNameLists(pairs)) {
+    await runStep(ends.to, ['xargs', '-0', '-n', '2', 'chmod', '--'], {
+      stdin,
+      signal: ends.signal,
+    });
   }
 }
 
