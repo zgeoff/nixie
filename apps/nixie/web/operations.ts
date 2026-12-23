@@ -3173,6 +3173,10 @@ declare module '@heynixie/contract' {
                   }
                 | {
                     readonly arg: string;
+                    readonly op: 'left-out';
+                  }
+                | {
+                    readonly arg: string;
                     readonly op: 'lt';
                     readonly value: number;
                   }
@@ -3230,6 +3234,10 @@ declare module '@heynixie/contract' {
                       readonly arg: string;
                       readonly op: 'first-words';
                       readonly value: string;
+                    }
+                  | {
+                      readonly arg: string;
+                      readonly op: 'left-out';
                     }
                   | {
                       readonly arg: string;
@@ -3305,6 +3313,10 @@ declare module '@heynixie/contract' {
                   }
                 | {
                     readonly arg: string;
+                    readonly op: 'left-out';
+                  }
+                | {
+                    readonly arg: string;
                     readonly op: 'lt';
                     readonly value: number;
                   }
@@ -3362,6 +3374,10 @@ declare module '@heynixie/contract' {
                       readonly arg: string;
                       readonly op: 'first-words';
                       readonly value: string;
+                    }
+                  | {
+                      readonly arg: string;
+                      readonly op: 'left-out';
                     }
                   | {
                       readonly arg: string;
@@ -3490,6 +3506,10 @@ declare module '@heynixie/contract' {
               }
             | {
                 readonly arg: string;
+                readonly op: 'left-out';
+              }
+            | {
+                readonly arg: string;
                 readonly op: 'lt';
                 readonly value: number;
               }
@@ -3547,6 +3567,10 @@ declare module '@heynixie/contract' {
                   readonly arg: string;
                   readonly op: 'first-words';
                   readonly value: string;
+                }
+              | {
+                  readonly arg: string;
+                  readonly op: 'left-out';
                 }
               | {
                   readonly arg: string;
@@ -3635,6 +3659,10 @@ declare module '@heynixie/contract' {
               }
             | {
                 readonly arg: string;
+                readonly op: 'left-out';
+              }
+            | {
+                readonly arg: string;
                 readonly op: 'lt';
                 readonly value: number;
               }
@@ -3692,6 +3720,10 @@ declare module '@heynixie/contract' {
                   readonly arg: string;
                   readonly op: 'first-words';
                   readonly value: string;
+                }
+              | {
+                  readonly arg: string;
+                  readonly op: 'left-out';
                 }
               | {
                   readonly arg: string;
@@ -3806,6 +3838,10 @@ declare module '@heynixie/contract' {
               }
             | {
                 readonly arg: string;
+                readonly op: 'left-out';
+              }
+            | {
+                readonly arg: string;
                 readonly op: 'lt';
                 readonly value: number;
               }
@@ -3863,6 +3899,10 @@ declare module '@heynixie/contract' {
                   readonly arg: string;
                   readonly op: 'first-words';
                   readonly value: string;
+                }
+              | {
+                  readonly arg: string;
+                  readonly op: 'left-out';
                 }
               | {
                   readonly arg: string;
@@ -3959,6 +3999,10 @@ declare module '@heynixie/contract' {
                 }
               | {
                   readonly arg: string;
+                  readonly op: 'left-out';
+                }
+              | {
+                  readonly arg: string;
                   readonly op: 'lt';
                   readonly value: number;
                 }
@@ -4019,6 +4063,10 @@ declare module '@heynixie/contract' {
                   }
                 | {
                     readonly arg: string;
+                    readonly op: 'left-out';
+                  }
+                | {
+                    readonly arg: string;
                     readonly op: 'lt';
                     readonly value: number;
                   }
@@ -4050,6 +4098,7 @@ declare module '@heynixie/contract' {
               readonly kind: string;
               readonly id: string;
             }[];
+            readonly effects?: readonly string[];
             readonly contacts?:
               | 'any'
               | readonly (
