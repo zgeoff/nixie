@@ -9,7 +9,7 @@ export interface FeatureWork {
 }
 
 // The places that one opening of the work names.
-export interface NamedPlaces {
+interface NamedPlaces {
   readonly add: (place: ContactPlace, reason: string) => void;
   readonly clear: (place: ContactPlace) => void;
 
