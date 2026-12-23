@@ -1,8 +1,8 @@
 import { existsSync } from 'node:fs';
 import { copyFile, open, readdir, rename } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createFolderFlushed } from '../files/create-folder-flushed.ts';
-import { writeFolderFlushed } from '../files/write-folder-flushed.ts';
+import { createFolderFlushed } from '../files-folder/create-folder-flushed.ts';
+import { writeFolderFlushed } from '../files-folder/write-folder-flushed.ts';
 
 // Adds each whole file of a backup's files that the files' folder lacks, and never replaces or
 // removes one there. Each goes in as .partial, reaches the disk and is renamed, so a kill leaves the

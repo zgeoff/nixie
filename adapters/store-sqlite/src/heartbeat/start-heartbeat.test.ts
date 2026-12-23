@@ -15,9 +15,9 @@ async function setupTest() {
   const clock = manualClock(1_000_000);
   const errors: unknown[] = [];
 
-  const start = (path: string) => {
+  const start = (dataPath: string) => {
     const stop = startHeartbeat({
-      path,
+      dataPath,
       clock,
       onError: (error) => {
         errors.push(error);
@@ -29,15 +29,22 @@ async function setupTest() {
     return stop;
   };
 
-  const path = join(folder, 'nixie.alive');
+  const dataPath = join(folder, 'nixie.db');
 
-  return { clock, errors, folder, path, start, readText: () => Bun.file(path).text() };
+  return {
+    clock,
+    errors,
+    folder,
+    dataPath,
+    start,
+    readText: () => Bun.file(`${dataPath}.alive`).text(),
+  };
 }
 
 test('it tells the next start of the time since its last write', async () => {
   const ctx = await setupTest();
 
-  const stop = ctx.start(ctx.path);
+  const stop = ctx.start(ctx.dataPath);
 
   await waitFor(async () => {
     const text = await ctx.readText();
@@ -59,14 +66,14 @@ test('it tells the next start of the time since its last write', async () => {
 
   ctx.clock.advance(20 * 60_000);
 
-  const outage = await readOutage(ctx.path, ctx.clock.now());
+  const outage = await readOutage(ctx.dataPath, ctx.clock.now());
 
   expect(outage).toStrictEqual({ fromMs: Number(lastText), toMs: ctx.clock.now() });
 });
 
 test('it tells of no outage when no nixie ran before', async () => {
   const ctx = await setupTest();
-  const outage = await readOutage(ctx.path, ctx.clock.now());
+  const outage = await readOutage(ctx.dataPath, ctx.clock.now());
 
   expect(outage).toBeNull();
 });
@@ -74,7 +81,7 @@ test('it tells of no outage when no nixie ran before', async () => {
 test('it reports a write that failed, and writes again at the next one', async () => {
   const ctx = await setupTest();
 
-  ctx.start(join(ctx.folder, 'gone', 'nixie.alive'));
+  ctx.start(join(ctx.folder, 'gone', 'nixie.db'));
 
   await waitFor(() => {
     ctx.clock.advance(30_000);

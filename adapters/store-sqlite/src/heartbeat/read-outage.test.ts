@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readOutage } from './read-outage.ts';
@@ -14,21 +14,24 @@ function setupTest() {
   return { folder };
 }
 
-test('it reads no outage from a path that holds no file it can read', async () => {
+test('it reads no outage when the file beside the store can not be read', async () => {
   const ctx = setupTest();
+  const dataPath = join(ctx.folder, 'nixie.db');
 
-  const outage = await readOutage(ctx.folder, 5000);
+  mkdirSync(`${dataPath}.alive`);
+
+  const outage = await readOutage(dataPath, 5000);
 
   expect(outage).toBeNull();
 });
 
 test('it reads how long nixie was off from the time in the file', async () => {
   const ctx = setupTest();
-  const path = join(ctx.folder, 'nixie.db.alive');
+  const dataPath = join(ctx.folder, 'nixie.db');
 
-  writeFileSync(path, '1000');
+  writeFileSync(`${dataPath}.alive`, '1000');
 
-  const outage = await readOutage(path, 1000 + 60 * 60_000);
+  const outage = await readOutage(dataPath, 1000 + 60 * 60_000);
 
   expect(outage).toStrictEqual({ fromMs: 1000, toMs: 1000 + 60 * 60_000 });
 });

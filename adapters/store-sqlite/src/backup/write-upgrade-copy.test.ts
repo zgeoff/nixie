@@ -4,13 +4,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { EVENTS_OWNER, KEY_TABLES, LOG_SEQ } from '@heynixie/events';
 import type { Migration, Store } from '@heynixie/storage';
-import {
-  COPY_FILES,
-  openSqliteStore,
-  restoreStoreCopy,
-  writeStoreCopy,
-} from '@heynixie/store-sqlite';
 import invariant from 'tiny-invariant';
+import { openSqliteStore } from '../open-sqlite-store.ts';
+import { restoreStoreCopy } from '../restore-store-copy.ts';
+import { COPY_FILES, writeStoreCopy } from '../write-store-copy.ts';
 import { removeUpgradeKeys } from './remove-upgrade-keys.ts';
 import { writeUpgradeCopy } from './write-upgrade-copy.ts';
 
@@ -72,8 +69,6 @@ async function setupTest() {
         uuid: () => crypto.randomUUID(),
         bytes: (count) => crypto.getRandomValues(new Uint8Array(count)),
       },
-      writeCopy: writeStoreCopy,
-      apartFile: COPY_FILES.apart,
     });
 
   return {
@@ -87,7 +82,7 @@ async function setupTest() {
       for (let taken = 0; taken < count; taken += 1) {
         await writeCopy(store, 'nixie.db');
 
-        removeUpgradeKeys(join(folder, 'nixie.db'), COPY_FILES.apart);
+        removeUpgradeKeys(join(folder, 'nixie.db'));
       }
     },
     writeBackup: (copied: Store, name: string) =>
@@ -100,7 +95,7 @@ async function setupTest() {
         lineID: crypto.randomUUID(),
       }),
     endUpgrade: (name: string) => {
-      removeUpgradeKeys(join(folder, name), COPY_FILES.apart);
+      removeUpgradeKeys(join(folder, name));
     },
 
     // Restores the copy taken with this many sheds beside the store, and opens it.

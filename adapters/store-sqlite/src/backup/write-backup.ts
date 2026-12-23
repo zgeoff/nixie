@@ -4,8 +4,8 @@ import type { BackupAnswer } from '@heynixie/contract/host';
 import { KEY_TABLES, LOG_SEQ } from '@heynixie/events';
 import type { Clock, IDSource } from '@heynixie/kernel';
 import type { Store } from '@heynixie/storage';
-import type { StoreCopyRequest } from '@heynixie/store-sqlite';
 import invariant from 'tiny-invariant';
+import { writeStoreCopy } from '../write-store-copy.ts';
 import { BACKUP_FILES_FOLDER } from './constants.ts';
 import { readStoreNames } from './read-store-names.ts';
 import { writeFilesCopy } from './write-files-copy.ts';
@@ -23,9 +23,6 @@ export interface BackupRequest {
   // The root key file that start reads, which the files' copy leaves out. A stopped backup's command
   // may have none, and then refuses before it copies files.
   readonly rootKeyPath: string | null;
-
-  // The adapter's copy, which the command or start passes in.
-  readonly writeCopy: (store: Store, request: StoreCopyRequest) => Promise<void>;
 }
 
 // Copies the store with its keys in a file apart, as an upgrade copy does, so a backup never holds
@@ -95,7 +92,7 @@ export async function writeBackup(store: Store, request: BackupRequest): Promise
   const copyID = request.ids.uuid();
   const takenAtMs = request.clock.now();
 
-  await request.writeCopy(store, {
+  await writeStoreCopy(store, {
     folder: copyFolder,
     copyID,
     takenAtMs,

@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
-import { writeFolderFlushed } from '../files/write-folder-flushed.ts';
+import { writeFolderFlushed } from '../files-folder/write-folder-flushed.ts';
 import { writeMissingFiles } from './write-missing-files.ts';
 
 function setupTest() {

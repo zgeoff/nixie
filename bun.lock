@@ -112,7 +112,11 @@
       "name": "@heynixie/store-sqlite",
       "version": "0.0.0",
       "dependencies": {
+        "@heynixie/agent": "workspace:*",
+        "@heynixie/backup-set": "workspace:*",
+        "@heynixie/contract": "workspace:*",
         "@heynixie/events": "workspace:*",
+        "@heynixie/files": "workspace:*",
         "@heynixie/kernel": "workspace:*",
         "@heynixie/logger": "workspace:*",
         "@heynixie/storage": "workspace:*",
@@ -120,9 +124,11 @@
         "@zgeoff/std": "catalog:",
         "kysely": "catalog:",
         "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
       },
       "devDependencies": {
-        "zod": "catalog:",
+        "@zgeoff/testing": "catalog:",
       },
     },
     "apps/nixie": {
@@ -233,6 +239,13 @@
         "@zgeoff/bun-test-react": "catalog:",
         "@zgeoff/testing": "catalog:",
         "vite": "catalog:",
+      },
+    },
+    "libs/backup-set": {
+      "name": "@heynixie/backup-set",
+      "version": "0.0.0",
+      "dependencies": {
+        "zod": "catalog:",
       },
     },
     "libs/contract": {
@@ -821,9 +834,11 @@
       "name": "@heynixie/storage",
       "version": "0.0.0",
       "dependencies": {
+        "@heynixie/backup-set": "workspace:*",
         "@zgeoff/kysely-bun-sqlite": "catalog:",
         "kysely": "catalog:",
         "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
       },
     },
     "modules/tasks": {
@@ -1132,6 +1147,8 @@
     "@hexagon/base64": ["@hexagon/base64@1.1.28", "", {}, "sha512-lhqDEAvWixy3bZ+UOYbPwUbBkwBq5C1LAJ/xPC8Oi+lL54oyakv/npbA0aU2hgCsx/1NUd4IBvV03+aUBWxerw=="],
 
     "@heynixie/agent": ["@heynixie/agent@workspace:modules/agent"],
+
+    "@heynixie/backup-set": ["@heynixie/backup-set@workspace:libs/backup-set"],
 
     "@heynixie/code": ["@heynixie/code@workspace:modules/code"],
 
