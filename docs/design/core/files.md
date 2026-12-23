@@ -371,31 +371,9 @@ No part of this service calls an outside service.
   decoder restarts nixie, and the work goes on.
 - **An upgrade may scale a picture into different bytes,** which costs one cached request.
 
-## Builder decides
-
-- Where the 25-million-pixel limit is checked, and how a region is cut.
-- The wording of each refusal and of the look's description.
-
 ## Out of scope
 
 - Which pictures a request carries, and which drop out first. The agent design owns both.
-
-## Build order
-
-1. The columns and the projection's version, then `files.list` and `listKept`.
-2. The one opening rule, with `isShared`, `opensUploads` and `readOwn`, and `damaged` as a value.
-3. `readPicture` and `fitPicture`, then `files.look` and `readThumbnail`.
-4. The scrub in `stage`, and `isOn`.
-5. The upload's name moves from the input of `files.upload` to its bytes. The web server, the client
-   and the contract's snapshot change in the same pull request.
-
-The builder writes these tests first:
-
-- `readPicture` gives a cut-off JPEG from a code run as a whole picture, and a PNG with no pixels is
-  `unreadable`.
-- A store saved by the release before opens and lists each file with its time and what made it.
-- A task that wasn't given your photo gets `missing` for a look, a send and a request's picture.
-- A command writes a password that nixie knows to a file, and the saved file doesn't hold it.
 
 ## Done when
 
