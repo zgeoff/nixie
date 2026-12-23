@@ -1,8 +1,8 @@
-import type { PayloadOpened, ReadTx } from '@heynixie/kernel';
+import type { ReadTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { toTableReader } from '../tables/to-table-reader.ts';
 import type { SecretRead } from '../types.ts';
-import { parseSecretPayload } from './parse-secret-payload.ts';
+import { parseSealedValue } from './parse-sealed-value.ts';
 import type {
   SecretAuditRow,
   SecretRow,
@@ -116,16 +116,4 @@ export async function readCurrentRow(
   invariant(line !== undefined, 'the projection writes the audit line with the current row');
 
   return { ...row, change: line.change };
-}
-
-// The value a present payload seals. One that is damaged or can't be read throws, so nothing is sent.
-function parseSealedValue(
-  eventKind: string,
-  opened: Exclude<PayloadOpened, { readonly kind: 'erased' }>,
-): string {
-  if (opened.kind === 'damaged') {
-    throw new Error(`the stored secret is damaged: ${opened.detail}`);
-  }
-
-  return parseSecretPayload(eventKind, opened.payload).value;
 }

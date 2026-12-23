@@ -128,19 +128,25 @@ export async function writeSecretWithdrawal<
   const opened = await tx.readPayload(row.event_id);
 
   const sealed = findSecretPayload(context.kind, opened);
+  const value = sealed?.value ?? null;
 
-  if (sealed === null) {
+  if (sealed === null || value === null) {
     return { kind: 'missing' };
   }
 
   const version = row.version + 1;
 
-  await writeSecretVersion(tx, context, sealed, {
-    ref,
-    version,
-    change: 'withdrawn',
-    isUnsure: row.is_unsure === 1,
-  });
+  await writeSecretVersion(
+    tx,
+    context,
+    { ...sealed, value },
+    {
+      ref,
+      version,
+      change: 'withdrawn',
+      isUnsure: row.is_unsure === 1,
+    },
+  );
 
   await tx.forget({ type: context.subjectType, id: row.subject_id });
 

@@ -39,6 +39,13 @@ export interface SecretPayload {
   readonly shortID: string | null;
 }
 
+// What a stored version turned out to hold, with null for each text that can't be read.
+export interface OpenedSecret {
+  readonly value: string | null;
+  readonly label: string | null;
+  readonly shortID: string | null;
+}
+
 export type SecretsTables<Owner extends string, Type extends string> = Readonly<
   Record<`${Owner}_${Type}_current`, SecretRow> & Record<`${Owner}_${Type}_audit`, SecretAuditRow>
 >;

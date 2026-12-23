@@ -99,7 +99,7 @@ export function buildStoryShed(): ReturnType<AddToNixie> {
             isTooShortToScrub: entry.isTooShortToScrub,
           }));
 
-          return done(z.json().parse(structuredClone({ kept, removed: list.removed })));
+          return done(z.json().parse({ kept, removed: list.removed }));
         },
       }),
     },

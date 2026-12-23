@@ -111,13 +111,14 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
 
         return rows.map((row) => {
           const sealed = findSecretPayload(context.kind, payloads.get(row.event_id));
+          const value = sealed?.value ?? null;
 
           return {
             ref: parseSecretRef(row.ref),
             label: sealed?.label ?? null,
             version: row.version,
             isEnded: row.is_ended === 1,
-            isTooShortToScrub: sealed !== null && isTooShortToScrub(sealed.value),
+            isTooShortToScrub: value !== null && isTooShortToScrub(value),
           };
         });
       },
@@ -167,11 +168,12 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
 
         for (const row of rows) {
           const sealed = findSecretPayload(context.kind, payloads.get(row.event_id));
+          const value = sealed?.value ?? null;
 
-          if (sealed !== null) {
-            spec.scrub.add(sealed.value, {
+          if (value !== null) {
+            spec.scrub.add(value, {
               cardPart: findCardPart?.(parseSecretRef(row.ref)),
-              mark: buildSecretMark(row.ref, sealed.shortID),
+              mark: buildSecretMark(row.ref, sealed?.shortID ?? null),
             });
           }
         }
