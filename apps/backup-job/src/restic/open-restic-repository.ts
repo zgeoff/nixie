@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { RepositorySettings } from '../settings/read-job-settings.ts';
 import { RepositoryError } from '../types.ts';
 import type { Repository, Snapshot, SnapshotMark } from '../types.ts';
+import { UNFINISHED_TAG } from './constants.ts';
 import { formatPublishTag } from './format-publish-tag.ts';
 import { formatTags } from './format-tags.ts';
 import { parseTags } from './parse-tags.ts';
@@ -127,6 +128,7 @@ export function openResticRepository(options: ResticRepositoryOptions): Reposito
     return listed.map((snapshot) => ({
       snapshotID: snapshot.id,
       mark: parseTags(snapshot.tags),
+      isUnfinished: snapshot.tags.includes(UNFINISHED_TAG),
       paths: snapshot.paths,
     }));
   };
@@ -150,7 +152,13 @@ export function openResticRepository(options: ResticRepositoryOptions): Reposito
       return parseSnapshots(listed);
     },
     writeFile: (path, name, mark) => write(['--stdin', '--stdin-filename', name], mark, path),
-    writePaths: (paths, mark) => write(['--exclude', '*.partial', '--', ...paths], mark, null),
+    writePaths: (paths, mark) =>
+      write(['--tag', UNFINISHED_TAG, '--exclude', '*.partial', '--', ...paths], mark, null),
+    finishSnapshot: async (snapshotID) => {
+      const ended = await start(['tag', '--remove', UNFINISHED_TAG, snapshotID]);
+
+      requireDone('tag', ended);
+    },
     removeSnapshots,
     removeOldSnapshots: async (retention, newest) => {
       const ended = await start([

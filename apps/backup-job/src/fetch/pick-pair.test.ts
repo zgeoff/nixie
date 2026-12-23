@@ -14,6 +14,7 @@ function setupTest() {
     ): Snapshot => ({
       snapshotID,
       paths: [],
+      isUnfinished: false,
       mark: {
         publish,
         logSeq,
@@ -71,6 +72,31 @@ test('it takes older data that you name', () => {
   expect(picked).toStrictEqual(['k2', 'd1']);
 });
 
+test.each([
+  [
+    'when it has the number of the newest keys',
+    null,
+    'no-data-of-publish',
+    'no data has the number of the newest keys, 2; the newest data that they fit is --data-snapshot d1',
+  ],
+  [
+    'when you name it',
+    'd2',
+    'no-such-data-snapshot',
+    'the data repository holds no finished backup with the whole ID d2; the newest data that they fit is --data-snapshot d1',
+  ],
+])('it never picks unfinished data, %s', (_when, dataSnapshotID, reason, detail) => {
+  const ctx = setupTest();
+
+  const picked = ctx.pick(
+    [ctx.buildSnapshot('k2', 2, 20)],
+    [{ ...ctx.buildSnapshot('d2', 2, 20), isUnfinished: true }, ctx.buildSnapshot('d1', 1, 10)],
+    dataSnapshotID,
+  );
+
+  expect(picked).toStrictEqual([reason, detail]);
+});
+
 test('it refuses with no keys', () => {
   const ctx = setupTest();
   const picked = ctx.pick([], [ctx.buildSnapshot('d1', 1, 10)]);
@@ -125,7 +151,7 @@ test.each([
   ],
   [
     'no-such-data-snapshot',
-    'the data repository holds no backup with the whole ID d9; the newest data that they fit is --data-snapshot d2',
+    'the data repository holds no finished backup with the whole ID d9; the newest data that they fit is --data-snapshot d2',
     'd9',
   ],
 ])('it refuses data that you name with %s', (reason, detail, dataSnapshotID) => {

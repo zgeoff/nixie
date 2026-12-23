@@ -62,6 +62,7 @@ export function createTestRepository(name: string): TestRepository {
     requireSnapshots().map((snapshot): Snapshot => ({
       snapshotID: snapshot.snapshotID,
       mark: snapshot.mark,
+      isUnfinished: snapshot.isUnfinished,
       paths: snapshot.paths,
     }));
 
@@ -107,16 +108,38 @@ export function createTestRepository(name: string): TestRepository {
 
       const bytes = await readFile(path);
 
-      return append({ mark, paths: [`/${fileName}`], files: new Map([[`/${fileName}`, bytes]]) });
+      return append({
+        mark,
+        isUnfinished: false,
+        paths: [`/${fileName}`],
+        files: new Map([[`/${fileName}`, bytes]]),
+      });
     },
     writePaths: async (paths, mark) => {
       await hooks.hook('writePaths');
 
       const files = await Promise.all(paths.map((path) => readFiles(path)));
 
-      return append({ mark, paths, files: new Map(files.flat()) });
+      return append({ mark, isUnfinished: true, paths, files: new Map(files.flat()) });
+    },
+    finishSnapshot: async (snapshotID) => {
+      await hooks.hook('finishSnapshot');
+
+      const finished = {
+        ...getSnapshot(snapshotID),
+        isUnfinished: false,
+        snapshotID: `${snapshotID}-finished`,
+      };
+
+      held.snapshots = requireSnapshots().map((snapshot) =>
+        snapshot.snapshotID === snapshotID ? finished : snapshot,
+      );
     },
     removeSnapshots: async (snapshotIDs) => {
+      if (snapshotIDs.length === 0) {
+        return;
+      }
+
       await hooks.hook('removeSnapshots');
 
       held.snapshots = requireSnapshots().filter(

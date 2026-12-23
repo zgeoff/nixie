@@ -63,6 +63,8 @@ test.each<[repository: 'data' | 'keys', call: RepositoryCall, nth: number]>([
   ['keys', 'writeFile', 1],
   ['data', 'listSnapshots', 1],
   ['data', 'writePaths', 1],
+  ['data', 'finishSnapshot', 1],
+  ['data', 'listSnapshots', 2],
   ['data', 'removeOldSnapshots', 1],
   ['keys', 'listSnapshots', 1],
   ['keys', 'removeSnapshots', 1],
@@ -126,7 +128,8 @@ test('it ships a set with the files folder, and leaves its receipt', async () =>
     },
     receipt: { format: 1, set: 41, outcome: 'published', publish: 1 },
     snapshot: {
-      snapshotID: 'data-1',
+      snapshotID: 'data-1-finished',
+      isUnfinished: false,
       mark: {
         publish: 1,
         copyID: 'copy-41',
@@ -163,7 +166,7 @@ test('it removes only its own snapshots when a forget withdraws the set while it
   }).toStrictEqual({
     ended: { kind: 'ran', receipts: [], answer: null },
     receipt: null,
-    data: ['data-1'],
+    data: ['data-1-finished'],
     keys: ['keys-1'],
   });
 });
@@ -200,11 +203,17 @@ test.each([
     const ctx = setupTest();
     const mark = { copyID: 'older', logSeq: 1, lines: [{ lineID: 'first', fromSeq: 0 }] };
 
-    ctx.data.add({ snapshotID: 'older-data', paths: [], mark: { ...mark, publish: inData } });
+    ctx.data.add({
+      snapshotID: 'older-data',
+      paths: [],
+      isUnfinished: false,
+      mark: { ...mark, publish: inData },
+    });
 
     ctx.keys.add({
       snapshotID: 'older-keys',
       paths: ['/keys.db'],
+      isUnfinished: false,
       mark: { ...mark, publish: inKeys },
     });
 
@@ -350,14 +359,14 @@ test('it ships nothing when two addresses name one repository, and removes none 
       outcome: 'failed',
       failure: 'the data and the keys go to one repository; give the keys one of their own',
     },
-    left: ['data-1'],
+    left: ['data-1-finished'],
   });
 });
 
 test('it removes nothing from a key repository that holds something else', async () => {
   const ctx = setupTest();
 
-  ctx.keys.add({ snapshotID: 'photos', paths: ['/photos'], mark: null });
+  ctx.keys.add({ snapshotID: 'photos', paths: ['/photos'], isUnfinished: false, mark: null });
   ctx.stage(41, 200);
 
   await ctx.run();
@@ -473,7 +482,7 @@ test('it removes the data of a set nixie took back, also when it fails to remove
 
   await expect(ctx.run()).rejects.toThrow('no answer');
 
-  expect(ctx.data.readIDs()).toStrictEqual(['data-1']);
+  expect(ctx.data.readIDs()).toStrictEqual(['data-1-finished']);
 });
 
 test('it publishes the next set once storage answers again, after a forget withdrew the first set and its data could not be removed', async () => {
@@ -506,6 +515,249 @@ test('it publishes the next set once storage answers again, after a forget withd
   });
 });
 
+// What a withdraw leaves when it is cut short: a killed job throws a plain error, and storage a
+// RepositoryError.
+test.each<[left: string, failing: readonly ('data' | 'keys')[], error: Error]>([
+  ['its data, by a kill', ['data'], new Error('killed')],
+  ['its keys, by a kill', ['keys'], new Error('killed')],
+  ['its data and its keys, by a kill', ['data', 'keys'], new Error('killed')],
+  ['its data, by storage', ['data'], new RepositoryError('no answer')],
+  ['its keys, by storage', ['keys'], new RepositoryError('no answer')],
+  ['its data and its keys, by storage', ['data', 'keys'], new RepositoryError('no answer')],
+])(
+  'it takes nothing of a withdrawn first set for a backup, and clears it with the next set, when the withdraw leaves %s',
+  async (_left, failing, error) => {
+    const ctx = setupTest();
+
+    ctx.stage(1, 100);
+
+    ctx.data.setHook((call) => {
+      if (call === 'writePaths') {
+        ctx.writeFloor(1);
+      }
+
+      if (call === 'removeSnapshots' && failing.includes('data')) {
+        throw error;
+      }
+    });
+
+    ctx.keys.setHook((call) => {
+      if (call === 'removeSnapshots' && failing.includes('keys')) {
+        throw error;
+      }
+    });
+
+    await expect(ctx.run()).rejects.toThrow(error.message);
+
+    const cutShort = await ctx.readPair();
+
+    ctx.data.setHook(() => {});
+    ctx.keys.setHook(() => {});
+    ctx.stage(2, 200);
+
+    await ctx.run();
+
+    expect({
+      cutShort: cutShort.kind,
+      receipt: ctx.readReceipt(2),
+      data: ctx.data.readMarks().map((mark) => mark?.logSeq),
+      keys: ctx.keys.readMarks().map((mark) => mark?.logSeq),
+      pair: await ctx.readPair(),
+    }).toStrictEqual({
+      cutShort: 'refused',
+      receipt: { format: 1, set: 2, outcome: 'published', publish: 2 },
+      data: [200],
+      keys: [200],
+      pair: expect.objectContaining({ kind: 'picked' }),
+    });
+  },
+);
+
+test.each<[left: string, failing: readonly ('data' | 'keys')[], error: Error]>([
+  ['its data, by a kill', ['data'], new Error('killed')],
+  ['its keys, by a kill', ['keys'], new Error('killed')],
+  ['its data and its keys, by a kill', ['data', 'keys'], new Error('killed')],
+  ['its data, by storage', ['data'], new RepositoryError('no answer')],
+  ['its keys, by storage', ['keys'], new RepositoryError('no answer')],
+  ['its data and its keys, by storage', ['data', 'keys'], new RepositoryError('no answer')],
+])(
+  'it clears a withdrawn later set with the next one, and keeps the backup before it, when the withdraw leaves %s',
+  async (_left, failing, error) => {
+    const ctx = setupTest();
+
+    ctx.stage(1, 100);
+
+    await ctx.run();
+
+    ctx.stage(2, 200);
+
+    ctx.data.setHook((call) => {
+      if (call === 'writePaths') {
+        ctx.writeFloor(2);
+      }
+
+      if (call === 'removeSnapshots' && failing.includes('data')) {
+        throw error;
+      }
+    });
+
+    ctx.keys.setHook((call) => {
+      if (call === 'removeSnapshots' && failing.includes('keys')) {
+        throw error;
+      }
+    });
+
+    await expect(ctx.run()).rejects.toThrow(error.message);
+
+    ctx.data.setHook(() => {});
+    ctx.keys.setHook(() => {});
+    ctx.stage(3, 300);
+
+    await ctx.run();
+
+    expect({
+      receipt: ctx.readReceipt(3),
+      data: ctx.data.readMarks().map((mark) => mark?.logSeq),
+      keys: ctx.keys.readMarks().map((mark) => mark?.logSeq),
+    }).toStrictEqual({
+      receipt: { format: 1, set: 3, outcome: 'published', publish: expect.any(Number) },
+      data: [100, 300],
+      keys: [300],
+    });
+  },
+);
+
+test('it fetches the backup before a withdrawn set whose data stayed behind', async () => {
+  const ctx = setupTest();
+
+  ctx.stage(1, 100);
+
+  await ctx.run();
+
+  ctx.stage(2, 200);
+
+  ctx.data.setHook((call) => {
+    if (call === 'writePaths') {
+      ctx.writeFloor(2);
+    }
+
+    if (call === 'removeSnapshots') {
+      throw new RepositoryError('no answer');
+    }
+  });
+
+  await expect(ctx.run()).rejects.toThrow('no answer');
+
+  const pair = await ctx.readPair();
+
+  expect(pair).toMatchObject({
+    kind: 'picked',
+    keys: { mark: { logSeq: 100 } },
+    data: { mark: { logSeq: 100 } },
+  });
+});
+
+test('it publishes after a first set whose data reached storage in a write that failed', async () => {
+  const ctx = setupTest();
+
+  ctx.stage(1, 100);
+
+  ctx.data.setHook((call) => {
+    if (call === 'writePaths') {
+      ctx.writeFloor(1);
+
+      ctx.data.add({
+        snapshotID: 'stray',
+        paths: [],
+        isUnfinished: true,
+        mark: {
+          publish: 1,
+          copyID: 'copy-1',
+          logSeq: 100,
+          lines: [{ lineID: 'first', fromSeq: 0 }],
+        },
+      });
+
+      throw new RepositoryError('the answer was lost');
+    }
+  });
+
+  await ctx.run();
+
+  ctx.data.setHook(() => {});
+  ctx.stage(2, 200);
+
+  await ctx.run();
+
+  expect({
+    receipt: ctx.readReceipt(2),
+    data: ctx.data.readMarks().map((mark) => mark?.logSeq),
+  }).toStrictEqual({
+    receipt: { format: 1, set: 2, outcome: 'published', publish: 2 },
+    data: [200],
+  });
+});
+
+test('it still refuses a mistyped key address while finished data sits beside unfinished', async () => {
+  const ctx = setupTest();
+  const mistyped = createTestRepository('mistyped');
+
+  ctx.stage(1, 100);
+
+  await ctx.run();
+
+  ctx.data.add({ snapshotID: 'stray', paths: [], isUnfinished: true, mark: null });
+  ctx.stage(2, 200);
+
+  await runPublish(
+    { data: ctx.data, keys: mistyped },
+    {
+      backupDir: ctx.backupDir,
+      filesDir: ctx.filesDir,
+      retention: { hourly: 24, daily: 7, weekly: 4, monthly: 6 },
+    },
+  );
+
+  expect({ receipt: ctx.readReceipt(2), keys: mistyped.readIDs() }).toStrictEqual({
+    receipt: {
+      format: 1,
+      set: 2,
+      outcome: 'failed',
+      failure: expect.stringContaining('there are no keys at the address of theirs'),
+    },
+    keys: [],
+  });
+});
+
+test('it fails a set whose data storage kept as unfinished, and still removes the older keys', async () => {
+  const ctx = setupTest();
+
+  ctx.stage(1, 100);
+
+  await ctx.run();
+
+  ctx.stage(2, 200);
+
+  await runPublish(
+    { data: { ...ctx.data, finishSnapshot: () => Promise.resolve() }, keys: ctx.keys },
+    {
+      backupDir: ctx.backupDir,
+      filesDir: ctx.filesDir,
+      retention: { hourly: 24, daily: 7, weekly: 4, monthly: 6 },
+    },
+  );
+
+  expect({ receipt: ctx.readReceipt(2), keys: ctx.keys.readIDs() }).toStrictEqual({
+    receipt: {
+      format: 1,
+      set: 2,
+      outcome: 'failed',
+      failure: 'the data repository kept the new data marked as unfinished',
+    },
+    keys: ['keys-2'],
+  });
+});
+
 test("it removes its own snapshots when it can't read the floor after them, and throws", async () => {
   const ctx = setupTest();
 
@@ -522,7 +774,7 @@ test("it removes its own snapshots when it can't read the floor after them, and 
   await expect(ctx.run()).rejects.toThrow("floor.json in the backup folder can't be read");
 
   expect({ data: ctx.data.readIDs(), keys: ctx.keys.readIDs() }).toStrictEqual({
-    data: ['data-1'],
+    data: ['data-1-finished'],
     keys: ['keys-1'],
   });
 });

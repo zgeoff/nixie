@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseReceipt } from '@heynixie/backup-set';
 import { resolveProgram } from '@zgeoff/rig/e2e';
@@ -52,6 +52,42 @@ async function setupTest() {
   return {
     folder,
     runJob,
+
+    // A restic that puts the floor over set 1 as the data is written, then ends each removal from the
+    // data repository with this line of shell.
+    writeCutShortRestic: (removal: string) => {
+      const path = join(folder, 'cut-short-restic');
+      const floor = join(backupDir, 'floor.json');
+      const keySnapshots = join(folder, 'key-repository', 'snapshots');
+
+      writeFileSync(
+        path,
+        [
+          '#!/bin/sh',
+          'case "$RESTIC_REPOSITORY $*" in',
+          `  *data-repository*" backup "*) echo '{"format":1,"set":1}' > '${floor}' ;;`,
+
+          // Waits until the keys are gone, as in the fault.
+          `  *data-repository*" forget "*) while ls '${keySnapshots}' | grep -q .; do sleep 0.1; done; ${removal} ;;`,
+          'esac',
+          `exec '${Bun.which(restic) ?? restic}' "$@"`,
+        ].join('\n'),
+      );
+
+      chmodSync(path, 0o755);
+
+      return path;
+    },
+    readDataTags: async () => {
+      const ended = await run([restic, '--no-cache', '--no-lock'], {
+        args: ['snapshots', '--json'],
+        env: { RESTIC_REPOSITORY: join(folder, 'data-repository'), RESTIC_PASSWORD: 'data-word' },
+      });
+
+      const listed: unknown = JSON.parse(ended.stdout);
+
+      return listed;
+    },
     stage: (set: number, logSeq: number) => writeStagedSet(backupDir, { set, logSeq }),
     writeFile: (name: string, text: string) => {
       writeFileSync(join(filesDir, name), text);
@@ -95,6 +131,46 @@ test.skipIf(isResticMissing)(
         { format: 1, set: 2, outcome: 'published', publish: 2 },
       ],
       blobs: ['keys at 200'],
+    });
+  },
+);
+
+test.skipIf(isResticMissing).each([
+  ['storage refuses the removal of its data', 'exit 1'],
+  ['the job is killed before it removes its data', 'kill -9 $PPID; exit 1'],
+])(
+  'it publishes the next set after a forget withdrew the first one and %s',
+  async (_when, removal) => {
+    const ctx = await setupTest();
+
+    ctx.stage(1, 100);
+
+    await ctx.runJob(['run'], { NIXIE_BACKUP_RESTIC: ctx.writeCutShortRestic(removal) });
+
+    const orphans = await ctx.readDataTags();
+
+    ctx.stage(2, 200);
+
+    const job = await ctx.runJob(['run']);
+
+    expect({
+      orphans,
+      exitCode: job.exitCode,
+      receipt: ctx.readReceipt('000000000002'),
+      data: await ctx.readDataTags(),
+      keys: await ctx.readKeyBlobs(),
+    }).toStrictEqual({
+      orphans: [
+        expect.objectContaining({ tags: expect.toIncludeAllMembers(['seq-100', 'unfinished']) }),
+      ],
+      exitCode: 0,
+      receipt: { format: 1, set: 2, outcome: 'published', publish: 2 },
+      data: [
+        expect.objectContaining({
+          tags: ['publish-2', 'seq-200', 'copy-copy-2', 'line-0-0-first'],
+        }),
+      ],
+      keys: ['keys at 200'],
     });
   },
 );

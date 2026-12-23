@@ -248,18 +248,25 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
 
 ### The job
 
-- It works in this order: keys, floor, data, floor, thin out the data while removing the older keys
-  and checking that they went, receipt. Nothing older goes before the last read of the floor passes,
-  so a withdrawn set removes only its own two snapshots and leaves no receipt.
+- It works in this order: keys, floor, data, floor, finish the data, thin out the data while
+  removing the older keys and checking that they went, receipt. Nothing older goes before the last
+  read of the floor passes, so a withdrawn set removes only its own two snapshots and leaves no
+  receipt.
+- Each data snapshot carries the tag `unfinished` until the last read of the floor passes. A
+  withdraw that fails or is killed can leave one behind. No fetch takes it, by default or by name,
+  and the next set that gets past the floor removes it before it thins out the data.
+- After it takes the tag off, the job lists the data again, because restic reports success when
+  storage refuses a new tag. A set whose data still has the tag fails.
 - The job refuses with `no-folder` when the files folder isn't there, because a missing mount looks
   the same as a nixie with no files. nixie makes the folder when it starts.
-- It makes no key repository while the data repository holds backups. Otherwise a mistyped address
-  would get new keys, and the old ones would stay with nobody told.
+- It writes no first keys while the data repository holds a finished backup. Otherwise a mistyped
+  address would get new keys, and the old ones would stay with nobody told. Unfinished data doesn't
+  count, because a withdrawn first set can leave it with no keys at the right address.
 - When the data fails after the keys were written, the job still removes the older keys, once the
   floor passes. The receipt says `failed`.
 - It publishes a set only when its marker is there, its checksums match and its number is above the
   floor. When it can't read the floor, it publishes nothing.
-- Each snapshot carries its publish number, log position and lines of history as tags.
+- Each snapshot carries its publish number, log position, copy ID and lines of history as tags.
 - `job.lock` is a lock on the open file, which the system frees when its holder dies. The file being
   there means nothing.
 - A fetch refuses data that the newest keys don't fit, and names data that they do. On any failure

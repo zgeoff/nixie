@@ -63,6 +63,30 @@ test('it finds no repository where there is none, and makes one when asked', asy
   });
 });
 
+test('it lists data as unfinished until it takes the tag off', async () => {
+  const ctx = setupTest();
+  const repository = ctx.open('writes');
+
+  ctx.end({
+    stdout: JSON.stringify([
+      { id: 'd1', paths: ['/files'], tags: ['publish-2'] },
+      { id: 'd2', paths: ['/files'], tags: ['publish-3', 'unfinished'] },
+    ]),
+  });
+
+  const listed = await repository.listSnapshots();
+
+  await repository.finishSnapshot('d2');
+
+  expect({
+    listed: listed.map((snapshot) => snapshot.isUnfinished),
+    args: ctx.readArgs(),
+  }).toStrictEqual({
+    listed: [false, true],
+    args: ['snapshots --json', 'tag --remove unfinished d2'],
+  });
+});
+
 test('it never removes the newest snapshot, whatever its time', async () => {
   const ctx = setupTest();
   const retention = { hourly: 24, daily: 7, weekly: 4, monthly: 6 };
@@ -171,7 +195,7 @@ test('it removes the snapshot of a backup that could not read all of it, and fai
   await expect(writing).rejects.toThrow('a source file could not be read');
 
   expect(ctx.readArgs()).toStrictEqual([
-    'backup --json --quiet --host nixie --group-by host --tag publish-2 --tag seq-9 --tag copy-copy --tag line-0-0-first --exclude *.partial -- /files',
+    'backup --json --quiet --host nixie --group-by host --tag publish-2 --tag seq-9 --tag copy-copy --tag line-0-0-first --tag unfinished --exclude *.partial -- /files',
     'forget half --prune --max-unused 0',
   ]);
 });
