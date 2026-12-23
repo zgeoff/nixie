@@ -99,7 +99,7 @@ test.each([
     null,
   ],
 ] as const)(
-  'it gives the words of %s to both indexes as a delivered message',
+  'it gives the words of %s to the index as a delivered message',
   (_name, type, payload, expected) => {
     const clear = {
       threadID: 'home',
@@ -117,12 +117,15 @@ test.each([
 
     const delivered = RECORD_SEARCH.declarations.find((one) => one.kind === 'threads.delivered');
 
-    expect([
-      delivered?.keywords?.(payload, clear),
-      delivered?.vectors?.(payload, clear),
-    ]).toStrictEqual([expected, expected]);
+    expect(delivered?.keywords?.(payload, clear)).toStrictEqual(expected);
   },
 );
+
+test('it reads the same words of a delivered message for its meaning as for its words', () => {
+  const delivered = RECORD_SEARCH.declarations.find((one) => one.kind === 'threads.delivered');
+
+  expect(delivered?.vectors).toBe(delivered?.keywords);
+});
 
 test('it finds an older text by its words and its meaning, and an older typed value holds up no search by meaning', async () => {
   const ctx = await setupTest();

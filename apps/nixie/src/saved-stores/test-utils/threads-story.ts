@@ -183,7 +183,10 @@ async function writeRepeats(nixie: StoryNixie): Promise<void> {
   await nixie.runWorker(DUE_TIMERS);
   await nixie.act('tasks.stop', { taskID: working });
 
-  await writeWaitingTask(nixie, 'Air the greenhouse', {});
+  // The next time of a wait for one time is read from what the wait asks for.
+  await writeWaitingTask(nixie, 'Air the greenhouse', {
+    when: { on: 'time.at', match: { at: STORY_START_MS + 240 * HOUR_MS } },
+  });
 }
 
 const createdTask = z.object({ taskID: z.string() });
