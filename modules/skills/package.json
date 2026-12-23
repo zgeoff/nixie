@@ -8,9 +8,6 @@
     ".": "./src/index.ts",
     "./import": "./src/import/index.ts"
   },
-  "scripts": {
-    "typecheck": "tsrs --fast --noEmit"
-  },
   "dependencies": {
     "@heynixie/kernel": "workspace:*",
     "@heynixie/versions": "workspace:*",

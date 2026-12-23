@@ -1,4 +1,8 @@
 {
   "extends": "./tsconfig.base.json",
-  "include": ["*.ts", "preview/**/*.ts", "scripts/**/*.ts"]
+  // a wildcard skips a dot-named folder
+  "include": ["**/*", ".claude/hooks/**/*.ts"],
+  // git ignores build output; tsconfig.web.json checks the web app, which is browser code; the v1
+  // recorder imports v1's packages, and runs only inside a v1 checkout
+  "exclude": ["**/dist", "apps/web", "migration/v1-comparison/recorder"]
 }

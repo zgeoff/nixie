@@ -9,9 +9,6 @@
     "./test-utils": "./src/test-utils/index.ts",
     "./guest-main": "./src/guest/main.ts"
   },
-  "scripts": {
-    "typecheck": "tsrs --fast --noEmit"
-  },
   "dependencies": {
     "@earendil-works/pi-ai": "catalog:",
     "@heynixie/agent": "workspace:*",

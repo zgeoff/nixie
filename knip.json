@@ -35,6 +35,8 @@
     // rig and chex load their configs by path, rig loads the imp lane's start hook by path, and the
     // preview doctor runs the source lister by its path
     ".": {
+      // tsconfig.web.json names the types of the web app's own packages by path
+      "ignoreDependencies": ["vite", "@zgeoff/bun-test-react"],
       "entry": [
         "rig.config.ts",
         "chex.config.ts",

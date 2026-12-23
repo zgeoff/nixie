@@ -94,7 +94,7 @@
     "test:e2e": "rig e2e",
     "test:imp": "rig imp --config=bunfig.imp.toml",
     "test:related": "rig related",
-    "typecheck": "chex ci-only typecheck -- tsrs --fast --noEmit && turbo run typecheck",
+    "typecheck": "tsrs --fast -p tsconfig.json --noEmit && tsrs --fast -p tsconfig.web.json --noEmit",
     "verify": "bun verify/src/verify/verify.ts",
     "verify:lint": "bun verify/src/verify/verify.ts lint"
   },
