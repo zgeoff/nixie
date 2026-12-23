@@ -1,4 +1,13 @@
-import type { ActionOrigin, ReadTx, Scope, SubjectRef, WiredRead, WiredTx } from '@heynixie/kernel';
+import type {
+  ActionOrigin,
+  ReadTx,
+  Scope,
+  SubjectRef,
+  WiredRead,
+  WiredReadPort,
+  WiredTx,
+} from '@heynixie/kernel';
+import type { PictureFit } from './pictures/types.ts';
 
 // Where the bytes are. It gets only sealed bytes, under an ID that says nothing. write replaces, and
 // removing what isn't there is fine, because each runs again after a crash. Nothing asks it for a list.
@@ -21,7 +30,13 @@ export interface FileInfo {
   readonly durationMs: number | null;
 }
 
+// A file whose record nixie can't open, so its name and its bytes are lost.
+export interface DamagedFile {
+  readonly kind: 'damaged';
+}
+
 export interface NewFile {
+  // Kept without its folders and control characters, and at most 255 characters.
   readonly name: string;
   readonly mediaType: string;
   readonly bytes: Uint8Array;
@@ -37,9 +52,15 @@ export interface FileAsker {
   readonly action: ActionOrigin;
 }
 
-// What forgetting the file follows.
 export interface SaveOptions {
+  // What forgetting the file follows. The first is what the file was made with.
   readonly copies: readonly SubjectRef[];
+
+  // Every thread may open it, such as a picture of a library. A worker still reads it with readOwn.
+  readonly isShared?: true;
+
+  // Left out of files.list, for a working part of something else.
+  readonly isListed?: false;
 }
 
 export type FileRead =
@@ -49,8 +70,13 @@ export type FileRead =
   | { readonly kind: 'missing' }
   | { readonly kind: 'damaged'; readonly detail: string };
 
-interface FileReader<S extends Scope> extends FileAsker {
+export interface FileReader<S extends Scope> extends FileAsker {
   readonly read: <T>(work: (tx: ReadTx<S>) => Promise<T>) => Promise<T>;
+}
+
+// The transaction of a check, an impact or an apply, which holds who asks.
+export interface FileAskerTx extends FileAsker {
+  readonly wired: WiredRead;
 }
 
 // What a feature does with files.
@@ -62,16 +88,23 @@ export interface Files {
   // Makes it a file, with everything else the transaction writes.
   readonly save: (wired: WiredTx, staged: StagedFile, options: SaveOptions) => Promise<FileInfo>;
 
-  // A file's facts, such as its size, without its bytes, or null when the asker may not open it.
-  // Outside a transaction, with the context of a prepare or an attempt.
+  // A file's facts, such as its size, without its bytes, or null when the asker may not open it. Pass
+  // the context of a prepare or an attempt, or the transaction of a check, an impact or an apply.
   readonly readInfo: <S extends Scope>(
-    context: FileReader<S>,
+    from: FileReader<S> | FileAskerTx,
     fileID: string,
-  ) => Promise<FileInfo | null>;
+  ) => Promise<FileInfo | DamagedFile | null>;
 
   // Outside a transaction, with the context of a prepare or an attempt.
   readonly readBytes: <S extends Scope>(
     context: FileReader<S>,
+    fileID: string,
+  ) => Promise<FileRead>;
+
+  // A file that this feature saved, whoever asks, so a worker can read it. Any other reads as missing.
+  // Outside a transaction.
+  readonly readOwn: <S extends Scope>(
+    context: Pick<FileReader<S>, 'read'>,
     fileID: string,
   ) => Promise<FileRead>;
 }
@@ -117,6 +150,10 @@ export type GiveFiles = (wired: WiredTx, request: GiveRequest) => Promise<GiveRe
 export interface UploadRule {
   readonly types: readonly string[];
 
+  // Whether nixie takes these types now, read each time room is made for an upload. Always, when left
+  // out.
+  readonly isOn?: WiredReadPort<[], boolean>;
+
   // as the bytes arrive, before a picture is shrunk
   readonly maxBytes: number;
 
@@ -144,14 +181,64 @@ export type UploadRefusal =
 
 type UploadWrite = { readonly kind: 'stored' } | UploadRefusal;
 
+// The bytes of an upload, with the name its client gives the file. The name comes here and never in an
+// action, so no record of an action keeps it.
+export interface UploadedFile {
+  readonly name: string;
+  readonly bytes: Uint8Array;
+}
+
 // What the web route does beside the two operations.
 export interface FilesWeb {
   // Takes the bytes of an upload the operation made room for. A picture is stored shrunk, and a
   // recording with the type and the length read from its bytes.
-  readonly writeUpload: (fileID: string, bytes: Uint8Array) => Promise<UploadWrite>;
+  readonly writeUpload: (fileID: string, upload: UploadedFile) => Promise<UploadWrite>;
 
   // The bytes of a file whose open operation answered done.
   readonly readOpened: (fileID: string) => Promise<FileRead>;
+
+  // A WebP of at most 512 pixels on its longer side, for a file whose open operation answered done.
+  // no-thumbnail: it is no picture, or one that doesn't decode.
+  readonly readThumbnail: (fileID: string) => Promise<FileRead | { readonly kind: 'no-thumbnail' }>;
+}
+
+// A picture made to fit a model's limits, or why there is none.
+export type PictureRead =
+  | {
+      readonly kind: 'picture';
+      readonly mediaType: 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif';
+      readonly bytes: Uint8Array;
+      readonly width: number;
+      readonly height: number;
+    }
+
+  // unknown, forgotten, or not the thread's to open
+  | { readonly kind: 'missing' }
+  | { readonly kind: 'damaged'; readonly detail: string }
+
+  // it doesn't decode
+  | { readonly kind: 'unreadable'; readonly reason: string }
+  | { readonly kind: 'too-big'; readonly maxBytes: number };
+
+// One file as files.list shows it.
+export interface ListedFile {
+  readonly file: string;
+
+  // null when the file's record is damaged
+  readonly name: string | null;
+  readonly mediaType: string;
+  readonly bytes: number;
+  readonly durationMs: number | null;
+  readonly savedAtMs: number;
+
+  // the feature that saved it, which is files for an upload
+  readonly feature: string;
+
+  // the thread that made it, or else the first that it was opened to
+  readonly threadID: string | null;
+
+  // what the file was made with, which for an upload is the message that brought it
+  readonly madeWith: SubjectRef | null;
 }
 
 // What a thread reads of the files its messages and results name. With wired, the read runs in that
@@ -161,8 +248,11 @@ export interface ThreadFiles {
     threadID: string,
     fileID: string,
     wired?: WiredRead,
-  ) => Promise<FileInfo | null>;
+  ) => Promise<FileInfo | DamagedFile | null>;
   readonly readBytes: (threadID: string, fileID: string) => Promise<FileRead>;
+
+  // The picture, or the part that fit names, as a copy that nixie never stores.
+  readonly readPicture: (threadID: string, fileID: string, fit: PictureFit) => Promise<PictureRead>;
 }
 
 export interface FilesTables {
@@ -179,6 +269,23 @@ export interface FilesTables {
     // the type a message counts the file under, which for an upload is the type its rule took
     rule_type: string | null;
     bytes: number | null;
+
+    // where the save stands in the log, which orders the list, and when it was; null until saved
+    saved_seq: number | null;
+    saved_at_ms: number | null;
+
+    // what the file was made with
+    made_with_type: string | null;
+    made_with_id: string | null;
+
+    // 1 when every thread may open it
+    is_shared: number;
+
+    // 0 when the list leaves it out
+    is_listed: number;
+
+    // the thread it was made in, or else the first it was opened to
+    thread_id: string | null;
   };
   files_opens: { file_id: string; thread_id: string };
 }

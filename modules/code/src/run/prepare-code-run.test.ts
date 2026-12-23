@@ -111,6 +111,7 @@ async function setupTest() {
         storage: createOutsideStorage().storage,
         userID: 'user',
         threadType: 'threads.thread',
+        scrubBytes: (bytes) => bytes,
         uploads: [],
       }),
       sandboxes.create({

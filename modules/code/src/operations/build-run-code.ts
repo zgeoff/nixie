@@ -21,7 +21,7 @@ const codeRunOutput = z.object({
   // the first limit the program reached, as a sentence, or null
   limit: z.string().nullable(),
 
-  // each file the program wrote, named by its path under out/
+  // each file the program wrote, by its bare name
   files: z.array(field.file()),
 });
 
@@ -96,7 +96,10 @@ export function buildRunCode(
       const files = [];
 
       for (const staged of prepared.staged) {
-        const saved = await plan.files.save(tx.wired, staged, { copies: [run] });
+        const saved = await plan.files.save(tx.wired, staged, {
+          copies: [run],
+          ...(staged.isStream ? { isListed: false } : {}),
+        });
 
         files.push(saved.id);
       }

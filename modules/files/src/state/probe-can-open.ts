@@ -1,5 +1,6 @@
 import type { ReadTx } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
+import { FILES_SERVICE } from '../constants.ts';
 import type { FileGiver, FilesScope } from '../types.ts';
 import { findOwningThread } from './find-owning-thread.ts';
 
@@ -13,11 +14,15 @@ export interface OpenRules {
   // The thread whose files a thread opens beside its own, such as the one that holds what a task made
   // in an earlier system, for one run of that task. null for none. Left out, no thread has one.
   readonly pickSharedThread?: (threadID: string) => string | null;
+
+  // Whether a thread opens every file you uploaded, as the one where you talk to nixie does. Left out,
+  // no thread does.
+  readonly opensUploads?: (threadID: string) => boolean;
 }
 
 // Whether whoever asks may open the saved file: the user, the thread it was made in or given to, a
-// thread that shares that one's files, or, for a feature that asks in its own name, the feature that
-// saved it.
+// thread that shares that one's files, any thread when the save shared it, a thread that opens every
+// upload, or, for a feature that asks in its own name, the feature that saved it.
 export async function probeCanOpen(
   tx: ReadTx<FilesScope>,
   openRules: OpenRules,
@@ -49,6 +54,23 @@ export async function probeCanOpen(
 
   if (threadID === null) {
     return false;
+  }
+
+  const row = await tx.db
+    .selectFrom('files_files')
+    .select(['feature', 'is_shared'])
+    .where('file_id', '=', fileID)
+    .where('state', '=', 'saved')
+    .executeTakeFirst();
+
+  if (row === undefined) {
+    return false;
+  }
+
+  const isOpenUpload = row.feature === FILES_SERVICE && openRules.opensUploads?.(threadID) === true;
+
+  if (row.is_shared === 1 || isOpenUpload) {
+    return true;
   }
 
   const sharedID = openRules.pickSharedThread?.(threadID) ?? null;

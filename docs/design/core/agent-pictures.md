@@ -213,7 +213,9 @@ still name the file to look at it again.
 
 1. Spans and markers, with the block ID kept in the input.
 2. Pictures of a message, on each provider's adapter, once files has `readPicture`.
-3. Pictures of a tool's result and of a late result.
+3. Pictures of a tool's result and of a late result. Add the threads to the `files.look` row of the
+   standard distribution's capabilities in the same change, because until then a look shows the
+   model nothing.
 4. The limit, the notices and the retry with fewer pictures.
 
 Steps 2 and 4 need `step.forgotten` and a step that may leave messages unread, which are step 1 of
