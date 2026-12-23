@@ -10,6 +10,7 @@ import type { HeldInstallation } from '../installation/installation-key.ts';
 import type { OpenedInstallation } from '../installation/open-installation.ts';
 import type { InstallationRequest } from '../installation/resolve-installation.ts';
 import { runAnswerSweep } from '../kernel-ops/answer/run-answer-sweep.ts';
+import { createClosedNetwork } from '../reach/create-closed-network.ts';
 import { openWorkNetwork } from '../reach/open-work-network.ts';
 import { buildFeatureReadTx } from '../transactions/build-feature-read-tx.ts';
 import { buildFeatureWriteTx } from '../transactions/build-feature-write-tx.ts';
@@ -352,9 +353,12 @@ async function runStart<
     log: nameLog(plan.log, owner),
     openNetwork: (asked) => {
       const works = running.find((service) => service.name === owner)?.running.works ?? [];
+      const isListed = works.includes(asked.work);
 
-      // A network with no place reaches nothing, so it needs no name that a rule could use.
-      const isListed = asked.reaches.length === 0 || works.includes(asked.work);
+      // It reaches nothing, so it needs no name that a rule could use.
+      if (!isListed && asked.reaches.length === 0) {
+        return Promise.resolve(createClosedNetwork(opened.context, asked.signal));
+      }
 
       invariant(isListed, () => `the ${owner} service lists ${asked.work} in its works`);
 

@@ -366,11 +366,14 @@ test('it shows a refused place in the health until the rules allow it', async ()
   ctx.clock.advance(5000);
   ctx.rules.places.set('https://north.example', 'deny');
 
-  await ctx.open([{ origin: 'https://north.example' }]);
+  const first = await ctx.open([{ origin: 'https://north.example' }]);
 
+  first.close();
   ctx.clock.advance(5000);
 
-  await ctx.open([{ origin: 'https://north.example' }]);
+  const second = await ctx.open([{ origin: 'https://north.example' }]);
+
+  second.close();
 
   const refused = await ctx.readRefused();
 
@@ -631,14 +634,20 @@ test('it erases the place from the record of a ruling with the action that cover
   expect(payloads).toMatchObject([{ kind: 'erased' }]);
 });
 
-test('it records one ruling for a place that the work names twice', async () => {
+test('it records one ruling for a place that the work names twice, and forgets it with either source', async () => {
   const ctx = await setupTest();
+  const actionID = await ctx.watch();
 
-  await ctx.open([{ origin: 'https://north.example' }, { origin: 'https://north.example:443' }]);
+  await ctx.open([
+    { origin: 'https://north.example', coveredBy: actionID },
+    { origin: 'https://north.example:443' },
+  ]);
+
+  await ctx.you.act('kernel.forget', { subject: { type: 'kernel.action', id: actionID } });
 
   const payloads = await ctx.readKindPayloads('kernel.reach-ruled');
 
-  expect(payloads).toBeArrayOfSize(1);
+  expect(payloads).toMatchObject([{ kind: 'erased' }]);
 });
 
 test('it shows a place it could not read in the health', async () => {

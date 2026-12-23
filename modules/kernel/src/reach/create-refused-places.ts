@@ -8,12 +8,19 @@ export interface FeatureWork {
   readonly work: Effect;
 }
 
+// The places that one opening of the work names.
+export interface NamedPlaces {
+  readonly add: (place: ContactPlace, reason: string) => void;
+  readonly clear: (place: ContactPlace) => void;
+
+  // The opening is over. What it was refused still shows, until the work names its places again.
+  readonly end: () => void;
+}
+
 export interface RefusedPlaces {
-  // The places of one opening of the work. One that this opening doesn't name leaves the list, unless
-  // another opening that is still going names it. Call what it returns once the opening is over.
-  readonly keepNamed: (by: FeatureWork, places: readonly ContactPlace[]) => () => void;
-  readonly add: (by: FeatureWork, place: ContactPlace, reason: string) => void;
-  readonly clear: (by: FeatureWork, place: ContactPlace) => void;
+  // Starts an opening of the work. A place that an ended one was refused leaves the list, unless this
+  // one names it too.
+  readonly open: (by: FeatureWork, places: readonly ContactPlace[]) => NamedPlaces;
 
   // Oldest first.
   readonly list: () => readonly RefusedPlace[];
@@ -24,49 +31,73 @@ export interface RefusedPlacesOptions {
   readonly scrubText: (text: string) => string;
 }
 
+interface Opening {
+  readonly by: FeatureWork;
+  readonly refused: Map<string, RefusedPlace>;
+  isOver: boolean;
+}
+
 // The places that the rules keep background work from now. Only this process runs that work, so
 // memory is enough: the next round after a restart fills it again.
 export function createRefusedPlaces(options: RefusedPlacesOptions): RefusedPlaces {
-  const going = new Set<ReadonlySet<string>>();
-  const refused = new Map<string, { readonly by: FeatureWork; readonly shown: RefusedPlace }>();
+  const openings = new Set<Opening>();
 
   return {
-    keepNamed: (by, places) => {
-      const named = new Set(places.map((place) => buildKey(by, place)));
+    open: (by, places) => {
+      const named = new Set(places.map((place) => buildKey(place)));
 
-      going.add(named);
+      const opening: Opening = { by, refused: new Map(), isOver: false };
 
-      const isNamed = (key: string): boolean => [...going].some((keys) => keys.has(key));
+      for (const past of openings) {
+        if (past.isOver && past.by.feature === by.feature && past.by.work === by.work) {
+          openings.delete(past);
 
-      for (const [key, entry] of refused) {
-        if (entry.by.feature === by.feature && entry.by.work === by.work && !isNamed(key)) {
-          refused.delete(key);
+          // The rules may give the same answer, and the place has then been refused all along.
+          for (const [key, shown] of past.refused) {
+            if (named.has(key)) {
+              opening.refused.set(key, shown);
+            }
+          }
         }
       }
 
-      return () => {
-        going.delete(named);
+      openings.add(opening);
+
+      return {
+        add: (place, reason) => {
+          const key = buildKey(place);
+          const sinceMs = opening.refused.get(key)?.sinceMs ?? options.now();
+
+          opening.refused.set(key, { work: by.work, origin: place.origin, reason, sinceMs });
+        },
+        clear: (place) => {
+          opening.refused.delete(buildKey(place));
+        },
+        end: () => {
+          opening.isOver = true;
+        },
       };
     },
-    add: (by, place, reason) => {
-      const key = buildKey(by, place);
-      const sinceMs = refused.get(key)?.shown.sinceMs ?? options.now();
+    list: () => {
+      const shown = new Map<string, RefusedPlace>();
 
-      refused.set(key, { by, shown: { work: by.work, origin: place.origin, reason, sinceMs } });
+      // Two openings that go on at once can both be refused one place.
+      for (const opening of openings) {
+        for (const [key, place] of opening.refused) {
+          const whole = JSON.stringify([opening.by.feature, opening.by.work, key]);
+          const other = shown.get(whole);
+
+          if (other === undefined || place.sinceMs < other.sinceMs) {
+            shown.set(whole, { ...place, reason: options.scrubText(place.reason) });
+          }
+        }
+      }
+
+      return [...shown.values()].toSorted((one, two) => one.sinceMs - two.sinceMs);
     },
-    clear: (by, place) => {
-      refused.delete(buildKey(by, place));
-    },
-    list: () =>
-      [...refused.values()].map((entry) => ({
-        work: entry.shown.work,
-        origin: entry.shown.origin,
-        sinceMs: entry.shown.sinceMs,
-        reason: options.scrubText(entry.shown.reason),
-      })),
   };
 }
 
-function buildKey(by: FeatureWork, place: ContactPlace): string {
-  return JSON.stringify([by.feature, by.work, place.origin, place.within]);
+function buildKey(place: ContactPlace): string {
+  return JSON.stringify([place.origin, place.within]);
 }

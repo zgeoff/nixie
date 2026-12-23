@@ -15,6 +15,10 @@ export interface ReachRuling {
   readonly copies: readonly SubjectRef[];
 }
 
+interface KeyedRuling extends ReachRuling {
+  readonly key: string;
+}
+
 // Records each ruling that is new for its place or has changed, so a look that finds things as they
 // were adds nothing to the log.
 export async function writeReachRulings(
@@ -23,14 +27,15 @@ export async function writeReachRulings(
   by: FeatureWork,
   rulings: readonly ReachRuling[],
 ): Promise<void> {
-  // Work can name one place twice, which is still one place.
-  const byKey = new Map(
-    rulings.map((entry) => {
-      const key = buildPlaceKey(context, by, entry.place);
+  // Work can name one place twice, which is still one place, read from the sources of both.
+  const byKey = new Map<string, KeyedRuling>();
 
-      return [key, { ...entry, key }];
-    }),
-  );
+  for (const entry of rulings) {
+    const key = buildPlaceKey(context, by, entry.place);
+    const copies = [...(byKey.get(key)?.copies ?? []), ...entry.copies];
+
+    byKey.set(key, { ...entry, key, copies });
+  }
 
   const keyed = [...byKey.values()];
 
@@ -78,10 +83,6 @@ function buildPlaceKey(
   const bytes = new TextEncoder().encode(JSON.stringify([by.feature, place.origin, place.within]));
 
   return context.fingerprint('kernel.reach', bytes).toHex();
-}
-
-interface KeyedRuling extends ReachRuling {
-  readonly key: string;
 }
 
 async function readChanged(

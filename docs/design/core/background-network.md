@@ -83,8 +83,8 @@ interface Status {
 ```
 
 ```ts
-// What a service returns from its start. openNetwork takes no work that is missing here, and start
-// refuses one that is the name or an effect of an operation.
+// What a service returns from its start. openNetwork takes no work that is missing here, unless it
+// names no place. Start refuses work that is the name or an effect of an operation.
 interface RunningService {
   // …existing fields
   works?: readonly string[]; // 'calls.step', 'secrets.renew'

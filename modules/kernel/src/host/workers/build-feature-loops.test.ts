@@ -98,6 +98,15 @@ async function setupTest(options: { workers?: 'running' } = {}) {
         await waitForQuiet();
       }
     },
+    readRulings: () =>
+      testHost.store.withReadTransaction(async (tx) => {
+        const rows = await KERNEL_OWNER.toTables(tx)
+          .selectFrom('kernel_reach_rulings')
+          .select('ruling')
+          .execute();
+
+        return rows.map((row) => row.ruling);
+      }),
     readOnceKeys: () =>
       testHost.store.withReadTransaction(async (tx) => {
         const actions = await KERNEL_OWNER.toTables(tx)
@@ -336,17 +345,17 @@ test('it asks the rules again within a minute, so a deny stops a poll', async ()
 
   await ctx.advanceBy(90_000);
 
-  const ruled = await ctx.readKindPayloads('kernel.reach-ruled');
+  const rulings = await ctx.readRulings();
 
   // The rounds go on at their own interval, because a refused place is no failure.
   expect({
     rounds: ctx.rounds,
     requests: ctx.net.requests.length,
-    ruled: ruled.length,
+    rulings,
   }).toStrictEqual({
     rounds: [0, 30_000, 60_000, 90_000],
     requests: 1,
-    ruled: 2,
+    rulings: ['deny'],
   });
 });
 

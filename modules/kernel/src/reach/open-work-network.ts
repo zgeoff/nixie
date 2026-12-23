@@ -9,7 +9,7 @@ import type { AskedNetwork, FeatureNetwork, NetworkAsked, Reach } from '../netwo
 import { parseContact } from '../places/parse-contact.ts';
 import type { ContactPlace } from '../places/types.ts';
 import { RULING_STANDS_MS } from './constants.ts';
-import type { FeatureWork, RefusedPlaces } from './create-refused-places.ts';
+import type { FeatureWork } from './create-refused-places.ts';
 import { judgePlace } from './judge-place.ts';
 import type { JudgedPlace, NamedPlace } from './judge-place.ts';
 import { RuledOutError } from './ruled-out-error.ts';
@@ -30,6 +30,14 @@ interface Standing extends NamedPlace {
 
   // When the rules were asked.
   atMs: number;
+}
+
+interface FoundPlace {
+  readonly entry: Standing;
+  readonly judged: JudgedPlace;
+
+  // When the answer starts to stand.
+  readonly atMs: number;
 }
 
 const NOT_JUDGED: JudgedPlace = {
@@ -65,15 +73,15 @@ export async function openWorkNetwork(
 
   const ended = AbortSignal.any([asked.signal, context.signal, end.signal]);
 
-  const release = context.refusedPlaces.keepNamed(by, [
+  const refusals = context.refusedPlaces.open(by, [
     ...named.map((entry) => entry.place),
     ...malformed.map(() => MALFORMED_PLACE),
   ]);
 
-  ended.addEventListener('abort', release, { once: true });
+  ended.addEventListener('abort', refusals.end, { once: true });
 
   for (const reason of malformed) {
-    context.refusedPlaces.add(by, MALFORMED_PLACE, reason);
+    refusals.add(MALFORMED_PLACE, reason);
   }
 
   const standings: Standing[] = named.map((entry) => ({
@@ -86,37 +94,50 @@ export async function openWorkNetwork(
   const pass = createNetworkPass([], ended);
   const work = buildFeatureNetwork(context.network, pass);
 
-  // Has the rules judge these places, and holds the work to the answers before it records them. So a
-  // store that can't take the record never keeps a refused place open.
-  const judge = async (entries: readonly Standing[]): Promise<void> => {
-    const atMs = context.clock.now();
+  // Holds the work to the answers. One that came late never takes the place of a newer one.
+  const holdTo = (found: readonly FoundPlace[]): void => {
+    for (const pair of found) {
+      if (pair.entry.atMs <= pair.atMs) {
+        pair.entry.judged = pair.judged;
+        pair.entry.atMs = pair.atMs;
+      }
 
-    const judged = await readJudged(deps, by, entries);
-
-    const pairs = entries.map((entry, index) => ({ entry, found: judged[index] ?? NOT_JUDGED }));
-
-    // An answer that came late never takes the place of a newer one.
-    const current = pairs.filter((pair) => pair.entry.atMs <= atMs);
-
-    for (const pair of current) {
-      pair.entry.judged = pair.found;
-      pair.entry.atMs = atMs;
+      if (pair.judged.isAllowed) {
+        refusals.clear(pair.entry.place);
+      } else {
+        refusals.add(pair.entry.place, pair.judged.reason);
+      }
     }
 
     pass.replace(listAllowed(standings));
+  };
 
-    writeRefusals(context.refusedPlaces, by, pairs);
+  const record = (found: readonly FoundPlace[]): Promise<void> =>
+    writeReachRulings(context, deps.write, by, collectRulings(found, deps.sources));
+
+  const recordAfterwards = async (found: readonly FoundPlace[]): Promise<void> => {
+    try {
+      await record(found);
+    } catch {
+      // the next look at the place finds the ruling unrecorded, and records it
+    }
+  };
+
+  // Has the rules judge these places. A refusal holds at once, and a new allow only once it is
+  // recorded, so nothing goes out that the store could not take the record of.
+  const judge = async (entries: readonly Standing[]): Promise<void> => {
+    const found = await readFound(deps, by, entries);
+
+    holdTo(found.filter((pair) => !pair.judged.isAllowed || pair.entry.judged.isAllowed));
 
     try {
-      await writeReachRulings(context, deps.write, by, collectRulings(pairs, deps.sources));
+      await record(found);
     } catch (error) {
-      for (const pair of current) {
-        pair.entry.judged = NOT_JUDGED;
-      }
-
-      pass.replace(listAllowed(standings));
+      holdTo(found.map((pair) => ({ ...pair, judged: NOT_JUDGED })));
       throw error;
     }
+
+    holdTo(found);
   };
 
   try {
@@ -135,11 +156,15 @@ export async function openWorkNetwork(
 
     await judge(atSite.filter((entry) => isDue(entry, context.clock.now(), isAskedAfresh)));
 
-    const open = atSite.filter((entry) => entry.judged.isAllowed);
-    const [refused] = atSite;
+    // An answer that took longer than it stands is no answer any more.
+    const open = atSite.filter(
+      (entry) => entry.judged.isAllowed && context.clock.now() - entry.atMs < RULING_STANDS_MS,
+    );
 
-    if (refused !== undefined && open.length === 0) {
-      throw buildRefusal(refused);
+    const [first] = atSite;
+
+    if (first !== undefined && open.length === 0) {
+      throw buildRefusal(atSite.find((entry) => !entry.judged.isAllowed) ?? first);
     }
 
     return open;
@@ -166,11 +191,22 @@ export async function openWorkNetwork(
       // Which range the socket went to is not known here, so a refusal of any it could have taken
       // closes it.
       readRefusal: async () => {
-        await judge(open);
+        const found = await readFound(deps, by, open);
+
+        holdTo(found);
 
         const refused = open.find((entry) => !entry.judged.isAllowed);
 
-        return refused === undefined ? null : buildRefusal(refused);
+        // The socket closes first. A record that fails is made by the next look at the place.
+        if (refused !== undefined) {
+          void recordAfterwards(found);
+
+          return buildRefusal(refused);
+        }
+
+        await record(found);
+
+        return null;
       },
     });
   };
@@ -223,72 +259,57 @@ function parseReach(reach: Reach): ParsedReach {
     .exhaustive();
 }
 
-// Judges each place in one read.
-function readJudged(
-  deps: WorkNetworkDeps,
-  by: FeatureWork,
-  named: readonly NamedPlace[],
-): Promise<readonly JudgedPlace[]> {
-  if (named.length === 0) {
-    return Promise.resolve([]);
-  }
-
-  return deps.context.read(async (ktx) => {
-    const places: JudgedPlace[] = [];
-
-    for (const entry of named) {
-      const place = await judgePlace(deps, ktx, by, entry);
-
-      places.push(place);
-    }
-
-    return places;
-  });
-}
-
 function listAllowed(standings: readonly Standing[]): readonly ContactPlace[] {
   return standings.filter((entry) => entry.judged.isAllowed).map((entry) => entry.place);
 }
 
-interface FoundPlace {
-  readonly entry: NamedPlace;
-  readonly found: JudgedPlace;
-}
-
-// Lists the refused places for the user, and takes off each that is allowed.
-function writeRefusals(
-  refusedPlaces: RefusedPlaces,
-  by: FeatureWork,
-  pairs: readonly FoundPlace[],
-): void {
-  for (const pair of pairs) {
-    if (pair.found.isAllowed) {
-      refusedPlaces.clear(by, pair.entry.place);
-    } else {
-      refusedPlaces.add(by, pair.entry.place, pair.found.reason);
-    }
-  }
-}
-
 function collectRulings(
-  pairs: readonly FoundPlace[],
+  found: readonly FoundPlace[],
   sources: readonly SubjectRef[],
 ): readonly ReachRuling[] {
-  return pairs.flatMap((pair) => {
+  return found.flatMap((pair) => {
     const entry = pair.entry;
-    const found = pair.found;
+    const judged = pair.judged;
     const covers = entry.coveredBy === null ? [] : [{ type: 'kernel.action', id: entry.coveredBy }];
 
-    return found.ruling === null
+    return judged.ruling === null
       ? []
       : [
           {
             place: entry.place,
-            ruling: found.ruling,
-            reason: found.reason,
+            ruling: judged.ruling,
+            reason: judged.reason,
             copies: [...sources, ...covers],
           },
         ];
+  });
+}
+
+// Judges each place in one read.
+function readFound(
+  deps: WorkNetworkDeps,
+  by: FeatureWork,
+  entries: readonly Standing[],
+): Promise<readonly FoundPlace[]> {
+  if (entries.length === 0) {
+    return Promise.resolve([]);
+  }
+
+  const clock = deps.context.clock;
+
+  return deps.context.read(async (ktx) => {
+    const found: FoundPlace[] = [];
+
+    for (const entry of entries) {
+      const askedAtMs = clock.now();
+
+      const judged = await judgePlace(deps, ktx, by, entry);
+
+      // Rules that could not say are left alone for a whole minute.
+      found.push({ entry, judged, atMs: judged.ruling === null ? clock.now() : askedAtMs });
+    }
+
+    return found;
   });
 }
 
