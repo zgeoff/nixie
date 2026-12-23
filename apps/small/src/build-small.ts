@@ -62,6 +62,7 @@ export function buildSmall(actors: Actors, options: SmallOptions) {
     services,
     capabilities,
     policy: signedIn.guard((_wired, input) => Promise.resolve(decide(input, runsFreely))),
+    you: actors.owner.id,
     whenUnknown: { read: 'fail', change: 'ask' },
 
     // No thread waits for a late result, and no secret is kept.
