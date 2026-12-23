@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { networkInterfaces, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineFeature } from '@heynixie/kernel';
@@ -531,4 +531,52 @@ test('it leaves no container for a create that a destroy cut in on', async () =>
     created: 'rejected',
     state: null,
   });
+});
+
+// A stand-in for the docker CLI, because a real daemon can't be made to lose one reply. It is here
+// for the lane's limit: the destroy gives the running create 5 seconds first.
+test('it leaves no container when Docker makes one after the destroy, and then fails the create', async () => {
+  const ctx = await setupTest();
+
+  const folder = mkdtempSync(join(tmpdir(), 'docker-lost-reply-'));
+
+  onTestFinished(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  const dockerPath = join(folder, 'docker');
+
+  writeFileSync(
+    dockerPath,
+    `#!/bin/sh
+cd '${folder}' || exit 1
+case "$1" in
+create)
+  touch asked
+  while [ ! -e destroyed ]; do sleep 0.05; done
+  touch container
+  exit 1
+  ;;
+rm) rm -f container; touch destroyed ;;
+esac
+`,
+  );
+
+  chmodSync(dockerPath, 0o755);
+
+  const runtime = startDockerRuntime({ dockerPath, relayScript: '' });
+  const creating = Promise.allSettled([runtime.create('box-1', ctx.spec, null)]);
+
+  await waitFor(() => {
+    expect(existsSync(join(folder, 'asked'))).toBeTrue();
+  });
+
+  await runtime.destroy('box-1');
+
+  const [created] = await creating;
+
+  expect({
+    created: created.status,
+    hasContainer: existsSync(join(folder, 'container')),
+  }).toStrictEqual({ created: 'rejected', hasContainer: false });
 });

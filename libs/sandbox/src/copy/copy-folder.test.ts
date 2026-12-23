@@ -34,6 +34,9 @@ async function setupTest() {
   // Removes a path from the new disk after each extract, as a write that never arrived.
   const lost: { path: string | null } = { path: null };
 
+  // Searched before the host's own, so a test can put a broken command in it.
+  const programs = join(root, 'programs');
+
   const createGuest = (disk: string): Pick<Guest, 'exec'> => ({
     exec: async (command, signal) => {
       commands.push(command);
@@ -42,6 +45,7 @@ async function setupTest() {
 
       const child = Bun.spawn([...command.argv], {
         cwd: join(disk, command.cwd ?? '/'),
+        env: { ...process.env, PATH: `${programs}:${String(process.env['PATH'])}` },
         stdin: new Blob([stdin]),
         stdout: 'pipe',
         stderr: 'pipe',
@@ -65,6 +69,7 @@ async function setupTest() {
   const oldDisk = join(root, 'old');
   const newDisk = join(root, 'new');
 
+  await mkdir(programs);
   await mkdir(oldDisk);
   await mkdir(newDisk);
 
@@ -89,6 +94,9 @@ async function setupTest() {
       const listed = await $`find . -type f -printf '%P\n'`.cwd(folder).quiet().text();
 
       return listed.trim().split('\n').toSorted();
+    },
+    breakCommand: async (name: string) => {
+      await writeFile(join(programs, name), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
     },
     readMode: async (path: string) => {
       const found = await stat(path);
@@ -376,5 +384,17 @@ test.each([{ path: '/' }, { path: '/.' }, { path: 'home/desk' }, { path: '/home/
     );
 
     expect(ctx.commands).toStrictEqual([]);
+  },
+);
+
+test.each([{ command: 'tail' }, { command: 'head' }])(
+  'it throws, and takes no folder for an empty one, when $command fails in a listing',
+  async (row) => {
+    const ctx = await setupTest();
+
+    await ctx.writeFiles(ctx.oldFolder, { beds: 'four raised beds' });
+    await ctx.breakCommand(row.command);
+
+    await expect(copyFolder(ctx.ends)).rejects.toThrow('a step of the folder copy failed');
   },
 );
