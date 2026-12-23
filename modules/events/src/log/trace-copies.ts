@@ -17,6 +17,9 @@ export async function traceCopies(
   const found = new Map<string, FoundEvent>();
   const followed = new Map<string, SubjectRef>();
 
+  // Reached only as what another event was copied from, so their other copies stay.
+  const originIDs = new Set<string>();
+
   const pendingSubjects = [...subjects];
   const pendingEvents: FoundEvent[] = [];
 
@@ -53,7 +56,19 @@ export async function traceCopies(
 
     const origins = await readOrigins(tx, event.eventID);
 
+    for (const origin of origins) {
+      if (!found.has(origin.eventID)) {
+        originIDs.add(origin.eventID);
+      }
+    }
+
     add(origins);
+
+    if (!originIDs.has(event.eventID)) {
+      const imported = await readImportedCopies(tx, event.eventID);
+
+      add(imported);
+    }
 
     if (followed.has(toKey(event.subject))) {
       continue;
@@ -140,6 +155,22 @@ async function readOrigins(tx: ReadTransaction, eventID: string): Promise<FoundE
         .where('events_references.event_id', '=', eventID)
         .where('role', '=', 'copied-from')
         .where('target_type', '=', 'event'),
+    )
+    .execute();
+
+  return rows.map((row) => toFoundEvent(row));
+}
+
+// The imported events that were copied from the event.
+async function readImportedCopies(tx: ReadTransaction, eventID: string): Promise<FoundEvent[]> {
+  const rows = await selectFound(tx)
+    .where('event_id', 'in', (eb) =>
+      eb
+        .selectFrom('events_references')
+        .select('events_references.event_id')
+        .where('role', '=', 'copied-from')
+        .where('target_type', '=', 'event')
+        .where('target_id', '=', eventID),
     )
     .execute();
 

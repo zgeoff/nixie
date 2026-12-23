@@ -38,9 +38,9 @@ async function readIsKnown(
   context: Pick<KernelContext, 'log'>,
   subject: SubjectRef,
 ): Promise<boolean> {
-  const traced = await context.log.traceCopies(ktx.tx, [subject]);
+  const isHeld = await context.log.probeHeld(ktx.tx, subject);
 
-  if (traced.events.length > 0) {
+  if (isHeld) {
     return true;
   }
 

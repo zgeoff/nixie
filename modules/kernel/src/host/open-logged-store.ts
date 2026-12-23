@@ -162,14 +162,7 @@ async function readyLog(
         throw new StartRefusedError('projection', describeSync(synced));
       }
 
-      const replayed = await log.replayInMemory(tx);
-
-      if (replayed.kind === 'failed') {
-        throw new StartRefusedError(
-          'projection',
-          `${replayed.name} can't read event ${replayed.eventID}: ${replayed.detail}`,
-        );
-      }
+      await log.replayInMemory(tx);
 
       return installation;
     });

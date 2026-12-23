@@ -24,6 +24,17 @@ test('it aborts at once when a forget has already come', async () => {
   });
 });
 
+test('it starts aborted when it was told of a forget after the place', () => {
+  const watch = createForgetWatch();
+
+  watch.tell(9);
+
+  const before = watch.add(8, () => Promise.resolve(9));
+  const at = watch.add(9, () => Promise.resolve(9));
+
+  expect([before.signal.aborted, at.signal.aborted]).toStrictEqual([true, false]);
+});
+
 test('it aborts at a forget told of while its first read is out', () => {
   const watch = createForgetWatch();
   const reading = Promise.withResolvers<number>();

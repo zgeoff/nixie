@@ -4,7 +4,7 @@ interface OrchardOptions {
   readonly isForgetBroken: boolean;
 }
 
-// A feature with one projection, whose forget throws when the test breaks it.
+// A feature with a projection, whose forget throws when the test breaks it, and an index in memory.
 export function buildTestOrchard(options: OrchardOptions) {
   const kit = defineFeature<object>()({
     name: 'orchard',
@@ -22,5 +22,17 @@ export function buildTestOrchard(options: OrchardOptions) {
       options.isForgetBroken ? Promise.reject(new Error('no such tree')) : Promise.resolve(),
   });
 
-  return kit.feature({ operations: {}, projections: [trees] });
+  return kit.feature({
+    operations: {},
+    projections: [trees],
+    inMemory: [
+      {
+        name: 'orchard.index',
+        kinds: ['orchard.planted'],
+        apply: () => {},
+        forget: () => {},
+        clear: () => {},
+      },
+    ],
+  });
 }

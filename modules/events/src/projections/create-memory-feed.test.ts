@@ -6,7 +6,7 @@ import { EVENTS_OWNER } from '../log/events-owner.ts';
 import { openEventLog } from '../open-event-log.ts';
 import { buildOwnedProjections } from '../projections/build-owned-projections.ts';
 import { NOTES_OWNER, buildNotesProjection } from '../test-utils/build-notes-projection.ts';
-import { seedDamagedPayload } from '../test-utils/index.ts';
+import { seedDamagedClear, seedDamagedPayload } from '../test-utils/index.ts';
 import type {
   AppendDraft,
   MarkedProjection,
@@ -162,7 +162,7 @@ test('it replays committed events into a memory projection once, after the repla
   });
 
   expect({ replay, seen: ctx.seen }).toStrictEqual({
-    replay: { result: { kind: 'replayed', events: 2 }, seenInside: [] },
+    replay: { result: { events: 2 }, seenInside: [] },
     seen: ['forget e-1', 'load e-2 {"text":"second"}'],
   });
 });
@@ -300,24 +300,30 @@ test('it refuses a second replay once the first committed', async () => {
   );
 });
 
-test('it reports a replay that cannot open a payload, naming the projection and the event', async () => {
+test.each([
+  { damaged: 'payload', seed: seedDamagedPayload },
+  { damaged: 'clear part', seed: seedDamagedClear },
+])('it skips an event with a damaged $damaged in the replay, and feeds the others', async (row) => {
   const ctx = await setupTest();
 
-  await ctx.write((tx) => ctx.log.append(tx, ctx.buildNote('e-1', 'damaged')));
+  await ctx.write(async (tx) => {
+    await ctx.indexLog.append(tx, ctx.buildNote('e-1', 'damaged'));
+    await ctx.indexLog.append(tx, ctx.buildNote('e-2', 'buy seed'));
+  });
 
-  await seedDamagedPayload(ctx.store, 'e-1');
+  await row.seed(ctx.store, 'e-1');
+  await ctx.write((tx) => ctx.indexLog.replayInMemory(tx));
 
   expect({
-    replay: await ctx.write((tx) => ctx.log.replayInMemory(tx)),
-    seen: ctx.seen,
+    errors: ctx.takeHookErrors().length,
+    words: [...ctx.words.keys()],
+    stopped: ctx.stopped,
+    skipped: ctx.skipped,
   }).toStrictEqual({
-    replay: {
-      kind: 'failed',
-      name: 'recorder',
-      eventID: 'e-1',
-      detail: 'payload could not be opened for event e-1',
-    },
-    seen: [],
+    errors: 1,
+    words: ['e-2'],
+    stopped: [],
+    skipped: [{ name: 'index', reason: expect.stringContaining('it skipped event e-1: ') }],
   });
 });
 

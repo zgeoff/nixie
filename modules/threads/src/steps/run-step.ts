@@ -133,7 +133,7 @@ export async function runStep(
   // Calls whose answer is still to come, until a commit keeps that the step knows so.
   const waiting = new Set<string>();
 
-  // Set once a commit has kept that the step took a message that wakes.
+  // Set once a commit has kept that the step took a message that was due to wake it.
   let hasTaken = false;
   const watches: (() => void)[] = [];
 
@@ -144,7 +144,11 @@ export async function runStep(
         take: async (messages) => {
           await deps.take(ftx.wired, { threadID, messages });
 
-          if (messages.some((message) => message.wakesAtMs !== null)) {
+          const hasDue = messages.some(
+            (message) => message.wakesAtMs !== null && message.wakesAtMs <= ftx.nowMs,
+          );
+
+          if (hasDue) {
             ftx.afterCommit(() => {
               hasTaken = true;
             });

@@ -6,7 +6,7 @@ import { EVENTS_OWNER } from '../log/events-owner.ts';
 import { openEventLog } from '../open-event-log.ts';
 import { NOTES_OWNER, buildNotesProjection } from '../test-utils/build-notes-projection.ts';
 import type { NotesTables } from '../test-utils/build-notes-projection.ts';
-import { seedDamagedPayload } from '../test-utils/index.ts';
+import { seedDamagedClear, seedDamagedPayload } from '../test-utils/index.ts';
 import type { MarkedProjection, Projection } from '../types.ts';
 import { buildOwnedProjections } from './build-owned-projections.ts';
 
@@ -125,6 +125,25 @@ test('it leaves a damaged record beside the forgotten one out of the rebuild', a
   });
 });
 
+test('it marks a projection that needs the clear fields a forgotten event lost', async () => {
+  const ctx = await setupTest();
+
+  const log = ctx.openLog({
+    ...ctx.notes,
+    forget: (_db, event) =>
+      event.isClearLost === true ? Promise.reject(new Error('no label')) : Promise.resolve(),
+  });
+
+  await seedDamagedClear(ctx.store, 'e-1');
+
+  await ctx.store.withWriteTransaction((tx) => log.erase(tx, { eventID: 'e-1' }, ctx.by));
+
+  expect({ texts: await ctx.readTexts(), marked: ctx.marked }).toStrictEqual({
+    texts: ['e-2', 'e-3'],
+    marked: [{ name: 'notes.items', reason: 'no label' }],
+  });
+});
+
 test('it rebuilds a marked projection whole at the next sync once its forget works', async () => {
   const ctx = await setupTest();
 
@@ -180,6 +199,42 @@ test('it fails an expiry whose projection throws, so the expiry can leave the re
   await expect(expiring).rejects.toThrow('no row for the note');
 
   expect(ctx.marked).toStrictEqual([]);
+});
+
+test('it leaves a quote whose projection breaks a constraint of its own table, and erases the other', async () => {
+  const ctx = await setupTest();
+
+  const log = ctx.openLog({
+    ...ctx.notes,
+
+    // Inserts the row of one note again, which the live table already holds.
+    forget: (db, event) =>
+      event.eventID === 'q-1'
+        ? ctx.notes.apply(db, { ...event, data: {} })
+        : ctx.notes.forget(db, event),
+  });
+
+  const erased = await ctx.store.withWriteTransaction(async (tx) => {
+    for (const eventID of ['q-1', 'q-2']) {
+      await log.append(tx, {
+        eventID,
+        atMs: 1,
+        actorID: 'actor-a',
+        kind: 'notes.written',
+        subject: { type: 'notes.note', id: eventID },
+        references: [{ role: 'quotes', target: { type: 'notes.note', id: 'e-1' } }],
+        payload: { text: eventID },
+      });
+    }
+
+    return log.eraseQuotes(tx, { type: 'notes.note', id: 'e-1' }, { ...ctx.by, why: 'expiry' });
+  });
+
+  expect(erased).toStrictEqual({
+    erasedEventIDs: ['q-2'],
+    erasedSubjectTypes: ['notes.note'],
+    leftEventIDs: ['q-1'],
+  });
 });
 
 test('it fails the erase when the store refuses a write', async () => {

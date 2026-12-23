@@ -276,14 +276,9 @@ export type ProjectionVersions =
       readonly installed: number;
     };
 
-export type MemoryReplay =
-  | { readonly kind: 'replayed'; readonly events: number }
-  | {
-      readonly kind: 'failed';
-      readonly name: string;
-      readonly eventID: string;
-      readonly detail: string;
-    };
+export interface MemoryReplay {
+  readonly events: number;
+}
 
 // Where the log takes the random IDs it mints itself: data key IDs and each erasure record's event ID.
 export interface IDSource {
@@ -355,6 +350,10 @@ export interface EventLog {
   // Whether the log holds the subject, so a caller can refuse an ID that names nothing. Opens no
   // payload.
   readSubjectState: (tx: ReadTransaction, subject: SubjectRef) => Promise<SubjectState>;
+
+  // Whether any event is about the subject, copies it or quotes it, also one whose words are gone.
+  // Opens no payload.
+  probeHeld: (tx: ReadTransaction, subject: SubjectRef) => Promise<boolean>;
 
   // The subject's own events not yet erased, in seq order. Opens none, so it lists a damaged one too.
   readPresent: (tx: ReadTransaction, subject: SubjectRef) => Promise<readonly string[]>;

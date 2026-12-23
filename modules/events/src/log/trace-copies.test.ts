@@ -101,6 +101,23 @@ test('it reaches the event a copy came from', async () => {
   });
 });
 
+test('it reaches the imported copies of an event, and none that only share where they came from', async () => {
+  const ctx = await setupTest();
+
+  const copiedFrom = [{ role: 'copied-from', target: { type: 'event', id: 'source' } }];
+
+  await ctx.writeNote('source', 'n-1');
+  await ctx.writeNote('copy', 'n-2', copiedFrom);
+  await ctx.writeNote('other-copy', 'n-3', copiedFrom);
+
+  const traced = { source: await ctx.trace('n-1'), copy: await ctx.trace('n-2') };
+
+  expect(traced).toStrictEqual({
+    source: { events: ['source', 'copy', 'other-copy'], subjects: ['n-1', 'n-2', 'n-3'] },
+    copy: { events: ['source', 'copy'], subjects: ['n-2', 'n-1'] },
+  });
+});
+
 test('it stops at a subject that keeps an event it does not reach', async () => {
   const ctx = await setupTest();
 

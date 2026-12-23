@@ -1695,6 +1695,24 @@ test('it fails a step that took only a message that wakes nobody, and left the o
   await expect(stepping).rejects.toThrow('the step of job left 1 waking messages unread');
 });
 
+test('it fails a step that took only a message that wakes later, and left the one that woke it', async () => {
+  const ctx = await setupTest();
+
+  ctx.script.bench = async (step) => {
+    const unread = await step.unread();
+
+    await step.commit((tx) => tx.take(unread.filter((message) => message.wakesAtMs === 60_000)));
+  };
+
+  await ctx.openBench('job');
+  await ctx.tell('job', 'hello');
+  await ctx.tell('job', 'for tomorrow', { wake: { atMs: 60_000 } });
+
+  const stepping = ctx.runBench();
+
+  await expect(stepping).rejects.toThrow('the step of job left 1 waking messages unread');
+});
+
 test('it fails a step whose take of the message that woke it rolled back', async () => {
   const ctx = await setupTest();
 

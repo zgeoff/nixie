@@ -1,5 +1,5 @@
 import type { ReadTransaction, WriteTransaction } from '@heynixie/storage';
-import { isStatementFailure } from '@heynixie/storage';
+import { isStoreFailure } from '@heynixie/storage';
 import invariant from 'tiny-invariant';
 import { ERASED_KIND } from './constants.ts';
 import { createDerivedAttachments } from './derived/create-derived-attachments.ts';
@@ -12,6 +12,7 @@ import { EVENTS_OWNER } from './log/events-owner.ts';
 import { findDraftIssue } from './log/find-draft-issue.ts';
 import { findKeyRingIssue } from './log/find-key-ring-issue.ts';
 import { findTransactionMemory, stopTransactionMemory } from './log/find-transaction-memory.ts';
+import { probeHeld } from './log/probe-held.ts';
 import { readCopies } from './log/read-copies.ts';
 import {
   isClearIntact,
@@ -26,13 +27,14 @@ import {
 import type { SealedRecord } from './log/read-envelope.ts';
 import { readErasable } from './log/read-erasable.ts';
 import { readIsErased } from './log/read-is-erased.ts';
-import { readLastForgetSeq, writeLastForgetSeq } from './log/read-last-forget-seq.ts';
+import { readLastForgetSeq } from './log/read-last-forget-seq.ts';
 import { readLogRows } from './log/read-log-rows.ts';
 import { readPresent } from './log/read-present.ts';
 import { readSubjectState } from './log/read-subject-state.ts';
 import { removeKeylessContent } from './log/remove-keyless-content.ts';
 import { traceCopies } from './log/trace-copies.ts';
 import { writeEventRecord } from './log/write-event-record.ts';
+import { writeLastForgetSeq } from './log/write-last-forget-seq.ts';
 import { applyToProjections } from './projections/apply-to-projections.ts';
 import { createForgetPass } from './projections/create-forget-pass.ts';
 import type { ForgetPass } from './projections/create-forget-pass.ts';
@@ -272,6 +274,8 @@ export function openEventLog(options: EventLogOptions): EventLog {
 
     traceCopies: (tx, subjects) => traceCopies(tx, subjects),
 
+    probeHeld: (tx, subject) => probeHeld(tx, subject),
+
     readLastForgetSeq: (tx) => readLastForgetSeq(tx),
 
     eraseKeyless: async (tx, by) => {
@@ -386,7 +390,7 @@ export function openEventLog(options: EventLogOptions): EventLog {
           try {
             result = await log.erase(tx, { eventID }, by);
           } catch (error) {
-            if (isStatementFailure(error)) {
+            if (isStoreFailure(error)) {
               throw error;
             }
 

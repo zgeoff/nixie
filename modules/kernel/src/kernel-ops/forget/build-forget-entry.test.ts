@@ -104,9 +104,11 @@ test('#kernel.forget erases nothing more the second time', async () => {
 
   const again = await ctx.capability.act('kernel.forget', { subject });
 
-  expect(again).toMatchObject({
+  expect(again).toStrictEqual({
     kind: 'done',
+    actionID: expect.any(String),
     value: { erasedEvents: 0, erasedResults: 0, withdrawnQuestions: 0, abandonedSends: 0 },
+    sources: [],
   });
 });
 

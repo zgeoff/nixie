@@ -132,8 +132,8 @@ export async function startBarnHost(plan: BarnPlan) {
 
       return page.value.records.flatMap((record) => record.sends.map((send) => send.outcome));
     },
-    readQuestions: async () => {
-      const listed = await capability.act('kernel.questions', { state: 'open' });
+    readQuestions: async (state: 'open' | 'expired' | 'withdrawn' = 'open') => {
+      const listed = await capability.act('kernel.questions', { state });
 
       invariant(listed.kind === 'done', `the question list ended ${listed.kind}`);
 

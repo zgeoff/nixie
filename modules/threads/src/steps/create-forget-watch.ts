@@ -19,9 +19,15 @@ interface Watcher {
 export function createForgetWatch(): ForgetWatch {
   const watchers = new Set<Watcher>();
 
+  let lastTold = 0;
+
   return {
     add: (sinceSeq, readLastSeq) => {
       const watcher: Watcher = { sinceSeq, gone: new AbortController() };
+
+      if (lastTold > sinceSeq) {
+        watcher.gone.abort();
+      }
 
       // Before the read, so a forget that commits during it is told of too.
       watchers.add(watcher);
@@ -48,6 +54,8 @@ export function createForgetWatch(): ForgetWatch {
       };
     },
     tell: (lastForgetSeq) => {
+      lastTold = Math.max(lastTold, lastForgetSeq);
+
       for (const watcher of watchers) {
         if (lastForgetSeq > watcher.sinceSeq) {
           watcher.gone.abort();

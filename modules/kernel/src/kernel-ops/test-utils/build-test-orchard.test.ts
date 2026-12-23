@@ -1,9 +1,21 @@
 import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
 import { startTestHost } from '../../test-utils/start-test-host.ts';
 import { buildTestOrchard } from './build-test-orchard.ts';
 
 test.each([
-  { isForgetBroken: true, failing: [{ worker: 'orchard.trees', needsRebuild: true }] },
+  {
+    isForgetBroken: true,
+    failing: [
+      {
+        worker: 'orchard.trees',
+        times: 1,
+        sinceMs: 0,
+        reason: 'no such tree',
+        needsRebuild: true,
+      },
+    ],
+  },
   { isForgetBroken: false, failing: [] },
 ])(
   'it forgets a tree, and its projection throws only when broken: $isForgetBroken',
@@ -22,6 +34,8 @@ test.each([
 
     const status = await host.capability().act('kernel.status', {});
 
-    expect(status).toMatchObject({ kind: 'done', value: { failing: row.failing } });
+    invariant(status.kind === 'done', `the status read ended ${status.kind}`);
+
+    expect(status.value.failing).toStrictEqual(row.failing);
   },
 );

@@ -546,6 +546,53 @@ test('it asks nothing after a restore about a mail that a forget dropped', async
   }).toStrictEqual({ questions: [], asked: [], posted: [], isPastCopy: true });
 });
 
+test('it says after a restore that a forget withdrew the question about a mail', async () => {
+  const ctx = setupTest();
+  const posted: string[] = [];
+
+  const post = (key: string) => {
+    posted.push(key);
+
+    return Promise.reject(new Error('the post office is shut'));
+  };
+
+  const original = await ctx.start(1000, { post });
+  const mail = await original.capability.act('barn.post', { letter: 'north' });
+
+  invariant('actionID' in mail, 'the mail has an action');
+
+  await waitFor(async () => {
+    const asked = await original.readQuestions();
+
+    expect(asked).toHaveLength(1);
+  });
+
+  await original.stop();
+  await ctx.backup('saved');
+
+  const live = await ctx.start(2000, { post });
+
+  await live.capability.act('kernel.forget', {
+    subject: { type: 'kernel.action', id: mail.actionID },
+  });
+
+  await live.stop();
+  await ctx.restore('saved');
+
+  const restored = await ctx.start(3000, { post });
+
+  const questions = {
+    open: await restored.readQuestions('open'),
+    expired: await restored.readQuestions('expired'),
+    withdrawn: await restored.readQuestions('withdrawn'),
+  };
+
+  expect({ questions, posted: posted.length }).toStrictEqual({
+    questions: { open: [], expired: [], withdrawn: [expect.any(String)] },
+    posted: 1,
+  });
+});
+
 test('it starts held when another restore came after the copy', async () => {
   const ctx = setupTest();
 

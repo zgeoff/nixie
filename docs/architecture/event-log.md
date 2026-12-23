@@ -150,9 +150,9 @@ An in-memory projection keeps its state outside the store, and sees only committ
 call `log.replayInMemory(tx)` once. After that commits, the log feeds each in-memory projection
 through commit hooks, so a transaction or savepoint that rolls back feeds it nothing. When an
 in-memory projection throws, the log stops feeding it until the next start, and keeps feeding the
-others. In a replay, a projection that can't forget an erased event skips that event, because the
-replay never gave it the erased words. In both cases the commit hook throws one error that names the
-projection and the event, and the store hands that error to the host.
+others. In a replay, a projection skips an event that is damaged, or that is erased and that it
+can't forget, because the replay never gave it the words. In both cases the commit hook throws one
+error that names the projection and the event, and the store hands that error to the host.
 
 ## What the root key protects
 
@@ -286,7 +286,7 @@ system, so deleting the importer leaves nothing behind except the events, which 
 A record imported as erased stays erased. When the user forgets a note, a reminder or a message, the
 kernel also erases each imported record that the forgotten events were copied from. An importer
 gives an imported copy a `copied-from` reference to `{ type: 'event', id }` of each record it
-copies. A `copies` reference erases the copy when its source is erased, but a forget of an imported
-copy follows its `copied-from` references back to the records it came from. The types each call
-takes and returns are in [`types.ts`](../../modules/events/src/types.ts), and the import types are
-in [`import-events.ts`](../../modules/events/src/import/import-events.ts).
+copies. A forget of an imported copy follows its `copied-from` references back to the records it
+came from. A forget of such a record takes each copy made from it. The types each call takes and
+returns are in [`types.ts`](../../modules/events/src/types.ts), and the import types are in
+[`import-events.ts`](../../modules/events/src/import/import-events.ts).

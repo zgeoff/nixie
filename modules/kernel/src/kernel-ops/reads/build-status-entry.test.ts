@@ -185,7 +185,7 @@ test('it lists an index that stops as nixie starts, while it reads the log again
 test('it finishes a forget when a projection throws, and starts with a damaged record beside it', async () => {
   const orchard = buildTestOrchard({ isForgetBroken: true });
 
-  const host = await startTestHost({ features: [orchard] });
+  const host = await startTestHost({ features: [orchard], onCommitHookError: () => {} });
 
   const running = { host };
 
@@ -228,11 +228,17 @@ test('it finishes a forget when a projection throws, and starts with a damaged r
     needsRebuild: true as const,
   };
 
+  const damagedIndex = {
+    ...entry,
+    worker: 'orchard.index',
+    reason: expect.stringContaining(plum.eventID),
+  };
+
   expect({ forgotten: forgotten.kind, failing, broken, fixedBesideDamage }).toStrictEqual({
     forgotten: 'done',
     failing: [{ ...entry, reason: expect.stringContaining('no such tree') }],
-    broken: [entry],
-    fixedBesideDamage: [{ ...entry, reason: expect.stringContaining(plum.eventID) }],
+    broken: [entry, damagedIndex],
+    fixedBesideDamage: [{ ...entry, reason: expect.stringContaining(plum.eventID) }, damagedIndex],
   });
 });
 
@@ -255,10 +261,24 @@ test('it finishes a forget with the feature left out, and lists its projection u
   const back = await without.restart([buildTestOrchard({ isForgetBroken: false })]);
   const later = await back.capability().act('kernel.status', {});
 
-  expect({ forgotten: forgotten.kind, status, later }).toMatchObject({
+  invariant(status.kind === 'done' && later.kind === 'done', 'both status reads are done');
+
+  expect({
+    forgotten: forgotten.kind,
+    failing: status.value.failing,
+    later: later.value.failing,
+  }).toStrictEqual({
     forgotten: 'done',
-    status: { value: { failing: [{ worker: 'orchard.trees', needsRebuild: true }] } },
-    later: { value: { failing: [] } },
+    failing: [
+      {
+        worker: 'orchard.trees',
+        times: 1,
+        sinceMs: 0,
+        reason: expect.any(String),
+        needsRebuild: true,
+      },
+    ],
+    later: [],
   });
 });
 

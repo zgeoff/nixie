@@ -2,10 +2,12 @@ import type { WriteTransaction } from '@heynixie/storage';
 import { isStoreFailure } from '@heynixie/storage';
 import { EVENTS_OWNER } from '../log/events-owner.ts';
 import { stopTransactionMemory } from '../log/find-transaction-memory.ts';
-import { readEnvelope, readEnvelopes, readSealedRecords } from '../log/read-envelope.ts';
+import { readEnvelope, readSealedRecords } from '../log/read-envelope.ts';
 import type { BoundProjection, EventEnvelope, KeyRing } from '../types.ts';
 import { forgetInProjection } from './forget-in-projections.ts';
 import { openReplayPayload } from './open-replay-payload.ts';
+import { readReplayPage } from './read-replay-page.ts';
+import { readRowPage } from './read-row-page.ts';
 import { ReplayError } from './replay-error.ts';
 
 export interface Rebuilt {
@@ -65,7 +67,7 @@ async function replayWhole(
 
   while (page.length > 0) {
     for (const envelope of page) {
-      await replayEvent(tx, keyRing, projection, envelope);
+      await replayEvent(tx, keyRing, projection, { envelope, forget: forgetInProjection });
 
       throughSeq = envelope.seq;
     }
@@ -76,12 +78,18 @@ async function replayWhole(
   return throughSeq;
 }
 
+interface ReplayedEvent {
+  readonly envelope: EventEnvelope;
+  readonly forget: typeof forgetInProjection;
+}
+
 async function replayEvent(
   tx: WriteTransaction,
   keyRing: KeyRing,
   projection: BoundProjection,
-  envelope: EventEnvelope,
+  replayed: ReplayedEvent,
 ): Promise<void> {
+  const envelope = replayed.envelope;
   const eventID = envelope.eventID;
 
   const records = await readSealedRecords(tx, [eventID]);
@@ -91,7 +99,7 @@ async function replayEvent(
   try {
     await (payload.kind === 'present'
       ? projection.apply(tx, { ...envelope, data: payload.payload })
-      : forgetInProjection(tx, projection, envelope));
+      : replayed.forget(tx, projection, envelope));
   } catch (error) {
     const cause = error instanceof Error ? error.message : String(error);
 
@@ -134,7 +142,11 @@ async function replaySkipping(
         const envelope = await readEnvelope(inner, row.event_id);
 
         if (envelope !== null) {
-          await replayEvent(inner, keyRing, projection, envelope);
+          // Each fault counts here, also one over lost clear fields, so the mark says what is missing.
+          await replayEvent(inner, keyRing, projection, {
+            envelope,
+            forget: (forgetTx) => projection.forget(forgetTx, envelope),
+          });
         }
       });
 
@@ -149,36 +161,4 @@ async function replaySkipping(
 
 function readCause(error: unknown): unknown {
   return error instanceof ReplayError && error.cause !== undefined ? error.cause : error;
-}
-
-const REPLAY_PAGE = 200;
-
-// Reads no envelope, so one damaged record fails no page.
-async function readRowPage(
-  tx: WriteTransaction,
-  kinds: readonly string[],
-  afterSeq: number,
-): Promise<readonly { readonly event_id: string; readonly seq: number }[]> {
-  if (kinds.length === 0) {
-    return [];
-  }
-
-  const rows = await EVENTS_OWNER.toTables(tx)
-    .selectFrom('events_log')
-    .select(['event_id', 'seq'])
-    .where('seq', '>', afterSeq)
-    .where('kind', 'in', kinds)
-    .orderBy('seq')
-    .limit(REPLAY_PAGE)
-    .execute();
-
-  return rows;
-}
-
-export function readReplayPage(
-  tx: WriteTransaction,
-  kinds: readonly string[],
-  afterSeq: number,
-): Promise<EventEnvelope[]> {
-  return readEnvelopes(tx, { afterSeq, limit: REPLAY_PAGE, subject: null, kinds });
 }

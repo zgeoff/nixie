@@ -2,7 +2,8 @@ import type { WriteTransaction } from '@heynixie/storage';
 import { ERASED_KIND } from '../constants.ts';
 import type { EraseTarget, WhyErased } from '../types.ts';
 import { EVENTS_OWNER } from './events-owner.ts';
-import { hasContentLeft, isForgettable } from './has-content-left.ts';
+import { hasContentLeft } from './has-content-left.ts';
+import { isForgettable } from './is-forgettable.ts';
 import { readByChunk } from './read-by-chunk.ts';
 
 // The events the target names that an erasure changes, in seq order: those with content left, and for

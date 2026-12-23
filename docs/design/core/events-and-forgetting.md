@@ -181,8 +181,8 @@ await tx.append({
   skipped. Only a rebuild that a new version of the projection caused can refuse a start.
 - When an index in memory throws from `forget` while nixie runs, the log calls `clear` and stops
   feeding it. It then finds nothing until the next start, and never shows forgotten words.
-- In the replay at a start, the log skips and reports an event whose `forget` throws, and goes on
-  feeding the index. The replay never gave it that event's words.
+- In the replay at a start, the log skips and reports an event that is damaged or whose `forget`
+  throws, and goes on feeding the index. The replay never gave it that event's words.
 - The kernel's own projections get no such pass. A fault there fails the forget, and nothing
   changes, because later forgets find their way by those rows. A failure of the store does the same.
 - An expiry leaves a record whose `forget` throws, and reports it.
@@ -282,6 +282,10 @@ takes the file too, and a forget of the file alone leaves the code run and its r
   again.
 - **A projection that skipped an event lacks its row.** nixie shows the fault in `Status`, and tries
   again at each start.
+- **A projection whose `reset` throws too keeps its old rows.** They hold no words, and `Status`
+  lists the projection. A row there can still start work, which then fails on the forgotten words.
+- **A restart without the feature drops its line from `Status`.** Nothing reads its rows while the
+  feature is out, and the mark stays, so the rebuild still comes with the feature.
 
 ## Build order
 
