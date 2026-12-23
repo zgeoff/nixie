@@ -4,13 +4,23 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import type { ScriptedProvider, ScriptedReply } from '@heynixie/agent/test-utils';
+import { openLocalKeyRing } from '@heynixie/events';
 import type { Clock, IDSource } from '@heynixie/kernel';
+import { createTestStore } from '@heynixie/storage/test-utils';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import type { NixieCodeRunner } from '../../code/build-code-feature.ts';
+import { makeStarterRules } from '../../rules/make-starter-rules.ts';
 import type { NixieModelDeps } from '../../start/build-nixie-features.ts';
-import type { NixieHost } from '../../start/open-nixie-host.ts';
+import { createNixieInstallation } from '../../start/install-nixie-host.ts';
+import { openNixieHost } from '../../start/open-nixie-host.ts';
+import type {
+  NixieHost,
+  NixieHostDeps,
+  NixiePlanOptions,
+  OpenedHost,
+} from '../../start/open-nixie-host.ts';
 import { startNixieHost } from '../../start/start-nixie-host.ts';
 import { systemIDs } from '../../start/system-ids.ts';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
@@ -25,7 +35,7 @@ export interface AssistantTestHost {
   // The model binding the host started with, for a restart on the same folder.
   readonly model: NixieModelDeps;
 
-  // The test's own folder, which holds the store and the root key.
+  // The test's own folder, which holds the store and the root key, or nothing with a store in memory.
   readonly folder: string;
 
   // The host's clock, for a restart that keeps the time the test moved it to.
@@ -45,8 +55,16 @@ export interface AssistantTestHostOptions {
   // The time the host's clock starts at, which then runs with the system's. Left out, it starts now.
   readonly startAtMs?: number;
 
+  // Whether the host's clock stands still until the test moves it, so a slow machine changes no time
+  // the model reads. Each sleep still takes as long as it says. Left out, the clock runs on.
+  readonly isClockStill?: true;
+
   // Where the host draws its IDs. Left out, they are random.
   readonly ids?: IDSource;
+
+  // Whether the store stays in memory, on the test's own thread, for a test of what the model reads
+  // that needs no file. Left out, the host opens the store as a real start does.
+  readonly isStoreInMemory?: true;
 
   // The IANA zone the host reads local times in. Left out, it is UTC.
   readonly zone?: string;
@@ -65,21 +83,21 @@ export async function startAssistantTestHost(
     rmSync(folder, { recursive: true, force: true });
   });
 
-  const store = await writeInstalledStore(folder);
-
-  const config = { ...store, zone: options.zone ?? 'UTC' };
+  const zone = options.zone ?? 'UTC';
   const scripted = buildScriptedProvider(replies);
   const usedModels: string[] = [];
+  const startedAtMs = systemClock.now();
+  const readNow = () => (options.isClockStill === true ? startedAtMs : systemClock.now());
 
   const moved = {
-    durationMs: options.startAtMs === undefined ? 0 : options.startAtMs - systemClock.now(),
+    durationMs: options.startAtMs === undefined ? 0 : options.startAtMs - startedAtMs,
   };
 
   // Each sleep in progress, which a move of the clock past its due time ends at once.
   const sleepers = new Set<{ readonly dueAtMs: number; readonly wake: AbortController }>();
 
   const clock: Clock = {
-    now: () => systemClock.now() + moved.durationMs,
+    now: () => readNow() + moved.durationMs,
     sleep: async (durationMs, signal) => {
       const sleeper = { dueAtMs: clock.now() + durationMs, wake: new AbortController() };
 
@@ -121,17 +139,21 @@ export async function startAssistantTestHost(
     }),
   };
 
-  const started = await startNixieHost(
-    {
-      ...config,
-      ...(options.wakeAfterMs === undefined ? {} : { wakeAfterMs: options.wakeAfterMs }),
-    },
-    {
-      ...deps,
-      model,
-      ...(options.codeRunner === undefined ? {} : { code: options.codeRunner }),
-    },
-  );
+  const planOptions = {
+    zone,
+    ...(options.wakeAfterMs === undefined ? {} : { wakeAfterMs: options.wakeAfterMs }),
+  };
+
+  const hostDeps = {
+    ...deps,
+    model,
+    ...(options.codeRunner === undefined ? {} : { code: options.codeRunner }),
+  };
+
+  const started =
+    options.isStoreInMemory === true
+      ? await startInMemory(planOptions, hostDeps)
+      : await startNixieHost({ ...(await writeInstalledStore(folder)), ...planOptions }, hostDeps);
 
   invariant(started.kind === 'started', `start refused: ${JSON.stringify(started)}`);
   onTestFinished(() => started.nixie.stop({ graceMs: 0 }));
@@ -153,4 +175,23 @@ export async function startAssistantTestHost(
       }
     },
   };
+}
+
+// Installs the standard distribution in memory and starts it there.
+async function startInMemory(options: NixiePlanOptions, deps: NixieHostDeps): Promise<OpenedHost> {
+  const store = await createTestStore([]);
+
+  const keyRing = openLocalKeyRing(crypto.getRandomValues(new Uint8Array(32)));
+
+  // The installation closes the store it fills, and the host still needs this one.
+  const installed = await createNixieInstallation(
+    { ...store, close: () => Promise.resolve() },
+    keyRing,
+    { ...options, ...deps },
+    (readActors) => [makeStarterRules(readActors)],
+  );
+
+  invariant(installed.kind === 'created', `install refused: ${JSON.stringify(installed)}`);
+
+  return openNixieHost(store, { keyRing }, options, deps);
 }

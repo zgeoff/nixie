@@ -32,6 +32,8 @@ export async function runV2Conversation(): Promise<Transcript> {
 
   const testHost = await startAssistantTestHost([], {
     startAtMs: Date.parse('2027-05-08T07:00:00Z'),
+    isClockStill: true,
+    isStoreInMemory: true,
     ids: createTestIDs(),
     zone: 'Australia/Sydney',
     codeRunner: { runtime: fake.runtime, image: 'code-test' },
