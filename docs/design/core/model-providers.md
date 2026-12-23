@@ -1,0 +1,405 @@
+# Model providers
+
+- **Decision records:** [0012](../../decisions/0012-spending-stop.md),
+  [0059](../../decisions/0059-the-rules-are-the-consent.md),
+  [0076](../../decisions/0076-settings-and-secrets-are-two-stores.md)
+- **Read with:** [secrets](secrets.md), [outside access](outside-access.md) and [agent](agent.md).
+  [Signing in with a code](model-code-sign-in.md) and [request copies](request-copies.md) are parts
+  of the same feature
+
+You connect the places that run models, then pick one model for the conversation and one for tasks.
+Several can be connected at once, each with its own key or sign-in. When a provider stops taking
+yours, the work that needs it waits, says why, and goes on once you have fixed it. Today nixie knows
+one provider, which the deployment's settings fix.
+
+## Shape
+
+```mermaid
+flowchart LR
+  you -->|connect| secrets
+  you -->|choose| choices
+  adapters[provider adapters] -->|models, prices, sites| models[models feature]
+  secrets -->|a sealed key| models
+  choices --> models
+  models -->|a chosen model, or a wait| agent
+  agent -->|"models.step"| network[a network from the kernel]
+  network --> provider
+  agent -->|how a request ended| models
+```
+
+## Behaviours
+
+| What v1 does                                                                                                        | v2          | v1 test to carry across, or the reason for a change                                                                                                           |
+| ------------------------------------------------------------------------------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Runs on a Claude plan, a ChatGPT plan, Anthropic, OpenAI, OpenRouter or a model at home                             | kept        | One adapter for each. A Claude plan takes a pasted token                                                                                                      |
+| Names each model, address and price in the config                                                                   | changed     | Each adapter lists its models and prices, so you pick from a list                                                                                             |
+| Has a model for the conversation, and one for tasks that falls back on it                                           | kept, built | `it names an unset task role when the conversation's profile, which tasks then run on, sets no prices`                                                        |
+| Has a cheaper model for the activity line, off until you pick one                                                   | kept        | The role `small`                                                                                                                                              |
+| Lists models a task may use, each with a description                                                                | kept        | `it reads the selectable models and the task run limits that the config sets into their typed shape`                                                          |
+| Hides a model that is marked to ask first                                                                           | changed     | It is offered, and starting a task on it asks you                                                                                                             |
+| Sets effort, up to `max`                                                                                            | kept        | v2 refuses `max` today                                                                                                                                        |
+| Sets the cache time and a pinned upstream provider for each model                                                   | kept        | Both are part of a choice. `it keeps a provider pin only on Messages API key profiles`                                                                        |
+| Turns tool search off for a pinned upstream                                                                         | kept        |                                                                                                                                                               |
+| Sets picture limits and turns off tool search for a model                                                           | changed     | The adapter's list knows both, and the distribution can correct a line. `it refuses an images.bytes past 48 MiB, naming the key and the largest value`        |
+| Takes a model key on a page after a tap, shows its fingerprint alone, and uses a replaced key from the next request | kept        | `#readStoredFingerprint reads a new fingerprint once the key is replaced`, `it grants a replaced key under a new name, so a later step runs on the new value` |
+| Renews a plan's sign-in, and shares one renewal                                                                     | kept, built | The secrets service does it. `it counts a 429, a 200 with no access token and an unknown 4xx code as service errors, never as a refusal`                      |
+| Fails a task after 3 tries when the sign-in has ended                                                               | changed     | The task waits. You fix it once, and nothing has to start again                                                                                               |
+| Warns before a key's last day                                                                                       | kept        | You give the day with the key. `it reports nothing for a deployment that names no expiry`                                                                     |
+| Refuses to start when a model for tasks has no price                                                                | changed     | Only a dollar limit is refused, so a model at home can do tasks                                                                                               |
+| Prices long prompts by length, and reasoning once                                                                   | kept, built | `it counts the cache reads and cache writes toward the prompt length that picks the rates`                                                                    |
+| Prices cache writes by their lifetime                                                                               | kept        | `it prices the 1-hour cache writes of a mixed call at the 1-hour price and the rest at the 5-minute price`. v2 prices all of a call at one lifetime           |
+| Reads an address with a path, and refuses one with a user name, a query, a fragment or a `*`                        | kept        | `it refuses a base_url with %s, naming the key and never the value`. It concerns a model at home                                                              |
+| Counts turns by day and month, and stops at a limit                                                                 | dropped     | See [Designer's calls](#designers-calls-and-assumptions)                                                                                                      |
+
+## Contracts
+
+### What the distribution lists
+
+```ts
+const models = createModels({
+  providers: [
+    createClaudePlan(),
+    createChatgptPlan(),
+    createAnthropicKey(),
+    createOpenaiKey(),
+    createOpenRouter({ adjust: { 'garden/fern-large': { pictures: null, canLoadTools: false } } }),
+    // A model at home. within is one address, because its key goes over plain http
+    createDeploymentProvider({ profile, contextWindow, within: '192.168.1.20/32', readKey }),
+  ],
+  first: { choice: { provider: 'anthropic-key', model: 'fern-4', effort: 'high' }, readKey },
+});
+```
+
+```ts
+// The models module. Each provider is an adapter, and the module names none.
+interface Provider<Profile> {
+  id: string; // kept with your choice, so it never changes. Also the type of its secrets use
+  name: string; // 'ChatGPT plan'
+  connect: PastedKey | CodeSignIn | { kind: 'none' };
+  reaches: { origin: string; within?: string }; // where its model requests go
+  models: readonly OfferedModel[];
+  buildProfile: (choice: ModelChoice) => Profile;
+  findPrice: (model: string, usage: ModelUsage) => number | null; // dollars. null when no price is known
+}
+
+interface OfferedModel {
+  id: string;
+  name: string;
+  contextWindow: number;
+  efforts: readonly string[]; // the usual one first
+  prices: { input: number; output: number } | null; // for each million tokens, for the page
+  pictures?: { count: number; bytes: number } | null; // left out: 100 and 24 MiB. null: it sees none
+  canLoadTools?: boolean; // true
+  canPinUpstream?: true;
+}
+
+interface PastedKey {
+  kind: 'paste';
+  sites: Binding;
+  asks: string; // what to paste and where to find it, in words for you
+}
+```
+
+### What you do
+
+```ts
+await act('models.connect', { provider: 'openrouter', key, lastDay: '2027-09-01' });
+await act('models.connect', { provider: 'chatgpt-plan' });
+await act('models.read-sign-in', { provider: 'chatgpt-plan' }); // → { address, code, endsAtMs } or null
+await act('models.choose', {
+  conversation: { provider: 'chatgpt-plan', model: 'reed-5', effort: 'high' },
+  small: { provider: 'openrouter', model: 'garden/moss-mini', effort: 'low' },
+  taskModels: {
+    careful: { choice, about: 'Slow and thorough. For long research.', asksFirst: true },
+  },
+});
+await act('models.choose', { task: null }); // back to the conversation's model
+await act('models.disconnect', { provider: 'openrouter' });
+
+await act('models.read', {});
+// → { providers: [{ id: 'chatgpt-plan', name, state: 'connected', signIn: null, account: 'fern@example.com, plan plus',
+//                   fingerprint: '3f9a11c2', lastDay: null, asks, models: [...] }],
+//     conversation: { choice, waiting: null },
+//     task: { choice: null, waiting: null },
+//     small: null,
+//     taskModels: { careful: { choice, about, asksFirst, waiting: "OpenRouter isn't connected." } } }
+```
+
+```ts
+interface ModelChoice {
+  provider: string;
+  model: string;
+  effort: string;
+  cacheFor?: 'minutes' | 'hour'; // minutes
+  upstream?: string; // only for a model with canPinUpstream. No other upstream then answers
+}
+
+type ProviderState = 'connected' | 'not-connected' | 'ended' | 'key-refused';
+type SignInUnderWay = { state: 'waiting' | 'failed'; endsAtMs: number; reason: string | null }; // signIn on a provider
+```
+
+The operations are yours alone. The key is secret input, and the code is secret output. Connecting
+takes a tap, which a recent one covers.
+
+### What the agent and tasks read
+
+```ts
+const chosen = await models.readModel(wired, { role: 'task', inTurn }); // inTurn: the choice this turn began with
+// → { kind: 'ready', provider: 'openrouter', model: 'garden/fern-large', isPriced: true, choice, … }
+// → { kind: 'waiting', provider: 'chatgpt-plan', reason: 'sign-in-ended', text: 'Your ChatGPT plan ended its sign-in.' }
+
+await models.readModel(wired, { role: 'small' }); // → null while it is off
+await models.readModel(wired, { taskModel: 'careful' });
+await models.hasPrices(wired, { taskModel: 'careful' }); // null in its place asks about the task role
+await models.listTaskModels(wired); // → [{ name: 'careful', about, asksFirst: true, isPriced: true }]
+```
+
+```ts
+// The agent module declares it and ModelChoice. The distribution builds the agent's readModel from it.
+interface ChosenModel<Profile> {
+  // …existing fields: model, contextWindow, profile. isCurrent goes
+  provider: string; // the provider's id, kept in the opening of a transcript
+  choice: ModelChoice; // the agent keeps it in clear with the turn's first request
+  isPriced: boolean;
+  pictures?: { count: number; bytes: number } | null;
+  canLoadTools?: boolean;
+  reaches: readonly Reach[]; // the provider's one place, covered by the action that connected it
+  send: (network: FeatureNetwork, url: string, init: RequestInit) => Promise<Response>; // adds the sealed key
+}
+
+type WaitReason =
+  | 'none-chosen'
+  | 'provider-gone'
+  | 'model-gone'
+  | 'not-connected'
+  | 'sign-in-ended'
+  | 'key-refused';
+
+// Wired to the agent's onRequestPriced, in the write that ends the request.
+models.noteRequestEnded(wired, end); // end: { provider, model, usage, startedSeq, error: FailureKind | null }
+models.findPrice({ provider: end.provider, model: end.model }, end.usage);
+
+models.readWaiting; // { wakesOn, read }, for what needs you. Its read answers { items, nextAtMs }
+```
+
+### What is stored
+
+```ts
+// Each is on a subject of type models.provider, made at the first connect.
+type NewModelEvents = {
+  'models.connected': { provider: string; by: 'you' | 'deployment'; lastDay?: string }; // sealed: account
+  'models.key-refused': { provider: string; atMs: number };
+  'models.disconnected': { provider: string };
+  'models.key-taken': { provider: string; digest: string }; // of the deployment's key file
+};
+```
+
+The choices are settings of the feature. A provider counts as connected while secrets keeps a
+credential for it, so nothing else has to remember it.
+
+## Two cases against the contract
+
+**A plan ends in the night.** The provider says that the grant is gone. The request ends as `auth`,
+the step reads the model again, hears `sign-in-ended` and waits. The conversation says so once, and
+a notice tells you. In the morning you press "Connect", open the address and type the code. The turn
+goes on in the same transcript, and no try was counted.
+
+**The same model name at two providers.** You run `fern-4` on a plan, and switch the conversation to
+`fern-4` with a key. The provider differs, so the next turn opens a new transcript with a summary,
+and the old one isn't sent to a company that never saw it. A turn under way keeps the plan.
+
+## Constraints
+
+### Providers
+
+- Two providers never share a credential. Each has a secrets use of its own, whose sites come from
+  the adapter, so a release that changes an address needs no new key.
+- An address is a constant of its adapter. Only the deployment gives one, for the model at home.
+- Only the model at home may use plain http. On another machine it names `within`, which is one
+  address when it has a key. On nixie's own machine its origin is in `NIXIE_LOCAL_ORIGINS`.
+- The model at home connects with `readKey`, or with nothing, and is then always connected.
+- The list of models and prices ships with the adapter. A test holds it equal to the provider
+  library's own list.
+- A price is null when the list says zero or less, unless the model's ID ends in `:free`. It is null
+  too when the list has more than one step for long prompts.
+- An adapter's error names the status and the kind of failure. It never repeats the reply.
+
+### Connecting
+
+- A credential and its `models.connected` are saved in one commit.
+- A pasted key is saved without a request, so a wrong one shows at the first use.
+- `models.connect` names the model site in its contacts. For a key it sends nothing.
+- Connecting again keeps the old credential working until the new one is kept, under the same ref.
+- Disconnecting removes the credential. Secrets tells a provider that can be told. For any other,
+  the page says to end the key there.
+- A provider that this release lacks stays on the page by its ID, unused, until you disconnect it.
+
+### The deployment's first key
+
+- With no choice made, every role runs on `first.choice`. With none, nixie starts and waits for one.
+- nixie keeps the key and the digest of its file in one commit, so the next start takes it once.
+- `first` and `createDeploymentProvider` take `readKey`, and `prices` and `lastDay` where you know
+  them.
+- A changed file replaces the key that came from the file, and no other. After you pasted a key or
+  disconnected, nixie notes the new digest and does nothing else.
+- When the file is missing or empty, nixie starts and keeps what it has. `models.check`, a
+  `HealthCheck` of weight `advice`, names the file's setting until the file is back.
+
+### Choosing
+
+- A turn keeps the choice it began with, which the agent hands back as `inTurn`. A new choice counts
+  from the next turn. A turn that waits is the exception: a new choice lets it go on.
+- A change of provider or model opens a new transcript. A change of effort, cache time or upstream
+  opens none.
+- A choice with `upstream` has `canLoadTools: false`, whatever the list says.
+- `models.choose` refuses a model or an effort that the provider doesn't list, a name for a task
+  model that isn't a short word, and `upstream` where the model can't be pinned.
+- You may choose a provider that isn't connected. The role then waits.
+- nixie never moves work to another provider by itself.
+- A task keeps the name of its model. When you remove that name, the task waits with `model-gone`.
+- A model with `asksFirst` makes the start of that task ask, through an effect the tasks feature
+  names.
+
+### Waiting
+
+- The wait's text names the provider and what is wrong. It is the same on the page, in the
+  conversation and in a notice.
+- The wait ends when the provider is connected or the choice changes. The agent looks at once when
+  either happens, and every minute besides.
+- `readWaiting.wakesOn` is `['models.provider', 'models.settings', 'secrets.secret']`. The last one
+  tells of a sign-in that ended.
+- `readWaiting` has one item for each provider that you use and that ended, refused its key, or is
+  within 14 days of its last day. `nextAtMs` is the next time a last day comes that near. Past its
+  last day, a key is still tried.
+- A role `small` that waits gives no answer, and nothing else waits for it.
+
+### When a request fails
+
+`ChosenModel.send` answers a `401` with no body when secrets says `ended` or `missing`, and a `503`
+for `renewal-failed`. So each adapter reports `auth` with no knowledge of secrets.
+
+| What came back                                | Kind               | What follows                                                                            |
+| --------------------------------------------- | ------------------ | --------------------------------------------------------------------------------------- |
+| `401`                                         | `auth`             | The turn waits and counts no try. A sign-in was renewed and tried once more before this |
+| `403` whose code names the key or the account | `auth`             | the same                                                                                |
+| any other `403`, `404`                        | `model_not_found`  | The conversation's turn ends with the reason. A task tries again, then stops            |
+| no credit left, or the plan is used up        | `billing`, `quota` | the same                                                                                |
+| `429`, `529`, `5xx` or no answer              | as today           | The agent tries again, after the later of its own wait and the provider's `retryAtMs`   |
+
+- An `auth` with a key, or with a sign-in that still renews, is `key-refused`. The work waits for an
+  hour, or until you connect.
+- A refusal counts only when you last connected the provider before the request started, by their
+  places in the log and never by the clock. `startedSeq` gives the request's place, and models keeps
+  the place of each `models.connected`. After a later connect, the refusal marks nothing, and the
+  step tries again at once with the current credential. So a bad new key can cost one more request
+  before the turn waits.
+
+### Money
+
+- Each request is priced once, when it ends, from the prices of the release that runs then.
+- A request that failed or was cut off is priced from the usage it reported. With none reported, the
+  price is unknown, and the total says "at least". A task with a dollar limit then holds.
+- An adapter reports the cache writes kept for an hour apart, as `cacheWriteHourTokens`. When its
+  API doesn't, it fills that from the request's own cache time.
+- A plan's requests are priced as if you paid by the token, so a dollar limit on a task holds there
+  too.
+- A dollar limit needs a price. A task with one on a model without one holds, and says: "It has a
+  dollar limit, and nixie doesn't know what its model costs. Choose a model with a known price to
+  let it go on."
+
+### From today's settings and stores
+
+- `models.set-profile`, `models.remove-profile` and `models.set-roles` go. The import calls
+  `models.choose`.
+- A stored profile, an imported one and `NIXIE_MODEL_*` find their provider by one table:
+
+| API and credential                        | Provider                      |
+| ----------------------------------------- | ----------------------------- |
+| Messages, key, Anthropic's address        | `anthropic-key`               |
+| Messages, plan token                      | `claude-plan`                 |
+| Responses, key, OpenAI's address          | `openai-key`                  |
+| either, OpenRouter's address              | `openrouter`                  |
+| Responses, ChatGPT plan through a gateway | `chatgpt-plan`, not connected |
+| anything else                             | the model at home             |
+
+- A profile that no role names becomes a task model of the same name that asks first.
+- Prices that you typed stay only for the model at home. The release notes say so.
+- A model the provider doesn't list stays chosen, and waits with `model-gone`.
+- The import brings no key. It names each provider to connect, and reports what has no place here.
+
+### What arrives in the middle
+
+| Arrives                | A request, or a thread that waits                                                         | A choice                             |
+| ---------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------ |
+| a forget               | The agent cuts one that quotes it. A connected key stays                                  | not a thing you forget               |
+| a pause                | The next step waits for both                                                              | counts from the next turn            |
+| a restore              | An old sign-in may be dead, so it waits with that text. A changed key file is taken again | as the copy had it                   |
+| a crash or restart     | The turn goes on, or waits again                                                          | One commit                           |
+| a silent service       | The agent's own limit ends it                                                             | reaches nothing                      |
+| the same request twice | The agent sends one at a time for a thread                                                | changes nothing                      |
+| an older store         | An opening with no provider counts as the same one                                        | reads as the table above says        |
+| a rule that now denies | says that your rules stop it                                                              | The rules judge it                   |
+| a disconnected account | waits with `not-connected`                                                                | stays, so connecting again is enough |
+
+## Contracts shared with other pieces
+
+| Contract                                                              | Owner                     | Who uses it                                  |
+| --------------------------------------------------------------------- | ------------------------- | -------------------------------------------- |
+| `readModel`, `ModelChoice`, the wait's text                           | models                    | the agent, tasks, the page                   |
+| the turn's wait, `retryAtMs`, `PricedRequest`, `cacheWriteHourTokens` | [the agent](agent.md)     | models and every adapter                     |
+| `openNetwork` for `models.step` and `models.ask`, and `coveredBy`     | the kernel                | the agent, with the chosen model's `reaches` |
+| a credential, its renewal and `SecretRefusedError.why`                | [secrets](secrets.md)     | models                                       |
+| the shape of `readWaiting`                                            | the notifications feature | models exports a value of it, with no import |
+
+## Designer's calls and assumptions
+
+- **No gateway, and no overall limit on model use,** by the owner's decision. The provider's own
+  caps hold it. The counts of turns for a day and a month go with them, which is the designer's
+  reading.
+- **A task whose sign-in ended waits.** Turned down: failing, where you'd have to start each one
+  again.
+- **Adapters list the models.** Turned down: asking each provider for its list, which gives no
+  price. A model newer than the release can't be picked until the next one.
+- **Assumes that OpenRouter's Messages API works with tools for each model.** In December 2026, 392
+  of its 412 models were listed for another API. The builder tries a tool use and its result on each
+  model, and the adapter leaves out one that fails.
+- **One role for all small requests.** Turned down: a role for each feature that asks.
+- **A refused key is tried again after an hour.** A provider's own fault can look like a bad key.
+
+## Accepted risks
+
+- **A disconnected key still works at a provider that can't be told.** The page says to end it
+  there.
+- **A price can be out of date until the next release.** The page dates its list.
+- **A provider that reports too little usage can take a task past its dollar limit.** You see it on
+  the provider's bill.
+
+## Build order
+
+1. Choices, the provider on `ChosenModel`, and reading an older store.
+2. The `auth` wait with the agent, the `403` rule and `retryAtMs`. The agent's `onRequestPriced`
+   comes here for turns and compactions, and asks join it later.
+3. The adapters for pasted keys, with their lists, prices and the hour's cache writes.
+4. The deployment's first key and the model at home.
+5. [Signing in with a code](model-code-sign-in.md), then `readWaiting` and the page.
+6. [Request copies](request-copies.md).
+
+First test: two local servers run side by side with their own keys, and no event, error or log holds
+either.
+
+## Done when
+
+- The conversation runs on one provider and a task on another at the same time.
+- A sign-in that ends holds the turn with its text, a new one lets it go on within a second, and no
+  try counted.
+- A `403` about one model leaves the provider in use.
+- Two providers with the same model name are told apart in a price and in a refusal.
+- A store and settings of the release before open with the same model answering.
+- No event, action, log line or error holds a key, a code or a token.
+- The v1 tests named in the table pass under their titles.
+
+## Builder decides
+
+- How an adapter maps a provider's errors to the agent's kinds, and the script that writes the list
+  of models.
+- The table layout, and internal names.

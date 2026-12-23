@@ -4,6 +4,8 @@
 - Updated: 2026-11-30
 - Decided by: the user
 - Status: decided
+- Not built yet: voice calls and web push, in [Calls](../design/features/calls.md) and
+  [Notifications](../design/features/notifications.md)
 
 ## Decision
 

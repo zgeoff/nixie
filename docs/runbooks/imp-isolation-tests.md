@@ -59,6 +59,14 @@ impd sleeps an idle imp after about a minute, which is longer than the 60 s limi
 for that. To check impd's own idle sleep, leave an imp with an open reverse forward idle for longer
 than its idle timeout, and check that the forward answers again after the runtime opens the sandbox.
 
+Before the first release, also check these by hand:
+
+1. Keep a sandbox busy while its model stays quiet. nixie's 10-second check must not cut it, because
+   a cut request is sent again and paid for twice.
+2. Time how long a sleep and a wake take. A sleep must end within nixie's 5-second stop limit.
+3. Start nixie with the sandbox host down, send a message, then start the host. The message must be
+   answered.
+
 ## Clean up
 
 When a run is killed before its tests finish, imps can stay behind. List them, and destroy each one

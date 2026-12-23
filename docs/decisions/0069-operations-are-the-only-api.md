@@ -1,19 +1,28 @@
 # 0069: Operations are the only API
 
 - Date: 2026-12-17
+- Updated: 2026-12-23
 - Decided by: the user
 - Status: decided
+- Not built yet: the typed client, in [Scripts](../design/core/scripts.md)
 
 ## Decision
 
 A feature declares each operation once: its description, input and output schemas, refusal, impact,
 effects, `describe` and its steps. Everything that exposes operations reads them: the regular tools,
-the typed client, and your web app and CLI over one generic wire of `call`, `list` and `follow`. The
-web app's types are generated from the distribution's operations.
+the typed client, and your web app and CLI over one generic wire of `act`, `find`, `list` and
+`follow`. The web app's types are generated from the distribution's operations.
 
 Every operation declares `describe`, which tells you about one action, apart from the operation's
 description. The guidance on when and how the model uses an operation lives on the operation, so the
 regular tools and the typed client both draw on it.
+
+Three things a browser does go beside the operations, and none of them can act:
+
+- A live connection, such as a view of the computer, opens by running an operation, so the rules and
+  the record cover it. After that it carries only bytes.
+- A page shown in a frame has a route of its own.
+- A sign-in proof or code goes straight to the service that checks it, devices or secrets.
 
 ## Why
 

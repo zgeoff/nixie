@@ -1,7 +1,7 @@
 # 0076: Settings and secrets are two stores; the secrets service keeps every value and hands out sealed secrets
 
 - Date: 2026-12-17
-- Updated: 2026-12-20
+- Updated: 2026-12-23
 - Decided by: the user
 - Status: decided
 
@@ -25,7 +25,9 @@ feature declares each value.
 ## Why
 
 - One service that opens every secret means one place to check where a secret may go.
-- A feature never sees a value, so its code can't leak one.
+- A feature never sees a value, so its code can't leak one. The one exception is the adapter of a
+  model provider, which sees a plan's token once as you sign in, and hands it to the secrets service
+  in the same step.
 - A sign-in that renews, and a removal that ends the secret at its provider, need the value kept in
   one place that outlives each request.
 - You and the assistant change settings in a running nixie, with no file in git.

@@ -4,6 +4,7 @@
 - Updated: 2026-12-14
 - Decided by: the user
 - Status: decided
+- Not built yet: [Calls](../design/features/calls.md)
 
 ## Decision
 

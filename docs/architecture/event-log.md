@@ -137,6 +137,12 @@ and `read` throw on a damaged record.
 The envelope stays unsealed and survives erasure, so keep user text out of it too, as
 [What an event holds](#what-an-event-holds) says.
 
+Most of the time to keep one action goes to its statements, because each is a round trip to the
+worker thread. The rest goes to waking the worker loops and to the disk confirming the commit. To
+make it faster, send fewer statements. Keep `synchronous = full`, because the record that a send
+began must survive a power cut. Keep the worker thread, because a long query would otherwise stop
+everything else.
+
 ## Derived attachments
 
 Store bytes computed from one event's payload, such as search vectors, as derived attachments. A
