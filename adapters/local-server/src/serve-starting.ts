@@ -15,17 +15,17 @@ import type {
 export async function serveStarting(options: ServeStartingOptions): Promise<ServedStart> {
   const held: { parts: AttachedParts | null; isEnding: boolean } = { parts: null, isEnding: false };
 
-  const socket = await openHostSocket(
-    options.socketPath,
-    makeHostAnswer(() => held.parts),
-  );
+  // Null before the host runs, and again once it begins to stop.
+  const readParts = () => (held.isEnding ? null : held.parts);
+
+  const socket = await openHostSocket(options.socketPath, makeHostAnswer(readParts));
 
   if (socket.kind === 'refused') {
     return socket;
   }
 
   const answerRequest = (request: Request) =>
-    answerWebRequest({ parts: held.isEnding ? null : held.parts, webDir: options.webDir }, request);
+    answerWebRequest({ parts: readParts(), webDir: options.webDir }, request);
 
   const opened = openPort(options.listen, answerRequest);
 

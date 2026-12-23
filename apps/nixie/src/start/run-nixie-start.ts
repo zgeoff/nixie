@@ -315,19 +315,23 @@ async function runUntilStopped(
     },
   });
 
-  io.print(`running ${settings.dataPath}`);
+  // Also when a line can't be printed, so neither loop outlives the store.
+  try {
+    io.print(`running ${settings.dataPath}`);
 
-  if (listening.port !== null) {
-    const url = `http://localhost:${String(listening.port)}`;
+    if (listening.port !== null) {
+      const url = `http://localhost:${String(listening.port)}`;
 
-    io.print(JSON.stringify({ event: 'nixie.serving', url }));
+      io.print(JSON.stringify({ event: 'nixie.serving', url }));
+    }
+
+    await io.stopRequested;
+  } finally {
+    await stopHeartbeat();
+
+    listening.endRequests();
+    watch.stop();
   }
-
-  await io.stopRequested;
-  await stopHeartbeat();
-
-  listening.endRequests();
-  watch.stop();
 
   return nixie.stop({ graceMs: NIXIE_STOP_GRACE_MS });
 }

@@ -59,7 +59,7 @@ function setupTest() {
   const run = (
     argv: readonly string[],
     extraEnv: Readonly<Record<string, string>> = {},
-    io: Partial<Pick<CommandIO, 'openRuntime' | 'print' | 'stopRequested'>> = {},
+    io: Partial<Pick<CommandIO, 'clock' | 'openRuntime' | 'print' | 'stopRequested'>> = {},
   ) =>
     runNixieCommand({
       argv,
@@ -2191,9 +2191,24 @@ test('it leaves no port or socket after a start on a store that a restore holds,
   });
 });
 
-test('it leaves no port, socket or lock after a start that throws once the host runs', async () => {
+test('it leaves no port, socket, lock or loop after a start that throws once the host runs', async () => {
   const ctx = setupTest();
   const port = claimFreePorts(1).take();
+  const waits = { count: 0 };
+
+  // Counts the waits under way, so a loop that nothing ended still shows as one.
+  const clock = {
+    ...systemClock,
+    sleep: async (delayMs: number, signal?: AbortSignal) => {
+      waits.count += 1;
+
+      try {
+        await systemClock.sleep(delayMs, signal);
+      } finally {
+        waits.count -= 1;
+      }
+    },
+  };
 
   await ctx.run(['install']);
 
@@ -2202,6 +2217,7 @@ test('it leaves no port, socket or lock after a start that throws once the host 
       ['start'],
       { NIXIE_PORT: String(port) },
       {
+        clock,
         print: (line) => {
           invariant(!line.startsWith('running '), 'the output is closed');
         },
@@ -2211,8 +2227,15 @@ test('it leaves no port, socket or lock after a start that throws once the host 
 
   expect({
     ended: ended.status,
+    waits: waits.count,
     port: await ctx.connect(port),
     socket: existsSync(ctx.socketPath),
     store: await ctx.reopenStore(),
-  }).toStrictEqual({ ended: 'rejected', port: 'ECONNREFUSED', socket: false, store: 'opened' });
+  }).toStrictEqual({
+    ended: 'rejected',
+    waits: 0,
+    port: 'ECONNREFUSED',
+    socket: false,
+    store: 'opened',
+  });
 });

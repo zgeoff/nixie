@@ -44,9 +44,9 @@ const operatorCode = z.object({ code: z.string(), expiresAtMs: z.int() });
 
 export type OperatorCode = z.output<typeof operatorCode>;
 
-// Every call but health answers STARTING until the host runs.
+// Every call but health answers STARTING until the host runs, and once it begins to stop.
 const hostCall = oc.errors({
-  STARTING: { message: 'nixie is still starting; run the command again once it serves' },
+  STARTING: { message: 'nixie is starting or stopping; run the command again once it serves' },
 });
 
 // What the operator may ask the running host for over its socket. None of it is served on the

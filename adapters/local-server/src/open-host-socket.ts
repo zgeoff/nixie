@@ -8,7 +8,7 @@ export type OpenedSocket =
   | ServeRefusal;
 
 // Another nixie holds the lock only while it opens or closes its own socket.
-const LOCK_WAIT_MS = 5000;
+const LOCK_WAIT_MS = 1000;
 
 // Opens the socket, and replaces one that a killed nixie left. A socket that takes a connection
 // belongs to a nixie that runs, even one too busy or frozen to answer, so it stays.
@@ -45,7 +45,7 @@ export async function openHostSocket(
 
           // Under the lock, so the removal never takes the socket of a nixie that starts meanwhile.
           close: async () => {
-            await withFileLock(
+            const closed = await withFileLock(
               lockPath,
               async () => {
                 await server.stop(true);
@@ -54,6 +54,12 @@ export async function openHostSocket(
               },
               { waitMs: LOCK_WAIT_MS },
             );
+
+            // A start that hangs with the lock can't keep this one listening. The next start replaces
+            // the file, because nothing listens on it.
+            if (closed.kind === 'busy') {
+              await server.stop(true);
+            }
           },
         };
       },
@@ -62,7 +68,11 @@ export async function openHostSocket(
 
     return opened.kind === 'ran'
       ? opened.value
-      : toRefusal(socketPath, new Error('another nixie is opening or closing it'));
+      : {
+          kind: 'refused',
+          reason: 'already-running',
+          detail: `another nixie on this data is opening or closing ${socketPath}; try again once it has ended`,
+        };
   } catch (error) {
     return toRefusal(socketPath, error);
   }

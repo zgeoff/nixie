@@ -4,6 +4,7 @@ import {
   lstatSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   renameSync,
   rmSync,
   writeFileSync,
@@ -15,6 +16,7 @@ import type { hostContract } from '@heynixie/contract/host';
 import { createORPCClient } from '@orpc/client';
 import type { ContractRouterClient } from '@orpc/contract';
 import { toSettledResult } from '@zgeoff/std';
+import { withFileLock } from '@zgeoff/std/with-file-lock';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { serveStarting } from './serve-starting.ts';
@@ -465,6 +467,53 @@ test('it refuses a folder at the path of the socket, and leaves it there', async
   });
 });
 
+test('it refuses a regular file at the path of the socket, and leaves it as it was', async () => {
+  const ctx = setupTest();
+
+  writeFileSync(ctx.socketPath, 'sow the peas');
+
+  const served = await ctx.serve();
+
+  expect({ served, text: readFileSync(ctx.socketPath, 'utf8') }).toStrictEqual({
+    served: {
+      kind: 'refused',
+      reason: 'host-socket',
+      detail: expect.stringContaining(ctx.socketPath),
+    },
+    text: 'sow the peas',
+  });
+});
+
+test('it stops listening on the socket when another start holds the lock and hangs', async () => {
+  const ctx = setupTest();
+
+  const open = await ctx.open();
+
+  const gate = Promise.withResolvers<void>();
+  const holding = withFileLock(`${ctx.socketPath}.lock`, () => gate.promise);
+
+  const refused = await ctx.serve();
+
+  await open.listening.stop();
+
+  gate.resolve();
+
+  await holding;
+
+  const next = await ctx.open();
+  const health = await ctx.host.health({});
+
+  expect({ refused, next: next.port, health }).toStrictEqual({
+    refused: {
+      kind: 'refused',
+      reason: 'already-running',
+      detail: expect.stringContaining(ctx.socketPath),
+    },
+    next: expect.any(Number),
+    health: { status: 'unready' },
+  });
+});
+
 test('it refuses a port that is taken, and leaves no socket', async () => {
   const ctx = setupTest();
   const taken = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: () => new Response('taken') });
@@ -517,7 +566,7 @@ test('it ends the feeds and refuses each new request, while one under way still 
 
   const late = await open.read('/rpc/act');
   const ready = await open.read('/health/ready');
-  const command = await ctx.host.ping({});
+  const command = await toSettledResult(ctx.host.backup({ folder: '/garden' }));
 
   gate.resolve();
 
@@ -529,7 +578,13 @@ test('it ends the feeds and refuses each new request, while one under way still 
     ready: ready.status,
     command,
     answer: answer.body,
-  }).toStrictEqual({ ends: 1, late: 503, ready: 503, command: {}, answer: 'watered' });
+  }).toStrictEqual({
+    ends: 1,
+    late: 503,
+    ready: 503,
+    command: { status: 'rejected', reason: expect.objectContaining({ code: 'STARTING' }) },
+    answer: 'watered',
+  });
 });
 
 test('it lets an answer under way leave before it closes the port and the socket', async () => {
@@ -578,12 +633,24 @@ test('it cuts an answer that a client never finishes reading, a second into its 
 
   const open = await ctx.open();
 
+  const reached = Promise.withResolvers<void>();
+
   open.listening.attach({
     ...ctx.parts,
-    web: { ...ctx.parts.web, answerRequest: () => new Promise<never>(() => {}) },
+    web: {
+      ...ctx.parts.web,
+      answerRequest: () => {
+        reached.resolve();
+
+        return new Promise<never>(() => {});
+      },
+    },
   });
 
   const underWay = toSettledResult(open.read('/rpc/act'));
+
+  await reached.promise;
+
   const stopping = open.listening.stop();
 
   ctx.clock.advance(1000);

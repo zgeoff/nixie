@@ -1,3 +1,4 @@
+import { lstatSync } from 'node:fs';
 import { createConnection } from 'node:net';
 
 // taken when something listens at the path, and free when nothing is there, or a socket that nothing
@@ -20,8 +21,13 @@ export function readSocketUse(socketPath: string): Promise<SocketUse> {
   socket.once('error', (error) => {
     const code: unknown = Reflect.get(error, 'code');
 
+    // Linux refuses a connection to a regular file too, and that file is somebody's to keep.
+    const isStale =
+      code === 'ECONNREFUSED' &&
+      lstatSync(socketPath, { throwIfNoEntry: false })?.isSocket() !== false;
+
     const use: SocketUse =
-      code === 'ENOENT' || code === 'ECONNREFUSED' ? { kind: 'free' } : { kind: 'unknown', error };
+      code === 'ENOENT' || isStale ? { kind: 'free' } : { kind: 'unknown', error };
 
     answered.resolve(use);
   });
