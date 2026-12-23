@@ -45,3 +45,16 @@ test('it passes a data path that holds a file with content', () => {
 
   expect(checkDataFile(ctx.dataPath)).toBeNull();
 });
+
+test('it refuses a data path that leads through a file', () => {
+  const ctx = setupTest();
+
+  writeFileSync(ctx.dataPath, 'SQLite format 3');
+
+  const dataPath = join(ctx.dataPath, 'nixie.db');
+
+  expect(checkDataFile(dataPath)).toStrictEqual({
+    reason: 'unreadable',
+    detail: expect.stringContaining(dataPath),
+  });
+});

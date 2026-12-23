@@ -3,6 +3,8 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createTestIDs, manualClock } from '@heynixie/kernel/test-utils';
+import { openBusyReader } from '@heynixie/store-sqlite/test-utils';
+import { toSettledResult } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import { runSmallCommand } from './run-small-command.ts';
 
@@ -26,9 +28,10 @@ function setupTest() {
     dataPath,
     lines,
     stop: stop.resolve,
-    run: (command: string, env: Readonly<Record<string, string>> = {}) =>
+    run: (command: string, env: Readonly<Record<string, string>> = {}, ids = io.ids) =>
       runSmallCommand({
         ...io,
+        ids,
         argv: [command],
         env: { SMALL_DATA_PATH: dataPath, SMALL_ROOT_KEY_PATH: rootKeyPath, ...env },
         print: (line) => {
@@ -133,9 +136,13 @@ test('it still prints a sign-in code past a misspelt setting', async () => {
 
   const code = await ctx.run('enrol-code', { SMALL_DATA_PAHT: '/srv/letters.db' });
 
-  expect({ code, line: ctx.lines.at(-1) }).toStrictEqual({
+  expect({ code, lines: ctx.lines }).toStrictEqual({
     code: 0,
-    line: expect.stringMatching(/^enrolment code /u),
+    lines: [
+      `installed ${ctx.dataPath}`,
+      'refused unknown-setting: nixie reads no setting named SMALL_DATA_PAHT. Did you mean SMALL_DATA_PATH?',
+      expect.stringMatching(/^enrolment code /u),
+    ],
   });
 });
 
@@ -148,6 +155,54 @@ test('it prints how to run it for a command it does not know', async () => {
     code: 2,
     lines: [
       'usage: install | start | enrol-code, with SMALL_DATA_PATH and SMALL_ROOT_KEY_PATH set',
+    ],
+  });
+});
+
+test('it lets the store go when making the sign-in code throws', async () => {
+  const ctx = setupTest();
+
+  await ctx.run('install');
+
+  const failed = await toSettledResult(
+    ctx.run(
+      'enrol-code',
+      {},
+      {
+        ...createTestIDs(),
+        bytes: () => {
+          throw new Error('no more random bytes');
+        },
+      },
+    ),
+  );
+
+  const code = await ctx.run('enrol-code');
+
+  expect({ failed, code }).toStrictEqual({
+    failed: { status: 'rejected', reason: expect.any(Error) },
+    code: 0,
+  });
+});
+
+test('it prints the code and exits 1 when the store closes with a scrub left to do', async () => {
+  const ctx = setupTest();
+
+  await ctx.run('install');
+
+  const reader = openBusyReader(ctx.dataPath);
+
+  onTestFinished(() => {
+    reader.release();
+  });
+
+  const code = await ctx.run('enrol-code');
+
+  expect({ code, lines: ctx.lines.slice(1) }).toStrictEqual({
+    code: 1,
+    lines: [
+      expect.stringMatching(/^enrolment code /u),
+      expect.stringMatching(/^stop left undone: scrub/u),
     ],
   });
 });

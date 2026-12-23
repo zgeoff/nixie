@@ -352,8 +352,7 @@ and resume.
 1. Add a plain `outbox` to the kernel, and drop `createDeferred`. Two tests of the timers package
    import it too.
 2. Build `apps/small` with its policy and sign-in alone, and keep its first-hour test passing as
-   each piece lands. Until the host socket is built, its `enrol-code` opens the store itself, so it
-   needs the small distribution stopped.
+   each piece lands.
 3. Turn `apps/nixie` into the one function, on the parts that exist, with the lint rule.
 4. Move each row of the table above to its home, one at a time, with its tests.
 5. Finish the first hour once scripts, secrets and sends are built.

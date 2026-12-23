@@ -1,5 +1,5 @@
 import { readSettings } from '@heynixie/environment';
-import { isOneOf } from '@zgeoff/std';
+import { isOneOf, toSettledResult } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { STOP_GRACE_MS } from './constants.ts';
@@ -116,8 +116,17 @@ async function runStart(
 
   const report = await started.host.stop({ graceMs: STOP_GRACE_MS });
 
+  return printStop(report, io.print);
+}
+
+interface StopReport {
+  readonly errors: readonly string[];
+  readonly abandoned: readonly string[];
+}
+
+function printStop(report: StopReport, print: SmallCommandIO['print']): number {
   for (const line of [...report.errors, ...report.abandoned]) {
-    io.print(`stop left undone: ${line}`);
+    print(`stop left undone: ${line}`);
   }
 
   return report.errors.length + report.abandoned.length === 0 ? 0 : 1;
@@ -133,12 +142,18 @@ async function runEnrolCode(parts: SmallParts, print: SmallCommandIO['print']): 
 
   const host = started.host.capability(started.actors.host, started.capabilities.for('host'));
 
-  const issued = await host.act('devices.issue-operator-code', {});
+  const settled = await toSettledResult(host.act('devices.issue-operator-code', {}));
+  const report = await started.host.stop({ graceMs: 0 });
 
-  await started.host.stop({ graceMs: 0 });
+  if (settled.status === 'rejected') {
+    throw settled.reason;
+  }
+
+  const issued = settled.value;
 
   if (issued.kind !== 'done') {
     print(`refused failed: the code ended ${issued.kind}`);
+    printStop(report, print);
 
     return 1;
   }
@@ -147,5 +162,5 @@ async function runEnrolCode(parts: SmallParts, print: SmallCommandIO['print']): 
 
   print(`enrolment code ${issued.value.code}, works once until ${until}`);
 
-  return 0;
+  return printStop(report, print);
 }

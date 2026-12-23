@@ -16,28 +16,33 @@ export function openNewStore(
     return Promise.resolve(key);
   }
 
-  if (!createDataFile(files.dataPath)) {
-    return Promise.resolve({
-      kind: 'refused',
-      reason: 'exists',
-      detail: `a file is already at ${files.dataPath}, left by an earlier install or import; move the file aside and check what it holds before you run again`,
-    });
+  const refusal = createDataFile(files.dataPath);
+
+  if (refusal !== null) {
+    return Promise.resolve(refusal);
   }
 
   return openKeyedStore(files.dataPath, key.keyRing, options);
 }
 
-// False when a file is already at the path.
-function createDataFile(dataPath: string): boolean {
+function createDataFile(dataPath: string): Extract<OpenedKeyedStore, { kind: 'refused' }> | null {
   try {
     closeSync(openSync(dataPath, 'wx', 0o600));
   } catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === 'EEXIST') {
-      return false;
+    if (!(error instanceof Error)) {
+      throw error;
     }
 
-    throw error;
+    if ('code' in error && error.code === 'EEXIST') {
+      return {
+        kind: 'refused',
+        reason: 'exists',
+        detail: `a file is already at ${dataPath}, left by an earlier install or import; move the file aside and check what it holds before you run again`,
+      };
+    }
+
+    return { kind: 'refused', reason: 'unwritable', detail: error.message };
   }
 
-  return true;
+  return null;
 }

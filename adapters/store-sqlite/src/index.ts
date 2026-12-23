@@ -15,5 +15,5 @@ export {
   type ExportFileResult,
 } from './write-export-file.ts';
 
-export type { OpenedKeyedStore, StoreFiles } from './opening/types.ts';
+export type { StoreFiles } from './opening/types.ts';
 export { COPY_FILES, writeStoreCopy, type StoreCopyRequest } from './write-store-copy.ts';

@@ -373,6 +373,23 @@
       "rules": { "zgeoff/no-domain-io": ["error", { "allow": ["Bun.Image"] }] }
     },
     {
+      // the build of the small distribution reaches no file, process or network
+      "files": ["apps/small/src/{build-small,decide}.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["node:*", "bun", "bun:*"],
+                "message": "the build reaches nothing outside; open files and connections in start-small.ts, and pass them in"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       // printed by bun run contract:operations, one entry per operation, so its length follows the
       // features a distribution wires
       "files": ["libs/contract/src/generated/**"],

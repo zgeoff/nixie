@@ -1,7 +1,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { openNewStore } from './open-new-store.ts';
 
 function setupTest() {
@@ -81,5 +81,21 @@ test('it refuses a missing root key before it makes the data file', async () => 
       detail: `put the 32-byte root key at ${ctx.files.rootKeyPath}`,
     },
     made: undefined,
+  });
+});
+
+test('it refuses a data path in a folder that does not exist', async () => {
+  const ctx = setupTest();
+
+  ctx.writeKey();
+
+  const dataPath = join(dirname(ctx.files.dataPath), 'missing', 'nixie.db');
+
+  const opened = await openNewStore({ ...ctx.files, dataPath }, { onCommitHookError: () => {} });
+
+  expect(opened).toStrictEqual({
+    kind: 'refused',
+    reason: 'unwritable',
+    detail: expect.stringContaining(dataPath),
   });
 });

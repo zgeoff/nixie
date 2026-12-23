@@ -2,7 +2,7 @@
   "name": "@heynixie/store-sqlite",
   "version": "0.0.0",
   "private": true,
-  "description": "the SQLite store: the file, the root key read beside it, its writer lock and the worker thread that runs its queries",
+  "description": "the SQLite store: the file, its writer lock, the root key read beside the file, and the worker thread that runs the store's queries",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
