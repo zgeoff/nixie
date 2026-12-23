@@ -54,7 +54,11 @@ function getKnownFit(node: unknown, value: unknown, match: SchemaMatch): SchemaF
     return getPlainFit(node, match);
   }
 
-  const known = match.known ?? { pooled: new Map(), alone: new Map() };
+  const known: NonNullable<SchemaMatch['known']> = match.known ?? {
+    pooled: new Map(),
+    alone: new Map(),
+  };
+
   const byNode = match.isPooled === true ? known.pooled : known.alone;
   const fits = byNode.get(node) ?? new Map<unknown, SchemaFit>();
   const found = fits.get(value);

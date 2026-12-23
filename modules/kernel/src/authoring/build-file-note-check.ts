@@ -5,10 +5,7 @@ import type { ParsedFile } from './file-notes.ts';
 
 // A check that notes each value that reaches it. It refuses one only when a caller asks for that.
 export function buildFileNoteCheck(rule: Omit<ParsedFile, 'value'>): z.core.$ZodCheck<string> {
-  const check = new z.core.$ZodCheck({ check: FILE_NOTE_CHECK });
-
-  // oxlint-disable-next-line no-underscore-dangle -- zod takes a check's function under this name
-  check._zod.check = (payload: z.core.ParsePayload<string>) => {
+  const check: z.core.$ZodCheck<string> = z.check<string>((payload) => {
     const file = { value: payload.value, ...rule };
     const notes = fileNotes.current;
 
@@ -17,7 +14,10 @@ export function buildFileNoteCheck(rule: Omit<ParsedFile, 'value'>): z.core.$Zod
     if (notes?.isRefused(file) === true) {
       payload.issues.push({ code: 'custom', input: payload.value, inst: check });
     }
-  };
+  });
+
+  // oxlint-disable-next-line no-underscore-dangle -- zod keeps a check's name under this name
+  check._zod.def.check = FILE_NOTE_CHECK;
 
   return check;
 }

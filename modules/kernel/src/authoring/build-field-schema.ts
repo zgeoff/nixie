@@ -63,7 +63,7 @@ const SEEN_CHECKS: ReadonlySet<string> = new Set([
 function findUnseen(type: z.core.$ZodTypes, io: 'input' | 'output'): 'narrows' | 'anything' | null {
   const def = getDef(type);
   const checks = (def.checks ?? []).map((check) => getDef(check).check);
-  const isCoerced = 'coerce' in def && def.coerce === true;
+  const isCoerced = 'coerce' in def && def.coerce;
   const isLooseRecord = def.type === 'record' && def.mode === 'loose';
   const isPreprocessed = def.type === 'pipe' && getDef(def.in).type === 'transform';
 
