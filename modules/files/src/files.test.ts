@@ -988,14 +988,17 @@ test('it removes no other file that a restored copy had staged once nixie begins
 
   const removedAtStop = removing.removed.length;
 
-  await ctx.restart();
+  const again = await ctx.restartHoldingRemove();
+
+  again.release();
 
   await waitForQuiet();
 
   const kept = await ctx.readKept();
 
-  expect({ removedAtStop, kept }).toStrictEqual({
+  expect({ removedAtStop, removedAfterStart: again.removed.length, kept }).toStrictEqual({
     removedAtStop: 1,
+    removedAfterStart: 1,
     kept: { files: [], bytes: 0 },
   });
 });

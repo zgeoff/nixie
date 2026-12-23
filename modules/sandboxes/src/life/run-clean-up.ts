@@ -25,7 +25,7 @@ export async function runCleanUp(life: SandboxLife, request: CleanUpRequest): Pr
   const plan = collectCleanUp({ rows, live: life.live, isUnused: request.isUnused });
   const stuck: string[] = [];
 
-  // Asked as each piece starts, because one can wait for its key's turn first.
+  // Asked again as each piece starts, because one can wait for its key's turn first.
   const runUnlessClosing = async (work: () => Promise<void>) => {
     if (!request.closing.aborted) {
       await work();
@@ -33,6 +33,10 @@ export async function runCleanUp(life: SandboxLife, request: CleanUpRequest): Pr
   };
 
   for (const row of rows) {
+    if (request.closing.aborted) {
+      break;
+    }
+
     if (plan.remove.includes(row.id)) {
       const remove = async () => {
         const isGone = await removeSandbox(life, row.id);

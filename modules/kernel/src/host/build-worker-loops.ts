@@ -106,6 +106,10 @@ function buildDueLoop(opened: OpenedKernel, fence: WorkerFence): WorkerLoop {
 
       await runApart(
         works.map((work) => () => {
+          if (signals.closing.aborted) {
+            return Promise.resolve();
+          }
+
           refuseFenced(fence);
 
           return fence.hold(work);

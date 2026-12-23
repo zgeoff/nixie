@@ -166,7 +166,7 @@ async function setupTest() {
       };
     },
 
-    // Starts nixie again, and returns when each question expired.
+    // Starts nixie again, and returns when each question expired, earliest first.
     readExpiriesAfterRestart: async () => {
       const next = await testHost.restart();
 
@@ -176,9 +176,9 @@ async function setupTest() {
 
       const questions = listed.kind === 'done' ? listed.value : [];
 
-      return questions.map((question) =>
-        question.state.kind === 'expired' ? question.state.atMs : null,
-      );
+      return questions
+        .flatMap((question) => (question.state.kind === 'expired' ? [question.state.atMs] : []))
+        .toSorted((firstMs, secondMs) => firstMs - secondMs);
     },
     plant: () => testHost.capability().act('garden.plant', {}),
     weed: () => testHost.capability().act('garden.weed', {}),
@@ -301,7 +301,7 @@ test('#kernel.due gives a held approval again and delivers its late result in a 
   });
 });
 
-test('#kernel.due expires no other question once nixie begins to stop, and expires it after the next start', async () => {
+test('#kernel.due expires no other question and delivers no notice once nixie begins to stop, and does after the next start', async () => {
   const ctx = await setupTest();
 
   await ctx.plant();
@@ -332,11 +332,17 @@ test('#kernel.due expires no other question once nixie begins to stop, and expir
 
   await stopping;
 
+  const noticesAtStop = ctx.notices.length;
+
   ctx.clock.advance(1);
 
   const expiredAtMs = await ctx.readExpiriesAfterRestart();
 
-  expect(expiredAtMs).toIncludeSameMembers([5000, 5001]);
+  expect({
+    noticesAtStop,
+    expiredAtMs,
+    noticesAfterStart: ctx.notices.length,
+  }).toStrictEqual({ noticesAtStop: 0, expiredAtMs: [5000, 5001], noticesAfterStart: 2 });
 });
 
 test('#act acts as the feature through its own operation', async () => {
