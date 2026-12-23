@@ -8,8 +8,6 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
     'only the import of a v1 store writes it, and the story starts from a new install',
   'code.ran': NO_PART,
   'code.run-imported': NO_PART,
-  'conversation.quiet-armed': NO_PART,
-  'conversation.quiet-cleared': NO_PART,
   'instructions.prompt-flagged': 'no operation, worker or import of instructions flags a prompt',
   'instructions.prompt-restored':
     'no operation, worker or import of instructions restores a prompt',

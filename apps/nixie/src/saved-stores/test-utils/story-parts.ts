@@ -1,4 +1,5 @@
 import { AGENT_STORY } from './agent-story.ts';
+import { CONVERSATION_STORY } from './conversation-story.ts';
 import { DEVICES_STORY } from './devices-story.ts';
 import { FILES_STORY } from './files-story.ts';
 import { INSTRUCTIONS_STORY } from './instructions-story.ts';
@@ -30,4 +31,5 @@ export const STORY_PARTS: readonly StoryPart[] = [
   FILES_STORY,
   TIMERS_STORY,
   TIME_STORY,
+  CONVERSATION_STORY,
 ];
