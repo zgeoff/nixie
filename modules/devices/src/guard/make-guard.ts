@@ -11,11 +11,22 @@ const SIGNED_OUT: Ruling = {
   reason: { text: 'The device that asked for this was signed out.', credits: [] },
 };
 
+// Signing every device out ends access and never opens any. After a restore the start needs it before
+// anyone can answer a card, and a stored rule may be missing, or deny it.
+const SIGN_OUT_ALL: Ruling = {
+  kind: 'allow',
+  reason: { text: 'The host may always sign every device out.', credits: [] },
+};
+
 // Puts the check of a session in front of the distribution's policy. The kernel asks the policy again
 // in the write that commits, so an action whose session ended while it prepared writes nothing.
 export function makeGuard(kit: DeviceKit, kinds: SessionKinds): (policy: Policy) => Policy {
   return (policy) =>
     kit.policy(async (input, tx) => {
+      if (input.operation === 'devices.sign-out-all') {
+        return SIGN_OUT_ALL;
+      }
+
       const sessionID = findActingSession(input, kinds.actorIDs);
 
       if (sessionID !== null) {

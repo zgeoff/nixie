@@ -347,6 +347,28 @@ test('it ends every session and code of the backup before it answers, and a host
   });
 });
 
+test('it ends the sessions of a store whose rules deny signing every device out', async () => {
+  const ctx = await setupTest();
+  const backedUp = await ctx.startNixie('live');
+  const tablet = await signInDevice(backedUp, 'kitchen tablet');
+
+  const denied = await backedUp.you.act('rules.change', {
+    kind: 'write',
+    body: { name: 'keep-devices', ruling: 'deny', effects: ['devices.sign-out-all'] },
+  });
+
+  invariant(denied.kind === 'done', `the rule write ended ${denied.kind}`);
+
+  await backedUp.stop({ graceMs: 0 });
+  await ctx.backUp('live');
+  await ctx.restore('saved', 'live');
+
+  const restored = await ctx.startNixie('live');
+  const checked = await restored.signedIn.sessions.check(tablet.token, { for: 'call' });
+
+  expect(checked.kind).toBe('refused');
+});
+
 test('it keeps a device that signed in since the restore, at a second start before you resume', async () => {
   const ctx = await setupTest();
 

@@ -202,15 +202,16 @@ An `except` block reads the lists the other way to its rule, as it does today.
 
 ### The standard starter rules
 
-These are all of them. `allow-reads` loses its `destinations: 'none'`, and `allow-host-sign-out` is
-new, for the start after a restore. A feature's page owns its own.
+These are all of them. `allow-reads` loses its `destinations: 'none'`. None covers
+`devices.sign-out-all`, because the [devices guard](devices-and-taps.md) always allows it. A
+feature's page owns its own.
 
 | Starter rules                                                                                                | With no question, they let                                                                   |
 | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
 | `allow-reads`                                                                                                | anyone read, outside nixie too                                                               |
 | `allow-undoable-changes`                                                                                     | a change happen inside nixie that you can undo                                               |
 | `allow-reminder-cancel`                                                                                      | a reminder be cancelled, or one of its times skipped                                         |
-| `allow-sign-in`, `allow-host-codes`, `allow-host-sign-out`, `allow-log-export`                               | a device sign in, and the host make a code, sign every device out and export the log         |
+| `allow-sign-in`, `allow-host-codes`, `allow-log-export`                                                      | a device sign in, and the host make a code and export the log                                |
 | `allow-tasks`                                                                                                | a task be created, messaged, stopped or ended, and its time skipped or moved                 |
 | `allow-skills`, `allow-notebook`                                                                             | a skill be written, edited or retired, and a note be linked or retired                       |
 | of [mail](../features/mail.md)                                                                               | a mail go to `@known`, `@owner` or `@assistant`                                              |
