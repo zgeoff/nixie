@@ -8,7 +8,8 @@ export interface StoryPart {
   readonly write: (nixie: StoryNixie) => Promise<void>;
   readonly reads: readonly StoryRead[];
 
-  // Paths in the feature's own events whose keys are data, such as 'payload.byFile'.
+  // Paths whose keys are data, such as 'payload.byFile', in the feature's own events and in the
+  // kernel's record that starts a call to one of its operations, such as 'payload.input.byFile'.
   readonly dataKeys?: readonly string[];
 }
 

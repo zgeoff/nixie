@@ -2,6 +2,7 @@ import type { EventEnvelope, EventLog } from '@heynixie/events';
 import type { ReadTransaction, Store } from '@heynixie/storage';
 import invariant from 'tiny-invariant';
 import { formatEventShape } from './format-event-shape.ts';
+import { pickEventFeature } from './pick-event-feature.ts';
 
 interface LogSource {
   readonly store: Store;
@@ -23,9 +24,9 @@ export async function readEventShapes(
 
     while (page.length > 0) {
       for (const envelope of page.filter((event) => event.payload.kind === 'present')) {
-        const [feature = ''] = envelope.kind.split('.', 1);
-
         const event = await readStoredEvent(source.log, tx, envelope);
+
+        const feature = pickEventFeature(event);
 
         lines.add(formatEventShape(event, dataKeys.get(feature) ?? []));
       }

@@ -187,7 +187,8 @@ Give each one its reader's default, its projection's new version and its line in
 - A line of `shapes.txt` is the kind, then the shape of its `clear`, its payload, its references as
   `role:target type`, and its attachments, where one that isn't JSON is `bytes`.
 - A shape is `string`, `number`, `boolean`, `null`, `[a|b]` for the distinct shapes in an array, or
-  `{key:shape,…}` with sorted keys. An absent field isn't written. A key under `dataKeys` is `*`.
+  `{key:shape,…}` with sorted keys. An absent field isn't written. A key under `dataKeys` is `*`, in
+  the feature's own events and in the `kernel.action-started` of a call to one of its operations.
 - The story, `shapes.txt` and its checks run from the first pull request. Until store 0001 exists, a
   line may change freely.
 - The user asks for store 0001 before nixie first holds data that they mean to keep. Old data keeps
