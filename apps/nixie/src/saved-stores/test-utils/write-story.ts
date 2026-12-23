@@ -8,7 +8,7 @@ import { systemIDs } from '../../start/system-ids.ts';
 import { STORY_ROOT_KEY, STORY_START_MS } from './constants.ts';
 import { readEventShapes } from './read-event-shapes.ts';
 import { startStoredNixie } from './start-stored-nixie.ts';
-import type { SavedRead, SavedReads, StoryPart } from './types.ts';
+import type { SavedRead, SavedReads, StoryPart, StoryRead } from './types.ts';
 
 export interface WrittenStory {
   // The part's feature, which names its folder in a saved store.
@@ -51,13 +51,20 @@ export async function writeStory(
 
   invariant(nixie.kind === 'started', () => `not started: ${JSON.stringify(nixie)}`);
 
+  const added: StoryRead[] = [];
   const reads: SavedRead[] = [];
   let lines: readonly string[] = [];
 
   try {
     await part.write({
       act: nixie.act,
+      actAs: nixie.actAs,
+      actOn: nixie.actOn,
+      recordUse: nixie.recordUse,
       runWorker: nixie.runWorker,
+      addRead: (read) => {
+        added.push(read);
+      },
       advance: clock.advance,
       queueAnswers: nixie.queueAnswers,
     });
@@ -68,7 +75,7 @@ export async function writeStory(
       throw new Error(`the ${part.feature} part went wrong: ${issue}`);
     }
 
-    for (const read of part.reads) {
+    for (const read of [...part.reads, ...added]) {
       const output = await nixie.act(read.operation, read.input);
 
       reads.push({ ...read, output });

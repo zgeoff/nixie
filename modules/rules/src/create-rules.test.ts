@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { defineFeature, done } from '@heynixie/kernel';
+import type { JsonObject } from '@heynixie/kernel';
 import {
   buildMarket,
   buildSubjectsService,
@@ -150,6 +151,7 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
   const owner = testHost.host.capability({ id: 'owner', label: 'you' }, [
     'kernel.activity',
     'kernel.answer',
+    'kernel.forget',
     'kernel.questions',
     'rules.change',
     'rules.list',
@@ -290,14 +292,14 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
       return listed.value.map((rule) => rule.item);
     },
 
-    // Gives a new rule a second version whose body no rule schema accepts.
-    damageRule: (item: string) =>
+    // Gives a new rule a second version with this body, as another release may have stored it.
+    writeStoredBody: (item: string, body: JsonObject) =>
       testHost.write(ruling.feature, (tx) =>
         tx.append({
           kind: 'rules.rule-edited',
           subject: { type: 'rules.rule', id: item },
           clear: { versions: { change: 'edit', version: 2 } },
-          payload: { body: { name: 7 } },
+          payload: { body },
         }),
       ),
 
@@ -383,6 +385,65 @@ test('it lists each rule with the item ID a ruling credits it by', async () => {
   });
 });
 
+test('it asks under a stored allow rule with a field it does not know, which may have narrowed the rule', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('rules.change', {
+    kind: 'write',
+    body: { name: 'notes', ruling: 'allow', effects: ['notebook.write'] },
+  });
+
+  const [item = ''] = await ctx.readRuleItems();
+
+  await ctx.writeStoredBody(item, {
+    name: 'notes',
+    ruling: 'allow',
+    effects: ['notebook.write'],
+    onlyFrom: ['the greenhouse'],
+  });
+
+  const asked = await ctx.assistant.act('notebook.write', { title: 'groceries' });
+
+  invariant(asked.kind === 'asked', `the action ended ${asked.kind}`);
+
+  expect(asked.reason).toStrictEqual({
+    text: expect.stringMatching(
+      /^the rule rul_\w+ can't be read, so it may decide notebook\.write$/u,
+    ),
+    credits: [{ item: { type: 'rules.rule', id: item }, version: 2 }],
+    detail: { answerTakes: 'none' },
+  });
+});
+
+test('it stops asking about every action once you forget a rule it could not read', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('rules.change', {
+    kind: 'write',
+    body: { name: 'links', ruling: 'allow', effects: ['notebook.tag'] },
+  });
+
+  const [item = ''] = await ctx.readRuleItems();
+
+  await ctx.writeStoredBody(item, {
+    name: 'links',
+    ruling: 'allow',
+    effects: ['notebook.tag'],
+    onlyFrom: ['the greenhouse'],
+  });
+
+  await ctx.owner.act('rules.change', {
+    kind: 'write',
+    body: { name: 'notes', ruling: 'allow', effects: ['notebook.write'] },
+  });
+
+  await ctx.owner.act('kernel.forget', { subject: { type: 'rules.rule', id: item } });
+
+  const written = await ctx.assistant.act('notebook.write', { title: 'groceries' });
+
+  expect(written.kind).toBe('done');
+});
+
 test('it lists and weighs 4 rules, one of them damaged, in as many reads as 1', async () => {
   const ctx = await setupTest();
 
@@ -414,7 +475,7 @@ test('it lists and weighs 4 rules, one of them damaged, in as many reads as 1', 
 
   ctx.clock.advance(1000);
 
-  await ctx.damageRule(items[2] ?? '');
+  await ctx.writeStoredBody(items[2] ?? '', { name: 7 });
 
   const fourListed = await ctx.countReads(() => ctx.owner.act('rules.list', {}));
   const asked = await ctx.assistant.act('notebook.write', { title: 'groceries' });

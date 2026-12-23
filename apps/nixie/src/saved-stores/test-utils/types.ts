@@ -9,8 +9,9 @@ export interface StoryPart {
   readonly write: (nixie: StoryNixie) => Promise<void>;
   readonly reads: readonly StoryRead[];
 
-  // Paths in the feature's own events whose keys are data, such as 'payload.byFile'. End a path in
-  // .** when the whole value is data, such as the JSON Schema of a tool.
+  // Paths in the feature's own events whose keys are data, such as 'payload.byFile'. A path in the
+  // input of one of its operations starts with input, such as 'input.byFile'. End a path in .** when
+  // the whole value is data, such as the JSON Schema of a tool.
   readonly dataKeys?: readonly string[];
 }
 
@@ -18,8 +19,24 @@ export interface StoryNixie {
   // Acts as the user, and throws unless the action is done.
   readonly act: (operation: string, input: JsonValue) => Promise<JsonValue>;
 
+  // Acts as the command on the host or as the sign-in page, which reach what the user can't.
+  readonly actAs: (
+    caller: 'host' | 'sign-in',
+    operation: string,
+    input: JsonValue,
+  ) => Promise<JsonValue>;
+
+  // Acts as the user on a signed-in device, whose session causes the action.
+  readonly actOn: (sessionID: string, operation: string, input: JsonValue) => Promise<JsonValue>;
+
+  // Records that a signed-in device was used, as each request it sends does.
+  readonly recordUse: (sessionID: string) => Promise<void>;
+
   // Does one round of a worker's work, such as timers.due-timers.
   readonly runWorker: (name: string) => Promise<void>;
+
+  // Adds a read to the part's reads, for one whose input holds an ID that the store gave.
+  readonly addRead: (read: StoryRead) => void;
   readonly advance: (durationMs: number) => void;
 
   // Gives the model its next answers, tool uses included, in the order it asks. A worker of the
@@ -28,7 +45,7 @@ export interface StoryNixie {
   readonly queueAnswers: (...answers: readonly ScriptedReply[]) => void;
 }
 
-interface StoryRead {
+export interface StoryRead {
   readonly operation: string;
   readonly input: JsonValue;
 }

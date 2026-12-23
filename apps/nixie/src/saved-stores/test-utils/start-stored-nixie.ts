@@ -1,10 +1,18 @@
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
+import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import { openEventLog, openLocalKeyRing } from '@heynixie/events';
 import type { EventLog } from '@heynixie/events';
 import { seedStaleProjections } from '@heynixie/events/test-utils';
 import { createStoreStorage } from '@heynixie/files';
 import { openInstallation } from '@heynixie/kernel';
-import type { Clock, Feature, HostPlan } from '@heynixie/kernel';
+import type {
+  Clock,
+  Feature,
+  HostPlan,
+  JsonValue,
+  SubjectRef,
+  UntypedCapability,
+} from '@heynixie/kernel';
 import { startManualHost } from '@heynixie/kernel/test-utils';
 import type { Store } from '@heynixie/storage';
 import { openSqliteStore } from '@heynixie/store-sqlite';
@@ -35,6 +43,9 @@ export type StoredNixie =
   | {
       readonly kind: 'started';
       readonly act: StoryNixie['act'];
+      readonly actAs: StoryNixie['actAs'];
+      readonly actOn: StoryNixie['actOn'];
+      readonly recordUse: StoryNixie['recordUse'];
       readonly runWorker: StoryNixie['runWorker'];
       readonly queueAnswers: StoryNixie['queueAnswers'];
 
@@ -115,23 +126,28 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
 
   await host.writePorts((wired) => nixie.built.assistant.openConversation(wired));
 
-  const you = host.capability(installation.actors.owner, nixie.capabilities.for('you'), {
-    transport: 'http',
-    inspection: true,
-    cause: [],
-  });
+  const makeYours = (cause: readonly SubjectRef[]) =>
+    host.capability(installation.actors.owner, nixie.capabilities.for('you'), {
+      transport: 'http',
+      inspection: true,
+      cause,
+    });
+
+  const you = makeYours([]);
 
   return {
     kind: 'started',
-    act: async (operation, input) => {
-      const result = await you.actByName(operation, input);
-
-      if (result.kind !== 'done') {
-        throw new Error(`${operation} was not done: ${JSON.stringify(result)}`);
-      }
-
-      return JSON_VALUE.parse(result.value);
-    },
+    act: (operation, input) => runAct(you, operation, input),
+    actAs: (caller, operation, input) =>
+      runAct(
+        host.capability(installation.actors[caller], nixie.capabilities.for(caller)),
+        operation,
+        input,
+      ),
+    actOn: (sessionID, operation, input) =>
+      runAct(makeYours([{ type: SESSION_SUBJECT_TYPE, id: sessionID }]), operation, input),
+    recordUse: (sessionID) =>
+      host.writePorts((wired) => nixie.built.signIn.recordUse(wired, sessionID)),
     runWorker: async (name) => {
       await started.runWorker(name);
     },
@@ -154,4 +170,19 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       invariant(report.errors.length === 0, () => `a stop failed: ${JSON.stringify(report)}`);
     },
   };
+}
+
+// Returns what the action gave, and throws unless it is done.
+async function runAct(
+  capability: UntypedCapability,
+  operation: string,
+  input: JsonValue,
+): Promise<JsonValue> {
+  const result = await capability.actByName(operation, input);
+
+  if (result.kind !== 'done') {
+    throw new Error(`${operation} was not done: ${JSON.stringify(result)}`);
+  }
+
+  return JSON_VALUE.parse(result.value);
 }
