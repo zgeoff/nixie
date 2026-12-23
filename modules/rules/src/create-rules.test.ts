@@ -441,7 +441,12 @@ test('it stops asking about every action once you forget a rule it could not rea
 
   const written = await ctx.assistant.act('notebook.write', { title: 'groceries' });
 
-  expect(written.kind).toBe('done');
+  expect(written).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    sources: [],
+    value: { ok: true },
+  });
 });
 
 test('it lists and weighs 4 rules, one of them damaged, in as many reads as 1', async () => {
