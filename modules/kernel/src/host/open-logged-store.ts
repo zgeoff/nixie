@@ -64,6 +64,11 @@ export async function openLoggedStore(
 
   const ledger = await plan.store.readMigrations(schemas);
 
+  // Before a copy is taken, so a store that is only ahead gets none.
+  if (ledger.refusal !== null) {
+    return buildMigrateRefusal(ledger.refusal);
+  }
+
   // A new store has no record of its projections yet.
   const versions: ProjectionVersions =
     ledger.ran === 0
