@@ -143,6 +143,10 @@ export async function* readLiveEvents(
         }
       }
     }
+  } catch (error) {
+    // A stop closes the store under a read, and the client keeps its session only when it hears so.
+    throwIfEnded();
+    throw error;
   } finally {
     follow.signal.removeEventListener('abort', onAbort);
     stop.abort();

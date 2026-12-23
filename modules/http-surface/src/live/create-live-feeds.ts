@@ -131,7 +131,7 @@ export function createLiveFeeds(options: LiveFeedsOptions): LiveFeeds {
     },
     readLastShownAtMs: () => state.lastShownAtMs,
     previewsFor: (name) => (sent) => {
-      const preview = featurePreview.parse({ kind: 'feature', name, ...sent });
+      const preview = featurePreview.parse({ ...sent, kind: 'feature', name });
 
       const bytes = new TextEncoder().encode(JSON.stringify(preview)).length;
 

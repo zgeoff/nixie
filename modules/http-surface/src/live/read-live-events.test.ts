@@ -1,5 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import type { WirePreview } from '@heynixie/contract';
+import { toSettledResult } from '@zgeoff/std';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { createCapabilityStandIn } from '../test-utils/create-capability-stand-in.ts';
 import { createSessionStandIn } from '../test-utils/create-session-stand-in.ts';
@@ -68,7 +69,7 @@ async function setupTest() {
     return stream;
   };
 
-  return { you, current, follow };
+  return { you, current, live, ports, follow };
 }
 
 test('it reads the log no further than the event a slow client takes next', async () => {
@@ -117,4 +118,21 @@ test('it tells a stream that opens in the middle of a turn of the turn, then of 
     { kind: 'preview', preview: turn },
     { kind: 'preview', preview: wait },
   ]);
+});
+
+test('it ends as stopped when a stop closes the store under its first read', async () => {
+  const ctx = await setupTest();
+
+  const head = Promise.withResolvers<number>();
+
+  ctx.ports.readHeadSeq = () => head.promise;
+
+  const opening = toSettledResult(ctx.follow(0).next());
+
+  ctx.live[hubKey].stop();
+  head.reject(new Error('the store is closed'));
+
+  const settled = await opening;
+
+  expect(settled).toStrictEqual({ status: 'rejected', reason: new Error('stopped') });
 });

@@ -28,6 +28,28 @@ function setupTest() {
   invariant(opened.kind === 'open', 'the server did not open');
   onTestFinished(() => opened.server.stop());
 
+  const signIn = async (nixie: NixieHost, deviceName: string) => {
+    const issued = await nixie.hostCommands.act('devices.issue-operator-code', {});
+
+    invariant(issued.kind === 'done', `the code ended ${issued.kind}`);
+
+    const enrolled = await nixie.sessions.enrol({
+      clientActionID: `enrol ${deviceName}`,
+      code: issued.value.code,
+      deviceName,
+    });
+
+    invariant(enrolled.kind === 'enrolled', `the enrolment ended ${enrolled.kind}`);
+
+    const client = buildNixieClient({
+      baseURL: opened.server.url,
+      fetch: (input, init) => fetch(input, init),
+      headers: { [clientHeaderName]: 'test-page', authorization: `Bearer ${enrolled.token}` },
+    });
+
+    return { sessionID: enrolled.sessionID, client };
+  };
+
   return {
     clock,
     attach: opened.attach,
@@ -53,32 +75,15 @@ function setupTest() {
       return checks;
     },
 
+    signIn,
+
     // Signs a browser in, and holds its live stream open as an idle page does.
     openIdlePage: async (nixie: NixieHost) => {
-      const issued = await nixie.hostCommands.act('devices.issue-operator-code', {});
-
-      invariant(issued.kind === 'done', `the code ended ${issued.kind}`);
-
-      const enrolled = await nixie.sessions.enrol({
-        clientActionID: 'enrol-tablet',
-        code: issued.value.code,
-        deviceName: 'kitchen tablet',
-      });
-
-      invariant(enrolled.kind === 'enrolled', `the enrolment ended ${enrolled.kind}`);
+      const page = await signIn(nixie, 'kitchen tablet');
 
       const controller = new AbortController();
 
-      const client = buildNixieClient({
-        baseURL: opened.server.url,
-        fetch: (input, init) => fetch(input, init),
-        headers: {
-          [clientHeaderName]: 'idle-page',
-          authorization: `Bearer ${enrolled.token}`,
-        },
-      });
-
-      const stream = await client.follow({ previews: true }, { signal: controller.signal });
+      const stream = await page.client.follow({ previews: true }, { signal: controller.signal });
 
       const seen: unknown[] = [];
 
@@ -182,4 +187,29 @@ test('it adds nothing to the log while a page sits idle for 10 minutes of sessio
   const headSeqAfter = await nixie.host.readHeadSeq();
 
   expect(headSeqAfter).toBe(headSeq);
+});
+
+test("it answers each signed-in browser on its own session's capability", async () => {
+  const ctx = setupTest();
+
+  const nixie = await ctx.startHost();
+
+  const actingAs: string[] = [];
+
+  ctx.attach({
+    ...nixie,
+    youOn: (sessionID) => {
+      actingAs.push(sessionID);
+
+      return nixie.youOn(sessionID);
+    },
+  });
+
+  const phone = await ctx.signIn(nixie, 'phone');
+  const laptop = await ctx.signIn(nixie, 'laptop');
+
+  await phone.client.list({});
+  await laptop.client.list({});
+
+  expect(actingAs).toStrictEqual([phone.sessionID, laptop.sessionID]);
 });
