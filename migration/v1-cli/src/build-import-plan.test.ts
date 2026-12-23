@@ -1563,6 +1563,8 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'devices.revoke',
     'devices.sign-out',
     'files.list',
+    'files.open',
+    'files.upload',
     'health.read',
     'instructions.change',
     'instructions.read',
