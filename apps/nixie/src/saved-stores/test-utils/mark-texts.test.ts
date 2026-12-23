@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
+import { createDevices } from '@heynixie/devices';
 import type { JsonValue } from '@heynixie/kernel';
 import { STORY_MARK } from './constants.ts';
 import { markTexts } from './mark-texts.ts';
@@ -25,6 +26,12 @@ function setupTest() {
 
       return Promise.resolve('file-1');
     },
+    signedIn: () =>
+      createDevices({
+        sessionKinds: [{ name: 'app', actor: { id: 'gardener', label: 'Gardener' } }],
+        origin: null,
+        transport: 'http',
+      }),
     runWorker: () => Promise.resolve(),
     addRead: () => {},
     restart: () => Promise.resolve(),

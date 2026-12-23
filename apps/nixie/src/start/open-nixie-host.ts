@@ -32,6 +32,7 @@ import {
   LONG_QUESTION_OPERATIONS,
   NIXIE_ROLES,
   NIXIE_STOP_TIMEOUT_MS,
+  WEB_TRANSPORT,
 } from './constants.ts';
 import { findConsentIssue } from './find-consent-issue.ts';
 import { pickNetworkSettings } from './pick-network-settings.ts';
@@ -273,17 +274,17 @@ async function startNixie(
 
   const makeYours = (cause: readonly SubjectRef[]) =>
     host.capability(actors.owner, capabilities.for('you'), {
-      transport: 'http',
+      transport: WEB_TRANSPORT,
       inspection: true,
       cause,
     });
 
   const signIn = host.capability(actors['sign-in'], capabilities.for('sign-in'), {
-    transport: 'http',
+    transport: WEB_TRANSPORT,
   });
 
   const reader = host.capability(actors.reader, capabilities.for('reader'), {
-    transport: 'http',
+    transport: WEB_TRANSPORT,
     inspection: true,
   });
 

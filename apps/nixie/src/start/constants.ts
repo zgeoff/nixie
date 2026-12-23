@@ -61,6 +61,16 @@ export const LONG_QUESTION_OPERATIONS = [
   'instructions.change',
 ] as const;
 
+// The transport that your own client's capability takes, and that every passkey tap names.
+export const WEB_TRANSPORT = 'http';
+
+// What takes another tap than the usual one, which is a tap in the last ten minutes for whatever widens
+// access. A code for one more browser takes none. Removing a passkey takes a tap of its own.
+export const TAP_LEVELS = {
+  'devices.issue-code': 'none',
+  'devices.revoke-passkey': 'fresh',
+} as const;
+
 // How long nixie keeps what each action returned before it erases it.
 export const RESULTS_KEPT_MS = 365 * 24 * 60 * 60 * 1000;
 

@@ -25,6 +25,9 @@ services:
     network_mode: service:proxy
     environment:
       NIXIE_PORT: '8081'
+      # the address a browser opens, which a passkey belongs to. The host sets it when its proxy serves
+      # the preview at another
+      NIXIE_ORIGIN: ${NIXIE_PREVIEW_ORIGIN:-http://localhost:${NIXIE_PREVIEW_PORT:-8080}}
       # an invented name, so the preview shows how nixie addresses the person it works for
       NIXIE_OWNER_NAME: Juniper Vale
       NIXIE_MODEL_API: anthropic-messages

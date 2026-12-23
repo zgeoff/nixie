@@ -8,11 +8,14 @@ import { writeSessionEnds } from './life/write-session-ends.ts';
 import { buildEnrol } from './operations/build-enrol.ts';
 import { buildIssueCode } from './operations/build-issue-code.ts';
 import { buildIssueOperatorCode } from './operations/build-issue-operator-code.ts';
+import { buildListPasskeys } from './operations/build-list-passkeys.ts';
 import { buildListSessions } from './operations/build-list-sessions.ts';
 import { buildRename } from './operations/build-rename.ts';
+import { buildRevokePasskey } from './operations/build-revoke-passkey.ts';
 import { buildRevoke } from './operations/build-revoke.ts';
 import { buildSignOutAll } from './operations/build-sign-out-all.ts';
 import { buildSignOut } from './operations/build-sign-out.ts';
+import { createPasskeys } from './passkeys/create-passkeys.ts';
 import { digestFixedToken } from './secrets/digest-fixed-token.ts';
 import { isPossibleToken } from './secrets/is-possible-token.ts';
 import { resolveSessionKinds } from './session-kinds/resolve-session-kinds.ts';
@@ -27,12 +30,15 @@ import { readTokenSession } from './state/read-token-session.ts';
 import type { TokenSession } from './state/read-token-session.ts';
 import { writeRefusal } from './state/write-refusal.ts';
 import { writeSessionUse } from './state/write-session-use.ts';
+import { createTaps } from './taps/create-taps.ts';
+import { makeIsPresent } from './taps/make-is-present.ts';
 import type { CheckedSession, DeviceTables, DevicesOptions, DevicesService } from './types.ts';
+import { parsePasskeyAddress } from './webauthn/parse-passkey-address.ts';
 
 const LAPSE_EVERY_MS = 60 * 60 * 1000;
 
 // The devices service: who is signed in, on what device, and as which kind of session. It owns the
-// sign-in codes, the sessions with their tokens, and the end of each.
+// sign-in codes, the sessions with their tokens, the passkeys and their taps, and the end of each.
 export function createDevices(options: DevicesOptions): DevicesService {
   const kinds = resolveSessionKinds(options);
   const waits = createSessionWaits();
@@ -49,12 +55,33 @@ export function createDevices(options: DevicesOptions): DevicesService {
     subjects: {
       session: { shortIDPrefix: 'ses', neverForgotten: true },
       code: { shortIDPrefix: 'sgn', neverForgotten: true },
+      passkey: { shortIDPrefix: 'psk', neverForgotten: true },
       'unknown-token': { shortIDPrefix: 'unt', neverForgotten: true },
     },
     migrations: DEVICE_MIGRATIONS,
   });
 
-  const endParts = { onSessionEnd: options.onSessionEnd ?? [], onEnded: waits.end };
+  const address = options.origin === null ? null : parsePasskeyAddress(options.origin);
+  const taps = createTaps({ kit, address, transport: options.transport, readContext });
+
+  const passkeys = createPasskeys({
+    kit,
+    address,
+    firstKind: kinds.first.name,
+    taps: taps.port,
+    readContext,
+    onEnded: taps.endPasskey,
+  });
+
+  const endParts = {
+    onSessionEnd: options.onSessionEnd ?? [],
+    onEnded: (sessionID: string) => {
+      waits.end(sessionID);
+      taps.endSession(sessionID);
+      passkeys.endSession(sessionID);
+    },
+  };
+
   const readToken = kit.readPort(readTokenSession);
   const recordUse = kit.port(writeSessionUse);
   const recordRefusal = kit.port(writeRefusal);
@@ -117,6 +144,8 @@ export function createDevices(options: DevicesOptions): DevicesService {
         'devices.revoke': buildRevoke(kit, endParts),
         'devices.sign-out': buildSignOut(kit, endParts),
         'devices.sign-out-all': buildSignOutAll(kit, endParts),
+        'devices.list-passkeys': buildListPasskeys(kit),
+        'devices.revoke-passkey': buildRevokePasskey(kit, taps.endPasskey),
       },
       projections: [buildDeviceProjection(kit)],
       workers: [lapse],
@@ -129,6 +158,8 @@ export function createDevices(options: DevicesOptions): DevicesService {
           running.context = null;
 
           waits.stop();
+          taps.stop();
+          passkeys.stop();
 
           return Promise.resolve([]);
         },
@@ -232,7 +263,10 @@ export function createDevices(options: DevicesOptions): DevicesService {
       }
     },
     sessionKinds: options.sessionKinds,
-    guard: makeGuard(kit, kinds),
+    taps: taps.port,
+    passkeys: passkeys.port,
+    isPresent: makeIsPresent(options.transport),
+    guard: makeGuard(kit, kinds, options.transport),
     isSessionLive: isLive,
     readDeviceName: readName,
   };

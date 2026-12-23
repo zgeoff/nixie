@@ -1,10 +1,8 @@
 import { z } from 'zod';
+import { invalidResult } from './invalid-result.ts';
 import { subjectRef } from './subject-ref.ts';
 
 const actionID = z.string();
-const pathStep = z.union([z.string(), z.number()]);
-const issueSchema = z.object({ path: z.array(pathStep).readonly(), message: z.string() });
-const issuesSchema = z.array(issueSchema).readonly();
 const creditSchema = z.object({ item: subjectRef, version: z.int() });
 
 const rulingReasonSchema = z.object({
@@ -83,14 +81,9 @@ export const wireActionResult = z.discriminatedUnion('kind', [
     actionID,
     outcome: outcomeSchema,
   }),
-  z.object({ kind: z.literal('invalid'), issues: issuesSchema }),
+  invalidResult,
   z.object({ kind: z.literal('unreachable'), operation: z.string() }),
   z.object({ kind: z.literal('revoked'), cause: subjectRef }),
   z.object({ kind: z.literal('failed'), actionID, reason: z.string() }),
   z.object({ kind: z.literal('stopped'), hasBegun: z.boolean() }),
-]);
-
-export const digestResult = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('parsed'), inputDigest: z.string() }),
-  z.object({ kind: z.literal('invalid'), issues: issuesSchema }),
 ]);

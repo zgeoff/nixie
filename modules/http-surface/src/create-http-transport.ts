@@ -10,6 +10,8 @@ import { PAGES_PATH, answerFrame } from './frames/answer-frame.ts';
 import { hubKey } from './live/hub-key.ts';
 import { readLiveEvents } from './live/read-live-events.ts';
 import { createOperationProcedures } from './operations/create-operation-procedures.ts';
+import { createTurns } from './operations/create-turns.ts';
+import { createPasskeyProcedures } from './sessions/create-passkey-procedures.ts';
 import { createSessionProcedures } from './sessions/create-session-procedures.ts';
 import { readSignIn } from './sessions/read-sign-in.ts';
 import { requireSession } from './sessions/require-session.ts';
@@ -25,10 +27,11 @@ const procedureMethods: ReadonlySet<string> = new Set(['POST']);
 export function createHTTPTransport(ports: HTTPTransportOptions): HTTPTransport {
   const hub = ports.live[hubKey];
   const lives = createConnectionLives();
+  const turns = createTurns();
 
   const router = transportImplementer.router({
-    session: createSessionProcedures(ports),
-    operations: createOperationProcedures(ports),
+    session: { ...createSessionProcedures(ports), ...createPasskeyProcedures(ports, turns) },
+    operations: createOperationProcedures(ports, turns),
     live: {
       follow: transportImplementer.live.follow.handler(async function* followLive(options) {
         const session = requireSession(options.context.signIn, options.errors);

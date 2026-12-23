@@ -117,19 +117,28 @@ async function runServed(
     log: deps.log,
   });
 
-  const opened = await openHost(io, settings, deps, live);
+  const origin = pickOrigin(settings.serve, listening.port);
+  const served = origin === null ? deps : { ...deps, origin };
+
+  const opened = await openHost(io, settings, served, live);
 
   if (opened === null) {
     return null;
   }
 
   try {
-    return await runUntilStopped(io, settings, { ...opened, deps, listening, live });
+    return await runUntilStopped(io, settings, { ...opened, deps, listening, origin, live });
   } catch (error) {
     await toSettledResult(opened.nixie.stop({ graceMs: 0 }));
 
     throw error;
   }
+}
+
+// The address that browsers open: the one in the settings, or this machine's own, which every browser
+// on it takes a passkey from. Null for a start that serves none.
+function pickOrigin(serve: StartSettings['serve'], port: number | null): string | null {
+  return port === null ? null : (serve?.origin ?? `http://localhost:${String(port)}`);
 }
 
 interface OpenHost {
@@ -270,6 +279,7 @@ function pickErrorPath(error: unknown): LogFields {
 interface RunningParts extends OpenHost {
   readonly deps: NixieStartDeps;
   readonly listening: Listening;
+  readonly origin: string | null;
   readonly live: LiveFeeds;
 }
 
@@ -323,8 +333,8 @@ async function runUntilStopped(
   try {
     nixie.log('nixie.running', { dataPath: settings.dataPath });
 
-    if (listening.port !== null) {
-      nixie.log('nixie.serving', { url: `http://localhost:${String(listening.port)}` });
+    if (running.origin !== null) {
+      nixie.log('nixie.serving', { url: running.origin });
     }
 
     hasStoreEnded = await Promise.race([

@@ -14,6 +14,7 @@ function setupTest() {
     code: '',
     device: 'Browser',
     accepts: true,
+    offersPasskey: false,
     clickFails: false,
     isPastDeadline: false,
     deadlinePassesOnClick: false,
@@ -68,6 +69,10 @@ function setupTest() {
       const name = 'name' in element ? element.name : '';
 
       if (name === 'Enrol' && page.accepts && page.code === issuedCode) {
+        page.state = page.offersPasskey ? 'offer' : 'next';
+      }
+
+      if (name === 'Not now' && page.state === 'offer') {
         page.state = 'next';
       }
 
@@ -75,8 +80,9 @@ function setupTest() {
     },
     hover: (element: ElementTarget) => {
       const name = 'name' in element ? element.name : '';
+      const isShown = page.state === 'offer' ? name === 'Not now' : name === 'Message';
 
-      if (page.state === 'next') {
+      if (page.state !== 'form' && isShown) {
         return Promise.resolve(pageState);
       }
 
@@ -134,6 +140,16 @@ test('#runEnrolForm returns the device, and no code, once the next page shows', 
   const enrolled = await ctx.enrol();
 
   expect(enrolled).toStrictEqual({ device: 'hall display' });
+});
+
+test('#runEnrolForm leaves the passkey that nixie offers, to reach the next page', async () => {
+  const ctx = setupTest();
+
+  ctx.page.offersPasskey = true;
+
+  await ctx.enrol();
+
+  expect(ctx.readLaterSnapshot()).toContain('textbox "Message"');
 });
 
 test('#runEnrolForm leaves no code on the page for a later snapshot once it enrols', async () => {

@@ -3,6 +3,7 @@ import type {
   Feature,
   FeatureKit,
   Policy,
+  Presence,
   Service,
   WiredPort,
   WiredReadPort,
@@ -11,8 +12,10 @@ import type { DEVICES_SERVICE } from './constants.ts';
 import type { buildEnrol } from './operations/build-enrol.ts';
 import type { buildIssueCode } from './operations/build-issue-code.ts';
 import type { buildIssueOperatorCode } from './operations/build-issue-operator-code.ts';
+import type { buildListPasskeys } from './operations/build-list-passkeys.ts';
 import type { buildListSessions } from './operations/build-list-sessions.ts';
 import type { buildRename } from './operations/build-rename.ts';
+import type { buildRevokePasskey } from './operations/build-revoke-passkey.ts';
 import type { buildRevoke } from './operations/build-revoke.ts';
 import type { buildSignOutAll } from './operations/build-sign-out-all.ts';
 import type { buildSignOut } from './operations/build-sign-out.ts';
@@ -47,6 +50,9 @@ export interface DeviceTables {
     session_kind: string | null;
     issued_on: string | null;
     ended_at_ms: number | null;
+
+    // The passkey that a host code added, or null while it added none.
+    passkey_id: string | null;
   };
 
   // A client action's ID, as a keyed fingerprint, and what its first call did, so a retry answers
@@ -60,6 +66,29 @@ export interface DeviceTables {
 
   // When the token of a session, or one nixie never issued, was last recorded as refused.
   devices_refusals: { subject_id: string; refused_at_ms: number };
+
+  // Every passkey ever added. Its label stays sealed in the event that added it.
+  devices_passkeys: {
+    passkey_id: string;
+    credential_id: string;
+
+    // COSE, in base64url
+    public_key: string;
+
+    // The authenticator's own count of its uses, or zero for one that keeps none.
+    counter: number;
+    origin: string;
+    is_synced: number;
+    allowed_by: 'host-code' | 'passkey';
+    action_digest: string;
+    added_event_id: string;
+    added_at_ms: number;
+    last_used_at_ms: number | null;
+    ended_at_ms: number | null;
+
+    // The actor that revoked it, or the passkey that replaced it.
+    ended_by: string | null;
+  };
 }
 
 export type ActionProcedure = 'issue-code' | 'enrol' | 'revoke';
@@ -67,7 +96,11 @@ export type ActionProcedure = 'issue-code' | 'enrol' | 'revoke';
 export interface DeviceScope {
   readonly name: 'devices';
   readonly tables: DeviceTables;
-  readonly subjects: 'devices.session' | 'devices.code' | 'devices.unknown-token';
+  readonly subjects:
+    | 'devices.session'
+    | 'devices.code'
+    | 'devices.passkey'
+    | 'devices.unknown-token';
 }
 
 export type DeviceKit = FeatureKit<DeviceScope>;
@@ -75,6 +108,8 @@ export type DeviceKit = FeatureKit<DeviceScope>;
 export type SessionRow = DeviceTables['devices_sessions'];
 
 export type CodeRow = DeviceTables['devices_codes'];
+
+export type PasskeyRow = DeviceTables['devices_passkeys'];
 
 export type ActionRow = DeviceTables['devices_actions'];
 
@@ -108,6 +143,13 @@ export interface DevicesOptions {
 
   // Tokens that the settings hold. Each reaches what its kind reaches, and has no session.
   readonly fixedTokens?: readonly FixedToken[];
+
+  // Where browsers reach nixie, such as https://nixie.example, or null for a nixie that serves none. A
+  // passkey belongs to this address, and one with no host name takes none.
+  readonly origin: string | null;
+
+  // The transport that each tap's presence names, which is the one the web server's capability takes.
+  readonly transport: string;
 
   // Each runs in the write that ends a session.
   readonly onSessionEnd?: readonly WiredPort<[sessionID: string, how: SessionEnd], void>[];
@@ -159,7 +201,151 @@ export type DeviceOperations = {
   readonly 'devices.revoke': ReturnType<typeof buildRevoke>;
   readonly 'devices.sign-out': ReturnType<typeof buildSignOut>;
   readonly 'devices.sign-out-all': ReturnType<typeof buildSignOutAll>;
+  readonly 'devices.list-passkeys': ReturnType<typeof buildListPasskeys>;
+  readonly 'devices.revoke-passkey': ReturnType<typeof buildRevokePasskey>;
 };
+
+// recent takes a tap or the window that one opened, and fresh a tap alone.
+export type TapLevel = 'recent' | 'fresh';
+
+// What one tap is for. A tap asked for one purpose serves no other.
+export type TapPurpose =
+  | { readonly kind: 'act'; readonly operation: string; readonly inputDigest: string }
+  | { readonly kind: 'add-passkey' };
+
+export type TapRefusal =
+  | 'malformed'
+  | 'unknown-challenge'
+  | 'lapsed'
+  | 'other-purpose'
+  | 'no-proof';
+
+interface Credential {
+  readonly id: string;
+  readonly type: 'public-key';
+}
+
+// What a browser asks a passkey to sign, in WebAuthn's own names.
+export interface TapOptions {
+  readonly challenge: string;
+  readonly rpId: string;
+  readonly timeout: number;
+  readonly allowCredentials: Credential[];
+  readonly userVerification: 'required';
+}
+
+// What a browser makes a new passkey from, in WebAuthn's own names.
+export interface PasskeyOptions {
+  readonly challenge: string;
+  readonly rp: { readonly id: string; readonly name: string };
+  readonly user: { readonly id: string; readonly name: string; readonly displayName: string };
+  readonly pubKeyCredParams: { readonly alg: number; readonly type: 'public-key' }[];
+  readonly timeout: number;
+  readonly excludeCredentials: Credential[];
+  readonly authenticatorSelection: {
+    readonly residentKey: 'required';
+    readonly requireResidentKey: true;
+    readonly userVerification: 'required';
+  };
+  readonly attestation: 'none';
+}
+
+type AskedTap =
+  | { readonly kind: 'asked'; readonly options: TapOptions }
+  | { readonly kind: 'no-passkey' };
+
+type VerifiedTap =
+  | {
+      readonly kind: 'tapped';
+      readonly passkeyID: string;
+      readonly presence: Presence;
+
+      // Call it once the act has ended, with whether the act newly did what was asked. Only that opens
+      // the session's window.
+      readonly settle: (isNewAndDone: boolean) => Promise<void>;
+    }
+  | { readonly kind: 'refused'; readonly why: TapRefusal };
+
+interface TapRequest {
+  readonly sessionID: string;
+  readonly purpose: TapPurpose;
+}
+
+interface GivenTap extends TapRequest {
+  // What the browser's passkey answered.
+  readonly evidence: unknown;
+}
+
+export interface TapPort {
+  readonly ask: (request: TapRequest) => Promise<AskedTap>;
+
+  // One try uses the options up, passed or failed.
+  readonly verify: (request: GivenTap) => Promise<VerifiedTap>;
+
+  // The presence of the session's window, for an act that brings no tap, or null when none is open.
+  readonly readWindow: (sessionID: string) => Promise<Presence | null>;
+
+  // Whether any passkey can answer in a browser at nixie's address.
+  readonly readHasPasskey: () => Promise<boolean>;
+}
+
+// The host code that signed this session in, while it lasts, or one that was typed, or a tap asked for
+// with the purpose add-passkey.
+type AllowedBy =
+  | { readonly kind: 'sign-in-code' }
+  | { readonly kind: 'host-code'; readonly code: string }
+  | { readonly kind: 'tap'; readonly evidence: unknown };
+
+// bad-address: the address has no host name, or is neither https nor localhost. other-address: a live
+// passkey belongs to an address nixie had before, and endsOthers is the way on, as for too-many.
+// session-changed: the session ended, or it isn't one of the user's own browsers.
+export type PasskeyRefusal =
+  | 'bad-address'
+  | 'other-address'
+  | 'too-many'
+  | 'bad-code'
+  | 'code-used'
+  | 'no-proof'
+  | 'lapsed'
+  | 'session-changed';
+
+export type AddedPasskey =
+  | {
+      readonly kind: 'added';
+      readonly passkeyID: string;
+
+      // The label of each passkey that this one replaced, or null for one that can't be read.
+      readonly ended: readonly (string | null)[];
+    }
+  | { readonly kind: 'refused'; readonly why: PasskeyRefusal };
+
+interface PasskeyRequest {
+  readonly sessionID: string;
+  readonly by: AllowedBy;
+
+  // Ends every other passkey in the write that stores this one. It takes a host code.
+  readonly endsOthers: boolean;
+}
+
+type BegunPasskey =
+  | { readonly kind: 'begun'; readonly options: PasskeyOptions }
+  | { readonly kind: 'refused'; readonly why: PasskeyRefusal };
+
+interface MadePasskey {
+  readonly sessionID: string;
+  readonly clientActionID: string;
+  readonly response: unknown;
+
+  // Null names the passkey after the browser that adds it.
+  readonly label: string | null;
+}
+
+export interface PasskeyPort {
+  readonly begin: (request: PasskeyRequest) => Promise<BegunPasskey>;
+
+  // A repeat under the same clientActionID answers what the first one did.
+  readonly finish: (request: MadePasskey) => Promise<AddedPasskey>;
+}
 
 export interface DevicesService extends Service<
   typeof DEVICES_SERVICE,
@@ -187,13 +373,36 @@ export interface DevicesService extends Service<
   // Resolves once the session has ended, at once when it already has. A stop of nixie rejects it.
   readonly waitForClose: (request: WaitRequest) => Promise<'ended'>;
 
+  // Each opens a transaction of its own, so never call one inside another.
+  readonly taps: TapPort;
+  readonly passkeys: PasskeyPort;
+
+  // Whether a presence meets the level that an action takes, for the rules. It compares no time.
+  readonly isPresent: (presence: Presence, level: TapLevel) => boolean;
+
   // As the distribution declared them, the first kind first.
   readonly sessionKinds: DevicesOptions['sessionKinds'];
 
-  // The distribution's policy, which then judges no action of a session that has ended.
+  // The distribution's policy, which then judges no action of a session that has ended, and hears of
+  // no tap whose passkey or window has.
   readonly guard: (policy: Policy) => Policy;
 
   // These run in the caller's transaction.
   readonly isSessionLive: WiredReadPort<[sessionID: string], boolean>;
   readonly readDeviceName: WiredReadPort<[sessionID: string], string | null>;
+}
+
+// What lets a session add a passkey: the code that signed it in, a code that was typed, or a tap of a
+// passkey it already has.
+export type SetUpAllowance =
+  | { readonly kind: 'sign-in-code' }
+  | { readonly kind: 'host-code'; readonly codeDigest: string }
+  | { readonly kind: 'passkey'; readonly passkeyID: string };
+
+export interface SetUp {
+  readonly sessionID: string;
+  readonly origin: string;
+  readonly firstKind: string;
+  readonly endsOthers: boolean;
+  readonly by: SetUpAllowance;
 }

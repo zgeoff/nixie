@@ -71,7 +71,7 @@ export function ForgetConfirmation(props: ForgetConfirmationProps): ReactNode {
       <button disabled={forget.isPending} onClick={props.onClosed} type="button">
         Keep
       </button>
-      <PressWait state={press.state} />
+      <PressWait press={press} />
       {forget.isError ? (
         <p role="alert">{describePressError('The forget did not finish.', forget.error)}</p>
       ) : null}

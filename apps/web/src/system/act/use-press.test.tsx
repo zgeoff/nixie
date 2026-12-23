@@ -4,6 +4,7 @@ import { ORPCError } from '@orpc/client';
 import { act, renderHook } from '@testing-library/react';
 import { waitFor } from '@zgeoff/testing';
 import type { PropsWithChildren } from 'react';
+import type { PromptEnd } from '../passkeys/types.ts';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
 import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
 import { NixieClientContext } from '../utils/nixie-client-context.ts';
@@ -12,7 +13,21 @@ import { usePress } from './use-press.ts';
 function setupTest(results: { readonly 'reminders.cancel'?: WireActionResult } = {}) {
   const timer = buildStubTimer();
   const stub = buildStubNixie({ 'reminders.cancel': { kind: 'cancelled' } }, results);
-  const nixie = { ...stub.nixie, now: timer.now, startTimer: timer.startTimer };
+
+  // The browser's sheets, which a test replaces.
+  const passkeys: { tap: () => Promise<PromptEnd> } = {
+    tap: () => Promise.resolve({ kind: 'cancelled' }),
+  };
+
+  const nixie = {
+    ...stub.nixie,
+    now: timer.now,
+    startTimer: timer.startTimer,
+    passkeys: {
+      ...stub.nixie.passkeys,
+      prompts: { ...stub.nixie.passkeys.prompts, tap: () => passkeys.tap() },
+    },
+  };
 
   const openScreen = (shown: unknown = 'message-1') =>
     renderHook(() => usePress('reminders.cancel', shown), {
@@ -26,6 +41,7 @@ function setupTest(results: { readonly 'reminders.cancel'?: WireActionResult } =
   return {
     stub,
     timer,
+    passkeys,
     openScreen,
 
     // Moves time to the next try, once the last one failed, and answers how long the pause was.
@@ -38,6 +54,7 @@ function setupTest(results: { readonly 'reminders.cancel'?: WireActionResult } =
       return timer.advanceToNext();
     },
     readState: () => hook.result.current.state,
+    readPress: () => hook.result.current,
     press: (reminderID = 'reminder-1') => hook.result.current.run({ reminderID }),
 
     // Each ID the presses went out with, in order.
@@ -280,5 +297,38 @@ test('it takes a new ID once another screen had the answer to the same press', a
   expect({ calls: ctx.stub.calls.length, names: new Set(ctx.readIDs()).size }).toStrictEqual({
     calls: 3,
     names: 2,
+  });
+});
+
+test('it waits for a tap until you press again, when the browser opens no sheet without a press', async () => {
+  const ctx = setupTest();
+  const sheets: PromptEnd[] = [{ kind: 'needs-press' }, { kind: 'cancelled' }];
+
+  ctx.stub.updateResult('reminders.cancel', {
+    kind: 'needs-tap',
+    level: 'recent',
+    hasPasskey: true,
+  });
+
+  ctx.passkeys.tap = () => Promise.resolve(sheets.shift() ?? { kind: 'cancelled' });
+
+  const open = await act(() => Promise.resolve({ pressed: ctx.press() }));
+
+  await waitFor(() => {
+    expect(ctx.readPress().openSheet).toBeFunction();
+  });
+
+  const waiting = ctx.readState();
+
+  const ended = await act(() => {
+    ctx.readPress().openSheet?.();
+
+    return open.pressed;
+  });
+
+  expect({ waiting, ended, state: ctx.readState() }).toStrictEqual({
+    waiting: 'waiting-for-tap',
+    ended: { kind: 'tap-cancelled' },
+    state: 'idle',
   });
 });

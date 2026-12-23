@@ -2,8 +2,10 @@ import { createORPCClient } from '@orpc/client';
 import type { NixieLinkOptions } from '../link/build-rpc-link.ts';
 import { buildRPCLink } from '../link/build-rpc-link.ts';
 import type {
+  ActAnswerOf,
   ContractClient,
   ContractInputs,
+  ContractOutputs,
   InputOf,
   OperationName,
   ResultOf,
@@ -18,14 +20,16 @@ export interface ActRequestOptions {
   // Names this press, so a repeat acts no second time. Leave it out of a read.
   readonly clientActionID?: string;
   readonly waitForOutcomeMs?: number;
-  readonly presence?: ContractInputs['operations']['act']['presence'];
+
+  // What the passkey answered to the options that session.askTap gave for this same input.
+  readonly tap?: ContractInputs['operations']['act']['tap'];
 }
 
 type Act = <Name extends OperationName>(
   name: Name,
   input: InputOf<Name>,
   options?: ActRequestOptions,
-) => Promise<ResultOf<Name>>;
+) => Promise<ActAnswerOf<Name>>;
 
 type Find = <Name extends OperationName>(
   name: Name,
@@ -36,7 +40,8 @@ type Download = <Name extends OperationName>(name: Name, input: InputOf<Name>) =
 
 export interface NixieClient {
   // Runs an operation through your capability. Its input, done value and refusal are typed by the
-  // operation; every other ending is a value too, never a thrown error.
+  // operation; every other ending is a value too, never a thrown error. An act that takes a passkey
+  // tap answers so, and began nothing.
   readonly act: Act;
 
   // What this session's press became, or null when none began. It never acts.
@@ -49,7 +54,6 @@ export interface NixieClient {
   // Gives nixie a file's bytes the same way. A message names the file by the ID it comes back with.
   readonly uploadFile: (file: File, options?: UploadOptions) => Promise<UploadedFile>;
   readonly list: ContractClient['operations']['list'];
-  readonly digest: ContractClient['operations']['digest'];
   readonly follow: ContractClient['live']['follow'];
   readonly session: ContractClient['session'];
 }
@@ -64,7 +68,6 @@ export function buildNixieClient(options: NixieLinkOptions): NixieClient {
     openFile: (fileID) => openFile(options, fileID),
     uploadFile: (file, uploadOptions) => uploadFile(options, file, uploadOptions),
     list: client.operations.list,
-    digest: client.operations.digest,
     follow: client.live.follow,
     session: client.session,
   };
@@ -77,14 +80,14 @@ function runAct<Name extends OperationName>(
   name: Name,
   input: InputOf<Name>,
   options?: ActRequestOptions,
-): Promise<ResultOf<Name>>;
+): Promise<ActAnswerOf<Name>>;
 
 function runAct(
   client: ContractClient,
   name: string,
   input: unknown,
   options: ActRequestOptions = {},
-): Promise<WireActionResult> {
+): Promise<ContractOutputs['operations']['act']> {
   return client.operations.act({ operation: name, input, ...options });
 }
 

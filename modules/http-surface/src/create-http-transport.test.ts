@@ -5,6 +5,7 @@ import { createORPCClient } from '@orpc/client';
 import { isRecord } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
+import invariant from 'tiny-invariant';
 import { createHTTPTransport } from './create-http-transport.ts';
 import { createLiveFeeds } from './live/create-live-feeds.ts';
 import { createCapabilityStandIn } from './test-utils/create-capability-stand-in.ts';
@@ -66,6 +67,23 @@ function setupTest() {
               sentence: 'Keep the note under 40 characters.',
             }
           : { kind: 'done', actionID: 'action-1', value: { noteID: 'note-1' } },
+    },
+    'example.widen': {
+      listing: {
+        description: 'Lets the assistant do more.',
+        input: { type: 'object', properties: {} },
+        output: { type: 'object', properties: {} },
+        refusal: null,
+      },
+      run: (_input, presence) =>
+        presence === null
+          ? {
+              kind: 'denied',
+              actionID: 'action-5',
+              reason: { text: 'This needs a tap.', credits: [], detail: { level: 'recent' } },
+              canRetry: true,
+            }
+          : { kind: 'done', actionID: 'action-5', value: {} },
     },
     'example.revoke': {
       listing: {
@@ -147,12 +165,6 @@ function setupTest() {
     readHeadSeq: () =>
       head.failure === null ? you.readHeadSeq() : Promise.reject(new Error(head.failure)),
     readCurrentPreviews: () => Promise.resolve([]),
-    verifyPresence: (_request, check) => {
-      const verified = check.evidence === `tap-for-${check.inputDigest}`;
-      const presence = verified ? { transport: 'test', evidence: check.evidence } : null;
-
-      return Promise.resolve(presence);
-    },
     clock,
     sessionRecheckMs: 60_000,
     files: null,
@@ -555,6 +567,7 @@ test("#operations.list lists the operations the session's capability reaches, wi
     ['description', 'effects', 'input', 'operation', 'output', 'refusal'],
     ['description', 'effects', 'input', 'operation', 'output', 'refusal'],
     ['description', 'effects', 'input', 'operation', 'output', 'refusal'],
+    ['description', 'effects', 'input', 'operation', 'output', 'refusal'],
   ]);
 });
 
@@ -896,57 +909,121 @@ test('#session.signOut drops the cookie of a browser that signs out', async () =
   );
 });
 
-test('#operations.digest answers the digest the capability gives the input, and runs nothing', async () => {
+test('#operations.act asks for a tap, and says whether a passkey can give one', async () => {
+  const ctx = setupTest();
+
+  ctx.sessions.removePasskey();
+
+  const signedIn = await ctx.signIn('code-1');
+
+  const answer = await signedIn.client.operations.act({
+    operation: 'example.widen',
+    input: {},
+    clientActionID: 'press-1',
+  });
+
+  expect(answer).toStrictEqual({ kind: 'needs-tap', level: 'recent', hasPasskey: false });
+});
+
+test('#operations.act runs a press refused for a tap once, under the same ID, when it comes with one', async () => {
   const ctx = setupTest();
 
   const signedIn = await ctx.signIn('code-1');
 
-  const digested = await signedIn.client.operations.digest({
-    operation: 'example.write',
-    input: { text: 'Buy milk' },
+  const press = { operation: 'example.widen', input: {}, clientActionID: 'press-1' };
+
+  const first = await signedIn.client.operations.act(press);
+
+  const asked = await signedIn.client.session.askTap({
+    purpose: { kind: 'act', operation: 'example.widen', input: {} },
   });
 
-  expect({ digested, acts: ctx.you.acts }).toStrictEqual({
-    digested: { kind: 'parsed', inputDigest: 'digest-of-example.write' },
+  invariant(asked.kind === 'asked');
+
+  const tap = { evidence: asked.options.challenge };
+
+  const tapped = await signedIn.client.operations.act({ ...press, tap });
+  const repeated = await signedIn.client.operations.act({ ...press, tap });
+
+  expect({ first, tapped, repeated }).toStrictEqual({
+    first: { kind: 'needs-tap', level: 'recent', hasPasskey: true },
+    tapped: { kind: 'done', actionID: 'action-5', value: {} },
+    repeated: { kind: 'done', actionID: 'action-5', value: {} },
+  });
+});
+
+test('#operations.act takes the window of the last tap, in the session that tapped alone', async () => {
+  const ctx = setupTest();
+
+  const laptop = await ctx.signIn('code-1');
+  const phone = await ctx.signIn('code-2');
+
+  const asked = await laptop.client.session.askTap({
+    purpose: { kind: 'act', operation: 'example.widen', input: {} },
+  });
+
+  invariant(asked.kind === 'asked');
+
+  await laptop.client.operations.act({
+    operation: 'example.widen',
+    input: {},
+    tap: { evidence: asked.options.challenge },
+  });
+
+  const again = await laptop.client.operations.act({ operation: 'example.widen', input: {} });
+  const other = await phone.client.operations.act({ operation: 'example.widen', input: {} });
+
+  expect({ again: again.kind, other: other.kind }).toStrictEqual({
+    again: 'done',
+    other: 'needs-tap',
+  });
+});
+
+test('#operations.act refuses a tap that was asked for something else, and runs nothing', async () => {
+  const ctx = setupTest();
+
+  const signedIn = await ctx.signIn('code-1');
+
+  const asked = await signedIn.client.session.askTap({
+    purpose: { kind: 'act', operation: 'example.write', input: { text: 'peas' } },
+  });
+
+  invariant(asked.kind === 'asked');
+
+  const answer = await signedIn.client.operations.act({
+    operation: 'example.widen',
+    input: {},
+    tap: { evidence: asked.options.challenge },
+  });
+
+  expect({ answer, acts: ctx.you.acts }).toStrictEqual({
+    answer: { kind: 'tap-refused', why: 'other-purpose' },
     acts: [],
   });
 });
 
-test('#operations.act passes on the presence the transport verified against the input digest', async () => {
+test('#operations.act refuses a failed tap also while a window is open', async () => {
   const ctx = setupTest();
 
   const signedIn = await ctx.signIn('code-1');
 
-  await signedIn.client.operations.act({
-    operation: 'example.write',
-    input: { text: 'Buy milk' },
-    presence: { evidence: 'tap-for-digest-of-example.write' },
+  const asked = await signedIn.client.session.askTap({
+    purpose: { kind: 'act', operation: 'example.widen', input: {} },
   });
 
-  expect(ctx.you.acts).toStrictEqual([
-    {
-      operation: 'example.write',
-      input: { text: 'Buy milk' },
-      presence: { transport: 'test', evidence: 'tap-for-digest-of-example.write' },
-      once: null,
-    },
-  ]);
-});
+  invariant(asked.kind === 'asked');
 
-test('#operations.act acts without presence when the evidence does not verify', async () => {
-  const ctx = setupTest();
+  const tap = { evidence: asked.options.challenge };
 
-  const signedIn = await ctx.signIn('code-1');
+  await signedIn.client.operations.act({ operation: 'example.widen', input: {}, tap });
 
-  await signedIn.client.operations.act({
-    operation: 'example.write',
-    input: { text: 'Buy milk' },
-    presence: { evidence: 'tap-for-another-input' },
+  const again = await signedIn.client.operations.act({
+    operation: 'example.widen',
+    input: {},
+    tap,
   });
 
-  expect(ctx.you.acts).toStrictEqual([
-    { operation: 'example.write', input: { text: 'Buy milk' }, presence: null, once: null },
-  ]);
+  expect(again).toStrictEqual({ kind: 'tap-refused', why: 'unknown-challenge' });
 });
 
 test('#operations.download answers NOT_DONE with the result when the action did not finish', async () => {
@@ -1166,7 +1243,7 @@ test.each([
   });
 });
 
-test('#createHTTPTransport lists, digests and follows on the capability of the session that asks', async () => {
+test('#createHTTPTransport lists, asks for a tap and follows on the capability of the session that asks', async () => {
   const ctx = setupTest();
 
   const phone = await ctx.signIn('code-1');
@@ -1175,7 +1252,10 @@ test('#createHTTPTransport lists, digests and follows on the capability of the s
   ctx.opened.length = 0;
 
   await phone.client.operations.list({});
-  await laptop.client.operations.digest({ operation: 'example.write', input: {} });
+
+  await laptop.client.session.askTap({
+    purpose: { kind: 'act', operation: 'example.write', input: {} },
+  });
 
   const feed = await ctx.follow(phone.client, {});
 
@@ -1349,14 +1429,23 @@ test.each<[string, (client: ContractClient) => Promise<unknown>]>([
       client.operations.act({
         operation: 'example.write',
         input: {},
-        presence: { evidence: 'tap' },
+        tap: { evidence: 'tap' },
       }),
   ],
   [
     'a look for a press',
     (client) => client.operations.find({ operation: 'example.write', clientActionID: 'press-1' }),
   ],
-  ['a digest', (client) => client.operations.digest({ operation: 'example.write', input: {} })],
+  ['the options of a tap', (client) => client.session.askTap({ purpose: { kind: 'add-passkey' } })],
+  [
+    'the start of a passkey',
+    (client) => client.session.beginPasskey({ by: { kind: 'sign-in-code' }, endsOthers: false }),
+  ],
+  [
+    'a passkey',
+    (client) =>
+      client.session.finishPasskey({ clientActionID: 'press-1', response: {}, label: null }),
+  ],
   ['a page it shows', (client) => client.live.show({ feedID: 'feed-1', threadID: null })],
   ['a session of its own', (client) => client.session.current({})],
   ['a sign-out', (client) => client.session.signOut({})],
@@ -1380,6 +1469,18 @@ test.each<[string, (client: ContractClient) => Promise<unknown>]>([
     status: 403,
     actedOn: [],
   });
+});
+
+test('#session.askTap refuses a session that is no browser of yours with FORBIDDEN', async () => {
+  const ctx = setupTest();
+
+  const screen = await ctx.signIn('code-1', 'screen');
+
+  const failure = await screen.client.session
+    .askTap({ purpose: { kind: 'add-passkey' } })
+    .catch((error: unknown) => error);
+
+  expect(failure).toMatchObject({ code: 'FORBIDDEN' });
 });
 
 test('#live.follow gives a reader no feed and no event, with FORBIDDEN', async () => {

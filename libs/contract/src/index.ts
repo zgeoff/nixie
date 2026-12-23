@@ -19,6 +19,7 @@ export { readErrorStatus } from './errors/read-error-status.ts';
 export type * from './operations.ts';
 
 export type {
+  ActAnswerOf,
   ContractClient,
   ContractInputs,
   ContractOutputs,
@@ -27,6 +28,7 @@ export type {
   OutputOf,
   RefusalOf,
   ResultOf,
+  TapAnswer,
   WireActionResult,
   WireEvent,
   WireListing,

@@ -102,6 +102,8 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'devices.rename': ['you'],
     'devices.revoke': ['you'],
     'devices.sign-out': ['you'],
+    'devices.list-passkeys': ['you'],
+    'devices.revoke-passkey': ['you'],
     'models.read': ['you'],
     'models.set-profile': ['you'],
     'models.remove-profile': ['you'],

@@ -97,7 +97,7 @@ export function RuleEditor(props: RuleEditorProps): ReactNode {
       >
         {save.isPending ? 'Saving…' : 'Save'}
       </button>
-      <PressWait state={press.state} />
+      <PressWait press={press} />
       {saved === null ? null : <p role="status">Saved as version {saved}.</p>}
       {outcome === null ? null : (
         <SaveProblem

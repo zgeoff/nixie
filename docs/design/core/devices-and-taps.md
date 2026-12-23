@@ -5,15 +5,15 @@
   [0079](../../decisions/0079-a-restored-store-starts-held.md)
 - **Read with:** [the browser lock](browser-lock.md), the rest of the same service
 
-As v2 is built today, anyone who holds a signed-in browser can give nixie more freedom, such as a
-rule that always allows sending mail. With this design, that takes a passkey tap, and one tap covers
-the next ten minutes. You can also lock a browser, sign a wall screen in as an actor of its own, and
-get back in with a code from the host after you lose every passkey.
+Giving nixie more freedom, such as a rule that always allows sending mail, takes a passkey tap,
+because otherwise anyone who holds a signed-in browser could do it. One tap covers the next ten
+minutes. You can also lock a browser, sign a wall screen in as an actor of its own, and get back in
+with a code from the host after you lose every passkey.
 
 Devices is a core service, like files. It owns sessions, sign-in codes, passkeys, the check of a
 tap, the window after a tap, and the lock. The web server calls it and keeps none of it. Sign-in
-codes, sessions and signing out are built, and this design extends them. Building it changes records
-0059 and 0066: a tap in the last ten minutes covers a widening, and devices checks the tap.
+codes, sessions, passkeys, taps and the window are built. The lock, and what locked secrets need of
+a passkey, come after them in the [build order](#build-order).
 
 ## Shape
 
@@ -90,8 +90,8 @@ interface DevicesOptions {
   sessionKinds: readonly [SessionKind, ...SessionKind[]];
   fixedTokens?: readonly { sessionKind: string; digest: string }[]; // SHA-256, in hex
   whileLocked?: readonly { operation: string; by: 'idle' | 'any' }[]; // what a locked session may run
-  origin: string;
-  transport: string; // the one each presence names. The start refuses one no capability uses
+  origin: string | null; // null for a nixie that serves no browser, where nobody can tap
+  transport: string; // the one each presence names, as the capability of the web server does
   // Each of these runs in devices' own write, and gets it first.
   onSessionEnd?: readonly WiredPort<[sessionID: string, how: SessionEnd], void>[];
   onLockByHand?: readonly WiredPort<[sessionID: string], void>[]; // never for an idle lock
@@ -99,10 +99,6 @@ interface DevicesOptions {
   onPasskeyAdded: readonly WiredPort<[added: AddedPasskey], void>[]; // locked-secrets.md has its shape
   onPasskeyEnd: readonly WiredPort<[passkeyID: string, how: 'revoked' | 'replaced'], void>[];
   readPasskeyNeeds: WiredReadPort<[passkeyID: string], readonly string[]> | null; // ['2 locked secrets']
-  maxPasskeys?: number; // 10
-  tapWindowMs?: number; // 10 minutes
-  challengeMs?: number; // 5 minutes
-  sessionIdleMs?: number; // 30 days
 }
 
 type SessionEnd = 'signed-out' | 'lapsed' | 'restored';
@@ -157,13 +153,14 @@ const asked = await signedIn.taps.ask({ sessionID, purpose, salt });
 // salt: from secrets, for the key that a passkey derives. Devices never sees that key
 
 const tap = await signedIn.taps.verify({ sessionID, purpose, evidence });
-// → { kind: 'tapped', presence, settle } or { kind: 'refused', why: 'lapsed' }
+// → { kind: 'tapped', passkeyID, presence, settle } or { kind: 'refused', why: 'lapsed' }
 
 const result = await you.actByName(operation, input, { presence: tap.presence });
 
 await tap.settle(isNewAndDone(foundBefore, result)); // true opens the window
 
 await signedIn.taps.readWindow(sessionID); // → Presence or null, for an act that brings no tap
+await signedIn.taps.readHasPasskey(); // → whether a live passkey belongs to this address
 
 type TapPurpose =
   | { kind: 'act'; operation: string; inputDigest: string }
@@ -183,7 +180,8 @@ isPresent: (presence: Presence, level: 'recent' | 'fresh') => boolean; // compar
 
 The distribution's `tapLevels` says what takes a tap, and the [rules](./rules.md) apply it. For this
 module it holds `'none'` for `devices.issue-code`, and `'fresh'` for `devices.revoke-passkey` and
-`devices.set-auto-lock`.
+`devices.set-auto-lock`. With a null `origin`, the distribution sets `'none'` for the whole table,
+so an install writes its starter rules with no tap.
 
 ### Passkeys
 
@@ -193,7 +191,8 @@ const begun = await passkeys.begin({ sessionID, by, endsOthers: false, salt });
 // → { kind: 'begun', options } or { kind: 'refused', why: 'too-many' }
 
 const added = await passkeys.finish({ sessionID, clientActionID, response, label, lockCopy });
-// → { kind: 'added', passkeyID, ended: [] } or { kind: 'refused', why: 'code-used' }
+// → { kind: 'added', passkeyID, ended: ['Potting shed'] } or { kind: 'refused', why: 'code-used' }
+// ended: the name of each passkey that this one replaced. finish can refuse as begin does
 // lockCopy: made in the browser when the tap in `by` came from a passkey that holds one, else null
 
 await act('devices.list-passkeys', {});
@@ -293,11 +292,12 @@ Taps:
   the lock open none.
 - The guard reads the session in the cause, in the write that commits. It refuses a new action, and
   an answer to a card, when that session has ended, or is locked and `canRunLocked` is false. It
-  refuses a tap or a window whose passkey has ended, and a tap or a window whose `lockNumber` no
-  longer holds, or a window past its `untilMs`.
+  takes away a tap or a window whose passkey has ended, one whose `lockNumber` no longer holds, and
+  a window past its `untilMs`. The rules then see no tap, and ask for one if the action takes one.
 - The write that keeps a held answer makes the same checks, so an answer from a locked or ended
-  session, or an ended window, is never held. Once held, it is judged on its passkey alone. If the
-  passkey has ended, the card opens again.
+  session, or an ended window, is never held. Once an answer is held, its window is judged at the
+  time you answered, and its passkey when the work goes on. If the passkey has ended, the card opens
+  again.
 - The guard always allows `devices.sign-out-all` from an actor that signs in with no device, such as
   the host, whatever the rules say. After a restore the start needs it before anyone can answer a
   card, and a store from an older release has no rule for it.
@@ -379,9 +379,11 @@ stolen session can read, but it can't widen a rule, add a passkey or open a lock
 1. Make devices a core service, first in `services`, with kinds, names, hooks,
    `devices.sign-out-all` and `neverForgotten`. Add it to the core kinds, its zone and its edge.
 2. Add fixed tokens, `staysWhileOpen`, and `waitForClose` for the end of a session.
-3. Add passkeys, taps and the window, and then turn `tapLevels` on.
-4. Build [the lock](browser-lock.md).
-5. Add `salt`, `lockCopy` and `readPasskeyNeeds`, once secrets has locks.
+3. Add passkeys, taps and the window, and then turn `tapLevels` on. A tap and a window already carry
+   `lockNumber`, which is 0 until the lock is built.
+4. Build [the lock](browser-lock.md), with the purpose `unlock`.
+5. Add `salt`, `lockCopy`, `readPasskeyNeeds` and `neededFor`, with `onPasskeyAdded` and
+   `onPasskeyEnd`, once secrets has locks.
 
 **Write these tests first:**
 
