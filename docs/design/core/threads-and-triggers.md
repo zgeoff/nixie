@@ -41,7 +41,7 @@ flowchart LR
 | News counts by when the host received it, so a late poll still wakes for mail that came before the end                   | kept                                                                                                                                        | `it ignores mail that the host received at or after the rule expired`, `it ignores mail that the host received before the rule was set` |
 | Ending a wait keeps what it already matched                                                                              | kept                                                                                                                                        | `#runWakeFlush still wakes for the match of a rule that was cancelled`                                                                  |
 | The waits of a task that ended for good end with it                                                                      | kept                                                                                                                                        | `it ends the rule of a task that ended, and wakes nothing`                                                                              |
-| A forgotten account ends its waits and erases what they delivered                                                        | kept. Built for the words, and not for the end of the wait                                                                                  | `#eraseConnectionMailbox ends the rules of the connection and erases the text of its wakes`                                             |
+| A forgotten account ends its waits and erases what they delivered                                                        | kept, built                                                                                                                                 | `#eraseConnectionMailbox ends the rules of the connection and erases the text of its wakes`                                             |
 | A source that is off keeps its waits, and they go on when it returns                                                     | kept, built                                                                                                                                 | `#runWakeFlush keeps the held texts of a source that is off, and wakes with them once it is on`                                         |
 | A sent mail sets a wait for its reply, for whoever sent it, for 7 days                                                   | kept, `setForAsker` below                                                                                                                   | The sent-mail store's tests                                                                                                             |
 | Mail and texts arrive during a pause and wake nobody until you resume                                                    | kept, by `runsWhileHeld: 'user'` in [thread steps](./thread-steps.md)                                                                       | `it delivers a mail arrival while nixie is paused`, and a new one for the step that waits                                               |
@@ -54,8 +54,7 @@ flowchart LR
 // Operations of the threads service. A thread gets them by a row in the capabilities table, as it
 // gets threads.read. The conversation and tasks use the same three.
 await act('threads.wait', {
-  on: 'mail.arrived',
-  match: { from: 'orders@shop.example' },
+  when: { on: 'mail.arrived', match: { from: 'orders@shop.example' } },
   until: '2026-05-04T18:00:00+01:00',
   windowMinutes: 30,
 });
@@ -66,15 +65,17 @@ await act('threads.list-waits', {});
 await act('threads.stop-wait', { wait: waitID }); // → { stopped: true }
 
 // thread: another open thread to wake. Left out, the caller's own. You have none, so you name one.
-// until is a field.time(): text for a model, milliseconds for code.
-type WaitInput = When & { thread?: string; until?: number; windowMinutes?: number };
+// until is a field.time(): text for a model, milliseconds for code. A tool's input can't be a choice
+// between triggers at its root, so when is a field of its own, as in tasks.create.
+type WaitInput = { when: When; thread?: string; until?: number; windowMinutes?: number };
 
 // The distribution.
 threads.create({
   // …existing
   waits: { windowMs: 15 * 60_000, recentMs: 10 * 60_000, recentCount: 20 }, // the defaults
 
-  // Words a recent match as its message would read. Left out, the trigger type's formatWords does.
+  // Words a recent match as its message would read. Left out, the trigger type's formatWords does, and
+  // a type with no words shows its value as JSON.
   wordRecent: (wired, recent, threadID) => agent.wordMessage(wired, recent, threadID),
 });
 ```
@@ -124,8 +125,9 @@ interface Trigger {
   // …existing fields. wait: the firing isn't lost while the waiter's last run still works
   whileRunning: 'skip' | 'count' | 'wait'; // time.repeats changes from skip to wait
 }
-// onFired may also answer { kind: 'busy' }, for a trigger with wait. Nothing is then delivered, and
-// fire answers the same, so the time feature answers its timer with { kind: 'wait' }.
+// onFired may also answer { kind: 'busy' }, for a trigger with wait. Nothing is then delivered or kept,
+// and fire answers the same, so the time feature answers its timer with { kind: 'wait' }. Any other
+// firing answers { kind: 'fired' }.
 ```
 
 An outside server's events come through one fixed trigger, such as `mcp.event` with the match
@@ -152,7 +154,8 @@ const set = await kit.uses.triggers.setForAsker(tx.wired, tx.action, {
 });
 // → { kind: 'set', waitID, recent } | { kind: 'refused', path, reason } | { kind: 'no-asker' }
 
-// In the send's record, which has no action. Both do nothing when no such wait stands.
+// In the send's record, which has no action. endForAsker does nothing when no such wait
+// stands, and stopForAsker ends one past its end too.
 await kit.uses.triggers.endForAsker(tx.wired, `reply/${sentID}`, tx.nowMs + options.replyWakeMs);
 await kit.uses.triggers.stopForAsker(tx.wired, `reply/${sentID}`); // it didn't go
 ```
@@ -185,7 +188,7 @@ The three ways to set a wait share one table. They differ only here:
 
 |                        | `threads.wait`                                                                                                                                            | `setForAsker`                     | `waits.set`                                                              |
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------ |
-| Its key belongs to     | the woken thread: a keyed digest of the trigger and the match                                                                                             | the offering feature              | the waiting feature                                                      |
+| Its key belongs to     | the woken thread: a keyed digest of the trigger, the thread, the match and the limits                                                                     | the offering feature              | the waiting feature                                                      |
 | Who hears              | the woken thread                                                                                                                                          | the asker                         | the thread `onFired` picks, or opens                                     |
 | Checked at each firing | the woken thread's column of the capabilities table, the `operations` of the task run that was open when it was set, what the setter may hear, `onlyUses` | the asker's column and `onlyUses` | the feature's column, `operations`, what the setter may hear, `onlyUses` |
 | Ends with              | a stop, its end, its last firing, or the thread's end for good                                                                                            | the same                          | a stop, its end or its last firing                                       |
@@ -215,13 +218,16 @@ Hearing:
 - A wait hears a firing when `atMs` is at or after the time it was set, and `fromMs` is before its
   end. The clock is not compared with the end.
 - A wait past its end stays for 7 days, and hears only news from before its end. No list, count or
-  question about a thread's waits includes it.
+  question about a thread's waits includes it. Its source hears `onWaitStopped` once the 7 days are
+  over, because until then the source must keep looking for late news.
 - A match that `recent` returned never wakes the wait: its source fired it before the wait was set.
 - Every firing reads the capabilities table afresh. A firing with `uses` reaches no wait whose
   `onlyUses` doesn't allow them.
 - One firing wakes a thread once, whatever number of its waits match.
 - A trigger that fires with no wait writes nothing.
 - A trigger with `wait` fires for one wait at a time, so a busy waiter holds up no other.
+- A thread that hears a wait of its own is never busy, whatever `whileRunning` says. The message
+  waits in its inbox until its step reads it.
 - A field that takes a trigger lists every trigger the thread may use, with when it fires and the
   fields of its match. nixie writes the list from the installed features. The full set has 8 so far:
   `time.at`, `time.repeats`, `conversation.quiet`, `mail.arrived`, `texts.arrived`, `mcp.event`,
@@ -230,10 +236,17 @@ Hearing:
 Setting and ending:
 
 - No event or table holds a part of a match in the clear. The key of a `threads.wait` is
-  `tx.fingerprint` of the trigger, the woken thread and the match with its keys in order.
+  `tx.fingerprint` of the trigger, the woken thread, the match with its keys in order, and the
+  limits it hears under. Asking under other limits sets a wait of its own, and leaves the first as
+  it is.
+- The key that a feature gives `waits.set` or `setForAsker` is kept in the clear, so the feature
+  puts no part of the match in it.
 - Every way to set a wait adds what `readCopies` returns to its `copies`.
 - Setting a standing wait again keeps its ID, its start and its last wake, and `isNew` is false.
-  When only the end or the window differs, `onWaitSet` isn't called.
+  When only the end or the window differs, `onWaitSet` is called only for a wait that was broken,
+  because its source may have dropped what it kept.
+- `waits.set` with another match for the same trigger keeps the wait's ID, and the wait hears only
+  news from then on. Another trigger ends the wait and makes a new one.
 - Setting a wait that has ended, or whose match was forgotten, makes a new one with a new ID.
 - A window left out of `threads.wait` is the default, or the time to the end when that is shorter.
   One that you give and that is longer than the wait is refused.
@@ -248,20 +261,20 @@ Setting and ending:
 - `threads.list-waits` lists the waits of `threads.wait` and `setForAsker`, for every thread.
   Whoever may call `threads.stop-wait` may stop, skip or move any wait it lists. One that a feature
   set with `waits.set` is unknown to both, and that feature lists and stops it.
-- A wait set by `setForAsker` has no end until `endForAsker` gives it one.
-- A trigger that nothing offers for 1 hour marks its waits broken, and their waiters hear of it
+- A wait set by `setForAsker` has no end until `endForAsker` gives it one. `stopForAsker` also ends
+  a wait that is past its end.
+- A trigger that nothing offers for 1 hour marks its waits broken, and whoever hears them is told
   once, within a minute after that. The wait stays, and fires again when the trigger returns.
 
 ## When something arrives in the middle
 
-|                        | setting a wait                                                                                                                                 | a firing                                                                 | the waits worker                                                                                              |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| a forget               | A subject in `copies` erases the match at once, and the wait hears nothing more. No read counts or lists it                                    | The message goes with its `copies`. Its wake goes too                    | Ends the forgotten wait within a minute, also in a pause, and tells the trigger's feature, so its timers stop |
-| a pause                | An action goes on, by the rules                                                                                                                | Delivered and unread. What wakes is in [thread steps](./thread-steps.md) | Goes on. It starts no work                                                                                    |
-| a crash or restart     | In the setter's commit, so whole or not there                                                                                                  | In the source's commit, so the source finds the same news again          | Runs again from the table                                                                                     |
-| a silent service       | nothing here calls out                                                                                                                         | Comes late, as in the first case                                         | A trigger that nothing offers is told after the hour                                                          |
-| the same request twice | One wait, with `isNew: false`                                                                                                                  | A wait hears a key once                                                  | Ends a wait once                                                                                              |
-| an older store         | A stored wait with no `onlyUses` has none, and its next set stores them. One set before `copies` came from the match gets them at its next set | An old wait hears by the new times                                       | A wait already marked for a day-old absence stays marked                                                      |
+|                        | setting a wait                                                                                              | a firing                                                                 | the waits worker                                                                                              |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| a forget               | A subject in `copies` erases the match at once, and the wait hears nothing more. No read counts or lists it | The message goes with its `copies`. Its wake goes too                    | Ends the forgotten wait within a minute, also in a pause, and tells the trigger's feature, so its timers stop |
+| a pause                | An action goes on, by the rules                                                                             | Delivered and unread. What wakes is in [thread steps](./thread-steps.md) | Goes on. It starts no work                                                                                    |
+| a crash or restart     | In the setter's commit, so whole or not there                                                               | In the source's commit, so the source finds the same news again          | Runs again from the table                                                                                     |
+| a silent service       | nothing here calls out                                                                                      | Comes late, as in the first case                                         | A trigger that nothing offers is told after the hour                                                          |
+| the same request twice | One wait, with `isNew: false`                                                                               | A wait hears a key once                                                  | Ends a wait once                                                                                              |
 
 ## Contracts shared with other pieces
 
@@ -277,7 +290,7 @@ Setting and ending:
 
 - **Each arrival is its own message.** A mail that is forgotten then takes only its own words with
   it.
-- **You are told after an hour that a wait can't fire.** The built default of a day changes.
+- **You are told after an hour that a wait can't fire.**
 - **A task that asks another stays a task's business.** Threads holds no question and no answer.
 
 ## Designer's calls and assumptions
@@ -295,6 +308,14 @@ Setting and ending:
   The window is one poll, and longer while a source fails. `recent` can't show it, because nixie
   hasn't read it yet.
 - **An ended wait costs a row for 7 days.**
+- **A wait that a task set for another thread stays when you pause or stop the task.** You see that
+  thread wake, and `threads.stop-wait` ends the wait.
+- **A wait set on an idle ongoing task hears by the task's column, and not by the fewer actions its
+  next task run gets.** Whoever set it may hear the same news, and could pass it on in a message.
+- **An approval card for a wait shows its match after a forget of what the match is about,** until
+  you answer the card. `checkWait` then refuses the wait, because what the match names is gone.
+- **A thread that may no longer hear a trigger is still told that its one firing came.** It learns
+  that the time passed, and nothing of the message.
 
 ## Builder decides
 
@@ -329,6 +350,6 @@ account ends every wait on it; a stopped task run leaves its waits standing.
       of their timers.
 - [ ] A search of the store for a match's address finds it in no clear field.
 - [ ] A task on a repeat keeps its waits after its first run ends.
-- [ ] The conversation and a task use the same three operations, and a table with no row for them
-      has none.
+- [ ] The conversation and a task use the same three operations, and a thread has none of them when
+      the table's rows don't name its kind.
 - [ ] Each v1 test named under Behaviours passes on v2.

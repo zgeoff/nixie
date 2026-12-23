@@ -1,9 +1,18 @@
 import type { AgentSurface, MessageReader, ThreadMessage } from '@heynixie/agent';
-import { findMessageType, lateResult, runStopped, text, wakeLimitReached } from '@heynixie/threads';
+import type { SubjectRef } from '@heynixie/kernel';
+import {
+  findMessageType,
+  lateResult,
+  runStopped,
+  text,
+  waitBroken,
+  wakeLimitReached,
+} from '@heynixie/threads';
 import type { Message } from '@heynixie/threads';
 import { isRecord } from '@zgeoff/std';
 import { readShownZone } from '../read-shown-zone.ts';
 import type { PlacedReader, SurfaceParts } from '../types.ts';
+import { renderBrokenWait } from './render-broken-wait.ts';
 import { resolveLateWords } from './resolve-late-words.ts';
 import { resolveLimitedSummary } from './resolve-limited-summary.ts';
 import { resolveTypedWords } from './resolve-typed-words.ts';
@@ -161,8 +170,8 @@ async function resolveWords(
   }
 
   if (wakeLimitReached.is(message) && message.value !== null) {
-    const sender = await readThreadID(parts, message.value.from, reader);
-    const reading = await readThreadID(parts, message.value.to, reader);
+    const sender = await readShownID(parts, toThread(message.value.from), reader);
+    const reading = await readShownID(parts, toThread(message.value.to), reader);
 
     return {
       text: `The exchange between ${sender} and ${reading} reached ${String(message.value.times)} messages with no message from ${parts.options.ownerName}, timer or outside event, so the last one did not wake ${reading}. They will read it at their next wake.`,
@@ -170,19 +179,28 @@ async function resolveWords(
     };
   }
 
+  if (waitBroken.is(message) && message.value !== null) {
+    const broken = message.value;
+
+    const waitID = await readShownID(parts, { type: 'threads.wait', id: broken.waitID }, reader);
+
+    return { text: renderBrokenWait({ ...broken, waitID }), messageType: 'message' };
+  }
+
   return resolveTypedWords(parts, message, reader);
 }
 
-// A thread by its short ID, which the thread that reads it may write back.
-async function readThreadID(
+// A subject by its short ID, which the thread that reads it may write back.
+async function readShownID(
   parts: SurfaceParts,
-  id: string,
+  subject: SubjectRef,
   reader: PlacedReader,
 ): Promise<string> {
-  const shortID = await parts.host.shortIDs.readShortID(
-    { type: 'threads.thread', id },
-    reader.wired,
-  );
+  const shortID = await parts.host.shortIDs.readShortID(subject, reader.wired);
 
-  return shortID ?? id;
+  return shortID ?? subject.id;
+}
+
+function toThread(id: string): SubjectRef {
+  return { type: 'threads.thread', id };
 }

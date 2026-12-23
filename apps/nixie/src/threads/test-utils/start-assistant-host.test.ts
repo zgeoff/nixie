@@ -685,3 +685,153 @@ test.each([
     }).toStrictEqual({ before: true, after: false, holds: [...row.holds] });
   },
 );
+
+test('it wakes the conversation for what its model waits for, and offers the model the same three tools a task has', async () => {
+  const ctx = await setupTest();
+
+  const atMs = ctx.startMs + 3_600_000;
+
+  ctx.script(
+    {
+      toolUses: [
+        {
+          name: 'threads_wait',
+          input: { when: { on: 'time.at', match: { at: '2027-03-02T19:00' } } },
+        },
+      ],
+    },
+    { text: 'I will look then.' },
+    { text: 'It is seven.' },
+  );
+
+  await ctx.post({ text: 'Look at the oven at seven.' });
+  await ctx.act('tasks.create', { name: 'Ferns', brief: 'Count the ferns.' });
+
+  const tools = ctx.requests.map((request) =>
+    request.tools.map((tool) => tool.name).filter((name) => name.includes('wait')),
+  );
+
+  await ctx.pass(atMs - ctx.startMs);
+
+  expect({
+    tools: new Set(tools.map((names) => names.join(' '))),
+    last: ctx.readLastInput(),
+  }).toStrictEqual({
+    tools: new Set(['threads_list_waits threads_stop_wait threads_wait']),
+    last: expect.stringContaining('19:00'),
+  });
+});
+
+test('it gives a thread none of the three tools while the table has no row of them for it', async () => {
+  const ctx = await setupTest();
+
+  ctx.columns.set('conversation', ['time.now', 'time.at']);
+  ctx.script({ text: 'Hello.' });
+
+  await ctx.post({ text: 'Hello.' });
+
+  const names = ctx.requests[0]?.tools.map((tool) => tool.name);
+
+  expect(names).toStrictEqual(['time_now', 'turn_end_silently']);
+});
+
+test('it tells the model by the short ID that its wait missed the one thing it waited for', async () => {
+  const ctx = await setupTest();
+
+  ctx.script(
+    {
+      toolUses: [
+        {
+          name: 'threads_wait',
+          input: { when: { on: 'time.at', match: { at: '2027-03-02T19:00' } } },
+        },
+      ],
+    },
+    { text: 'I will look then.' },
+    { text: 'I missed it.' },
+  );
+
+  await ctx.post({ text: 'Look at the oven at seven.' });
+
+  ctx.columns.set('conversation', ['threads.wait']);
+
+  await ctx.pass(3_600_000);
+
+  const last = ctx.readLastInput();
+
+  expect(last).toMatch(/Your wait wai_\w+ for time\.at is in trouble, because the one thing/u);
+});
+
+test('it lists a wait that missed the one thing it waited for as one that can fire no more', async () => {
+  const ctx = await setupTest();
+
+  ctx.script(
+    {
+      toolUses: [
+        {
+          name: 'threads_wait',
+          input: { when: { on: 'time.at', match: { at: '2027-03-02T19:00' } } },
+        },
+      ],
+    },
+    { text: 'I will look then.' },
+    { text: 'I missed it.' },
+  );
+
+  const allowed = ctx.columns.get('conversation') ?? [];
+
+  await ctx.post({ text: 'Look at the oven at seven.' });
+
+  ctx.columns.set('conversation', ['threads.wait']);
+
+  await ctx.pass(3_600_000);
+
+  ctx.columns.set('conversation', allowed);
+
+  const waits = await ctx.act('threads.list-waits', {});
+
+  expect(waits).toMatchObject([{ canFire: false, broken: 'missed' }]);
+});
+
+test('it keeps the waits of an ongoing task on a repeat after its first run ends, and still starts it each day', async () => {
+  const ctx = await setupTest();
+
+  ctx.script(
+    {
+      toolUses: [
+        {
+          name: 'threads_wait',
+          input: { when: { on: 'time.at', match: { at: '2027-03-06T12:00' } } },
+        },
+      ],
+    },
+    { text: 'Watered.' },
+    { text: 'Good.' },
+    { text: 'Watered again.' },
+    { text: 'Good.' },
+  );
+
+  await ctx.act('tasks.create', {
+    name: 'Ferns',
+    brief: 'Water the ferns.',
+    ongoing: true,
+    when: {
+      on: 'time.repeats',
+      match: { schedule: { repeat: { frequency: 'daily', at: ['09:00'] } } },
+    },
+  });
+
+  await ctx.pass(15.5 * 3_600_000);
+
+  const first = await ctx.act('threads.list-waits', {});
+
+  await ctx.pass(24 * 3_600_000);
+
+  const second = await ctx.act('threads.list-waits', {});
+
+  expect({ first, second, requests: ctx.requests.length }).toStrictEqual({
+    first: [expect.objectContaining({ on: 'time.at', canFire: true })],
+    second: [expect.objectContaining({ on: 'time.at', canFire: true })],
+    requests: 5,
+  });
+});

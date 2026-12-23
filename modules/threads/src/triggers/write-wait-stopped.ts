@@ -4,13 +4,20 @@ import type { ThreadsScope } from '../types.ts';
 import { readWaitMatch } from './read-wait-match.ts';
 import type { TriggerDeps, WaitRow } from './types.ts';
 
-// Ends a wait, and tells the feature that offers its trigger in the same commit. A feature that has
-// gone hears nothing.
+// Ends a wait for good, and tells the feature that offers its trigger in the same commit. A feature that has
+// gone hears nothing. A forgotten wait, which nothing hears by, stays until its feature is back, so
+// the feature still drops its timers.
 export async function writeWaitStopped(
   tx: WriteTx<ThreadsScope>,
   deps: Pick<TriggerDeps, 'getKnown'>,
   row: WaitRow,
 ): Promise<void> {
+  const offering = deps.getKnown().offers.get(row.trigger_name)?.offering;
+
+  if (offering === undefined && row.is_forgotten === 1) {
+    return;
+  }
+
   const match = await readWaitMatch(tx, row);
 
   await tx.append({
@@ -18,7 +25,6 @@ export async function writeWaitStopped(
     subject: { type: WAIT_SUBJECT_TYPE, id: row.wait_id },
   });
 
-  const offering = deps.getKnown().offers.get(row.trigger_name)?.offering;
   const onWaitStopped = offering?.options.onWaitStopped;
 
   if (offering === undefined || onWaitStopped === undefined) {

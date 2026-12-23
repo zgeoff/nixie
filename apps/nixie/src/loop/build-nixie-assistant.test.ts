@@ -1317,6 +1317,7 @@ test('it asks the model for a readable time only in the fields that carry a time
     'reminders_reschedule',
     'reminders_set',
     'tasks_create',
+    'threads_wait',
     'time_postpone',
   ]);
 });

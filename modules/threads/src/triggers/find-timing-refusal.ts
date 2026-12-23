@@ -1,5 +1,4 @@
-import type { NewWait } from '../types.ts';
-import type { Refused } from './types.ts';
+import type { Refused, WaitDraft } from './types.ts';
 
 // The shortest window, and the shortest time to the end, that a wait takes.
 const MIN_WAIT_MS = 60_000;
@@ -7,7 +6,7 @@ const MIN_WAIT_MS = 60_000;
 // Why a wait's window or end is refused at nowMs, or null. A wait with no window takes none, so it
 // fits any end.
 export function findTimingRefusal(
-  wait: Pick<NewWait, 'windowMs' | 'untilMs'>,
+  wait: Pick<WaitDraft, 'windowMs' | 'untilMs'>,
   nowMs: number,
 ): Refused | null {
   const leftMs = wait.untilMs === undefined ? null : wait.untilMs - nowMs;

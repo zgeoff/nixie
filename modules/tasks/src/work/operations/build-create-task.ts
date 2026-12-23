@@ -181,6 +181,7 @@ async function writeWait(
     key: task.task_id,
     when: input.when,
     cause: tx.action.cause,
+    onlyUses: tx.action.onlyUses,
     copies: [subject],
     ...pickWaitOperations(parseActions(task.actions), input.when.on),
   });

@@ -110,7 +110,6 @@ async function setupTest() {
         ),
       isKindNamed: () => true,
       wakeLimit: { times: 4, tells: 'home' },
-      sourceGoneMs: 86_400_000,
     });
 
   const buildAll = () => withThreads(buildThreads());
@@ -258,6 +257,7 @@ async function setupTest() {
         current.parts.pond.mayStop(tx.wired, waitID, {
           actor: { id: actorID, label: actorID },
           cause: [],
+          holds: () => true,
         }),
       ),
     setPondWait: (tx: WriteTx<ChoresScope>, key: string) =>
@@ -1600,7 +1600,7 @@ test('it keeps the wait and tells its source again when the wait asks the same t
   });
 });
 
-test('it ends a wait at its end, and tells its source', async () => {
+test('it reads a wait past its end as none, and tells its source 7 days later', async () => {
   const ctx = await setupTest();
 
   const choreID = await ctx.create({
@@ -1611,16 +1611,28 @@ test('it ends a wait at its end, and tells its source', async () => {
 
   await ctx.pass(9.5 * 3_600_000);
 
+  const beforeEnd = await ctx.readWait(choreID);
+
   ctx.clock.advance(3.5 * 3_600_000);
 
-  await ctx.runWaits();
+  const wait = await ctx.readWait(choreID);
+
   await ctx.pass(86_400_000);
 
-  const wait = await ctx.readWait(choreID);
+  ctx.clock.advance(7 * 86_400_000);
+
+  await ctx.runWaits();
+
   const chores = await ctx.readChores();
   const cancelled = await ctx.readCancelled();
 
-  expect({ wait, runs: chores.map((chore) => chore.runs), cancelled }).toStrictEqual({
+  expect({
+    beforeEnd: beforeEnd?.canFire,
+    wait,
+    runs: chores.map((chore) => chore.runs),
+    cancelled,
+  }).toStrictEqual({
+    beforeEnd: true,
     wait: null,
     runs: [1],
     cancelled: [{ kind: 'present', payload: { at: '09:00' } }],
@@ -1631,7 +1643,7 @@ test.each([
   ['the firing', 'timers.due-timers', 'threads.waits'],
   ['the end', 'threads.waits', 'timers.due-timers'],
 ])(
-  'it hears nothing a source fires once the end has passed, when %s is handled first',
+  'it hears a time from before the end that comes late, when %s is handled first',
   async (_case, first, second) => {
     const ctx = await setupTest();
 
@@ -1649,7 +1661,7 @@ test.each([
 
     const chores = await ctx.readChores();
 
-    expect(chores.map((chore) => chore.runs)).toStrictEqual([0]);
+    expect(chores.map((chore) => chore.runs)).toStrictEqual([1]);
   },
 );
 
@@ -1790,7 +1802,7 @@ test('it marks a wait each time a firing finds what it asks no longer fits, afte
   });
 });
 
-test('it marks a wait broken once its source has gone for a day, and mends it once the source is back', async () => {
+test('it marks a wait broken once its source has gone for an hour, and mends it once the source is back', async () => {
   const ctx = await setupTest();
 
   const choreID = await ctx.create({
@@ -1801,7 +1813,7 @@ test('it marks a wait broken once its source has gone for a day, and mends it on
   await ctx.restart({ hasLetters: false });
   await ctx.runWaits();
 
-  ctx.clock.advance(86_400_000);
+  ctx.clock.advance(3_600_000);
 
   await ctx.runWaits();
 

@@ -1,4 +1,4 @@
-import type { InstalledUse, SubjectRef, WiredRead, WiredTx } from '@heynixie/kernel';
+import type { ActionOrigin, InstalledUse, SubjectRef, WiredRead, WiredTx } from '@heynixie/kernel';
 import type { DeliveredQuery } from '../messages/read-delivered.ts';
 import type { DeliveryRequest } from '../messages/write-delivery.ts';
 import type { RecordRead } from '../record/read-record-messages.ts';
@@ -11,10 +11,13 @@ import type { StopQuery } from '../triggers/read-may-stop.ts';
 import type { FiringRequest } from '../triggers/write-firing.ts';
 import type {
   Allowed,
+  AskerWait,
   Delivered,
   DeliveredState,
+  FireResult,
   MessageTypes,
   NewWait,
+  SetForAsker,
   SetWait,
   ThreadView,
   WaitView,
@@ -58,13 +61,31 @@ export interface ThreadsPorts {
     wired: WiredTx,
     forgetting: MessageForgetting,
   ) => Promise<ForgottenMessage>;
-  readonly fire: (wired: WiredTx, firing: FiringRequest) => Promise<void>;
+  readonly fire: (wired: WiredTx, firing: FiringRequest) => Promise<FireResult>;
   readonly readMayStop: (wired: WiredRead, query: StopQuery) => Promise<boolean>;
 
   // Each takes the waiter's feature, which the service knows from the use.
   readonly setWait: (wired: WiredTx, feature: string, wait: NewWait) => Promise<SetWait>;
   readonly checkWait: (wired: WiredRead, feature: string, wait: NewWait) => Promise<Refused | null>;
   readonly stopWait: (wired: WiredTx, feature: string, key: string) => Promise<void>;
+
+  // Refuses a thread that the feature didn't open.
+  readonly readWaitCount: (wired: WiredRead, feature: string, threadID: string) => Promise<number>;
+
+  // Each takes the feature that offers the trigger, which the service knows from the use.
+  readonly setAskerWait: (
+    wired: WiredTx,
+    feature: string,
+    action: Pick<ActionOrigin, 'cause' | 'onlyUses'>,
+    wait: AskerWait,
+  ) => Promise<SetForAsker>;
+  readonly endAskerWait: (
+    wired: WiredTx,
+    feature: string,
+    key: string,
+    untilMs: number,
+  ) => Promise<void>;
+  readonly stopAskerWait: (wired: WiredTx, feature: string, key: string) => Promise<void>;
   readonly readWait: (wired: WiredRead, feature: string, key: string) => Promise<WaitView | null>;
 }
 

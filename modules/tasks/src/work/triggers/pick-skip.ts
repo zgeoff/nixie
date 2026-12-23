@@ -8,11 +8,16 @@ export interface FiringFacts {
   readonly whileRunning: Fired['whileRunning'];
 }
 
-// Why a task lets a firing go by, or null when it hears it.
-export function pickSkip(facts: FiringFacts): 'held' | 'running' | null {
+// Why a task lets a firing go by, busy when the firing should come again once its work ends, or null
+// when it hears it.
+export function pickSkip(facts: FiringFacts): 'held' | 'running' | 'busy' | null {
   if (facts.heldBy === 'cause') {
     return 'held';
   }
 
-  return facts.isRunning && facts.whileRunning === 'skip' ? 'running' : null;
+  if (!facts.isRunning || facts.whileRunning === 'count') {
+    return null;
+  }
+
+  return facts.whileRunning === 'wait' ? 'busy' : 'running';
 }

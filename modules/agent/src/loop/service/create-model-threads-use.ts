@@ -44,6 +44,7 @@ export function createModelThreadsUse<S extends Scope>(
     },
     interrupt: running.interrupt,
     readWaiting: running.readWaiting,
+    countWaits: running.countWaits,
     readAllowed: running.readAllowed,
     readRecord: running.readRecord,
     forgetMessage: running.forgetMessage,

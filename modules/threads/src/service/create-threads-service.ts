@@ -1,15 +1,9 @@
-import { declined, defineFeature } from '@heynixie/kernel';
+import { defineFeature } from '@heynixie/kernel';
 import type {
-  ActionOrigin,
-  Declined,
   Effect,
-  Feature,
   InstalledUse,
-  Outbox,
   Scope,
-  Service,
   ServiceContext,
-  WiredRead,
   WiredTx,
   Worker,
   WriteTx,
@@ -26,16 +20,13 @@ import { text } from '../messages/own-types.ts';
 import { readDelivered } from '../messages/read-delivered.ts';
 import { readWasTyped } from '../messages/read-was-typed.ts';
 import { writeDelivery } from '../messages/write-delivery.ts';
-import type { DeliveryFacts, WakeLimit } from '../messages/write-delivery.ts';
+import type { DeliveryFacts } from '../messages/write-delivery.ts';
 import { writeLateResult } from '../messages/write-late-result.ts';
 import { buildReadRecord } from '../record/build-read-record.ts';
-import type { ReadRecordOperation } from '../record/build-read-record.ts';
 import { readRecordMessages } from '../record/read-record-messages.ts';
 import { RECORD_SEARCH } from '../record/record-search.ts';
-import type { ReadRecord } from '../record/types.ts';
 import { writeMessageForgotten } from '../record/write-message-forgotten.ts';
 import { buildReadRestored } from '../restores/build-read-restored.ts';
-import type { ReadRestoredOperation } from '../restores/build-read-restored.ts';
 import { writeRestored } from '../restores/write-restored.ts';
 import { isRunnable, runnerKey } from '../runners/runner-key.ts';
 import type { Runnable } from '../runners/runner-key.ts';
@@ -56,110 +47,58 @@ import { writeSaid } from '../steps/write-said.ts';
 import { writeTaken } from '../steps/write-taken.ts';
 import { readOwnThread } from '../thread/read-own-thread.ts';
 import { writeThreadFinished } from '../thread/write-thread-finished.ts';
+import type { Finishing } from '../thread/write-thread-finished.ts';
 import { writeThreadOpened } from '../thread/write-thread-opened.ts';
 import { collectTriggerListings } from '../triggers/collect-trigger-listings.ts';
 import { collectTriggers } from '../triggers/collect-triggers.ts';
 import type { KnownTriggers } from '../triggers/collect-triggers.ts';
+import { buildListWaits } from '../triggers/operations/build-list-waits.ts';
+import { buildStopWait } from '../triggers/operations/build-stop-wait.ts';
+import { buildWait } from '../triggers/operations/build-wait.ts';
 import { readMayStop } from '../triggers/read-may-stop.ts';
-import { readNewGrant } from '../triggers/read-new-grant.ts';
+import { readWaitCount } from '../triggers/read-wait-count.ts';
 import { readWaitRefusal } from '../triggers/read-wait-refusal.ts';
-import { readWaitRow } from '../triggers/read-wait-row.ts';
 import { readWaitView } from '../triggers/read-wait-view.ts';
-import type { Heard, TriggerDeps } from '../triggers/types.ts';
+import { readWaiterDraft } from '../triggers/read-waiter-draft.ts';
+import { runWaitsCheck } from '../triggers/run-waits-check.ts';
+import type { TriggerDeps, WaitDefaults } from '../triggers/types.ts';
 import { WAITS_PROJECTION } from '../triggers/waits-projection.ts';
+import { writeAskerWaitEnd } from '../triggers/write-asker-wait-end.ts';
+import { writeAskerWaitSet } from '../triggers/write-asker-wait-set.ts';
+import { writeBrokenNotice } from '../triggers/write-broken-notice.ts';
 import { writeFiring } from '../triggers/write-firing.ts';
-import { writeWaitSet } from '../triggers/write-wait-set.ts';
-import { writeWaitStopped } from '../triggers/write-wait-stopped.ts';
-import { writeWaitsChecked } from '../triggers/write-waits-checked.ts';
+import { writeHearing } from '../triggers/write-hearing.ts';
+import { writeOwnedWaitsStopped } from '../triggers/write-owned-waits-stopped.ts';
+import { writeThreadWaitsStopped } from '../triggers/write-thread-waits-stopped.ts';
+import { writeWaiterWaitSet } from '../triggers/write-waiter-wait-set.ts';
 import type {
   AnyMessageType,
   FileRefusal,
-  GiveFiles,
   GivenFiles,
   ThreadsScope,
   ThreadsTables,
-  TriggerListing,
 } from '../types.ts';
 import { attachKey, pickAttachable } from './attach-key.ts';
 import type { ThreadsPorts } from './attach-key.ts';
 import { collectFileTypes } from './collect-file-types.ts';
 import { collectMessageTypes } from './collect-message-types.ts';
 import { findUsesIssue } from './find-uses-issue.ts';
-
-export interface ThreadsOptions {
-  // The actor every thread acts as.
-  readonly actorID: string;
-
-  // The actor whose messages read as the user's. Every other actor is named for what it is.
-  readonly userID: string;
-
-  // The operations in a kind's column of the capabilities table.
-  readonly operationsFor: (kind: string) => readonly string[];
-
-  // Whether a row of the capabilities table names the kind.
-  readonly isKindNamed: (kind: string) => boolean;
-
-  // How many wakes in a row threads may give each other, 1 or more, and the thread told once a
-  // message passes it. A message past it arrives without a wake.
-  readonly wakeLimit: WakeLimit;
-
-  // How long nothing may offer a wait's trigger before the wait is marked broken and its waiter is
-  // told. A day by default, so a restart that leaves a feature out for a while tells nobody.
-  readonly sourceGoneMs?: number;
-
-  // Offers threads.read, which reads the record and searches it, and needs search.create() in the
-  // plan. Left out, nothing reads the record but the user's own view.
-  readonly isRecordSearchable?: true;
-
-  // Opens the files a message names to the thread that gets it. Left out, a text that names a file
-  // is refused, and start refuses a feature's message type that marks one.
-  readonly giveFiles?: GiveFiles;
-}
-
-// oxlint-disable-next-line typescript/consistent-type-definitions -- an interface has no index signature, so it fails the operation map
-type ThreadsOperations = {
-  readonly 'threads.read-restored': ReadRestoredOperation;
-};
-
-// With a searchable record. A table names threads.read only when the service offers it, so the
-// service's type says which.
-export type RecordOperations = ThreadsOperations & {
-  readonly 'threads.read': ReadRecordOperation;
-};
-
-export interface ThreadsService<Ops extends ThreadsOperations = ThreadsOperations> extends Service<
-  typeof THREADS_SERVICE,
-  Feature<ThreadsScope, Ops>
-> {
-  readonly owner: Feature<ThreadsScope, Ops>;
-
-  // Takes the kernel's late notices.
-  readonly outbox: Outbox;
-
-  // What the thread may wait for now: the triggers of its kind's column that its run and its
-  // starter were given, and that an installed feature offers. None for a thread nixie doesn't know.
-  readonly readTriggers: (wired: WiredRead, threadID: string) => Promise<readonly TriggerListing[]>;
-
-  // One page of any thread's record, as the user's own view shows it, for the distribution to hand to
-  // a feature as a port. A thread nixie doesn't know has none.
-  readonly readRecord: ReadRecord;
-
-  // Whether the user typed the whole text in one part of one of their newest 50 messages on the
-  // action's last thread. Words they pasted, or that a runner heard, never count.
-  readonly wasTyped: (
-    wired: WiredRead,
-    action: Pick<ActionOrigin, 'cause'>,
-    text: string,
-  ) => Promise<boolean>;
-}
+import type { RecordOperations, ThreadsOptions, ThreadsService } from './types.ts';
 
 // A hold or its release is an event on this subject, so a thread a release frees steps at once.
 const HOLD_SUBJECT_TYPE = 'kernel.hold';
 const STEP_EVERY_MS = 60_000;
 const STEP_BACK_OFF_MS = 1000;
 const WAITS_EVERY_MS = 15 * 60_000;
+const WAITS_BACK_OFF_MS = 60_000;
 const FORGETS_EVERY_MS = 60_000;
-const SOURCE_GONE_MS = 24 * 60 * 60_000;
+const SOURCE_GONE_MS = 60 * 60_000;
+
+const WAIT_DEFAULTS: WaitDefaults = {
+  windowMs: 15 * 60_000,
+  recentMs: 10 * 60_000,
+  recentCount: 20,
+};
 
 // The threads service. Each call builds its own kit, so every host turns on a fresh one.
 export function createThreadsService(
@@ -238,47 +177,42 @@ export function createThreadsService(
     operationsFor: options.operationsFor,
     getKnown: () => known.triggers,
 
-    // A refused delivery declines, so what onFired opened for it rolls back with it.
-    hear: kit.port(async (tx, request): Promise<Heard | Declined<Heard>> => {
-      const waiting = request.waiter.waiting;
+    waits: options.waits ?? WAIT_DEFAULTS,
+    ...(options.wordRecent === undefined ? {} : { wordRecent: options.wordRecent }),
+    tellBroken: kit.port((tx, threadID, broken) => writeBrokenNotice(tx, facts, threadID, broken)),
+    hear: kit.port((tx, request) => writeHearing(tx, facts, request)),
+  };
 
-      const threadID = await waiting
-        .getBinding()
-        .runPort(tx.wired, (own) => waiting.options.onFired(own, request.fired));
-
-      if (threadID === null) {
-        return { kind: 'skipped' };
-      }
-
-      const delivered = await writeDelivery(tx, facts, {
-        threadID,
-        sender: request.sender,
-        type: request.type,
-        delivery: request.delivery,
-      });
-
-      return delivered.kind === 'accepted'
-        ? { kind: 'delivered', threadID, delivered }
-        : declined<Heard>({ kind: 'refused', threadID, refused: delivered.kind });
-    }),
+  const stopWaitsOfEnded = async (tx: WriteTx<ThreadsScope>, finishing: Finishing) => {
+    if (finishing.leave === 'ended') {
+      await writeThreadWaitsStopped(tx, triggerDeps, finishing.threadID);
+    }
   };
 
   const ports: ThreadsPorts = {
     deliver: kit.port((tx, request) => writeDelivery(tx, facts, request)),
     fire: kit.port((tx, request) => writeFiring(tx, triggerDeps, request)),
     readMayStop: kit.readPort((tx, query) => readMayStop(tx, triggerDeps, options.userID, query)),
-    setWait: kit.port((tx, feature, wait) => writeWaitSet(tx, triggerDeps, feature, wait)),
+    setWait: kit.port((tx, feature, wait) => writeWaiterWaitSet(tx, triggerDeps, feature, wait)),
     checkWait: kit.readPort(async (tx, feature, wait) => {
-      const grant = await readNewGrant(tx, options.operationsFor, feature, wait);
+      const draft = await readWaiterDraft(tx, options.operationsFor, feature, wait);
 
-      return readWaitRefusal(tx, triggerDeps, grant, wait);
+      return readWaitRefusal(tx, triggerDeps, draft);
     }),
-    stopWait: kit.port(async (tx, feature, key) => {
-      const row = await readWaitRow(tx, feature, key);
+    stopWait: kit.port((tx, feature, key) =>
+      writeOwnedWaitsStopped(tx, triggerDeps, { owner: 'waiter', feature, key }),
+    ),
+    setAskerWait: kit.port((tx, feature, action, wait) =>
+      writeAskerWaitSet(tx, triggerDeps, { feature, action, wait }),
+    ),
+    endAskerWait: kit.port(writeAskerWaitEnd),
+    stopAskerWait: kit.port((tx, feature, key) =>
+      writeOwnedWaitsStopped(tx, triggerDeps, { owner: 'asker', feature, key }),
+    ),
+    readWaitCount: kit.readPort(async (tx, feature, threadID) => {
+      await readOwnThread(tx, feature, threadID);
 
-      if (row !== null) {
-        await writeWaitStopped(tx, triggerDeps, row);
-      }
+      return readWaitCount(tx, triggerDeps, threadID);
     }),
     readWait: kit.readPort((tx, feature, key) => readWaitView(tx, triggerDeps, feature, key)),
     readThread: kit.readPort(async (tx, threadID) => {
@@ -294,11 +228,14 @@ export function createThreadsService(
     begin: kit.port((tx, beginning) => writeRunBegan(tx, options.operationsFor, beginning)),
     finish: kit.port(async (tx, finishing) => {
       await writeThreadFinished(tx, finishing);
+      await stopWaitsOfEnded(tx, finishing);
 
       abortAfterCommit(tx, finishing.threadID);
     }),
     stop: kit.port(async (tx, finishing) => {
       const run = await writeRunStopped(tx, facts, finishing);
+
+      await stopWaitsOfEnded(tx, finishing);
 
       abortAfterCommit(tx, finishing.threadID);
 
@@ -356,7 +293,12 @@ export function createThreadsService(
   const waitsWorker = kit.worker({
     name: 'waits',
     everyMs: WAITS_EVERY_MS,
-    work: (ctx) => ctx.write((tx) => writeWaitsChecked(tx, triggerDeps, sourceGoneMs)),
+    backOffMs: WAITS_BACK_OFF_MS,
+
+    // A forgotten wait ends in a pause too, and tells its source, so the source's timers stop.
+    runsWhileHeld: true,
+    wakesOn: { forgets: true },
+    work: (ctx) => runWaitsCheck(ctx, triggerDeps, sourceGoneMs),
   });
 
   const noteRestored = kit.port(writeRestored);
@@ -522,10 +464,15 @@ export function createThreadsService(
     },
   };
 
-  const readRestored = kit.operation(buildReadRestored());
+  const common = {
+    'threads.read-restored': kit.operation(buildReadRestored()),
+    'threads.wait': kit.operation(buildWait(triggerDeps)),
+    'threads.list-waits': kit.operation(buildListWaits(triggerDeps)),
+    'threads.stop-wait': kit.operation(buildStopWait(triggerDeps)),
+  };
 
   if (record === null) {
-    const operations = { 'threads.read-restored': readRestored };
+    const operations = common;
 
     return { ...parts, owner: kit.feature({ operations, projections }) };
   }
@@ -537,7 +484,7 @@ export function createThreadsService(
     ]),
   );
 
-  const operations = { 'threads.read': read, 'threads.read-restored': readRestored };
+  const operations = { 'threads.read': read, ...common };
 
   return { ...parts, owner: kit.feature({ operations, projections }) };
 }

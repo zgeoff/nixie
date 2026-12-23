@@ -47,7 +47,10 @@ await act('mail.send', {
 });
 // → { mail: 'mai_4k2p', thread: 'mth_8s1d', replyWakes: true }
 
-await act('threads.wait', { on: 'mail.arrived', match: { from: ['@seeds.example'] }, until });
+await act('threads.wait', {
+  when: { on: 'mail.arrived', match: { from: ['@seeds.example'] } },
+  until,
+});
 // → { waitID, isNew: true, recent: [{ atMs, text: 'Mail from orders@seeds.example: …' }] }
 ```
 
