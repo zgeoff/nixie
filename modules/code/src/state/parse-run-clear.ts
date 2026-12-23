@@ -2,10 +2,11 @@ import { parseStored } from '@heynixie/kernel';
 import { z } from 'zod';
 
 // Older runs name the thread that opens their files, and list no files. A run that holds neither is
-// refused, because reading it as one with no files would leave them out of a forget unseen.
+// refused, because reading it as one with no files would leave them out of a forget unseen. The scope
+// of a run that lists its files doesn't matter.
 const storedRun = z
-  .object({ files: z.array(z.string()).optional(), scope: z.string().optional() })
-  .refine((stored) => stored.files !== undefined || stored.scope !== undefined, {
+  .object({ files: z.array(z.string()).optional(), scope: z.unknown().optional() })
+  .refine((stored) => stored.files !== undefined || typeof stored.scope === 'string', {
     path: ['files'],
   });
 
