@@ -191,7 +191,7 @@ async function runNew(
   }
 
   const judged = await deps.context.read((ktx) =>
-    judgeAction(deps, ktx.tx, deps.env.wired.wireRead(ktx.tx), {
+    judgeAction(deps, ktx, deps.env.wired.wireRead(ktx.tx), {
       installed,
       actor: request.actor,
       cause: request.cause,

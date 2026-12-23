@@ -5,7 +5,7 @@ import type { ActionID, DescriptionField, Question, Ruling, SendID } from '../..
 import { askChoices, attemptChoices } from '../constants.ts';
 import { parseSendUses } from '../parse-send-uses.ts';
 import type { SendRow, SendsDeps } from '../types.ts';
-import { readQuestionDescription } from './read-question-description.ts';
+import { readQuestionCard } from './read-question-card.ts';
 import { scrubField } from './scrub-field.ts';
 
 // The rules asked before an attempt, or an attempt asked the user with NeedsUserError.
@@ -40,13 +40,18 @@ export async function writeSendHeld(
 
   const draft = await match(scrubbed)
     .returnType<Promise<QuestionDraft> | QuestionDraft>()
-    .with({ kind: 'ruling' }, async (ruling) => ({
-      actionID,
-      reason: { kind: 'ruling', reason: ruling.reason, sendID },
-      choices: attemptChoices,
-      description: await readQuestionDescription(ktx, deps, actionID),
-      expiry: { operationAtMs: null, policyAtMs: ruling.expiresAtMs },
-    }))
+    .with({ kind: 'ruling' }, async (ruling) => {
+      const card = await readQuestionCard(ktx, deps, actionID);
+
+      return {
+        actionID,
+        reason: { kind: 'ruling', reason: ruling.reason, sendID },
+        choices: attemptChoices,
+        description: card.description,
+        expiry: { operationAtMs: null, policyAtMs: ruling.expiresAtMs },
+        copies: card.reads,
+      };
+    })
     .with({ kind: 'asked' }, (asked) => ({
       actionID,
       reason: { kind: 'ruling', reason: { text: asked.sentence, credits: [] }, sendID },

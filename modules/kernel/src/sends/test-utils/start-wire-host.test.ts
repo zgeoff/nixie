@@ -185,6 +185,8 @@ test('it keeps the question whether a wire went open after a stop, and sends it 
 
   line.attempt = () => Promise.resolve('receipt-2');
 
+  begun.host.advance(1);
+
   await begun.host.answer('retry');
 
   expect({
