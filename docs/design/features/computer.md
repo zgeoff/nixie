@@ -130,7 +130,8 @@ Your side of it:
 
 ```ts
 // 'computer.watch' says contacts: 'any', and its result names its own action. It never waits for a
-// move: its check reads isMoving and refuses with { kind: 'moving' }, and the page asks again.
+// move: startWatch opens with whenMoving: 'refuse'. On null it sends { kind: 'moving' } and closes, and
+// the page asks again.
 const watch: LiveConnection = {
   operation: 'computer.watch',
   open: (value, socket) => startWatch(parseWatch(value), socket), // open('main', { action })
