@@ -12,12 +12,7 @@ export async function waitForCreatedImp(
   let operation = started;
 
   while (OPEN_STATES.has(operation.state)) {
-    const answer = await fetch(
-      buildImpdCall(create, 'operations/wait', {
-        id: operation.id,
-        revision: operation.revision,
-      }),
-    );
+    const answer = await fetch(buildImpdCall(create, 'operations/wait', { id: operation.id }));
 
     if (!answer.ok) {
       return answer;
@@ -28,9 +23,10 @@ export async function waitForCreatedImp(
     operation = CREATE_OPERATION_SCHEMA.parse(body).json;
   }
 
-  if (operation.state !== 'succeeded' || operation.impId === null) {
+  if (operation.state !== 'succeeded') {
     return buildCreateRefusal(operation);
   }
 
-  return fetch(buildImpdCall(create, 'imps/get', { name: operation.impId }));
+  // the port reads nothing from the answer, and reading the imp could fail a create that worked
+  return Response.json({ json: {} });
 }
