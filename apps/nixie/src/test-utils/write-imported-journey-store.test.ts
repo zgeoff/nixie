@@ -79,8 +79,6 @@ async function setupTest() {
     },
     writeModel: (turns: readonly JourneyTurn[]) => writeJourneyModel(folder, turns),
     readTexts: readModelRequestTexts,
-
-    // each message as you read it, or null for one that is gone
     readConversation: async (you: MemoryJourney['you']) => {
       const read = await you.act('conversation.read', {});
 

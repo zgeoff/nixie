@@ -34,6 +34,19 @@ async function setupTest() {
   };
 }
 
+test('it stops nixie when the test ends', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const journey = await startMemoryJourney(ctx.store, { model, clock: ctx.clock });
+
+  // runs after the cleanup that the start registered
+  onTestFinished(async () => {
+    const read = await journey.you.act('conversation.read', {});
+
+    expect(read).toStrictEqual({ kind: 'stopped', hasBegun: false });
+  });
+});
+
 test('it keeps the conversation across a restart, and writes nothing to the store it copied', async () => {
   const ctx = await setupTest();
   const model = await ctx.writeModel(['The seeds are in the shed.', 'The shed is locked.']);

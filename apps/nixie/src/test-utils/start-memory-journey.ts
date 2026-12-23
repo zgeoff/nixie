@@ -65,6 +65,8 @@ export async function startMemoryJourney(
     return {
       you: nixie.you,
       restart: async () => {
+        invariant(held.nixie === nixie, 'only the newest nixie of a journey restarts');
+
         held.nixie = null;
 
         await nixie.stop({ graceMs: 0 });
