@@ -112,6 +112,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/events": "workspace:*",
+        "@heynixie/logger": "workspace:*",
         "@heynixie/storage": "workspace:*",
         "@zgeoff/kysely-bun-sqlite": "catalog:",
         "@zgeoff/std": "catalog:",
@@ -143,6 +144,7 @@
         "@heynixie/kernel": "workspace:*",
         "@heynixie/local-server": "workspace:*",
         "@heynixie/log-export": "workspace:*",
+        "@heynixie/logger": "workspace:*",
         "@heynixie/memory": "workspace:*",
         "@heynixie/model-provider": "workspace:*",
         "@heynixie/models": "workspace:*",
@@ -183,6 +185,7 @@
         "@heynixie/environment": "workspace:*",
         "@heynixie/kernel": "workspace:*",
         "@heynixie/local-server": "workspace:*",
+        "@heynixie/logger": "workspace:*",
         "@heynixie/store-sqlite": "workspace:*",
         "@zgeoff/std": "catalog:",
         "ts-pattern": "catalog:",
@@ -241,6 +244,10 @@
         "tiny-invariant": "catalog:",
         "zod": "catalog:",
       },
+    },
+    "libs/logger": {
+      "name": "@heynixie/logger",
+      "version": "0.0.0",
     },
     "libs/sandbox": {
       "name": "@heynixie/sandbox",
@@ -578,6 +585,7 @@
       "dependencies": {
         "@heynixie/contract": "workspace:*",
         "@heynixie/kernel": "workspace:*",
+        "@heynixie/logger": "workspace:*",
         "@orpc/server": "catalog:",
         "@zgeoff/std": "catalog:",
         "tiny-invariant": "catalog:",
@@ -605,6 +613,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/events": "workspace:*",
+        "@heynixie/logger": "workspace:*",
         "@heynixie/storage": "workspace:*",
         "@zgeoff/std": "catalog:",
         "kysely": "catalog:",
@@ -728,6 +737,7 @@
       "dependencies": {
         "@heynixie/events": "workspace:*",
         "@heynixie/kernel": "workspace:*",
+        "@heynixie/logger": "workspace:*",
         "@heynixie/storage": "workspace:*",
         "ts-pattern": "catalog:",
       },
@@ -1121,6 +1131,8 @@
     "@heynixie/local-server": ["@heynixie/local-server@workspace:adapters/local-server"],
 
     "@heynixie/log-export": ["@heynixie/log-export@workspace:modules/log-export"],
+
+    "@heynixie/logger": ["@heynixie/logger@workspace:libs/logger"],
 
     "@heynixie/memory": ["@heynixie/memory@workspace:modules/memory"],
 

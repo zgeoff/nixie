@@ -4,13 +4,12 @@ import { createTestStore } from '@heynixie/storage/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import { defineFeature } from '../feature-kit/define-feature.ts';
 import { startHost } from '../host/start-host.ts';
-import type { WorkerFailure } from '../host/start-worker-loops.ts';
 import { buildMarket } from '../test-utils/build-market.ts';
 import { buildTestCapabilities } from '../test-utils/build-test-capabilities.ts';
 import { createTestIDs } from '../test-utils/create-test-ids.ts';
 import { manualClock } from '../test-utils/manual-clock.ts';
 import { buildTestPlan } from '../test-utils/start-installed-host.ts';
-import type { Feature, ImportedActor, TableFacts } from '../types.ts';
+import type { Feature, ImportedActor, LogFields, TableFacts } from '../types.ts';
 import { createInstallation } from './create-installation.ts';
 import { openInstallation } from './open-installation.ts';
 import type { OpenedInstallation } from './open-installation.ts';
@@ -56,11 +55,11 @@ async function setupTest() {
       }),
 
     // Starts a feature that is new to the store, so the start upgrades it, whose worker records
-    // each round it begins. Each failure the host reports goes to failures.
+    // each round it begins. Each line of the host's log goes to lines.
     startWithWorker: async (
       installation: OpenedInstallation,
       steps: string[],
-      failures: WorkerFailure[],
+      lines: LogFields[],
     ) => {
       const kit = defineFeature()({ name: 'shed', subjects: {}, migrations: [] });
 
@@ -79,11 +78,14 @@ async function setupTest() {
         ],
       });
 
-      const started = await startHost(installation, buildTestPlan({ features: [orchard, shed] }), {
-        onWorkerFailure: (failure) => {
-          failures.push(failure);
+      const plan = buildTestPlan({
+        features: [orchard, shed],
+        log: (event, fields) => {
+          lines.push({ event, ...fields });
         },
       });
+
+      const started = await startHost(installation, plan);
 
       if (started.kind === 'started') {
         onTestFinished(() => started.host.stop({ graceMs: 0 }));
@@ -465,7 +467,7 @@ test('#startHost reports an upgrade whose end step throws, and still starts and 
   const ctx = await setupTest();
 
   const steps: string[] = [];
-  const failures: WorkerFailure[] = [];
+  const lines: LogFields[] = [];
 
   await createInstallation(ctx.store, {
     ...ctx.platform,
@@ -484,20 +486,15 @@ test('#startHost reports an upgrade whose end step throws, and still starts and 
     throw new Error(installation.detail);
   }
 
-  const started = await ctx.startWithWorker(installation, steps, failures);
+  const started = await ctx.startWithWorker(installation, steps, lines);
 
   await waitFor(() => {
     expect(steps).toContain('worker');
   });
 
-  expect({ started: started.kind, failures }).toStrictEqual({
+  expect({ started: started.kind, lines }).toStrictEqual({
     started: 'started',
-    failures: [
-      {
-        worker: 'kernel.upgrade',
-        reason: 'the upgrade did not end: the copy folder is read-only',
-      },
-    ],
+    lines: [{ event: 'kernel.upgrade_end_failed', error: 'Error' }],
   });
 });
 

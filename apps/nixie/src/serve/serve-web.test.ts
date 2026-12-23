@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { buildNixieClient, clientHeaderName, readErrorStatus } from '@heynixie/contract';
 import { createLiveFeeds } from '@heynixie/http-surface';
 import type { HTTPTransport } from '@heynixie/http-surface';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { toSettledResult } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
@@ -25,11 +26,11 @@ async function setupTest() {
   const installed = await writeInstalledStore(folder);
 
   const clock = createFakeClock({ startMs: Date.UTC(2031, 2, 3) });
-  const live = createLiveFeeds({ clock, ids: systemIDs, printFailure: () => {} });
+  const live = createLiveFeeds({ clock, ids: systemIDs, log: () => {} });
   const served: { web: HTTPTransport | null } = { web: null };
 
   const attach = (nixie: NixieHost) => {
-    served.web = serveWeb(nixie, { clock, print: () => {}, live });
+    served.web = serveWeb(nixie, { clock, log: () => {}, live });
   };
 
   // Whether the network drops the next answer after nixie gave it.
@@ -138,9 +139,7 @@ async function setupTest() {
         {
           clock,
           ids: systemIDs,
-          onCommitHookError: (error) => {
-            throw error;
-          },
+          log: throwHookFailure,
         },
       );
 

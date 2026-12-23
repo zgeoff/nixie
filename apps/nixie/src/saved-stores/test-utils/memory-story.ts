@@ -1,6 +1,6 @@
 import type { JsonObject } from '@heynixie/kernel';
 import { z } from 'zod';
-import { HOUR_MS, STORY_START_MS } from './constants.ts';
+import { HOUR_MS, STORY_MARK, STORY_START_MS } from './constants.ts';
 import type { StoryNixie, StoryPart } from './types.ts';
 
 export const MEMORY_STORY: StoryPart = {
@@ -63,7 +63,11 @@ export const MEMORY_STORY: StoryPart = {
     { operation: 'memory.notices', input: {} },
     {
       operation: 'memory.context',
-      input: { threadID: 'thread-1', text: 'Is the well safe after the first frost?', given: [] },
+      input: {
+        threadID: 'thread-1',
+        text: `Is the well safe after the ${STORY_MARK} first frost ${STORY_MARK}?`,
+        given: [],
+      },
     },
   ],
 };

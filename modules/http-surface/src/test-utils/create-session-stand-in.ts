@@ -13,8 +13,8 @@ export interface SessionStandIn extends SessionPort {
   // Makes every later call answer stopped, as a host that is stopping does.
   readonly stop: () => void;
 
-  // Makes every later check fail with the reason, as a check the policy ends does.
-  readonly fail: (reason: string) => void;
+  // Makes every later check fail with the error, as one of a store that can't be read does.
+  readonly fail: (error: Error) => void;
 }
 
 // Sessions kept in memory, standing in for the devices feature in the transport's tests.
@@ -27,7 +27,7 @@ export function createSessionStandIn(): SessionStandIn {
   const leaving = new Set<string>();
 
   let stopped = false;
-  let failure: string | null = null;
+  let failure: Error | null = null;
 
   return {
     issueCode: (code) => {
@@ -46,8 +46,8 @@ export function createSessionStandIn(): SessionStandIn {
     stop: () => {
       stopped = true;
     },
-    fail: (reason) => {
-      failure = reason;
+    fail: (error) => {
+      failure = error;
     },
     check(token) {
       const session = sessions.get(token);
@@ -57,7 +57,7 @@ export function createSessionStandIn(): SessionStandIn {
       }
 
       if (failure !== null) {
-        return Promise.resolve({ kind: 'failed', reason: failure });
+        return Promise.resolve({ kind: 'failed', step: 'read-session', error: failure });
       }
 
       const checked: CheckedSession =

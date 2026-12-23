@@ -6,7 +6,8 @@ export interface NeedsUserAsk {
   readonly fields: readonly DescriptionField[];
 
   // The service may have changed something before it asked, so the send counts as one that may have
-  // gone. Left out, nothing has changed.
+  // gone. The attempt after the answer goes under any retry rule, so it must go on with the same work
+  // and never start it anew. Left out, nothing has changed.
   readonly mayHaveChanged?: true;
 }
 

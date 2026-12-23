@@ -23,6 +23,7 @@ export const KERNEL_MIGRATIONS: readonly Migration[] = [
   { name: 'add-send-retry', up: addSendRetry },
   { name: 'add-restored-from', up: addRestoredFrom },
   { name: 'add-send-ends', up: addSendEnds },
+  { name: 'add-send-asked-midway', up: addSendAskedMidway },
 ];
 
 async function createActionTables(db: Kysely<unknown>): Promise<void> {
@@ -212,4 +213,9 @@ async function addSendEnds(db: Kysely<unknown>): Promise<void> {
     .column('found_digest')
     .where(sql.ref('found_digest'), 'is not', null)
     .execute();
+}
+
+// The projection's new version fills it for every send at the next start.
+async function addSendAskedMidway(db: Kysely<unknown>): Promise<void> {
+  await db.schema.alterTable('kernel_sends').addColumn('asked_midway_at_ms', 'integer').execute();
 }

@@ -28,6 +28,9 @@ export interface Probed {
 
   // What it found, or null for a send that has no probe, which needs only its next step.
   readonly found: ProbeResult<unknown> | null;
+
+  // It found the send and nixie could not record that, so no answer lets it go again.
+  readonly hasLanded?: true;
 }
 
 // Settles a send that may have gone, by what its probe found. A send that has moved on since, such as
@@ -87,6 +90,7 @@ export async function writeProbeResult(
 
   const step = pickProbeStep(found, {
     retry: pickRetryRule(parseRetryRule(row), send.retry),
+    isAnswered: row.asked_midway_at_ms !== null && probed.hasLanded !== true,
     isRestored: row.is_restored === 1,
     streak: row.unknown_streak,
     attempts: countScheduledTries(row),

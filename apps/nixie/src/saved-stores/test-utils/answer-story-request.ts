@@ -1,15 +1,20 @@
+import { STORY_MARK } from './constants.ts';
+
 const ANSWERS: ReadonlyMap<string, () => Promise<Response>> = new Map([
   [
     '/replaces',
     () =>
       Promise.resolve(
         Response.json({
-          access_token: 'orchard-access-thistle',
-          refresh_token: 'orchard-refresh-2',
+          access_token: `${STORY_MARK}-orchard-access-thistle`,
+          refresh_token: `${STORY_MARK}-orchard-refresh-2`,
         }),
       ),
   ],
-  ['/keeps', () => Promise.resolve(Response.json({ access_token: 'meadow-access-clover' }))],
+  [
+    '/keeps',
+    () => Promise.resolve(Response.json({ access_token: `${STORY_MARK}-meadow-access-clover` })),
+  ],
   ['/ends', () => Promise.resolve(Response.json({ error: 'invalid_grant' }, { status: 400 }))],
   ['/refuses', () => Promise.resolve(new Response('', { status: 400 }))],
   ['/agrees', () => Promise.resolve(new Response(''))],
