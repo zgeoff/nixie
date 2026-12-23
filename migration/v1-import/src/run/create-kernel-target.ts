@@ -42,6 +42,10 @@ export function createKernelTarget<const Role extends string>(
         summary: null,
       };
 
+      const importSource = async (into: ImportInto<ImportedActor['role']>) => {
+        held.summary = await run(toStagedTarget(into, held.generated));
+      };
+
       const created = await createInstallation(store, {
         keyRing,
         clock: parts.clock,
@@ -53,13 +57,8 @@ export function createKernelTarget<const Role extends string>(
             .filter(([role]) => !imported.has(role))
             .map(([role, actor]) => ({ role, id: actor.id, label: actor.label }));
 
-          return parts.build(all);
+          return { plan: parts.build(all), imports: [importSource] };
         },
-        imports: [
-          async (into) => {
-            held.summary = await run(toStagedTarget(into, held.generated));
-          },
-        ],
         summary: () => held.summary,
       });
 

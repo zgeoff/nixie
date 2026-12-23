@@ -110,8 +110,7 @@ function setupTest() {
       { ...store, close: () => Promise.resolve() },
       {
         ...opening,
-        build: () => plan,
-        imports: [],
+        build: () => ({ plan, imports: [] }),
         importedActors: [{ role: 'owner', id: 'owner', label: 'Owner' }],
       },
     );

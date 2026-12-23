@@ -286,8 +286,7 @@ async function startOnStore<
   if (step === 'create') {
     const created = await createInstallation(hostStore, {
       ...opening,
-      build: () => plan,
-      imports: [],
+      build: () => ({ plan, imports: [] }),
       importedActors: actors.map((actor) => ({
         role: actor.role ?? actor.id,
         id: actor.id,
