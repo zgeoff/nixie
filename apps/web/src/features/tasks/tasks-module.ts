@@ -7,6 +7,7 @@ import { TasksPage } from './tasks-page.tsx';
 export const tasksModule: WebModule = {
   name: 'tasks',
   nav: [{ label: 'Tasks', to: '/tasks' }],
+  needs: ['tasks.list'],
   routes: (root: AnyRoute) => [
     createRoute({ getParentRoute: () => root, path: '/tasks', component: TasksPage }),
   ],

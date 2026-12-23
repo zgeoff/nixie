@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
-import { buildActQuery } from '../act/build-act-query.ts';
+import { buildOperationQuery } from '../act/build-operation-query.ts';
 import { describeCallError } from '../errors/describe-call-error.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import type { PageAnswer, TrackedQuestion } from './pick-question-cards.ts';
@@ -31,7 +31,7 @@ const muted = css({ color: 'textMuted' });
 export function QuestionsPage(): ReactNode {
   const nixie = useNixieClient();
   const queryClient = useQueryClient();
-  const query = buildActQuery(nixie, 'kernel.questions', { state: 'open' });
+  const query = buildOperationQuery(nixie, 'kernel.questions', { state: 'open' });
   const questions = useQuery(query);
 
   // The list of an earlier visit can hold a question that ended since, or its old words, so the page

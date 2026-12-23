@@ -14,10 +14,10 @@ test.each([
 ])('it answers $isCurrent for a watched read whose last try $name', async (row) => {
   const queryClient = new QueryClient();
 
-  queryClient.setQueryData(['act', 'kernel.questions'], row.first);
+  queryClient.setQueryData(['operation', 'kernel.questions'], row.first);
 
   const observer = new QueryObserver(queryClient, {
-    queryKey: ['act', 'kernel.questions'],
+    queryKey: ['operation', 'kernel.questions'],
     queryFn: () =>
       row.hasFailedSince
         ? Promise.reject(new Error('out of reach'))
@@ -30,16 +30,16 @@ test.each([
 
   await observer.refetch();
 
-  expect(isReadCurrent(queryClient, ['act', 'kernel.questions'])).toBe(row.isCurrent);
+  expect(isReadCurrent(queryClient, ['operation', 'kernel.questions'])).toBe(row.isCurrent);
 });
 
 test('it answers false for a watched read that waits to try again while the browser is offline', async () => {
   const queryClient = new QueryClient();
 
-  queryClient.setQueryData(['act', 'kernel.questions'], ['approval']);
+  queryClient.setQueryData(['operation', 'kernel.questions'], ['approval']);
 
   const observer = new QueryObserver(queryClient, {
-    queryKey: ['act', 'kernel.questions'],
+    queryKey: ['operation', 'kernel.questions'],
     queryFn: () => Promise.resolve([]),
     staleTime: Number.POSITIVE_INFINITY,
   });
@@ -52,7 +52,7 @@ test('it answers false for a watched read that waits to try again while the brow
 
   onlineManager.setOnline(false);
 
-  await queryClient.invalidateQueries({ queryKey: ['act', 'kernel.questions'] });
+  await queryClient.invalidateQueries({ queryKey: ['operation', 'kernel.questions'] });
 
-  expect(isReadCurrent(queryClient, ['act', 'kernel.questions'])).toBeFalse();
+  expect(isReadCurrent(queryClient, ['operation', 'kernel.questions'])).toBeFalse();
 });

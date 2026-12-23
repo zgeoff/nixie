@@ -8,9 +8,9 @@ import type { OpenedKeyedStore } from './types.ts';
 export async function openKeyedStore(
   dataPath: string,
   keyRing: KeyRing,
-  options: Pick<SqliteStoreOptions, 'onCommitHookError'>,
+  options: Pick<SqliteStoreOptions, 'log'>,
 ): Promise<OpenedKeyedStore> {
-  const opened = await openSqliteStore(dataPath, { onCommitHookError: options.onCommitHookError });
+  const opened = await openSqliteStore(dataPath, { log: options.log });
 
   if (opened.kind !== 'opened') {
     return {

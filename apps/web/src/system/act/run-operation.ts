@@ -5,7 +5,7 @@ import type { ActDone } from './read-done.ts';
 
 // Runs an operation for a page's change, and answers how it ended when nixie took it, or throws how
 // it ended otherwise. A page that reads the value calls runRead.
-export async function runAct<Name extends OperationName>(
+export async function runOperation<Name extends OperationName>(
   nixie: NixieClient,
   name: Name,
   input: InputOf<Name>,

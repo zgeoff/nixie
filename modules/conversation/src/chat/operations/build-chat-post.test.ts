@@ -90,31 +90,6 @@ test('it keeps the zone and the written time of a message beside its words', asy
   ]);
 });
 
-test('it answers a repeated key with the first message when only the written time and the zone differ, and keeps the first ones', async () => {
-  const ctx = await setupTest();
-
-  const first = await ctx.owner.act('conversation.post', {
-    text: 'Prune the figs',
-    key: 'k-6',
-    zone: 'Europe/Lisbon',
-    writtenAtMs: 1_799_999_000_000,
-  });
-
-  const retry = await ctx.owner.act('conversation.post', {
-    text: 'Prune the figs',
-    key: 'k-6',
-    zone: 'Asia/Tokyo',
-    writtenAtMs: 1_799_999_500_000,
-  });
-
-  const stored = await ctx.readPosted();
-
-  expect({ retry: pickDoneValue(retry), stored }).toStrictEqual({
-    retry: { messageID: pickDoneValue(first).messageID, repeat: 'same-text' },
-    stored: [{ text: 'Prune the figs', zone: 'Europe/Lisbon', writtenAtMs: 1_799_999_000_000 }],
-  });
-});
-
 test('it reads back the files a posted message holds', async () => {
   const ctx = await setupTest();
 
@@ -228,118 +203,6 @@ test('it takes a zone of 100 characters', async () => {
   expect(pickDoneValue(posted)).toStrictEqual({ messageID: expect.any(String) });
 });
 
-test('it posts nothing for a key reused with other words, and says so', async () => {
-  const ctx = await setupTest();
-  const first = await ctx.owner.act('conversation.post', { text: 'Water the beans', key: 'k-1' });
-  const reused = await ctx.owner.act('conversation.post', { text: 'Water the peas', key: 'k-1' });
-  const read = await ctx.owner.act('conversation.read', {});
-
-  expect({ reused: pickDoneValue(reused), count: pickDoneValue(read).length }).toStrictEqual({
-    reused: { messageID: pickDoneValue(first).messageID, repeat: 'other-text' },
-    count: 1,
-  });
-});
-
-test('it posts nothing for a key reused with the same words and other files, and says so', async () => {
-  const ctx = await setupTest();
-
-  const first = await ctx.owner.act('conversation.post', {
-    text: 'the hedge in May',
-    key: 'k-5',
-    files: ['file-1'],
-  });
-
-  const reused = await ctx.owner.act('conversation.post', {
-    text: 'the hedge in May',
-    key: 'k-5',
-    files: ['file-2'],
-  });
-
-  expect(pickDoneValue(reused)).toStrictEqual({
-    messageID: pickDoneValue(first).messageID,
-    repeat: 'other-text',
-  });
-});
-
-test('it answers a repeated key with the same words with the first message, and posts nothing', async () => {
-  const ctx = await setupTest();
-
-  const first = await ctx.owner.act('conversation.post', {
-    text: 'Seeds arrive Monday',
-    key: 'k-2',
-  });
-
-  const retry = await ctx.owner.act('conversation.post', {
-    text: 'Seeds arrive Monday',
-    key: 'k-2',
-  });
-
-  const read = await ctx.owner.act('conversation.read', {});
-
-  expect({ retry: pickDoneValue(retry), count: pickDoneValue(read).length }).toStrictEqual({
-    retry: { messageID: pickDoneValue(first).messageID, repeat: 'same-text' },
-    count: 1,
-  });
-});
-
-test('it gives each actor its own message when two actors post with the same key', async () => {
-  const ctx = await setupTest();
-  const mine = await ctx.owner.act('conversation.post', { text: 'Water the beans', key: 'k-3' });
-  const theirs = await ctx.helper.act('conversation.post', { text: 'Water the beans', key: 'k-3' });
-  const read = await ctx.owner.act('conversation.read', {});
-
-  const theirsValue = pickDoneValue(theirs);
-  const anotherID: unknown = expect.not.stringMatching(pickDoneValue(mine).messageID);
-
-  expect({ theirsValue, messages: pickDoneValue(read) }).toStrictEqual<unknown>({
-    theirsValue: { messageID: anotherID },
-    messages: [
-      {
-        messageID: pickDoneValue(mine).messageID,
-        atMs: 1_800_000_000_000,
-        author: { kind: 'actor', actorID: 'owner' },
-        state: 'present',
-        text: 'Water the beans',
-      },
-      {
-        messageID: theirsValue.messageID,
-        atMs: 1_800_000_000_000,
-        author: { kind: 'actor', actorID: 'helper' },
-        state: 'present',
-        text: 'Water the beans',
-      },
-    ],
-  });
-});
-
-test('it posts a keyed message once across a restart, and answers the repeat with the first message', async () => {
-  const ctx = await setupTest();
-
-  const first = await ctx.owner.act('conversation.post', {
-    text: 'Seeds arrive Monday',
-    key: 'k-5',
-  });
-
-  const owner = await ctx.restart();
-  const retry = await owner.act('conversation.post', { text: 'Seeds arrive Monday', key: 'k-5' });
-  const read = await owner.act('conversation.read', {});
-
-  const firstID = pickDoneValue(first).messageID;
-
-  expect({ retry: pickDoneValue(retry), messages: pickDoneValue(read) }).toStrictEqual({
-    retry: { messageID: firstID, repeat: 'same-text' },
-    messages: [
-      {
-        messageID: firstID,
-        atMs: 1_800_000_000_000,
-        author: { kind: 'actor', actorID: 'owner' },
-        state: 'present',
-        text: 'Seeds arrive Monday',
-      },
-    ],
-  });
-});
-
 test('#describe shows the words a post would add, on a choice labelled Post', async () => {
   const ctx = await setupTest();
   const description = await ctx.describePost({ text: 'Water the beans' });
@@ -362,26 +225,67 @@ test('#describe shows a file line for each file a post holds, which the card nam
   ]);
 });
 
-test('it answers the repeat of a forgotten keyed message with the first message, and posts nothing', async () => {
+test('it answers the repeat of a post under its key with the first message, also after a restart, and posts nothing', async () => {
   const ctx = await setupTest();
-  const first = await ctx.owner.act('conversation.post', { text: 'Gate code 2291', key: 'k-9' });
 
-  const firstID = pickDoneValue(first).messageID;
+  const input = { text: 'Seeds arrive Monday' };
 
-  await ctx.owner.act('conversation.forget', { messageID: firstID });
+  const first = await ctx.owner.act('conversation.post', input, { once: 'tablet/k-1' });
+  const owner = await ctx.restart();
+  const retry = await owner.act('conversation.post', input, { once: 'tablet/k-1' });
+  const read = await owner.act('conversation.read', {});
 
-  const retry = await ctx.owner.act('conversation.post', { text: 'Gate code 2291', key: 'k-9' });
+  expect({ retry, count: pickDoneValue(read).length }).toStrictEqual({ retry: first, count: 1 });
+});
+
+test('it answers the repeat of a post whose file has gone since with the first message', async () => {
+  const ctx = await setupTest();
+
+  const input = { text: 'the pond at dawn', files: ['file-1'] };
+
+  const first = await ctx.owner.act('conversation.post', input, { once: 'tablet/k-1' });
+
+  ctx.giving.refusal = { kind: 'no-file', fileID: 'file-1' };
+
+  const retry = await ctx.owner.act('conversation.post', input, { once: 'tablet/k-1' });
+
+  expect(retry).toStrictEqual(first);
+});
+
+test('it posts the same words from another actor under another key as a message of their own', async () => {
+  const ctx = await setupTest();
+
+  const input = { text: 'Water the beans' };
+
+  await ctx.owner.act('conversation.post', input, { once: 'tablet/k-1' });
+  await ctx.helper.act('conversation.post', input, { once: 'phone/k-1' });
+
   const read = await ctx.owner.act('conversation.read', {});
 
-  expect({ retry: pickDoneValue(retry), messages: pickDoneValue(read) }).toStrictEqual({
-    retry: { messageID: firstID, repeat: 'same-text' },
-    messages: [
-      {
-        messageID: firstID,
-        atMs: 1_800_000_000_000,
-        author: { kind: 'actor', actorID: 'owner' },
-        state: 'forgotten',
-      },
-    ],
-  });
+  expect(pickDoneValue(read).map((message) => message.author)).toStrictEqual([
+    { kind: 'actor', actorID: 'owner' },
+    { kind: 'actor', actorID: 'helper' },
+  ]);
+});
+
+test('it posts nothing for a repeat of a forgotten message', async () => {
+  const ctx = await setupTest();
+
+  const input = { text: 'Gate code 2291' };
+
+  const first = await ctx.owner.act('conversation.post', input, { once: 'tablet/k-9' });
+
+  await ctx.owner.act('conversation.forget', { messageID: pickDoneValue(first).messageID });
+  await ctx.owner.act('conversation.post', input, { once: 'tablet/k-9' });
+
+  const read = await ctx.owner.act('conversation.read', {});
+
+  expect(pickDoneValue(read)).toStrictEqual([
+    {
+      messageID: pickDoneValue(first).messageID,
+      atMs: 1_800_000_000_000,
+      author: { kind: 'actor', actorID: 'owner' },
+      state: 'forgotten',
+    },
+  ]);
 });

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
-import { buildActKey } from '../../system/act/build-act-query.ts';
+import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -58,8 +58,8 @@ export function RuleEditor(props: RuleEditorProps): ReactNode {
     },
     onSettled: () =>
       Promise.all([
-        queryClient.invalidateQueries({ queryKey: buildActKey('rules.list') }),
-        queryClient.invalidateQueries({ queryKey: buildActKey('rules.history') }),
+        queryClient.invalidateQueries({ queryKey: buildOperationKey('rules.list') }),
+        queryClient.invalidateQueries({ queryKey: buildOperationKey('rules.history') }),
       ]),
   });
 

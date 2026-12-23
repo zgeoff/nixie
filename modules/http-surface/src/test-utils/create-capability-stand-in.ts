@@ -10,12 +10,16 @@ import type {
 export interface StandInOperation {
   readonly listing: Omit<Listing, 'operation' | 'toolName' | 'effects'>;
   readonly run: (input: unknown) => WireActionResult;
+
+  // Left out for an operation whose result is kept.
+  readonly isResultKept?: false;
 }
 
 interface StandInAct {
   readonly operation: string;
   readonly input: unknown;
   readonly presence: Presence | null;
+  readonly once: string | null;
 }
 
 export interface CapabilityStandIn extends OperationCapability {
@@ -38,6 +42,8 @@ export function createCapabilityStandIn(
   const log: EventEnvelope[] = [];
   const acts: StandInAct[] = [];
 
+  // What each key's action became, by operation and key.
+  const kept = new Map<string, WireActionResult>();
   const waiters = new Set<() => void>();
 
   let followedCount = 0;
@@ -55,15 +61,23 @@ export function createCapabilityStandIn(
         effects: [operation],
       })),
     actByName: (name, input, options) => {
-      acts.push({ operation: name, input, presence: options?.presence ?? null });
+      const once = options?.once ?? null;
+
+      acts.push({ operation: name, input, presence: options?.presence ?? null, once });
 
       const operation = operations[name];
 
       const result: WireActionResult =
         operation === undefined ? { kind: 'unreachable', operation: name } : operation.run(input);
 
+      if (once !== null) {
+        kept.set(`${name} ${once}`, result);
+      }
+
       return Promise.resolve(result);
     },
+    isResultKept: (name) => operations[name]?.isResultKept !== false,
+    findAction: (name, once) => Promise.resolve(kept.get(`${name} ${once}`) ?? null),
     digest: (name): DigestResult => ({ kind: 'parsed', inputDigest: `digest-of-${name}` }),
     async *follow(afterSeq, signal) {
       let cursor = afterSeq;

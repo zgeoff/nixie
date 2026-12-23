@@ -24,7 +24,7 @@ function setupTest() {
 
   const clock = createFakeClock({ startMs: 1000 });
   const sessions = createSessionStandIn();
-  const printed: string[] = [];
+  const lines: Readonly<Record<string, unknown>>[] = [];
   const uuids = { made: 0 };
 
   const live = createLiveFeeds({
@@ -36,8 +36,8 @@ function setupTest() {
         return `feed-${String(uuids.made)}`;
       },
     },
-    printFailure: (line) => {
-      printed.push(line);
+    log: (event, fields) => {
+      lines.push({ event, ...fields });
     },
   });
 
@@ -133,8 +133,8 @@ function setupTest() {
     clock,
     sessionRecheckMs: 60_000,
     files: null,
-    printFailure: (line) => {
-      printed.push(line);
+    log: (event, fields) => {
+      lines.push({ event, ...fields });
     },
   });
 
@@ -199,7 +199,7 @@ function setupTest() {
     baseURL,
     clock,
     sessions,
-    printed,
+    lines,
     actedOn,
     opened,
     you,
@@ -277,12 +277,12 @@ test('it answers STOPPED with 503 while the host stops, and runs nothing', async
   });
 });
 
-test('it answers 500 to a call whose session check failed, runs nothing, and prints the reason with no token', async () => {
+test('it answers 500 to a call whose session check failed, runs nothing, and logs the class of the error alone', async () => {
   const ctx = setupTest();
 
   const signedIn = await ctx.signIn('code-1');
 
-  ctx.sessions.fail('reading the session failed: disk I/O error');
+  ctx.sessions.fail(Object.assign(new Error('disk I/O error'), { code: 'SQLITE_IOERR' }));
 
   const failure = await signedIn.client.operations
     .act({ operation: 'example.write', input: { text: 'hi' } })
@@ -291,11 +291,18 @@ test('it answers 500 to a call whose session check failed, runs nothing, and pri
   expect({
     status: readErrorStatus(failure),
     acts: ctx.you.acts,
-    printed: ctx.printed,
+    lines: ctx.lines,
   }).toStrictEqual({
     status: 500,
     acts: [],
-    printed: ['a session check failed: reading the session failed: disk I/O error'],
+    lines: [
+      {
+        event: 'web.session_check_failed',
+        step: 'read-session',
+        error: 'Error',
+        code: 'SQLITE_IOERR',
+      },
+    ],
   });
 });
 
@@ -399,7 +406,7 @@ test('#operations.act answers a done action as a value, through the capability o
 
   expect({ result, acts: ctx.you.acts }).toStrictEqual({
     result: { kind: 'done', actionID: 'action-1', value: { noteID: 'note-1' } },
-    acts: [{ operation: 'example.write', input: { text: 'Buy milk' }, presence: null }],
+    acts: [{ operation: 'example.write', input: { text: 'Buy milk' }, presence: null, once: null }],
   });
 });
 
@@ -433,6 +440,58 @@ test('#operations.act answers a feature refusal as a value with its sentence, ne
     actionID: 'action-1',
     refusal: { code: 'too-long', limit: 40 },
     sentence: 'Keep the note under 40 characters.',
+  });
+});
+
+test('#operations.act names the action by its session and the client action ID, and a read by nothing', async () => {
+  const ctx = setupTest();
+
+  const session = await ctx.signIn('code-1');
+
+  await session.client.operations.act({
+    operation: 'example.write',
+    input: { text: 'beans' },
+    clientActionID: 'press-1',
+  });
+
+  await session.client.operations.act({ operation: 'example.write', input: { text: 'peas' } });
+
+  expect(ctx.you.acts.map((act) => act.once)).toStrictEqual([`${session.sessionID}/press-1`, null]);
+});
+
+test('#operations.act names two actions by client action IDs that differ only in their spaces', async () => {
+  const ctx = setupTest();
+
+  const session = await ctx.signIn('code-1');
+
+  const act = { operation: 'example.write', input: { text: 'beans' } };
+
+  await session.client.operations.act({ ...act, clientActionID: 'press-1' });
+  await session.client.operations.act({ ...act, clientActionID: ' press-1' });
+
+  expect(ctx.you.acts.map((sent) => sent.once)).toStrictEqual([
+    `${session.sessionID}/press-1`,
+    `${session.sessionID}/ press-1`,
+  ]);
+});
+
+test('#operations.find answers what a press became, and null for a press of another session', async () => {
+  const ctx = setupTest();
+
+  const first = await ctx.signIn('code-1');
+  const second = await ctx.signIn('code-2');
+
+  const press = { operation: 'example.write', clientActionID: 'press-1' };
+
+  await first.client.operations.act({ ...press, input: { text: 'beans' } });
+
+  const found = await first.client.operations.find(press);
+  const missed = await second.client.operations.find(press);
+
+  expect({ found, missed, acts: ctx.you.acts.length }).toStrictEqual({
+    found: { kind: 'done', actionID: 'action-1', value: { noteID: 'note-1' } },
+    missed: null,
+    acts: 1,
   });
 });
 
@@ -819,6 +878,7 @@ test('#operations.act passes on the presence the transport verified against the 
       operation: 'example.write',
       input: { text: 'Buy milk' },
       presence: { transport: 'test', evidence: 'tap-for-digest-of-example.write' },
+      once: null,
     },
   ]);
 });
@@ -835,7 +895,7 @@ test('#operations.act acts without presence when the evidence does not verify', 
   });
 
   expect(ctx.you.acts).toStrictEqual([
-    { operation: 'example.write', input: { text: 'Buy milk' }, presence: null },
+    { operation: 'example.write', input: { text: 'Buy milk' }, presence: null, once: null },
   ]);
 });
 
@@ -875,7 +935,7 @@ test('#live.follow ends a stream with STOPPED when the host stops, at its next c
   });
 });
 
-test('#live.follow keeps a stream open when its session check fails, and prints the reason with no token', async () => {
+test('#live.follow keeps a stream open when its session check fails, and logs the class of the error alone', async () => {
   const ctx = setupTest();
 
   const signedIn = await ctx.signIn('code-1');
@@ -885,12 +945,19 @@ test('#live.follow keeps a stream open when its session check fails, and prints 
     expect(live.events).toStrictEqual([{ kind: 'opened', headSeq: 0, feedID: 'feed-1' }]);
   });
 
-  ctx.sessions.fail('reading the session failed: disk I/O error');
+  ctx.sessions.fail(Object.assign(new Error('disk I/O error'), { code: 'SQLITE_IOERR' }));
   ctx.clock.advance(60_000);
 
   await waitFor(() => {
-    expect({ printed: ctx.printed, error: live.state.error }).toStrictEqual({
-      printed: ['a session check failed: reading the session failed: disk I/O error'],
+    expect({ lines: ctx.lines, error: live.state.error }).toStrictEqual({
+      lines: [
+        {
+          event: 'web.session_check_failed',
+          step: 'read-session',
+          error: 'Error',
+          code: 'SQLITE_IOERR',
+        },
+      ],
       error: null,
     });
   });

@@ -26,7 +26,7 @@ RUN bun install --frozen-lockfile --ignore-scripts \
   && bun apps/nixie/src/release/run-release-build.ts /out/app \
   && cd apps/web \
   && bun x panda codegen --silent \
-  && bun x vite build --outDir /out/app/web --emptyOutDir --logLevel error
+  && WEB_ENTRY=../nixie/web/main.ts bun x vite build --outDir /out/app/web --emptyOutDir --logLevel error
 
 # a bundle cannot inline a native addon, so onnxruntime-node sits beside it with its linux-x64
 # binary alone, and onnxruntime-common, the one package it loads

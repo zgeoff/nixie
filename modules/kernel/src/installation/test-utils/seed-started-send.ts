@@ -39,6 +39,7 @@ export async function seedStartedSend(
       found_digest: null,
       outcome_event_id: null,
       given_event_id: null,
+      asked_midway_at_ms: null,
     })
     .execute();
 }
