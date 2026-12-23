@@ -18,6 +18,7 @@ async function setupTest() {
     },
     userID: 'user',
     threadType: 'desk.thread',
+    scrubBytes: (bytes) => bytes,
     uploads: [],
   });
 

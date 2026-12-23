@@ -131,7 +131,6 @@ async function setupTest() {
       const bytes = await encodeTestPicture({ width: 4, height: 3 }, 'png');
 
       const made = await nixie.you.actByName('files.upload', {
-        name,
         mediaType: 'image/png',
         bytes: bytes.length,
       });
@@ -140,7 +139,7 @@ async function setupTest() {
 
       const file = z.object({ file: z.string() }).parse(made.value).file;
 
-      await nixie.files.writeUpload(file, bytes);
+      await nixie.files.writeUpload(file, { name, bytes });
 
       const posted = await nixie.you.actByName('conversation.post', {
         text: 'A bed.',
@@ -148,6 +147,11 @@ async function setupTest() {
       });
 
       invariant(posted.kind === 'done', `the post ended ${posted.kind}`);
+
+      return {
+        file,
+        messageID: z.object({ messageID: z.string() }).parse(posted.value).messageID,
+      };
     },
 
     // The key of each saved file as a stopped nixie's log holds it.
@@ -444,4 +448,45 @@ test('it leaves no file and no partial file when nixie stops during the export',
     },
     names: [],
   });
+});
+
+test('it holds the name of an upload in no action or activity row, after you listed and opened it on a device', async () => {
+  const ctx = await setupTest();
+  const nixie = await ctx.start();
+  const posted = await ctx.postPicture(nixie, 'north-bed.png');
+
+  const device = nixie.youOn('phone');
+
+  const opened = await device.actByName('files.open', { file: posted.file });
+  const listed = await device.actByName('files.list', { limit: 30 });
+
+  await ctx.exportLog(nixie);
+
+  const naming = ctx.readRows().filter((row) => JSON.stringify(row).includes('north-bed'));
+  const kinds = naming.map((row) => String(row['kind']));
+
+  expect({
+    opened,
+    listed,
+    isInRecord: kinds.includes('files.saved'),
+    kernelKinds: kinds.filter((kind) => kind.startsWith('kernel.')),
+  }).toMatchObject({
+    opened: { kind: 'done', value: { name: 'north-bed.png' } },
+    listed: { kind: 'done', value: { files: [{ name: 'north-bed.png' }] } },
+    isInRecord: true,
+    kernelKinds: [],
+  });
+});
+
+test('it holds the name of an upload nowhere once you forget the message that brought it', async () => {
+  const ctx = await setupTest();
+  const nixie = await ctx.start();
+  const posted = await ctx.postPicture(nixie, 'north-bed.png');
+
+  await nixie.you.act('conversation.forget', { messageID: posted.messageID });
+  await ctx.exportLog(nixie);
+
+  const naming = ctx.readRows().filter((row) => JSON.stringify(row).includes('north-bed'));
+
+  expect(naming).toStrictEqual([]);
 });

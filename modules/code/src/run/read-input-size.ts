@@ -20,8 +20,8 @@ export async function readInputSize(
   for (const entry of entries) {
     const info = await files.readInfo(context, entry.file);
 
-    if (info === null) {
-      return { kind: 'refused', message: describeUnreadable(entry.file, 'missing') };
+    if (info === null || 'kind' in info) {
+      return { kind: 'refused', message: describeUnreadable(entry.file, info?.kind ?? 'missing') };
     }
 
     bytes += info.bytes;

@@ -34,6 +34,7 @@ async function setupTest(options: SetupOptions) {
     storage: createOutsideStorage().storage,
     userID: 'user',
     threadType: 'threads.thread',
+    scrubBytes: (bytes) => bytes,
     uploads: [],
   });
 

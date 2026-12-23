@@ -1,12 +1,11 @@
 import { done, field, refuse } from '@heynixie/kernel';
-import type { Impact, Operation } from '@heynixie/kernel';
+import type { Impact, Operation, WiredRead } from '@heynixie/kernel';
 import { z } from 'zod';
 import { BYTES_SUBJECT_TYPE, FILE_KINDS } from '../constants.ts';
 import type { HeldFile } from '../life/create-held-files.ts';
 import type { FilesScope, UploadRule } from '../types.ts';
 
 const uploadInput = z.object({
-  name: z.string().min(1).max(255),
   mediaType: z.string(),
   bytes: z.int().min(1),
 });
@@ -26,7 +25,7 @@ const WRITES: Impact = {
   widensAccess: false,
 };
 
-export type ExpectedUpload = Pick<HeldFile, 'name' | 'mediaType' | 'bytes' | 'action'>;
+export type ExpectedUpload = Pick<HeldFile, 'mediaType' | 'bytes' | 'action'>;
 
 export interface UploadDeps {
   readonly uploads: readonly UploadRule[];
@@ -42,8 +41,8 @@ type UploadOperation = Operation<
   z.infer<typeof uploadRefusal>
 >;
 
-// Says that a file is coming, under the actor and cause that send it. The bytes follow outside the
-// action, so no record holds them.
+// Says that a file is coming, under the actor and cause that send it. Its name and its bytes follow
+// outside the action, so no record of an action holds them.
 export function buildUploadFile(deps: UploadDeps): UploadOperation {
   return {
     description: 'Makes room for a file you are about to send.',
@@ -52,13 +51,15 @@ export function buildUploadFile(deps: UploadDeps): UploadOperation {
     refusal: uploadRefusal,
     describeRefusal: (refusal) =>
       refusal.kind === 'too-big' ? 'The file is too big.' : 'nixie takes no file of this type.',
-    check: (input) => {
-      const rule = deps.uploads.find((entry) => entry.types.includes(input.mediaType));
+    check: async (input, tx) => {
+      const uploads = await readTakenUploads(tx.wired, deps.uploads);
+
+      const rule = uploads.find((entry) => entry.types.includes(input.mediaType));
 
       if (rule === undefined) {
         return refuse({
           kind: 'wrong-type' as const,
-          types: deps.uploads.flatMap((entry) => [...entry.types]),
+          types: uploads.flatMap((entry) => entry.types),
         });
       }
 
@@ -67,8 +68,6 @@ export function buildUploadFile(deps: UploadDeps): UploadOperation {
         : undefined;
     },
     impact: () => WRITES,
-
-    // Without the name, which would outlive the file here.
     describe: (input) => ({
       sentence: 'Upload a file',
       fields: [{ label: 'Type', value: input.mediaType }],
@@ -84,7 +83,6 @@ export function buildUploadFile(deps: UploadDeps): UploadOperation {
 
       tx.afterCommit(() => {
         deps.expect(fileID, {
-          name: input.name,
           mediaType: input.mediaType,
           bytes: input.bytes,
           action: { actor: tx.action.actor, cause: tx.action.cause },
@@ -94,4 +92,22 @@ export function buildUploadFile(deps: UploadDeps): UploadOperation {
       return done({ file: fileID });
     },
   };
+}
+
+// The rules that are on now.
+async function readTakenUploads(
+  wired: WiredRead,
+  uploads: readonly UploadRule[],
+): Promise<readonly UploadRule[]> {
+  const taken: UploadRule[] = [];
+
+  for (const rule of uploads) {
+    const isOn = rule.isOn === undefined ? true : await rule.isOn(wired);
+
+    if (isOn) {
+      taken.push(rule);
+    }
+  }
+
+  return taken;
 }

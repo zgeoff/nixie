@@ -1,14 +1,14 @@
 import { match } from 'ts-pattern';
 import { findAudioInfo } from '../audio/find-audio-info.ts';
 import { fitPicture } from '../pictures/fit-picture.ts';
-import type { PictureLimits } from '../pictures/fit-picture.ts';
+import type { PictureFit } from '../pictures/types.ts';
 import type { UploadRefusal, UploadRule } from '../types.ts';
 import type { HeldFile } from './create-held-files.ts';
 import { isPictureType } from './is-picture-type.ts';
 
 export interface UploadLimits {
   readonly uploads: readonly UploadRule[];
-  readonly picture: PictureLimits;
+  readonly picture: Pick<PictureFit, 'longEdge' | 'maxBytes'>;
 }
 
 export type FittedUpload =
