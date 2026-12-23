@@ -63,6 +63,8 @@ async function writeSchedules(nixie: StoryNixie): Promise<void> {
     catchUp: 'skip',
   });
 
+  await writeRepeatingTask(nixie, 'Check the shed', { repeat: { frequency: 'hourly' } });
+
   await writeRepeatingTask(nixie, 'Turn the compost', {
     repeat: { frequency: 'weekly', byDay: ['mon', 'thu'], at: ['08:00'], starts: '2026-03-09' },
   });

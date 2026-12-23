@@ -79,7 +79,7 @@ export function collectReminderMismatches(
         staged.timerEvents.get(timerKey) ?? [],
         expected.records.filter((record) => record.subject.type !== REMINDER_SUBJECT_TYPE),
       ),
-      ...collectUnreadableTimerEvents(staged.timerEvents.get(timerKey) ?? []),
+      ...collectUnreadableTimerEvents(staged.timerEvents.get(timerKey) ?? [], expected.records),
     ];
 
     for (const detail of differences) {
@@ -151,10 +151,16 @@ function collectEventDifferences(
   });
 }
 
-// The timers feature opens each of these events once the store starts, so it must read them.
-function collectUnreadableTimerEvents(events: readonly StagedEvent[]): readonly string[] {
+// The timers feature opens each of these events once the store starts, so it must read them. An event
+// of a kind that the import never writes is reported beside it, and may have no reader.
+function collectUnreadableTimerEvents(
+  events: readonly StagedEvent[],
+  expected: readonly ImportRecord[],
+): readonly string[] {
+  const kinds = new Set(expected.map((record) => record.kind));
+
   return events.flatMap((event) => {
-    if (event.payload === null) {
+    if (event.payload === null || !kinds.has(event.kind)) {
       return [];
     }
 
