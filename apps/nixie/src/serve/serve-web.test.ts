@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildNixieClient, clientHeaderName } from '@heynixie/contract';
+import { buildNixieClient, clientHeaderName, readErrorStatus } from '@heynixie/contract';
 import { createLiveFeeds } from '@heynixie/http-surface';
 import type { HTTPTransport } from '@heynixie/http-surface';
 import { toSettledResult } from '@zgeoff/std';
@@ -283,9 +283,11 @@ test('it refuses a client action ID that came before for another input with CLIE
     phone.client.act('conversation.post', { text: 'Water the moss.' }, press),
   );
 
-  expect(reused).toStrictEqual({
-    status: 'rejected',
-    reason: expect.objectContaining({ code: 'CLIENT_ACTION_ID_REUSED', status: 409 }),
+  invariant(reused.status === 'rejected', 'the second press is refused');
+
+  expect({ reason: reused.reason, status: readErrorStatus(reused.reason) }).toStrictEqual({
+    reason: expect.objectContaining({ code: 'CLIENT_ACTION_ID_REUSED' }),
+    status: 409,
   });
 });
 
