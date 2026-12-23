@@ -10,7 +10,7 @@ const storedTaskRule = z.object({
   version: z.int().positive(),
 });
 
-export type TaskRuleClear = z.output<typeof storedTaskRule>;
+type TaskRuleClear = z.output<typeof storedTaskRule>;
 
 // The one reader of what a yes to a task's card did to a rule.
 export function parseTaskRuleClear(clear: JsonObject): TaskRuleClear {

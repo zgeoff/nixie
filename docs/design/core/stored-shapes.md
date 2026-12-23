@@ -121,6 +121,7 @@ interface StoryNixie {
   act: (operation: string, input: JsonValue) => Promise<JsonValue>; // as the user. Throws unless done
   runWorker: (name: string) => Promise<void>;
   advance: (ms: number) => void;
+  addRead: (operation: string, input: JsonValue) => void; // a read whose input holds a new ID
 }
 
 // reads.json
@@ -146,9 +147,11 @@ type UnwrittenKinds = Readonly<Record<string, string>>;
   went wrong:
   - **A profile's prices.** The provider's parser refuses a rate it doesn't know, and the profile
     shows as invalid until you set it again. A request would otherwise be priced wrong.
-  - **The body of a rule.** A rule with a field that nixie doesn't know can't be read, so every
-    action asks until you change the rule. The field may have narrowed an allow rule, and without it
-    the rule would let more through.
+  - **The body of a rule.** A rule with a field that nixie doesn't know can't be read, and nixie
+    treats it as a rule that asks about every action, so no `allow` gets past it. Your own actions,
+    the ones you approved and a matching `deny` stay as they were. That ends when you forget the
+    rule, or start a release that knows the field. The field may have narrowed an `allow`, and
+    without it the rule would let more through.
 - The same rules hold for `clear`, for references, and for any JSON kept in an attachment.
 - A change to a stored shape raises the version of each projection that reads the kind. A version is
   a whole number, and only goes up.

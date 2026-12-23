@@ -151,6 +151,7 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
   const owner = testHost.host.capability({ id: 'owner', label: 'you' }, [
     'kernel.activity',
     'kernel.answer',
+    'kernel.forget',
     'kernel.questions',
     'rules.change',
     'rules.list',
@@ -403,10 +404,44 @@ test('it asks under a stored allow rule with a field it does not know, which may
 
   const asked = await ctx.assistant.act('notebook.write', { title: 'groceries' });
 
-  expect(asked).toMatchObject({
-    kind: 'asked',
-    reason: { text: expect.stringContaining("can't be read") },
+  invariant(asked.kind === 'asked', `the action ended ${asked.kind}`);
+
+  expect(asked.reason).toStrictEqual({
+    text: expect.stringMatching(
+      /^the rule rul_\w+ can't be read, so it may decide notebook\.write$/u,
+    ),
+    credits: [{ item: { type: 'rules.rule', id: item }, version: 2 }],
+    detail: { answerTakes: 'none' },
   });
+});
+
+test('it stops asking about every action once you forget a rule it could not read', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('rules.change', {
+    kind: 'write',
+    body: { name: 'links', ruling: 'allow', effects: ['notebook.tag'] },
+  });
+
+  const [item = ''] = await ctx.readRuleItems();
+
+  await ctx.writeStoredBody(item, {
+    name: 'links',
+    ruling: 'allow',
+    effects: ['notebook.tag'],
+    onlyFrom: ['the greenhouse'],
+  });
+
+  await ctx.owner.act('rules.change', {
+    kind: 'write',
+    body: { name: 'notes', ruling: 'allow', effects: ['notebook.write'] },
+  });
+
+  await ctx.owner.act('kernel.forget', { subject: { type: 'rules.rule', id: item } });
+
+  const written = await ctx.assistant.act('notebook.write', { title: 'groceries' });
+
+  expect(written.kind).toBe('done');
 });
 
 test('it lists and weighs 4 rules, one of them damaged, in as many reads as 1', async () => {

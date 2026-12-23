@@ -50,6 +50,17 @@ export const RULES_STORY: StoryPart = {
       body: { ...SMALL_RULE, name: 'compost', effects: ['notebook.retire'] },
     });
 
+    const widened = await writeRule(nixie, { ...SMALL_RULE, name: 'greenhouse orders' });
+
+    await nixie.act('rules.change', {
+      kind: 'edit',
+      rule: widened.rule,
+      base: widened.version,
+      body: { ...FULL_RULE, name: 'greenhouse orders' },
+    });
+
+    nixie.addRead('rules.history', { rule: widened.rule });
+
     const retired = await writeRule(nixie, { ...SMALL_RULE, name: 'old pots' });
     const restored = await writeRule(nixie, { ...SMALL_RULE, name: 'new pots' });
 
@@ -85,11 +96,29 @@ export const RULES_STORY: StoryPart = {
       ],
     });
 
+    await nixie.act('rules.propose-mandate', {
+      title: 'Bed notes for two hours',
+      rules: [{ ruling: 'allow', effects: ['notebook.restore'] }],
+      expires: new Date(STORY_START_MS + 3 * HOUR_MS).toISOString(),
+    });
+
     await writeTaskRules(nixie);
   },
   reads: [
     { operation: 'rules.list', input: { state: 'any' } },
     { operation: 'rules.list-standing', input: {} },
+    {
+      operation: 'rules.test',
+      input: {
+        draft: { body: { name: 'no links', ruling: 'deny', effects: ['notebook.link'] } },
+        action: {
+          operation: 'notebook.link',
+          actorID: 'gardener',
+          input: {},
+          impact: { changesData: true, undoable: true, widensAccess: false, destinations: [] },
+        },
+      },
+    },
   ],
 };
 

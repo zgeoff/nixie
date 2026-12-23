@@ -8,7 +8,7 @@ import { systemIDs } from '../../start/system-ids.ts';
 import { STORY_ROOT_KEY, STORY_START_MS } from './constants.ts';
 import { readEventShapes } from './read-event-shapes.ts';
 import { startStoredNixie } from './start-stored-nixie.ts';
-import type { SavedRead, SavedReads, StoryPart } from './types.ts';
+import type { SavedRead, SavedReads, StoryPart, StoryRead } from './types.ts';
 
 export interface WrittenStory {
   readonly dataPath: string;
@@ -47,15 +47,23 @@ export async function writeStory(
 
   invariant(nixie.kind === 'started', () => `not started: ${JSON.stringify(nixie)}`);
 
+  const added: StoryRead[] = [];
   const reads: SavedRead[] = [];
   let lines: readonly string[] = [];
 
   try {
     for (const part of parts) {
-      await part.write({ act: nixie.act, runWorker: nixie.runWorker, advance: clock.advance });
+      await part.write({
+        act: nixie.act,
+        runWorker: nixie.runWorker,
+        advance: clock.advance,
+        addRead: (operation, input) => {
+          added.push({ operation, input });
+        },
+      });
     }
 
-    for (const read of parts.flatMap((part) => part.reads)) {
+    for (const read of [...parts.flatMap((part) => part.reads), ...added]) {
       const output = await nixie.act(read.operation, read.input);
 
       reads.push({ ...read, output });

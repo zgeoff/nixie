@@ -9,7 +9,7 @@ const storedMandateRule = z.object({
   expiresAtMs: z.int(),
 });
 
-export type MandateRuleClear = z.output<typeof storedMandateRule>;
+type MandateRuleClear = z.output<typeof storedMandateRule>;
 
 // The one reader of which mandate wrote a rule, and when that mandate ends.
 export function parseMandateRuleClear(clear: JsonObject): MandateRuleClear {

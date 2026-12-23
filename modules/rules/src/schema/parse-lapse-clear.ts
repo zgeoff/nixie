@@ -5,7 +5,7 @@ import { RULE_LAPSED_KIND } from '../constants.ts';
 
 const storedLapse = z.object({ version: z.int().positive() });
 
-export type LapseClear = z.output<typeof storedLapse>;
+type LapseClear = z.output<typeof storedLapse>;
 
 // The one reader of the version that an ask or deny rule lapsed at.
 export function parseLapseClear(clear: JsonObject): LapseClear {
