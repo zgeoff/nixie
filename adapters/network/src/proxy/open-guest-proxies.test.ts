@@ -103,8 +103,7 @@ test('it forwards a plain request, scans all of it first, and names the host its
     scanned: [
       {
         url: `http://${ctx.site}/up?q=1`,
-        headers:
-          'Host: other.test\nProxy-Connection: keep-alive\nX-Note: chitted\nContent-Length: 5',
+        headers: `POST /up?q=1 HTTP/1.1\r\nHost: ${ctx.site}\r\nX-Note: chitted\r\nContent-Length: 5\r\nConnection: close\r\n\r\n`,
         body: 'peas!',
         isPage: false,
       },
@@ -154,7 +153,69 @@ test('it refuses a tunnel whose host holds a secret', async () => {
   const port = await ctx.startProxy(true);
   const reply = await askProxy(port, 'CONNECT marrowfat.pages.test:443 HTTP/1.1\r\n\r\n');
 
-  expect(reply).toStartWith('HTTP/1.1 403 Forbidden');
+  expect(reply).toMatch(/^HTTP\/1\.1 403 Forbidden.*the request holds a secret$/su);
+});
+
+test.each([
+  { part: 'method', line: 'marrowfat http://pages.test/ HTTP/1.1' },
+  {
+    part: 'host, once it is written as a site gets it',
+    line: 'GET http://MARROWFAT.test/ HTTP/1.1',
+  },
+])('it refuses a request that holds a secret in its $part', async (row) => {
+  const ctx = setupTest();
+
+  const port = await ctx.startProxy(false);
+  const reply = await askProxy(port, `${row.line}\r\n\r\n`);
+
+  expect(reply).toMatch(/^HTTP\/1\.1 403 Forbidden.*the request holds a secret$/su);
+});
+
+test('it hangs up on the guest when the site resets before it answers', async () => {
+  const ctx = setupTest();
+
+  const site = Bun.listen({
+    hostname: '127.0.0.1',
+    port: 0,
+    socket: {
+      data: (socket) => {
+        socket.terminate();
+      },
+    },
+  });
+
+  onTestFinished(() => {
+    site.stop(true);
+  });
+
+  const port = await ctx.startProxy(false);
+
+  const reply = await askProxy(
+    port,
+    `GET http://pages.test:${String(site.port)}/ HTTP/1.1\r\n\r\n`,
+  );
+
+  expect(reply).toBe('');
+});
+
+test('it holds no more than 32 MiB of bodies for one guest', async () => {
+  const ctx = setupTest();
+
+  const port = await ctx.startProxy(false);
+
+  const head = `POST http://${ctx.site}/up HTTP/1.1\r\nContent-Length: 1048576\r\n\r\n`;
+  const replies = Array.from({ length: 33 }, () => askProxy(port, head));
+
+  const refused = await Promise.race(replies);
+
+  ctx.end.abort();
+
+  const texts = await Promise.all(replies);
+
+  expect({ refused, cut: texts.filter((text) => text === '').length }).toStrictEqual({
+    refused: expect.stringMatching(/^HTTP\/1\.1 503 .*the proxy holds too much already$/su),
+    cut: 32,
+  });
 });
 
 test('it refuses a request that the scan fails on, and sends nothing upstream', async () => {
@@ -327,11 +388,16 @@ test('it scans for no account that may not tunnel', async () => {
   expect(reply.status).toBe(400);
 });
 
-test('it cuts every connection and takes no more once it ends', async () => {
+test('it cuts every connection once it ends, and keeps its port until it is closed', async () => {
   const ctx = setupTest();
 
-  const port = await ctx.startProxy(false);
+  const proxy = await openTestGuestProxies().start({
+    scan: () => null,
+    canTunnel: false,
+    signal: ctx.end.signal,
+  });
 
+  const port = proxy.port;
   const cut = askProxy(port, `GET http://${ctx.site}/slow HTTP/1.1\r\n\r\n`);
 
   await waitFor(() => {
@@ -340,9 +406,11 @@ test('it cuts every connection and takes no more once it ends', async () => {
 
   ctx.end.abort();
 
-  const reply = await cut;
+  const replies = [await cut, await askProxy(port, 'GET / HTTP/1.1\r\n\r\n')];
+
+  proxy.close();
 
   await expect(askProxy(port, 'GET / HTTP/1.1\r\n\r\n')).rejects.toThrow();
 
-  expect(reply).toBe('');
+  expect(replies).toStrictEqual(['', '']);
 });

@@ -6,6 +6,8 @@ import { writeFailure } from './write-failure.ts';
 // Destroys the sandbox, then drops its note. One that will not go is reported, and its note and its
 // place among the live ones stay as they were.
 export async function removeOnce(life: SandboxLife, id: string): Promise<boolean> {
+  life.runtime.cutOff(id);
+
   try {
     await life.memory.readRise(id);
 

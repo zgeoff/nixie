@@ -36,6 +36,9 @@ export interface LifeRuntime extends Omit<SandboxRuntime, 'networks' | 'create' 
     answer: AnswerGuest | null,
     kind: string,
   ) => Promise<Guest | null>;
+
+  // Ends the sandbox's way out at once, ahead of a sleep or a destroy that can take long.
+  readonly cutOff: (id: string) => void;
 }
 
 export interface SandboxLife {

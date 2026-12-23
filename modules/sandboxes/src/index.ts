@@ -8,8 +8,6 @@ export type {
   GuestScan,
   LateRuntime,
   OpenSandbox,
-  OpenedFor,
-  OpenedNetwork,
   PersistentKind,
   RefusingSandboxes,
   SandboxFailure,

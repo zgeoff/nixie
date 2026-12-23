@@ -119,7 +119,13 @@ async function setupTest() {
       sandboxes.create({
         runtime: fake.runtime,
         guestProxies: proxies.guestProxies,
-        scan: (request) => (request.body.includes('marrowfat') ? { rule: 'kept' } : null),
+        scan: (request) => {
+          if (request.body === 'broken') {
+            throw new Error('the scanner broke');
+          }
+
+          return request.body.includes('marrowfat') ? { rule: 'kept' } : null;
+        },
         onFailure: () => {},
       }),
     ],
@@ -446,6 +452,101 @@ test('it ends the proxies of a sandbox that is removed, and of one that never wo
     afterRemoval: 0,
     afterFailure: 0,
   });
+});
+
+test('it cuts off a guest whose attempt ends while its create still waits', async () => {
+  const ctx = await setupTest();
+
+  const gate = Promise.withResolvers<void>();
+
+  ctx.fake.at = (moment) => (moment === 'create' ? gate.promise : Promise.resolve());
+
+  const wait = new AbortController();
+
+  await ctx.startVisit('north', 'any', async (context) => {
+    await ctx.uses.lane.open({ attempt: context, signal: wait.signal });
+  });
+
+  await waitFor(() => {
+    expect(ctx.proxies.open.size).toBe(1);
+  });
+
+  wait.abort();
+
+  await waitFor(() => {
+    expect(ctx.proxies.open.size).toBe(0);
+  });
+
+  const takenWhileMade = ctx.proxies.taken.size;
+
+  gate.resolve();
+
+  await waitFor(() => {
+    expect(ctx.proxies.taken.size).toBe(0);
+  });
+
+  expect(takenWhileMade).toBe(1);
+});
+
+test('it lets no other program have the port of a proxy before the sandbox is gone', async () => {
+  const ctx = await setupTest();
+  const action = await ctx.view('any');
+  const box = await ctx.uses.lane.open({ action });
+
+  const gate = Promise.withResolvers<void>();
+
+  ctx.fake.at = (moment) => (moment === 'destroy' ? gate.promise : Promise.resolve());
+
+  const closing = box.close();
+
+  await waitFor(() => {
+    expect(ctx.proxies.open.size).toBe(0);
+  });
+
+  const whileItGoes = ctx.proxies.taken.size;
+
+  gate.resolve();
+
+  await closing;
+
+  expect({ whileItGoes, after: ctx.proxies.taken.size }).toStrictEqual({
+    whileItGoes: 1,
+    after: 0,
+  });
+});
+
+test('it refuses a call on an opening that was closed, while another has the sandbox open', async () => {
+  const ctx = await setupTest();
+  const action = await ctx.view('any');
+  const first = await ctx.uses.desktop.open('main', { action });
+  const second = await ctx.uses.desktop.open('main', { action });
+
+  await first.close();
+
+  await expect(first.copyOut(['notes'])).rejects.toThrowWithMessage(
+    Error,
+    'the use of this sandbox has ended',
+  );
+
+  const files = await second.copyOut(['notes']);
+
+  expect(files).toStrictEqual([{ path: 'notes', content: new Uint8Array() }]);
+});
+
+test('it logs a scan that failed', async () => {
+  const ctx = await setupTest();
+  const action = await ctx.view('any');
+
+  await ctx.uses.lane.open({ action });
+
+  const [proxy] = ctx.proxies.open.values();
+
+  invariant(proxy !== undefined, 'the sandbox has a proxy');
+
+  const request = { url: 'http://north.example/', headers: '', body: 'broken', isPage: false };
+
+  expect(() => proxy.scan(request)).toThrow('the scanner broke');
+  expect(ctx.lines).toStrictEqual([{ feature: 'sandboxes', rule: 'scan-failed' }]);
 });
 
 test('it logs a request that the scan refused by its rule alone', async () => {

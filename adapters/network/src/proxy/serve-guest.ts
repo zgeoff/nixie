@@ -4,6 +4,7 @@ import type { NetworkOptions } from '../types.ts';
 import { answerScanCall } from './answer-scan-call.ts';
 import { buildForwardHead } from './build-forward-head.ts';
 import { connectChecked } from './connect-checked.ts';
+import type { ByteBudget } from './create-byte-budget.ts';
 import { createSocketReader } from './create-socket-reader.ts';
 import type { SocketReader } from './create-socket-reader.ts';
 import { parseProxyHead } from './parse-proxy-head.ts';
@@ -16,6 +17,9 @@ import type { GuestProxyOptions, ProxyHead, ProxyRefusal, ScannedRequest } from 
 export interface ServedProxy extends GuestProxyOptions {
   readonly rule: AddressRule;
   readonly resolveHost: NetworkOptions['resolveHost'];
+
+  // What the bodies this proxy holds may take together.
+  readonly budget: ByteBudget;
 }
 
 const MAX_HEAD_BYTES = 64 * 1024;
@@ -92,7 +96,7 @@ async function serveScanCall(
   head: ProxyHead,
   proxy: ServedProxy,
 ): Promise<void> {
-  const body = await readBody(client, head, MAX_SCAN_CALL_BYTES);
+  const body = await readBody(client, head, proxy.budget, MAX_SCAN_CALL_BYTES);
 
   if (body !== null) {
     const answer = answerScanCall(proxy.scan, body);
@@ -105,6 +109,7 @@ async function serveScanCall(
 async function readBody(
   client: GuestCall,
   head: ProxyHead,
+  budget: ByteBudget,
   limitBytes?: number,
 ): Promise<Buffer | null> {
   const length = pickBodyLength(head.headers, limitBytes);
@@ -114,6 +119,19 @@ async function readBody(
 
     return null;
   }
+
+  const giveBack = budget.take(length);
+
+  if (giveBack === null) {
+    refuse(client, {
+      status: '503 Service Unavailable',
+      reason: 'the proxy holds too much already',
+    });
+
+    return null;
+  }
+
+  client.socket.once('close', giveBack);
 
   if (head.headers.some((header) => header.name === 'expect')) {
     client.socket.write('HTTP/1.1 100 Continue\r\n\r\n');
@@ -190,15 +208,18 @@ async function serveRequest(
   asked: AskedSite,
   proxy: ServedProxy,
 ): Promise<void> {
-  const body = await readBody(client, asked.head);
+  const body = await readBody(client, asked.head, proxy.budget);
 
   if (body === null) {
     return;
   }
 
+  const sent = buildForwardHead(asked.head, asked.target);
+
+  // The head as the site gets it, because reading the address can change how it is written.
   const site = await openSite(client, asked.target, proxy, {
     url: asked.target.url,
-    headers: toText(asked.head.headers.map((header) => header.line).join('\n')),
+    headers: toText(sent),
     body: body.toString('utf8'),
     isPage: proxy.canTunnel,
   });
@@ -207,7 +228,7 @@ async function serveRequest(
     return;
   }
 
-  site.write(buildForwardHead(asked.head, asked.target), 'latin1');
+  site.write(sent, 'latin1');
   site.write(body);
   site.pipe(client.socket);
 

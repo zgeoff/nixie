@@ -281,6 +281,12 @@ export function makePersistentSandboxes(
 
       const closing: { done: Promise<void> | null } = { done: null };
 
+      // Others may have the sandbox open, so a close ends this use of it and not the sandbox.
+      const closed = new AbortController();
+
+      const opening = options.signal === undefined ? [] : [options.signal];
+      const ended = AbortSignal.any([closed.signal, ...opening]);
+
       const leave = async (): Promise<void> => {
         await runInTurn(hold, () =>
           closeHeld(life, hold, {
@@ -294,6 +300,8 @@ export function makePersistentSandboxes(
       };
 
       const close = (): Promise<void> => {
+        closed.abort();
+
         closing.done ??= leave();
 
         return closing.done;
@@ -312,7 +320,7 @@ export function makePersistentSandboxes(
       }
 
       return {
-        ...toEndableGuest(opened.guest, options.signal),
+        ...toEndableGuest(opened.guest, ended),
         sandboxID: opened.id,
         isNew: opened.isNew,
         close,

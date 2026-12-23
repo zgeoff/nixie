@@ -17,6 +17,9 @@ export interface WakeRequest {
   // Takes over a sandbox that woke, or may still wake, and that this open leaves to nobody.
   readonly sleepUnheld: (id: string, waking: Promise<unknown>) => void;
   readonly signal?: AbortSignal;
+
+  // Set for a move of files, which no work on the web asked for, so the sandbox wakes with no network.
+  readonly isMove?: true;
 }
 
 export async function wakeSandbox(
@@ -26,7 +29,10 @@ export async function wakeSandbox(
 ): Promise<Guest | null> {
   const kind = request.fresh.kind;
   const answer = watchAnswer(life, { sandboxID: current.id, kind }, request.answer);
-  const waking = life.runtime.open(current.id, current.spec, answer, kind);
+
+  // The kind may have changed since the sandbox was made, and what opens it was checked against today's.
+  const network = request.isMove === true ? 'none' : request.fresh.spec.network;
+  const waking = life.runtime.open(current.id, { ...current.spec, network }, answer, kind);
 
   void watchRuntime(life, { sandboxID: current.id, doing: 'wake', kind }, waking);
 

@@ -18,13 +18,20 @@ export interface GuestProxyOptions {
   // whose driver has each request scanned first may open one.
   readonly canTunnel: boolean;
 
-  // Ends the proxy, and every connection through it.
+  // Cuts every connection and lets no more through, while the port stays taken.
   readonly signal: AbortSignal;
+}
+
+interface GuestProxy {
+  readonly port: number;
+
+  // Frees the port, which another program on this machine may then take.
+  readonly close: () => void;
 }
 
 export interface GuestProxies {
   // Listens on the host's loopback.
-  readonly start: (options: GuestProxyOptions) => Promise<{ readonly port: number }>;
+  readonly start: (options: GuestProxyOptions) => Promise<GuestProxy>;
 }
 
 export interface ProxyHead {

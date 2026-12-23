@@ -124,6 +124,8 @@ async function removeLate(
 ): Promise<void> {
   const settled = Promise.allSettled([late.creating]);
 
+  // The guest may already run, while its create still waits to answer.
+  life.runtime.cutOff(id);
   void releaseAtLimit(life, settled, release, late);
 
   await settled;

@@ -158,13 +158,21 @@ test('it reaches nothing past its proxies, by name or by address', async () => {
 
   const outcome = await ctx.run(
     box,
-    `const urls = ['https://example.com/', 'https://1.1.1.1/', 'https://[2606:4700:4700::1111]/', ${JSON.stringify(ctx.site)}];
-     const tries = await Promise.allSettled(urls.map((url) => fetch(url, { signal: AbortSignal.timeout(3000) })));
-     console.log(tries.map((one) => one.status).join(' '));`,
+    `import { connect } from 'node:net';
+     const urls = ['https://example.com/', 'https://1.1.1.1/', 'https://[2606:4700:4700::1111]/', ${JSON.stringify(ctx.site)}];
+     const tries = await Promise.all(urls.map((url) => new Promise((resolve) => {
+       const at = new URL(url);
+       const socket = connect({ host: at.hostname.replace(/[[\\]]/g, ''), port: Number(at.port) || (at.protocol === 'https:' ? 443 : 80) });
+       socket.once('connect', () => resolve('connected'));
+       socket.once('error', () => resolve('failed'));
+       setTimeout(() => resolve('silent'), 3000);
+     })));
+     console.log(tries.join(' '));
+     process.exit(0);`,
   );
 
   expect({ outcome, arrived: ctx.arrived }).toStrictEqual({
-    outcome: 'rejected rejected rejected rejected',
+    outcome: 'failed failed failed failed',
     arrived: [],
   });
 });

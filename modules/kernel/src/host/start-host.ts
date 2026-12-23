@@ -370,7 +370,10 @@ async function runStart<
       opened.context.read(async (ktx) => {
         const done = await readDoneAction(ktx, opened.context, asked);
 
-        return done === null ? null : readRuledContacts(ktx, opened.context.log, asked.actionID);
+        // Nothing goes on from a restored copy until the user lets it, as for work with no action.
+        return done === null || opened.context.restored.copyID !== null
+          ? null
+          : readRuledContacts(ktx, opened.context.log, asked.actionID);
       }),
     shortIDs,
     findOperation: (name) => {

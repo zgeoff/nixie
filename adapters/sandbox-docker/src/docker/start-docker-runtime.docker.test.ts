@@ -385,8 +385,16 @@ test('it gives a sandbox with public network its forwards and nothing else, by n
   const direct = await ctx.runText(guest, [
     'bun',
     '-e',
-    `const tries = await Promise.allSettled(${JSON.stringify(targets)}.map((url) => fetch(url, { signal: AbortSignal.timeout(3000) })));
-     console.log(tries.map((one) => one.status).join(' '))`,
+    `import { connect } from 'node:net';
+     const tries = await Promise.all(${JSON.stringify(targets)}.map((url) => new Promise((resolve) => {
+       const at = new URL(url);
+       const socket = connect({ host: at.hostname.replace(/[[\\]]/g, ''), port: Number(at.port) || (at.protocol === 'https:' ? 443 : 80) });
+       socket.once('connect', () => resolve('connected'));
+       socket.once('error', () => resolve('failed'));
+       setTimeout(() => resolve('silent'), 3000);
+     })));
+     console.log(tries.join(' '));
+     process.exit(0);`,
   ]);
 
   const forwarded = await Promise.all(
@@ -396,7 +404,7 @@ test('it gives a sandbox with public network its forwards and nothing else, by n
   );
 
   expect({ direct: direct.stdout, forwarded }).toStrictEqual({
-    direct: targets.map(() => 'rejected').join(' '),
+    direct: targets.map(() => 'failed').join(' '),
     forwarded: ['proxy', 'tunnel'],
   });
 });

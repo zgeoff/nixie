@@ -2,6 +2,8 @@ import { createServer } from 'node:net';
 import type { Server, Socket } from 'node:net';
 import type { AddressRule } from '../address/types.ts';
 import type { NetworkOptions } from '../types.ts';
+import { MAX_HELD_BYTES } from './constants.ts';
+import { createByteBudget } from './create-byte-budget.ts';
 import { serveGuest } from './serve-guest.ts';
 import type { GuestProxies } from './types.ts';
 
@@ -19,32 +21,48 @@ export function openRuledProxies(
 
       const sockets = new Set<Socket>();
 
-      const server = createServer((client) => {
-        if (asked.signal.aborted || sockets.size >= MAX_CONNECTIONS) {
-          client.destroy();
+      const budget = createByteBudget(MAX_HELD_BYTES);
+      const serving = { count: 0 };
 
-          return;
-        }
+      const serve = async (client: Socket): Promise<void> => {
+        const closed = Promise.withResolvers<undefined>();
+
+        serving.count += 1;
 
         sockets.add(client);
 
         client.once('close', () => {
           sockets.delete(client);
+          closed.resolve(undefined);
         });
 
+        // A lookup can outlast the guest that asked for it, and counts until it ends.
+        await Promise.allSettled([
+          closed.promise,
+          serveGuest(client, { ...asked, rule, resolveHost, budget }),
+        ]);
+
+        serving.count -= 1;
+      };
+
+      const server = createServer((client) => {
         // A socket that fails closes too, and nobody waits to hear why.
         client.on('error', () => {
           client.destroy();
         });
 
-        void serveGuest(client, { ...asked, rule, resolveHost });
+        if (asked.signal.aborted || serving.count >= MAX_CONNECTIONS) {
+          client.destroy();
+
+          return;
+        }
+
+        void serve(client);
       });
 
       asked.signal.addEventListener(
         'abort',
         () => {
-          server.close();
-
           for (const socket of sockets) {
             socket.destroy();
           }
@@ -54,9 +72,17 @@ export function openRuledProxies(
 
       const port = await listen(server);
 
-      asked.signal.throwIfAborted();
+      if (asked.signal.aborted) {
+        server.close();
+        asked.signal.throwIfAborted();
+      }
 
-      return { port };
+      return {
+        port,
+        close: () => {
+          server.close();
+        },
+      };
     },
   };
 }

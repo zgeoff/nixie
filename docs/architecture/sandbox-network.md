@@ -39,7 +39,8 @@ allowed it. A persistent sandbox's answer gets no network, because those who hav
 
 A public sandbox gets proxies of its own each time it wakes, and they end when it sleeps or goes.
 They live with the sandbox and with no attempt, so an open page goes on loading between two acts.
-Ending them cuts every connection through them.
+Ending them cuts every connection through them. A sandbox that wakes only to have its files moved
+gets none, because nobody asked it to reach the web.
 
 The sandboxes service starts them, the network adapter builds them, and the distribution gives the
 scan that says what counts as a secret. The runtime's one duty is to forward the ports, so a new
@@ -49,8 +50,8 @@ A proxy treats each unencrypted request the same way:
 
 1. It reads the whole request, and refuses one that it can't read whole, such as a chunked or a very
    large body.
-2. It scans the address, the headers and the body, and refuses a request that holds a secret. A scan
-   that fails refuses too.
+2. It scans the address, the headers and the body, as the site would get them, and refuses a request
+   that holds a secret. A scan that fails refuses too.
 3. It resolves the host, checks every address it has, and connects to the one it checked. Private
    addresses, the host's own and the ranges that the operator denies are never reachable.
 
@@ -73,11 +74,12 @@ sites' own traffic matches those by chance.
 
 The service tells the two accounts apart only by the port they come in on. Every program in the
 guest can reach both ports unless the feature's image keeps the second from the others, so a kind
-that names an account in `tunnels` must do that.
+that names an account in `tunnels` must do that. A sandbox stays on its old image until its files
+have moved, so a kind that starts to name one takes a new name when its older images don't do it.
 
 ## What this leaves open
 
 The scan finds a secret in the forms it knows, so a program that encrypts one first can get it out.
-A program in a public sandbox gets a secret only when nixie wrote the program. A page in a browser
-can also load parts from a site that a rule denies, because the action that opened the browser
-allowed any.
+It finds no secret that is too short for the log's scrubbing to look for. A program in a public
+sandbox gets a secret only when nixie wrote the program. A page in a browser can also load parts
+from a site that a rule denies, because the action that opened the browser allowed any.

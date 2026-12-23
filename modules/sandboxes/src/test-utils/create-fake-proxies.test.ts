@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { createFakeProxies } from './create-fake-proxies.ts';
 
-test('it gives each proxy a port of its own until its signal ends it', async () => {
+test('it gives each proxy a port of its own, open until its signal and taken until its close', async () => {
   const fake = createFakeProxies();
 
   const end = new AbortController();
@@ -13,8 +13,12 @@ test('it gives each proxy a port of its own until its signal ends it', async () 
 
   end.abort();
 
-  expect({ isShared: first.port === second.port, open: [...fake.open] }).toStrictEqual({
-    isShared: false,
-    open: [[second.port, kept]],
+  const whileCut = { open: [...fake.open], taken: [...fake.taken] };
+
+  first.close();
+
+  expect({ whileCut, taken: [...fake.taken] }).toStrictEqual({
+    whileCut: { open: [[second.port, kept]], taken: [first.port, second.port] },
+    taken: [second.port],
   });
 });

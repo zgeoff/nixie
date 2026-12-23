@@ -37,6 +37,7 @@ async function setupTest() {
 
   return {
     you,
+    writeRestored: testHost.writeRestored,
     act: async (name: 'ferry.watch' | 'ferry.cross', route: string) => {
       const acted = await you.act(name, { route });
 
@@ -86,6 +87,17 @@ test('it gives nothing for an action that was forgotten', async () => {
   const watched = await ctx.act('ferry.watch', 'anywhere');
 
   await ctx.you.act('kernel.forget', { subject: { type: 'kernel.action', id: watched } });
+
+  const contacts = await ctx.readDoneContacts('ferry', watched);
+
+  expect(contacts).toBeNull();
+});
+
+test('it gives nothing while a restored copy is held', async () => {
+  const ctx = await setupTest();
+  const watched = await ctx.act('ferry.watch', 'anywhere');
+
+  await ctx.writeRestored({ copyID: 'copy-1', takenAtMs: 500 });
 
   const contacts = await ctx.readDoneContacts('ferry', watched);
 

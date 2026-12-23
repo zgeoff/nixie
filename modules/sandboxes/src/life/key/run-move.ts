@@ -51,7 +51,7 @@ export async function runMove(
   life.log('sandboxes.carry_over_started', about);
 
   try {
-    held.from = await wakeSandbox(life, old, request);
+    held.from = await wakeSandbox(life, old, { ...request, isMove: true });
 
     // The runtime lost it, so the next open makes a new one.
     if (held.from === null) {
@@ -61,6 +61,7 @@ export async function runMove(
     }
 
     held.created = await createSandbox(life, request.fresh, request.answer, {
+      isMove: true,
       signal: request.signal,
       giveUp: (id, late) => {
         void removeWhenMade(life, id, late.creating);

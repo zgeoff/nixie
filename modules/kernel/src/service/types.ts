@@ -105,7 +105,7 @@ export interface ServiceContext {
 
   // The places that a finished action of the feature could contact, for work that goes on from it,
   // such as a view of what it opened. Null for an action of another feature, one that didn't end as
-  // done and one that was forgotten.
+  // done, one that was forgotten and any while a restored copy is held.
   readonly readDoneContacts: (
     asked: AskedAction,
   ) => Promise<readonly ContactPlace[] | 'any' | null>;

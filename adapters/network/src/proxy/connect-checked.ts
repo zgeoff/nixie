@@ -25,10 +25,13 @@ export async function connectChecked(
     return FAILED;
   }
 
+  const state = { isConnected: false };
   const site = connect({ host: address, port: target.port });
   const opened = Promise.withResolvers<Socket | ProxyRefusal>();
 
   site.once('connect', () => {
+    state.isConnected = true;
+
     opened.resolve(site);
   });
 
@@ -41,7 +44,7 @@ export async function connectChecked(
   site.once('close', (hasFailed: boolean) => {
     opened.resolve(FAILED);
 
-    if (hasFailed && site.bytesRead > 0) {
+    if (hasFailed && state.isConnected) {
       client.destroy();
     }
   });

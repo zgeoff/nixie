@@ -5,7 +5,7 @@ import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import type { Guest } from '@heynixie/sandbox';
 import { SANDBOX_KINDS } from '../../constants.ts';
 import { sandboxes } from '../../sandboxes.ts';
-import { createFakeRuntime } from '../../test-utils/index.ts';
+import { createFakeProxies, createFakeRuntime } from '../../test-utils/index.ts';
 import type { RuntimeMoment } from '../../test-utils/index.ts';
 import type { SandboxFailure } from '../../types.ts';
 
@@ -16,8 +16,13 @@ async function setupTest() {
   const lines: LogFields[] = [];
 
   // What the desk's carry-over does; a test may swap in one of its own.
-  const plan: { image: string; carryOver: (from: Guest, to: Guest) => Promise<void> } = {
+  const plan: {
+    image: string;
+    network: 'none' | 'public';
+    carryOver: (from: Guest, to: Guest) => Promise<void>;
+  } = {
     image: 'desk:1',
+    network: 'none',
     carryOver: async (from, to) => {
       const files = await from.copyOut(['notes']);
 
@@ -30,6 +35,7 @@ async function setupTest() {
       name: 'desk',
       image: plan.image,
       limits: { vcpus: 1, memoryMiB: 512, diskMiB: 4096 },
+      network: plan.network,
       carryOver: (from, to) => plan.carryOver(from, to),
     });
 
@@ -45,6 +51,8 @@ async function setupTest() {
       feature: kit.feature({ operations: {} }),
       service: sandboxes.create({
         runtime: fake.runtime,
+        guestProxies: createFakeProxies().guestProxies,
+        scan: () => null,
         onFailure: (failure) => {
           failures.push(failure);
         },
@@ -120,6 +128,29 @@ async function setupTest() {
       ),
   };
 }
+
+test('it gives neither sandbox a way to the web while their files move', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeNotes('water the ferns');
+
+  const ways: unknown[] = [];
+
+  ctx.plan.network = 'public';
+
+  ctx.plan.carryOver = () => {
+    ways.push(...[...ctx.fake.held.values()].map((box) => [box.isAwake, box.forwards]));
+
+    return Promise.resolve();
+  };
+
+  await ctx.restartOn('desk:2');
+
+  expect(ways).toStrictEqual([
+    [true, []],
+    [true, []],
+  ]);
+});
 
 test('it moves the files to a new image with nobody opening the sandbox, and writes when it starts and ends', async () => {
   const ctx = await setupTest();

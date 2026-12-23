@@ -76,7 +76,7 @@ export interface PersistentKind extends SandboxKind {
 
 // What a sandbox is opened for, which ends its use when it ends. A kind with public network opens
 // only for an attempt or an action whose contacts are 'any'.
-export type OpenedFor =
+type OpenedFor =
   | {
       // The context as the attempt got it. It is a Pick, because the context of one feature doesn't
       // fit that of another.
@@ -226,12 +226,19 @@ export interface GuestProxyRequest {
   readonly scan: GuestScan;
   readonly canTunnel: boolean;
 
-  // Ends the proxy, and every connection through it.
+  // Cuts every connection and lets no more through, while the port stays taken.
   readonly signal: AbortSignal;
+}
+
+interface GuestProxy {
+  readonly port: number;
+
+  // Frees the port.
+  readonly close: () => void;
 }
 
 // The proxies that sandboxes with public network leave through, which the network adapter builds.
 // Each listens on the host's loopback.
 export interface GuestProxies {
-  readonly start: (options: GuestProxyRequest) => Promise<{ readonly port: number }>;
+  readonly start: (options: GuestProxyRequest) => Promise<GuestProxy>;
 }
