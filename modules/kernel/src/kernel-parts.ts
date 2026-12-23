@@ -225,7 +225,7 @@ type KernelImpact = (
   reads: SubjectRef[],
 ) => Promise<BorrowedImpact>;
 
-export type ReadQuoted = (ktx: KernelReadTx, value: unknown) => Promise<readonly SubjectRef[]>;
+type ReadQuoted = (ktx: KernelReadTx, value: unknown) => Promise<readonly SubjectRef[]>;
 
 export interface BorrowedImpact {
   readonly impact: Impact;
