@@ -205,8 +205,8 @@ await kit.uses.triggers.fire(tx.wired, 'arrived', {
   The poll then cites it as `coveredBy`. `mail.disconnect` removes the token and holds the mailbox.
   Connecting the same address again releases it.
 - **An origin that the host reports later:** the network refuses it, and the adapter lets the
-  `PlaceRefusedError` through. `saveReportedOrigin` saves the origin when it fits a suffix. Any
-  other stays refused, because the token isn't bound to it.
+  `PlaceRefusedError` through. `saveReportedOrigin`, which wraps `begin` too, saves the origin when
+  it fits a suffix. Any other stays refused, because the token isn't bound to it.
   - A send names the saved origin in `contacts` at its next try. A mail that you approved asks you
     again, and the rules judge any other. Once the adapter has submitted a mail, it throws another
     error instead, so the outcome is unknown.
