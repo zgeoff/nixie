@@ -123,7 +123,8 @@ zone, a named set of folders: `core` holds the packages of the kind core, `modul
 package under `modules/`, `distribution` holds `apps/nixie` and `apps/small`, and each other zone
 holds the package or folder it is named for. The `threads` edge leaves out tests and test helpers,
 which `threads-tests` covers. The `distribution` edge leaves out a distribution's `web/` folder,
-which `web-entry` covers: the entry there starts the web client with that distribution's pages.
+which `web-entry` covers. The entry in that folder starts the web client with the distribution's
+pages.
 
 Each folder gives its packages one kind: a package under `libs/` is a lib, under `adapters/` an
 adapter, under `modules/` a feature, and under `apps/` a distribution. `verify/` is one package, of
