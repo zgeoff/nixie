@@ -571,6 +571,30 @@ test('it revokes the lasting token of an answer that it can not read whole', asy
   });
 });
 
+test('it never revokes a grant that a kept sign-in uses for an answer that it can not read whole', async () => {
+  const ctx = await setupTest();
+
+  await ctx.signInAs('fern');
+
+  const begun = await ctx.connect();
+
+  const claims = {
+    iss: 'https://accounts.test',
+    aud: 'nixie-garden',
+    exp: 9_000_000_000,
+    sub: 'fern',
+  };
+
+  ctx.provider.token = () =>
+    Promise.resolve(
+      Response.json({ refresh_token: 'refresh-fern-2', id_token: buildIDToken(claims) }),
+    );
+
+  await ctx.finish({ state: begun.state });
+
+  expect(ctx.requests.map((request) => request.to)).toStrictEqual(['/token']);
+});
+
 test('it ends no token of a sign-in that renews one, when nobody can tell whose it is', async () => {
   const ctx = await setupTest();
   const ref = await ctx.signInAs('fern');

@@ -26,13 +26,14 @@ export type TokenAnswer =
 const answerSchema = z.object({
   access_token: z.string().min(1),
   refresh_token: z.string().min(1).optional(),
-  id_token: z.string().optional(),
   scope: z.string().optional(),
 
   // No standard names the end of a sign-in. Providers that tell it use one of these.
   refresh_token_expires_in: z.number().positive().optional(),
   refresh_expires_in: z.number().positive().optional(),
 });
+
+const namedSchema = z.object({ id_token: z.string() });
 
 // What a token site made of the code. A reply with no lasting token, or with an account that can't be
 // trusted, keeps nothing.
@@ -52,23 +53,15 @@ export function parseTokenAnswer(
     };
   }
 
-  const parsed = answerSchema.safeParse(reply.body);
-
-  if (!parsed.success) {
-    const token = findToken(reply.body);
-
-    return { kind: 'refused', reason: 'provider-refused', token, account: null };
-  }
-
-  const answer = parsed.data;
-  const token = answer.refresh_token ?? answer.access_token;
+  const token = findToken(reply.body);
+  const idToken = namedSchema.safeParse(reply.body).data?.id_token;
   const issuer = pending.provider.issuer;
 
   // With no issuer to hold it to, an ID token proves nothing.
   const account =
-    answer.id_token === undefined || issuer === undefined
+    idToken === undefined || issuer === undefined
       ? null
-      : parseIDToken(answer.id_token, { issuer, audience: pending.clientID, nowMs });
+      : parseIDToken(idToken, { issuer, audience: pending.clientID, nowMs });
 
   if (account !== null && account.kind !== 'account') {
     const reason = account.kind === 'wrong-issuer' ? 'wrong-issuer' : 'provider-refused';
@@ -77,6 +70,13 @@ export function parseTokenAnswer(
   }
 
   const known = account === null ? null : { subject: account.subject, email: account.email };
+  const parsed = answerSchema.safeParse(reply.body);
+
+  if (!parsed.success) {
+    return { kind: 'refused', reason: 'provider-refused', token, account: known };
+  }
+
+  const answer = parsed.data;
 
   if (answer.refresh_token === undefined) {
     return { kind: 'refused', reason: 'nothing-lasting', token, account: known };
@@ -101,7 +101,7 @@ export function parseTokenAnswer(
 const lastingSchema = z.object({ refresh_token: z.string().min(1) });
 const shortSchema = z.object({ access_token: z.string().min(1) });
 
-// The token of an answer that nixie can't read whole, which still has to end.
+// The token of an answer, also of one that nixie can't read whole, because each has to end.
 function findToken(body: unknown): string | null {
   return (
     lastingSchema.safeParse(body).data?.refresh_token ??

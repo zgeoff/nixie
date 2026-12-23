@@ -85,9 +85,9 @@ interface ActionOrigin {
   holds: (operation: string, uses?: readonly SubjectRef[]) => boolean;
 }
 
-// check, impact, prepare and apply all get it as tx.action. apply gets one more field, the cause of
-// the answer that approved the action, or null for an action that waited on no card.
-// approvedBy: readonly SubjectRef[] | null
+// check, impact, prepare and apply all get it as tx.action. apply's has one more field:
+// approvedBy: readonly SubjectRef[] | null, the cause of the answer that approved the action. It is
+// null for an action that waited on no card.
 interface UntypedCapability {
   // …existing members
   origin: ActionOrigin; // for a service that uses a port in the caller's name

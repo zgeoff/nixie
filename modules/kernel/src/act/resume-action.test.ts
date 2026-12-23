@@ -315,9 +315,22 @@ test('it tells an approved action the cause of the answer', async () => {
   const answer = await ctx.readOpenAnswer(gate);
   const answered = await ctx.answer(ctx.capability(undefined, { cause: [session] }), answer);
 
-  expect(answered).toMatchObject({
+  expect(answered).toStrictEqual({
     kind: 'done',
-    value: { result: { kind: 'done', value: { approvedBy: [session] } } },
+    actionID: expect.any(String),
+    value: {
+      kind: 'answered',
+      result: {
+        kind: 'done',
+        actionID: expect.any(String),
+        value: { approvedBy: [session] },
+        sources: [],
+      },
+    },
+    sources: [
+      { type: 'kernel.question', id: expect.any(String) },
+      { type: 'kernel.action', id: expect.any(String) },
+    ],
   });
 });
 
@@ -330,7 +343,12 @@ test('it tells an action allowed at once that nobody approved it', async () => {
 
   const signed = await gate.act('garden.sign', { name: 'south' });
 
-  expect(signed).toMatchObject({ kind: 'done', value: { approvedBy: null } });
+  expect(signed).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    value: { approvedBy: null },
+    sources: [],
+  });
 });
 
 test('it applies an action allowed at once with the seq of its own start', async () => {

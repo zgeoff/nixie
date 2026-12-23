@@ -101,7 +101,7 @@ const vault = secrets.create({
   alsoKnown: mountedSecrets, // a set that may grow: each secret read from a mounted file. Never stored
   readAskedAction: ports.readAskedAction,
   opens: { 'wallet.pay': wallet.readRefsToOpen }, // see locked secrets
-  // For browser sign-ins. Left out, a feature that signs in through your browser stops the start.
+  // For browser sign-ins. Left out, nixie refuses to start with a feature that signs in through your browser.
   browsers: {
     isSessionOpen: signedIn.isSessionOpen,
     sessionType: SESSION_SUBJECT_TYPE,

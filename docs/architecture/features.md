@@ -259,6 +259,6 @@ Each value of configuration has one owner.
   sealed secret to a fetch, a socket or a page, and only the secrets service opens it, as the
   request leaves and only for the secret's sites. Read
   [0076](../decisions/0076-settings-and-secrets-are-two-stores.md) for the reason.
-- A feature whose account the user signs in to in the browser declares it with
+- A feature that needs the user to sign in to an account in the browser declares that sign-in with
   `secrets.signIns.use`. The secrets service takes the return and keeps the token. The feature hears
-  that the sign-in finished, and never sees the code or the token.
+  how the sign-in ended, and never sees the code or the token.
