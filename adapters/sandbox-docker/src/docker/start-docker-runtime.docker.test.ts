@@ -5,7 +5,12 @@ import { join } from 'node:path';
 import { defineFeature } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import type { AnswerGuest, Guest, RuntimeSpec } from '@heynixie/sandbox';
-import { GUEST_TOOL_PORT, HostSilentError } from '@heynixie/sandbox';
+import {
+  GUEST_PROXY_PORT,
+  GUEST_TOOL_PORT,
+  GUEST_TUNNEL_PORT,
+  HostSilentError,
+} from '@heynixie/sandbox';
 import { sandboxes } from '@heynixie/sandboxes';
 import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
@@ -112,6 +117,15 @@ async function setupTest(serve?: ServeAnswer) {
     readFrom,
     readAnswer: (guest: Guest) =>
       readFrom(guest, `http://127.0.0.1:${String(GUEST_TOOL_PORT)}/turn`),
+
+    // A server on every address of this machine that answers with the text. Returns its port.
+    serveText: (text: string) => {
+      const server = Bun.serve({ hostname: '0.0.0.0', port: 0, fetch: () => new Response(text) });
+
+      onTestFinished(() => server.stop(true));
+
+      return server.port ?? 0;
+    },
 
     // A server on every address of the host, as a test server or a host service would listen.
     serveOnHost: () => {
@@ -337,6 +351,53 @@ test('it stops a spawned process and every child in its group', async () => {
     const found = await ctx.runText(guest, ['sh', '-c', ctx.findChildScript]);
 
     expect(found.code).toBe(1);
+  });
+});
+
+test('it gives a sandbox with public network its forwards and nothing else, by name or by address', async () => {
+  const ctx = await setupTest();
+
+  const proxyPort = ctx.serveText('proxy');
+
+  const guest = await ctx.runtime.create(
+    crypto.randomUUID(),
+    { ...ctx.spec, network: 'public' },
+    null,
+    [
+      { guestPort: GUEST_PROXY_PORT, hostPort: proxyPort },
+      { guestPort: GUEST_TUNNEL_PORT, hostPort: ctx.serveText('tunnel') },
+    ],
+  );
+
+  // each address of this machine too, where the proxy's own server listens for this test
+  const hostURLs = Object.values(networkInterfaces())
+    .flatMap((addresses) => addresses ?? [])
+    .filter((address) => address.family === 'IPv4' && !address.internal)
+    .map((address) => `http://${address.address}:${String(proxyPort)}/`);
+
+  const targets = [
+    'https://example.com/',
+    'https://1.1.1.1/',
+    'https://[2606:4700:4700::1111]/',
+    ...hostURLs,
+  ];
+
+  const direct = await ctx.runText(guest, [
+    'bun',
+    '-e',
+    `const tries = await Promise.allSettled(${JSON.stringify(targets)}.map((url) => fetch(url, { signal: AbortSignal.timeout(3000) })));
+     console.log(tries.map((one) => one.status).join(' '))`,
+  ]);
+
+  const forwarded = await Promise.all(
+    [GUEST_PROXY_PORT, GUEST_TUNNEL_PORT].map((port) =>
+      ctx.readFrom(guest, `http://127.0.0.1:${String(port)}/`),
+    ),
+  );
+
+  expect({ direct: direct.stdout, forwarded }).toStrictEqual({
+    direct: targets.map(() => 'rejected').join(' '),
+    forwarded: ['proxy', 'tunnel'],
   });
 });
 

@@ -67,7 +67,8 @@ export type MemoryKillRead =
   | { readonly kind: 'unsupported' }
   | { readonly kind: 'failed' };
 
-// What a guest reaches. A runtime that gives public access refuses the host's own addresses itself.
+// What a guest reaches. A runtime gives no guest a network of its own: one with public access reaches
+// its forwards and nothing else, and each leads to a proxy on the host.
 export type NetworkAccess = 'none' | 'public' | { readonly hosts: readonly string[] };
 
 export interface RuntimeSpec {
@@ -100,6 +101,13 @@ export interface Guest {
 // runtime listens for it for as long as the sandbox is awake.
 export type AnswerGuest = (request: Request) => Promise<Response>;
 
+// A port on the guest's loopback, and the port on the host's loopback that each connection to it
+// reaches, for as long as the sandbox is awake.
+export interface HostForward {
+  readonly guestPort: number;
+  readonly hostPort: number;
+}
+
 // What the sandboxes service asks of a runtime, such as impd or Docker. A runtime holds no
 // credential: what a guest needs from outside comes through its answer. Any call that can't reach the
 // host rejects with a HostSilentError.
@@ -109,16 +117,22 @@ export interface SandboxRuntime {
 
   // Makes an awake sandbox under the ID, which the service has already noted. A failure may leave
   // one behind, which the service then destroys by the same ID.
-  readonly create: (id: string, spec: RuntimeSpec, answer: AnswerGuest | null) => Promise<Guest>;
+  readonly create: (
+    id: string,
+    spec: RuntimeSpec,
+    answer: AnswerGuest | null,
+    forwards?: readonly HostForward[],
+  ) => Promise<Guest>;
 
   // Wakes the sandbox if it sleeps, or null once the runtime has it no more.
   readonly open: (
     id: string,
     spec: RuntimeSpec,
     answer: AnswerGuest | null,
+    forwards?: readonly HostForward[],
   ) => Promise<Guest | null>;
 
-  // Keeps the disk, and stops the answer's port. One that is gone or asleep is no error.
+  // Keeps the disk, and stops the answer's port and the forwards. One that is gone or asleep is no error.
   readonly sleep: (id: string) => Promise<void>;
 
   // One that is gone is no error. It never waits behind another call for the same sandbox, such as a

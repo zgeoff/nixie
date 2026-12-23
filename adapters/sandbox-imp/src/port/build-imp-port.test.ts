@@ -19,7 +19,6 @@ async function setupTest() {
         memoryMib: 256,
         diskMib: 1024,
         labels: {},
-        policy: 'none',
       }),
 
     // the error's own texts and its cause's
@@ -53,7 +52,6 @@ test.each<QuotingCall>([
         memoryMib: 256,
         diskMib: 1024,
         labels: {},
-        policy: 'none',
       }),
     message: 'impd refused the create: FORBIDDEN Bearer [secret removed] may not do this',
   },

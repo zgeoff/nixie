@@ -1,4 +1,11 @@
-export { EXEC_OUTPUT_LIMIT_BYTES, GUEST_TOOL_PORT, STOP_GRACE_MS } from './constants.ts';
+export {
+  EXEC_OUTPUT_LIMIT_BYTES,
+  GUEST_PROXY_PORT,
+  GUEST_TOOL_PORT,
+  GUEST_TUNNEL_PORT,
+  STOP_GRACE_MS,
+} from './constants.ts';
+
 export { copyFolder } from './copy/copy-folder.ts';
 export type { CopiedFolder, CopyFolderOptions } from './copy/copy-folder.ts';
 export type { FolderEnds } from './copy/types.ts';
@@ -26,6 +33,7 @@ export type {
   ExecStream,
   FileSpec,
   Guest,
+  HostForward,
   MemoryKillRead,
   NetworkAccess,
   ReadFilePathsOptions,

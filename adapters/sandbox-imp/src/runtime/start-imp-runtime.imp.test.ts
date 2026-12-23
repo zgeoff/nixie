@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { defineFeature } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import type { Guest, NetworkAccess, RuntimeSpec } from '@heynixie/sandbox';
-import { GUEST_TOOL_PORT } from '@heynixie/sandbox';
+import { GUEST_PROXY_PORT, GUEST_TOOL_PORT, GUEST_TUNNEL_PORT } from '@heynixie/sandbox';
 import { sandboxes } from '@heynixie/sandboxes';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -175,6 +175,15 @@ async function setupTest() {
       return String(response.status);
     },
 
+    // A server on this machine's loopback that answers with the text. Returns its port.
+    serveText: (text: string) => {
+      const server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: () => new Response(text) });
+
+      onTestFinished(() => server.stop(true));
+
+      return server.port ?? 0;
+    },
+
     // Starts a host whose one feature has a persistent and a disposable kind on the runtime.
     startBench: async (network: NetworkAccess) => {
       const kit = defineFeature<object>()({
@@ -344,24 +353,36 @@ test('it answers the guest of a disposable kind with no key', async () => {
   });
 });
 
-test('it keeps a sandbox with public network from this machine and from impd while the internet answers', async () => {
+test('it gives a sandbox with public network its forwards and nothing else, by name or by address', async () => {
   const ctx = await setupTest();
 
-  const targets = [...ctx.serveOnHost(), ...(await ctx.readImpdURLs())];
+  const guest = await ctx.imp.runtime.create(crypto.randomUUID(), ctx.specOf('public'), null, [
+    { guestPort: GUEST_PROXY_PORT, hostPort: ctx.serveText('proxy') },
+    { guestPort: GUEST_TUNNEL_PORT, hostPort: ctx.serveText('tunnel') },
+  ]);
 
-  const guest = await ctx.create('public', null);
-  const here = await Promise.all(targets.map((url) => ctx.readHere(url)));
-  const fromGuest = await Promise.all(targets.map((url) => ctx.countConnections(guest, url)));
+  const near = [...ctx.serveOnHost(), ...(await ctx.readImpdURLs())];
 
-  const internet = await ctx.run(
-    guest,
-    "curl -s -m 4 -o /dev/null -w '%{http_code}' https://example.com/",
+  const targets = [
+    'https://example.com/',
+    'https://1.1.1.1/',
+    'https://[2606:4700:4700::1111]/',
+    ...near,
+  ];
+
+  const here = await Promise.all(near.map((url) => ctx.readHere(url)));
+  const direct = await Promise.all(targets.map((url) => ctx.countConnections(guest, url)));
+
+  const forwarded = await Promise.all(
+    [GUEST_PROXY_PORT, GUEST_TUNNEL_PORT].map((port) =>
+      ctx.run(guest, `curl -s -m 4 'http://127.0.0.1:${String(port)}/'`),
+    ),
   );
 
-  expect({ here, fromGuest, internet }).toStrictEqual({
-    here: targets.map(() => expect.stringMatching(/^[1-5]\d\d$/u)),
-    fromGuest: targets.map(() => '0'),
-    internet: '200',
+  expect({ here, direct, forwarded }).toStrictEqual({
+    here: near.map(() => expect.stringMatching(/^[1-5]\d\d$/u)),
+    direct: targets.map(() => '0'),
+    forwarded: ['proxy', 'tunnel'],
   });
 });
 

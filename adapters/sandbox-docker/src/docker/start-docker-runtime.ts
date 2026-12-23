@@ -1,5 +1,5 @@
-import type { AnswerGuest, Guest, SandboxRuntime } from '@heynixie/sandbox';
-import { requireSandboxSpec } from '@heynixie/sandbox';
+import type { AnswerGuest, Guest, HostForward, SandboxRuntime } from '@heynixie/sandbox';
+import { GUEST_TOOL_PORT, requireSandboxSpec } from '@heynixie/sandbox';
 import invariant from 'tiny-invariant';
 import type { StartedRelay } from '../relay/start-relay.ts';
 import { startRelay } from '../relay/start-relay.ts';
@@ -33,17 +33,23 @@ export interface DockerRuntimeOptions {
 // Names a container's sandbox ID, so a person can tell which containers are nixie's.
 const ID_LABEL = 'nixie.sandboxes.id';
 
-// What answers one awake sandbox's port: a server on the host's loopback that runs the answer, and
-// the relay in the guest that carries each connection to it.
+// What one awake sandbox's ports reach: a server on the host's loopback that runs the answer, and a
+// relay in the guest for each port that carries its connections to the host.
 interface Listener {
-  readonly server: Bun.Server<undefined>;
-  readonly relay: StartedRelay;
+  readonly server: Bun.Server<undefined> | null;
+  readonly relays: readonly StartedRelay[];
+}
+
+// What a sandbox reaches of this host.
+interface GuestWays {
+  readonly answer: AnswerGuest | null;
+  readonly forwards: readonly HostForward[];
 }
 
 const HUSH_WAIT_MS = 5000;
 
-// Docker containers as a sandbox runtime, for tests on a host with no impd. It enforces no network
-// but none. A sleep pauses the container, which keeps its tmpfs, so a sandbox's files outlive a
+// Docker containers as a sandbox runtime, for tests on a host with no impd. No container has a network,
+// so one with public access reaches only its forwards. A sleep pauses the container, which keeps its tmpfs, so a sandbox's files outlive a
 // nixie that dies and a sleep, and are lost when the Docker daemon restarts.
 export function startDockerRuntime(options: DockerRuntimeOptions): SandboxRuntime {
   const listeners = new Map<string, Promise<Listener>>();
@@ -55,14 +61,23 @@ export function startDockerRuntime(options: DockerRuntimeOptions): SandboxRuntim
   const listen = async (
     id: string,
     guest: Guest,
-    answer: AnswerGuest | null,
+    ways: GuestWays,
     signal: AbortSignal,
   ): Promise<void> => {
-    if (answer === null || listeners.has(id)) {
+    if (ways.answer === null && ways.forwards.length === 0) {
       return;
     }
 
-    const starting = startListener(guest, options, answer);
+    if (listeners.has(id)) {
+      // A forward can lead to another port than the last time, and an answer stays as it is.
+      if (ways.forwards.length === 0) {
+        return;
+      }
+
+      await hush(id);
+    }
+
+    const starting = startListener(guest, options, ways);
 
     listeners.set(id, starting);
     void forgetFailed(id, starting);
@@ -93,8 +108,8 @@ export function startDockerRuntime(options: DockerRuntimeOptions): SandboxRuntim
   };
 
   return {
-    networks: ['none'],
-    create: (id, spec, answer) =>
+    networks: ['none', 'public'],
+    create: (id, spec, answer, forwards = []) =>
       turns.runInTurn(id, async (signal) => {
         requireSandboxSpec(spec);
 
@@ -125,11 +140,11 @@ export function startDockerRuntime(options: DockerRuntimeOptions): SandboxRuntim
 
         const guest = buildDockerGuest({ dockerPath: options.dockerPath, container: toName(id) });
 
-        await listen(id, guest, answer, signal);
+        await listen(id, guest, { answer, forwards }, signal);
 
         return guest;
       }),
-    open: (id, _spec, answer) =>
+    open: (id, _spec, answer, forwards = []) =>
       turns.runInTurn(id, async (signal) => {
         const status = await readStatus(options.dockerPath, id, signal);
 
@@ -143,7 +158,7 @@ export function startDockerRuntime(options: DockerRuntimeOptions): SandboxRuntim
 
         const guest = buildDockerGuest({ dockerPath: options.dockerPath, container: toName(id) });
 
-        await listen(id, guest, answer, signal);
+        await listen(id, guest, { answer, forwards }, signal);
 
         return guest;
       }),
@@ -178,11 +193,31 @@ export function startDockerRuntime(options: DockerRuntimeOptions): SandboxRuntim
 async function startListener(
   guest: Guest,
   options: Pick<DockerRuntimeOptions, 'relayScript' | 'serve'>,
-  answer: AnswerGuest,
+  ways: GuestWays,
 ): Promise<Listener> {
-  const serve = options.serve ?? Bun.serve;
+  const server = ways.answer === null ? null : serveAnswer(ways.answer, options.serve ?? Bun.serve);
+  const relays: StartedRelay[] = [];
 
-  const server = serve({
+  try {
+    // One after another, because each writes the same script into the guest first.
+    for (const forward of [...toAnswerForward(server), ...ways.forwards]) {
+      const target = { host: '127.0.0.1', port: forward.hostPort };
+
+      const relay = await startRelay(guest, options.relayScript, forward.guestPort, target);
+
+      relays.push(relay);
+    }
+
+    return { server, relays };
+  } catch (error) {
+    await stopListener({ server, relays });
+
+    throw error;
+  }
+}
+
+function serveAnswer(answer: AnswerGuest, serve: ServeAnswer): Bun.Server<undefined> {
+  return serve({
     hostname: '127.0.0.1',
     port: 0,
     idleTimeout: 0,
@@ -192,21 +227,25 @@ async function startListener(
     development: false,
     error: () => new Response(null, { status: 500 }),
   });
+}
 
-  try {
-    invariant(server.port !== undefined, 'a server on a TCP port has its port');
-
-    const relay = await startRelay(guest, options.relayScript, {
-      host: '127.0.0.1',
-      port: server.port,
-    });
-
-    return { server, relay };
-  } catch (error) {
-    await server.stop(true);
-
-    throw error;
+function toAnswerForward(server: Bun.Server<undefined> | null): readonly HostForward[] {
+  if (server === null) {
+    return [];
   }
+
+  invariant(server.port !== undefined, 'a server on a TCP port has its port');
+
+  return [{ guestPort: GUEST_TOOL_PORT, hostPort: server.port }];
+}
+
+async function stopListener(listener: Listener): Promise<void> {
+  for (const relay of listener.relays) {
+    relay.server.stop();
+  }
+
+  await Promise.all(listener.relays.map((relay) => relay.stream.stop()));
+  await listener.server?.stop(true);
 }
 
 async function waitUnlessAborted(work: Promise<unknown>, signal: AbortSignal): Promise<void> {
@@ -223,13 +262,6 @@ async function waitUnlessAborted(work: Promise<unknown>, signal: AbortSignal): P
   } finally {
     signal.removeEventListener('abort', onAbort);
   }
-}
-
-async function stopListener(listener: Listener): Promise<void> {
-  listener.relay.server.stop();
-
-  await listener.relay.stream.stop();
-  await listener.server.stop(true);
 }
 
 const NAME_PREFIX = 'nixie-sandboxes-';

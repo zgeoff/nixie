@@ -49,7 +49,7 @@ function buildClientPort(connection: ImpConnection): ImpPort {
         client.imps.create({
           ...input,
           labels: { ...input.labels },
-          policy: { mode: input.policy, allow: [] },
+          policy: { mode: 'none', allow: [] },
           backup: false,
         }),
       );
@@ -145,7 +145,6 @@ async function readFeatures(
   return {
     hasBackupOptOut: check.info.features?.backupOptOut === true,
     isEgressEnforced: check.info.egress?.isEnforced === true,
-    hasPublicEgress: check.info.features?.publicEgress === true,
   };
 }
 
