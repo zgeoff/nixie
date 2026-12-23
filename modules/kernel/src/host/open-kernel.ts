@@ -50,6 +50,7 @@ export interface KernelOpening {
   readonly ids: IDSource;
   readonly policy: Policy;
   readonly policyTimeoutMs: number;
+  readonly whenUnknown: KernelContext['whenUnknown'];
   readonly resultsKeptMs: number | null;
   readonly scrubText: (text: string) => string;
   readonly scrubPayload: ScrubPayload;
@@ -62,6 +63,9 @@ export interface KernelOpening {
   // The features that bring others, and the names none of those may take.
   readonly bringers: readonly Feature[];
   readonly taken: ReadonlySet<string>;
+
+  // The features and services this start has.
+  readonly installed: ReadonlySet<string>;
   readonly owners: ActionsEnv['owners'];
   readonly shortIDPrefixes: ReadonlyMap<string, string>;
   readonly wired: WiredRegistry;
@@ -90,6 +94,7 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
     fixed,
     bringers: opening.bringers,
     taken: new Set([...opening.taken, 'kernel']),
+    installed: new Set([...opening.installed, 'kernel']),
     owners,
   });
 
@@ -118,6 +123,8 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
     ids: opening.ids,
     policy: opening.policy,
     policyTimeoutMs: opening.policyTimeoutMs,
+    whenUnknown: opening.whenUnknown,
+    fingerprint: (purpose, bytes) => opening.keyRing.fingerprint(purpose, bytes),
     resultsKeptMs: opening.resultsKeptMs,
     scrubText: opening.scrubText,
     operations,

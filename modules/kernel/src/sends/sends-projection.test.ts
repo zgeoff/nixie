@@ -58,7 +58,7 @@ async function setupTest() {
   };
 }
 
-test('it queues a send, due when its intent was committed', async () => {
+test('it queues a send that an older nixie committed, due then, which asks when nobody can settle it', async () => {
   const ctx = await setupTest();
 
   const queued = await ctx.appendSendEvent('s-1', {
@@ -83,7 +83,6 @@ test('it queues a send, due when its intent was committed', async () => {
     state: 'queued',
     queued_at_ms: 1000,
     attempts: 0,
-    refused_count: 0,
     asked_count: 0,
     unknown_streak: 0,
     key_first_attempt_at_ms: null,
@@ -98,11 +97,19 @@ test('it queues a send, due when its intent was committed', async () => {
     given_event_id: null,
     uses: null,
     retry: '{"kind":"with-key","windowMs":60000}',
-    found_missing: 0,
+    may_have_gone: 0,
+    send_key: null,
+    refused_keys: 0,
+    is_restored: 0,
+    when_unknown: 'ask',
+    brought_by: null,
+    failed_looks: 0,
+    unknown_reason: null,
+    found_digest: null,
   });
 });
 
-test('it keeps the key window from the first attempt after a refusal', async () => {
+test('it starts a new key, with a window of its own, after a plain refusal', async () => {
   const ctx = await setupTest();
 
   await ctx.appendSendEvent('s-1', {
@@ -135,8 +142,8 @@ test('it keeps the key window from the first attempt after a refusal', async () 
   expect(send).toMatchObject({
     state: 'attempting',
     attempts: 2,
-    refused_count: 1,
-    key_first_attempt_at_ms: 1000,
+    refused_keys: 1,
+    key_first_attempt_at_ms: 31_000,
     last_attempt_at_ms: 31_000,
     next_attempt_at_ms: null,
   });
@@ -210,8 +217,9 @@ test('it counts an attempt that asked the user apart, and keeps the event that h
   expect(send).toMatchObject({
     state: 'queued',
     attempts: 1,
-    refused_count: 1,
     asked_count: 1,
+    may_have_gone: 0,
+    send_key: 'a-1.0',
     asked_at_ms: null,
     answered_at_ms: null,
     held_by: 'attempt',

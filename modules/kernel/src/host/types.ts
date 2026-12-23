@@ -25,6 +25,7 @@ import type {
   SendID,
   SentOf,
   Service,
+  WhenUnknown,
   WiredRead,
   WiredReadPort,
   WiredTx,
@@ -92,6 +93,9 @@ export type ActionResult<Output = unknown, Refusal = unknown, Sent = unknown> =
       readonly sendID: SendID;
       readonly sources?: readonly SubjectRef[];
       readonly isPrivate?: true;
+
+      // What keeps it waiting as this reply is made, which no record keeps.
+      readonly heldBy?: readonly Hold[];
     }
   | {
       readonly kind: 'sent';
@@ -295,8 +299,11 @@ export interface ActionRecord {
     readonly sendID: SendID;
     readonly outcome: Outcome<unknown>['kind'] | 'pending';
 
-    // For an abandoned send: an attempt may have reached the service.
+    // For a send that was abandoned or failed: an attempt may have reached the service.
     readonly mayHaveGone?: true;
+
+    // The time to send it had passed.
+    readonly tooLate?: true;
     readonly sources: readonly SubjectRef[];
   }[];
 }
@@ -427,6 +434,10 @@ export interface HostPlan<
   readonly capabilities: TableFacts;
   readonly policy: Policy;
   readonly policyTimeoutMs: number;
+
+  // What becomes of a send when nothing can tell whether it went: ask the user, or fail it and say
+  // that it may have gone. By whether its action changes data.
+  readonly whenUnknown: { readonly read: WhenUnknown; readonly change: WhenUnknown };
 
   // How long the log keeps what each action returned. After it, the record of the action stays,
   // and its result reads as expired. Left out, a result stays until the user forgets it.

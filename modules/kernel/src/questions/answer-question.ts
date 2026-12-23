@@ -76,7 +76,12 @@ export async function answerQuestion(
         heldAtMs,
       });
 
-      return runClaim(ktx, area.parts, claimed, { answerer, given: value, note: answer.note });
+      return runClaim(ktx, area.parts, claimed, {
+        answerer,
+        given: value,
+        note: answer.note,
+        heldAtMs,
+      });
     });
   }
 
@@ -160,6 +165,7 @@ interface GivenAnswer {
   readonly answerer: Answerer;
   readonly given: JsonObject | null;
   readonly note: string | undefined;
+  readonly heldAtMs: number | null;
 }
 
 async function runClaim(
@@ -206,7 +212,7 @@ async function runClaim(
       await parts().sends.onAttemptAnswered(ktx, QUESTION_SCHEMAS.sendID.parse(sendID), {
         choice: attempt.choice,
         given: answered.given,
-        atMs: ktx.nowMs,
+        atMs: answered.heldAtMs ?? ktx.nowMs,
       });
     })
     .with({ kind: 'unknown-send' }, async (unknown) => {

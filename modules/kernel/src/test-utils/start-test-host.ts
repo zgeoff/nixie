@@ -68,6 +68,9 @@ export interface TestHostOptions<
   readonly capabilities?: TableFacts;
   readonly policy?: Policy;
 
+  // What becomes of a send that nobody can settle; the user is asked by default.
+  readonly whenUnknown?: HostPlan<readonly Feature[]>['whenUnknown'];
+
   // How long each result is kept; until a forget by default.
   readonly resultsKeptMs?: number;
 
@@ -248,6 +251,7 @@ async function startOnStore<
     capabilities: options.capabilities ?? buildTestCapabilities(options.features, options.services),
     policy: options.policy ?? allowAll,
     policyTimeoutMs: 5000,
+    whenUnknown: options.whenUnknown ?? { read: 'ask', change: 'ask' },
     ...(options.resultsKeptMs === undefined ? {} : { resultsKeptMs: options.resultsKeptMs }),
     scrubText: options.scrubText ?? keepText,
     scrubPayload: options.scrubPayload ?? ((event) => event.payload),

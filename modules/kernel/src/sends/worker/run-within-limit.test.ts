@@ -234,7 +234,7 @@ test('it tells the attempt and the probe when the send was queued and last began
   const ctx = await setupTest();
 
   const startMs = ctx.clock.now();
-  const expected = { queuedAtMs: startMs, startedAtMs: startMs };
+  const expected = { queuedAtMs: startMs, approvedAtMs: null, startedAtMs: startMs };
 
   ctx.attemptOutcomes.push('cut');
 

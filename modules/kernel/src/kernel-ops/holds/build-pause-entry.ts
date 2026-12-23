@@ -35,11 +35,16 @@ export function buildPauseEntry(kit: KernelOpsKit): KernelOperationEntry {
         return refused;
       }
 
-      await writeHold(kit.context, kit.enter(tx), {
+      const ktx = kit.enter(tx);
+
+      await writeHold(kit.context, ktx, {
         kind: 'held',
         subject: request.only ?? EVERYTHING,
         reason: PAUSED_REASON,
       });
+
+      // A caller that waits for a send which is held now hears so at once.
+      ktx.afterCommit(kit.parts().sends.wake);
 
       return { kind: 'done', value: null };
     },

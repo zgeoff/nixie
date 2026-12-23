@@ -23,6 +23,7 @@ export { invalid } from './authoring/invalid.ts';
 export { refuse } from './authoring/refuse.ts';
 export { NeedsUserError } from './authoring/needs-user-error.ts';
 export { SendRefusedError } from './authoring/send-refused-error.ts';
+export { StillWorkingError } from './authoring/still-working-error.ts';
 
 export type {
   ActionID,

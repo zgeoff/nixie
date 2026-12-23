@@ -8,20 +8,22 @@ import { readSendHolds } from '../../holds/read-send-holds.ts';
 import type { InstalledOperation, KernelWriteTx } from '../../kernel-parts.ts';
 import type { ActionID, ActionOrigin, AnyOperation, SendID, SendTimes } from '../../types.ts';
 import { buildSendKey } from '../build-send-key.ts';
-import { onlySendPlace } from '../constants.ts';
-import { isKeyWindowClosed } from '../decide/is-key-window-closed.ts';
-import { isRepeatBarred } from '../decide/is-repeat-barred.ts';
+import { tooLateReason } from '../constants.ts';
+import { isOwnerRetry } from '../decide/is-owner-retry.ts';
 import { pickAttemptCheckStep } from '../decide/pick-attempt-check-step.ts';
-import { pickMissingIntentStep } from '../decide/pick-missing-intent-step.ts';
+import { pickClaimBar } from '../decide/pick-claim-bar.ts';
 import { pickRetryRule } from '../decide/pick-retry-rule.ts';
-import { hasOnlyRefusals } from '../has-only-refusals.ts';
+import { isSendAway } from '../is-send-away.ts';
 import { parseRetryRule } from '../parse-retry-rule.ts';
-import type { SendsDeps } from '../types.ts';
+import { resolveStartBefore } from '../resolve-start-before.ts';
+import { resolveTries } from '../resolve-tries.ts';
+import type { SendRow, SendsDeps, UnknownReason } from '../types.ts';
 import { readSendIntent } from './read-send-intent.ts';
 import { readSendRow } from './read-send-row.ts';
+import { readStanding } from './read-standing.ts';
 import { writeSendHeld } from './write-send-held.ts';
 import { writeSendOutcome } from './write-send-outcome.ts';
-import { writeUnknownForOwner } from './write-send-unknown.ts';
+import { writeUnresolved } from './write-unresolved.ts';
 
 export interface ClaimedAttempt {
   readonly actionID: ActionID;
@@ -35,13 +37,16 @@ export interface ClaimedAttempt {
   readonly origin: ActionOrigin;
   readonly key: string;
   readonly attempt: number;
+
+  // How many attempts it gets in all.
+  readonly tries: number;
   readonly times: SendTimes;
   readonly given: JsonObject | null;
 }
 
-// Marks the attempt started once the policy allows it. Returns unchecked for a queued send that is
-// held or not yet due, before it asks the policy, and null for one that ended or waits on the owner.
-// Throws, which leaves the send queued as it was, when a stop or a fault kept the policy from ruling.
+// Marks the attempt started once the policy allows it. Gives unchecked when nothing asked the policy,
+// and null for a send that ended or waits on the owner. Throws, which leaves the send queued as it
+// was, when the policy or the send's own code could not say how it goes on.
 export async function writeClaim(
   ktx: KernelWriteTx,
   deps: SendsDeps,
@@ -60,65 +65,82 @@ export async function writeClaim(
 
   // Read where the attempt is marked as started, so a hold that commits first always wins.
   const facts = await readHoldFacts(ktx);
-  const holds = await readSendHolds(ktx, facts, row);
-
-  if (holds.length > 0) {
-    return 'unchecked';
-  }
 
   const installed = deps.context.operations.get(row.operation);
   const send = installed?.operation.send;
 
-  // Nothing of a gone operation can run. One whose attempt may have happened is the user's to
-  // settle, as for any lost answer.
+  const holds = await readSendHolds(ktx, facts, row, send?.runsWhileHeld === true);
+
+  if (holds.length > 0 || isSendAway(deps.context.operations, row)) {
+    return 'unchecked';
+  }
+
+  // Nothing of a gone operation can run.
   if (installed === undefined || send === undefined) {
-    await (hasOnlyRefusals(row)
-      ? writeSendOutcome(ktx, deps, row, {
-          kind: 'failed',
-          reason: `${row.operation} has gone, so nothing was sent`,
-        })
-      : writeUnknownForOwner(ktx, deps, row, 'no-retry'));
+    await writeStuck(ktx, deps, row, {
+      why: `${row.operation} has gone`,
+      reason: 'operation-gone',
+    });
 
     return null;
   }
 
   const intent = await readSendIntent(ktx.tx, deps.context.log, row, send);
 
+  if (intent.kind === 'erased' && row.may_have_gone === 0) {
+    await writeSendOutcome(ktx, deps, row, { kind: 'abandoned', by: 'forget' });
+
+    return null;
+  }
+
   if (intent.kind !== 'present') {
-    const missing = pickMissingIntentStep(intent.kind, hasOnlyRefusals(row));
-
-    await (missing.kind === 'end'
-      ? writeSendOutcome(ktx, deps, row, missing.outcome)
-      : writeUnknownForOwner(ktx, deps, row, 'intent-missing'));
-
-    return null;
-  }
-
-  const retry = pickRetryRule(parseRetryRule(row), send.retry);
-
-  const isBarred = isRepeatBarred({
-    retry,
-    isFoundMissing: row.found_missing === 1,
-    unknownStreak: row.unknown_streak,
-  });
-
-  if (isBarred) {
-    await writeUnknownForOwner(ktx, deps, row, 'no-retry');
+    await writeStuck(ktx, deps, row, {
+      why: 'what to send can no longer be read',
+      reason: 'intent-missing',
+    });
 
     return null;
   }
 
-  const isKeyClosed = isKeyWindowClosed({
-    retry,
-    hasOnlyRefusals: hasOnlyRefusals(row),
-    firstAttemptAtMs: row.key_first_attempt_at_ms,
-    lastAttemptAtMs: row.last_attempt_at_ms,
-    ownerRetryAtMs: row.owner_retry_at_ms,
+  // The clock is read anew at each look, because the rules can take seconds.
+  const isTooLate = (): boolean => {
+    const startBeforeMs = resolveStartBefore(send, intent.value, row);
+
+    return startBeforeMs !== null && deps.context.clock.now() > startBeforeMs;
+  };
+
+  const writeEndedLate = (): Promise<void> =>
+    writeSendOutcome(ktx, deps, row, { kind: 'failed', reason: tooLateReason, tooLate: true });
+
+  if (isTooLate()) {
+    await writeEndedLate();
+
+    return null;
+  }
+
+  const tries = resolveTries(send, intent.value);
+  const isOwnerChoice = isOwnerRetry(row);
+
+  const bar = pickClaimBar({
+    retry: pickRetryRule(parseRetryRule(row), send.retry),
+    mayHaveGone: row.may_have_gone === 1,
+    isOwnerRetry: isOwnerChoice,
+    isRestored: row.is_restored === 1,
+    keyFirstAttemptAtMs: row.key_first_attempt_at_ms,
     nowMs: ktx.nowMs,
   });
 
-  if (isKeyClosed) {
-    await writeUnknownForOwner(ktx, deps, row, 'key-expired');
+  if (bar !== null) {
+    await writeUnresolved(ktx, deps, row, { reason: bar });
+
+    return null;
+  }
+
+  const standing = await readStanding(ktx, deps, row);
+
+  // "Send it again" is newer than the stop, so that one attempt goes.
+  if (standing.isStopped && !isOwnerChoice) {
+    await writeSendOutcome(ktx, deps, row, { kind: 'abandoned', by: 'stop' });
 
     return null;
   }
@@ -138,12 +160,7 @@ export async function writeClaim(
   });
 
   if (ruling.kind === 'unusable-input') {
-    await (hasOnlyRefusals(row)
-      ? writeSendOutcome(ktx, deps, row, {
-          kind: 'failed',
-          reason: `${ruling.reason}, so nothing was sent`,
-        })
-      : writeUnknownForOwner(ktx, deps, row, 'intent-missing'));
+    await writeStuck(ktx, deps, row, { why: ruling.reason, reason: 'intent-missing' });
 
     return null;
   }
@@ -170,11 +187,17 @@ export async function writeClaim(
     return null;
   }
 
+  if (isTooLate()) {
+    await writeEndedLate();
+
+    return null;
+  }
+
   const action = await deps.parts().actions.readAction(ktx, actionID);
 
   invariant(action !== null, 'a send belongs to a recorded action');
 
-  const key = buildSendKey(row.action_id, onlySendPlace);
+  const key = buildSendKey(row);
 
   await ktx.append({
     kind: 'kernel.send-attempt-started',
@@ -192,9 +215,34 @@ export async function writeClaim(
     origin: { actor: action.actor, cause: action.cause },
     key,
     attempt,
-    times: { queuedAtMs: row.queued_at_ms, startedAtMs: ktx.nowMs },
+    tries,
+    times: {
+      queuedAtMs: row.queued_at_ms,
+      approvedAtMs: row.answered_at_ms,
+      startedAtMs: ktx.nowMs,
+    },
     given: await readGiven(ktx, deps, row.given_event_id),
   };
+}
+
+interface Stuck {
+  readonly why: string;
+  readonly reason: UnknownReason;
+}
+
+// Ends a send that no attempt can carry on. Only one that may have gone leaves something to settle.
+function writeStuck(
+  ktx: KernelWriteTx,
+  deps: SendsDeps,
+  row: SendRow,
+  stuck: Stuck,
+): Promise<void> {
+  return row.may_have_gone === 0
+    ? writeSendOutcome(ktx, deps, row, {
+        kind: 'failed',
+        reason: `${stuck.why}, so nothing was sent`,
+      })
+    : writeUnresolved(ktx, deps, row, { reason: stuck.reason });
 }
 
 const GIVEN_PAYLOAD = z.object({ given: z.record(z.string(), z.json()) });

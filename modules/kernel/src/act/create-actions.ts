@@ -13,6 +13,7 @@ import { buildTxScope } from '../transactions/build-tx-scope.ts';
 import type { ActionID, ActionResult, Question } from '../types.ts';
 import { buildInputDigest } from './build-input-digest.ts';
 import { createOnceFlights } from './create-once-flights.ts';
+import type { OnceFlights } from './create-once-flights.ts';
 import { drawDescription } from './draw-description.ts';
 import { judgeAction } from './judge-action.ts';
 import { parseActInput } from './parse-act-input.ts';
@@ -22,6 +23,7 @@ import { readActionResult } from './read-action-result.ts';
 import { readActionView } from './read-action-view.ts';
 import { readFoundAction } from './read-found-action.ts';
 import type { OnceKey } from './read-once-replay.ts';
+import { readReply } from './read-reply.ts';
 import { resumeAction } from './resume-action.ts';
 import { runAct } from './run-act.ts';
 import { runCheck } from './run-check.ts';
@@ -45,9 +47,18 @@ export function createActions(deps: ActDeps): KernelActions {
   const readFound = (key: OnceKey, signal: AbortSignal) =>
     readFoundAction(deps, flights, key, signal);
 
+  const readFoundReply = async (
+    key: OnceKey,
+    signal: AbortSignal,
+  ): Promise<ActionResult | null> => {
+    const found = await readFound(key, signal);
+
+    return found === null ? null : readReply(deps, found);
+  };
+
   return {
-    act: (request) => deps.context.acts.track(runAct(deps, flights, request)),
-    findAction: readFound,
+    act: (request) => deps.context.acts.track(runAnswered(deps, flights, request)),
+    findAction: readFoundReply,
     resume: (request) => deps.context.acts.track(resumeAction(deps, request)),
     redraw: async (ktx, actionID, input) => {
       const view = await readActionView(deps, ktx, actionID);
@@ -202,6 +213,16 @@ export function createActions(deps: ActDeps): KernelActions {
       await writeSettled(ktx, actionID, result, reads ?? []);
     },
   };
+}
+
+async function runAnswered(
+  deps: ActDeps,
+  flights: OnceFlights,
+  request: ActRequest,
+): Promise<ActionResult> {
+  const result = await runAct(deps, flights, request);
+
+  return readReply(deps, result);
 }
 
 // The sentence and plain lines an action was described with as it ran, for one whose operation has

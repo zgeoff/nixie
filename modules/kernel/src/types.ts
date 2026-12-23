@@ -369,11 +369,14 @@ export type {
   AttemptContext,
   DestinationRuling,
   FinalOutcome,
+  Lane,
   Outcome,
   ProbeContext,
   ProbeResult,
   RetryRule,
   SendTimes,
+  UnknownReason,
+  WhenUnknown,
 } from './sends/types.ts';
 
 // ---------------------------------------------------------------------------------------------

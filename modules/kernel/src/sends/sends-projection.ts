@@ -18,12 +18,19 @@ export const sendClearSchemas = {
     approvedAtMs: timeMs.nullable(),
     uses: z.array(subject).exactOptional(),
     retry: RETRY_RULE.exactOptional(),
+    whenUnknown: z.enum(['ask', 'fail']).exactOptional(),
+    broughtBy: z.string().exactOptional(),
   }),
   'kernel.send-restored': z.object({ takenAtMs: timeMs }),
-  'kernel.send-held': z.object({ attempt: z.int(), isRefusal: z.boolean() }),
+  'kernel.send-held': z.object({
+    attempt: z.int(),
+    isRefusal: z.boolean(),
+    mayHaveChanged: z.literal(true).exactOptional(),
+  }),
   'kernel.send-answered': z.object({
     choice: z.enum(['approve', 'retry']),
     hasGiven: z.boolean(),
+    givenAtMs: timeMs.exactOptional(),
   }),
   'kernel.send-attempt-started': z.object({ attempt: z.int(), key: z.string() }),
   'kernel.send-retry-scheduled': z.object({ nextAtMs: timeMs, isRefusal: z.boolean() }),
@@ -40,15 +47,23 @@ export const sendClearSchemas = {
         'retries-exhausted',
         'intent-missing',
         'attempt-closed',
+        'operation-gone',
+        'refused',
+        'restored',
       ])
       .nullable(),
   }),
-  'kernel.send-probed': z.object({ found: z.enum(['landed', 'missing', 'unknown']) }),
+  'kernel.send-working': z.object({ attempt: z.int(), lookAtMs: timeMs }),
+  'kernel.send-probed': z.object({
+    found: z.enum(['landed', 'missing', 'working', 'unknown']),
+  }),
   'kernel.send-outcome': z.object({
     kind: z.enum(['done', 'failed', 'abandoned']),
     by: z.enum(['owner', 'forget', 'ruling', 'stop']).nullable(),
     confirmedBy: z.string().nullable(),
     mayHaveGone: z.literal(true).exactOptional(),
+    tooLate: z.literal(true).exactOptional(),
+    foundDigest: z.string().exactOptional(),
   }),
 } satisfies { readonly [Kind in SendEventKind]: z.ZodType<SendClears[Kind]> };
 
@@ -59,7 +74,7 @@ const sendEventKinds = Object.keys(sendClearSchemas).filter(
 // Reads only clear fields, which an erase keeps, so a forget leaves every row as it was.
 export const sendsProjection: Projection<KernelTables> = {
   name: 'kernel-sends',
-  version: 3,
+  version: 4,
   kinds: sendEventKinds,
   reset: async (db) => {
     await db.deleteFrom('kernel_sends').execute();
@@ -76,6 +91,13 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
     await db.updateTable('kernel_sends').set(values).where('send_id', '=', sendID).execute();
   };
 
+  const readRow = (): Promise<SendRow> =>
+    db
+      .selectFrom('kernel_sends')
+      .selectAll()
+      .where('send_id', '=', sendID)
+      .executeTakeFirstOrThrow();
+
   await match(event.kind)
     .with('kernel.send-queued', async (kind) => {
       const queued = parseStored(kind, sendClearSchemas[kind], clear);
@@ -89,7 +111,6 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
           state: 'queued',
           queued_at_ms: event.atMs,
           attempts: 0,
-          refused_count: 0,
           asked_count: 0,
           unknown_streak: 0,
           key_first_attempt_at_ms: null,
@@ -104,20 +125,34 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
           given_event_id: null,
           uses: queued.uses === undefined ? null : JSON.stringify(queued.uses),
           retry: queued.retry === undefined ? null : JSON.stringify(queued.retry),
-          found_missing: 0,
+          may_have_gone: 0,
+          send_key: null,
+          refused_keys: 0,
+          is_restored: 0,
+          when_unknown: queued.whenUnknown ?? 'ask',
+          brought_by: queued.broughtBy ?? null,
+          failed_looks: 0,
+          unknown_reason: null,
+          found_digest: null,
         })
         .execute();
     })
     .with('kernel.send-restored', async (kind) => {
       const restored = parseStored(kind, sendClearSchemas[kind], clear);
 
-      // The send may have gone since the copy was taken, so it counts as tried once from then on.
+      const held = await readRow();
+
+      // A send that waited to go may have gone since the copy was taken, so it counts as tried once
+      // from then on. Any other counts its latest attempt already.
+      const isWaiting = held.state === 'queued' || held.state === 'waiting-answer';
+
       await db
         .updateTable('kernel_sends')
         .set((eb) => ({
-          attempts: eb('attempts', '+', 1),
+          attempts: held.attempts + (isWaiting ? 1 : 0),
           last_attempt_at_ms: restored.takenAtMs,
-          found_missing: 0,
+          may_have_gone: 1,
+          is_restored: 1,
           key_first_attempt_at_ms: eb.fn.coalesce(
             'key_first_attempt_at_ms',
             eb.val(restored.takenAtMs),
@@ -138,8 +173,8 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
           next_attempt_at_ms: null,
           held_by: held.isRefusal ? 'attempt' : 'ruling',
           ...(held.isRefusal ? {} : { asked_at_ms: event.atMs }),
-          refused_count: eb('refused_count', '+', count),
           asked_count: eb('asked_count', '+', count),
+          ...(held.mayHaveChanged === true ? { may_have_gone: 1 } : {}),
         }))
         .where('send_id', '=', sendID)
         .execute();
@@ -147,18 +182,14 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
     .with('kernel.send-answered', async (kind) => {
       const answered = parseStored(kind, sendClearSchemas[kind], clear);
 
-      const held = await db
-        .selectFrom('kernel_sends')
-        .select('held_by')
-        .where('send_id', '=', sendID)
-        .executeTakeFirst();
+      const held = await readRow();
 
       // What the user fills in for an attempt never approves it, and an approval for the rules never
       // replaces what they filled in.
       const given: Partial<SendRow> = answered.hasGiven ? { given_event_id: event.eventID } : {};
 
       const answeredAttempt: Partial<SendRow> =
-        held?.held_by === 'attempt' ? given : { answered_at_ms: event.atMs };
+        held.held_by === 'attempt' ? given : { answered_at_ms: answered.givenAtMs ?? event.atMs };
 
       const values: Partial<SendRow> =
         answered.choice === 'approve'
@@ -182,7 +213,8 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
           attempts: started.attempt,
           next_attempt_at_ms: null,
           last_attempt_at_ms: event.atMs,
-          found_missing: 0,
+          send_key: started.key,
+          failed_looks: 0,
           key_first_attempt_at_ms: eb.fn.coalesce('key_first_attempt_at_ms', eb.val(event.atMs)),
         }))
         .where('send_id', '=', sendID)
@@ -191,20 +223,24 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
     .with('kernel.send-retry-scheduled', async (kind) => {
       const retry = parseStored(kind, sendClearSchemas[kind], clear);
 
-      await db
-        .updateTable('kernel_sends')
-        .set((eb) =>
-          retry.isRefusal
-            ? {
-                state: 'queued',
-                next_attempt_at_ms: retry.nextAtMs,
-                refused_count: eb('refused_count', '+', 1),
-                unknown_streak: 0,
-              }
-            : { state: 'queued', next_attempt_at_ms: retry.nextAtMs },
-        )
-        .where('send_id', '=', sendID)
-        .execute();
+      const held = await readRow();
+
+      // A service may replay its refusal under the old key. While an earlier attempt under the key may
+      // have gone, a new one could send twice.
+      const isNewKey = retry.isRefusal && held.may_have_gone === 0;
+
+      await update({
+        state: 'queued',
+        next_attempt_at_ms: retry.nextAtMs,
+        ...(retry.isRefusal ? { unknown_streak: 0 } : {}),
+        ...(isNewKey
+          ? {
+              send_key: null,
+              refused_keys: held.refused_keys + 1,
+              key_first_attempt_at_ms: null,
+            }
+          : {}),
+      });
     })
     .with('kernel.send-unknown', (kind) => {
       const unknown = parseStored(kind, sendClearSchemas[kind], clear);
@@ -213,20 +249,40 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
         state: 'unknown',
         unknown_streak: unknown.streak,
         next_attempt_at_ms: unknown.probeAtMs,
+        may_have_gone: 1,
+        failed_looks: 0,
+        unknown_reason: unknown.reason,
       });
     })
-    .with('kernel.send-probed', (kind) =>
+    .with('kernel.send-working', (kind) =>
       update({
-        next_attempt_at_ms: null,
-        found_missing: parseStored(kind, sendClearSchemas[kind], clear).found === 'missing' ? 1 : 0,
+        state: 'working',
+        next_attempt_at_ms: parseStored(kind, sendClearSchemas[kind], clear).lookAtMs,
+        may_have_gone: 1,
       }),
     )
-    .with('kernel.send-outcome', (kind) =>
-      update({
-        state: parseStored(kind, sendClearSchemas[kind], clear).kind,
+    .with('kernel.send-probed', async (kind) => {
+      const found = parseStored(kind, sendClearSchemas[kind], clear).found;
+
+      const held = await readRow();
+
+      const hasFailed = held.state === 'working' && found === 'unknown';
+
+      await update({
+        next_attempt_at_ms: null,
+        failed_looks: hasFailed ? held.failed_looks + 1 : 0,
+        ...(found === 'missing' ? { may_have_gone: 0 } : {}),
+      });
+    })
+    .with('kernel.send-outcome', (kind) => {
+      const outcome = parseStored(kind, sendClearSchemas[kind], clear);
+
+      return update({
+        state: outcome.kind,
         next_attempt_at_ms: null,
         outcome_event_id: event.eventID,
-      }),
-    )
+        found_digest: outcome.foundDigest ?? null,
+      });
+    })
     .otherwise(async () => {});
 }
