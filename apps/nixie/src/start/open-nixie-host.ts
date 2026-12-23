@@ -3,6 +3,7 @@ import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import { createStoreStorage } from '@heynixie/files';
 import type { FilesWeb } from '@heynixie/files';
+import type { Health } from '@heynixie/health';
 import type { SessionPort } from '@heynixie/http-surface';
 import type {
   Capability,
@@ -62,6 +63,9 @@ export interface NixieHost {
   // The previews that hold as a client connects: the conversation's open turn, then its wait for the
   // model, because the start of a turn ends a wait on the page.
   readonly readCurrentPreviews: () => Promise<readonly WirePreview[]>;
+
+  // How nixie is, from memory: one word for a deployment, and each part for you.
+  readonly health: Pick<Health, 'status' | 'readReport'>;
 
   // The host commands', which issue a sign-in code while nobody is signed in, and export the log.
   readonly hostCommands: Capability<Pick<NixieOperations, HostCommandOperation>>;
@@ -251,6 +255,7 @@ async function startNixie(
       actors,
       host,
       log: nixie.built.log,
+      health: nixie.built.health,
       you: makeYours([]),
       youOn: (sessionID) => makeYours([{ type: SESSION_SUBJECT_TYPE, id: sessionID }]),
       sessions: buildSessionPort({

@@ -133,6 +133,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'files.upload': ['you'],
     'files.open': ['you'],
     'files.list': ['you'],
+    'health.read': ['you'],
 
     // No thread holds it until a request to the model carries pictures, since it would show nothing.
     'files.look': [],

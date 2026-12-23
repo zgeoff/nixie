@@ -418,6 +418,28 @@ declare module '@heynixie/contract' {
           };
     };
 
+    // Returns whether nixie works: one status for the whole, and each part with the reason it is not ready or a note.
+    // effects: health.read
+    readonly 'health.read': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly status: 'ready' | 'degraded' | 'unready';
+        readonly parts: readonly (
+          | {
+              readonly part: string;
+              readonly isReady: true;
+              readonly note?: string;
+            }
+          | {
+              readonly part: string;
+              readonly isReady: false;
+              readonly reason: string;
+            }
+        )[];
+      };
+      readonly refusal: never;
+    };
+
     // Sets the persona, or the override of one prompt, against the version you read. Leave base null when there is none yet.
     // effects: instructions.change
     readonly 'instructions.change': {

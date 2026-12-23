@@ -1,14 +1,27 @@
 import { devices } from '@heynixie/devices';
-import { defineCapabilities } from '@heynixie/kernel';
+import { createHealth, createWorkCheck } from '@heynixie/health';
+import type { HealthOptions } from '@heynixie/health';
+import { createKernelPorts, defineCapabilities } from '@heynixie/kernel';
 import type { HostPlan, Log, OperationsOf } from '@heynixie/kernel';
 import { LIMITS } from './constants.ts';
 import { decide } from './decide.ts';
 import type { Actors } from './types.ts';
 
+export interface SmallOptions extends HealthOptions {
+  readonly log: Log;
+}
+
 // The small distribution, from top to bottom. An install and a start both call it.
-export function buildSmall(actors: Actors, log: Log) {
+export function buildSmall(actors: Actors, options: SmallOptions) {
+  const ports = createKernelPorts();
   const signedIn = devices();
-  const features = [signedIn.feature] as const;
+
+  const health = createHealth({
+    checks: [...options.checks, createWorkCheck(ports.readStatus)],
+    clock: options.clock,
+  });
+
+  const features = [signedIn.feature, health.feature] as const;
 
   // One row for every operation installed. A missing or unknown row is a type error.
   const capabilities = defineCapabilities<OperationsOf<typeof features>>(features)({
@@ -18,6 +31,7 @@ export function buildSmall(actors: Actors, log: Log) {
     'devices.sign-out': ['you'],
     'devices.issue-operator-code': ['host'],
     'devices.enrol': ['sign-in'],
+    'health.read': ['you'],
     'kernel.activity': ['you'],
     'kernel.actors': ['you'],
     'kernel.answer': ['you'],
@@ -45,9 +59,10 @@ export function buildSmall(actors: Actors, log: Log) {
     outbox: () => Promise.resolve({ kind: 'delivered' }),
     scrubText: (text) => text,
     scrubPayload: (event) => event.payload,
-    log,
+    log: options.log,
+    ports,
     ...LIMITS,
   };
 
-  return { plan, capabilities, signedIn };
+  return { plan, capabilities, signedIn, health };
 }
