@@ -1461,7 +1461,7 @@ test('it sends a wire no more when its work is stopped after the word that a pau
 test.each([
   ['happened', { outcome: 'done' }],
   ['drop', { outcome: 'abandoned', mayHaveGone: true }],
-])('it keeps your word "%s" on a wire until a pause ends', async (choice, end) => {
+] as const)('it keeps your word "%s" on a wire until a pause ends', async (choice, end) => {
   const ctx = setupTest();
   const line = ctx.buildLine();
 
@@ -1476,7 +1476,7 @@ test.each([
 
   const resumed = await ctx.readEnd(begun.host, line);
 
-  expect<unknown>({ held, resumed }).toStrictEqual({
+  expect({ held, resumed }).toStrictEqual({
     held: { sends: [{ outcome: 'unknown' }], questions: ['unknown-send'], attempts: 1, looks: 1 },
     resumed: { sends: [end], questions: [], attempts: 1, looks: 1 },
   });
