@@ -1,8 +1,9 @@
 import { collectTouched } from '../act/collect-sources.ts';
+import { toStoredCredits } from '../act/to-stored-credits.ts';
 import type { SubjectRef } from '../core-tier/types.ts';
 import type { KernelContext, KernelWriteTx } from '../kernel-parts.ts';
 import type { ContactPlace } from '../places/types.ts';
-import type { Ruling } from '../types.ts';
+import type { Ruling, RulingReason } from '../types.ts';
 import { REACH_RULED } from './constants.ts';
 import type { FeatureWork } from './create-refused-places.ts';
 
@@ -10,6 +11,7 @@ export interface ReachRuling {
   readonly place: ContactPlace;
   readonly ruling: Ruling['kind'];
   readonly reason: string;
+  readonly credits: RulingReason['credits'];
 
   // What the work read the place from, so a forget of it erases the place here too.
   readonly copies: readonly SubjectRef[];
@@ -60,7 +62,12 @@ export async function writeReachRulings(
         kind: REACH_RULED,
         subject: { type: 'kernel.worker', id: ktx.newID() },
         references: isForgotten ? [] : copies.map((target) => ({ role: 'copies', target })),
-        clear: { work: by.work, ruling: entry.ruling, place: entry.key },
+        clear: {
+          work: by.work,
+          ruling: entry.ruling,
+          place: entry.key,
+          ...(entry.credits.length === 0 ? {} : { credits: toStoredCredits(entry.credits) }),
+        },
         payload: {
           feature: by.feature,
 

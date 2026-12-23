@@ -41,6 +41,7 @@ function buildKit<S extends Scope, Uses extends NamedUses<S>>(
   definition: FeatureDefinition<S['name'], SubjectDecls, Uses>,
 ): FeatureKit<S, Uses> {
   const uses = toUses(definition.uses);
+  const recordsUse: string[] = [];
   let binding: KitBinding<S> | null = null;
 
   const readBinding = (): KitBinding<S> => {
@@ -55,6 +56,7 @@ function buildKit<S extends Scope, Uses extends NamedUses<S>>(
     name: definition.name,
     subjects: definition.subjects,
     migrations: definition.migrations,
+    recordsUse,
     bind: (next) => {
       if (binding !== null) {
         throw new Error(`the ${definition.name} feature is already installed in a running host`);
@@ -77,6 +79,7 @@ function buildKit<S extends Scope, Uses extends NamedUses<S>>(
     feature: (parts) => ({
       [kitKey]: handle,
       name: definition.name,
+      about: parts.about ?? null,
       subjects: definition.subjects,
       operations: parts.operations,
       projections: parts.projections ?? [],
@@ -86,10 +89,12 @@ function buildKit<S extends Scope, Uses extends NamedUses<S>>(
       features: parts.features ?? null,
       usableBy: parts.usableBy ?? [],
     }),
-    port:
-      (impl) =>
-      (wired, ...args) =>
-        readBinding().runPort(wired, (tx) => impl(tx, ...args)),
+    port: (impl, options) => {
+      recordsUse.push(...(options?.recordsUse ?? []));
+
+      return (wired, ...args) =>
+        readBinding().runPort(wired, (tx) => impl(tx, ...args), options?.recordsUse);
+    },
     readPort:
       (impl) =>
       (wired, ...args) =>

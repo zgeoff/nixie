@@ -64,7 +64,7 @@ export function createTestConversation(options: TestConversationOptions) {
     buildSurface: () => ({
       readTools: () =>
         Promise.resolve(() => ({
-          specs: () => [],
+          specs: () => Promise.resolve([]),
           use: useNoTool,
         })),
       wordMessage: (message) =>

@@ -41,7 +41,7 @@ export interface ChoresOptions {
   readonly isPaused?: () => boolean;
 
   // Who may stop a chore besides the user.
-  readonly mayStop?: (by: ActionOrigin) => boolean;
+  readonly mayStop?: (by: Pick<ActionOrigin, 'actor' | 'cause'>) => boolean;
 }
 
 interface ChoreRun {

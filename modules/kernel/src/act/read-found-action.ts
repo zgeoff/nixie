@@ -1,4 +1,5 @@
 import { match } from 'ts-pattern';
+import type { KernelReadTx } from '../kernel-parts.ts';
 import type { ActionResult } from '../types.ts';
 import { CUT_OFF_REASON } from './constants.ts';
 import type { OnceFlights } from './create-once-flights.ts';
@@ -7,15 +8,25 @@ import type { OnceKey } from './read-once-replay.ts';
 import { runUnderKey } from './run-under-key.ts';
 import type { ActDeps } from './types.ts';
 
+export interface FindRequest {
+  readonly key: OnceKey;
+
+  // The actor that looks, when no reach says that it may, as once the operation has gone. Only the
+  // one who asked for the action then hears of it. null when the reach allows it.
+  readonly askerID: string | null;
+}
+
 // What the action under the key became, or null when none began, once any that runs in this process
 // has ended. It compares no input, so an operation whose input schema changed since still finds it.
 // A stop of the wait answers stopped.
 export async function readFoundAction(
   deps: ActDeps,
   flights: OnceFlights,
-  key: OnceKey,
+  request: FindRequest,
   signal: AbortSignal,
 ): Promise<ActionResult | null> {
+  const key = request.key;
+
   const ran = await runUnderKey(flights, key, signal, async () => {
     const replay = await deps.context.read((ktx) => readOnceReplay(deps, ktx, key, null));
 
@@ -36,5 +47,24 @@ export async function readFoundAction(
     return { kind: 'stopped', hasBegun: false };
   }
 
-  return ran.result.kind === 'unreachable' ? null : ran.result;
+  const found = ran.result.kind === 'unreachable' ? null : ran.result;
+
+  if (found === null || request.askerID === null) {
+    return found;
+  }
+
+  const askerID = await deps.context.read((ktx) => readAskerID(ktx, key));
+
+  return askerID === request.askerID ? found : null;
+}
+
+async function readAskerID(ktx: KernelReadTx, key: OnceKey): Promise<string | null> {
+  const row = await ktx.db
+    .selectFrom('kernel_actions')
+    .select('actor_id')
+    .where('operation', '=', key.operation)
+    .where('once_key', '=', key.once)
+    .executeTakeFirst();
+
+  return row?.actor_id ?? null;
 }

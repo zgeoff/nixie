@@ -2,6 +2,7 @@ import { toTagged } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
+import { buildActionOrigin } from '../../act/build-action-origin.ts';
 import type { WaitMarks } from '../../act/types.ts';
 import type { JsonObject } from '../../core-tier/types.ts';
 import { readHoldFacts } from '../../holds/read-holds.ts';
@@ -265,7 +266,7 @@ export async function writeClaim(
     destinations: checked.destinations,
     contacts: checked.contacts,
     intent: intent.value,
-    origin: { actor: action.actor, cause: action.cause },
+    origin: buildActionOrigin(deps.context.operations, action),
     key,
     attempt,
     tries,

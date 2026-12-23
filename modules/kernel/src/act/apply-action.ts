@@ -3,15 +3,8 @@ import type { SubjectRef } from '../core-tier/types.ts';
 import type { InstalledOperation, KernelWriteTx } from '../kernel-parts.ts';
 import { buildFeatureWriteTx } from '../transactions/build-feature-write-tx.ts';
 import { buildTxScope } from '../transactions/build-tx-scope.ts';
-import type {
-  ActionID,
-  Actor,
-  AnyScope,
-  Applied,
-  ApplyTx,
-  JudgedImpact,
-  SendID,
-} from '../types.ts';
+import type { ActionID, AnyScope, Applied, ApplyTx, JudgedImpact, SendID } from '../types.ts';
+import { buildActionOrigin } from './build-action-origin.ts';
 import { buildTextDigest } from './build-text-digest.ts';
 import { collectSources, collectTouched } from './collect-sources.ts';
 import type { Touched } from './collect-sources.ts';
@@ -23,7 +16,8 @@ import { markWaitStage } from './mark-wait-stage.ts';
 import { pickRefusalSentence } from './pick-refusal-sentence.ts';
 import { pickStoredForm } from './pick-stored-form.ts';
 import { readStoppedCause } from './read-stopped-cause.ts';
-import type { ActDeps, CardContacts, WaitMarks } from './types.ts';
+import { readUseIssue } from './read-use-issue.ts';
+import type { ActDeps, ActionAsker, CardContacts, WaitMarks } from './types.ts';
 import { writeDescribed } from './write-described.ts';
 import { writeSettled, writeSettledAs } from './write-settled.ts';
 import type { SettledResult } from './write-settled.ts';
@@ -31,8 +25,7 @@ import type { SettledResult } from './write-settled.ts';
 export interface ApplyRequest {
   readonly actionID: ActionID;
   readonly installed: InstalledOperation;
-  readonly actor: Actor;
-  readonly cause: readonly SubjectRef[];
+  readonly asker: ActionAsker;
   readonly askedAtMs: number;
   readonly startedSeq: number;
   readonly value: unknown;
@@ -89,7 +82,7 @@ export async function applyAction(
   ktx: KernelWriteTx,
   request: ApplyRequest,
 ): Promise<SettledResult> {
-  const stopped = await readStoppedCause(ktx, request.cause);
+  const stopped = await readStoppedCause(ktx, request.asker.cause);
 
   if (stopped !== null) {
     return writeSettled(ktx, request.actionID, { kind: 'revoked', cause: stopped }, request.reads);
@@ -145,6 +138,9 @@ export async function applyAction(
   const mayBePrivate = request.installed.operation.isPrivate !== undefined;
   const reads: SubjectRef[] = [...request.reads];
   const writes: SubjectRef[] = [];
+
+  const recorded = new Set<string>();
+
   const intents: unknown[] = [];
   let applied: Done | Waiting;
 
@@ -159,7 +155,7 @@ export async function applyAction(
           : await deps.context.log.readHeadSeq(inner);
 
         const outcome = await runApply(
-          buildApplyTx(deps, { ktx, inner, request, reads, writes, intents }),
+          buildApplyTx(deps, { ktx, inner, request, reads, writes, recorded, intents }),
           request,
           {
             reads,
@@ -176,10 +172,17 @@ export async function applyAction(
           throw new UnkeptApplyError({ kind: 'refused', refusal: outcome.refusal });
         }
 
-        if (headSeq !== null && (await deps.context.log.readHeadSeq(inner)) !== headSeq) {
-          throw new Error(
-            `${request.installed.name} changed data, but its impact says it changes none`,
-          );
+        const useIssue =
+          headSeq === null
+            ? null
+            : await readUseIssue(deps, inner, {
+                operation: request.installed.name,
+                headSeq,
+                recorded,
+              });
+
+        if (useIssue !== null) {
+          throw new Error(useIssue);
         }
 
         if (intents.length > 0 && request.namesNoPlace) {
@@ -251,6 +254,7 @@ export async function applyAction(
     result,
     reads,
     stored: pickStoredForm(request.installed, result, digest),
+    ...(result.kind === 'sending' ? { reach: request.asker.reach } : {}),
   });
 }
 
@@ -336,6 +340,7 @@ interface ApplyScope {
   readonly request: ApplyRequest;
   readonly reads: SubjectRef[];
   readonly writes: SubjectRef[];
+  readonly recorded: Set<string>;
   readonly intents: unknown[];
 }
 
@@ -351,11 +356,13 @@ function buildApplyTx(deps: ActDeps, scope: ApplyScope): ApplyTx<AnyScope, unkno
       { env: deps.env, log: deps.context.log, ids: deps.context.ids },
       {
         feature: installed.feature,
-        actorID: request.actor.id,
+        actorID: request.asker.actor.id,
         nowMs: ktx.nowMs,
         reads,
         writes: scope.writes,
-        cause: request.cause,
+        recorded: scope.recorded,
+        recordsUse: installed.operation.recordsUse ?? [],
+        cause: request.asker.cause,
         actionID: request.actionID,
       },
     ),
@@ -364,9 +371,8 @@ function buildApplyTx(deps: ActDeps, scope: ApplyScope): ApplyTx<AnyScope, unkno
   return {
     ...ftx,
     action: {
+      ...buildActionOrigin(deps.context.operations, request.asker),
       id: request.actionID,
-      actor: request.actor,
-      cause: request.cause,
       askedAtMs: request.askedAtMs,
       widensAccess: request.impact.widensAccess,
       appliedAtMs: ktx.nowMs,

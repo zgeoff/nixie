@@ -4,6 +4,7 @@ import { kitKey } from '../feature-kit/kit-key.ts';
 import type { FeatureTxScope, InstalledOperation, InstalledOperations } from '../kernel-parts.ts';
 import type { AnyScope, Feature, LeftOut } from '../types.ts';
 import { buildToolName } from './build-tool-name.ts';
+import { findDeclaredIssue } from './find-declared-issue.ts';
 import { hasSecretFields } from './has-secret-fields.ts';
 import { isOperation } from './is-operation.ts';
 
@@ -105,6 +106,7 @@ function collectBrought(
         operations.set(name, {
           name,
           feature: feature.name,
+          about: feature.about,
           operation,
           effects: operation.effects ?? [`${feature.name}.${name.slice(feature.name.length + 1)}`],
           outside: null,
@@ -184,6 +186,12 @@ function findOperationIssue(
 
   if (hasSecretFields(brought.operation) && brought.operation.send !== undefined) {
     return 'it keeps secret fields and declares a send, whose later checks need its input and result whole';
+  }
+
+  const declaredIssue = findDeclaredIssue(brought.feature, brought.name, brought.operation);
+
+  if (declaredIssue !== null) {
+    return declaredIssue;
   }
 
   if (!TOOL_NAME.test(brought.toolName)) {

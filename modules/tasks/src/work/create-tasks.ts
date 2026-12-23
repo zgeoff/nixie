@@ -175,7 +175,7 @@ async function writeReplied(tx: WriteTx<TasksScope>, reply: ModelReply): Promise
 }
 
 // Whoever may stop a task may move its next time: the user and the conversation, and no task.
-function canStop(by: ActionOrigin): boolean {
+function canStop(by: Pick<ActionOrigin, 'actor' | 'cause'>): boolean {
   const threadID = by.cause.findLast((one) => one.type === THREAD_SUBJECT_TYPE)?.id;
 
   return threadID === undefined || threadID === CONVERSATION_ID;

@@ -9,6 +9,11 @@ export interface WiredFacts {
   readonly nowMs: number;
   readonly reads: SubjectRef[] | null;
   readonly writes: SubjectRef[] | null;
+
+  // The IDs of the events that the operation or a port appended of the kinds it names in its own
+  // recordsUse, which the action may leave although its impact says that it changes nothing. null
+  // outside an action.
+  readonly recorded: Set<string> | null;
 }
 
 export interface WiredRegistry {

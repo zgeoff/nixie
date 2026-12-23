@@ -1,6 +1,7 @@
 import { toTagged } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { buildActionOrigin } from '../../act/build-action-origin.ts';
 import { parseActInput } from '../../act/parse-act-input.ts';
 import { pickEffects } from '../../act/pick-effects.ts';
 import type { SubjectRef } from '../../core-tier/types.ts';
@@ -98,7 +99,7 @@ async function readTargetImpact(
 
   const impact = await installed.operation.impact(parsed.value, {
     ...kit.featureRead(ktx, installed.feature, target.reads),
-    action: { actor: view.actor, cause: view.cause },
+    action: buildActionOrigin(kit.context.operations, view),
   });
 
   return {
