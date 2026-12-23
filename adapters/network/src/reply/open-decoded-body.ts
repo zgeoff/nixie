@@ -1,15 +1,12 @@
 import { Duplex, pipeline } from 'node:stream';
 import type { Readable } from 'node:stream';
-import { createBrotliDecompress, createGunzip, createInflate } from 'node:zlib';
 
-const DECODERS: ReadonlyMap<string, () => Duplex> = new Map<string, () => Duplex>([
-  ['gzip', createGunzip],
-  ['x-gzip', createGunzip],
-  ['deflate', createInflate],
-  ['br', createBrotliDecompress],
-
-  // Bun's createZstdDecompress ends a body that is cut short as if it were whole.
-  ['zstd', () => Duplex.fromWeb(new DecompressionStream('zstd'))],
+const FORMATS: ReadonlyMap<string, Bun.CompressionFormat> = new Map<string, Bun.CompressionFormat>([
+  ['gzip', 'gzip'],
+  ['x-gzip', 'gzip'],
+  ['deflate', 'deflate'],
+  ['br', 'brotli'],
+  ['zstd', 'zstd'],
 ]);
 
 // The body as the service wrote it. Throws for a way of packing it that nixie can't open, because the
@@ -19,13 +16,17 @@ export function openDecodedBody(source: Readable, encoding: string): Readable {
     return source;
   }
 
-  const createDecoder = DECODERS.get(encoding);
+  const format = FORMATS.get(encoding);
 
-  if (createDecoder === undefined) {
+  if (format === undefined) {
     source.destroy();
     throw new Error(`the reply is packed as ${encoding}, which nixie can't open`);
   }
 
+  // Bun's decoders in node:zlib read a cut zstd body as whole, and drop what follows a deflate or a
+  // brotli body. This one fails on both.
+  const decoder = Duplex.fromWeb(new DecompressionStream(format));
+
   // A failure of either end reaches whoever reads the decoder.
-  return pipeline(source, createDecoder(), () => {});
+  return pipeline(source, decoder, () => {});
 }

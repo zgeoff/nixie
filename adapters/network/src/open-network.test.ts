@@ -556,6 +556,35 @@ test.each([
   await expect(reply.text()).rejects.toThrow();
 });
 
+test.each([
+  { encoding: 'gzip', body: gzipSync('the packed shed') },
+  { encoding: 'deflate', body: deflateSync('the packed shed') },
+  { encoding: 'br', body: brotliCompressSync('the packed shed') },
+])('it fails a reply packed as $encoding with more bytes after its end', async (row) => {
+  const ctx = setupTest();
+
+  const longer = new Uint8Array(Buffer.concat([row.body, row.body.subarray(0, -1)]));
+
+  const url = ctx.serve(new Response(longer, { headers: { 'content-encoding': row.encoding } }));
+
+  const reply = await ctx.reach(url, { isLocal: true }).fetch();
+
+  await expect(reply.text()).rejects.toThrow();
+});
+
+test('it reads an empty reply that names an encoding as empty', async () => {
+  const ctx = setupTest();
+
+  const url = ctx.serveRaw(
+    'HTTP/1.1 401 Unauthorized\r\ncontent-encoding: gzip\r\ncontent-length: 0\r\n\r\n',
+  );
+
+  const reply = await ctx.reach(url, { isLocal: true }).fetch();
+  const text = await reply.text();
+
+  expect({ status: reply.status, text }).toStrictEqual({ status: 401, text: '' });
+});
+
 test('it fails a plain reply whose connection ends before the reply does', async () => {
   const ctx = setupTest();
 

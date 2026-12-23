@@ -89,7 +89,7 @@ export async function startGarden(options: GardenOptions = {}) {
           model: model.name,
           contextWindow: model.contextWindow,
           isCurrent: () => Promise.resolve(model.isCurrent()),
-          reaches: [{ origin: 'https://models.garden.test' }],
+          reach: { origin: 'https://models.garden.test' },
           send: () => Promise.reject(new Error('the scripted model sends nothing')),
         };
 

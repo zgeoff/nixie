@@ -37,7 +37,7 @@ export async function readRoleModel(
     profile: picked.profile,
     model: picked.profile.model,
     contextWindow: picked.contextWindow,
-    reaches: [source.pickReach(picked.profile)],
+    reach: source.pickReach(picked.profile),
     send: source.send,
     isCurrent: readIsCurrent,
   };

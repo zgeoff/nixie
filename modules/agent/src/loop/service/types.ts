@@ -59,8 +59,8 @@ export interface ChosenModel<Profile> extends Pick<
 > {
   readonly profile: Profile;
 
-  // Where the model is. A request goes out only while the rules allow each place.
-  readonly reaches: readonly Reach[];
+  // Where the model is. A request goes out only while the rules allow the place.
+  readonly reach: Reach;
 
   // Sends on the network of the request, with the profile's credential added.
   readonly send: (network: FeatureNetwork, ...sent: Parameters<SendOut>) => Promise<Response>;

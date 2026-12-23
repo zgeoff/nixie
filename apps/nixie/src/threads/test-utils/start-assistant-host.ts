@@ -241,7 +241,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
           profile: null,
           model: 'orchard-large',
           contextWindow: model.contextWindow,
-          reaches: [{ origin: 'https://models.orchard.test' }],
+          reach: { origin: 'https://models.orchard.test' },
           send: () => Promise.reject(new Error('the scripted model sends nothing')),
         }),
       buildSurface: (host) => {

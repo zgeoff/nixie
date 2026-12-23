@@ -143,7 +143,7 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
                         context.openNetwork({
                           feature,
                           work: MODEL_WORK,
-                          reaches: chosen.reaches,
+                          reaches: [chosen.reach],
                           signal,
                         }),
                     }),

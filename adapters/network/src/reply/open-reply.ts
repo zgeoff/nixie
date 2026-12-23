@@ -19,7 +19,10 @@ export function openReply(answer: IncomingMessage, limits: ReplyLimits): Respons
   const statusText = answer.statusMessage ?? '';
   const headers = toHeaders(answer);
 
-  if (limits.isHead || EMPTY_STATUSES.has(status)) {
+  // an empty reply can still name an encoding, which no decoder opens
+  const isEmpty = EMPTY_STATUSES.has(status) || headers.get('content-length') === '0';
+
+  if (limits.isHead || isEmpty) {
     answer.resume();
 
     return new Response(null, { status, statusText, headers: [...headers] });

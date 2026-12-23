@@ -88,6 +88,11 @@ function pickBaseURLIssue(baseURL: unknown): string | null {
     return 'baseURL uses http to a public host: use https, or http only to a loopback or private address';
   }
 
+  // the same machine under another name, which no rule would match
+  if (url.hostname.endsWith('.')) {
+    return 'baseURL names a host with a dot at its end: leave the dot out';
+  }
+
   if (url.username !== '' || url.password !== '') {
     return 'baseURL holds a user name or password: put the credential in its file instead';
   }
