@@ -33,8 +33,8 @@ test('it leaves a queued send without what becomes of it, and every projection t
 
     const built = await db.selectFrom('events_projections').selectAll().execute();
 
-    return { queued: queued.clear, built };
+    return { isMarked: queued.clear.includes('whenUnknown'), built };
   });
 
-  expect(kept).toStrictEqual({ queued: expect.not.stringContaining('whenUnknown'), built: [] });
+  expect(kept).toStrictEqual({ isMarked: false, built: [] });
 });
