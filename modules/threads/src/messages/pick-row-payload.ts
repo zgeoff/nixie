@@ -8,7 +8,7 @@ import type { MessageRow } from './to-message.ts';
 // What the message of a row says, or null once that was erased, when it is damaged, or when it
 // doesn't fit its kind. One message that can't be read never holds up the others.
 export function pickRowPayload(
-  row: Pick<MessageRow, 'from_kind' | 'type'>,
+  row: Pick<MessageRow, 'from_kind'>,
   opened: PayloadOpened | undefined,
 ): MessagePayload | null {
   if (opened?.kind !== 'present') {
@@ -18,7 +18,7 @@ export function pickRowPayload(
   const kind = row.from_kind === 'self' ? THREAD_KINDS.said : THREAD_KINDS.delivered;
 
   try {
-    return parseMessagePayload({ kind, type: row.type }, opened.payload);
+    return parseMessagePayload(kind, opened.payload);
   } catch (error) {
     if (error instanceof UnreadableEventError) {
       return null;
