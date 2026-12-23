@@ -14,6 +14,8 @@ test("it reads the change and the version beside a feature's own fields, and dro
 test.each([
   [{ versions: { change: 'burn', version: 1 } }, 'versions.change'],
   [{ versions: { change: 'edit', version: 0 } }, 'versions.version'],
+  [{ versions: { change: 'flag', version: 1, on: true } }, 'versions.flag'],
+  [{ versions: { change: 'flag', version: 1, flag: 'watered' } }, 'versions.on'],
   [{}, 'versions'],
   [null, 'content'],
 ])('it refuses %o, and names the kind and the field', (clear, field) => {

@@ -1,6 +1,6 @@
 import type { StoryPart } from './types.ts';
 
-// One profile with prices, chosen for tasks and then not, and one without, removed again.
+// A profile with prices for the conversation and one without for tasks, and one removed again.
 export const MODELS_STORY: StoryPart = {
   feature: 'models',
   write: async (nixie) => {
@@ -36,9 +36,18 @@ export const MODELS_STORY: StoryPart = {
       prices: null,
     });
 
-    await nixie.act('models.set-roles', { conversation: 'greenhouse', task: 'potting-shed' });
+    await nixie.act('models.set-profile', {
+      profileID: 'compost-heap',
+      model: 'orchard-small',
+      effort: 'low',
+      contextWindow: 100_000,
+      prices: null,
+    });
+
+    await nixie.act('models.set-roles', { conversation: 'greenhouse', task: 'compost-heap' });
     await nixie.act('models.set-roles', { task: null });
-    await nixie.act('models.remove-profile', { profileID: 'potting-shed' });
+    await nixie.act('models.remove-profile', { profileID: 'compost-heap' });
+    await nixie.act('models.set-roles', { task: 'potting-shed' });
   },
   reads: [{ operation: 'models.read', input: {} }],
   dataKeys: ['payload.values.profiles'],
