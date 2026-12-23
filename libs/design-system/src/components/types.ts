@@ -1,3 +1,18 @@
+export type MenuPlace =
+  | 'connections'
+  | 'conversation'
+  | 'devices'
+  | 'files'
+  | 'gallery'
+  | 'memory'
+  | 'moments'
+  | 'notebook'
+  | 'permissions'
+  | 'reminders'
+  | 'schedule'
+  | 'spending'
+  | 'tasks';
+
 export interface Topic {
   readonly count: number;
   readonly id: string;

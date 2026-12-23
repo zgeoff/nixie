@@ -50,6 +50,8 @@ const rowStyles = cva({
   },
 });
 
+const nothingStyles = css({ color: 'text.muted', marginBlock: '14', textStyle: 'listWords' });
+
 const footStyles = css({
   alignItems: 'center',
   color: 'text.muted',
@@ -94,8 +96,8 @@ export function MemoryList(props: MemoryListProps) {
   const rows = memories.slice(0, Math.max(shownCount, openPlace + 1));
   const leftCount = memories.length - rows.length;
 
-  // where in view the row was when the user opened it
-  const openedAtRef = useRef<number | null>(null);
+  // where the list was when the user opened the row, and where in view the row was
+  const openedAtRef = useRef<{ readonly rowTop: number; readonly top: number } | null>(null);
   const lastOpenRef = useRef(shownOpenID);
 
   // An open memory takes the focus with it when it closes. The focus goes to its row, or to the name
@@ -112,11 +114,16 @@ export function MemoryList(props: MemoryListProps) {
       return;
     }
 
-    if (area !== null && row !== undefined) {
-      const openedAt = openedAtRef.current;
+    const openedAt = openedAtRef.current;
 
+    // a change took the row away
+    if (area !== null && row === undefined && openedAt !== null) {
+      area.scrollTop = openedAt.top;
+    }
+
+    if (area !== null && row !== undefined) {
       if (openedAt !== null) {
-        area.scrollTop += readTop(area, row) - openedAt;
+        area.scrollTop += readTop(area, row) - openedAt.rowTop;
       }
 
       if (openedAt === null || shownOpenID !== null) {
@@ -168,7 +175,10 @@ export function MemoryList(props: MemoryListProps) {
     const area = areaRef.current;
     const row = findRow(area, id);
 
-    openedAtRef.current = area === null || row === undefined ? null : readTop(area, row);
+    openedAtRef.current =
+      area === null || row === undefined
+        ? null
+        : { rowTop: readTop(area, row), top: area.scrollTop };
 
     props.onOpen(id);
   };
@@ -214,6 +224,7 @@ export function MemoryList(props: MemoryListProps) {
 
   return (
     <ScrollArea areaRef={areaRef} label={props.title} startTop={props.startTop}>
+      {rows.length === 0 && <p className={nothingStyles}>Nothing I remember fits that.</p>}
       {months.length > 1 ? (
         months
           .filter((month) => month.start < rows.length)

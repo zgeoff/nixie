@@ -4,7 +4,7 @@ import { MemoryCard } from '../../components/memory-card/memory-card.tsx';
 import { Pressable } from '../../components/pressable/pressable.tsx';
 import { SearchField } from '../../components/search-field/search-field.tsx';
 import { PageFrame } from '../page-frame.tsx';
-import type { ScreenProps } from '../screen.tsx';
+import type { Device, Theme } from '../types.ts';
 import { collectListed } from './collect-listed.ts';
 import { MemoryBar } from './memory-bar.tsx';
 import { MemoryHome } from './memory-home.tsx';
@@ -50,12 +50,12 @@ interface ListView {
 const LIST_START: ListView = { shownCount: ROWS_AT_ONCE, top: 0 };
 
 interface MemoryPageProps {
-  readonly device: ScreenProps['device'];
+  readonly device: Device;
   readonly initialMemories: readonly RememberedMemory[];
   readonly initialPickedIDs?: readonly string[];
   readonly initialPlace?: MemoryPlace;
   readonly initialWords?: string;
-  readonly theme: ScreenProps['theme'];
+  readonly theme: Theme;
 }
 
 export function MemoryPage(props: MemoryPageProps) {
@@ -69,9 +69,10 @@ export function MemoryPage(props: MemoryPageProps) {
   const [undoIDs, setUndoIDs] = useState<readonly string[]>([]);
   const [view, setView] = useState(LIST_START);
   const [homeTop, setHomeTop] = useState(0);
+  const [isShowingTopics, setIsShowingTopics] = useState(false);
 
   // where the user was when they started to search
-  const [viewBeforeSearch, setViewBeforeSearch] = useState(LIST_START);
+  const [viewBeforeSearch, setViewBeforeSearch] = useState({ ...LIST_START, narrowedTo: '' });
   const areaRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -119,7 +120,7 @@ export function MemoryPage(props: MemoryPageProps) {
     }
 
     if (!wasSearch && willSearch) {
-      setViewBeforeSearch({ shownCount: view.shownCount, top: readTop() });
+      setViewBeforeSearch({ narrowedTo, shownCount: view.shownCount, top: readTop() });
 
       if (place.kind === 'home') {
         setHomeTop(readTop());
@@ -127,6 +128,7 @@ export function MemoryPage(props: MemoryPageProps) {
     }
 
     if (wasSearch && !willSearch) {
+      setNarrowedTo(viewBeforeSearch.narrowedTo);
       setView(viewBeforeSearch);
     }
 
@@ -239,11 +241,15 @@ export function MemoryPage(props: MemoryPageProps) {
         <MemoryHome
           areaRef={areaRef}
           isPhone={isPhone}
+          isShowingTopics={isShowingTopics}
           memories={memories}
           onGo={goTo}
           onOpen={(next, id) => {
             goTo(next);
             setOpenID(id);
+          }}
+          onShowTopics={() => {
+            setIsShowingTopics(true);
           }}
           startTop={view.top}
           today={TODAY}
@@ -321,6 +327,7 @@ export function MemoryPage(props: MemoryPageProps) {
                 onSetEnd={() => {}}
                 onShowRelated={() => {
                   showFound(mention?.search ?? '');
+                  headingRef.current?.focus({ preventScroll: true });
                 }}
                 {...(mention !== undefined &&
                   relatedCount > 0 && {

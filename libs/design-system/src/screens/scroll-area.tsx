@@ -1,5 +1,5 @@
 import { css } from '@heynixie/styled-system';
-import type { ReactNode, RefObject } from 'react';
+import type { KeyboardEvent, ReactNode, RefObject } from 'react';
 import { useLayoutEffect, useState } from 'react';
 
 // Set out past what it holds on each side, so nothing that leans out of a row is cut off. The space
@@ -32,6 +32,7 @@ interface ScrollAreaProps {
   readonly areaRef?: RefObject<HTMLDivElement | null>;
   readonly children: ReactNode;
   readonly label: string;
+  readonly onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void;
 
   // how far down it starts, for a user who comes back to it
   readonly startTop?: number;
@@ -53,7 +54,14 @@ export function ScrollArea(props: ScrollAreaProps) {
   }, [areaRef, startTop]);
 
   return (
-    <div aria-label={props.label} className={areaStyles} ref={areaRef} role="region" tabIndex={0}>
+    <div
+      aria-label={props.label}
+      className={areaStyles}
+      onKeyDown={props.onKeyDown}
+      ref={areaRef}
+      role="region"
+      tabIndex={0}
+    >
       {props.children}
     </div>
   );

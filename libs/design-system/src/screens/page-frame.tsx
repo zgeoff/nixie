@@ -1,7 +1,8 @@
 import { css, cx } from '@heynixie/styled-system';
 import type { ReactNode } from 'react';
-import type { ScreenProps } from './screen.tsx';
+import type { MenuPlace } from '../components/types.ts';
 import { Screen } from './screen.tsx';
+import type { Device, Theme } from './types.ts';
 
 const mainStyles = css({ display: 'flex', flexDirection: 'column', position: 'absolute' });
 
@@ -20,9 +21,9 @@ const phoneStyles = css({ inset: '0', paddingInline: '20', paddingTop: '[64px]' 
 
 interface PageFrameProps {
   readonly children: ReactNode;
-  readonly device: ScreenProps['device'];
-  readonly place: ScreenProps['place'];
-  readonly theme: ScreenProps['theme'];
+  readonly device: Device;
+  readonly place: MenuPlace;
+  readonly theme: Theme;
 
   // the name of the page and its search, which stay in view
   readonly top: ReactNode;

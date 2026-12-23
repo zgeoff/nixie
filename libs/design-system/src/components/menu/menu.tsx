@@ -4,21 +4,7 @@ import { match } from 'ts-pattern';
 import { focusRingStyles } from '../focus-ring/focus-ring-styles.ts';
 import { PictureBlock } from '../picture-block/picture-block.tsx';
 import { SlippedName } from '../slipped-name/slipped-name.tsx';
-
-export type MenuPlace =
-  | 'connections'
-  | 'conversation'
-  | 'devices'
-  | 'files'
-  | 'gallery'
-  | 'memory'
-  | 'moments'
-  | 'notebook'
-  | 'permissions'
-  | 'reminders'
-  | 'schedule'
-  | 'spending'
-  | 'tasks';
+import type { MenuPlace } from '../types.ts';
 
 interface MenuEntry {
   readonly name: string;

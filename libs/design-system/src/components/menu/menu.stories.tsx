@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { MenuPlace } from './menu.tsx';
+import type { MenuPlace } from '../types.ts';
 import { Menu } from './menu.tsx';
 
 const meta = { title: 'Parts / Menu' };

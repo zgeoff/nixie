@@ -1,6 +1,5 @@
 import { css } from '@heynixie/styled-system';
 import type { ReactNode, RefObject } from 'react';
-import { useState } from 'react';
 import { ListHeading } from '../../components/list-heading/list-heading.tsx';
 import { ListRow } from '../../components/list-row/list-row.tsx';
 import { MemoryBlocks } from '../../components/memory-blocks/memory-blocks.tsx';
@@ -68,16 +67,19 @@ const worthALookNames = {
 interface MemoryHomeProps {
   readonly areaRef: RefObject<HTMLDivElement | null>;
   readonly isPhone: boolean;
+
+  // every topic, past those that fit at first
+  readonly isShowingTopics: boolean;
   readonly memories: readonly RememberedMemory[];
   readonly onGo: (place: MemoryPlace) => void;
   readonly onOpen: (place: MemoryPlace, id: string) => void;
+  readonly onShowTopics: () => void;
   readonly startTop: number;
   readonly today: Day;
 }
 
 // The page before the user looks for anything. It stays the same size however much nixie knows.
 export function MemoryHome(props: MemoryHomeProps) {
-  const [isShowingTopics, setIsShowingTopics] = useState(false);
   const isPhone = props.isPhone;
   const memories = props.memories;
   const today = props.today;
@@ -98,7 +100,7 @@ export function MemoryHome(props: MemoryHomeProps) {
   const isNewCut = first.length > mostNew;
   const shownNewCount = isNewCut && !isPhone ? mostNew - 1 : mostNew;
   const shownNew = first.slice(0, shownNewCount);
-  const isTopicCut = topics.length > MOST_TOPICS && !isShowingTopics;
+  const isTopicCut = topics.length > MOST_TOPICS && !props.isShowingTopics;
   const shownTopics = isTopicCut ? topics.slice(0, MOST_TOPICS - 1) : topics;
 
   const topicRows = shownTopics.map((topic) => (
@@ -119,9 +121,7 @@ export function MemoryHome(props: MemoryHomeProps) {
         <ListRow
           detail={topics.length.toLocaleString('en-GB')}
           label="All topics"
-          onClick={() => {
-            setIsShowingTopics(true);
-          }}
+          onClick={props.onShowTopics}
         />
       </li>,
     );

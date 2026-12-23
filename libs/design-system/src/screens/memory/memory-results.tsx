@@ -60,7 +60,6 @@ const headingStyles = css({
 });
 
 const headingRowStyles = css({ flex: '[1]', minWidth: '[0]' });
-const nothingStyles = css({ color: 'text.muted', marginBlock: '14', textStyle: 'listWords' });
 
 // set out past the rows on each side, as an open memory is
 const barStyles = css({
@@ -131,7 +130,6 @@ export function MemoryResults(props: MemoryResultsProps) {
       }}
       selectedID={listed.selectedID}
       topics={listed.topics}
-      {...(isPhone && { onKeyDown: handleNarrowKeyDown })}
       {...(!isPhone && !props.isSearch && { onBack: props.onBack })}
     />
   );
@@ -217,32 +215,30 @@ export function MemoryResults(props: MemoryResultsProps) {
         </div>
         {isPhone && isNarrowing && (
           <div className={narrowStyles}>
-            <ScrollArea label="Topics to narrow by">{topics}</ScrollArea>
+            <ScrollArea label="Topics to narrow by" onKeyDown={handleNarrowKeyDown}>
+              {topics}
+            </ScrollArea>
           </div>
         )}
-        {count === 0 ? (
-          <p className={nothingStyles}>Nothing I remember fits that.</p>
-        ) : (
-          <MemoryList
-            areaRef={props.areaRef}
-            hasTicks={!isPhone || isPicking}
-            headingRef={props.headingRef}
-            isByMonth={!props.isSearch}
-            isPicking={isPicking}
-            key={props.listKey}
-            memories={listed.memories}
-            onOpen={props.onOpen}
-            onPick={pickOne}
-            onShowMore={props.onShowMore}
-            openID={props.openID}
-            pickedIDs={pickedIDs}
-            renderOpened={props.renderOpened}
-            shownCount={props.shownCount}
-            startTop={props.startTop}
-            title={listed.title}
-            today={props.today}
-          />
-        )}
+        <MemoryList
+          areaRef={props.areaRef}
+          hasTicks={!isPhone || isPicking}
+          headingRef={props.headingRef}
+          isByMonth={!props.isSearch}
+          isPicking={isPicking}
+          key={props.listKey}
+          memories={listed.memories}
+          onOpen={props.onOpen}
+          onPick={pickOne}
+          onShowMore={props.onShowMore}
+          openID={props.openID}
+          pickedIDs={pickedIDs}
+          renderOpened={props.renderOpened}
+          shownCount={props.shownCount}
+          startTop={props.startTop}
+          title={listed.title}
+          today={props.today}
+        />
         {props.bar !== false && <div className={barStyles}>{props.bar}</div>}
       </div>
     </div>

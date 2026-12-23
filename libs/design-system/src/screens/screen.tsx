@@ -1,9 +1,10 @@
 import { css, cva } from '@heynixie/styled-system';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import type { MenuPlace } from '../components/menu/menu.tsx';
 import { Menu } from '../components/menu/menu.tsx';
+import type { MenuPlace } from '../components/types.ts';
 import { Wordmark } from '../components/wordmark/wordmark.tsx';
+import type { Device, Theme } from './types.ts';
 
 // a whole screen, fixed to the window, so the room round a story does not move it
 const screenStyles = cva({
@@ -45,13 +46,13 @@ const menuStyles = css({
   width: '[240px]',
 });
 
-export interface ScreenProps {
+interface ScreenProps {
   readonly children: ReactNode;
-  readonly device: 'desktop' | 'phone';
+  readonly device: Device;
 
   // where the menu shows the user to be
   readonly place: MenuPlace;
-  readonly theme: 'dark' | 'light';
+  readonly theme: Theme;
 }
 
 // The frame of every screen. On a desktop the menu stays in view beside what the screen shows.

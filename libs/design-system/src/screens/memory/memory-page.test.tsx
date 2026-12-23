@@ -161,7 +161,6 @@ test('it closes the topics on a phone with Escape, and goes back to what opened 
 
   await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Narrow' }));
   await ctx.user.click(ctx.rendered.getByRole('region', { name: 'Topics to narrow by' }));
-  await ctx.user.tab();
   await ctx.user.keyboard('{Escape}');
 
   expect([
@@ -246,4 +245,100 @@ test('it goes back to the topic, as far down, when a search from it is cleared',
     ctx.rendered.getAllByRole('checkbox').length,
     ctx.rendered.getByRole('region', { name: 'Garden' }).scrollTop,
   ]).toStrictEqual([60, 400]);
+});
+
+test('it moves the focus to the name of the list when the last row goes', async () => {
+  const ctx = setupTest({
+    device: 'desktop',
+    initialMemories: [buildMockMemory({ isKept: true, text: 'The fern likes shade.' })],
+    initialPlace: { group: 'kept', kind: 'group' },
+  });
+
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'The fern likes shade.' }));
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Take it off my mind' }));
+
+  expect(document.activeElement).toBe(
+    ctx.rendered.getByRole('heading', { name: 'Always on my mind' }),
+  );
+});
+
+test('it stays as far down the list when a change takes the row away', async () => {
+  const ctx = setupTest({
+    device: 'desktop',
+    initialMemories: [
+      buildMockMemory({ text: 'The fern likes shade.' }),
+      buildMockMemory({ text: 'The fern was a gift.' }),
+    ],
+    initialWords: 'fern',
+  });
+
+  const area = ctx.rendered.getByRole('region', { name: 'About fern' });
+
+  area.scrollTop = 400;
+
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'The fern likes shade.' }));
+
+  area.scrollTop = 585;
+
+  await ctx.user.clear(ctx.rendered.getByRole('textbox', { name: 'What I remember' }));
+
+  await ctx.user.type(
+    ctx.rendered.getByRole('textbox', { name: 'What I remember' }),
+    'The moss is slow.{Enter}',
+  );
+
+  expect(area.scrollTop).toBe(400);
+});
+
+test('it moves the focus to the name of the list that Show them opens', async () => {
+  const ctx = setupTest({
+    device: 'desktop',
+    initialMemories: [
+      buildMockMemory({
+        mention: { search: 'gift', words: 'gifts' },
+        text: 'The fern was a gift.',
+      }),
+      buildMockMemory({ text: 'The moss was a gift.' }),
+    ],
+    initialWords: 'fern',
+  });
+
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'The fern was a gift.' }));
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Show them' }));
+
+  expect(document.activeElement).toBe(ctx.rendered.getByRole('heading', { name: 'About gift' }));
+});
+
+test('it still shows every topic after a visit to one', async () => {
+  const ctx = setupTest({
+    device: 'desktop',
+    initialMemories: Array.from({ length: 15 }, (_, place) =>
+      buildMockMemory({ topic: `Bed ${place + 10}` }),
+    ),
+  });
+
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: /All topics/u }));
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: /Bed 24/u }));
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'All topics' }));
+
+  expect(ctx.rendered.queryByRole('button', { name: /Bed 24/u })).not.toBeNull();
+});
+
+test('it goes back to the narrowed list when a search from it is cleared', async () => {
+  const ctx = setupTest({
+    device: 'desktop',
+    initialMemories: [
+      buildMockMemory({ isKept: true, text: 'The fern likes shade.' }),
+      buildMockMemory({ isKept: true, text: 'The kettle is loud.', topic: 'Home' }),
+    ],
+    initialPlace: { group: 'kept', kind: 'group' },
+  });
+
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: /Garden/u }));
+  await ctx.user.type(ctx.rendered.getByRole('searchbox'), 'kettle');
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Clear the search' }));
+
+  expect(
+    ctx.rendered.getAllByRole('checkbox').map((box) => box.getAttribute('aria-label')),
+  ).toStrictEqual(['Pick: The fern likes shade.']);
 });

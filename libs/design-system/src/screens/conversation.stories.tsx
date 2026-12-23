@@ -12,9 +12,9 @@ import { QueueLine } from '../components/queue-line/queue-line.tsx';
 import { Reply } from '../components/reply/reply.tsx';
 import { Trace } from '../components/trace/trace.tsx';
 import { Wordmark } from '../components/wordmark/wordmark.tsx';
-import type { ScreenProps } from './screen.tsx';
 import { Screen } from './screen.tsx';
 import { ScrollArea } from './scroll-area.tsx';
+import type { Theme } from './types.ts';
 
 const meta = { title: 'Screens / Conversation' };
 
@@ -78,7 +78,7 @@ const NEWEST = 1_000_000;
 const hiddenStyles = css({ opacity: '[0]' });
 
 interface ConversationProps {
-  readonly theme: ScreenProps['theme'];
+  readonly theme: Theme;
 }
 
 function DesktopConversation(props: ConversationProps) {
@@ -164,10 +164,10 @@ function DesktopConversation(props: ConversationProps) {
 
 const phone = {
   box: css({ left: '16', top: '[calc(100% - 88px)]' }),
-  card: css({ left: '16', top: '[calc(100% - 324px)]' }),
+  card: css({ marginLeft: '[-4px]', marginTop: '10' }),
   chip: css({ left: '[213px]', top: '[85px]' }),
   column: css({
-    bottom: '[378px]',
+    bottom: '[84px]',
     display: 'flex',
     flexDirection: 'column',
     left: '20',
@@ -176,15 +176,15 @@ const phone = {
   }),
   ground: css({ left: '0', top: '[calc(100% - 31px)]', width: 'full' }),
   menu: css({ left: '16', top: '[80px]' }),
-  queue: css({ left: '[38px]', top: '[calc(100% - 352px)]', width: '[327px]' }),
+  queue: css({ marginLeft: '18', marginTop: '[26px]', width: '[327px]' }),
   turn: css({ width: '[346px]' }),
   turns: css({
     display: 'flex',
     flexDirection: 'column',
-    gap: '20',
     justifyContent: 'flex-end',
     minHeight: 'full',
   }),
+  words: css({ display: 'flex', flexDirection: 'column', gap: '20' }),
   wordmark: css({ left: '[74px]', top: '[77px]' }),
 };
 
@@ -206,35 +206,39 @@ function PhoneConversation(props: ConversationProps) {
       <div className={cx(atStyles, phone.column)}>
         <ScrollArea areaRef={areaRef} label="Conversation" startTop={NEWEST}>
           <div className={phone.turns}>
-            <div className={phone.turn}>
-              <Message>how's thursday looking</Message>
+            <div className={phone.words}>
+              <div className={phone.turn}>
+                <Message>how's thursday looking</Message>
+              </div>
+              <Reply
+                trace={<Trace items={['memory', 'file']} words="1 memory, 1 file, 6 seconds" />}
+              >
+                <p>
+                  The tiler wants $180 to hold it. I checked that against the quote and it's the
+                  same number, and it comes off the final bill.
+                </p>
+                <p>
+                  The rest is ready: your parcel goes to the corner shop, and the water is off by
+                  quarter to 8.
+                </p>
+              </Reply>
             </div>
-            <Reply trace={<Trace items={['memory', 'file']} words="1 memory, 1 file, 6 seconds" />}>
-              <p>
-                The tiler wants $180 to hold it. I checked that against the quote and it's the same
-                number, and it comes off the final bill.
-              </p>
-              <p>
-                The rest is ready: your parcel goes to the corner shop, and the water is off by
-                quarter to 8.
-              </p>
-            </Reply>
+            <div className={phone.queue}>
+              <QueueLine count={2} onSeeAll={() => {}} />
+            </div>
+            <div className={phone.card}>
+              <ApprovalCard
+                onAlwaysAllow={() => {}}
+                onApprove={() => {}}
+                onDecline={() => {}}
+                onDefer={() => {}}
+                onEdit={() => {}}
+                reason="It spends money, so I need your yes."
+                title="Pay the tiler's deposit, $180"
+              />
+            </div>
           </div>
         </ScrollArea>
-      </div>
-      <div className={cx(atStyles, phone.queue)}>
-        <QueueLine count={2} onSeeAll={() => {}} />
-      </div>
-      <div className={cx(atStyles, phone.card)}>
-        <ApprovalCard
-          onAlwaysAllow={() => {}}
-          onApprove={() => {}}
-          onDecline={() => {}}
-          onDefer={() => {}}
-          onEdit={() => {}}
-          reason="It spends money, so I need your yes."
-          title="Pay the tiler's deposit, $180"
-        />
       </div>
       <div className={cx(atStyles, phone.box)}>
         <MessageBox onSend={() => {}} />
