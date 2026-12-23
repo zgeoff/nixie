@@ -543,7 +543,7 @@ test.each([
         name: 'SecretRefusedError',
         why: row.why,
         canClear: row.canClear,
-        message: expect.not.stringContaining('parsnip'),
+        message: expect.stringMatching(/^(?!.*parsnip)/u),
       }),
     },
     during: { sinceMs, reason: row.reason },

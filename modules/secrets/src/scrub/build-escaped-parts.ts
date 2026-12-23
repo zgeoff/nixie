@@ -5,10 +5,8 @@ import type { ByteChoice, FormPart } from './types.ts';
 // backslash takes a list of its own for where nothing is escaped with one: read both ways at once, a
 // run of them would match in more ways than an engine can try.
 export function buildEscapedParts(value: string): readonly (readonly FormPart[])[] {
-  const chars = [...value];
-
-  const escaped = chars.map((char): FormPart => {
-    const bare = char === '\\' ? [] : [[...toLatin1(char)]];
+  const escaped = Array.from(value, (char): FormPart => {
+    const bare = char === '\\' ? [] : [toExact(toLatin1(char))];
 
     return { ways: [...buildJSONEscapes(char), ...buildSafeEscapes(char), ...bare] };
   });
@@ -17,14 +15,18 @@ export function buildEscapedParts(value: string): readonly (readonly FormPart[])
     return [escaped];
   }
 
-  const plain = chars.map((char): FormPart => ({
-    ways: [...buildSafeEscapes(char), [...toLatin1(char)]],
+  const plain = Array.from(value, (char): FormPart => ({
+    ways: [...buildSafeEscapes(char), toExact(toLatin1(char))],
   }));
 
   return [escaped, plain];
 }
 
 type Way = readonly ByteChoice[];
+
+function toExact(text: string): Way {
+  return Array.from(text, (byte) => byte);
+}
 
 const JSON_ESCAPES: Readonly<Record<string, string>> = {
   '"': '"',
@@ -48,7 +50,7 @@ function buildJSONEscapes(char: string): readonly Way[] {
 
 // An escape that writes a number in hex, in either letter case.
 function buildEscape(start: string, code: number, length: number): Way {
-  return [...start, ...toAnyCase(code.toString(16).padStart(length, '0'))];
+  return [...toExact(start), ...toAnyCase(code.toString(16).padStart(length, '0'))];
 }
 
 function toAnyCase(text: string): Way {
@@ -85,7 +87,7 @@ function buildHTMLEscapes(char: string): readonly Way[] {
 
   return [
     ...(name === undefined ? [] : [['&', ...toAnyCase(name), ';']]),
-    ...Array.from(decimals, (digits) => ['&', '#', ...digits, ';']),
+    ...Array.from(decimals, (digits) => toExact(`&#${digits};`)),
     ...Array.from(hexes, (digits) => ['&', '#', 'xX', ...toAnyCase(digits), ';']),
   ];
 }
