@@ -64,7 +64,7 @@ export function createHTTPTransport(ports: HTTPTransportOptions): HTTPTransport 
 
       show: transportImplementer.live.show.handler((options) => {
         const session = requireSession(options.context.signIn, options.errors);
-        const isShown = hub.show({ ...options.input, sessionID: session.sessionID });
+        const isShown = hub.show({ ...options.input, sessionID: session.sessionID }, ports);
 
         if (!isShown) {
           throw options.errors.NOT_FOUND();

@@ -1,5 +1,5 @@
 import type { WireLiveEvent } from '@heynixie/contract';
-import type { FeedEnd } from '../types.ts';
+import type { FeedEnd, HTTPTransportOptions } from '../types.ts';
 
 // Where the feeds a distribution holds keep the half that only the transport reaches.
 export const hubKey: unique symbol = Symbol('nixie.live-hub');
@@ -29,11 +29,14 @@ interface ShowRequest {
   readonly threadID: string | null;
 }
 
+// Where the hub hears of the lock of a session that showed nixie.
+export type ShowPorts = Pick<HTTPTransportOptions, 'log' | 'signedIn'>;
+
 export interface LiveHub {
   readonly subscribe: (wantsPreviews: boolean, sessionID: string) => LiveSubscription;
 
   // Counts the feed as on screen, showing the thread. False when the session has no such feed open.
-  readonly show: (request: ShowRequest) => boolean;
+  readonly show: (request: ShowRequest, ports: ShowPorts) => boolean;
 
   // Ends every open feed, and each one that opens later.
   readonly stop: () => void;

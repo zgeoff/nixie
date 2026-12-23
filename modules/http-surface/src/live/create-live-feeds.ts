@@ -2,8 +2,10 @@ import type { WireLiveEvent, WirePreview } from '@heynixie/contract';
 import type { Clock, IDSource, Log } from '@heynixie/kernel';
 import { toErrorFields } from '@heynixie/logger';
 import { z } from 'zod';
+import { waitForEnd } from '../sessions/wait-for-end.ts';
 import type { FeedEnd, LiveFeeds } from '../types.ts';
 import { hubKey } from './hub-key.ts';
+import type { ShowPorts } from './hub-key.ts';
 
 export interface LiveFeedsOptions {
   readonly clock: Clock;
@@ -45,9 +47,20 @@ interface Entry {
   wake: () => void;
 }
 
-// Every open feed, and what each page shows. Nothing is kept for a feed that is not open: the
-// durable record is the event log, which a feed follows on its own. A distribution makes this before
-// its features, so a feature can send to pages that open later.
+// When a page of one session last said that it was on screen.
+interface LastShown {
+  readonly atMs: number;
+
+  // Answers at once, where the wait below hears of a lock a moment later.
+  readonly isLocked: () => boolean;
+
+  // Ends the wait for the session's lock.
+  readonly wait: AbortController;
+}
+
+// Every open feed, and what each page shows. Of a feed that closed, only the time its session last
+// showed nixie stays, until a lock: the durable record is the event log, which a feed follows on its
+// own. A distribution makes this before its features, so a feature can send to pages that open later.
 export function createLiveFeeds(options: LiveFeedsOptions): LiveFeeds {
   const clock = options.clock;
 
@@ -56,8 +69,7 @@ export function createLiveFeeds(options: LiveFeedsOptions): LiveFeeds {
 
   const state = { isStopped: false };
 
-  // When a page of each session last said that it was on screen.
-  const lastShown = new Map<string, number>();
+  const lastShown = new Map<string, LastShown>();
 
   const tellWatching = () => {
     for (const onChange of watching) {
@@ -102,6 +114,7 @@ export function createLiveFeeds(options: LiveFeedsOptions): LiveFeeds {
 
   // A locked browser shows its cover, so nobody looks at what its pages showed.
   const clearSession = (sessionID: string) => {
+    lastShown.get(sessionID)?.wait.abort();
     lastShown.delete(sessionID);
 
     for (const entry of entries) {
@@ -109,6 +122,33 @@ export function createLiveFeeds(options: LiveFeedsOptions): LiveFeeds {
         clearShown(entry);
       }
     }
+  };
+
+  // Waits for the lock apart from any feed, because a page closes its feed when it is hidden.
+  const recordShown = (sessionID: string, atMs: number, ports: ShowPorts) => {
+    const before = lastShown.get(sessionID);
+
+    if (before !== undefined) {
+      lastShown.set(sessionID, { ...before, atMs });
+
+      return;
+    }
+
+    const wait = new AbortController();
+
+    lastShown.set(sessionID, {
+      atMs,
+      isLocked: () => ports.signedIn.findClose(sessionID) === 'locked',
+      wait,
+    });
+
+    const onEnd = (end: FeedEnd) => {
+      if (end === 'locked') {
+        clearSession(sessionID);
+      }
+    };
+
+    void waitForEnd(ports, { sessionID, until: 'locked', onEnd }, wait.signal);
   };
 
   // Tells the watchers once a page has gone quiet, since nothing else would.
@@ -139,7 +179,13 @@ export function createLiveFeeds(options: LiveFeedsOptions): LiveFeeds {
         };
       },
     },
-    readLastShownAtMs: () => (lastShown.size === 0 ? null : Math.max(...lastShown.values())),
+    readLastShownAtMs: () => {
+      const times = [...lastShown.values()]
+        .filter((shown) => !shown.isLocked())
+        .map((shown) => shown.atMs);
+
+      return times.length === 0 ? null : Math.max(...times);
+    },
     previewsFor: (name) => (sent) => {
       const preview = featurePreview.parse({ ...sent, kind: 'feature', name });
 
@@ -159,7 +205,7 @@ export function createLiveFeeds(options: LiveFeedsOptions): LiveFeeds {
     },
     writeTurnPreview: sendPreview,
     [hubKey]: {
-      show: (request) => {
+      show: (request, ports) => {
         const entry = [...entries].find((open) => open.feedID === request.feedID);
 
         if (entry === undefined || entry.sessionID !== request.sessionID || entry.end !== null) {
@@ -175,7 +221,7 @@ export function createLiveFeeds(options: LiveFeedsOptions): LiveFeeds {
           lapse: new AbortController(),
         };
 
-        lastShown.set(entry.sessionID, nowMs);
+        recordShown(entry.sessionID, nowMs, ports);
 
         entry.shown = shown;
         before?.lapse.abort();
@@ -192,6 +238,10 @@ export function createLiveFeeds(options: LiveFeedsOptions): LiveFeeds {
 
         for (const entry of entries) {
           endEntry(entry, 'stopped');
+        }
+
+        for (const shown of lastShown.values()) {
+          shown.wait.abort();
         }
       },
       subscribe: (wantsPreviews, sessionID) => {
