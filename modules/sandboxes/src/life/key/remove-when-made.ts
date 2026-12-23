@@ -19,11 +19,9 @@ export async function removeWhenMade(
 
   await removeSandbox(life, id);
 
+  // Even one that then fails may have made it first.
   if (ended.status === 'rejected') {
-    const [made] = await settled;
-
-    if (made.status === 'fulfilled') {
-      await removeSandbox(life, id);
-    }
+    await settled;
+    await removeSandbox(life, id);
   }
 }

@@ -204,7 +204,7 @@ export function makePersistentSandboxes(
       const hold = getKey(key);
       const carryOver = kind.carryOver;
 
-      if (carryOver === null || life.findKindIssue(name) !== null) {
+      if (carryOver === null) {
         return 'settled';
       }
 
@@ -217,6 +217,7 @@ export function makePersistentSandboxes(
           !old.isAwake &&
           !isSameSpec(old.spec, spec) &&
           readIsFree(hold) &&
+          life.findKindIssue(name) === null &&
           !hold.hasFailedMove &&
           !life.lateSleeps.has(old.id);
 

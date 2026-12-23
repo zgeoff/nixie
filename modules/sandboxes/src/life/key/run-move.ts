@@ -86,25 +86,21 @@ export async function runMove(
       return;
     }
 
-    // The clean-up destroys the old one, and waits for this move before it does.
+    if (!request.givenUp.aborted) {
+      writeFailure(life, { ...about, doing: 'carry-over', error });
+    }
+
+    // The clean-up waits for this move before it destroys a given-up one, so nothing here holds it up.
+    if (held.created !== null) {
+      await waitForAbort(removeSandbox(life, held.created.id), request.givenUp);
+    }
+
+    if (held.from !== null && !request.givenUp.aborted) {
+      await waitForAbort(sleepClosed(life, old.id), request.givenUp);
+    }
+
     if (request.givenUp.aborted) {
       life.live.delete(old.id);
-
-      if (held.created !== null) {
-        void removeSandbox(life, held.created.id);
-      }
-
-      return;
-    }
-
-    writeFailure(life, { ...about, doing: 'carry-over', error });
-
-    if (held.created !== null) {
-      await removeSandbox(life, held.created.id);
-    }
-
-    if (held.from !== null) {
-      await sleepClosed(life, old.id);
     }
   } finally {
     if (hold.move?.id === old.id) {

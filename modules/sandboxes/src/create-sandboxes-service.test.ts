@@ -176,12 +176,31 @@ function setupTest() {
 
       return { first, second };
     },
+    startTwoKept: async (
+      image: string,
+      copies: Readonly<Record<'first' | 'second', () => Promise<void>>>,
+    ) => {
+      const spec = { image, limits: { vcpus: 1, memoryMiB: 256, diskMiB: 2048 } };
+      const first = sandboxes.persistent({ name: 'first', ...spec, carryOver: copies.first });
+      const second = sandboxes.persistent({ name: 'second', ...spec, carryOver: copies.second });
+
+      const kit = defineFeature<object>()({
+        name: 'kinds',
+        subjects: {},
+        migrations: [],
+        uses: { first, second },
+      });
+
+      await startOn(kit.feature({ operations: {} }));
+
+      return { first, second };
+    },
     carriedWhile,
     late,
     failures,
     listHeld,
     askHost: () => getHost().runWorker('sandboxes.host'),
-    moveFiles: () => getHost().runWorker('sandboxes.carry-over'),
+    moveFiles: () => getHost().runWorker('sandboxes.carry-over.kinds.box'),
     pause: () => getHost().capability().act('kernel.pause', {}),
     countSlept: async () => {
       const payloads = await getHost().readKindPayloads(SANDBOX_KINDS.slept);
@@ -504,6 +523,37 @@ test('it moves no files of a kind whose network access a host that comes back la
   await waitForQuiet();
 
   expect(ctx.listHeld()).toStrictEqual(['kind:1 asleep']);
+});
+
+test('it moves the files of one kind while a copy of another kind never ends', async () => {
+  const ctx = setupTest();
+  const carried: string[] = [];
+
+  ctx.settings.workers = 'running';
+
+  const desks = await ctx.startTwoKept('kind:1', {
+    first: () => Promise.resolve(),
+    second: () => Promise.resolve(),
+  });
+
+  for (const desk of [desks.first, desks.second]) {
+    const box = await desk.open('k');
+
+    await box.close();
+  }
+
+  await ctx.startTwoKept('kind:2', {
+    first: () => new Promise(() => {}),
+    second: () => {
+      carried.push('second');
+
+      return Promise.resolve();
+    },
+  });
+
+  await waitForQuiet();
+
+  expect(carried).toStrictEqual(['second']);
 });
 
 test('it wakes a kept sandbox once the host is back, and notes no sleep for a wake it never asked for', async () => {

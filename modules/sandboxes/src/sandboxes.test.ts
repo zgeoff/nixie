@@ -129,7 +129,7 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
       return { reached: reached.promise, release: gate.resolve };
     },
     cleanUp: () => running.host.runWorker('sandboxes.clean-up'),
-    moveFiles: () => running.host.runWorker('sandboxes.carry-over'),
+    moveFiles: () => running.host.runWorker('sandboxes.carry-over.studio.desktop'),
     restart: async () => {
       cut.at = null;
       cut.reached = Promise.withResolvers();

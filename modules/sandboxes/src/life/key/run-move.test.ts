@@ -527,6 +527,10 @@ test('it leaves no sandbox of a key given up when the runtime makes the new one 
 
   await waitForQuiet();
 
+  // the runtime makes it after all, and only then says that it failed
+  ctx.fake.at = (moment) =>
+    moment === 'created' ? Promise.reject(new Error('the reply was lost')) : Promise.resolve();
+
   create.release();
 
   await waitForQuiet();
@@ -579,6 +583,34 @@ test('it never waits for a sleep before it destroys the old sandbox of a key giv
   await waitForQuiet();
 
   expect(ctx.listHeld()).toStrictEqual([]);
+});
+
+test('it destroys the old sandbox at once when the key is given up while a failed move still tidies up', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeNotes('water the ferns');
+
+  const copy = Promise.withResolvers<void>();
+
+  ctx.plan.carryOver = () => copy.promise;
+
+  await ctx.restartOn('desk:2');
+
+  const sleep = ctx.holdRuntimeAt('sleep');
+
+  copy.reject(new Error('the disk is full'));
+
+  await waitForQuiet();
+
+  await ctx.remove();
+
+  await waitForQuiet();
+
+  const held = ctx.listHeld();
+
+  sleep.release();
+
+  expect(held).toStrictEqual([]);
 });
 
 test('it gives the new sandbox to an open that waited, while the old one is still being destroyed', async () => {

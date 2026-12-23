@@ -65,17 +65,23 @@ export function createKillWatch(clock: Clock, onKill: (kills: GuestKills) => voi
         return;
       }
 
-      const [before, now] = await Promise.all([sandbox.last, readKills(clock, guest)]);
+      // One read at a time, or two would both tell of one kill.
+      const before = sandbox.last;
 
-      if (now === null) {
-        return;
-      }
+      const readNext = async (): Promise<number | null> => {
+        const last = await before;
+        const now = await readKills(clock, guest);
 
-      sandbox.last = Promise.resolve(now);
+        if (last !== null && now !== null && now > last) {
+          onKill({ sandboxID, kind: sandbox.kind, kills: now - last });
+        }
 
-      if (before !== null && now > before) {
-        onKill({ sandboxID, kind: sandbox.kind, kills: now - before });
-      }
+        return now ?? last;
+      };
+
+      sandbox.last = readNext();
+
+      await sandbox.last;
     },
     rest: (sandboxID) => {
       const sandbox = watched.get(sandboxID);

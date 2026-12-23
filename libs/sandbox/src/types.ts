@@ -57,6 +57,7 @@ export interface FileSpec {
 
 export interface ReadFilePathsOptions {
   readonly maxDepth?: number;
+  readonly signal?: AbortSignal;
 }
 
 // A count is the kills since the sandbox started, which never falls. Unsupported means the guest
@@ -76,12 +77,16 @@ export interface RuntimeSpec {
   readonly network: NetworkAccess;
 }
 
-// A guest's commands and files, with no say over its sandbox's life.
+// A guest's commands and files, with no say over its sandbox's life. A signal ends the call and what
+// it runs in the guest.
 export interface Guest {
   readonly exec: (command: RunSpec, signal?: AbortSignal) => Promise<ExecResult>;
   readonly spawn: (command: SpawnSpec) => Promise<ExecStream>;
-  readonly copyIn: (files: readonly FileSpec[]) => Promise<void>;
-  readonly copyOut: (paths: readonly string[]) => Promise<readonly FileSpec[]>;
+  readonly copyIn: (files: readonly FileSpec[], signal?: AbortSignal) => Promise<void>;
+  readonly copyOut: (
+    paths: readonly string[],
+    signal?: AbortSignal,
+  ) => Promise<readonly FileSpec[]>;
   readonly readFilePaths: (
     directory: string,
     options?: ReadFilePathsOptions,

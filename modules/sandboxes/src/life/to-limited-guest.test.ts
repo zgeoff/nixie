@@ -36,6 +36,7 @@ async function setupTest() {
   const whole: Guest = { ...guest, spawn: () => spawned.promise };
 
   return {
+    fake,
     clock,
     ended,
     stops,
@@ -78,6 +79,18 @@ test('it stops a program that starts after the carry-over ended', async () => {
   await waitFor(() => {
     expect(ctx.stops).toStrictEqual(['stopped']);
   });
+});
+
+test('it gives up a read of memory kills that takes 120 s', async () => {
+  const ctx = await setupTest();
+
+  ctx.fake.hangsOnMemoryRead = true;
+
+  const reading = ctx.guest.readMemoryKills();
+
+  ctx.clock.advance(120_000);
+
+  await expect(reading).resolves.toStrictEqual({ kind: 'failed' });
 });
 
 test('it refuses a command once the carry-over ended', async () => {

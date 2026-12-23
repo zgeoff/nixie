@@ -366,7 +366,7 @@ test('it throws and writes nothing when it can read only a part of the old folde
   expect(files).toStrictEqual(['kept']);
 });
 
-test.each([{ path: '/' }, { path: 'home/desk' }, { path: '/home/../etc' }])(
+test.each([{ path: '/' }, { path: '/.' }, { path: 'home/desk' }, { path: '/home/../etc' }])(
   'it refuses to copy into $path, and runs no command',
   async (row) => {
     const ctx = await setupTest();

@@ -66,7 +66,7 @@ export async function copyFolder(
 }
 
 function toRootPath(path: string): string {
-  const rooted = path.replace(/^\/+/u, '');
+  const rooted = join('/', path).slice(1);
 
   if (!path.startsWith('/') || rooted === '' || path.split('/').includes('..')) {
     throw new Error(`a copied folder needs an absolute path below the root: ${path}`);

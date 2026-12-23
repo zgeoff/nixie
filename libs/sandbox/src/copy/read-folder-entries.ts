@@ -13,8 +13,8 @@ interface FolderListing {
 }
 
 // A shell drops a newline at the end of a substitution, so each skipped path gets an x that comes
-// off again. It gives the status of a pipe's last command, so find's own goes round on descriptor 3,
-// and the drain after head keeps find from ending on a closed pipe.
+// off again. It gives the status of a pipe's last command alone, so each command's goes round on
+// descriptor 3, and the drain after head keeps the others from ending on a closed pipe.
 const LIST_SCRIPT = [
   String.raw`if [ ! -d "$1" ]; then [ ! -e "$1" ] && exit 0; echo 'it is no folder' >&2; exit 1; fi; `,
   String.raw`cd -- "$1" || exit 1; first=$2; count=$3; shift 3; `,
@@ -22,9 +22,11 @@ const LIST_SCRIPT = [
   String.raw`pattern=$(printf %sx "$1" | sed 's/[][*?\\]/\\&/g'); shift; `,
   String.raw`set -- "$@" -path "./$`,
   String.raw`{pattern%x}" -prune -o; n=$((n - 1)); done; `,
-  String.raw`exec 4>&1; code=$( { { find . -mindepth 1 "$@" \( -type f -o -type d -o -type l \) `,
-  String.raw`-printf '%y\0%m\0%s\0%l\0%P\0'; echo "$?" >&3; } | tail -z -n +"$first" | `,
-  String.raw`{ head -z -n "$count"; cat > /dev/null; } >&4; } 3>&1 ); exit "$code"`,
+  String.raw`exec 4>&1; codes=$( { { find . -mindepth 1 "$@" \( -type f -o -type d -o -type l \) `,
+  String.raw`-printf '%y\0%m\0%s\0%l\0%P\0'; echo "$?" >&3; } | `,
+  String.raw`{ tail -z -n +"$first"; echo "$?" >&3; } | `,
+  String.raw`{ head -z -n "$count"; echo "$?" >&3; cat > /dev/null; } >&4; } 3>&1 ); `,
+  String.raw`case "$codes" in *[1-9]*) exit 1;; esac`,
 ].join('');
 
 // Reads a page of entries at a time, because one exec's output has a limit. A folder that is

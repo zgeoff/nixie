@@ -742,10 +742,13 @@ test('it never says the host is silent for a create that impd refuses', async ()
     runtime.create('thread-1', ctx.specOf('none'), null),
   ]);
 
-  expect({
-    status: refused.status,
-    isSilent: refused.status === 'rejected' && refused.reason instanceof HostSilentError,
-  }).toStrictEqual({ status: 'rejected', isSilent: false });
+  expect(refused).toStrictEqual({
+    status: 'rejected',
+    reason: expect.objectContaining({
+      name: 'Error',
+      message: expect.stringContaining('no memory is left'),
+    }),
+  });
 });
 
 test('it refuses to start on an impd that does not enforce egress, naming the feature', async () => {

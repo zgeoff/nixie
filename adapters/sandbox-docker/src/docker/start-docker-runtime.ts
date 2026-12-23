@@ -102,21 +102,23 @@ export function startDockerRuntime(options: DockerRuntimeOptions): SandboxRuntim
 
         signal.throwIfAborted();
 
-        await requireDocker(
-          options.dockerPath,
-          'create',
-          buildCreateArgv(
-            { name: toName(id), label: `${ID_LABEL}=${id}` },
-            spec,
-            options.root ?? null,
-          ),
-        );
+        const names = { name: toName(id), label: `${ID_LABEL}=${id}` };
+        const argv = buildCreateArgv(names, spec, options.root ?? null);
 
-        // A destroy may have looked for the container before Docker made it.
+        const [made] = await Promise.allSettled([
+          requireDocker(options.dockerPath, 'create', argv),
+        ]);
+
+        // A destroy may have looked for the container before Docker made it, and a create that failed
+        // may have made it first.
         if (signal.aborted) {
           await removeContainer(options.dockerPath, toName(id));
 
           throw signal.reason;
+        }
+
+        if (made.status === 'rejected') {
+          throw made.reason;
         }
 
         await requireDocker(options.dockerPath, 'start', ['start', toName(id)], signal);

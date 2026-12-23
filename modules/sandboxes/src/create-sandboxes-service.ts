@@ -23,8 +23,8 @@ import { makeHostWork } from './life/make-host-work.ts';
 import type { PersistentLife } from './life/make-persistent-sandboxes.ts';
 import { makeWatchedRuntime } from './life/make-watched-runtime.ts';
 import { pickHostReport } from './life/pick-host-report.ts';
-import { runCarryOvers } from './life/run-carry-overs.ts';
 import { runCleanUp } from './life/run-clean-up.ts';
+import { runKindCarryOvers } from './life/run-kind-carry-overs.ts';
 import type { SandboxLife } from './life/types.ts';
 import { SANDBOXES_MIGRATIONS } from './schema/sandboxes-migrations.ts';
 import { readKeyRows, readSandboxRows } from './state/read-sandbox-rows.ts';
@@ -249,30 +249,33 @@ export function createSandboxesService(options: SandboxesOptions): SandboxesServ
         }),
       });
 
-      const carrying = kit.worker({
-        name: 'carry-over',
-        everyMs: CLEAN_UP_EVERY_MS,
-        backOffMs: IMAGE_BACK_OFF_MS,
+      // Each kind has a worker of its own, so one feature's copy that never ends holds up no other.
+      const carrying = [...persistent].map(([name, kindLife]) =>
+        kit.worker({
+          name: `carry-over.${name}`,
+          everyMs: CLEAN_UP_EVERY_MS,
+          backOffMs: IMAGE_BACK_OFF_MS,
 
-        // A sandbox on an older image can move once it sleeps.
-        wakesOn: { kinds: [SANDBOX_KINDS.slept] },
-        work: async (ctx) => {
-          const ended = await runCarryOvers(life, persistent, ctx.closing);
+          // A sandbox on an older image can move once it sleeps.
+          wakesOn: { kinds: [SANDBOX_KINDS.slept] },
+          work: async (ctx) => {
+            const ended = await runKindCarryOvers(life, name, kindLife, ctx.closing);
 
-          if (ended === 'settled') {
-            return { nextAtMs: null };
-          }
+            if (ended === 'settled') {
+              return { nextAtMs: null };
+            }
 
-          await images.waitForNext(IMAGE_LOOK_MS, ctx.closing);
+            await images.waitForNext(IMAGE_LOOK_MS, ctx.closing);
 
-          return { nextAtMs: clock.now() };
-        },
-      });
+            return { nextAtMs: clock.now() };
+          },
+        }),
+      );
 
       images.start();
 
       return {
-        workers: [cleanUp, asking, carrying],
+        workers: [cleanUp, asking, ...carrying],
         stop: () => {
           stopping.abort();
 

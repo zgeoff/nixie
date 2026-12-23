@@ -29,12 +29,7 @@ export function toLimitedGuest(guest: Guest, limits: GuestLimits): Guest {
   };
 
   return {
-    exec: (command, signal) =>
-      run((stop) => {
-        const either = signal === undefined ? stop : AbortSignal.any([signal, stop]);
-
-        return guest.exec(command, either);
-      }),
+    exec: (command, signal) => run((stop) => guest.exec(command, toEither(stop, signal))),
     spawn: async (command) => {
       const starting: { spawned: Promise<ExecStream> | null } = { spawned: null };
 
@@ -54,15 +49,24 @@ export function toLimitedGuest(guest: Guest, limits: GuestLimits): Guest {
         throw error;
       }
     },
-    copyIn: (entries) => run(() => guest.copyIn(entries)),
-    copyOut: (paths) => run(() => guest.copyOut(paths)),
-    readFilePaths: (directory, options) => run(() => guest.readFilePaths(directory, options)),
-    readMemoryKills: (signal) => {
-      const signals = signal === undefined ? [limits.signal] : [signal, limits.signal];
-
-      return guest.readMemoryKills(AbortSignal.any(signals));
+    copyIn: (entries, signal) => run((stop) => guest.copyIn(entries, toEither(stop, signal))),
+    copyOut: (paths, signal) => run((stop) => guest.copyOut(paths, toEither(stop, signal))),
+    readFilePaths: (directory, options) =>
+      run((stop) =>
+        guest.readFilePaths(directory, { ...options, signal: toEither(stop, options?.signal) }),
+      ),
+    readMemoryKills: async (signal) => {
+      try {
+        return await run((stop) => guest.readMemoryKills(toEither(stop, signal)));
+      } catch {
+        return { kind: 'failed' };
+      }
     },
   };
+}
+
+function toEither(stop: AbortSignal, signal: AbortSignal | undefined): AbortSignal {
+  return signal === undefined ? stop : AbortSignal.any([signal, stop]);
 }
 
 async function stopWhenLate(stream: ExecStream, limits: GuestLimits): Promise<void> {
