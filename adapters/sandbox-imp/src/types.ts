@@ -57,7 +57,7 @@ export interface ImpForward {
   readonly stop: () => void;
 }
 
-export interface ImpFeatures {
+interface ImpFeatures {
   readonly hasBackupOptOut: boolean;
 
   // whether impd holds an imp with no network policy to no network at all

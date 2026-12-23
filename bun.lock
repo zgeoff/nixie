@@ -102,7 +102,6 @@
         "@heynixie/sandbox": "workspace:*",
         "@impz/client": "catalog:",
         "@zgeoff/std": "catalog:",
-        "ts-pattern": "catalog:",
       },
       "devDependencies": {
         "@heynixie/kernel": "workspace:*",

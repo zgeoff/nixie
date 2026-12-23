@@ -4,7 +4,7 @@ import { startToolRelay } from '../routing/start-tool-relay.ts';
 import type { ImpForward, ImpPort } from '../types.ts';
 
 // What an imp reaches of this host.
-export interface GuestWays {
+interface GuestWays {
   // Runs behind the guest's tool port, on a server of this host's loopback.
   readonly answer: AnswerGuest | null;
   readonly forwards: readonly HostForward[];
