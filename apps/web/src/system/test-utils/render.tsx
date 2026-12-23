@@ -15,7 +15,9 @@ export interface RenderOptions {
 
 // Renders what a signed-in page holds, with the contexts the app gives every page but its router.
 export function render(ui: ReactElement, options: RenderOptions): RenderResult {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { networkMode: 'always' } },
+  });
 
   return renderTree(
     <QueryClientProvider client={queryClient}>

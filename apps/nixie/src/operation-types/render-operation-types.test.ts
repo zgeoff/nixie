@@ -123,7 +123,8 @@ test('it sorts the operations by name, keeps each description and effects, and t
     [
       '// Generated from the operations your capability reaches. Do not edit: run',
       '// bun run contract:operations and review the diff.',
-      'export interface Operations {',
+      "declare module '@heynixie/contract' {",
+      'interface Operations {',
       '  // Lists notes.',
       '  // effects: none',
       "  readonly 'example.list': {",
@@ -139,6 +140,7 @@ test('it sorts the operations by name, keeps each description and effects, and t
       '    readonly output: Readonly<Record<string, never>>;',
       '    readonly refusal: never;',
       '  };',
+      '}',
       '}',
       '',
     ].join('\n'),
