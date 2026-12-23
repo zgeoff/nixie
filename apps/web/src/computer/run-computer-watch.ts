@@ -1,4 +1,5 @@
 import type { ContractClient } from '@heynixie/contract';
+import { watchMovingCloseCode } from '@heynixie/contract';
 import { ORPCError } from '@orpc/client';
 import { buildSocketURL } from './build-socket-url';
 import type { LoadViewer, StartViewer, Viewer, WatchState } from './types';
@@ -30,7 +31,16 @@ export async function runComputerWatch(run: ComputerWatchRun): Promise<void> {
 
   const socket = new WebSocket(buildSocketURL(streamURL, globalThis.location.href));
 
-  const connected = { isConnected: false };
+  const connected = { isConnected: false, isMoving: false };
+
+  // added before the viewer's own listeners, so the disconnect it reports finds the move noted
+  socket.addEventListener('close', (event) => {
+    if (event.code === watchMovingCloseCode && !run.signal.aborted) {
+      connected.isMoving = true;
+
+      run.onState({ kind: 'moving' });
+    }
+  });
 
   socket.addEventListener('open', () => {
     if (!connected.isConnected && !run.signal.aborted) {
@@ -95,6 +105,7 @@ async function loadViewerQuietly(run: ComputerWatchRun): Promise<StartViewer | n
 
 interface ConnectionState {
   isConnected: boolean;
+  isMoving: boolean;
 }
 
 interface ViewerStart {
@@ -118,7 +129,7 @@ function startViewerQuietly(start: ViewerStart): Viewer | null {
       },
       onCopy: run.onCopy,
       onDisconnect: () => {
-        if (!run.signal.aborted) {
+        if (!run.signal.aborted && !start.connected.isMoving) {
           run.onState({ kind: start.connected.isConnected ? 'ended' : 'failed' });
         }
       },

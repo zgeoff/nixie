@@ -180,8 +180,8 @@ async function setupTest() {
     approveCall: async (
       tool: string,
       input: Record<string, string>,
-      effect: 'coding_start' | 'delete' | 'write',
-      pinHash?: string,
+      effect: 'coding_start' | 'delete' | 'fetch' | 'send' | 'write',
+      recorded: { readonly pinHash?: string; readonly runsInStep?: boolean } = {},
     ) => {
       const [called] = await writeRecords(started.log, [
         {
@@ -193,7 +193,7 @@ async function setupTest() {
             callID: 'call',
             runID: 'run',
             toolUseID: null,
-            ...(pinHash === undefined ? {} : { pinHash }),
+            ...(recorded.pinHash === undefined ? {} : { pinHash: recorded.pinHash }),
           },
         },
       ]);
@@ -217,6 +217,7 @@ async function setupTest() {
         cause: 'ask_rule',
         input,
         destinations: [],
+        ...(recorded.runsInStep === undefined ? {} : { runsInStep: recorded.runsInStep }),
       });
 
       const [written] = await writeRecords(started.log, [proposed.record]);
@@ -552,15 +553,36 @@ test.each([
 });
 
 test.each([
-  { tool: 'widget.publish', pin: 'pin-1', inStep: false },
-  { tool: 'widget.publish', pin: undefined, inStep: true },
-])('it routes $tool with pin $pin after approval', async (row) => {
+  { name: 'a pinned tool to the queue runner', recorded: { pinHash: 'pin-1' }, inStep: false },
+  { name: 'the built-in to the task step', recorded: {}, inStep: true },
+])('it hands an approved widget.publish of $name', async (row) => {
   const ctx = await setupTest();
 
-  await ctx.approveCall(row.tool, { widget: 'card' }, 'write', row.pin);
+  await ctx.approveCall('widget.publish', { widget: 'card' }, 'write', row.recorded);
 
-  expect(ctx.queued).toMatchObject([{ tool: row.tool, runsInStep: row.inStep }]);
+  expect(ctx.queued).toMatchObject([{ tool: 'widget.publish', runsInStep: row.inStep }]);
 });
+
+test.each([
+  { tool: 'image.draw', effect: 'send', runner: 'the task step', runsInStep: true },
+  {
+    tool: 'computer.browser_click',
+    effect: 'fetch',
+    runner: 'the queue runner',
+    runsInStep: false,
+  },
+] as const)(
+  'it hands an approved $tool with the effect $effect to $runner, as its proposal says',
+  async (row) => {
+    const ctx = await setupTest();
+
+    await ctx.approveCall(row.tool, { prompt: 'a cove' }, row.effect, {
+      runsInStep: row.runsInStep,
+    });
+
+    expect(ctx.queued).toMatchObject([{ tool: row.tool, runsInStep: row.runsInStep }]);
+  },
+);
 
 test('it queues the approval of a variant call under the tool that the call named', async () => {
   const ctx = await setupTest();

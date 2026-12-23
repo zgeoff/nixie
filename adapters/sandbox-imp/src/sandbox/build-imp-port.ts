@@ -135,7 +135,9 @@ function buildLifecycleCalls(client: ImpClient): LifecycleCalls {
       await client.imps.sleep({ name });
     },
     wakeImp: async (name) => {
-      await withHostError('wake', () => client.requireAwake(name));
+      // One slow boot leaves an imp in error, and the client refuses to wake it by default, so a
+      // sandbox whose disk nixie keeps would stay down until someone starts it by hand.
+      await withHostError('wake', () => client.requireAwake(name, { restartError: true }));
     },
   };
 }

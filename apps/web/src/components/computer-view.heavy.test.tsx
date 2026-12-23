@@ -1,4 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
+import { watchMovingCloseCode } from '@heynixie/contract';
 import { network } from '@heynixie/mock-server';
 import { fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -23,6 +24,9 @@ function setupTest() {
   const copied: string[] = [];
   const clipboard = { isRefusing: false };
 
+  // while moving, the desktop closes each socket as the server of a moving computer does
+  const computer = { isMoving: false };
+
   const answerRequest = (request: Request, server: Bun.Server<undefined>) =>
     tickets.some((ticket) => request.url.endsWith(ticket)) && server.upgrade(request)
       ? undefined
@@ -33,7 +37,14 @@ function setupTest() {
     hostname: '127.0.0.1',
     port: 0,
     fetch: answerRequest,
-    websocket: { message: () => {} },
+    websocket: {
+      open: (socket) => {
+        if (computer.isMoving) {
+          socket.close(watchMovingCloseCode);
+        }
+      },
+      message: () => {},
+    },
   });
 
   onTestFinished(async () => {
@@ -98,7 +109,7 @@ function setupTest() {
     }
   });
 
-  return { started, tickets, inputs, pastes, copied, clipboard, loadViewer };
+  return { started, tickets, inputs, pastes, copied, clipboard, computer, loadViewer };
 }
 
 test('it asks for a ticket and gives the viewer the socket that the API names', async () => {
@@ -674,4 +685,173 @@ test('it hands a longer paste to no one and tells the user', async () => {
     'That text is too long to paste. Paste up to 2000 characters at a time.',
     [],
   ]);
+});
+
+test('it says the computer is moving when the server closes the socket as moving', async () => {
+  const ctx = setupTest();
+
+  ctx.computer.isMoving = true;
+
+  await createDeviceSession();
+
+  const rendered = render(<ComputerView loadViewer={ctx.loadViewer} />);
+
+  const status = await rendered.findByText('Your computer is moving to a new version.');
+
+  expect(status).toBeVisible();
+  expect(rendered.queryByRole('button', { name: 'Watch again' })).toBeNull();
+});
+
+test('it keeps saying the computer is moving while it asks again with a new ticket', async () => {
+  const ctx = setupTest();
+
+  ctx.computer.isMoving = true;
+
+  await createDeviceSession();
+
+  const rendered = render(<ComputerView loadViewer={ctx.loadViewer} />);
+
+  await rendered.findByText('Your computer is moving to a new version.');
+
+  ctx.computer.isMoving = false;
+
+  await waitFor(
+    () => {
+      expect(ctx.started).toHaveLength(2);
+    },
+    { timeout: 4000 },
+  );
+
+  expect(rendered.getByRole('status')).toHaveTextContent(
+    'Your computer is moving to a new version.',
+  );
+
+  expect(ctx.tickets[1]).not.toBe(ctx.tickets[0]);
+});
+
+test('it takes over once the desktop shows after a move', async () => {
+  const ctx = setupTest();
+
+  ctx.computer.isMoving = true;
+
+  await createDeviceSession();
+
+  const rendered = render(<ComputerView loadViewer={ctx.loadViewer} startsTakeOver={true} />);
+
+  await rendered.findByText('Your computer is moving to a new version.');
+
+  ctx.computer.isMoving = false;
+
+  await waitFor(
+    () => {
+      expect(ctx.started).toHaveLength(2);
+    },
+    { timeout: 4000 },
+  );
+
+  ctx.started[1]?.events.onConnect();
+
+  const status = await rendered.findByText(
+    'You have taken over the computer. Your keys and pointer reach it.',
+  );
+
+  expect(status).toBeVisible();
+});
+
+test('it shows that there is no computer when a later ticket request says so during a move', async () => {
+  const ctx = setupTest();
+
+  ctx.computer.isMoving = true;
+
+  await createDeviceSession();
+
+  const rendered = render(<ComputerView loadViewer={ctx.loadViewer} />);
+
+  await rendered.findByText('Your computer is moving to a new version.');
+
+  network.use(
+    http.post('https://nixie.test/rpc/computer/watch', () =>
+      HttpResponse.json(
+        {
+          json: {
+            code: 'COMPUTER_UNAVAILABLE',
+            defined: true,
+            message: 'This nixie has no computer to watch',
+          },
+        },
+        { status: 503 },
+      ),
+    ),
+  );
+
+  const status = await rendered.findByText('This nixie has no computer to watch.', undefined, {
+    timeout: 4000,
+  });
+
+  expect(status).toBeVisible();
+});
+
+test('it shows a failed connection when a later one fails during a move', async () => {
+  const ctx = setupTest();
+
+  ctx.computer.isMoving = true;
+
+  await createDeviceSession();
+
+  const rendered = render(<ComputerView loadViewer={ctx.loadViewer} />);
+
+  await rendered.findByText('Your computer is moving to a new version.');
+
+  ctx.computer.isMoving = false;
+
+  await waitFor(
+    () => {
+      expect(ctx.started).toHaveLength(2);
+    },
+    { timeout: 4000 },
+  );
+
+  ctx.started[1]?.events.onDisconnect();
+
+  const status = await rendered.findByText('The computer can’t be watched right now.');
+
+  expect(status).toBeVisible();
+});
+
+test('it asks again after an attempt fails during a move', async () => {
+  const ctx = setupTest();
+
+  ctx.computer.isMoving = true;
+
+  await createDeviceSession();
+
+  const rendered = render(<ComputerView loadViewer={ctx.loadViewer} />);
+
+  await rendered.findByText('Your computer is moving to a new version.');
+
+  ctx.computer.isMoving = false;
+
+  await waitFor(
+    () => {
+      expect(ctx.started).toHaveLength(2);
+    },
+    { timeout: 4000 },
+  );
+
+  ctx.started[1]?.events.onDisconnect();
+
+  await waitFor(
+    () => {
+      expect(ctx.started).toHaveLength(3);
+    },
+    { timeout: 4000 },
+  );
+
+  ctx.started[2]?.events.onConnect();
+
+  const status = await rendered.findByText(
+    "Your input won't reach the computer until you take over.",
+  );
+
+  expect(status).toBeVisible();
 });

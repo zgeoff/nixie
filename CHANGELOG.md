@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.182.2](https://github.com/zgeoff/nixie/compare/v0.182.1...v0.182.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **memory:** cap the encoder at two threads ([#2401](https://github.com/zgeoff/nixie/issues/2401)) ([c7c20fb](https://github.com/zgeoff/nixie/commit/c7c20fb9c907daff82f741af08a091208db7ed0e))
+* **sandbox:** restart a sandbox that failed to boot ([#2402](https://github.com/zgeoff/nixie/issues/2402)) ([5859e83](https://github.com/zgeoff/nixie/commit/5859e836ddd9139ef5a8a0ad1a2388e7d8fad0aa))
+
+## [0.182.1](https://github.com/zgeoff/nixie/compare/v0.182.0...v0.182.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **computer:** copy a file with a raw byte name on any dd ([#2357](https://github.com/zgeoff/nixie/issues/2357)) ([cfb2dce](https://github.com/zgeoff/nixie/commit/cfb2dce4886cc37ff424fdd0037f9efd05864ca3))
+* **computer:** copy a large file whose name is not utf-8 on any dd ([cfb2dce](https://github.com/zgeoff/nixie/commit/cfb2dce4886cc37ff424fdd0037f9efd05864ca3))
+
+## [0.182.0](https://github.com/zgeoff/nixie/compare/v0.181.0...v0.182.0) (2026-12-23)
+
+
+### Features
+
+* **computer:** move to a new image faster and show the move ([#2345](https://github.com/zgeoff/nixie/issues/2345)) ([2d0f1f8](https://github.com/zgeoff/nixie/commit/2d0f1f8a4a8fac05ac2beb03ae414cc0babb6765))
+
+
+### Bug Fixes
+
+* **approvals:** run an approved photo draw in the asking turn ([#2346](https://github.com/zgeoff/nixie/issues/2346)) ([5eb1abe](https://github.com/zgeoff/nixie/commit/5eb1abe1b3e1059cde09c74376c00b64edc20b25))
+
 ## [0.181.0](https://github.com/zgeoff/nixie/compare/v0.180.1...v0.181.0) (2026-12-23)
 
 

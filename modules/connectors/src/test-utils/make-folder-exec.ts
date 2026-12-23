@@ -1,11 +1,12 @@
-import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, relative } from 'node:path';
 import type { ExecResult, RunSpec } from '@heynixie/sandbox';
 import { execOutputLimitBytes, readStreamOutput } from '@heynixie/sandbox';
 
 export interface FolderExecOptions {
   // A command that feeds its standard input to a file and names a path this accepts succeeds
-  // without running, so the write goes missing.
+  // without running, and a file of such a path that an archive holds goes after it is extracted,
+  // so the write goes missing.
   readonly loseWrite?: (path: string) => boolean;
 }
 
@@ -49,8 +50,27 @@ export function makeFolderExec(root: string, options: FolderExecOptions = {}) {
       child.exited,
     ]);
 
+    if (command.argv.includes('--extract') && options.loseWrite !== undefined) {
+      await removeLost(cwd, command.argv, options.loseWrite);
+    }
+
     return { code, signal: null, stdout, stderr, durationMs: performance.now() - startedAt };
   };
+}
+
+async function removeLost(
+  cwd: string,
+  argv: readonly string[],
+  isLost: (path: string) => boolean,
+): Promise<void> {
+  const flag = '--directory=';
+  const target = argv.find((arg) => arg.startsWith(flag))?.slice(flag.length) ?? '.';
+
+  const names = await readdir(join(cwd, target), { recursive: true });
+
+  for (const name of names.filter((candidate) => isLost(join(target, candidate)))) {
+    await rm(join(cwd, target, name), { recursive: true, force: true });
+  }
 }
 
 // puts files on a sandbox's disk folder by their guest paths, with the folders above them

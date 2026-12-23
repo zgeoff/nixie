@@ -36,6 +36,7 @@ test('it ends the start and stops its work before it resets', async () => {
     context: ctx.context,
     adapter: ctx.sandboxes,
     work: ctx.work,
+    endComputerMove: () => Promise.resolve(),
     runTurnInputsReset: () => Promise.resolve(),
     readConversationForget: () =>
       startTestConversationReset(ctx.context, { adapter: ctx.sandboxes, log: () => {} })
@@ -67,6 +68,7 @@ test('it logs the reset and resolves done once the reset finishes', async () => 
     context: ctx.context,
     adapter: ctx.sandboxes,
     work: ctx.work,
+    endComputerMove: () => Promise.resolve(),
     runTurnInputsReset: () => Promise.resolve(),
     readConversationForget: () =>
       startTestConversationReset(ctx.context, { adapter: ctx.sandboxes, log: () => {} })
@@ -98,6 +100,7 @@ test('it logs a reset of the conversations and resolves done once it finishes', 
     context: ctx.context,
     adapter: ctx.sandboxes,
     work: ctx.work,
+    endComputerMove: () => Promise.resolve(),
     runTurnInputsReset: () => Promise.resolve(),
     readConversationForget: () =>
       startTestConversationReset(ctx.context, { adapter: ctx.sandboxes, log: () => {} })
@@ -127,6 +130,7 @@ test('it refuses a full reset while a reset of the conversations runs', async ()
     context: ctx.context,
     adapter: ctx.sandboxes,
     work: ctx.work,
+    endComputerMove: () => Promise.resolve(),
     runTurnInputsReset: () => Promise.resolve(),
     readConversationForget: () =>
       startTestConversationReset(ctx.context, { adapter: ctx.sandboxes, log: () => {} })
@@ -155,6 +159,7 @@ test('it refuses a reset of the conversations while a full reset runs', async ()
     context: ctx.context,
     adapter: ctx.sandboxes,
     work: ctx.work,
+    endComputerMove: () => Promise.resolve(),
     runTurnInputsReset: () => Promise.resolve(),
     readConversationForget: () =>
       startTestConversationReset(ctx.context, { adapter: ctx.sandboxes, log: () => {} })
@@ -183,6 +188,7 @@ test('it answers a request that arrives while a reset runs with that reset', asy
     context: ctx.context,
     adapter: ctx.sandboxes,
     work: ctx.work,
+    endComputerMove: () => Promise.resolve(),
     runTurnInputsReset: () => Promise.resolve(),
     readConversationForget: () =>
       startTestConversationReset(ctx.context, { adapter: ctx.sandboxes, log: () => {} })
@@ -214,6 +220,7 @@ test('it reports a failed reset as the server failing, and never resolves done',
     context: ctx.context,
     adapter: ctx.sandboxes,
     work: ctx.work,
+    endComputerMove: () => Promise.resolve(),
     runTurnInputsReset: () => Promise.resolve(),
     readConversationForget: () =>
       startTestConversationReset(ctx.context, { adapter: ctx.sandboxes, log: () => {} })
@@ -245,6 +252,7 @@ test('it logs a failed reset with the error', async () => {
     context: ctx.context,
     adapter: ctx.sandboxes,
     work: ctx.work,
+    endComputerMove: () => Promise.resolve(),
     runTurnInputsReset: () => Promise.resolve(),
     readConversationForget: () =>
       startTestConversationReset(ctx.context, { adapter: ctx.sandboxes, log: () => {} })
@@ -274,6 +282,7 @@ test('it waits for a reset in flight to settle, and never rejects with its failu
     context: ctx.context,
     adapter: ctx.sandboxes,
     work: ctx.work,
+    endComputerMove: () => Promise.resolve(),
     runTurnInputsReset: () => Promise.resolve(),
     readConversationForget: () =>
       startTestConversationReset(ctx.context, { adapter: ctx.sandboxes, log: () => {} })
@@ -305,6 +314,7 @@ test('it closes the API before it stops the work', async () => {
     context: ctx.context,
     adapter: ctx.sandboxes,
     work: ctx.work,
+    endComputerMove: () => Promise.resolve(),
     runTurnInputsReset: () => Promise.resolve(),
     readConversationForget: () =>
       startTestConversationReset(ctx.context, { adapter: ctx.sandboxes, log: () => {} })
@@ -329,6 +339,7 @@ test('it removes the turn-input bodies after the log reset, and only for a full 
     context: ctx.context,
     adapter: ctx.sandboxes,
     work: ctx.work,
+    endComputerMove: () => Promise.resolve(),
     runTurnInputsReset,
     readConversationForget: () =>
       startTestConversationReset(ctx.context, { adapter: ctx.sandboxes, log: () => {} })
@@ -340,4 +351,49 @@ test('it removes the turn-input bodies after the log reset, and only for a full 
   }).run();
 
   expect(runTurnInputsReset).toHaveBeenCalledOnce();
+});
+
+test('it waits for the computer move to end before it finishes the reset', async () => {
+  const ctx = await setupTest();
+
+  await runTestSeed(ctx.context.log, ctx.dataDir);
+
+  const reached = Promise.withResolvers<void>();
+  const moved = Promise.withResolvers<void>();
+  const order: string[] = [];
+
+  const reset = buildServerReset({
+    context: ctx.context,
+    adapter: ctx.sandboxes,
+    work: ctx.work,
+    endComputerMove: async () => {
+      reached.resolve();
+
+      await moved.promise;
+
+      order.push('move ended');
+    },
+    runTurnInputsReset: () => {
+      order.push('records wiped');
+
+      return Promise.resolve();
+    },
+    readConversationForget: () =>
+      startTestConversationReset(ctx.context, { adapter: ctx.sandboxes, log: () => {} })
+        .forgetConversation,
+    closeAPI: () => Promise.resolve(),
+    readStart: () => Promise.resolve(),
+    log: mock<Parameters<typeof buildServerReset>[0]['log']>(),
+    onFailure: mock<Parameters<typeof buildServerReset>[0]['onFailure']>(),
+  });
+
+  const run = reset.run();
+
+  await reached.promise;
+
+  moved.resolve();
+
+  await run;
+
+  expect(order).toStrictEqual(['move ended', 'records wiped']);
 });

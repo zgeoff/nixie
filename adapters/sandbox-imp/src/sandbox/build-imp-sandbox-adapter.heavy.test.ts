@@ -140,9 +140,9 @@ test('it calls impd to create, grant, sleep, wake and destroy, in that order', a
   ).toStrictEqual([
     ['imps/create', expect.objectContaining({ name: sandbox.id })],
     ['grants/add', { name: sandbox.id, secret: grant.secret }],
-    ['imps/wake', { name: sandbox.id, restartError: false }],
+    ['imps/wake', { name: sandbox.id, restartError: true }],
     ['imps/sleep', { name: sandbox.id }],
-    ['imps/wake', { name: sandbox.id, restartError: false }],
+    ['imps/wake', { name: sandbox.id, restartError: true }],
     ['imps/remove', { name: sandbox.id }],
   ]);
 });

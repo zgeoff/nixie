@@ -21,6 +21,7 @@ export {
 export { clipRecordPayloads } from './contract/clip-record-payloads';
 export { payloadClipBytes } from './contract/payload-clip-bytes';
 export { audioLimits } from './contract/audio-limits';
+export { watchMovingCloseCode } from './contract/watch-moving-close-code';
 export { formatClockDuration } from './message/format-clock-duration';
 export { imageLimits } from './contract/image-limits';
 export { isTimeZone } from './contract/is-time-zone';

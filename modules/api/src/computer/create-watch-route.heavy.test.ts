@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { sessionCookieName } from '@heynixie/contract';
+import { sessionCookieName, watchMovingCloseCode } from '@heynixie/contract';
 import { readRecords } from '@heynixie/log/records';
 import { nativeWebSocket, waitForCondition } from '@heynixie/testing';
 import { z } from 'zod';
@@ -12,7 +12,7 @@ import { watchTicketLifetimeMs } from './create-watch-tickets';
 
 interface FakeWatch {
   readonly send: (bytes: Uint8Array) => void;
-  readonly close: () => void;
+  readonly close: (reason?: 'moving') => void;
   readonly received: Uint8Array[];
   readonly state: { isEnded: boolean };
 }
@@ -171,6 +171,22 @@ test('it closes the socket when the watch closes it', async () => {
   const closed = await browser.closed;
 
   expect(closed.code).toBe(1000);
+});
+
+test('it closes the socket with the moving code when the watch closes it as moving', async () => {
+  const ctx = await setupTest();
+  const url = await ctx.mint();
+
+  const browser = ctx.connect(url);
+
+  await browser.opened;
+  await waitForCondition(() => ctx.watches.length === 1);
+
+  ctx.watches[0]?.close('moving');
+
+  const closed = await browser.closed;
+
+  expect(closed.code).toBe(watchMovingCloseCode);
 });
 
 test('it opens one socket per ticket, and refuses the second use with a 401 and no body', async () => {
