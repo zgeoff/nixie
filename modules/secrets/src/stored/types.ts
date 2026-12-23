@@ -31,6 +31,14 @@ export interface SecretAuditRow {
   readonly actor_id: string;
 }
 
+// What the event seals: the value, and the label the user wrote for it, which is null once a
+// replace finds the version before it damaged.
+export interface SecretPayload {
+  readonly value: string;
+  readonly label: string | null;
+  readonly shortID: string | null;
+}
+
 export type SecretsTables<Owner extends string, Type extends string> = Readonly<
   Record<`${Owner}_${Type}_current`, SecretRow> & Record<`${Owner}_${Type}_audit`, SecretAuditRow>
 >;

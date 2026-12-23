@@ -13,7 +13,9 @@ import { closeUnstartedSearch } from '../../start/close-unstarted-search.ts';
 import { NIXIE_ROLES } from '../../start/constants.ts';
 import { systemIDs } from '../../start/system-ids.ts';
 import { buildTestNixie } from '../../start/test-utils/start-test-nixie.ts';
+import { answerStoryRequest } from './answer-story-request.ts';
 import { buildStoryModel } from './build-story-model.ts';
+import { buildStoryShed } from './build-story-shed.ts';
 import { JSON_VALUE, STORY_ROOT_KEY } from './constants.ts';
 import type { ChangeFeatures, StoryNixie } from './types.ts';
 
@@ -46,7 +48,8 @@ export type StoredNixie =
   | { readonly kind: 'refused'; readonly reason: string; readonly detail: string };
 
 // Starts the standard distribution on a store with the story's key, with a model that answers
-// only what is queued, no network and no worker running. The caller stops it.
+// only what is queued, a stand-in for the network, a feature that keeps secrets, and no worker
+// running. The caller stops it.
 export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNixie> {
   const opened = await openSqliteStore(plan.dataPath, {
     onCommitHookError: plan.onCommitHookError,
@@ -77,13 +80,21 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
   const scripted = buildScriptedProvider();
   const queued = { count: 0 };
 
-  const nixie = buildTestNixie(installation.actors, {
-    zone: 'UTC',
-    clock: plan.clock,
-    ids: systemIDs,
-    fileStorage: createStoreStorage(store),
-    model: buildStoryModel(scripted.provider),
-  });
+  const nixie = buildTestNixie(
+    installation.actors,
+    {
+      zone: 'UTC',
+      clock: plan.clock,
+      ids: systemIDs,
+      fileStorage: createStoreStorage(store),
+      model: buildStoryModel(scripted.provider),
+      network: {
+        fetch: answerStoryRequest,
+        connect: () => Promise.reject(new Error('the story opens no socket')),
+      },
+    },
+    buildStoryShed,
+  );
 
   const hostPlan: HostPlan<readonly Feature[]> = {
     ...nixie,

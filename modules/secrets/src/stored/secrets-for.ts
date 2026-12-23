@@ -3,8 +3,8 @@ import { toTableReader } from '../tables/to-table-reader.ts';
 import { buildSecretMark } from './build-secret-mark.ts';
 import { buildSecretsMigration } from './build-secrets-migration.ts';
 import { buildSecretsProjection } from './build-secrets-projection.ts';
-import { findSecretShortID } from './find-secret-short-id.ts';
-import { findSecretLabel, readSecretValue, readSecretVersion } from './read-secret-value.ts';
+import { findSecretPayload } from './find-secret-payload.ts';
+import { readSecretValue, readSecretVersion } from './read-secret-value.ts';
 import type {
   SecretAuditRow,
   SecretRef,
@@ -110,15 +110,14 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
         const payloads = await tx.readPayloads(rows.map((row) => row.event_id));
 
         return rows.map((row) => {
-          const opened = payloads.get(row.event_id);
-          const value = opened?.kind === 'present' ? opened.payload['value'] : undefined;
+          const sealed = findSecretPayload(context.kind, payloads.get(row.event_id));
 
           return {
             ref: parseSecretRef(row.ref),
-            label: findSecretLabel(opened),
+            label: sealed?.label ?? null,
             version: row.version,
             isEnded: row.is_ended === 1,
-            isTooShortToScrub: typeof value === 'string' && isTooShortToScrub(value),
+            isTooShortToScrub: sealed !== null && isTooShortToScrub(sealed.value),
           };
         });
       },
@@ -167,18 +166,18 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
         const payloads = await tx.readPayloads(rows.map((row) => row.event_id));
 
         for (const row of rows) {
-          const opened = payloads.get(row.event_id);
+          const sealed = findSecretPayload(context.kind, payloads.get(row.event_id));
 
-          if (opened?.kind === 'present' && typeof opened.payload['value'] === 'string') {
-            spec.scrub.add(opened.payload['value'], {
+          if (sealed !== null) {
+            spec.scrub.add(sealed.value, {
               cardPart: findCardPart?.(parseSecretRef(row.ref)),
-              mark: buildSecretMark(row.ref, findSecretShortID(opened)),
+              mark: buildSecretMark(row.ref, sealed.shortID),
             });
           }
         }
       },
       source: (ref, read) => ({
-        read: () => read((tx) => readSecretValue(tx, names, ref)),
+        read: () => read((tx) => readSecretValue(tx, context, ref)),
       }),
       withdraw: (tx, ref) => writeSecretWithdrawal(tx, context, ref),
       listRenewedAt: async (tx) => {
@@ -222,7 +221,7 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
       },
       lastSource: (ref, read) => ({
         read: async () => {
-          const found = await read((tx) => readSecretVersion(tx, names, ref));
+          const found = await read((tx) => readSecretVersion(tx, context, ref));
 
           return found.kind === 'present' && found.isWithdrawn
             ? { kind: 'present', value: found.value, isUnsure: found.isUnsure }
@@ -231,7 +230,7 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
       }),
       slot: (ref, access) => ({
         read: async () => {
-          const found = await access.read((tx) => readSecretVersion(tx, names, ref));
+          const found = await access.read((tx) => readSecretVersion(tx, context, ref));
 
           return found.kind === 'present' && !found.isWithdrawn
             ? {
