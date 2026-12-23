@@ -1,21 +1,12 @@
-import { renameSync } from 'node:fs';
 import { readSocketPath, requestHealth, requestOperatorCode } from '@heynixie/local-server';
 import { createLog, toErrorFields } from '@heynixie/logger';
-import {
-  COPY_FILES,
-  checkDataFile,
-  openSqliteStore,
-  openWriterLock,
-  restoreStoreCopy,
-  writeStoreCopy,
-} from '@heynixie/store-sqlite';
+import { checkDataFile, openSqliteStore, restoreBackup, writeBackup } from '@heynixie/store-sqlite';
 import { isOneOf, systemClock } from '@zgeoff/std';
 import type { Clock } from '@zgeoff/std';
 import { parseCopyArgs } from './backup/parse-copy-args.ts';
 import type { CopyArgs } from './backup/parse-copy-args.ts';
 import { runBackup } from './backup/run-backup.ts';
 import { runRestore } from './backup/run-restore.ts';
-import { writeMissingFiles } from './backup/write-missing-files.ts';
 import { readNixieSettings } from './config/read-nixie-settings.ts';
 import { parseExportArgs } from './export/parse-export-args.ts';
 import { runExport } from './export/run-export.ts';
@@ -252,9 +243,9 @@ function runCopyCommand(
       hostDeadlineMs: HOST_BACKUP_TIMEOUT_MS,
       clock,
       ids: systemIDs,
-      writeCopy: writeStoreCopy,
       checkFile: checkDataFile,
       openStore: (path) => openSqliteStore(path, { log: makePlainLog(io.print) }),
+      writeBackup,
     });
   }
 
@@ -267,13 +258,7 @@ function runCopyCommand(
     log: makePlainLog(io.print),
     clock,
     ids: systemIDs,
-    openLock: openWriterLock,
-    openStore: openSqliteStore,
-    writeCopy: writeStoreCopy,
-    restoreCopy: restoreStoreCopy,
-    copyFiles: COPY_FILES,
-    writeMissingFiles,
-    moveStore: renameSync,
+    restore: restoreBackup,
   });
 }
 

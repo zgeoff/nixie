@@ -21,7 +21,12 @@ import { encodeTestPicture } from '@heynixie/files/test-utils';
 import { parseLogLines } from '@heynixie/logger';
 import { startImpRuntime } from '@heynixie/sandbox-imp';
 import { startHostImpd } from '@heynixie/sandbox-imp/test-utils';
-import { openRootKeyRing, openSqliteStore, openWriterLock } from '@heynixie/store-sqlite';
+import {
+  openNodeFolder,
+  openRootKeyRing,
+  openSqliteStore,
+  openWriterLock,
+} from '@heynixie/store-sqlite';
 import {
   openBusyReader,
   readTableRows,
@@ -33,7 +38,6 @@ import { waitFor } from '@zgeoff/testing';
 import { claimFreePorts } from '@zgeoff/testing/process';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { openNodeFolder } from './files/open-node-folder.ts';
 import { requestHostBackup } from './host/request-host-backup.ts';
 import { runNixieCommand } from './run-nixie-command.ts';
 import type { CommandIO } from './run-nixie-command.ts';

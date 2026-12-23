@@ -4,9 +4,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { KEY_TABLES, LOG_SEQ } from '@heynixie/events';
 import { SendRefusedError } from '@heynixie/kernel';
-import { COPY_FILES, restoreStoreCopy, writeStoreCopy } from '@heynixie/store-sqlite';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { restoreStoreCopy } from '../restore-store-copy.ts';
+import { COPY_FILES, writeStoreCopy } from '../write-store-copy.ts';
 import { startBarnHost } from './start-barn-host.ts';
 import type { BarnPlan } from './start-barn-host.ts';
 

@@ -3,8 +3,8 @@ import { basename, dirname, join } from 'node:path';
 import { KEY_TABLES, LOG_SEQ } from '@heynixie/events';
 import type { Clock, IDSource } from '@heynixie/kernel';
 import type { Store } from '@heynixie/storage';
-import type { StoreCopyRequest } from '@heynixie/store-sqlite';
 import invariant from 'tiny-invariant';
+import { COPY_FILES, writeStoreCopy } from '../write-store-copy.ts';
 import { parseCopyName } from './parse-copy-name.ts';
 import type { CopyName } from './parse-copy-name.ts';
 import { readMarkedCopy } from './read-marked-copy.ts';
@@ -13,10 +13,6 @@ export interface UpgradeCopyRequest {
   readonly dataPath: string;
   readonly clock: Clock;
   readonly ids: IDSource;
-
-  // The adapter's copy and the name of the file it keeps the keys in, which start passes in.
-  readonly writeCopy: (store: Store, request: StoreCopyRequest) => Promise<void>;
-  readonly apartFile: string;
 }
 
 // Copies the store beside it, named for its schema version, with its keys in a file apart, and keeps
@@ -39,7 +35,7 @@ async function writeVersionCopy(store: Store, request: UpgradeCopyRequest): Prom
 
   rmSync(`${folder}.partial`, { recursive: true, force: true });
 
-  await request.writeCopy(store, {
+  await writeStoreCopy(store, {
     folder,
     copyID: request.ids.uuid(),
     takenAtMs: request.clock.now(),
@@ -126,7 +122,7 @@ function removeOtherCopies(request: UpgradeCopyRequest, folder: string): void {
     const path = join(parent, copy.name);
 
     if (kept.has(copy)) {
-      rmSync(join(path, request.apartFile), { force: true });
+      rmSync(join(path, COPY_FILES.apart), { force: true });
     } else {
       rmSync(path, { recursive: true, force: true });
     }

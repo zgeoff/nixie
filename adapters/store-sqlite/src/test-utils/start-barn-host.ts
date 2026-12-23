@@ -4,12 +4,11 @@ import { defineFeature, done } from '@heynixie/kernel';
 import type { AttemptContext, Clock, ProbeResult, RetryRule } from '@heynixie/kernel';
 import { capabilityAllExcept, startInstalledHost } from '@heynixie/kernel/test-utils';
 import type { Migration, Store } from '@heynixie/storage';
-import { COPY_FILES, openSqliteStore, writeStoreCopy } from '@heynixie/store-sqlite';
-import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { removeUpgradeKeys } from '../remove-upgrade-keys.ts';
-import { writeUpgradeCopy } from '../write-upgrade-copy.ts';
+import { createUpgradeCopy } from '../backup/create-upgrade-copy.ts';
+import { openSqliteStore } from '../open-sqlite-store.ts';
+import { throwHookFailure } from './throw-hook-failure.ts';
 
 export interface BarnPlan {
   readonly path: string;
@@ -58,6 +57,7 @@ export async function startBarnHost(plan: BarnPlan) {
   };
 
   const barn = buildBarnFeature(plan);
+  const upgrade = createUpgradeCopy(store, { dataPath: plan.path, clock, ids });
 
   const started = await startInstalledHost(store, {
     isNew,
@@ -65,21 +65,7 @@ export async function startBarnHost(plan: BarnPlan) {
     clock,
     ids,
     ...(plan.isUpgradeCopied === true
-      ? {
-          beforeUpgrade: () =>
-            writeUpgradeCopy(store, {
-              dataPath: plan.path,
-              clock,
-              ids,
-              writeCopy: writeStoreCopy,
-              apartFile: COPY_FILES.apart,
-            }),
-          endUpgrade: () => {
-            removeUpgradeKeys(plan.path, COPY_FILES.apart);
-
-            return Promise.resolve();
-          },
-        }
+      ? { beforeUpgrade: upgrade.before, endUpgrade: upgrade.end }
       : {}),
     roles: { owner: 'Owner' },
     features: [barn],

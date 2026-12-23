@@ -111,7 +111,10 @@
       "name": "@heynixie/store-sqlite",
       "version": "0.0.0",
       "dependencies": {
+        "@heynixie/agent": "workspace:*",
+        "@heynixie/contract": "workspace:*",
         "@heynixie/events": "workspace:*",
+        "@heynixie/files": "workspace:*",
         "@heynixie/kernel": "workspace:*",
         "@heynixie/logger": "workspace:*",
         "@heynixie/storage": "workspace:*",
@@ -119,9 +122,11 @@
         "@zgeoff/std": "catalog:",
         "kysely": "catalog:",
         "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
       },
       "devDependencies": {
-        "zod": "catalog:",
+        "@zgeoff/testing": "catalog:",
       },
     },
     "apps/nixie": {

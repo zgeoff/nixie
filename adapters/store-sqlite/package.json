@@ -2,23 +2,28 @@
   "name": "@heynixie/store-sqlite",
   "version": "0.0.0",
   "private": true,
-  "description": "the SQLite store: the file, its writer lock, the root key read beside the file, and the worker thread that runs the store's queries",
+  "description": "nixie's data folder: the SQLite store, its writer lock and root key, backups, restores, the files folder and the heartbeat",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
     "./test-utils": "./src/test-utils/index.ts"
   },
   "dependencies": {
+    "@heynixie/agent": "workspace:*",
+    "@heynixie/contract": "workspace:*",
     "@heynixie/events": "workspace:*",
+    "@heynixie/files": "workspace:*",
     "@heynixie/kernel": "workspace:*",
     "@heynixie/logger": "workspace:*",
     "@heynixie/storage": "workspace:*",
     "@zgeoff/kysely-bun-sqlite": "catalog:",
     "@zgeoff/std": "catalog:",
     "kysely": "catalog:",
-    "tiny-invariant": "catalog:"
+    "tiny-invariant": "catalog:",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
-    "zod": "catalog:"
+    "@zgeoff/testing": "catalog:"
   }
 }
