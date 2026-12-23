@@ -1,4 +1,3 @@
-import { parseStored } from '@heynixie/events';
 import { toTagged } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
@@ -10,7 +9,7 @@ import { parseOrNull } from '../../act/parse-or-null.ts';
 import { parseSummary } from '../../act/parse-summary.ts';
 import type { EventEnvelope, PayloadRead } from '../../core-tier/types.ts';
 import type { KernelContext, KernelReadTx } from '../../kernel-parts.ts';
-import { sendClearSchemas } from '../../sends/sends-projection.ts';
+import { parseSendClear } from '../../sends/parse-send-clear.ts';
 import type { ActionID, ActivityPage, ActivityRequest, SendID } from '../../types.ts';
 import type { ActionRecordFacts, StoredReason } from '../decisions/build-action-record.ts';
 import { buildActionRecord } from '../decisions/build-action-record.ts';
@@ -412,11 +411,7 @@ function parseOutcomeMarks(
     return { mayHaveGone: false, tooLate: false };
   }
 
-  const clear = parseStored(
-    'kernel.send-outcome',
-    sendClearSchemas['kernel.send-outcome'],
-    outcome.clear,
-  );
+  const clear = parseSendClear('kernel.send-outcome', outcome.clear);
 
   return { mayHaveGone: clear.mayHaveGone === true, tooLate: clear.tooLate === true };
 }

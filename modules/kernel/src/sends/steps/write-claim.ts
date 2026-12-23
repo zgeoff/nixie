@@ -1,6 +1,6 @@
 import { toTagged } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
-import { z } from 'zod';
+import { parseOrNull } from '../../act/parse-or-null.ts';
 import type { WaitMarks } from '../../act/types.ts';
 import type { JsonObject } from '../../core-tier/types.ts';
 import { readHoldFacts } from '../../holds/read-holds.ts';
@@ -15,6 +15,7 @@ import { pickClaimBar } from '../decide/pick-claim-bar.ts';
 import { pickRetryRule } from '../decide/pick-retry-rule.ts';
 import { isSendAway } from '../is-send-away.ts';
 import { parseRetryRule } from '../parse-retry-rule.ts';
+import { parseSendPayload } from '../parse-send-payload.ts';
 import { resolveStartBefore } from '../resolve-start-before.ts';
 import { resolveTries } from '../resolve-tries.ts';
 import type { SendsDeps } from '../types.ts';
@@ -239,8 +240,6 @@ export async function writeClaim(
   };
 }
 
-const GIVEN_PAYLOAD = z.object({ given: z.record(z.string(), z.json()) });
-
 // What the user filled in when the attempt before asked, read back at each claim, after a restart
 // too. A forget of the action erases it, and the next attempt then reads nothing.
 async function readGiven(
@@ -258,7 +257,7 @@ async function readGiven(
     return null;
   }
 
-  const parsed = GIVEN_PAYLOAD.safeParse(read.payload);
+  const payload = parseOrNull(() => parseSendPayload('kernel.send-answered', read.payload));
 
-  return parsed.success ? parsed.data.given : null;
+  return payload?.given ?? null;
 }
