@@ -1,7 +1,6 @@
 import { existsSync } from 'node:fs';
+import { HOST_ANSWER_TIMEOUT_MS, buildHostClient } from '@heynixie/contract/host';
 import { ORPCError } from '@orpc/client';
-import { buildHostClient } from './build-host-client.ts';
-import { HOST_ANSWER_TIMEOUT_MS } from './constants.ts';
 
 type HostClient = ReturnType<typeof buildHostClient>;
 

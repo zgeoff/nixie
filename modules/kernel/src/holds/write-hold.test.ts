@@ -86,6 +86,8 @@ async function setupTest() {
       inPump((tx) => tx.release(subject, reason)),
     act: (operation: 'pump.water' | 'pump.sow', bed: string) =>
       running.host.capability(undefined, { cause: [job] }).act(operation, { bed }),
+    actFor: (cause: readonly SubjectRef[], operation: 'pump.water', bed: string) =>
+      running.host.capability(undefined, { cause }).act(operation, { bed }),
     pause: (only?: SubjectRef) => {
       const request = only === undefined ? {} : { only };
 
@@ -293,6 +295,28 @@ test.each([
   await waitForQuiet();
 
   expect(ctx.outside.watered).toStrictEqual([...row.expected]);
+});
+
+test('it keeps the next try of a refused send waiting for a hold on what it uses, when that also asked for it', async () => {
+  const ctx = await setupTest();
+
+  ctx.outside.water = () => Promise.reject(new Error('busy'));
+
+  await ctx.actFor([ctx.engine], 'pump.water', 'peas');
+
+  await waitFor(() => {
+    expect(ctx.outside.watered).toStrictEqual(['peas']);
+  });
+
+  await waitForQuiet();
+
+  await ctx.hold(ctx.engine, 'taken');
+
+  ctx.clock.advance(60_000);
+
+  await waitForQuiet();
+
+  expect(ctx.outside.watered).toStrictEqual(['peas']);
 });
 
 test('it holds an approval of held work, runs it once when the hold is lifted, and tells the caller when the user approved', async () => {

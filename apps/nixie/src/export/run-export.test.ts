@@ -2,10 +2,10 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { hostContract } from '@heynixie/contract/host';
+import type { ExportAnswer } from '@heynixie/contract/host';
 import { implement } from '@orpc/server';
 import { RPCHandler } from '@orpc/server/fetch';
-import { hostContract } from '../host/host-contract.ts';
-import type { ExportAnswer } from '../host/host-contract.ts';
 import { runExport } from './run-export.ts';
 
 function setupTest() {
@@ -29,6 +29,7 @@ function setupTest() {
 
       const handler = new RPCHandler(
         implementer.router({
+          health: implementer.health.handler(() => ({ status: 'ready' })),
           issueCode: implementer.issueCode.handler(() => ({ code: 'unused', expiresAtMs: 0 })),
           ping: implementer.ping.handler(() => ({})),
           backup: implementer.backup.handler(() => ({ kind: 'written', copyID: '', copyMs: 0 })),

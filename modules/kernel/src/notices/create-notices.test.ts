@@ -2,12 +2,14 @@ import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { done } from '../authoring/done.ts';
+import { SendRefusedError } from '../authoring/send-refused-error.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
 import type { KernelWriteTx, Notices } from '../kernel-parts.ts';
 import { QUESTION_SCHEMAS } from '../questions/question-schemas.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import { readTestKernel } from '../test-utils/read-test-kernel.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
+import { waitForQuiet } from '../test-utils/wait-for-quiet.ts';
 import type { LateNotice, OutboxReceipt } from '../types.ts';
 import { createNotices } from './create-notices.ts';
 
@@ -29,6 +31,26 @@ async function setupTest() {
     apply: () => Promise.resolve(done(null)),
   });
 
+  const ship = kit.operation({
+    description: 'Ships a parcel, once you agree.',
+    input: z.object({ to: z.string() }),
+    output: z.null(),
+    impact: () => ({
+      changesData: true,
+      undoable: false,
+      destinations: [{ kind: 'service', id: 'carrier' }],
+      widensAccess: false,
+    }),
+    describe: (input) => ({ sentence: `Ship a parcel to ${input.to}.`, fields: [] }),
+    apply: (tx, input) => tx.send(input),
+    send: {
+      intent: z.object({ to: z.string() }),
+      retry: { kind: 'never' },
+      attempt: () => Promise.reject(new SendRefusedError('the van is full', { canClear: true })),
+      record: () => Promise.resolve(),
+    },
+  });
+
   const replies: Reply[] = [];
 
   // Writes down each notice before it replies, so a test sees whether that write stays.
@@ -47,7 +69,7 @@ async function setupTest() {
   const testHost = await startTestHost({
     features: [
       kit.feature({
-        operations: { 'mail.post': post },
+        operations: { 'mail.post': post, 'mail.ship': ship },
         projections: [
           kit.projection({
             name: 'letters',
@@ -63,7 +85,7 @@ async function setupTest() {
     startMs: 1_000_000,
     policy: (_wired, input) =>
       Promise.resolve({
-        kind: input.operation === 'mail.post' && input.check.kind === 'new' ? 'ask' : 'allow',
+        kind: input.operation.startsWith('mail.') && input.check.kind === 'new' ? 'ask' : 'allow',
         reason: { text: 'letters ask', credits: [] },
       }),
     outbox: receive,
@@ -89,6 +111,29 @@ async function setupTest() {
 
       return asked.actionID;
     },
+
+    // Approves a parcel that the carrier has no room for yet, so its send waits.
+    approveParcel: async () => {
+      const asked = await you.act('mail.ship', { to: 'fern@example.test' });
+      const listed = await you.act('kernel.questions', { state: 'open' });
+
+      invariant(asked.kind === 'asked' && listed.kind === 'done', 'the parcel asked');
+
+      const description = listed.value[0]?.description;
+
+      invariant(description?.kind === 'drawn', 'the card shows the parcel');
+
+      await you.act('kernel.answer', {
+        questionID: asked.questionID,
+        choice: 'approve',
+        seenDescriptionVersion: description.version,
+      });
+
+      await waitForQuiet();
+
+      return asked.actionID;
+    },
+    pause: () => you.act('kernel.pause', {}),
 
     // Runs the notices on their own, as the kernel's other areas call them.
     writeNotices: async (work: (notices: Notices, ktx: KernelWriteTx) => Promise<void>) => {
@@ -182,6 +227,19 @@ test('it delivers the result as it stands at delivery, without what a forget era
 
   expect(ctx.notices.map((notice) => notice.result)).toStrictEqual([
     { kind: 'failed', actionID, reason: 'the record of this action was forgotten' },
+  ]);
+});
+
+test('it says what holds a send that waits as the notice is delivered', async () => {
+  const ctx = await setupTest();
+  const actionID = await ctx.approveParcel();
+
+  await ctx.writeNotices((notices, ktx) => notices.notifyLate(ktx, actionID));
+  await ctx.pause();
+  await ctx.runWorker('kernel.due');
+
+  expect(ctx.notices.map((notice) => notice.result)).toMatchObject([
+    { kind: 'sending', heldBy: [{ reason: 'kernel.paused' }] },
   ]);
 });
 

@@ -65,13 +65,13 @@ test('it gives the last answer at once to a request without the words it calls f
 test('it leaves one request for the last answer open, and answers the next', async () => {
   const ctx = await setupTest();
 
-  const arrived = ctx.model.holdLastAnswer();
+  const asked = ctx.model.holdLastAnswer();
   const result = { type: 'tool_result', tool_use_id: 'toolu_1', content: 'watered' };
 
   // an answer within this time settles the request before its signal can
   const held = Promise.allSettled([ctx.ask(result, AbortSignal.timeout(250))]);
 
-  await arrived;
+  await asked.arrived;
 
   const next = await ctx.ask(result);
   const [first] = await held;

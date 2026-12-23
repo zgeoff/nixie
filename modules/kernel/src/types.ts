@@ -374,6 +374,8 @@ export type {
   ProbeResult,
   RetryRule,
   SendTimes,
+  UnknownReason,
+  WhenUnknown,
 } from './sends/types.ts';
 
 // ---------------------------------------------------------------------------------------------

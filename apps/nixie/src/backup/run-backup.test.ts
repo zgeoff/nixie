@@ -2,11 +2,11 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { existsSync, linkSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { hostContract } from '@heynixie/contract/host';
 import { checkDataFile, openSqliteStore, writeStoreCopy } from '@heynixie/store-sqlite';
 import { implement } from '@orpc/server';
 import { RPCHandler } from '@orpc/server/fetch';
 import invariant from 'tiny-invariant';
-import { hostContract } from '../host/host-contract.ts';
 import { systemIDs } from '../start/system-ids.ts';
 import { runBackup } from './run-backup.ts';
 
@@ -81,6 +81,7 @@ test('it refuses a backup that a running nixie took on and did not finish within
   // A host that answers its ping, then never answers the backup it was asked for.
   const handler = new RPCHandler(
     implementer.router({
+      health: implementer.health.handler(() => ({ status: 'ready' })),
       issueCode: implementer.issueCode.handler(() => ({ code: 'unused', expiresAtMs: 0 })),
       ping: implementer.ping.handler(() => ({})),
       backup: implementer.backup.handler(() => new Promise<never>(() => {})),
