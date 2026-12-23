@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { chmodSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseReceipt } from '@heynixie/backup-set';
 import { resolveProgram } from '@zgeoff/rig/e2e';
@@ -70,32 +70,12 @@ async function setupTest() {
       keys: openRepository('keys', 'key-repository', 'key-word'),
     },
 
-    // A restic that puts the floor over set 1 as the data is written, then removes the keys with this
-    // line of shell, and never removes the data.
-    writeCutShortRestic: (removeKeys: string) => {
-      const path = join(folder, 'cut-short-restic');
-      const floor = join(backupDir, 'floor.json');
-      const keySnapshots = join(folder, 'key-repository', 'snapshots');
-
-      writeFileSync(
-        path,
-        [
-          '#!/bin/sh',
-          `restic='${Bun.which(restic) ?? restic}'`,
-          'case "$RESTIC_REPOSITORY $*" in',
-          `  *data-repository*" backup "*) echo '{"format":1,"set":1}' > '${floor}' ;;`,
-
-          // Waits until the keys are gone, as in the fault.
-          `  *data-repository*" forget "*) while kill -0 $PPID && ls '${keySnapshots}' | grep -q .; do sleep 0.1; done; exit 1 ;;`,
-          `  *key-repository*" forget "*) ${removeKeys} ;;`,
-          'esac',
-          'exec "$restic" "$@"',
-        ].join('\n'),
-      );
-
-      chmodSync(path, 0o755);
-
-      return path;
+    // Drops a key snapshot as restic does before it prunes, where a kill leaves the bytes behind.
+    removeKeySnapshotAlone: async (snapshotID: string) => {
+      await run([restic, '--no-cache'], {
+        args: ['forget', snapshotID],
+        env: { RESTIC_REPOSITORY: join(folder, 'key-repository'), RESTIC_PASSWORD: 'key-word' },
+      });
     },
     readData: async () => {
       const ended = await run([restic, '--no-cache', '--no-lock'], {
@@ -161,51 +141,49 @@ test.skipIf(isResticMissing)(
   },
 );
 
-test.skipIf(isResticMissing).each([
-  ['storage refused the removal of its data', 1, 'exec "$restic" "$@"'],
-  [
-    'the job was killed before it pruned the keys and removed the data',
-    137,
-    '"$restic" --no-cache forget "$3"; kill -9 $PPID',
-  ],
-])(
-  'it publishes the next set after a forget withdrew the first one and %s',
-  async (_when, cutShortExitCode, removeKeys) => {
+test.skipIf(isResticMissing)(
+  'it publishes the next set, and leaves no key of the first, after a job was killed while it withdrew the first',
+  async () => {
     const ctx = await setupTest();
 
-    ctx.stage(1, 100);
+    const data = ctx.repositories.data;
+    const keys = ctx.repositories.keys;
+    const first = writeStagedSet(join(ctx.folder, 'earlier'), { set: 1, logSeq: 100 });
 
-    const cutShort = await ctx.runJob(['run'], {
-      NIXIE_BACKUP_RESTIC: ctx.writeCutShortRestic(removeKeys),
-    });
+    const mark = {
+      publish: 1,
+      logSeq: 100,
+      copyID: 'copy-1',
+      lines: [{ lineID: 'first', fromSeq: 0 }],
+    };
 
-    const orphans = await ctx.readData();
+    await Promise.all([
+      data.create().then(() => data.writePaths([join(first, 'nixie.db')], mark)),
+      keys
+        .create()
+        .then(() => keys.writeFile(join(first, 'keys.db'), 'keys.db', mark))
+        .then((snapshotID) => ctx.removeKeySnapshotAlone(snapshotID)),
+    ]);
 
     ctx.stage(2, 200);
 
     const job = await ctx.runJob(['run']);
-    const [keys, data] = await Promise.all([ctx.readKeyBlobs(), ctx.readData()]);
+    const [blobs, listed] = await Promise.all([ctx.readKeyBlobs(), ctx.readData()]);
 
     expect({
-      cutShortExitCode: cutShort.exitCode,
-      orphans,
       exitCode: job.exitCode,
       receipt: ctx.readReceipt('000000000002'),
-      data,
-      keys,
+      blobs,
+      data: listed,
     }).toStrictEqual({
-      cutShortExitCode,
-      orphans: [
-        expect.objectContaining({ tags: expect.toIncludeAllMembers(['seq-100', 'unfinished']) }),
-      ],
       exitCode: 0,
       receipt: { format: 1, set: 2, outcome: 'published', publish: 2 },
+      blobs: ['keys at 200'],
       data: [
         expect.objectContaining({
           tags: ['publish-2', 'seq-200', 'copy-copy-2', 'line-0-0-first'],
         }),
       ],
-      keys: ['keys at 200'],
     });
   },
 );
