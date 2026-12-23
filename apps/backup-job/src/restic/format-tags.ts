@@ -1,10 +1,11 @@
 import type { SnapshotMark } from '../types.ts';
+import { formatPublishTag } from './format-publish-tag.ts';
 
 // The mark as tags, which a snapshot keeps with no change to its bytes. Each line of history carries
 // its place, because restic promises no order.
 export function formatTags(mark: SnapshotMark): readonly string[] {
   return [
-    `publish-${String(mark.publish)}`,
+    formatPublishTag(mark.publish),
     `seq-${String(mark.logSeq)}`,
     `copy-${mark.copyID}`,
     ...mark.lines.map(

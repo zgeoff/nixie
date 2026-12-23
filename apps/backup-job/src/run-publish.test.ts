@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { formatSetName, parseReceipt } from '@heynixie/backup-set';
 import { withFileLock } from '@zgeoff/std/with-file-lock';
@@ -58,9 +58,10 @@ function setupTest() {
 
 // The calls of one pass, in order. A call that comes twice has its place among its own kind.
 test.each<[repository: 'data' | 'keys', call: RepositoryCall, nth: number]>([
-  ['keys', 'open', 1],
-  ['data', 'open', 1],
+  ['keys', 'readSnapshots', 1],
+  ['data', 'readSnapshots', 1],
   ['keys', 'writeFile', 1],
+  ['data', 'listSnapshots', 1],
   ['data', 'writePaths', 1],
   ['data', 'removeOldSnapshots', 1],
   ['keys', 'listSnapshots', 1],
@@ -78,16 +79,10 @@ test.each<[repository: 'data' | 'keys', call: RepositoryCall, nth: number]>([
 
     ctx.stage(41, 200);
 
-    const seen = { calls: 0 };
-
     // nixie puts the floor over the set that waits, then stages one without the forgotten keys.
-    ctx[name].setHook((made) => {
-      seen.calls += made === call ? 1 : 0;
-
-      if (made === call && seen.calls === nth) {
-        ctx.writeFloor(41);
-        ctx.stage(42, 300);
-      }
+    const readHasLanded = ctx[name].setHookAt(call, nth, () => {
+      ctx.writeFloor(41);
+      ctx.stage(42, 300);
     });
 
     await ctx.run();
@@ -95,13 +90,21 @@ test.each<[repository: 'data' | 'keys', call: RepositoryCall, nth: number]>([
 
     const pair = await ctx.readPair();
 
-    expect({ hits: seen.calls >= nth, keys: ctx.keys.readMarks(), pair }).toMatchObject({
-      hits: true,
-      keys: [{ logSeq: 300 }],
-      pair: { kind: 'picked', keys: { mark: { logSeq: 300 } }, data: { mark: { logSeq: 300 } } },
+    expect({
+      hasLanded: readHasLanded(),
+      keys: ctx.keys.readMarks().map((mark) => mark?.logSeq),
+      pair,
+      receipt: ctx.readReceipt(42),
+    }).toStrictEqual({
+      hasLanded: true,
+      keys: [300],
+      pair: {
+        kind: 'picked',
+        keys: expect.objectContaining({ mark: expect.objectContaining({ logSeq: 300 }) }),
+        data: expect.objectContaining({ mark: expect.objectContaining({ logSeq: 300 }) }),
+      },
+      receipt: { format: 1, set: 42, outcome: 'published', publish: expect.any(Number) },
     });
-
-    expect(ctx.readReceipt(42)).toMatchObject({ outcome: 'published' });
   },
 );
 
@@ -197,8 +200,14 @@ test.each([
     const ctx = setupTest();
     const mark = { copyID: 'older', logSeq: 1, lines: [{ lineID: 'first', fromSeq: 0 }] };
 
-    ctx.data.add({ snapshotID: 'older-data', mark: { ...mark, publish: inData } });
-    ctx.keys.add({ snapshotID: 'older-keys', mark: { ...mark, publish: inKeys } });
+    ctx.data.add({ snapshotID: 'older-data', paths: [], mark: { ...mark, publish: inData } });
+
+    ctx.keys.add({
+      snapshotID: 'older-keys',
+      paths: ['/keys.db'],
+      mark: { ...mark, publish: inKeys },
+    });
+
     ctx.stage(41, 200);
 
     await ctx.run();
@@ -314,4 +323,165 @@ test('it does nothing while another job holds the folder', async () => {
     held: { kind: 'ran', value: { kind: 'locked' } },
     receipt: null,
   });
+});
+
+test('it ships nothing when two addresses name one repository, and removes none of what is there', async () => {
+  const ctx = setupTest();
+
+  ctx.stage(40, 100);
+
+  await ctx.run();
+
+  ctx.stage(41, 200);
+
+  const retention = { hourly: 24, daily: 7, weekly: 4, monthly: 6 };
+  const repositories = { data: ctx.data, keys: ctx.data };
+
+  await runPublish(repositories, {
+    backupDir: ctx.backupDir,
+    filesDir: ctx.filesDir,
+    retention,
+  });
+
+  expect({ receipt: ctx.readReceipt(41), left: ctx.data.readIDs() }).toStrictEqual({
+    receipt: {
+      format: 1,
+      set: 41,
+      outcome: 'failed',
+      failure: 'the data and the keys go to one repository; give the keys one of their own',
+    },
+    left: ['data-1'],
+  });
+});
+
+test('it removes nothing from a key repository that holds something else', async () => {
+  const ctx = setupTest();
+
+  ctx.keys.add({ snapshotID: 'photos', paths: ['/photos'], mark: null });
+  ctx.stage(41, 200);
+
+  await ctx.run();
+
+  expect({ receipt: ctx.readReceipt(41), keys: ctx.keys.readIDs() }).toStrictEqual({
+    receipt: {
+      format: 1,
+      set: 41,
+      outcome: 'failed',
+      failure:
+        'the key repository holds something else than keys, so nothing was removed; give the keys a repository of their own',
+    },
+    keys: ['photos', 'keys-1'],
+  });
+});
+
+test('it makes no key repository at a new address while the data one holds backups', async () => {
+  const ctx = setupTest();
+  const mistyped = createTestRepository('mistyped');
+
+  ctx.stage(40, 100);
+
+  await ctx.run();
+
+  ctx.stage(41, 200);
+
+  await runPublish(
+    { data: ctx.data, keys: mistyped },
+    {
+      backupDir: ctx.backupDir,
+      filesDir: ctx.filesDir,
+      retention: { hourly: 24, daily: 7, weekly: 4, monthly: 6 },
+    },
+  );
+
+  const made = await mistyped.readSnapshots();
+
+  expect({ made, receipt: ctx.readReceipt(41) }).toStrictEqual({
+    made: null,
+    receipt: {
+      format: 1,
+      set: 41,
+      outcome: 'failed',
+      failure: expect.stringContaining('no repository for the keys is at its address'),
+    },
+  });
+});
+
+test("it removes its own snapshots when it can't read the floor after them, and throws", async () => {
+  const ctx = setupTest();
+
+  ctx.stage(40, 100);
+
+  await ctx.run();
+
+  ctx.stage(41, 200);
+
+  ctx.data.setHookAt('writePaths', 1, () => {
+    writeFileSync(join(ctx.backupDir, 'floor.json'), 'gate');
+  });
+
+  await expect(ctx.run()).rejects.toThrow("floor.json in the backup folder can't be read");
+
+  expect({ data: ctx.data.readIDs(), keys: ctx.keys.readIDs() }).toStrictEqual({
+    data: ['data-1'],
+    keys: ['keys-1'],
+  });
+});
+
+test('it fails a set that lost a copy, so nixie stages the next', async () => {
+  const ctx = setupTest();
+  const folder = ctx.stage(41, 200);
+
+  rmSync(join(folder, 'keys.db'));
+
+  await ctx.run();
+
+  expect(ctx.readReceipt(41)).toStrictEqual({
+    format: 1,
+    set: 41,
+    outcome: 'failed',
+    failure: 'keys.db of set 41 is missing',
+  });
+});
+
+test('it fails a set whose files it was not told the folder of', async () => {
+  const ctx = setupTest();
+
+  ctx.stage(41, 200);
+
+  await runPublish(
+    { data: ctx.data, keys: ctx.keys },
+    {
+      backupDir: ctx.backupDir,
+      filesDir: null,
+      retention: { hourly: 24, daily: 7, weekly: 4, monthly: 6 },
+    },
+  );
+
+  expect(ctx.readReceipt(41)).toStrictEqual({
+    format: 1,
+    set: 41,
+    outcome: 'failed',
+    failure: "nixie keeps its files in a folder; set the job's NIXIE_FILES_DIR to it",
+  });
+});
+
+test.each([
+  ['the folder that holds the backup folder', '..', 'folders-overlap'],
+  ['a file', 'floor.json', 'no-folder'],
+  ['nothing', 'gone', 'no-folder'],
+])('it refuses when its files folder is %s', async (_name, path, reason) => {
+  const ctx = setupTest();
+
+  ctx.writeFloor(1);
+
+  const ended = await runPublish(
+    { data: ctx.data, keys: ctx.keys },
+    {
+      backupDir: ctx.backupDir,
+      filesDir: join(ctx.backupDir, path),
+      retention: { hourly: 24, daily: 7, weekly: 4, monthly: 6 },
+    },
+  );
+
+  expect(ended).toStrictEqual({ kind: 'refused', reason, detail: expect.any(String) });
 });

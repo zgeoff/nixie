@@ -20,6 +20,9 @@ export interface Manifest extends CopyMark {
   readonly set: number;
   readonly why: 'schedule' | 'forget' | 'asked';
   readonly stagedAtMs: number;
+
+  // Whether nixie keeps its files in a folder, which the job must then ship too.
+  readonly hasFilesFolder: boolean;
   readonly copies: readonly {
     readonly name: 'nixie.db' | 'keys.db';
     readonly bytes: number;

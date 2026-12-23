@@ -11,10 +11,13 @@ export interface TestRepository extends Repository {
   readonly readIDs: () => readonly string[];
 
   // Adds a snapshot that another job wrote.
-  readonly add: (snapshot: Omit<Snapshot, 'paths'>) => void;
+  readonly add: (snapshot: Snapshot) => void;
 
   // Runs the hook as each call starts. A hook that throws fails the call.
   readonly setHook: (hook: (call: RepositoryCall) => Promise<void> | void) => void;
+
+  // Runs the hook once, as the nth of these calls from now on starts. Returns whether it ran.
+  readonly setHookAt: (call: RepositoryCall, nth: number, hook: () => void) => () => boolean;
 }
 
 interface Held extends Snapshot {
@@ -66,17 +69,33 @@ export function createTestRepository(name: string): TestRepository {
     readMarks: () => (held.snapshots ?? []).map((snapshot) => snapshot.mark),
     readIDs: () => (held.snapshots ?? []).map((snapshot) => snapshot.snapshotID),
     add: (snapshot) => {
-      held.snapshots = [...(held.snapshots ?? []), { ...snapshot, paths: [], files: new Map() }];
+      held.snapshots = [...(held.snapshots ?? []), { ...snapshot, files: new Map() }];
     },
     setHook: (hook) => {
       hooks.hook = hook;
     },
-    open: async () => {
-      await hooks.hook('open');
+    setHookAt: (call, nth, hook) => {
+      const seen = { calls: 0 };
+
+      hooks.hook = (made) => {
+        seen.calls += made === call ? 1 : 0;
+
+        if (made === call && seen.calls === nth) {
+          hook();
+        }
+      };
+
+      return () => seen.calls >= nth;
+    },
+    readSnapshots: async () => {
+      await hooks.hook('readSnapshots');
+
+      return held.snapshots === null ? null : list();
+    },
+    create: async () => {
+      await hooks.hook('create');
 
       held.snapshots ??= [];
-
-      return list();
     },
     listSnapshots: async () => {
       await hooks.hook('listSnapshots');

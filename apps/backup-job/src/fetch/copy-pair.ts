@@ -1,4 +1,4 @@
-import { mkdir, rm } from 'node:fs/promises';
+import { mkdir, readdir, rm } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { SET_FILES, parseSetName } from '@heynixie/backup-set';
 import { toSettledResult } from '@zgeoff/std';
@@ -130,11 +130,16 @@ async function copySnapshots(
   const dataID = pair.data.snapshotID;
   const filesFolder = places.filesFolder;
 
-  await rm(folder, { recursive: true, force: true });
   await mkdir(folder, { recursive: true, mode: 0o700 });
 
-  // Each command to storage derives the repository's key again, so they go side by side.
-  const [names] = await Promise.all([
+  // Emptied and never removed, because the folder being there keeps a second fetch out.
+  const cut = await readdir(folder);
+
+  await Promise.all(cut.map((name) => rm(join(folder, name), { recursive: true, force: true })));
+
+  // Each command to storage derives the repository's key again, so they go side by side. All of them
+  // end before a failure throws, so none still writes into the folder that the next try empties.
+  const steps = await Promise.allSettled([
     request.files === 'names' && filesFolder !== null
       ? repositories.data.listFileNames(dataID, filesFolder)
       : [],
@@ -145,5 +150,13 @@ async function copySnapshots(
     repositories.keys.restore(pair.keys.snapshotID, '/', folder),
   ]);
 
-  return names;
+  const failed = steps.find((step) => step.status === 'rejected');
+
+  if (failed !== undefined) {
+    throw failed.reason;
+  }
+
+  const [names] = steps;
+
+  return names.status === 'fulfilled' ? names.value : [];
 }

@@ -209,7 +209,14 @@ async function stageSet(context: Context, deps: RoundDeps, why: StagedFacts['why
 
     copied.logSeq = mark.logSeq;
 
-    return { format: 1, set, why, stagedAtMs: context.atMs, ...mark };
+    return {
+      format: 1,
+      set,
+      why,
+      stagedAtMs: context.atMs,
+      hasFilesFolder: deps.listKeptFiles !== null,
+      ...mark,
+    };
   });
 
   await context.write((tx) => writeStaged(tx, { set, why, logSeq: copied.logSeq }));

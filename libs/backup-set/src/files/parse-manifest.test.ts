@@ -8,6 +8,7 @@ function setupTest() {
     set: 41,
     why: 'forget',
     stagedAtMs: 5000,
+    hasFilesFolder: true,
     copyID: 'copy-41',
     logSeq: 4170,
     lines: [{ lineID: 'first', fromSeq: 0 }],

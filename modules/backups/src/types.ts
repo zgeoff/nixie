@@ -34,13 +34,6 @@ export interface BackupsOptions {
     [asked: { readonly savedBeforeMs: number }],
     readonly string[]
   > | null;
-
-  // How long after a good check of the newest pair the next one comes. Left out, 30 days.
-  readonly checkEveryMs?: number;
-
-  // How long after a failed check the next one comes, and how long the job's answer may take. Left
-  // out, a day.
-  readonly checkRetryMs?: number;
 }
 
 // What a client shows as waiting for the user, in the shape that notifications read.

@@ -18,7 +18,7 @@ function setupTest() {
       label: 'data',
       settings: { address: 'rest:https://sam:gate@shed.test/data', password: 'open sesame' },
       resticPath: 'restic',
-      storageEnv: { AWS_REGION: 'garden' },
+      storageEnv: { AWS_REGION: 'garden', AWS_SESSION_TOKEN: 'larkspur' },
       access,
       startRestic: (call) => {
         calls.push(call);
@@ -40,17 +40,31 @@ function setupTest() {
   };
 }
 
-test('it makes a repository that is missing', async () => {
+test('it finds no repository where there is none, and makes one when asked', async () => {
   const ctx = setupTest();
+  const repository = ctx.open('writes');
 
   ctx.end({ exitCode: 10 });
 
-  const listed = await ctx.open('writes').open();
+  const found = await repository.readSnapshots();
 
-  expect({ listed, args: ctx.readArgs() }).toStrictEqual({
-    listed: [],
+  await repository.create();
+
+  expect({ found, args: ctx.readArgs() }).toStrictEqual({
+    found: null,
     args: ['snapshots --json', 'init'],
   });
+});
+
+test('it never removes the newest snapshot, whatever its time', async () => {
+  const ctx = setupTest();
+  const retention = { hourly: 24, daily: 7, weekly: 4, monthly: 6 };
+
+  await ctx.open('writes').removeOldSnapshots(retention, ctx.mark);
+
+  expect(ctx.readArgs()).toStrictEqual([
+    'forget --group-by  --keep-hourly 24 --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --keep-tag publish-2 --prune',
+  ]);
 });
 
 test('it refuses a repository whose password is wrong, rather than making another', async () => {
@@ -58,7 +72,7 @@ test('it refuses a repository whose password is wrong, rather than making anothe
 
   ctx.end({ exitCode: 12, stderr: 'wrong password' });
 
-  await expect(ctx.open('writes').open()).rejects.toThrow('exited 12: wrong password');
+  await expect(ctx.open('writes').readSnapshots()).rejects.toThrow('exited 12: wrong password');
 
   expect(ctx.readArgs()).toStrictEqual(['snapshots --json']);
 });
@@ -73,6 +87,7 @@ test('it gives restic the password by its environment alone', async () => {
       command: ['restic', '--no-cache', 'check', '--read-data'],
       env: {
         AWS_REGION: 'garden',
+        AWS_SESSION_TOKEN: 'larkspur',
         RESTIC_REPOSITORY: 'rest:https://sam:gate@shed.test/data',
         RESTIC_PASSWORD: 'open sesame',
       },
@@ -81,17 +96,17 @@ test('it gives restic the password by its environment alone', async () => {
   ]);
 });
 
-test('it keeps the password and the address out of a failure', async () => {
+test("it keeps the password, the address and the storage's own secrets out of a failure", async () => {
   const ctx = setupTest();
 
   ctx.end({
     exitCode: 1,
     stderr:
-      'cannot open rest:https://sam:gate@shed.test/data with open sesame, tried https://sam:gate@mirror.test',
+      'cannot open rest:https://sam:gate@shed.test/data with open sesame and larkspur, tried https://sam:gate@mirror.test',
   });
 
   await expect(ctx.open('writes').check()).rejects.toThrow(
-    'restic check in the data repository exited 1: cannot open <data repository> with <password>, tried https://<credential>@mirror.test',
+    'restic check in the data repository exited 1: cannot open <data repository> with <password> and <credential>, tried https://<credential>@mirror.test',
   );
 });
 

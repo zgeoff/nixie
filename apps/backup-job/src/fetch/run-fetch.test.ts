@@ -134,6 +134,30 @@ test('it leaves a folder that a failed fetch cut short under its unfinished name
   });
 });
 
+test('it lets one of two fetches into a folder at once', async () => {
+  const ctx = setupTest();
+
+  await ctx.publish(1, 100);
+
+  const ended = await Promise.all([ctx.fetch(), ctx.fetch()]);
+
+  expect(ended.map((end) => end.kind)).toIncludeSameMembers(['fetched', 'refused']);
+});
+
+test('it leaves no folder behind when storage holds no backup', async () => {
+  const ctx = setupTest();
+
+  await ctx.data.create();
+  await ctx.keys.create();
+
+  const ended = await ctx.fetch();
+
+  expect({ ended, hasPartial: ctx.readHasPartial() }).toMatchObject({
+    ended: { kind: 'refused', reason: 'no-key-snapshot' },
+    hasPartial: false,
+  });
+});
+
 test('it refuses a folder that is there already', async () => {
   const ctx = setupTest();
 

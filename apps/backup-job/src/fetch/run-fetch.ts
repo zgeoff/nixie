@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
-import { rename } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { mkdir, rename, rm } from 'node:fs/promises';
+import { dirname, resolve } from 'node:path';
+import { toSettledResult } from '@zgeoff/std';
 import type { Repositories } from '../types.ts';
 import { copyPair } from './copy-pair.ts';
 
@@ -31,7 +32,18 @@ export async function runFetch(
     };
   }
 
-  if (existsSync(partial)) {
+  await mkdir(dirname(folder), { recursive: true });
+
+  // Making the folder claims it, so of two fetches at once, one refuses.
+  const claimed = await toSettledResult(mkdir(partial, { mode: 0o700 }));
+
+  if (claimed.status === 'rejected') {
+    const reason: unknown = claimed.reason;
+
+    if (!(reason instanceof Error && 'code' in reason && reason.code === 'EEXIST')) {
+      throw reason;
+    }
+
     return {
       kind: 'refused',
       reason: 'unfinished',
@@ -46,6 +58,8 @@ export async function runFetch(
   });
 
   if (fetched.kind === 'refused') {
+    await rm(partial, { recursive: true });
+
     return fetched;
   }
 

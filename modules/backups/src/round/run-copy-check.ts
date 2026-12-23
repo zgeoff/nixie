@@ -1,7 +1,7 @@
 import type { WorkerContext } from '@heynixie/kernel';
 import { toErrorFields } from '@heynixie/logger';
 import { match } from 'ts-pattern';
-import { BACKUP_SET_SUBJECT_TYPE } from '../constants.ts';
+import { BACKUP_SET_SUBJECT_TYPE, CHECK_EVERY_MS, CHECK_RETRY_MS } from '../constants.ts';
 import type {
   BackupsOptions,
   BackupsScope,
@@ -33,8 +33,8 @@ export async function runCopyCheck(
   const step = pickCheckStep({
     nowMs: context.atMs,
     startedAtMs: deps.startedAtMs,
-    checkEveryMs: deps.checkEveryMs,
-    checkRetryMs: deps.checkRetryMs,
+    checkEveryMs: CHECK_EVERY_MS,
+    checkRetryMs: CHECK_RETRY_MS,
     hasPublished: facts.lastPublished !== null,
     lastCheck: facts.lastCheck,
     askedAtMs,

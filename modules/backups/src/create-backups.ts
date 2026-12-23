@@ -1,11 +1,6 @@
 import { defineFeature } from '@heynixie/kernel';
 import type { HealthCheck, PartReport } from '@heynixie/kernel';
-import {
-  BACKUP_SET_SUBJECT_TYPE,
-  DEFAULT_CHECK_EVERY_MS,
-  DEFAULT_CHECK_RETRY_MS,
-  LOOK_EVERY_MS,
-} from './constants.ts';
+import { BACKUP_SET_SUBJECT_TYPE, LOOK_EVERY_MS } from './constants.ts';
 import { buildReadBackups } from './operations/build-read-backups.ts';
 import { buildStageBackup } from './operations/build-stage-backup.ts';
 import { pickHealth } from './reads/pick-health.ts';
@@ -58,8 +53,6 @@ export function createBackups(options: BackupsOptions) {
                   ...options,
                   staging,
                   startedAtMs,
-                  checkEveryMs: options.checkEveryMs ?? DEFAULT_CHECK_EVERY_MS,
-                  checkRetryMs: options.checkRetryMs ?? DEFAULT_CHECK_RETRY_MS,
                   memory,
                 }),
             },

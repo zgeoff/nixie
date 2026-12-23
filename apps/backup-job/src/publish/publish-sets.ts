@@ -50,13 +50,26 @@ async function publishWaitingSet(
 ): Promise<Receipt | null> {
   const checked = await readCheckedSet(waiting);
 
-  return checked.kind === 'broken'
-    ? { format: 1, set: waiting.set, outcome: 'failed', failure: checked.failure }
-    : publishSet(repositories, {
-        folder: waiting.folder,
-        manifest: checked.manifest,
-        filesDir: options.filesDir,
-        retention: options.retention,
-        readIsWithdrawn: options.readIsWithdrawn,
-      });
+  const fail = (failure: string): Receipt => ({
+    format: 1,
+    set: waiting.set,
+    outcome: 'failed',
+    failure,
+  });
+
+  if (checked.kind === 'broken') {
+    return fail(checked.failure);
+  }
+
+  if (checked.manifest.hasFilesFolder && options.filesDir === null) {
+    return fail("nixie keeps its files in a folder; set the job's NIXIE_FILES_DIR to it");
+  }
+
+  return publishSet(repositories, {
+    folder: waiting.folder,
+    manifest: checked.manifest,
+    filesDir: options.filesDir,
+    retention: options.retention,
+    readIsWithdrawn: options.readIsWithdrawn,
+  });
 }

@@ -16,6 +16,7 @@ async function setupTest(options: BackupsHostOptions = {}) {
         format: 1,
         set,
         why: 'schedule',
+        hasFilesFolder: true,
         stagedAtMs: host.startMs,
         copyID: `copy-${String(set)}`,
         logSeq: 1000,

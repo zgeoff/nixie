@@ -1499,6 +1499,27 @@ test('it makes the files folder that the backup job looks for, before any file c
   expect(ctx.readFiles('kept-files')).toStrictEqual([]);
 });
 
+test('it refuses to start when NIXIE_FILES_DIR names a file, and leaves the store free', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  writeFileSync(join(ctx.folder, 'kept-files'), 'a note');
+
+  const code = await ctx.run(['start'], {
+    NIXIE_BACKUP_DIR: join(ctx.folder, 'shared'),
+    NIXIE_FILES_DIR: join(ctx.folder, 'kept-files'),
+  });
+
+  const saved = await ctx.run(['backup', '--to', join(ctx.folder, 'saved')]);
+
+  expect({ code, reason: ctx.readLog()[0]?.['reason'], saved }).toStrictEqual({
+    code: 1,
+    reason: 'no-files-folder',
+    saved: 0,
+  });
+});
+
 test('it clears the sets in NIXIE_BACKUP_DIR when it restores a backup', async () => {
   const ctx = setupTest();
 

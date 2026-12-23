@@ -54,7 +54,12 @@ function isMarked(snapshot: Snapshot): snapshot is MarkedSnapshot {
 }
 
 function pickOwnData(keys: MarkedSnapshot, data: readonly MarkedSnapshot[]): PickedPair {
-  const [own, ...others] = data.filter((snapshot) => snapshot.mark.publish === keys.mark.publish);
+  // A number comes twice when a withdrawn set's data outlived its keys and the data couldn't be listed.
+  const [own, ...others] = data.filter(
+    (snapshot) =>
+      snapshot.mark.publish === keys.mark.publish && snapshot.mark.copyID === keys.mark.copyID,
+  );
+
   const publish = String(keys.mark.publish);
 
   if (own === undefined) {

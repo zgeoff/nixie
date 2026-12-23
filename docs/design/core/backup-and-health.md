@@ -95,8 +95,6 @@ interface BackupsOptions {
     folder: string,
   ) => Promise<{ kind: 'opens'; takenAtMs: number } | { kind: 'broken'; reason: string }>;
   listKeptFiles: WiredReadPort<[{ savedBeforeMs: number }], readonly string[]> | null;
-  checkEveryMs?: number; // 30 days
-  checkRetryMs?: number; // 24 hours, and how long an answer may take
 }
 
 // Each event's subject is `backups.set`, by a random ID. An ask makes the subject that the next staged
@@ -149,6 +147,7 @@ interface Manifest extends CopyMark {
   set: number;
   why: 'schedule' | 'forget' | 'asked';
   stagedAtMs: number;
+  hasFilesFolder: boolean; // the job then ships that folder too
   copies: readonly { name: 'nixie.db' | 'keys.db'; bytes: number; sha256: string }[];
 }
 
@@ -249,15 +248,22 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
 
 ### The job
 
-- It works in this order: keys, floor, data, floor, thin out the data, remove the older keys, check
-  that they went, receipt. Nothing older goes before the last read of the floor passes, so a
-  withdrawn set removes only its own two snapshots and leaves no receipt.
+- It works in this order: keys, floor, data, floor, thin out the data beside removing the older keys
+  and checking that they went, receipt. Nothing older goes before the last read of the floor passes,
+  so a withdrawn set removes only its own two snapshots and leaves no receipt.
 - The files folder has to be there, because a missing mount looks the same as a nixie with no files.
   nixie makes it at the start. The job refuses with `no-folder` without it.
+- Two addresses can name one repository. So before the data goes out, the job looks for the set's
+  keys in the data's repository, and fails the set when they are there. It removes no older key
+  while the key repository holds anything but keys.
+- It makes no key repository while the data's repository holds backups, because at a mistyped
+  address the old keys would stay with nobody told. To move the keys, give both repositories new
+  addresses, and delete the old ones.
+- It fails a set whose manifest says that nixie keeps its files in a folder when it was given none.
 - When the data fails after the keys were written, the job still removes the older keys, once the
   floor passes. The receipt says `failed`.
 - It publishes a set only when its marker is there, its checksums match and its number is above the
-  floor. When it can't read the floor, it publishes nothing.
+  floor. When it can't read the floor, it publishes nothing, and removes what it wrote of the set.
 - Each snapshot carries its publish number, log position and lines of history as tags.
 - `job.lock` is a lock on the open file, which the system frees when its holder dies. The file being
   there means nothing.
@@ -267,7 +273,8 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
 - The job leaves out names that end in `.partial`. It runs as nixie's user, because a set is
   readable by that user alone.
 - nixie refuses to start when the files folder and the backup folder are one inside the other, or
-  when either holds the root key file, by its real path or as a hard link.
+  when either holds the store, or the root key file by its real path or as a hard link. The job
+  refuses folders inside each other too.
 
 ### Restoring
 
@@ -377,6 +384,11 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
 - **A restored nixie refuses to start when its sign-out failed, or its result expired after a year
   under the hold.** Its key gives the same answer at each start. The refusal says to back the store
   up and restore that backup, which loses nothing.
+- **Storage that keeps deleted files keeps forgotten keys.** nixie can't see that, and says
+  `complete`. The runbook says to turn it off for the keys, whose password and root key you still
+  hold.
+- **The 30-day check reads the names of the files, and no bytes.** Storage that lost a file's bytes
+  is found out only by a fetch.
 - **A backup folder on the same disk is lost with the disk.** Only the job's repositories survive
   it.
 

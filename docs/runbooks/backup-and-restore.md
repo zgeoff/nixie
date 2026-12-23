@@ -82,6 +82,10 @@ keys, so no backup in storage opens what you forgot.
 | `NIXIE_BACKUP_RESTIC`                                          | The path of restic, when it isn't on the `PATH`              |
 | `NIXIE_BACKUP_KEEP_HOURLY`, `_DAILY`, `_WEEKLY` and `_MONTHLY` | How many backups of the data stay: 24, 7, 4 and 6 by default |
 
+To move to other storage, give both repositories new addresses, then delete the old ones, because
+the old keys still open what you forget from then on. The job makes no key repository beside data
+that is there already.
+
 To back up at once, run `nixie stage-backup`, then the job. nixie refuses with `set-waits` while an
 earlier copy still waits for the job.
 

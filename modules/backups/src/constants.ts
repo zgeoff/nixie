@@ -6,8 +6,11 @@ export const BACKUP_SET_SUBJECT_TYPE = 'backups.set';
 export const LOOK_EVERY_MS = 60_000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-export const DEFAULT_CHECK_EVERY_MS = 30 * DAY_MS;
-export const DEFAULT_CHECK_RETRY_MS = DAY_MS;
+// How long after a good check of the newest pair the next one comes.
+export const CHECK_EVERY_MS = 30 * DAY_MS;
+
+// How long after a failed check the next one comes, and how long the job's answer may take.
+export const CHECK_RETRY_MS = DAY_MS;
 
 // The deployment chose where backups go, so asking for one now changes only when it is made.
 export const ASKS_FOR_BACKUP: Impact = {

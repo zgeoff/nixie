@@ -17,6 +17,7 @@ const manifestSchema: z.ZodType<Manifest> = z.strictObject({
   set: z.int().positive(),
   why: z.enum(['schedule', 'forget', 'asked']),
   stagedAtMs: z.int(),
+  hasFilesFolder: z.boolean(),
   copyID: z.string(),
   logSeq: wholeNumber,
   lines: z.array(lineSchema),

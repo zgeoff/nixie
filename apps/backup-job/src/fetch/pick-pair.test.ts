@@ -17,7 +17,7 @@ function setupTest() {
       mark: {
         publish,
         logSeq,
-        copyID: snapshotID,
+        copyID: `copy at ${String(logSeq)}`,
         lines: [
           { lineID: 'first', fromSeq: 0 },
           ...(hasSecondLine ? [{ lineID: 'second', fromSeq: 30 }] : []),
@@ -47,6 +47,16 @@ test('it picks the newest keys with the data of the same number', () => {
   );
 
   expect(picked).toStrictEqual(['k2', 'd2']);
+});
+
+test('it never pairs the newest keys with data of another copy, though the numbers are the same', () => {
+  const ctx = setupTest();
+  const picked = ctx.pick([ctx.buildSnapshot('k2', 2, 20)], [ctx.buildSnapshot('d2', 2, 15)]);
+
+  expect(picked).toStrictEqual([
+    'no-data-of-publish',
+    'no data has the number of the newest keys, 2; the newest data that they fit is --data-snapshot d2',
+  ]);
 });
 
 test('it takes older data that you name', () => {

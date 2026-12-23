@@ -24,6 +24,7 @@ export function writeStagedSet(backupDir: string, facts: StagedSetFacts): string
     set: facts.set,
     why: 'schedule',
     stagedAtMs: 1000,
+    hasFilesFolder: true,
     copyID: `copy-${String(facts.set)}`,
     logSeq: facts.logSeq,
     lines: [{ lineID: facts.lineID ?? 'first', fromSeq: 0 }],

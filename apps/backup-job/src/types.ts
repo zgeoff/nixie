@@ -30,9 +30,9 @@ export class RepositoryError extends Error {
 
 // One encrypted repository of snapshots. Each call throws a RepositoryError when storage fails it.
 export interface Repository {
-  // Lists the snapshots, and makes the repository when there is none. A wrong password throws, and
-  // makes no other.
-  readonly open: () => Promise<readonly Snapshot[]>;
+  // Null when there is no repository. A wrong password throws.
+  readonly readSnapshots: () => Promise<readonly Snapshot[] | null>;
+  readonly create: () => Promise<void>;
 
   // Throws when there is no repository.
   readonly listSnapshots: () => Promise<readonly Snapshot[]>;
@@ -43,7 +43,9 @@ export interface Repository {
 
   // Leaves none of their bytes behind.
   readonly removeSnapshots: (snapshotIDs: readonly string[]) => Promise<void>;
-  readonly removeOldSnapshots: (retention: Retention) => Promise<void>;
+
+  // Never removes the newest, whatever the clock says of its age.
+  readonly removeOldSnapshots: (retention: Retention, newest: SnapshotMark) => Promise<void>;
 
   // Reads every byte back, and throws when one is damaged.
   readonly check: () => Promise<void>;

@@ -40,6 +40,14 @@ async function setupTest() {
     );
   };
 
+  const removeStore = () => {
+    for (const name of readdirSync(folder)) {
+      if (name.startsWith('nixie.db')) {
+        rmSync(join(folder, name), { recursive: true });
+      }
+    }
+  };
+
   return {
     folder,
     nixie: await createFaultNixie(folder, folders),
@@ -68,16 +76,12 @@ async function setupTest() {
 
     // Leaves the host with the root key alone, as a new one has it.
     emptyHost: () => {
-      for (const name of readdirSync(folder)) {
-        if (name.startsWith('nixie.db')) {
-          rmSync(join(folder, name), { recursive: true });
-        }
-      }
-
+      removeStore();
       rmSync(filesDir, { recursive: true });
       rmSync(backupDir, { recursive: true });
       mkdirSync(filesDir);
     },
+    removeStore,
     restore: (from: string) =>
       runProgram('nixie', ['restore', '--from', from, '--yes'], {
         NIXIE_DATA_PATH: dataPath,
@@ -234,4 +238,49 @@ test('it opens no message you forgot from older data, because the newest keys la
     { messageID: hidden.value.messageID, state: 'forgotten' },
     { messageID: early.value.messageID, state: 'forgotten' },
   ]);
+});
+
+test('it stages the next set above the floor once a copy older than the floor is restored and resumed', async () => {
+  const ctx = await setupTest();
+
+  await using first = await ctx.nixie.start(null);
+
+  const token = await ctx.nixie.enrol(first);
+
+  const client = ctx.nixie.connect(first, token);
+
+  await ctx.waitForSet('000000000001');
+
+  ctx.copyFromSet('000000000001', 'nixie.db');
+
+  const pair = ctx.copyFromSet('000000000001', 'keys.db');
+
+  const posted = await client.act('conversation.post', { text: 'Hide the trowel.' });
+
+  invariant(posted.kind === 'done', 'nixie took the message');
+
+  // The forget puts the floor over the first set.
+  await client.act('conversation.forget', { messageID: posted.value.messageID });
+  await ctx.waitForSet('000000000002');
+  await first.stop();
+
+  ctx.removeStore();
+
+  await ctx.restore(pair);
+
+  await using held = await ctx.nixie.start(null);
+
+  const newToken = await ctx.nixie.enrol(held);
+
+  await ctx.nixie.connect(held, newToken).act('kernel.resume', {});
+  await held.stop();
+
+  // A start looks at the folder at once.
+  await using resumed = await ctx.nixie.start(null);
+
+  await ctx.waitForSet('000000000002');
+
+  const read = await ctx.nixie.connect(resumed, newToken).act('backups.read', {});
+
+  expect(read).toMatchObject({ value: { waiting: { set: 2 }, failure: null } });
 });

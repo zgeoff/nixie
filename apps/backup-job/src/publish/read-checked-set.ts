@@ -1,4 +1,4 @@
-import { createReadStream } from 'node:fs';
+import { createReadStream, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Manifest } from '@heynixie/backup-set';
 import type { WaitingSet } from './list-waiting-sets.ts';
@@ -24,7 +24,13 @@ export async function readCheckedSet(waiting: WaitingSet): Promise<CheckedSet> {
   }
 
   for (const copy of manifest.copies) {
-    const measured = await readDigest(join(waiting.folder, copy.name));
+    const path = join(waiting.folder, copy.name);
+
+    if (!existsSync(path)) {
+      return { kind: 'broken', failure: `${copy.name} of ${name} is missing` };
+    }
+
+    const measured = await readDigest(path);
 
     if (measured.bytes !== copy.bytes || measured.sha256 !== copy.sha256) {
       return { kind: 'broken', failure: `${copy.name} of ${name} doesn't match its checksum` };

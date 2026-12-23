@@ -14,7 +14,5 @@ export interface RoundDeps extends Pick<
 > {
   readonly staging: BackupStaging;
   readonly startedAtMs: number;
-  readonly checkEveryMs: number;
-  readonly checkRetryMs: number;
   readonly memory: BackupsMemory;
 }

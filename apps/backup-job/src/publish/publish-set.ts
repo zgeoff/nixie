@@ -50,12 +50,20 @@ export async function publishSet(
     return fail(keysWritten.failure);
   }
 
-  const isWithdrawnEarly = await request.readIsWithdrawn();
+  const keysID = keysWritten.value;
+
+  // Two addresses can name one repository, where the removal of older keys would take the data too.
+  const listed = await readFailure(data.listSnapshots);
+  const isWithdrawnEarly = await removeWithdrawn(repositories, request, { keysID, dataID: null });
 
   if (isWithdrawnEarly) {
-    await keys.removeSnapshots([keysWritten.value]);
-
     return null;
+  }
+
+  if (listed.kind === 'done' && listed.value.some((snapshot) => snapshot.snapshotID === keysID)) {
+    await keys.removeSnapshots([keysID]);
+
+    return fail('the data and the keys go to one repository; give the keys one of their own');
   }
 
   const paths = [
@@ -64,25 +72,22 @@ export async function publishSet(
   ];
 
   const dataWritten = await readFailure(() => data.writePaths(paths, mark));
-  const isWithdrawn = await request.readIsWithdrawn();
+
+  const dataID = dataWritten.kind === 'done' ? dataWritten.value : null;
+
+  const isWithdrawn = await removeWithdrawn(repositories, request, { keysID, dataID });
 
   if (isWithdrawn) {
-    await keys.removeSnapshots([keysWritten.value]);
-
-    if (dataWritten.kind === 'done') {
-      await data.removeSnapshots([dataWritten.value]);
-    }
-
     return null;
   }
 
-  const thinned =
+  // The older keys go also when the data failed, because they still open what was forgotten.
+  const [thinned, cleared] = await Promise.all([
     dataWritten.kind === 'failed'
       ? dataWritten
-      : await readFailure(() => data.removeOldSnapshots(request.retention));
-
-  // Also when the data failed, because the older keys still open what was forgotten.
-  const cleared = await readFailure(() => removeOlderKeys(repositories, keysWritten.value));
+      : readFailure(() => data.removeOldSnapshots(request.retention, mark)),
+    readFailure(() => removeOlderKeys(repositories, keysID)),
+  ]);
 
   const failures = [thinned, cleared].flatMap((step) =>
     step.kind === 'failed' ? [step.failure] : [],
@@ -113,33 +118,81 @@ async function readFailure<T>(step: () => Promise<T>): Promise<Step<T>> {
   throw settled.reason;
 }
 
-// One above the highest in either repository, so no number comes twice. While the data can't be
-// listed, the keys alone give it, because newer keys must still replace the older ones.
+// One above the highest in either repository. While the data can't be listed, the keys alone give it,
+// because newer keys must still replace the older ones.
 async function readPublishNumber(repositories: Repositories): Promise<number> {
-  const [keySnapshots, listed] = await Promise.all([
-    repositories.keys.open(),
-    readFailure(repositories.data.open),
+  const [inKeys, listed] = await Promise.all([
+    repositories.keys.readSnapshots(),
+    readFailure(repositories.data.readSnapshots),
   ]);
 
-  const inKeys = pickHighest(keySnapshots);
+  const inData = listed.kind === 'done' ? listed.value : [];
+  const highest = pickHighest([...(inKeys ?? []), ...(inData ?? [])]);
 
-  if (listed.kind === 'failed' && inKeys === 0) {
+  if (listed.kind === 'failed' && highest === 0) {
     throw new RepositoryError(listed.failure);
   }
 
-  const inData = listed.kind === 'done' ? pickHighest(listed.value) : 0;
+  // At a mistyped address, new keys would pass for the only ones while the old ones stay.
+  if (inKeys === null && inData !== null && inData.length > 0) {
+    throw new RepositoryError(
+      'the data repository holds backups, but no repository for the keys is at its address; correct the address, or give both new ones to start again',
+    );
+  }
 
-  return Math.max(inKeys, inData) + 1;
+  await Promise.all([
+    inKeys === null ? repositories.keys.create() : null,
+    inData === null ? repositories.data.create() : null,
+  ]);
+
+  return highest + 1;
 }
 
 function pickHighest(snapshots: readonly Snapshot[]): number {
   return Math.max(0, ...snapshots.map((snapshot) => snapshot.mark?.publish ?? 0));
 }
 
+interface OwnSnapshots {
+  readonly keysID: string;
+  readonly dataID: string | null;
+}
+
+// Removes the set's own snapshots when nixie took it back, and says whether it did. When it can't
+// tell, it removes them too, because they may hold what was forgotten, and throws.
+async function removeWithdrawn(
+  repositories: Repositories,
+  request: PublishRequest,
+  own: OwnSnapshots,
+): Promise<boolean> {
+  const read = await toSettledResult(request.readIsWithdrawn());
+
+  if (read.status === 'fulfilled' && !read.value) {
+    return false;
+  }
+
+  await repositories.keys.removeSnapshots([own.keysID]);
+
+  if (own.dataID !== null) {
+    await repositories.data.removeSnapshots([own.dataID]);
+  }
+
+  if (read.status === 'rejected') {
+    throw read.reason;
+  }
+
+  return true;
+}
+
 async function removeOlderKeys(repositories: Repositories, newestID: string): Promise<void> {
   const keys = repositories.keys;
 
   const listed = await keys.listSnapshots();
+
+  if (listed.some((snapshot) => !snapshot.paths.includes(`/${SET_FILES.keys}`))) {
+    throw new RepositoryError(
+      'the key repository holds something else than keys, so nothing was removed; give the keys a repository of their own',
+    );
+  }
 
   const olderIDs = listed.map((snapshot) => snapshot.snapshotID).filter((id) => id !== newestID);
 

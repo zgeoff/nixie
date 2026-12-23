@@ -64,6 +64,20 @@ export async function runNixieStart(
     return 1;
   }
 
+  // The backup job refuses a files folder that isn't there, since a missing mount looks the same.
+  if (settings.backup !== null && settings.filesDir !== null) {
+    const made = await toSettledResult(mkdir(settings.filesDir, { recursive: true }));
+
+    if (made.status === 'rejected') {
+      logRefusal(deps.log, {
+        reason: 'no-files-folder',
+        detail: `nixie can't make the folder ${settings.filesDir} that NIXIE_FILES_DIR names; set it to a folder that nixie can write`,
+      });
+
+      return 1;
+    }
+  }
+
   const served = await serveStarting({
     // Passkeys and limits on who may listen are not built, so nothing outside the machine may reach it.
     listen: settings.serve === null ? null : { hostname: '127.0.0.1', port: settings.serve.port },
@@ -216,11 +230,6 @@ async function openHost(
   }
 
   const encoder = pickNixieEncoder(settings.encoderDir);
-
-  // The backup job refuses a files folder that isn't there, since a missing mount looks the same.
-  if (settings.backup !== null && settings.filesDir !== null) {
-    await mkdir(settings.filesDir, { recursive: true });
-  }
 
   // Closes the store itself when it refuses or throws.
   const hosted = await openCopiedHost(opened.store, opened.keyRing, settings, {

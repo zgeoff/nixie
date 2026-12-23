@@ -18,6 +18,7 @@ import { createFolderFlushed } from '../files-folder/create-folder-flushed.ts';
 import { writeFolderFlushed } from '../files-folder/write-folder-flushed.ts';
 import { writeTextFlushed } from '../files-folder/write-text-flushed.ts';
 import { measureCopy } from './measure-copy.ts';
+import { removeCutCopies } from './remove-cut-copies.ts';
 import { removeSetFolder } from './remove-set-folder.ts';
 
 export interface FolderStagingOptions {
@@ -147,17 +148,6 @@ async function readSet(folder: string, set: number): Promise<StagedSet> {
     manifest: marker === undefined || manifest === undefined ? null : parseManifest(manifest),
     receipt: receipt ?? null,
   };
-}
-
-const PARTIAL_SET = /^\d{12}\.partial$/u;
-
-// A copy that a stopped nixie was writing holds a whole store, and nothing else would remove it.
-async function removeCutCopies(shared: string): Promise<void> {
-  const names = await readNames(shared);
-
-  for (const name of names.filter((entry) => PARTIAL_SET.test(entry))) {
-    await rm(join(shared, name), { recursive: true, force: true });
-  }
 }
 
 // An answer to an earlier request, which nixie stopped waiting for, is no answer.

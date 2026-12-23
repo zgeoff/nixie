@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { RepositorySettings } from '../settings/read-job-settings.ts';
 import { RepositoryError } from '../types.ts';
 import type { Repository, Snapshot, SnapshotMark } from '../types.ts';
+import { formatPublishTag } from './format-publish-tag.ts';
 import { formatTags } from './format-tags.ts';
 import { parseTags } from './parse-tags.ts';
 import type { ResticEnd, StartRestic } from './types.ts';
@@ -133,18 +134,15 @@ export function openResticRepository(options: ResticRepositoryOptions): Reposito
   const startList = () => start([...readFlags, 'snapshots', '--json']);
 
   return {
-    open: async () => {
+    readSnapshots: async () => {
       const listed = await startList();
 
-      if (listed.exitCode !== NO_REPOSITORY_EXIT) {
-        return parseSnapshots(listed);
-      }
-
+      return listed.exitCode === NO_REPOSITORY_EXIT ? null : parseSnapshots(listed);
+    },
+    create: async () => {
       const made = await start(['init']);
 
       requireDone('init', made);
-
-      return [];
     },
     listSnapshots: async () => {
       const listed = await startList();
@@ -154,7 +152,7 @@ export function openResticRepository(options: ResticRepositoryOptions): Reposito
     writeFile: (path, name, mark) => write(['--stdin', '--stdin-filename', name], mark, path),
     writePaths: (paths, mark) => write(['--exclude', '*.partial', '--', ...paths], mark, null),
     removeSnapshots,
-    removeOldSnapshots: async (retention) => {
+    removeOldSnapshots: async (retention, newest) => {
       const ended = await start([
         'forget',
         '--group-by',
@@ -167,6 +165,8 @@ export function openResticRepository(options: ResticRepositoryOptions): Reposito
         String(retention.weekly),
         '--keep-monthly',
         String(retention.monthly),
+        '--keep-tag',
+        formatPublishTag(newest.publish),
         '--prune',
       ]);
 
@@ -203,15 +203,21 @@ export function openResticRepository(options: ResticRepositoryOptions): Reposito
 }
 
 const MAX_FAILURE_CHARACTERS = 500;
+const SECRET_NAME = /KEY|SECRET|TOKEN|PASS|CREDENTIAL/iu;
 
-// The address and the password go from the text, because nixie keeps it in its log.
+// The address and every secret go from the text, because nixie keeps it in its log.
 function formatStderr(
   stderr: string,
-  options: Pick<ResticRepositoryOptions, 'label' | 'settings'>,
+  options: Pick<ResticRepositoryOptions, 'label' | 'settings' | 'storageEnv'>,
 ): string {
   const settings = options.settings;
 
-  return stderr
+  const secrets = Object.entries(options.storageEnv).flatMap(([name, value]) =>
+    SECRET_NAME.test(name) && value !== '' ? [value] : [],
+  );
+
+  return secrets
+    .reduce((text, secret) => text.replaceAll(secret, '<credential>'), stderr)
     .replaceAll(settings.password, '<password>')
     .replaceAll(settings.address, `<${options.label} repository>`)
     .replaceAll(/\/\/[^/\s@]+@/gu, '//<credential>@')
