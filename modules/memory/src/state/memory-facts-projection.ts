@@ -57,7 +57,7 @@ function toOwnTables(db: Transaction<MemoryTables>): Transaction<MemoryOwnTables
 }
 
 // An erased change leaves no notice. An erased version leaves no facts, so nothing about it shows.
-// It reads no more than the version number, so another field that doesn't fit never stops a forget.
+// It reads none of memory's own fields, so one that doesn't fit never stops a forget.
 async function forgetMemoryEvent(
   db: Transaction<MemoryOwnTables>,
   envelope: EventEnvelope,
