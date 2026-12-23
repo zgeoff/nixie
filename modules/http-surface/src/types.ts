@@ -89,10 +89,16 @@ interface EnrolInput {
   readonly deviceName: string;
 }
 
+interface CheckOptions {
+  // An open feed is no use of the session, so a check for one records none.
+  readonly for: 'call' | 'open';
+}
+
 // Sessions as the distribution keeps them. check records no action, so a client that calls or follows
-// adds nothing to the log by its checks, but for a session's use, once an hour.
+// adds nothing to the log by its checks, but for a session's use, once an hour. A failure's reason is
+// printed, so it never holds the token.
 export interface SessionPort {
-  readonly check: (token: string) => Promise<CheckedSession>;
+  readonly check: (token: string, options: CheckOptions) => Promise<CheckedSession>;
   readonly enrol: (input: EnrolInput) => Promise<Enrolled>;
   readonly signOut: (sessionID: string) => Promise<SignedOut>;
 }
@@ -149,6 +155,9 @@ interface FeaturePreview {
   readonly value: JsonValue;
 }
 
+// One step of a running turn.
+export type TurnPreview = Exclude<WirePreview, { kind: 'feature' }>;
+
 // Every open feed of the web server, made before the features that send to it.
 export interface LiveFeeds {
   readonly watchers: Watchers;
@@ -162,7 +171,7 @@ export interface LiveFeeds {
   readonly previewsFor: (name: string) => (preview: FeaturePreview) => void;
 
   // Sends a step of a running turn. Best effort: a feed that is not open misses it.
-  readonly writeTurnPreview: (preview: WirePreview) => void;
+  readonly writeTurnPreview: (preview: TurnPreview) => void;
   readonly [hubKey]: LiveHub;
 }
 

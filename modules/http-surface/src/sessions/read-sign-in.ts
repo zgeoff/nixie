@@ -10,7 +10,7 @@ export async function readSignIn(request: Request, sessions: SessionPort): Promi
     return { kind: 'signed-out' };
   }
 
-  const checked = await sessions.check(presented.token);
+  const checked = await sessions.check(presented.token, { for: 'call' });
 
   if (checked.kind === 'live') {
     return {

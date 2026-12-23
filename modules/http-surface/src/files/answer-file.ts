@@ -22,13 +22,17 @@ export function answerFile(
     return Promise.resolve(new Response(null, { status }));
   }
 
+  if (web === null) {
+    return Promise.resolve(new Response('not found', { status: 404 }));
+  }
+
   const capability = openCapability({ kind: 'session', sessionID: signIn.session.sessionID });
 
-  if (web !== null && request.method === 'POST' && fileID === '') {
+  if (request.method === 'POST' && fileID === '') {
     return answerUpload(web, capability, request, url);
   }
 
-  if (web !== null && request.method === 'GET' && fileID !== '') {
+  if (request.method === 'GET' && fileID !== '') {
     return answerDownload(web, capability, fileID);
   }
 

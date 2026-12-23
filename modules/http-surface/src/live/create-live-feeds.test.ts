@@ -137,17 +137,64 @@ test("it sends a feature's preview under the feature's name", () => {
   ]);
 });
 
-test('it takes a preview of 4 KB, and drops one a byte larger with a warning that holds none of it', () => {
+test('it sends a preview of 4 KB in all, and drops one a byte larger with a warning that holds none of it', () => {
   const ctx = setupTest();
   const feed = ctx.open('phone');
   const writePreview = ctx.live.previewsFor('watering');
 
-  // The two quotes of a JSON string count too.
-  writePreview({ threadID: 'thread-1', value: 'p'.repeat(4094) });
-  writePreview({ threadID: 'thread-1', value: 'p'.repeat(4095) });
+  // The rest of the preview takes 69 bytes as JSON.
+  writePreview({ threadID: 'thread-1', value: 'p'.repeat(4027) });
+  writePreview({ threadID: 'thread-1', value: 'q'.repeat(4028) });
 
-  expect({ sent: feed.take().length, printed: ctx.printed }).toStrictEqual({
-    sent: 1,
+  expect({ sent: feed.take(), printed: ctx.printed }).toStrictEqual({
+    sent: [
+      {
+        kind: 'preview',
+        preview: {
+          kind: 'feature',
+          name: 'watering',
+          threadID: 'thread-1',
+          value: 'p'.repeat(4027),
+        },
+      },
+    ],
     printed: ['a preview of watering was dropped: it holds 4097 bytes, past the 4096 it may'],
+  });
+});
+
+test('it tells every watcher of a change, and prints the failure of one that throws', () => {
+  const ctx = setupTest();
+  const heard: string[] = [];
+
+  ctx.live.watchers.subscribe(() => {
+    throw new Error('the gate is shut');
+  });
+
+  ctx.live.watchers.subscribe(() => {
+    heard.push('change');
+  });
+
+  ctx.open('phone');
+
+  const isShown = ctx.show('feed-1', 'thread-1');
+
+  expect({ isShown, heard, printed: ctx.printed }).toStrictEqual({
+    isShown: true,
+    heard: ['change'],
+    printed: ['a watcher of the open pages failed: Error: the gate is shut'],
+  });
+});
+
+test('it refuses to show a thread on a feed that has ended', () => {
+  const ctx = setupTest();
+
+  ctx.open('phone');
+  ctx.live[hubKey].stop();
+
+  const isShown = ctx.show('feed-1', 'thread-1');
+
+  expect({ isShown, lastShownAtMs: ctx.live.readLastShownAtMs() }).toStrictEqual({
+    isShown: false,
+    lastShownAtMs: null,
   });
 });

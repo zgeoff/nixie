@@ -40,8 +40,8 @@ function setupTest() {
         ...nixie,
         sessions: {
           ...nixie.sessions,
-          check: async (token) => {
-            const checked = await nixie.sessions.check(token);
+          check: async (token, options) => {
+            const checked = await nixie.sessions.check(token, options);
 
             checks.answered += 1;
 

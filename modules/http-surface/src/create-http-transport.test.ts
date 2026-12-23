@@ -922,9 +922,10 @@ test('it ends each open feed with STOPPED once the transport stops, and each one
     expect(open.events).toHaveLength(1);
   });
 
+  ctx.live.previewsFor('watering')({ threadID: 'thread-1', value: 'peas' });
   ctx.transport.stop();
 
-  const late = await ctx.follow(signedIn.client, {});
+  const late = await ctx.follow(signedIn.client, { afterSeq: 9 });
 
   await waitFor(() => {
     expect([open.state.error, late.state.error]).toMatchObject([
@@ -933,7 +934,7 @@ test('it ends each open feed with STOPPED once the transport stops, and each one
     ]);
   });
 
-  expect(late.events).toStrictEqual([]);
+  expect({ open: open.events.length, late: late.events }).toStrictEqual({ open: 1, late: [] });
 });
 
 test('#live.show holds you present, and a feed alone does not', async () => {
@@ -987,7 +988,7 @@ test.each([
   });
 });
 
-test('#operations.list and #operations.digest read the capability of the session that asks', async () => {
+test('#createHTTPTransport lists, digests and follows on the capability of the session that asks', async () => {
   const ctx = setupTest();
 
   const phone = await ctx.signIn('code-1');
@@ -998,5 +999,11 @@ test('#operations.list and #operations.digest read the capability of the session
   await phone.client.operations.list({});
   await laptop.client.operations.digest({ operation: 'example.write', input: {} });
 
-  expect(ctx.opened).toStrictEqual([phone.sessionID, laptop.sessionID]);
+  const feed = await ctx.follow(phone.client, {});
+
+  await waitFor(() => {
+    expect(feed.events).toHaveLength(1);
+  });
+
+  expect(ctx.opened).toStrictEqual([phone.sessionID, laptop.sessionID, phone.sessionID]);
 });

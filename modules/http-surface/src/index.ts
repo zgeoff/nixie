@@ -11,5 +11,6 @@ export type {
   OpenCapability,
   OperationCapability,
   SessionPort,
+  TurnPreview,
   Watchers,
 } from './types.ts';

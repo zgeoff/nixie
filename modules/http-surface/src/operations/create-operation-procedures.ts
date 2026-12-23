@@ -163,7 +163,7 @@ async function writeEndedSessions(scope: ActScope): Promise<void> {
   }
 
   for (const checked of owners.values()) {
-    const session = await scope.ports.signedIn.check(checked.token);
+    const session = await scope.ports.signedIn.check(checked.token, { for: 'open' });
 
     if (session.kind !== 'refused') {
       continue;

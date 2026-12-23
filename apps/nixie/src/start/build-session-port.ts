@@ -26,7 +26,7 @@ export interface SessionDeps {
 // about a sign-in, or a store that can't be read, and fails the check or throws.
 export function buildSessionPort(deps: SessionDeps): SessionPort {
   return {
-    check: async (token) => {
+    check: async (token, options) => {
       if (!isPossibleToken(token)) {
         return { kind: 'refused' };
       }
@@ -51,7 +51,7 @@ export function buildSessionPort(deps: SessionDeps): SessionPort {
         return session;
       }
 
-      if (session.isUseDue) {
+      if (options.for === 'call' && session.isUseDue) {
         try {
           await deps.recordUse(session.sessionID);
         } catch (error) {

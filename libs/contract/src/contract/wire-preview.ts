@@ -81,5 +81,5 @@ export const wirePreview = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('retry-wait-ended'), threadID }),
 
   // A feature's own, under its name. Its value is JSON that only that feature's page reads.
-  z.object({ kind: z.literal('feature'), name: z.string(), threadID, value: z.unknown() }),
+  z.object({ kind: z.literal('feature'), name: z.string(), threadID, value: z.json() }),
 ]);

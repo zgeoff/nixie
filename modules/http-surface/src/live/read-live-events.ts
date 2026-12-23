@@ -46,7 +46,11 @@ export async function* readLiveEvents(
   };
 
   try {
+    throwIfEnded();
+
     const headSeq = await ports.readHeadSeq();
+
+    throwIfEnded();
 
     if (follow.afterSeq !== null && follow.afterSeq > headSeq) {
       throw errors.NOT_FOUND();
@@ -62,7 +66,7 @@ export async function* readLiveEvents(
     let next: Promise<IteratorResult<EventEnvelope>> | null = null;
     const previews = follow.previews ? await ports.readCurrentPreviews() : [];
 
-    const opening = await ports.signedIn.check(follow.session.token);
+    const opening = await ports.signedIn.check(follow.session.token, { for: 'open' });
 
     // Its page opens the feed again, so one whose session nobody could check tells nothing.
     if (opening.kind === 'failed') {
@@ -84,11 +88,16 @@ export async function* readLiveEvents(
     yield { kind: 'opened', headSeq, feedID: subscription.feedID };
 
     for (const preview of previews) {
+      throwIfEnded();
       yield { kind: 'preview', preview };
     }
 
     while (!stop.signal.aborted) {
-      yield* subscription.take();
+      for (const queued of subscription.take()) {
+        throwIfEnded();
+        yield queued;
+      }
+
       throwIfEnded();
 
       next ??= readNext(events);
@@ -109,6 +118,8 @@ export async function* readLiveEvents(
           return;
         }
 
+        throwIfEnded();
+
         const event = { kind: 'event', event: toWireEvent(woken.result.value) } as const;
 
         yield withEventMeta(event, { id: String(event.event.seq) });
@@ -117,7 +128,7 @@ export async function* readLiveEvents(
       if (ports.clock.now() - checkedAtMs >= ports.sessionRecheckMs) {
         checkedAtMs = ports.clock.now();
 
-        const checked = await ports.signedIn.check(follow.session.token);
+        const checked = await ports.signedIn.check(follow.session.token, { for: 'open' });
 
         if (checked.kind === 'refused') {
           throw errors.UNAUTHORIZED();

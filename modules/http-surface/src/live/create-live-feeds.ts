@@ -1,5 +1,6 @@
 import type { WireLiveEvent, WirePreview } from '@heynixie/contract';
-import type { Clock, IDSource, JsonValue } from '@heynixie/kernel';
+import type { Clock, IDSource } from '@heynixie/kernel';
+import { z } from 'zod';
 import type { LiveFeeds } from '../types.ts';
 import { hubKey } from './hub-key.ts';
 import type { FeedEnd, FeedOwner } from './hub-key.ts';
@@ -19,6 +20,13 @@ const SHOWN_FOR_MS = 90_000;
 
 // A preview is a hint, so a feature that sends a page of text is at fault.
 const MAX_FEATURE_PREVIEW_BYTES = 4096;
+
+const featurePreview = z.object({
+  kind: z.literal('feature'),
+  name: z.string(),
+  threadID: z.string(),
+  value: z.json(),
+});
 
 interface Shown {
   readonly threadID: string | null;
@@ -54,7 +62,11 @@ export function createLiveFeeds(options: LiveFeedsOptions): LiveFeeds {
 
   const tellWatching = () => {
     for (const onChange of watching) {
-      onChange();
+      try {
+        onChange();
+      } catch (error) {
+        options.printFailure(`a watcher of the open pages failed: ${String(error)}`);
+      }
     }
   };
 
@@ -118,8 +130,10 @@ export function createLiveFeeds(options: LiveFeedsOptions): LiveFeeds {
       },
     },
     readLastShownAtMs: () => state.lastShownAtMs,
-    previewsFor: (name) => (preview) => {
-      const bytes = countBytes(preview.value);
+    previewsFor: (name) => (sent) => {
+      const preview = featurePreview.parse({ kind: 'feature', name, ...sent });
+
+      const bytes = new TextEncoder().encode(JSON.stringify(preview)).length;
 
       if (bytes > MAX_FEATURE_PREVIEW_BYTES) {
         options.printFailure(
@@ -129,14 +143,18 @@ export function createLiveFeeds(options: LiveFeedsOptions): LiveFeeds {
         return;
       }
 
-      sendPreview({ kind: 'feature', name, threadID: preview.threadID, value: preview.value });
+      sendPreview(preview);
     },
     writeTurnPreview: sendPreview,
     [hubKey]: {
       show: (request) => {
         const entry = [...entries].find((open) => open.feedID === request.feedID);
 
-        if (entry === undefined || entry.owner.sessionID !== request.sessionID) {
+        if (
+          entry === undefined ||
+          entry.owner.sessionID !== request.sessionID ||
+          entry.end !== null
+        ) {
           return false;
         }
 
@@ -225,8 +243,4 @@ export function createLiveFeeds(options: LiveFeedsOptions): LiveFeeds {
       },
     },
   };
-}
-
-function countBytes(value: JsonValue): number {
-  return new TextEncoder().encode(JSON.stringify(value)).length;
 }
