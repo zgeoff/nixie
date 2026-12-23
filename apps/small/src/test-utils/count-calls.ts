@@ -1,38 +1,30 @@
 import { readFileSync } from 'node:fs';
 
+// How many calls the work makes to read or write outside this process, each time it runs. Bun's
+// engine makes calls of its own now and then. They can only add to a count, so the least of several
+// runs is the work's own.
+export function countCalls(work: () => void): number {
+  return readLeastCalls(work) - readLeastCalls(() => {});
+}
+
 const LOOKS = 5;
 
-// How many calls the work makes to read or write outside this process.
-export function countCalls(work: () => void): number {
-  const looks = Array.from({ length: LOOKS }, () => measureCalls(() => {}));
+// The least that Linux counted for this thread, which holds what a look costs too.
+function readLeastCalls(work: () => void): number {
+  const counts = Array.from({ length: LOOKS }, () => {
+    const before = readCallCount();
 
-  // What one look costs. A read by the engine can only add to it.
-  const look = looks.reduce((least, next) => (next.calls < least.calls ? next : least));
-  const total = measureCalls(work);
-  const calls = total.calls - look.calls;
+    work();
 
-  // Bun's engine reads its memory use from this file now and then, and sometimes more than once,
-  // whatever the work does.
-  const engineBytes = readFileSync('/proc/self/statm').length;
-  const isEngineAlone = total.bytes - look.bytes === calls * engineBytes;
+    return readCallCount() - before;
+  });
 
-  return isEngineAlone ? 0 : calls;
+  return Math.min(...counts);
 }
 
-// Linux's count for this thread, which holds the cost of looking too.
-function measureCalls(work: () => void) {
-  const before = readCounts();
-
-  work();
-
-  const after = readCounts();
-
-  return { calls: after.calls - before.calls, bytes: after.bytes - before.bytes };
-}
-
-function readCounts() {
+function readCallCount(): number {
   const io = readFileSync('/proc/thread-self/io', 'utf8');
   const count = (name: string) => Number(new RegExp(`^${name}: (\\d+)$`, 'mu').exec(io)?.[1]);
 
-  return { calls: count('syscr') + count('syscw'), bytes: count('rchar') + count('wchar') };
+  return count('syscr') + count('syscw');
 }
