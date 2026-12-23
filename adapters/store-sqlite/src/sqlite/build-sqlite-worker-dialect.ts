@@ -91,7 +91,8 @@ function startSqliteWorker(onEnded: () => void): SqliteWorker {
     applyResponse(request, event.data);
   });
 
-  const life = { isStopped: false };
+  // Whether someone asked for the stop, and whether the thread has gone.
+  const life = { isStopping: false, isStopped: false };
 
   // Every request under way fails, and every later one fails at once.
   const end = (error: Error): void => {
@@ -107,18 +108,24 @@ function startSqliteWorker(onEnded: () => void): SqliteWorker {
   };
 
   // A crashed worker answers nothing more, and the close that its end brings finds it stopped.
-  worker.addEventListener('error', (event: ErrorEvent) => {
-    if (!life.isStopped) {
-      end(new Error(`the SQLite worker failed: ${event.message}`));
+  const endAlone = (error: Error): void => {
+    if (life.isStopped) {
+      return;
+    }
+
+    end(error);
+
+    if (!life.isStopping) {
       onEnded();
     }
+  };
+
+  worker.addEventListener('error', (event: ErrorEvent) => {
+    endAlone(new Error(`the SQLite worker failed: ${event.message}`));
   });
 
   worker.addEventListener('close', () => {
-    if (!life.isStopped) {
-      end(new Error('the SQLite worker ended'));
-      onEnded();
-    }
+    endAlone(new Error('the SQLite worker ended'));
   });
 
   return {
@@ -144,6 +151,8 @@ function startSqliteWorker(onEnded: () => void): SqliteWorker {
     // Terminates the worker even when its close fails, so a broken worker never keeps the process
     // alive.
     async stop() {
+      life.isStopping = true;
+
       try {
         await this.send({ kind: 'close' });
       } finally {

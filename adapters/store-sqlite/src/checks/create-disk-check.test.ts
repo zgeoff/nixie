@@ -64,3 +64,25 @@ test('it reads the volume of a missing folder from the folder above it', async (
 
   expect(report).toStrictEqual({ isReady: true });
 });
+
+test('it notes a volume that tells no size, and still reports another that is full', async () => {
+  const ctx = setupTest();
+
+  const volumes = new Map([
+    ['/data/nixie.db', { blocks: 1000, bavail: 500 }],
+    ['/old/nixie.db', { blocks: 1000, bavail: 10 }],
+  ]);
+
+  const checkPaths = (paths: readonly string[]) =>
+    createDiskCheck({ paths, fullPercent: 90 }, (path) =>
+      Promise.resolve(volumes.get(path) ?? { blocks: 0, bavail: 0 }),
+    ).check(ctx.signal);
+
+  const roomy = await checkPaths(['/data/nixie.db', '/mounted/kept']);
+  const full = await checkPaths(['/old/nixie.db', '/mounted/kept']);
+
+  expect({ roomy, full }).toStrictEqual({
+    roomy: { isReady: true, note: "the volume that holds kept doesn't tell its size" },
+    full: { isReady: false, reason: 'the volume that holds nixie.db is 99% full' },
+  });
+});

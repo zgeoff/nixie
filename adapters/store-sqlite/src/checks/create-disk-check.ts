@@ -29,24 +29,37 @@ export function createDiskCheck(
         }),
       );
 
-      const [fullest] = volumes.toSorted((left, right) => right.percent - left.percent);
+      const [fullest] = volumes
+        .flatMap((volume) =>
+          volume.percent === null ? [] : [{ name: volume.name, percent: volume.percent }],
+        )
+        .toSorted((left, right) => right.percent - left.percent);
 
-      return fullest === undefined || fullest.percent < options.fullPercent
+      if (fullest !== undefined && fullest.percent >= options.fullPercent) {
+        return {
+          isReady: false,
+          reason: `the volume that holds ${fullest.name} is ${String(fullest.percent)}% full`,
+        };
+      }
+
+      const unsized = volumes.find((volume) => volume.percent === null);
+
+      return unsized === undefined
         ? { isReady: true }
-        : {
-            isReady: false,
-            reason: `the volume that holds ${fullest.name} is ${String(fullest.percent)}% full`,
-          };
+        : { isReady: true, note: `the volume that holds ${unsized.name} doesn't tell its size` };
     },
   };
 }
 
-async function readUsedPercent(path: string, readVolume: ReadVolume): Promise<number> {
+// Null for a volume that tells no size, as some network mounts do.
+async function readUsedPercent(path: string, readVolume: ReadVolume): Promise<number | null> {
   try {
     const volume = await readVolume(path);
 
     // bavail leaves out the blocks that the filesystem reserves for root, so they count as used.
-    return Math.floor(((volume.blocks - volume.bavail) / volume.blocks) * 100);
+    return volume.blocks === 0
+      ? null
+      : Math.floor(((volume.blocks - volume.bavail) / volume.blocks) * 100);
   } catch (error) {
     const isMissing = error instanceof Error && 'code' in error && error.code === 'ENOENT';
 

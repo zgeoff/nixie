@@ -159,7 +159,17 @@ async function openHost(
     return null;
   }
 
-  const started = await openModel(io, settings, mountedSecrets);
+  // The model can take long to open, and nothing reads the store meanwhile.
+  const started = await Promise.race([
+    openModel(io, settings, mountedSecrets),
+    opened.store.ended.then(() => null),
+  ]);
+
+  if (started === null) {
+    await toSettledResult(opened.store.close());
+
+    throw new Error("the store's thread ended");
+  }
 
   if (started.kind === 'failed') {
     await opened.store.close();

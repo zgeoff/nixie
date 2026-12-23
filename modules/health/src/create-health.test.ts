@@ -313,8 +313,10 @@ test('it gives you each part with its reason or its note', async () => {
 
   const read = await health.you.act('health.read', {});
 
-  expect(read).toMatchObject({
+  expect(read).toStrictEqual({
     kind: 'done',
+    actionID: expect.any(String),
+    sources: [],
     value: {
       status: 'degraded',
       parts: [

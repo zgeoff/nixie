@@ -85,7 +85,11 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
   const read = readNixieSettings(io.env);
 
   if (read.kind === 'refused') {
-    for (const line of read.lines) {
+    // A deployment reads the one line that health prints, and the start already told of the setting.
+    const lines =
+      command === 'health' && read.settings.NIXIE_DATA_PATH !== undefined ? [] : read.lines;
+
+    for (const line of lines) {
       io.print(line);
     }
 

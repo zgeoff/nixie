@@ -27,7 +27,8 @@ export async function runHealth(request: HealthRequest): Promise<number> {
   if (requested.kind === 'failed') {
     request.print(`refused failed: nixie answered ${requested.detail}`);
 
-    return 1;
+    // An error is an answer too, so nixie is live.
+    return request.isLiveOnly ? 0 : 1;
   }
 
   request.print(JSON.stringify(requested.value));

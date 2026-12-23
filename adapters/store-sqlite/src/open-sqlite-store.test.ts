@@ -22,6 +22,7 @@ import {
   seedItemsOrRollBack,
   storeContractCases,
 } from '@heynixie/storage/test-utils';
+import { toSettledResult } from '@zgeoff/std';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import { openSqliteStore } from './open-sqlite-store.ts';
@@ -616,4 +617,59 @@ test('it says that it copies until the copy ends', async () => {
     during: true,
     after: false,
   });
+});
+
+test('it answers a read that was asked for before a copy without waiting for the copy', async () => {
+  const ctx = setupTest();
+
+  const store = await ctx.openStore();
+
+  const ended: string[] = [];
+
+  const record = async (name: string, work: Promise<unknown>) => {
+    await work;
+
+    ended.push(name);
+  };
+
+  const reading = record('read', store.readLineID());
+
+  const copying = record(
+    'copy',
+    store.writeCopy({
+      copyID: 'copy-1',
+      takenAtMs: 0,
+      lineID: 'line-1',
+      apart: [],
+      seqFrom: { table: 'demo_items', column: 'rowid' },
+      dataPath: join(ctx.folder, 'copy.db'),
+      apartPath: join(ctx.folder, 'keys.db'),
+    }),
+  );
+
+  await Promise.all([reading, copying]);
+
+  expect(ended).toStrictEqual(['read', 'copy']);
+});
+
+test('it logs nothing when the thread ends in the middle of a close', async () => {
+  const ctx = setupTest();
+  const workers = recordWorkers();
+  const logged: unknown[] = [];
+
+  const opened = await openSqliteStore(ctx.path, {
+    log: (event) => {
+      logged.push(event);
+    },
+  });
+
+  invariant(opened.kind === 'opened', 'the store opened');
+
+  const closing = toSettledResult(opened.store.close());
+
+  workers[0]?.terminate();
+
+  await closing;
+
+  expect(logged).toStrictEqual([]);
 });

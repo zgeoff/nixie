@@ -2404,3 +2404,49 @@ test.each([[['health', '--now']], [['health', '--live', '--live']]])(
     });
   },
 );
+
+test("it exits when the store's thread ends while the model still opens", async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  writeFileSync(join(ctx.folder, 'model.key'), 'leek-key');
+  writeFileSync(join(ctx.folder, 'impd.token'), 'leek-token');
+
+  const workers = recordWorkers();
+  const opening = Promise.withResolvers<void>();
+
+  const exit = ctx.run(['start'], ctx.modelEnv, {
+    stopRequested: new Promise<void>(() => {}),
+    openRuntime: () => {
+      opening.resolve();
+
+      return Promise.withResolvers<never>().promise;
+    },
+  });
+
+  await opening.promise;
+
+  workers[0]?.terminate();
+
+  const code = await exit;
+
+  expect({ code, lines: ctx.readLog() }).toStrictEqual({
+    code: 1,
+    lines: [
+      { event: 'store.ended', level: 'error' },
+      { event: 'nixie.failed', level: 'error', error: 'Error' },
+    ],
+  });
+});
+
+test('it prints one line from health while another setting is refused', async () => {
+  const ctx = setupTest();
+
+  const code = await ctx.run(['health'], { NIXIE_PORT: 'the shed' });
+
+  expect({ code, lines: ctx.lines }).toStrictEqual({
+    code: 1,
+    lines: [`refused not-running: no nixie answers at ${ctx.socketPath}; run nixie start first`],
+  });
+});

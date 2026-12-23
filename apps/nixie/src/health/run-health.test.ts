@@ -126,7 +126,7 @@ test('it exits 1 from health --live when no nixie answers', async () => {
   });
 });
 
-test('it exits 1 when nixie answers with an error', async () => {
+test('it exits 1 when nixie answers with an error, and 0 from health --live', async () => {
   const ctx = setupTest();
 
   const served = await ctx.serve();
@@ -135,10 +135,15 @@ test('it exits 1 when nixie answers with an error', async () => {
     throw new Error('the report broke');
   });
 
-  const code = await ctx.run(true);
+  const whole = await ctx.run(false);
+  const live = await ctx.run(true);
 
-  expect({ code, lines: ctx.lines }).toStrictEqual({
-    code: 1,
-    lines: [expect.stringMatching(/^refused failed: nixie answered /u)],
+  expect({ whole, live, lines: ctx.lines }).toStrictEqual({
+    whole: 1,
+    live: 0,
+    lines: [
+      expect.stringMatching(/^refused failed: nixie answered /u),
+      expect.stringMatching(/^refused failed: nixie answered /u),
+    ],
   });
 });
