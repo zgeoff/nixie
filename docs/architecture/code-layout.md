@@ -87,11 +87,6 @@ import extension, and `./guest-main` is the entry that runs inside a sandbox.
 
 <!-- end generated:packages -->
 
-`libs/panda-preset`, `libs/styled-system` and `libs/design-system` hold the look of nixie's screens.
-The preset names the colours, sizes, type and motion, the styled system generates the style
-functions from those names, and the design system builds the parts of a screen from them and shows
-each one in Ladle. No app imports these packages yet.
-
 ## Edges
 
 The edges of the `zgeoff/import-zones` rule in [`.oxlintrc.json`](../../.oxlintrc.json) say which
