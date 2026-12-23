@@ -973,10 +973,10 @@ test('it proposes the action of an ask with the input its tool resolved on the h
 });
 
 test.each([
-  { execution: 'direct', effects: ['fetch', 'send'], runsInStep: true },
-  { execution: 'queued', effects: ['fetch'], runsInStep: false },
+  { execution: 'direct', effects: ['fetch', 'send'], runner: 'the task step', runsInStep: true },
+  { execution: 'queued', effects: ['fetch'], runner: 'the queue runner', runsInStep: false },
 ] as const)(
-  'it records on the proposal of a $execution tool prepared with $effects that runsInStep is $runsInStep',
+  'it proposes that $runner takes the approved call of a $execution tool prepared with $effects',
   async (row) => {
     const ctx = await setupTest({
       tools: [

@@ -553,23 +553,26 @@ test.each([
 });
 
 test.each([
-  { tool: 'widget.publish', pin: 'pin-1', inStep: false },
-  { tool: 'widget.publish', pin: undefined, inStep: true },
-])('it routes $tool with pin $pin after approval', async (row) => {
+  { tool: 'widget.publish', recorded: { pinHash: 'pin-1' }, inStep: false },
+  { tool: 'widget.publish', recorded: {}, inStep: true },
+])('it routes $tool recorded with $recorded after approval', async (row) => {
   const ctx = await setupTest();
 
-  const recorded = row.pin === undefined ? {} : { pinHash: row.pin };
-
-  await ctx.approveCall(row.tool, { widget: 'card' }, 'write', recorded);
+  await ctx.approveCall(row.tool, { widget: 'card' }, 'write', row.recorded);
 
   expect(ctx.queued).toMatchObject([{ tool: row.tool, runsInStep: row.inStep }]);
 });
 
 test.each([
-  { tool: 'image.draw', effect: 'send', runsInStep: true },
-  { tool: 'computer.browser_click', effect: 'fetch', runsInStep: false },
+  { tool: 'image.draw', effect: 'send', runner: 'the task step', runsInStep: true },
+  {
+    tool: 'computer.browser_click',
+    effect: 'fetch',
+    runner: 'the queue runner',
+    runsInStep: false,
+  },
 ] as const)(
-  'it runs an approved $tool where its proposal says, whatever its $effect effect implies',
+  'it hands an approved $tool with the effect $effect to $runner, as its proposal says',
   async (row) => {
     const ctx = await setupTest();
 

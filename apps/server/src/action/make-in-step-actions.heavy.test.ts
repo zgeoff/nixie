@@ -230,7 +230,6 @@ async function setupTest() {
       return readImageID(readToolResult(reply));
     },
 
-    // the draw asks, the owner approves its card, and the task's step runs its approved calls
     approveDrawThenRunStep: async (input: JSONObject) => {
       await callImageTool('image.draw', input);
 
