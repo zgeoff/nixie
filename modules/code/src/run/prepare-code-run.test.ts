@@ -328,11 +328,13 @@ test('it answers with the call-time error at 120 s when copy out hangs, and dest
 test('it reports the close as the step under way when a destroy hangs past the call limit', async () => {
   const ctx = await setupTest();
 
-  ctx.steps.destroy = () => {
+  ctx.steps.created = () => {
     ctx.advance(70_000);
 
-    return Promise.withResolvers<never>().promise;
+    return Promise.resolve();
   };
+
+  ctx.steps.destroy = () => Promise.withResolvers<never>().promise;
 
   const running = ctx.run();
 
