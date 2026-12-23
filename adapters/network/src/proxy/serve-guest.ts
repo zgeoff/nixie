@@ -159,7 +159,9 @@ async function serveTunnel(client: GuestCall, asked: AskedSite, proxy: ServedPro
 
   const site = await openSite(client, asked.target, proxy, {
     url: asked.target.url,
-    headers: '',
+
+    // The host as the lookup asks for it.
+    headers: `Host: ${asked.target.authority}`,
     body: '',
     isPage: true,
   });
@@ -210,7 +212,7 @@ async function serveRequest(
     return;
   }
 
-  const sent = buildForwardHead(asked.head, asked.target);
+  const sent = buildForwardHead(asked.head, asked.target, body.byteLength);
 
   // The head as the site gets it, because reading the address can change how it is written.
   const site = await openSite(client, asked.target, proxy, {
