@@ -92,9 +92,10 @@ start that can replay every event rebuilds it whole. An in-memory projection who
 is emptied with its `clear`, and gets no event until the next start. A forget still fails when one
 of the kernel's own projections throws, unless the event's `clear` part is lost.
 
-`kernel.forget` refuses a subject that the log doesn't hold, and a subject of the kernel's own
-unless it is an action. It also refuses a subject whose feature declares it `neverForgotten`, such
-as a session, and names the feature that ends it.
+`kernel.forget` refuses a subject that no event is about or copies and that no action worked for. It
+refuses a subject of the kernel's or the log's own, unless it is an action. It also refuses a
+subject whose feature declares it `neverForgotten`, such as a session, and names the feature that
+ends it.
 
 `erase` also erases a [damaged record](#what-the-root-key-protects), because it works from the
 stored rows and never opens the payload. The key goes, so nothing can read the record again. When a
