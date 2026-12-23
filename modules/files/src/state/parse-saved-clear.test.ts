@@ -13,7 +13,15 @@ test('it reads a file that is shared and not listed', () => {
     isListed: false,
   };
 
-  expect(parseSavedClear(clear)).toStrictEqual(clear);
+  expect(parseSavedClear(clear)).toStrictEqual({
+    feature: 'shed',
+    mediaType: 'audio/wav',
+    ruleType: 'audio/wav',
+    bytes: 44,
+    threadIDs: ['potting'],
+    isShared: true,
+    isListed: false,
+  });
 });
 
 test('it reads a file that says neither as not shared and listed, and drops a field it does not know', () => {

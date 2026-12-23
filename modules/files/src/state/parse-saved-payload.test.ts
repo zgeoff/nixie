@@ -2,11 +2,24 @@ import { expect, test } from 'bun:test';
 import { UnreadableEventError } from '@heynixie/kernel';
 import { parseSavedPayload } from './parse-saved-payload.ts';
 
-test.each([
-  { name: 'seeds.csv', key: 'c2VlZA==', durationMs: null },
-  { name: 'robin.wav', key: 'c2VlZA==', durationMs: 1200 },
-])('it reads %o', (payload) => {
-  expect(parseSavedPayload(payload)).toStrictEqual(payload);
+test('it reads a file with no length', () => {
+  const payload = { name: 'seeds.csv', key: 'c2VlZA==', durationMs: null };
+
+  expect(parseSavedPayload(payload)).toStrictEqual({
+    name: 'seeds.csv',
+    key: 'c2VlZA==',
+    durationMs: null,
+  });
+});
+
+test('it reads a recording', () => {
+  const payload = { name: 'robin.wav', key: 'c2VlZA==', durationMs: 1200 };
+
+  expect(parseSavedPayload(payload)).toStrictEqual({
+    name: 'robin.wav',
+    key: 'c2VlZA==',
+    durationMs: 1200,
+  });
 });
 
 test('it drops a field it does not know', () => {
