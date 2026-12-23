@@ -18,7 +18,7 @@ function setupTest() {
     act: (_operation, input) => recordInput(input),
     actAs: (_caller, _operation, input) => recordInput(input),
     actOn: (_sessionID, _operation, input) => recordInput(input),
-    recordUse: () => Promise.resolve(),
+    checkToken: () => Promise.resolve(),
     runWorker: () => Promise.resolve(),
     addRead: () => {},
     advance: () => {},

@@ -17,8 +17,8 @@ export interface NixieCapabilitiesOptions {
 export type NixieCapabilities = ReturnType<typeof buildNixieCapabilities>;
 
 // Who may ask for each operation. The columns are you, each kind of thread by its feature's name,
-// the host commands, sign-in, and context, for the reads nixie makes as a turn begins. The order of
-// the rows is the order of the model's tools.
+// the host commands, sign-in, a reader's token, and context, for the reads nixie makes as a turn
+// begins. The order of the rows is the order of the model's tools.
 export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
   const threads = ['conversation', 'tasks'] as const;
   const coders = options.hasCode ? threads : [];
@@ -58,7 +58,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'code.run': ['you', ...coders],
     'code.send-file': ['you', ...coders],
     'tasks.create': ['you', 'conversation'],
-    'tasks.list': ['you', 'conversation'],
+    'tasks.list': ['you', 'conversation', 'reader'],
     'tasks.stop': ['you', 'conversation'],
     'tasks.message': ['you', 'conversation'],
     'tasks.questions': ['you', 'conversation'],
@@ -99,6 +99,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'rules.test': ['you'],
     'devices.issue-code': ['you'],
     'devices.list': ['you'],
+    'devices.rename': ['you'],
     'devices.revoke': ['you'],
     'devices.sign-out': ['you'],
     'models.read': ['you'],
@@ -106,7 +107,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'models.remove-profile': ['you'],
     'models.set-roles': ['you'],
     'conversation.post': ['you'],
-    'conversation.read': ['you'],
+    'conversation.read': ['you', 'reader'],
     'conversation.forget': ['you'],
     'conversation.retry': ['you'],
     'conversation.start-fresh': ['you'],
@@ -133,12 +134,16 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'files.upload': ['you'],
     'files.open': ['you'],
     'files.list': ['you'],
+    'health.read': ['you'],
 
     // No thread holds it until a request to the model carries pictures, since it would show nothing.
     'files.look': [],
 
     // The codes that sign a device in while nobody can.
     'devices.issue-operator-code': ['host'],
+
+    // After a restore, and when every device may be in the wrong hands.
+    'devices.sign-out-all': ['host'],
 
     // The whole log in clear text, so only a command typed on the host may ask for it.
     'log.export': ['host'],
