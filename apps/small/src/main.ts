@@ -13,6 +13,7 @@ const stopRequested = new Promise<void>((resolve) => {
 process.exitCode = await runSmallCommand({
   argv: process.argv.slice(2),
   env: process.env,
+  fetch,
   clock: systemClock,
   ids: {
     uuid: () => crypto.randomUUID(),

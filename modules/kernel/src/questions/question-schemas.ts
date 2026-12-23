@@ -27,6 +27,24 @@ const field = z.union([
   z.object({ label, file: subjectRef, point }),
 ]);
 
+const unknownReason = z.enum([
+  'unknown-streak',
+  'no-retry',
+  'key-expired',
+  'probe-unknown',
+  'retries-exhausted',
+  'intent-missing',
+  'attempt-closed',
+  'operation-gone',
+  'refused',
+  'restored',
+]);
+
+const probeCheck = z.object({
+  found: z.enum(['landed', 'missing', 'working', 'unknown']),
+  atMs: z.number(),
+});
+
 const takesEdits = z.boolean().exactOptional();
 
 // Kernel tables keep these values as JSON text that only the kernel writes; each read parses them
@@ -41,7 +59,15 @@ export const QUESTION_SCHEMAS = {
   // a forget; a ruling's text and detail stay sealed in the raised event.
   clearReason: z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('ruling'), credits: z.array(credit), sendID: sendID.nullable() }),
-    z.object({ kind: z.literal('unknown-send'), sendID, attempts: z.number() }),
+    z.object({
+      kind: z.literal('unknown-send'),
+      sendID,
+      attempts: z.number(),
+
+      // An older question kept neither, and its send's own record still says both.
+      why: unknownReason.exactOptional(),
+      probes: z.array(probeCheck).exactOptional(),
+    }),
   ]),
   sealedReason: z.object({ text: z.string(), detail }),
   choices: z.array(z.object({ choice: z.string(), label: z.string(), takesEdits })),

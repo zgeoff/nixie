@@ -1,6 +1,6 @@
+import type { ExportAnswer } from '@heynixie/contract/host';
 import { P, match } from 'ts-pattern';
 import type { NixieHost } from '../start/open-nixie-host.ts';
-import type { ExportAnswer } from './host-contract.ts';
 
 // Asks the host for the export as the host command, so the rules judge it, and says what came of it
 // in the host contract's words.

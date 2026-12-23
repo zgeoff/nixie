@@ -114,6 +114,7 @@ test.each<{ source: string; leaks: string[] }>([
   { source: 'export const memory = 1;', leaks: [] },
   { source: "export const refused = { code: 'stale' };", leaks: [] },
   { source: 'export const timeMs = 1;', leaks: [] },
+  { source: 'export const timeLimitMs = 1;', leaks: [] },
   { source: 'export const codeRunner = 1;', leaks: ['code'] },
   { source: 'export const memoryItems = 1;', leaks: ['memory'] },
   { source: 'export const timeZone = 1;', leaks: [] },

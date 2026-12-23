@@ -67,6 +67,7 @@ async function setupTest(data: V1NotebookSource, forgottenAtMs: number | null) {
     capabilities: buildTestCapabilities(features),
     policy: allowAll,
     policyTimeoutMs: 5000,
+    whenUnknown: { read: 'fail' as const, change: 'ask' as const },
     scrubText: (text: string) => text,
     scrubPayload: (event: Parameters<ScrubPayload>[0]) => event.payload,
     outbox: () => Promise.resolve({ kind: 'delivered' as const }),

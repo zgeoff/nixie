@@ -10,6 +10,7 @@ import type { LogExportPorts } from '@heynixie/log-export';
 import { openNetwork, resolveHostAddresses } from '@heynixie/network';
 import type { WaysOut } from '@heynixie/network';
 import type { Store } from '@heynixie/storage';
+import { toSettledResult } from '@zgeoff/std';
 import type { NixieOperations } from './build-nixie-features.ts';
 import { buildNixie } from './build-nixie.ts';
 import type { Nixie, NixieHostDeps, NixieParts, NixiePlanOptions } from './build-nixie.ts';
@@ -212,7 +213,14 @@ async function startNixie(
   const capabilities = nixie.capabilities;
 
   // A feature can send to the conversation from here on, before you first write in it.
-  await host.writePorts((wired) => nixie.built.assistant.openConversation(wired));
+  try {
+    await host.writePorts((wired) => nixie.built.assistant.openConversation(wired));
+  } catch (error) {
+    await toSettledResult(host.stop({ graceMs: 0 }));
+
+    deps.stopNetwork();
+    throw error;
+  }
 
   const makeYours = (cause: readonly SubjectRef[]) =>
     host.capability(actors.owner, capabilities.for('you'), {

@@ -78,9 +78,18 @@ async function readReadyPayload(
 ): Promise<PayloadRead | null> {
   const question = await ktx.db
     .selectFrom('kernel_questions')
-    .select(['action_id', 'uses'])
+    .select(['action_id', 'send_id', 'uses'])
     .where('question_id', '=', row.question_id)
     .executeTakeFirstOrThrow();
+
+  if (question.send_id !== null) {
+    const heldBy = await parts().sends.readAnswerHolds(
+      ktx,
+      QUESTION_SCHEMAS.sendID.parse(question.send_id),
+    );
+
+    return heldBy.length === 0 ? context.log.readPayload(ktx.tx, row.event_id) : null;
+  }
 
   const action = await parts().actions.readAction(ktx, toTagged(question.action_id));
 

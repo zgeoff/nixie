@@ -85,6 +85,7 @@ async function setupTest() {
     capabilities: buildTestCapabilities(features, services),
     policy: allowAll,
     policyTimeoutMs: 5000,
+    whenUnknown: { read: 'fail' as const, change: 'ask' as const },
     scrubText: (text: string) => text,
     scrubPayload: (event: Parameters<ScrubPayload>[0]) => event.payload,
     outbox: () => Promise.resolve({ kind: 'delivered' as const }),

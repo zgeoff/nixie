@@ -9,7 +9,6 @@ import type { UseLimit } from './authoring/is-use-allowed.ts';
 import type {
   EventEnvelope,
   EventLog,
-  JsonObject,
   NewEvent,
   Owner,
   ReadTransaction,
@@ -20,12 +19,12 @@ import type {
 import type { FailureRecorder } from './failures/create-failure-recorder.ts';
 import type { StoreHold } from './holds/types.ts';
 import type { HoldChange } from './holds/write-hold.ts';
-import type { StoreCopy } from './holds/write-restored.ts';
 import type { Asker } from './questions/decisions/is-replaced-by.ts';
 import type { ClosedQuestion } from './questions/read-closed.ts';
 import type { PutOff } from './questions/read-later.ts';
 import type { WithdrawnAsked } from './questions/withdraw-asked.ts';
 import type { KernelSubjectType, KernelTables } from './schema/kernel-tables.ts';
+import type { Sends } from './sends/types.ts';
 import type {
   ActionID,
   ActionResult,
@@ -36,7 +35,6 @@ import type {
   AnyOperation,
   AnyScope,
   Applied,
-  AskChoice,
   CauseStopped,
   Check,
   ChoiceSpec,
@@ -44,16 +42,17 @@ import type {
   Description,
   Destination,
   Effect,
+  Feature,
   FileFacts,
   ForgetResult,
   Hold,
+  HostPlan,
   IDSource,
   Impact,
   Issue,
   KernelScope,
   LeftOut,
   Outbox,
-  Outcome,
   Policy,
   Presence,
   Question,
@@ -63,9 +62,7 @@ import type {
   QuestionsFilter,
   ReadTx,
   Ruling,
-  SendID,
   Service,
-  UnknownSendChoice,
   WiredRead,
   WiredTx,
   WithdrawnBy,
@@ -174,6 +171,9 @@ export interface InstalledOperations {
   // The feature whose brought operations an entry of a reach stands for, or null for an operation's
   // own name.
   readonly findBringer: (name: string) => string | null;
+
+  // Whether this start has the feature, its operations or not. A brought feature isn't one of them.
+  readonly hasFeature: (name: string) => boolean;
 }
 
 export type OutsideApply = (value: unknown, action: OutsideAction) => Promise<OutsideResult>;
@@ -253,6 +253,10 @@ export interface KernelContext {
   // How long the log keeps what each action returned, or null to keep it until a forget.
   readonly resultsKeptMs: number | null;
   readonly scrubText: (text: string) => string;
+
+  // What becomes of a send that can't be settled, for one whose operation doesn't say.
+  readonly whenUnknown: HostPlan<readonly Feature[]>['whenUnknown'];
+  readonly fingerprint: (purpose: string, bytes: Uint8Array) => Uint8Array;
   readonly operations: InstalledOperations;
 
   // What the services ask of every input, before the operation's own check.
@@ -514,76 +518,4 @@ export interface Notices {
 
   // The earliest next try of a pending notice, or null when none is pending.
   readonly readNextAttemptAtMs: (ktx: KernelReadTx) => Promise<number | null>;
-}
-
-// ---------------------------------------------------------------------------------------------
-// sends/ (sends builder).
-interface SendDraft {
-  readonly actionID: ActionID;
-  readonly operation: string;
-  readonly intent: unknown;
-}
-
-interface UnknownSendAnswer {
-  readonly choice: UnknownSendChoice;
-  readonly by: Actor;
-  readonly atMs: number;
-}
-
-interface AttemptAnswer {
-  readonly choice: AskChoice;
-
-  // What the user filled in, when the attempt asked with NeedsUserError.
-  readonly given: JsonObject | null;
-  readonly atMs: number;
-}
-
-export interface Sends {
-  readonly collect: (ktx: KernelWriteTx, draft: SendDraft) => SendID;
-  readonly flush: (
-    ktx: KernelWriteTx,
-    actionID: ActionID,
-    uses: readonly SubjectRef[],
-  ) => Promise<readonly SendID[]>;
-
-  // Drops what an apply collected when the apply threw or declined, so its rollback sends nothing.
-  readonly discard: (ktx: KernelWriteTx, actionID: ActionID) => void;
-  readonly waitForOutcome: (
-    sendID: SendID,
-    waitMs: number,
-    signal?: AbortSignal,
-  ) => Promise<Outcome<unknown> | null>;
-  readonly abandonForCause: (ktx: KernelWriteTx, cause: SubjectRef) => Promise<number>;
-  readonly abandonForForget: (
-    ktx: KernelWriteTx,
-    actionIDs: readonly ActionID[],
-  ) => Promise<number>;
-
-  // Looks for due sends soon, such as once a hold is lifted.
-  readonly wake: () => void;
-
-  // Takes the store for the old copy it is, before any work starts.
-  readonly writeRestored: (ktx: KernelWriteTx, copy: StoreCopy) => Promise<void>;
-  readonly onUnknownAnswered: (
-    ktx: KernelWriteTx,
-    sendID: SendID,
-    answer: UnknownSendAnswer,
-  ) => Promise<void>;
-  readonly onAttemptAnswered: (
-    ktx: KernelWriteTx,
-    sendID: SendID,
-    answer: AttemptAnswer,
-  ) => Promise<void>;
-  readonly onQuestionClosed: (
-    ktx: KernelWriteTx,
-    sendID: SendID,
-    state: 'withdrawn' | 'expired',
-    by: WithdrawnBy | null,
-  ) => Promise<void>;
-  readonly sweep: () => Promise<void>;
-  readonly start: () => void;
-
-  // Claims no more sends, and resolves once each attempt and probe under way is recorded.
-  readonly close: () => Promise<void>;
-  readonly stop: () => Promise<void>;
 }

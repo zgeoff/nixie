@@ -92,9 +92,9 @@ Otherwise:
 
 ```text
 apps/nixie/saved-stores/
-  shapes.txt        one line per event kind and shape, sorted
-  0001/store.db.gz  a whole store that a release's code wrote
-  0001/reads.json   what the operations that read returned on it
+  shapes.txt                  one line per event kind and shape, sorted
+  0001/reminders/store.db.gz  a whole store that a release's code wrote, with one part of the story
+  0001/reminders/reads.json   what the operations that read returned on it
 ```
 
 ```text
@@ -104,8 +104,8 @@ reminders.set clear{} payload{dueAtMs:number,reminderID:string,words:string,zone
 ```
 
 ```sh
-bun run stores:save         # runs the story, and when it writes a shape shapes.txt lacks, saves store 0002
-bun run stores:save --first # saves store 0001, once the user asks for it
+bun run stores:save         # runs the story, and saves the stores of the parts that write a new shape in 0002
+bun run stores:save --first # saves every part's store in 0001, once the user asks for it
 ```
 
 ```ts
@@ -122,6 +122,7 @@ interface StoryNixie {
   runWorker: (name: string) => Promise<void>;
   addRead: (read: { operation: string; input: JsonValue }) => void; // names an ID the store gave
   advance: (ms: number) => void;
+  queueAnswers: (...answers: ScriptedReply[]) => void; // what the model says next, tool uses included
 }
 
 // reads.json
@@ -188,7 +189,11 @@ Give each one its reader's default, its projection's new version and its line in
 - A line of `shapes.txt` is the kind, then the shape of its `clear`, its payload, its references as
   `role:target type`, and its attachments, where one that isn't JSON is `bytes`.
 - A shape is `string`, `number`, `boolean`, `null`, `[a|b]` for the distinct shapes in an array, or
-  `{key:shape,…}` with sorted keys. An absent field isn't written. A key under `dataKeys` is `*`.
+  `{key:shape,…}` with sorted keys. An absent field isn't written. A key under `dataKeys` is `*`. So
+  is the whole value at a path that ends in `.**`, such as the JSON Schema of each tool a model was
+  given, because no reader of the event depends on its keys.
+- Each part of the story runs on a store of its own, from the same start time. A part's time then
+  stays inside the limit of one test, and no part depends on what another wrote.
 - The story, `shapes.txt` and its checks run from the first pull request. Until store 0001 exists, a
   line may change freely.
 - The user asks for store 0001 before nixie first holds data that they mean to keep. Old data keeps
@@ -243,9 +248,10 @@ Give each one its reader's default, its projection's new version and its line in
   rule.
 - **A failed upgrade names its copy, and doesn't put it back itself.** Going back also needs the
   older release, which nixie can't start.
-- **Assumes a saved store stays small.** One with three reminders takes 74 KB compressed. The
-  builder measures the full story. Past 2 MB compressed, the builder saves one store per feature
-  that changed.
+- **A save keeps one store for each feature that changed.** One turn of the model takes about a
+  tenth of a second, so a story of every feature in one store doesn't fit in the 5 seconds of a
+  test. Turned down: one store for all, which also makes each part depend on the clock that the
+  parts before it left. A store with three reminders takes 74 KB compressed.
 - **Assumes a restore works after a refused rebuild.** Each half is tested apart. The builder first
   writes a test that does both, and fixes the restore if it fails.
 

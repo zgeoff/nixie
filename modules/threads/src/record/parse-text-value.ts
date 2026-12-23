@@ -1,14 +1,18 @@
 import type { PayloadOpened } from '@heynixie/kernel';
 import { text } from '../messages/own-types.ts';
 import { pickPastedSpans } from '../messages/pick-pasted-spans.ts';
+import { pickRowPayload } from '../messages/pick-row-payload.ts';
+import type { MessageRow } from '../messages/to-message.ts';
 import type { Text } from '../messages/types.ts';
 
-// The words a text message holds, or null once they were erased. Spans that can't be placed drop
-// here as a delivery drops them, whatever wrote the event, so one character never carries more
-// spans than a page holds.
-export function parseTextValue(payload: PayloadOpened | undefined): Text | null {
-  const value =
-    payload?.kind === 'present' ? text.value.safeParse(payload.payload['value']).data : undefined;
+// The words a message holds, or null once they were erased or when a typed value holds none. Spans
+// that can't be placed drop here as a delivery drops them, whatever wrote the event, so one character
+// never carries more spans than a page holds.
+export function parseTextValue(
+  row: Pick<MessageRow, 'from_kind' | 'type'>,
+  opened: PayloadOpened | undefined,
+): Text | null {
+  const value = text.value.safeParse(pickRowPayload(row, opened)?.value).data;
 
   if (value === undefined) {
     return null;

@@ -8,6 +8,9 @@ export interface WithdrawalCandidate {
   readonly cause: readonly SubjectRef[];
   readonly inputErased: boolean;
   readonly raisedEventErased: boolean;
+
+  // The send it asks about has ended, so an answer would change nothing.
+  readonly isSendOver: boolean;
 }
 
 // A stop or a forget of a subject in the cause, or a forget that erased the input, takes a question,
@@ -36,7 +39,7 @@ export function isWithdrawnBy(by: WithdrawnBy, candidate: WithdrawalCandidate): 
   const fromCause = !isUnknownSend && hasSubject(candidate.cause, by.subject);
   const fromInput = !isUnknownSend && candidate.inputErased;
 
-  return named || fromCause || fromInput || candidate.raisedEventErased;
+  return named || fromCause || fromInput || candidate.raisedEventErased || candidate.isSendOver;
 }
 
 function hasSubject(subjects: readonly SubjectRef[], target: SubjectRef): boolean {
