@@ -103,6 +103,26 @@ test('it refuses your untapped press of an answer by the tap of the action it le
   });
 });
 
+test.each(['reject', 'later', 'happened', 'drop'])(
+  'it asks no tap of your answer %s, which lets nothing run, whatever its name and impact take',
+  (choice) => {
+    const ctx = setupTest();
+
+    const input = buildMockPolicyInput({
+      actor: { id: 'owner', label: 'you' },
+      operation: 'kernel.answer',
+      effects: ['kernel.answer'],
+      input: { choice },
+      impact: { changesData: true, undoable: false, destinations: [], widensAccess: true },
+    });
+
+    expect(ctx.pick({ input }, { tapLevels: { 'kernel.answer': 'fresh' } })).toStrictEqual({
+      kind: 'allow',
+      reason: { text: 'you acted', credits: [] },
+    });
+  },
+);
+
 test('it asks no tap of a later attempt of your own action, which carries none', () => {
   const ctx = setupTest();
 

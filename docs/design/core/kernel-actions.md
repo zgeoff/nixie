@@ -204,6 +204,8 @@ collectMarkedValues(schema, value); // → [{ path: ['photo'], mark: { kind: 'fi
 - `kernel.answer` that ends as `not-run` around such a deny gives its own key back, in the write
   that settles it. The event says so in clear, so a rebuilt table is the same.
 - Activity leaves such a deny out, as it leaves out a routine read.
+- An action refused in its commit after its `prepare` ran ends with no `canRetry` and keeps its key,
+  so the same request never runs the `prepare` twice.
 - An approval whose commit is refused for a tap leaves the card open. When a `prepare` has begun,
   the card is already claimed, so the action ends as denied with no `canRetry`.
 - Any other deny spends its key, as today.

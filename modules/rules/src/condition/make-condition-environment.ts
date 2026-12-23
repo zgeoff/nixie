@@ -59,6 +59,7 @@ export function makeConditionEnvironment(wrapperRoom = 0): Environment {
         const zone = conditionWork.zone;
 
         if (zone === null) {
+          conditionWork.missedZone = true;
           throw new Error('the configured zone could not be read');
         }
 

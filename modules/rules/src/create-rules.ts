@@ -457,12 +457,15 @@ export function createRules(options: RulesOptions) {
   });
 
   const policy = kit.policy(async (input, tx) => {
-    const stored = input.actor.id === consent.you ? [] : await readStoredRules(tx, 'active');
+    // Your own action and an answer are judged by no rule.
+    const isRuled = input.actor.id !== consent.you && input.check.kind !== 'answer';
+    const stored = isRuled ? await readStoredRules(tx, 'active') : [];
+    const hasCondition = stored.some((rule) => rule.body?.condition !== undefined);
 
     const places = await readPlaces(tx.wired, input.impact.destinations, placeLists);
     const uses = await readUses(input.impact.uses ?? [], tx.readShortID);
-    const zone = await readConditionZone(readZone, tx.wired);
 
+    const zone = hasCondition ? await readConditionZone(readZone, tx.wired) : null;
     const action = toRuledAction(input, zone, { places, uses });
     const condition = toConditionInput(action);
 

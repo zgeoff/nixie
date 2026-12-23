@@ -100,7 +100,7 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
   const knownHosts = new Set<string>();
 
   // what your zone reads as, or null when it can't be read
-  const zone: { current: string | null } = { current: 'UTC' };
+  const zone: { current: string | null; reads: number } = { current: 'UTC', reads: 0 };
 
   const ruling = createRules({
     maxMandateHours: 24,
@@ -114,10 +114,13 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
       questionLimitMs: 60_000,
     },
     placeLists: { '@known': (_wired, place) => Promise.resolve(knownHosts.has(place.id)) },
-    readZone: () =>
-      zone.current === null
+    readZone: () => {
+      zone.reads += 1;
+
+      return zone.current === null
         ? Promise.reject(new Error('the settings could not be read'))
-        : Promise.resolve(zone.current),
+        : Promise.resolve(zone.current);
+    },
   });
 
   const wallet = buildWalletFeature({
@@ -648,8 +651,18 @@ test.each([
 
     const weakest = await ctx.readWeakestTap();
 
+    // A card that no rule raised also says so, and offers the rule that would allow the action.
+    const rest =
+      row.act === 'write'
+        ? {
+            held: { by: 'no-rule', effects: ['notebook.write'] },
+            always: expect.objectContaining({ name: 'always notebook.write' }),
+            alwaysWords: expect.any(String),
+          }
+        : {};
+
     expect([asked.reason?.detail, weakest]).toStrictEqual([
-      expect.objectContaining({ answerTakes: row.takes }),
+      { answerTakes: row.takes, ...rest },
       row.takes,
     ]);
   },
@@ -673,10 +686,44 @@ test("it asks when a condition reads your local time and your zone can't be read
 
   const asked = await ctx.assistant.act('notebook.write', { title: 'groceries' });
 
-  expect(asked).toMatchObject({
-    kind: 'asked',
-    reason: { detail: { held: { by: 'condition-error', rule: 'notes by day' } } },
+  invariant(asked.kind === 'asked', `the action ended ${asked.kind}`);
+
+  expect(asked.reason).toStrictEqual({
+    text: "the rule notes by day may decide notebook.write, and can't be checked (late at night)",
+    credits: [{ item: { type: 'rules.rule', id: expect.any(String) }, version: 1 }],
+    detail: {
+      answerTakes: 'none',
+      conditionErrors: [{ rule: 'notes by day', ruling: 'deny', code: 'evaluation_failed' }],
+      held: { by: 'condition-error', rule: 'notes by day', effects: ['notebook.write'] },
+    },
   });
+});
+
+test('it reads your zone only for an action that a rule with a condition may judge', async () => {
+  const ctx = await setupTest();
+
+  await ctx.assistant.act('notebook.write', { title: 'groceries' });
+
+  const readsBefore = ctx.zone.reads;
+
+  await ctx.owner.act('rules.change', {
+    kind: 'write',
+    body: {
+      name: 'notes by day',
+      ruling: 'deny',
+      effects: ['notebook.write'],
+      condition: 'now.getHours() > 21',
+      note: 'late at night',
+    },
+  });
+
+  await ctx.owner.act('rules.list', {});
+
+  const readsForYou = ctx.zone.reads;
+
+  await ctx.assistant.act('notebook.write', { title: 'groceries' });
+
+  expect([readsBefore, readsForYou, ctx.zone.reads > 0]).toStrictEqual([0, 0, true]);
 });
 
 test('it lists a rule that names an unknown effect with its issue', async () => {

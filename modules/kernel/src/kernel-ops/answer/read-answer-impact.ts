@@ -34,7 +34,9 @@ export async function readAnswerImpact(
   // What the user fills in for an attempt changes nothing of the action they approved.
   const edits = row?.send_id === null ? (answer.edits ?? []) : [];
 
-  return readTargetImpact(kit, ktx, toTagged<ActionID>(plan.actionID), edits);
+  const target = await readTargetImpact(kit, ktx, toTagged<ActionID>(plan.actionID), edits);
+
+  return plan.runs ? target : { ...target, answers: null };
 }
 
 const ANSWER_ONLY: BorrowedImpact = { impact: ANSWER_ONLY_IMPACT, answers: null };

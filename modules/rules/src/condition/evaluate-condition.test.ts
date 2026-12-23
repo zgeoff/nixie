@@ -555,6 +555,18 @@ test('it reads a time method with no zone in the configured zone', () => {
   });
 });
 
+test.each(['now.getHours() >= 0 || actor == actor', 'now.getHours() >= 0 && false'])(
+  "it errors on %s when your zone can't be read, whatever the rest gives",
+  (cel) => {
+    const ctx = setupTest();
+
+    expect(ctx.evaluate(cel, { zone: null })).toStrictEqual({
+      kind: 'error',
+      code: 'evaluation_failed',
+    });
+  },
+);
+
 test('it reads no argument when the operation names no content arguments', () => {
   const ctx = setupTest();
 

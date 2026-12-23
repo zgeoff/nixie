@@ -303,7 +303,7 @@ async function writeAtCommit(
       actionID,
       installed: action.installed,
       value: action.value,
-      ruling: pickOutsideRuling(action.installed, judged.ruling),
+      ruling: pickCommitRuling(action.installed, judged.ruling),
       impact: judged.impact,
       run: action.request.run,
       inputDigest: action.inputDigest,
@@ -328,6 +328,18 @@ async function writeAtCommit(
     marks: commit.started.marks,
     run: action.run,
   });
+}
+
+// Once a prepare ran, a deny keeps the key, because the same request would run the prepare again.
+function pickCommitRuling(
+  installed: InstalledOperation,
+  ruling: Exclude<Ruling, { kind: 'allow' }>,
+): Exclude<Ruling, { kind: 'allow' }> {
+  const picked = pickOutsideRuling(installed, ruling);
+
+  return picked.kind === 'deny' && installed.operation.prepare !== undefined
+    ? { kind: 'deny', reason: picked.reason }
+    : picked;
 }
 
 // Thrown inside the commit transaction when the host stops during the policy's second look, so

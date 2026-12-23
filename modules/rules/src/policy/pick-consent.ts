@@ -45,7 +45,10 @@ export function pickConsent(consent: ConsentOptions, facts: ConsentFacts): Rulin
 
       return pickAfterAnswer(facts, deniedAfterMs);
     })
-    .otherwise(() => pickByRules(consent, facts));
+    .with({ kind: 'new' }, { kind: 'attempt', answeredAtMs: null }, () =>
+      pickByRules(consent, facts),
+    )
+    .exhaustive();
 }
 
 // A later attempt of a send carries no evidence of its own, and the action took its tap at the start.
@@ -86,8 +89,13 @@ function pickTapRuling(consent: ConsentOptions, input: PolicyInput, press: Press
   };
 }
 
-// An answer takes the tap of the action it lets run, whose impact its own input carries.
+// An answer takes the tap of the action it lets run, whose impact its own input carries, and one that
+// lets none run takes no tap.
 function pickInputTap(consent: ConsentOptions, input: PolicyInput): Tap {
+  if (input.operation === 'kernel.answer' && input.answers === undefined) {
+    return 'none';
+  }
+
   const action = input.answers ?? input;
 
   return pickTap(consent.tapLevels, {

@@ -14,6 +14,7 @@ async function setupTest() {
   });
 
   const applied: string[] = [];
+  const prepared: string[] = [];
 
   const open = (name: string) =>
     kit.operation({
@@ -39,6 +40,16 @@ async function setupTest() {
         ...open('lend-key'),
         prepare: () => Promise.resolve(undefined),
       }),
+
+      // Its tap runs out after the prepare ran.
+      'garden.weld': kit.operation({
+        ...open('weld'),
+        prepare: () => {
+          prepared.push('weld');
+
+          return Promise.resolve(undefined);
+        },
+      }),
     },
   });
 
@@ -61,10 +72,14 @@ async function setupTest() {
       const isCommit =
         isAnswer && judged.filter((earlier) => earlier.check.kind === 'answer').length % 2 === 0;
 
-      const isTapped = given !== null && !(isCommit && given === expiring);
+      const isTapped =
+        given !== null &&
+        !(isCommit && given === expiring) &&
+        !(input.operation === 'garden.weld' && prepared.length > 0);
 
       const needsTap =
         input.operation === 'garden.unlock' ||
+        input.operation === 'garden.weld' ||
         (wants.tapAt === 'press' && input.answers?.operation === 'garden.lend') ||
         (wants.tapAt === 'answer' && isAnswer);
 
@@ -91,6 +106,7 @@ async function setupTest() {
     ...testHost,
     you,
     applied,
+    prepared,
     judged,
     wants,
     expiring,
@@ -206,11 +222,32 @@ test('it leaves the card open when the tap runs out before the approval commits'
     presence: ctx.tap,
   });
 
-  expect([refused, approved, ctx.applied]).toMatchObject([
-    { kind: 'done', value: { kind: 'not-run', result: { kind: 'denied', canRetry: true } } },
-    { kind: 'done', value: { kind: 'answered', result: { kind: 'done' } } },
-    ['lend north'],
-  ]);
+  expect({ refused, approved, applied: ctx.applied }).toStrictEqual({
+    refused: {
+      kind: 'done',
+      actionID: expect.any(String),
+      value: {
+        kind: 'not-run',
+        result: {
+          kind: 'denied',
+          actionID: asked.actionID,
+          reason: { text: 'it needs a tap', credits: [], detail: { level: 'fresh' } },
+          canRetry: true,
+        },
+      },
+      sources: expect.any(Array),
+    },
+    approved: {
+      kind: 'done',
+      actionID: expect.any(String),
+      value: {
+        kind: 'answered',
+        result: { kind: 'done', actionID: asked.actionID, value: { gate: 'north' }, sources: [] },
+      },
+      sources: expect.any(Array),
+    },
+    applied: ['lend north'],
+  });
 });
 
 test('it settles an approval whose tap runs out once the prepare has begun, with nothing to retry', async () => {
@@ -218,8 +255,9 @@ test('it settles an approval whose tap runs out once the prepare has begun, with
   const asked = await ctx.askToLend('garden.lend-key');
   const refused = await ctx.you.act('kernel.answer', asked.answer, { presence: ctx.expiring });
 
-  expect(refused).toMatchObject({
+  expect(refused).toStrictEqual({
     kind: 'done',
+    actionID: expect.any(String),
     value: {
       kind: 'answered',
       result: {
@@ -228,9 +266,8 @@ test('it settles an approval whose tap runs out once the prepare has begun, with
         reason: { text: 'it needs a tap', credits: [], detail: { level: 'fresh' } },
       },
     },
+    sources: expect.any(Array),
   });
-
-  expect(refused).not.toHaveProperty('value.result.canRetry');
 });
 
 test('it keeps the key of an action refused with nothing that could lift it', async () => {
@@ -296,4 +333,25 @@ test('it tells the policy the cause of the work that answers', async () => {
   const checks = ctx.judged.flatMap((input) => (input.check.kind === 'answer' ? input.check : []));
 
   expect(checks.map((check) => check.cause)).toStrictEqual([cause, cause]);
+});
+
+test('it keeps the key of an action refused after its prepare ran, so the prepare never runs twice', async () => {
+  const ctx = await setupTest();
+
+  const press = () =>
+    ctx.you.act('garden.weld', { gate: 'north' }, { once: 'press-1', presence: ctx.tap });
+
+  const refused = await press();
+  const repeated = await press();
+
+  expect({ refused, repeated, prepared: ctx.prepared, applied: ctx.applied }).toStrictEqual({
+    refused: {
+      kind: 'denied',
+      actionID: expect.any(String),
+      reason: { text: 'it needs a tap', credits: [], detail: { level: 'fresh' } },
+    },
+    repeated: refused,
+    prepared: ['weld'],
+    applied: [],
+  });
 });
