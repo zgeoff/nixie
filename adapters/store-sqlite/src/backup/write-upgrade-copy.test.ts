@@ -8,6 +8,7 @@ import invariant from 'tiny-invariant';
 import { openSqliteStore } from '../open-sqlite-store.ts';
 import { restoreStoreCopy } from '../restore-store-copy.ts';
 import { COPY_FILES, writeStoreCopy } from '../write-store-copy.ts';
+import { readStoreNames } from './read-store-names.ts';
 import { removeUpgradeKeys } from './remove-upgrade-keys.ts';
 import { writeUpgradeCopy } from './write-upgrade-copy.ts';
 
@@ -82,7 +83,7 @@ async function setupTest() {
       for (let taken = 0; taken < count; taken += 1) {
         await writeCopy(store, 'nixie.db');
 
-        removeUpgradeKeys(join(folder, 'nixie.db'));
+        removeUpgradeKeys(readStoreNames(join(folder, 'nixie.db')));
       }
     },
     writeBackup: (copied: Store, name: string) =>
@@ -95,7 +96,7 @@ async function setupTest() {
         lineID: crypto.randomUUID(),
       }),
     endUpgrade: (name: string) => {
-      removeUpgradeKeys(join(folder, name));
+      removeUpgradeKeys(readStoreNames(join(folder, name)));
     },
 
     // Restores the copy taken with this many sheds beside the store, and opens it.

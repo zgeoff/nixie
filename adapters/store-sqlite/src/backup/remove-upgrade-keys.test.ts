@@ -80,20 +80,23 @@ function setupTest() {
     linkStore: (name: string) => {
       symlinkSync(join(folder, 'nixie.db'), join(folder, name));
     },
+    moveLink: (name: string, target: string) => {
+      rmSync(join(folder, name));
+      symlinkSync(join(folder, target), join(folder, name));
+    },
 
     readCopiesWithKeys,
 
-    readCopies: () =>
+    readCopies: (store = 'nixie.db') =>
       readdirSync(folder)
-        .filter((name) => name.startsWith('nixie.db.schema-'))
+        .filter((name) => name.startsWith(`${store}.schema-`))
         .toSorted()
         .map((name) => ({
           isWhole: !name.endsWith('.partial'),
           files: readdirSync(join(folder, name)).toSorted(),
         })),
 
-    // What each kept note says in an upgrade copy that holds its keys, opened with the root key. None
-    // when no copy does.
+    // What each kept note says in an upgrade copy that holds its keys, opened with the root key.
     readCopiedNotes: async () => {
       const [copy] = readCopiesWithKeys();
 
@@ -230,6 +233,36 @@ test('it leaves the copies of another store whose name starts with the name of t
   await ctx.start('nixie.db', 1000);
 
   expect(ctx.readCopies()).toStrictEqual([
+    { isWhole: true, files: ['keys.db'] },
+    { isWhole: false, files: ['keys.db'] },
+  ]);
+});
+
+test('it leaves the copies of a store that the symlink is moved to during the start', async () => {
+  const ctx = setupTest();
+
+  const original = await ctx.start('nixie.db', 1000);
+  const other = await ctx.start('other.db', 1000);
+
+  await original.stop();
+  await other.stop();
+
+  ctx.writeFolder('other.db.schema-12');
+  ctx.writeFolder('other.db.schema-12.partial');
+  ctx.linkStore('linked.db');
+
+  await ctx.start('linked.db', 2000, {
+    wrap: (store) => ({
+      ...store,
+      runMigrations: (owners, migratedAtMs) => {
+        ctx.moveLink('linked.db', 'other.db');
+
+        return store.runMigrations(owners, migratedAtMs);
+      },
+    }),
+  });
+
+  expect(ctx.readCopies('other.db')).toStrictEqual([
     { isWhole: true, files: ['keys.db'] },
     { isWhole: false, files: ['keys.db'] },
   ]);
