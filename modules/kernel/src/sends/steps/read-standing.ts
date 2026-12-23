@@ -40,11 +40,12 @@ export async function readStanding(
     }
   }
 
+  // At the same time as the retry, either may have come first, and the stop is the safe reading.
   return {
     isForgotten,
     isStopped: stoppedAtMs !== null,
     isStoppedSinceRetry:
       stoppedAtMs !== null &&
-      (row.owner_retry_at_ms === null || stoppedAtMs > row.owner_retry_at_ms),
+      (row.owner_retry_at_ms === null || stoppedAtMs >= row.owner_retry_at_ms),
   };
 }

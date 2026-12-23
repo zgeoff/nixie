@@ -109,6 +109,7 @@ kernel.cause-stopped clear{cause:{id:string,type:string},stoppedAtMs:number} pay
 kernel.notice-delivered clear{attempts:number} payload{} references[] attachments[]
 kernel.notice-queued clear{actionID:string,dueAtMs:number} payload{} references[about:kernel.action] attachments[]
 kernel.notice-queued clear{actionID:string} payload{} references[about:kernel.action] attachments[]
+kernel.question-answered clear{byActorID:string,choice:string,presenceJSON:string} payload{contacts:[]} references[copies:kernel.action] attachments[]
 kernel.question-answered clear{byActorID:string,choice:string,presenceJSON:string} payload{} references[copies:kernel.action] attachments[]
 kernel.question-put-off clear{expiresAtMs:number,expirySource:string,untilMs:number} payload{} references[copies:kernel.action] attachments[]
 kernel.question-raised clear{actionID:string,choicesJSON:string,deadlineMs:number,descriptionVersion:string,expiresAtMs:number,expirySource:string,reason:string,reasonJSON:string,sendID:null} payload{descriptionJSON:string,reasonJSON:string} references[copies:kernel.action] attachments[]
