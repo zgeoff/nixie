@@ -1,0 +1,538 @@
+import { match } from 'ts-pattern';
+import { ActionFailureError } from '../act/action-failure-error.ts';
+import type { SubjectRef } from '../modules/types.ts';
+import type { NixieClient } from '../types.ts';
+import { pickField } from '../utils/pick-field.ts';
+import type { MessageSend } from './build-message-send.ts';
+import { createUnsentStore } from './create-unsent-store.ts';
+import { describeUploadRefusal } from './describe-upload-refusal.ts';
+import { pickNextStep } from './pick-next-step.ts';
+import type { NextStep } from './pick-next-step.ts';
+import { pickRetryDelay } from './pick-retry-delay.ts';
+import { pickSendOutcome } from './pick-send-outcome.ts';
+import { pickUnsentState } from './pick-unsent-state.ts';
+import type { UnsentDraft, UnsentEntry, UnsentMessage, UnsentRefusal } from './types.ts';
+
+export interface UnsentSenderOptions {
+  readonly nixie: NixieClient;
+  readonly sessionID: string;
+
+  // every operation that posts a message, from the modules of this distribution
+  readonly sends: readonly MessageSend[];
+
+  // runs when nixie refuses the session
+  readonly onSignedOut: () => void;
+}
+
+export interface UnsentSender {
+  // Every message that waits, then each one this page posted. The same array until one changes.
+  readonly list: () => readonly UnsentEntry[];
+  readonly subscribe: (onChange: () => void) => () => void;
+  readonly add: (draft: UnsentDraft) => void;
+
+  // Sends a message that waits for you, or one that waits to try again, now.
+  readonly send: (clientActionID: string) => void;
+  readonly discard: (clientActionID: string) => void;
+
+  // Tries every message that waits to try again, now.
+  readonly wake: () => void;
+
+  // Asks nixie again about each message, after something was forgotten.
+  readonly lookAgain: () => void;
+
+  // Sends what waits until the returned function runs.
+  readonly start: () => () => void;
+}
+
+type Step = Extract<NextStep, { kind: 'look' | 'upload' | 'post' }>;
+
+// Sends the messages you wrote, one after another for each thing they are about, and one tab at a
+// time. A message keeps its ID until nixie answers, so nixie posts it once however often it goes
+// out, also after a reload or from another tab.
+export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
+  const nixie = options.nixie;
+  const storage = nixie.storage;
+  const store = createUnsentStore(storage);
+
+  // the messages nixie has not begun to post, because this page wrote them or nixie said so
+  const looked = new Set<string>();
+  const sending = new Set<string>();
+
+  const posted: UnsentEntry[] = [];
+
+  // The files that this page holds until the browser's database does, and the writes still going on.
+  const files = new Map<string, readonly File[]>();
+  const writes = new Map<string, Promise<void>>();
+  const rounds = new Map<string, 'running' | 'again'>();
+  const timers = new Map<string, () => void>();
+  const listeners = new Set<() => void>();
+
+  const state: { isOpen: boolean; entries: readonly UnsentEntry[] } = {
+    isOpen: false,
+    entries: [],
+  };
+
+  const pickView = () => ({ sessionID: options.sessionID, nowMs: nixie.now(), looked });
+
+  const refresh = (): void => {
+    const waiting = store.list().map((message) => ({
+      message,
+      state: sending.has(message.clientActionID)
+        ? ('sending' as const)
+        : pickUnsentState(message, pickView()),
+      isFromOtherSession: message.sessionID !== options.sessionID,
+      isStored: store.isStored(message.clientActionID),
+    }));
+
+    state.entries = [...waiting, ...posted];
+
+    for (const listener of listeners) {
+      listener();
+    }
+  };
+
+  const update = (message: UnsentMessage, change: Partial<UnsentMessage>): void => {
+    store.update(message.clientActionID, change);
+
+    refresh();
+  };
+
+  const refuse = (message: UnsentMessage, refusal: UnsentRefusal): void => {
+    update(message, { refusal, retryAtMs: null });
+  };
+
+  const removeMessage = (message: UnsentMessage): void => {
+    store.remove(message.clientActionID);
+    void removeFiles(message);
+  };
+
+  // Files that stay behind go when you sign out, and no page shows them.
+  const removeFiles = async (message: UnsentMessage): Promise<void> => {
+    files.delete(message.filesID);
+
+    if (message.files.length === 0) {
+      return;
+    }
+
+    try {
+      await storage.files.remove(message.filesID);
+    } catch (error) {
+      globalThis.reportError(error);
+    }
+  };
+
+  const findSend = (message: UnsentMessage): MessageSend | undefined =>
+    options.sends.find((send) => send.operation === message.operation);
+
+  const lookUp = async (message: UnsentMessage, send: MessageSend): Promise<void> => {
+    const found = await send.readPosted(nixie.client, message.clientActionID);
+
+    if (found === null) {
+      looked.add(message.clientActionID);
+    } else {
+      removeMessage(message);
+    }
+
+    refresh();
+  };
+
+  const uploadNext = async (message: UnsentMessage): Promise<void> => {
+    const kept = await readFiles(message);
+
+    const index = message.files.findIndex((file) => file.uploadedAs === null);
+    const next = kept[index];
+
+    if (next === undefined || kept.length !== message.files.length) {
+      refuse(message, {
+        kind: 'files-missing',
+        reason: 'This browser no longer has its files. Write it again with them.',
+      });
+
+      return;
+    }
+
+    const answer = await nixie.client.uploadFile(next);
+
+    if (answer.kind === 'refused') {
+      refuse(message, { kind: 'refused', reason: describeUploadRefusal(answer.result) });
+
+      return;
+    }
+
+    update(message, {
+      files: message.files.map((file, at) =>
+        at === index ? { ...file, uploadedAs: answer.fileID } : file,
+      ),
+    });
+  };
+
+  const readFiles = async (message: UnsentMessage): Promise<readonly File[]> => {
+    const own = files.get(message.filesID);
+
+    if (own !== undefined) {
+      return own;
+    }
+
+    try {
+      return await storage.files.read(message.filesID);
+    } catch {
+      return [];
+    }
+  };
+
+  const post = async (message: UnsentMessage, send: MessageSend): Promise<void> => {
+    const value = await send.post(
+      nixie.client,
+      {
+        about: message.about,
+        text: message.text,
+        files: message.files.map((file) => file.uploadedAs).filter((id) => id !== null),
+        zone: message.zone,
+        writtenAtMs: message.writtenAtMs,
+      },
+      message.clientActionID,
+    );
+
+    removeMessage(message);
+
+    posted.push({ message, state: 'sent', isFromOtherSession: false, isStored: true, value });
+  };
+
+  // Gives a message a new ID, because nixie answered under the old one or never knew it.
+  const rename = (message: UnsentMessage, change: Partial<UnsentMessage>): void => {
+    const renamed = {
+      ...message,
+      sessionID: options.sessionID,
+      failures: 0,
+      retryAtMs: null,
+      refusal: null,
+      ...change,
+      clientActionID: crypto.randomUUID(),
+    };
+
+    looked.add(renamed.clientActionID);
+
+    if (store.isStored(message.clientActionID)) {
+      store.put(renamed);
+    } else {
+      store.hold(renamed);
+    }
+
+    store.remove(message.clientActionID);
+  };
+
+  const settleFailure = (message: UnsentMessage, error: unknown): void => {
+    if (isFileGone(error) && message.files.length > 0 && !message.hasUploadedAgain) {
+      rename(message, {
+        hasUploadedAgain: true,
+        files: message.files.map((file) => ({ ...file, uploadedAs: null })),
+      });
+
+      return;
+    }
+
+    match(pickSendOutcome(error))
+      .with({ status: 'unanswered' }, () => {
+        const failures = message.failures + 1;
+
+        update(message, { failures, retryAtMs: nixie.now() + pickRetryDelay(failures) });
+      })
+      .with({ status: 'forgotten' }, () => {
+        removeMessage(message);
+      })
+      .with({ status: 'signed-out' }, () => {
+        state.isOpen = false;
+
+        options.onSignedOut();
+      })
+      .with({ status: 'unknown' }, (unknown) => {
+        refuse(message, { kind: 'maybe-sent', reason: unknown.reason });
+      })
+      .with({ status: 'refused' }, (refused) => {
+        refuse(message, { kind: refused.isHeld ? 'asked' : 'refused', reason: refused.reason });
+      })
+      .exhaustive();
+  };
+
+  const runStep = async (step: Step): Promise<void> => {
+    const message = step.message;
+    const send = findSend(message);
+
+    if (send === undefined) {
+      refuse(message, {
+        kind: 'refused',
+        reason: 'This nixie no longer has the feature it was written to.',
+      });
+
+      return;
+    }
+
+    if (step.kind !== 'look') {
+      sending.add(message.clientActionID);
+
+      refresh();
+    }
+
+    try {
+      await match(step.kind)
+        .with('look', () => lookUp(message, send))
+        .with('upload', () => uploadNext(message))
+        .with('post', () => post(message, send))
+        .exhaustive();
+    } catch (error) {
+      settleFailure(message, error);
+    } finally {
+      sending.delete(message.clientActionID);
+
+      refresh();
+    }
+  };
+
+  const listAbout = (thing: string): readonly UnsentMessage[] =>
+    store.list().filter((message) => formatThing(message.about) === thing);
+
+  const sendWaiting = async (thing: string): Promise<void> => {
+    while (state.isOpen) {
+      const step = pickNextStep(listAbout(thing), pickView());
+
+      if (step.kind === 'none') {
+        refresh();
+
+        return;
+      }
+
+      if (step.kind === 'wait') {
+        startTimer(thing, step.untilMs - nixie.now());
+
+        return;
+      }
+
+      const writing = writes.get(step.message.filesID);
+
+      // A message is stored before it first goes out, and you can discard it meanwhile.
+      await (writing ?? runStep(step));
+    }
+  };
+
+  const startTimer = (thing: string, delayMs: number): void => {
+    timers.get(thing)?.();
+
+    timers.set(
+      thing,
+      nixie.startTimer(() => {
+        timers.delete(thing);
+
+        runRound(thing);
+      }, delayMs),
+    );
+  };
+
+  const runRound = (thing: string): void => {
+    if (!state.isOpen) {
+      return;
+    }
+
+    if (rounds.has(thing)) {
+      rounds.set(thing, 'again');
+
+      return;
+    }
+
+    if (pickNextStep(listAbout(thing), pickView()).kind === 'none') {
+      // one that waited may have grown old meanwhile
+      refresh();
+
+      return;
+    }
+
+    rounds.set(thing, 'running');
+    void runTurn(thing);
+  };
+
+  const runTurn = async (thing: string): Promise<void> => {
+    try {
+      await storage.runExclusive(`nixie.unsent/${options.sessionID}/${thing}`, () =>
+        sendWaiting(thing),
+      );
+    } finally {
+      const isAsked = rounds.get(thing) === 'again';
+
+      rounds.delete(thing);
+
+      if (isAsked) {
+        runRound(thing);
+      }
+    }
+  };
+
+  const runAll = (): void => {
+    for (const thing of new Set(store.list().map((message) => formatThing(message.about)))) {
+      runRound(thing);
+    }
+  };
+
+  const writeWithFiles = async (message: UnsentMessage, given: readonly File[]): Promise<void> => {
+    try {
+      await storage.files.write(message.filesID, given);
+
+      files.delete(message.filesID);
+
+      if (store.list().some((kept) => kept.clientActionID === message.clientActionID)) {
+        store.put(message);
+      } else {
+        void removeFiles(message);
+      }
+    } catch {
+      // the message stays in this page alone, and says so
+    } finally {
+      writes.delete(message.filesID);
+
+      refresh();
+    }
+  };
+
+  const add = (draft: UnsentDraft): void => {
+    const given = draft.files ?? [];
+    const clientActionID = crypto.randomUUID();
+
+    const message: UnsentMessage = {
+      clientActionID,
+      operation: draft.operation,
+      about: draft.about,
+      sessionID: options.sessionID,
+      text: draft.text,
+      zone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
+      writtenAtMs: nixie.now(),
+      filesID: clientActionID,
+      files: given.map((file) => ({ name: file.name, mediaType: file.type, uploadedAs: null })),
+      order: Math.max(0, ...store.list().map((other) => other.order)) + 1,
+      isChosen: false,
+      failures: 0,
+      retryAtMs: null,
+      refusal: null,
+      hasUploadedAgain: false,
+    };
+
+    looked.add(clientActionID);
+
+    if (given.length === 0) {
+      store.put(message);
+    } else {
+      store.hold(message);
+      files.set(clientActionID, given);
+      writes.set(clientActionID, writeWithFiles(message, given));
+    }
+
+    refresh();
+    runRound(formatThing(draft.about));
+  };
+
+  const findMessage = (clientActionID: string): UnsentMessage | undefined =>
+    store.list().find((message) => message.clientActionID === clientActionID);
+
+  const send = (clientActionID: string): void => {
+    const message = findMessage(clientActionID);
+
+    if (message === undefined) {
+      return;
+    }
+
+    const isAnotherSessions = message.sessionID !== options.sessionID;
+
+    match(pickUnsentState(message, pickView()))
+      .with('waiting', 'held', () => {
+        if (isAnotherSessions) {
+          rename(message, { isChosen: true });
+        } else {
+          store.update(clientActionID, { isChosen: true, retryAtMs: null });
+        }
+      })
+      .with('refused', () => {
+        rename(message, { isChosen: true });
+      })
+      .with('asked', 'maybe-sent', 'files-missing', () => {})
+      .exhaustive();
+
+    refresh();
+    runRound(formatThing(message.about));
+  };
+
+  const discard = (clientActionID: string): void => {
+    const message = findMessage(clientActionID);
+
+    store.discard(clientActionID);
+
+    if (message !== undefined) {
+      void removeFiles(message);
+    }
+
+    refresh();
+  };
+
+  return {
+    list: () => state.entries,
+    subscribe: (onChange) => {
+      listeners.add(onChange);
+
+      return () => {
+        listeners.delete(onChange);
+      };
+    },
+    add,
+    send,
+    discard,
+    wake: () => {
+      for (const message of store.list()) {
+        if (message.retryAtMs !== null) {
+          store.update(message.clientActionID, { retryAtMs: null });
+        }
+      }
+
+      refresh();
+      runAll();
+    },
+    lookAgain: () => {
+      looked.clear();
+
+      refresh();
+      runAll();
+    },
+    start: () => {
+      state.isOpen = true;
+
+      const stopListening = storage.subscribe(() => {
+        refresh();
+        runAll();
+      });
+
+      refresh();
+      runAll();
+
+      return () => {
+        state.isOpen = false;
+
+        stopListening();
+
+        for (const stopTimer of timers.values()) {
+          stopTimer();
+        }
+
+        timers.clear();
+      };
+    },
+  };
+}
+
+// Whether nixie posted nothing because it no longer has a file that the message names.
+function isFileGone(error: unknown): boolean {
+  return (
+    error instanceof ActionFailureError &&
+    error.result.kind === 'refused' &&
+    pickField(error.result.refusal, 'kind') === 'no-file'
+  );
+}
+
+// What a message is about, as the text that groups the messages sent in one order.
+function formatThing(about: SubjectRef | null): string {
+  return about === null ? 'conversation' : `${about.type}/${about.id}`;
+}

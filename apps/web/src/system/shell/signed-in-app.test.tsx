@@ -29,6 +29,7 @@ test('it opens the list of what keeps failing from the line on the home page', a
       modules={[]}
       now={() => 600_000}
       onSignedOut={() => {}}
+      sessionID="session-1"
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -64,6 +65,7 @@ test('it opens the list of what keeps failing from the activity page', async () 
       modules={[]}
       now={() => 600_000}
       onSignedOut={() => {}}
+      sessionID="session-1"
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -97,6 +99,7 @@ test('it shows a page only once it knows what the lines above it say', async () 
       modules={[]}
       now={() => 600_000}
       onSignedOut={() => {}}
+      sessionID="session-1"
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -127,6 +130,7 @@ test('it shows a page at once when the first read of the status fails, while tha
       modules={[]}
       now={() => 600_000}
       onSignedOut={() => {}}
+      sessionID="session-1"
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -155,6 +159,7 @@ test('it keeps the page you are on while it reads the status again after a faile
       modules={[]}
       now={() => 600_000}
       onSignedOut={() => {}}
+      sessionID="session-1"
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -215,6 +220,7 @@ test('it turns the buttons of a card on when the read behind a name fails once, 
       modules={[garden]}
       now={() => 600_000}
       onSignedOut={() => {}}
+      sessionID="session-1"
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -267,6 +273,7 @@ test('it keeps the buttons of a card off when a live event cancels the read behi
       modules={[garden]}
       now={() => 600_000}
       onSignedOut={() => {}}
+      sessionID="session-1"
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -307,6 +314,7 @@ test('it clears the page once when nixie refuses the session on several calls', 
       modules={[]}
       now={() => 600_000}
       onSignedOut={onSignedOut}
+      sessionID="session-1"
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -382,6 +390,7 @@ test.each([
       modules={[garden, shed, weather]}
       now={() => 600_000}
       onSignedOut={() => {}}
+      sessionID="session-1"
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -409,6 +418,7 @@ test('it says at the address of a page the session cannot use that it has no suc
       modules={[garden]}
       now={() => 600_000}
       onSignedOut={() => {}}
+      sessionID="session-1"
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -455,6 +465,7 @@ test('it keeps the bar working when a module throws while it draws its page', as
       modules={[garden]}
       now={() => 600_000}
       onSignedOut={() => {}}
+      sessionID="session-1"
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -494,6 +505,7 @@ test('it keeps every other page working when the provider of a module throws', a
       modules={[garden]}
       now={() => 600_000}
       onSignedOut={() => {}}
+      sessionID="session-1"
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -503,4 +515,107 @@ test('it keeps every other page working when the provider of a module throws', a
   await user.click(link);
 
   await expect(rendered.findByRole('heading', { name: 'Approvals' })).resolves.toBeInTheDocument();
+});
+
+test('it says how many messages nixie may not have before you sign out, and removes them with the session', async () => {
+  const user = userEvent.setup();
+  const onSignedOut = mock<(notice: string | null) => void>();
+
+  // the test's browser has no database of files to clear
+  const reported = spyOn(globalThis, 'reportError').mockImplementation(() => {});
+
+  onTestFinished(() => {
+    reported.mockRestore();
+    globalThis.localStorage.clear();
+  });
+
+  globalThis.localStorage.setItem(
+    'nixie.unsent.message.press-1',
+    JSON.stringify({
+      clientActionID: 'press-1',
+      operation: 'conversation.post',
+      text: 'Water the ferns.',
+    }),
+  );
+
+  const stub = buildStubNixie({
+    'kernel.questions': [],
+    'kernel.status': { holds: [], failing: [], leftOut: [] },
+  });
+
+  const rendered = render(
+    <SignedInApp
+      client={{ ...stub.nixie.client, follow: buildLiveStreams().clientFollow }}
+      modules={[]}
+      now={() => 600_000}
+      onSignedOut={onSignedOut}
+      sessionID="session-1"
+      you={{ id: 'actor-you', label: 'You' }}
+    />,
+  );
+
+  const signOut = await rendered.findByRole('button', { name: 'Sign out' });
+
+  await user.click(signOut);
+
+  const asked = rendered.getByRole('group', { name: 'Sign out' });
+  const text = asked.textContent;
+  const before = onSignedOut.mock.calls.length;
+
+  await user.click(rendered.getByRole('button', { name: 'Sign out and remove it' }));
+
+  await waitFor(() => {
+    expect(onSignedOut).toHaveBeenCalledOnce();
+  });
+
+  expect({ text, before, left: globalThis.localStorage.length }).toStrictEqual({
+    text: expect.stringContaining(
+      'nixie may not have 1 message you wrote. Signing out removes it from this browser.',
+    ),
+    before: 0,
+    left: 0,
+  });
+});
+
+test('it keeps you signed in with your unsent messages when you choose to stay', async () => {
+  const user = userEvent.setup();
+
+  onTestFinished(() => {
+    globalThis.localStorage.clear();
+  });
+
+  globalThis.localStorage.setItem(
+    'nixie.unsent.message.press-1',
+    JSON.stringify({
+      clientActionID: 'press-1',
+      operation: 'conversation.post',
+      text: 'Water the ferns.',
+    }),
+  );
+
+  const stub = buildStubNixie({
+    'kernel.questions': [],
+    'kernel.status': { holds: [], failing: [], leftOut: [] },
+  });
+
+  const rendered = render(
+    <SignedInApp
+      client={{ ...stub.nixie.client, follow: buildLiveStreams().clientFollow }}
+      modules={[]}
+      now={() => 600_000}
+      onSignedOut={() => {}}
+      sessionID="session-1"
+      you={{ id: 'actor-you', label: 'You' }}
+    />,
+  );
+
+  const signOut = await rendered.findByRole('button', { name: 'Sign out' });
+
+  await user.click(signOut);
+  await user.click(rendered.getByRole('button', { name: 'Stay signed in' }));
+
+  expect({
+    isAsking: rendered.queryByRole('group', { name: 'Sign out' }) !== null,
+    kept: globalThis.localStorage.length,
+  }).toStrictEqual({ isAsking: false, kept: 1 });
 });

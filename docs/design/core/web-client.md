@@ -59,6 +59,9 @@ interface WebModule {
   // Left out of the bar and the routes when the session holds none of them.
   needs?: readonly string[];
 
+  // Each operation that posts what you write on one of this module's pages.
+  sends?: readonly MessageSend[];
+
   // This module's own forget, for the subjects that its subjects.types names. Left out, the page
   // runs kernel.forget.
   forgets?: { operation: string; toInput: (subject: SubjectRef) => unknown };
@@ -114,6 +117,18 @@ type PressEnd<Name extends OperationName> =
 ### An unsent message
 
 ```ts
+// In a module. The browser stores the words, never the input. toInput builds the input each time
+// the message goes out, so a message stored before an update still goes out correctly after it.
+sends: [
+  buildMessageSend('garden.note', (message) => ({ bed: message.about.id, text: message.text })),
+];
+
+// On the module's page.
+const unsent = useUnsentMessages();
+unsent.add({ operation: 'garden.note', about: { type: 'garden.bed', id: 'b3' }, text, files });
+```
+
+```ts
 // Kept in the browser's storage. Pictures and recordings go in the browser's database, by its ID.
 interface UnsentMessage {
   clientActionID: string;
@@ -121,13 +136,20 @@ interface UnsentMessage {
   about: SubjectRef | null; // whose page you wrote it on, such as a task. null for the conversation
   sessionID: string; // the ID protects only the session that made it
   text: string;
-  spans: readonly PastedSpan[];
+  spans: readonly PastedSpan[]; // comes with the composer that tells a paste from typing
   zone: string;
   writtenAtMs: number;
   files: readonly { name: string; mediaType: string; uploadedAs: string | null }[];
 }
 
-type UnsentState = 'sending' | 'waiting' | 'held' | 'refused' | 'files-missing';
+type UnsentState =
+  | 'sending'
+  | 'waiting'
+  | 'held'
+  | 'refused'
+  | 'asked' // it waits for your approval
+  | 'maybe-sent' // nixie may have posted it, so it never goes out again
+  | 'files-missing';
 ```
 
 ## Constraints
@@ -197,13 +219,16 @@ type UnsentState = 'sending' | 'waiting' | 'held' | 'refused' | 'files-missing';
 - A message is stored before its first send.
 - After a reload, the client asks `operations.find` before it sends. A posted message leaves the
   list. A failed one shows as refused, with nixie's reason, and your Send gives it a new ID.
-- When the feed says that a message was forgotten, every tab drops its stored copy.
+- When the feed says that something was forgotten, the client asks `find` again about each waiting
+  message. Every tab drops a message whose record was forgotten.
+- A message shows as maybe sent, with Discard alone, when nixie may have posted it or no longer
+  keeps its result.
 - A message written over 2 minutes ago waits for Send or Discard, and shows its age. The client asks
   `find` before it shows one as unsent.
 - A message that another session wrote waits too, whatever its age, and the page says that it may
   already be posted. Sending it takes a new ID.
-- One tab of a session sends at a time. A lock of the browser's own, named for the session, decides
-  which.
+- Only one tab of a session at a time sends the messages about one thing. A lock of the browser's
+  own, named for the session and the thing, decides which.
 - A message that you chose to send keeps trying by itself.
 - Messages about one thing go one after another, in the order you wrote them, and show on its page.
   A held or refused one stops no other.
@@ -249,8 +274,8 @@ type UnsentState = 'sending' | 'waiting' | 'held' | 'refused' | 'files-missing';
 ## Accepted risks
 
 - **A message can read as not sent after it was posted and forgotten.** This takes a lost answer,
-  and then a forget from another device before this page asks again. The kernel's answer says that
-  the record was forgotten, and you discard the message.
+  then a forget, and then a new sign-in in this browser. The new session can't ask about the old
+  session's message, so the page says that it may already be posted, and you discard it.
 - **A picture is lost when the browser clears its own database.** You see the message with its files
   marked missing, and add them again.
 - **A press whose answer never came is lost on a reload.** The page shows what nixie holds, and you

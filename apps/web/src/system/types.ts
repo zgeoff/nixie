@@ -3,6 +3,7 @@ import type {
   WireActionResult,
   WireLiveEvent,
 } from '@heynixie/contract';
+import type { TabStorage } from './unsent/types.ts';
 import type { StartTimer } from './utils/start-platform-timer.ts';
 
 export type { OperationName, WireEvent } from '@heynixie/contract';
@@ -21,6 +22,7 @@ export interface NixieClient {
   readonly now: () => number;
   readonly page: PageView;
   readonly startTimer: StartTimer;
+  readonly storage: TabStorage;
 }
 
 export type LiveEvent = WireLiveEvent;

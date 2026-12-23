@@ -15,6 +15,9 @@ import { pickSessionFailure } from '../session/pick-session-failure.ts';
 import { shouldRetryQuery } from '../session/should-retry-query.ts';
 import type { Actor } from '../session/use-session.ts';
 import type { NixieClient } from '../types.ts';
+import { browserTabStorage } from '../unsent/browser-tab-storage.ts';
+import { removeUnsentMessages } from '../unsent/remove-unsent-messages.ts';
+import { UnsentProvider } from '../unsent/unsent-provider.tsx';
 import { NixieClientContext } from '../utils/nixie-client-context.ts';
 import { startPlatformTimer } from '../utils/start-platform-timer.ts';
 import { buildRouter } from './build-router.tsx';
@@ -30,6 +33,7 @@ export interface SignedInAppProps {
 
   // the actor this session acts as
   readonly you: Actor;
+  readonly sessionID: string;
 
   // runs when nixie refuses the session, with a notice for the enrol form, or when the owner
   // signs out, with none
@@ -68,6 +72,7 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
     const nixie: NixieClient = {
       client: props.client,
       now: props.now,
+      storage: browserTabStorage,
       page: browserPageView,
 
       // a press that waits to go out again ends with the session that made it
@@ -101,6 +106,13 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
         }
       }
 
+      // the words you wrote leave this browser with the session
+      try {
+        await removeUnsentMessages(nixie.storage);
+      } catch (error) {
+        globalThis.reportError(error);
+      }
+
       clearPage(null);
     };
 
@@ -129,7 +141,11 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
       <NixieClientContext value={app.nixie}>
         <YouContext value={props.you}>
           <WebModulesContext value={props.modules}>
-            <LiveProvider onRefused={app.endSession}>{pages}</LiveProvider>
+            <LiveProvider onRefused={app.endSession}>
+              <UnsentProvider onSignedOut={app.endSession} sessionID={props.sessionID}>
+                {pages}
+              </UnsentProvider>
+            </LiveProvider>
           </WebModulesContext>
         </YouContext>
       </NixieClientContext>

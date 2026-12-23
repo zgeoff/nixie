@@ -1,12 +1,16 @@
 import { ORPCError } from '@orpc/client';
 import { match } from 'ts-pattern';
-import { ActionFailureError } from '../../system/act/action-failure-error.ts';
-import { isUnanswered } from '../../system/act/is-unanswered.ts';
-import { SendEndingError } from '../../system/act/send-ending-error.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { ActionFailureError } from '../act/action-failure-error.ts';
+import { isUnanswered } from '../act/is-unanswered.ts';
+import { SendEndingError } from '../act/send-ending-error.ts';
+import { describeCallError } from '../errors/describe-call-error.ts';
+import { FORGOTTEN_REASON, LOST_REASONS } from './constants.ts';
 
 export type SendOutcome =
   | { readonly status: 'unanswered' }
+
+  // you had nixie forget it since, so this browser drops its copy too
+  | { readonly status: 'forgotten' }
   | { readonly status: 'refused'; readonly reason: string; readonly isHeld: boolean }
   | { readonly status: 'unknown'; readonly reason: string }
   | { readonly status: 'signed-out' };
@@ -15,6 +19,10 @@ export type SendOutcome =
 // that ended without posting stays until the owner acts. A send that may have posted, or did,
 // never repeats on its own.
 export function pickSendOutcome(error: unknown): SendOutcome {
+  if (isFailedAs(error, [FORGOTTEN_REASON])) {
+    return { status: 'forgotten' };
+  }
+
   if (isMaybePosted(error)) {
     return { status: 'unknown', reason: describeCallError(error) };
   }
@@ -38,8 +46,16 @@ export function pickSendOutcome(error: unknown): SendOutcome {
   return { status: 'refused', reason: describeCallError(error), isHeld: false };
 }
 
+function isFailedAs(error: unknown, reasons: readonly string[]): boolean {
+  return (
+    error instanceof ActionFailureError &&
+    error.result.kind === 'failed' &&
+    reasons.includes(error.result.reason)
+  );
+}
+
 function isMaybePosted(error: unknown): boolean {
-  if (error instanceof SendEndingError) {
+  if (error instanceof SendEndingError || isFailedAs(error, LOST_REASONS)) {
     return true;
   }
 

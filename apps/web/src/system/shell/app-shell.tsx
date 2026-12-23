@@ -7,6 +7,7 @@ import { describeCallError } from '../errors/describe-call-error.ts';
 import { FailureNotice } from '../failures/failure-notice.tsx';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import { RetryNotice } from '../session/retry-notice.tsx';
+import { useUnsentMessages } from '../unsent/use-unsent-messages.ts';
 import { CatchUpNotice } from './catch-up-notice.tsx';
 import { PauseBanner } from './pause-banner.tsx';
 import { pickNavEntries } from './pick-nav-entries.ts';
@@ -122,6 +123,9 @@ export function AppShell(props: AppShellProps): ReactNode {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const signOut = useMutation({ mutationFn: props.signOut });
+  const [isAsking, setAsking] = useState(false);
+  const unsent = useUnsentMessages();
+  const lost = unsent.entries.filter((entry) => entry.state !== 'sent').length;
   const isStatusSettled = useFirstStatus();
 
   const handleOpen = (): void => {
@@ -158,7 +162,11 @@ export function AppShell(props: AppShellProps): ReactNode {
           className={menuButton}
           disabled={signOut.isPending}
           onClick={() => {
-            signOut.mutate();
+            if (lost === 0) {
+              signOut.mutate();
+            } else {
+              setAsking(true);
+            }
           }}
           type="button"
         >
@@ -211,6 +219,34 @@ export function AppShell(props: AppShellProps): ReactNode {
         <PauseBanner />
         <FailureNotice />
         <RetryNotice />
+        {isAsking && lost > 0 ? (
+          <div aria-label="Sign out" className={alert} role="group">
+            <p>
+              {lost === 1
+                ? 'nixie may not have 1 message you wrote. Signing out removes it from this browser.'
+                : `nixie may not have ${String(lost)} messages you wrote. Signing out removes them from this browser.`}
+            </p>
+            <button
+              className={menuButton}
+              disabled={signOut.isPending}
+              onClick={() => {
+                signOut.mutate();
+              }}
+              type="button"
+            >
+              Sign out and remove {lost === 1 ? 'it' : 'them'}
+            </button>{' '}
+            <button
+              className={menuButton}
+              onClick={() => {
+                setAsking(false);
+              }}
+              type="button"
+            >
+              Stay signed in
+            </button>
+          </div>
+        ) : null}
         {signOut.isError ? (
           <p className={alert} role="alert">
             Sign-out did not finish, so this browser stays signed in.{' '}
