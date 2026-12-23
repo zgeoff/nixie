@@ -204,8 +204,8 @@ collectMarkedValues(schema, value); // → [{ path: ['photo'], mark: { kind: 'fi
 - `kernel.answer` that ends as `not-run` around such a deny gives its own key back, in the write
   that settles it. The event says so in clear, so a rebuilt table is the same.
 - Activity leaves such a deny out, as it leaves out a routine read.
-- An approval refused for a tap in its commit leaves the card open. When a `prepare` has begun, the
-  card is already claimed, so the action ends as denied with no `canRetry`.
+- An approval whose commit is refused for a tap leaves the card open. When a `prepare` has begun,
+  the card is already claimed, so the action ends as denied with no `canRetry`.
 - Any other deny spends its key, as today.
 - The kernel never reads the evidence of a tap. It keeps it with the action.
 
@@ -319,9 +319,9 @@ card.
 
 ## Build order
 
-1. `readInstalled`, so [rules](rules.md) can take its whole consent when it is made. Its `works`
-   stay empty until [background network](background-network.md) lets a worker declare that it goes
-   outside.
+1. `readInstalled`, so [rules](rules.md) can take its whole consent when it is made. The `works` set
+   of `readInstalled` stays empty until [background network](background-network.md) lets a worker
+   declare that it goes outside.
 2. `canRetry` and `answers`, in one change with `tapLevels`. Prove them on the kernel's test host
    with made-up tap evidence. The web server's retry comes with its taps.
 3. `createKernelPorts`, `HealthCheck`, `restoredFrom` and `stop({ graceMs })`.

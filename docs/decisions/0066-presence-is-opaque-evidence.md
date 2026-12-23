@@ -12,8 +12,8 @@ Presence is proof from a transport that you are there, such as a passkey tap. Th
 devices service check the tap, which is bound to the digest of the parsed input. A checked tap
 covers its session for ten minutes once its action commits. The kernel passes the evidence to the
 policy and records it, and never reads it. A policy that needs presence denies with `canRetry` and a
-detail it shares with the transport, `{ level }`. The client then asks for a tap and makes the same
-request again.
+detail, `{ level }`, that it shares with the transport. The client then asks for a tap and makes the
+same request again.
 
 The kernel accepts presence only on a capability bound to that presence's transport, and never from
 operation input. In the standard distribution, widening access, or approving the assistant's
