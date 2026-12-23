@@ -958,16 +958,19 @@ test('it lets no page of another site draw nixie in a frame', async () => {
 
   const asked: string[] = [];
 
-  // Passes each request on to nixie, and notes its path. A page that is drawn asks for its script.
+  // Passes each request on to nixie, and notes the answer's status with its path. A page that is drawn asks for its script.
   const passOn = async (request: Request): Promise<Response> => {
     const pathname = new URL(request.url).pathname;
-
-    asked.push(pathname);
 
     const answered = await toSettledResult(fetch(new URL(pathname, served.url)));
 
     // The open page still asks while the test ends, after nixie has stopped.
-    return answered.status === 'fulfilled' ? answered.value : new Response(null, { status: 502 });
+    const answer =
+      answered.status === 'fulfilled' ? answered.value : new Response(null, { status: 502 });
+
+    asked.push(`${String(answer.status)} ${pathname}`);
+
+    return answer;
   };
 
   const front = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: passOn });
@@ -994,11 +997,11 @@ test('it lets no page of another site draw nixie in a frame', async () => {
   await page.waitForText('the frame ended its load');
 
   // Checked before the page opens on its own, because a script that was drawn once comes from the cache.
-  expect(asked.splice(0)).toStrictEqual(['/']);
+  expect(asked.splice(0)).toStrictEqual(['200 /']);
 
   await page.view.navigate(nixieURL);
 
   await waitFor(() => {
-    expect(asked).toContainEqual(expect.stringMatching(/^\/assets\/.*\.js$/u));
+    expect(asked).toContainEqual(expect.stringMatching(/^200 \/assets\/.*\.js$/u));
   });
 });
