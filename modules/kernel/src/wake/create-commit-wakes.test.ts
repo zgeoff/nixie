@@ -113,6 +113,8 @@ function setupTest() {
         }),
       forget: (bedID: string) =>
         testHost.write(garden, (tx) => tx.forget({ type: 'garden.bed', id: bedID })),
+      drop: (bedID: string) =>
+        testHost.write(garden, (tx) => tx.dropWords({ type: 'garden.bed', id: bedID })),
       pause: () => testHost.capability().act('kernel.pause', {}),
       resume: () => testHost.capability().act('kernel.resume', {}),
 
@@ -556,4 +558,28 @@ test('it ends a worker that waits for a wake at stop, and no commit runs it agai
     report: { abandoned: [], errors: [] },
     weeder: [0],
   });
+});
+
+test('it runs a worker that wakes on forgets again at a forget, and not at a drop, a commit or a second forget', async () => {
+  const ctx = setupTest();
+
+  const started = await ctx.start({
+    name: 'watcher',
+    everyMs: 60_000,
+    wakesOn: { forgets: true },
+    work: () => Promise.resolve(),
+  });
+
+  const bed = await started.weedWithCutting();
+
+  await started.advance(10);
+  await started.drop(bed.id);
+  await started.advance(10);
+  await started.forget(bed.id);
+  await started.advance(10);
+  await started.forget(bed.id);
+
+  await waitForQuiet();
+
+  expect(ctx.readRounds('watcher')).toStrictEqual([0, 20]);
 });

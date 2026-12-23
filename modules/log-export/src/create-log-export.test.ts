@@ -31,6 +31,7 @@ async function setupTest(rules: Partial<ExportRules> = {}) {
         name: 'beds',
         version: 1,
         kinds: ['garden.planted'],
+        mustForget: false,
         reset: () => Promise.resolve(),
         apply: () => Promise.resolve(),
         forget: () => Promise.resolve(),
@@ -129,8 +130,10 @@ async function setupTest(rules: Partial<ExportRules> = {}) {
     host: testHost.host,
     exportLog: () => testHost.capability().act('log.export', { path: '/exports/log.db' }),
     readActivity: () => testHost.capability().act('kernel.activity', {}),
-    erase: (eventID: string, actorID: string, atMs: number) =>
-      store.withWriteTransaction((tx) => log.erase(tx, { eventID }, { actorID, atMs })),
+    erase: (eventID: string, why: 'forget' | 'expiry' | 'dropped', atMs: number) =>
+      store.withWriteTransaction((tx) =>
+        log.erase(tx, { eventID }, { actorID: 'actor-a', atMs, why }),
+      ),
   };
 }
 
@@ -209,8 +212,8 @@ test('it writes a forgotten event as a gap that says when it went, and names an 
     { eventID: 'expired', payload: { text: 'Three beds.' } },
   ]);
 
-  await ctx.erase('forgotten', 'user', 2000);
-  await ctx.erase('expired', 'system/kernel.result-expiry', 3000);
+  await ctx.erase('forgotten', 'forget', 2000);
+  await ctx.erase('expired', 'expiry', 3000);
 
   const result = await ctx.exportLog();
 
@@ -231,6 +234,63 @@ test('it writes a forgotten event as a gap that says when it went, and names an 
       erased_at: '1970-01-01T00:00:03.000Z',
       erased_by: 'expiry',
     },
+  ]);
+});
+
+test('it writes dropped words as dropped, and as forgotten once a forget took them over', async () => {
+  const ctx = await setupTest();
+
+  await ctx.plant([
+    { eventID: 'dropped', payload: { text: 'An old page.' } },
+    { eventID: 'taken-over', payload: { text: 'A page you forgot.' } },
+  ]);
+
+  await ctx.erase('dropped', 'dropped', 2000);
+  await ctx.erase('taken-over', 'dropped', 2000);
+  await ctx.erase('taken-over', 'forget', 3000);
+  await ctx.exportLog();
+
+  expect(ctx.written[0]?.rows.slice(0, 2)).toMatchObject([
+    { event_id: 'dropped', payload_status: 'erased', erased_by: 'dropped' },
+    { event_id: 'taken-over', payload_status: 'erased', erased_by: 'forget' },
+  ]);
+});
+
+test('it leaves an expired text as a gap with its own reason and still finishes', async () => {
+  const ctx = await setupTest();
+
+  await ctx.plant([
+    { eventID: 'expired', payload: { text: 'Three beds.' } },
+    { eventID: 'later', payload: { text: 'Four beds.' } },
+  ]);
+
+  await ctx.erase('expired', 'expiry', 2000);
+
+  const result = await ctx.exportLog();
+
+  expect({ kind: result.kind, rows: ctx.written[0]?.rows.slice(0, 2) }).toMatchObject({
+    kind: 'done',
+    rows: [
+      { event_id: 'expired', payload: null, erased_by: 'expiry' },
+      { event_id: 'later', payload: '{"text":"Four beds."}', erased_by: null },
+    ],
+  });
+});
+
+test('it keeps the short ID of a record beside its payload', async () => {
+  const ctx = await setupTest();
+
+  await ctx.plant([
+    { eventID: 'named', shortID: 'bed-1', payload: { text: 'Leeks.' } },
+    { eventID: 'unnamed', subject: { type: 'garden.bed', id: 'south' } },
+  ]);
+
+  await ctx.erase('named', 'expiry', 2000);
+  await ctx.exportLog();
+
+  expect(ctx.written[0]?.rows.slice(0, 2)).toMatchObject([
+    { event_id: 'named', short_id: 'bed-1', payload: null },
+    { event_id: 'unnamed', short_id: null, payload: '{}' },
   ]);
 });
 

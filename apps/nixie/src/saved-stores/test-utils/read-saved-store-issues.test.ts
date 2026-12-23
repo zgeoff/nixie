@@ -147,6 +147,7 @@ test('it reports an index in memory that stopped on the store', async () => {
                   throw new Error('the index is full');
                 },
                 forget: () => {},
+                clear: () => {},
               },
             ],
           }

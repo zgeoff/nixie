@@ -2,19 +2,19 @@ import type { WriteTransaction } from '@heynixie/storage';
 import { DamagedRecordError } from '../log/damaged-record-error.ts';
 import { EVENTS_OWNER } from '../log/events-owner.ts';
 import { stopTransactionMemory } from '../log/find-transaction-memory.ts';
-import { readEnvelopes, readSealedRecords } from '../log/read-envelope.ts';
-import type { BoundProjection, EventEnvelope, KeyRing, ProjectionSync } from '../types.ts';
-import { forgetInProjection } from './forget-in-projections.ts';
-import { openReplayPayload } from './open-replay-payload.ts';
+import type { BoundProjection, KeyRing, MarkedProjection, ProjectionSync } from '../types.ts';
 import { parseRecordedVersion } from './parse-recorded-version.ts';
+import { rebuildProjection } from './rebuild-projection.ts';
 import { ReplayError } from './replay-error.ts';
 
 // Rebuilds each projection whose ledger row is missing, names another version or is marked stale,
-// each in its own savepoint, and records the version and the kinds it rebuilt.
+// each in its own savepoint, and records the version and the kinds it rebuilt. Only a new version
+// can fail the sync. A projection that was only marked skips what it can't read, and tells onMarked.
 export async function syncAllProjections(
   tx: WriteTransaction,
   keyRing: KeyRing,
   projections: readonly BoundProjection[],
+  onMarked: (marked: MarkedProjection) => void,
 ): Promise<ProjectionSync> {
   const duplicate = findDuplicateProjection(projections);
 
@@ -34,18 +34,30 @@ export async function syncAllProjections(
       .where('name', '=', projection.name)
       .executeTakeFirst();
 
-    const isCurrent =
-      recorded !== undefined &&
-      recorded.stale === 0 &&
-      parseRecordedVersion(recorded.version) === projection.version;
+    const isSameVersion =
+      recorded !== undefined && parseRecordedVersion(recorded.version) === projection.version;
 
-    if (!isCurrent) {
+    if (!isSameVersion || recorded.stale === 1) {
       try {
-        const throughSeq = await tx.withSavepoint((inner) =>
-          rebuildProjection(inner, keyRing, projection),
+        const mode = isSameVersion && !projection.mustForget ? 'skipping' : 'whole';
+
+        const replayed = await tx.withSavepoint((inner) =>
+          rebuildProjection(inner, keyRing, projection, mode),
         );
 
-        rebuilt.push({ owner: projection.owner, name: projection.name, throughSeq });
+        rebuilt.push({
+          owner: projection.owner,
+          name: projection.name,
+          throughSeq: replayed.throughSeq,
+        });
+
+        const skipped = replayed.skipped;
+
+        if (skipped !== null) {
+          tx.queueCommitHook(() => {
+            onMarked({ name: `${projection.owner}.${projection.name}`, reason: skipped });
+          });
+        }
       } catch (error) {
         const eventID =
           error instanceof ReplayError || error instanceof DamagedRecordError
@@ -75,81 +87,4 @@ function findDuplicateProjection(
 
     return repeated;
   });
-}
-
-// Replays the projection's kinds in seq order: apply for a present event, forget for an erased one,
-// so the rows match what the live path left.
-async function rebuildProjection(
-  tx: WriteTransaction,
-  keyRing: KeyRing,
-  projection: BoundProjection,
-): Promise<number> {
-  await projection.reset(tx);
-
-  let throughSeq = 0;
-
-  let page = await readReplayPage(tx, projection.kinds, throughSeq);
-
-  while (page.length > 0) {
-    for (const envelope of page) {
-      await replayEvent(tx, keyRing, projection, envelope);
-
-      throughSeq = envelope.seq;
-    }
-
-    page = await readReplayPage(tx, projection.kinds, throughSeq);
-  }
-
-  await EVENTS_OWNER.toTables(tx)
-    .insertInto('events_projections')
-    .values({
-      owner: projection.owner,
-      name: projection.name,
-      version: String(projection.version),
-      kinds: JSON.stringify(projection.kinds),
-      stale: 0,
-    })
-    .onConflict((conflict) =>
-      conflict.columns(['owner', 'name']).doUpdateSet((eb) => ({
-        version: eb.ref('excluded.version'),
-        kinds: eb.ref('excluded.kinds'),
-        stale: 0,
-      })),
-    )
-    .execute();
-
-  return throughSeq;
-}
-
-const REPLAY_PAGE = 200;
-
-export function readReplayPage(
-  tx: WriteTransaction,
-  kinds: readonly string[],
-  afterSeq: number,
-): Promise<EventEnvelope[]> {
-  return readEnvelopes(tx, { afterSeq, limit: REPLAY_PAGE, subject: null, kinds });
-}
-
-async function replayEvent(
-  tx: WriteTransaction,
-  keyRing: KeyRing,
-  projection: BoundProjection,
-  envelope: EventEnvelope,
-): Promise<void> {
-  const eventID = envelope.eventID;
-
-  const records = await readSealedRecords(tx, [eventID]);
-
-  const payload = openReplayPayload(keyRing, eventID, records.get(eventID));
-
-  try {
-    await (payload.kind === 'present'
-      ? projection.apply(tx, { ...envelope, data: payload.payload })
-      : forgetInProjection(tx, projection, envelope));
-  } catch (error) {
-    const cause = error instanceof Error ? error.message : String(error);
-
-    throw new ReplayError(envelope.eventID, cause);
-  }
 }

@@ -4,8 +4,11 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { SendRefusedError } from '../authoring/send-refused-error.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
+import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
+import { createProjectionStore } from '../test-utils/create-projection-store.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
 import type { OutboxReceipt } from '../types.ts';
+import { NOTICES_PROJECTION } from './notices-projection.ts';
 
 type Reply = () => Promise<OutboxReceipt>;
 
@@ -147,7 +150,41 @@ test('it erases each wait of a notice with the action a forget erases', async ()
   const waits = await ctx.readWaitPayloads();
 
   expect(waits).toStrictEqual([
-    { kind: 'erased', erasedAtMs: expect.any(Number) },
-    { kind: 'erased', erasedAtMs: expect.any(Number) },
+    { kind: 'erased', erasedAtMs: expect.any(Number), why: 'forget' },
+    { kind: 'erased', erasedAtMs: expect.any(Number), why: 'forget' },
   ]);
+});
+
+test('it rebuilds the same notice row after its waits are forgotten', async () => {
+  const store = await createProjectionStore({
+    owner: KERNEL_OWNER,
+    projection: NOTICES_PROJECTION,
+    readRows: (db) => db.selectFrom('kernel_notices').selectAll().execute(),
+  });
+
+  const subject = { type: 'kernel.notice', id: 'n-1' };
+
+  await store.append({ kind: 'kernel.notice-queued', subject, clear: { actionID: 'a-1' } }, 1000);
+
+  const wait = await store.append(
+    {
+      kind: 'kernel.notice-waiting',
+      subject,
+      clear: { attempts: 1, nextAttemptAtMs: 5000 },
+      payload: { reason: 'the thread is busy' },
+    },
+    2000,
+  );
+
+  await store.append(
+    { kind: 'kernel.notice-waiting', subject, clear: { attempts: 2, nextAttemptAtMs: 9000 } },
+    3000,
+  );
+
+  await store.erase({ eventID: wait.eventID });
+
+  const rows = await store.readLiveAndRebuilt();
+
+  expect(rows.live).toMatchObject([{ attempts: 2, next_attempt_at_ms: 9000 }]);
+  expect(rows.rebuilt).toStrictEqual(rows.live);
 });

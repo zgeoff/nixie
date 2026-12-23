@@ -102,7 +102,9 @@ export function openEnvelope(row: LogRow, parts: EnvelopeParts): EventEnvelope {
     ...(isClearLost ? { isClearLost } : {}),
     origin: row.origin,
     payload:
-      row.erased === 1 ? { kind: 'erased', erasedAtMs: row.erased_at_ms } : { kind: 'present' },
+      row.erased === 1
+        ? { kind: 'erased', erasedAtMs: row.erased_at_ms, why: row.erased_why }
+        : { kind: 'present' },
     attachments: parts.attachments.map((attachment) => ({
       attachmentID: attachment.attachment_id,
       sizeBytes: attachment.size_bytes,
@@ -231,7 +233,7 @@ export function openPayload(keyRing: KeyRing, record: SealedRecord | undefined):
   assertRecordIntact(row, attachmentIDs.length);
 
   if (row.erased === 1) {
-    return { kind: 'erased', erasedAtMs: row.erased_at_ms };
+    return { kind: 'erased', erasedAtMs: row.erased_at_ms, why: row.erased_why };
   }
 
   const sealed = row.payload;
