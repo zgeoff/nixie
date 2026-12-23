@@ -17,6 +17,13 @@ Every operation declares `describe`, which tells you about one action, apart fro
 description. The guidance on when and how the model uses an operation lives on the operation, so the
 regular tools and the typed client both draw on it.
 
+Three things a browser does go beside the operations, and none of them can act:
+
+- A live connection, such as a view of the computer, opens by running an operation, so the rules and
+  the record cover it. After that it carries only bytes.
+- A page shown in a frame has a route of its own.
+- A sign-in proof or code goes straight to the service that checks it, devices or secrets.
+
 ## Why
 
 - Adding an operation changes no code in the tools, the typed client or the API, and adding a new

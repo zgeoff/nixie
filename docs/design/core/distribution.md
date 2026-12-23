@@ -169,7 +169,7 @@ one file.
 ```ts
 // apps/nixie, limits.ts. What the kernel must be told, because it has no default of its own.
 export const LIMITS = {
-  whenUnknown: { read: 'ask', change: 'ask' },
+  whenUnknown: { read: 'fail', change: 'ask' },
   policyTimeoutMs: 5000,
   resultsKeptMs: 365 * DAY_MS,
 } as const;
@@ -180,8 +180,9 @@ export const LIMITS = {
 | decides when nixie asks, stops, refuses or erases, such as `alwaysAsk`, `whenUnknown` or `resultsKeptMs` | has no default. It is required, or its absence means that nixie never does it |
 | sets a pace or a size, such as a poll's interval or the number of slots                                  | has a default, written beside the option                                      |
 
-`whenUnknown` says what happens when a service never answers. It ships as `ask` for both until
-record 0019 changes.
+`whenUnknown` says what happens when a service never answers. A read fails and says so, and a change
+asks you, as [decision 0019](../../decisions/0019-never-retry-a-possibly-sent-action-blindly.md)
+says.
 
 ### Regular tools and the script tool together
 

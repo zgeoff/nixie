@@ -136,8 +136,3 @@ A script asks `code.run` for a chart of a note. The sandbox is open when somethi
 - [Built services](../core/built-services.md) and [sandbox network](../core/sandbox-network.md): the
   sealed sandbox.
 - [The web client](../core/web-client.md): `describeFile` and `describeForget`.
-
-## Open choices
-
-- **The parser library.** The [open questions](../core/scripts.md#open-questions) of the scripts
-  design hold it.

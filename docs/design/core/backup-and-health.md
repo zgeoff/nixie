@@ -321,7 +321,7 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
 - **`backups.read` answers for the newest forget alone.** Turned down: a position for each forget,
   which a page would have to keep.
 - **Putting back a failed upgrade is no restore.** Nothing ran on the new release, so nothing can
-  have gone out twice. The change that builds it amends record 0079.
+  have gone out twice. [0079](../../decisions/0079-a-restored-store-starts-held.md) holds the rule.
 - **Assumes a copy holds the store for a short time.** The builder times one of a 1 GB store. Over 2
   seconds, the copy runs in three steps, and no contract changes: the store's own connection writes
   the line of history, a read-only one runs `vacuum into`, and a third moves the keys out of the

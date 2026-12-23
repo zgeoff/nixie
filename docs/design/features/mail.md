@@ -223,8 +223,3 @@ await kit.uses.triggers.fire(tx.wired, 'arrived', {
 - [Built services](../core/built-services.md) and [files](../core/files.md): search, the sandbox for
   HTML, and attachments.
 - [Events and forgetting](../core/events-and-forgetting.md): what a forgotten mail takes with it.
-
-## Open choices
-
-- **How long does an approved mail stay worth sending?** The sketch uses 24 hours after you approved
-  it. nixie then drops it and tells whoever asked.

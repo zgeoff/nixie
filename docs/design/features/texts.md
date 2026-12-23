@@ -7,29 +7,29 @@ never takes it as your words.
 
 ## Behaviours
 
-| What v1 does                                                                                                                                    | v2      | Reason                                                                                       |
-| ----------------------------------------------------------------------------------------------------------------------------------------------- | ------- | -------------------------------------------------------------------------------------------- |
-| Sends one text of 1 to 640 characters to one E.164 number, and refuses bad input before asking                                                  | Kept    |                                                                                              |
-| Shows the number as the send's destination, so a rule can allow one number with any words                                                       | Kept    |                                                                                              |
-| Returns the sent text's ID when it finishes in a few seconds, and the action's ID otherwise                                                     | Kept    |                                                                                              |
-| After an unknown send, looks for one unclaimed match with the same number and words, sent since the attempt began, with no twin send still open | Kept    |                                                                                              |
-| Asks you when the lookup settles nothing, and never sends again alone                                                                           | Kept    |                                                                                              |
-| Sends an approved text however long a pause held it, and lets an unanswered card lapse after 3 days                                             | Kept    |                                                                                              |
-| Polls every 20 seconds and backs off from 1 minute to 1 hour while the provider fails                                                           | Kept    |                                                                                              |
-| Starts at the first poll with no old texts, then looks back up to a day for late ones                                                           | Kept    |                                                                                              |
-| Stores every text, and wakes nobody unless something waits for it                                                                               | Kept    |                                                                                              |
-| Offers only texts up to an hour old after an outage, and stores the rest                                                                        | Kept    |                                                                                              |
-| Wakes the conversation or a task on a sender, a phrase, or both, ignoring case                                                                  | Kept    |                                                                                              |
-| Matches a text sent in the same second as the wait was set, because the provider's clock is that coarse                                         | Kept    |                                                                                              |
-| Returns the last 10 minutes of matching texts when a wait is set                                                                                | Kept    |                                                                                              |
-| Lets the conversation set, list and cancel a wait for a task as well as its own                                                                 | Kept    |                                                                                              |
-| Wakes at once on the first match, then at most once in each window, 15 minutes by default                                                       | Changed | Each text arrives as its own message at once and can be read. The window holds only the wake |
-| Forgets a text with every wake and copy, and never reads it back in from the provider                                                           | Kept    |                                                                                              |
-| Keeps the sender out of clear storage                                                                                                           | Kept    |                                                                                              |
-| Reads the number and the account from deployment files                                                                                          | Changed | The user connects the number in the app, and the token goes to the secrets service           |
-| Replaces a wait with the same match in place, and keeps when it started                                                                         | Kept    |                                                                                              |
-| Lists 1 to 50 texts, 20 by default, and pages back from a given text                                                                            | Kept    |                                                                                              |
-| Gives the provider's own reason when it refuses a text, and treats a rate limit as an unknown outcome                                           | Kept    |                                                                                              |
+| What v1 does                                                                                                                                    | v2      | Reason                                                                                                                           |
+| ----------------------------------------------------------------------------------------------------------------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Sends one text of 1 to 640 characters to one E.164 number, and refuses bad input before asking                                                  | Kept    |                                                                                                                                  |
+| Shows the number as the send's destination, so a rule can allow one number with any words                                                       | Kept    |                                                                                                                                  |
+| Returns the sent text's ID when it finishes in a few seconds, and the action's ID otherwise                                                     | Kept    |                                                                                                                                  |
+| After an unknown send, looks for one unclaimed match with the same number and words, sent since the attempt began, with no twin send still open | Kept    |                                                                                                                                  |
+| Asks you when the lookup settles nothing, and never sends again alone                                                                           | Kept    |                                                                                                                                  |
+| Sends an approved text however long a pause held it, and lets an unanswered card lapse after 3 days                                             | Changed | nixie drops a text that hasn't gone within 24 hours of your yes, because a late one misleads. The card still lapses after 3 days |
+| Polls every 20 seconds and backs off from 1 minute to 1 hour while the provider fails                                                           | Kept    |                                                                                                                                  |
+| Starts at the first poll with no old texts, then looks back up to a day for late ones                                                           | Kept    |                                                                                                                                  |
+| Stores every text, and wakes nobody unless something waits for it                                                                               | Kept    |                                                                                                                                  |
+| Offers only texts up to an hour old after an outage, and stores the rest                                                                        | Kept    |                                                                                                                                  |
+| Wakes the conversation or a task on a sender, a phrase, or both, ignoring case                                                                  | Kept    |                                                                                                                                  |
+| Matches a text sent in the same second as the wait was set, because the provider's clock is that coarse                                         | Kept    |                                                                                                                                  |
+| Returns the last 10 minutes of matching texts when a wait is set                                                                                | Kept    |                                                                                                                                  |
+| Lets the conversation set, list and cancel a wait for a task as well as its own                                                                 | Kept    |                                                                                                                                  |
+| Wakes at once on the first match, then at most once in each window, 15 minutes by default                                                       | Changed | Each text arrives as its own message at once and can be read. The window holds only the wake                                     |
+| Forgets a text with every wake and copy, and never reads it back in from the provider                                                           | Kept    |                                                                                                                                  |
+| Keeps the sender out of clear storage                                                                                                           | Kept    |                                                                                                                                  |
+| Reads the number and the account from deployment files                                                                                          | Changed | The user connects the number in the app, and the token goes to the secrets service                                               |
+| Replaces a wait with the same match in place, and keeps when it started                                                                         | Kept    |                                                                                                                                  |
+| Lists 1 to 50 texts, 20 by default, and pages back from a given text                                                                            | Kept    |                                                                                                                                  |
+| Gives the provider's own reason when it refuses a text, and treats a rate limit as an unknown outcome                                           | Kept    |                                                                                                                                  |
 
 ## The feature in code
 
@@ -62,7 +62,12 @@ token opens everything.
 ```ts
 const PROVIDER = 'https://api.twilio.com';
 
-export function createTexts(options: { readonly provider: TextProvider }) {
+interface TextsOptions {
+  provider: TextProvider;
+  sendWithinMs: number; // 24 hours
+}
+
+export function createTexts(options: TextsOptions) {
   const kit = defineFeature<TextsTables>()({
     name: 'texts',
     subjects: { text: { shortIDPrefix: 'txt' }, number: { shortIDPrefix: 'num' } },
@@ -91,6 +96,8 @@ export function createTexts(options: { readonly provider: TextProvider }) {
     send: {
       intent: sendIntent,
       retry: { kind: 'never' },
+      startBeforeMs: (_intent, times) =>
+        (times.approvedAtMs ?? times.queuedAtMs) + options.sendWithinMs,
       waitMs: 5000,
       attempt: (intent, context) => options.provider.sendText(intent, context),
       probe: (intent, context) => findSentText(intent, context),
@@ -167,6 +174,8 @@ The feature keeps these events, and its tables come from them:
   it was, so the next poll reads what was missed and nothing twice.
 - A silent provider ends a send's attempt at a minute. The probe looks a minute later, and nixie
   asks you when it settles nothing.
+- When `sendWithinMs` has passed since your yes, during a pause too, nixie starts no attempt. It
+  drops the text and tells whoever asked.
 - A disconnect removes the token, stops the poll and keeps the texts and the waits.
 
 The assistant's tool descriptions carry the advice for a sign-up: give the site this number, set the
@@ -175,14 +184,10 @@ number, ask the user to take over.
 
 ## Core designs it uses
 
-- [Sends](../core/sends.md): the attempt, the probe and `foundID`.
+- [Sends](../core/sends.md): the end time, the attempt, the probe and `foundID`.
 - [Outside access](../core/outside-access.md): `contacts` apart from the phone number.
 - [Background network](../core/background-network.md): the poll, its back-off and `coveredBy`.
 - [Threads and triggers](../core/threads-and-triggers.md): `threads.wait`, late news and
   `readRecent`.
 - [Rules](../core/rules.md): the time a card waits, and a rule on one number.
 - [Secrets](../core/secrets.md): the provider's key.
-
-## Open choices
-
-- Should a text that a pause held for hours still go out? The sketch sends it, as v1 does.

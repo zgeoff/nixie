@@ -185,8 +185,8 @@ await act('secrets.reveal', { ref }); // → { value }, on your page alone
   `[secret removed]`.
 - What the assistant opens or types, and what a terminal sends, is also scanned for the public
   shapes of keys. Page traffic is scanned for kept values only.
-- The shapes are a fixed list, with a check for text that only looks like a key. Each runs in linear
-  time. The module that runs them is behind `scanText`, so the engine can change.
+- The shapes are a fixed list, with a check for text that only looks like a key. `re2js` runs each
+  in linear time, behind `scanText`, so the engine can change.
 - A match names its rule and never the text.
 
 ### A refused request

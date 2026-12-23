@@ -330,6 +330,8 @@ approve the third. The program returns, and the conversation gets one message.
 
 - **The skills a script needs are read from its syntax tree.** Turned down: a dry run with
   placeholder answers. On eight awkward scripts it missed an action in five, and the tree in none.
+- **`oxc-parser` reads a script's syntax.** It reads TypeScript, gives the line of each fault, and
+  comes from the project that already lints nixie.
 - **The engine is `quickjs-wasi`.** It sets the clock, the random seed, the memory and the loop
   limit itself. Turned down: `node:vm`, where a script reached `process`; `isolated-vm`, which
   doesn't load in Bun; and `quickjs-emscripten-core`, which gave scripts the real clock and new
@@ -361,12 +363,6 @@ approve the third. The program returns, and the conversation gets one message.
 ## Out of scope
 
 - The program that `code.run` starts, and a script that you write or keep.
-
-## Open questions
-
-- **The owner picks the library that reads a script's syntax.** The recommendation is `oxc-parser`,
-  because it reads TypeScript, gives the line of each fault, and comes from the project that already
-  lints nixie.
 
 ## Build order
 

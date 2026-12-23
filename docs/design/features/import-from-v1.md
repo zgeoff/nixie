@@ -13,13 +13,13 @@ v1 has no import, so this table covers what each kind of v1 data becomes.
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Every record, with its time and its order                                                                                                                           | kept    |                                                                                                                                                        |
 | What was forgotten                                                                                                                                                  | kept    | It stays forgotten, and a lost key is listed as lost                                                                                                   |
-| Conversation, memory, notebook, reminders, tasks, skills, instructions, rules, code files                                                                           | kept    | Each comes in with its feature                                                                                                                         |
+| Conversation, memory, notebook, reminders, tasks, skills, instructions, code files                                                                                  | kept    | Each comes in with its feature                                                                                                                         |
 | Mail, texts, calls, images, projects, moments, coding sessions, connections, tool servers, wall screens, the vault, the wallet, places, spending and backup history | kept    | The rows wait in the v1 source, and come in when their feature lands                                                                                   |
 | Model profiles and roles                                                                                                                                            | kept    | Each role keeps its model when a provider offers it, and keys are pasted again. The report names each setting that has no home, such as a provider pin |
 | Signed-in browsers and passkeys                                                                                                                                     | changed | You sign in again with a code, because sessions belong to the old server                                                                               |
 | Notification sign-ups                                                                                                                                               | changed | Each browser asks again                                                                                                                                |
 | Definitions in a Git repository                                                                                                                                     | changed | They become items in nixie, and the repository is no longer read                                                                                       |
-| Allow rules                                                                                                                                                         | changed | Each waits for your yes, because a rule's words may cover more in v2. One you don't answer in time is not written                                      |
+| Rules                                                                                                                                                               | changed | The import carries none and asks about none. You write them as the starter rules of your own distribution                                              |
 | Backup repositories                                                                                                                                                 | changed | v2 backs up to new ones. The old ones stay as they are, for as long as you keep the old folder                                                         |
 | Leases, read models and other derived rows                                                                                                                          | dropped | v2 builds its own                                                                                                                                      |
 
@@ -66,6 +66,11 @@ await createInstallation(store, {
 await session.act('owner', 'models.choose', { conversation, taskModels });
 ```
 
+- Before the move, translate each v1 rule that is in force, those made from a card included, into
+  the starter rules of your deployment's own distribution, and read them there once. v2 has other
+  actions with other names, so the same words can cover more. nixie writes these rules as it makes
+  the new store. On the day you move, look in v1 for rules added since. The old changes to v1's
+  rules come in as history alone.
 - Every row of every v1 table is imported, skipped with a reason, or listed as waiting for its
   feature. A row that is none of these refuses the import.
 - The import refuses a v1 that is running, paused, held by a restore, or part-way through a forget.

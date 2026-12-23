@@ -157,7 +157,7 @@ without a request of their own:
 ```
 
 - **Reads** such as `google.mail-search` are sends too, with `retry: { kind: 'repeatable' }` and
-  `contacts` alone. The deployment's `whenUnknown.read` says how one that Google never answers ends.
+  `contacts` alone. One that Google never answers fails and says so.
 - **Changes that email nobody** answer `missing` from the probe when the check finds nothing, so
   they are tried again. A move to trash has no probe. An event's guests are destinations, so its
   attempt reads them again and compares, as a reply does.
@@ -227,9 +227,3 @@ await kit.uses.triggers.fire(tx.wired, 'mail-arrived', {
 - [Devices and taps](../core/devices-and-taps.md): the tap for `google.connect` and
   `google.turn-on`, set by the distribution.
 - [Health and logs](../core/health-and-logs.md): `check`.
-
-## Open choices
-
-- **How does a read end when Google never answers?** v1 ends it as failed and asks nobody. The
-  sketch uses the deployment's setting, which the standard distribution ships as `'ask'` until
-  [decision 0019](../../decisions/0019-never-retry-a-possibly-sent-action-blindly.md) changes.

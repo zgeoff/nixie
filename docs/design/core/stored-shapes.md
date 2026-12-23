@@ -228,8 +228,8 @@ Give each one its reader's default, its projection's new version and its line in
 - **The check opens whole stores.** A real file also covers migrations, keys and `clear`. Turned
   down: sample payloads in each feature, which an author who forgets the rule also forgets to add.
 - **Putting back a failed upgrade isn't a restore.** Otherwise nixie asks about each waiting send,
-  though none can have left. This is an exception to decision 0079, and its record gains a line when
-  the owner agrees. Without it, the copy starts held like any other.
+  though none can have left. [0079](../../decisions/0079-a-restored-store-starts-held.md) holds the
+  rule.
 - **A failed upgrade names its copy, and doesn't put it back itself.** Going back also needs the
   older release, which nixie can't start.
 - **Assumes a saved store stays small.** One with three reminders takes 74 KB compressed. The
