@@ -24,9 +24,9 @@ export interface FoldersIssue {
   readonly detail: string;
 }
 
-// Why the files folder and the backup folder can't be used as they are set, or null. One inside the
-// other would carry each set into the next, and a root key in either would leave this machine beside
-// the data it opens. A store in the backup folder would go when a restore clears the sets there.
+// Why the files folder and the backup folder can't be used as they are set, or null. A backup must
+// carry off no set, no root key and no live store with its keys, and a restore, which clears the
+// backup folder, must remove nothing else.
 export function readFoldersIssue(guarded: GuardedFolders): FoldersIssue | null {
   const filesDir = guarded.filesDir;
   const backupDir = guarded.backupDir;
@@ -46,6 +46,13 @@ export function readFoldersIssue(guarded: GuardedFolders): FoldersIssue | null {
     return {
       reason: 'store-in-backup-folder',
       detail: `NIXIE_BACKUP_DIR names ${backupDir}, which holds the store at ${guarded.dataPath}, and nixie removes old sets from that folder; give the sets a folder of their own`,
+    };
+  }
+
+  if (filesDir !== null && isInside(resolveRealPath(guarded.dataPath), resolveRealPath(filesDir))) {
+    return {
+      reason: 'store-in-files-folder',
+      detail: `NIXIE_FILES_DIR names ${filesDir}, which holds the store at ${guarded.dataPath}, and a backup would carry the store's keys off beside the data they open; give the files a folder of their own`,
     };
   }
 

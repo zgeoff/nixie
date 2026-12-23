@@ -182,9 +182,15 @@ test('it keeps the opening of a transcript that a quiet wake opened, and gives t
     idleWake: { afterMs: 5000, renderText: () => 'The clock.' },
     readContext: () => [
       (query) => {
-        const isGiven = query.givenMarks.includes('beds:north@1');
+        const isGiven = query.givenItems.includes('beds:north@1');
         const status = { title: 'Status', text: String(query.opening), sources: [] };
-        const bed = { title: 'Beds', text: 'North is dug.', sources: [], marks: ['beds:north@1'] };
+
+        const bed = {
+          title: 'Beds',
+          text: 'North is dug.',
+          sources: [],
+          shownItems: ['beds:north@1'],
+        };
 
         const blocks = [
           ...(query.opening === null ? [] : [{ ...status, isStatus: true as const }]),

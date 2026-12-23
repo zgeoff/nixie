@@ -36,6 +36,55 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
+    // Returns how the backups are: when storage last took one, the one that waits to be sent, why the newest failed, and how the last check of a stored backup went. forget says whether the newest thing that was forgotten is out of every backup: complete once no backup can open it, pending until the next backup, failed when that backup failed, and unknown when nixie can't read its backup folder.
+    // effects: backups.read
+    readonly 'backups.read': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output:
+        | {
+            readonly state: 'off';
+          }
+        | {
+            readonly state: 'on';
+            readonly lastReceivedAtMs: number | null;
+            readonly waiting: {
+              readonly set: number;
+
+              // field: time
+              readonly stagedAtMs: number;
+            } | null;
+            readonly failure: string | null;
+            readonly lastCheck: {
+              readonly outcome: 'opens' | 'broken' | 'no-answer';
+
+              // field: time
+              readonly atMs: number;
+            } | null;
+            readonly forget: 'pending' | 'failed' | 'complete' | 'unknown';
+          };
+      readonly refusal: never;
+    };
+
+    // Asks for a backup now, ahead of the schedule. Returns at once, and backups_read tells how it went. Use it when you are asked to back up, or before a risky change. Backups already run on a schedule and after each forget. Refuses while an earlier backup still waits to be sent, while nixie waits to be resumed after a restore, and when backups are off.
+    // effects: backups.stage
+    readonly 'backups.stage': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly kind: 'asked';
+      };
+      readonly refusal:
+        | {
+            readonly code: 'off';
+          }
+        | {
+            readonly code: 'restore-waits';
+          }
+        | {
+            readonly code: 'set-waits';
+            readonly set: number;
+          };
+    };
+
     // Forgets a code run: erases what it printed, every file it wrote and each message that sent one. Nothing can bring it back.
     // effects: code.forget
     readonly 'code.forget': {

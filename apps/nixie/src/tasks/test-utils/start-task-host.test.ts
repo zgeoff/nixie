@@ -1807,7 +1807,7 @@ test.each([
   {
     title: 'everything',
     actions: undefined,
-    tools: ['yard_plant', 'shed_order', 'shed_paint', 'garden_dig', 'garden_weed'],
+    tools: ['garden_dig', 'garden_weed', 'shed_order', 'shed_paint', 'yard_plant'],
   },
 ])('it gives a task the tools of a server when it was given $title', async (row) => {
   const ctx = await startTaskHost();

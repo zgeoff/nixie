@@ -1,4 +1,5 @@
-import { Duplex, Readable, pipeline } from 'node:stream';
+import { Duplex, Readable, Transform, pipeline } from 'node:stream';
+import type { ReplyLimits } from './types.ts';
 
 const FORMATS: ReadonlyMap<string, Bun.CompressionFormat> = new Map<string, Bun.CompressionFormat>([
   ['gzip', 'gzip'],
@@ -8,11 +9,31 @@ const FORMATS: ReadonlyMap<string, Bun.CompressionFormat> = new Map<string, Bun.
   ['zstd', 'zstd'],
 ]);
 
-// The body as the service wrote it. Throws for a way of packing it that nixie can't open, because the
-// scrub finds no secret in packed bytes.
-export function openDecodedBody(source: Readable, encoding: string): Readable {
+// The body as the service wrote it, with each part noted as it comes, before a decoder can hold it back.
+// Throws for a way of packing it that nixie can't open, because the scrub finds no secret in packed
+// bytes.
+export function openDecodedBody(
+  source: Readable,
+  encoding: string,
+  limits: Pick<ReplyLimits, 'maxBytes' | 'noteHeard'>,
+): Readable {
+  const sent = { bytes: 0 };
+
+  const noter = new Transform({
+    transform: (chunk: Uint8Array, _encoding, passOn) => {
+      sent.bytes += chunk.byteLength;
+
+      // Packed bytes can go on for good and unpack to nothing.
+      if (sent.bytes <= limits.maxBytes) {
+        limits.noteHeard();
+      }
+
+      passOn(null, chunk);
+    },
+  });
+
   if (encoding === 'identity') {
-    return source;
+    return pipeline(source, noter, () => {});
   }
 
   const format = FORMATS.get(encoding);
@@ -25,7 +46,7 @@ export function openDecodedBody(source: Readable, encoding: string): Readable {
   const decoder = Duplex.from((chunks: AsyncIterable<Uint8Array>) => decodeChunks(chunks, format));
 
   // A failure of either end reaches whoever reads the decoder.
-  return pipeline(source, decoder, () => {});
+  return pipeline(source, noter, decoder, () => {});
 }
 
 // An empty body can still name an encoding, and is no packed one, so the first chunk opens the

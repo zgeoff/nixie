@@ -14,7 +14,14 @@ function setupTest() {
     second: createUnsentStore(device.buildTab()),
     buildMessage: (clientActionID: string, order: number) => {
       const message = parseUnsentMessage(
-        JSON.stringify({ clientActionID, operation: 'conversation.post', text: 'Ferns.', order }),
+        JSON.stringify({
+          clientActionID,
+          operation: 'conversation.post',
+          text: 'Ferns.',
+          sessionID: 'session-1',
+          writtenAtMs: 1_800_000_000_000,
+          order,
+        }),
       );
 
       invariant(message !== null, 'the message parses');

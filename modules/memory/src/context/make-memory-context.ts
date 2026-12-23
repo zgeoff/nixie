@@ -1,5 +1,5 @@
 import type { ContextBlock, ContextSource } from '@heynixie/agent';
-import { CONTEXT_MARK_NAMESPACE, MAX_GIVEN_MARKS } from '../constants.ts';
+import { MAX_GIVEN_ITEMS, SHOWN_MEMORY_NAMESPACE } from '../constants.ts';
 import { contextOutput } from '../operations/reads/build-context.ts';
 import type { ContextOutput } from '../operations/reads/build-context.ts';
 import { collectContextBlocks } from './collect-context-blocks.ts';
@@ -28,12 +28,12 @@ export function makeMemoryContext(options: MemoryContextOptions): ContextSource 
       return [];
     }
 
-    const told = pickToldPins(query.givenMarks);
+    const told = pickToldPins(query.givenItems);
 
     const result = await query.act('memory.context', {
       threadID: query.threadID,
       text: query.text,
-      given: collectGivenMarks(query.givenMarks),
+      given: collectGivenItems(query.givenItems),
       told: told ?? [],
     });
 
@@ -56,12 +56,12 @@ export function makeMemoryContext(options: MemoryContextOptions): ContextSource 
   };
 }
 
-// Memory's own marks, once each. Past the cap only the newest stay, so a long thread resends its
+// Memory's own shown items, once each. Past the cap only the newest stay, so a long thread resends its
 // oldest items instead of losing memory for every turn until the next compaction.
-function collectGivenMarks(givenMarks: readonly string[]): string[] {
-  const own = givenMarks.filter((mark) => mark.startsWith(`${CONTEXT_MARK_NAMESPACE}:`));
+function collectGivenItems(givenItems: readonly string[]): string[] {
+  const own = givenItems.filter((shownItem) => shownItem.startsWith(`${SHOWN_MEMORY_NAMESPACE}:`));
 
-  return [...new Set(own)].slice(-MAX_GIVEN_MARKS);
+  return [...new Set(own)].slice(-MAX_GIVEN_ITEMS);
 }
 
 function buildStatus(core: ContextOutput['core']): readonly ContextBlock[] {

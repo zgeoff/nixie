@@ -161,8 +161,8 @@ async function serveTunnel(client: GuestCall, asked: AskedSite, proxy: ServedPro
   const site = await openSite(client, asked.target, proxy, {
     url: asked.target.url,
 
-    // As the guest wrote it, because the site's name can hide a value that was written out here.
-    headers: `CONNECT ${asked.head.target}`,
+    // The host as the lookup asks for it.
+    headers: `Host: ${asked.target.authority}`,
     body: '',
     isPage: true,
   });
@@ -213,7 +213,7 @@ async function serveRequest(
     return;
   }
 
-  const sent = buildForwardHead(asked.head, asked.target);
+  const sent = buildForwardHead(asked.head, asked.target, body.byteLength);
 
   // The head as the site gets it, because reading the address can change how it is written.
   const site = await openSite(client, asked.target, proxy, {
@@ -237,8 +237,7 @@ async function serveRequest(
 }
 
 // The bytes as UTF-8. A site can read bytes that are no UTF-8 as latin1, which is how a program writes
-// a header, so the scan then gets both. No
-// value runs over the zero byte between them.
+// a header, so the scan then gets both. No value runs over the zero byte between them.
 function toText(bytes: Buffer): string {
   const text = bytes.toString('utf8');
 

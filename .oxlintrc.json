@@ -62,7 +62,7 @@
           "module": ["modules/**"],
           // the packages that scripts/boundaries/reserved-kinds.ts names as core
           "core": [
-            "modules/{agent,devices,events,files,http-surface,kernel,sandboxes,search,secrets,settings,storage,threads,timers,versions}{,/**}"
+            "modules/{agent,devices,events,files,http-surface,kernel,sandboxes,search,secrets,settings,storage,threads,timers,tool-surface,versions}{,/**}"
           ],
           "storage": ["modules/storage{,/**}"],
           "events": ["modules/events{,/**}"],
@@ -72,10 +72,12 @@
           ],
           "threads": ["modules/threads{,/**}"],
           "agent": ["modules/agent{,/**}"],
+          "tool-surface": ["modules/tool-surface{,/**}"],
           "search": ["modules/search{,/**}"],
           "timers": ["modules/timers{,/**}"],
           "adapter": ["adapters/**"],
           "client": ["apps/web{,/**}"],
+          "backup-job": ["apps/backup-job{,/**}"],
           "distribution": ["apps/{nixie,small}{,/**}"],
           // the entry that a distribution's web client starts from, with the list of its pages
           "web-entry": ["apps/{nixie,small}/web/**"],
@@ -112,6 +114,13 @@
             "allow": ["lib"],
             "allowWithin": "*/*",
             "reason": "a client speaks to nixie only through the contract"
+          },
+          {
+            "name": "backup-job",
+            "from": ["backup-job"],
+            "allow": ["lib"],
+            "allowWithin": "*/*",
+            "reason": "the job holds the storage's credentials, so it is a program apart from nixie, and shares only the files of the folder between them"
           },
           {
             "name": "module",
@@ -170,6 +179,13 @@
             "allow": ["kernel", "events", "storage", "threads", "lib"],
             "allowWithin": "*/*",
             "reason": "the agent runs a model on each thread, so threads is the one service it uses"
+          },
+          {
+            "name": "tool-surface",
+            "from": ["tool-surface"],
+            "allow": ["kernel", "threads", "agent", "lib"],
+            "allowWithin": "*/*",
+            "reason": "the tool surface words the agent's tools and messages, and the distribution passes in every other service's words"
           },
           {
             "name": "adapter",
@@ -281,8 +297,16 @@
           {
             "name": "unzoned",
             "from": ["product"],
-            "zones": ["lib", "module", "adapter", "client", "distribution", "migration"],
-            "reason": "a package in no zone could import anything; a new app joins the distribution or the client zone"
+            "zones": [
+              "lib",
+              "module",
+              "adapter",
+              "client",
+              "backup-job",
+              "distribution",
+              "migration"
+            ],
+            "reason": "a package in no zone could import anything; a new app joins the distribution or the client zone, or gets a zone of its own"
           }
         ],
         "unresolved": [
@@ -337,7 +361,7 @@
     {
       // Programs of their own: an app's entry, CI's image checks, the v1 recorder, and test code.
       "files": [
-        "apps/{nixie,small}/src/main.ts",
+        "apps/{backup-job,nixie,small}/src/main.ts",
         "apps/nixie/src/image/run-{image,preview}-check.ts",
         "migration/v1-comparison/src/recording/run-v1-recording.ts",
         "**/*.test.ts",
@@ -365,13 +389,6 @@
               {
                 "movedBy": "8d",
                 "files": ["apps/nixie/src/model-guest/pick-model-settings.ts"]
-              },
-              {
-                "movedBy": "9a",
-                "files": [
-                  "apps/nixie/src/tools/render/render-outside-text.ts",
-                  "apps/nixie/src/tools/resolve-tool-outcome.ts"
-                ]
               },
               {
                 "movedBy": "the end of the core",

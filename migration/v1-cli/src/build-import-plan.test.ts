@@ -1556,6 +1556,8 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
   ).toStrictEqual([
     'agent.interrupt',
     'agent.transcript',
+    'backups.read',
+    'backups.stage',
     'code.forget',
     'conversation.forget',
     'conversation.post',

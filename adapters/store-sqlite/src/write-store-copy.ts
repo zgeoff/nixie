@@ -9,7 +9,7 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { SET_FILES } from '@heynixie/backup-set';
-import type { CopyRequest, Store } from '@heynixie/storage';
+import type { CopyMark, CopyRequest, Store } from '@heynixie/storage';
 
 export const COPY_FILES = { data: SET_FILES.data, apart: SET_FILES.keys } as const;
 
@@ -21,7 +21,8 @@ export interface StoreCopyRequest extends Pick<
   readonly folder: string;
 }
 
-export async function writeStoreCopy(store: Store, request: StoreCopyRequest): Promise<void> {
+// Returns the mark that both files carry.
+export async function writeStoreCopy(store: Store, request: StoreCopyRequest): Promise<CopyMark> {
   const partial = `${request.folder}.partial`;
 
   if (existsSync(request.folder) || existsSync(partial)) {
@@ -44,7 +45,7 @@ export async function writeStoreCopy(store: Store, request: StoreCopyRequest): P
     closeSync(file);
   }
 
-  await store.writeCopy({
+  const mark = await store.writeCopy({
     copyID: request.copyID,
     takenAtMs: request.takenAtMs,
     apart: request.apart,
@@ -55,4 +56,6 @@ export async function writeStoreCopy(store: Store, request: StoreCopyRequest): P
   });
 
   renameSync(partial, request.folder);
+
+  return mark;
 }

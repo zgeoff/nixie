@@ -1,5 +1,5 @@
-import { agent } from '@heynixie/agent';
-import type { ModelRequest, Outage, SurfaceHost } from '@heynixie/agent';
+import { agent, createModelWords } from '@heynixie/agent';
+import type { AgentService, ModelRequest, Outage } from '@heynixie/agent';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { createConversation } from '@heynixie/conversation';
 import { EVENTS_OWNER } from '@heynixie/events';
@@ -7,14 +7,14 @@ import { seedDamagedClear } from '@heynixie/events/test-utils';
 import { files } from '@heynixie/files';
 import { createOutsideStorage, createShed, encodeTestPicture } from '@heynixie/files/test-utils';
 import { defineFeature, field, toBroughtReach } from '@heynixie/kernel';
-import type { Actor, OperationsOf, Policy, ShortIDs, SubjectRef } from '@heynixie/kernel';
+import type { Actor, OperationsOf, Policy, SubjectRef } from '@heynixie/kernel';
 import {
   buildMarket,
   listAllReach,
   startTestHost,
   waitForQuiet,
 } from '@heynixie/kernel/test-utils';
-import { createRules } from '@heynixie/rules';
+import { createRules, renderHeld } from '@heynixie/rules';
 import { search } from '@heynixie/search';
 import { buildFakeEncoderSession, buildFakeKeywordIndex } from '@heynixie/search/test-utils';
 import { createTasks } from '@heynixie/tasks';
@@ -22,15 +22,14 @@ import { threads } from '@heynixie/threads';
 import { buildChores, buildYard } from '@heynixie/threads/test-utils';
 import { createTime } from '@heynixie/time';
 import { timers } from '@heynixie/timers';
+import { createToolSurface } from '@heynixie/tool-surface';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { buildNixieConsent } from '../../start/build-nixie-consent.ts';
 import { RESULTS_KEPT_MS } from '../../start/constants.ts';
+import { makeFenceSource } from '../../start/make-fence-source.ts';
+import { systemIDs } from '../../start/system-ids.ts';
 import type { Actors } from '../../start/types.ts';
-import { makeToolSurface } from '../../tools/make-tool-surface.ts';
-import { makeMessageWording } from '../../tools/messages/make-message-wording.ts';
-import { makeUserWording } from '../../tools/messages/make-user-wording.ts';
-import type { ToolSurfaceOptions } from '../../tools/types.ts';
 
 const USER: Actor = { id: 'user', label: 'User' };
 const ASSISTANT: Actor = { id: 'assistant', label: 'Assistant' };
@@ -112,6 +111,9 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
   // A test holds the pictures that come by post until this resolves.
   const post = { arrives: Promise.resolve() };
 
+  // Whether each read of a file for words fails, and how many did.
+  const fileReads = { isBroken: false, failed: 0 };
+
   // What each kind of thread may do, which a test changes as an update of nixie would.
   const columns = new Map(COLUMNS);
 
@@ -120,10 +122,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
   let facts: Facts = { outage: null };
 
   const build = () => {
-    const held: { host: SurfaceHost | null; nowMs: () => number } = {
-      host: null,
-      nowMs: () => START_MS,
-    };
+    const held: { agent: AgentService | null } = { agent: null };
 
     const filing = files.create({
       storage,
@@ -133,34 +132,14 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       uploads: [{ types: ['image/png'], maxBytes: 1024 * 1024, maxPerMessage: 2 }],
     });
 
-    const buildSurface = (shortIDs: ShortIDs): ToolSurfaceOptions => ({
-      gate: null,
-      shortIDs,
-      zone: () => ZONE,
-      collectResultMarks: null,
-      readFile: async (threadID, fileID, wired) => {
-        const info = await filing.readThreadFile.readInfo(threadID, fileID, wired);
-
-        return info === null || 'kind' in info ? null : info;
-      },
-    });
-
     const chat = createConversation({
       renderSystem: () => Promise.resolve('You help your human.'),
       ownerName: 'your human',
       readZone: () => Promise.resolve(ZONE),
       wordForUser: (wired, message) => {
-        invariant(held.host !== null, 'nixie has not started');
+        invariant(held.agent !== null, 'nixie has not started');
 
-        const word = makeUserWording({
-          surface: buildSurface(held.host.shortIDs),
-          ownerName: 'your human',
-          nowMs: held.nowMs,
-          threadID: 'conversation',
-          findOperation: held.host.findOperation,
-        });
-
-        return word(wired, message);
+        return held.agent.wordForUser(wired, message, 'conversation');
       },
       readDeviceName: (_wired, cause) =>
         Promise.resolve(cause.find((one) => one.type === 'devices.session')?.id ?? null),
@@ -244,30 +223,42 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
           reach: { origin: 'https://models.orchard.test' },
           send: () => Promise.reject(new Error('the scripted model sends nothing')),
         }),
-      buildSurface: (host) => {
-        held.host = host;
+      buildSurface: (host) =>
+        createToolSurface(host, {
+          startsLoaded: 'all',
+          threadNames: async (wired, threadID) => {
+            const taskName = await tasks.readTaskName(wired, threadID);
 
-        const surface = buildSurface(host.shortIDs);
-
-        return {
-          readTools: async (wired, threadID) => {
-            const triggers = await service.readTriggers(wired, threadID);
-
-            return makeToolSurface({ ...surface, triggers: () => triggers });
+            return { other: taskName === null ? `the ${threadID}` : `"${taskName}"` };
           },
-          wordMessage: makeMessageWording({
-            surface,
-            ownerName: 'your human',
-            nowMs: () => held.nowMs(),
-          }),
-        };
-      },
+          wordRuling: renderHeld,
+          ownerName: 'your human',
+          triggers: service.readTriggers,
+          log: () => {},
+        }),
       readContext: () => Promise.resolve([]),
-      zone: ZONE,
+      words: createModelWords({
+        readZone: () => Promise.resolve(ZONE),
+        files: {
+          readInfo: (threadID, fileID, wired) => {
+            if (fileReads.isBroken) {
+              fileReads.failed += 1;
+
+              return Promise.reject(new Error('the files table was busy'));
+            }
+
+            return filing.readThreadFile.readInfo(threadID, fileID, wired);
+          },
+        },
+      }),
+      newFence: makeFenceSource(systemIDs),
+      homeZone: ZONE,
       ownerName: 'your human',
       appVersion: '2.0.0',
       outage: facts.outage,
     });
+
+    held.agent = running;
 
     const searching = search.create({
       openKeywordIndex: buildFakeKeywordIndex,
@@ -280,7 +271,6 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     });
 
     return {
-      held,
       chat,
       chores,
       devices,
@@ -334,8 +324,6 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
   });
 
   const clock = testHost.clock;
-
-  parts.held.nowMs = () => clock.now();
 
   await testHost.host.writePorts((wired) => parts.chat.open(wired));
 
@@ -398,6 +386,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     model,
     prices,
     parcels: post,
+    fileReads,
     columns,
     clock,
     act,
@@ -540,7 +529,6 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
 
       facts = { outage: { fromMs, toMs: fromMs + durationMs } };
       parts = build();
-      parts.held.nowMs = () => clock.now();
 
       const restarting = testHost.restart(parts.features, parts.services);
 

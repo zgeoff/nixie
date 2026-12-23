@@ -137,6 +137,24 @@
         "@zgeoff/testing": "catalog:",
       },
     },
+    "apps/backup-job": {
+      "name": "@heynixie/backup-job",
+      "version": "0.0.0",
+      "bin": {
+        "nixie-backup": "./src/main.ts",
+      },
+      "dependencies": {
+        "@heynixie/backup-set": "workspace:*",
+        "@heynixie/environment": "workspace:*",
+        "@heynixie/logger": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/rig": "catalog:",
+        "@zgeoff/testing": "catalog:",
+      },
+    },
     "apps/nixie": {
       "name": "@heynixie/nixie",
       "version": "0.0.0",
@@ -145,6 +163,7 @@
       },
       "dependencies": {
         "@heynixie/agent": "workspace:*",
+        "@heynixie/backups": "workspace:*",
         "@heynixie/code": "workspace:*",
         "@heynixie/contract": "workspace:*",
         "@heynixie/conversation": "workspace:*",
@@ -179,6 +198,7 @@
         "@heynixie/threads": "workspace:*",
         "@heynixie/time": "workspace:*",
         "@heynixie/timers": "workspace:*",
+        "@heynixie/tool-surface": "workspace:*",
         "@orpc/client": "catalog:",
         "@orpc/server": "catalog:",
         "@zgeoff/std": "catalog:",
@@ -187,6 +207,7 @@
         "zod": "catalog:",
       },
       "devDependencies": {
+        "@heynixie/backup-set": "workspace:*",
         "@heynixie/sandbox-docker": "workspace:*",
         "@heynixie/web": "workspace:*",
         "@tanstack/react-router": "catalog:",
@@ -532,6 +553,22 @@
       },
       "devDependencies": {
         "@zgeoff/testing": "catalog:",
+      },
+    },
+    "modules/backups": {
+      "name": "@heynixie/backups",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/backup-set": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/logger": "workspace:*",
+        "kysely": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/storage": "workspace:*",
+        "tiny-invariant": "catalog:",
       },
     },
     "modules/code": {
@@ -917,6 +954,22 @@
         "@heynixie/storage": "workspace:*",
       },
     },
+    "modules/tool-surface": {
+      "name": "@heynixie/tool-surface",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/agent": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/threads": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+      },
+    },
     "modules/versions": {
       "name": "@heynixie/versions",
       "version": "0.0.0",
@@ -1158,7 +1211,11 @@
 
     "@heynixie/agent": ["@heynixie/agent@workspace:modules/agent"],
 
+    "@heynixie/backup-job": ["@heynixie/backup-job@workspace:apps/backup-job"],
+
     "@heynixie/backup-set": ["@heynixie/backup-set@workspace:libs/backup-set"],
+
+    "@heynixie/backups": ["@heynixie/backups@workspace:modules/backups"],
 
     "@heynixie/code": ["@heynixie/code@workspace:modules/code"],
 
@@ -1235,6 +1292,8 @@
     "@heynixie/time": ["@heynixie/time@workspace:modules/time"],
 
     "@heynixie/timers": ["@heynixie/timers@workspace:modules/timers"],
+
+    "@heynixie/tool-surface": ["@heynixie/tool-surface@workspace:modules/tool-surface"],
 
     "@heynixie/v1-cli": ["@heynixie/v1-cli@workspace:migration/v1-cli"],
 

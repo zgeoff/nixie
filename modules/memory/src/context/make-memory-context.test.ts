@@ -36,7 +36,7 @@ async function setupTest() {
           text: 'hello',
           epoch: 'epoch-1',
           given: [],
-          givenMarks: carried.flatMap((block) => block.marks ?? []),
+          givenItems: carried.flatMap((block) => block.shownItems ?? []),
           contextWindow: 0,
           model: 'orchard-large',
           opening: null,
@@ -52,7 +52,7 @@ async function setupTest() {
   };
 }
 
-test("it hands the model loop a pinned block whose marks match the loop's mark form", async () => {
+test("it hands the model loop a pinned block whose shown items match the loop's shown item form", async () => {
   const ctx = await setupTest();
   const pinned = await ctx.pin('Name is Robin');
   const blocks = await ctx.readContext([]);
@@ -63,7 +63,7 @@ test("it hands the model loop a pinned block whose marks match the loop's mark f
       opensAs: 'pinned-memory',
       text: expect.stringMatching(/ v1 · 8 May, about the owner\] Name is Robin$/u),
       sources: [{ type: 'memory.item', id: pinned.itemID }],
-      marks: [
+      shownItems: [
         'memory-pinned:all@0',
         `memory:${pinned.itemID}@1`,
         `memory-pinned:${pinned.itemID}@1`,
@@ -71,8 +71,8 @@ test("it hands the model loop a pinned block whose marks match the loop's mark f
     },
   ]);
 
-  expect(blocks[0]?.marks).toSatisfyAll((mark: string) =>
-    /^[a-z][a-z0-9-]{0,31}:[\w-]{1,64}@\d+$/u.test(mark),
+  expect(blocks[0]?.shownItems).toSatisfyAll((shownItem: string) =>
+    /^[a-z][a-z0-9-]{0,31}:[\w-]{1,64}@\d+$/u.test(shownItem),
   );
 });
 
@@ -276,7 +276,7 @@ test('it reads no memory for a thread that has not opted in', async () => {
   expect({ blocks, acted: ctx.acted }).toStrictEqual({ blocks: [], acted: [] });
 });
 
-test("it keeps reading memory for a thread that carries more marks than the cap, of its own and of others', and resends nothing it still carries", async () => {
+test("it keeps reading memory for a thread that carries more shown items than the cap, of its own and of others', and resends nothing it still carries", async () => {
   const ctx = await setupTest();
 
   await ctx.pin('Name is Robin');
@@ -291,7 +291,7 @@ test("it keeps reading memory for a thread that carries more marks than the cap,
   const pins = Array.from({ length: 1500 }, (_unused, index) => `memory-pinned:old-${index}@1`);
 
   const blocks = await ctx.readContext([], {
-    givenMarks: [...carried.flat(), ...opened.flatMap((block) => block.marks ?? []), ...pins],
+    givenItems: [...carried.flat(), ...opened.flatMap((block) => block.shownItems ?? []), ...pins],
   });
 
   expect(blocks).toStrictEqual([]);

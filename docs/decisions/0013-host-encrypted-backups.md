@@ -4,7 +4,6 @@
 - Updated: 2026-12-22
 - Decided by: the user
 - Status: decided
-- Not built yet: [Backup and health](../design/core/backup-and-health.md)
 
 ## Decision
 

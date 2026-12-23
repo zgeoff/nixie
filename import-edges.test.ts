@@ -97,6 +97,18 @@ test.each<{ from: string; specifier: string; names: string[] }>([
   { from: 'modules/threads/src/a.test.ts', specifier: '@heynixie/files', names: ['threads-tests'] },
   { from: 'modules/agent/src/a.ts', specifier: '@heynixie/threads', names: [] },
   { from: 'modules/agent/src/a.ts', specifier: '@heynixie/timers', names: ['agent'] },
+  { from: 'modules/tool-surface/src/a.ts', specifier: '@heynixie/agent', names: [] },
+  { from: 'modules/tool-surface/src/a.ts', specifier: '@heynixie/files', names: ['tool-surface'] },
+  {
+    from: 'modules/tool-surface/src/a.ts',
+    specifier: '@heynixie/rules',
+    names: ['module', 'tool-surface'],
+  },
+  {
+    from: 'modules/agent/src/a.ts',
+    specifier: '@heynixie/tool-surface',
+    names: ['agent'],
+  },
   {
     from: 'modules/threads/src/a.ts',
     specifier: '@heynixie/agent',
@@ -111,6 +123,10 @@ test.each<{ from: string; specifier: string; names: string[] }>([
   { from: 'adapters/network/src/a.ts', specifier: '@heynixie/rules', names: ['adapter'] },
   { from: 'apps/web/src/a.ts', specifier: '@heynixie/rules', names: ['client'] },
   { from: 'apps/web/src/a.ts', specifier: '@heynixie/contract', names: [] },
+  { from: 'apps/backup-job/src/a.ts', specifier: '@heynixie/backup-set', names: [] },
+  { from: 'apps/backup-job/src/a.ts', specifier: '@heynixie/backups', names: ['backup-job'] },
+  { from: 'apps/backup-job/src/a.ts', specifier: '@heynixie/kernel', names: ['backup-job'] },
+  { from: 'apps/nixie/src/a.ts', specifier: '@heynixie/backup-job', names: ['distribution'] },
   { from: 'apps/nixie/src/a.ts', specifier: '@heynixie/v1-import', names: ['distribution'] },
   { from: 'apps/nixie/src/a.ts', specifier: '@heynixie/web', names: ['distribution'] },
   { from: 'apps/nixie/web/a.ts', specifier: '@heynixie/web', names: [] },
@@ -207,7 +223,7 @@ test('it holds the same packages in the core zone as the list of package kinds',
 test('it gives each core package one tier inside core', async () => {
   const ctx = await setupTest();
 
-  const tiers = ['storage', 'events', 'kernel', 'core-service', 'threads', 'agent'];
+  const tiers = ['storage', 'events', 'kernel', 'core-service', 'threads', 'agent', 'tool-surface'];
 
   expect(tiers.flatMap((tier) => ctx.readFolders(tier)).toSorted()).toStrictEqual(
     ctx.readFolders('core').toSorted(),

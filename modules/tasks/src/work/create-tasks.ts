@@ -11,6 +11,7 @@ import { buildReadLimits } from '../operations/build-read-limits.ts';
 import { buildSetLimits } from '../operations/build-set-limits.ts';
 import { tasksSettings } from '../settings/tasks-settings.ts';
 import { readEventWords } from '../state/read-event-words.ts';
+import { toThreadID } from '../to-thread-id.ts';
 import type { TasksScope, TasksTables } from '../types.ts';
 import { runTranscriptCleanup } from './cleanup/run-transcript-cleanup.ts';
 import { CLEANUP_EVERY_MS, PRICES_EVERY_MS, TASK_KINDS, THREAD_SUBJECT_TYPE } from './constants.ts';
@@ -30,6 +31,7 @@ import { writeRunOpened } from './runs/write-run-opened.ts';
 import { writeTurnEnded } from './runs/write-turn-ended.ts';
 import { WORK_MIGRATIONS } from './schema/work-migrations.ts';
 import { parseCreatedPayload } from './state/parse-created-payload.ts';
+import { readTaskName } from './state/read-task-name.ts';
 import { readTask } from './state/read-task.ts';
 import { toTaskID } from './state/to-task-id.ts';
 import { WORK_PROJECTION } from './state/work-projection.ts';
@@ -133,6 +135,17 @@ export function createTasks(options: CreateTasksOptions) {
 
     // What rules for a task would cover, or null once it has ended.
     readTaskGrant: kit.readPort((tx, taskID: string) => readTaskGrant(tx, parts, taskID)),
+
+    // The name of the task that a thread works for, or null for any other thread.
+    readTaskName: kit.readPort(async (tx, threadID: string): Promise<string | null> => {
+      if (!threadID.startsWith(toThreadID(''))) {
+        return null;
+      }
+
+      const task = await readTask(tx, toTaskID(threadID));
+
+      return task === null ? null : readTaskName(tx, task);
+    }),
 
     // The parts of nixie's own context that the task of a thread reads.
     readTaskContext: kit.readPort(async (tx, threadID: string): Promise<TaskContext> => {

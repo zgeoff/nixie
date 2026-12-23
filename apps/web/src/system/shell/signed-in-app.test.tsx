@@ -536,6 +536,8 @@ test('it says how many messages nixie may not have before you sign out, and remo
       clientActionID: 'press-1',
       operation: 'conversation.post',
       text: 'Water the ferns.',
+      sessionID: 'session-2',
+      writtenAtMs: 600_000,
     }),
   );
 
@@ -591,6 +593,8 @@ test('it keeps you signed in with your unsent messages when you choose to stay',
       clientActionID: 'press-1',
       operation: 'conversation.post',
       text: 'Water the ferns.',
+      sessionID: 'session-2',
+      writtenAtMs: 600_000,
     }),
   );
 

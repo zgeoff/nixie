@@ -272,9 +272,11 @@ function setupTest() {
       const restoring = restore(buildRequest(from, filesDir, backupDir), {
         ...RESTORE_STEPS,
         writeCopy: async (store, request) => {
-          await RESTORE_STEPS.writeCopy(store, request);
+          const mark = await RESTORE_STEPS.writeCopy(store, request);
 
           stopAt('copied-keys');
+
+          return mark;
         },
         restoreCopy: async (request) => {
           const joined = await RESTORE_STEPS.restoreCopy(request);

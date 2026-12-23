@@ -23,10 +23,12 @@ import type {
   RequestVerdict,
   SendOut,
   ThreadMessage,
-  ToolSurfaceFor,
+  ToolStep,
+  ToolSurface,
   TurnEnded,
   TurnFailure,
 } from '../../types.ts';
+import type { ModelWords } from '../../words/types.ts';
 import type { Outage, WaitingModel } from '../turn/types.ts';
 import type { LoopFeature, LoopModel, ModelRetry, ModelWait, WriteUpdate } from '../types.ts';
 
@@ -37,19 +39,49 @@ export interface MessageReader {
   // The operation behind a late result, whether or not this thread may run it. null once no
   // installed feature has it.
   readonly findOperation: (operation: string) => Listing | null;
+
+  // The zone the message's times are shown in. Left out, it is the user's now.
+  readonly zone?: string;
+
+  // The words go to the user's own page, and nothing keeps them. A read that fails then says so at
+  // once, where a thread's own reader tries again.
+  readonly isForUser?: true;
 }
 
 // What the words and the tools read of the host once it starts.
-export type SurfaceHost = Pick<ServiceContext, 'shortIDs' | 'findOperation'>;
+export interface SurfaceHost extends Pick<ServiceContext, 'shortIDs' | 'findOperation'> {
+  readonly clock: Pick<ServiceContext['clock'], 'now'>;
+  readonly words: ModelWords;
+
+  // 12 random hex characters, which close a block of text from outside nixie.
+  readonly newFence: () => string;
+
+  // A transaction of its own, for a tool use, which runs outside any.
+  readonly read: <T>(work: (wired: WiredRead) => Promise<T>) => Promise<T>;
+}
 
 // What the model reads and does through, such as the regular tools.
 export interface AgentSurface {
-  // The tools of one of the feature's threads, read as each step begins.
-  readonly readTools: (wired: WiredRead, threadID: string) => Promise<ToolSurfaceFor>;
+  // The tools of one step of a thread.
+  readonly forStep: (step: ToolStep) => ToolSurface;
 
   // Words a message as the model reads it. One with nothing left to read has null text, and one the
   // thread itself said is from the assistant.
-  readonly wordMessage: (message: Message, reader: MessageReader) => Promise<ThreadMessage>;
+  readonly wordMessage: (
+    wired: WiredRead,
+    message: Message,
+    reader: MessageReader,
+  ) => Promise<ThreadMessage>;
+}
+
+export interface ToolListOptions {
+  // For a model whose tools can't change once it opens, such as one on a phone call.
+  readonly list: 'fixed';
+}
+
+// The regular tools, for the agent and for a runner that isn't one.
+export interface AssistantTools extends AgentSurface {
+  readonly forStep: (step: ToolStep, options?: ToolListOptions) => ToolSurface;
 }
 
 // What a thread's requests go out on now.
@@ -91,8 +123,14 @@ export interface AgentOptions<Profile> {
   // The operations a context source may run for a thread. The model never sees one as a tool.
   readonly contextOperations?: readonly string[];
 
-  // The user's IANA zone, such as Australia/Sydney, in which each time reaches the model.
-  readonly zone: string;
+  // How IDs, times and files reach the model, which each other surface shares.
+  readonly words: ModelWords;
+
+  // 12 random hex characters, for the fence of text from outside nixie.
+  readonly newFence: () => string;
+
+  // The IANA zone from the settings. A record kept before records named their zone reads in it.
+  readonly homeZone: string;
 
   // The name the user's messages show as their sender.
   readonly ownerName: string;
@@ -116,6 +154,14 @@ export interface AgentService extends Service<typeof AGENT_SERVICE, LoopFeature>
 
   // What the thread's open turn waits for before it can reach its model, or null.
   readonly readModelWait: (threadID: string) => ModelWait | null;
+
+  // A message in words for the user's own pages, as the thread's model reads it, or null when nothing
+  // is left to read.
+  readonly wordForUser: (
+    wired: WiredRead,
+    message: Message,
+    threadID: string,
+  ) => Promise<string | null>;
 }
 
 // What the model said to the thread, in the transaction that keeps it.

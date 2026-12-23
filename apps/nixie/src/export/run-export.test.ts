@@ -33,6 +33,7 @@ function setupTest() {
           issueCode: implementer.issueCode.handler(() => ({ code: 'unused', expiresAtMs: 0 })),
           ping: implementer.ping.handler(() => ({})),
           backup: implementer.backup.handler(() => ({ kind: 'written', copyID: '', copyMs: 0 })),
+          stageBackup: implementer.stageBackup.handler(() => ({ kind: 'staging' })),
           exportLog: implementer.exportLog.handler((call) => answerExport(call.input.path)),
         }),
       );

@@ -134,7 +134,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool kernel_activity",
-          "digest": "95daae885a1d",
+          "digest": "5caec862ca85",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -151,6 +151,29 @@
           "thread": "conversation",
           "part": "the tool kernel_status",
           "digest": "0e882e4655b9",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        }
+      ]
+    },
+    {
+      "what": "v2 offers backups_stage and backups_read, which ask for a backup and tell how the backups went",
+      "why": {
+        "kind": "choice",
+        "choice": "The agreed design of the backups gives both operations to the conversation"
+      },
+      "parts": [
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool backups_stage",
+          "digest": "ff7b4222398b",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool backups_read",
+          "digest": "affd1111b3c8",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -331,14 +354,14 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool memory_remember",
-          "digest": "8dbf247a8ab1",
+          "digest": "8cacdbde15c1",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool memory_edit",
-          "digest": "d0edbac3bafa",
+          "digest": "9bb26d0291ae",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -552,14 +575,14 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool notebook_list",
-          "digest": "4ff6bf96bfb2",
+          "digest": "814e802c2182",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool notebook_find",
-          "digest": "e56ac50fb856",
+          "digest": "541cd0f29211",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -654,7 +677,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool reminders_set",
-          "digest": "0cf963c7455d",
+          "digest": "bac035ee74b4",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -668,7 +691,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool reminders_reschedule",
-          "digest": "b269a9c9051a",
+          "digest": "8fd3a0d1d9b7",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1042,14 +1065,14 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool notebook_list",
-          "digest": "4ff6bf96bfb2",
+          "digest": "814e802c2182",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool notebook_find",
-          "digest": "e56ac50fb856",
+          "digest": "541cd0f29211",
           "steps": [6]
         },
         {
@@ -1112,7 +1135,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool reminders_set",
-          "digest": "0cf963c7455d",
+          "digest": "bac035ee74b4",
           "steps": [6]
         },
         {
@@ -1126,7 +1149,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool reminders_reschedule",
-          "digest": "b269a9c9051a",
+          "digest": "8fd3a0d1d9b7",
           "steps": [6]
         },
         {
@@ -1140,14 +1163,14 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool memory_remember",
-          "digest": "8dbf247a8ab1",
+          "digest": "8cacdbde15c1",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool memory_edit",
-          "digest": "d0edbac3bafa",
+          "digest": "9bb26d0291ae",
           "steps": [6]
         },
         {
@@ -1196,7 +1219,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool kernel_activity",
-          "digest": "95daae885a1d",
+          "digest": "5caec862ca85",
           "steps": [6]
         },
         {
@@ -1245,7 +1268,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool log_read",
-          "digest": "6f47eb8883e0",
+          "digest": "c09010741694",
           "steps": [6]
         }
       ]
@@ -1345,14 +1368,14 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool time_postpone",
-          "digest": "be28260c9c8e",
+          "digest": "5a3d91b5b056",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool tasks_create",
-          "digest": "7f5860a87558",
+          "digest": "df21c5c36370",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1403,7 +1426,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool log_read",
-          "digest": "6f47eb8883e0",
+          "digest": "c09010741694",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]

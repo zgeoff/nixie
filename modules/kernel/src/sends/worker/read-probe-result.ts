@@ -94,7 +94,7 @@ async function runProbe(
       late: { kind: 'unknown' },
     },
     (access) => {
-      const pass = createNetworkPass(places, access.signal);
+      const pass = createNetworkPass(places, access.signal, access.noteHeard);
       const work = buildFeatureNetwork(deps.context.network, pass);
 
       return runSendProbe(send, intent, {

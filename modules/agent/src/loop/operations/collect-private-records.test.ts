@@ -32,7 +32,7 @@ function setupTest() {
       toolUseID,
       outcome: 'done',
       sources: [],
-      marks: [],
+      shownItems: [],
       isPrivate,
       isUntraced: false,
     }),

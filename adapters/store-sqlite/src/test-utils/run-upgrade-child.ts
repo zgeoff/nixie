@@ -16,9 +16,11 @@ await startBarnHost({
   wrap: (store) => ({
     ...store,
     writeCopy: async (request) => {
-      await store.writeCopy(request);
+      const mark = await store.writeCopy(request);
 
       process.kill(process.pid, 'SIGKILL');
+
+      return mark;
     },
   }),
 });

@@ -1,0 +1,27 @@
+{
+  "name": "@heynixie/backup-job",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the `nixie-backup` bin, a program apart from nixie that encrypts the staged backups, ships them to storage and fetches them back",
+  "bin": {
+    "nixie-backup": "./src/main.ts"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "bun build src/main.ts --target=bun --outfile dist/main.js"
+  },
+  "dependencies": {
+    "@heynixie/backup-set": "workspace:*",
+    "@heynixie/environment": "workspace:*",
+    "@heynixie/logger": "workspace:*",
+    "@zgeoff/std": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@zgeoff/rig": "catalog:",
+    "@zgeoff/testing": "catalog:"
+  }
+}

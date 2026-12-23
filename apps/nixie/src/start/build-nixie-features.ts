@@ -1,4 +1,5 @@
 import type { Harness } from '@heynixie/agent';
+import { createBackups } from '@heynixie/backups';
 import { createDevices } from '@heynixie/devices';
 import { toKeylessPayload } from '@heynixie/files';
 import type { FileStorage } from '@heynixie/files';
@@ -32,8 +33,12 @@ import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
 import { MAX_MANDATE_HOURS, READER_KIND, TASKS_FEATURE, WEB_TRANSPORT } from './constants.ts';
 import { listSessionKinds } from './list-session-kinds.ts';
+import { makeFenceSource } from './make-fence-source.ts';
 import { makeModelSend } from './make-model-send.ts';
 import { makeSandboxLog } from './make-sandbox-log.ts';
+import { NO_BACKUPS } from './no-backups.ts';
+import type { NixieBackups } from './open-nixie-backups.ts';
+import { systemIDs } from './system-ids.ts';
 import type { Actors, UntypedFeature } from './types.ts';
 
 // The deployment's model: the profile of its one credential binding, which runs until the owner
@@ -85,6 +90,9 @@ export interface NixieFeatureOptions extends Omit<
 
   // Where each line goes, before the vault cuts the secrets it knows.
   readonly log: Log;
+
+  // What backups reach the store and the disk through.
+  readonly backups: NixieBackups;
 
   // The health of what the start opened. None on install and on a plan that is only listed.
   readonly checks: readonly HealthCheck[];
@@ -140,6 +148,7 @@ const NO_MODEL: NixieFeatureOptions = {
   wakeAfterMs: null,
   codeRunner: null,
   clock: systemClock,
+  newFence: makeFenceSource(systemIDs),
   outage: null,
   fileStorage: null,
   guestProxies: null,
@@ -148,6 +157,7 @@ const NO_MODEL: NixieFeatureOptions = {
   readerTokenDigests: [],
   logExport: null,
   log: () => {},
+  backups: NO_BACKUPS,
   checks: [],
 };
 
@@ -303,6 +313,14 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
     onCodeFailure: sandboxLog.logCodeFailure,
   });
 
+  const backups = createBackups({
+    ...options.backups,
+    clock: options.clock,
+
+    // Files in the store are in every copy of it.
+    listKeptFiles: options.fileStorage?.isInStore === false ? files.listKept : null,
+  });
+
   const own = buildNixieServices(options.zone(), {
     runtime: pickSandboxRuntime(options),
     guestProxies: options.guestProxies,
@@ -313,7 +331,7 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
   const ports = createKernelPorts();
 
   const health = createHealth({
-    checks: [...options.checks, ...own.checks, createWorkCheck(ports.readStatus)],
+    checks: [...options.checks, ...own.checks, backups.check, createWorkCheck(ports.readStatus)],
     clock: options.clock,
   });
 
@@ -345,6 +363,7 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
       modelChoice.feature,
       logExport,
       health.feature,
+      backups.feature,
       ...assistant.features,
     ] as const,
   };

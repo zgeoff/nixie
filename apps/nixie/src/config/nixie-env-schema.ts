@@ -15,6 +15,10 @@ const zone = buildSetting('must be an IANA time zone, such as Australia/Sydney',
 
 const duration = buildSetting('must be a duration such as 500ms, 5s, 10m or 24h', parseDuration);
 
+const durationOrOff = buildSetting('must be a duration such as 30m or 1h, or off', (value) =>
+  value === 'off' ? value : parseDuration(value),
+);
+
 const port = buildSetting('must be a port from 1 to 65535, or 0 for any free port', (value) =>
   parseWholeNumber(value, 0, 65_535),
 );
@@ -59,6 +63,7 @@ export const nixieEnvSchema = z.object({
   NIXIE_ENCODER_DIR: text,
   NIXIE_FILES_DIR: text,
   NIXIE_BACKUP_DIR: text,
+  NIXIE_BACKUP_EVERY: durationOrOff,
   NIXIE_MODEL_API: text,
   NIXIE_MODEL: text,
   NIXIE_MODEL_BASE_URL: text,

@@ -591,12 +591,15 @@ test('it logs nothing when the store closes', async () => {
   expect(logged).toStrictEqual([]);
 });
 
-test('it says that it copies until the copy ends', async () => {
+test('it takes a write while it copies', async () => {
   const ctx = setupTest();
 
   const store = await ctx.openStore();
 
-  const before = store.isCopying();
+  // A lock on the copy's file holds the copy until the test ends the lock.
+  const holder = new Database(join(ctx.folder, 'copy.db'));
+
+  holder.run('begin exclusive');
 
   const copying = store.writeCopy({
     copyID: 'copy-1',
@@ -608,21 +611,30 @@ test('it says that it copies until the copy ends', async () => {
     apartPath: join(ctx.folder, 'keys.db'),
   });
 
-  const during = store.isCopying();
+  // Settles only when the write doesn't wait for the copy.
+  await store.withWriteTransaction(() => Promise.resolve());
 
-  await copying;
+  holder.run('rollback');
+  holder.close();
 
-  expect({ before, during, after: store.isCopying() }).toStrictEqual({
-    before: false,
-    during: true,
-    after: false,
+  const mark = await copying;
+
+  expect(mark).toStrictEqual({
+    copyID: 'copy-1',
+    takenAtMs: 0,
+    seq: 0,
+    lines: [{ lineID: 'line-1', fromSeq: 0 }],
   });
 });
 
-test('it answers a read that was asked for before a copy without waiting for the copy', async () => {
+test('it finishes a copy under way before the store closes', async () => {
   const ctx = setupTest();
 
   const store = await ctx.openStore();
+
+  const holder = new Database(join(ctx.folder, 'copy.db'));
+
+  holder.run('begin exclusive');
 
   const ended: string[] = [];
 
@@ -631,8 +643,6 @@ test('it answers a read that was asked for before a copy without waiting for the
 
     ended.push(name);
   };
-
-  const reading = record('read', store.readLineID());
 
   const copying = record(
     'copy',
@@ -647,9 +657,17 @@ test('it answers a read that was asked for before a copy without waiting for the
     }),
   );
 
-  await Promise.all([reading, copying]);
+  // Takes its turn after the copy's first step, so the copy is under way.
+  await store.readLineID();
 
-  expect(ended).toStrictEqual(['read', 'copy']);
+  const closing = record('close', store.close());
+
+  holder.run('rollback');
+  holder.close();
+
+  await Promise.all([copying, closing]);
+
+  expect(ended).toStrictEqual(['copy', 'close']);
 });
 
 test('it logs nothing when the thread ends in the middle of a close', async () => {

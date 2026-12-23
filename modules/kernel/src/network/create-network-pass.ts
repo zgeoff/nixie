@@ -16,13 +16,15 @@ export interface OpenedPass {
   readonly hasLeft: () => boolean;
 }
 
-// Opens a pass for one piece of work, which ends when the signal aborts.
+// Opens a pass for one piece of work, which ends when the signal aborts. The network calls noteHeard as
+// a request leaves, as its reply begins and at each byte after that.
 export function createNetworkPass(
   places: readonly ContactPlace[],
   signal: AbortSignal,
+  noteHeard: () => void = () => {},
 ): OpenedPass {
   const pass: NetworkPass = Object.freeze({ [networkPassMark]: true as const });
-  const state: PassState = { places: [...places], signal, leftCount: 0 };
+  const state: PassState = { places: [...places], signal, noteHeard, leftCount: 0 };
 
   passStates.set(pass, state);
 

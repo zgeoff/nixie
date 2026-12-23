@@ -27,7 +27,7 @@ export function runClaimedAttempt(
     (access) => {
       // An action that may contact any site has no request of its own.
       const contacts = claim.contacts === 'any' ? [] : claim.contacts;
-      const pass = createNetworkPass(contacts, access.signal);
+      const pass = createNetworkPass(contacts, access.signal, access.noteHeard);
       const work = buildFeatureNetwork(deps.context.network, pass);
       const found: ContactPlace[] = [];
 

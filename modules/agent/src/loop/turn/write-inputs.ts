@@ -5,13 +5,14 @@ import type { TurnGaps } from '../render/format-turn-gaps.ts';
 import type { LoopScope } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { pickDeviceFacts } from './pick-device-facts.ts';
-import { pickMarkIssue } from './pick-mark-issue.ts';
 import { pickMessageTags } from './pick-message-tags.ts';
+import { pickShownItemIssue } from './pick-shown-item-issue.ts';
 import { pickTurnScope } from './pick-turn-scope.ts';
 import type { LoopThread } from './types.ts';
 
 export interface TakenInputs {
   readonly turnID: string;
+  readonly zone: string;
   readonly messages: readonly ThreadMessage[];
 
   // The gaps before the turn, for messages that start one.
@@ -33,11 +34,12 @@ export async function writeInputs(
     await appendLoopEvent(tx, thread.threadID, LOOP_KINDS.input, {
       clear: {
         turnID: taken.turnID,
+        zone: taken.zone,
         messageID: message.messageID,
         source: { type: message.source.type, id: message.source.id },
         sentAtMs: message.atMs,
         ...pickMessageTags(message),
-        ...pickMessageMarks(message),
+        ...pickMessageShownItems(message),
         ...(message === kept[0] ? { ...taken.gaps } : {}),
         ...pickTurnScope(thread),
       },
@@ -55,10 +57,12 @@ export async function writeInputs(
   }
 }
 
-// A malformed mark is dropped, never stored: the loop stores marks in the clear, and a gate treats a
-// missing mark as unseen.
-function pickMessageMarks(message: ThreadMessage): { marks?: string[] } {
-  const marks = (message.marks ?? []).filter((mark) => pickMarkIssue([mark]) === null);
+// A malformed shown item is dropped, never stored: the loop stores shown items in the clear, and a gate treats a
+// missing shown item as unseen.
+function pickMessageShownItems(message: ThreadMessage): { shownItems?: string[] } {
+  const shownItems = (message.shownItems ?? []).filter(
+    (shownItem) => pickShownItemIssue([shownItem]) === null,
+  );
 
-  return marks.length === 0 ? {} : { marks };
+  return shownItems.length === 0 ? {} : { shownItems };
 }

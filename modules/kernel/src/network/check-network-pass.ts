@@ -38,6 +38,7 @@ export function checkNetworkPass(pass: NetworkPass, url: string): CheckedPass {
   return {
     within: places.map((place) => place.within),
     signal: state.signal,
+    noteHeard: state.noteHeard,
     takeBack: () => {
       state.leftCount -= isTakenBack ? 0 : 1;
       isTakenBack = true;
