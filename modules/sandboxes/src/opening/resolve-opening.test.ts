@@ -303,7 +303,10 @@ test('it opens a public kind for an attempt that may contact any site, and for n
   await ctx.startVisit('one', ['https://north.example'], tryAs('one'));
 
   await waitFor(() => {
-    expect(outcomes).toStrictEqual({ any: 'opened', one: expect.stringMatching(ctx.refusal) });
+    expect(outcomes).toStrictEqual({
+      any: 'opened',
+      one: expect.stringMatching(/^SendRefusedError: .* opens only for a send attempt/u),
+    });
   });
 });
 

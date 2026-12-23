@@ -18,7 +18,7 @@ export interface ServedProxy extends GuestProxyOptions {
   readonly rule: AddressRule;
   readonly resolveHost: NetworkOptions['resolveHost'];
 
-  // What the bodies this proxy holds may take together.
+  // What a body's bytes count against. The connection gives them back once it is served.
   readonly budget: ByteBudget;
 }
 
@@ -109,7 +109,7 @@ async function serveScanCall(
 async function readBody(
   client: GuestCall,
   head: ProxyHead,
-  budget: ByteBudget,
+  budget: ServedProxy['budget'],
   limitBytes?: number,
 ): Promise<Buffer | null> {
   const length = pickBodyLength(head.headers, limitBytes);
@@ -120,9 +120,7 @@ async function readBody(
     return null;
   }
 
-  const giveBack = budget.take(length);
-
-  if (giveBack === null) {
+  if (budget.take(length) === null) {
     refuse(client, {
       status: '503 Service Unavailable',
       reason: 'the proxy holds too much already',
@@ -130,8 +128,6 @@ async function readBody(
 
     return null;
   }
-
-  client.socket.once('close', giveBack);
 
   if (head.headers.some((header) => header.name === 'expect')) {
     client.socket.write('HTTP/1.1 100 Continue\r\n\r\n');

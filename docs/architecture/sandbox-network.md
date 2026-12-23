@@ -28,8 +28,9 @@ sandbox itself stays for the others who have it open.
 A public kind opens only for work whose action may contact any site. An action that names one site
 can't open it, because a program in that sandbox could then contact them all. A finished action
 opens one for a live connection, such as the user's own view of a desktop. The kernel accepts that
-action only when it belongs to the calling feature, ended as done and hasn't been forgotten. Work
-that goes nowhere, such as a code run, names nothing and gets no public kind.
+action only when it belongs to the calling feature, ended as done and hasn't been forgotten, and
+never while a restored copy is held. Work that goes nowhere, such as a code run, names nothing and
+gets no public kind.
 
 A disposable sandbox's answer gets the network of the attempt or the step that opened it. So a
 request from the guest leaves under the pass of that work, and reaches only the places the rules
@@ -55,8 +56,9 @@ A proxy treats each unencrypted request the same way:
 3. It resolves the host, checks every address it has, and connects to the one it checked. Private
    addresses, the host's own and the ranges that the operator denies are never reachable.
 
-It takes one request from each connection, because a second could leave unscanned. The log names the
-rule that refused a request and nothing of the request itself.
+It takes one request from each connection, because a second could leave unscanned. When the scan
+refuses a request, the log names its rule and nothing of the request itself. The guest reads in the
+reply why any other request was refused.
 
 ## Encrypted requests
 

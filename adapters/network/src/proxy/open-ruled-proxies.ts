@@ -4,6 +4,7 @@ import type { AddressRule } from '../address/types.ts';
 import type { NetworkOptions } from '../types.ts';
 import { MAX_HELD_BYTES } from './constants.ts';
 import { createByteBudget } from './create-byte-budget.ts';
+import type { ByteBudget } from './create-byte-budget.ts';
 import { serveGuest } from './serve-guest.ts';
 import type { GuestProxies } from './types.ts';
 
@@ -26,6 +27,17 @@ export function openRuledProxies(
 
       const serve = async (client: Socket): Promise<void> => {
         const closed = Promise.withResolvers<undefined>();
+        const held: (() => void)[] = [];
+
+        const own: ByteBudget = {
+          take: (bytes) => {
+            const giveBack = budget.take(bytes);
+
+            held.push(...(giveBack === null ? [] : [giveBack]));
+
+            return giveBack;
+          },
+        };
 
         serving.count += 1;
 
@@ -36,13 +48,17 @@ export function openRuledProxies(
           closed.resolve(undefined);
         });
 
-        // A lookup can outlast the guest that asked for it, and counts until it ends.
+        // A lookup can outlast the guest that asked for it, and counts with its body until it ends.
         await Promise.allSettled([
           closed.promise,
-          serveGuest(client, { ...asked, rule, resolveHost, budget }),
+          serveGuest(client, { ...asked, rule, resolveHost, budget: own }),
         ]);
 
         serving.count -= 1;
+
+        for (const giveBack of held) {
+          giveBack();
+        }
       };
 
       const server = createServer((client) => {
@@ -71,6 +87,9 @@ export function openRuledProxies(
       );
 
       const port = await listen(server);
+
+      // Its port stays taken until its caller closes it, which must not keep nixie from stopping.
+      server.unref();
 
       if (asked.signal.aborted) {
         server.close();

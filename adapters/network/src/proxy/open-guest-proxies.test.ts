@@ -52,6 +52,8 @@ function setupTest() {
   const startOn = async (proxies: GuestProxies, canTunnel: boolean) => {
     const proxy = await proxies.start({ scan, canTunnel, signal: end.signal });
 
+    onTestFinished(proxy.close);
+
     return proxy.port;
   };
 

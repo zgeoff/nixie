@@ -1,4 +1,4 @@
-import { checkAttempt } from '@heynixie/kernel';
+import { SendRefusedError, checkAttempt } from '@heynixie/kernel';
 import type { FeatureNetwork, ServiceContext } from '@heynixie/kernel';
 import type { NetworkAccess } from '@heynixie/sandbox';
 import type { OpenOptions, OpenedNetwork } from '../types.ts';
@@ -54,8 +54,9 @@ export async function resolveOpening(
     : buildOpening(options, options.step.stopped, options.step.network);
 }
 
+// Nothing went out, so a send that opens it in its attempt ends as refused and never as unknown.
 function buildRefusal(name: string): Error {
-  return new Error(
+  return new SendRefusedError(
     `${name} opens only for a send attempt, or a finished action of its own feature, whose impact says contacts: 'any'`,
   );
 }

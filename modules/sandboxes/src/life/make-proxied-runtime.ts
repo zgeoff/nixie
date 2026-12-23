@@ -26,7 +26,7 @@ interface WayOut {
   readonly cut: AbortController;
 
   // Frees each port. A forward can outlast the cut, so no port is free for another listener before
-  // the guest is gone.
+  // the guest is gone. A stop leaves them taken until the process ends, and its forwards with it.
   readonly closers: (() => void)[];
 }
 
@@ -51,16 +51,6 @@ export function makeProxiedRuntime(
       ways.delete(id);
     }
   };
-
-  plan.stopping.addEventListener(
-    'abort',
-    () => {
-      for (const [id, way] of ways) {
-        freePorts(id, way);
-      }
-    },
-    { once: true },
-  );
 
   const startProxies = async (
     exit: GuestExit,
