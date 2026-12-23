@@ -16,7 +16,6 @@ test.each([
       sinceOwnerMs: 70,
       scopeID: 'r-1',
       shownItems: ['skills:k3f9@4'],
-      zone: 'Asia/Tokyo',
     },
     {
       kind: 'input',
@@ -31,7 +30,6 @@ test.each([
       sinceOwnerMs: 70,
       scopeID: 'r-1',
       shownItems: ['skills:k3f9@4'],
-      zone: 'Asia/Tokyo',
     },
   ],
   [
@@ -41,7 +39,6 @@ test.each([
       messageID: 'm-1',
       source: { type: 'threads.message', id: 'm-1' },
       sentAtMs: 900,
-      zone: 'Asia/Tokyo',
     },
     {
       kind: 'input',
@@ -50,7 +47,6 @@ test.each([
       messageID: 'm-1',
       source: { type: 'threads.message', id: 'm-1' },
       sentAtMs: 900,
-      zone: 'Asia/Tokyo',
     },
   ],
   [
@@ -62,30 +58,20 @@ test.each([
   ['agent.cursor', { messageID: 'm-1' }, { kind: 'cursor', messageID: 'm-1' }],
   [
     'agent.context',
-    {
-      turnID: 't-1',
-      sources: [{ type: 'notes.note', id: 'n-1' }],
-      shownItems: ['skills:k3f9@4'],
-      zone: 'Asia/Tokyo',
-    },
+    { turnID: 't-1', sources: [{ type: 'notes.note', id: 'n-1' }], shownItems: ['skills:k3f9@4'] },
     {
       kind: 'context',
       turnID: 't-1',
       sources: [{ type: 'notes.note', id: 'n-1' }],
       shownItems: ['skills:k3f9@4'],
-      zone: 'Asia/Tokyo',
     },
   ],
   [
     'agent.opened',
-    { reason: 'first', digest: 'd-1', model: 'fern', zone: 'Asia/Tokyo' },
-    { kind: 'opened', reason: 'first', digest: 'd-1', model: 'fern', zone: 'Asia/Tokyo' },
+    { reason: 'first', digest: 'd-1', model: 'fern' },
+    { kind: 'opened', reason: 'first', digest: 'd-1', model: 'fern' },
   ],
-  [
-    'agent.heads-up',
-    { turnID: 't-1', zone: 'Asia/Tokyo' },
-    { kind: 'heads-up', turnID: 't-1', zone: 'Asia/Tokyo' },
-  ],
+  ['agent.heads-up', { turnID: 't-1' }, { kind: 'heads-up', turnID: 't-1' }],
   [
     'agent.request-started',
     { turnID: 't-1', requestID: 'q-1', purpose: 'turn', cutBy: 'm-1', contextWindow: 9000 },
@@ -219,8 +205,8 @@ test.each([
   ],
   [
     'agent.compacted',
-    { turnID: 't-1', requestID: 'q-1', zone: 'Asia/Tokyo' },
-    { kind: 'compacted', turnID: 't-1', requestID: 'q-1', zone: 'Asia/Tokyo' },
+    { turnID: 't-1', requestID: 'q-1' },
+    { kind: 'compacted', turnID: 't-1', requestID: 'q-1' },
   ],
   [
     'agent.compacted',
@@ -230,8 +216,8 @@ test.each([
   ['agent.cleared', { reason: 'fresh' }, { kind: 'cleared', reason: 'fresh' }],
   [
     'agent.renewed',
-    { reason: 'forget', afterMessageID: null, sources: [], zone: 'Asia/Tokyo' },
-    { kind: 'renewed', reason: 'forget', afterMessageID: null, sources: [], zone: 'Asia/Tokyo' },
+    { reason: 'forget', afterMessageID: null, sources: [] },
+    { kind: 'renewed', reason: 'forget', afterMessageID: null, sources: [] },
   ],
   [
     'agent.limited',
@@ -241,21 +227,10 @@ test.each([
   ['agent.interrupt', { turnID: 't-1' }, { kind: 'interrupt', turnID: 't-1' }],
   [
     'agent.news',
-    { turnID: 't-1', version: '2.0.0', persona: 'p-1', zone: 'Asia/Tokyo' },
-    {
-      kind: 'news',
-      turnID: 't-1',
-      version: '2.0.0',
-      persona: 'p-1',
-      outageToMs: null,
-      zone: 'Asia/Tokyo',
-    },
+    { turnID: 't-1', version: '2.0.0', persona: 'p-1' },
+    { kind: 'news', turnID: 't-1', version: '2.0.0', persona: 'p-1', outageToMs: null },
   ],
-  [
-    'agent.task-state',
-    { turnID: 't-1', zone: 'Asia/Tokyo' },
-    { kind: 'task-state', turnID: 't-1', zone: 'Asia/Tokyo' },
-  ],
+  ['agent.task-state', { turnID: 't-1' }, { kind: 'task-state', turnID: 't-1' }],
 ])('it reads %s with %o', (kind, clear, record) => {
   const parsed: unknown = parseLoopClear({ kind, clear });
 
@@ -269,7 +244,6 @@ test('it drops a field it does not know, at every level', () => {
       reason: 'import',
       afterMessageID: null,
       sources: [{ type: 'threads.message', id: 'm-1', stale: true }],
-      zone: 'Asia/Tokyo',
       stale: true,
     },
   });
@@ -279,7 +253,6 @@ test('it drops a field it does not know, at every level', () => {
     reason: 'import',
     afterMessageID: null,
     sources: [{ type: 'threads.message', id: 'm-1' }],
-    zone: 'Asia/Tokyo',
   });
 });
 
@@ -322,7 +295,6 @@ test.each([
   ['agent.limited', { turnID: 't-1' }, 'requestID'],
   ['agent.interrupt', {}, 'turnID'],
   ['agent.news', { turnID: 't-1', version: '2.0.0' }, 'persona'],
-  ['agent.news', { turnID: 't-1', version: '2.0.0', persona: 'p-1' }, 'zone'],
   ['agent.task-state', null, 'content'],
 ])('it refuses %s with %o, and names the field', (kind, clear, field) => {
   expect(() => parseLoopClear({ kind, clear })).toThrowWithMessage(
@@ -335,4 +307,28 @@ test("it refuses a kind that is no transcript's event", () => {
   expect(() => parseLoopClear({ kind: 'agent.slept', clear: {} })).toThrow(
     'agent.slept is not a transcript event kind',
   );
+});
+
+test.each([
+  ['agent.input', { turnID: 't-1', wake: true, key: 'idle:1' }],
+  [
+    'agent.input',
+    {
+      turnID: 't-1',
+      messageID: 'm-1',
+      source: { type: 'threads.message', id: 'm-1' },
+      sentAtMs: 1000,
+    },
+  ],
+  ['agent.context', { turnID: 't-1', sources: [], shownItems: [] }],
+  ['agent.opened', { reason: 'first', digest: 'd-1', model: 'fern' }],
+  ['agent.heads-up', { turnID: 't-1' }],
+  ['agent.compacted', { turnID: null, requestID: null }],
+  ['agent.renewed', { reason: 'forget', afterMessageID: null, sources: [] }],
+  ['agent.news', { turnID: 't-1', version: 'v-1', persona: 'p-1' }],
+  ['agent.task-state', { turnID: 't-1' }],
+])('it reads the zone that %s was written in', (kind, clear) => {
+  const record = parseLoopClear({ kind, clear: { ...clear, zone: 'Asia/Tokyo' } });
+
+  expect(record.zone).toBe('Asia/Tokyo');
 });

@@ -80,7 +80,9 @@ const FAILURE_KINDS = [
 
 const subjectRef = z.object({ type: z.string(), id: z.string() });
 const shownItems = z.array(z.string());
-const zone = z.string();
+
+// Absent in an event of a version that didn't record it.
+const zone = z.string().exactOptional();
 const turn = z.object({ turnID: z.string() });
 const zonedTurn = z.object({ turnID: z.string(), zone });
 const request = z.object({ turnID: z.string(), requestID: z.string() });
@@ -150,11 +152,11 @@ const turnEnded = z.object({
   omitted: z.boolean().default(false),
 });
 
-// A summary that an import wrote names no turn, no request and no zone.
+// A summary that an import wrote names no turn and no request.
 const compacted = z.object({
   turnID: z.string().nullable(),
   requestID: z.string().nullable(),
-  zone: zone.exactOptional(),
+  zone,
 });
 
 const cleared = z.object({ reason: z.enum(CLEAR_REASONS) });
@@ -254,6 +256,7 @@ const wakeInput = z.object({
   turnID: z.string(),
   key: z.string(),
   scopeID: z.string().exactOptional(),
+  zone,
 });
 
 const messageInput = z.object({
