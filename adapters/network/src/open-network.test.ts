@@ -572,17 +572,48 @@ test.each([
   await expect(reply.text()).rejects.toThrow();
 });
 
-test('it reads an empty reply that names an encoding as empty', async () => {
+test.each([
+  { framing: 'content-length: 0', end: '' },
+  { framing: 'transfer-encoding: chunked', end: '0\r\n\r\n' },
+])('it reads an empty reply with $framing that names an encoding as empty', async (row) => {
   const ctx = setupTest();
 
   const url = ctx.serveRaw(
-    'HTTP/1.1 401 Unauthorized\r\ncontent-encoding: gzip\r\ncontent-length: 0\r\n\r\n',
+    `HTTP/1.1 401 Unauthorized\r\ncontent-encoding: gzip\r\n${row.framing}\r\n\r\n${row.end}`,
   );
 
   const reply = await ctx.reach(url, { isLocal: true }).fetch();
   const text = await reply.text();
 
   expect({ status: reply.status, text }).toStrictEqual({ status: 401, text: '' });
+});
+
+test('it hands on what a packed reply holds so far, and cuts it off once the work ends', async () => {
+  const ctx = setupTest();
+
+  // the whole text, without the 8 bytes that end a gzip body
+  const packed = new Uint8Array(gzipSync('half').subarray(0, -8));
+
+  const body = new ReadableStream({
+    start: (controller) => {
+      controller.enqueue(packed);
+    },
+  });
+
+  const url = ctx.serve(new Response(body, { headers: { 'content-encoding': 'gzip' } }));
+  const work = ctx.reach(url, { isLocal: true });
+
+  const reply = await work.fetch();
+
+  const reader = reply.body?.getReader();
+
+  const first = await reader?.read();
+
+  work.over.abort(new Error('the work ended'));
+
+  await expect(reader?.read()).rejects.toThrow('the work ended');
+
+  expect(new TextDecoder().decode(first?.value)).toBe('half');
 });
 
 test('it fails a plain reply whose connection ends before the reply does', async () => {

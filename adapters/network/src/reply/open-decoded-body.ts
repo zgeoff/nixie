@@ -1,5 +1,4 @@
-import { Duplex, pipeline } from 'node:stream';
-import type { Readable } from 'node:stream';
+import { Duplex, Readable, pipeline } from 'node:stream';
 
 const FORMATS: ReadonlyMap<string, Bun.CompressionFormat> = new Map<string, Bun.CompressionFormat>([
   ['gzip', 'gzip'],
@@ -23,10 +22,41 @@ export function openDecodedBody(source: Readable, encoding: string): Readable {
     throw new Error(`the reply is packed as ${encoding}, which nixie can't open`);
   }
 
+  // A failure of either end reaches whoever reads the decoder.
+  return pipeline(
+    source,
+    (chunks: AsyncIterable<Uint8Array>) => decodeChunks(chunks, format),
+    () => {},
+  );
+}
+
+// An empty body can still name an encoding, and is no packed one, so the first chunk opens the
+// decoder.
+async function* decodeChunks(
+  chunks: AsyncIterable<Uint8Array>,
+  format: Bun.CompressionFormat,
+): AsyncGenerator<Uint8Array> {
+  const sent = chunks[Symbol.asyncIterator]();
+
+  const first = await sent.next();
+
+  if (first.done === true) {
+    return;
+  }
+
+  const whole = Readable.from(prependChunk(first.value, { [Symbol.asyncIterator]: () => sent }));
+
   // Bun's decoders in node:zlib read a cut zstd body as whole, and drop what follows a deflate or a
   // brotli body. This one fails on both.
   const decoder = Duplex.fromWeb(new DecompressionStream(format));
 
-  // A failure of either end reaches whoever reads the decoder.
-  return pipeline(source, decoder, () => {});
+  yield* pipeline(whole, decoder, () => {});
+}
+
+async function* prependChunk(
+  first: Uint8Array,
+  rest: AsyncIterable<Uint8Array>,
+): AsyncGenerator<Uint8Array> {
+  yield first;
+  yield* rest;
 }
