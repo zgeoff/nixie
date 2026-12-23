@@ -1,8 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { match } from 'ts-pattern';
-import { buildActKey } from '../../system/act/build-act-query.ts';
-import { runAct } from '../../system/act/run-act.ts';
+import { buildOperationKey } from '../../system/act/build-operation-query.ts';
+import { runOperation } from '../../system/act/run-operation.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
 import {
   BACKUPS_KEEP_FORGOTTEN_TEXT,
@@ -49,11 +49,11 @@ export function MemoryChangeConfirmation(props: MemoryChangeConfirmationProps): 
     // Returns whether something that quotes a forgotten item may stay.
     mutationFn: async (change: MemoryChange): Promise<boolean> => {
       const done = await match(change)
-        .with('pin', () => runAct(nixie, 'memory.pin', { ...reference, isPinned: true }))
-        .with('unpin', () => runAct(nixie, 'memory.pin', { ...reference, isPinned: false }))
-        .with('retire', () => runAct(nixie, 'memory.retire', reference))
-        .with('restore', () => runAct(nixie, 'memory.restore', reference))
-        .with('forget', () => runAct(nixie, 'memory.forget', reference))
+        .with('pin', () => runOperation(nixie, 'memory.pin', { ...reference, isPinned: true }))
+        .with('unpin', () => runOperation(nixie, 'memory.pin', { ...reference, isPinned: false }))
+        .with('retire', () => runOperation(nixie, 'memory.retire', reference))
+        .with('restore', () => runOperation(nixie, 'memory.restore', reference))
+        .with('forget', () => runOperation(nixie, 'memory.forget', reference))
         .exhaustive();
 
       return done.kind === 'ran' && 'mayLeaveQuotes' in done.value;
@@ -67,8 +67,8 @@ export function MemoryChangeConfirmation(props: MemoryChangeConfirmationProps): 
     },
     onSettled: () =>
       Promise.all([
-        queryClient.invalidateQueries({ queryKey: buildActKey('memory.recall') }),
-        queryClient.invalidateQueries({ queryKey: buildActKey('memory.notices') }),
+        queryClient.invalidateQueries({ queryKey: buildOperationKey('memory.recall') }),
+        queryClient.invalidateQueries({ queryKey: buildOperationKey('memory.notices') }),
       ]),
   });
 

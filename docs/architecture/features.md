@@ -201,7 +201,7 @@ To install the feature:
    `apps/nixie/package.json`.
 3. Run `bun install`, `bun run package-map`, `bun run schema:revisions` and
    `bun run contract:operations`, and commit `bun.lock`, the code layout,
-   `apps/nixie/src/schema/revisions.txt` and `libs/contract/src/generated/operations.ts`.
+   `apps/nixie/src/schema/revisions.txt` and `apps/nixie/web/operations.ts`.
 4. Add a row for each operation to the capabilities table in
    `apps/nixie/src/start/build-nixie-capabilities.ts`, such as `'water.log': ['you']`. The start
    refuses a table that misses an installed operation. To let the assistant run the operation, add

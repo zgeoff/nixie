@@ -70,7 +70,7 @@ import extension, and `./guest-main` is the entry that runs inside a sandbox.
 | `adapters/sandbox-docker`   | adapter      | sandboxes in Docker containers, for tests on a host without impd                                                                                 | `./test-utils`                 |
 | `adapters/sandbox-imp`      | adapter      | sandboxes on impd                                                                                                                                | `./test-utils`                 |
 | `adapters/store-sqlite`     | adapter      | the SQLite store: the file, its writer lock, the root key read beside the file, and the worker thread that runs the store's queries              | `./test-utils`                 |
-| `apps/web`                  | client       | the web client, which speaks to nixie only through the contract                                                                                  |                                |
+| `apps/web`                  | client       | the web client, which speaks to nixie only through the contract                                                                                  | `./modules`                    |
 | `apps/nixie`                | distribution | the standard distribution, which wires every feature, and the `nixie` bin                                                                        | `./test-utils`                 |
 | `apps/small`                | distribution | a second, smaller distribution with a policy of its own, which proves that the packages serve more than one distribution                         |                                |
 | `migration/v1-cli`          | migration    | the `nixie-v1-import` bin                                                                                                                        |                                |
@@ -112,6 +112,7 @@ tests included.
 | `agent`         | `modules/agent`                                                                  | kernel, events, storage, threads, lib         |
 | `adapter`       | `adapters/`                                                                      | core, lib                                     |
 | `distribution`  | `apps/{nixie,small}`                                                             | module, lib, adapter                          |
+| `web-entry`     | `apps/{nixie,small}/web/`                                                        | client, lib                                   |
 | `migration`     | `migration/`                                                                     | module, lib, adapter, distribution, migration |
 | `verify`        | `verify`                                                                         | core, lib, adapter, verify                    |
 
@@ -122,7 +123,9 @@ edge. Each edge in the table lets a package import its own files. Each name unde
 zone, a named set of folders: `core` holds the packages of the kind core, `module` holds every
 package under `modules/`, `distribution` holds `apps/nixie` and `apps/small`, and each other zone
 holds the package or folder it is named for. The `threads` edge leaves out tests and test helpers,
-which `threads-tests` covers.
+which `threads-tests` covers. The `distribution` edge leaves out a distribution's `web/` folder,
+which `web-entry` covers. The entry in that folder starts the web client with the distribution's
+pages.
 
 Each folder gives its packages one kind: a package under `libs/` is a lib, under `adapters/` an
 adapter, under `modules/` a feature, and under `apps/` a distribution. `verify/` is one package, of

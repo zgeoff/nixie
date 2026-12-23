@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { buildActQuery } from '../../system/act/build-act-query.ts';
+import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { formatActor } from '../../system/actors/format-actor.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
@@ -28,7 +28,7 @@ export function NotePage(props: NotePageProps): ReactNode {
   const isForgotten = forgotten !== null;
 
   const note = useQuery({
-    ...buildActQuery(nixie, 'notebook.read', { noteID: props.noteID }),
+    ...buildOperationQuery(nixie, 'notebook.read', { noteID: props.noteID }),
     enabled: !isForgotten,
   });
 
@@ -173,7 +173,11 @@ interface NoteVersionsProps {
 function NoteVersions(props: NoteVersionsProps): ReactNode {
   const nixie = useNixieClient();
   const actors = useActors();
-  const versions = useQuery(buildActQuery(nixie, 'notebook.versions', { noteID: props.noteID }));
+
+  const versions = useQuery(
+    buildOperationQuery(nixie, 'notebook.versions', { noteID: props.noteID }),
+  );
+
   const listed = versions.data?.kind === 'found' ? versions.data.versions : [];
 
   return (

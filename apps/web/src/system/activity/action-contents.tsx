@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
-import { buildActKey } from '../act/build-act-query.ts';
+import { buildOperationKey } from '../act/build-operation-query.ts';
 import { runRead } from '../act/run-read.ts';
 import { describeCallError } from '../errors/describe-call-error.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
@@ -27,7 +27,7 @@ export function ActionContents(props: ActionContentsProps): ReactNode {
   // Taking the signal before the read starts lets a part that closes cancel it. Without that, the
   // cache keeps the words it held until the read ends, and the next opening would show them.
   const read = useQuery({
-    queryKey: [...buildActKey('kernel.result'), input],
+    queryKey: [...buildOperationKey('kernel.result'), input],
     queryFn: async (context) => {
       const signal = context.signal;
 
