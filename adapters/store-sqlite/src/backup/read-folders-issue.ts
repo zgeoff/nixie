@@ -2,7 +2,7 @@ import { existsSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { isInside } from './is-inside.ts';
 
-export interface NamedFolder {
+interface NamedFolder {
   // What a refusal calls the folder, such as the setting that names it.
   readonly name: string;
   readonly path: string;
