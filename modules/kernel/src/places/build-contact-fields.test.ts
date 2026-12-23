@@ -26,6 +26,15 @@ test('it names each contact that is not a destination, with its origin and range
   ]);
 });
 
+test('it names a contact on another port, also when the feature wrote the port in the destination', () => {
+  expect(
+    buildContactFields({
+      destinations: [{ kind: 'host', id: 'shop.example:8443' }],
+      contacts: [{ origin: 'https://shop.example:8443', within: null }],
+    }),
+  ).toStrictEqual([{ label: 'Contacts', value: 'https://shop.example:8443' }]);
+});
+
 test('it says that an action can contact any site', () => {
   expect(
     buildContactFields({ destinations: [{ kind: 'host', id: 'shop.example' }], contacts: 'any' }),

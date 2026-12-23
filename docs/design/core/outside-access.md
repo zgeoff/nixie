@@ -255,13 +255,13 @@ impact: async (input, tx) => ({
   the usual port with no range. Any other place needs its origin and range in the rule.
 - The card names each contact that isn't one of the destinations the action wrote, with its origin
   and range. A contact counts as one of them only when it is plain https on the usual port, with no
-  range. So the card of an action that writes contacts alone names them all. For `'any'` the card
-  says that the action can contact any site.
+  range. When an action writes contacts alone, the card names them all. For `'any'` the card says
+  that the action can contact any site.
 - The kernel keeps the card's words when the action names any contact, as for a destination. The
-  contacts are part of the card's version, so a change makes an open card stale, also a change
-  between two sites that the card names.
+  contacts are part of the card's version, so a change makes an open card stale, even a change from
+  one site that the card names to another.
 - A ruling and a card that copy a contact keep a link to what the action read it from. A forget of
-  that erases the copies too.
+  that source erases the copies too.
 
 ### Holding to what was approved
 

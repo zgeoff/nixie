@@ -1,5 +1,5 @@
-import { z } from 'zod';
 import type { Contact } from '../types.ts';
+import { parseRange } from './parse-range.ts';
 import type { ContactPlace } from './types.ts';
 
 export type ParsedContact =
@@ -22,7 +22,7 @@ export function parseContact(contact: Contact): ParsedContact {
     return { kind: 'parsed', place: { origin, within: null } };
   }
 
-  const within = toRange(contact.within);
+  const within = parseRange(contact.within);
 
   return within === null
     ? {
@@ -58,19 +58,4 @@ function toOrigin(written: string): string | null {
   }
 
   return `${scheme}://${parsed.host}`;
-}
-
-const RANGE = z.union([z.cidrv4(), z.cidrv6()]);
-
-// An IPv6 range is written in its one short form, so two ways to write it are the same range.
-function toRange(text: string): string | null {
-  if (!RANGE.safeParse(text).success) {
-    return null;
-  }
-
-  const [address = '', bits = ''] = text.split('/');
-
-  return address.includes(':')
-    ? `${new URL(`http://[${address}]`).hostname.slice(1, -1)}/${bits}`
-    : text;
 }

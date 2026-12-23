@@ -80,7 +80,7 @@ test('it flags an origin with a path or no scheme, and never a pattern, a list o
   );
 
   expect(issues).toStrictEqual([
-    'it names the origin https://shop.example/pay, and an origin is a scheme, a host and a port, such as http://192.168.1.20:11434, so that name matches no place',
-    'it names the origin shop.example:8443, and an origin is a scheme, a host and a port, such as http://192.168.1.20:11434, so that name matches no place',
+    'it names the origin https://shop.example/pay, and an origin is a scheme, a host and a port, such as http://192.168.1.20:11434, so that name matches no site that nixie can contact',
+    'it names the origin shop.example:8443, and an origin is a scheme, a host and a port, such as http://192.168.1.20:11434, so that name matches no site that nixie can contact',
   ]);
 });

@@ -31,11 +31,6 @@ const PAYMENT_FRAME = 'payment-frame';
 
 function isCovered(listed: readonly Entry[], held: HeldPlaces): boolean {
   const destinations = held.destinations.filter((place) => place.kind !== PAYMENT_FRAME);
-
-  if (destinations.length === 0 && held.destinations.length > 0) {
-    return false;
-  }
-
   const isFit = (place: RuledPlace) => listed.some((entry) => isEntryCovering(entry, place));
   const namesSites = listed.some((entry) => isSiteKind(entry.kind));
   const contacts = held.contacts;
@@ -45,10 +40,15 @@ function isCovered(listed: readonly Entry[], held: HeldPlaces): boolean {
     return !namesSites && destinations.length > 0 && destinations.every((place) => isFit(place));
   }
 
+  // Only frames are left, so the sites it contacts must say whose checkout it is.
+  if (destinations.length === 0 && held.destinations.length > 0) {
+    return namesSites && contacts.length > 0 && contacts.every((contact) => isFit(contact));
+  }
+
   // A site is reached only by its contacts, so one whose contacts all fit is covered by them.
   const isSiteCovered = (place: RuledPlace): boolean => {
     const host = place.kind === 'host' ? normalizeHost(place.id) : null;
-    const ways = contacts.filter((contact) => toHost(contact) === host);
+    const ways = contacts.filter((contact) => host !== null && toHost(contact) === host);
 
     return ways.length > 0 && ways.every((contact) => isFit(contact));
   };
@@ -103,13 +103,20 @@ function toPattern(entry: Entry, name: string): string {
 }
 
 function toOrigin(place: RuledPlace): string {
-  return place.kind === 'origin' ? place.id : `https://${normalizeHost(place.id)}`;
+  return place.kind === 'origin'
+    ? normalizeOrigin({ name: place.id, within: undefined }).origin
+    : `https://${normalizeHost(place.id)}`;
 }
 
-function toHost(place: RuledPlace): string {
-  const host = place.kind === 'origin' ? URL.parse(place.id)?.hostname : place.id;
+// Null for a place that calls itself an origin and is none, which has no host.
+function toHost(place: RuledPlace): string | null {
+  if (place.kind !== 'origin') {
+    return normalizeHost(place.id);
+  }
 
-  return normalizeHost(host ?? place.id);
+  const host = URL.parse(place.id)?.hostname ?? '';
+
+  return host === '' ? null : normalizeHost(host);
 }
 
 function isCaught(listed: readonly Entry[], held: HeldPlaces): boolean {
@@ -149,6 +156,10 @@ function isEntryCatching(entry: Entry, place: RuledPlace): boolean {
   }
 
   const host = toHost(place);
+
+  if (host === null) {
+    return false;
+  }
 
   return (
     isListed(entry, host, place.hostLists ?? place.lists) ||

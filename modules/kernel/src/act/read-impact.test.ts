@@ -195,7 +195,10 @@ test.each([
       kind: 'done',
       actionID: expect.any(String),
       value: { kind: 'stale', current: current.value },
-      sources: expect.any(Array),
+      sources: [
+        { type: 'kernel.question', id: card.id },
+        { type: 'kernel.action', id: expect.any(String) },
+      ],
     },
     crossings: [],
   });
@@ -226,7 +229,17 @@ test('it makes an open card stale when a contact moves between two sites that th
     seenDescriptionVersion: card.version,
   });
 
-  expect(answered).toMatchObject({ kind: 'done', value: { kind: 'stale' } });
+  const current = await ctx.readCard();
+
+  expect(answered).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    value: { kind: 'stale', current: current.value },
+    sources: [
+      { type: 'kernel.question', id: card.id },
+      { type: 'kernel.action', id: expect.any(String) },
+    ],
+  });
 });
 
 test('it keeps the places of each ruling for the attempts and probes to come', async () => {

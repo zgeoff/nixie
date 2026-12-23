@@ -1195,7 +1195,20 @@ test('it tests an action whose destination calls itself an origin and is none', 
     },
   });
 
-  expect(tested).toMatchObject({ kind: 'done', value: { draft: { kind: 'deny' } } });
+  expect(tested).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    value: {
+      current: { kind: 'ask', text: 'no rule allows notebook.write', credits: [] },
+      draft: {
+        kind: 'deny',
+        text: 'the rule the dock refuses notebook.write',
+        credits: [{ rule: 'draft', version: 1, isDraft: true }],
+      },
+      issues: [],
+    },
+    sources: [],
+  });
 });
 
 test('it tells you the rules never decide your own action when you test one', async () => {

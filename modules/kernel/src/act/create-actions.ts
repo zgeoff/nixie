@@ -62,7 +62,7 @@ export function createActions(deps: ActDeps): KernelActions {
     act: (request) => deps.context.acts.track(runAnswered(deps, flights, request)),
     findAction: readFoundReply,
     resume: (request) => deps.context.acts.track(resumeAction(deps, request)),
-    redraw: async (ktx, actionID, input) => {
+    redraw: async (ktx, actionID, input, reads) => {
       const view = await readActionView(deps, ktx, actionID);
 
       invariant(view !== null, `the action ${actionID} does not exist`);
@@ -95,6 +95,8 @@ export function createActions(deps: ActDeps): KernelActions {
         value: parsed.value,
         cardContacts: read.cardContacts,
       });
+
+      reads?.push(...drawn.reads);
 
       return drawn.description;
     },

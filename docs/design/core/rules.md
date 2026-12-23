@@ -190,13 +190,13 @@ contacts: readonly RuledPlace[] | 'any';
 destinations: [{ kind: 'origin', in: ['http://192.168.1.20:11434'], within: '192.168.1.20/32' }]
 ```
 
-| The rule says                                   | It covers or catches the action when                                                                       |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| allow, with no list of places                   | always, `'any'` included                                                                                   |
-| allow, with a list that names no host or origin | every destination fits, and `'any'` comes with one. The card and the record name each contact that differs |
-| allow, with a list that names one               | every destination fits, every contact fits an entry, and it isn't `'any'`                                  |
-| any ruling, with `'none'`                       | it has no destination and no contact                                                                       |
-| ask or deny, with a list                        | one destination or one contact fits. `'any'` fits an entry that is a kind alone                            |
+| The rule says                                   | It covers or catches the action when                                                                                |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| allow, with no list of places                   | always, `'any'` included                                                                                            |
+| allow, with a list that names no host or origin | every destination fits, and `'any'` comes with at least one. The card and the record name each contact that differs |
+| allow, with a list that names one               | every destination fits, every contact fits an entry, and it isn't `'any'`                                           |
+| any ruling, with `'none'`                       | it has no destination and no contact                                                                                |
+| ask or deny, with a list                        | one destination or one contact fits. `'any'` fits an entry that is a kind alone                                     |
 
 An `except` block reads the lists the other way to its rule, as it does today.
 
@@ -269,10 +269,8 @@ standing rule. You answer with a tap from two minutes ago, and the policy refuse
   `origin` entry alone covers an action whose one contact is that origin.
 - An `origin` entry is compared with a site's contacts when the action names any for it, and with
   plain https on the usual port when it names none.
-- An allow that lists only people never covers an action with `'any'` and no destination, because
-  the list says nothing of where it goes.
 - An ask or a deny on an `origin` entry with no `within` catches that origin in any range. An allow
-  on it covers the origin with no range alone.
+  on it covers the origin only when the contact has no range.
 - An `except` block on an allow follows the ask reading, and a block on an ask or a deny the allow
   one.
 - A list name that nothing keeps matches no place, and the rule shows an issue. A keeper that throws

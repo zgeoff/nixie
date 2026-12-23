@@ -78,7 +78,7 @@ export function collectRuleIssues(body: RuleBody, installed: InstalledNames): re
       .filter((origin) => !isOriginName(origin))
       .map(
         (origin) =>
-          `it names the origin ${origin}, and an origin is a scheme, a host and a port, such as http://192.168.1.20:11434, so that name matches no place`,
+          `it names the origin ${origin}, and an origin is a scheme, a host and a port, such as http://192.168.1.20:11434, so that name matches no site that nixie can contact`,
       ),
   );
 

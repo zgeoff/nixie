@@ -14,10 +14,10 @@ export function buildContactFields(places: CardPlaces): readonly DescriptionFiel
     return [{ label: 'Contacts', value: 'It can contact any site' }];
   }
 
-  const reached = new Set(
+  const reached = new Set<string | null>(
     places.destinations
       .filter((place) => place.kind === 'host')
-      .map((place) => toWrittenOrigin(place.id)),
+      .map((place) => toPlainOrigin(place.id)),
   );
 
   return places.contacts
@@ -32,9 +32,15 @@ export function buildContactFields(places: CardPlaces): readonly DescriptionFiel
 }
 
 // The plain https origin of a site as the feature wrote it, which can be in capitals or another
-// script.
-function toWrittenOrigin(host: string): string {
+// script. Null for one with a port of its own, whose contact the card names in full.
+function toPlainOrigin(host: string): string | null {
   const parsed = parseContact(`https://${host}`);
 
-  return parsed.kind === 'parsed' ? parsed.place.origin : host;
+  if (parsed.kind === 'invalid') {
+    return null;
+  }
+
+  const origin = parsed.place.origin;
+
+  return URL.parse(origin)?.port === '' ? origin : null;
 }

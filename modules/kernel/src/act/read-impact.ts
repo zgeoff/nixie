@@ -72,6 +72,7 @@ export async function readImpact(
       const borrowed = await installed.kernelImpact(
         buildKernelReadTx(tx, { owner: KERNEL_OWNER, nowMs }),
         request.value,
+        reads,
       );
 
       impact = borrowed.impact;
