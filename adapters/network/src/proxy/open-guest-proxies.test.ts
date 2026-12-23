@@ -118,6 +118,18 @@ test('it forwards a plain request, scans all of it first, and names the host its
   });
 });
 
+test('it scans a body that is no UTF-8 as latin1 too, apart from the first reading', async () => {
+  const ctx = setupTest();
+
+  const port = await ctx.startProxy(false);
+
+  const head = `POST http://${ctx.site}/up HTTP/1.1\r\nContent-Length: 9\r\n\r\n`;
+
+  await askProxy(port, Buffer.from(`${head}plumÿpear`, 'latin1'));
+
+  expect(ctx.scanned.map((request) => request.body)).toStrictEqual(['plum\u{FFFD}pear\0plumÿpear']);
+});
+
 test('it tunnels a CONNECT and scans its host', async () => {
   const ctx = setupTest();
 

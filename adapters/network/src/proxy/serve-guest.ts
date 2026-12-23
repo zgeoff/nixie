@@ -237,9 +237,10 @@ async function serveRequest(
 }
 
 // The bytes as UTF-8. A site can read bytes that are no UTF-8 as latin1, which is how a program writes
-// a header, so the scan then gets both.
+// a header, so the scan then gets both. No
+// value runs over the zero byte between them.
 function toText(bytes: Buffer): string {
   const text = bytes.toString('utf8');
 
-  return isUtf8(bytes) ? text : `${text}\n${bytes.toString('latin1')}`;
+  return isUtf8(bytes) ? text : `${text}\0${bytes.toString('latin1')}`;
 }

@@ -17,6 +17,11 @@ const LAST_LABEL = '.test';
 // Empty for a value that no host name can hold. The label after it keeps a value that ends in a
 // number from being read as an address.
 function toHostLetters(value: string): string {
+  // The host would end at one of these, and the start of the value alone would then count.
+  if (/[\s/\\?#@:]/u.test(value)) {
+    return '';
+  }
+
   const host = domainToUnicode(domainToASCII(`${value}${LAST_LABEL}`));
 
   return toOneCase(host.slice(0, -LAST_LABEL.length));

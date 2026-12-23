@@ -19,6 +19,13 @@ test('it finds a value in Greek capitals in a host, which spells its last letter
   expect(scrubText('μικρόσ-κήποσ.pages.test', forms)).toBe('[secret removed].pages.test');
 });
 
+test('it finds nothing in a host that holds only what a value has before a slash', () => {
+  const value = 'café-orchard-extra/receipt';
+  const forms = buildHostForms(value, buildValueForms(value));
+
+  expect(scrubText('café-orchard-extra.test', forms)).toBe('café-orchard-extra.test');
+});
+
 test('it finds nothing in a host that holds no form of the value', () => {
   const forms = buildHostForms('Marrowfat-Kept-7', buildValueForms('Marrowfat-Kept-7'));
 
