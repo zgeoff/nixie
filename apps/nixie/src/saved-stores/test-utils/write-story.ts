@@ -81,6 +81,9 @@ export async function writeStory(
     await part.write(
       markTexts({
         act: nixie.act,
+        actAs: nixie.actAs,
+        actOn: nixie.actOn,
+        checkToken: nixie.checkToken,
         runWorker: nixie.runWorker,
         addRead: (read) => {
           added.push(read);

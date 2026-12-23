@@ -19,6 +19,20 @@ export interface StoryNixie {
   // Acts as the user, and throws unless the action is done.
   readonly act: (operation: string, input: JsonValue) => Promise<JsonValue>;
 
+  // Acts as the command on the host or as the sign-in page, which reach what the user can't.
+  readonly actAs: (
+    caller: 'host' | 'sign-in',
+    operation: string,
+    input: JsonValue,
+  ) => Promise<JsonValue>;
+
+  // Acts as the user on a signed-in device, whose session causes the action.
+  readonly actOn: (sessionID: string, operation: string, input: JsonValue) => Promise<JsonValue>;
+
+  // Checks the token that a device holds, as each request it sends does, and records the use or the
+  // refusal.
+  readonly checkToken: (token: string) => Promise<void>;
+
   // Does one round of a worker's work, such as timers.due-timers.
   readonly runWorker: (name: string) => Promise<void>;
 
