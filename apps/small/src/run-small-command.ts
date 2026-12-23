@@ -161,11 +161,13 @@ async function runServed(
       },
     });
 
-    io.print(`running ${parts.files.dataPath}`);
+    try {
+      io.print(`running ${parts.files.dataPath}`);
 
-    await io.stopRequested;
-
-    listening.endRequests();
+      await io.stopRequested;
+    } finally {
+      listening.endRequests();
+    }
   });
 
   return printStop(report, io.print);
@@ -178,7 +180,7 @@ interface StopReport {
   readonly abandoned: readonly string[];
 }
 
-// Stops the host once the work ends, with its grace. Work that throws frees the store at once.
+// Stops the host once the work ends. Work that throws gets no grace.
 async function stopAfter(started: StartedSmall, work: () => Promise<void>): Promise<StopReport> {
   try {
     await work();
@@ -205,8 +207,8 @@ function printStop(report: StopReport, print: SmallCommandIO['print']): number {
   return report.errors.length + report.abandoned.length === 0 ? 0 : 1;
 }
 
-// Asks a nixie that runs for a sign-in code. When none runs, it opens the store and issues the code
-// itself.
+// Asks a nixie that runs for a sign-in code. When none answers, it opens the store and issues the
+// code itself.
 async function runEnrolCode(
   parts: SmallParts,
   io: Pick<SmallCommandIO, 'fetch' | 'print'>,

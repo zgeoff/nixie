@@ -129,8 +129,8 @@ These settings join the ones built. A deployment changes nothing else from outsi
   what it opened, last first, and exits 1.
 - The host socket opens before the store and answers `health` from then on. Every other command gets
   `starting` until the host runs. A start that finds a socket which takes a connection refuses with
-  `already-running`, even when that nixie is frozen and answers nothing. It never takes the socket
-  over.
+  `already-running`, even when that nixie is frozen and answers nothing. The start never takes the
+  socket over.
 - With no `NIXIE_ORIGIN`, the start passes `http://localhost:<port>` to devices and logs that
   address, so a passkey works with no setting.
 - `nixie start` writes log lines alone, and says where it serves in
