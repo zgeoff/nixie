@@ -279,12 +279,14 @@ test('it refuses a client action ID that came before for another input with CLIE
 
   await phone.client.act('conversation.post', { text: 'Water the ferns.' }, press);
 
-  const failure = await phone.client
-    .act('conversation.post', { text: 'Water the moss.' }, press)
-    .catch((error: unknown) => error);
+  const reused = await toSettledResult(
+    phone.client.act('conversation.post', { text: 'Water the moss.' }, press),
+  );
 
-  expect({ failure, status: readErrorStatus(failure) }).toStrictEqual({
-    failure: expect.objectContaining({ code: 'CLIENT_ACTION_ID_REUSED' }),
+  invariant(reused.status === 'rejected', 'the second press is refused');
+
+  expect({ reason: reused.reason, status: readErrorStatus(reused.reason) }).toStrictEqual({
+    reason: expect.objectContaining({ code: 'CLIENT_ACTION_ID_REUSED' }),
     status: 409,
   });
 });
@@ -313,7 +315,7 @@ test('it takes one client action ID from two sessions as two presses', async () 
   expect({ found, posted: read.value.length }).toStrictEqual({ found: null, posted: 2 });
 });
 
-test('it finds what a press became whose answer was lost, and posts nothing by looking', async () => {
+test('it finds what a press became, also after nixie restarted', async () => {
   const ctx = await setupTest();
   const nixie = await ctx.startHost();
 
@@ -321,27 +323,36 @@ test('it finds what a press became whose answer was lost, and posts nothing by l
 
   const phone = await ctx.signIn(nixie, 'phone');
 
-  ctx.network.losesNext = true;
-
-  await toSettledResult(
-    phone.client.act(
-      'conversation.post',
-      { text: 'Water the ferns.' },
-      { clientActionID: 'press-1' },
-    ),
+  const posted = await phone.client.act(
+    'conversation.post',
+    { text: 'Water the ferns.' },
+    { clientActionID: 'press-1' },
   );
 
+  await nixie.stop({ graceMs: 0 });
+
+  const restarted = await ctx.startHost();
+
+  ctx.attach(restarted);
+
   const found = await phone.client.find('conversation.post', 'press-1');
-  const missed = await phone.client.find('conversation.post', 'press-2');
+
+  expect(found).toStrictEqual(posted);
+});
+
+test('it finds nothing for a press that never reached nixie, and posts nothing by looking', async () => {
+  const ctx = await setupTest();
+  const nixie = await ctx.startHost();
+
+  ctx.attach(nixie);
+
+  const phone = await ctx.signIn(nixie, 'phone');
+  const found = await phone.client.find('conversation.post', 'press-1');
   const read = await phone.client.act('conversation.read', {});
 
   invariant(read.kind === 'done', `the read ended ${read.kind}`);
 
-  expect({ found: found?.kind, missed, posted: read.value.length }).toStrictEqual({
-    found: 'done',
-    missed: null,
-    posted: 1,
-  });
+  expect({ found, posted: read.value.length }).toStrictEqual({ found: null, posted: 0 });
 });
 
 test('it refuses a client action ID for an operation that names its own repeats, and issues no code', async () => {
