@@ -108,7 +108,9 @@ export function Shelf(props: ShelfProps) {
                   isKept={memory.isPinned}
                   isOpen={memory.id === openID}
                   label={memory.title}
-                  onPress={() => onOpen(memory.id)}
+                  onPress={() => {
+                    onOpen(memory.id);
+                  }}
                   owner={memory.owner}
                 />
               </li>

@@ -6,11 +6,11 @@ import { ApprovalBar } from './approval-bar.tsx';
 
 function setupTest() {
   const handlers = {
-    onAlwaysAllow: mock(),
-    onApprove: mock(),
-    onDecline: mock(),
-    onDefer: mock(),
-    onEdit: mock(),
+    onAlwaysAllow: mock(() => {}),
+    onApprove: mock(() => {}),
+    onDecline: mock(() => {}),
+    onDefer: mock(() => {}),
+    onEdit: mock(() => {}),
   };
 
   const rendered = render(
@@ -88,16 +88,16 @@ test.each([
 
 test("it also calls the caller's own key handler", async () => {
   const user = userEvent.setup();
-  const handleKeyDown = mock();
+  const handleKeyDown = mock(() => {});
 
   const rendered = render(
     <ApprovalBar
       job="For the garden job"
-      onAlwaysAllow={mock()}
-      onApprove={mock()}
-      onDecline={mock()}
-      onDefer={mock()}
-      onEdit={mock()}
+      onAlwaysAllow={mock(() => {})}
+      onApprove={mock(() => {})}
+      onDecline={mock(() => {})}
+      onDefer={mock(() => {})}
+      onEdit={mock(() => {})}
       onKeyDown={handleKeyDown}
       reason="It books a slot in your name."
       title="Book the tip run"

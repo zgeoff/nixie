@@ -4,7 +4,7 @@ import { userEvent } from '@testing-library/user-event';
 import { OpenMemory } from './open-memory.tsx';
 
 function setupTest() {
-  const handleForget = mock();
+  const handleForget = mock(() => {});
 
   const rendered = render(
     <OpenMemory

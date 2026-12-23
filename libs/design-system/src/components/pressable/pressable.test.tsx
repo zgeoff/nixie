@@ -8,7 +8,7 @@ test.each([
   { keys: ' ', name: 'Space' },
 ])('it calls its handler on $name', async (row) => {
   const user = userEvent.setup();
-  const handleClick = mock();
+  const handleClick = mock(() => {});
 
   const rendered = render(
     <Pressable kind="plain" label="Call" onClick={handleClick} size="medium" />,
@@ -24,7 +24,7 @@ test.each([
 
 test('it calls its handler on a click', async () => {
   const user = userEvent.setup();
-  const handleClick = mock();
+  const handleClick = mock(() => {});
 
   const rendered = render(
     <Pressable kind="plain" label="Call" onClick={handleClick} size="medium" />,
@@ -37,7 +37,7 @@ test('it calls its handler on a click', async () => {
 
 test('it calls no handler when disabled', async () => {
   const user = userEvent.setup();
-  const handleClick = mock();
+  const handleClick = mock(() => {});
 
   const rendered = render(
     <Pressable disabled kind="plain" label="Call" onClick={handleClick} size="medium" />,

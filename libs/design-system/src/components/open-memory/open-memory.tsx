@@ -110,7 +110,9 @@ export function OpenMemory(props: OpenMemoryProps) {
                 autoFocus
                 kind="plain"
                 label="Keep it"
-                onClick={() => setStep('kept')}
+                onClick={() => {
+                  setStep('kept');
+                }}
                 size="small"
               />
             </div>
@@ -126,7 +128,9 @@ export function OpenMemory(props: OpenMemoryProps) {
               <span className={forgetStyles}>
                 <TextAction
                   autoFocus={step === 'kept'}
-                  onClick={() => setStep('asking')}
+                  onClick={() => {
+                    setStep('asking');
+                  }}
                   size="quiet"
                 >
                   Forget

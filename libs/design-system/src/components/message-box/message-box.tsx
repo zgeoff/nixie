@@ -1,5 +1,5 @@
 import { css, cx } from '@heynixie/styled-system';
-import type { ComponentProps, FormEvent } from 'react';
+import type { ComponentProps, SubmitEvent } from 'react';
 import { useRef, useState } from 'react';
 import { match } from 'ts-pattern';
 import type { IconName } from '../icon/icon.tsx';
@@ -67,7 +67,7 @@ export function MessageBox(props: MessageBoxProps) {
   const [text, setText] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const handleSubmit = (event: FormEvent) => {
+  const handleSubmit = (event: SubmitEvent) => {
     event.preventDefault();
 
     const trimmed = text.trim();
@@ -89,7 +89,9 @@ export function MessageBox(props: MessageBoxProps) {
         <input
           aria-label="Message"
           className={inputStyles}
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => {
+            setText(event.target.value);
+          }}
           placeholder="Message nixie"
           ref={inputRef}
           value={text}

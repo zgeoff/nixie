@@ -14,11 +14,11 @@ test.each([
   const user = userEvent.setup();
 
   const handlers = {
-    onAlwaysAllow: mock(),
-    onApprove: mock(),
-    onDecline: mock(),
-    onDefer: mock(),
-    onEdit: mock(),
+    onAlwaysAllow: mock(() => {}),
+    onApprove: mock(() => {}),
+    onDecline: mock(() => {}),
+    onDefer: mock(() => {}),
+    onEdit: mock(() => {}),
   };
 
   const rendered = render(
@@ -47,11 +47,11 @@ test('it hands its article to the ref the caller passes', () => {
 
   const rendered = render(
     <ApprovalCard
-      onAlwaysAllow={mock()}
-      onApprove={mock()}
-      onDecline={mock()}
-      onDefer={mock()}
-      onEdit={mock()}
+      onAlwaysAllow={mock(() => {})}
+      onApprove={mock(() => {})}
+      onDecline={mock(() => {})}
+      onDefer={mock(() => {})}
+      onEdit={mock(() => {})}
       reason="It books a slot in your name."
       ref={ref}
       title="Book the tip run"

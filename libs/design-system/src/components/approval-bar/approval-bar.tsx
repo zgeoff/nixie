@@ -122,7 +122,9 @@ export function ApprovalBar(props: ApprovalBarProps) {
     >
       <Collapsible.Root
         className={layoutStyles}
-        onOpenChange={(details) => handleOpen(details.open)}
+        onOpenChange={(details) => {
+          handleOpen(details.open);
+        }}
         open={isOpen}
       >
         <div className={wordsStyles}>

@@ -96,7 +96,9 @@ export function ApprovalCard(props: ApprovalCardProps) {
       observer.observe(box);
     }
 
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+    };
   }, []);
 
   const path = buildApprovalPath(WIDTH, height);
