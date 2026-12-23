@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.181.0](https://github.com/zgeoff/nixie/compare/v0.180.1...v0.181.0) (2026-12-23)
+
+
+### ⚠ BREAKING CHANGES
+
+* **conversation:** remove the company switch and its data ([#2070](https://github.com/zgeoff/nixie/issues/2070))
+
+### Features
+
+* **conversation:** remove the company switch and its data ([#2070](https://github.com/zgeoff/nixie/issues/2070)) ([0cc4fed](https://github.com/zgeoff/nixie/commit/0cc4fede15ab4b5d40a30ef31b01aebc5143fe40))
+
+
+### Bug Fixes
+
+* **deps:** update @zgeoff/mcp-auth and release-please ([#2331](https://github.com/zgeoff/nixie/issues/2331)) ([91ab7df](https://github.com/zgeoff/nixie/commit/91ab7dfa37e4ad07bf72e19b688310d19b2e8e4a))
+* **tools:** build conversation groups from the opening tool list ([#2071](https://github.com/zgeoff/nixie/issues/2071)) ([5f37383](https://github.com/zgeoff/nixie/commit/5f373834346c82aebbbe9c2f604dd7f35a22a72b))
+
 ## [0.180.1](https://github.com/zgeoff/nixie/compare/v0.180.0...v0.180.1) (2026-12-22)
 
 
