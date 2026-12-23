@@ -739,11 +739,11 @@ test('it carries framed messages on a spawn stream, and a stop sends SIGTERM', a
   const exit = await stream.stop();
 
   expect({
-    echoed: echoed.value,
+    echoed,
     signal: exit.signal,
     signals: ctx.imp.execs.map((exec) => exec.signals),
   }).toStrictEqual({
-    echoed: new TextEncoder().encode('sow the peas'),
+    echoed: { done: false, value: new TextEncoder().encode('sow the peas') },
     signal: 'SIGTERM',
     signals: [['SIGTERM']],
   });
