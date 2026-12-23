@@ -1,16 +1,16 @@
 import type { EventEnvelope, Projection } from '@heynixie/kernel';
 import type { Transaction } from 'kysely';
 import { match } from 'ts-pattern';
-import type { z } from 'zod';
 import { THREAD_KINDS } from '../constants.ts';
 import type { ThreadsTables } from '../types.ts';
-import { THREAD_SCHEMAS } from './thread-schemas.ts';
+import { parseThreadClear } from './parse-thread-clear.ts';
+import type { DeliveredClear } from './thread-schemas.ts';
 
 // Every row comes from an event's clear fields. A forget erases what a message says, and the thread
 // still knows that it came, but a message with nothing to say starts no step.
 export const THREADS_PROJECTION: Projection<ThreadsTables> = {
   name: 'threads',
-  version: 2,
+  version: 3,
   kinds: Object.values(THREAD_KINDS),
   reset: async (db) => {
     await db.deleteFrom('threads_awaited').execute();
@@ -52,9 +52,9 @@ async function writeThreadEvent(
 ): Promise<void> {
   const id = event.subject.id;
 
-  await match(event.kind)
-    .with(THREAD_KINDS.opened, async () => {
-      const clear = THREAD_SCHEMAS.opened.parse(event.clear);
+  await match(parseThreadClear(event.kind, event.clear))
+    .with({ kind: THREAD_KINDS.opened }, async (parsed) => {
+      const clear = parsed.clear;
 
       await db
         .insertInto('threads_threads')
@@ -81,8 +81,8 @@ async function writeThreadEvent(
         })
         .execute();
     })
-    .with(THREAD_KINDS.runBegan, async () => {
-      const clear = THREAD_SCHEMAS.runBegan.parse(event.clear);
+    .with({ kind: THREAD_KINDS.runBegan }, async (parsed) => {
+      const clear = parsed.clear;
 
       await db
         .updateTable('threads_threads')
@@ -102,8 +102,8 @@ async function writeThreadEvent(
 
       await writeReleased(db, id);
     })
-    .with(THREAD_KINDS.finished, async () => {
-      const clear = THREAD_SCHEMAS.finished.parse(event.clear);
+    .with({ kind: THREAD_KINDS.finished }, async (parsed) => {
+      const clear = parsed.clear;
 
       await db
         .updateTable('threads_threads')
@@ -136,15 +136,15 @@ async function writeThreadEvent(
           .execute();
       }
     })
-    .with(THREAD_KINDS.interrupted, async () => {
+    .with({ kind: THREAD_KINDS.interrupted }, async () => {
       await db
         .updateTable('threads_threads')
         .set({ is_interrupted: 1 })
         .where('thread_id', '=', id)
         .execute();
     })
-    .with(THREAD_KINDS.awaited, async () => {
-      const clear = THREAD_SCHEMAS.awaited.parse(event.clear);
+    .with({ kind: THREAD_KINDS.awaited }, async (parsed) => {
+      const clear = parsed.clear;
 
       await db
         .insertInto('threads_awaited')
@@ -159,9 +159,9 @@ async function writeThreadEvent(
         .where('action_id', 'in', clear.actionIDs)
         .execute();
     })
-    .with(THREAD_KINDS.delivered, () => writeDelivered(db, event))
-    .with(THREAD_KINDS.said, async () => {
-      const clear = THREAD_SCHEMAS.said.parse(event.clear);
+    .with({ kind: THREAD_KINDS.delivered }, (parsed) => writeDelivered(db, event, parsed.clear))
+    .with({ kind: THREAD_KINDS.said }, async (parsed) => {
+      const clear = parsed.clear;
 
       await writeMessageRow(db, event, {
         ...clear,
@@ -175,8 +175,8 @@ async function writeThreadEvent(
         state: 'taken',
       });
     })
-    .with(THREAD_KINDS.stepWoken, async () => {
-      const clear = THREAD_SCHEMAS.stepWoken.parse(event.clear);
+    .with({ kind: THREAD_KINDS.stepWoken }, async (parsed) => {
+      const clear = parsed.clear;
 
       await db
         .updateTable('threads_threads')
@@ -188,8 +188,8 @@ async function writeThreadEvent(
         .where('thread_id', '=', id)
         .execute();
     })
-    .with(THREAD_KINDS.taken, async () => {
-      const clear = THREAD_SCHEMAS.taken.parse(event.clear);
+    .with({ kind: THREAD_KINDS.taken }, async (parsed) => {
+      const clear = parsed.clear;
 
       await db
         .updateTable('threads_messages')
@@ -203,7 +203,7 @@ async function writeThreadEvent(
         .where('thread_id', '=', id)
         .execute();
     })
-    .with(THREAD_KINDS.dropped, async () => {
+    .with({ kind: THREAD_KINDS.dropped }, async () => {
       await db
         .updateTable('threads_messages')
         .set({ state: 'dropped' })
@@ -220,8 +220,8 @@ async function writeThreadEvent(
         )
         .execute();
     })
-    .with(THREAD_KINDS.stepEnded, async () => {
-      const clear = THREAD_SCHEMAS.stepEnded.parse(event.clear);
+    .with({ kind: THREAD_KINDS.stepEnded }, async (parsed) => {
+      const clear = parsed.clear;
 
       await db
         .updateTable('threads_threads')
@@ -236,7 +236,7 @@ async function writeThreadEvent(
 
       await writeReleased(db, id);
     })
-    .otherwise(() => Promise.resolve());
+    .exhaustive();
 }
 
 // No step of the last run repeats a call for what was held now, so the thread hears it as a
@@ -250,8 +250,12 @@ async function writeReleased(db: Transaction<ThreadsTables>, threadID: string): 
     .execute();
 }
 
-async function writeDelivered(db: Transaction<ThreadsTables>, event: EventEnvelope): Promise<void> {
-  const { isHeld, isForUser, ...clear } = THREAD_SCHEMAS.delivered.parse(event.clear);
+async function writeDelivered(
+  db: Transaction<ThreadsTables>,
+  event: EventEnvelope,
+  delivered: DeliveredClear,
+): Promise<void> {
+  const { isHeld, isForUser, ...clear } = delivered;
   const unread = isHeld ? 'held' : 'unread';
 
   await writeMessageRow(db, event, { ...clear, state: isForUser ? 'shown' : unread });
@@ -266,10 +270,7 @@ async function writeDelivered(db: Transaction<ThreadsTables>, event: EventEnvelo
   }
 }
 
-type MessageFacts = Omit<
-  z.infer<typeof THREAD_SCHEMAS.delivered>,
-  'from' | 'isHeld' | 'isForUser'
-> & {
+type MessageFacts = Omit<DeliveredClear, 'from' | 'isHeld' | 'isForUser'> & {
   readonly from: {
     readonly kind: ThreadsTables['threads_messages']['from_kind'];
     readonly id: string;

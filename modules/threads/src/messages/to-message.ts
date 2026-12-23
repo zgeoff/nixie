@@ -1,25 +1,25 @@
-import type { PayloadOpened } from '@heynixie/kernel';
 import type { Selectable } from 'kysely';
 import type { AnyMessageType, Message, Sender, ThreadsTables } from '../types.ts';
+import type { MessagePayload } from './parse-message-payload.ts';
 import { typeKey } from './type-key.ts';
 
 export type MessageRow = Selectable<ThreadsTables['threads_messages']>;
 
-// A message from its row and its opened payload, with a null value once what it says was erased.
+// A message from its row and what it says, with a null value once that was erased.
 export function toMessage(
   row: MessageRow,
-  payload: PayloadOpened | undefined,
+  said: MessagePayload | null,
   types: ReadonlyMap<string, AnyMessageType>,
 ): Message {
-  const dueAtMs = payload?.kind === 'present' ? payload.payload['dueAtMs'] : undefined;
+  const dueAtMs = said?.dueAtMs ?? null;
 
   return {
     id: row.message_id,
     type: row.type,
-    value: payload?.kind === 'present' ? (payload.payload['value'] ?? null) : null,
+    value: said?.value ?? null,
     atMs: row.at_ms,
     wakesAtMs: row.wakes === 1 ? Math.max(row.wakes_at_ms, row.at_ms) : null,
-    ...(typeof dueAtMs === 'number' ? { dueAtMs } : {}),
+    ...(dueAtMs === null ? {} : { dueAtMs }),
     from: toSender(row),
     [typeKey]: types.get(row.type) ?? null,
   };
