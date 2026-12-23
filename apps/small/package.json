@@ -1,0 +1,23 @@
+{
+  "name": "@heynixie/small",
+  "version": "0.0.0",
+  "private": true,
+  "description": "a second, smaller distribution with a policy of its own, which proves that the packages serve more than one",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/devices": "workspace:*",
+    "@heynixie/environment": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/store-sqlite": "workspace:*",
+    "@zgeoff/std": "catalog:",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@zgeoff/testing": "catalog:",
+    "tiny-invariant": "catalog:"
+  }
+}

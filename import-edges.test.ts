@@ -131,7 +131,11 @@ test.each<{ from: string; specifier: string; names: string[] }>([
     specifier: '../../../migration/v1-import/src/index.ts',
     names: ['distribution', 'by-path'],
   },
+  { from: 'apps/nixie/src/a.ts', specifier: '@heynixie/small', names: ['distribution'] },
   { from: 'apps/nixie/src/a.ts', specifier: './run-nixie-command.ts', names: [] },
+  { from: 'apps/small/src/a.ts', specifier: '@heynixie/nixie', names: ['distribution'] },
+  { from: 'apps/small/src/a.test.ts', specifier: '@heynixie/nixie', names: ['distribution'] },
+  { from: 'apps/small/src/a.ts', specifier: '@heynixie/devices', names: [] },
   {
     from: 'modules/memory/src/a.ts',
     specifier: '@heynixie/agent/test-utils',

@@ -74,7 +74,7 @@
           "timers": ["modules/timers{,/**}"],
           "adapter": ["adapters/**"],
           "client": ["apps/web{,/**}"],
-          "distribution": ["apps/nixie{,/**}"],
+          "distribution": ["apps/{nixie,small}{,/**}"],
           "migration": ["migration/**"],
           "verify": ["verify{,/**}"],
           // only a relative import resolves to a file under src/
@@ -179,7 +179,7 @@
             "from": ["distribution"],
             "allow": ["module", "lib", "adapter"],
             "allowWithin": "*/*",
-            "reason": "a distribution wires modules and adapters together, and never depends on a client or the migration"
+            "reason": "a distribution wires modules and adapters together, and never depends on a client, the migration or another distribution; move what two distributions need to a package"
           },
           {
             "name": "migration",
@@ -339,6 +339,23 @@
                   "apps/nixie/src/operation-types/read-nixie-listings.ts"
                 ]
               }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // The small distribution's entry point chooses its clock and ID source, and its install and
+      // start open the store.
+      "files": ["apps/small/src/**"],
+      "rules": {
+        "nixie/choose-in-start": [
+          "error",
+          {
+            "allow": [
+              "apps/small/src/main.ts",
+              "apps/small/src/install-small.ts",
+              "apps/small/src/start-small.ts"
             ]
           }
         ]
