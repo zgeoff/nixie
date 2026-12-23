@@ -226,7 +226,7 @@ and the old one isn't sent to a company that never saw it. A turn under way keep
 
 ### Connecting
 
-- Every credential is kept in one commit with its `models.connected`.
+- A credential and its `models.connected` are saved in one commit.
 - A pasted key is saved without a request, so a wrong one shows at the first use.
 - `models.connect` names the model site in its contacts. For a key it sends nothing.
 - Connecting again keeps the old credential working until the new one is kept, under the same ref.
@@ -291,7 +291,7 @@ for `renewal-failed`. So each adapter reports `auth` with no knowledge of secret
 - A refusal counts only when you last connected the provider before the request started, by their
   places in the log and never by the clock. `startedSeq` gives the request's place, and models keeps
   the place of each `models.connected`. After a later connect, the refusal marks nothing, and the
-  step tries again at once with the credential of now. A bad new key can so cost one request more
+  step tries again at once with the current credential. So a bad new key can cost one more request
   before the turn waits.
 
 ### Money
