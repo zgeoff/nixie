@@ -10,6 +10,7 @@ import {
   restoreStoreCopy,
   writeStoreCopy,
 } from '@heynixie/store-sqlite';
+import { toSettledResult } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { buildJourneyClock } from './build-journey-clock.ts';
@@ -958,12 +959,15 @@ test('it lets no page of another site draw nixie in a frame', async () => {
   const asked: string[] = [];
 
   // Passes each request on to nixie, and notes its path. A page that is drawn asks for its script.
-  const passOn = (request: Request): Promise<Response> => {
+  const passOn = async (request: Request): Promise<Response> => {
     const pathname = new URL(request.url).pathname;
 
     asked.push(pathname);
 
-    return fetch(new URL(pathname, served.url));
+    const answered = await toSettledResult(fetch(new URL(pathname, served.url)));
+
+    // The open page still asks while the test ends, after nixie has stopped.
+    return answered.status === 'fulfilled' ? answered.value : new Response(null, { status: 502 });
   };
 
   const front = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: passOn });
