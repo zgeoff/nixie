@@ -62,6 +62,10 @@ export const actionProposedCodec = defineRecordCodec(
     // the step that made the call
     stepKey: z.string().exactOptional(),
 
+    // Whether the task's step runs the action once approved. A record written before this field
+    // leaves the choice to the call's effects.
+    runsInStep: z.boolean().exactOptional(),
+
     // Only a record written before lifts went holds it: the budget that caused the ask, the amount
     // and its reset, as the owner read them
     budgetReached: z.string().exactOptional(),

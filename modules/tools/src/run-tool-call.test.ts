@@ -972,6 +972,54 @@ test('it proposes the action of an ask with the input its tool resolved on the h
   });
 });
 
+test.each([
+  { execution: 'direct', effects: ['fetch', 'send'], runsInStep: true },
+  { execution: 'queued', effects: ['fetch'], runsInStep: false },
+] as const)(
+  'it records on the proposal of a $execution tool prepared with $effects that runsInStep is $runsInStep',
+  async (row) => {
+    const ctx = await setupTest({
+      tools: [
+        buildMockJsonToolDefinition({
+          name: 'pictures_open',
+          execution: row.execution,
+          declaration: { effects: ['fetch'] },
+          prepare: () =>
+            Promise.resolve({ destinations: ['gallery.example.org'], effects: row.effects }),
+        }),
+      ],
+    });
+
+    const point = buildTestDecisionPoint({
+      rules: [
+        {
+          id: 'ask-fetch',
+          revision: 1,
+          rule: { id: 'ask-fetch', outcome: 'ask', effects: ['fetch'] },
+        },
+      ],
+    });
+
+    await runToolCall(
+      { tool: 'pictures_open', input: { query: 'a cove' }, toolUseID: 'toolu_9' },
+      {
+        runID: 'run-1',
+        thread: 'task-1',
+        tools: ['pictures_open'],
+        model: { model: 'model-a', profile: 'chat-direct' },
+      },
+      { ...ctx.options, decide: point.decide },
+    );
+
+    const [proposed] = await readRecords(ctx.log, {
+      afterSequence: 0,
+      kinds: ['policy.action_proposed'],
+    });
+
+    expect(proposed?.record.payload['runsInStep']).toBe(row.runsInStep);
+  },
+);
+
 test('it writes no proposal for an ask whose step no longer holds its lease', async () => {
   const ctx = await setupTest({
     tools: [

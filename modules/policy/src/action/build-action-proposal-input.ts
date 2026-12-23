@@ -45,6 +45,10 @@ export interface ActionProposalFacts {
   // the step of the task that made the call, which an approved action queues under
   readonly stepKey?: string;
 
+  // Whether the task's step runs the action once approved, as it does for a tool that runs inside
+  // the turn. A call's effects can't tell: a tool's prepare step can add or drop a queued one.
+  readonly runsInStep?: boolean;
+
   // For a proposal that reopens an action that already exists, such as an approved action that has
   // newly fallen in the always-ask set. The row takes the proposal ID, and the action's ID is
   // `actionID`.
@@ -127,6 +131,7 @@ export function buildActionProposalInput(facts: ActionProposalFacts): ActionProp
         ? {}
         : { expectWindow: JSON.stringify(facts.expectWindow) }),
       ...(facts.stepKey === undefined ? {} : { stepKey: facts.stepKey }),
+      ...(facts.runsInStep === undefined ? {} : { runsInStep: facts.runsInStep }),
       ...(facts.conditionErrors === undefined || facts.conditionErrors.length === 0
         ? {}
         : { conditionErrors: facts.conditionErrors.map((error) => ({ ...error })) }),

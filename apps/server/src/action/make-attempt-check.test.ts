@@ -634,6 +634,42 @@ test.each([
   ]);
 });
 
+test.each([
+  { runs_in_step: 1, runsInStep: true },
+  { runs_in_step: 0, runsInStep: false },
+] as const)(
+  'it asks again about an action with runs_in_step $runs_in_step under runsInStep $runsInStep',
+  async (row) => {
+    const ctx = await setupTest();
+    const step = await createTestStep(ctx.context);
+
+    ctx.rules.push({
+      id: 'ask-stop-sessions',
+      revision: 1,
+      rule: { id: 'ask-stop-sessions', outcome: 'ask', tools: ['coding.stop'] },
+    });
+
+    const args = { session: 'atc:cloud.3f9a1c2e.7c1d0e55', origin: 'started' };
+
+    const action = await ctx.queueRunnerAction(step.lease.workID, {
+      tool: 'coding.stop',
+      args,
+      sequence: await ctx.readNewestSequence(step.lease.workID),
+    });
+
+    const verdict = await ctx.check({
+      action: { ...action, runs_in_step: row.runs_in_step },
+      arguments: args,
+      proposalID: action.action_id,
+      version: {},
+    });
+
+    invariant(verdict.kind === 'ask', 'the stop asks under the ask rule');
+
+    expect(verdict.proposal.runsInStep).toBe(row.runsInStep);
+  },
+);
+
 test('it decides a runner action under its own tool with the task as caller, and asks under an ask rule with the record that caused it', async () => {
   const ctx = await setupTest();
   const step = await createTestStep(ctx.context);

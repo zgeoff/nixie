@@ -108,12 +108,17 @@ function toCalledTool(proposed: string): string {
   return slash === -1 ? proposed : proposed.slice(0, slash);
 }
 
+// The proposal records whether the step runs its action. The effects decide for an older one.
 // Only a built-in can claim a direct write or delete by name. A pinned tool can share
 // that name when the built-in isn't installed.
 async function probeInStep(
   tx: Transaction<unknown>,
   payload: QueueRequest['payload'],
 ): Promise<boolean> {
+  if (payload.runsInStep !== undefined) {
+    return payload.runsInStep;
+  }
+
   if (hasQueuedEffect(payload.effects, payload.tool)) {
     return false;
   }

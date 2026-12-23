@@ -180,8 +180,8 @@ async function setupTest() {
     approveCall: async (
       tool: string,
       input: Record<string, string>,
-      effect: 'coding_start' | 'delete' | 'write',
-      pinHash?: string,
+      effect: 'coding_start' | 'delete' | 'fetch' | 'send' | 'write',
+      recorded: { readonly pinHash?: string; readonly runsInStep?: boolean } = {},
     ) => {
       const [called] = await writeRecords(started.log, [
         {
@@ -193,7 +193,7 @@ async function setupTest() {
             callID: 'call',
             runID: 'run',
             toolUseID: null,
-            ...(pinHash === undefined ? {} : { pinHash }),
+            ...(recorded.pinHash === undefined ? {} : { pinHash: recorded.pinHash }),
           },
         },
       ]);
@@ -217,6 +217,7 @@ async function setupTest() {
         cause: 'ask_rule',
         input,
         destinations: [],
+        ...(recorded.runsInStep === undefined ? {} : { runsInStep: recorded.runsInStep }),
       });
 
       const [written] = await writeRecords(started.log, [proposed.record]);
@@ -557,10 +558,28 @@ test.each([
 ])('it routes $tool with pin $pin after approval', async (row) => {
   const ctx = await setupTest();
 
-  await ctx.approveCall(row.tool, { widget: 'card' }, 'write', row.pin);
+  const recorded = row.pin === undefined ? {} : { pinHash: row.pin };
+
+  await ctx.approveCall(row.tool, { widget: 'card' }, 'write', recorded);
 
   expect(ctx.queued).toMatchObject([{ tool: row.tool, runsInStep: row.inStep }]);
 });
+
+test.each([
+  { tool: 'image.draw', effect: 'send', runsInStep: true },
+  { tool: 'computer.browser_click', effect: 'fetch', runsInStep: false },
+] as const)(
+  'it runs an approved $tool where its proposal says, whatever its $effect effect implies',
+  async (row) => {
+    const ctx = await setupTest();
+
+    await ctx.approveCall(row.tool, { prompt: 'a cove' }, row.effect, {
+      runsInStep: row.runsInStep,
+    });
+
+    expect(ctx.queued).toMatchObject([{ tool: row.tool, runsInStep: row.runsInStep }]);
+  },
+);
 
 test('it queues the approval of a variant call under the tool that the call named', async () => {
   const ctx = await setupTest();
