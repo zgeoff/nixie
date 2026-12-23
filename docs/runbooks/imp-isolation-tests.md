@@ -29,10 +29,9 @@ which addresses the tests could not verify. For how nixie restricts access, see
    wrong one fails with `impd <version> does not speak imp client <version>`. A suite that boots a
    test build of nixie puts `nixie retried its start step <step>:` before that text.
 
-3. Before the tests, save the output of `impz ls --json`, `impz secret ls --json` and
-   `impz image ls --json`. If other work is creating resources on the host, use a dedicated test
-   impd so you can identify any resources left after testing. Give each image you build a name
-   unique to this test session.
+3. Before the tests, save the output of `impz list`, `impz secrets list` and `impz images list`. If
+   other work is creating resources on the host, use a dedicated test impd so you can identify any
+   resources left after testing. Give each image you build a name unique to this test session.
 
    Expect an inventory you can compare with the one after testing.
 
@@ -48,18 +47,18 @@ mocks.
    probe_context=$(mktemp -d)
    printf '%s\n' 'FROM ubuntu:24.04' \
      'RUN apt-get update && apt-get install -y curl' > "$probe_context/Dockerfile"
-   impz image build "$probe_context" --name "$NIXIE_IMP_TEST_IMAGE"
+   impz images build "$probe_context" --name "$NIXIE_IMP_TEST_IMAGE"
    ```
 
-   Expect the image to appear in `impz image ls`. Remove the temporary build context when the build
-   finishes.
+   Expect the image to appear in `impz images list`. Remove the temporary build context when the
+   build finishes.
 
 2. To include the gateway route checks, export `NIXIE_IMP_TEST_UPSTREAM_HOST` as a host name or IPv4
    address that impd can reach on the test machine. For a free port, leave
    `NIXIE_IMP_TEST_UPSTREAM_PORT` unset or set it to `0`. If impd cannot reach the test machine, use
-   the [relay setup](#start-a-relay) with local port `18081`. Get the relay's IP from
-   `impz ls --json`. Export `NIXIE_IMP_TEST_UPSTREAM_HOST` with that IP and
-   `NIXIE_IMP_TEST_UPSTREAM_PORT` with `18081`.
+   the [relay setup](#start-a-relay) with local port `18081`. Get the relay's IP from `impz list`.
+   Export `NIXIE_IMP_TEST_UPSTREAM_HOST` with that IP and `NIXIE_IMP_TEST_UPSTREAM_PORT` with
+   `18081`.
 
    Expect the relay's forwarder and proxy to stay running if you use a relay.
 
@@ -77,10 +76,10 @@ mocks.
 1. Choose a test image name for `NIXIE_IMP_TEST_FETCH_IMAGE` and build the image.
 
    ```bash
-   impz image build . --file guests/fetch/Dockerfile --name "$NIXIE_IMP_TEST_FETCH_IMAGE"
+   impz images build . --file guests/fetch/Dockerfile --name "$NIXIE_IMP_TEST_FETCH_IMAGE"
    ```
 
-   Expect the image to appear in `impz image ls`.
+   Expect the image to appear in `impz images list`.
 
 2. Set `NIXIE_IMP_TEST_HOST_ADDRESSES` to the impd host's addresses, separated by spaces or commas.
    If impd uses `IMP_EGRESS_DENY`, set `NIXIE_IMP_TEST_EGRESS_DENY` to the same list. Export the
@@ -100,10 +99,10 @@ mocks.
 1. Choose a test image name for `NIXIE_IMP_TEST_COMPUTER_IMAGE` and build the image.
 
    ```bash
-   impz image build . --file guests/computer/Dockerfile --name "$NIXIE_IMP_TEST_COMPUTER_IMAGE"
+   impz images build . --file guests/computer/Dockerfile --name "$NIXIE_IMP_TEST_COMPUTER_IMAGE"
    ```
 
-   Expect the image to appear in `impz image ls`.
+   Expect the image to appear in `impz images list`.
 
 2. Export the image name. Set and export the host addresses and optional deny list as for the
    [fetch sandbox](#check-the-fetch-sandbox), then run the computer suite.
@@ -121,7 +120,7 @@ If impd cannot reach the listener on the test machine directly, start a relay.
 1. Set `relay_name` to a unique imp name and `relay_image` to an image on impd with Bun installed.
 
    ```bash
-   impz new --image "$relay_image" --policy none "$relay_name"
+   impz create --image "$relay_image" --policy none "$relay_name"
    ```
 
    Expect the relay to boot on that image.
@@ -189,7 +188,7 @@ stand-in takes the impd token from nixie's environment.
 
    Expect the forwarder to stay running with a listener on port `18081`.
 
-3. Get the relay's IP from `impz ls --json`. Export `NIXIE_IMP_TEST_LOOP_RELAY` as
+3. Get the relay's IP from `impz list`. Export `NIXIE_IMP_TEST_LOOP_RELAY` as
    `http://<relay_ip>:18081`. Run the suite.
 
    ```bash
@@ -262,14 +261,14 @@ The suite takes the model API and its base URL from the credential. Pass the mod
 
    ```bash
    op read 'op://nixie/<item>/<field>' |
-     impz secret add <secret_name> --kind custom --hosts api.anthropic.com \
+     impz secrets add <secret_name> --kind custom --hosts api.anthropic.com \
        --header x-api-key --scheme raw
    ```
 
    For a Claude plan, use `--header authorization --scheme bearer`. For an OpenAI key, use
    `--hosts api.openai.com --header authorization --scheme bearer`.
 
-   Expect `impz secret ls` to list the secret for the API's host, with no upstream.
+   Expect `impz secrets list` to list the secret for the API's host, with no upstream.
 
 3. For a ChatGPT plan, set up the model gateway's plan route and its login, as step 1 of
    [Check a ChatGPT plan login](#check-a-chatgpt-plan-login) says. The test adds a secret of its own
@@ -309,10 +308,10 @@ The suite takes the model API and its base URL from the credential. Pass the mod
 5. If you added a secret in step 2 for this run only, remove it.
 
    ```bash
-   impz secret rm <secret_name>
+   impz secrets remove <secret_name>
    ```
 
-   Expect `impz secret ls` no longer to list it.
+   Expect `impz secrets list` no longer to list it.
 
 ## Clean up after testing
 
@@ -320,15 +319,15 @@ The suite takes the model API and its base URL from the credential. Pass the mod
 
    Expect both commands to exit.
 
-2. Compare `impz ls --json` and `impz secret ls --json` with your starting inventory. The tests
-   register cleanup for their imps and secrets. After an interruption or failed cleanup, verify
-   which resources remain from this test session before you remove anything. The tests use
-   `nixie-<id>` for imps and `nixie-test-<id>` for secrets, except the scripted loop tests, which
-   name their secrets `nixie-model-<hash>`, one per profile. A deployment's model secrets in impd
-   start with `nixie-model-` too, so remove such a secret only when you can attribute it to this
-   test session. To find the name of a deployment's shared model secret, run this with the profile's
-   `credential` value, such as `deployment:openrouter`, its header, `bearer` or `x-api-key`, and the
-   host of its base URL:
+2. Compare `impz list` and `impz secrets list` with your starting inventory. The tests register
+   cleanup for their imps and secrets. After an interruption or failed cleanup, verify which
+   resources remain from this test session before you remove anything. The tests use `nixie-<id>`
+   for imps and `nixie-test-<id>` for secrets, except the scripted loop tests, which name their
+   secrets `nixie-model-<hash>`, one per profile. A deployment's model secrets in impd start with
+   `nixie-model-` too, so remove such a secret only when you can attribute it to this test session.
+   To find the name of a deployment's shared model secret, run this with the profile's `credential`
+   value, such as `deployment:openrouter`, its header, `bearer` or `x-api-key`, and the host of its
+   base URL:
 
    ```bash
    printf '%s\n%s\n%s' '<credential>' '<header>' '<host>' | sha256sum | cut -c1-19 | sed 's/^/nixie-model-/'
@@ -339,14 +338,15 @@ The suite takes the model API and its base URL from the credential. Pass the mod
 
    Expect the inventories to differ only by resources you can attribute to this test session.
 
-3. If a test imp or your relay remains, run `impz rm` with its exact name. If an interrupted plan
-   test left a gateway registration for that imp, send `DELETE /sandboxes/<sandbox_id>` to the
+3. If a test imp or your relay remains, run `impz remove` with its exact name. If an interrupted
+   plan test left a gateway registration for that imp, send `DELETE /sandboxes/<sandbox_id>` to the
    control listener with the control token. Use the imp name from the inventory as `<sandbox_id>`.
 
-   Expect the named imps to disappear from `impz ls`. If you sent the gateway request, expect HTTP
+   Expect the named imps to disappear from `impz list`. If you sent the gateway request, expect HTTP
    `204`.
 
-4. If a test secret remains, run `impz secret rm` with its exact name. If you built an image for
-   this test session, run `impz image rm` with its exact name after removing the imps that use it.
+4. If a test secret remains, run `impz secrets remove` with its exact name. If you built an image
+   for this test session, run `impz images remove` with its exact name after removing the imps that
+   use it.
 
-   Expect the named secrets and images to disappear from `impz secret ls` and `impz image ls`.
+   Expect the named secrets and images to disappear from `impz secrets list` and `impz images list`.

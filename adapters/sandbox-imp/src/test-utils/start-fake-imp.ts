@@ -306,7 +306,7 @@ async function requireGrantForBroker(
     return;
   }
 
-  const grants = await test.impd.client.grants.details({ name });
+  const grants = await test.impd.client.grants.list({ name });
 
   if (grants.length === 0) {
     throw new Error(

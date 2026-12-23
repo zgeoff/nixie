@@ -34,7 +34,7 @@ test('it destroys every sandbox of each owner it is given', async () => {
 
   await removeOwnedSandboxes(ctx.adapter, ['conversation:step-7', 'code_run:step-8']);
 
-  expect(ctx.readInputs('imps/destroy').map((input) => input['name'])).toStrictEqual([
+  expect(ctx.readInputs('imps/remove').map((input) => input['name'])).toStrictEqual([
     first.id,
     second.id,
   ]);
@@ -52,7 +52,7 @@ test('it never removes a sandbox of another owner', async () => {
   const left = await ctx.adapter.list('code_run:step-8');
 
   expect(left).toMatchObject([{ id: other.id }]);
-  expect(ctx.readInputs('imps/destroy').map((input) => input['name'])).toStrictEqual([]);
+  expect(ctx.readInputs('imps/remove').map((input) => input['name'])).toStrictEqual([]);
 });
 
 test('it tries every destroy, then rejects with each failure', async () => {
@@ -66,7 +66,7 @@ test('it tries every destroy, then rejects with each failure', async () => {
     buildMockSandboxSpec({ owner: 'conversation:step-7', toolRoute: false }),
   );
 
-  ctx.impd.fail('imps/destroy', { code: 'INTERNAL_SERVER_ERROR', status: 500 });
+  ctx.impd.fail('imps/remove', { code: 'INTERNAL_SERVER_ERROR', status: 500 });
 
   const failure = await removeOwnedSandboxes(ctx.adapter, ['conversation:step-7']).catch(
     (error: unknown) => error,
@@ -82,7 +82,7 @@ test('it tries every destroy, then rejects with each failure', async () => {
     ],
   });
 
-  expect(ctx.readInputs('imps/destroy').map((input) => input['name'])).toStrictEqual([
+  expect(ctx.readInputs('imps/remove').map((input) => input['name'])).toStrictEqual([
     first.id,
     second.id,
   ]);
