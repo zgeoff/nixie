@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { startTestDiary } from '../test-utils/start-test-diary.ts';
 
-test('it gives a private word in no reply about a card that waits', async () => {
+test('it gives a private word in no reply about a card that waits, but the one that asks for it', async () => {
   const ctx = await startTestDiary();
   const actionID = await ctx.write('larkspur');
   const card = await ctx.readCard();
@@ -14,6 +14,7 @@ test('it gives a private word in no reply about a card that waits', async () => 
 
   const replies = await ctx.readReplies();
   const closed = await ctx.you.act('kernel.result', { actionID });
+  const opened = await ctx.open(actionID);
 
   expect(stale).toMatchObject({
     value: {
@@ -39,6 +40,7 @@ test('it gives a private word in no reply about a card that waits', async () => 
   ]);
 
   expect(JSON.stringify({ stale, replies, closed })).not.toInclude('larkspur');
+  expect(JSON.stringify(opened)).toInclude('larkspur');
 });
 
 test('it gives a private word in no reply about an action that ran with an edit to it', async () => {

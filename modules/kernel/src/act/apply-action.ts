@@ -113,7 +113,7 @@ export async function applyAction(
 
   const sends = deps.parts().sends;
 
-  if (request.marks.waited === 'apply') {
+  if (request.marks.waited.has('apply')) {
     return writeSettled(
       ktx,
       request.actionID,

@@ -8,8 +8,11 @@ import { buildTestBoard } from './build-test-board.ts';
 interface Outside {
   readonly applied: PinnedCard[];
   readonly heard: AnsweredAsk[];
-  prepare: () => Promise<void>;
+  prepare: (signal: AbortSignal) => Promise<void>;
   hear: (wired: WiredTx) => Promise<void>;
+
+  // Whether the text of every card is private from now on.
+  hidesText: boolean;
 
   // The word that the rules refuse once an approval asks for it.
   refused: string | null;
@@ -28,13 +31,15 @@ export async function startTestBoard() {
     heard: [],
     prepare: () => Promise.resolve(),
     hear: () => Promise.resolve(),
+    hidesText: false,
     refused: null,
     isSignedOut: false,
   };
 
   const buildBoard = () =>
     buildTestBoard({
-      prepare: () => outside.prepare(),
+      prepare: (signal) => outside.prepare(signal),
+      hidesText: () => outside.hidesText,
       onPinned: (card) => {
         outside.applied.push(card);
       },

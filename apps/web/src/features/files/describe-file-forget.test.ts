@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { OutputOf } from '@heynixie/contract';
 import { runRead } from '../../system/act/run-read.ts';
+import type { ReadAct } from '../../system/modules/types.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { describeFileForget } from './describe-file-forget.ts';
 
@@ -33,9 +34,11 @@ function setupTest(files: readonly Pick<FileFacts, 'name' | 'madeWith'>[], next:
     ],
   });
 
+  const read: ReadAct = (name, input) => runRead(stub.nixie, name, input);
+
   return {
-    describe: (type: string, id: string) =>
-      describeFileForget({ type, id }, (name, input) => runRead(stub.nixie, name, input)),
+    read,
+    describe: (type: string, id: string) => describeFileForget({ type, id }, read),
   };
 }
 
@@ -111,4 +114,24 @@ test('it says nothing of a subject that holds no file', async () => {
   const described = await ctx.describe('notebook.note', 'note-1');
 
   expect(described).toBeNull();
+});
+
+test('it still forgets the whole code run when its other files do not load', async () => {
+  const ctx = setupTest([{ name: 'plan.csv', madeWith: { type: 'code.run', id: 'run-1' } }], null);
+
+  const described = await describeFileForget({ type: 'files.file', id: 'file-0' }, (name, input) =>
+    'madeWith' in input ? Promise.reject(new Error('no answer')) : ctx.read(name, input),
+  );
+
+  expect(described).toStrictEqual({
+    lines: [
+      {
+        sentence:
+          'A code run wrote this file, so nixie forgets the whole run: its output, each message that sent one of its files, and every file it wrote:',
+        items: [],
+      },
+      { sentence: 'nixie could not list the files it wrote.', items: [] },
+    ],
+    forget: { operation: 'code.forget', input: { run: 'run-1' } },
+  });
 });

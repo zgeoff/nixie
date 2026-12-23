@@ -45,15 +45,17 @@ takes no tap.
 ## What the user changed
 
 The edited input and the list of edits commit with the claim, before `prepare`. An action that then
-fails, crashes or is denied in its commit still tells whoever asked what the user approved. An
-answer that the rules deny before the claim leaves the card open and keeps no edits.
+fails, crashes or is denied for good in its commit still tells whoever asked what the user approved.
+An answer that the rules deny and leave the user to give again, such as one that needs a better tap,
+takes back its claim. The card stays open, and no edits are kept.
 
 The edits live in the event that holds the edited input, and the kernel adds them to a result as
 somebody reads it. No result keeps a copy, so a forget of the input takes the edits everywhere. The
-exception is a result that quotes another one, such as the answer's own or a late notice, which
-copies the action and so goes with it.
+exception is a result that quotes another one, such as the answer's own or a late notice. It copies
+the action, and so does the input of the answer, so both go with it. A forget during `prepare` cuts
+the action off.
 
-`apply` reads every edit with its words. Anyone else reads a private edit by its label alone. An
+`apply` reads every edit with its words, and a result names a private edit by its label alone. An
 operation can mark its whole result private, and a denial or a failure can't say whether this one
 was, so the edits beside such an end are given by label too.
 
@@ -63,7 +65,11 @@ A feature marks a line of its card private, and every copy of the card or the su
 that line's label alone: the list of questions, a stale answer, activity, its search and a late
 notice. The sentence of a card is always shown, so a feature keeps private words out of it.
 
-The user opens the words with `kernel.result` and `showPrivate`, and there is no other way to get
+A line can turn private while its card waits. From then on the kernel goes by the card as it reads
+now, and activity still shows the words it kept when the action asked. An error that ends an action
+with a private line can quote the line, so the reason it gives is private too.
+
+The user opens private words with `kernel.result` and `showPrivate`, and no other operation returns
 them. Each opening is one event, so a feature can tell the assistant when the user last read
 something the assistant kept private. A forgotten action has no words to open, so nothing is noted.
 Only the user's own client may open them. Private words are a courtesy to the assistant, and guard
@@ -79,8 +85,8 @@ that input private.
 ## Telling the distribution
 
 The distribution can pass a hook, `onAnswered`, which hears each approval and rejection of a card
-that the rules raised. It runs inside the commit that takes the answer, so whatever it writes stands
-or falls with the answer. An approval counts even when the action then fails, because the user said
+that the rules raised. It runs inside the commit that takes the answer, so nothing it writes is kept
+when that commit fails. An approval counts even when the action then fails, because the user said
 yes.
 
 The answer never depends on the hook. When the hook throws, a savepoint takes back its writes alone.

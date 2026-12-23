@@ -9,8 +9,11 @@ export interface PinnedCard {
 }
 
 export interface TestBoardOptions {
-  readonly prepare: () => Promise<void>;
+  readonly prepare: (signal: AbortSignal) => Promise<void>;
   readonly onPinned: (card: PinnedCard) => void;
+
+  // Whether the text of every card is private from now on.
+  readonly hidesText: () => boolean;
 }
 
 // A feature that pins cards to a board. A card's text can be private, and its place goes when its text
@@ -48,11 +51,11 @@ export function buildTestBoard(options: TestBoardOptions) {
           label: 'Text',
           value: input.text,
           edit: { path: ['text'], kind: 'text', clears: [['place']] },
-          ...(input.isPrivate === true ? { isPrivate: true } : {}),
+          ...(input.isPrivate === true || options.hidesText() ? { isPrivate: true } : {}),
         },
       ],
     }),
-    prepare: () => options.prepare(),
+    prepare: (_input, context) => options.prepare(context.signal),
     apply: async (tx, input) => {
       options.onPinned({ text: input.text, edits: tx.action.edits });
 

@@ -14,6 +14,7 @@ import { SentFile } from './sent-file.tsx';
 
 export interface FileRowProps {
   readonly file: OutputOf<'files.list'>['files'][number];
+  readonly onForgotten: (mayLeaveQuotes: boolean) => void;
 }
 
 type OpenPart = 'none' | 'file' | 'forget';
@@ -41,7 +42,8 @@ export function FileRow(props: FileRowProps): ReactNode {
           onClosed={() => {
             setOpen('none');
           }}
-          onForgotten={() => {
+          onForgotten={(mayLeaveQuotes) => {
+            props.onForgotten(mayLeaveQuotes);
             void queryClient.invalidateQueries({ queryKey: buildOperationKey('files.list') });
           }}
           question="Forget this file for good? nixie erases its name and its bytes."

@@ -61,6 +61,9 @@ export interface KernelTables
     // 1 while the log still holds what the action returned, so expiry finds old results by age.
     holds_result: 0 | 1;
 
+    // 1 once a line of the action's card was private, as asked or as approved.
+    has_private_line: 0 | 1;
+
     // When the user last opened the action's private words, or null.
     private_opened_at_ms: number | null;
   };

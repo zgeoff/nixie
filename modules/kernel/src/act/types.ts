@@ -138,13 +138,13 @@ interface StopRequest {
 }
 
 // A step of a commit that runs code outside the kernel. A write that waited outside the database
-// runs once more, skipping the step that waited.
+// runs again, skipping each step that waited.
 export type WaitStage = 'impact' | 'policy' | 'apply' | 'answered';
 
 export interface WaitMarks {
   // The step running now. It stops changing once the transaction is abandoned.
   current: WaitStage | null;
-  readonly waited: WaitStage | null;
+  readonly waited: ReadonlySet<WaitStage>;
   readonly signal: AbortSignal;
 }
 

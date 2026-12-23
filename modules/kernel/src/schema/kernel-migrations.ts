@@ -269,6 +269,11 @@ async function addPrivateOpenings(db: Kysely<unknown>): Promise<void> {
     .execute();
 
   await db.schema
+    .alterTable('kernel_actions')
+    .addColumn('has_private_line', 'integer', (column) => column.notNull().defaultTo(0))
+    .execute();
+
+  await db.schema
     .createTable('kernel_private_subjects')
     .addColumn('action_id', 'text', (column) => column.notNull())
     .addColumn('subject_type', 'text', (column) => column.notNull())

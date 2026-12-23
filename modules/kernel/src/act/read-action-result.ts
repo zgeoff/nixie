@@ -1,10 +1,11 @@
 import type { PayloadRead } from '../core-tier/types.ts';
 import type { KernelReadTx, KernelWriteTx } from '../kernel-parts.ts';
-import type { ActionID, ActionResult, UserEdit } from '../types.ts';
+import type { ActionID, ActionResult } from '../types.ts';
 import { addEdits } from './add-edits.ts';
-import { ACTION_EDITED, ACTION_SETTLED } from './constants.ts';
+import { ACTION_SETTLED } from './constants.ts';
 import { parseActionPayload } from './parse-action-payload.ts';
 import { parseOrNull } from './parse-or-null.ts';
+import { readKeptEdits } from './read-kept-edits.ts';
 import type { ActDeps } from './types.ts';
 
 // The latest settled result of an action, with what the user changed as they approved it. A forgotten
@@ -17,7 +18,7 @@ export async function readActionResult(
 ): Promise<ActionResult> {
   const row = await ktx.db
     .selectFrom('kernel_actions')
-    .select(['operation', 'settled_event_id', 'input_event_id'])
+    .select(['operation', 'settled_event_id'])
     .where('action_id', '=', actionID)
     .executeTakeFirst();
 
@@ -26,8 +27,8 @@ export async function readActionResult(
   }
 
   const read = await deps.context.log.readPayload(ktx.tx, row.settled_event_id);
+  const edits = await readKeptEdits(deps, ktx, actionID);
 
-  const edits = row.input_event_id === null ? [] : await readEdits(deps, ktx, row.input_event_id);
   const installed = deps.context.operations.get(row.operation);
 
   return addEdits(pickSettledResult(actionID, read), edits, {
@@ -35,22 +36,6 @@ export async function readActionResult(
     mayBePrivate: installed === undefined || installed.operation.isPrivate !== undefined,
     scrubText: deps.context.scrubText,
   });
-}
-
-// None for an edit that a forget erased.
-async function readEdits(
-  deps: ActDeps,
-  ktx: KernelReadTx | KernelWriteTx,
-  editedEventID: string,
-): Promise<readonly UserEdit[]> {
-  const read = await deps.context.log.readPayload(ktx.tx, editedEventID);
-
-  const edited =
-    read.kind === 'present'
-      ? parseOrNull(() => parseActionPayload(ACTION_EDITED, read.payload))
-      : null;
-
-  return edited?.edits ?? [];
 }
 
 // v1's log says an entry's text went because it grew old, and that this is no error, apart from one

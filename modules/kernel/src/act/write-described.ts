@@ -32,7 +32,8 @@ export async function writeDescribed(ktx: KernelWriteTx, action: DescribedAction
   }
 
   const shown = buildShownDescription(action.description.value);
-  const isOpenable = action.isPrivate || shown.fields.some((field) => field.isPrivate === true);
+  const hasPrivateLine = shown.fields.some((field) => field.isPrivate === true);
+  const isOpenable = action.isPrivate || hasPrivateLine;
 
   await ktx.append({
     kind: ACTION_DESCRIBED,
@@ -43,6 +44,7 @@ export async function writeDescribed(ktx: KernelWriteTx, action: DescribedAction
     ],
     clear: {
       isPrivate: action.isPrivate,
+      ...(hasPrivateLine ? { hasPrivateLine } : {}),
       ...(isOpenable && action.touched.length > 0
         ? { touched: action.touched.map((subject) => ({ type: subject.type, id: subject.id })) }
         : {}),

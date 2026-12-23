@@ -1,4 +1,5 @@
 import type { OutputOf } from '@heynixie/contract';
+import { toSettledResult } from '@zgeoff/std';
 import type {
   ForgetDescription,
   ForgetLine,
@@ -45,7 +46,10 @@ async function describeOneFile(
     return { lines: [{ sentence: `${source} stays.`, items: [] }] };
   }
 
-  const made = await read('files.list', { madeWith, limit: 100 });
+  // The run is known, so a list that fails still leaves the right forget, and says so.
+  const listed = await toSettledResult(read('files.list', { madeWith, limit: 100 }));
+
+  const made = listed.status === 'fulfilled' ? listed.value : { files: [], next: null };
 
   return {
     lines: [
@@ -55,6 +59,9 @@ async function describeOneFile(
         items: made.files.map((file) => formatName(file)),
       },
       ...(made.next === null ? [] : [{ sentence: 'It wrote more files than these.', items: [] }]),
+      ...(listed.status === 'fulfilled'
+        ? []
+        : [{ sentence: 'nixie could not list the files it wrote.', items: [] }]),
     ],
     forget: { operation: 'code.forget', input: { run: madeWith.id } },
   };

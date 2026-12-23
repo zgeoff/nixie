@@ -364,7 +364,16 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
         </dl>
       )}
       {hasPrivate && (outcome === null || words.opened !== null) ? (
-        <PrivateWordsControl words={words} />
+        <PrivateWordsControl
+          areChanged={
+            outcome === null &&
+            collectEdits(
+              fields.filter((field) => field.isPrivate === true),
+              drafts,
+            ).length > 0
+          }
+          words={words}
+        />
       ) : null}
       {isProgram ? <ProgramPart actionID={question.actionID} /> : null}
       {outcome === null && isErasing && isApprovable ? (

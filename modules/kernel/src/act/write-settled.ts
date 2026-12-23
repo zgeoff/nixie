@@ -1,5 +1,6 @@
 import { pick } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
+import { P, isMatching } from 'ts-pattern';
 import type { JsonObject, JsonValue, SubjectRef } from '../core-tier/types.ts';
 import type { KernelWriteTx } from '../kernel-parts.ts';
 import type { ActionID, ActionResult } from '../types.ts';
@@ -56,7 +57,7 @@ export async function writeSettledAs(ktx: KernelWriteTx, settle: Settle): Promis
 
   const row = await ktx.db
     .selectFrom('kernel_actions')
-    .select(['routine', 'is_summary_private'])
+    .select(['routine', 'is_summary_private', 'has_private_line'])
     .where('action_id', '=', actionID)
     .executeTakeFirstOrThrow();
 
@@ -68,7 +69,10 @@ export async function writeSettledAs(ktx: KernelWriteTx, settle: Settle): Promis
   // Known secrets go before the plain-data check, so the caller and the log get the same result.
   const kept = pickStoredResult(
     actionID,
-    markPrivateEnd(scrubResult(result, ktx.scrubText), row.is_summary_private === 1),
+    markPrivateEnd(scrubResult(result, ktx.scrubText), {
+      isSummaryPrivate: row.is_summary_private === 1,
+      hasPrivateLine: row.has_private_line === 1,
+    }),
   );
 
   await ktx.append({
@@ -93,9 +97,22 @@ export async function writeSettledAs(ktx: KernelWriteTx, settle: Settle): Promis
   return settle.stored.kind === 'value' && kept.result.kind === 'done' ? result : kept.result;
 }
 
-// A refusal or a failure can quote the words of its action, so it is private when they are.
-function markPrivateEnd(result: SettledResult, isSummaryPrivate: boolean): SettledResult {
-  return isSummaryPrivate && (result.kind === 'refused' || result.kind === 'failed')
+interface ActionPrivacy {
+  readonly isSummaryPrivate: boolean;
+  readonly hasPrivateLine: boolean;
+}
+
+// A refusal or a failure can quote the words of its action, so it is private when they are. A
+// refusal beside one private line stays open, because its feature chose the words of both.
+function markPrivateEnd(result: SettledResult, privacy: ActionPrivacy): SettledResult {
+  const isFailure =
+    result.kind === 'failed' || (result.kind === 'sent' && result.outcome.kind === 'failed');
+
+  const isPrivate =
+    (privacy.isSummaryPrivate && (result.kind === 'refused' || result.kind === 'failed')) ||
+    (privacy.hasPrivateLine && isFailure);
+
+  return isPrivate && isMatching({ kind: P.union('refused', 'failed', 'sent') }, result)
     ? { ...result, isPrivate: true }
     : result;
 }

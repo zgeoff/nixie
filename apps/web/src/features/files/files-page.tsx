@@ -1,8 +1,10 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { useState } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { FileRow } from './file-row.tsx';
@@ -13,6 +15,7 @@ const firstPage: number | null = null;
 // Every file nixie keeps, the last saved first.
 export function FilesPage(): ReactNode {
   const nixie = useNixieClient();
+  const [mayLeaveQuotes, setMayLeaveQuotes] = useState(false);
 
   const listed = useInfiniteQuery({
     queryKey: [...buildOperationKey('files.list'), 'pages'],
@@ -30,6 +33,7 @@ export function FilesPage(): ReactNode {
   return (
     <main className={pageStyles.page}>
       <h1 className={pageStyles.heading}>Files</h1>
+      {mayLeaveQuotes ? <p role="status">{DAMAGED_MAY_LEAVE_QUOTES_TEXT}</p> : null}
       {listed.isPending ? <p className={pageStyles.muted}>Loading the files…</p> : null}
       {listed.isError ? (
         <p role="alert">
@@ -50,7 +54,7 @@ export function FilesPage(): ReactNode {
       ) : null}
       <ul aria-label="Files" className={pageStyles.list}>
         {files.map((file) => (
-          <FileRow file={file} key={file.file} />
+          <FileRow file={file} key={file.file} onForgotten={setMayLeaveQuotes} />
         ))}
       </ul>
       {listed.hasNextPage ? (

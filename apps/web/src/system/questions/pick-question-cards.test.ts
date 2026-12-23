@@ -85,6 +85,20 @@ test('it asks again when the drawing whose approval nixie held has changed', () 
   ).toStrictEqual([{ question: redrawn, outcome: null }]);
 });
 
+test('it asks again when nixie dropped the approval it held of a card that reads the same', () => {
+  const approved = buildMockQuestion({ expiry: { atMs: 1_800_000_600_000, source: 'policy' } });
+  const reopened = buildMockQuestion({ expiry: { atMs: 1_800_000_900_000, source: 'policy' } });
+  const answer = { kind: 'held', by: [] } as const;
+
+  expect(
+    pickQuestionCards(
+      [reopened],
+      [approved],
+      [{ question: approved, answer: { kind: 'answered', answer, choice: 'approve' } }],
+    ),
+  ).toStrictEqual([{ question: reopened, outcome: null }]);
+});
+
 test('it takes the new time to answer of a question that asks again, once nixie starts it', () => {
   const approved = buildMockQuestion();
 

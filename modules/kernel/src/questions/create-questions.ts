@@ -91,9 +91,12 @@ export function createQuestions(context: KernelContext, parts: KernelParts): Que
         return edits.length > 0;
       }
 
+      // An open card is judged as it stands now, because a line can turn private while it waits.
+      const open = row.state === 'open' ? await readOpenCard(ktx, parts, row) : null;
+
       const raised = await readRaisedText(ktx, context, row);
 
-      const card = buildStoredDescription(row, raised);
+      const card = open?.description ?? buildStoredDescription(row, raised);
 
       return card.kind !== 'drawn' || hasPrivateEdit(card.value, edits);
     },

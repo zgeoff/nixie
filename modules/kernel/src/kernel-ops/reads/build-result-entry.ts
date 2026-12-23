@@ -2,7 +2,6 @@ import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { PRIVATE_OPENED } from '../../act/constants.ts';
 import { parsePlainData } from '../../act/parse-plain-data.ts';
-import { parseSummary } from '../../act/parse-summary.ts';
 import { readActionInput } from '../../act/read-action-input.ts';
 import { scrubJSON } from '../../act/scrub-json.ts';
 import type { ActionInput } from '../../act/types.ts';
@@ -47,6 +46,7 @@ export function buildResultEntry(kit: KernelOpsKit): KernelOperationEntry {
           'settled_event_id',
           'described_event_id',
           'is_summary_private',
+          'has_private_line',
         ])
         .where('action_id', '=', request.actionID)
         .executeTakeFirst();
@@ -75,8 +75,9 @@ export function buildResultEntry(kit: KernelOpsKit): KernelOperationEntry {
         mayBePrivate: installed === undefined || installed.operation.isPrivate !== undefined,
         hasPrivateLine: await readHasPrivateLine(kit, ktx, {
           actionID: request.actionID,
-          describedEventID: row.described_event_id,
-          isEdited: row.input_event_id !== null,
+          wasPrivate: row.has_private_line === 1,
+          keptWords: row.described_event_id !== null && row.input_event_id === null,
+          isWaiting: result === null || result.kind === 'asked',
           input: given.input,
         }),
       });
@@ -150,31 +151,29 @@ export function buildResultEntry(kit: KernelOpsKit): KernelOperationEntry {
 
 interface GivenAction {
   readonly actionID: ActionID;
-  readonly describedEventID: string | null;
-  readonly isEdited: boolean;
+
+  // whether a line was private when the action asked, or as the user approved it
+  readonly wasPrivate: boolean;
+
+  // whether the action kept the words of its card, and nobody edited its input since
+  readonly keptWords: boolean;
+  readonly isWaiting: boolean;
   readonly input: ActionInput;
 }
 
-// Whether a line of the action's card is private, by the words the action kept. One that kept none,
-// or whose input the user edited since, is drawn again, and a card that can't be drawn may hold a
-// private line.
+// Whether a line of the action's card is private. A card that waits is drawn again, because a line can
+// turn private meanwhile, and so is one that kept no words or was edited. A card that can't be drawn
+// may hold a private line.
 async function readHasPrivateLine(
   kit: KernelOpsKit,
   ktx: KernelWriteTx,
   given: GivenAction,
 ): Promise<boolean> {
-  const kept =
-    given.describedEventID === null
-      ? null
-      : await kit.context.log.readPayload(ktx.tx, given.describedEventID);
-
-  const described = kept === null ? null : parseSummary(kept);
-
-  if (described !== null && described.fields.some((line) => !('value' in line))) {
+  if (given.wasPrivate) {
     return true;
   }
 
-  if ((described !== null && !given.isEdited) || given.input.kind !== 'present') {
+  if ((given.keptWords && !given.isWaiting) || given.input.kind !== 'present') {
     return false;
   }
 

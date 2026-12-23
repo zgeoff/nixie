@@ -115,7 +115,7 @@ export async function readEarlier(
     .exhaustive();
 }
 
-export function writeStarted(
+export async function writeStarted(
   deps: ActDeps,
   ktx: KernelWriteTx,
   actionID: ActionID,
@@ -123,10 +123,13 @@ export function writeStarted(
 ): Promise<EventEnvelope> {
   const once = action.request.once;
   const input = buildStoredInput(deps, action.installed, action.plain);
+  const readQuoted = action.installed.readQuoted;
+  const quoted = readQuoted === undefined ? [] : await readQuoted(ktx, action.value);
 
   return ktx.append({
     kind: ACTION_STARTED,
     subject: { type: 'kernel.action', id: actionID },
+    references: quoted.map((target) => ({ role: 'copies', target })),
     clear: {
       operation: action.installed.name,
       actorID: action.request.actor.id,

@@ -21,6 +21,7 @@ import { parseActInput } from './parse-act-input.ts';
 import type { ActInput } from './parse-act-input.ts';
 import { readActionResult } from './read-action-result.ts';
 import { readActionView } from './read-action-view.ts';
+import { readKeptEdits } from './read-kept-edits.ts';
 import { runPrepare } from './run-prepare.ts';
 import type { Prepared } from './run-prepare.ts';
 import type { ActDeps, CardContacts, WaitMarks } from './types.ts';
@@ -49,18 +50,25 @@ export async function resumeAction(deps: ActDeps, request: ResumeRequest): Promi
     return { kind: 'invalid', issues: input.issues };
   }
 
-  const run = deps.context.grants.startRun(view.cause);
+  const run = deps.context.grants.startRun([
+    ...view.cause,
+    { type: 'kernel.action', id: request.actionID },
+  ]);
 
   try {
     const result = await runApproval(deps, request, { view, installed, input, run });
 
-    // Built from what the claim keeps, as every later read of the result is.
-    return result.kind === 'closed' || result.kind === 'held' || result.kind === 'not-run'
-      ? result
-      : addEdits(result, request.edits, {
-          mayBePrivate: installed.operation.isPrivate !== undefined,
-          scrubText: deps.context.scrubText,
-        });
+    if (result.kind === 'closed' || result.kind === 'held' || result.kind === 'not-run') {
+      return result;
+    }
+
+    // Read back, because a forget may have erased them while the action ran.
+    const edits = await deps.context.read((ktx) => readKeptEdits(deps, ktx, request.actionID));
+
+    return addEdits(result, edits, {
+      mayBePrivate: installed.operation.isPrivate !== undefined,
+      scrubText: deps.context.scrubText,
+    });
   } finally {
     deps.context.grants.endRun(run);
   }
@@ -71,7 +79,7 @@ interface Approval {
   readonly installed: InstalledOperation;
   readonly input: Extract<ActInput, { kind: 'parsed' }>;
 
-  // A forget of a subject its cause holds cuts off the approved work once.
+  // A forget of the action, or of a subject its cause holds, cuts off the approved work once.
   readonly run: CauseRun;
 }
 

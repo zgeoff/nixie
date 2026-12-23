@@ -76,6 +76,7 @@ async function writeActionEvent(
         described_event_id: null,
         is_summary_private: 0,
         holds_result: 0,
+        has_private_line: 0,
         private_opened_at_ms: null,
       })
       .onConflict((conflict) => conflict.column('action_id').doNothing())
@@ -101,7 +102,12 @@ async function writeActionEvent(
   if (event.kind === ACTION_EDITED) {
     await db
       .updateTable('kernel_actions')
-      .set({ input_event_id: event.eventID })
+      .set({
+        input_event_id: event.eventID,
+        ...(parseActionClear(ACTION_EDITED, event.clear).hasPrivateLine === true
+          ? { has_private_line: 1 }
+          : {}),
+      })
       .where('action_id', '=', event.subject.id)
       .execute();
 
@@ -116,6 +122,7 @@ async function writeActionEvent(
       .set({
         described_event_id: event.eventID,
         is_summary_private: clear.isPrivate === true ? 1 : 0,
+        ...(clear.hasPrivateLine === true ? { has_private_line: 1 } : {}),
       })
       .where('action_id', '=', event.subject.id)
       .execute();

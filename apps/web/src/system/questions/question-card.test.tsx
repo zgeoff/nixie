@@ -406,6 +406,10 @@ test('it keeps a private line closed until you press, then lets you change it', 
 
   await ctx.user.clear(form);
   await ctx.user.type(form, 'a quiet dinner');
+
+  const hide = rendered.getByRole('button', { name: 'Hide private' });
+  const isKeptOpen = hide.hasAttribute('disabled');
+
   await ctx.user.click(rendered.getByRole('button', { name: 'Water' }));
 
   await waitFor(() => {
@@ -413,12 +417,14 @@ test('it keeps a private line closed until you press, then lets you change it', 
   });
 
   expect({
+    isKeptOpen,
     readsBefore,
     reads: ctx.calls.filter((call) => call.operation === 'kernel.result').map((call) => call.input),
     answers: ctx.calls
       .filter((call) => call.operation === 'kernel.answer')
       .map((call) => call.input),
   }).toStrictEqual({
+    isKeptOpen: true,
     readsBefore: [],
     reads: [{ actionID: 'action-1', showPrivate: true }],
     answers: [

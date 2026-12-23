@@ -42,7 +42,9 @@ test('it tells the distribution of an approval the user edited, with nothing the
   await ctx.pin('beans');
   await ctx.approve([{ path: ['text'], value: 'peas' }]);
 
-  expect(ctx.outside.heard).toMatchObject([{ choice: 'approve', asked: null }]);
+  expect(ctx.outside.heard.map((ask) => ({ choice: ask.choice, asked: ask.asked }))).toStrictEqual([
+    { choice: 'approve', asked: null },
+  ]);
 });
 
 test('it tells the distribution of a rejection, with what the rules would judge', async () => {
@@ -51,11 +53,14 @@ test('it tells the distribution of a rejection, with what the rules would judge'
   await ctx.pin('beans');
   await ctx.reject('not today');
 
-  expect(ctx.outside.heard).toMatchObject([
-    {
-      choice: 'reject',
-      asked: { operation: 'board.pin', input: { text: 'beans', place: 'left' } },
-    },
+  expect(
+    ctx.outside.heard.map((ask) => ({
+      choice: ask.choice,
+      operation: ask.asked?.operation,
+      input: ask.asked?.input,
+    })),
+  ).toStrictEqual([
+    { choice: 'reject', operation: 'board.pin', input: { text: 'beans', place: 'left' } },
   ]);
 });
 
@@ -169,7 +174,10 @@ test('it tells the distribution once of an approval that was held over a restart
   await next.runWorker('kernel.due');
   await next.runWorker('kernel.due');
 
-  expect({ heardWhileHeld, heard: ctx.outside.heard }).toMatchObject({
+  expect({
+    heardWhileHeld,
+    heard: ctx.outside.heard.map((ask) => ({ choice: ask.choice, atMs: ask.atMs })),
+  }).toStrictEqual({
     heardWhileHeld: 0,
     heard: [{ choice: 'approve', atMs: 1_000_000 }],
   });

@@ -66,7 +66,7 @@ export async function writeAnsweredAsk(
     });
   };
 
-  if (marks.waited === 'answered') {
+  if (marks.waited.has('answered')) {
     recordFault(new Error(HOOK_WAITED));
 
     return;

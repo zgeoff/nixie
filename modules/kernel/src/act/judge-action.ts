@@ -73,7 +73,7 @@ export async function judgeAction(
   const atMs = ktx.nowMs;
   const marks = request.marks;
 
-  if (marks?.waited === 'impact') {
+  if (marks?.waited.has('impact') === true) {
     return {
       kind: 'failed',
       reason: `the impact of ${installed.name} waited on something outside the database`,
@@ -129,7 +129,7 @@ export async function judgeAction(
     return { ...ruled, ruling: buildDenial(`that ${refused.type}`) };
   }
 
-  if (marks?.waited === 'policy') {
+  if (marks?.waited.has('policy') === true) {
     return { ...ruled, ruling: buildFaultDenial(POLICY_WAITED), isFault: true };
   }
 
