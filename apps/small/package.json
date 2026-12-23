@@ -12,6 +12,7 @@
     "@heynixie/environment": "workspace:*",
     "@heynixie/kernel": "workspace:*",
     "@heynixie/local-server": "workspace:*",
+    "@heynixie/logger": "workspace:*",
     "@heynixie/store-sqlite": "workspace:*",
     "@zgeoff/std": "catalog:",
     "ts-pattern": "catalog:",

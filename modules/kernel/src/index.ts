@@ -55,6 +55,8 @@ export type {
   KernelPorts,
   LateNotice,
   Listing,
+  Log,
+  LogFields,
   NextWake,
   NoIntent,
   Operation,

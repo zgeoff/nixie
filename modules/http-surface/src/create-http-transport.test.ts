@@ -24,7 +24,7 @@ function setupTest() {
 
   const clock = createFakeClock({ startMs: 1000 });
   const sessions = createSessionStandIn();
-  const printed: string[] = [];
+  const lines: Readonly<Record<string, unknown>>[] = [];
   const uuids = { made: 0 };
 
   const live = createLiveFeeds({
@@ -36,8 +36,8 @@ function setupTest() {
         return `feed-${String(uuids.made)}`;
       },
     },
-    printFailure: (line) => {
-      printed.push(line);
+    log: (event, fields) => {
+      lines.push({ event, ...fields });
     },
   });
 
@@ -133,8 +133,8 @@ function setupTest() {
     clock,
     sessionRecheckMs: 60_000,
     files: null,
-    printFailure: (line) => {
-      printed.push(line);
+    log: (event, fields) => {
+      lines.push({ event, ...fields });
     },
   });
 
@@ -199,7 +199,7 @@ function setupTest() {
     baseURL,
     clock,
     sessions,
-    printed,
+    lines,
     actedOn,
     opened,
     you,
@@ -277,12 +277,12 @@ test('it answers STOPPED with 503 while the host stops, and runs nothing', async
   });
 });
 
-test('it answers 500 to a call whose session check failed, runs nothing, and prints the reason with no token', async () => {
+test('it answers 500 to a call whose session check failed, runs nothing, and logs the class of the error alone', async () => {
   const ctx = setupTest();
 
   const signedIn = await ctx.signIn('code-1');
 
-  ctx.sessions.fail('reading the session failed: disk I/O error');
+  ctx.sessions.fail(Object.assign(new Error('disk I/O error'), { code: 'SQLITE_IOERR' }));
 
   const failure = await signedIn.client.operations
     .act({ operation: 'example.write', input: { text: 'hi' } })
@@ -291,11 +291,18 @@ test('it answers 500 to a call whose session check failed, runs nothing, and pri
   expect({
     status: readErrorStatus(failure),
     acts: ctx.you.acts,
-    printed: ctx.printed,
+    lines: ctx.lines,
   }).toStrictEqual({
     status: 500,
     acts: [],
-    printed: ['a session check failed: reading the session failed: disk I/O error'],
+    lines: [
+      {
+        event: 'web.session_check_failed',
+        step: 'read-session',
+        error: 'Error',
+        code: 'SQLITE_IOERR',
+      },
+    ],
   });
 });
 
@@ -928,7 +935,7 @@ test('#live.follow ends a stream with STOPPED when the host stops, at its next c
   });
 });
 
-test('#live.follow keeps a stream open when its session check fails, and prints the reason with no token', async () => {
+test('#live.follow keeps a stream open when its session check fails, and logs the class of the error alone', async () => {
   const ctx = setupTest();
 
   const signedIn = await ctx.signIn('code-1');
@@ -938,12 +945,19 @@ test('#live.follow keeps a stream open when its session check fails, and prints 
     expect(live.events).toStrictEqual([{ kind: 'opened', headSeq: 0, feedID: 'feed-1' }]);
   });
 
-  ctx.sessions.fail('reading the session failed: disk I/O error');
+  ctx.sessions.fail(Object.assign(new Error('disk I/O error'), { code: 'SQLITE_IOERR' }));
   ctx.clock.advance(60_000);
 
   await waitFor(() => {
-    expect({ printed: ctx.printed, error: live.state.error }).toStrictEqual({
-      printed: ['a session check failed: reading the session failed: disk I/O error'],
+    expect({ lines: ctx.lines, error: live.state.error }).toStrictEqual({
+      lines: [
+        {
+          event: 'web.session_check_failed',
+          step: 'read-session',
+          error: 'Error',
+          code: 'SQLITE_IOERR',
+        },
+      ],
       error: null,
     });
   });

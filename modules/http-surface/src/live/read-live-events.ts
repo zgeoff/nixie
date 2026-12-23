@@ -1,6 +1,7 @@
 // oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
 import type { WireLiveEvent } from '@heynixie/contract';
 import { withEventMeta } from '@orpc/server';
+import { writeCheckFailure } from '../sessions/write-check-failure.ts';
 import type { EventEnvelope, HTTPTransportOptions, RequestSession } from '../types.ts';
 import type { FeedEnd, LiveHub } from './hub-key.ts';
 import { toWireEvent } from './to-wire-event.ts';
@@ -70,7 +71,7 @@ export async function* readLiveEvents(
 
     // Its page opens the feed again, so one whose session nobody could check tells nothing.
     if (opening.kind === 'failed') {
-      throw new Error(`the session check failed: ${opening.reason}`);
+      throw new Error('the session check failed', { cause: opening.error });
     }
 
     if (opening.kind === 'stopped') {
@@ -139,7 +140,7 @@ export async function* readLiveEvents(
         }
 
         if (checked.kind === 'failed') {
-          ports.printFailure(`a session check failed: ${checked.reason}`);
+          writeCheckFailure(ports.log, checked);
         }
       }
     }

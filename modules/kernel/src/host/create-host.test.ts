@@ -15,10 +15,9 @@ import { createTestIDs } from '../test-utils/create-test-ids.ts';
 import { manualClock } from '../test-utils/manual-clock.ts';
 import { buildTestPlan } from '../test-utils/start-installed-host.ts';
 import { waitForQuiet } from '../test-utils/wait-for-quiet.ts';
-import type { Feature, Policy } from '../types.ts';
+import type { Feature, LogFields, Policy } from '../types.ts';
 import { listOwnerSchemas } from './list-owner-schemas.ts';
 import { startHost } from './start-host.ts';
-import type { WorkerFailure } from './start-worker-loops.ts';
 
 interface GardenTables {
   readonly garden_weedings: { weeding_id: string };
@@ -172,7 +171,7 @@ function setupTest() {
 
   const clock = manualClock(0);
   const steps: string[] = [];
-  const failures: WorkerFailure[] = [];
+  const lines: LogFields[] = [];
 
   // When the gate service started, beside what a test's own worker records.
   const order: string[] = [];
@@ -264,6 +263,9 @@ function setupTest() {
           },
         ],
         policy: options.policy ?? allowAll,
+        log: (event, fields) => {
+          lines.push({ event, ...fields });
+        },
       });
 
       const planned = options.policy === null ? Object.assign(plan, { policy: null }) : plan;
@@ -284,12 +286,10 @@ function setupTest() {
 
       invariant(installation.kind === 'opened', 'the test installation opens');
 
-      const started = await startHost(installation, planned, {
-        onWorkerFailure: (failure) => {
-          failures.push(failure);
-        },
-        ...(options.stopTimeoutMs === undefined ? {} : { stopTimeoutMs: options.stopTimeoutMs }),
-      });
+      const limits =
+        options.stopTimeoutMs === undefined ? {} : { stopTimeoutMs: options.stopTimeoutMs };
+
+      const started = await startHost(installation, planned, limits);
 
       if (started.kind !== 'started') {
         throw new Error(`the host did not start: ${JSON.stringify(started)}`);
@@ -339,7 +339,7 @@ function setupTest() {
     clock,
     steps,
     order,
-    failures,
+    lines,
     settledWrites,
     attempted: attempted.promise,
     answerAttempt: () => attemptAnswers.shift()?.resolve(undefined),
@@ -559,10 +559,10 @@ test('#stop leaves a send queued when the rules allow its attempt only after the
 
   const report = await stopping;
 
-  expect({ report, seen, failures: ctx.failures }).toStrictEqual({
+  expect({ report, seen, lines: ctx.lines }).toStrictEqual({
     report: { abandoned: [], errors: [] },
     seen: [{ state: 'queued', attempts: 0 }],
-    failures: [],
+    lines: [],
   });
 });
 
@@ -746,9 +746,9 @@ test("#stop refuses a write from a worker's work that outlived the stop timeout,
     setImmediate(resolve);
   });
 
-  expect({ refusal, failures: ctx.failures }).toStrictEqual({
+  expect({ refusal, lines: ctx.lines }).toStrictEqual({
     refusal: new Error('the host stopped, so work that outlived the stop timeout cannot write'),
-    failures: [],
+    lines: [],
   });
 });
 
@@ -956,13 +956,13 @@ test('#stop closes the store once an abandoned worker lets go, and refuses the w
   const report = await started.host.stop({ graceMs: 0 });
   const refusal = await queued.promise.catch((error: unknown) => error);
 
-  expect({ report, refusal, steps: ctx.steps, failures: ctx.failures }).toStrictEqual({
+  expect({ report, refusal, steps: ctx.steps, lines: ctx.lines }).toStrictEqual({
     report: { abandoned: ['kernel.due', 'garden.weeder'], errors: [] },
     refusal: new Error(
       'the host stopped, so a write that starts after its stop timeout cannot commit',
     ),
     steps: ['scrubbed', 'scrubbed', 'store closed'],
-    failures: [],
+    lines: [{ event: 'kernel.stop_failed', step: 'close' }],
   });
 });
 
@@ -1116,7 +1116,10 @@ test('#stop keeps its report when a send attempt it gave up on returns later', a
 
   const second = await started.host.stop({ graceMs: 0 });
 
-  expect({ second, failures: ctx.failures }).toStrictEqual({ second: first, failures: [] });
+  expect({ second, lines: ctx.lines }).toStrictEqual({
+    second: first,
+    lines: [{ event: 'kernel.stop_failed', step: 'sends', timeoutMs: 20 }],
+  });
 });
 
 test('#stop returns within twice the stop timeout while an impact holds the store, and closes it after', async () => {
@@ -1227,11 +1230,11 @@ test('#start queues a retry of a send the last stop gave up on, and the late ret
 
   const afterLateReturn = await started.readSend();
 
-  expect({ report, afterRestart, afterLateReturn, failures: ctx.failures }).toStrictEqual({
+  expect({ report, afterRestart, afterLateReturn, lines: ctx.lines }).toStrictEqual({
     report: { abandoned: [], errors: ['sends: a send attempt outlived the stop timeout'] },
     afterRestart: { state: 'queued', attempts: 1 },
     afterLateReturn: { state: 'queued', attempts: 1 },
-    failures: [],
+    lines: [{ event: 'kernel.stop_failed', step: 'sends', timeoutMs: 20 }],
   });
 });
 

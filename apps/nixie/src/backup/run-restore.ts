@@ -1,7 +1,7 @@
 import { existsSync, realpathSync, rmSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { KEY_TABLES, LOG_SEQ } from '@heynixie/events';
-import type { Clock, IDSource } from '@heynixie/kernel';
+import type { Clock, IDSource, Log } from '@heynixie/kernel';
 import type {
   COPY_FILES,
   HeldWriterLock,
@@ -25,6 +25,7 @@ export interface RestoreCommand {
   readonly filesDir: string | null;
   readonly isConfirmed: boolean;
   readonly print: (line: string) => void;
+  readonly log: Log;
   readonly clock: Clock;
   readonly ids: IDSource;
 
@@ -298,9 +299,7 @@ async function writeLiveKeys(
 ): Promise<LiveKeys | Refused> {
   const opened = await command.openStore(command.dataPath, {
     writerLock: lock,
-    onCommitHookError: (error) => {
-      command.print(`warning: a commit hook failed: ${String(error)}`);
-    },
+    log: command.log,
   });
 
   if (opened.kind !== 'opened') {

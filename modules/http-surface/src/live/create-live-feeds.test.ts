@@ -5,7 +5,7 @@ import { hubKey } from './hub-key.ts';
 
 function setupTest() {
   const clock = createFakeClock({ startMs: 1000 });
-  const printed: string[] = [];
+  const lines: Readonly<Record<string, unknown>>[] = [];
   const uuids = { made: 0 };
 
   const live = createLiveFeeds({
@@ -17,8 +17,8 @@ function setupTest() {
         return `feed-${String(uuids.made)}`;
       },
     },
-    printFailure: (line) => {
-      printed.push(line);
+    log: (event, fields) => {
+      lines.push({ event, ...fields });
     },
   });
 
@@ -32,7 +32,7 @@ function setupTest() {
 
   return {
     clock,
-    printed,
+    lines,
     live,
     changes,
     open: (sessionID: string) => hub.subscribe(true, { sessionID, token: `token-${sessionID}` }),
@@ -137,7 +137,7 @@ test("it sends a feature's preview under the feature's name", () => {
   ]);
 });
 
-test('it sends a preview of 4 KB in all, and drops one a byte larger with a warning that holds none of it', () => {
+test('it sends a preview of 4 KB in all, and drops one a byte larger with a line that holds none of it', () => {
   const ctx = setupTest();
   const feed = ctx.open('phone');
   const writePreview = ctx.live.previewsFor('watering');
@@ -146,7 +146,7 @@ test('it sends a preview of 4 KB in all, and drops one a byte larger with a warn
   writePreview({ threadID: 'thread-1', value: 'p'.repeat(4027) });
   writePreview({ threadID: 'thread-1', value: 'q'.repeat(4028) });
 
-  expect({ sent: feed.take(), printed: ctx.printed }).toStrictEqual({
+  expect({ sent: feed.take(), lines: ctx.lines }).toStrictEqual({
     sent: [
       {
         kind: 'preview',
@@ -158,11 +158,11 @@ test('it sends a preview of 4 KB in all, and drops one a byte larger with a warn
         },
       },
     ],
-    printed: ['a preview of watering was dropped: it holds 4097 bytes, past the 4096 it may'],
+    lines: [{ event: 'web.preview_dropped', preview: 'watering', bytes: 4097, mostBytes: 4096 }],
   });
 });
 
-test('it tells every watcher of a change, and prints the failure of one that throws', () => {
+test('it tells every watcher of a change, and logs the failure of one that throws', () => {
   const ctx = setupTest();
   const heard: string[] = [];
 
@@ -178,10 +178,10 @@ test('it tells every watcher of a change, and prints the failure of one that thr
 
   const isShown = ctx.show('feed-1', 'thread-1');
 
-  expect({ isShown, heard, printed: ctx.printed }).toStrictEqual({
+  expect({ isShown, heard, lines: ctx.lines }).toStrictEqual({
     isShown: true,
     heard: ['change'],
-    printed: ['a watcher of the open pages failed: Error: the gate is shut'],
+    lines: [{ event: 'web.watcher_failed', error: 'Error' }],
   });
 });
 

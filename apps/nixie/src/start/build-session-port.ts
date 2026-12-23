@@ -1,6 +1,6 @@
 import { isPossibleToken } from '@heynixie/devices';
 import type { DeviceOperations, TokenSession } from '@heynixie/devices';
-import type { CheckedSession, SessionPort } from '@heynixie/http-surface';
+import type { CheckedSession, FailedCheck, SessionPort } from '@heynixie/http-surface';
 import type { Capability } from '@heynixie/kernel';
 
 export interface SessionDeps {
@@ -40,7 +40,7 @@ export function buildSessionPort(deps: SessionDeps): SessionPort {
       try {
         session = await deps.readTokenSession(token);
       } catch (error) {
-        return toUnchecked(deps, 'reading the session failed', error);
+        return toUnchecked(deps, 'read-session', error);
       }
 
       if (deps.isStopping()) {
@@ -55,7 +55,7 @@ export function buildSessionPort(deps: SessionDeps): SessionPort {
         try {
           await deps.recordUse(session.sessionID);
         } catch (error) {
-          return toUnchecked(deps, "recording the session's use failed", error);
+          return toUnchecked(deps, 'record-use', error);
         }
       }
 
@@ -96,12 +96,10 @@ export function buildSessionPort(deps: SessionDeps): SessionPort {
 
 // A read or a write that a stop cut off throws no error that names the stop, so the port asks whether
 // nixie is stopping. The client then keeps its session, and its next check records a use still due.
-function toUnchecked(deps: SessionDeps, what: string, error: unknown): CheckedSession {
+function toUnchecked(deps: SessionDeps, step: FailedCheck['step'], error: unknown): CheckedSession {
   if (deps.isStopping()) {
     return { kind: 'stopped' };
   }
 
-  const reason = error instanceof Error ? error.message : String(error);
-
-  return { kind: 'failed', reason: `${what}: ${reason}` };
+  return { kind: 'failed', step, error };
 }
