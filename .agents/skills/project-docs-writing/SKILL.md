@@ -12,11 +12,12 @@ metadata:
 
 ## Departures
 
-- Write planned core work and its open questions in the design in `docs/design/` that covers them.
-  Keep the order and the status in the GitHub tracking issue alone. When no design covers planned
-  work, link its Linear issue, and keep the question there. The "Describe the system as it is now"
-  rule of the `docs-writing` skill leaves tracker links out of docs, but a link here keeps one copy
-  of each open question.
+- Write planned work and its open questions in the design in `docs/design/` that covers them. Keep
+  the order and the status of the core buildout in the GitHub tracking issue that
+  [the agent guidelines](../../../AGENTS.md#building-from-the-designs) name. When no design covers
+  planned work, keep its open questions in its Linear issue, and link the issue from the doc. The
+  "Describe the system as it is now" rule of the `docs-writing` skill leaves tracker links out of
+  docs. nixie allows this one, so each open question has one copy.
 
 ## The person nixie works for
 

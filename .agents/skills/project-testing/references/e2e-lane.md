@@ -1,9 +1,9 @@
 # The e2e lane
 
-Put a test here when only the real program can prove it: that nixie recovers from a kill, that two
-nixies never share a store, or that the release bundle runs. Most of these tests start a test build
-of the real nixie. rig builds it once, before the tests, from the `nixie` program in
-[`rig.config.ts`](../../../../rig.config.ts). Its entry,
+Put a whole journey of a user here, and each test that only the real program can prove: that nixie
+recovers from a kill, that two nixies never share a store, or that the release bundle runs. Most of
+these tests start a test build of the real nixie. rig builds it once, before the tests, from the
+`nixie` program in [`rig.config.ts`](../../../../rig.config.ts). Its entry,
 [`run-fault-nixie.ts`](../../../../apps/nixie/src/test-utils/recover/run-fault-nixie.ts), starts
 nixie's own command. The product holds no fault point, and the release build refuses the entry.
 
@@ -31,6 +31,8 @@ itself with SIGKILL at the first commit of a transaction that appends an event o
     lock.
   - `build-<what>.test.ts`, to run what the release build writes. Write the bundle in the test,
     because rig builds only the test build.
+  - `journey-<what>.test.ts`, for one whole journey of a user on its success path, such as signing
+    in and posting a message.
 - Leave out the `.docker` suffix even when the test needs Docker, because the docker lane builds no
   program.
 - Start each nixie with `await using`, so a failed test leaves no process.
