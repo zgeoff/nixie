@@ -1,0 +1,18 @@
+import { join } from 'node:path';
+import type { JsonValue } from '@heynixie/kernel';
+import { z } from 'zod';
+
+// Holds shapes.txt, and one numbered folder for each saved store.
+export const SAVED_STORES_FOLDER = join(import.meta.dir, '../../../saved-stores');
+
+export const SAVED_FILES = {
+  shapes: 'shapes.txt',
+  store: 'store.db.gz',
+  reads: 'reads.json',
+} as const;
+
+// A saved store holds invented text only, so its key is no secret.
+export const STORY_ROOT_KEY = Uint8Array.from({ length: 32 }, (_, index) => index + 1);
+export const STORY_START_MS = Date.parse('2026-03-02T09:00:00Z');
+export const HOUR_MS = 60 * 60 * 1000;
+export const JSON_VALUE: z.ZodType<JsonValue> = z.json();

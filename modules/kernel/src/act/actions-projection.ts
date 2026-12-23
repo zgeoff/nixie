@@ -1,3 +1,4 @@
+import { parseStored } from '@heynixie/events';
 import type { Transaction } from 'kysely';
 import type { EventEnvelope, Projection } from '../core-tier/types.ts';
 import type { KernelTables } from '../schema/kernel-tables.ts';
@@ -17,7 +18,7 @@ import {
 // apply wrote, a rebuild after an erasure gives the same rows, and no row holds the user's words.
 export const ACTIONS_PROJECTION: Projection<KernelTables> = {
   name: 'actions',
-  version: 11,
+  version: 12,
   kinds: [ACTION_STARTED, ACTION_RULED, ACTION_SETTLED, ACTION_EDITED, ACTION_DESCRIBED],
   reset: async (db) => {
     await db.deleteFrom('kernel_action_reads').execute();
@@ -45,7 +46,7 @@ async function writeActionEvent(
   event: EventEnvelope,
 ): Promise<void> {
   if (event.kind === ACTION_STARTED) {
-    const clear = ACTION_STARTED_CLEAR.parse(event.clear);
+    const clear = parseStored(event.kind, ACTION_STARTED_CLEAR, event.clear);
 
     await db
       .insertInto('kernel_actions')
@@ -100,7 +101,7 @@ async function writeActionEvent(
   }
 
   if (event.kind === ACTION_DESCRIBED) {
-    const clear = ACTION_DESCRIBED_CLEAR.parse(event.clear);
+    const clear = parseStored(event.kind, ACTION_DESCRIBED_CLEAR, event.clear);
 
     await db
       .updateTable('kernel_actions')
@@ -115,7 +116,7 @@ async function writeActionEvent(
   }
 
   if (event.kind === ACTION_RULED) {
-    const clear = ACTION_RULED_CLEAR.parse(event.clear);
+    const clear = parseStored(event.kind, ACTION_RULED_CLEAR, event.clear);
 
     await db
       .insertInto('kernel_rulings')
@@ -134,7 +135,7 @@ async function writeActionEvent(
     return;
   }
 
-  const clear = ACTION_SETTLED_CLEAR.parse(event.clear);
+  const clear = parseStored(event.kind, ACTION_SETTLED_CLEAR, event.clear);
 
   await db
     .updateTable('kernel_actions')

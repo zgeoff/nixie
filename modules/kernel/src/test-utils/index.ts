@@ -22,6 +22,8 @@ export {
 
 export { createProjectionStore } from './create-projection-store.ts';
 export { createTestIDs } from './create-test-ids.ts';
+export { listNamedKinds } from './list-named-kinds.ts';
 export { manualClock, type ManualClock } from './manual-clock.ts';
+export { startManualHost } from './start-manual-host.ts';
 export { startTestHost, type TestHost, type TestHostOptions } from './start-test-host.ts';
 export { waitForQuiet } from './wait-for-quiet.ts';

@@ -104,7 +104,8 @@ reminders.set clear{} payload{dueAtMs:number,reminderID:string,words:string,zone
 ```
 
 ```sh
-bun run stores:save # runs the story, and when it writes a shape shapes.txt lacks, saves store 0002
+bun run stores:save         # runs the story, and when it writes a shape shapes.txt lacks, saves store 0002
+bun run stores:save --first # saves store 0001, once the user asks for it
 ```
 
 ```ts
@@ -187,7 +188,7 @@ Give each one its reader's default, its projection's new version and its line in
   `{key:shape,…}` with sorted keys. An absent field isn't written. A key under `dataKeys` is `*`.
 - The story, `shapes.txt` and its checks run from the first pull request. Until store 0001 exists, a
   line may change freely.
-- The owner asks for store 0001 before nixie first holds data that they mean to keep. Old data keeps
+- The user asks for store 0001 before nixie first holds data that they mean to keep. Old data keeps
   opening from that store on.
 - Until then, a test saves a store in a temporary folder and opens it, so the check itself is
   proven.

@@ -8,7 +8,6 @@ import type { PayloadRead } from '../core-tier/types.ts';
 import { kitKey } from '../feature-kit/kit-key.ts';
 import type { StoreCopy } from '../holds/write-restored.ts';
 import { buildPortScope } from '../host/bind-kits.ts';
-import { buildWorkerLoops } from '../host/build-worker-loops.ts';
 import { listOwnerSchemas } from '../host/list-owner-schemas.ts';
 import { startKernelHost, toKernelPlan } from '../host/start-host.ts';
 import { createInstallation } from '../installation/create-installation.ts';
@@ -45,6 +44,7 @@ import { createCrashSwitch } from './create-crash-switch.ts';
 import { createStartWait } from './create-start-wait.ts';
 import { createTestIDs } from './create-test-ids.ts';
 import { listAllReach } from './list-all-reach.ts';
+import { makeRunWorker } from './make-run-worker.ts';
 import { manualClock } from './manual-clock.ts';
 import type { ManualClock } from './manual-clock.ts';
 import { testKernelContexts } from './test-kernel-contexts.ts';
@@ -328,19 +328,7 @@ async function startOnStore<
   };
 
   const [actor = OWNER] = actors;
-
-  const owners = (options.services ?? []).flatMap((service) =>
-    service.owner === undefined ? [] : [service.owner],
-  );
-
-  const loops = buildWorkerLoops(
-    { ...plan, features: [...owners, ...plan.features] },
-    opened,
-    deps,
-    {
-      services: started.services,
-    },
-  );
+  const runWorker = makeRunWorker(plan, { opened, services: started.services, deps });
 
   const startNext = async (
     nextStore: TestStore,
@@ -420,22 +408,7 @@ async function startOnStore<
 
         return payloads;
       }),
-    runWorker: async (name) => {
-      const loop = loops.find((candidate) => candidate.name === name);
-
-      if (loop === undefined) {
-        throw new Error(`no worker is named ${name}; workers are named <feature>.<worker>`);
-      }
-
-      const signals = {
-        closing: new AbortController().signal,
-        signal: new AbortController().signal,
-      };
-
-      const ended = await loop.work(shared.clock.now(), signals);
-
-      return ended?.nextAtMs ?? null;
-    },
+    runWorker,
     restart: async (features, services) => {
       if (handle.ended === 'crashed') {
         throw new Error('this host has crashed; restart the host that crash() returned');

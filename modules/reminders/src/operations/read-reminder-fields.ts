@@ -1,5 +1,5 @@
 import type { DescriptionField, ReadTx } from '@heynixie/kernel';
-import { readEventText } from '../state/read-event-text.ts';
+import { readSetText } from '../state/read-set-text.ts';
 import type { RemindersScope } from '../types.ts';
 
 // The fields a question shows for an existing reminder: its words and its time in UTC. A reminder
@@ -18,7 +18,7 @@ export async function readReminderFields(
     return [{ label: 'Reminder', value: 'gone, or not yours to see' }];
   }
 
-  const text = await readEventText(tx, row.set_event_id, 'text');
+  const text = await readSetText(tx, row.set_event_id);
 
   return [
     { label: 'Reminder', value: text.kind === 'present' ? text.text : 'its words are gone' },

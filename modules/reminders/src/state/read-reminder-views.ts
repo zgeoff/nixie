@@ -1,7 +1,8 @@
 import type { PayloadOpened, ReadTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import type { ReminderRow, ReminderView, RemindersScope } from '../types.ts';
-import { parseEventText } from './parse-event-text.ts';
+import { parseReminderEvent } from './parse-reminder-event.ts';
+import { parseSetText } from './parse-set-text.ts';
 
 // Opens the text and the receipt for rows the caller already filtered on indexed columns. A damaged
 // event fails the read, so a reminder is never shown without its text or silently dropped.
@@ -21,7 +22,7 @@ export async function readReminderViews(
 type Payloads = ReadonlyMap<string, PayloadOpened>;
 
 function buildReminderView(row: ReminderRow, payloads: Payloads): ReminderView {
-  const text = parseEventText(getOpened(payloads, row.set_event_id), row.set_event_id, 'text');
+  const text = parseSetText(getOpened(payloads, row.set_event_id));
 
   if (text.kind !== 'present') {
     throw new Error(
@@ -68,13 +69,13 @@ function findReceipt(row: ReminderRow, payloads: Payloads): string | null {
     return null;
   }
 
-  const receipt = opened.kind === 'present' ? opened.payload['receipt'] : undefined;
-
-  if (receipt === null || typeof receipt === 'string') {
-    return receipt;
+  if (opened.kind === 'damaged') {
+    throw new Error(`reminder ${row.reminder_id} has an unreadable receipt: ${opened.detail}`);
   }
 
-  const detail = opened.kind === 'damaged' ? opened.detail : 'its delivered event has no receipt';
+  const event = parseReminderEvent('reminders.delivered', opened.payload);
 
-  throw new Error(`reminder ${row.reminder_id} has an unreadable receipt: ${detail}`);
+  invariant(event.kind === 'reminders.delivered', 'the parser gives back the kind it was given');
+
+  return event.payload.receipt;
 }

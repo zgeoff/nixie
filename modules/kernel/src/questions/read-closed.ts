@@ -1,3 +1,4 @@
+import { parseStored } from '@heynixie/events';
 import invariant from 'tiny-invariant';
 import { readSubjectEvents } from '../act/read-subject-events.ts';
 import type { KernelContext, KernelReadTx } from '../kernel-parts.ts';
@@ -54,5 +55,8 @@ async function readGivenAtMs(
 
   invariant(answered !== undefined, 'the log keeps the answer that closed a question');
 
-  return QUESTION_SCHEMAS.answeredClear.parse(answered.clear).givenAtMs ?? answered.atMs;
+  return (
+    parseStored(answered.kind, QUESTION_SCHEMAS.answeredClear, answered.clear).givenAtMs ??
+    answered.atMs
+  );
 }

@@ -1,3 +1,4 @@
+import { parseStored } from '@heynixie/events';
 import { toTagged } from '@zgeoff/std';
 import { runApart } from '../act/run-apart.ts';
 import type { PayloadRead } from '../core-tier/types.ts';
@@ -5,7 +6,7 @@ import type { KernelContext, KernelParts, KernelReadTx } from '../kernel-parts.t
 import { answerQuestion } from '../questions/answer-question.ts';
 import { QUESTION_SCHEMAS } from '../questions/question-schemas.ts';
 import type { QuestionID } from '../types.ts';
-import { ANSWER_HELD_PAYLOAD } from './constants.ts';
+import { ANSWER_HELD, ANSWER_HELD_PAYLOAD } from './constants.ts';
 import { readHolds } from './read-holds.ts';
 import type { HeldAnswerRow } from './types.ts';
 import { writeHeldAnswerDropped } from './write-held-answer-dropped.ts';
@@ -43,7 +44,7 @@ async function runHeldAnswer(
   }
 
   if (payload.kind === 'present') {
-    const given = ANSWER_HELD_PAYLOAD.parse(payload.payload);
+    const given = parseStored(ANSWER_HELD, ANSWER_HELD_PAYLOAD, payload.payload);
 
     const result = await answerQuestion(
       { context, parts },

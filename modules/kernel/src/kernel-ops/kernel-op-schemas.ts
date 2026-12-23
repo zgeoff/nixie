@@ -361,7 +361,6 @@ export const KERNEL_OP_SCHEMAS = {
       error: 'afterSeq pages oldest first, so leave out newestFirst',
     }) satisfies z.ZodType<ActivityRequest>,
   resultRequest: z.strictObject({ actionID }),
-  resultRead: z.object({ result: actionResult.nullable() }),
   resultOutput: z.object({
     result: actionResult.nullable(),
     input: shownInput,
