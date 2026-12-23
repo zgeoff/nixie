@@ -1716,7 +1716,10 @@ test('it starts while nothing answers at the impd address, and logs that it reac
   const started = ctx.startUntilStopped(ctx.modelEnv);
 
   await waitFor(() => {
-    expect(ctx.readLog()).toContainEqual(expect.objectContaining({ worker: 'sandboxes.host' }));
+    expect(ctx.readLog()).toIncludeAllPartialMembers([
+      { worker: 'sandboxes.host' },
+      { event: 'health.part_unready', part: 'sandboxes' },
+    ]);
   });
 
   const code = await started.stop();
@@ -1729,7 +1732,7 @@ test('it starts while nothing answers at the impd address, and logs that it reac
       .toSorted(),
   }).toStrictEqual({
     code: 0,
-    events: ['kernel.worker_failed', 'nixie.running', 'nixie.stopped'],
+    events: ['health.part_unready', 'kernel.worker_failed', 'nixie.running', 'nixie.stopped'],
   });
 });
 
