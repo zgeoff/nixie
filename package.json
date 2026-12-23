@@ -77,6 +77,7 @@
     "ci:images:check-nixie-image": "bun apps/nixie/src/image/run-image-check.ts",
     "ci:preview:check": "bun apps/nixie/src/image/run-preview-check.ts",
     "ci:test-docker:pull-image": "bun adapters/sandbox-docker/src/test-utils/pull-test-image.ts",
+    "ci:test-imp:start-impd": "bun scripts/test-imp/start-impd.ts",
     "comparison": "rig unit migration/v1-comparison/src/test-utils/run-v2-conversation.test.ts",
     "comparison:record-v1": "bun migration/v1-comparison/src/recording/run-v1-recording.ts",
     "contract:operations": "bun apps/nixie/src/operation-types/run-operation-types.ts && oxfmt libs/contract/src/generated/operations.ts",

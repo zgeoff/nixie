@@ -142,9 +142,9 @@ a secret value, and never write one to a file in the repo.
 - Rerun the test files you're working on by naming them, with the commands in the `project-testing`
   skill.
 - Leave folders, lanes, the whole suite and `bun run check` to CI. It runs the unit tests on every
-  pull request, and the e2e, docker and browser lanes after each merge. Outside CI, rig and the test
-  preload refuse a wide test run and say why. Never set `RIG_ALLOW_WIDE_RUN=1` to get past the
-  refusal.
+  pull request, the e2e, docker and browser lanes after each merge, and the imp lane every day.
+  Outside CI, rig and the test preload refuse a wide test run and say why. Never set
+  `RIG_ALLOW_WIDE_RUN=1` to get past the refusal.
 - lefthook runs the light checks before a commit, and the pre-push hook is the local check before a
   push. Apart from `bun run typecheck`, leave each check of the whole repo to CI, because the host
   may have little memory.
