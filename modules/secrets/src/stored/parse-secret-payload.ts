@@ -4,7 +4,10 @@ import { z } from 'zod';
 import type { SecretPayload } from './types.ts';
 
 // A label or a short ID that is missing or doesn't fit reads as none, so the value can still be sent.
-const textOrNone = z.unknown().transform((text) => (typeof text === 'string' ? text : null));
+const textOrNone = z
+  .unknown()
+  .optional()
+  .transform((text) => (typeof text === 'string' ? text : null));
 
 const secretPayloadSchema = z.object({
   value: z.string(),
