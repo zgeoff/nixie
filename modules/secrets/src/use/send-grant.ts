@@ -5,7 +5,7 @@ import type { SecretScrub } from '../types.ts';
 import { GrantFailureError } from './grant-failure-error.ts';
 import type { GrantSite, GrantWork } from './types.ts';
 
-interface GrantPlan {
+export interface GrantPlan {
   readonly clock: Clock;
   readonly scrub: SecretScrub;
 }
@@ -135,13 +135,21 @@ async function readClient(
   target: URL,
   signal: AbortSignal,
 ): Promise<Readonly<Record<string, string>>> {
-  if (grant.clientSecret === undefined || grant.clientOrigins?.includes(target.origin) === false) {
+  if (grant.clientSecret === undefined) {
     return { client_id: grant.clientID };
   }
 
   const client = await grant.clientSecret.read(signal);
 
-  if (client.kind === 'missing') {
+  const mayRead = client.kind === 'present' && client.origins?.includes(target.origin) !== false;
+
+  // Another of the provider's sites gets the client's ID alone.
+  if (!mayRead && target.origin !== URL.parse(grant.tokenURL)?.origin) {
+    return { client_id: grant.clientID };
+  }
+
+  // Without the secret, the token site could take a live sign-in for one that ended.
+  if (client.kind === 'missing' || !mayRead) {
     throw new GrantFailureError('nixie holds no client secret for this account', {
       why: 'missing',
       trouble: 'refused',

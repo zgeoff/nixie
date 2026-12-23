@@ -7,6 +7,7 @@ import type { RequestsInFlight } from './create-requests-in-flight.ts';
 import { GrantFailureError } from './grant-failure-error.ts';
 import { sendGrant } from './send-grant.ts';
 import type { GrantReply } from './send-grant.ts';
+import { sendLostRevoke } from './send-lost-revoke.ts';
 import type { OAuthGrant, SignInTrouble } from './types.ts';
 
 export interface TokenRenewals {
@@ -139,9 +140,15 @@ export function createTokenRenewals(plan: TokenRenewalPlan): TokenRenewals {
 
         const written = await grant.slot.write(next, stored.version);
 
-        // Nothing will ever send it, so the provider is told that it can go.
+        // A removal took the sign-in while the provider answered. Nothing will ever send the token, so
+        // the provider is told that it can go.
         if (written === 'missing') {
-          await revokeLost(grant, next, use.signal);
+          await sendLostRevoke(plan, grant, {
+            token: next,
+            runsWhileHeld: false,
+            signal: use.signal,
+            readIsShared: grant.readIsShared,
+          });
         }
 
         if (written !== 'saved') {
@@ -165,25 +172,6 @@ export function createTokenRenewals(plan: TokenRenewalPlan): TokenRenewals {
       return token;
     } finally {
       use.end();
-    }
-  };
-
-  // A removal took the sign-in while the provider answered with its next token.
-  const revokeLost = async (
-    grant: OAuthGrant,
-    token: string,
-    signal: AbortSignal,
-  ): Promise<void> => {
-    const isShared = await grant.readIsShared();
-
-    if (grant.revokeURL !== undefined && !isShared) {
-      await sendGrant(plan, grant, {
-        work: 'secrets.revoke',
-        url: grant.revokeURL,
-        runsWhileHeld: false,
-        token: { token },
-        signal,
-      }).catch(() => null);
     }
   };
 

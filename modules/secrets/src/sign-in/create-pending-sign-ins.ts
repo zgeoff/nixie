@@ -1,6 +1,5 @@
 import type { JsonObject, ReadTx, WiredReadPort, WiredTx, WriteTx } from '@heynixie/kernel';
 import { z } from 'zod';
-import type { ClientSecret } from '../service/to-default-sign-in.ts';
 import { buildStateDigest } from './build-state-digest.ts';
 import { findSharedGrant } from './find-shared-grant.ts';
 import { isAccountLeaving } from './is-account-leaving.ts';
@@ -27,7 +26,6 @@ export interface FoundSignIn {
   readonly holder: string;
   readonly expiresAtMs: number;
   readonly pending: PendingSignIn;
-  readonly client: ClientSecret | null;
 
   // the sign-in it renews has been removed
   readonly isReplacedGone: boolean;
@@ -56,7 +54,9 @@ export interface PendingSignIns {
   >;
   readonly readIsPending: WiredReadPort<[signIn: string], boolean>;
   readonly readIsLeaving: WiredReadPort<[grant: GrantName], boolean>;
-  readonly readIsShared: WiredReadPort<[grant: GrantName], boolean>;
+
+  // Whether ending a token of the grant could end a kept sign-in too.
+  readonly readIsShared: WiredReadPort<[grant: GrantName, replaces: string | undefined], boolean>;
   readonly writeSent: (wired: WiredTx, signIn: string, mayHaveLeft: boolean) => Promise<boolean>;
   readonly writeEnded: (wired: WiredTx, signIn: string, outcome: EndOutcome) => Promise<boolean>;
   readonly listOverdue: WiredReadPort<[], readonly OverdueSignIn[]>;
@@ -69,14 +69,16 @@ export function createPendingSignIns(plan: SignInsPlan): PendingSignIns {
   const writeAsked = kit.port(async (tx, asked: AskedSignIn) => {
     const older = await tx.db
       .selectFrom('secrets_pending_sign_ins')
-      .select(['sign_in_id', 'event_id'])
-      .where('holder', '=', asked.holder)
+      .select(['sign_in_id', 'event_id', 'holder'])
       .where('session_id', '=', asked.sessionID)
       .execute();
 
-    const payloads = await tx.readPayloads(older.map((row) => row.event_id));
+    const feature = toFeature(asked.holder);
+    const own = older.filter((row) => toFeature(row.holder) === feature);
 
-    for (const row of older) {
+    const payloads = await tx.readPayloads(own.map((row) => row.event_id));
+
+    for (const row of own) {
       const before = toPendingSignIn(payloads.get(row.event_id));
 
       if (before === null || toPurpose(before) === toPurpose(asked.pending)) {
@@ -151,10 +153,6 @@ export function createPendingSignIns(plan: SignInsPlan): PendingSignIns {
           holder: row.holder,
           expiresAtMs: row.expires_at_ms,
           pending,
-          client:
-            pending.clientRef === undefined
-              ? null
-              : await plan.readClient(tx.wired, pending.clientRef),
           isReplacedGone:
             pending.replaces !== undefined &&
             !grants.kept.some((kept) => kept.ref === pending.replaces),
@@ -171,10 +169,13 @@ export function createPendingSignIns(plan: SignInsPlan): PendingSignIns {
     return isAccountLeaving(grants, grant);
   });
 
-  const readIsShared = kit.readPort(async (tx, grant: GrantName) => {
+  const readIsShared = kit.readPort(async (tx, grant: GrantName, replaces: string | undefined) => {
     const grants = await plan.readGrants(tx.wired);
 
-    return findSharedGrant(grants, grant, null) !== null;
+    // With no ID token, the token is most likely of the account that it was to renew.
+    return grant.account === undefined
+      ? grants.kept.some((kept) => kept.ref === replaces && !kept.isEnded)
+      : findSharedGrant(grants, grant, null) !== null;
   });
 
   // Answers false once another return, an end or a forget got there first.
@@ -220,6 +221,11 @@ export function createPendingSignIns(plan: SignInsPlan): PendingSignIns {
     writeEnded,
     listOverdue,
   };
+}
+
+// The feature that a holder names, whichever of its types the sign-in is of.
+function toFeature(holder: string): string {
+  return holder.slice(0, holder.indexOf('/'));
 }
 
 // What two sign-ins are both for, so the later one takes the place of the other.

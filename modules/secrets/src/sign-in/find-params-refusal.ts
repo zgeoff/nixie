@@ -14,9 +14,14 @@ const OWN_PARAMS: ReadonlySet<string> = new Set([
   'state',
 ]);
 
-// Why a feature may not add these to the address of the provider's page, or null.
-export function findParamsRefusal(params: Readonly<Record<string, string>> = {}): string | null {
-  const own = Object.keys(params).find((name) => OWN_PARAMS.has(name.toLowerCase()));
+// Why these may not be on the address of the provider's page, or null. The address may come from the
+// server itself, so what it holds already is judged like what a feature adds.
+export function findParamsRefusal(
+  authorizeURL: string,
+  params: Readonly<Record<string, string>> = {},
+): string | null {
+  const names = [...(URL.parse(authorizeURL)?.searchParams.keys() ?? []), ...Object.keys(params)];
+  const own = names.find((name) => OWN_PARAMS.has(name.toLowerCase()));
 
   return own === undefined ? null : `only nixie sets ${own} on the address of a sign-in`;
 }

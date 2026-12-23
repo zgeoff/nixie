@@ -55,7 +55,9 @@ export function parseTokenAnswer(
   const parsed = answerSchema.safeParse(reply.body);
 
   if (!parsed.success) {
-    return { kind: 'refused', reason: 'provider-refused', token: null, account: null };
+    const token = findToken(reply.body);
+
+    return { kind: 'refused', reason: 'provider-refused', token, account: null };
   }
 
   const answer = parsed.data;
@@ -94,4 +96,16 @@ export function parseTokenAnswer(
         : answer.scope.split(' ').filter((scope) => scope !== ''),
     endsAtMs: lastsSeconds === undefined ? null : nowMs + lastsSeconds * 1000,
   };
+}
+
+const lastingSchema = z.object({ refresh_token: z.string().min(1) });
+const shortSchema = z.object({ access_token: z.string().min(1) });
+
+// The token of an answer that nixie can't read whole, which still has to end.
+function findToken(body: unknown): string | null {
+  return (
+    lastingSchema.safeParse(body).data?.refresh_token ??
+    shortSchema.safeParse(body).data?.access_token ??
+    null
+  );
 }

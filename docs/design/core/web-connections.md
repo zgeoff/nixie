@@ -30,7 +30,7 @@ flowchart LR
 | Serves a page in a frame by a ticket, with no session and no client header | kept    | `it serves a page by its frame ticket with no session and no client header`, `it answers 404 for a frame ticket that nobody issued` |
 | Stops serving a frame when the browser locks                               | kept    | `it stops serving a full session’s frame when the browser locks`                                                                    |
 | Names nixie's own address in a frame's policy                              | kept    | `it names its own origin in the policy of a frame`                                                                                  |
-| Finishes an outside sign-in only for the session that started it, once     | kept    | `it forwards the session of the browser to the API as a bearer token`, changed for the new return page                              |
+| Finishes an outside sign-in only for the session that started it, once     | kept    | `#session.finishSignIn finishes a sign-in as the session of the %s that asks`, for the return page                                  |
 | Takes a tap, or an open window, to finish the sign-in of a new connection  | changed | The action that begins the sign-in takes it, so you never come back to a prompt                                                     |
 
 ## Contracts

@@ -17,6 +17,10 @@ export function createRemovalWait(): RemovalWait {
       round = Promise.withResolvers<void>();
     },
     wait: async (isUnderWay, signal) => {
+      const over = Promise.withResolvers<void>();
+
+      signal.addEventListener('abort', () => over.resolve(), { once: true });
+
       while (!signal.aborted) {
         // Taken before the look, so a removal that ends during it is not missed.
         const next = round.promise;
@@ -27,7 +31,7 @@ export function createRemovalWait(): RemovalWait {
           return;
         }
 
-        await next;
+        await Promise.race([next, over.promise]);
       }
     },
   };

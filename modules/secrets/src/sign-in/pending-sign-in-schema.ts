@@ -43,6 +43,7 @@ export const pendingSignInSchema = z.strictObject({
   sites: bindingSchema,
   returnTo: localPath,
   replaces: z.string().min(1).exactOptional(),
+  mayWiden: z.boolean(),
   resource: z.string().min(1).exactOptional(),
   within: privateRange.exactOptional(),
 });

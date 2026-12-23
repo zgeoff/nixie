@@ -48,6 +48,9 @@ export function createRenewals(parts: Omit<ServiceParts, 'hooks'>): Worker<Servi
     everyMs: RENEW_LOOK_EVERY_MS,
     backOffMs: RETRY_FIRST_MS,
 
+    // A provider may drop a sign-in that stays idle through a long pause.
+    runsWhileHeld: 'paused',
+
     // One that begins to fail is tried until it works, though nobody uses it.
     wakesOn: { kinds: [SIGN_IN_KINDS.troubleChanged] },
     work: async (context) => {

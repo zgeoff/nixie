@@ -20,7 +20,7 @@ export const attachUse: unique symbol = Symbol('nixie.secrets.attach');
 export type Sites = Binding;
 
 // What the provider of a renewing sign-in needs. The stored value is the refresh token.
-export type DefaultSignIn = Omit<GrantSite, 'clientOrigins' | 'openNetwork'>;
+export type DefaultSignIn = Omit<GrantSite, 'openNetwork'>;
 
 // A sign-in of one secret's own, such as one MCP server's. A client secret is sealed with it.
 export type SignIn = Omit<DefaultSignIn, 'clientSecret'> & {

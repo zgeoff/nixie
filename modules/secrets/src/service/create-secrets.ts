@@ -6,17 +6,15 @@ import { createSealedSecret } from '../sealed/create-sealed-secret.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
 import { createSignIns } from '../sign-in/create-sign-ins.ts';
 import { findSharedGrant } from '../sign-in/find-shared-grant.ts';
-import {
-  PENDING_SIGN_INS_MIGRATION,
-  PENDING_SIGN_INS_PROJECTION,
-} from '../sign-in/pending-sign-ins-projection.ts';
+import { PENDING_SIGN_INS_MIGRATION } from '../sign-in/pending-sign-ins-migration.ts';
+import { PENDING_SIGN_INS_PROJECTION } from '../sign-in/pending-sign-ins-projection.ts';
 import type { ServiceScope } from '../sign-in/sign-ins-plan.ts';
 import type { SignInHooks } from '../sign-in/types.ts';
 import { parseSecretRef, secretsFor } from '../stored/secrets-for.ts';
 import type { SecretRef } from '../stored/types.ts';
 import type { CardPart } from '../types.ts';
 import { createSecretDoor } from '../use/create-secret-door.ts';
-import type { HeldUse, SecretUse } from '../use/types.ts';
+import type { ClientRead, HeldUse, SecretUse } from '../use/types.ts';
 import { SECRETS_SERVICE, attachUse, readAttachable } from './attach-use.ts';
 import type { AttachedHandle, KeptSecret, PutSecret, PutTx, SecretOptions } from './attach-use.ts';
 import { buildMountedUse } from './build-mounted-use.ts';
@@ -26,7 +24,7 @@ import { createRenewals } from './create-renewals.ts';
 import { createTroubleNotes } from './create-trouble-notes.ts';
 import { findCardPart } from './find-card-part.ts';
 import { isNarrower } from './is-narrower.ts';
-import { isSameSignIn } from './is-same-sign-in.ts';
+import { isWithinKept } from './is-within-kept.ts';
 import { makePayloadScrubber } from './make-payload-scrubber.ts';
 import { mergeOwnSites } from './merge-own-sites.ts';
 import { readAllOwnSites, readOwnSites, writeOwnSites } from './own-sites.ts';
@@ -137,7 +135,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
 
     const next = mergeOwnSites(kept, given);
 
-    await writeOwnSites(tx, ref, next);
+    await writeOwnSites(tx, ref, next, kept);
 
     // What is on its way was allowed by the sites and the sign-in before.
     tx.afterCommit(() => {
@@ -198,15 +196,16 @@ export function createSecrets(options: SecretsOptions): SecretsService {
 
   // The secret that a sign-in names as its client's. One that may go anywhere but a token site reads
   // as one that no site may have.
-  const readClient = kit.readPort(async (tx, ref: string) => {
+  const readClient = kit.readPort(async (tx, ref: string): Promise<ClientRead> => {
     const own = await readOwnSites(tx, parseSecretRef(ref));
 
     const sites = pickSites(own, holders.get(toHolderPrefix(ref))?.sites);
 
-    return {
-      source: stored.source(parseSecretRef(ref), (work) => getRunning().context.read(work)),
-      origins: sites?.placement.kind === 'client' ? sites.origins : [],
-    };
+    const read = await stored.readValue(tx, parseSecretRef(ref));
+
+    return read.kind === 'missing'
+      ? read
+      : { ...read, origins: sites?.placement.kind === 'client' ? sites.origins : [] };
   });
 
   const troubles = createTroubleNotes({ kit, stored, hooks, getRunning });
@@ -218,19 +217,21 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     const read = await context.read(async (tx) => {
       const own = await readSites(tx.wired, target.ref);
 
-      const clientRef = own.kind === 'own' ? own.signIn?.clientRef : undefined;
-
       return {
         own,
         signedInBy: await findSignInAction(tx.wired, target.ref),
-        client: clientRef === undefined ? null : await readClient(tx.wired, clientRef),
       };
     });
 
     const signIn = read.own.kind === 'own' ? read.own.signIn : undefined;
+    const clientRef = signIn?.clientRef;
 
     return toSecretUse(target, {
       ...read,
+      client:
+        clientRef === undefined
+          ? null
+          : { read: () => context.read((tx) => readClient(tx.wired, clientRef)) },
       source: stored.source(target.ref, (work) => context.read(work)),
       slot: stored.slot(target.ref, {
         read: (work) => context.read(work),
@@ -431,14 +432,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
         throw new SecretRefusedError('the sign-in to renew is gone', { why: 'missing' });
       }
 
-      const isSame =
-        kept.kind === 'own' &&
-        kept.sites !== undefined &&
-        kept.signIn !== undefined &&
-        isNarrower(next.sites, kept.sites) &&
-        isSameSignIn(next.signIn, kept.signIn);
-
-      if (!isSame && !tx.action.widensAccess) {
+      if (!isWithinKept(next, kept) && !tx.action.widensAccess) {
         throw new SecretRefusedError(
           'an action that changes where a sign-in may go says that it widens access',
         );

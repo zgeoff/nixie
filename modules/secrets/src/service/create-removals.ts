@@ -95,6 +95,9 @@ export function createRemovals(parts: RemovalParts): Removals {
     everyMs: REMOVE_EVERY_MS,
     backOffMs: REMOVE_BACK_OFF_MS,
 
+    // You ended the sign-in, so a pause doesn't keep it alive at the provider.
+    runsWhileHeld: 'paused',
+
     // A remove commits its withdrawal on the secret's subject, and the provider is told soon after.
     wakesOn: { subjectTypes: ['secrets.secret'] },
     work: async (context) => {

@@ -1142,6 +1142,59 @@ test('it renews a sign-in 7 days after the provider gave it a new refresh token'
   });
 });
 
+test('it renews an idle sign-in and tells a provider of a removal while nixie is paused', async () => {
+  const ctx = await setupTest();
+
+  const kept = await ctx.host.host.writePorts((wired) =>
+    ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail' }),
+  );
+
+  const removed = await ctx.host.host.writePorts((wired) =>
+    ctx.signIn.put({ wired }, { value: 'refresh-parsnip-2', label: 'old mail' }),
+  );
+
+  await ctx.host.capability().actByName('kernel.pause', {});
+  await ctx.host.host.writePorts((wired) => ctx.signIn.remove({ wired }, removed));
+
+  ctx.host.clock.advance(604_800_000);
+
+  await ctx.host.runWorker('secrets.remove-secrets');
+  await ctx.host.runWorker('secrets.renew-sign-ins');
+
+  const list = await ctx.host.host.readPorts((wired) => ctx.signIn.list({ wired }));
+
+  expect({
+    kept: list.kept.map((each) => each.ref),
+    removed: list.removed,
+    told: ctx.provider.told,
+    renewed: ctx.provider.renewed,
+  }).toStrictEqual({
+    kept: [kept],
+    removed: [{ ref: removed, outcome: 'confirmed' }],
+    told: ['refresh-parsnip-2'],
+    renewed: ['refresh-parsnip-1'],
+  });
+});
+
+test('it keeps a removal for the resume while nixie runs on a restored copy', async () => {
+  const ctx = await setupTest();
+
+  const ref = await ctx.host.host.writePorts((wired) =>
+    ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail' }),
+  );
+
+  await ctx.host.writeRestored({ copyID: 'copy-1', takenAtMs: 0 });
+  await ctx.host.host.writePorts((wired) => ctx.signIn.remove({ wired }, ref));
+  await ctx.host.runWorker('secrets.remove-secrets');
+
+  const list = await ctx.host.host.readPorts((wired) => ctx.signIn.list({ wired }));
+
+  expect({ removed: list.removed, told: ctx.provider.told }).toStrictEqual({
+    removed: [{ ref, outcome: 'pending' }],
+    told: [],
+  });
+});
+
 test('it never renews a sign-in that was removed', async () => {
   const ctx = await setupTest();
 

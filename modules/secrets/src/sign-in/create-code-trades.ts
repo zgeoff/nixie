@@ -4,6 +4,7 @@ import { toDefaultSignIn } from '../service/to-default-sign-in.ts';
 import { GrantFailureError } from '../use/grant-failure-error.ts';
 import { sendGrant } from '../use/send-grant.ts';
 import type { GrantReply } from '../use/send-grant.ts';
+import { sendLostRevoke } from '../use/send-lost-revoke.ts';
 import type { GrantSite } from '../use/types.ts';
 import { addTokens } from './add-tokens.ts';
 import type { FoundSignIn, PendingSignIns } from './create-pending-sign-ins.ts';
@@ -56,9 +57,15 @@ export function createCodeTrades(plan: SignInsPlan, store: PendingSignIns): Code
   const buildSite = (found: FoundSignIn): GrantSite => {
     const pending = found.pending;
     const context = plan.getContext();
+    const clientRef = pending.clientRef;
+
+    const client =
+      clientRef === undefined
+        ? null
+        : { read: () => context.read((tx) => plan.readClient(tx.wired, clientRef)) };
 
     return {
-      ...toDefaultSignIn(toKeptSignIn(pending, null), found.client),
+      ...toDefaultSignIn(toKeptSignIn(pending, null), client),
       openNetwork: (asked) =>
         context.openNetwork({
           feature: found.holder.slice(0, found.holder.indexOf('/')),
@@ -79,31 +86,23 @@ export function createCodeTrades(plan: SignInsPlan, store: PendingSignIns): Code
 
   // Ends a token that nixie won't keep, unless that would end another sign-in too. The sign-in has
   // failed already, so what the provider makes of it changes nothing.
-  const revokeUnkept = async (
+  const revokeUnkept = (
     found: FoundSignIn,
     token: string,
     account: SignInAccount | undefined,
   ): Promise<void> => {
     const context = plan.getContext();
-    const revokeURL = found.pending.provider.revokeURL;
+    const pending = found.pending;
 
-    if (revokeURL === undefined) {
-      return;
-    }
-
-    const isShared = await context.read((tx) =>
-      store.readIsShared(tx.wired, { clientID: found.pending.clientID, account }),
-    );
-
-    if (!isShared) {
-      await sendGrant({ clock: context.clock, scrub: plan.scrub }, buildSite(found), {
-        work: 'secrets.revoke',
-        url: revokeURL,
-        token: { token },
-        runsWhileHeld: true,
-        signal: new AbortController().signal,
-      }).catch(() => null);
-    }
+    return sendLostRevoke({ clock: context.clock, scrub: plan.scrub }, buildSite(found), {
+      token,
+      runsWhileHeld: true,
+      signal: new AbortController().signal,
+      readIsShared: () =>
+        context.read((tx) =>
+          store.readIsShared(tx.wired, { clientID: pending.clientID, account }, pending.replaces),
+        ),
+    });
   };
 
   const keepToken = (found: FoundSignIn, sessionID: string, tokens: KeptTokens): Promise<Kept> =>

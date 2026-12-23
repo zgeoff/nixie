@@ -5,6 +5,7 @@ import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { withSecrets } from '../sealed/with-secrets.ts';
+import type { Sites } from '../service/attach-use.ts';
 import { secrets } from '../service/secrets.ts';
 import type { SecretsService } from '../service/types.ts';
 import { buildAccountAnswer } from '../test-utils/build-account-answer.ts';
@@ -367,7 +368,7 @@ test('it hands the feature the account and what you granted, and a ref whose tok
   const listed = await ctx.list();
   const read = await ctx.read(listed.kept[0]?.ref ?? '');
 
-  expect({ heard: ctx.heard, read }).toMatchObject({
+  expect({ heard: ctx.heard, read }).toStrictEqual({
     heard: [
       {
         signIn: begun.signIn,
@@ -461,6 +462,17 @@ test('it ends the older of two sign-ins for the same site and session with no wo
   });
 });
 
+test('it ends the older sign-in of a feature for the same site, whichever type each is of', async () => {
+  const ctx = await setupTest();
+  const older = await ctx.connect();
+
+  await ctx.connect({ type: 'orders' });
+
+  const answer = await ctx.finish({ state: older.state });
+
+  expect(answer).toStrictEqual({ kind: 'refused', reason: 'not-found' });
+});
+
 test('it keeps nothing for a session that locked while the provider answered, and revokes the token', async () => {
   const ctx = await setupTest();
   const begun = await ctx.connect();
@@ -544,6 +556,38 @@ test('it keeps nothing and revokes the access token for a token response with no
   });
 });
 
+test('it revokes the lasting token of an answer that it can not read whole', async () => {
+  const ctx = await setupTest();
+  const begun = await ctx.connect();
+
+  ctx.provider.token = () =>
+    Promise.resolve(Response.json({ refresh_token: 'refresh-turnip-1', scope: ['beds.read'] }));
+
+  const answer = await ctx.finish({ state: begun.state });
+
+  expect({ answer, revoked: ctx.requests[1]?.token }).toStrictEqual({
+    answer: { kind: 'refused', reason: 'provider-refused' },
+    revoked: 'refresh-turnip-1',
+  });
+});
+
+test('it ends no token of a sign-in that renews one, when nobody can tell whose it is', async () => {
+  const ctx = await setupTest();
+  const ref = await ctx.signInAs('fern');
+  const begun = await ctx.connect({ replaces: ref });
+
+  ctx.onKeep.work = () => {
+    throw new Error('the plot is full');
+  };
+
+  const answer = await ctx.finish({ state: begun.state });
+
+  expect({ answer, sent: ctx.requests.map((request) => request.to) }).toStrictEqual({
+    answer: { kind: 'refused', reason: 'not-kept' },
+    sent: ['/token'],
+  });
+});
+
 test('it never revokes the grant of an account that another live connection reaches', async () => {
   const ctx = await setupTest();
   const first = await ctx.signInAs('fern', 'refresh-fern-1');
@@ -607,6 +651,46 @@ test('it gives a sign-in made again to the same account its old ref', async () =
   expect({ answer, kept: listed.kept.map((kept) => kept.ref) }).toStrictEqual({
     answer: { kind: 'finished', to: '/plots' },
     kept: [ref],
+  });
+});
+
+test('it still renews by the action that signed in again, whose record stays', async () => {
+  const ctx = await setupTest();
+  const ref = await ctx.signInAs('fern', 'refresh-fern-1');
+  const begun = await ctx.connect({ replaces: ref });
+
+  ctx.provider.token = () => Promise.resolve(buildAccountAnswer('fern', 'refresh-fern-2'));
+
+  await ctx.finish({ state: begun.state });
+
+  const action = await ctx.now.host.readActionPayloads(begun.actionID);
+
+  expect(action).toMatchObject({ started: { kind: 'present' }, settled: { kind: 'present' } });
+});
+
+test('it gives a sign-in back no place that was taken from it since you asked', async () => {
+  const ctx = await setupTest();
+  const wide = await ctx.connect({ methods: ['GET', 'POST'] });
+
+  ctx.provider.token = () => Promise.resolve(buildAccountAnswer('fern'));
+
+  await ctx.finish({ state: wide.state });
+
+  const before = await ctx.list();
+
+  const replaces = before.kept[0]?.ref;
+
+  const older = await ctx.connect({ replaces, methods: ['GET', 'POST'] });
+  const narrower = await ctx.connect({ replaces, methods: ['GET'] }, 'phone');
+
+  await ctx.finish({ state: narrower.state, sessionID: 'phone' });
+
+  const answer = await ctx.finish({ state: older.state });
+  const listed = await ctx.list();
+
+  expect({ answer, methods: listed.kept.map((kept) => kept.sites?.methods) }).toStrictEqual({
+    answer: { kind: 'refused', reason: 'not-kept' },
+    methods: [['GET']],
   });
 });
 
@@ -923,6 +1007,40 @@ test("it reads the client's secret at each renewal, and removing it ends no sign
   });
 });
 
+test("it sends no renewal once the client's secret may go to another site alone", async () => {
+  const ctx = await setupTest();
+  const client = await ctx.putClient();
+  const begun = await ctx.connect({ client });
+
+  await ctx.finish({ state: begun.state });
+
+  const kept = await ctx.list();
+
+  const elsewhere: Sites = {
+    origins: ['https://accounts.elsewhere.test'],
+    methods: ['POST'],
+    placement: { kind: 'client' },
+  };
+
+  await ctx.now.host.host.writePorts((wired) =>
+    ctx
+      .parts()
+      .clients.put(
+        { wired, action: { id: begun.actionID, widensAccess: true } },
+        { ref: client, value: 'client-secret-quince', sites: elsewhere },
+      ),
+  );
+
+  ctx.now.host.clock.advance(2 * 60 * 60_000);
+
+  const read = await ctx.read(kept.kept[0]?.ref ?? '');
+
+  expect({ read, secrets: ctx.requests.map((request) => request.client_secret) }).toStrictEqual({
+    read: 'refused: nixie holds no client secret for this account',
+    secrets: ['client-secret-marrow'],
+  });
+});
+
 test('it revokes the token that a renewal brings after its sign-in was removed', async () => {
   const ctx = await setupTest();
   const ref = await ctx.signInAs('fern', 'refresh-fern-1');
@@ -994,6 +1112,10 @@ test.each([
   },
   { title: 'no issuer and no word on it', input: { issuer: null } },
   { title: 'a parameter that nixie sets', input: { params: { response_mode: 'form_post' } } },
+  {
+    title: "a parameter that nixie sets, in the page's own address",
+    input: { page: 'https://accounts.test/auth?hl=en&Response_Mode=form_post' },
+  },
   { title: "a secret that is no client's", input: { client: 'other/client/1' } },
 ])('it begins no sign-in with $title', async (row) => {
   const ctx = await setupTest();

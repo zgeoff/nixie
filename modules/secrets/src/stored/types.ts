@@ -1,5 +1,5 @@
 import type { Migration, Projection, ReadTx, Scope, WriteTx } from '@heynixie/kernel';
-import type { CardPart, SecretScrub, SecretSource } from '../types.ts';
+import type { CardPart, SecretRead, SecretScrub, SecretSource } from '../types.ts';
 import type { LastSource, SecretSlot } from '../use/types.ts';
 
 export type SecretRef = string & { readonly __secret: true };
@@ -191,6 +191,12 @@ export interface StoredSecrets<
     findCardPart?: (ref: SecretRef) => CardPart | undefined,
     only?: SecretRef,
   ) => Promise<void>;
+
+  // The value in the caller's own transaction, for one that must agree with what else it reads.
+  readonly readValue: (
+    tx: ReadTx<SecretsScope<Owner, Type, Tables>>,
+    ref: SecretRef,
+  ) => Promise<SecretRead>;
   readonly source: (
     ref: SecretRef,
     read: ReadWork<SecretsScope<Owner, Type, Tables>>,

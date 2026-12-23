@@ -29,12 +29,6 @@ export async function runBegin(
     throw new SecretRefusedError('a sign-in starts from a browser that you signed in to nixie');
   }
 
-  const paramsRefusal = findParamsRefusal(asked.params);
-
-  if (paramsRefusal !== null) {
-    throw new SecretRefusedError(paramsRefusal);
-  }
-
   const { client, params, ...given } = asked;
   const clientRef = client.secret === undefined ? null : plan.findClientRef(holder, client.secret);
 
@@ -49,14 +43,21 @@ export async function runBegin(
     actionID: tx.action.id,
     verifier: createRandomText(),
     redirectURI: returnURL,
+    mayWiden: tx.action.widensAccess,
   });
+
+  const paramsRefusal = findParamsRefusal(pending.provider.authorizeURL, params);
+
+  if (paramsRefusal !== null) {
+    throw new SecretRefusedError(paramsRefusal);
+  }
 
   if (clientRef !== null) {
     const kept = await plan.readClient(tx.wired, clientRef);
 
     const site = new URL(pending.provider.tokenURL).origin;
 
-    if (kept.origins.length !== 1 || kept.origins[0] !== site) {
+    if (kept.kind === 'missing' || kept.origins?.length !== 1 || kept.origins[0] !== site) {
       throw new SecretRefusedError(
         "a client's secret has the placement client, and the token site as its only origin",
       );

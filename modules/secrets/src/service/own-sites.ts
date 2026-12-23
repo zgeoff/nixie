@@ -52,11 +52,14 @@ export async function readAllOwnSites(
   );
 }
 
-// Seals them beside the secret. The ones before are forgotten in the same write.
+// Seals them beside the secret, in place of what was kept. A client secret among those is forgotten.
+// Any other only lose their words, because a forget would take the record of each action that read
+// them, and with it the action that lets a sign-in renew.
 export async function writeOwnSites(
   tx: WriteTx<ServiceScope>,
   ref: SecretRef,
   own: OwnSites,
+  kept: SitesRead,
 ): Promise<void> {
   const before = await tx.db
     .selectFrom('secrets_sites')
@@ -73,7 +76,12 @@ export async function writeOwnSites(
     payload,
   });
 
-  if (before !== undefined) {
-    await tx.forget({ type: 'secrets.secret', id: before.subject_id });
+  if (before === undefined) {
+    return;
   }
+
+  const subject = { type: 'secrets.secret', id: before.subject_id } as const;
+  const isPublic = kept.kind === 'own' && kept.signIn?.clientSecret === undefined;
+
+  await (isPublic ? tx.dropWords(subject) : tx.forget(subject));
 }

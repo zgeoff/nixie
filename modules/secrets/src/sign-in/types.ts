@@ -20,7 +20,9 @@ export interface SignInProvider {
   // Left out, the provider has no way to be told that a sign-in ended.
   readonly revokeURL?: string;
 
-  // Who its returns and its ID tokens say they are from. Left out only with namesNoIssuer.
+  // Who its returns and its ID tokens say they are from. Left out only with namesNoIssuer. Take it
+  // from the feature's own code, or from a description that the issuer's own address served: a
+  // server that could name another's issuer would be handed that provider's codes.
   readonly issuer?: string;
 
   // Its returns carry no issuer, by its own documents. Set it only for a provider that the feature's
@@ -114,7 +116,8 @@ export type SignInFailure =
   | 'provider-refused'
   | 'provider-unreachable'
 
-  // the browser locked or signed out before the token came, or the feature could not take it
+  // the browser locked or signed out before the token came, the feature could not take it, or the
+  // sign-in that it renews may go to fewer places since
   | 'not-kept';
 
 // The first three change nothing and call no hook. try-again: the code never left nixie.
@@ -195,6 +198,9 @@ export interface PendingSignIn {
   readonly sites: Sites;
   readonly returnTo: string;
   readonly replaces?: string;
+
+  // Whether the action that asked may give a kept sign-in more places to go.
+  readonly mayWiden: boolean;
   readonly resource?: string;
   readonly within?: string;
 }

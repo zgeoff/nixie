@@ -145,6 +145,22 @@ export interface OAuthGrant extends GrantSite {
   readonly noteFailing: (reason: SignInTrouble['reason']) => Promise<void>;
 }
 
+// A client's secret and the sites that may read it, from one read, so the value never goes by sites
+// that it no longer has.
+export type ClientRead =
+  | {
+      readonly kind: 'present';
+      readonly value: string;
+
+      // left out when each of the provider's sites may read it
+      readonly origins?: readonly string[];
+    }
+  | { readonly kind: 'missing' };
+
+export interface ClientSource {
+  readonly read: (signal: AbortSignal) => Promise<ClientRead>;
+}
+
 // A provider's token site, as a request to it needs.
 export interface GrantSite {
   readonly openNetwork: (asked: GrantAsked) => Promise<AskedNetwork>;
@@ -161,11 +177,7 @@ export interface GrantSite {
   readonly clientID: string;
 
   // Left out for a public client, such as an app that signs in with a device code.
-  readonly clientSecret?: SecretSource;
-
-  // The sites that may read the client's secret, when they are fewer than origins. Another of the
-  // provider's sites gets the client's ID alone.
-  readonly clientOrigins?: readonly string[];
+  readonly clientSecret?: ClientSource;
 
   // The server that the token is for, which goes with each request.
   readonly resource?: string;

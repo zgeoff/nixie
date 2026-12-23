@@ -177,8 +177,8 @@ While the feature is left out of a release, its queued sends wait at the step th
 The sign-in site isn't known until the server names it, so the page runs two actions. The first
 follows the server's metadata, asks `context.checkDestination` about the site it names, and keeps
 the provider. The second names that site on its card. The provider it keeps always has an `issuer`,
-and the action is refused when the server's metadata names none. The feature never sets
-`namesNoIssuer`, because that would let a server excuse itself:
+and the action is refused when the server's metadata names none, or one that its own address doesn't
+serve. The feature never sets `namesNoIssuer`, because that would let a server excuse itself:
 
 ```ts
 'mcp.sign-in': kit.operation({

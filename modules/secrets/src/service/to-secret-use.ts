@@ -2,12 +2,11 @@ import type { ActionID, AskedNetwork, ServiceContext } from '@heynixie/kernel';
 import { SecretRefusedError } from '../secret-refused-error.ts';
 import type { SecretRef } from '../stored/types.ts';
 import type { SecretSource } from '../types.ts';
-import type { GrantAsked, OAuthGrant, SecretUse } from '../use/types.ts';
+import type { ClientSource, GrantAsked, OAuthGrant, SecretUse } from '../use/types.ts';
 import type { SecretOptions } from './attach-use.ts';
 import type { SitesRead } from './own-sites.ts';
 import { pickReach } from './pick-reach.ts';
 import { toDefaultSignIn } from './to-default-sign-in.ts';
-import type { ClientSecret } from './to-default-sign-in.ts';
 
 // What a sealed secret stands for. The options are its feature's, for what the secret has none of
 // its own.
@@ -23,7 +22,7 @@ interface KeptParts extends Pick<OAuthGrant, 'noteFailing' | 'readIsShared' | 's
   readonly signedInBy: ActionID | null;
 
   // what the sign-in names as its client's secret, or null when it names none
-  readonly client: ClientSecret | null;
+  readonly client: ClientSource | null;
   readonly source: SecretSource;
   readonly openNetwork: ServiceContext['openNetwork'];
 }

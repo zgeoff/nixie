@@ -1,7 +1,7 @@
 import { defineFeature, done } from '@heynixie/kernel';
 import { z } from 'zod';
 import { secrets } from '../service/secrets.ts';
-import type { BeginSignIn } from '../sign-in/types.ts';
+import type { BeginSignIn, SignInOptions } from '../sign-in/types.ts';
 
 interface PlotsScope {
   readonly name: 'garden';
@@ -19,6 +19,29 @@ export interface PlotsOptions {
 
 // A feature whose accounts you sign in to in your browser, at a provider that the test plays.
 export function createPlotsFeature(options: PlotsOptions) {
+  const hooks: Omit<SignInOptions<PlotsScope>, 'type'> = {
+    onSignedIn: async (tx, signedIn) => {
+      options.onKeep.work();
+      options.heard.push(signedIn);
+
+      await tx.append({
+        kind: 'garden.connected',
+        subject: tx.newSubject('garden.plot'),
+        payload: {},
+      });
+    },
+    onFailed: (_tx, failed) => {
+      options.heard.push(failed);
+
+      return Promise.resolve();
+    },
+    onChanged: (_tx, changed) => {
+      options.heard.push(changed);
+
+      return Promise.resolve();
+    },
+  };
+
   const kit = defineFeature<PlotsScope['tables']>()({
     name: 'garden',
     subjects: { plot: { shortIDPrefix: 'plt' }, session: { shortIDPrefix: 'ses' } },
@@ -32,38 +55,20 @@ export function createPlotsFeature(options: PlotsOptions) {
           placement: { kind: 'client' },
         },
       }),
-      accounts: secrets.signIns.use<PlotsScope>({
-        type: 'account',
-        onSignedIn: async (tx, signedIn) => {
-          options.onKeep.work();
-          options.heard.push(signedIn);
-
-          await tx.append({
-            kind: 'garden.connected',
-            subject: tx.newSubject('garden.plot'),
-            payload: {},
-          });
-        },
-        onFailed: (_tx, failed) => {
-          options.heard.push(failed);
-
-          return Promise.resolve();
-        },
-        onChanged: (_tx, changed) => {
-          options.heard.push(changed);
-
-          return Promise.resolve();
-        },
-      }),
+      accounts: secrets.signIns.use<PlotsScope>({ type: 'account', ...hooks }),
+      orders: secrets.signIns.use<PlotsScope>({ type: 'order', ...hooks }),
     },
   });
 
   const accounts = kit.uses.accounts;
   const params = z.record(z.string(), z.string());
+  const methods = z.array(z.enum(['GET', 'POST']));
 
   const connect = kit.operation({
     description: 'Connects a plot account.',
     input: z.object({
+      type: z.enum(['accounts', 'orders']).default('accounts'),
+      page: z.string().default('https://accounts.test/auth'),
       client: z.string().optional(),
       issuer: z.string().nullable().default('https://accounts.test'),
       namesNoIssuer: z.boolean().default(false),
@@ -73,6 +78,7 @@ export function createPlotsFeature(options: PlotsOptions) {
       resource: z.string().optional(),
       within: z.string().optional(),
       site: z.string().default('https://beds.test'),
+      methods: methods.default(['GET']),
     }),
     output: z.object({ signIn: z.string(), authorizeURL: z.string(), expiresAtMs: z.number() }),
     secret: { output: ['authorizeURL'] },
@@ -87,7 +93,7 @@ export function createPlotsFeature(options: PlotsOptions) {
     apply: async (tx, input) => {
       const asked: BeginSignIn = {
         provider: {
-          authorizeURL: 'https://accounts.test/auth',
+          authorizeURL: input.page,
           tokenURL: 'https://accounts.test/token',
           revokeURL: 'https://accounts.test/revoke',
           ...(input.issuer === null ? {} : { issuer: input.issuer }),
@@ -101,7 +107,7 @@ export function createPlotsFeature(options: PlotsOptions) {
         params: input.params,
         sites: {
           origins: [input.site],
-          methods: ['GET'],
+          methods: input.methods,
           placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
         },
         returnTo: input.returnTo,
@@ -110,7 +116,7 @@ export function createPlotsFeature(options: PlotsOptions) {
         ...(input.within === undefined ? {} : { within: input.within }),
       };
 
-      const begun = await accounts.begin(tx, asked);
+      const begun = await kit.uses[input.type].begin(tx, asked);
 
       return done(begun);
     },

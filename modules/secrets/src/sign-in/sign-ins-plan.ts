@@ -8,8 +8,8 @@ import type {
 } from '@heynixie/kernel';
 import type { KeptSignIn, Sites } from '../service/attach-use.ts';
 import type { ServiceTables } from '../service/sites-projection.ts';
-import type { ClientSecret } from '../service/to-default-sign-in.ts';
 import type { SecretScrub } from '../types.ts';
+import type { ClientRead } from '../use/types.ts';
 import type { BeginTx, KeptGrants, SignInBrowsers, SignInHooks } from './types.ts';
 
 export interface ServiceScope {
@@ -38,7 +38,7 @@ export interface SignInsPlan {
 
   // The kept secret that a sealed one of the feature stands for, or null for any other.
   readonly findClientRef: (holder: string, secret: SealedSecret) => string | null;
-  readonly readClient: WiredReadPort<[ref: string], ClientSecret>;
+  readonly readClient: WiredReadPort<[ref: string], ClientRead>;
   readonly readGrants: WiredReadPort<[], KeptGrants>;
 
   // Whether a new token may take the ref with these sites and this sign-in. It throws when not.

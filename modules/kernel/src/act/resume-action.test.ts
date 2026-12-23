@@ -303,27 +303,34 @@ test('it applies an answered action with the seq of its own start, before a chan
   });
 });
 
-test('it tells an approved action the cause of the answer, and one allowed at once that nobody answered', async () => {
+test('it tells an approved action the cause of the answer', async () => {
   const ctx = await setupTest();
 
   const gate = ctx.capability(undefined, { cause: [{ type: 'garden.bed', id: 'gate' }] });
 
-  const asked = await gate.act('garden.sign', { name: 'north' });
+  await gate.act('garden.sign', { name: 'north' });
 
   const session = { type: 'garden.bed', id: 'your-session' };
 
   const answer = await ctx.readOpenAnswer(gate);
   const answered = await ctx.answer(ctx.capability(undefined, { cause: [session] }), answer);
+
+  expect(answered).toMatchObject({
+    kind: 'done',
+    value: { result: { kind: 'done', value: { approvedBy: [session] } } },
+  });
+});
+
+test('it tells an action allowed at once that nobody approved it', async () => {
+  const ctx = await setupTest();
+
+  const gate = ctx.capability(undefined, { cause: [{ type: 'garden.bed', id: 'gate' }] });
+
+  await gate.act('garden.sign', { name: 'north' });
+
   const signed = await gate.act('garden.sign', { name: 'south' });
 
-  expect({ asked: asked.kind, answered, signed }).toMatchObject({
-    asked: 'asked',
-    answered: {
-      kind: 'done',
-      value: { result: { kind: 'done', value: { approvedBy: [session] } } },
-    },
-    signed: { kind: 'done', value: { approvedBy: null } },
-  });
+  expect(signed).toMatchObject({ kind: 'done', value: { approvedBy: null } });
 });
 
 test('it applies an action allowed at once with the seq of its own start', async () => {
