@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { READ_IMPACT, SESSION_IDLE_MS } from '../constants.ts';
 import { deviceInputs } from '../inputs/device-inputs.ts';
 import { findCauseSession } from '../life/find-cause-session.ts';
+import type { InputTimes } from '../lock/create-input-times.ts';
 import { readSessionNames } from '../state/read-session-names.ts';
 import type { DeviceKit } from '../types.ts';
 
@@ -20,10 +21,11 @@ const sessionView = z.object({
 
   // The session whose code signed this one in, or null for a code from the host.
   issuedOn: z.string().nullable(),
+  lock: z.enum(['open', 'by-user', 'idle']),
 });
 
 // The live sessions, oldest first. A revoked or lapsed session is gone from the list.
-export function buildListSessions(kit: DeviceKit) {
+export function buildListSessions(kit: DeviceKit, inputs: InputTimes) {
   return kit.operation({
     description:
       'Lists the signed-in devices, oldest first. A revoked or lapsed session is left out.',
@@ -54,6 +56,7 @@ export function buildListSessions(kit: DeviceKit) {
           lastUsedAtMs: row.last_used_at_ms,
           isThisOne: row.session_id === asking,
           issuedOn: row.issued_on,
+          lock: inputs.getLock(row, tx.nowMs).by,
         })),
       );
     },

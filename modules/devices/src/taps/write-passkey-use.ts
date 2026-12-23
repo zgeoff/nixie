@@ -13,7 +13,7 @@ interface PasskeyUse {
   readonly counter: number;
 }
 
-// Keeps a tap's count, and returns whether it did. It keeps none for a session or a passkey that ended
+// Keeps a tap's count, and answers whether it did. It keeps none for a session or a passkey that ended
 // since the check began, or for a count that another tap has passed.
 export async function writePasskeyUse(tx: WriteTx<DeviceScope>, use: PasskeyUse): Promise<boolean> {
   const session = await readSession(tx, 'session_id', use.sessionID);

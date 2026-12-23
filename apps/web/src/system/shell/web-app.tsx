@@ -1,0 +1,117 @@
+import type { NixieClient as ContractNixieClient } from '@heynixie/contract';
+import type { ReactNode } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { match } from 'ts-pattern';
+import { css } from '../../styled-system/css';
+import { browserPageView } from '../live/browser-page-view.ts';
+import { LockCover } from '../lock/lock-cover.tsx';
+import type { BrowserLock } from '../lock/types.ts';
+import { pickUsableModules } from '../modules/pick-usable-modules.ts';
+import type { WebModule } from '../modules/types.ts';
+import { browserPasskeyPrompts } from '../passkeys/browser-passkey-prompts.ts';
+import { EnrolForm } from '../session/enrol-form.tsx';
+import { SessionWait } from '../session/session-wait.tsx';
+import { useSession } from '../session/use-session.ts';
+import type { NixieClient } from '../types.ts';
+import { browserTabStorage } from '../unsent/browser-tab-storage.ts';
+import { startPlatformTimer } from '../utils/start-platform-timer.ts';
+import { SignedInApp } from './signed-in-app.tsx';
+
+export interface WebAppProps {
+  readonly client: ContractNixieClient;
+  readonly modules: readonly WebModule[];
+  readonly lock: BrowserLock;
+
+  // the time in epoch milliseconds
+  readonly now: () => number;
+}
+
+// The page keeps its scroll and its fields under the cover, and nothing in it shows or takes a key.
+const underCover = css({ visibility: 'hidden' });
+
+// The whole client: the form that signs this browser in, the pages, and the cover of a lock.
+export function WebApp(props: WebAppProps): ReactNode {
+  const client = props.client;
+  const lock = props.lock;
+  const now = props.now;
+  const session = useSession(client, lock, now, startPlatformTimer);
+  const [isNewlySignedIn, setNewlySignedIn] = useState(false);
+  const lockState = useSyncExternalStore(lock.subscribe, lock.readState);
+
+  useEffect(() => lock.start(session.checkAgain), [lock, session.checkAgain]);
+
+  const [coverNixie] = useState((): NixieClient => ({
+    client,
+    now,
+    storage: browserTabStorage,
+    page: browserPageView,
+    startTimer: startPlatformTimer,
+
+    // a locked browser adds no passkey
+    passkeys: { prompts: browserPasskeyPrompts, request: () => Promise.resolve('left') },
+  }));
+
+  const endSession = (notice: string | null): void => {
+    session.markSignedOut(notice);
+    lock.end();
+  };
+
+  const cover =
+    lockState.kind === 'open' ? null : (
+      <LockCover
+        lock={lock}
+        modules={props.modules}
+        nixie={coverNixie}
+        onSignedOut={() => {
+          endSession(null);
+        }}
+        state={lockState}
+      />
+    );
+
+  if (lockState.kind === 'locked') {
+    return cover;
+  }
+
+  const page = match(session.state)
+    .with({ kind: 'checking' }, () => null)
+    .with({ kind: 'waiting' }, (waiting) => (
+      <SessionWait onRetry={session.checkAgain} text={waiting.text} />
+    ))
+    .with({ kind: 'signed-out' }, (signedOut) => (
+      <EnrolForm
+        client={client}
+        notice={signedOut.notice}
+        onEnrolled={() => {
+          setNewlySignedIn(true);
+
+          session.checkAgain();
+        }}
+      />
+    ))
+    .with({ kind: 'signed-in' }, (signedIn) => (
+      <SignedInApp
+        client={client}
+        isNewlySignedIn={isNewlySignedIn}
+        key={signedIn.generation}
+        lock={lock}
+        modules={pickUsableModules(props.modules, signedIn.heldOperations)}
+        now={now}
+        onSignedOut={endSession}
+        sessionID={signedIn.sessionID}
+        you={signedIn.you}
+      />
+    ))
+    .exhaustive();
+
+  const isCovered = cover !== null;
+
+  return (
+    <>
+      <div className={isCovered ? underCover : undefined} inert={isCovered}>
+        {page}
+      </div>
+      {cover}
+    </>
+  );
+}

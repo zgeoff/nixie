@@ -21,6 +21,9 @@ import { useCatchUp } from './use-catch-up.ts';
 export interface LiveProviderProps {
   readonly children: ReactNode;
   readonly onRefused: () => void;
+
+  // runs when nixie answers that this browser is locked
+  readonly onLocked?: () => void;
 }
 
 // The system views' own reads. A held approval that nixie drops asks its question again, and every
@@ -87,6 +90,7 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
       startTimer: nixie.startTimer,
       page: nixie.page,
       onRefused: props.onRefused,
+      onLocked: props.onLocked ?? (() => {}),
       subscribeToWake: subscribeToBrowserWake,
       readers: collectWatchedOperations(watches, null).map((operation) => ({
         operation,

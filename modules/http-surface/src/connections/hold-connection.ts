@@ -68,7 +68,23 @@ export function holdConnection(
     }
   };
 
+  // Asks for the lock itself, because the wait for it tells of it a moment later.
+  const endIfClosed = () => {
+    const close =
+      connection.staysWhenLocked === true
+        ? null
+        : ports.signedIn.findClose(opened.session.sessionID);
+
+    if (close !== null) {
+      const end = close === 'ended' ? 'session-ended' : 'locked';
+
+      life.end(end);
+    }
+  };
+
   const send = (socket: ServerSocket, data: string | Uint8Array): boolean => {
+    endIfClosed();
+
     if (life.readEnd() !== null) {
       return false;
     }
@@ -149,6 +165,7 @@ export function holdConnection(
 
       void watchConnection(ports, life, {
         session: opened.session,
+        staysWhenLocked: connection.staysWhenLocked === true,
         ping: socket.ping,
         readAnsweredAtMs: () => answered.atMs,
       });

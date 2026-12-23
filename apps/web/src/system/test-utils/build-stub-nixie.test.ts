@@ -156,3 +156,48 @@ test('it answers a page that asks for a tap with what the test gives', async () 
 
   expect(asked).toStrictEqual({ kind: 'no-passkey' });
 });
+
+test('it answers the lock the test gives, and null to an input that names an older one', async () => {
+  const stub = buildStubNixie({});
+
+  stub.updateLock({ lockNumber: 3, locksAtMs: 60_000 });
+
+  const current = await stub.nixie.client.session.current({});
+  const taken = await stub.nixie.client.session.recordInput({ lockNumber: 3 });
+  const late = await stub.nixie.client.session.recordInput({ lockNumber: 2 });
+
+  expect({ lock: current.lock, taken, late, inputs: stub.inputs }).toStrictEqual({
+    lock: { isLocked: false, lockNumber: 3, afterMinutes: null, locksAtMs: 60_000, nowMs: 0 },
+    taken: { locksAtMs: 60_000 },
+    late: null,
+    inputs: [3, 2],
+  });
+});
+
+test('it opens the lock that an unlock names, and refuses one that names an older lock', async () => {
+  const stub = buildStubNixie({});
+
+  stub.updateLock({ isLocked: true, lockNumber: 3 });
+
+  const older = await stub.nixie.client.session.unlock({ lockNumber: 2, evidence: null });
+  const opened = await stub.nixie.client.session.unlock({ lockNumber: 3, evidence: null });
+
+  const lock = { isLocked: true, lockNumber: 3, afterMinutes: null, locksAtMs: null, nowMs: 0 };
+
+  expect({ older, opened }).toStrictEqual({
+    older: { kind: 'refused', why: 'newer-lock', lock },
+    opened: { kind: 'open', lock: { ...lock, isLocked: false, lockNumber: 4 } },
+  });
+});
+
+test('it counts each sign-out, and each look at what the page may run', async () => {
+  const stub = buildStubNixie({});
+
+  await stub.nixie.client.list({});
+  await stub.nixie.client.session.signOut({});
+
+  expect({ lists: stub.lists, signOuts: stub.signOuts }).toStrictEqual({
+    lists: { count: 1 },
+    signOuts: { count: 1 },
+  });
+});

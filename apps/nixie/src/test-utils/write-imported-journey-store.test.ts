@@ -201,12 +201,26 @@ test('it starts an imported v1 install as imported, and signs you in as the owne
       sessionKind: 'app',
       deviceName: 'Laptop',
       actor: { id: ctx.readOwnerID(imported.report), label: 'you' },
+      lock: {
+        isLocked: false,
+        lockNumber: 0,
+        afterMinutes: null,
+        locksAtMs: null,
+        nowMs: expect.any(Number),
+      },
     },
     after: {
       sessionID: laptop.sessionID,
       sessionKind: 'app',
       deviceName: 'Laptop',
       actor: { id: ctx.readOwnerID(imported.report), label: 'you' },
+      lock: {
+        isLocked: false,
+        lockNumber: 0,
+        afterMinutes: null,
+        locksAtMs: null,
+        nowMs: expect.any(Number),
+      },
     },
   });
 

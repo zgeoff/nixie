@@ -79,8 +79,7 @@ export async function runNixieStart(
   }
 
   const served = await serveStarting({
-    // Passkeys and limits on who may listen are not built, so nothing outside the machine may reach it.
-    listen: settings.serve === null ? null : { hostname: '127.0.0.1', port: settings.serve.port },
+    listen: settings.serve,
     webDir: settings.webDir,
     socketPath: readSocketPath(settings.dataPath),
     clock: deps.clock,

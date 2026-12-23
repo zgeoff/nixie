@@ -5,6 +5,7 @@ import { pickSessionFailure } from './pick-session-failure.ts';
 
 test.each<[string, SessionFailure]>([
   ['UNAUTHORIZED', 'signed-out'],
+  ['SESSION_LOCKED', 'locked'],
   ['STOPPED', 'stopped'],
   ['INTERNAL_SERVER_ERROR', 'failed'],
   ['NOT_FOUND', 'failed'],

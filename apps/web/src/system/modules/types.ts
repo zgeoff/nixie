@@ -96,6 +96,14 @@ export interface WebModule {
   // State the module keeps above every page, such as words the owner has not sent yet.
   readonly Provider?: ComponentType<ModuleProviderProps>;
 
+  // What a lock that you press would end in any tab of this browser, such as "Your call ends." The
+  // page asks before it locks. null for nothing.
+  readonly describeLock?: (read: ReadAct) => Promise<string | null>;
+
+  // What the cover still offers while the browser is locked, such as a call's "Hang up". It shows
+  // outside the module's Provider, because a lock drops everything that shows what nixie holds.
+  readonly OnCover?: ComponentType;
+
   readonly useTimelineNotes?: () => TimelineNotes;
   readonly FileView?: ComponentType<{ readonly file: string }>;
   readonly SourceOffer?: ComponentType<SourceOfferProps>;

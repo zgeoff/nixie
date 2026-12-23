@@ -1,7 +1,8 @@
 import type { NixieClient } from '@heynixie/contract';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { match } from 'ts-pattern';
 import { describeCallError } from '../errors/describe-call-error.ts';
+import type { BrowserLock } from '../lock/types.ts';
 import type { StartTimer } from '../utils/start-platform-timer.ts';
 import { pickRetryDelay } from './pick-retry-delay.ts';
 import { pickSessionFailure } from './pick-session-failure.ts';
@@ -19,8 +20,8 @@ interface SignedInAs {
 }
 
 // checking: the first look at the cookie. waiting: nixie is stopping or out of reach, so the tab
-// keeps the session and looks again. signed-in carries a new generation for each enrolment, so
-// each signed-in run starts with empty caches.
+// keeps the session and looks again. signed-in carries a new generation for each enrolment and each
+// unlock, so each signed-in run starts with empty caches.
 type SessionState =
   | { readonly kind: 'checking' }
   | { readonly kind: 'waiting'; readonly text: string; readonly attempt: number }
@@ -35,19 +36,42 @@ export interface Session {
 
 // The tab never sees the session token: the HttpOnly cookie holds it. So the tab learns whether it
 // is signed in by asking nixie for its current session, which only a signed-in browser has.
-export function useSession(client: NixieClient, startTimer: StartTimer): Session {
+// A locked browser may ask nothing else, so the rest waits until the lock is open.
+export function useSession(
+  client: NixieClient,
+  lock: BrowserLock,
+  now: () => number,
+  startTimer: StartTimer,
+): Session {
   const [state, setState] = useState<SessionState>({ kind: 'checking' });
   const generation = useRef(0);
   const [check, setCheck] = useState(0);
+
+  // whether the page knows that you signed out, so the end of a lock asks nixie nothing
+  const isSignedOut = useRef(false);
+  const isLocked = useSyncExternalStore(lock.subscribe, () => lock.readState().kind === 'locked');
 
   useEffect(() => {
     let isCurrent = true;
 
     const readSession = async (): Promise<void> => {
+      const askedAtMs = now();
       let as: SignedInAs;
 
       try {
-        const [current, listed] = await Promise.all([client.session.current({}), client.list({})]);
+        const current = await client.session.current({});
+
+        if (!isCurrent) {
+          return;
+        }
+
+        lock.begin(current.sessionID, current.lock, askedAtMs);
+
+        if (lock.readState().kind === 'locked') {
+          return;
+        }
+
+        const listed = await client.list({});
 
         as = {
           sessionID: current.sessionID,
@@ -55,6 +79,11 @@ export function useSession(client: NixieClient, startTimer: StartTimer): Session
           heldOperations: new Set(listed.operations.map((listing) => listing.operation)),
         };
       } catch (error) {
+        // it locked since, so ask nixie how the lock stands
+        if (isCurrent && pickSessionFailure(error) === 'locked') {
+          lock.check();
+        }
+
         if (isCurrent) {
           setState((current) => pickStateAfterFailure(current, error));
         }
@@ -69,12 +98,16 @@ export function useSession(client: NixieClient, startTimer: StartTimer): Session
       }
     };
 
-    void readSession();
+    if (isLocked) {
+      setState({ kind: 'checking' });
+    } else if (!isSignedOut.current) {
+      void readSession();
+    }
 
     return () => {
       isCurrent = false;
     };
-  }, [client, check]);
+  }, [client, check, isLocked, lock, now]);
 
   const attempt = state.kind === 'waiting' ? state.attempt : null;
 
@@ -91,12 +124,19 @@ export function useSession(client: NixieClient, startTimer: StartTimer): Session
     };
   }, [attempt, startTimer]);
 
+  // the lock keeps the first one it is given
+  const checkAgain = useCallback(() => {
+    isSignedOut.current = false;
+
+    setCheck((current) => current + 1);
+  }, []);
+
   return {
     state,
-    checkAgain: () => {
-      setCheck((current) => current + 1);
-    },
+    checkAgain,
     markSignedOut: (notice) => {
+      isSignedOut.current = true;
+
       setState({ kind: 'signed-out', notice });
     },
   };

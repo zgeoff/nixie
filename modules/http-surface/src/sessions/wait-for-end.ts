@@ -1,24 +1,41 @@
 import { toErrorFields } from '@heynixie/logger';
-import type { FeedEnd, HTTPTransportOptions } from '../types.ts';
+import type { HTTPTransportOptions } from '../types.ts';
 
-// Waits until whatever a session has open must close, and says why. It answers null once the signal
-// aborts, because then nothing is open. A wait that fails closes it too, and signs nobody out.
+interface EndWait {
+  readonly sessionID: string;
+
+  // With ended, a lock closes nothing.
+  readonly until: 'ended' | 'locked';
+
+  // Hears why whatever the session has open must close, and nothing once the signal aborts, because
+  // then nothing is open.
+  readonly onEnd: (end: 'signed-out' | 'locked') => void;
+}
+
+// Waits until whatever a session has open must close. A wait that fails can miss a lock, so it counts
+// as one, and signs nobody out.
 export async function waitForEnd(
   ports: Pick<HTTPTransportOptions, 'log' | 'signedIn'>,
-  sessionID: string,
+  wait: EndWait,
   signal: AbortSignal,
-): Promise<FeedEnd | null> {
+): Promise<void> {
   try {
-    await ports.signedIn.waitForClose({ sessionID, until: 'ended', signal });
+    await ports.signedIn.waitForClose({
+      sessionID: wait.sessionID,
+      until: wait.until,
+      signal,
+      onClose: (close) => {
+        const end = close === 'ended' ? 'signed-out' : 'locked';
 
-    return 'signed-out';
+        wait.onEnd(end);
+      },
+    });
   } catch (error) {
     if (signal.aborted) {
-      return null;
+      return;
     }
 
     ports.log('web.session_wait_failed', { ...toErrorFields(error) }, 'warn');
-
-    return 'stopped';
+    wait.onEnd('locked');
   }
 }

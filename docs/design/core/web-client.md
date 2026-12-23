@@ -77,6 +77,16 @@ interface WebModule {
   ) => Promise<{ label: string; to?: string } | null>;
 }
 
+// Two more fields of a module, for the browser lock.
+interface WebModule {
+  // What a lock that you press would end in any tab of this browser, such as "Your call ends." The
+  // page asks before it locks. null for nothing.
+  describeLock?: (read: ReadAct) => Promise<string | null>;
+
+  // What the cover still offers while the browser is locked, such as a call's "Hang up".
+  OnCover?: ComponentType;
+}
+
 interface ForgetDescription {
   lines: readonly { sentence: string; items: readonly string[] }[]; // "1 memory quotes it, and stays:"
 

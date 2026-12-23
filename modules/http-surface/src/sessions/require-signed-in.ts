@@ -7,6 +7,7 @@ export interface SignInErrors {
   readonly UNAUTHORIZED: () => Error;
   readonly STOPPED: () => Error;
   readonly FORBIDDEN: () => Error;
+  readonly SESSION_LOCKED: () => Error;
 }
 
 type SignedIn = Extract<SignIn, { readonly kind: 'signed-in' | 'reader' }>;

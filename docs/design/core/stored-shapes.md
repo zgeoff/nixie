@@ -124,7 +124,13 @@ interface StoryPart {
 interface StoryNixie {
   act: (operation: string, input: JsonValue) => Promise<JsonValue>; // as the user. Throws unless done
   actAs: (caller: 'host' | 'sign-in', operation: string, input: JsonValue) => Promise<JsonValue>;
-  actOn: (sessionID: string, operation: string, input: JsonValue) => Promise<JsonValue>; // as the user on a device
+  // as the user on a device; presence is what a passkey tap gave
+  actOn: (
+    sessionID: string,
+    operation: string,
+    input: JsonValue,
+    presence?: Presence,
+  ) => Promise<JsonValue>;
   checkToken: (token: string) => Promise<void>; // as each request of a device does
   upload: (file: StoryUpload) => Promise<string>; // sends a file as a client does, and gives its ID
   signedIn: () => Pick<DevicesService, 'passkeys' | 'taps'>; // the sign-in page's work with passkeys

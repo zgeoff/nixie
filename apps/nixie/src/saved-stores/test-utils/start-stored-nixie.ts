@@ -12,6 +12,7 @@ import type {
   HostPlan,
   JsonValue,
   Log,
+  Presence,
   SubjectRef,
   UntypedCapability,
 } from '@heynixie/kernel';
@@ -192,8 +193,13 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
         operation,
         input,
       ),
-    actOn: (sessionID, operation, input) =>
-      runAct(makeYours([{ type: SESSION_SUBJECT_TYPE, id: sessionID }]), operation, input),
+    actOn: (sessionID, operation, input, presence) =>
+      runAct(
+        makeYours([{ type: SESSION_SUBJECT_TYPE, id: sessionID }]),
+        operation,
+        input,
+        presence,
+      ),
     checkToken: async (token) => {
       const signedIn = nixie.built.signedIn;
 
@@ -267,8 +273,11 @@ async function runAct(
   capability: UntypedCapability,
   operation: string,
   input: JsonValue,
+  presence?: Presence,
 ): Promise<JsonValue> {
-  const result = await capability.actByName(operation, input);
+  const options = presence === undefined ? {} : { presence };
+
+  const result = await capability.actByName(operation, input, options);
 
   if (result.kind !== 'done') {
     throw new Error(`${operation} was not done: ${JSON.stringify(result)}`);

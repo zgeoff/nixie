@@ -230,7 +230,7 @@ type NewSignInEvents = {
 | ------------------------------------------------------------------------- | --------------------------------------- | --------------------------------------------------------------------------------- |
 | `FinishSignIn` and its refusals                                           | secrets                                 | [the web server](web-server.md), which carries `state`, `code`, `error` and `iss` |
 | the return address                                                        | the web server's `buildSignInReturnURL` | the distribution builds it from its one origin and gives it to secrets            |
-| `isSessionLive` and `hasLock`                                             | [devices](devices-and-taps.md)          | secrets, in the write that saves the token                                        |
+| `isSessionOpen`                                                           | [devices](devices-and-taps.md)          | secrets, in the write that saves the token                                        |
 | `openNetwork` for `secrets.sign-in`, `secrets.renew` and `secrets.revoke` | the kernel                              | secrets, in the name of the feature that holds the secret                         |
 | `onChanged`                                                               | secrets                                 | each feature, for its page and its notices                                        |
 

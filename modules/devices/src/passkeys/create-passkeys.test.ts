@@ -335,6 +335,29 @@ test('it takes one try for a passkey whose answer lacks a part', async () => {
   ]);
 });
 
+test('it adds none for a browser that is locked, or that was locked since it began', async () => {
+  const ctx = await setupTest();
+  const laptop = await ctx.signIn('Laptop');
+  const first = await ctx.addPasskey(laptop);
+  const code = await ctx.issueHostCode();
+  const authenticator = await createTestAuthenticator();
+  const options = await ctx.beginNew(laptop, { kind: 'host-code', code });
+  const response = await authenticator.register(options);
+
+  await ctx.call('devices.lock', {}, laptop);
+
+  const whileLocked = await ctx.begin(laptop, { kind: 'host-code', code });
+
+  await ctx.unlock(laptop, first.authenticator, 1);
+
+  const afterUnlock = await ctx.finish(laptop, response);
+
+  expect([whileLocked, afterUnlock]).toStrictEqual([
+    { kind: 'refused', why: 'session-changed' },
+    { kind: 'refused', why: 'session-changed' },
+  ]);
+});
+
 test('it refuses a passkey once its options lapse after 5 minutes', async () => {
   const ctx = await setupTest();
   const laptop = await ctx.signIn('Laptop');

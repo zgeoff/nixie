@@ -8,6 +8,7 @@ import {
 import type { ReactNode } from 'react';
 import { ActivityPage } from '../activity/activity-page.tsx';
 import { FailuresPage } from '../failures/failures-page.tsx';
+import { LockPage } from '../lock/lock-page.tsx';
 import type { WebModule } from '../modules/types.ts';
 import { QuestionsPage } from '../questions/questions-page.tsx';
 import { AppShell } from './app-shell.tsx';
@@ -39,6 +40,12 @@ const failuresRoute = createRoute({
   component: FailuresPage,
 });
 
+const lockRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/lock',
+  component: LockPage,
+});
+
 // With no module on the home page, the open questions are the home page.
 const homeRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -58,6 +65,7 @@ export function buildRouter(context: RouterContext, modules: readonly WebModule[
     questionsRoute,
     activityRoute,
     failuresRoute,
+    lockRoute,
     ...(ownsHome ? [] : [homeRoute]),
     ...moduleRoutes,
   ]);

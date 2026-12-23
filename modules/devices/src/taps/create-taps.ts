@@ -1,9 +1,10 @@
 import type { ReadTx, ServiceContext } from '@heynixie/kernel';
-import { UNLOCKED_NUMBER } from '../constants.ts';
+import type { InputTimes } from '../lock/create-input-times.ts';
+import type { Lock } from '../lock/get-lock.ts';
 import { isSessionLive } from '../state/is-session-live.ts';
-import { readLivePasskeys } from '../state/read-live-passkeys.ts';
 import { readPasskey } from '../state/read-passkey.ts';
 import { readSession } from '../state/read-session.ts';
+import { readUsablePasskeys } from '../state/read-usable-passkeys.ts';
 import type { DeviceKit, DeviceScope, TapPort, TapPurpose } from '../types.ts';
 import { assertionSchema } from '../webauthn/assertion-schema.ts';
 import { createPendingChallenges } from '../webauthn/create-pending-challenges.ts';
@@ -22,6 +23,7 @@ export interface TapsOptions {
   // Null when the address nixie is served on takes no passkey.
   readonly address: PasskeyAddress | null;
   readonly transport: string;
+  readonly inputs: InputTimes;
 
   // Throws while the service is not running.
   readonly readContext: () => ServiceContext;
@@ -34,26 +36,45 @@ interface Taps {
   readonly stop: () => void;
 }
 
+interface AskedTap {
+  readonly purpose: TapPurpose;
+
+  // the lock as it stood when the tap was asked for, or null when the session had ended
+  readonly lock: Lock | null;
+}
+
+interface TapStanding {
+  readonly passkeyID: string;
+  readonly lockNumber: number;
+}
+
 // Asks for a passkey tap, checks the one that comes back, and keeps the window that a tap opens.
 export function createTaps(options: TapsOptions): Taps {
   const readContext = options.readContext;
   const now = (): number => readContext().clock.now();
-  const pending = createPendingChallenges<TapPurpose>(now);
+  const pending = createPendingChallenges<AskedTap>(now);
   const windows = createTapWindows(now);
   const recordUse = options.kit.port(writePasskeyUse);
 
   // Only a passkey of the address nixie is served on can answer in this browser.
-  const readUsable = options.kit.readPort(async (tx) => {
-    const live = await readLivePasskeys(tx);
+  const readUsable = options.kit.readPort((tx) =>
+    readUsablePasskeys(tx, options.address?.origin ?? null),
+  );
 
-    return live.filter((passkey) => passkey.origin === options.address?.origin);
+  const readLock = options.kit.readPort(async (tx, sessionID: string) => {
+    const session = await readSession(tx, 'session_id', sessionID);
+
+    return session === undefined ? null : options.inputs.getLock(session, tx.nowMs);
   });
 
   const readByCredential = options.kit.readPort((tx, credentialID: string) =>
     readPasskey(tx, 'credential_id', credentialID),
   );
 
-  const readIsWindowOpenable = options.kit.readPort(readAreBothLive);
+  const readIsWindowOpenable = options.kit.readPort((tx, sessionID: string, tap: TapStanding) =>
+    readDoesTapStand(tx, options.inputs, sessionID, tap),
+  );
+
   const toPresence = (evidence: TapEvidence) => ({ transport: options.transport, evidence });
 
   return {
@@ -64,18 +85,24 @@ export function createTaps(options: TapsOptions): Taps {
         return usable.length > 0;
       },
       ask: async (request) => {
-        const usable = await readContext().read((tx) => readUsable(tx.wired));
+        const read = await readContext().read(async (tx) => ({
+          usable: await readUsable(tx.wired),
+          lock: await readLock(tx.wired, request.sessionID),
+        }));
 
-        if (options.address === null || usable.length === 0) {
+        if (options.address === null || read.usable.length === 0) {
           return { kind: 'no-passkey' };
         }
 
         const asked = await issueTapOptions(
           options.address.rpID,
-          usable.map((passkey) => passkey.credential_id),
+          read.usable.map((passkey) => passkey.credential_id),
         );
 
-        pending.add(asked.challenge, request.sessionID, request.purpose);
+        pending.add(asked.challenge, request.sessionID, {
+          purpose: request.purpose,
+          lock: read.lock,
+        });
 
         return { kind: 'asked', options: asked };
       },
@@ -96,8 +123,20 @@ export function createTaps(options: TapsOptions): Taps {
           };
         }
 
-        if (!isSamePurpose(taken.asked, request.purpose)) {
+        const askedFor = taken.asked.purpose;
+        const askedUnder = taken.asked.lock;
+
+        if (!isSamePurpose(askedFor, request.purpose)) {
           return { kind: 'refused', why: 'other-purpose' };
+        }
+
+        // A tap given before a lock fell opens nothing after it.
+        if (
+          askedUnder === null ||
+          (askedFor.kind === 'unlock' &&
+            (askedUnder.by === 'open' || askedUnder.lockNumber !== askedFor.lockNumber))
+        ) {
+          return { kind: 'refused', why: 'unknown-challenge' };
         }
 
         const assertion = assertionSchema.safeParse(request.evidence);
@@ -129,21 +168,23 @@ export function createTaps(options: TapsOptions): Taps {
           return { kind: 'refused', why: 'no-proof' };
         }
 
+        const lockNumber = askedUnder.lockNumber;
+
         return {
           kind: 'tapped',
           passkeyID,
-          presence: toPresence({ kind: 'tap', passkeyID, lockNumber: UNLOCKED_NUMBER }),
+          presence: toPresence({ kind: 'tap', passkeyID, lockNumber }),
           settle: async (isNewAndDone) => {
             if (!isNewAndDone) {
               return;
             }
 
             const isOpenable = await context.read((tx) =>
-              readIsWindowOpenable(tx.wired, sessionID, passkeyID),
+              readIsWindowOpenable(tx.wired, sessionID, { passkeyID, lockNumber }),
             );
 
             if (isOpenable) {
-              windows.open(sessionID, passkeyID);
+              windows.open(sessionID, { passkeyID, lockNumber });
             }
           },
         };
@@ -156,7 +197,7 @@ export function createTaps(options: TapsOptions): Taps {
         }
 
         const isOpen = await readContext().read((tx) =>
-          readIsWindowOpenable(tx.wired, sessionID, window.passkeyID),
+          readIsWindowOpenable(tx.wired, sessionID, window),
         );
 
         return isOpen ? toPresence(window) : null;
@@ -174,13 +215,21 @@ export function createTaps(options: TapsOptions): Taps {
   };
 }
 
-async function readAreBothLive(
+// Whether the session and the passkey are still live, and the lock is open and as it stood at the tap.
+async function readDoesTapStand(
   tx: ReadTx<DeviceScope>,
+  inputs: InputTimes,
   sessionID: string,
-  passkeyID: string,
+  tap: TapStanding,
 ): Promise<boolean> {
   const session = await readSession(tx, 'session_id', sessionID);
-  const passkey = await readPasskey(tx, 'passkey_id', passkeyID);
+  const passkey = await readPasskey(tx, 'passkey_id', tap.passkeyID);
 
-  return session !== undefined && isSessionLive(session, tx.nowMs) && passkey?.ended_at_ms === null;
+  return (
+    session !== undefined &&
+    isSessionLive(session, tx.nowMs) &&
+    session.lock_number === tap.lockNumber &&
+    inputs.getLock(session, tx.nowMs).by === 'open' &&
+    passkey?.ended_at_ms === null
+  );
 }

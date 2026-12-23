@@ -39,7 +39,11 @@ export function pickSendOutcome(error: unknown): SendOutcome {
     return { status: 'signed-out' };
   }
 
-  if (isUnanswered(error)) {
+  // A lock may have kept the answer of a posted one. Under its ID the message goes out again once the
+  // browser is open, and posts once.
+  const isLocked = error instanceof ORPCError && error.code === 'SESSION_LOCKED';
+
+  if (isLocked || isUnanswered(error)) {
     return { status: 'unanswered' };
   }
 
