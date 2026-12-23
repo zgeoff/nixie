@@ -21,6 +21,7 @@ import { collectFailedConditions } from './collect-failed-conditions.ts';
 import type { OfferedRule } from './find-rule-offer.ts';
 import { findRuleOffer } from './find-rule-offer.ts';
 import { formatAnswer } from './format-answer.ts';
+import { formatProbeResult } from './format-probe-result.ts';
 import { formatQuestionReason } from './format-question-reason.ts';
 import { pickAnsweredField } from './pick-answered-field.ts';
 import { pickFieldDraft } from './pick-field-draft.ts';
@@ -237,6 +238,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   const areChoicesOff =
     isCatchingUp || answer.isPending || !props.areNamesSettled || props.isRedrawDue === true;
 
+  const probes = question.reason.kind === 'unknown-send' ? question.reason.probes : [];
   const isApprovable = canApproveQuestion(question);
   const drawn = question.description.kind === 'drawn' ? question.description.value : null;
   const isApproved = isApproval(outcome);
@@ -283,6 +285,17 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
             </>
           )}
         </p>
+        {probes.length === 0 ? null : (
+          <ul aria-label="Checks" className={meta}>
+            {probes.map((probe, index) => (
+              <li key={index}>
+                nixie checked at{' '}
+                <time dateTime={new Date(probe.atMs).toISOString()}>{formatTime(probe.atMs)}</time>:{' '}
+                {formatProbeResult(probe.found)}.
+              </li>
+            ))}
+          </ul>
+        )}
         {description === null ? (
           <p className={meta}>nixie could not describe this action.</p>
         ) : (

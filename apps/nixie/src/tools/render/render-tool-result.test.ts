@@ -213,6 +213,39 @@ test.each<[string, ActionResult, string, boolean]>([
     false,
   ],
   [
+    'sending, held by a pause',
+    {
+      kind: 'sending',
+      actionID: toTagged<ActionID>('a1'),
+      sendID: toTagged<SendID>('s1'),
+      heldBy: [
+        { subject: { type: 'kernel.all', id: 'everything' }, reason: 'kernel.paused', sinceMs: 1 },
+      ],
+    },
+    'Not sent yet, because nixie is paused. You get the answer in a message when it comes, so do not make this call again.',
+    false,
+  ],
+  [
+    'sent and failed, after an attempt that may have gone',
+    {
+      kind: 'sent',
+      actionID: toTagged<ActionID>('a1'),
+      outcome: { kind: 'failed', reason: 'it got no answer', mayHaveGone: true },
+    },
+    'There will be no further attempts. Whether this went through is unknown. Check before you call it again. The last try ended with:\n<tool-result source="untrusted" fence="f1">\nit got no answer\n</tool-result fence="f1">',
+    true,
+  ],
+  [
+    'sent and failed, too late to start',
+    {
+      kind: 'sent',
+      actionID: toTagged<ActionID>('a1'),
+      outcome: { kind: 'failed', reason: 'the time to send it had passed', tooLate: true },
+    },
+    'The time to send this had passed, so it was not sent.',
+    true,
+  ],
+  [
     'sent and done',
     {
       kind: 'sent',

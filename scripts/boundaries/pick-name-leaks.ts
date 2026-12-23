@@ -13,6 +13,7 @@ const ignoredIdentifiers = [
   'MemoryReplay',
   'memoryMiB',
   'searchParams',
+  'timeLimitMs',
   'timeMs',
   'timeZone',
 ];

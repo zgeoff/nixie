@@ -1,5 +1,6 @@
 import type { ActionResult, LateNotice } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
+import { pickHoldText } from './pick-hold-text.ts';
 
 // How v1 sent the message: as what became of an action, or as the user's word on a question.
 type LateNoticeType = 'outcome' | 'approval';
@@ -82,8 +83,8 @@ export function pickLateNoticeText(
       ),
     )
     .with({ kind: 'asked' }, () => pickLaterText(settled.later, formatTime))
-    .with({ kind: 'sending' }, () =>
-      outcome(`${call} was approved. It is still being sent. You hear how it went when it ends.`),
+    .with({ kind: 'sending' }, (sending) =>
+      outcome(`${call} was approved. ${pickStanding(sending)} You hear how it went when it ends.`),
     )
     .with({ kind: 'invalid' }, () =>
       outcome(`${call} was approved, but its input was refused when it ran.`),
@@ -106,6 +107,15 @@ function pickSentText(sent: SentOutcome): LateSettledText {
   return match(sent)
     .returnType<LateSettledText>()
     .with({ kind: 'done' }, () => ({ kind: 'settled', status: 'done', showsResult: true }))
+    .with({ kind: 'failed', mayHaveGone: true }, (failed) => ({
+      ...buildFailed(NOT_COMPLETED),
+      status: 'unknown',
+      detail: failed.reason,
+      mayHaveGone: true,
+    }))
+    .with({ kind: 'failed', tooLate: true }, () =>
+      buildFailed('the time to send it had passed, so it was not sent', 'too_late'),
+    )
     .with({ kind: 'failed' }, (failed) => ({
       ...buildFailed(NOT_COMPLETED),
       detail: failed.reason,
@@ -171,4 +181,10 @@ function pickLaterText(
   return approval(
     withNote(`Deferred \`${later.shortID}\` until ${until}. It is not answered yet.`, later.note),
   );
+}
+
+function pickStanding(sending: Extract<ActionResult, { readonly kind: 'sending' }>): string {
+  const why = pickHoldText(sending.heldBy ?? []);
+
+  return why === null ? 'It is still being sent.' : `It is not sent yet, because ${why}.`;
 }

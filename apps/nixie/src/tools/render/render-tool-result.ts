@@ -2,6 +2,7 @@ import type { ActionResult } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
+import { pickHoldText } from '../../loop/pick-hold-text.ts';
 import { UNKNOWN_SEND_TEXT } from '../constants.ts';
 import type { FieldSlot, SchemaNode } from '../types.ts';
 import { renderConditionNotice } from './render-condition-notice.ts';
@@ -68,10 +69,7 @@ export function renderToolResult(result: ActionResult, view: ResultView): Render
       isError: true,
       text: 'The owner did not answer in time, so this call did not run.',
     }))
-    .with({ kind: 'sending' }, () => ({
-      isError: false,
-      text: 'No answer yet. You get it in a message when it comes, so do not make this call again.',
-    }))
+    .with({ kind: 'sending' }, (sending) => ({ isError: false, text: renderSending(sending) }))
     .with({ kind: 'sent' }, (sent) => renderSent(sent, view))
     .with({ kind: 'invalid' }, (invalid) => ({
       isError: true,
@@ -185,6 +183,17 @@ function withConditionNotice(text: string, detail: unknown): string {
   return notice === null ? text : `${text}\n${notice}`;
 }
 
+function renderSending(sending: Extract<ActionResult, { kind: 'sending' }>): string {
+  const why = pickHoldText(sending.heldBy ?? []);
+
+  const standing =
+    why === null
+      ? 'No answer yet. You get it in a message when it comes'
+      : `Not sent yet, because ${why}. You get the answer in a message when it comes`;
+
+  return `${standing}, so do not make this call again.`;
+}
+
 function renderSent(
   sent: Extract<ActionResult, { kind: 'sent' }>,
   view: ResultView,
@@ -192,6 +201,14 @@ function renderSent(
   return match(sent.outcome)
     .returnType<RenderedResult>()
     .with({ kind: 'done' }, () => ({ isError: false, text: 'Done.' }))
+    .with({ kind: 'failed', mayHaveGone: true }, (failed) => ({
+      isError: true,
+      text: `There will be no further attempts. ${UNKNOWN_SEND_TEXT} The last try ended with:\n${renderUntrusted(failed.reason, view.fence)}`,
+    }))
+    .with({ kind: 'failed', tooLate: true }, () => ({
+      isError: true,
+      text: 'The time to send this had passed, so it was not sent.',
+    }))
     .with({ kind: 'failed' }, (failed) => ({
       isError: true,
       text: `The call failed:\n${renderUntrusted(failed.reason, view.fence)}`,

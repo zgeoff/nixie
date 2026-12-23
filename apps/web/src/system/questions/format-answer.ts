@@ -76,10 +76,19 @@ function formatResult(result: AnsweredResult): string {
     )
     .with({ kind: 'done' }, () => 'Approved. nixie ran it.')
     .with({ kind: 'rejected' }, () => 'Rejected. nixie did not run it.')
+    .with(
+      { kind: 'sending', heldBy: P.array() },
+      () => 'Approved. nixie sends it once the hold ends.',
+    )
     .with({ kind: 'sending' }, () => 'Approved. nixie is sending it.')
     .with({ kind: 'sent' }, (sent) =>
       match(sent.outcome)
         .with({ kind: 'done' }, () => 'Approved. nixie sent it.')
+        .with(
+          { kind: 'failed', mayHaveGone: true },
+          { kind: 'failed', tooLate: true },
+          (outcome) => `Approved. ${describeUnfinished({ ...sent, outcome })}`,
+        )
         .with({ kind: 'failed' }, (failed) => `Approved, but sending it failed: ${failed.reason}.`)
         .with(
           { kind: 'unknown' },

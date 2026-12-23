@@ -72,6 +72,31 @@ test.each<[AnswerResult, string]>([
   ],
   [
     {
+      kind: 'answered',
+      result: {
+        kind: 'sending',
+        actionID: 'a-1',
+        sendID: 's-1',
+        heldBy: [
+          { subject: { type: 'kernel.all', id: 'all' }, reason: 'kernel.paused', sinceMs: 1 },
+        ],
+      },
+    },
+    'Approved. nixie sends it once the hold ends.',
+  ],
+  [
+    {
+      kind: 'answered',
+      result: {
+        kind: 'sent',
+        actionID: 'a-1',
+        outcome: { kind: 'failed', reason: 'it got no answer', mayHaveGone: true },
+      },
+    },
+    'Approved. It may have gone through, and nixie will not try to send it again: it got no answer. Check before you try it again.',
+  ],
+  [
+    {
       kind: 'closed',
       state: {
         kind: 'answered',

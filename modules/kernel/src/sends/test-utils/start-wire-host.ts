@@ -1,0 +1,167 @@
+import { pick } from '@zgeoff/std';
+import invariant from 'tiny-invariant';
+import { startTestHost } from '../../test-utils/start-test-host.ts';
+import type { TestHost, TestHostOptions } from '../../test-utils/start-test-host.ts';
+import { waitForQuiet } from '../../test-utils/wait-for-quiet.ts';
+import type { ActionID, Feature, OperationsOf } from '../../types.ts';
+import { buildTestWire } from './build-test-wire.ts';
+import type { Line } from './build-test-wire.ts';
+import { seedOlderSends } from './seed-older-sends.ts';
+
+type WireHost = TestHost<OperationsOf<readonly [ReturnType<typeof buildTestWire>]>>;
+
+type WireHostOptions = Pick<TestHostOptions<readonly Feature[]>, 'policy' | 'whenUnknown'>;
+
+// What a test sends a wire with: the work it is part of, and how long to wait for its answer.
+interface WireOptions {
+  readonly office?: string;
+  readonly job?: string;
+  readonly once?: string;
+  readonly waitMs?: number;
+}
+
+// The telegraph on a real kernel whose workers run on the manual clock. Each call goes to the host
+// that runs now, so a test goes on after a restart, a crash or a restore.
+export async function startWireHost(line: Line, options: WireHostOptions = {}) {
+  const running: { host: WireHost } = {
+    host: await startTestHost({
+      features: [buildTestWire(line)],
+      workers: 'running',
+      ...options,
+    }),
+  };
+
+  const you = () => running.host.capability();
+
+  const readQuestions = async () => {
+    const listed = await you().act('kernel.questions', { state: 'open' });
+
+    invariant(listed.kind === 'done', `the question list ended ${listed.kind}`);
+
+    return listed.value;
+  };
+
+  return {
+    // Moves the clock, then lets every worker finish what fell due.
+    pass: async (waitMs: number) => {
+      running.host.clock.advance(waitMs);
+
+      await waitForQuiet();
+    },
+    nowMs: () => running.host.clock.now(),
+    send: async (text: string, wire: WireOptions = {}) => {
+      const sender = running.host.capability(['wire.send'], {
+        cause: wire.job === undefined ? [] : [{ type: 'wire.job', id: wire.job }],
+      });
+
+      const sending = sender.act(
+        'wire.send',
+        { text, office: wire.office ?? 'north' },
+        {
+          waitForOutcomeMs: wire.waitMs ?? 0,
+          ...(wire.once === undefined ? {} : { once: wire.once }),
+        },
+      );
+
+      const result = await sending;
+
+      invariant(result.kind !== 'failed', JSON.stringify(result));
+
+      await waitForQuiet();
+
+      return result;
+    },
+    readQuestions,
+
+    // Answers the one open question, as the user does on its card.
+    answer: async (choice: string) => {
+      const [question] = await readQuestions();
+
+      invariant(question !== undefined, 'a question is open');
+
+      const answered = await you().act('kernel.answer', {
+        questionID: question.id,
+        choice,
+        seenDescriptionVersion:
+          question.description.kind === 'drawn' ? question.description.version : null,
+      });
+
+      await waitForQuiet();
+
+      return answered;
+    },
+
+    // Each send as activity shows it, the oldest first, which has the lowest of the repeatable IDs.
+    readSends: async () => {
+      const page = await you().act('kernel.activity', {});
+
+      invariant(page.kind === 'done', `the activity read ended ${page.kind}`);
+
+      return page.value.records
+        .flatMap((record) => record.sends)
+        .toSorted((left, right) => left.sendID.localeCompare(right.sendID))
+        .map((send) => pick(send, ['outcome', 'mayHaveGone', 'tooLate']));
+    },
+    forget: async (actionID: ActionID) => {
+      await you().act('kernel.forget', { subject: { type: 'kernel.action', id: actionID } });
+      await waitForQuiet();
+    },
+    stopJob: async (job: string) => {
+      await running.host.write(buildTestWire(line), (tx) =>
+        tx.stopCause({ type: 'wire.job', id: job }),
+      );
+
+      await waitForQuiet();
+    },
+    pause: async () => {
+      await you().act('kernel.pause', {});
+      await waitForQuiet();
+    },
+    resume: async () => {
+      await you().act('kernel.resume', {});
+      await waitForQuiet();
+    },
+    restart: async (features: readonly Feature[] = [buildTestWire(line)]) => {
+      running.host = await running.host.restart(features);
+
+      await waitForQuiet();
+    },
+    crash: async () => {
+      running.host = await running.host.crash([buildTestWire(line)]);
+
+      await waitForQuiet();
+    },
+
+    // Marks the store as a copy that was put back, as a start does before any work, and starts on it.
+    restore: async () => {
+      await running.host.writeRestored({ copyID: 'copy-1', takenAtMs: 0 });
+
+      running.host = await running.host.crash([buildTestWire(line)]);
+
+      await waitForQuiet();
+    },
+
+    // Starts on the store as an older nixie wrote it, before a send kept what becomes of it.
+    restartFromOlder: async () => {
+      await seedOlderSends(running.host.store);
+
+      running.host = await running.host.restart([buildTestWire(line)]);
+
+      await waitForQuiet();
+    },
+    readStatus: async () => {
+      const status = await you().act('kernel.status', {});
+
+      invariant(status.kind === 'done', `the status read ended ${status.kind}`);
+
+      return status.value;
+    },
+
+    // The words that the outcomes still hold, for a test of what a forget leaves.
+    readOutcomeTexts: async () => {
+      const payloads = await running.host.readKindPayloads('kernel.send-outcome');
+
+      return payloads.flatMap((read) => (read.kind === 'present' ? [read.payload] : []));
+    },
+  };
+}
