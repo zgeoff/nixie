@@ -15,6 +15,7 @@ import type {
   Feature,
   Impact,
   InvalidInput,
+  LogFields,
   Scope,
   Service,
   ServiceContext,
@@ -172,11 +173,11 @@ function setupTest() {
     return { result, migrations: migrations.count };
   };
 
-  // Starts on a store of its own, and keeps each worker failure the start reports.
+  // Starts on a store of its own, and keeps each line of the start's log.
   const startWatched = async (services: readonly Service[]) => {
     const store = await createTestStore([]);
 
-    const failures: unknown[] = [];
+    const lines: LogFields[] = [];
 
     onTestFinished(() => store.close());
 
@@ -191,12 +192,12 @@ function setupTest() {
       ...opening,
       features: [],
       services,
-      onWorkerFailure: (failure) => {
-        failures.push(failure);
+      log: (event, fields) => {
+        lines.push({ event, ...fields });
       },
     });
 
-    return { starting, failures };
+    return { starting, lines };
   };
 
   return { counts, buildGarden, buildChime, startCounting, startWatched, clock };
@@ -304,7 +305,15 @@ test("it runs a service that another service's owner uses in that owner's transa
         },
       }),
     },
-    inMemory: [{ name: 'post.stamps', kinds: ['post.stamped'], apply: () => {}, forget: () => {} }],
+    inMemory: [
+      {
+        name: 'post.stamps',
+        kinds: ['post.stamped'],
+        apply: () => {},
+        forget: () => {},
+        clear: () => {},
+      },
+    ],
   });
 
   const post = buildTestService({ key: 'post', owner });
@@ -712,15 +721,15 @@ test('it names a service that is still not ready 10 s into the start once, and k
   await waitFor(() => {
     ctx.clock.advance(10_000);
 
-    expect(watched.failures).toHaveLength(1);
+    expect(watched.lines).toHaveLength(1);
   });
 
   ctx.clock.advance(60_000);
 
   const settled = await Promise.race([watched.starting, Promise.resolve('waiting')]);
 
-  expect({ failures: watched.failures, settled }).toStrictEqual({
-    failures: [{ worker: 'notes', reason: 'the notes service is not ready after 10 s' }],
+  expect({ lines: watched.lines, settled }).toStrictEqual({
+    lines: [{ event: 'kernel.service_not_ready', service: 'notes', waitedMs: 10_000 }],
     settled: 'waiting',
   });
 });
@@ -742,7 +751,7 @@ test('it names no service that gets ready within 10 s of the start', async () =>
 
   ctx.clock.advance(60_000);
 
-  expect(watched.failures).toStrictEqual([]);
+  expect(watched.lines).toStrictEqual([]);
 });
 
 test('it fails the start and stops each started service when a later service throws in its start', async () => {

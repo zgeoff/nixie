@@ -1,6 +1,6 @@
-import type { StoppedProjection } from '../core-tier/types.ts';
+import type { MarkedProjection, StoppedProjection } from '../core-tier/types.ts';
 import type { KernelContext } from '../kernel-parts.ts';
-import type { ActionID, Clock, FailingWorker } from '../types.ts';
+import type { ActionID, Clock, FailingWorker, Log, LogFields } from '../types.ts';
 import { createWaker } from '../wake/create-waker.ts';
 import { buildFailureEvent } from './build-failure-event.ts';
 import type { FailureChange } from './build-failure-event.ts';
@@ -15,6 +15,9 @@ export interface FailureRecorder {
 
   // Only changes memory, so a commit hook may call it. The index stays listed until a restart.
   readonly recordStopped: (stopped: StoppedProjection) => void;
+
+  // Only changes memory too. A start that rebuilds the projection whole lists it no more.
+  readonly recordMarked: (marked: MarkedProjection) => void;
 
   // The worker's work succeeded, or the send no longer waits. Each only changes memory too.
   readonly clearWorker: (worker: string) => void;
@@ -33,7 +36,7 @@ export interface FailureRecorder {
 export interface FailureRecorderOptions {
   readonly clock: Clock;
   readonly scrubText: (text: string) => string;
-  readonly onFailure: (failure: WorkFailure) => void;
+  readonly log: Log;
 }
 
 interface UnwrittenChange {
@@ -48,8 +51,8 @@ const RETRY_WRITE_MS = 30_000;
 const IDLE_MS = 60_000;
 
 // Holds what keeps failing in the background: the workers' rounds, the sends the rules can't be
-// checked for, and the indexes in memory that stopped. Only this process runs them, so memory is
-// enough, and a restart forgets it.
+// checked for, and the projections that stopped or need a rebuild. Only this process runs them, so
+// memory is enough, and a restart forgets it.
 export function createFailureRecorder(options: FailureRecorderOptions): FailureRecorder {
   const failures = new Map<string, FailingWorker>();
 
@@ -57,6 +60,9 @@ export function createFailureRecorder(options: FailureRecorderOptions): FailureR
   const unwritten: UnwrittenChange[] = [];
 
   const logged = new Set<string>();
+
+  // Each failing work that has a line, with the class of the last error it names.
+  const lines = new Map<string, { readonly errorClass: string; readonly work: LogFields }>();
 
   const waker = createWaker();
 
@@ -100,6 +106,29 @@ export function createFailureRecorder(options: FailureRecorderOptions): FailureR
 
     if (isFailureShown(failure)) {
       queueChange(key, 'recovered', failure);
+    }
+  };
+
+  // The first failure in a row gets a line, and so does each change of its error's class.
+  const writeFailureLine = (key: string, failure: WorkFailure): void => {
+    const errorClass = [failure.error.error, failure.error.code].join(' ');
+
+    if (lines.get(key)?.errorClass === errorClass) {
+      return;
+    }
+
+    const work = { worker: failure.worker, ...failure.send };
+
+    lines.set(key, { errorClass, work });
+    options.log('kernel.worker_failed', { ...work, ...failure.error }, 'warn');
+  };
+
+  const writeEndLine = (key: string, event: string): void => {
+    const line = lines.get(key);
+
+    if (line !== undefined) {
+      lines.delete(key);
+      options.log(event, line.work);
     }
   };
 
@@ -169,7 +198,7 @@ export function createFailureRecorder(options: FailureRecorderOptions): FailureR
         }),
       );
     } catch {
-      // The list still shows the failure, and so does the host's own output.
+      // The list still shows the failure, and so does the log line.
     }
   };
 
@@ -178,12 +207,13 @@ export function createFailureRecorder(options: FailureRecorderOptions): FailureR
       const key = buildKey(failure);
 
       update(key, buildNextFailure(failures.get(key), failure, options.clock.now()));
+      writeFailureLine(key, failure);
 
       await writeFirstFailure(failure);
-
-      options.onFailure({ worker: failure.worker, reason: options.scrubText(failure.reason) });
     },
     recordStopped: (stopped) => {
+      options.log('kernel.index_stopped', { index: stopped.name }, 'error');
+
       update(`index ${stopped.name}`, {
         worker: stopped.name,
         times: 1,
@@ -192,11 +222,30 @@ export function createFailureRecorder(options: FailureRecorderOptions): FailureR
         untilRestart: true,
       });
     },
+    recordMarked: (marked) => {
+      options.log('kernel.projection_marked', { projection: marked.name }, 'warn');
+
+      update(`projection ${marked.name}`, {
+        worker: marked.name,
+        times: 1,
+        sinceMs: options.clock.now(),
+        reason: marked.reason,
+        needsRebuild: true,
+      });
+    },
     clearWorker: (worker) => {
-      clear(buildWorkerKey(worker));
+      const key = buildWorkerKey(worker);
+
+      clear(key);
+      writeEndLine(key, 'kernel.worker_recovered');
     },
     clearSend: (actionID) => {
-      clear(buildSendKey(actionID));
+      const key = buildSendKey(actionID);
+
+      clear(key);
+
+      // A send stopped or forgotten waits no longer either, and nothing recovered.
+      writeEndLine(key, 'kernel.send_wait_ended');
     },
     list: () =>
       [...failures.values()]

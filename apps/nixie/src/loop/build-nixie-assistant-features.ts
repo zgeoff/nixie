@@ -12,7 +12,7 @@ import { CONVERSATION_THREAD_ID, createConversation } from '@heynixie/conversati
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import type { FilesService } from '@heynixie/files';
 import { DEFAULT_OWNER_NAME, instructions } from '@heynixie/instructions';
-import type { Clock, SubjectRef, WiredRead } from '@heynixie/kernel';
+import type { Clock, Log, SubjectRef, WiredRead } from '@heynixie/kernel';
 import { memory } from '@heynixie/memory';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { ModelRole, RoleProfile } from '@heynixie/models';
@@ -120,6 +120,8 @@ export function buildNixieAssistantFeatures(
   > & {
     readonly files: FilesService;
 
+    readonly log: Log;
+
     // Gets each code run that broke partway.
     readonly onCodeFailure: CodeWiring['onFailure'];
   },
@@ -160,7 +162,7 @@ export function buildNixieAssistantFeatures(
       return info === null || 'kind' in info ? null : info;
     },
     report: (failure) => {
-      console.warn('words', failure);
+      options.log('assistant.words_failed', { ...failure }, 'warn');
     },
   };
 

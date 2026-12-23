@@ -15,7 +15,7 @@ export type { LinkFetch } from './link/make-link-fetch.ts';
 export { renderSessionCookie } from './contract/render-session-cookie.ts';
 export { sessionCookieName } from './contract/session-cookie-name.ts';
 export { readErrorStatus } from './errors/read-error-status.ts';
-export type { Operations } from './generated/operations.ts';
+export type * from './operations.ts';
 
 export type {
   ContractClient,

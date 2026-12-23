@@ -5,6 +5,7 @@ export { toWireListing } from './operations/to-wire-listing.ts';
 export type {
   Caller,
   CheckedSession,
+  FailedCheck,
   HTTPTransport,
   HTTPTransportOptions,
   LiveFeeds,

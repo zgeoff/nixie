@@ -37,9 +37,28 @@ test('it finds nothing when each message and the thread read back as planned', (
           ],
         ]),
         sessionCopies: ['e-summary'],
+        unreadable: [],
       },
     ),
   ).toStrictEqual([]);
+});
+
+test('it reports each event that the threads feature can not read', () => {
+  const detail = 'event e-1: threads.said has no usable value.text';
+
+  expect(
+    collectConversationMismatches(
+      {
+        threadID: null,
+        sessionEventIDs: [],
+        damaged: [],
+        unseen: [],
+        unseenAttachments: 0,
+        messages: [],
+      },
+      { messages: new Map(), sessionCopies: null, unreadable: [detail] },
+    ),
+  ).toStrictEqual([{ what: 'conversation event', detail }]);
 });
 
 test('it names a missing message, a changed text and a thread that lost a link', () => {
@@ -86,6 +105,7 @@ test('it names a missing message, a changed text and a thread that lost a link',
           ],
         ]),
         sessionCopies: ['e-summary'],
+        unreadable: [],
       },
     ),
   ).toStrictEqual([
@@ -137,6 +157,7 @@ test('it names a message the first start would answer again, and a thread that w
           ],
         ]),
         sessionCopies: null,
+        unreadable: [],
       },
     ),
   ).toStrictEqual([

@@ -1,11 +1,12 @@
 import { EVENTS_OWNER } from '@heynixie/events';
 import type { EventLog } from '@heynixie/events';
 import type { ReadTransaction } from '@heynixie/storage';
-import { isRecord } from '@zgeoff/std';
+import { WAIT_KINDS, parseWaitClear, parseWaitSetPayload } from '@heynixie/threads/import';
+import { parseRepeatClear } from '@heynixie/timers';
+import invariant from 'tiny-invariant';
 import type { StagedTask } from './collect-task-mismatches';
 
 const CREATED_KIND = 'tasks.created';
-const WAIT_SET_KIND = 'threads.wait-set';
 const REPEAT_ARMED_KIND = 'timers.repeat-armed';
 
 // Every task in the staged log, with what each waits for and where its times count from. A wait names
@@ -15,24 +16,27 @@ export async function readStagedTasks(
   log: EventLog,
 ): Promise<readonly StagedTask[]> {
   const created = await readRows(tx, CREATED_KIND);
-  const waits = await readRows(tx, WAIT_SET_KIND);
+  const waits = await readRows(tx, WAIT_KINDS.set);
   const repeats = await readRows(tx, REPEAT_ARMED_KIND);
+
+  const set = waits.map((wait) => ({
+    eventID: wait.eventID,
+    subjectID: wait.subjectID,
+    clear: pickWaitClear(wait.clear),
+  }));
 
   const tasks: StagedTask[] = [];
 
   for (const task of created) {
-    const own = waits.filter(
-      (wait) => isRecord(wait.clear) && wait.clear['key'] === task.subjectID,
-    );
-
+    const own = set.filter((wait) => wait.clear.key === task.subjectID);
     const asked: unknown[] = [];
 
     for (const wait of own) {
       const read = await log.readPayload(tx, wait.eventID);
 
       asked.push({
-        on: isRecord(wait.clear) ? wait.clear['on'] : null,
-        match: read.kind === 'present' ? read.payload['match'] : null,
+        on: wait.clear.on,
+        match: read.kind === 'present' ? parseWaitSetPayload(read.payload).match : null,
       });
     }
 
@@ -40,13 +44,11 @@ export async function readStagedTasks(
       own.some((wait) => repeat.subjectID.startsWith(`time/${wait.subjectID}/`)),
     );
 
-    const afterMs = isRecord(armed?.clear) ? armed.clear['afterMs'] : null;
-
     tasks.push({
       taskID: task.subjectID,
       clear: task.clear,
       waits: asked,
-      afterMs: typeof afterMs === 'number' ? afterMs : null,
+      afterMs: armed === undefined ? null : pickAfterMs(armed.clear),
     });
   }
 
@@ -72,4 +74,21 @@ async function readRows(tx: ReadTransaction, kind: string): Promise<readonly Sta
 
     return { eventID: row.event_id, subjectID: row.subject_id, clear };
   });
+}
+
+// The threads feature reads what a wait holds.
+function pickWaitClear(clear: unknown) {
+  const wait = parseWaitClear(WAIT_KINDS.set, clear);
+
+  invariant(wait.kind === WAIT_KINDS.set, 'a set wait reads as one');
+
+  return wait.clear;
+}
+
+function pickAfterMs(clear: unknown): number {
+  const armed = parseRepeatClear(REPEAT_ARMED_KIND, clear);
+
+  invariant(armed.kind === REPEAT_ARMED_KIND, 'an armed repeat reads as one');
+
+  return armed.clear.afterMs;
 }

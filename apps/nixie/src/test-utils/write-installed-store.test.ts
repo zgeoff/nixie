@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, readdir, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { startNixieHost } from '../start/start-nixie-host.ts';
@@ -23,9 +24,7 @@ async function setupTest() {
         {
           clock: systemClock,
           ids: systemIDs,
-          onCommitHookError: (error: unknown) => {
-            throw error;
-          },
+          log: throwHookFailure,
         },
       );
 
@@ -62,6 +61,20 @@ test('it writes only the data file and the root key, each readable by its owner 
     names: names.toSorted(),
     modes: [data.mode & 0o777, key.mode & 0o777],
   }).toStrictEqual({ names: ['nixie.db', 'root.key'], modes: [0o600, 0o600] });
+});
+
+test('it writes the root key its caller gives, on a store that starts with it', async () => {
+  const ctx = await setupTest();
+
+  const rootKey = new Uint8Array(32).fill(7);
+
+  const store = await writeInstalledStore(ctx.folder, Date.UTC(2026, 2, 4, 9), rootKey);
+
+  await ctx.start(store);
+
+  const written = await Bun.file(store.rootKeyPath).bytes();
+
+  expect(written).toStrictEqual(rootKey);
 });
 
 test('it keeps what one store writes out of the next store it writes for the same time', async () => {

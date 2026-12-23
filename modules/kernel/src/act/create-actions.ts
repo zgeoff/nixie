@@ -1,27 +1,34 @@
 import invariant from 'tiny-invariant';
 import type {
   Actions,
+  DrawnCard,
   KernelReadTx,
   KernelWriteTx,
   PolicyCheck,
   PolicyCheckRequest,
 } from '../kernel-parts.ts';
+import { parseJSONText } from '../questions/decisions/parse-json-text.ts';
+import { parseQuestionPayload } from '../questions/parse-question-payload.ts';
 import { QUESTION_SCHEMAS } from '../questions/question-schemas.ts';
 import { buildFeatureReadTx } from '../transactions/build-feature-read-tx.ts';
 import { buildFeatureWriteTx } from '../transactions/build-feature-write-tx.ts';
 import { buildTxScope } from '../transactions/build-tx-scope.ts';
 import type { ActionID, ActionResult, Question } from '../types.ts';
 import { buildInputDigest } from './build-input-digest.ts';
+import { collectTouched } from './collect-sources.ts';
 import { createOnceFlights } from './create-once-flights.ts';
 import type { OnceFlights } from './create-once-flights.ts';
 import { drawDescription } from './draw-description.ts';
 import { judgeAction } from './judge-action.ts';
+import type { Judgement } from './judge-action.ts';
 import { parseActInput } from './parse-act-input.ts';
+import { parseOrNull } from './parse-or-null.ts';
 import { parseSummary } from './parse-summary.ts';
 import { PolicyFaultError } from './policy-fault-error.ts';
 import { readActionResult } from './read-action-result.ts';
 import { readActionView } from './read-action-view.ts';
 import { readFoundAction } from './read-found-action.ts';
+import { readImpact } from './read-impact.ts';
 import type { OnceKey } from './read-once-replay.ts';
 import { readReply } from './read-reply.ts';
 import { resumeAction } from './resume-action.ts';
@@ -40,6 +47,8 @@ export interface KernelActions extends Actions {
   // that runs now.
   readonly findAction: (key: OnceKey, signal: AbortSignal) => Promise<ActionResult | null>;
 }
+
+const UNDRAWN: DrawnCard = { description: { kind: 'failed' }, contacts: null, reads: [] };
 
 export function createActions(deps: ActDeps): KernelActions {
   const flights = createOnceFlights();
@@ -68,18 +77,39 @@ export function createActions(deps: ActDeps): KernelActions {
       const installed = deps.context.operations.get(view.operation);
 
       if (installed === undefined) {
-        return readKeptWords(deps, ktx, actionID);
+        const description = await readKeptWords(deps, ktx, actionID);
+
+        return { description, contacts: null, reads: [] };
       }
 
       const parsed = parseActInput(installed.operation, input);
 
       if (parsed.kind === 'invalid') {
-        return { kind: 'failed' };
+        return UNDRAWN;
       }
 
-      const drawn = await drawDescription(deps, ktx.tx, installed, parsed.value);
+      // Worked out anew, so a card about places that have changed since is stale.
+      const read = await readImpact(deps, ktx, {
+        installed,
+        origin: { actor: view.actor, cause: view.cause },
+        value: parsed.value,
+      });
 
-      return drawn.description;
+      if (read.kind === 'failed') {
+        return UNDRAWN;
+      }
+
+      const drawn = await drawDescription(deps, ktx.tx, {
+        installed,
+        value: parsed.value,
+        cardContacts: read.cardContacts,
+      });
+
+      return {
+        description: drawn.description,
+        contacts: read.impact.contacts,
+        reads: collectTouched({ reads: [...drawn.reads, ...read.cardContacts.reads], writes: [] }),
+      };
     },
     readRaised: async (ktx, eventID) => {
       const read = await deps.context.log.readPayload(ktx.tx, eventID);
@@ -88,16 +118,17 @@ export function createActions(deps: ActDeps): KernelActions {
         return null;
       }
 
-      const payload = QUESTION_SCHEMAS.raisedPayload.safeParse(read.payload);
-      const text = payload.success ? payload.data.descriptionJSON : undefined;
+      const payload = parseOrNull(() =>
+        parseQuestionPayload('kernel.question-raised', read.payload),
+      );
+
+      const text = payload?.descriptionJSON;
 
       if (text === undefined) {
         return null;
       }
 
-      const description = QUESTION_SCHEMAS.description.safeParse(JSON.parse(text));
-
-      return description.success ? description.data : null;
+      return parseJSONText(text, QUESTION_SCHEMAS.description);
     },
     readInput: async (ktx, actionID) => {
       const view = await readActionView(deps, ktx, actionID);
@@ -261,10 +292,21 @@ async function checkPolicy(
   ktx: KernelWriteTx,
   request: PolicyCheckRequest,
 ): Promise<PolicyCheck> {
-  const ruling = await readCheckRuling(deps, ktx, request);
+  const judged = await readJudgement(deps, ktx, request);
 
-  if (ruling.kind === 'unusable-input') {
-    return ruling;
+  if (judged.kind !== 'ruled') {
+    return judged;
+  }
+
+  const checked: PolicyCheck = {
+    kind: 'ruled',
+    ruling: judged.ruling,
+    destinations: judged.impact.destinations,
+    contacts: judged.impact.contacts,
+  };
+
+  if (request.isLook === true && judged.ruling.kind !== 'deny') {
+    return checked;
   }
 
   const position = await ktx.db
@@ -278,19 +320,21 @@ async function checkPolicy(
     position: position.count,
     check: request.check.kind,
     phase: 'commit',
-    ruling,
+    ruling: judged.ruling,
+    contacts: judged.impact.contacts,
+    copies: judged.cardContacts.reads,
     routine: false,
-    ...(request.destination === undefined ? {} : { destination: request.destination }),
+    ...(request.found === undefined ? {} : { destination: request.found.destination }),
   });
 
-  return ruling;
+  return checked;
 }
 
-async function readCheckRuling(
+async function readJudgement(
   deps: ActDeps,
   ktx: KernelWriteTx,
   request: PolicyCheckRequest,
-): Promise<PolicyCheck> {
+): Promise<Extract<Judgement, { kind: 'ruled' }> | Exclude<PolicyCheck, { kind: 'ruled' }>> {
   const view = await readActionView(deps, ktx, request.actionID);
 
   const installed = view === null ? undefined : deps.context.operations.get(view.operation);
@@ -305,7 +349,7 @@ async function readCheckRuling(
     return { kind: 'unusable-input', reason: 'the stored input no longer parses' };
   }
 
-  const judged = await judgeAction(deps, ktx.tx, ktx.wired, {
+  const judged = await judgeAction(deps, ktx, ktx.wired, {
     installed,
     actor: view.actor,
     cause: view.cause,
@@ -316,8 +360,12 @@ async function readCheckRuling(
     check: request.check,
     signal: deps.context.signal,
     marks: request.marks,
-    ...(request.destination === undefined ? {} : { destination: request.destination }),
+    ...(request.found === undefined ? {} : { found: request.found }),
   });
+
+  if (judged.kind === 'failed' && judged.hasBadPlace === true) {
+    return { kind: 'bad-place', reason: judged.reason };
+  }
 
   if (judged.kind === 'stopped') {
     throw new ActionStoppedError();
@@ -331,5 +379,5 @@ async function readCheckRuling(
     throw new PolicyFaultError(judged.ruling.reason.text);
   }
 
-  return judged.ruling;
+  return judged;
 }

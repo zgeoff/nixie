@@ -22,6 +22,8 @@ export interface ScriptedToolUse {
 // One answer of the script. A gate holds the stream after its first delta until the test opens it,
 // so a test can interrupt or stop a request mid-stream.
 export interface ScriptedReply {
+  // What the model thought first, with the signature that its provider asks to have back.
+  readonly reasoning?: readonly Extract<AnswerBlock, { readonly type: 'reasoning' }>[];
   readonly text?: string;
   readonly toolUses?: readonly ScriptedToolUse[];
   readonly stop?: Stop;
@@ -43,6 +45,9 @@ export interface ScriptedProvider {
   // Every request the loop sent, in order.
   readonly requests: ModelRequest[];
   readonly push: (...replies: readonly ScriptedReply[]) => void;
+
+  // How many replies no request has taken yet.
+  readonly countLeft: () => number;
 }
 
 interface Script {
@@ -63,6 +68,7 @@ export function buildScriptedProvider(replies: readonly ScriptedReply[] = []): S
     push: (...more) => {
       script.queue.push(...more);
     },
+    countLeft: () => script.queue.length,
   };
 }
 
@@ -111,7 +117,7 @@ async function* streamScriptedReply(
     return;
   }
 
-  const content: AnswerBlock[] = [];
+  const content: AnswerBlock[] = [...(reply.reasoning ?? [])];
 
   if (reply.text !== undefined) {
     content.push({ type: 'text', text: reply.text });

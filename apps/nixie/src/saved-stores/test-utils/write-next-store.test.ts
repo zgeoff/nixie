@@ -25,7 +25,7 @@ test('it writes shapes.txt and saves no store until the first is asked for', asy
   expect({ kind: step.kind, names }).toStrictEqual({ kind: 'rewrite', names: ['shapes.txt'] });
 });
 
-test('it saves the next store when the story writes a new shape, and nothing when it writes none', async () => {
+test('it saves the next store when the story writes a new shape', async () => {
   const ctx = await setupTest();
 
   const parts = [REMINDERS_STORY];
@@ -33,21 +33,34 @@ test('it saves the next store when the story writes a new shape, and nothing whe
   await writeNextStore({ folder: ctx.folder, parts: [ctx.empty], isFirst: true });
 
   const saved = await writeNextStore({ folder: ctx.folder, parts, isFirst: false });
-  const again = await writeNextStore({ folder: ctx.folder, parts, isFirst: false });
   const names = await readdir(ctx.folder, { recursive: true });
 
-  expect({ steps: [saved.kind, again.kind], names: names.toSorted() }).toStrictEqual({
-    steps: ['save', 'nothing'],
+  expect({ kind: saved.kind, names: names.toSorted() }).toStrictEqual({
+    kind: 'save',
     names: [
       '0001',
-      '0001/reads.json',
-      '0001/store.db.gz',
+      '0001/reminders',
+      '0001/reminders/reads.json',
+      '0001/reminders/store.db.gz',
       '0002',
-      '0002/reads.json',
-      '0002/store.db.gz',
+      '0002/reminders',
+      '0002/reminders/reads.json',
+      '0002/reminders/store.db.gz',
       'shapes.txt',
     ],
   });
+});
+
+test('it does nothing when the story writes no new shape', async () => {
+  const ctx = await setupTest();
+
+  const parts = [ctx.empty];
+
+  await writeNextStore({ folder: ctx.folder, parts, isFirst: true });
+
+  const step = await writeNextStore({ folder: ctx.folder, parts, isFirst: false });
+
+  expect(step).toStrictEqual({ kind: 'nothing' });
 });
 
 test('it saves the store on the next try when a save failed', async () => {
@@ -60,13 +73,17 @@ test('it saves the store on the next try when a save failed', async () => {
   // A folder that takes no new file makes the save fail.
   await chmod(ctx.folder, 0o500);
 
-  await expect(writeNextStore({ folder: ctx.folder, parts, isFirst: false })).rejects.toThrow(
-    /EACCES/u,
+  // Under expect().rejects, Bun runs no setImmediate, which the story waits on.
+  const failed = await writeNextStore({ folder: ctx.folder, parts, isFirst: false }).catch(
+    (error: unknown) => error,
   );
 
   await chmod(ctx.folder, 0o700);
 
   const retried = await writeNextStore({ folder: ctx.folder, parts, isFirst: false });
 
-  expect(retried).toStrictEqual({ kind: 'save', store: '0002', lines: expect.any(Array) });
+  expect({ failed, retried }).toStrictEqual({
+    failed: expect.objectContaining({ code: 'EACCES' }),
+    retried: { kind: 'save', store: '0002', parts: ['reminders'], lines: expect.any(Array) },
+  });
 });

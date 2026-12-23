@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -64,9 +65,7 @@ async function setupTest() {
         {
           clock,
           ids: systemIDs,
-          onCommitHookError: (error: unknown) => {
-            throw error;
-          },
+          log: throwHookFailure,
         },
       );
 
@@ -188,16 +187,21 @@ test('it starts an imported v1 install as imported, and signs you in as the owne
     origin: 'imported',
     before: {
       sessionID: laptop.sessionID,
+      sessionKind: 'app',
+      deviceName: 'Laptop',
       actor: { id: ctx.readOwnerID(imported.report), label: 'you' },
     },
     after: {
       sessionID: laptop.sessionID,
+      sessionKind: 'app',
+      deviceName: 'Laptop',
       actor: { id: ctx.readOwnerID(imported.report), label: 'you' },
     },
   });
 
   expect(names.toSorted((left, right) => (String(left) < String(right) ? -1 : 1))).toStrictEqual([
     'allow-host-codes',
+    'allow-host-sign-out',
     'allow-log-export',
     'allow-reads',
     'allow-reminder-cancel',

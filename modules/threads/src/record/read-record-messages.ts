@@ -1,5 +1,6 @@
 import type { ReadTx } from '@heynixie/kernel';
 import { THREADS_SERVICE } from '../constants.ts';
+import { pickTypedPayload } from '../messages/pick-typed-payload.ts';
 import { toMessage } from '../messages/to-message.ts';
 import { readOwnThread } from '../thread/read-own-thread.ts';
 import type { AnyMessageType, ThreadsScope } from '../types.ts';
@@ -76,11 +77,13 @@ export async function readRecordMessages(
 
   const messages = rows.map((row): RecordedMessage => {
     const payload = payloads.get(row.event_id);
+    const said = pickTypedPayload(row, payload, types);
+    const isUnreadable = payload?.kind === 'present' && said === null;
 
-    return Object.assign(toMessage(row, payload, types), {
+    return Object.assign(toMessage(row, said, types), {
       threadID: row.thread_id,
       sender: row.sender,
-      state: pickState(payload?.kind),
+      state: isUnreadable ? 'damaged' : pickState(payload?.kind),
     });
   });
 

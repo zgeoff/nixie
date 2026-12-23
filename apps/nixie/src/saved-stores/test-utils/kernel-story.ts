@@ -1,0 +1,114 @@
+import { HOUR_MS, STORY_START_MS } from './constants.ts';
+import { readStoryQuestion } from './read-story-question.ts';
+import type { StoryNixie, StoryPart } from './types.ts';
+import { writeAskedReminders } from './write-asked-reminders.ts';
+import { writeStoryAnswer } from './write-story-answer.ts';
+
+// The user reads, edits, puts off, answers and forgets what the conversation asks for, some of it while
+// nixie is paused.
+export const KERNEL_STORY: StoryPart = {
+  feature: 'kernel',
+  write: async (nixie) => {
+    await writeQuestions(nixie);
+    await writeEdited(nixie);
+    await writeClosed(nixie);
+    await writeHeldAnswers(nixie);
+    await writeForgotten(nixie);
+  },
+  reads: [
+    { operation: 'kernel.questions', input: {} },
+    { operation: 'kernel.activity', input: { limit: 200 } },
+    { operation: 'kernel.activity', input: { query: 'compost' } },
+    { operation: 'kernel.actors', input: {} },
+    { operation: 'reminders.list', input: { include: 'all' } },
+  ],
+};
+
+const REMINDERS = [
+  { text: 'Turn the compost', hours: 30 },
+  { text: 'Prune the roses', hours: 60 },
+  { text: 'Shut the greenhouse', hours: 2 },
+  { text: 'Order more twine', hours: 70 },
+  { text: 'Stake the beans', hours: 80 },
+  { text: 'Hide the birthday trowel', hours: 90 },
+];
+
+// What the conversation asks to remember has no time to answer it by.
+async function writeQuestions(nixie: StoryNixie): Promise<void> {
+  await writeAskedReminders(nixie, REMINDERS, [
+    {
+      name: 'memory_remember',
+      input: { subject: 'owner', text: 'The compost heap is behind the shed.' },
+    },
+  ]);
+}
+
+const DUE = 'kernel.due';
+
+async function writeEdited(nixie: StoryNixie): Promise<void> {
+  const question = await readStoryQuestion(nixie, 'Turn the compost');
+
+  await nixie.act('kernel.mark-seen', { questionID: question.id });
+
+  await writeStoryAnswer(nixie, question, {
+    choice: 'approve',
+    edits: [{ path: ['text'], value: 'Turn the compost and water it' }],
+  });
+
+  await nixie.runWorker(DUE);
+}
+
+const CONVERSATION = 'threads.conversation-1';
+
+// One question that the user puts off and then rejects, one that nobody answers in time, and one that
+// the conversation takes back.
+async function writeClosed(nixie: StoryNixie): Promise<void> {
+  const putOff = await readStoryQuestion(nixie, 'Prune the roses');
+
+  await writeStoryAnswer(nixie, putOff, {
+    choice: 'later',
+    laterUntilMs: STORY_START_MS + HOUR_MS,
+    note: 'After breakfast.',
+  });
+
+  await nixie.runWorker(DUE);
+
+  await writeStoryAnswer(nixie, putOff, { choice: 'reject', note: 'It is too cold.' });
+
+  nixie.advance(3 * HOUR_MS);
+
+  await nixie.runWorker(DUE);
+
+  const takenBack = await readStoryQuestion(nixie, 'Order more twine');
+
+  await nixie.act('conversation.post', { text: 'I have enough twine.' });
+
+  nixie.queueAnswers(
+    { toolUses: [{ name: 'proposal_withdraw', input: { proposalID: takenBack.shortID } }] },
+    { text: 'I took it back.' },
+  );
+
+  await nixie.runWorker(CONVERSATION);
+}
+
+// An approval given while nixie is paused, which runs once it is resumed.
+async function writeHeldAnswers(nixie: StoryNixie): Promise<void> {
+  const question = await readStoryQuestion(nixie, 'Stake the beans');
+
+  await nixie.act('kernel.pause', {});
+
+  await writeStoryAnswer(nixie, question, { choice: 'approve' });
+
+  nixie.advance(HOUR_MS);
+
+  await nixie.act('kernel.resume', {});
+  await nixie.runWorker(DUE);
+}
+
+async function writeForgotten(nixie: StoryNixie): Promise<void> {
+  const question = await readStoryQuestion(nixie, 'Hide the birthday trowel');
+
+  await nixie.act('kernel.forget', {
+    subject: { type: 'kernel.action', id: question.actionID },
+  });
+}

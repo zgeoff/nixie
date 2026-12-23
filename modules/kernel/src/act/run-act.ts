@@ -191,7 +191,7 @@ async function runNew(
   }
 
   const judged = await deps.context.read((ktx) =>
-    judgeAction(deps, ktx.tx, deps.env.wired.wireRead(ktx.tx), {
+    judgeAction(deps, ktx, deps.env.wired.wireRead(ktx.tx), {
       installed,
       actor: request.actor,
       cause: request.cause,
@@ -222,7 +222,7 @@ async function runNew(
   if (judged.ruling.kind !== 'allow') {
     return writeActionOrStop(deps, {
       ...action,
-      before: { kind: 'ruled', ruling: judged.ruling, impact: judged.impact, prepared: null },
+      before: { ...judged, prepared: null },
     });
   }
 
@@ -253,7 +253,7 @@ async function runNew(
   const result = await writeActionOrStop(deps, {
     ...action,
     claimed,
-    before: { kind: 'ruled', ruling: judged.ruling, impact: judged.impact, prepared },
+    before: { ...judged, prepared },
   });
 
   return readOutcomeOnce(deps, result, pickWaitMs(request, installed), signal);
@@ -285,6 +285,8 @@ async function writeActionOrStop(deps: ActDeps, action: NewAction): Promise<Acti
     installed: action.installed,
     outside,
     value: action.value,
+    onlyUses: action.request.onlyUses,
+    inputDigest: action.inputDigest,
     actor: action.request.actor,
     cause: action.request.cause,
     presence: action.request.presence,

@@ -47,7 +47,9 @@ export async function createProjectionStore<Tables extends TableShapes<Tables>, 
   const log = openEventLog({
     keyRing: openLocalKeyRing(ids.bytes(32)),
     ids,
-    projections: [buildOwnedProjections(options.owner, [options.projection])],
+
+    // A forget that throws fails the test, where nixie itself would rebuild the rows and go on.
+    projections: [buildOwnedProjections(options.owner, [options.projection], { mustForget: true })],
     inMemory: [],
   });
 

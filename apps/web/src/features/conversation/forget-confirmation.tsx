@@ -1,15 +1,16 @@
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
-import { runRead } from '../../system/act/run-read.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { PressWait } from '../../system/act/press-wait.tsx';
+import { runForValue } from '../../system/act/run-for-value.ts';
+import { usePress } from '../../system/act/use-press.ts';
+import { describePressError } from '../../system/errors/describe-press-error.ts';
 import {
   BACKUPS_KEEP_FORGOTTEN_TEXT,
   REPEATS_KEEP_FORGOTTEN_TEXT,
 } from '../../system/forget/constants.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import type { SourceRef } from '../../system/modules/types.ts';
-import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 
 // What the forget of a message left behind.
 export interface ForgottenMessage {
@@ -35,11 +36,11 @@ const confirmation = css({
 // The view drops the words as soon as the API confirms the forget, so the owner sees the result
 // even when no live event follows: the stream may be down, or another device forgot it first.
 export function ForgetConfirmation(props: ForgetConfirmationProps): ReactNode {
-  const nixie = useNixieClient();
+  const press = usePress('conversation.forget');
   const isCatchingUp = useCatchingUp('conversation.read');
 
   const forget = useMutation({
-    mutationFn: (messageID: string) => runRead(nixie, 'conversation.forget', { messageID }),
+    mutationFn: (messageID: string) => runForValue(press, { messageID }),
     onSuccess: (forgotten) => {
       props.onClosed();
 
@@ -70,8 +71,9 @@ export function ForgetConfirmation(props: ForgetConfirmationProps): ReactNode {
       <button disabled={forget.isPending} onClick={props.onClosed} type="button">
         Keep
       </button>
+      <PressWait state={press.state} />
       {forget.isError ? (
-        <p role="alert">The forget did not finish. {describeCallError(forget.error)}</p>
+        <p role="alert">{describePressError('The forget did not finish.', forget.error)}</p>
       ) : null}
     </div>
   );

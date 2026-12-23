@@ -5,7 +5,17 @@ import { runSendProbe } from './run-send-probe.ts';
 
 type Send = NonNullable<AnyOperation['send']>;
 
+function setupTest() {
+  const error = new Error('the probe made a request');
+
+  const refuse = () => Promise.reject(error);
+
+  return { network: { fetch: refuse, connect: refuse } };
+}
+
 test('it returns what the probe found', async () => {
+  const ctx = setupTest();
+
   const send: Send = {
     intent: z.object({ to: z.string() }),
     attempt: () => Promise.resolve(null),
@@ -23,7 +33,9 @@ test('it returns what the probe found', async () => {
       attempt: 1,
       times: { approvedAtMs: null, queuedAtMs: 0, startedAtMs: 1000 },
       isRestored: false,
+      network: ctx.network,
       signal: new AbortController().signal,
+      log: () => {},
       read: () => Promise.reject(new Error('the attempt read its tables')),
     },
   );
@@ -32,6 +44,8 @@ test('it returns what the probe found', async () => {
 });
 
 test('it cannot tell for a send with no probe', async () => {
+  const ctx = setupTest();
+
   const send: Send = {
     intent: z.object({ to: z.string() }),
     attempt: () => Promise.resolve(null),
@@ -48,7 +62,9 @@ test('it cannot tell for a send with no probe', async () => {
       attempt: 1,
       times: { approvedAtMs: null, queuedAtMs: 0, startedAtMs: 1000 },
       isRestored: false,
+      network: ctx.network,
       signal: new AbortController().signal,
+      log: () => {},
       read: () => Promise.reject(new Error('the attempt read its tables')),
     },
   );
@@ -57,6 +73,8 @@ test('it cannot tell for a send with no probe', async () => {
 });
 
 test('it cannot tell when the probe throws', async () => {
+  const ctx = setupTest();
+
   const send: Send = {
     intent: z.object({ to: z.string() }),
     attempt: () => Promise.resolve(null),
@@ -74,7 +92,9 @@ test('it cannot tell when the probe throws', async () => {
       attempt: 1,
       times: { approvedAtMs: null, queuedAtMs: 0, startedAtMs: 1000 },
       isRestored: false,
+      network: ctx.network,
       signal: new AbortController().signal,
+      log: () => {},
       read: () => Promise.reject(new Error('the attempt read its tables')),
     },
   );

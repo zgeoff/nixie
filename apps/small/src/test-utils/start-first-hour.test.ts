@@ -27,12 +27,12 @@ test('it signs in to the small distribution with a host code, and asks nobody', 
     `the sign-in ended ${JSON.stringify(enrolled)}`,
   );
 
-  const session = await ctx.readTokenSession(enrolled.value.token);
+  const session = await ctx.checkToken(enrolled.value.token);
   const devices = await ctx.you.act('devices.list', {});
   const questions = await ctx.you.act('kernel.questions', {});
 
   expect({ session, devices, questions }).toStrictEqual({
-    session: { kind: 'live', sessionID: enrolled.value.sessionID, isUseDue: false },
+    session: { kind: 'live', sessionID: enrolled.value.sessionID, sessionKind: 'app' },
     devices: {
       kind: 'done',
       actionID: expect.any(String),
@@ -42,6 +42,9 @@ test('it signs in to the small distribution with a host code, and asks nobody', 
           deviceName: 'the kitchen tablet',
           createdAtMs: Date.UTC(2031, 2, 3, 9),
           lastUsedAtMs: Date.UTC(2031, 2, 3, 9),
+          sessionKind: 'app',
+          isThisOne: false,
+          issuedOn: null,
         },
       ],
       sources: [{ type: 'devices.session', id: enrolled.value.sessionID }],

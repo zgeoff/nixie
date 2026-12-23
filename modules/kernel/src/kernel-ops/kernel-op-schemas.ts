@@ -8,6 +8,7 @@ import type {
   ActivityRequest,
   Answer,
   AnswerResult,
+  ForgetRefusal,
   ForgetResult,
   Question,
   QuestionID,
@@ -160,6 +161,7 @@ const failingWorker = z.object({
     })
     .exactOptional(),
   untilRestart: z.literal(true).exactOptional(),
+  needsRebuild: z.literal(true).exactOptional(),
 });
 
 const closedState = z.discriminatedUnion('kind', [
@@ -320,6 +322,7 @@ const shownInput = z.discriminatedUnion('kind', [
 ]);
 
 export const KERNEL_OP_SCHEMAS = {
+  actionResult,
   nothing: z.null(),
   onlyRequest: z.strictObject({ only: subjectRef.exactOptional() }),
   unknownSubject: z.object({ code: z.literal('unknown-subject'), subject: subjectRef }),
@@ -414,6 +417,10 @@ export const KERNEL_OP_SCHEMAS = {
   }),
   markSeenRequest: z.strictObject({ questionID }),
   forgetRequest: z.strictObject({ subject: subjectRef }) satisfies z.ZodType<ForgetRequest>,
+  forgetRefusal: z.union([
+    z.object({ code: z.literal(['unknown-subject', 'kept-by-nixie']), subject: subjectRef }),
+    z.object({ code: z.literal('never-forgotten'), subject: subjectRef, endedBy: z.string() }),
+  ]) satisfies z.ZodType<ForgetRefusal>,
   forgetResult: z.object({
     erasedEvents: z.int(),
     erasedResults: z.int(),

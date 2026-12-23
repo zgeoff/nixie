@@ -2,10 +2,14 @@ import type { OperationName, OutputOf, WireActionResult } from '@heynixie/contra
 import { buildNixieClient } from '@heynixie/contract';
 import type { NixieClient } from '../types.ts';
 import { pickField } from '../utils/pick-field.ts';
+import { buildStubDevice } from './build-stub-device.ts';
 
 interface StubCall {
   readonly operation: unknown;
   readonly input: unknown;
+
+  // The name of the press, or left out of a read.
+  readonly clientActionID?: unknown;
 }
 
 export interface StubNixie {
@@ -17,12 +21,31 @@ export interface StubNixie {
   // Answers the operation with this value from the next call on, as nixie does after a change.
   readonly updateValue: <Name extends OperationName>(name: Name, value: OutputOf<Name>) => void;
 
+  // The name of each file the page uploaded, in order. Each gets the ID file-1, file-2 and so on.
+  readonly uploads: readonly string[];
+
+  // The ID of each press the page asked about, in order. nixie answers what the press became, or
+  // that none began.
+  readonly finds: readonly unknown[];
+
+  // Answers the operation with this whole result from the next call on.
+  readonly updateResult: (name: OperationName, result: WireActionResult) => void;
+
+  // Ends the press under the ID with this result, as an approval or a forget does later.
+  readonly settlePress: (clientActionID: string, result: WireActionResult) => void;
+
+  // Signs the browser in anew. It starts on session-1.
+  readonly updateSession: (sessionID: string) => void;
+
+  // Loses the next answer of the operation, once nixie has done it.
+  readonly loseAnswer: (name: OperationName) => void;
+
   // Holds each answer of the operation until the test resolves the gate, or loses it, as an
   // unreachable nixie does, once the test rejects the gate.
-  readonly hold: (name: OperationName) => PromiseWithResolvers<void>;
+  readonly hold: (name: OperationName | 'operations.find') => PromiseWithResolvers<void>;
 
   // Answers the operation at once from the next call on, as before a hold.
-  readonly release: (name: OperationName) => void;
+  readonly release: (name: OperationName | 'operations.find') => void;
 }
 
 // The real client on a stand-in for the browser's fetch, which answers each named operation as done
@@ -43,19 +66,67 @@ export function buildStubNixie(
     ...Object.entries(results),
   ]);
 
+  const uploads: string[] = [];
+  const finds: unknown[] = [];
+
+  const losing = new Set<unknown>();
+
+  // what each press became, by its ID
+  const became = new Map<unknown, unknown>();
+
+  const signedIn = { sessionID: 'session-1' };
+
   const client = buildNixieClient({
     baseURL: 'http://127.0.0.1',
-    fetch: async (_url, init) => {
+    fetch: async (url, init) => {
+      if (new URL(url).pathname === '/rpc/files/') {
+        await gates.get('files.upload');
+
+        uploads.push(new URL(url).searchParams.get('name') ?? '');
+
+        return Response.json({ file: `file-${String(uploads.length)}` });
+      }
+
+      if (new URL(url).pathname.endsWith('/session/current')) {
+        await gates.get('session.current');
+
+        return Response.json({ json: { ...signedIn } });
+      }
+
       const sent: unknown = await new Response(init.body).json();
 
       const body = pickField(sent, 'json');
       const operation = pickField(body, 'operation');
+      const clientActionID = pickField(body, 'clientActionID');
 
-      calls.push({ operation, input: pickField(body, 'input') });
+      if (new URL(url).pathname.endsWith('/operations/find')) {
+        finds.push(clientActionID);
+
+        const found = became.get(clientActionID) ?? null;
+
+        await gates.get('operations.find');
+
+        return Response.json({ json: found });
+      }
+
+      calls.push({
+        operation,
+        input: pickField(body, 'input'),
+        ...(clientActionID === undefined ? {} : { clientActionID }),
+      });
 
       await gates.get(operation);
 
-      const result = answers.get(operation) ?? { kind: 'unreachable', operation };
+      const result = became.get(clientActionID) ??
+        answers.get(operation) ?? { kind: 'unreachable', operation };
+
+      if (clientActionID !== undefined) {
+        became.set(clientActionID, result);
+      }
+
+      if (losing.delete(operation)) {
+        throw new TypeError('Failed to fetch');
+      }
 
       return Response.json({ json: result });
     },
@@ -67,8 +138,23 @@ export function buildStubNixie(
       now: () => 1_800_000_000_000,
       page: { isShown: () => true, subscribe: () => () => {} },
       startTimer: () => () => {},
+      storage: buildStubDevice().buildTab(),
     },
     calls,
+    uploads,
+    finds,
+    loseAnswer: (name) => {
+      losing.add(name);
+    },
+    settlePress: (clientActionID, result) => {
+      became.set(clientActionID, result);
+    },
+    updateSession: (sessionID) => {
+      signedIn.sessionID = sessionID;
+    },
+    updateResult: (name, result) => {
+      answers.set(name, result);
+    },
     hold: (name) => {
       const gate = Promise.withResolvers<void>();
 

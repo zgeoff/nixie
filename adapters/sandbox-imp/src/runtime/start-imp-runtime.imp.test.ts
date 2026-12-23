@@ -94,6 +94,11 @@ async function setupTest() {
   const readFrom = (guest: Guest, url: string) =>
     run(guest, `curl -s -m 4 --data peas '${url}' || echo "failed $?"`);
 
+  // How many connections a GET from the guest opened: 0 when the guest was kept from the URL, and 1
+  // when it connected, even if the server then hung up without an HTTP answer.
+  const countConnections = (guest: Guest, url: string) =>
+    run(guest, `curl -sk -m 4 -o /dev/null -w '%{num_connects}' '${url}' || true`);
+
   // The key each answer of the service's kinds was called with, in order.
   const answered: (string | null)[] = [];
 
@@ -134,7 +139,7 @@ async function setupTest() {
       };
     },
     run,
-    readFrom,
+    countConnections,
     create: (network: NetworkAccess, answer: ((request: Request) => Promise<Response>) | null) =>
       imp.runtime.create(crypto.randomUUID(), specOf(network), answer),
     readAnswer: (guest: Guest) =>
@@ -222,9 +227,9 @@ test('it gives a guest with no network no way to this machine or a server on it'
   const hostURLs = ctx.serveOnHost();
 
   const guest = await ctx.create('none', () => Promise.resolve(new Response('answer')));
-  const reached = await Promise.all(hostURLs.map((url) => ctx.readFrom(guest, url)));
+  const connections = await Promise.all(hostURLs.map((url) => ctx.countConnections(guest, url)));
 
-  expect(reached).toStrictEqual(hostURLs.map(() => expect.stringMatching(/^failed \d+$/u)));
+  expect(connections).toStrictEqual(hostURLs.map(() => '0'));
 });
 
 test('it closes the guest’s port while the sandbox sleeps', async () => {
@@ -340,7 +345,7 @@ test('it keeps a sandbox with public network from this machine and from impd whi
 
   const guest = await ctx.create('public', null);
   const here = await Promise.all(targets.map((url) => ctx.readHere(url)));
-  const fromGuest = await Promise.all(targets.map((url) => ctx.readFrom(guest, url)));
+  const fromGuest = await Promise.all(targets.map((url) => ctx.countConnections(guest, url)));
 
   const internet = await ctx.run(
     guest,
@@ -349,7 +354,7 @@ test('it keeps a sandbox with public network from this machine and from impd whi
 
   expect({ here, fromGuest, internet }).toStrictEqual({
     here: targets.map(() => expect.stringMatching(/^[1-5]\d\d$/u)),
-    fromGuest: targets.map(() => expect.stringMatching(/^failed \d+$/u)),
+    fromGuest: targets.map(() => '0'),
     internet: '200',
   });
 });

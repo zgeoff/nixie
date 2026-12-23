@@ -2,7 +2,7 @@ import { toTagged } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import type { EventEnvelope, JsonValue, SubjectRef } from '../core-tier/types.ts';
 import type { InstalledOperation, KernelWriteTx } from '../kernel-parts.ts';
-import type { ActionID, ActionResult, Impact, Ruling } from '../types.ts';
+import type { ActionID, ActionResult, JudgedImpact, Ruling } from '../types.ts';
 import { applyAction } from './apply-action.ts';
 import { buildStoredInput } from './build-stored-input.ts';
 import { ACTION_STARTED, CUT_OFF_REASON, FORGOTTEN_REASON } from './constants.ts';
@@ -11,7 +11,7 @@ import { judgeAction } from './judge-action.ts';
 import { readOnceReplay } from './read-once-replay.ts';
 import type { Checked } from './run-check.ts';
 import type { Prepared } from './run-prepare.ts';
-import type { ActDeps, ActRequest, WaitMarks } from './types.ts';
+import type { ActDeps, ActRequest, CardContacts, WaitMarks } from './types.ts';
 import { withWriteSkippingWait } from './with-write-skipping-wait.ts';
 import { writeRuled } from './write-ruled.ts';
 import { writeRulingOutcome } from './write-ruling-outcome.ts';
@@ -44,7 +44,8 @@ export interface NewAction {
     | {
         readonly kind: 'ruled';
         readonly ruling: Ruling;
-        readonly impact: Impact;
+        readonly impact: JudgedImpact;
+        readonly cardContacts: CardContacts;
         readonly prepared: Prepared | null;
       }
     | { readonly kind: 'revoked'; readonly cause: SubjectRef }
@@ -197,6 +198,8 @@ async function writeAfterStart(
     check: 'new',
     phase: 'before-prepare',
     ruling: before.ruling,
+    contacts: before.cardContacts.contacts,
+    copies: before.cardContacts.reads,
     routine: action.routine,
   });
 
@@ -207,6 +210,7 @@ async function writeAfterStart(
       value: action.value,
       ruling: pickOutsideRuling(action.installed, before.ruling),
       impact: before.impact,
+      cardContacts: before.cardContacts,
       run: action.request.run,
       inputDigest: action.inputDigest,
     });
@@ -265,7 +269,7 @@ async function writeAtCommit(
     );
   }
 
-  const judged = await judgeAction(deps, ktx.tx, ktx.wired, {
+  const judged = await judgeAction(deps, ktx, ktx.wired, {
     installed: action.installed,
     actor: action.request.actor,
     cause: action.request.cause,
@@ -295,6 +299,8 @@ async function writeAtCommit(
     check: 'new',
     phase: 'commit',
     ruling: judged.ruling,
+    contacts: judged.cardContacts.contacts,
+    copies: judged.cardContacts.reads,
     routine: action.routine,
   });
 
@@ -305,6 +311,7 @@ async function writeAtCommit(
       value: action.value,
       ruling: pickCommitRuling(action.installed, judged.ruling),
       impact: judged.impact,
+      cardContacts: judged.cardContacts,
       run: action.request.run,
       inputDigest: action.inputDigest,
     });
@@ -323,6 +330,8 @@ async function writeAtCommit(
     startedSeq: commit.started.startedSeq,
     value: action.value,
     impact: judged.impact,
+    cardContacts: judged.cardContacts,
+    namesNoPlace: judged.namesNoPlace,
     prepared: prepared.value,
     reads: prepared.reads,
     marks: commit.started.marks,

@@ -270,6 +270,33 @@ test('it forgets the replaced version, so its value leaves the store file, and k
   });
 });
 
+test('it moves the last forget when the user changes a password, and not when a sign-in is renewed', async () => {
+  const ctx = await setupTest();
+  const head = await ctx.create('trowel-token-1', 'seed shop');
+
+  await ctx.renew(head.ref, 'trowel-token-2', 1);
+  await ctx.store.scrub();
+
+  const renewed = {
+    lastForgetSeq: await ctx.readLastForgetSeq(),
+    hasOld: new TextDecoder('latin1').decode(ctx.store.readBytes()).includes('trowel-token-1'),
+    read: await ctx.readSecret(head.ref),
+  };
+
+  await ctx.replace(head.ref, 'trowel-token-3', 2);
+
+  const changedAtSeq = await ctx.readLastForgetSeq();
+
+  expect({ renewed, changedAtSeq }).toStrictEqual({
+    renewed: {
+      lastForgetSeq: 0,
+      hasOld: false,
+      read: { kind: 'present', value: 'trowel-token-2' },
+    },
+    changedAtSeq: expect.toBePositive(),
+  });
+});
+
 test('it reads the current value after a replace, a restart and a rebuild', async () => {
   const ctx = await setupTest();
   const head = await ctx.create('trowel-token-1', 'seed shop');

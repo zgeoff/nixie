@@ -9,7 +9,7 @@ import type { LogExportPorts } from '@heynixie/log-export';
 import type { RuleBody } from '@heynixie/rules';
 import { secrets } from '@heynixie/secrets';
 import { openInstalledStore } from '@heynixie/store-sqlite';
-import { readTableRows } from '@heynixie/store-sqlite/test-utils';
+import { readTableRows, throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -19,6 +19,7 @@ import { openPublicNetwork } from '../start/open-nixie-host.ts';
 import type { NixieHost, OpenedHost } from '../start/open-nixie-host.ts';
 import { startWiredHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
+import { signInDevice } from '../start/test-utils/sign-in-device.ts';
 import { startTestNixie } from '../start/test-utils/start-test-nixie.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { runLogExport } from './run-log-export.ts';
@@ -40,9 +41,7 @@ async function setupTest() {
   const deps = {
     clock: systemClock,
     ids: systemIDs,
-    onCommitHookError: (error: unknown) => {
-      throw error;
-    },
+    log: throwHookFailure,
   };
 
   const kit = defineFeature<object>()({
@@ -454,8 +453,9 @@ test('it holds the name of an upload in no action or activity row, after you lis
   const ctx = await setupTest();
   const nixie = await ctx.start();
   const posted = await ctx.postPicture(nixie, 'north-bed.png');
+  const phone = await signInDevice(nixie, 'phone');
 
-  const device = nixie.youOn('phone');
+  const device = nixie.youOn(phone.sessionID);
 
   const opened = await device.actByName('files.open', { file: posted.file });
   const listed = await device.actByName('files.list', { limit: 30 });

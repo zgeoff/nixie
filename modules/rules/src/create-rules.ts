@@ -1,5 +1,5 @@
 import type { InvalidInput, ReadTx, WiredRead, WiredReadPort, WriteTx } from '@heynixie/kernel';
-import { defineFeature, done, invalid, refuse } from '@heynixie/kernel';
+import { defineFeature, done, invalid, parseImpactPlaces, refuse } from '@heynixie/kernel';
 import { versioned } from '@heynixie/versions';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
@@ -21,6 +21,7 @@ import type { RulesRuling } from './match/pick-ruling.ts';
 import { collectRulesSince } from './policy/collect-rules-since.ts';
 import { pickConsent } from './policy/pick-consent.ts';
 import { readConditionZone } from './policy/read-condition-zone.ts';
+import { readContacts } from './policy/read-contacts.ts';
 import { readPlaces } from './policy/read-places.ts';
 import { readUses } from './policy/read-uses.ts';
 import { toConditionInput, toRuledAction } from './policy/to-ruled-action.ts';
@@ -350,6 +351,7 @@ export function createRules(options: RulesOptions) {
       input: testInputSchema,
       output: testOutputSchema,
       refusal: missingSchema,
+      check: (input) => collectPlaceIssues(input.action.impact),
       impact: () => READ_IMPACT,
       describe: (input) => ({
         sentence: `Test a draft of the rule ${input.draft.body.name} on ${input.action.operation}`,
@@ -368,6 +370,9 @@ export function createRules(options: RulesOptions) {
 
         const marked = readListed(tx.wired, input.action.operation)?.content;
         const tested = input.action.impact;
+        const places = parseTestedPlaces(tested);
+
+        invariant(places.kind === 'parsed', 'the check refused a place that does not parse');
 
         const action: RuledAction = {
           operation: input.action.operation,
@@ -378,7 +383,8 @@ export function createRules(options: RulesOptions) {
             changesData: tested.changesData,
             undoable: tested.undoable,
             widensAccess: tested.widensAccess,
-            destinations: await readPlaces(tx.wired, tested.destinations, placeLists),
+            destinations: await readPlaces(tx.wired, places.destinations, placeLists),
+            contacts: await readContacts(tx.wired, places.contacts, placeLists),
             ...(tested.uses === undefined ? {} : { uses: tested.uses }),
             ...(tested.price === undefined ? {} : { price: tested.price }),
           },
@@ -463,10 +469,11 @@ export function createRules(options: RulesOptions) {
     const hasCondition = stored.some((rule) => rule.body?.condition !== undefined);
 
     const places = await readPlaces(tx.wired, input.impact.destinations, placeLists);
+    const contacts = await readContacts(tx.wired, input.impact.contacts, placeLists);
     const uses = await readUses(input.impact.uses ?? [], tx.readShortID);
 
     const zone = hasCondition ? await readConditionZone(readZone, tx.wired) : null;
-    const action = toRuledAction(input, zone, { places, uses });
+    const action = toRuledAction(input, zone, { places, contacts, uses });
     const condition = toConditionInput(action);
 
     return pickConsent(consent, {
@@ -514,4 +521,22 @@ function collectConditionIssues(input: ChangeInput): readonly InvalidInput[] {
   const checked = checkCondition({ cel: condition, note: input.body.note });
 
   return checked.ok ? [] : [invalid(['body', 'condition'], `${checked.fault}: ${checked.detail}`)];
+}
+
+type TestedImpact = z.output<typeof testInputSchema>['action']['impact'];
+
+function collectPlaceIssues(impact: TestedImpact): readonly InvalidInput[] {
+  const places = parseTestedPlaces(impact);
+
+  return places.kind === 'invalid'
+    ? [invalid(['action', 'impact', 'contacts'], places.reason)]
+    : [];
+}
+
+// The places as the kernel hands them to the policy, except that no contacts written means none.
+function parseTestedPlaces(impact: TestedImpact) {
+  return parseImpactPlaces({
+    destinations: impact.destinations,
+    contacts: impact.contacts ?? [],
+  });
 }

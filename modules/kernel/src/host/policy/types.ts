@@ -2,7 +2,7 @@ import type { JsonValue, SubjectRef } from '../../core-tier/types.ts';
 import type {
   Actor,
   Effect,
-  Impact,
+  JudgedImpact,
   Listing,
   Presence,
   QuestionID,
@@ -22,6 +22,10 @@ export type Check =
       // The cause of the work that answered, such as your page, and not of the action it answers.
       readonly cause: readonly SubjectRef[];
       readonly atMs: number;
+
+      // The answer was held while its work waited, and now runs as it was given. Left out for one
+      // given now.
+      readonly wasHeld?: true;
     }
   | {
       readonly kind: 'attempt';
@@ -39,7 +43,7 @@ export interface PolicyInput {
 
   // The input fields the operation marks as content, or null when it marks none.
   readonly contentArgs: readonly string[] | null;
-  readonly impact: Impact;
+  readonly impact: JudgedImpact;
   readonly effects: readonly Effect[];
   readonly cause: readonly SubjectRef[];
   readonly presence: Presence | null;

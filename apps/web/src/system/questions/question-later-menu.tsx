@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
-import { buildActQuery } from '../act/build-act-query.ts';
+import { buildOperationQuery } from '../act/build-operation-query.ts';
 import { useCatchingUp } from '../live/use-catching-up.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { buildLaterTimes } from './build-later-times.ts';
@@ -27,7 +27,7 @@ const field = css({ display: 'flex', flexDirection: 'column', fontSize: 'sm', ga
 // time of their own, on the clock of the zone nixie is set to.
 export function QuestionLaterMenu(props: QuestionLaterMenuProps): ReactNode {
   const nixie = useNixieClient();
-  const time = useQuery(buildActQuery(nixie, 'time.now', {}));
+  const time = useQuery(buildOperationQuery(nixie, 'time.now', {}));
   const isCatchingUp = useCatchingUp('kernel.questions');
   const [isOpen, setOpen] = useState(false);
   const [custom, setCustom] = useState('');

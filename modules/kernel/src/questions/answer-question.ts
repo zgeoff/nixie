@@ -22,7 +22,7 @@ import { buildEditedInput } from './decisions/build-edited-input.ts';
 import type { AnswerFacts } from './decisions/pick-answer-step.ts';
 import { pickAnswerStep } from './decisions/pick-answer-step.ts';
 import { QUESTION_SCHEMAS } from './question-schemas.ts';
-import type { WriterClaim } from './types.ts';
+import type { GivenWhen, WriterClaim } from './types.ts';
 
 export interface AnswerArea {
   readonly context: KernelContext;
@@ -35,8 +35,10 @@ export async function answerQuestion(
   area: AnswerArea,
   answerer: Answerer,
   answer: Answer,
-  heldAtMs: number | null,
+  when: GivenWhen,
 ): Promise<AnswerResult> {
+  const heldAtMs = when.kind === 'held' ? when.atMs : null;
+
   const before = await area.context.read(async (ktx) => {
     const row = await readQuestionRow(ktx, answer.questionID);
 
@@ -76,13 +78,17 @@ export async function answerQuestion(
 
   // Whether a send happened changes nothing until its work goes on. The question stays open.
   if (step.kind === 'unknown-send' && before.heldBy.length > 0) {
-    return writeHeld(area, answerer, answer, { by: before.heldBy, heldAtMs });
+    return writeHeld(area, answerer, answer, { by: before.heldBy, when });
   }
 
   if (step.kind !== 'approve-action') {
     const value = given?.value ?? null;
 
     return area.context.write(async (ktx) => {
+      if (when.kind === 'now') {
+        await when.checkAgain(ktx);
+      }
+
       const claimed = await claimQuestion(ktx, area.parts, {
         answer,
         answerer,
@@ -131,12 +137,13 @@ export async function answerQuestion(
       presence: answerer.presence,
       cause: answerer.cause,
       atMs: before.reading.facts.nowMs,
+      ...(heldAtMs === null ? {} : { wasHeld: true }),
     },
     heldAtMs,
   });
 
   if (resumed.kind === 'held') {
-    return writeHeld(area, answerer, answer, { by: resumed.by, heldAtMs });
+    return writeHeld(area, answerer, answer, { by: resumed.by, when });
   }
 
   if (resumed.kind === 'closed') {
@@ -174,7 +181,7 @@ function buildGiven(current: AnswerFacts['current'], answer: Answer): Given | nu
 
 interface Held {
   readonly by: readonly Hold[];
-  readonly heldAtMs: number | null;
+  readonly when: GivenWhen;
 }
 
 // Given again for a held answer, it stays as it was first given.
@@ -184,8 +191,14 @@ function writeHeld(
   answer: Answer,
   held: Held,
 ): Promise<AnswerResult> {
-  return held.heldAtMs === null
-    ? area.context.write((ktx) => writeHeldAnswer(ktx, answerer, answer, held.by))
+  const when = held.when;
+
+  return when.kind === 'now'
+    ? area.context.write(async (ktx) => {
+        await when.checkAgain(ktx);
+
+        return writeHeldAnswer(ktx, answerer, answer, held.by);
+      })
     : Promise.resolve({ kind: 'held', by: held.by });
 }
 

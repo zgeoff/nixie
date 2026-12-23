@@ -10,8 +10,10 @@
   "dependencies": {
     "@heynixie/devices": "workspace:*",
     "@heynixie/environment": "workspace:*",
+    "@heynixie/health": "workspace:*",
     "@heynixie/kernel": "workspace:*",
     "@heynixie/local-server": "workspace:*",
+    "@heynixie/logger": "workspace:*",
     "@heynixie/store-sqlite": "workspace:*",
     "@zgeoff/std": "catalog:",
     "ts-pattern": "catalog:",

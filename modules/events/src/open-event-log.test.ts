@@ -4,7 +4,6 @@ import { createTestStore } from '@heynixie/storage/test-utils';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import { openLocalKeyRing } from './crypto/open-local-key-ring.ts';
-import { importEvents } from './import/import-events.ts';
 import { EVENTS_OWNER } from './log/events-owner.ts';
 import { openEventLog } from './open-event-log.ts';
 import { buildOwnedProjections } from './projections/build-owned-projections.ts';
@@ -890,7 +889,7 @@ test('#readPayloads gives each event of a mixed batch its own outcome, once for 
         detail: 'event stripped is damaged: it was written with 2 attachments but 1 remain',
       },
     ],
-    ['erased', { kind: 'erased', erasedAtMs: 9 }],
+    ['erased', { kind: 'erased', erasedAtMs: 9, why: 'forget' }],
   ]);
 });
 
@@ -1046,7 +1045,7 @@ test('#readEnvelopes gives each event the envelope that reading it alone gives, 
       references: [],
       clear: {},
       origin: 'native',
-      payload: { kind: 'erased', erasedAtMs: 3 },
+      payload: { kind: 'erased', erasedAtMs: 3, why: 'forget' },
       attachments: [],
     },
   });
@@ -1152,7 +1151,7 @@ test('it erases one event, keeping its envelope and clear fields, and records th
         references: [],
         clear: { label: 'kept' },
         origin: 'native',
-        payload: { kind: 'erased', erasedAtMs: 50 },
+        payload: { kind: 'erased', erasedAtMs: 50, why: 'forget' },
         attachments: [],
       },
       {
@@ -1170,7 +1169,7 @@ test('it erases one event, keeping its envelope and clear fields, and records th
         attachments: [],
       },
     ],
-    payload: { kind: 'erased', erasedAtMs: 50 },
+    payload: { kind: 'erased', erasedAtMs: 50, why: 'forget' },
     attachment: { kind: 'missing' },
   });
 
@@ -1391,7 +1390,7 @@ test('it reads, erases and reports events of a kind whose feature is not install
     },
     payload: { kind: 'present', payload: { text: 'from a removed feature' } },
     erased: { erasedEventIDs: ['e-gone'], erasedSubjectTypes: ['gone.thing'] },
-    after: { kind: 'erased', erasedAtMs: 5 },
+    after: { kind: 'erased', erasedAtMs: 5, why: 'forget' },
   });
 });
 
@@ -1627,7 +1626,7 @@ test('it rebuilds every projection at the next sync once the ledger is seeded st
   });
 });
 
-test('it refuses an erasure that a projection left out after use would miss, and erases once it is back', async () => {
+test('it erases past a projection that is left out, and rebuilds its rows once it is back', async () => {
   const ctx = await setupTest();
 
   const withoutNotes = ctx.openLog([]);
@@ -1647,7 +1646,7 @@ test('it refuses an erasure that a projection left out after use would miss, and
     });
   });
 
-  const refused = ctx.write((tx) =>
+  const erased = await ctx.write((tx) =>
     withoutNotes.erase(
       tx,
       { subject: { type: 'tasks.task', id: 't-1' } },
@@ -1655,30 +1654,11 @@ test('it refuses an erasure that a projection left out after use would miss, and
     ),
   );
 
-  await expect(refused).rejects.toThrow(
-    'cannot erase: projection notes/items read notes.written events and is not installed, so a copy may stay in its rows; install it, sync, and erase again',
-  );
+  const synced = await ctx.write((tx) => ctx.log.syncProjections(tx));
 
-  const refusedPayload = await ctx.read((tx) => ctx.log.readPayload(tx, 'e-1'));
-
-  const refusedState = { payload: refusedPayload.kind, notes: await ctx.readNotes() };
-
-  const erased = await ctx.write(async (tx) => {
-    await ctx.log.syncProjections(tx);
-
-    return ctx.log.erase(
-      tx,
-      { subject: { type: 'tasks.task', id: 't-1' } },
-      { actorID: 'actor-a', atMs: 3 },
-    );
-  });
-
-  expect({ refusedState, erased, notes: await ctx.readNotes() }).toStrictEqual({
-    refusedState: {
-      payload: 'present',
-      notes: [{ event_id: 'e-1', seq: 1, text: 'copied from the task', label: null }],
-    },
+  expect({ erased, synced, notes: await ctx.readNotes() }).toStrictEqual({
     erased: { erasedEventIDs: ['e-1'], erasedSubjectTypes: ['notes.note'] },
+    synced: { kind: 'synced', rebuilt: [{ owner: 'notes', name: 'items', throughSeq: 1 }] },
     notes: [{ event_id: 'e-1', seq: 1, text: null, label: 'kept' }],
   });
 });
@@ -1897,43 +1877,6 @@ test('it rebuilds a projection that replaces rows by key to the rows live work l
   });
 });
 
-test('it still refuses the erasure after an import while the projection was left out', async () => {
-  const ctx = await setupTest();
-
-  const withoutNotes = ctx.openLog([]);
-
-  const records = ['old-1', 'old-2'].map((eventID, index) => ({
-    eventID,
-    atMs: index + 1,
-    actorID: 'old-actor',
-    kind: 'notes.written',
-    subject: { type: 'notes.note', id: eventID },
-    content: { kind: 'present' as const, payload: { text: `imported as ${eventID}` } },
-  }));
-
-  const imports = await ctx.write(async (tx) => {
-    await ctx.log.syncProjections(tx);
-
-    return [
-      await importEvents(tx, ctx.log, records.slice(0, 1)),
-      await importEvents(tx, withoutNotes, records.slice(1)),
-    ];
-  });
-
-  expect(imports).toStrictEqual([
-    { kind: 'imported', imported: 1, skipped: 0 },
-    { kind: 'imported', imported: 1, skipped: 0 },
-  ]);
-
-  await expect(
-    ctx.write((tx) =>
-      withoutNotes.erase(tx, { eventID: 'old-1' }, { actorID: 'actor-a', atMs: 3 }),
-    ),
-  ).rejects.toThrow(
-    'cannot erase: projection notes/items read notes.written events and is not installed',
-  );
-});
-
 test('it reads the payload of an event marked erased that still holds an attachment as damaged, and refuses its envelope', async () => {
   const ctx = await setupTest();
 
@@ -2144,8 +2087,8 @@ test.each([
       ...told,
     },
     payloads: {
-      'e-1': { kind: 'erased', erasedAtMs: 2 },
-      'e-2': { kind: 'erased', erasedAtMs: 2 },
+      'e-1': { kind: 'erased', erasedAtMs: 2, why: 'forget' },
+      'e-2': { kind: 'erased', erasedAtMs: 2, why: 'forget' },
     },
     state: 'erased',
     texts: [null, null],
@@ -2428,6 +2371,9 @@ test('it erases an event whose lost clear fields one projection needs, and tells
   const strict: Projection<NotesTables> = {
     ...ctx.notes,
     name: 'strict',
+
+    // The other projection writes the same table, so a rebuild of this one leaves its rows.
+    reset: () => Promise.resolve(),
     forget: () => Promise.reject(new Error('the label is missing')),
   };
 
@@ -2578,7 +2524,7 @@ test.each([
     }).toStrictEqual({
       erased: ['e-1'],
       again: [],
-      payload: { kind: 'erased', erasedAtMs: 2 },
+      payload: { kind: 'erased', erasedAtMs: 2, why: 'forget' },
       attachments: 0,
     });
   },

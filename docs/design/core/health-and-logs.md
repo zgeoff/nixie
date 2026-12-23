@@ -60,6 +60,7 @@ interface HealthPort {
 ```ts
 // The distribution. Each check comes from the package that knows the answer.
 const health = createHealth({
+  clock, // the host's own, which tells how old a check's answer is
   checks: [
     createStoreCheck(store), // required
     createDiskCheck({ paths: [dataPath, filesDir, backupDir], fullPercent: 90 }), // dependency
@@ -70,7 +71,8 @@ const health = createHealth({
     createWorkCheck(ports.readStatus), // advice: the kernel's failing work and what it left out
   ],
 });
-// health.feature joins the features. health.status is the HealthPort that attach takes
+// health.feature joins the features. health.status is the HealthPort that attach takes, and
+// health.readReport gives the host socket the report, with its parts
 
 await act('health.read', {});
 // → { status: 'degraded', parts: [{ part: 'disk', isReady: false, reason: 'the data volume is 93% full' }] }
@@ -91,7 +93,7 @@ context.log('mail.poll_failed', { account: 'acc_2k7d', status: 503 }, 'warn');
 ```
 
 ```ts
-// The kernel module.
+// libs/logger declares both, and the kernel hands them on, so a feature takes them from the kernel.
 type Log = (event: string, fields?: LogFields, level?: 'debug' | 'info' | 'warn' | 'error') => void;
 type LogFields = Readonly<Record<string, string | number | boolean | null>>;
 
@@ -99,7 +101,7 @@ type LogFields = Readonly<Record<string, string | number | boolean | null>>;
 
 // libs/logger
 const log = createLog({ write: writeStdout, clock, level: 'info' });
-scrubLog(log, vault.scrubText); // scrubs known secrets from every string
+scrubLog(log, vault.scrubText); // scrubs known secrets from every field
 toErrorFields(error); // → { error: 'TypeError', code: 'ECONNRESET' }, with no message
 ```
 
@@ -131,16 +133,21 @@ toErrorFields(error); // → { error: 'TypeError', code: 'ECONNRESET' }, with no
   statuses, names of operations and error classes are fine.
 - An adapter is made before the vault, so nothing scrubs its lines. It logs IDs, counts, statuses
   and error classes alone. `scrubLog` covers everything made after.
-- The story that writes the saved stores marks each such text with a word of its own. The check
-  fails when that word is in a log line.
-- Packages never call `console`. A lint rule refuses it outside `libs/logger` and an app's entry.
-- The kernel adds `feature`, and logs each worker's first failure, each change of its reason's
-  class, and its recovery.
+- The story that writes the saved stores puts a word of its own at both ends of each such text, so a
+  text cut short is found too. The check fails when that word is in a log line.
+- A start that refuses logs its reason with a sentence about it, because no other output tells you
+  why. The sentence is nixie's own, or the system's when it is about a file or a port in your
+  settings.
+- Packages never call `console`. A lint rule refuses it outside an app's entry, a program that only
+  CI or a person runs, and tests.
+- The kernel adds `feature`, and logs each worker's first failure, each change of its error's class
+  or code, and its recovery.
 - `StartOptions.onWorkerFailure` goes, because the kernel logs each worker's failure. The store's
   adapter takes `log` in place of `onCommitHookError`, and logs `store.commit_hook_failed` with the
   error's class.
 - nixie writes `error` only for something a person should look at, so a deployment can watch for it.
-- A line is written before the call returns, so a crash loses none.
+- A line is written before the call returns, so a crash loses none. A line that can't be written is
+  lost, and the work goes on.
 
 ### What arrives in the middle
 
@@ -168,8 +175,10 @@ toErrorFields(error); // → { error: 'TypeError', code: 'ECONNRESET' }, with no
 
 - **Health is a feature, and its checks run in its worker.** It gets the clock, the time limit and
   the back-off that every worker has. The answer is kept in memory, and its age shows a dead loop.
-- **An error's message never reaches the log.** It can quote a page or an address. The class and the
-  code go in the line, and `kernel.status` keeps the reason for you.
+- **An error's message never reaches the log, except in a refused start.** It can quote a page or an
+  address. The class and the code go in the line, and `kernel.status` keeps the reason for you. A
+  refused start has no `kernel.status`, so its line may hold what the system said about a file or a
+  port in your settings.
 
 ## Accepted risks
 

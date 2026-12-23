@@ -1,5 +1,7 @@
-import { expect, mock, test } from 'bun:test';
+import { expect, mock, onTestFinished, spyOn, test } from 'bun:test';
 import { ORPCError } from '@orpc/client';
+import type { AnyRoute } from '@tanstack/react-router';
+import { createRoute } from '@tanstack/react-router';
 import { render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { WebModule } from '../modules/types.ts';
@@ -27,6 +29,7 @@ test('it opens the list of what keeps failing from the line on the home page', a
       modules={[]}
       now={() => 600_000}
       onSignedOut={() => {}}
+      sessionID="session-1"
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -62,6 +65,7 @@ test('it opens the list of what keeps failing from the activity page', async () 
       modules={[]}
       now={() => 600_000}
       onSignedOut={() => {}}
+      sessionID="session-1"
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -95,6 +99,7 @@ test('it shows a page only once it knows what the lines above it say', async () 
       modules={[]}
       now={() => 600_000}
       onSignedOut={() => {}}
+      sessionID="session-1"
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -125,6 +130,7 @@ test('it shows a page at once when the first read of the status fails, while tha
       modules={[]}
       now={() => 600_000}
       onSignedOut={() => {}}
+      sessionID="session-1"
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -153,6 +159,7 @@ test('it keeps the page you are on while it reads the status again after a faile
       modules={[]}
       now={() => 600_000}
       onSignedOut={() => {}}
+      sessionID="session-1"
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -213,6 +220,7 @@ test('it turns the buttons of a card on when the read behind a name fails once, 
       modules={[garden]}
       now={() => 600_000}
       onSignedOut={() => {}}
+      sessionID="session-1"
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -265,6 +273,7 @@ test('it keeps the buttons of a card off when a live event cancels the read behi
       modules={[garden]}
       now={() => 600_000}
       onSignedOut={() => {}}
+      sessionID="session-1"
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -305,6 +314,7 @@ test('it clears the page once when nixie refuses the session on several calls', 
       modules={[]}
       now={() => 600_000}
       onSignedOut={onSignedOut}
+      sessionID="session-1"
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -325,3 +335,409 @@ test('it clears the page once when nixie refuses the session on several calls', 
 
   expect(onSignedOut.mock.calls).toStrictEqual([[expect.any(String)]]);
 });
+
+test.each([
+  { page: 'Garden', heading: 'What grows now' },
+  { page: 'Shed', heading: 'Every tool you own' },
+  { page: 'Weather', heading: 'Rain this week' },
+])('it shows the page $page of a distribution that lists three modules of its own', async (row) => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'kernel.questions': [],
+    'kernel.status': { holds: [], failing: [], leftOut: [] },
+  });
+
+  const garden: WebModule = {
+    name: 'garden',
+    nav: [{ label: 'Garden', to: '/garden' }],
+    routes: (root: AnyRoute) => [
+      createRoute({
+        getParentRoute: () => root,
+        path: '/garden',
+        component: () => <h1>What grows now</h1>,
+      }),
+    ],
+  };
+
+  const shed: WebModule = {
+    name: 'shed',
+    nav: [{ label: 'Shed', to: '/shed' }],
+    routes: (root: AnyRoute) => [
+      createRoute({
+        getParentRoute: () => root,
+        path: '/shed',
+        component: () => <h1>Every tool you own</h1>,
+      }),
+    ],
+  };
+
+  const weather: WebModule = {
+    name: 'weather',
+    nav: [{ label: 'Weather', to: '/weather' }],
+    routes: (root: AnyRoute) => [
+      createRoute({
+        getParentRoute: () => root,
+        path: '/weather',
+        component: () => <h1>Rain this week</h1>,
+      }),
+    ],
+  };
+
+  const rendered = render(
+    <SignedInApp
+      client={{ ...stub.nixie.client, follow: buildLiveStreams().clientFollow }}
+      modules={[garden, shed, weather]}
+      now={() => 600_000}
+      onSignedOut={() => {}}
+      sessionID="session-1"
+      you={{ id: 'actor-you', label: 'You' }}
+    />,
+  );
+
+  const link = await rendered.findByRole('link', { name: row.page });
+
+  await user.click(link);
+
+  await expect(rendered.findByRole('heading', { name: row.heading })).resolves.toBeInTheDocument();
+});
+
+test('it says at the address of a page the session cannot use that it has no such page', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'kernel.questions': [],
+    'kernel.status': { holds: [], failing: [], leftOut: [] },
+  });
+
+  const garden: WebModule = { name: 'garden', nav: [{ label: 'Old link', to: '/orchard' }] };
+
+  const rendered = render(
+    <SignedInApp
+      client={{ ...stub.nixie.client, follow: buildLiveStreams().clientFollow }}
+      modules={[garden]}
+      now={() => 600_000}
+      onSignedOut={() => {}}
+      sessionID="session-1"
+      you={{ id: 'actor-you', label: 'You' }}
+    />,
+  );
+
+  const link = await rendered.findByRole('link', { name: 'Old link' });
+
+  await user.click(link);
+
+  await expect(
+    rendered.findByText('This browser has no page at this address.', { exact: false }),
+  ).resolves.toBeInTheDocument();
+});
+
+test('it keeps the bar working when a module throws while it draws its page', async () => {
+  const user = userEvent.setup();
+  const logged = spyOn(console, 'error').mockImplementation(() => {});
+
+  onTestFinished(() => {
+    logged.mockRestore();
+  });
+
+  const stub = buildStubNixie({
+    'kernel.questions': [],
+    'kernel.status': { holds: [], failing: [], leftOut: [] },
+  });
+
+  const garden: WebModule = {
+    name: 'garden',
+    nav: [{ label: 'Garden', to: '/garden' }],
+    routes: (root: AnyRoute) => [
+      createRoute({
+        getParentRoute: () => root,
+        path: '/garden',
+        component: () => {
+          throw new Error('the hose came off');
+        },
+      }),
+    ],
+  };
+
+  const rendered = render(
+    <SignedInApp
+      client={{ ...stub.nixie.client, follow: buildLiveStreams().clientFollow }}
+      modules={[garden]}
+      now={() => 600_000}
+      onSignedOut={() => {}}
+      sessionID="session-1"
+      you={{ id: 'actor-you', label: 'You' }}
+    />,
+  );
+
+  const link = await rendered.findByRole('link', { name: 'Garden' });
+
+  await user.click(link);
+  await rendered.findByText('This page stopped working', { exact: false });
+  await user.click(rendered.getByRole('link', { name: 'Approvals' }));
+
+  await expect(rendered.findByRole('heading', { name: 'Approvals' })).resolves.toBeInTheDocument();
+});
+
+test('it keeps every other page working when the provider of a module throws', async () => {
+  const user = userEvent.setup();
+  const logged = spyOn(console, 'error').mockImplementation(() => {});
+
+  onTestFinished(() => {
+    logged.mockRestore();
+  });
+
+  const stub = buildStubNixie({
+    'kernel.questions': [],
+    'kernel.status': { holds: [], failing: [], leftOut: [] },
+  });
+
+  const garden: WebModule = {
+    name: 'garden',
+    Provider: () => {
+      throw new Error('the hose came off');
+    },
+  };
+
+  const rendered = render(
+    <SignedInApp
+      client={{ ...stub.nixie.client, follow: buildLiveStreams().clientFollow }}
+      modules={[garden]}
+      now={() => 600_000}
+      onSignedOut={() => {}}
+      sessionID="session-1"
+      you={{ id: 'actor-you', label: 'You' }}
+    />,
+  );
+
+  const link = await rendered.findByRole('link', { name: 'Approvals' });
+
+  await user.click(link);
+
+  await expect(rendered.findByRole('heading', { name: 'Approvals' })).resolves.toBeInTheDocument();
+});
+
+test('it says how many messages nixie may not have before you sign out, and removes them with the session', async () => {
+  const user = userEvent.setup();
+  const onSignedOut = mock<(notice: string | null) => void>();
+
+  // the test's browser has no database of files to clear
+  const reported = spyOn(globalThis, 'reportError').mockImplementation(() => {});
+
+  onTestFinished(() => {
+    reported.mockRestore();
+    globalThis.localStorage.clear();
+  });
+
+  globalThis.localStorage.setItem(
+    'nixie.unsent.message.press-1',
+    JSON.stringify({
+      clientActionID: 'press-1',
+      operation: 'conversation.post',
+      text: 'Water the ferns.',
+    }),
+  );
+
+  const stub = buildStubNixie({
+    'kernel.questions': [],
+    'kernel.status': { holds: [], failing: [], leftOut: [] },
+  });
+
+  const rendered = render(
+    <SignedInApp
+      client={{ ...stub.nixie.client, follow: buildLiveStreams().clientFollow }}
+      modules={[]}
+      now={() => 600_000}
+      onSignedOut={onSignedOut}
+      sessionID="session-1"
+      you={{ id: 'actor-you', label: 'You' }}
+    />,
+  );
+
+  const signOut = await rendered.findByRole('button', { name: 'Sign out' });
+
+  await user.click(signOut);
+
+  const asked = rendered.getByRole('group', { name: 'Sign out' });
+  const text = asked.textContent;
+  const before = onSignedOut.mock.calls.length;
+
+  await user.click(rendered.getByRole('button', { name: 'Sign out and remove it' }));
+
+  await waitFor(() => {
+    expect(onSignedOut).toHaveBeenCalledOnce();
+  });
+
+  expect({ text, before, left: Object.keys(globalThis.localStorage) }).toStrictEqual({
+    text: expect.stringContaining(
+      'nixie may not have 1 message you wrote. Signing out removes it from this browser.',
+    ),
+    before: 0,
+    left: ['nixie.unsent.signed-out'],
+  });
+});
+
+test('it keeps you signed in with your unsent messages when you choose to stay', async () => {
+  const user = userEvent.setup();
+
+  onTestFinished(() => {
+    globalThis.localStorage.clear();
+  });
+
+  globalThis.localStorage.setItem(
+    'nixie.unsent.message.press-1',
+    JSON.stringify({
+      clientActionID: 'press-1',
+      operation: 'conversation.post',
+      text: 'Water the ferns.',
+    }),
+  );
+
+  const stub = buildStubNixie({
+    'kernel.questions': [],
+    'kernel.status': { holds: [], failing: [], leftOut: [] },
+  });
+
+  const rendered = render(
+    <SignedInApp
+      client={{ ...stub.nixie.client, follow: buildLiveStreams().clientFollow }}
+      modules={[]}
+      now={() => 600_000}
+      onSignedOut={() => {}}
+      sessionID="session-1"
+      you={{ id: 'actor-you', label: 'You' }}
+    />,
+  );
+
+  const signOut = await rendered.findByRole('button', { name: 'Sign out' });
+
+  await user.click(signOut);
+  await user.click(rendered.getByRole('button', { name: 'Stay signed in' }));
+
+  expect({
+    isAsking: rendered.queryByRole('group', { name: 'Sign out' }) !== null,
+    kept: globalThis.localStorage.length,
+  }).toStrictEqual({ isAsking: false, kept: 1 });
+});
+
+test('it takes no more words on the page while a sign-out is under way', async () => {
+  const user = userEvent.setup();
+  const answer = Promise.withResolvers<{ ended: string[] }>();
+
+  // the test's browser has no database of files to clear
+  const reported = spyOn(globalThis, 'reportError').mockImplementation(() => {});
+
+  onTestFinished(() => {
+    reported.mockRestore();
+    globalThis.localStorage.clear();
+  });
+
+  const stub = buildStubNixie({
+    'kernel.questions': [],
+    'kernel.status': { holds: [], failing: [], leftOut: [] },
+  });
+
+  const client = stub.nixie.client;
+  const session = { ...client.session, signOut: () => answer.promise };
+
+  const rendered = render(
+    <SignedInApp
+      client={{ ...client, session, follow: buildLiveStreams().clientFollow }}
+      modules={[]}
+      now={() => 600_000}
+      onSignedOut={() => {}}
+      sessionID="session-1"
+      you={{ id: 'actor-you', label: 'You' }}
+    />,
+  );
+
+  const signOut = await rendered.findByRole('button', { name: 'Sign out' });
+
+  const before = rendered.container.querySelector('[inert]');
+
+  await user.click(signOut);
+
+  const during = rendered.container.querySelector('[inert]');
+
+  answer.resolve({ ended: ['Laptop'] });
+
+  expect({ before, isHeld: during !== null }).toStrictEqual({ before: null, isHeld: true });
+});
+
+test.each([
+  {
+    title: 'answers',
+    end: (signingOut: PromiseWithResolvers<{ ended: string[] }>) => {
+      signingOut.resolve({ ended: ['Laptop'] });
+    },
+  },
+  {
+    title: 'loses its answer',
+    end: (signingOut: PromiseWithResolvers<{ ended: string[] }>) => {
+      signingOut.reject(new TypeError('Failed to fetch'));
+    },
+  },
+])(
+  'it waits for your own sign-out after the live stream ends, and clears the page with no notice once it $title',
+  async (row) => {
+    const user = userEvent.setup();
+    const streams = buildLiveStreams();
+
+    // the test's browser has no database of files to clear
+    const reported = spyOn(globalThis, 'reportError').mockImplementation(() => {});
+
+    onTestFinished(() => {
+      reported.mockRestore();
+      globalThis.localStorage.clear();
+    });
+
+    const onSignedOut = mock<(notice: string | null) => void>();
+    const stub = buildStubNixie({});
+    const signingOut = Promise.withResolvers<{ ended: string[] }>();
+    const signOut = mock(() => signingOut.promise);
+    const client = stub.nixie.client;
+
+    const rendered = render(
+      <SignedInApp
+        client={{
+          ...client,
+          follow: streams.clientFollow,
+          session: { ...client.session, signOut },
+        }}
+        modules={[]}
+        now={() => 600_000}
+        onSignedOut={onSignedOut}
+        sessionID="session-1"
+        you={{ id: 'actor-you', label: 'You' }}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(streams.opened).toHaveLength(1);
+    });
+
+    const button = await rendered.findByRole('button', { name: 'Sign out' });
+
+    await user.click(button);
+
+    expect(signOut).toHaveBeenCalledOnce();
+    streams.opened[0]?.fail(new ORPCError('UNAUTHORIZED'));
+
+    await waitFor(() => {
+      expect(streams.countOpen()).toBe(0);
+    });
+
+    const callsBefore = onSignedOut.mock.calls.length;
+
+    row.end(signingOut);
+
+    await waitFor(() => {
+      expect(onSignedOut).toHaveBeenCalledOnce();
+    });
+
+    expect({ callsBefore, calls: onSignedOut.mock.calls }).toStrictEqual({
+      callsBefore: 0,
+      calls: [[null]],
+    });
+  },
+);

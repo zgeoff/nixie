@@ -89,6 +89,7 @@ async function setupTest() {
     scrubText: (text: string) => text,
     scrubPayload: (event: Parameters<ScrubPayload>[0]) => event.payload,
     outbox: () => Promise.resolve({ kind: 'delivered' as const }),
+    log: () => {},
   };
 
   // Stages the store as the import does, so the first start finds an imported installation.

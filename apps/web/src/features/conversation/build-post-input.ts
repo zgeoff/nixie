@@ -1,13 +1,13 @@
 import type { InputOf } from '@heynixie/contract';
-import type { OutboxEntry } from './types.ts';
+import type { WrittenMessage } from '../../system/unsent/build-message-send.ts';
 
-// Every send of one entry, retries too, posts the same input, so a message that arrives late still
-// carries the time its writer sent it.
-export function buildPostInput(entry: OutboxEntry): InputOf<'conversation.post'> {
+// Every send of one message posts the same input, so one that arrives late still carries the time
+// you wrote it.
+export function buildPostInput(message: WrittenMessage): InputOf<'conversation.post'> {
   return {
-    text: entry.text,
-    key: entry.clientMessageID,
-    zone: entry.zone,
-    writtenAtMs: entry.writtenAtMs,
+    text: message.text,
+    zone: message.zone,
+    ...(message.files.length === 0 ? {} : { files: message.files }),
+    ...(message.writtenAtMs === null ? {} : { writtenAtMs: message.writtenAtMs }),
   };
 }

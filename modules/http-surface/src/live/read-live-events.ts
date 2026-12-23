@@ -1,8 +1,11 @@
 // oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
 import type { WireLiveEvent } from '@heynixie/contract';
 import { withEventMeta } from '@orpc/server';
-import type { EventEnvelope, HTTPTransportOptions, RequestSession } from '../types.ts';
-import type { FeedEnd, LiveHub } from './hub-key.ts';
+import { toSessionCaller } from '../sessions/to-session-caller.ts';
+import { waitForEnd } from '../sessions/wait-for-end.ts';
+import { writeCheckFailure } from '../sessions/write-check-failure.ts';
+import type { EventEnvelope, FeedEnd, HTTPTransportOptions, RequestSession } from '../types.ts';
+import type { LiveHub } from './hub-key.ts';
 import { toWireEvent } from './to-wire-event.ts';
 
 export interface FollowRequest {
@@ -18,8 +21,8 @@ interface FollowErrors {
   readonly NOT_FOUND: () => Error;
 }
 
-// Joins the hub before the first read, so nothing that commits after opened is missed, and checks the
-// session again after that, so one revoked in between gets no event. No action runs on this path, so
+// Joins the hub and waits on the session's end before the first read, so nothing that commits after
+// opened is missed, and checks the session again after that, so one revoked in between gets no event. No action runs on this path, so
 // following leaves nothing in activity.
 export async function* readLiveEvents(
   ports: HTTPTransportOptions,
@@ -27,7 +30,7 @@ export async function* readLiveEvents(
   follow: FollowRequest,
   errors: FollowErrors,
 ): AsyncGenerator<WireLiveEvent> {
-  const subscription = hub.subscribe(follow.previews, follow.session);
+  const subscription = hub.subscribe(follow.previews, follow.session.sessionID);
 
   const stop = new AbortController();
 
@@ -36,6 +39,16 @@ export async function* readLiveEvents(
   };
 
   follow.signal.addEventListener('abort', onAbort, { once: true });
+
+  const endWithSession = async () => {
+    const end = await waitForEnd(ports, follow.session.sessionID, stop.signal);
+
+    if (end !== null) {
+      subscription.end(end);
+    }
+  };
+
+  void endWithSession();
 
   const throwIfEnded = () => {
     const end = subscription.readEnd();
@@ -56,21 +69,17 @@ export async function* readLiveEvents(
       throw errors.NOT_FOUND();
     }
 
-    const capability = ports.openCapability({
-      kind: 'session',
-      sessionID: follow.session.sessionID,
-    });
-
+    const capability = ports.openCapability(toSessionCaller(follow.session));
     const log = capability.follow(follow.afterSeq ?? headSeq, stop.signal);
     const events = log[Symbol.asyncIterator]();
     let next: Promise<IteratorResult<EventEnvelope>> | null = null;
     const previews = follow.previews ? await ports.readCurrentPreviews() : [];
 
-    const opening = await ports.signedIn.check(follow.session.token, { for: 'open' });
+    const opening = await ports.signedIn.sessions.check(follow.session.token, { for: 'open' });
 
     // Its page opens the feed again, so one whose session nobody could check tells nothing.
     if (opening.kind === 'failed') {
-      throw new Error(`the session check failed: ${opening.reason}`);
+      throw new Error('the session check failed', { cause: opening.error });
     }
 
     if (opening.kind === 'stopped') {
@@ -128,7 +137,7 @@ export async function* readLiveEvents(
       if (ports.clock.now() - checkedAtMs >= ports.sessionRecheckMs) {
         checkedAtMs = ports.clock.now();
 
-        const checked = await ports.signedIn.check(follow.session.token, { for: 'open' });
+        const checked = await ports.signedIn.sessions.check(follow.session.token, { for: 'open' });
 
         if (checked.kind === 'refused') {
           throw errors.UNAUTHORIZED();
@@ -139,7 +148,7 @@ export async function* readLiveEvents(
         }
 
         if (checked.kind === 'failed') {
-          ports.printFailure(`a session check failed: ${checked.reason}`);
+          writeCheckFailure(ports.log, checked);
         }
       }
     }

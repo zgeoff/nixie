@@ -5,7 +5,8 @@ forget something, [replace your older backups](#after-a-forget), because they st
 each command with the same `NIXIE_DATA_PATH`, `NIXIE_ROOT_KEY_PATH` and `NIXIE_FILES_DIR` as
 `nixie start`. The exception is the trial restore in [After a forget](#after-a-forget). Give it a
 data path and a files folder of its own. When a command can't go on, it prints `refused <reason>:`
-and the cause, and most refusals then say what to do.
+and the cause, and most refusals then say what to do. When `nixie start` refuses, read the same in
+the `reason` and `detail` of its `nixie.start_refused` log line.
 
 ## Back up
 
@@ -68,8 +69,8 @@ after the backup comes back.
 
 ## Go back after a failed upgrade
 
-When `nixie start` refuses a store because of the release you changed to, the line after `refused`
-says how to go back.
+When `nixie start` refuses a store because of the release you changed to, read how to go back in the
+`wayBack` of its `nixie.start_refused` log line.
 
 - **When it says that nothing in the store was changed:** start the release that the line names.
 - **When it says that the store was upgraded:**

@@ -1,16 +1,19 @@
 import { createFolderStorage } from '@heynixie/files';
 import { createLiveFeeds } from '@heynixie/http-surface';
 import type { LiveFeeds } from '@heynixie/http-surface';
+import type { Log, LogFields } from '@heynixie/kernel';
 import { readSocketPath, serveStarting } from '@heynixie/local-server';
 import type { Listening } from '@heynixie/local-server';
-import { SANDBOX_HOST_WORKER } from '@heynixie/sandboxes';
-import type { Store } from '@heynixie/storage';
+import { toErrorFields } from '@heynixie/logger';
 import {
   checkDataFile,
+  createDiskCheck,
+  createStoreCheck,
   openInstalledStore,
   openSqliteStore,
   writeStoreCopy,
 } from '@heynixie/store-sqlite';
+import type { SqliteStore } from '@heynixie/store-sqlite';
 import { toSettledResult } from '@zgeoff/std';
 import { readWayBack } from '../backup/read-way-back.ts';
 import { writeBackup } from '../backup/write-backup.ts';
@@ -21,14 +24,13 @@ import { readOutage } from '../outage/read-outage.ts';
 import { startHeartbeat } from '../outage/start-heartbeat.ts';
 import type { CommandIO } from '../run-nixie-command.ts';
 import { serveWeb } from '../serve/serve-web.ts';
-import { startStoreWatch } from '../serve/start-store-watch.ts';
-import type { NixieWorkerFailure } from './build-nixie.ts';
-import { NIXIE_STOP_GRACE_MS } from './constants.ts';
+import { DISK_FULL_PERCENT, NIXIE_STOP_GRACE_MS } from './constants.ts';
 import { openCopiedHost } from './open-copied-host.ts';
 import type { NixieHost } from './open-nixie-host.ts';
 import { openNixieModel } from './open-nixie-model.ts';
 import { pickNixieEncoder } from './pick-nixie-encoder.ts';
 import type { NixieSettings } from './pick-nixie-settings.ts';
+import { readReaderTokens } from './read-reader-tokens.ts';
 import type { NixieStartDeps } from './start-nixie-host.ts';
 
 export interface StartSettings extends NixieSettings {
@@ -48,7 +50,7 @@ export async function runNixieStart(
   const issue = checkDataFile(settings.dataPath);
 
   if (issue !== null) {
-    printRefusal(io, issue);
+    logRefusal(deps.log, issue);
 
     return 1;
   }
@@ -62,7 +64,7 @@ export async function runNixieStart(
   });
 
   if (served.kind === 'refused') {
-    printRefusal(io, served);
+    logRefusal(deps.log, served);
 
     return 1;
   }
@@ -80,15 +82,11 @@ export async function runNixieStart(
     return 1;
   }
 
-  for (const error of report.errors) {
-    io.print(`stop error: ${error}`);
+  for (const work of report.abandoned) {
+    deps.log('nixie.stop_abandoned', { work }, 'error');
   }
 
-  for (const abandoned of report.abandoned) {
-    io.print(`stop abandoned: ${abandoned}`);
-  }
-
-  io.print('stopped');
+  deps.log('nixie.stopped');
 
   return report.errors.length === 0 && report.abandoned.length === 0 ? 0 : 1;
 }
@@ -98,8 +96,12 @@ interface Refusal {
   readonly detail: string;
 }
 
-function printRefusal(io: CommandIO, refusal: Refusal): void {
-  io.print(`refused ${refusal.reason}: ${refusal.detail}`);
+function logRefusal(log: Log, refusal: Refusal, fields: LogFields = {}): void {
+  log(
+    'nixie.start_refused',
+    { reason: refusal.reason, detail: refusal.detail, ...fields },
+    'error',
+  );
 }
 
 // Runs the host behind the open server, and returns how its stop went, or null for a start that
@@ -113,9 +115,7 @@ async function runServed(
   const live = createLiveFeeds({
     clock: deps.clock,
     ids: deps.ids,
-    printFailure: (line) => {
-      io.print(`warning: ${line}`);
-    },
+    log: deps.log,
   });
 
   const opened = await openHost(io, settings, deps, live);
@@ -134,11 +134,11 @@ async function runServed(
 }
 
 interface OpenHost {
-  readonly store: Store;
+  readonly store: SqliteStore;
   readonly nixie: NixieHost;
 }
 
-// Opens the store and the host on it, or prints why not and returns null, with the store closed.
+// Opens the store and the host on it, or logs why not and returns null, with the store closed.
 async function openHost(
   io: CommandIO,
   settings: StartSettings,
@@ -149,24 +149,48 @@ async function openHost(
 
   const deps = { ...startDeps, mountedSecrets };
 
+  const readers = await readReaderTokens(settings.readerTokensPath, mountedSecrets);
+
+  if (readers.kind === 'refused') {
+    logRefusal(deps.log, readers);
+
+    return null;
+  }
+
   const outage = await readOutage(readAlivePath(settings.dataPath), deps.clock.now());
 
   // Hold the store before the model opens, so a refused store never reaches the sandbox runtime.
   const opened = await openInstalledStore(settings, deps);
 
   if (opened.kind === 'refused') {
-    printRefusal(io, opened);
+    logRefusal(deps.log, opened);
 
     return null;
   }
 
-  const started = await openModel(io, settings, mountedSecrets);
+  // The model can take long to open, and nothing reads the store meanwhile.
+  const started = await Promise.race([
+    openModel(io, settings, mountedSecrets),
+    opened.store.ended.then(() => null),
+  ]);
+
+  if (started === null) {
+    await toSettledResult(opened.store.close());
+
+    throw new Error("the store's thread ended");
+  }
 
   if (started.kind === 'failed') {
     await opened.store.close();
 
-    io.print(
-      `refused model: ${started.error}; check the NIXIE_MODEL, NIXIE_CODE_IMAGE and NIXIE_IMPD settings and their files, or unset NIXIE_MODEL_API to start nixie without a model`,
+    logRefusal(
+      deps.log,
+      {
+        reason: 'model',
+        detail:
+          'check the NIXIE_MODEL, NIXIE_CODE_IMAGE and NIXIE_IMPD settings and their files, or unset NIXIE_MODEL_API to start nixie without a model',
+      },
+      { ...toErrorFields(started.error), ...pickErrorPath(started.error) },
     );
 
     return null;
@@ -178,9 +202,16 @@ async function openHost(
   const hosted = await openCopiedHost(opened.store, opened.keyRing, settings, {
     ...deps,
     deniedRanges: settings.deniedRanges,
+    readerTokenDigests: readers.digests,
     ...(outage === null ? {} : { outage }),
     onUpdate: makePreviewWriter(live),
-    onWorkerFailure: makeWorkerWarnings(io.print),
+    checks: [
+      createStoreCheck(opened.store),
+      createDiskCheck({
+        paths: [settings.dataPath, ...(settings.filesDir === null ? [] : [settings.filesDir])],
+        fullPercent: DISK_FULL_PERCENT,
+      }),
+    ],
     ...started.model,
     ...(encoder === null ? {} : { encoder }),
     ...(settings.filesDir === null
@@ -189,16 +220,14 @@ async function openHost(
   });
 
   if (hosted.kind === 'refused') {
-    printRefusal(io, hosted);
-
     const wayBack = await readWayBack(
       { dataPath: settings.dataPath, reason: hosted.reason },
       openSqliteStore,
     );
 
-    if (wayBack !== null) {
-      io.print(wayBack);
-    }
+    const next: LogFields = wayBack === null ? {} : { wayBack };
+
+    logRefusal(deps.log, hosted, next);
 
     return null;
   }
@@ -213,10 +242,10 @@ function readAlivePath(dataPath: string): string {
 
 type Opened<T> =
   | ({ readonly kind: 'open' } & T)
-  | { readonly kind: 'failed'; readonly error: string };
+  | { readonly kind: 'failed'; readonly error: unknown };
 
 // Opens the model from its settings, or none when no model is set. Its failure is the operator's to
-// fix in the settings or their files, so it comes back as a value with the error's message.
+// fix in the settings or their files, so it comes back as a value.
 async function openModel(
   io: CommandIO,
   settings: NixieSettings,
@@ -236,25 +265,15 @@ async function openModel(
 
     return { kind: 'open', model };
   } catch (error) {
-    return { kind: 'failed', error: error instanceof Error ? error.message : String(error) };
+    return { kind: 'failed', error };
   }
 }
 
-// The worker that waits for the sandbox host may try for days, so each of its reasons prints once.
-function makeWorkerWarnings(print: CommandIO['print']): (failure: NixieWorkerFailure) => void {
-  const printedReasons = new Set<string>();
-
-  return (failure) => {
-    if (failure.worker === SANDBOX_HOST_WORKER) {
-      if (printedReasons.has(failure.reason)) {
-        return;
-      }
-
-      printedReasons.add(failure.reason);
-    }
-
-    print(`worker warning: ${failure.worker}: ${failure.reason}`);
-  };
+// The file that a file system error names, which the operator set. Any other error names none.
+function pickErrorPath(error: unknown): LogFields {
+  return error instanceof Error && 'path' in error && typeof error.path === 'string'
+    ? { path: error.path }
+    : {};
 }
 
 interface RunningParts extends OpenHost {
@@ -263,7 +282,9 @@ interface RunningParts extends OpenHost {
   readonly live: LiveFeeds;
 }
 
-// Serves the host until the operator asks it to stop, then stops it: first what comes in, then the work.
+// Serves the host until the operator asks it to stop, then stops it: first what comes in, then the
+// work. It stops at once when the store's thread ends, because nothing works from then on, and the
+// report says so.
 async function runUntilStopped(
   io: CommandIO,
   settings: StartSettings,
@@ -273,11 +294,6 @@ async function runUntilStopped(
   const listening = running.listening;
   const deps = running.deps;
   const alivePath = readAlivePath(settings.dataPath);
-
-  const watch = await startStoreWatch({
-    readHeadSeq: () => nixie.host.readHeadSeq(),
-    clock: deps.clock,
-  });
 
   // A backup copies the store this start holds, and holds its writes while it copies.
   const backup = async (folder: string) => {
@@ -292,46 +308,52 @@ async function runUntilStopped(
     });
 
     if (written.kind === 'written') {
-      io.print(`backed up into ${folder}, holding writes for ${String(written.copyMs)} ms`);
+      nixie.log('nixie.backed_up', { copyID: written.copyID, copyMs: written.copyMs });
     }
 
     return written;
   };
 
   listening.attach({
-    web: serveWeb(nixie, { clock: deps.clock, print: io.print, live: running.live }),
-    health: watch.health,
-    commands: openHostCommands(nixie.hostCommands, backup),
+    web: serveWeb(nixie, { clock: deps.clock, log: nixie.log, live: running.live }),
+    health: nixie.health.status,
+    commands: openHostCommands(nixie, backup),
   });
 
   const stopHeartbeat = startHeartbeat({
     path: alivePath,
     clock: deps.clock,
     onError: (error) => {
-      io.print(
-        `warning: could not write when nixie was last alive to ${alivePath}: ${String(error)}`,
-      );
+      nixie.log('nixie.heartbeat_failed', { ...toErrorFields(error) }, 'warn');
     },
   });
 
-  // Also when a line can't be printed, so neither loop outlives the store.
+  let hasStoreEnded: boolean;
+
+  // Also when the wait throws, so the heartbeat never outlives the store.
   try {
-    io.print(`running ${settings.dataPath}`);
+    nixie.log('nixie.running', { dataPath: settings.dataPath });
 
     if (listening.port !== null) {
-      const url = `http://localhost:${String(listening.port)}`;
-
-      io.print(JSON.stringify({ event: 'nixie.serving', url }));
+      nixie.log('nixie.serving', { url: `http://localhost:${String(listening.port)}` });
     }
 
-    await io.stopRequested;
+    hasStoreEnded = await Promise.race([
+      io.stopRequested.then(() => false),
+      running.store.ended.then(() => true),
+    ]);
   } finally {
-    // First the two that can't fail, so a heartbeat that ends badly leaves neither behind.
+    // First what can't fail, so a heartbeat that ends badly leaves no request open.
     listening.endRequests();
-    watch.stop();
 
     await stopHeartbeat();
   }
 
-  return nixie.stop({ graceMs: NIXIE_STOP_GRACE_MS });
+  if (!hasStoreEnded) {
+    return nixie.stop({ graceMs: NIXIE_STOP_GRACE_MS });
+  }
+
+  const report = await nixie.stop({ graceMs: 0 });
+
+  return { ...report, errors: [...report.errors, "the store's thread ended"] };
 }

@@ -20,11 +20,12 @@ function setupTest() {
         zone: 'UTC',
         clock: systemClock,
         ids: systemIDs,
+        log: () => {},
         ...(code === undefined ? {} : { code }),
       }),
 
     // Starts a host under the distribution's own policy that installs the rules beside one feature,
-    // whose action uses a named thing, and installs no assistant.
+    // whose action uses a named thing, and installs no assistant. The policy reads who is signed in.
     startRulesAlone: async () => {
       const actors = buildMockActors();
 
@@ -88,7 +89,7 @@ function setupTest() {
 
       const nixie = buildTestNixie(
         actors,
-        { zone: 'UTC', clock: manualClock(0), ids: systemIDs },
+        { zone: 'UTC', clock: manualClock(0), ids: systemIDs, log: () => {} },
         () => ({
           features: [shed],
           rows: { 'shed.add-key': ['you'], 'shed.unlock': ['conversation'] },
@@ -97,6 +98,7 @@ function setupTest() {
 
       const testHost = await startTestHost({
         features: [nixie.built.ruling.feature, shed],
+        services: [nixie.built.signedIn],
         policy: nixie.policy,
         actors: Object.values(actors),
       });
@@ -144,6 +146,7 @@ test('it turns on the sandboxes service beside the others when a code image is s
   const built = ctx.build({ runtime: createFakeRuntime().runtime, image: 'nixie-code' });
 
   expect(built.services.map((service) => service.key)).toStrictEqual([
+    'devices',
     'timers',
     'sandboxes',
     'search',
@@ -154,11 +157,12 @@ test('it turns on the sandboxes service beside the others when a code image is s
   ]);
 });
 
-test('it turns on the timers, search, the files, the secrets, the threads and the agent service, and no sandboxes service with no code image, so reminders, tasks, search, files, secrets and turns run with no loop code in the app', () => {
+test('it turns on the devices, the timers, search, the files, the secrets, the threads and the agent service, and no sandboxes service with no code image, so reminders, tasks, search, files, secrets and turns run with no loop code in the app', () => {
   const ctx = setupTest();
   const built = ctx.build();
 
   expect(built.services.map((service) => service.key)).toStrictEqual([
+    'devices',
     'timers',
     'search',
     'files',

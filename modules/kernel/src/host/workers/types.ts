@@ -1,4 +1,4 @@
-import type { ReadTx, Scope, WriteTx } from '../../types.ts';
+import type { Log, ReadTx, Scope, WriteTx } from '../../types.ts';
 import type { ActionResult } from '../types.ts';
 
 export interface Worker<S extends Scope> {
@@ -18,7 +18,13 @@ export interface Worker<S extends Scope> {
   // Does the worker's work again once a transaction commits that appended one of these kinds, or
   // appended or erased an event of one of these subject types, except one its own work wrote. kinds
   // names only the worker's own feature's kinds. A failed round still waits its back-off.
-  readonly wakesOn?: { kinds?: readonly string[]; subjectTypes?: readonly string[] };
+  readonly wakesOn?: {
+    kinds?: readonly string[];
+    subjectTypes?: readonly string[];
+
+    // Any forget, of any feature's subject, and never an expiry or a drop.
+    forgets?: true;
+  };
 
   // Wakes the other workers once, when a round ends, for all the transactions it wrote. Set it on
   // a worker whose short rounds deliver a batch, so its reader sees the whole batch at once.
@@ -48,4 +54,8 @@ export interface WorkerContext<S extends Scope> {
   // Aborts once the time to finish in is over. It never aborts before closing does.
   readonly signal: AbortSignal;
   readonly atMs: number;
+
+  // Writes a line for the person who runs nixie, and never throws. No field holds words from the
+  // user, a model, a tool, a page or another machine.
+  readonly log: Log;
 }

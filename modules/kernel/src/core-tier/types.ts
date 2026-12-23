@@ -1,4 +1,10 @@
-import type { AttachmentDraft, JsonObject, Reference, SubjectRef } from '@heynixie/events';
+import type {
+  AttachmentDraft,
+  JsonObject,
+  Reference,
+  SubjectRef,
+  WhyErased,
+} from '@heynixie/events';
 import type { Kysely } from 'kysely';
 
 export type { Migration, Owner, ReadTransaction, Store, WriteTransaction } from '@heynixie/storage';
@@ -11,15 +17,16 @@ export type {
   JsonObject,
   JsonValue,
   KeyRing,
+  MarkedProjection,
   MemoryProjection,
   PayloadRead,
-  ProjectedEvent,
   Projection,
   ProjectionVersions,
   Reference,
   StoppedProjection,
   SubjectRef,
   SubjectState,
+  WhyErased,
 } from '@heynixie/events';
 
 export type EventID = string;
@@ -38,7 +45,9 @@ export interface NewEvent<Payload extends JsonObject = JsonObject> {
 
 export type PayloadOpened =
   | { readonly kind: 'present'; readonly payload: JsonObject }
-  | { readonly kind: 'erased' }
+
+  // why is null for an event imported as already erased, which reads as forgotten.
+  | { readonly kind: 'erased'; readonly why: WhyErased | null }
   | { readonly kind: 'damaged'; readonly detail: string };
 
 export type AttachmentOpened =

@@ -3,6 +3,7 @@ import { LOOP_KINDS, SILENT_END_NAME } from '../constants.ts';
 import type { LoopRecord, ToolUseRef } from '../state/types.ts';
 import type { LoopScope } from '../types.ts';
 import { buildToolUse } from './build-tool-use.ts';
+import { pickWords } from './pick-words.ts';
 import { readToolUseInput } from './read-tool-use-input.ts';
 import { runKeyedToolUse } from './run-keyed-tool-use.ts';
 import { sendUpdate } from './send-update.ts';
@@ -69,6 +70,6 @@ async function readHasOwnerInput(
   const opened = await tx.readPayloads(inputs.map((record) => record.eventID));
 
   return [...opened.values()].some(
-    (payload) => payload.kind === 'present' && payload.payload['from'] === 'owner',
+    (payload) => pickWords(LOOP_KINDS.input, payload)?.from === 'owner',
   );
 }

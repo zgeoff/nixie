@@ -1,9 +1,8 @@
-import { parseStored } from '@heynixie/events';
 import { readSubjectEvents } from '../../act/read-subject-events.ts';
 import type { EventLog } from '../../core-tier/types.ts';
 import type { KernelReadTx } from '../../kernel-parts.ts';
 import type { ProbeCheck } from '../../types.ts';
-import { sendClearSchemas } from '../sends-projection.ts';
+import { parseSendClear } from '../parse-send-clear.ts';
 import type { UnknownReason } from '../types.ts';
 
 export interface SendChecks {
@@ -24,16 +23,13 @@ export async function readSendChecks(
   const probes = events
     .filter((event) => event.kind === 'kernel.send-probed')
     .map((event) => ({
-      found: parseStored(event.kind, sendClearSchemas['kernel.send-probed'], event.clear).found,
+      found: parseSendClear('kernel.send-probed', event.clear).found,
       atMs: event.atMs,
     }));
 
   const reasons = events
     .filter((event) => event.kind === 'kernel.send-unknown')
-    .map(
-      (event) =>
-        parseStored(event.kind, sendClearSchemas['kernel.send-unknown'], event.clear).reason,
-    );
+    .map((event) => parseSendClear('kernel.send-unknown', event.clear).reason);
 
   return { why: reasons.findLast((reason) => reason !== null) ?? null, probes };
 }

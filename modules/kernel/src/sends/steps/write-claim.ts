@@ -1,23 +1,36 @@
 import { toTagged } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
-import { z } from 'zod';
+import { match } from 'ts-pattern';
+import { parseOrNull } from '../../act/parse-or-null.ts';
 import type { WaitMarks } from '../../act/types.ts';
 import type { JsonObject } from '../../core-tier/types.ts';
 import { readHoldFacts } from '../../holds/read-holds.ts';
 import { readSendHolds } from '../../holds/read-send-holds.ts';
 import type { InstalledOperation, KernelWriteTx } from '../../kernel-parts.ts';
-import type { ActionID, ActionOrigin, AnyOperation, SendID, SendTimes } from '../../types.ts';
+import type {
+  ActionID,
+  ActionOrigin,
+  AnyOperation,
+  Destination,
+  JudgedImpact,
+  Ruling,
+  SendID,
+  SendTimes,
+} from '../../types.ts';
 import { buildSendKey } from '../build-send-key.ts';
 import { tooLateReason } from '../constants.ts';
+import { collectNewPlaces } from '../decide/collect-new-places.ts';
 import { isOwnerRetry } from '../decide/is-owner-retry.ts';
 import { pickAttemptCheckStep } from '../decide/pick-attempt-check-step.ts';
 import { pickClaimBar } from '../decide/pick-claim-bar.ts';
 import { pickRetryRule } from '../decide/pick-retry-rule.ts';
 import { isSendAway } from '../is-send-away.ts';
 import { parseRetryRule } from '../parse-retry-rule.ts';
+import { parseSendPayload } from '../parse-send-payload.ts';
 import { resolveStartBefore } from '../resolve-start-before.ts';
 import { resolveTries } from '../resolve-tries.ts';
 import type { SendsDeps } from '../types.ts';
+import { readApprovedContacts } from './read-approved-contacts.ts';
 import { readSendIntent } from './read-send-intent.ts';
 import { readSendRow } from './read-send-row.ts';
 import { readStanding } from './read-standing.ts';
@@ -35,6 +48,10 @@ export interface ClaimedAttempt {
   // The operation as the attempt began, which records the answer even if it has gone since.
   readonly installed: InstalledOperation;
   readonly send: NonNullable<AnyOperation['send']>;
+
+  // Whom the rules let it reach, and where they let its requests go.
+  readonly destinations: readonly Destination[];
+  readonly contacts: JudgedImpact['contacts'];
   readonly intent: unknown;
   readonly origin: ActionOrigin;
   readonly key: string;
@@ -126,6 +143,7 @@ export async function writeClaim(
       retry: pickRetryRule(parseRetryRule(row), send.retry),
       mayHaveGone: row.may_have_gone === 1,
       isOwnerRetry: isOwnerChoice,
+      isAnswered: row.asked_midway_at_ms !== null,
       isRestored: row.is_restored === 1,
       keyFirstAttemptAtMs: row.key_first_attempt_at_ms,
       nowMs: deps.context.clock.now(),
@@ -151,26 +169,46 @@ export async function writeClaim(
   const actionID = toTagged<ActionID>(row.action_id);
   const attempt = row.attempts + 1;
 
-  const ruling = await deps.parts().actions.checkPolicy(ktx, {
-    actionID,
-    marks,
-    check: {
-      kind: 'attempt',
-      sendID: toTagged<SendID>(sendID),
-      attempt,
-      answeredAtMs: row.answered_at_ms,
-    },
-  });
+  const runCheck = (answeredAtMs: number | null) =>
+    deps.parts().actions.checkPolicy(ktx, {
+      actionID,
+      marks,
+      check: { kind: 'attempt', sendID: toTagged<SendID>(sendID), attempt, answeredAtMs },
+    });
 
-  if (ruling.kind === 'unusable-input') {
-    await writeStuck(ktx, deps, row, { why: ruling.reason, reason: 'intent-missing' });
+  const approved = await readApprovedContacts(ktx, deps, row);
+  const covered = await runCheck(row.answered_at_ms);
+
+  const newPlaces = match(covered)
+    .with({ kind: 'ruled' }, (ruled) =>
+      approved === null ? [] : collectNewPlaces(ruled.contacts, approved),
+    )
+    .with({ kind: 'unusable-input' }, { kind: 'bad-place' }, () => [])
+    .exhaustive();
+
+  // The approval says nothing of a new place, so a rule that already denied it still does.
+  const checked = newPlaces.length === 0 ? covered : await runCheck(null);
+
+  if (checked.kind === 'unusable-input') {
+    await writeStuck(ktx, deps, row, { why: checked.reason, reason: 'intent-missing' });
 
     return null;
   }
 
+  if (checked.kind === 'bad-place') {
+    await (row.may_have_gone === 1
+      ? writeUnresolved(ktx, deps, row, { reason: 'refused', words: checked.reason })
+      : writeSendOutcome(ktx, deps, row, { kind: 'failed', reason: checked.reason }));
+
+    return null;
+  }
+
+  const ruling = checked.ruling;
+
   const step = pickAttemptCheckStep(ruling.kind, {
     askedAtMs: row.asked_at_ms,
     approvedAtMs: row.answered_at_ms,
+    hasNewPlace: newPlaces.length > 0,
   });
 
   if (step.kind === 'abandon') {
@@ -183,7 +221,7 @@ export async function writeClaim(
     await writeSendHeld(ktx, deps, row, {
       kind: 'ruling',
       attempt,
-      reason: ruling.reason,
+      reason: newPlaces.length === 0 ? ruling.reason : buildNewPlaceReason(newPlaces),
       expiresAtMs: ruling.kind === 'ask' ? (ruling.expiresAtMs ?? null) : null,
     });
 
@@ -225,6 +263,8 @@ export async function writeClaim(
     feature: installed.feature,
     installed,
     send,
+    destinations: checked.destinations,
+    contacts: checked.contacts,
     intent: intent.value,
     origin: { actor: action.actor, cause: action.cause },
     key,
@@ -239,7 +279,12 @@ export async function writeClaim(
   };
 }
 
-const GIVEN_PAYLOAD = z.object({ given: z.record(z.string(), z.json()) });
+function buildNewPlaceReason(places: readonly string[]): Ruling['reason'] {
+  return {
+    text: `it would now contact ${places.join(' and ')}, which the card you approved did not name`,
+    credits: [],
+  };
+}
 
 // What the user filled in when the attempt before asked, read back at each claim, after a restart
 // too. A forget of the action erases it, and the next attempt then reads nothing.
@@ -258,7 +303,7 @@ async function readGiven(
     return null;
   }
 
-  const parsed = GIVEN_PAYLOAD.safeParse(read.payload);
+  const payload = parseOrNull(() => parseSendPayload('kernel.send-answered', read.payload));
 
-  return parsed.success ? parsed.data.given : null;
+  return payload?.given ?? null;
 }

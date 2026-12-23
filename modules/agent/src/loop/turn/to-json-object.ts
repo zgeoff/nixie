@@ -12,10 +12,6 @@ export function toJsonObject(value: object): JsonObject {
   return copy;
 }
 
-export function isJsonObject(value: JsonValue | undefined): value is JsonObject {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function toJsonValue(value: unknown): JsonValue {
   if (value === null || typeof value === 'string' || typeof value === 'boolean') {
     return value;
@@ -38,4 +34,8 @@ function toJsonValue(value: unknown): JsonValue {
   }
 
   throw new TypeError(`JSON can't hold a ${typeof value}`);
+}
+
+function isJsonObject(value: JsonValue | undefined): value is JsonObject {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

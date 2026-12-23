@@ -17,7 +17,15 @@ test("it lists the kinds of the kernel and of a feature's projections and worker
         forget: () => Promise.resolve(),
       }),
     ],
-    inMemory: [{ name: 'names', kinds: ['garden.named'], apply: () => {}, forget: () => {} }],
+    inMemory: [
+      {
+        name: 'names',
+        kinds: ['garden.named'],
+        apply: () => {},
+        forget: () => {},
+        clear: () => {},
+      },
+    ],
     workers: [
       kit.worker({
         name: 'water',

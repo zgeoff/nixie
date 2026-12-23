@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createTestIDs, manualClock } from '@heynixie/kernel/test-utils';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import invariant from 'tiny-invariant';
 import { installSmall } from '../install-small.ts';
 import { startSmall } from '../start-small.ts';
@@ -26,9 +27,7 @@ export async function startFirstHour(startMs: number) {
       files: { dataPath: join(folder, 'small.db'), rootKeyPath },
       clock: manualClock(startMs),
       ids: createTestIDs(),
-      onCommitHookError: (error: unknown) => {
-        throw error;
-      },
+      log: throwHookFailure,
     };
 
     const installed = await installSmall(parts);
@@ -49,8 +48,7 @@ export async function startFirstHour(startMs: number) {
       hostCommands: host.capability(small.actors.host, small.capabilities.for('host')),
       signIn: host.capability(small.actors['sign-in'], small.capabilities.for('sign-in')),
       you: host.capability(small.actors.owner, small.capabilities.for('you')),
-      readTokenSession: (token: string) =>
-        host.readPorts((wired) => small.signedIn.readTokenSession(wired, token)),
+      checkToken: (token: string) => small.signedIn.sessions.check(token, { for: 'call' }),
       dispose: () => stack.disposeAsync(),
     };
   } catch (error) {
