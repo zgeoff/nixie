@@ -86,7 +86,7 @@ async function setupTest() {
           `  *data-repository*" backup "*) echo '{"format":1,"set":1}' > '${floor}' ;;`,
 
           // Waits until the keys are gone, as in the fault.
-          `  *data-repository*" forget "*) while ls '${keySnapshots}' | grep -q .; do sleep 0.1; done; exit 1 ;;`,
+          `  *data-repository*" forget "*) while kill -0 $PPID && ls '${keySnapshots}' | grep -q .; do sleep 0.1; done; exit 1 ;;`,
           `  *key-repository*" forget "*) ${removeKeys} ;;`,
           'esac',
           'exec "$restic" "$@"',

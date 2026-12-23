@@ -45,7 +45,7 @@ export interface Repository {
   // its removal fails too.
   readonly writeFile: (path: string, name: string, mark: SnapshotMark) => Promise<string>;
 
-  // Leaves the snapshot unfinished.
+  // Unfinished, because its set may still be withdrawn.
   readonly writePaths: (paths: readonly string[], mark: SnapshotMark) => Promise<string>;
 
   // Gives the snapshot another ID. Storage can refuse it with no error, so list the snapshots after it.

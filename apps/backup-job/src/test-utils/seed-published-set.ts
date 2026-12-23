@@ -6,8 +6,6 @@ import { writeStagedSet } from './write-staged-set.ts';
 export interface PublishedSetFacts {
   readonly publish: number;
   readonly logSeq: number;
-
-  // Where the set's own files go, apart from the sets that wait.
   readonly folder: string;
 }
 
