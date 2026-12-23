@@ -8,7 +8,7 @@ import { parseNoticeClear } from './parse-notice-clear.ts';
 // took it live. A wait the row already counts changes nothing.
 export const NOTICES_PROJECTION: Projection<KernelTables> = {
   name: 'kernel-notices',
-  version: 4,
+  version: 5,
   kinds: [
     'kernel.notice-queued',
     'kernel.notice-waiting',
