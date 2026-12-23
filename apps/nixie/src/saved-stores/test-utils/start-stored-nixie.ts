@@ -34,6 +34,10 @@ export type StoredNixie =
       readonly kind: 'started';
       readonly act: StoryNixie['act'];
       readonly runWorker: StoryNixie['runWorker'];
+      readonly queueAnswers: StoryNixie['queueAnswers'];
+
+      // What is wrong with the answers queued so far, or null once each request took one.
+      readonly findAnswersIssue: () => string | null;
 
       // A second log on the same store, which opens every event.
       readonly source: { readonly store: Store; readonly log: EventLog };
@@ -42,7 +46,7 @@ export type StoredNixie =
   | { readonly kind: 'refused'; readonly reason: string; readonly detail: string };
 
 // Starts the standard distribution on a store with the story's key, with a model that answers
-// nothing, no network and no worker running. The caller stops it.
+// only what is queued, no network and no worker running. The caller stops it.
 export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNixie> {
   const opened = await openSqliteStore(plan.dataPath, {
     onCommitHookError: plan.onCommitHookError,
@@ -70,12 +74,15 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
     return installation;
   }
 
+  const scripted = buildScriptedProvider();
+  const queued = { count: 0 };
+
   const nixie = buildTestNixie(installation.actors, {
     zone: 'UTC',
     clock: plan.clock,
     ids: systemIDs,
     fileStorage: createStoreStorage(store),
-    model: buildStoryModel(buildScriptedProvider().provider),
+    model: buildStoryModel(scripted.provider),
   });
 
   const hostPlan: HostPlan<readonly Feature[]> = {
@@ -117,6 +124,15 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
     runWorker: async (name) => {
       await started.runWorker(name);
     },
+    queueAnswers: (...answers) => {
+      queued.count += answers.length;
+
+      scripted.push(...answers);
+    },
+    findAnswersIssue: () =>
+      scripted.requests.length === queued.count
+        ? null
+        : `the model was asked ${scripted.requests.length} times and had ${queued.count} answers`,
     source: {
       store,
       log: openEventLog({ keyRing, ids: systemIDs, projections: [], inMemory: [] }),

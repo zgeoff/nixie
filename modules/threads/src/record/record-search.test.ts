@@ -29,11 +29,28 @@ async function setupTest() {
   const host = await startTestHost({ features: [feature], services: [service] });
 
   return {
-    deliver: (clear: JsonObject, payload: JsonObject) =>
+    deliver: (type: string, payload: JsonObject) =>
       host.write(feature, async (tx) => {
         const message = tx.newSubject('threads.message');
 
-        await tx.append({ kind: 'threads.delivered', subject: message, clear, payload });
+        await tx.append({
+          kind: 'threads.delivered',
+          subject: message,
+          clear: {
+            threadID: 'home',
+            type,
+            sender: 'jobs',
+            keyDigest: 'digest-1',
+            from: { kind: 'feature', id: 'jobs', actionID: null },
+            wakes: false,
+            wakesAtMs: 0,
+            wakesInRow: 0,
+            actionID: null,
+            isHeld: false,
+            isForUser: false,
+          },
+          payload,
+        });
 
         return message.id;
       }),
@@ -58,31 +75,45 @@ async function setupTest() {
 test.each([
   [
     'a text',
-    { type: 'threads.text' },
+    'threads.text',
     { type: 'threads.text', value: { text: 'water the basil' } },
     'water the basil',
   ],
   [
     'an older text, whose payload names no type',
-    { type: 'threads.text' },
+    'threads.text',
     { value: { text: 'water the basil' } },
     'water the basil',
   ],
   [
     'a typed value with a text field',
-    { type: 'jobs.memo' },
+    'jobs.memo',
     { type: 'jobs.memo', value: { text: 'the gate code' } },
     null,
   ],
   [
     'an older typed value with a text field, whose payload names no type',
-    { type: 'jobs.memo' },
+    'jobs.memo',
     { value: { text: 'the gate code' } },
     null,
   ],
 ] as const)(
   'it gives the words of %s to both indexes as a delivered message',
-  (_name, clear, payload, expected) => {
+  (_name, type, payload, expected) => {
+    const clear = {
+      threadID: 'home',
+      type,
+      sender: 'jobs',
+      keyDigest: 'digest-1',
+      from: { kind: 'feature', id: 'jobs', actionID: null },
+      wakes: false,
+      wakesAtMs: 0,
+      wakesInRow: 0,
+      actionID: null,
+      isHeld: false,
+      isForUser: false,
+    };
+
     const delivered = RECORD_SEARCH.declarations.find((one) => one.kind === 'threads.delivered');
 
     expect([
@@ -94,10 +125,10 @@ test.each([
 
 test('it finds an older text by its words and its meaning, and an older typed value holds up no search by meaning', async () => {
   const ctx = await setupTest();
-  const text = await ctx.deliver({ type: 'threads.text' }, { value: { text: 'water the basil' } });
+  const text = await ctx.deliver('threads.text', { value: { text: 'water the basil' } });
 
   await ctx.encode();
-  await ctx.deliver({ type: 'jobs.memo' }, { value: { text: 'the basil code' } });
+  await ctx.deliver('jobs.memo', { value: { text: 'the basil code' } });
 
   const read = {
     byWords: await ctx.readHits('basil', ''),

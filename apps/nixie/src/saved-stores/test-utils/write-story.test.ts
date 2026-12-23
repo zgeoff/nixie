@@ -2,9 +2,11 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { collectDataKeys } from './collect-data-keys.ts';
 import { collectShapeIssues } from './collect-shape-issues.ts';
 import { SAVED_FILES, SAVED_STORES_FOLDER } from './constants.ts';
 import { readSavedStoreIssues } from './read-saved-store-issues.ts';
+import { REMINDERS_STORY } from './reminders-story.ts';
 import { STORY_PARTS } from './story-parts.ts';
 import { writeSavedStore } from './write-saved-store.ts';
 import { writeStory } from './write-story.ts';
@@ -17,21 +19,42 @@ async function setupTest() {
   return { story: join(folder, 'story'), saved: join(folder, '0001') };
 }
 
-test('it writes only shapes that shapes.txt holds, written by bun run stores:save', async () => {
+// One test for both checks, because running a part takes most of the time that a test has.
+test.each(STORY_PARTS)(
+  'it writes only shapes that shapes.txt holds for $feature, and opens that store with the same answers',
+  async (part) => {
+    const ctx = await setupTest();
+    const shapes = await Bun.file(join(SAVED_STORES_FOLDER, SAVED_FILES.shapes)).text();
+    const story = await writeStory(ctx.story, part, collectDataKeys(STORY_PARTS));
+
+    await writeSavedStore(ctx.saved, [story]);
+
+    const issues = await readSavedStoreIssues(join(ctx.saved, part.feature));
+
+    expect({
+      shapes: collectShapeIssues(story.lines, shapes.split('\n')),
+      store: issues,
+    }).toStrictEqual({ shapes: [], store: [] });
+  },
+);
+
+test('it fails when a part queues an answer that the model is never asked for', async () => {
   const ctx = await setupTest();
-  const shapes = await Bun.file(join(SAVED_STORES_FOLDER, SAVED_FILES.shapes)).text();
-  const story = await writeStory(ctx.story, STORY_PARTS);
 
-  expect(collectShapeIssues(story.lines, shapes.split('\n'))).toStrictEqual([]);
-});
+  const written = writeStory(
+    ctx.story,
+    {
+      ...REMINDERS_STORY,
+      write: (nixie) => {
+        nixie.queueAnswers({ text: 'Sow the kale in May.' });
 
-test("it opens the store that every feature's part wrote, and each read answers as it did", async () => {
-  const ctx = await setupTest();
-  const story = await writeStory(ctx.story, STORY_PARTS);
+        return Promise.resolve();
+      },
+    },
+    new Map(),
+  );
 
-  await writeSavedStore(ctx.saved, story);
-
-  const issues = await readSavedStoreIssues(ctx.saved);
-
-  expect(issues).toStrictEqual([]);
+  await expect(written).rejects.toThrow(
+    'the reminders part went wrong: the model was asked 0 times and had 1 answers',
+  );
 });

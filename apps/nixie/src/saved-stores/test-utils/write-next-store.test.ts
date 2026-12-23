@@ -40,11 +40,13 @@ test('it saves the next store when the story writes a new shape, and nothing whe
     steps: ['save', 'nothing'],
     names: [
       '0001',
-      '0001/reads.json',
-      '0001/store.db.gz',
+      '0001/reminders',
+      '0001/reminders/reads.json',
+      '0001/reminders/store.db.gz',
       '0002',
-      '0002/reads.json',
-      '0002/store.db.gz',
+      '0002/reminders',
+      '0002/reminders/reads.json',
+      '0002/reminders/store.db.gz',
       'shapes.txt',
     ],
   });
@@ -68,5 +70,10 @@ test('it saves the store on the next try when a save failed', async () => {
 
   const retried = await writeNextStore({ folder: ctx.folder, parts, isFirst: false });
 
-  expect(retried).toStrictEqual({ kind: 'save', store: '0002', lines: expect.any(Array) });
+  expect(retried).toStrictEqual({
+    kind: 'save',
+    store: '0002',
+    features: ['reminders'],
+    lines: expect.any(Array),
+  });
 });
