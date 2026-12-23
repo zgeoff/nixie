@@ -36,7 +36,11 @@ test.each<DeviceEvent>([
 test.each([
   ['devices.code-issued', { codeDigest: 'c-1', expiresAtMs: 9, issuedBy: null }, 'actionDigest'],
   ['devices.code-replaced', { codeDigest: '' }, 'codeDigest'],
-  ['devices.enrolled', { codeID: 'o-1', tokenDigest: 't-1' }, 'deviceName'],
+  [
+    'devices.enrolled',
+    { codeID: 'o-1', tokenDigest: 't-1', actionDigest: 'd-1', inputDigest: 'i-1' },
+    'deviceName',
+  ],
   ['devices.token-replaced', {}, 'tokenDigest'],
   ['devices.revoked', { actionDigest: null }, 'revokedBy'],
 ])('it refuses %s with %o, and names the field', (kind, payload, field) => {

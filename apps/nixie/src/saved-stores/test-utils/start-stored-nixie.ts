@@ -1,10 +1,18 @@
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
+import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import { openEventLog, openLocalKeyRing } from '@heynixie/events';
 import type { EventLog } from '@heynixie/events';
 import { seedStaleProjections } from '@heynixie/events/test-utils';
 import { createStoreStorage } from '@heynixie/files';
 import { openInstallation } from '@heynixie/kernel';
-import type { Clock, Feature, HostPlan, JsonValue, UntypedCapability } from '@heynixie/kernel';
+import type {
+  Clock,
+  Feature,
+  HostPlan,
+  JsonValue,
+  SubjectRef,
+  UntypedCapability,
+} from '@heynixie/kernel';
 import { startManualHost } from '@heynixie/kernel/test-utils';
 import type { Store } from '@heynixie/storage';
 import { openSqliteStore } from '@heynixie/store-sqlite';
@@ -34,6 +42,7 @@ export type StoredNixie =
       readonly kind: 'started';
       readonly act: StoryNixie['act'];
       readonly actAs: StoryNixie['actAs'];
+      readonly actOn: StoryNixie['actOn'];
       readonly recordUse: StoryNixie['recordUse'];
       readonly runWorker: StoryNixie['runWorker'];
 
@@ -99,11 +108,14 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
 
   await host.writePorts((wired) => nixie.built.assistant.openConversation(wired));
 
-  const you = host.capability(installation.actors.owner, nixie.capabilities.for('you'), {
-    transport: 'http',
-    inspection: true,
-    cause: [],
-  });
+  const makeYours = (cause: readonly SubjectRef[]) =>
+    host.capability(installation.actors.owner, nixie.capabilities.for('you'), {
+      transport: 'http',
+      inspection: true,
+      cause,
+    });
+
+  const you = makeYours([]);
 
   return {
     kind: 'started',
@@ -114,6 +126,8 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
         operation,
         input,
       ),
+    actOn: (sessionID, operation, input) =>
+      runAct(makeYours([{ type: SESSION_SUBJECT_TYPE, id: sessionID }]), operation, input),
     recordUse: (sessionID) =>
       host.writePorts((wired) => nixie.built.signIn.recordUse(wired, sessionID)),
     runWorker: async (name) => {

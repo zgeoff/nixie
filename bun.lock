@@ -523,7 +523,6 @@
       "dependencies": {
         "@heynixie/kernel": "workspace:*",
         "kysely": "catalog:",
-        "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
         "zod": "catalog:",
       },

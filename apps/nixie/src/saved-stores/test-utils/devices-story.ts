@@ -44,7 +44,7 @@ export const DEVICES_STORY: StoryPart = {
     );
 
     await nixie.act('devices.revoke', { clientActionID: 'phone-2', sessionID: phoneID });
-    await nixie.act('devices.sign-out', { sessionID: laptopID });
+    await nixie.actOn(laptopID, 'devices.sign-out', { sessionID: laptopID });
     await nixie.act('kernel.forget', { subject: { type: 'devices.session', id: cameraID } });
 
     nixie.advance(HOUR_MS);

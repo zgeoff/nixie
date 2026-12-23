@@ -23,6 +23,9 @@ export interface StoryNixie {
     input: JsonValue,
   ) => Promise<JsonValue>;
 
+  // Acts as the user on a signed-in device, whose session causes the action.
+  readonly actOn: (sessionID: string, operation: string, input: JsonValue) => Promise<JsonValue>;
+
   // Records that a signed-in device was used, as each request it sends does.
   readonly recordUse: (sessionID: string) => Promise<void>;
 
