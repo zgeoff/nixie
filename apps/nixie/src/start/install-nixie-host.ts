@@ -22,7 +22,7 @@ export async function installNixieHost(
   config: NixieStartConfig,
   deps: NixieStartDeps,
 ): Promise<Installed> {
-  const opened = await openNewStore(config, { onCommitHookError: deps.onCommitHookError });
+  const opened = await openNewStore(config, { log: deps.log });
 
   if (opened.kind === 'refused') {
     return opened;
@@ -32,7 +32,7 @@ export async function installNixieHost(
     const created = await createNixieInstallation(
       opened.store,
       opened.keyRing,
-      { ...config, clock: deps.clock, ids: deps.ids },
+      { ...config, clock: deps.clock, ids: deps.ids, log: deps.log },
       (readActors) => [makeStarterRules(readActors)],
     );
 

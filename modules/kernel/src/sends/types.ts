@@ -14,6 +14,7 @@ import type {
   Destination,
   Hold,
   Impact,
+  Log,
   ReadTx,
   Scope,
   SendID,
@@ -59,6 +60,9 @@ export interface AttemptContext<S extends Scope = AnyScope> {
   // edit path, or null when none asked. Check it as you would any input.
   readonly given: JsonObject | null;
   readonly signal: AbortSignal;
+
+  // Writes a line for the person who runs nixie, as a worker's log does.
+  readonly log: Log;
 
   // Reads the feature's own tables, such as a stored secret, each call in its own short read
   // transaction. Read before the request, never across it: a read after the attempt ends, or after
@@ -216,6 +220,11 @@ export interface SendsTables {
     owner_retry_at_ms: number | null;
     committed_event_id: string;
     outcome_event_id: string | null;
+
+    // when an attempt last asked the user after it may have changed something, until an attempt with
+    // their answer may have gone, or null when none did. A restore clears it, because that attempt may
+    // have gone since the copy.
+    asked_midway_at_ms: number | null;
 
     // the event that holds what the user filled in when the latest attempt asked
     given_event_id: string | null;

@@ -6,6 +6,7 @@ import { pickRepeatStep } from './pick-repeat-step.ts';
 function setupTest() {
   const lost: RepeatFacts = {
     retry: { kind: 'repeatable' },
+    isAnswered: false,
     hasProbe: false,
     isRestored: false,
     streak: 1,
@@ -64,3 +65,18 @@ test.each([
     });
   },
 );
+
+test.each([
+  { retry: { kind: 'never' } },
+  { retry: { kind: 'never' }, hasProbe: true },
+  { retry: { kind: 'with-key', windowMs: 1000 } },
+  { retry: { kind: 'with-key', windowMs: 60_000 }, hasProbe: true },
+  { retry: { kind: 'repeatable' }, streak: 3, attempts: 5 },
+] satisfies Partial<RepeatFacts>[])('it goes on at once with your answer with %j', (facts) => {
+  const ctx = setupTest();
+
+  expect(pickRepeatStep({ ...ctx.lost, ...facts, isAnswered: true })).toStrictEqual({
+    kind: 'retry',
+    atMs: 1000,
+  });
+});

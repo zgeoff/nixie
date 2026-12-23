@@ -1,3 +1,4 @@
+import { nameLog } from '@heynixie/logger';
 import invariant from 'tiny-invariant';
 import type { EventLog } from '../core-tier/types.ts';
 import { createFailureRecorder } from '../failures/create-failure-recorder.ts';
@@ -43,15 +44,11 @@ import { openLoggedStore } from './open-logged-store.ts';
 import type { LoggedStore, OpenPoints } from './open-logged-store.ts';
 import { runUpgradeEnd } from './run-upgrade-end.ts';
 import { createScrubber } from './scrub/create-scrubber.ts';
-import type { WorkerFailure } from './start-worker-loops.ts';
 import { stopServices } from './stop-services.ts';
 import { waitForServices } from './wait-for-services.ts';
 import { createStoreGate } from './workers/create-store-gate.ts';
 
 export interface StartOptions {
-  // Gets each worker's work that failed; the worker keeps running.
-  readonly onWorkerFailure?: (failure: WorkerFailure) => void;
-
   // How long stop waits on the clock, once its grace is over, for a running worker's work before it
   // abandons it.
   readonly stopTimeoutMs?: number;
@@ -160,7 +157,7 @@ export async function startKernelHost<
   const failures = createFailureRecorder({
     clock: plan.clock,
     scrubText: plan.scrubText,
-    onFailure: options.onWorkerFailure ?? (() => {}),
+    log: plan.log,
   });
 
   const points = {
@@ -270,6 +267,7 @@ async function runStart<
   const opened = openKernel({
     store: gate.store,
     log: refusal.log,
+    writeLine: plan.log,
     keyRing: plan.keyRing,
     clock: plan.clock,
     ids: plan.ids,
@@ -337,6 +335,7 @@ async function runStart<
         work(buildFeatureWriteTx(tx, buildPortScope(owner, bindingDeps))),
       ),
     clock: plan.clock,
+    log: nameLog(plan.log, owner),
     shortIDs,
     findOperation: (name) => {
       const entry = opened.context.operations.get(name);
@@ -356,7 +355,7 @@ async function runStart<
 
   // A throw from a later start, or before the host exists, still stops each service already started.
   cleanup.stop = async () => {
-    await stopServices(running, stopTimeoutMs);
+    await stopServices(running, stopTimeoutMs, plan.log);
     await releaseAndClose();
   };
 
@@ -404,7 +403,7 @@ async function runStart<
 
   // Before any sweep settles a result, so nothing acts or is kept before a service can do its part,
   // such as cut the secrets it loads.
-  await waitForServices(running, plan.clock, options.onWorkerFailure ?? (() => {}));
+  await waitForServices(running, plan.clock, plan.log);
 
   // Before any sweep or worker: what was about to go out may have gone since the copy was taken.
   if (refusal.copy !== null) {
@@ -426,7 +425,7 @@ async function runStart<
 
   // Every whole start ends the upgrade, even one that migrated nothing, and before any worker
   // commits, so no forget lands in a copy that still holds keys, a killed upgrade's copy too.
-  await runUpgradeEnd(options.upgrade, options.onWorkerFailure ?? (() => {}));
+  await runUpgradeEnd(options.upgrade, plan.log);
 
   created.begin();
 

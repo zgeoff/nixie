@@ -24,6 +24,7 @@ test('it returns what the probe found', async () => {
       times: { approvedAtMs: null, queuedAtMs: 0, startedAtMs: 1000 },
       isRestored: false,
       signal: new AbortController().signal,
+      log: () => {},
       read: () => Promise.reject(new Error('the attempt read its tables')),
     },
   );
@@ -49,6 +50,7 @@ test('it cannot tell for a send with no probe', async () => {
       times: { approvedAtMs: null, queuedAtMs: 0, startedAtMs: 1000 },
       isRestored: false,
       signal: new AbortController().signal,
+      log: () => {},
       read: () => Promise.reject(new Error('the attempt read its tables')),
     },
   );
@@ -75,6 +77,7 @@ test('it cannot tell when the probe throws', async () => {
       times: { approvedAtMs: null, queuedAtMs: 0, startedAtMs: 1000 },
       isRestored: false,
       signal: new AbortController().signal,
+      log: () => {},
       read: () => Promise.reject(new Error('the attempt read its tables')),
     },
   );

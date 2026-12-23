@@ -22,7 +22,7 @@ async function setupTest() {
   const lines: string[] = [];
 
   // A stopped store at the data path, which a backup that fell back would copy.
-  const opened = await openSqliteStore(dataPath, { onCommitHookError: () => {} });
+  const opened = await openSqliteStore(dataPath, { log: () => {} });
 
   invariant(opened.kind === 'opened', `the store did not open: ${opened.kind}`);
 
@@ -49,7 +49,7 @@ async function setupTest() {
         ids: systemIDs,
         writeCopy: writeStoreCopy,
         checkFile: checkDataFile,
-        openStore: (path) => openSqliteStore(path, { onCommitHookError: () => {} }),
+        openStore: (path) => openSqliteStore(path, { log: () => {} }),
       }),
     readHasFile: (name: string) => existsSync(join(folder, name)),
   };

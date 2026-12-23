@@ -113,7 +113,7 @@ async function setupTest() {
         return you.actByName(name, input);
       },
     }),
-    live: createLiveFeeds({ clock, ids: { uuid: () => 'feed-1' }, printFailure: () => {} }),
+    live: createLiveFeeds({ clock, ids: { uuid: () => 'feed-1' }, log: () => {} }),
     actor: { id: 'actor-you', label: 'you' },
     signedIn: sessions,
     readHeadSeq: you.readHeadSeq,
@@ -122,7 +122,7 @@ async function setupTest() {
     clock,
     sessionRecheckMs: 60_000,
     files: web,
-    printFailure: () => {},
+    log: () => {},
   });
 
   sessions.issueCode('code-1');

@@ -145,6 +145,7 @@ async function setupTest(contents: V1Contents) {
     scrubText: (text: string) => text,
     scrubPayload: (event: Parameters<ScrubPayload>[0]) => event.payload,
     outbox: () => Promise.resolve({ kind: 'delivered' as const }),
+    log: () => {},
   };
 
   const kept = { ...store, close: () => Promise.resolve() };
