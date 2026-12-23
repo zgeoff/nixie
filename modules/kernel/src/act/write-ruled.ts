@@ -1,13 +1,14 @@
 import type { SubjectRef } from '../core-tier/types.ts';
 import type { KernelWriteTx } from '../kernel-parts.ts';
 import { toStoredContacts } from '../places/to-stored-contacts.ts';
-import type { ActionID, Check, Destination, JudgedImpact, Ruling } from '../types.ts';
+import type { ActionCheck, ActionID, Destination, JudgedImpact, Ruling } from '../types.ts';
 import { ACTION_RULED } from './constants.ts';
+import { toStoredCredits } from './to-stored-credits.ts';
 
 export interface RuledEntry {
   readonly actionID: ActionID;
   readonly position: number;
-  readonly check: Check['kind'];
+  readonly check: ActionCheck['kind'];
   readonly phase: 'before-prepare' | 'commit';
   readonly ruling: Ruling;
 
@@ -25,8 +26,11 @@ export interface RuledEntry {
 }
 
 // Keeps every ruling an action got, in order, with the reason, and any place it covered, in the
-// payload, so a forget of the action erases them.
+// payload, so a forget of the action erases them. The credits stay in clear too, as IDs alone, so each
+// item keeps when it last decided.
 export async function writeRuled(ktx: KernelWriteTx, entry: RuledEntry): Promise<void> {
+  const credits = toStoredCredits(entry.ruling.reason.credits);
+
   await ktx.append({
     kind: ACTION_RULED,
     subject: { type: 'kernel.action', id: entry.actionID },
@@ -37,13 +41,11 @@ export async function writeRuled(ktx: KernelWriteTx, entry: RuledEntry): Promise
       phase: entry.phase,
       ruling: entry.ruling.kind,
       ...(entry.routine && entry.ruling.kind === 'allow' ? { routine: true } : {}),
+      ...(credits.length === 0 ? {} : { credits }),
     },
     payload: {
       text: entry.ruling.reason.text,
-      credits: entry.ruling.reason.credits.map((credit) => ({
-        item: { type: credit.item.type, id: credit.item.id },
-        version: credit.version,
-      })),
+      credits,
       contacts: toStoredContacts(entry.contacts),
       ...(entry.destination === undefined
         ? {}

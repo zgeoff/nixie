@@ -32,7 +32,12 @@ test('it returns what the service sent', async () => {
     send,
     { to: 'garden' },
     {
-      action: { actor: { id: 'owner', label: 'you' }, cause: [] },
+      action: {
+        actor: { id: 'owner', label: 'you' },
+        cause: [],
+        onlyUses: [],
+        holds: () => false,
+      },
       key: 'k-1',
       attempt: 1,
       times: { approvedAtMs: null, queuedAtMs: 0, startedAtMs: 1000 },
@@ -68,7 +73,12 @@ test('it maps a refusal error to refused, with when to try again', async () => {
     send,
     { to: 'garden' },
     {
-      action: { actor: { id: 'owner', label: 'you' }, cause: [] },
+      action: {
+        actor: { id: 'owner', label: 'you' },
+        cause: [],
+        onlyUses: [],
+        holds: () => false,
+      },
       key: 'k-1',
       attempt: 1,
       times: { approvedAtMs: null, queuedAtMs: 0, startedAtMs: 1000 },
@@ -112,7 +122,12 @@ test('it maps a needs-user error to held, with the sentence and the fields to as
     send,
     { to: 'garden' },
     {
-      action: { actor: { id: 'owner', label: 'you' }, cause: [] },
+      action: {
+        actor: { id: 'owner', label: 'you' },
+        cause: [],
+        onlyUses: [],
+        holds: () => false,
+      },
       key: 'k-1',
       attempt: 1,
       times: { approvedAtMs: null, queuedAtMs: 0, startedAtMs: 1000 },
@@ -150,7 +165,12 @@ test('it maps any other throw to unknown, because the service may have acted', a
     send,
     { to: 'garden' },
     {
-      action: { actor: { id: 'owner', label: 'you' }, cause: [] },
+      action: {
+        actor: { id: 'owner', label: 'you' },
+        cause: [],
+        onlyUses: [],
+        holds: () => false,
+      },
       key: 'k-1',
       attempt: 1,
       times: { approvedAtMs: null, queuedAtMs: 0, startedAtMs: 1000 },
@@ -189,7 +209,12 @@ test('it maps an attempt cut by an abort to unknown', async () => {
     send,
     { to: 'garden' },
     {
-      action: { actor: { id: 'owner', label: 'you' }, cause: [] },
+      action: {
+        actor: { id: 'owner', label: 'you' },
+        cause: [],
+        onlyUses: [],
+        holds: () => false,
+      },
       key: 'k-1',
       attempt: 1,
       times: { approvedAtMs: null, queuedAtMs: 0, startedAtMs: 1000 },
@@ -227,7 +252,12 @@ test('it passes the key it is given to the service', async () => {
     send,
     { to: 'garden' },
     {
-      action: { actor: { id: 'owner', label: 'you' }, cause: [] },
+      action: {
+        actor: { id: 'owner', label: 'you' },
+        cause: [],
+        onlyUses: [],
+        holds: () => false,
+      },
       key: 'k-1',
       attempt: 2,
       times: { approvedAtMs: null, queuedAtMs: 0, startedAtMs: 1000 },

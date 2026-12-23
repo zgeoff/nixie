@@ -10,6 +10,15 @@
   and the checks that hold each boundary.
 - [The event log](architecture/event-log.md): events, projections, erasure, the key ring and
   imported history.
+- [Storage](architecture/storage.md): one process on the store, short transactions, migrations and
+  scrubbing.
+- [Settings and versions](architecture/settings-and-versions.md): how a value that changes keeps its
+  history, and what a second edit from an old version gets.
+- [Search](architecture/search.md): what a feature finds, when, and what a start does.
+- [Sandboxes](architecture/sandboxes.md): a sandbox's life, a host that goes away, and the move to a
+  new image.
+- [A sandbox's network](architecture/sandbox-network.md): what a sandbox is opened for, and the
+  proxies that one on the public web leaves through.
 - [The transcript comparison](architecture/transcript-comparison.md): how nixie's requests to the
   model are checked against v1's, and how to list an accepted difference.
 

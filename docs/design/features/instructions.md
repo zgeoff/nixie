@@ -87,7 +87,8 @@ instructions({
 - [Asks and reads](../core/agent-asks-and-reads.md): `renderCompaction` takes the summary prompt.
 - [Cards and answers](../core/cards-and-answers.md): the editable lines of the card.
 - The `tool-surface` design: the groups and their lines.
-- [Built services](../core/built-services.md): versions, which keep every text whole.
+- [Settings and versions](../../architecture/settings-and-versions.md): versions, which keep every
+  text whole.
 
 ```ts
 // The distribution, in the options of each feature that a model runs

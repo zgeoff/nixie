@@ -97,8 +97,10 @@ declare module '@heynixie/contract' {
   }
 }
 
-const press = usePress('garden.water'); // one button
-const end = await press.run({ bed: 'b3' });
+// One button. bed is the value that a query answered.
+// When it changes, the next press is a new one.
+const press = usePress('garden.water', bed);
+const end = await press.run({ bed: bed.id });
 // → { kind: 'done', value: null }
 
 interface Press<Name extends OperationName> {
@@ -192,7 +194,9 @@ type UnsentState =
 - After no answer, or a 408, 429 or 5xx, the client tries again with the same ID for up to a minute.
   Then it says that nixie may have done it, and keeps the ID for the same press in the next 2
   minutes, from any page. Once the page shows something newer, the same press takes a new ID, so
-  nixie never gives it an old answer.
+  nixie never gives it an old answer. A change back counts as newer: after a pause and a resume, the
+  next pause is a new press. So each button gives `usePress` what the page shows of the thing that
+  the button changes.
 - When the browser refuses to open the passkey sheet without a new press, the button stays at
   `waiting-for-tap` and keeps its options. The next press opens the sheet at once, under the same
   ID. Options that have lapsed are asked for again.
@@ -232,11 +236,18 @@ type UnsentState =
 - Only one tab of a session at a time sends the messages about one thing. A lock of the browser's
   own, named for the session and the thing, decides which.
 - A message that you chose to send keeps trying by itself.
+- A request that stays open for a minute counts as unanswered, so the client tries again. An upload
+  gets a minute, plus a second for each 64 KB. Each try that got no answer doubles the time for its
+  bytes, until it allows for 2 KB a second.
+- At its limit, the client stops an upload. It never stops a post, because nixie may be posting it.
+  An answer that comes after the limit changes nothing.
 - Messages about one thing go one after another, in the order you wrote them, and show on its page.
   A held or refused one stops no other.
 - A file is uploaded before its message, and a retry reuses the upload. When a post is refused with
   `no-file`, the client uploads again and posts once more under a new ID. A second `no-file` shows
   as refused.
+- A page on screen keeps showing a message that another tab posted, until the page reads the
+  conversation again.
 - A discard reaches every tab through the browser's storage. The 500 newest discards are kept.
 - Signing out removes every unsent message, after the page says how many there are. It also ends the
   session's other tabs, so none of them stores another message.
@@ -284,6 +295,9 @@ type UnsentState =
 - **A file can be uploaded twice when the answer to its upload is lost.** The second upload takes
   time. The [files](files.md) service removes the first after an hour, because no message arrives
   for it.
+- **A message can leave the page for a moment when the browser's storage is full.** This happens
+  only when a second open tab posts the message and has no room to tell the first. The message comes
+  back when the page next reads the conversation.
 - **A picture is lost when the browser clears its own database.** You see the message with its files
   marked missing, and add them again.
 - **A press whose answer never came is lost on a reload.** The page shows what nixie holds, and you

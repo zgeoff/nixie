@@ -1,132 +1,197 @@
 import { expect, test } from 'bun:test';
+import { toTagged } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { waitForAbort } from '../../act/test-utils/wait-for-abort.ts';
 import { done } from '../../authoring/done.ts';
 import { refuse } from '../../authoring/refuse.ts';
+import { StillWorkingError } from '../../authoring/still-working-error.ts';
 import type { SubjectRef } from '../../core-tier/types.ts';
 import { defineFeature } from '../../feature-kit/define-feature.ts';
 import { seedUnmarkedAbandonedSend } from '../../sends/test-utils/seed-unmarked-abandoned-send.ts';
 import { readTestKernel } from '../../test-utils/read-test-kernel.ts';
 import { startTestHost } from '../../test-utils/start-test-host.ts';
 import { testKernelContexts } from '../../test-utils/test-kernel-contexts.ts';
-import type { ActivityRequest } from '../../types.ts';
+import { waitForQuiet } from '../../test-utils/wait-for-quiet.ts';
+import type { ActionID, ActivityRequest } from '../../types.ts';
 import { readActivityPage } from './read-activity-page.ts';
 
+// What the post office, the binder and the rules do, which a test may change.
+interface ShelfOutside {
+  attempt: (signal: AbortSignal) => Promise<null>;
+  bind: () => Promise<void>;
+  asksFirst: boolean;
+}
+
 async function setupTest() {
-  const kit = defineFeature<object>()({
-    name: 'shelf',
-    subjects: { book: { shortIDPrefix: 'bok' }, reader: { shortIDPrefix: 'rdr' } },
-    migrations: [],
-  });
+  const outside: ShelfOutside = {
+    attempt: () => Promise.resolve(null),
+    bind: () => Promise.resolve(),
+    asksFirst: false,
+  };
 
-  // The reader comes back in the result, the title only in the summary, and the note nowhere.
-  const lend = kit.operation({
-    description: 'Marks a book as lent to a reader.',
-    input: z.object({ title: z.string(), reader: z.string(), note: z.string().optional() }),
-    output: z.object({ bookID: z.string(), reader: z.string() }),
-    isPrivate: (input) => input.title.startsWith('diary'),
-    impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
-    describe: (input) => ({ sentence: `Lend ${input.title}.`, fields: [] }),
-    apply: async (tx, input) => {
-      const book = tx.newSubject('shelf.book');
+  // Each call defines the feature again, as a new process does.
+  const buildShelf = () => {
+    const kit = defineFeature<object>()({
+      name: 'shelf',
+      subjects: { book: { shortIDPrefix: 'bok' }, reader: { shortIDPrefix: 'rdr' } },
+      migrations: [],
+    });
 
-      await tx.append({ kind: 'shelf.book-lent', subject: book, payload: {} });
+    // The reader comes back in the result, the title only in the summary, and the note nowhere.
+    const lend = kit.operation({
+      description: 'Marks a book as lent to a reader.',
+      input: z.object({ title: z.string(), reader: z.string(), note: z.string().optional() }),
+      output: z.object({ bookID: z.string(), reader: z.string() }),
+      isPrivate: (input) => input.title.startsWith('diary'),
+      impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
+      describe: (input) => ({ sentence: `Lend ${input.title}.`, fields: [] }),
+      apply: async (tx, input) => {
+        const book = tx.newSubject('shelf.book');
 
-      return done({ bookID: book.id, reader: input.reader });
-    },
-  });
+        await tx.append({ kind: 'shelf.book-lent', subject: book, payload: {} });
 
-  const weigh = kit.operation({
-    description: 'Weighs the books on the shelf.',
-    input: z.object({ shelf: z.string() }),
-    output: z.null(),
-    refusal: z.object({ code: z.string() }),
-    describeRefusal: () => 'The scale is out of reach.',
+        return done({ bookID: book.id, reader: input.reader });
+      },
+    });
 
-    // A read keeps no summary, so the shelf's weighing counts as a change.
-    impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
-    describe: () => ({ sentence: 'Weigh a shelf.', fields: [] }),
-    apply: (_tx, input) => {
-      invariant(input.shelf !== 'fallen', 'the shelf toppled sideways');
+    const weigh = kit.operation({
+      description: 'Weighs the books on the shelf.',
+      input: z.object({ shelf: z.string() }),
+      output: z.null(),
+      refusal: z.object({ code: z.string() }),
+      describeRefusal: () => 'The scale is out of reach.',
 
-      return Promise.resolve(refuse({ code: 'scale-missing' }));
-    },
-  });
+      // A read keeps no summary, so the shelf's weighing counts as a change.
+      impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
+      describe: () => ({ sentence: 'Weigh a shelf.', fields: [] }),
+      apply: (_tx, input) => {
+        invariant(input.shelf !== 'fallen', 'the shelf toppled sideways');
 
-  // A read keeps no summary, so nothing but the operation marks its failure as private.
-  const peek = kit.operation({
-    description: 'Reads the ledger of a locked shelf.',
-    input: z.object({ shelf: z.string() }),
-    output: z.null(),
-    isPrivate: () => true,
-    impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),
-    describe: () => ({ sentence: 'Peek at a ledger.', fields: [] }),
-    apply: () => {
-      invariant(false, 'the ledger names Okafor');
-    },
-  });
+        return Promise.resolve(refuse({ code: 'scale-missing' }));
+      },
+    });
 
-  // The post office's receipt comes back only in the send's outcome.
-  const post = kit.operation({
-    description: 'Posts a book to a reader.',
-    input: z.object({ to: z.string() }),
-    output: z.null(),
-    impact: (input) => ({
-      changesData: false,
-      undoable: false,
-      destinations: [{ kind: 'email', id: input.to }],
-      widensAccess: false,
-    }),
-    describe: () => ({ sentence: 'Post a book.', fields: [] }),
-    apply: (tx, input) => tx.send({ to: input.to }),
-    send: {
-      intent: z.object({ to: z.string() }),
-      retry: { kind: 'never' },
-      attempt: (intent) =>
-        intent.to === 'lost@example.test'
-          ? Promise.reject(new Error('the post office never answered'))
-          : Promise.resolve({ receipt: 'stamped at the Leith office' }),
-      record: () => Promise.resolve(),
-    },
-  });
+    // A read keeps no summary, so nothing but the operation marks its failure as private.
+    const peek = kit.operation({
+      description: 'Reads the ledger of a locked shelf.',
+      input: z.object({ shelf: z.string() }),
+      output: z.null(),
+      isPrivate: () => true,
+      impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),
+      describe: () => ({ sentence: 'Peek at a ledger.', fields: [] }),
+      apply: () => {
+        invariant(false, 'the ledger names Okafor');
+      },
+    });
 
-  // It reads the book's record and names no source, so it only read the book.
-  const inspect = kit.operation({
-    description: 'Reads the record of a lent book.',
-    input: z.object({ bookEventID: z.string() }),
-    output: z.null(),
-    impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),
-    describe: () => ({ sentence: 'Inspect a book.', fields: [] }),
-    sources: () => [],
-    apply: async (tx, input) => {
-      await tx.readPayload(input.bookEventID);
-
-      return done(null);
-    },
-  });
-
-  const shelf = kit.feature({
-    operations: {
-      'shelf.lend': lend,
-      'shelf.weigh': weigh,
-      'shelf.peek': peek,
-      'shelf.post': post,
-      'shelf.inspect': inspect,
-    },
-    projections: [
-      kit.projection({
-        name: 'books',
-        version: 1,
-        kinds: ['shelf.book-lent'],
-        reset: () => Promise.resolve(),
-        apply: () => Promise.resolve(),
-        forget: () => Promise.resolve(),
+    // The post office's receipt comes back only in the send's outcome.
+    const post = kit.operation({
+      description: 'Posts a book to a reader.',
+      input: z.object({ to: z.string() }),
+      output: z.null(),
+      impact: (input) => ({
+        changesData: false,
+        undoable: false,
+        destinations: [{ kind: 'email', id: input.to }],
+        widensAccess: false,
       }),
-    ],
-  });
+      describe: () => ({ sentence: 'Post a book.', fields: [] }),
+      apply: (tx, input) => tx.send({ to: input.to }),
+      send: {
+        intent: z.object({ to: z.string() }),
+        retry: { kind: 'never' },
+        attempt: (intent) =>
+          intent.to === 'lost@example.test'
+            ? Promise.reject(new Error('the post office never answered'))
+            : Promise.resolve({ receipt: 'stamped at the Leith office' }),
+        record: () => Promise.resolve(),
+      },
+    });
+
+    // It reads the book's record and names no source, so it only read the book.
+    const inspect = kit.operation({
+      description: 'Reads the record of a lent book.',
+      input: z.object({ bookEventID: z.string() }),
+      output: z.null(),
+      impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),
+      describe: () => ({ sentence: 'Inspect a book.', fields: [] }),
+      sources: () => [],
+      apply: async (tx, input) => {
+        await tx.readPayload(input.bookEventID);
+
+        return done(null);
+      },
+    });
+
+    const courier = kit.operation({
+      description: 'Sends a book with a courier.',
+      input: z.object({}),
+      output: z.null(),
+      impact: () => ({
+        changesData: false,
+        undoable: false,
+        destinations: [{ kind: 'service', id: 'courier' }],
+        widensAccess: false,
+      }),
+      describe: () => ({ sentence: 'Send a book.', fields: [] }),
+      apply: (tx) => tx.send({}),
+      send: {
+        intent: z.object({}),
+        retry: { kind: 'never' },
+        attempt: (_intent, context) => outside.attempt(context.signal),
+        probe: () => Promise.resolve({ kind: 'working', lookAtMs: 9_000_000 }),
+        record: () => Promise.resolve(),
+      },
+    });
+
+    const bind = kit.operation({
+      description: 'Binds a book.',
+      input: z.object({}),
+      output: z.null(),
+      impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
+      describe: () => ({ sentence: 'Bind a book.', fields: [] }),
+      prepare: () => outside.bind(),
+      apply: () => Promise.resolve(done(null)),
+    });
+
+    return kit.feature({
+      operations: {
+        'shelf.bind': bind,
+        'shelf.courier': courier,
+        'shelf.lend': lend,
+        'shelf.weigh': weigh,
+        'shelf.peek': peek,
+        'shelf.post': post,
+        'shelf.inspect': inspect,
+      },
+      projections: [
+        kit.projection({
+          name: 'books',
+          version: 1,
+          kinds: ['shelf.book-lent'],
+          reset: () => Promise.resolve(),
+          apply: () => Promise.resolve(),
+          forget: () => Promise.resolve(),
+        }),
+      ],
+    });
+  };
+
+  const shelf = buildShelf();
 
   const host = await startTestHost({
     features: [shelf],
+    policy: (_wired, input) =>
+      Promise.resolve({
+        kind:
+          outside.asksFirst &&
+          input.check.kind === 'new' &&
+          (input.operation === 'shelf.lend' || input.operation === 'shelf.bind')
+            ? 'ask'
+            : 'allow',
+        reason: { text: 'the shelf rules', credits: [] },
+      }),
     startMs: 2_000_000,
     resultsKeptMs: 31_536_000_000,
     scrubText: (text) => text.replaceAll('hunter2', '[cut]'),
@@ -151,6 +216,23 @@ async function setupTest() {
 
   return {
     host,
+    outside,
+    crash: () => host.crash([buildShelf()]),
+    act: (operation: string, input: unknown = {}) => host.capability().actByName(operation, input),
+    bind: () => host.capability().act('shelf.bind', {}, { once: 'bind-1' }),
+
+    // Each action that has not ended, with what it reads as and where its sends stand.
+    readOpen: async () => {
+      const page = await view.act('kernel.activity', { state: 'open' });
+
+      invariant(page.kind === 'done', `the activity read ended ${page.kind}`);
+
+      return page.value.records.map((record) => ({
+        operation: record.operation,
+        result: record.result,
+        sends: record.sends.map((send) => `${send.outcome} ${send.state ?? 'no state'}`),
+      }));
+    },
     kernelContext,
     view,
     as,
@@ -213,6 +295,7 @@ async function setupTest() {
         const page = await readActivityPage(context, ktx, {
           request,
           readerID: 'owner',
+          readingID: toTagged<ActionID>('none'),
           scanMost,
           scanBatch,
         });
@@ -698,4 +781,163 @@ test('it reads an abandoned send whose older outcome event says nothing of a los
   const sends: unknown = await ctx.readSends();
 
   expect(sends).toStrictEqual([{ sendID: lost.sendID, outcome: 'abandoned', sources: [] }]);
+});
+
+test('it lists an action that waits on a card as open, until its answer', async () => {
+  const ctx = await setupTest();
+
+  ctx.outside.asksFirst = true;
+
+  await ctx.act('shelf.lend', { title: 'Dune', reader: 'Sam' });
+
+  const open = await ctx.readOpen();
+
+  expect(open).toStrictEqual([{ operation: 'shelf.lend', result: 'asked', sends: [] }]);
+});
+
+test('it lists an action as open while it prepares, and one that a crash cut no more', async () => {
+  const ctx = await setupTest();
+
+  const binding = Promise.withResolvers<void>();
+
+  ctx.outside.bind = () => {
+    binding.resolve();
+
+    return new Promise(() => {});
+  };
+
+  void ctx.bind();
+
+  await binding.promise;
+
+  const open = await ctx.readOpen();
+  const restarted = await ctx.crash();
+  const after = await restarted.capability().act('kernel.activity', { state: 'open' });
+
+  expect({
+    open,
+    after: after.kind === 'done' ? after.value.records : after.kind,
+  }).toStrictEqual({
+    open: [{ operation: 'shelf.bind', result: 'preparing', sends: [] }],
+    after: [],
+  });
+});
+
+test('it lists a queued, a running and a still working send as open', async () => {
+  const ctx = await setupTest();
+
+  ctx.outside.attempt = () => Promise.reject(new StillWorkingError({ lookAtMs: 8_000_000 }));
+
+  await ctx.act('shelf.courier');
+
+  await waitForQuiet();
+
+  ctx.outside.attempt = waitForAbort;
+
+  await ctx.act('shelf.courier');
+
+  await waitForQuiet();
+
+  await ctx.act('kernel.pause');
+  await ctx.act('shelf.courier');
+
+  await waitForQuiet();
+
+  const open = await ctx.readOpen();
+
+  expect(open).toStrictEqual([
+    { operation: 'shelf.courier', result: 'sending', sends: ['pending working'] },
+    { operation: 'shelf.courier', result: 'sending', sends: ['pending attempting'] },
+    { operation: 'shelf.courier', result: 'sending', sends: ['pending queued'] },
+  ]);
+});
+
+test('it lists no action that has ended as open', async () => {
+  const ctx = await setupTest();
+
+  await ctx.lend('Dune', 'Sam Okafor');
+  await ctx.postBook('ada@example.test');
+
+  const open = await ctx.readOpen();
+
+  expect(open).toStrictEqual([]);
+});
+
+test('it reads one action by its ID, a routine read included, and nothing for an unknown ID', async () => {
+  const ctx = await setupTest();
+  const lent = await ctx.lend('Dune', 'Sam Okafor');
+  const event = await ctx.shelveBook();
+  const inspected = await ctx.inspect(event.eventID);
+
+  invariant(inspected.kind === 'done', 'the shelf keeps the record');
+
+  const found = await ctx.readOperations({ actionID: lent.actionID });
+  const routine = await ctx.readOperations({ actionID: inspected.actionID });
+  const unknown = await ctx.readOperations({ actionID: toTagged<ActionID>('gone') });
+
+  expect({ found, routine, unknown }).toStrictEqual({
+    found: ['shelf.lend'],
+    routine: ['shelf.inspect'],
+    unknown: [],
+  });
+});
+
+test('it reads an action by its ID with no summary once its words are forgotten', async () => {
+  const ctx = await setupTest();
+  const lent = await ctx.lend('Dune', 'Sam Okafor');
+
+  await ctx.forget({ type: 'kernel.action', id: lent.actionID });
+
+  const page = await ctx.readSentences({ actionID: lent.actionID });
+
+  expect(page.records).toStrictEqual([null]);
+});
+
+test('it refuses another filter beside the ID of an action', async () => {
+  const ctx = await setupTest();
+  const lent = await ctx.lend('Dune', 'Sam Okafor');
+  const read = await ctx.view.act('kernel.activity', { actionID: lent.actionID, limit: 5 });
+
+  expect(read).toStrictEqual({ kind: 'invalid', issues: [expect.any(Object)] });
+});
+
+test('it lists an approved action as preparing once its card has closed', async () => {
+  const ctx = await setupTest();
+
+  const binding = Promise.withResolvers<void>();
+
+  ctx.outside.asksFirst = true;
+
+  ctx.outside.bind = () => {
+    binding.resolve();
+
+    return new Promise(() => {});
+  };
+
+  await ctx.bind();
+
+  const listed = await ctx.host.capability().act('kernel.questions', { state: 'open' });
+
+  invariant(listed.kind === 'done', 'the questions read');
+
+  const [question] = listed.value;
+
+  invariant(question?.description.kind === 'drawn', 'one card waits');
+
+  void ctx.host.capability().act('kernel.answer', {
+    questionID: question.id,
+    choice: 'approve',
+    seenDescriptionVersion: question.description.version,
+  });
+
+  await binding.promise;
+
+  const open = await ctx.readOpen();
+
+  expect(open).toStrictEqual([
+    { operation: 'shelf.bind', result: 'preparing', sends: [] },
+    { operation: 'kernel.answer', result: 'preparing', sends: [] },
+  ]);
+
+  await ctx.crash();
 });

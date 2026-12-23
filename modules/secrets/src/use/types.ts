@@ -1,21 +1,24 @@
+import type { AskedNetwork, NetworkSocket, NetworkSocketRequest } from '@heynixie/kernel';
 import type { SecretRef } from '../stored/types.ts';
 import type { Binding, HttpSend, SecretSource } from '../types.ts';
 
-export interface SecretSocket {
-  readonly send: (text: string) => void;
-  readonly messages: AsyncIterable<string>;
-  readonly close: () => void;
-}
+type OpenSocket = (url: string, request: NetworkSocketRequest) => Promise<NetworkSocket>;
 
-export interface SocketRequest {
-  readonly headers: Headers;
+// How one request leaves, once its pass covers the place.
+export interface WayOut {
+  // Whether a secret may go over plain http there.
+  readonly mayGoPlain: boolean;
+
+  // Ends with the work that asked.
   readonly signal: AbortSignal;
 }
 
-// What the distribution passes in. Both check each address and connect to the one they checked.
-export interface Network {
-  readonly fetch: HttpSend;
-  readonly connect: (url: string, request: SocketRequest) => Promise<SecretSocket>;
+export interface RequestOut extends WayOut {
+  readonly send: HttpSend;
+}
+
+export interface SocketOut extends WayOut {
+  readonly connect: OpenSocket;
 }
 
 // One request the browser is about to make, in the text a scan reads.
@@ -101,6 +104,18 @@ export interface SecretSlot {
   readonly mark: (base: number, mark: GrantMark) => Promise<boolean>;
 }
 
+// One request to a sign-in's provider, which the rules judge as work of the feature that holds it.
+export interface GrantAsked {
+  readonly work: GrantWork;
+  readonly origin: string;
+
+  // A request that got past its own pass waits for it, so a held restored store lets it out too.
+  readonly runsWhileHeld: boolean;
+  readonly signal: AbortSignal;
+}
+
+export type GrantWork = 'secrets.renew' | 'secrets.revoke';
+
 type LastRead =
   | { readonly kind: 'present'; readonly value: string; readonly isUnsure: boolean }
   | { readonly kind: 'missing' };
@@ -122,7 +137,11 @@ export interface SignInTrouble {
 // An OAuth grant: the stored secret is the refresh token, and requests carry a short-lived one.
 export interface OAuthGrant {
   readonly slot: SecretSlot;
+  readonly openNetwork: (asked: GrantAsked) => Promise<AskedNetwork>;
   readonly tokenURL: string;
+
+  // Where the user signs in, which the token is never sent to.
+  readonly authorizeURL?: string;
 
   // Left out, the provider has no way to be told, so ending the secret only erases it.
   readonly revokeURL?: string;
@@ -145,9 +164,19 @@ export interface SecretUse {
   readonly grant?: OAuthGrant;
 }
 
+// A secret whose binding is read once its use is known, so a change in between cuts the use off.
+export interface HeldUse {
+  readonly ref: SecretRef;
+  readonly readUse: () => Promise<SecretUse>;
+}
+
 interface FillField {
   readonly control: string;
   readonly use: SecretUse;
+}
+
+export interface HeldFill extends Omit<PageFill, 'fields'> {
+  readonly fields: readonly { readonly control: string; readonly held: HeldUse }[];
 }
 
 // A feature names the tab. Which site it shows is the browser's word, never the feature's.

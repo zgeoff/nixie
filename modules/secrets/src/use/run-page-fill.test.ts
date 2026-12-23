@@ -13,7 +13,6 @@ function setupTest() {
   const door = createSecretDoor({
     clock: manualClock(0),
     scrub,
-    network: { fetch: () => Promise.reject(new Error('the test fetches nothing')) },
   });
 
   const pages = browser.openBrowser(door.pageChecks);

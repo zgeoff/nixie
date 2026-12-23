@@ -1,21 +1,12 @@
-import { renameSync } from 'node:fs';
 import { readSocketPath, requestHealth, requestOperatorCode } from '@heynixie/local-server';
 import { createLog, toErrorFields } from '@heynixie/logger';
-import {
-  COPY_FILES,
-  checkDataFile,
-  openSqliteStore,
-  openWriterLock,
-  restoreStoreCopy,
-  writeStoreCopy,
-} from '@heynixie/store-sqlite';
+import { checkDataFile, openSqliteStore, restoreBackup, writeBackup } from '@heynixie/store-sqlite';
 import { isOneOf, systemClock } from '@zgeoff/std';
 import type { Clock } from '@zgeoff/std';
 import { parseCopyArgs } from './backup/parse-copy-args.ts';
 import type { CopyArgs } from './backup/parse-copy-args.ts';
 import { runBackup } from './backup/run-backup.ts';
 import { runRestore } from './backup/run-restore.ts';
-import { writeMissingFiles } from './backup/write-missing-files.ts';
 import { readNixieSettings } from './config/read-nixie-settings.ts';
 import { parseExportArgs } from './export/parse-export-args.ts';
 import { runExport } from './export/run-export.ts';
@@ -113,6 +104,7 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
     return runCopyCommand(io, parsed, {
       dataPath,
       filesDir: settings.NIXIE_FILES_DIR ?? null,
+      backupDir: settings.NIXIE_BACKUP_DIR ?? null,
       rootKeyPath: settings.NIXIE_ROOT_KEY_PATH ?? null,
     });
   }
@@ -228,6 +220,7 @@ interface CopyPaths {
 
   // Each null when its setting is unset.
   readonly filesDir: string | null;
+  readonly backupDir: string | null;
   readonly rootKeyPath: string | null;
 }
 
@@ -252,9 +245,9 @@ function runCopyCommand(
       hostDeadlineMs: HOST_BACKUP_TIMEOUT_MS,
       clock,
       ids: systemIDs,
-      writeCopy: writeStoreCopy,
       checkFile: checkDataFile,
       openStore: (path) => openSqliteStore(path, { log: makePlainLog(io.print) }),
+      writeBackup,
     });
   }
 
@@ -262,18 +255,14 @@ function runCopyCommand(
     from: parsed.from,
     dataPath: paths.dataPath,
     filesDir: paths.filesDir,
+    backupDir: paths.backupDir,
+    rootKeyPath: paths.rootKeyPath,
     isConfirmed: parsed.isConfirmed,
     print: io.print,
     log: makePlainLog(io.print),
     clock,
     ids: systemIDs,
-    openLock: openWriterLock,
-    openStore: openSqliteStore,
-    writeCopy: writeStoreCopy,
-    restoreCopy: restoreStoreCopy,
-    copyFiles: COPY_FILES,
-    writeMissingFiles,
-    moveStore: renameSync,
+    restore: restoreBackup,
   });
 }
 

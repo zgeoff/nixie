@@ -153,7 +153,7 @@ async function setupTest() {
     plant: () => owner.actByName('garden.plant', {}),
     label: (input: unknown) => owner.actByName('garden.label', input),
     labelOnce: (input: unknown, once: string) => owner.actByName('garden.label', input, { once }),
-    readLabelListing: () => owner.list().find((listing) => listing.operation === 'garden.label'),
+    readLabelListing: () => owner.findListing('garden.label'),
     hang: () => owner.actByName('shed.hang', {}),
     isResultKept: (name: string) => owner.isResultKept(name),
     stopBed: (bedID: string) => owner.actByName('garden.stop', { bedID }),

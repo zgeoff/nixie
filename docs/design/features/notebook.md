@@ -174,7 +174,8 @@ forgets: { operation: 'notebook.forget', toInput: (note) => ({ noteID: note.id }
 - [The web client](../core/web-client.md): `describeForget` and `forgets`.
 - [Threads](../core/threads-and-triggers.md): the message after a forget.
 - [Timers and your zone](../core/timers-and-zone.md): `readZone`.
-- [Built services](../core/built-services.md): versions and search.
+- [Settings and versions](../../architecture/settings-and-versions.md) and
+  [search](../../architecture/search.md): versions and search.
 
 ## Open choices
 

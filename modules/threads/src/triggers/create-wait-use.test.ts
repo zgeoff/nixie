@@ -31,7 +31,7 @@ async function setupTest() {
     checkPond?: () => string | null;
     isPaused?: () => boolean;
     onPicked?: (tx: WriteTx<ChoresScope>) => Promise<void>;
-    mayStop?: (by: ActionOrigin) => boolean;
+    mayStop?: (by: Pick<ActionOrigin, 'actor' | 'cause'>) => boolean;
   } = { workOn: () => 'over' };
 
   // The capabilities table, by kind. A row names a trigger only while its feature is installed, as

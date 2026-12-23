@@ -2,6 +2,8 @@ import type {
   ActionResult,
   AnyScope,
   GrantOptions,
+  Reach,
+  ServiceContext,
   SubjectRef,
   UntypedCapability,
   UseBinding,
@@ -44,6 +46,7 @@ export interface StepDeps {
   // How many wakes in a row threads may give each other.
   readonly wakeLimit: number;
   readonly makeCapability: MakeCapability;
+  readonly openNetwork: ServiceContext['openNetwork'];
 
   // The names in a kind's column of the capabilities table.
   readonly operationsFor: (kind: string) => readonly string[];
@@ -159,14 +162,34 @@ export async function runStep(
       }),
     );
 
+  const opened = await deps.openNetwork({
+    feature: deps.binding.feature,
+    work: `${deps.binding.feature}.step`,
+    reaches: await readReaches(deps, ctx),
+
+    // A step starts only when its runner may run now.
+    runsWhileHeld: true,
+    signal: stopped,
+  });
+
   const step: Step = {
+    network: opened.network,
     within: enterStep,
     thread: { id: threadID, run },
     capability: {
       actor: capability.actor,
       cause: capability.cause,
       onlyUses: capability.onlyUses,
-      list: () => capability.list().filter((listing) => listing.keepsResult),
+      listOffered: async (wired) => {
+        const offered = await capability.listOffered(wired);
+
+        return offered.filter((listing) => listing.keepsResult);
+      },
+      findListing: (name) => {
+        const found = capability.findListing(name);
+
+        return found?.keepsResult === true ? found : null;
+      },
     },
     unread: () =>
       ctx.read((tx) => readUnread(tx, { threadID, wakeLimit: deps.wakeLimit }, deps.types)),
@@ -399,6 +422,18 @@ async function readIsOnlyTidying(tx: WriteTx<ThreadsScope>, thread: ThreadRow): 
   ];
 
   return wokenBy.length > 0 && wokenBy.every((type) => type === 'threads.runStopped');
+}
+
+function readReaches(deps: StepDeps, ctx: WorkerContext<ThreadsScope>): Promise<readonly Reach[]> {
+  const reaches = deps.options.reaches;
+
+  return reaches === undefined
+    ? Promise.resolve([])
+    : ctx.read(async (tx) => {
+        const named = await reaches(deps.binding.enterRead(tx.wired));
+
+        return named;
+      });
 }
 
 // A repeat after a crash can return a result that a late message also tells of. The step has it now.

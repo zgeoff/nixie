@@ -4,6 +4,7 @@ import { createSecretScrub } from '../scrub/create-secret-scrub.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
 import { buildRecordedSend } from '../test-utils/build-recorded-send.ts';
 import type { Binding, SecretRead } from '../types.ts';
+import { findBindingRefusal } from './find-binding-refusal.ts';
 import { makeBoundFetch } from './make-bound-fetch.ts';
 
 function setupTest(answers: readonly Response[], binding?: Binding) {
@@ -15,13 +16,16 @@ function setupTest(answers: readonly Response[], binding?: Binding) {
   const recorded = buildRecordedSend(answers);
   const scrub = createSecretScrub();
 
+  const bound: Binding = binding ?? {
+    origins: ['https://model.test'],
+    paths: ['/v1'],
+    methods: ['POST'],
+    placement: { kind: 'stand-in', header: 'x-api-key', standIn: 'nixie-stand-in' },
+  };
+
   const boundFetch = makeBoundFetch({
-    binding: binding ?? {
-      origins: ['https://model.test'],
-      paths: ['/v1'],
-      methods: ['POST'],
-      placement: { kind: 'stand-in', header: 'x-api-key', standIn: 'nixie-stand-in' },
-    },
+    binding: bound,
+    findRefusal: (request) => findBindingRefusal(bound, request),
     source: {
       read: () => {
         held.reads += 1;
@@ -270,6 +274,7 @@ test('it scrubs the secret from an error the send throws, and drops its cause', 
       methods: ['POST'],
       placement: { kind: 'stand-in', header: 'x-api-key', standIn: 'nixie-stand-in' },
     },
+    findRefusal: () => null,
     source: { read: () => Promise.resolve({ kind: 'present', value: 'garden-secret-value' }) },
     send: () =>
       Promise.reject(
@@ -566,4 +571,21 @@ test('it says why it has no secret to send', async () => {
   });
 
   await expect(sent).rejects.toMatchObject({ why: 'missing', canClear: false });
+});
+
+test('it stops waiting for a body that never ends once its caller stops', async () => {
+  const ctx = setupTest([]);
+
+  const caller = new AbortController();
+
+  const sending = ctx.boundFetch('https://model.test/v1/letters', {
+    method: 'POST',
+    headers: { 'x-api-key': 'nixie-stand-in' },
+    body: new ReadableStream({ start: () => {} }),
+    signal: caller.signal,
+  });
+
+  caller.abort(new Error('the caller stopped'));
+
+  await expect(sending).rejects.toThrow('the caller stopped');
 });

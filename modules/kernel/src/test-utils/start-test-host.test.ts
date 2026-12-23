@@ -315,6 +315,7 @@ test('#writeRestored holds all of nixie as a store restored from a copy', async 
       ],
       failing: [],
       leftOut: [],
+      refusedPlaces: [],
     },
   });
 });

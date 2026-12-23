@@ -2,8 +2,9 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { defineFeature } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import type { Guest, NetworkAccess, RuntimeSpec } from '@heynixie/sandbox';
-import { GUEST_TOOL_PORT } from '@heynixie/sandbox';
+import { GUEST_PROXY_PORT, GUEST_TOOL_PORT, GUEST_TUNNEL_PORT } from '@heynixie/sandbox';
 import { sandboxes } from '@heynixie/sandboxes';
+import { buildVisitFeature, createFakeProxies } from '@heynixie/sandboxes/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { setupTestRuntime } from '../test-utils/setup-test-runtime.ts';
@@ -42,15 +43,28 @@ async function setupTest() {
     await to.copyIn(files);
   };
 
-  const running: { host: Awaited<ReturnType<typeof startTestHost>> | null } = { host: null };
+  const buildService = () =>
+    sandboxes.create({
+      runtime: imp.runtime,
+      guestProxies: createFakeProxies().guestProxies,
+      scan: () => null,
+      onFailure: () => {},
+    });
+
+  type KindsFeature = ReturnType<typeof buildVisitFeature>;
+
+  const startFirst = (feature: KindsFeature, service: ReturnType<typeof buildService>) =>
+    startTestHost({ features: [feature], services: [service] });
+
+  const running: { host: Awaited<ReturnType<typeof startFirst>> | null } = { host: null };
 
   // Starts a host on the feature, or restarts the one running on it, with the service on imp.
-  const startOn = async (feature: ReturnType<typeof buildKinds>['feature']) => {
-    const service = sandboxes.create({ runtime: imp.runtime, onFailure: () => {} });
+  const startOn = async (feature: KindsFeature) => {
+    const service = buildService();
 
     running.host =
       running.host === null
-        ? await startTestHost({ features: [feature], services: [service] })
+        ? await startFirst(feature, service)
         : await running.host.restart([feature], [service]);
 
     return running.host;
@@ -63,25 +77,20 @@ async function setupTest() {
       ...(row.hasAnswer === true ? { answer: () => Promise.resolve(new Response('ok')) } : {}),
     };
 
-    const kit = defineFeature<object>()({
-      name: 'kinds',
-      subjects: {},
-      migrations: [],
-      uses: {
-        runs: sandboxes.disposable({
-          name: 'run',
-          ...kind,
-          ...(row.slots === undefined ? {} : { slots: row.slots }),
-        }),
-        desk: sandboxes.persistent({
-          name: 'desk',
-          ...kind,
-          carryOver: row.carriesOver === true ? carryOver : null,
-        }),
-      },
-    });
+    const uses = {
+      runs: sandboxes.disposable({
+        name: 'run',
+        ...kind,
+        ...(row.slots === undefined ? {} : { slots: row.slots }),
+      }),
+      desk: sandboxes.persistent({
+        name: 'desk',
+        ...kind,
+        carryOver: row.carriesOver === true ? carryOver : null,
+      }),
+    };
 
-    return { uses: kit.uses, feature: kit.feature({ operations: {} }) };
+    return { uses, feature: buildVisitFeature(uses) };
   };
 
   const run = async (guest: Guest, script: string) => {
@@ -130,12 +139,24 @@ async function setupTest() {
       const built = buildKinds(row);
 
       const host = await startOn(built.feature);
+      const visited = await host.capability().act('kinds.visit', {});
+
+      invariant(visited.kind === 'done', visited.kind);
+
+      const action = visited.actionID;
 
       return {
-        ...built.uses,
+        runs: { open: () => built.uses.runs.open({ action }) },
+        desk: { open: (key: string) => built.uses.desk.open(key, { action }) },
         remove: (key: string) =>
           host.write(built.feature, (tx) => built.uses.desk.remove(tx.wired, key)),
         cleanUp: () => host.runWorker('sandboxes.clean-up'),
+
+        // The first round ends once the host holds the image, and the second moves the files.
+        moveFiles: async () => {
+          await host.runWorker('sandboxes.carry-over.kinds.desk');
+          await host.runWorker('sandboxes.carry-over.kinds.desk');
+        },
       };
     },
     run,
@@ -169,6 +190,15 @@ async function setupTest() {
       return String(response.status);
     },
 
+    // A server on this machine's loopback that answers with the text. Returns its port.
+    serveText: (text: string) => {
+      const server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: () => new Response(text) });
+
+      onTestFinished(() => server.stop(true));
+
+      return server.port ?? 0;
+    },
+
     // Starts a host whose one feature has a persistent and a disposable kind on the runtime.
     startBench: async (network: NetworkAccess) => {
       const kit = defineFeature<object>()({
@@ -188,7 +218,7 @@ async function setupTest() {
 
       await startTestHost({
         features: [kit.feature({ operations: {} })],
-        services: [sandboxes.create({ runtime: imp.runtime, onFailure: () => {} })],
+        services: [buildService()],
       });
 
       return kit.uses;
@@ -338,24 +368,36 @@ test('it answers the guest of a disposable kind with no key', async () => {
   });
 });
 
-test('it keeps a sandbox with public network from this machine and from impd while the internet answers', async () => {
+test('it gives a sandbox with public network its forwards and nothing else, by name or by address', async () => {
   const ctx = await setupTest();
 
-  const targets = [...ctx.serveOnHost(), ...(await ctx.readImpdURLs())];
+  const guest = await ctx.imp.runtime.create(crypto.randomUUID(), ctx.specOf('public'), null, [
+    { guestPort: GUEST_PROXY_PORT, hostPort: ctx.serveText('proxy') },
+    { guestPort: GUEST_TUNNEL_PORT, hostPort: ctx.serveText('tunnel') },
+  ]);
 
-  const guest = await ctx.create('public', null);
-  const here = await Promise.all(targets.map((url) => ctx.readHere(url)));
-  const fromGuest = await Promise.all(targets.map((url) => ctx.countConnections(guest, url)));
+  const near = [...ctx.serveOnHost(), ...(await ctx.readImpdURLs())];
 
-  const internet = await ctx.run(
-    guest,
-    "curl -s -m 4 -o /dev/null -w '%{http_code}' https://example.com/",
+  const targets = [
+    'https://example.com/',
+    'https://1.1.1.1/',
+    'https://[2606:4700:4700::1111]/',
+    ...near,
+  ];
+
+  const here = await Promise.all(near.map((url) => ctx.readHere(url)));
+  const direct = await Promise.all(targets.map((url) => ctx.countConnections(guest, url)));
+
+  const forwarded = await Promise.all(
+    [GUEST_PROXY_PORT, GUEST_TUNNEL_PORT].map((port) =>
+      ctx.run(guest, `curl -s -m 4 'http://127.0.0.1:${String(port)}/'`),
+    ),
   );
 
-  expect({ here, fromGuest, internet }).toStrictEqual({
-    here: targets.map(() => expect.stringMatching(/^[1-5]\d\d$/u)),
-    fromGuest: targets.map(() => '0'),
-    internet: '200',
+  expect({ here, direct, forwarded }).toStrictEqual({
+    here: near.map(() => expect.stringMatching(/^[1-5]\d\d$/u)),
+    direct: targets.map(() => '0'),
+    forwarded: ['proxy', 'tunnel'],
   });
 });
 
@@ -463,6 +505,9 @@ test.each<{
     ctx.settings.image = nextImage;
 
     const changed = await ctx.startKinds(entry.row);
+
+    await changed.moveFiles();
+
     const replaced = await changed.desk.open('k');
     const replacedNotes = await ctx.run(replaced, 'cat /root/notes 2>/dev/null; true');
 

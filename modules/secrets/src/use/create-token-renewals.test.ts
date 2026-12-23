@@ -13,13 +13,6 @@ function setupTest(answer: (signal: AbortSignal | null | undefined) => Promise<R
     clock,
     scrub: createSecretScrub(),
     requests: createRequestsInFlight(),
-    network: {
-      fetch: (url, init) => {
-        sent.push(url);
-
-        return answer(init.signal);
-      },
-    },
   });
 
   return {
@@ -34,6 +27,19 @@ function setupTest(answer: (signal: AbortSignal | null | undefined) => Promise<R
         clientSecret: {
           read: () => Promise.resolve({ kind: 'present', value: 'client-marrow-1' }),
         },
+        openNetwork: () =>
+          Promise.resolve({
+            network: {
+              fetch: (url, init) => {
+                sent.push(url);
+
+                return answer(init?.signal);
+              },
+              connect: () => Promise.reject(new Error('a provider has no socket')),
+            },
+            refused: [],
+            close: () => {},
+          }),
         slot: {
           read: () =>
             Promise.resolve({

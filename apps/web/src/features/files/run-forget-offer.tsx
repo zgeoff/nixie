@@ -29,7 +29,7 @@ const offer = css({
 // After the owner forgets a message a code run sent, the offer to forget the run as well: its
 // output, its files and every other message that sent one.
 export function RunForgetOffer(props: RunForgetOfferProps): ReactNode {
-  const press = usePress('code.forget');
+  const press = usePress('code.forget', props.run);
   const isCatchingUp = useCatchingUp('conversation.read');
 
   const forget = useMutation({

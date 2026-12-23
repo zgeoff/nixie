@@ -144,4 +144,4 @@ fetched a page you were discussing.
 - [Events and forgetting](../core/events-and-forgetting.md): a kept copy that outlives expiry.
 - [Files](../core/files.md): who may open a picture.
 - [The web client](../core/web-client.md): the lines of a forget's confirmation.
-- [Built services](../core/built-services.md): search by words and by meaning.
+- [Search](../../architecture/search.md): search by words and by meaning.

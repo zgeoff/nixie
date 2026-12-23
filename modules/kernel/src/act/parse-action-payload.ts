@@ -1,6 +1,7 @@
 import { parseStored } from '@heynixie/events';
 import { z } from 'zod';
 import { KERNEL_OP_SCHEMAS } from '../kernel-ops/kernel-op-schemas.ts';
+import { STORED_CONTACTS } from '../places/stored-contacts.ts';
 import {
   ACTION_DESCRIBED,
   ACTION_EDITED,
@@ -8,6 +9,7 @@ import {
   ACTION_SETTLED,
   ACTION_STARTED,
 } from './constants.ts';
+import { STORED_CREDITS } from './stored-credits.ts';
 
 const startedPayload = z.object({
   input: z.unknown(),
@@ -16,19 +18,11 @@ const startedPayload = z.object({
 
 const editedPayload = z.object({ input: z.unknown() });
 
-const credit = z.object({
-  item: z.object({ type: z.string(), id: z.string() }),
-  version: z.number(),
-});
-
-const contactPlace = z.object({ origin: z.string(), within: z.string().nullable() });
-
-// A ruling that an older nixie wrote kept no contacts. Only one of a place that an attempt found keeps
-// a destination.
+// Only the ruling of a place that an attempt found keeps a destination.
 const ruledPayload = z.object({
   text: z.string(),
-  credits: z.array(credit),
-  contacts: z.union([z.literal('any'), z.array(contactPlace)]).exactOptional(),
+  credits: STORED_CREDITS,
+  contacts: STORED_CONTACTS,
   destination: z.object({ kind: z.string(), id: z.string() }).exactOptional(),
 });
 

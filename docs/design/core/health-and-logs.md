@@ -29,7 +29,7 @@ flowchart LR
 | Checks slow parts in the background, and counts one that hasn't run as failing                      | kept    | `it answers with the last report while a later check runs`, `it reports a part unready before its first check ends`                               |
 | Warns at 90% disk, and when no set was received for two intervals                                   | kept    | `it reports unready at 90% full`                                                                                                                  |
 | Counts those two intervals from the start, when the last backup is older                            | kept    | `it reports backups ready within twice the interval of a restart, after an upload older than that`                                                |
-| Watches the sandbox host and its images, the conversation's sandbox, and failed turns               | kept    | [Built services](built-services.md) and the [agent](agent.md) give the checks                                                                     |
+| Watches the sandbox host and its images, the conversation's sandbox, and failed turns               | kept    | [Sandboxes](../../architecture/sandboxes.md#what-the-user-and-the-log-are-told) and the [agent](agent.md) give the checks                         |
 | Logs a part when it breaks, again when its reason changes, and once when it recovers                | kept    | `it logs an unready part again when its reason changes`                                                                                           |
 | Reports health at an address                                                                        | changed | The public addresses say one word. You and the host command read the rest                                                                         |
 | `nixie health` exits 0 only when ready, and `--live` asks about the process alone                   | kept    | `it prints the liveness report and exits 0 from health --live when the server is live`                                                            |
@@ -138,6 +138,10 @@ toErrorFields(error); // → { error: 'TypeError', code: 'ECONNRESET' }, with no
 - A start that refuses logs its reason with a sentence about it, because no other output tells you
   why. The sentence is nixie's own, or the system's when it is about a file or a port in your
   settings.
+- Bun prints an error that a server or the process leaves uncaught, with its message and source. So
+  each server that nixie opens catches its own failures, in a streamed body too, and turns off Bun's
+  error page.
+- nixie logs an error that nothing caught as `process.uncaught_error`, with its class, and goes on.
 - Packages never call `console`. A lint rule refuses it outside an app's entry, a program that only
   CI or a person runs, and tests.
 - The kernel adds `feature`, and logs each worker's first failure, each change of its error's class
@@ -162,14 +166,14 @@ toErrorFields(error); // → { error: 'TypeError', code: 'ECONNRESET' }, with no
 
 ## Contracts shared with other pieces
 
-| Contract                                         | Owner                                      | Who relies on it                                  |
-| ------------------------------------------------ | ------------------------------------------ | ------------------------------------------------- |
-| `HealthCheck`, `PartReport`, `HealthPort`, `Log` | the kernel                                 | every package that gives a check or writes a line |
-| `ports.readStatus`                               | the [kernel's actions](kernel-actions.md)  | `createWorkCheck`                                 |
-| `healthCheck` of the sandboxes service           | [built services](built-services.md)        | the distribution                                  |
-| `healthCheck` for failing turns                  | the [agent](agent.md)                      | the distribution                                  |
-| `backups.check`                                  | [backup and restore](backup-and-health.md) | the distribution                                  |
-| Which address answers what                       | the [web server](web-server.md)            | a deployment                                      |
+| Contract                                         | Owner                                                                           | Who relies on it                                  |
+| ------------------------------------------------ | ------------------------------------------------------------------------------- | ------------------------------------------------- |
+| `HealthCheck`, `PartReport`, `HealthPort`, `Log` | the kernel                                                                      | every package that gives a check or writes a line |
+| `ports.readStatus`                               | the [kernel's actions](kernel-actions.md)                                       | `createWorkCheck`                                 |
+| `healthCheck` of the sandboxes service           | [sandboxes](../../architecture/sandboxes.md#what-the-user-and-the-log-are-told) | the distribution                                  |
+| `healthCheck` for failing turns                  | the [agent](agent.md)                                                           | the distribution                                  |
+| `backups.check`                                  | [backup and restore](backup-and-health.md)                                      | the distribution                                  |
+| Which address answers what                       | the [web server](web-server.md)                                                 | a deployment                                      |
 
 ## Designer's calls and assumptions
 

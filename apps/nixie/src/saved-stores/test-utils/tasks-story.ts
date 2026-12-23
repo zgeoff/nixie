@@ -17,7 +17,7 @@ export const TASKS_STORY: StoryPart = {
   feature: 'tasks',
   write: async (nixie) => {
     await writeRaised(nixie);
-    await writeUnpriced(nixie);
+    await writePriced(nixie);
     await writeFailed(nixie);
     await writeForgotten(nixie);
     await writeLeftWaiting(nixie);
@@ -67,26 +67,41 @@ async function writeRaised(nixie: StoryNixie): Promise<void> {
 
 const USAGE = { inputTokens: 900, cacheReadTokens: 0, cacheWriteTokens: 100, outputTokens: 20 };
 
-// A run with a limit in dollars waits until its model has a price.
-async function writeUnpriced(nixie: StoryNixie): Promise<void> {
+// A run with a limit in dollars waits until its model has a price, and then spends it. The next one
+// stops because its answer doesn't say what it used, so nixie can't price it.
+async function writePriced(nixie: StoryNixie): Promise<void> {
   await writeStoryTask(nixie, {
     name: 'Price the compost',
     brief: 'Find the cheapest compost.',
-    limits: { dollars: 2 },
+    limits: { dollars: 0.0001 },
   });
 
   await nixie.act('models.set-profile', {
     profileID: 'greenhouse',
-    model: 'orchard-large',
+    model: 'scripted',
     effort: 'high',
     contextWindow: 200_000,
     prices: { input: 1, cache_write: 2, cache_write_1h: 3, cached_input: 0.5, output: 4 },
   });
 
   await nixie.act('models.set-roles', { task: 'greenhouse' });
+
+  // A price holds from the moment after it was set.
+  nixie.advance(1);
+
   await nixie.runWorker('tasks.prices');
 
   nixie.queueAnswers({ text: 'The shed sells the cheapest.', usage: USAGE });
+
+  await nixie.runWorker(TASKS);
+
+  await writeStoryTask(nixie, {
+    name: 'Price the grit',
+    brief: 'Find the cheapest grit.',
+    limits: { dollars: 2 },
+  });
+
+  nixie.queueAnswers({ text: 'The quarry sells the cheapest.' });
 
   await nixie.runWorker(TASKS);
 }

@@ -11,6 +11,13 @@ const SIGNED_OUT: Ruling = {
   reason: { text: 'The device that asked for this was signed out.', credits: [] },
 };
 
+// For an actor that signs in with no device, such as the host. After a restore the start needs it
+// before anyone can answer a card, and a stored rule may be missing, or deny it.
+const SIGN_OUT_ALL: Ruling = {
+  kind: 'allow',
+  reason: { text: 'The host may always sign every device out.', credits: [] },
+};
+
 // Puts the check of a session in front of the distribution's policy. The kernel asks the policy again
 // in the write that commits, so an action whose session ended while it prepared writes nothing.
 export function makeGuard(kit: DeviceKit, kinds: SessionKinds): (policy: Policy) => Policy {
@@ -26,7 +33,9 @@ export function makeGuard(kit: DeviceKit, kinds: SessionKinds): (policy: Policy)
         }
       }
 
-      return policy(tx.wired, input);
+      return input.operation === 'devices.sign-out-all' && !kinds.actorIDs.has(input.actor.id)
+        ? SIGN_OUT_ALL
+        : policy(tx.wired, input);
     });
 }
 
@@ -42,7 +51,7 @@ function findActingSession(
     .with({ kind: 'answer' }, (answer) =>
       answer.wasHeld === true ? null : { actor: answer.answeredBy, cause: answer.cause },
     )
-    .with({ kind: 'attempt' }, () => null)
+    .with({ kind: 'attempt' }, { kind: 'reach' }, () => null)
     .exhaustive();
 
   if (acting === null || !actorIDs.has(acting.actor.id)) {

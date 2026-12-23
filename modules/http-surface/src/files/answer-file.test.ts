@@ -107,6 +107,7 @@ function setupTest() {
   const openCapability = sessions.openOver(you);
 
   const transport = createHTTPTransport({
+    listOffered: () => Promise.resolve(you.listOffered()),
     openCapability: (caller) => {
       const capability = openCapability(caller);
       const name = caller.kind === 'session' ? caller.sessionID : caller.kind;
@@ -128,6 +129,9 @@ function setupTest() {
     clock,
     sessionRecheckMs: 60_000,
     files: web,
+    connections: [],
+    framePages: [],
+    origin: null,
     log: () => {},
   });
 

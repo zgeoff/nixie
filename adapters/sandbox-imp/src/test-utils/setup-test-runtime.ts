@@ -51,14 +51,16 @@ export async function setupTestRuntime(): Promise<TestRuntime> {
     },
     runtime: {
       networks: imp.networks,
-      create: (id, spec, answer) => {
+      create: (id, spec, answer, forwards) => {
         made.add(toID(id));
 
-        return imp.create(toID(id), spec, answer);
+        return imp.create(toID(id), spec, answer, forwards);
       },
-      open: (id, spec, answer) => imp.open(toID(id), spec, answer),
+      open: (id, spec, answer, forwards) => imp.open(toID(id), spec, answer, forwards),
       sleep: (id) => imp.sleep(toID(id)),
       destroy: (id) => imp.destroy(toID(id)),
+      ping: imp.ping,
+      takeImage: imp.takeImage,
     },
   };
 }

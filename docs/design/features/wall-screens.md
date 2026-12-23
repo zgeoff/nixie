@@ -154,8 +154,9 @@ kit.worker({
   each time.
 - [Outside access](../core/outside-access.md): `contacts` of the action that places a page.
 - [Threads and triggers](../core/threads-and-triggers.md): the tap's message and both triggers.
-- [Files](../core/files.md) and [built services](../core/built-services.md): widget files, versions
-  and the preview's sandbox.
+- [Files](../core/files.md) and
+  [settings and versions](../../architecture/settings-and-versions.md): widget files, versions and
+  the preview's sandbox.
 - [Pictures for the model](../core/agent-pictures.md): the preview.
 
 ## Out of scope

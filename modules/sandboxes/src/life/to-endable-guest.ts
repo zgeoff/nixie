@@ -14,6 +14,9 @@ export function toEndableGuest(guest: Guest, signal: AbortSignal | undefined): G
     }
   };
 
+  const orEnded = (stop: AbortSignal | undefined): AbortSignal =>
+    stop === undefined ? signal : AbortSignal.any([signal, stop]);
+
   const whileOpen = async <T>(use: () => Promise<T>): Promise<T> => {
     refuseIfEnded();
 
@@ -25,11 +28,7 @@ export function toEndableGuest(guest: Guest, signal: AbortSignal | undefined): G
   };
 
   return {
-    exec: (command, stop) => {
-      const either = stop === undefined ? signal : AbortSignal.any([signal, stop]);
-
-      return whileOpen(() => guest.exec(command, either));
-    },
+    exec: (command, stop) => whileOpen(() => guest.exec(command, orEnded(stop))),
     spawn: async (command) => {
       refuseIfEnded();
 
@@ -37,9 +36,12 @@ export function toEndableGuest(guest: Guest, signal: AbortSignal | undefined): G
 
       return stopWithSignal(stream, signal);
     },
-    copyIn: (entries) => whileOpen(() => guest.copyIn(entries)),
-    copyOut: (paths) => whileOpen(() => guest.copyOut(paths)),
-    readFilePaths: (directory, options) => whileOpen(() => guest.readFilePaths(directory, options)),
+    copyIn: (entries, stop) => whileOpen(() => guest.copyIn(entries, orEnded(stop))),
+    copyOut: (paths, stop) => whileOpen(() => guest.copyOut(paths, orEnded(stop))),
+    readFilePaths: (directory, options) =>
+      whileOpen(() =>
+        guest.readFilePaths(directory, { ...options, signal: orEnded(options?.signal) }),
+      ),
     readMemoryKills: (stop) =>
       signal.aborted ? Promise.resolve({ kind: 'failed' }) : guest.readMemoryKills(stop),
   };

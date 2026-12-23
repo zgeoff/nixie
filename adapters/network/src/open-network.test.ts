@@ -1,6 +1,9 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { SendRefusedError } from '@heynixie/kernel';
-import { AddressRefusedError } from './address-refused-error.ts';
+import { brotliCompressSync, gzipSync } from 'node:zlib';
+import { PlaceRefusedError, SendRefusedError } from '@heynixie/kernel';
+import type { NetworkRequest, NetworkSocketRequest } from '@heynixie/kernel';
+import { createNetworkPass } from '@heynixie/kernel/test-utils';
+import { waitFor } from '@zgeoff/testing';
 import { openNetwork } from './open-network.ts';
 import { createTestCertificate } from './test-utils/create-test-certificate.ts';
 import { openTestNetwork } from './test-utils/open-test-network.ts';
@@ -13,6 +16,7 @@ function setupTest() {
   const lookups: string[] = [];
   const counted = { connections: 0 };
   const reached: string[] = [];
+  const closed: number[] = [];
 
   const listener = Bun.listen({
     hostname: '::',
@@ -43,6 +47,32 @@ function setupTest() {
       });
     }
 
+    if (url.pathname === '/gzip') {
+      return new Response(gzipSync('the packed shed'), {
+        headers: { 'content-encoding': 'gzip' },
+      });
+    }
+
+    if (url.pathname === '/bomb') {
+      return new Response(brotliCompressSync(Buffer.alloc(4096)), {
+        headers: { 'content-encoding': 'br' },
+      });
+    }
+
+    if (url.pathname === '/odd') {
+      return new Response('???', { headers: { 'content-encoding': 'snappy' } });
+    }
+
+    if (url.pathname === '/slow') {
+      return new Response(
+        new ReadableStream({
+          start: (controller) => {
+            controller.enqueue(new TextEncoder().encode('half'));
+          },
+        }),
+      );
+    }
+
     if (url.pathname === '/talk' && server.upgrade(request)) {
       return undefined;
     }
@@ -55,11 +85,22 @@ function setupTest() {
     port: 0,
     fetch: answerSite,
     websocket: {
+      close: () => {
+        closed.push(1);
+      },
       message: (socket, message) => {
         if (message === 'drop') {
           socket.close();
+        } else if (message === 'many') {
+          for (let sent = 0; sent < 10_001; sent += 1) {
+            socket.send('.');
+          }
+        } else if (message === 'flood') {
+          socket.sendBinary(new Uint8Array(17 * 1024 * 1024));
+        } else if (typeof message === 'string') {
+          socket.send(`heard ${message}`);
         } else {
-          socket.send(`heard ${String(message)}`);
+          socket.sendBinary(message);
         }
       },
     },
@@ -67,27 +108,65 @@ function setupTest() {
 
   onTestFinished(() => site.stop(true));
 
-  const network = openNetwork({
-    deniedRanges: ['198.41.0.0/24'],
-    resolveHost: (host) => {
-      lookups.push(host);
+  const resolveHost = (host: string): Promise<readonly string[]> => {
+    lookups.push(host);
 
-      return Promise.resolve(answers.get(host)?.shift() ?? []);
-    },
-  });
+    return Promise.resolve(answers.get(host)?.shift() ?? []);
+  };
 
   return {
-    network,
     lookups,
     counted,
     reached,
+    closed,
     answer: (host: string, ...lists: (readonly string[])[]) => {
       answers.set(host, lists);
+    },
+
+    // One piece of work whose pass names the URL's own place, on a network that lists the place as
+    // local when the test says so.
+    reach: (url: string, place: { within?: string; isLocal?: boolean } = {}) => {
+      const origin = new URL(url).origin.replace(/^ws/u, 'http');
+      const over = new AbortController();
+
+      const opened = createNetworkPass([{ origin, within: place.within ?? null }], over.signal);
+
+      const network = openNetwork({
+        hostAddresses: ['192.168.7.7'],
+        deniedRanges: ['198.41.0.0/24', '10.66.0.0/16'],
+        localOrigins: place.isLocal === true ? [origin] : [],
+        resolveHost,
+      });
+
+      return {
+        over,
+        network,
+        pass: opened.pass,
+        hasLeft: opened.hasLeft,
+        fetch: (init?: NetworkRequest) => network.fetch(opened.pass, url, init),
+        connect: (init?: NetworkSocketRequest) => network.connect(opened.pass, url, init),
+      };
     },
     listenerPort: listener.port,
     sitePort: site.port ?? 0,
   };
 }
+
+test('it refuses a place that is not on the pass before a name is looked up', async () => {
+  const ctx = setupTest();
+
+  ctx.answer('other.test', ['93.184.216.34']);
+
+  const work = ctx.reach('https://shed.test/');
+  const sent = work.network.fetch(work.pass, 'https://other.test/');
+
+  await expect(sent).rejects.toBeInstanceOf(PlaceRefusedError);
+
+  expect({ lookups: ctx.lookups, hasLeft: work.hasLeft() }).toStrictEqual({
+    lookups: [],
+    hasLeft: false,
+  });
+});
 
 test.each([
   { scheme: 'http', addresses: ['127.0.0.1'], refused: '127.0.0.1' },
@@ -98,7 +177,6 @@ test.each([
   { scheme: 'https', addresses: ['169.254.169.254'], refused: '169.254.169.254' },
   { scheme: 'http', addresses: ['93.184.216.34', '10.0.0.7'], refused: '10.0.0.7' },
   { scheme: 'https', addresses: ['93.184.216.34', '10.0.0.7'], refused: '10.0.0.7' },
-  { scheme: 'http', addresses: ['198.41.0.9'], refused: '198.41.0.9' },
 ])(
   '#fetch refuses a $scheme host that resolves to $addresses, after one lookup and with no connection',
   async (row) => {
@@ -106,17 +184,21 @@ test.each([
 
     ctx.answer('shed.test', row.addresses);
 
-    const sent = ctx.network.fetch(`${row.scheme}://shed.test:${String(ctx.listenerPort)}/tools`);
+    const work = ctx.reach(`${row.scheme}://shed.test:${String(ctx.listenerPort)}/tools`);
 
-    await expect(sent).rejects.toThrowWithMessage(
-      AddressRefusedError,
-      `shed.test resolves to ${row.refused}, which is not a public address`,
-    );
-
-    expect({ lookups: ctx.lookups, connections: ctx.counted.connections }).toStrictEqual({
-      lookups: ['shed.test'],
-      connections: 0,
+    await expect(work.fetch()).rejects.toMatchObject({
+      name: 'PlaceRefusedError',
+      message: expect.stringContaining(
+        `shed.test resolves to ${row.refused}, which is not a public address`,
+      ),
+      canClear: false,
     });
+
+    expect({
+      lookups: ctx.lookups,
+      connections: ctx.counted.connections,
+      hasLeft: work.hasLeft(),
+    }).toStrictEqual({ lookups: ['shed.test'], connections: 0, hasLeft: false });
   },
 );
 
@@ -133,65 +215,61 @@ test.each([
 
     ctx.answer('shed.test', row.addresses);
 
-    const opening = ctx.network.connect(`${row.scheme}://shed.test:${String(ctx.listenerPort)}/`, {
-      headers: new Headers(),
-      signal: new AbortController().signal,
+    const work = ctx.reach(`${row.scheme}://shed.test:${String(ctx.listenerPort)}/`);
+
+    await expect(work.connect()).rejects.toMatchObject({
+      name: 'PlaceRefusedError',
+      message: expect.stringContaining(
+        `shed.test resolves to ${row.refused}, which is not a public address`,
+      ),
     });
 
-    await expect(opening).rejects.toThrowWithMessage(
-      AddressRefusedError,
-      `shed.test resolves to ${row.refused}, which is not a public address`,
-    );
-
-    expect({ lookups: ctx.lookups, connections: ctx.counted.connections }).toStrictEqual({
-      lookups: ['shed.test'],
-      connections: 0,
-    });
+    expect({
+      lookups: ctx.lookups,
+      connections: ctx.counted.connections,
+      hasLeft: work.hasLeft(),
+    }).toStrictEqual({ lookups: ['shed.test'], connections: 0, hasLeft: false });
   },
 );
 
 test.each(['http', 'https'])(
-  '#fetch refuses a %s host the user named when one of its addresses is outside the range',
+  '#fetch refuses a %s host when one of its addresses is outside the range that was allowed',
   async (scheme) => {
     const ctx = setupTest();
 
-    ctx.answer('shed.test', ['127.0.0.1', '10.0.0.7']);
+    ctx.answer('shed.test', ['192.168.1.4', '10.0.0.7']);
 
-    const sent = ctx.network
-      .allowing(() => Promise.resolve('127.0.0.0/8'))
-      .fetch(`${scheme}://shed.test:${String(ctx.listenerPort)}/`);
-
-    await expect(sent).rejects.toThrow(AddressRefusedError);
-
-    expect({ lookups: ctx.lookups, connections: ctx.counted.connections }).toStrictEqual({
-      lookups: ['shed.test'],
-      connections: 0,
+    const work = ctx.reach(`${scheme}://shed.test:${String(ctx.listenerPort)}/`, {
+      within: '192.168.1.0/24',
     });
+
+    await expect(work.fetch()).rejects.toThrow(
+      'shed.test resolves to 10.0.0.7, which is outside the range 192.168.1.0/24',
+    );
+
+    expect(ctx.counted.connections).toBe(0);
   },
 );
 
-test.each(['ws', 'wss'])(
-  '#connect refuses a %s host the user named when one of its addresses is outside the range',
-  async (scheme) => {
-    const ctx = setupTest();
+test.each([
+  { name: 'loopback', within: '127.0.0.0/8', address: '127.0.0.1' },
+  { name: 'loopback on IPv6', within: '::/0', address: '::1' },
+  { name: 'loopback in an IPv6 address', within: '::/0', address: '::ffff:127.0.0.1' },
+  { name: 'a link-local address', within: '169.254.0.0/16', address: '169.254.169.254' },
+  { name: 'a link-local address on IPv6', within: 'fe80::/10', address: 'fe80::1' },
+  { name: 'an address of this machine', within: '192.168.7.0/24', address: '192.168.7.7' },
+  { name: 'a denied address', within: '10.0.0.0/8', address: '10.66.0.4' },
+])('it never reaches $name through a range', async (row) => {
+  const ctx = setupTest();
 
-    ctx.answer('shed.test', ['127.0.0.1', '10.0.0.7']);
+  ctx.answer('shed.test', [row.address]);
 
-    const opening = ctx.network
-      .allowing(() => Promise.resolve('127.0.0.0/8'))
-      .connect(`${scheme}://shed.test:${String(ctx.listenerPort)}/`, {
-        headers: new Headers(),
-        signal: new AbortController().signal,
-      });
+  const work = ctx.reach(`http://shed.test:${String(ctx.listenerPort)}/`, { within: row.within });
 
-    await expect(opening).rejects.toThrow(AddressRefusedError);
+  await expect(work.fetch()).rejects.toMatchObject({ canClear: false });
 
-    expect({ lookups: ctx.lookups, connections: ctx.counted.connections }).toStrictEqual({
-      lookups: ['shed.test'],
-      connections: 0,
-    });
-  },
-);
+  expect(ctx.counted.connections).toBe(0);
+});
 
 test.each([
   { form: 'a decimal IPv4 literal', host: '2130706433', named: '127.0.0.1' },
@@ -199,10 +277,9 @@ test.each([
   { form: 'an IPv4-mapped private literal', host: '[::ffff:10.0.0.1]', named: '::ffff:a00:1' },
 ])('it checks an address literal in the URL: $form', async (row) => {
   const ctx = setupTest();
-  const sent = ctx.network.fetch(`http://${row.host}:${String(ctx.listenerPort)}/`);
+  const work = ctx.reach(`http://${row.host}:${String(ctx.listenerPort)}/`);
 
-  await expect(sent).rejects.toThrowWithMessage(
-    AddressRefusedError,
+  await expect(work.fetch()).rejects.toThrow(
     `${row.named} resolves to ${row.named}, which is not a public address`,
   );
 
@@ -214,13 +291,9 @@ test.each([
 
 test('#connect checks an address literal in the URL', async () => {
   const ctx = setupTest();
+  const work = ctx.reach(`wss://[::1]:${String(ctx.listenerPort)}/`);
 
-  const opening = ctx.network.connect(`wss://[::1]:${String(ctx.listenerPort)}/`, {
-    headers: new Headers(),
-    signal: new AbortController().signal,
-  });
-
-  await expect(opening).rejects.toThrow(AddressRefusedError);
+  await expect(work.connect()).rejects.toBeInstanceOf(PlaceRefusedError);
 
   expect({ lookups: ctx.lookups, connections: ctx.counted.connections }).toStrictEqual({
     lookups: [],
@@ -228,135 +301,138 @@ test('#connect checks an address literal in the URL', async () => {
   });
 });
 
-test('it refuses a host with a non-public address and names the address', async () => {
+test.each(['https://shed.test/', 'http://shed.test/'])(
+  "it refuses a caller's Host header for %s",
+  async (url) => {
+    const ctx = setupTest();
+
+    ctx.answer('shed.test', ['93.184.216.34']);
+
+    const work = ctx.reach(url);
+
+    await expect(work.fetch({ headers: { Host: 'other.test' } })).rejects.toThrow(
+      'only the network sets the Host header',
+    );
+
+    expect({ lookups: ctx.lookups, hasLeft: work.hasLeft() }).toStrictEqual({
+      lookups: [],
+      hasLeft: false,
+    });
+  },
+);
+
+test("#connect refuses a caller's Host header", async () => {
   const ctx = setupTest();
+  const work = ctx.reach('wss://shed.test/');
+  const opening = work.connect({ headers: new Headers({ host: 'other.test' }) });
 
-  ctx.answer('maps.test', ['10.0.0.7']);
+  await expect(opening).rejects.toThrow('only the network sets the Host header');
 
-  const rejected = ctx.network.fetch('https://maps.test/search');
-
-  await expect(rejected).rejects.toThrowWithMessage(
-    AddressRefusedError,
-    'maps.test resolves to 10.0.0.7, which is not a public address',
-  );
+  expect(ctx.lookups).toBeEmpty();
 });
 
-test('it refuses a URL that does not parse, and names it', async () => {
+test('it refuses a host that resolves to no address, in a way that can clear', async () => {
   const ctx = setupTest();
-  const rejected = ctx.network.fetch('http://maps test/');
+  const work = ctx.reach('https://maps.test/search');
 
-  await expect(rejected).rejects.toThrowWithMessage(
-    AddressRefusedError,
-    'http://maps test/ is not a URL',
-  );
-});
-
-test('#connect refuses a URL that does not parse, and names it', async () => {
-  const ctx = setupTest();
-
-  const opening = ctx.network.connect('ws://maps test/', {
-    headers: new Headers(),
-    signal: new AbortController().signal,
+  await expect(work.fetch()).rejects.toMatchObject({
+    message: expect.stringContaining('maps.test resolves to no address'),
+    canClear: true,
   });
 
-  await expect(opening).rejects.toThrowWithMessage(
-    AddressRefusedError,
-    'ws://maps test/ is not a URL',
-  );
+  expect(work.hasLeft()).toBeFalse();
 });
 
-test('it refuses a host that resolves to no address', async () => {
-  const ctx = setupTest();
-  const rejected = ctx.network.fetch('https://maps.test/search');
-
-  await expect(rejected).rejects.toThrowWithMessage(
-    AddressRefusedError,
-    'maps.test resolves to no address',
-  );
-});
-
-test('it refuses a host whose lookup fails, and names the host', async () => {
+test('it refuses a host whose lookup fails, in a way that can clear', async () => {
   const network = openNetwork({
+    hostAddresses: [],
     deniedRanges: [],
+    localOrigins: [],
     resolveHost: () => Promise.reject(new Error('getaddrinfo ENOTFOUND maps.test')),
   });
 
-  const rejected = network.fetch('https://maps.test/search');
-
-  await expect(rejected).rejects.toThrowWithMessage(
-    AddressRefusedError,
-    'maps.test did not resolve',
+  const opened = createNetworkPass(
+    [{ origin: 'https://maps.test', within: null }],
+    new AbortController().signal,
   );
+
+  const sent = network.fetch(opened.pass, 'https://maps.test/search');
+
+  await expect(sent).rejects.toMatchObject({
+    message: 'nixie did not contact https://maps.test: maps.test did not resolve',
+    canClear: true,
+  });
+
+  expect(opened.hasLeft()).toBeFalse();
 });
 
-test('it rejects at once with the reason when it is aborted during the lookup', async () => {
+test.each([
+  { name: 'the caller', abort: 'caller' },
+  { name: 'the end of the work', abort: 'work' },
+] as const)('it stops at once during the lookup when $name cuts it off', async (row) => {
   const network = openNetwork({
+    hostAddresses: [],
     deniedRanges: [],
+    localOrigins: [],
     resolveHost: () => new Promise<readonly string[]>(() => {}),
   });
 
-  const controller = new AbortController();
+  const ends = { caller: new AbortController(), work: new AbortController() };
 
-  const sent = network.fetch('https://maps.test/search', { signal: controller.signal });
-
-  controller.abort(new Error('the account was disconnected'));
-
-  await expect(sent).rejects.toThrow('the account was disconnected');
-});
-
-test('#connect rejects at once with the reason when it is aborted during the lookup', async () => {
-  const network = openNetwork({
-    deniedRanges: [],
-    resolveHost: () => new Promise<readonly string[]>(() => {}),
-  });
-
-  const controller = new AbortController();
-
-  const opening = network.connect('wss://maps.test/talk', {
-    headers: new Headers(),
-    signal: controller.signal,
-  });
-
-  controller.abort(new Error('the sign-in ended'));
-
-  await expect(opening).rejects.toThrow('the sign-in ended');
-});
-
-test('it refuses an address in a range the deployment denies', async () => {
-  const ctx = setupTest();
-
-  ctx.answer('shed.test', ['198.41.0.200']);
-
-  const rejected = ctx.network.fetch('https://shed.test/');
-
-  await expect(rejected).rejects.toThrowWithMessage(
-    AddressRefusedError,
-    'shed.test resolves to 198.41.0.200, which is not a public address',
+  const opened = createNetworkPass(
+    [{ origin: 'https://maps.test', within: null }],
+    ends.work.signal,
   );
+
+  const sent = network.fetch(opened.pass, 'https://maps.test/', { signal: ends.caller.signal });
+  const opening = network.connect(opened.pass, 'wss://maps.test/', { signal: ends.caller.signal });
+
+  ends[row.abort].abort(new Error('the account was disconnected'));
+
+  const settled = await Promise.allSettled([sent, opening]);
+
+  expect(settled).toStrictEqual([
+    { status: 'rejected', reason: new Error('the account was disconnected') },
+    { status: 'rejected', reason: new Error('the account was disconnected') },
+  ]);
+
+  expect(opened.hasLeft()).toBeFalse();
 });
 
-test.each(['10.0.0.0/33', 'not-a-range'])(
-  'it refuses to open with the denied range %s',
-  (range) => {
-    expect(() =>
-      openNetwork({ deniedRanges: [range], resolveHost: () => Promise.resolve([]) }),
-    ).toThrowWithMessage(Error, `${range} is not an address or a network`);
-  },
-);
+test.each([
+  { name: 'a denied range', hostAddresses: [], deniedRanges: ['10.0.0.0/33'] },
+  { name: 'a denied range of words', hostAddresses: [], deniedRanges: ['not-a-range'] },
+  { name: "an address of the machine's own", hostAddresses: ['nowhere'], deniedRanges: [] },
+])('it refuses to open with a bad setting: $name', (row) => {
+  expect(() =>
+    openNetwork({
+      hostAddresses: row.hostAddresses,
+      deniedRanges: row.deniedRanges,
+      localOrigins: [],
+      resolveHost: () => Promise.resolve([]),
+    }),
+  ).toThrow('is not an address or a network');
+});
 
 test('it connects to the address it checked when a second lookup would answer another', async () => {
   const ctx = setupTest();
 
   ctx.answer('shed.test', ['127.0.0.1'], ['10.0.0.7']);
 
-  const reply = await ctx.network
-    .allowing(() => Promise.resolve('127.0.0.1/32'))
-    .fetch(`http://shed.test:${String(ctx.sitePort)}/tools`);
+  const work = ctx.reach(`http://shed.test:${String(ctx.sitePort)}/tools`, { isLocal: true });
 
-  expect({ text: await reply.text(), lookups: ctx.lookups, reached: ctx.reached }).toStrictEqual({
+  const reply = await work.fetch();
+
+  expect({
+    text: await reply.text(),
+    lookups: ctx.lookups,
+    reached: ctx.reached,
+    hasLeft: work.hasLeft(),
+  }).toStrictEqual({
     text: 'the shed',
     lookups: ['shed.test'],
     reached: [`shed.test:${String(ctx.sitePort)}/tools`],
+    hasLeft: true,
   });
 });
 
@@ -373,65 +449,13 @@ test('it reaches a host that has only an IPv6 address', async () => {
 
   ctx.answer('shed.test', ['::1']);
 
-  const reply = await ctx.network
-    .allowing(() => Promise.resolve('::1/128'))
-    .fetch(`http://shed.test:${String(site.port)}/`);
+  const reply = await ctx
+    .reach(`http://shed.test:${String(site.port)}/`, { isLocal: true })
+    .fetch();
 
   const text = await reply.text();
 
   expect(text).toBe('the shed over IPv6');
-});
-
-test('it reaches the paired host on an address inside its range', async () => {
-  const ctx = setupTest();
-
-  ctx.answer('tracker.test', ['127.0.0.1']);
-
-  const reply = await ctx.network
-    .allowing((host) =>
-      Promise.resolve(new Map([['tracker.test', '127.0.0.0/8']]).get(host) ?? null),
-    )
-    .fetch(`http://tracker.test:${String(ctx.sitePort)}/mcp`);
-
-  expect({ status: reply.status, reached: ctx.reached }).toStrictEqual({
-    status: 200,
-    reached: [`tracker.test:${String(ctx.sitePort)}/mcp`],
-  });
-});
-
-test('it refuses another host that resolves to a private address', async () => {
-  const ctx = setupTest();
-
-  ctx.answer('other.test', ['127.0.0.1']);
-
-  const sent = ctx.network
-    .allowing((host) =>
-      Promise.resolve(new Map([['tracker.test', '127.0.0.0/8']]).get(host) ?? null),
-    )
-    .fetch(`http://other.test:${String(ctx.listenerPort)}/mcp`);
-
-  await expect(sent).rejects.toThrow('not a public address');
-
-  expect(ctx.counted.connections).toBe(0);
-});
-
-test('it refuses the paired host when it resolves outside the range', async () => {
-  const ctx = setupTest();
-
-  ctx.answer('tracker.test', ['127.0.0.1']);
-
-  const sent = ctx.network
-    .allowing((host) =>
-      Promise.resolve(new Map([['tracker.test', '10.20.0.0/16']]).get(host) ?? null),
-    )
-    .fetch(`http://tracker.test:${String(ctx.listenerPort)}/mcp`);
-
-  await expect(sent).rejects.toThrowWithMessage(
-    AddressRefusedError,
-    'tracker.test resolves to 127.0.0.1, which is outside the range 10.20.0.0/16',
-  );
-
-  expect(ctx.counted.connections).toBe(0);
 });
 
 test('it returns a redirect unfollowed, even when the request asks to follow it', async () => {
@@ -440,9 +464,9 @@ test('it returns a redirect unfollowed, even when the request asks to follow it'
   ctx.answer('shed.test', ['127.0.0.1']);
   ctx.answer('inside.test', ['127.0.0.1']);
 
-  const reply = await ctx.network
-    .allowing(() => Promise.resolve('127.0.0.0/8'))
-    .fetch(`http://shed.test:${String(ctx.sitePort)}/away`, { redirect: 'follow' });
+  const reply = await ctx
+    .reach(`http://shed.test:${String(ctx.sitePort)}/away`, { isLocal: true })
+    .fetch({ redirect: 'follow' });
 
   expect({
     status: reply.status,
@@ -457,35 +481,15 @@ test('it returns a redirect unfollowed, even when the request asks to follow it'
   });
 });
 
-test('it checks the address of a redirect the caller follows, so a redirect into a private host is refused', async () => {
-  const ctx = setupTest();
-
-  ctx.answer('inside.test', ['10.0.0.7']);
-
-  const sent = ctx.network.fetch(`http://inside.test:${String(ctx.listenerPort)}/`);
-
-  await expect(sent).rejects.toThrowWithMessage(
-    AddressRefusedError,
-    'inside.test resolves to 10.0.0.7, which is not a public address',
-  );
-
-  expect(ctx.counted.connections).toBe(0);
-});
-
 test('#connect opens nothing when the upgrade is answered with a redirect', async () => {
   const ctx = setupTest();
 
   ctx.answer('shed.test', ['127.0.0.1']);
   ctx.answer('inside.test', ['127.0.0.1']);
 
-  const opening = ctx.network
-    .allowing(() => Promise.resolve('127.0.0.0/8'))
-    .connect(`ws://shed.test:${String(ctx.sitePort)}/away`, {
-      headers: new Headers(),
-      signal: new AbortController().signal,
-    });
+  const work = ctx.reach(`ws://shed.test:${String(ctx.sitePort)}/away`, { isLocal: true });
 
-  await expect(opening).rejects.toThrow('the socket to shed.test');
+  await expect(work.connect()).rejects.toThrow('the socket to shed.test');
 
   expect({ lookups: ctx.lookups, connections: ctx.counted.connections }).toStrictEqual({
     lookups: ['shed.test'],
@@ -493,51 +497,179 @@ test('#connect opens nothing when the upgrade is answered with a redirect', asyn
   });
 });
 
+test('it opens a reply that the service packed', async () => {
+  const ctx = setupTest();
+
+  ctx.answer('shed.test', ['127.0.0.1']);
+
+  const reply = await ctx
+    .reach(`http://shed.test:${String(ctx.sitePort)}/gzip`, { isLocal: true })
+    .fetch();
+
+  expect({
+    text: await reply.text(),
+    encoding: reply.headers.get('content-encoding'),
+  }).toStrictEqual({ text: 'the packed shed', encoding: null });
+});
+
+test('it refuses a reply that is packed in a way it can not open', async () => {
+  const ctx = setupTest();
+
+  ctx.answer('shed.test', ['127.0.0.1']);
+
+  const work = ctx.reach(`http://shed.test:${String(ctx.sitePort)}/odd`, { isLocal: true });
+
+  await expect(work.fetch()).rejects.toThrow('the reply is packed as snappy');
+
+  expect(work.hasLeft()).toBeTrue();
+});
+
+test('it gives up on a reply past its limit, counted once it is unpacked', async () => {
+  const ctx = setupTest();
+
+  ctx.answer('shed.test', ['127.0.0.1']);
+
+  const reply = await ctx
+    .reach(`http://shed.test:${String(ctx.sitePort)}/bomb`, { isLocal: true })
+    .fetch({ maxBytes: 4095 });
+
+  await expect(reply.text()).rejects.toThrow('the reply is larger than 4095 bytes');
+});
+
+test('it reads a reply that is as large as its limit', async () => {
+  const ctx = setupTest();
+
+  ctx.answer('shed.test', ['127.0.0.1']);
+
+  const reply = await ctx
+    .reach(`http://shed.test:${String(ctx.sitePort)}/bomb`, { isLocal: true })
+    .fetch({ maxBytes: 4096 });
+
+  const bytes = await reply.arrayBuffer();
+
+  expect(bytes.byteLength).toBe(4096);
+});
+
+test.each(['caller', 'work'] as const)(
+  'it stops waiting for a body that never ends once the %s ends, and says that nothing left',
+  async (by) => {
+    const ctx = setupTest();
+    const work = ctx.reach('https://shed.test/letters');
+    const ends = { caller: new AbortController(), work: work.over };
+
+    const sent = work.fetch({
+      method: 'POST',
+      body: new ReadableStream({ start: () => {} }),
+      signal: ends.caller.signal,
+    });
+
+    ends[by].abort(new Error('the work has ended'));
+
+    await expect(sent).rejects.toThrow('the work has ended');
+
+    expect({ lookups: ctx.lookups, hasLeft: work.hasLeft() }).toStrictEqual({
+      lookups: [],
+      hasLeft: false,
+    });
+  },
+);
+
+test('it cuts off a reply halfway once the work ends', async () => {
+  const ctx = setupTest();
+
+  ctx.answer('shed.test', ['127.0.0.1']);
+
+  const work = ctx.reach(`http://shed.test:${String(ctx.sitePort)}/slow`, { isLocal: true });
+
+  const reply = await work.fetch();
+
+  const reading = reply.text();
+
+  work.over.abort(new Error('the work has ended'));
+
+  await expect(reading).rejects.toThrow('the work has ended');
+});
+
 test('it opens a socket to the address it checked, under the name of the host', async () => {
   const ctx = setupTest();
 
   ctx.answer('shed.test', ['127.0.0.1'], ['10.0.0.7']);
 
-  const socket = await ctx.network
-    .allowing(() => Promise.resolve('127.0.0.1/32'))
-    .connect(`ws://shed.test:${String(ctx.sitePort)}/talk`, {
-      headers: new Headers(),
-      signal: new AbortController().signal,
-    });
+  const socket = await ctx
+    .reach(`ws://shed.test:${String(ctx.sitePort)}/talk`, { isLocal: true })
+    .connect();
 
   socket.send('one');
-  socket.send('two');
+  socket.send(new Uint8Array([7, 8]));
   socket.send('drop');
 
   const heard = await Array.fromAsync(socket.messages);
 
   expect({ heard, lookups: ctx.lookups, reached: ctx.reached }).toStrictEqual({
-    heard: ['heard one', 'heard two'],
+    heard: ['heard one', new Uint8Array([7, 8])],
     lookups: ['shed.test'],
     reached: [`shed.test:${String(ctx.sitePort)}/talk`],
   });
 });
 
-test('it closes a socket that is aborted, and ends its messages with the reason', async () => {
+test('it ends a socket once too many messages wait to be read', async () => {
   const ctx = setupTest();
 
   ctx.answer('shed.test', ['127.0.0.1']);
 
-  const controller = new AbortController();
+  const work = ctx.reach(`ws://shed.test:${String(ctx.sitePort)}/talk`, { isLocal: true });
 
-  const socket = await ctx.network
-    .allowing(() => Promise.resolve('127.0.0.1/32'))
-    .connect(`ws://shed.test:${String(ctx.sitePort)}/talk`, {
-      headers: new Headers(),
-      signal: controller.signal,
-    });
+  const socket = await work.connect();
 
-  const reading = Array.fromAsync(socket.messages);
+  socket.send('many');
 
-  controller.abort(new Error('the sign-in ended'));
+  // The site closes the socket only because this side did.
+  await waitFor(() => {
+    expect(ctx.closed).toBeArrayOfSize(1);
+  });
 
-  await expect(reading).rejects.toThrow('the sign-in ended');
+  await expect(Array.fromAsync(socket.messages)).rejects.toThrow('sent more than nixie could read');
 });
+
+test('it ends a socket that sends a message past the limit', async () => {
+  const ctx = setupTest();
+
+  ctx.answer('shed.test', ['127.0.0.1']);
+
+  const socket = await ctx
+    .reach(`ws://shed.test:${String(ctx.sitePort)}/talk`, { isLocal: true })
+    .connect();
+
+  socket.send('flood');
+
+  await expect(Array.fromAsync(socket.messages)).rejects.toThrow('sent more than nixie could read');
+});
+
+test.each(['caller', 'work'] as const)(
+  'it closes a socket that the %s cuts off, and ends its messages with the reason',
+  async (by) => {
+    const ctx = setupTest();
+
+    ctx.answer('shed.test', ['127.0.0.1']);
+
+    const caller = new AbortController();
+
+    const work = ctx.reach(`ws://shed.test:${String(ctx.sitePort)}/talk`, { isLocal: true });
+
+    const socket = await work.connect({ signal: caller.signal });
+
+    const reading = Array.fromAsync(socket.messages);
+    const ends = { caller, work: work.over };
+
+    ends[by].abort(new Error('the sign-in ended'));
+
+    await expect(reading).rejects.toThrow('the sign-in ended');
+
+    expect(() => {
+      socket.send('one more');
+    }).toThrow('the sign-in ended');
+  },
+);
 
 test('it refuses a TLS site whose certificate no trusted authority signed', async () => {
   const ctx = setupTest();
@@ -553,93 +685,63 @@ test('it refuses a TLS site whose certificate no trusted authority signed', asyn
 
   onTestFinished(() => site.stop(true));
 
-  ctx.answer('shed.test', ['127.0.0.1']);
+  ctx.answer('shed.test', ['127.0.0.1'], ['127.0.0.1']);
 
-  const sent = ctx.network
-    .allowing(() => Promise.resolve('127.0.0.1/32'))
-    .fetch(`https://shed.test:${String(site.port)}/`);
+  const port = String(site.port);
+  const sent = ctx.reach(`https://shed.test:${port}/`, { isLocal: true }).fetch();
 
-  await expect(sent).rejects.toThrowWithMessage(
-    SendRefusedError,
-    'the connection to shed.test failed: self signed certificate',
-  );
-});
+  await expect(sent).rejects.toThrow('the connection to shed.test failed: self signed certificate');
 
-test('#connect refuses a TLS site whose certificate no trusted authority signed', async () => {
-  const ctx = setupTest();
+  const opening = ctx.reach(`wss://shed.test:${port}/talk`, { isLocal: true }).connect();
 
-  const certificate = await createTestCertificate(['shed.test']);
-
-  const site = Bun.serve({
-    hostname: '127.0.0.1',
-    port: 0,
-    tls: certificate,
-    routes: { '/*': new Response('the shed') },
-  });
-
-  onTestFinished(() => site.stop(true));
-
-  ctx.answer('shed.test', ['127.0.0.1']);
-
-  const opening = ctx.network
-    .allowing(() => Promise.resolve('127.0.0.1/32'))
-    .connect(`wss://shed.test:${String(site.port)}/talk`, {
-      headers: new Headers(),
-      signal: new AbortController().signal,
-    });
-
-  await expect(opening).rejects.toThrowWithMessage(
-    SendRefusedError,
+  await expect(opening).rejects.toThrow(
     'the connection to shed.test failed: TLS handshake failed: self signed certificate',
   );
 });
 
 test.each(['http', 'https'])(
-  '#fetch refuses a %s host whose checked address refuses the connection',
+  '#fetch refuses a %s host whose address takes no connection, in a way that can clear',
   async (scheme) => {
     const ctx = setupTest();
     const closed = Bun.listen({ hostname: '127.0.0.1', port: 0, socket: { data: () => {} } });
-    const closedPort = closed.port;
+    const closedPort = String(closed.port);
 
     closed.stop(true);
     ctx.answer('shed.test', ['127.0.0.1']);
 
-    const sent = ctx.network
-      .allowing(() => Promise.resolve('127.0.0.1/32'))
-      .fetch(`${scheme}://shed.test:${String(closedPort)}/`);
+    const work = ctx.reach(`${scheme}://shed.test:${closedPort}/`, { isLocal: true });
 
-    await expect(sent).rejects.toThrowWithMessage(
-      SendRefusedError,
-      `the connection to shed.test failed: connect ECONNREFUSED 127.0.0.1:${String(closedPort)}`,
-    );
+    await expect(work.fetch()).rejects.toMatchObject({
+      message: expect.stringContaining(`connect ECONNREFUSED 127.0.0.1:${closedPort}`),
+      canClear: true,
+    });
+
+    expect(work.hasLeft()).toBeFalse();
   },
 );
 
 test.each(['ws', 'wss'])(
-  '#connect refuses a %s host whose checked address refuses the connection',
+  '#connect refuses a %s host whose address takes no connection, in a way that can clear',
   async (scheme) => {
     const ctx = setupTest();
     const closed = Bun.listen({ hostname: '127.0.0.1', port: 0, socket: { data: () => {} } });
-    const closedPort = closed.port;
+    const closedPort = String(closed.port);
 
     closed.stop(true);
     ctx.answer('shed.test', ['127.0.0.1']);
 
-    const opening = ctx.network
-      .allowing(() => Promise.resolve('127.0.0.1/32'))
-      .connect(`${scheme}://shed.test:${String(closedPort)}/talk`, {
-        headers: new Headers(),
-        signal: new AbortController().signal,
-      });
+    const work = ctx.reach(`${scheme}://shed.test:${closedPort}/talk`, { isLocal: true });
 
-    await expect(opening).rejects.toThrowWithMessage(
-      SendRefusedError,
-      'the connection to shed.test failed: Failed to connect',
-    );
+    await expect(work.connect()).rejects.toMatchObject({
+      message: expect.stringContaining('the connection to shed.test failed: Failed to connect'),
+      canClear: true,
+    });
+
+    expect(work.hasLeft()).toBeFalse();
   },
 );
 
-test('#fetch fails, with no refusal, when an http site drops the request it received', async () => {
+test('it fails, with no refusal, when an http site drops the request it received', async () => {
   const ctx = setupTest();
 
   const site = Bun.listen({
@@ -656,17 +758,24 @@ test('#fetch fails, with no refusal, when an http site drops the request it rece
     site.stop(true);
   });
 
-  ctx.answer('shed.test', ['127.0.0.1']);
+  ctx.answer('shed.test', ['127.0.0.1'], ['127.0.0.1']);
 
-  const sent = ctx.network
-    .allowing(() => Promise.resolve('127.0.0.1/32'))
-    .fetch(`http://shed.test:${String(site.port)}/`);
+  const work = ctx.reach(`http://shed.test:${String(site.port)}/`, { isLocal: true });
+  const sent = work.fetch();
 
   await expect(sent).rejects.toBeInstanceOf(Error);
   await expect(sent).rejects.not.toBeInstanceOf(SendRefusedError);
+
+  const call = ctx.reach(`ws://shed.test:${String(site.port)}/talk`, { isLocal: true });
+  const opening = call.connect();
+
+  await expect(opening).rejects.toThrow(`the socket to shed.test:${String(site.port)} failed`);
+  await expect(opening).rejects.not.toBeInstanceOf(SendRefusedError);
+
+  expect([work.hasLeft(), call.hasLeft()]).toStrictEqual([true, true]);
 });
 
-test('#fetch fails, with no refusal, when an https site drops the request it received', async () => {
+test('it fails, with no refusal, when an https site drops the request it received', async () => {
   const certificate = await createTestCertificate(['shed.test']);
 
   const site = Bun.listen({
@@ -684,51 +793,23 @@ test('#fetch fails, with no refusal, when an https site drops the request it rec
     site.stop(true);
   });
 
+  const origin = `https://shed.test:${String(site.port)}`;
+
   const network = openTestNetwork(
-    { deniedRanges: [], resolveHost: () => Promise.resolve(['127.0.0.1']) },
+    {
+      hostAddresses: [],
+      deniedRanges: [],
+      localOrigins: [origin],
+      resolveHost: () => Promise.resolve(['127.0.0.1']),
+    },
     certificate.cert,
   );
 
-  const sent = network
-    .allowing(() => Promise.resolve('127.0.0.1/32'))
-    .fetch(`https://shed.test:${String(site.port)}/`);
+  const opened = createNetworkPass([{ origin, within: null }], new AbortController().signal);
+  const sent = network.fetch(opened.pass, `${origin}/`);
 
   await expect(sent).rejects.toBeInstanceOf(Error);
   await expect(sent).rejects.not.toBeInstanceOf(SendRefusedError);
-});
 
-test('#connect fails, with no refusal, when a site drops the upgrade it received', async () => {
-  const ctx = setupTest();
-
-  const site = Bun.listen({
-    hostname: '127.0.0.1',
-    port: 0,
-    socket: {
-      data: (connection) => {
-        connection.terminate();
-      },
-    },
-  });
-
-  onTestFinished(() => {
-    site.stop(true);
-  });
-
-  ctx.answer('shed.test', ['127.0.0.1']);
-
-  const opening = ctx.network
-    .allowing(() => Promise.resolve('127.0.0.1/32'))
-    .connect(`ws://shed.test:${String(site.port)}/talk`, {
-      headers: new Headers(),
-      signal: new AbortController().signal,
-    });
-
-  await expect(opening).rejects.toThrow(`the socket to shed.test:${String(site.port)} failed`);
-  await expect(opening).rejects.not.toBeInstanceOf(SendRefusedError);
-});
-
-test('it makes an address refusal a send refusal, so a send that meets it ends refused', () => {
-  expect(new AddressRefusedError('shed.test resolves to 10.0.0.7')).toBeInstanceOf(
-    SendRefusedError,
-  );
+  expect(opened.hasLeft()).toBeTrue();
 });

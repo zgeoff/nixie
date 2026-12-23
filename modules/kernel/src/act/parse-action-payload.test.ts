@@ -7,7 +7,11 @@ test.each([
   ['kernel.action-edited', { input: { bed: 'south' } }],
   [
     'kernel.action-ruled',
-    { text: 'a rule', credits: [{ item: { type: 'garden.rule', id: 'rule-1' }, version: 2 }] },
+    {
+      text: 'a rule',
+      credits: [{ item: { type: 'garden.rule', id: 'rule-1' }, version: 2 }],
+      contacts: [],
+    },
   ],
   ['kernel.action-ruled', { text: 'a rule', credits: [], contacts: 'any' }],
   [
@@ -67,9 +71,11 @@ test('it drops a field of a result that it does not know, and keeps the whole va
 test.each([
   ['kernel.action-started', { input: null, actor: { id: 'owner' } }, 'actor.label'],
   ['kernel.action-ruled', { text: 'a rule', credits: [{ version: 2 }] }, 'credits.0.item'],
+  ['kernel.action-ruled', { text: 'a rule', credits: [] }, 'contacts'],
+  ['kernel.action-ruled', { text: 'a rule', credits: [], contacts: null }, 'contacts'],
   [
     'kernel.action-ruled',
-    { text: 'a rule', credits: [], destination: { kind: 'web' } },
+    { text: 'a rule', credits: [], contacts: [], destination: { kind: 'web' } },
     'destination.id',
   ],
   ['kernel.action-described', { sentence: 'Plant a bed' }, 'fields'],

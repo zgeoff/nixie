@@ -6,10 +6,11 @@ import { z } from 'zod';
 import { withSecrets } from '../sealed/with-secrets.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
 import { buildKey } from '../test-utils/build-key.ts';
+import { buildPlainNetwork } from '../test-utils/build-plain-network.ts';
 import { buildPurse } from '../test-utils/build-purse.ts';
 import { buildReadResponse } from '../test-utils/build-read-response.ts';
 import { createStandInBrowser } from '../test-utils/create-stand-in-browser.ts';
-import type { Network } from '../use/types.ts';
+import { openWorkWeb } from '../test-utils/open-work-web.ts';
 import type { SecretsService } from './create-secrets.ts';
 import { secrets } from './secrets.ts';
 
@@ -39,8 +40,8 @@ async function setupTest(options: SetupOptions = {}) {
     renewal: () => Response.json({ access_token: 'access-parsnip-1', expires_in: 3600 }),
   };
 
-  const network: Network = {
-    fetch: (url, init) => {
+  const network = buildPlainNetwork({
+    send: (url, init) => {
       const text = typeof init.body === 'string' ? init.body : '';
 
       const form = new URLSearchParams(text);
@@ -63,25 +64,22 @@ async function setupTest(options: SetupOptions = {}) {
 
       return Promise.resolve(new Response(`You sent ${auth}`));
     },
-    connect: () => Promise.reject(new Error('the test opens no socket')),
+  });
+
+  // A restart keeps the host's options, so the host reaches the service built last.
+  const latest: { service: SecretsService | null } = { service: null };
+
+  const getLatest = (): SecretsService => {
+    invariant(latest.service !== null, 'a secrets service was built');
+
+    return latest.service;
   };
 
-  // A restart keeps the host's options, so the host scrubs through the service built last.
-  const latest: { -readonly [K in 'scrubPayload' | 'scrubText']: SecretsService[K] } = {
-    scrubText: (text) => text,
-    scrubPayload: (event) => event.payload,
-  };
-
-  const build = () => {
-    const service = secrets.create({
-      send: network.fetch,
-      alsoKnown: options.alsoKnown ?? new Set(),
-    });
-
+  const create = () => {
+    const service = secrets.create({ alsoKnown: options.alsoKnown ?? new Set() });
     const purse = buildPurse(browser.takeSecrets(service.unsealing));
 
-    latest.scrubText = service.scrubText;
-    latest.scrubPayload = service.scrubPayload;
+    latest.service = service;
 
     const kit = defineFeature<object>()({
       name: 'post',
@@ -130,7 +128,7 @@ async function setupTest(options: SetupOptions = {}) {
       account: kit.uses.account,
       signIn: kit.uses.signIn,
       service,
-      web: withSecrets(network, service.unsealing),
+      web: openWorkWeb(withSecrets(network, service.unsealing), ['https://mail.test']),
       features: [
         purse.feature,
         kit.feature({
@@ -158,17 +156,21 @@ async function setupTest(options: SetupOptions = {}) {
     };
   };
 
-  const first = build();
+  const first = create();
 
   const host = await startTestHost({
     features: first.features,
     services: [first.service],
-    scrubText: (text) => latest.scrubText(text),
-    scrubPayload: (event) => latest.scrubPayload(event),
+    scrubText: (text) => getLatest().scrubText(text),
+    scrubPayload: (event) => getLatest().scrubPayload(event),
+    network: withSecrets(network, {
+      fetch: (...given) => getLatest().unsealing.fetch(...given),
+      connect: (...given) => getLatest().unsealing.connect(...given),
+    }),
     workers: options.workers ?? 'manual',
   });
 
-  return { ...first, host, build, browser, sent, provider };
+  return { ...first, host, create, browser, sent, provider };
 }
 
 test('it sends a secret the feature never sees, and scrubs it from the answer', async () => {
@@ -263,7 +265,7 @@ test('it scrubs every kept value and client secret as soon as a restart is ready
     return ctx.purse.cards.put({ wired }, { value: '4000001234567899', label: 'the card' });
   });
 
-  const next = ctx.build();
+  const next = ctx.create();
 
   await ctx.host.restart(next.features, [next.service]);
 
@@ -312,7 +314,7 @@ test('it still names the entry in its mark for a new value, a reply and a restar
   const reply = await ctx.web.fetch('https://mail.test/inbox', { secret: ctx.account.seal(ref) });
   const text = await reply.text();
 
-  const next = ctx.build();
+  const next = ctx.create();
 
   await ctx.host.restart(next.features, [next.service]);
 
@@ -384,7 +386,7 @@ test('it scrubs a saved card code from a result with no page fill open', async (
     ),
   );
 
-  const next = ctx.build();
+  const next = ctx.create();
 
   const restarted = await ctx.host.restart(next.features, [next.service]);
 
@@ -416,7 +418,7 @@ test("it scrubs a saved card code that goes to its feature's sites from a result
     ctx.code.put({ wired }, { value: '9306', label: 'code' }),
   );
 
-  const next = ctx.build();
+  const next = ctx.create();
 
   const restarted = await ctx.host.restart(next.features, [next.service]);
 
@@ -528,9 +530,13 @@ test('it scrubs a kept value from a result as soon as a put of new sites makes i
     ctx.account.put({ wired }, { value: '693', label: 'pin' }),
   );
 
+  const asked = await ctx.host.capability().actByName('post.note', { text: 'leeks' }, {});
+
+  invariant(asked.kind === 'done', `the note ended ${asked.kind}`);
+
   await ctx.host.host.writePorts((wired) =>
     ctx.account.put(
-      { wired, action: { widensAccess: true } },
+      { wired, action: { id: asked.actionID, widensAccess: true } },
       {
         ref,
         sites: {
@@ -599,7 +605,7 @@ test("it keeps a value whole that is one of the host's own secrets too, so it st
     ctx.account.put({ wired }, { value: 'token-turnip-1', label: 'post' }),
   );
 
-  const next = ctx.build();
+  const next = ctx.create();
 
   await ctx.host.restart(next.features, [next.service]);
   await next.web.fetch('https://mail.test/inbox', { secret: next.account.seal(ref) });
@@ -720,10 +726,7 @@ test('it lists a saved card code as long enough to scrub', async () => {
 });
 
 test('it refuses two uses of one type in one feature before anything starts', async () => {
-  const service = secrets.create({
-    send: () => Promise.reject(new Error('nothing to send')),
-    alsoKnown: new Set(),
-  });
+  const service = secrets.create({ alsoKnown: new Set() });
 
   const kit = defineFeature<object>()({
     name: 'twice',
@@ -827,7 +830,7 @@ test.each([
 
     await reached.promise;
 
-    const next = ctx.build();
+    const next = ctx.create();
 
     const restarted = await ctx.host[row.end](next.features, [next.service]);
 
@@ -883,7 +886,7 @@ test('it tells the provider once when nixie crashed after a remove committed and
 
   await ctx.host.host.writePorts((wired) => ctx.signIn.remove({ wired }, ref));
 
-  const next = ctx.build();
+  const next = ctx.create();
 
   const restarted = await ctx.host.crash(next.features, [next.service]);
 
@@ -906,7 +909,7 @@ test('it tells the provider again, writes one removal and keeps no value when ni
 
   await ctx.host.host.writePorts((wired) => ctx.signIn.remove({ wired }, ref));
 
-  const next = ctx.build();
+  const next = ctx.create();
   const crashed = Promise.withResolvers<typeof ctx.host>();
 
   ctx.provider.answer = () =>
@@ -977,7 +980,7 @@ test.each(['restart', 'crash'] as const)(
     await ctx.host.runWorker('secrets.renew-sign-ins');
 
     const renewedAtMs = ctx.host.clock.now();
-    const next = ctx.build();
+    const next = ctx.create();
 
     const restarted = await ctx.host[end](next.features, [next.service]);
 
@@ -1122,7 +1125,7 @@ test('it tells a provider of no other removal once nixie begins to stop, and tel
   await stopping;
 
   const toldAtStop = [...ctx.provider.told];
-  const next = ctx.build();
+  const next = ctx.create();
 
   await ctx.host.restart(next.features, [next.service]);
 

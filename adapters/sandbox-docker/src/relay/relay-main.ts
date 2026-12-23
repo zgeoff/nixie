@@ -1,12 +1,12 @@
 import type { Socket } from 'node:net';
 import { createServer } from 'node:net';
-import { GUEST_TOOL_PORT } from '@heynixie/sandbox';
 import { encodeFrame, makeFrameDecoder } from '@heynixie/wire';
 import { isRecord } from '@zgeoff/std';
 import type { RelayFrame } from './types.ts';
 
-// Runs inside a Docker test sandbox: each connection to the tool port on the guest's loopback goes
-// to the host as frames on stdout, and the host's bytes come back as frames on stdin.
+// Runs inside a Docker test sandbox: each connection to one port on the guest's loopback goes to the
+// host as frames on stdout, and the host's bytes come back as frames on stdin. Its argument is the
+// port.
 
 const sockets = new Map<number, Socket>();
 
@@ -52,7 +52,7 @@ const server = createServer((socket) => {
   });
 });
 
-server.listen(GUEST_TOOL_PORT, '127.0.0.1', () => {
+server.listen(Number(process.argv[2]), '127.0.0.1', () => {
   writeFrame({ type: 'ready' });
 });
 

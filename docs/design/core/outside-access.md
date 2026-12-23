@@ -4,7 +4,7 @@
   [0067](../../decisions/0067-the-kernel-owns-sends.md),
   [0076](../../decisions/0076-settings-and-secrets-are-two-stores.md)
 - **Read with:** [sends](sends.md), which owns how an attempt starts, repeats and ends, and
-  [a sandbox's network](sandbox-network.md)
+  [a sandbox's network](../../architecture/sandbox-network.md)
 
 nixie promises that your rules decide what it does. Today a feature that is handed the network can
 contact a place the rules never saw, and nixie records that it went nowhere. This design gives a
@@ -159,8 +159,9 @@ its refusals are the ones here.
 
 ### Sandboxes that go outside
 
-[A sandbox's network](sandbox-network.md) says how a page's requests come back to the host and leave
-through the attempt's network, and who builds the proxy that a public sandbox leaves through.
+[A sandbox's network](../../architecture/sandbox-network.md) says how a page's requests come back to
+the host and leave through the attempt's network, and who builds the proxy that a public sandbox
+leaves through.
 
 ### Requests that carry a secret
 
@@ -225,8 +226,8 @@ impact: async (input, tx) => ({
 - Two pieces of work never share a pass.
 - Secret renewals, model requests and notices leave through a pass too. The vault takes no network
   of its own, and asks `openNetwork` for one.
-- The adapter passes `timeout: false` to Bun's `fetch`, which otherwise ends a request after about 5
-  minutes with no byte. `timeLimitMs` and the agent's `silentAfterMs` then end a silent one.
+- The adapter sets no time limit of its own on a reply. `timeLimitMs` and the agent's
+  `silentAfterMs` end a silent one.
 - `fetch` gives up on a reply past `maxBytes`, 32 MiB when left out, counted after decompression.
   Every request keeps the limit, with a secret or without. A socket ends at 16 MiB in one message or
   unread in all, at 10,000 unread messages, or at a handshake past 30 seconds.
@@ -290,11 +291,11 @@ impact: async (input, tx) => ({
 ### Private addresses and plain http
 
 - `within` allows an address in that private range and no other, for that origin alone. It never
-  allows a loopback or link-local address, or one in the denied ranges. Today a range wins over a
-  denied one.
+  allows a loopback or link-local address, or one in the denied ranges.
 - An origin in `NIXIE_LOCAL_ORIGINS` may resolve to loopback or to one of the machine's own
-  addresses, with no `within` and over plain http. The rules still judge it, and `NIXIE_EGRESS_DENY`
-  still wins. So `openNetwork` takes the two settings apart.
+  addresses, with no `within` and over plain http. Over plain http it reaches no other machine. The
+  rules still judge it, and `NIXIE_EGRESS_DENY` still wins. So `openNetwork` takes the two settings
+  apart.
 - Plain http to a public address needs an origin that says `http://`, and carries no secret.
 
 ### What arrives in the middle
@@ -379,8 +380,7 @@ Build [sends](sends.md) first. Then:
    places and `checkAttempt`.
 3. The adapter takes passes, in the same change that moves the vault to `openNetwork` and builds
    [the network of background work](background-network.md). The two can't be split.
-4. [A sandbox's network](sandbox-network.md).
-5. Model requests, last and alone, once local origins work. The scripted models of the tests listen
+4. Model requests, last and alone, once local origins work. The scripted models of the tests listen
    on loopback, so every conversation depends on it.
 
 ## Done when

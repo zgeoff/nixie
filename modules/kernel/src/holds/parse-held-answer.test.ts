@@ -11,7 +11,7 @@ test.each([
   {
     actor: { id: 'owner', label: 'Owner' },
     presence: { transport: 'http', evidence: { tap: true } },
-    cause: [{ type: 'agent.thread', id: 'thread-1' }],
+    cause: [{ type: 'garden.visit', id: 'visit-1' }],
     answer: {
       questionID: 'q-1',
       choice: 'approve',

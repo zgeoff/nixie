@@ -4,6 +4,7 @@ import { defineFeature } from '../feature-kit/define-feature.ts';
 import { buildMarket, buildStall } from '../test-utils/build-market.ts';
 import type { StallSpec } from '../test-utils/build-market.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
+import type { UntypedCapability } from '../types.ts';
 
 async function setupTest() {
   const testHost = await startTestHost({
@@ -11,6 +12,9 @@ async function setupTest() {
   });
 
   const owner = testHost.capability();
+
+  const listOffered = (capability: UntypedCapability) =>
+    testHost.host.readPorts((wired) => capability.listOffered(wired));
 
   return {
     testHost,
@@ -25,14 +29,16 @@ async function setupTest() {
 
       invariant(closed.kind === 'done', `the stall ${stall.name} did not close`);
     },
-    listNames: () =>
-      owner
-        .list()
-        .flatMap((entry) =>
-          entry.operation.startsWith('kernel.') || entry.operation.startsWith('market.')
-            ? []
-            : [entry.operation],
-        ),
+    listOffered,
+    listNames: async () => {
+      const offered = await listOffered(owner);
+
+      return offered.flatMap((entry) =>
+        entry.operation.startsWith('kernel.') || entry.operation.startsWith('market.')
+          ? []
+          : [entry.operation],
+      );
+    },
   };
 }
 
@@ -41,12 +47,13 @@ test('it offers what a brought feature can do from the commit that brings it', a
 
   await ctx.open({ name: 'stall', words: ['wave', 'nodYes'] });
 
-  const listed = ctx.owner
-    .list()
+  const offered = await ctx.listOffered(ctx.owner);
+
+  const listed = offered
     .filter((entry) => entry.operation.startsWith('stall.'))
     .map((entry) => [entry.operation, entry.toolName, entry.effects]);
 
-  expect({ names: ctx.listNames(), listed }).toStrictEqual({
+  expect({ names: await ctx.listNames(), listed }).toStrictEqual({
     names: ['kiosk.greet', 'stall.wave', 'stall.nodYes'],
     listed: [
       ['stall.wave', 'stall_wave', ['stall.wave']],
@@ -82,7 +89,7 @@ test('it stops offering a brought feature from the commit that takes it away', a
 
   const gone = await ctx.owner.actByName('stall.wave', {});
 
-  expect({ names: ctx.listNames(), gone }).toStrictEqual({
+  expect({ names: await ctx.listNames(), gone }).toStrictEqual({
     names: ['kiosk.greet'],
     gone: { kind: 'unreachable', operation: 'stall.wave' },
   });
@@ -114,7 +121,7 @@ test.each([
     await ctx.open({ name: 'stall', words: ['wave'] });
     await ctx.open({ name, words: ['bow'] });
 
-    expect({ leftOut: ctx.testHost.listLeftOut(), names: ctx.listNames() }).toStrictEqual({
+    expect({ leftOut: ctx.testHost.listLeftOut(), names: await ctx.listNames() }).toStrictEqual({
       leftOut: [{ name, reason: why }],
       names: ['kiosk.greet', 'stall.wave'],
     });
@@ -132,7 +139,7 @@ test.each([
 
   await ctx.open({ name: 'stall', words: ['wave'], extra });
 
-  expect({ leftOut: ctx.testHost.listLeftOut(), names: ctx.listNames() }).toStrictEqual({
+  expect({ leftOut: ctx.testHost.listLeftOut(), names: await ctx.listNames() }).toStrictEqual({
     leftOut: [{ name: 'stall', reason: why }],
     names: ['kiosk.greet'],
   });
@@ -143,7 +150,7 @@ test('it leaves out a brought operation that keeps secret fields and sends, and 
 
   await ctx.open({ name: 'stall', words: ['wave'], extra: 'secret-send' });
 
-  expect({ leftOut: ctx.testHost.listLeftOut(), names: ctx.listNames() }).toStrictEqual({
+  expect({ leftOut: ctx.testHost.listLeftOut(), names: await ctx.listNames() }).toStrictEqual({
     leftOut: [
       {
         name: 'stall.wave',
@@ -160,7 +167,7 @@ test('it leaves out a brought operation whose name a server could not give, and 
 
   await ctx.open({ name: 'stall', words: ['wave', 'wave hello'] });
 
-  expect({ leftOut: ctx.testHost.listLeftOut(), names: ctx.listNames() }).toStrictEqual({
+  expect({ leftOut: ctx.testHost.listLeftOut(), names: await ctx.listNames() }).toStrictEqual({
     leftOut: [
       {
         name: 'stall.wave hello',
@@ -185,7 +192,7 @@ test.each([
 
     await ctx.open({ name: 'stall', words: ['wave'], toolName });
 
-    expect({ leftOut: ctx.testHost.listLeftOut(), names: ctx.listNames() }).toStrictEqual({
+    expect({ leftOut: ctx.testHost.listLeftOut(), names: await ctx.listNames() }).toStrictEqual({
       leftOut: [{ name: 'stall.wave', reason: why }],
       names: ['kiosk.greet'],
     });
@@ -232,8 +239,9 @@ test('it offers only the brought features a use limit lists', async () => {
   );
 
   const rolled = await limited.actByName('cart.roll', {});
+  const offered = await ctx.listOffered(limited);
 
-  expect({ names: limited.list().map((entry) => entry.operation), rolled }).toStrictEqual({
+  expect({ names: offered.map((entry) => entry.operation), rolled }).toStrictEqual({
     names: ['stall.wave', 'cart.honk'],
     rolled: { kind: 'unreachable', operation: 'cart.roll' },
   });

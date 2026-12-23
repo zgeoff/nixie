@@ -49,15 +49,15 @@ async function setupTest() {
 
   const rulings = new Map<string, 'ask' | 'deny'>();
 
-  // Writes each ruling as an older nixie did, with no contacts.
-  const older = { isOlder: false };
+  // Damages each ruling as it is written, so it lists no contacts.
+  const damage = { isOn: false };
 
   const testHost = await startTestHost({
     features: [buildTestFerry(harbour)],
     network: net.network,
     workers: 'running',
     scrubPayload: (event): JsonObject => {
-      if (!older.isOlder || event.kind !== 'kernel.action-ruled') {
+      if (!damage.isOn || event.kind !== 'kernel.action-ruled') {
         return event.payload;
       }
 
@@ -82,7 +82,7 @@ async function setupTest() {
     net,
     reached,
     rulings,
-    older,
+    damage,
     features: () => [buildTestFerry(harbour)],
 
     // Crosses, and loses the answer.
@@ -160,10 +160,10 @@ test('it cuts off a probe that is out when its action is forgotten', async () =>
   });
 });
 
-test('it lets the probe of a send from an older store, which kept no list, look at no place', async () => {
+test('it lets the probe of a send whose rulings list no places look at none', async () => {
   const ctx = await setupTest();
 
-  ctx.older.isOlder = true;
+  ctx.damage.isOn = true;
 
   await ctx.cross();
 

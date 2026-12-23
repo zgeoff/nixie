@@ -2,7 +2,8 @@ import type { InstalledUse, WiredTx, useKey } from '@heynixie/kernel';
 import type { SANDBOXES_SERVICE } from './constants.ts';
 import type { PersistentLife } from './life/make-persistent-sandboxes.ts';
 import type { SandboxLife } from './life/types.ts';
-import type { SandboxKind } from './types.ts';
+import type { Opening } from './opening/resolve-opening.ts';
+import type { OpenOptions, PersistentKind, SandboxKind } from './types.ts';
 
 // Joins a kind to the running service. Only this package holds the symbol.
 export const attachKey: unique symbol = Symbol('nixie.sandboxes.attach');
@@ -12,12 +13,22 @@ export interface KindHost {
 
   // <owner>.<name>, as the notes hold it.
   readonly name: string;
-  readonly removeKey: (wired: WiredTx, kind: string, key: string) => Promise<void>;
+
+  // Throws when what the sandbox is opened for may not open it.
+  readonly resolveOpening: (options: OpenOptions) => Promise<Opening>;
+
+  // onGone runs once the removal commits.
+  readonly removeKey: (
+    wired: WiredTx,
+    kind: string,
+    key: string,
+    onGone: () => void,
+  ) => Promise<void>;
 }
 
 export interface Attachable {
   readonly [attachKey]: {
-    readonly kind: SandboxKind;
+    readonly kind: SandboxKind & Pick<PersistentKind, 'tunnels'>;
 
     // Null for a disposable kind, which keeps nothing between openings.
     readonly attach: (host: KindHost) => PersistentLife | null;

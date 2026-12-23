@@ -4,8 +4,8 @@ import type { Transaction } from 'kysely';
 import type { ActsInFlight } from './act/create-acts-in-flight.ts';
 import type { CauseGrants } from './act/create-cause-grants.ts';
 import type { PreparesInFlight } from './act/create-prepares-in-flight.ts';
-import type { ActionInput, ActionsRequest, ReadActions, WaitMarks } from './act/types.ts';
-import type { UseLimit } from './authoring/is-use-allowed.ts';
+import type { readActionFacts } from './act/read-action-facts.ts';
+import type { ActionView, ActionsRequest, ReadActions, WaitMarks } from './act/types.ts';
 import type {
   EventEnvelope,
   EventLog,
@@ -25,9 +25,11 @@ import type { Asker } from './questions/decisions/is-replaced-by.ts';
 import type { ClosedQuestion } from './questions/read-closed.ts';
 import type { PutOff } from './questions/read-later.ts';
 import type { WithdrawnAsked } from './questions/withdraw-asked.ts';
+import type { RefusedPlaces } from './reach/create-refused-places.ts';
 import type { KernelSubjectType, KernelTables } from './schema/kernel-tables.ts';
 import type { Sends } from './sends/types.ts';
 import type {
+  ActionCheck,
   ActionID,
   ActionResult,
   Actor,
@@ -38,7 +40,6 @@ import type {
   AnyScope,
   Applied,
   CauseStopped,
-  Check,
   ChoiceSpec,
   Clock,
   Description,
@@ -112,6 +113,9 @@ export interface FeatureTxScope {
   // The subjects whose payloads an action read, and those it appended to; null outside an action.
   readonly reads: SubjectRef[] | null;
   readonly writes: SubjectRef[] | null;
+
+  // Notes an event that the scope appends, so one of a kind its port names passes in a read.
+  readonly markAppended: (eventID: string, kind: string) => void;
   readonly wire: (tx: WriteTransaction) => WiredTx;
   readonly wireRead: (tx: ReadTransaction) => WiredRead;
   readonly fingerprint: (purpose: string, bytes: Uint8Array) => Uint8Array;
@@ -140,6 +144,9 @@ export interface ForgetRequest {
 export interface InstalledOperation {
   readonly name: string;
   readonly feature: string;
+
+  // One line that says what the feature is, or null.
+  readonly about: string | null;
   readonly operation: AnyOperation;
   readonly effects: readonly Effect[];
 
@@ -292,10 +299,19 @@ export interface KernelContext {
   // The way out of nixie, which every request shows a pass, or null when no work reaches anything.
   readonly network: PassNetwork | null;
 
+  // The places that the rules keep background work from now.
+  readonly refusedPlaces: RefusedPlaces;
+
+  // The user's actor ID.
+  readonly you: string;
+
   // The name and type of a file a card shows, or null when the distribution reads none.
   readonly readFileFacts: (ktx: KernelReadTx, file: SubjectRef) => Promise<FileFacts | null>;
   readonly signal: AbortSignal;
   readonly grants: CauseGrants;
+
+  // The log's head as nixie started, which tells an action that a crash cut from one that runs.
+  readonly startedAt: { seq: number };
 
   // Whether a hold stands on all of nixie, as the last commit left it, for the workers to ask before
   // each round. Only one process holds the store, so memory can't fall behind it.
@@ -320,25 +336,6 @@ export type KernelParts = () => {
 
 // ---------------------------------------------------------------------------------------------
 // act/ (kernel lead): the action path, the record, keyed repeats, policy calls.
-export interface ActionView {
-  readonly id: ActionID;
-  readonly shortID: string;
-  readonly operation: string;
-  readonly actor: Actor;
-  readonly cause: readonly SubjectRef[];
-
-  // The key the caller acted under, or null when it gave none.
-  readonly once: string | null;
-
-  // What the work that asked may use, so an approval is judged under the same limits.
-  readonly onlyUses: readonly UseLimit[];
-  readonly askedAtMs: number;
-  readonly startedSeq: number;
-  readonly input: ActionInput;
-  readonly state: KernelTables['kernel_actions']['state'];
-  readonly value: unknown;
-}
-
 export interface ResumeRequest {
   readonly actionID: ActionID;
   readonly answer: Answer;
@@ -346,7 +343,7 @@ export interface ResumeRequest {
 
   // The stored input, or the edited input once re-parsed.
   readonly input: unknown;
-  readonly check: Extract<Check, { kind: 'answer' }>;
+  readonly check: Extract<ActionCheck, { kind: 'answer' }>;
 
   // When a held answer was given, which an expiry since then doesn't undo; null for an answer now.
   readonly heldAtMs: number | null;
@@ -384,7 +381,7 @@ export type StoredInput =
 
 export interface PolicyCheckRequest {
   readonly actionID: ActionID;
-  readonly check: Check;
+  readonly check: ActionCheck;
   readonly marks: WaitMarks;
 
   // Judged in place of the places the operation's impact names.
@@ -448,6 +445,13 @@ export interface Actions {
     ktx: KernelReadTx | KernelWriteTx,
     actionID: ActionID,
   ) => Promise<ActionView | null>;
+
+  // Opens no event, so it answers for an action whose record is damaged, where readAction throws.
+  readonly readActionFacts: typeof readActionFacts;
+  readonly readIsInputErased: (
+    ktx: KernelReadTx | KernelWriteTx,
+    actionID: ActionID,
+  ) => Promise<boolean>;
 
   // Adds each subject the work reads or writes to touched, when given.
   readonly featureWriteTx: (

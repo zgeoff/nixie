@@ -1,14 +1,25 @@
 import { checkNetworkPass } from '../network/check-network-pass.ts';
 import { PlaceRefusedError } from '../network/place-refused-error.ts';
-import type { NetworkPass, PassNetwork } from '../types.ts';
+import type { PassNetwork } from '../types.ts';
 
 type TestAnswer = 'silent' | 'unresolved' | (() => Response);
+
+interface TestSocket {
+  readonly url: string;
+  readonly said: (string | Uint8Array)[];
+
+  // Aborts once the socket is over, with why the network cut it off.
+  readonly over: AbortSignal;
+}
 
 export interface TestPassNetwork {
   readonly network: PassNetwork;
 
   // The URL of each request that got past its pass, in order.
   readonly requests: string[];
+
+  // Each socket that opened, in order.
+  readonly sockets: TestSocket[];
 
   // How each origin answers, with 200 for one that the test leaves out. A name that doesn't resolve
   // refuses before a connection opens, and one that is silent answers nothing until the work ends.
@@ -18,10 +29,11 @@ export interface TestPassNetwork {
 // A network with nothing behind it, which holds each request to its pass as the real one does.
 export function createTestPassNetwork(): TestPassNetwork {
   const requests: string[] = [];
+  const sockets: TestSocket[] = [];
 
   const answers = new Map<string, TestAnswer>();
 
-  const answerRequest: PassNetwork['fetch'] = async (pass, url) => {
+  const answerRequest: PassNetwork['fetch'] = async (pass, url, init) => {
     const checked = checkNetworkPass(pass, url);
 
     const origin = new URL(url).origin;
@@ -36,15 +48,48 @@ export function createTestPassNetwork(): TestPassNetwork {
     requests.push(url);
 
     if (answer === 'silent') {
-      await waitForAbort(checked.signal);
+      const callers = init?.signal === undefined || init.signal === null ? [] : [init.signal];
+      const over = AbortSignal.any([checked.signal, ...callers]);
 
-      throw new Error('the work ended before the reply came');
+      await waitForAbort(over);
+
+      over.throwIfAborted();
     }
 
-    return answer === undefined ? new Response('fine') : answer();
+    return typeof answer === 'function' ? answer() : new Response('fine');
   };
 
-  return { network: { fetch: answerRequest, connect: refuseSocket }, requests, answers };
+  // It says nothing by itself, and ends when it is closed or its work ends.
+  const openSocket: PassNetwork['connect'] = (pass, url, init) => {
+    const checked = checkNetworkPass(pass, url);
+
+    const closing = new AbortController();
+
+    const callers = init?.signal === undefined ? [] : [init.signal];
+    const over = AbortSignal.any([checked.signal, closing.signal, ...callers]);
+    const said: (string | Uint8Array)[] = [];
+
+    sockets.push({ url, said, over });
+
+    const close = () => {
+      closing.abort(new Error('the caller closed it'));
+    };
+
+    return Promise.resolve({
+      send: (data) => {
+        said.push(data);
+      },
+      messages: listenUntil(over),
+      close,
+      [Symbol.asyncDispose]: () => {
+        close();
+
+        return Promise.resolve();
+      },
+    });
+  };
+
+  return { network: { fetch: answerRequest, connect: openSocket }, requests, sockets, answers };
 }
 
 function waitForAbort(signal: AbortSignal): Promise<void> {
@@ -63,8 +108,9 @@ function waitForAbort(signal: AbortSignal): Promise<void> {
   });
 }
 
-function refuseSocket(pass: NetworkPass, url: string): Promise<never> {
-  checkNetworkPass(pass, url).takeBack();
+async function* listenUntil(over: AbortSignal): AsyncIterable<string> {
+  await waitForAbort(over);
 
-  return Promise.reject(new Error('the test network opens no socket'));
+  over.throwIfAborted();
+  yield* [];
 }

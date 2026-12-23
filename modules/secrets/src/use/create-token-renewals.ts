@@ -1,13 +1,13 @@
-import { SendRefusedError } from '@heynixie/kernel';
 import type { Clock } from '@heynixie/kernel';
 import { z } from 'zod';
-import { toCleanError } from '../fetch/to-clean-error.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
 import type { SecretRead, SecretScrub } from '../types.ts';
 import { buildRenewalDueAtMs } from './build-renewal-due-at-ms.ts';
 import type { RequestsInFlight } from './create-requests-in-flight.ts';
 import { GrantFailureError } from './grant-failure-error.ts';
-import type { Network, OAuthGrant, SignInTrouble } from './types.ts';
+import { sendGrant } from './send-grant.ts';
+import type { GrantReply } from './send-grant.ts';
+import type { OAuthGrant, SignInTrouble } from './types.ts';
 
 export interface TokenRenewals {
   // The short-lived token of a grant, renewed first when it is about to end.
@@ -23,18 +23,22 @@ export interface TokenRenewals {
     grant: OAuthGrant,
     refused: string,
   ) => Promise<SecretRead>;
-  readonly drop: (ref: string) => void;
+
+  // Forgets the live token and what a running renewal brings, once the value or the sign-in changed.
+  readonly leave: (ref: string) => void;
 
   // null while renewals work, and after a restart until one fails.
   readonly getTrouble: (ref: string) => SignInTrouble | null;
 }
 
 export interface TokenRenewalPlan {
-  readonly network: Pick<Network, 'fetch'>;
   readonly clock: Clock;
   readonly scrub: SecretScrub;
   readonly requests: RequestsInFlight;
 }
+
+// What waits for a renewal. A request got past its own pass before it asked.
+type RenewedFor = 'nobody' | 'request';
 
 interface LiveToken {
   readonly value: string;
@@ -55,10 +59,17 @@ const tokenReplySchema = z.object({
 export function createTokenRenewals(plan: TokenRenewalPlan): TokenRenewals {
   const live = new Map<string, LiveToken>();
   const renewing = new Map<string, Promise<LiveToken | null>>();
+
+  // Which renewal is a sign-in's present one, because one that was left may still be ending.
+  const runs = new Map<string, symbol>();
   const troubles = new Map<string, SignInTrouble>();
 
   // It has a use of its own, so a request that gives up never cuts the renewal others wait for.
-  const runRenewal = async (ref: string, grant: OAuthGrant): Promise<LiveToken | null> => {
+  const runRenewal = async (
+    ref: string,
+    grant: OAuthGrant,
+    waiting: RenewedFor,
+  ): Promise<LiveToken | null> => {
     const use = plan.requests.start(ref);
 
     try {
@@ -77,7 +88,9 @@ export function createTokenRenewals(plan: TokenRenewalPlan): TokenRenewals {
 
       const reply = await sendGrant(plan, grant, {
         token: { grant_type: 'refresh_token', refresh_token: stored.value },
+        work: 'secrets.renew',
         url: grant.tokenURL,
+        runsWhileHeld: waiting === 'request',
         signal: use.signal,
 
         // From here the provider may replace the token, so the store says so before anything
@@ -124,19 +137,28 @@ export function createTokenRenewals(plan: TokenRenewalPlan): TokenRenewals {
 
       const gotAtMs = plan.clock.now();
 
-      return {
+      const token = {
         value: tokens.data.access_token,
         gotAtMs,
         endsAtMs: gotAtMs + tokens.data.expires_in * 1000,
       };
+
+      live.set(ref, token);
+
+      return token;
     } finally {
       use.end();
     }
   };
 
-  const runAlone = async (ref: string, grant: OAuthGrant): Promise<LiveToken | null> => {
+  const runAlone = async (
+    ref: string,
+    grant: OAuthGrant,
+    waiting: RenewedFor,
+    run: symbol,
+  ): Promise<LiveToken | null> => {
     try {
-      const renewed = await runRenewal(ref, grant);
+      const renewed = await runRenewal(ref, grant, waiting);
 
       troubles.delete(ref);
 
@@ -152,18 +174,28 @@ export function createTokenRenewals(plan: TokenRenewalPlan): TokenRenewals {
 
       throw error;
     } finally {
-      renewing.delete(ref);
+      if (runs.get(ref) === run) {
+        renewing.delete(ref);
+      }
     }
   };
 
-  const startRenewal = (ref: string, grant: OAuthGrant): Promise<LiveToken | null> => {
+  const startRenewal = (
+    ref: string,
+    grant: OAuthGrant,
+    waiting: RenewedFor,
+  ): Promise<LiveToken | null> => {
     const running = renewing.get(ref);
 
     if (running !== undefined) {
       return running;
     }
 
-    const started = runAlone(ref, grant);
+    const run = Symbol('renewal');
+
+    runs.set(ref, run);
+
+    const started = runAlone(ref, grant, waiting, run);
 
     renewing.set(ref, started);
 
@@ -171,13 +203,11 @@ export function createTokenRenewals(plan: TokenRenewalPlan): TokenRenewals {
   };
 
   const readFresh = async (ref: string, grant: OAuthGrant): Promise<SecretRead> => {
-    const renewed = await startRenewal(ref, grant);
+    const renewed = await startRenewal(ref, grant, 'request');
 
     if (renewed === null) {
       return { kind: 'missing' };
     }
-
-    live.set(ref, renewed);
 
     return { kind: 'present', value: renewed.value };
   };
@@ -210,14 +240,11 @@ export function createTokenRenewals(plan: TokenRenewalPlan): TokenRenewals {
     renew: async (ref, grant) => {
       live.delete(ref);
 
-      const renewed = await startRenewal(ref, grant);
-
-      if (renewed !== null) {
-        live.set(ref, renewed);
-      }
+      await startRenewal(ref, grant, 'nobody');
     },
-    drop: (ref) => {
+    leave: (ref) => {
       live.delete(ref);
+      renewing.delete(ref);
       troubles.delete(ref);
     },
     getTrouble: (ref) => troubles.get(ref) ?? null,
@@ -230,139 +257,6 @@ async function writeSent(grant: OAuthGrant, version: number): Promise<void> {
   if (!isMarked) {
     throw new SecretRefusedError('the account changed as nixie was about to renew it');
   }
-}
-
-interface GrantRequest {
-  readonly token: Readonly<Record<string, string>>;
-  readonly url: string;
-  readonly signal: AbortSignal;
-
-  // runs once nothing but the network stands between the token and the provider
-  readonly beforeSend?: () => Promise<void>;
-}
-
-// What a provider answered, read in full within the time it has.
-export interface GrantReply {
-  readonly status: number;
-  readonly isOK: boolean;
-
-  // null when the body is no JSON
-  readonly body: unknown;
-}
-
-// How long a provider has to answer a token request, as v1 gave it.
-const GRANT_TIMEOUT_MS = 30_000;
-
-// Posts a grant's token to its own provider, with the client's secret beside it. It goes only over
-// HTTPS, and only to a site the user signed in with, whatever address a server names later.
-export async function sendGrant(
-  plan: Pick<TokenRenewalPlan, 'network' | 'scrub' | 'clock'>,
-  grant: OAuthGrant,
-  request: GrantRequest,
-): Promise<GrantReply> {
-  const target = URL.parse(request.url);
-
-  if (target?.protocol !== 'https:' || !grant.origins.includes(target.origin)) {
-    throw new GrantFailureError('the account names a sign-in address that nixie may not use', {
-      trouble: 'denied',
-    });
-  }
-
-  const client = await readClient(plan, grant, request.signal);
-
-  const body = { ...request.token, ...client };
-  const isJSON = grant.format === 'json';
-  const forms = Object.values(body).flatMap((value) => plan.scrub.buildForms(value));
-
-  await request.beforeSend?.();
-
-  const late = new AbortController();
-  const answered = new AbortController();
-
-  void abortWhenLate(plan.clock, late, answered.signal);
-
-  try {
-    const reply = await plan.network.fetch(target.href, {
-      method: 'POST',
-      headers: {
-        'content-type': isJSON ? 'application/json' : 'application/x-www-form-urlencoded',
-      },
-      body: isJSON ? JSON.stringify(body) : new URLSearchParams(body).toString(),
-      redirect: 'manual',
-      signal: AbortSignal.any([request.signal, late.signal]),
-    });
-
-    const text = await reply.text();
-
-    return { status: reply.status, isOK: reply.ok, body: parseJSONBody(text) };
-  } catch (error) {
-    const cleaned = toCleanError(error, forms);
-
-    // the secret was removed or changed, or nixie is stopping, which says nothing of the provider
-    if (request.signal.aborted) {
-      throw cleaned;
-    }
-
-    if (cleaned instanceof SendRefusedError) {
-      throw new GrantFailureError(cleaned.message, {
-        canClear: cleaned.canClear,
-        trouble: 'denied',
-      });
-    }
-
-    throw new GrantFailureError(cleaned.message, {
-      canClear: true,
-      why: 'renewal-failed',
-      trouble: 'no-answer',
-    });
-  } finally {
-    answered.abort();
-  }
-}
-
-async function abortWhenLate(
-  clock: Clock,
-  late: AbortController,
-  answered: AbortSignal,
-): Promise<void> {
-  await clock.sleep(GRANT_TIMEOUT_MS, answered);
-
-  if (!answered.aborted) {
-    late.abort(new Error(`the account service gave no answer within ${GRANT_TIMEOUT_MS} ms`));
-  }
-}
-
-function parseJSONBody(text: string): unknown {
-  try {
-    const parsed: unknown = JSON.parse(text);
-
-    return parsed;
-  } catch {
-    return null;
-  }
-}
-
-async function readClient(
-  plan: Pick<TokenRenewalPlan, 'scrub'>,
-  grant: OAuthGrant,
-  signal: AbortSignal,
-): Promise<Readonly<Record<string, string>>> {
-  if (grant.clientSecret === undefined) {
-    return { client_id: grant.clientID };
-  }
-
-  const client = await grant.clientSecret.read(signal);
-
-  if (client.kind === 'missing') {
-    throw new GrantFailureError('nixie holds no client secret for this account', {
-      why: 'missing',
-      trouble: 'refused',
-    });
-  }
-
-  plan.scrub.add(client.value);
-
-  return { client_id: grant.clientID, client_secret: client.value };
 }
 
 // OAuth names the error in a string. Some providers put it in an object's code.

@@ -10,21 +10,31 @@ const keptMs = 120_000;
 
 // One button that changes something. Its ID lasts until nixie answers, so a press repeated after a
 // lost answer acts once, also from another screen. Another input is another press, and so is one
-// made once the page showed something newer, which seen names, or 2 minutes after no answer.
-export function usePress<Name extends OperationName>(name: Name, seen = ''): Press<Name> {
+// made once the page showed something newer, or 2 minutes after no answer.
+export function usePress<Name extends OperationName>(
+  name: Name,
+
+  // What the page shows of the thing the press changes, compared by identity: a value as a query
+  // answered it, which changes with each change, also a change back, or an ID that never comes back.
+  // A value built on each render would give every press a new ID.
+  shown: unknown,
+): Press<Name> {
   const nixie = useNixieClient();
   const [state, setState] = useState<Press<Name>['state']>('idle');
 
   const run = async (input: InputOf<Name>): Promise<PressEnd<Name>> => {
     const open = openPresses.get(nixie) ?? new Map<string, OpenPress>();
-    const key = JSON.stringify([name, seen, input]);
+    const key = JSON.stringify([name, input]);
     const kept = open.get(key);
     const sinceEndMs = nixie.now() - (kept?.endedAtMs ?? nixie.now());
-    const isKept = kept !== undefined && sinceEndMs >= 0 && sinceEndMs < keptMs;
+
+    const isKept =
+      kept !== undefined && Object.is(kept.shown, shown) && sinceEndMs >= 0 && sinceEndMs < keptMs;
+
     const clientActionID = isKept ? kept.clientActionID : crypto.randomUUID();
 
     openPresses.set(nixie, open);
-    open.set(key, { clientActionID, endedAtMs: null });
+    open.set(key, { clientActionID, shown, endedAtMs: null });
 
     setState('sending');
 
@@ -47,7 +57,7 @@ export function usePress<Name extends OperationName>(name: Name, seen = ''): Pre
         end();
       } else if (open.get(key)?.clientActionID === clientActionID) {
         // another screen may have had the answer to the same press
-        open.set(key, { clientActionID, endedAtMs: nixie.now() });
+        open.set(key, { clientActionID, shown, endedAtMs: nixie.now() });
       }
 
       return ended;

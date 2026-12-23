@@ -10,12 +10,21 @@ export type UploadedFile =
   | { readonly kind: 'uploaded'; readonly fileID: string }
   | { readonly kind: 'refused'; readonly result: unknown };
 
+export interface UploadOptions {
+  // stops the upload when it aborts
+  readonly signal?: AbortSignal;
+}
+
 const answerSchema = z.object({ file: z.string() });
 
 // Sends a file's bytes to nixie's file route, which acts files.upload for you first. Any other
 // failed answer, such as a refused session, throws the oRPC error its status names, as an oRPC call
 // does.
-export async function uploadFile(options: NixieLinkOptions, file: File): Promise<UploadedFile> {
+export async function uploadFile(
+  options: NixieLinkOptions,
+  file: File,
+  uploadOptions: UploadOptions = {},
+): Promise<UploadedFile> {
   // the route takes no body without a length
   if (file.size === 0) {
     return { kind: 'refused', result: { kind: 'empty' } };
@@ -38,6 +47,7 @@ export async function uploadFile(options: NixieLinkOptions, file: File): Promise
     method: 'POST',
     headers: request.headers,
     body: file,
+    ...uploadOptions,
   });
 
   if (response.status === 403 || response.status === 422) {

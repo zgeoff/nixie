@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { SendRefusedError } from '../../authoring/send-refused-error.ts';
+import type { JsonObject } from '../../core-tier/types.ts';
 import { defineFeature } from '../../feature-kit/define-feature.ts';
 import { checkAttempt } from '../../network/check-attempt.ts';
 import type { CheckedAttempt } from '../../network/check-attempt.ts';
@@ -32,11 +33,23 @@ async function setupTest() {
 
   const asks = { isAsking: false };
 
+  // Leaves the list of places out of each answer as it is written.
+  const damage = { isOn: false };
+
   // As the rules' consent does, an approval stands against each deny that was there before it.
   const testHost = await startTestHost({
     features: [buildTestFerry(harbour), trips],
     network: net.network,
     workers: 'running',
+    scrubPayload: (event): JsonObject => {
+      if (!damage.isOn || event.kind !== 'kernel.question-answered') {
+        return event.payload;
+      }
+
+      const { contacts: _contacts, ...kept } = event.payload;
+
+      return kept;
+    },
     policy: (_wired, input) => {
       const isApproved = input.check.kind === 'attempt' && input.check.answeredAtMs !== null;
 
@@ -72,6 +85,7 @@ async function setupTest() {
     net,
     denied,
     asks,
+    damage,
     you,
     readQuestions,
 
@@ -423,6 +437,37 @@ test.each([
     });
   },
 );
+
+test('it asks again when the approval lists no places', async () => {
+  const ctx = await setupTest();
+
+  ctx.asks.isAsking = true;
+  ctx.damage.isOn = true;
+
+  await ctx.cross();
+  await ctx.approve();
+
+  await waitForQuiet();
+
+  const questions = await ctx.readQuestions();
+
+  expect({
+    tries: ctx.harbour.crossings,
+    reasons: questions.map((question) => question.reason),
+  }).toStrictEqual({
+    tries: [],
+    reasons: [
+      {
+        kind: 'ruling',
+        reason: {
+          text: 'it would now contact https://north.example, which the card you approved did not name',
+          credits: [],
+        },
+        sendID: expect.any(String),
+      },
+    ],
+  });
+});
 
 test('it gives up an approved send whose new place a rule denies, with no question', async () => {
   const ctx = await setupTest();

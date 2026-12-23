@@ -5,6 +5,7 @@ import { SITES_KINDS } from './sites-projection.ts';
 // The service's own events that never hold a value. Any other kind of its own counts as one that may.
 const HARMLESS_KINDS: ReadonlySet<string> = new Set([
   SITES_KINDS.removed,
+  SITES_KINDS.signedIn,
   `${SECRETS_SERVICE}.secret-renewal`,
 ]);
 

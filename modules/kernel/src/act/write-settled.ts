@@ -43,6 +43,10 @@ export interface Settle {
 
   // Gives the action's key back, though its own result is not a deny that can be lifted.
   readonly freesKey?: true;
+
+  // What the work that asked may ask for. A result that leaves more of the action to run keeps it,
+  // so what runs later hears the same of its caller.
+  readonly reach?: readonly string[];
 }
 
 export async function writeSettledAs(ktx: KernelWriteTx, settle: Settle): Promise<SettledResult> {
@@ -77,6 +81,10 @@ export async function writeSettledAs(ktx: KernelWriteTx, settle: Settle): Promis
       ...('earlierShortID' in kept.result ? pick(kept.result, ['earlierShortID']) : {}),
       ...(isRoutine ? { routine: true } : {}),
       ...(freesKey ? { freesKey: true } : {}),
+      ...(kept.result.kind === 'done' && settle.stored.kind === 'value'
+        ? { isDigested: true }
+        : {}),
+      ...(settle.reach === undefined ? {} : { reach: [...settle.reach] }),
     },
     payload: isRoutine ? { routine: true } : pickPayload(kept, settle.stored, ktx.scrubText),
   });

@@ -31,12 +31,15 @@ export async function withdrawUsing(
     const action =
       asker === null
         ? null
-        : await parts().actions.readAction(ktx, QUESTION_SCHEMAS.actionID.parse(row.action_id));
+        : await parts().actions.readActionFacts(
+            ktx,
+            QUESTION_SCHEMAS.actionID.parse(row.action_id),
+          );
 
     const candidate = {
       reason: row.reason,
       uses,
-      actorID: action?.actor.id ?? '',
+      actorID: action?.actorID ?? '',
       cause: action?.cause ?? [],
     };
 

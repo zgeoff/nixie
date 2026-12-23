@@ -27,6 +27,7 @@ function setupTest() {
   const live = createLiveFeeds({ clock, ids: { uuid: () => 'feed-1' }, log: () => {} });
 
   const ports = {
+    listOffered: () => Promise.resolve([]),
     openCapability: () => you,
     live,
     signedIn: sessions,
@@ -36,6 +37,9 @@ function setupTest() {
     clock,
     sessionRecheckMs: 60_000,
     files: null,
+    connections: [],
+    framePages: [],
+    origin: null,
     log: () => {},
   };
 

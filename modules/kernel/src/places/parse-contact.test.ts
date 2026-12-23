@@ -38,6 +38,7 @@ test.each([
   ['a wildcard', 'https://*.shop.example'],
   ['a user', 'https://robin@shop.example'],
   ['a dot at the end of the host', 'https://shop.example.'],
+  ['port 0', 'https://shop.example:0'],
   ['another scheme', 'ftp://shop.example'],
   ['no scheme', 'shop.example'],
   ['no host', 'https://'],

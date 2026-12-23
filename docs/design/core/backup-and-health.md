@@ -52,7 +52,7 @@ flowchart LR
 | Backs up by command from a running or a stopped nixie                                                                                    | kept, built | v2's own tests move with the code                                                                                                                                    |
 | Restores only with a confirmation, a whole copy and a stopped nixie                                                                      | kept, built | `it refuses a restore without --yes, and says the data written since the backup is lost`                                                                             |
 | Marks a restore that stopped halfway, and refuses to start                                                                               | changed     | v2 builds the restored store beside the old one and puts it in place with one rename, so no half exists                                                              |
-| Holds all work after a restore, and ends each session and code                                                                           | kept        | [0079](../../decisions/0079-a-restored-store-starts-held.md). [Devices](devices-and-taps.md) owns the sessions                                                       |
+| Holds all work after a restore, and ends each session and code                                                                           | kept, built | [0079](../../decisions/0079-a-restored-store-starts-held.md). [Devices](devices-and-taps.md) owns the sessions                                                       |
 | Tells the assistant when nixie was restored, and that it knows nothing after the copy                                                    | kept        | The [agent](agent.md) words it from the hold, and wakes nobody                                                                                                       |
 | Lists the work to check after a restore, and still gives the list after you resume                                                       | kept        | [Threads](threads-and-triggers.md) stores it. `#recovery.read still gives the list after the resume`                                                                 |
 | Keeps the files inside the backed-up database                                                                                            | changed     | v2 can keep them in a folder. The job reads that folder itself                                                                                                       |
@@ -127,8 +127,9 @@ The capabilities table gives `backups.stage` to you, the conversation and the ho
 ```
 
 ```ts
-// libs/backup-set: the names above, a schema for each file, and these. The backups module, the
-// store's adapter and the job import it, and none imports another.
+// libs/backup-set: the names above, parseManifest, parseReceipt and parseFloor, and these. The
+// backups module, the store's adapter and the job import it, and none imports another. The storage
+// module imports it too, so a restore and a fetch ask one function whether keys fit.
 interface CopyMark {
   copyID: string;
   logSeq: number; // the log position it holds
@@ -148,7 +149,8 @@ type Receipt = { format: 1; set: number } & (
   | { outcome: 'failed'; failure: string }
 );
 
-// The keys fit data that is no newer, when both were on one line at the data's position.
+// The keys fit data that is no newer, when both were on one line at the data's position. Of two lines
+// that start at one position, the later is the one the store went on.
 pickPairIssue(data: CopyMark, keys: CopyMark); // → null | 'keys-older' | 'other-line'
 
 // The adapter of the store's folder implements it.
@@ -173,15 +175,20 @@ type Fetched =
 ```ts
 // The store's adapter. Moved from the app, with the behaviour and the tests they have now.
 copyStore(store, { folder, apart: 'keys' }); // one consistent copy, by the store's own connection
-writeBackup(store, { folder, filesDir, rootKeyPath }); // for nixie backup: copyStore, and the files
-restoreBackup({ from, dataPath, filesDir, backupDir, isConfirmed }); // backupDir: null when unset
+// io: the clock, the IDs and the log that the distribution chose
+writeBackup(store, { folder, dataPath, filesDir, rootKeyPath, ...io }); // the files too
+restoreBackup({ from, dataPath, filesDir, backupDir, rootKeyPath, isConfirmed, warn, ...io });
+// → { kind: 'restored', isHeld } or { kind: 'refused', reason, detail }. backupDir: null when unset.
+// warn takes each line about what the restore loses or adds, also when it isn't confirmed
 
 const upgrade = createUpgradeCopy(store, { dataPath, clock, ids });
 upgrade.before; // for beforeUpgrade: copies the store beside itself
-upgrade.end; // for endUpgrade, at every good start: takes the keys out of each upgrade copy
+// Pass this as endUpgrade. At every good start it takes the keys out of each upgrade copy, and
+// removes one that was cut short
+upgrade.end;
 
-startHeartbeat(dataPath, clock);
-readOutage(dataPath);
+startHeartbeat({ dataPath, clock, onError }); // → a stop that waits for its last write
+readOutage(dataPath, nowMs);
 ```
 
 The job is a program of its own, `nixie-backup`:
@@ -254,10 +261,18 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
   store aside first, and that what you forgot since then comes back.
 - A restore adds the files that are missing, and never removes or replaces one.
 - It takes the job's lock before it changes anything, and refuses with `job-running` when the job
-  holds it. It clears the staged sets before the rename that puts the store in place.
+  holds it. It clears the staged sets before the rename that puts the store in place, and keeps the
+  floor. The warning names each set, because the shared folder may hold a copy of yours whose name
+  has 12 digits, such as a date.
+- It refuses a backup or a store inside the shared folder, because clearing the sets could remove
+  it.
+- It refuses the folders that the start refuses. When either folder is set, it also refuses while it
+  can't find the root key, because it couldn't tell the key from a file. It doesn't open the key, so
+  only the start refuses a wrong one.
 - The first start after a restore runs `devices.sign-out-all` as the host, with
   `once: 'restored/<copy ID>'`, before the server answers an action. When it isn't done, the start
-  stops.
+  stops. Every distribution does this through `endRestoredSessions` in
+  [devices](devices-and-taps.md).
 - Under that hold the assistant hears once of the restore, and threads stores the list to check.
 - A restore from the copy that `<store>.upgrading` names removes the copy's mark, while the store is
   still on that copy's line and its log has no event that the copy lacks. The store starts as it
@@ -298,7 +313,7 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
 | Contract                                                     | Owner                                             | Who relies on it                                              |
 | ------------------------------------------------------------ | ------------------------------------------------- | ------------------------------------------------------------- |
 | `wakesOn.forgets`, `readLastForgetSeq`                       | [events and forgetting](events-and-forgetting.md) | the backups worker                                            |
-| The folder, its files and `pickPairIssue`                    | `libs/backup-set`                                 | the backups module, the store's adapter, the job, the recipes |
+| The folder, its files and `pickPairIssue`                    | `libs/backup-set`                                 | the backups module, storage and its adapter, the job, recipes |
 | Bytes that never change under their ID, and `files.listKept` | [files](files.md)                                 | the job, and the 30-day check                                 |
 | `HealthCheck`, `Host.restoredFrom`                           | the [kernel](kernel-actions.md)                   | `backups.check`, and the start                                |
 | `WaitingSource`                                              | the module that notifies                          | `backups.waiting`, which has its shape and imports nothing    |
@@ -338,6 +353,9 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
 - **nixie writes nothing while it copies its store.** You may see it pause for that long.
 - **A forget isn't in the backups until the job runs.** The page says `pending`, and health turns
   `degraded` after two intervals.
+- **A restored nixie refuses to start when its sign-out failed, or its result expired after a year
+  under the hold.** Its key gives the same answer at each start. The refusal says to back the store
+  up and restore that backup, which loses nothing.
 - **A backup folder on the same disk is lost with the disk.** Only the job's repositories survive
   it.
 

@@ -1,7 +1,9 @@
 import { declined, defineFeature } from '@heynixie/kernel';
 import type {
   Declined,
+  Effect,
   Feature,
+  InstalledUse,
   Outbox,
   Scope,
   Service,
@@ -396,6 +398,7 @@ export function createThreadsService(
           isTrigger,
           makeCapability: (reach, cause, grantOptions) =>
             context.capability(options.actorID, reach, cause, grantOptions),
+          openNetwork: context.openNetwork,
         };
 
         return Array.from({ length: deps.options.slots }, (_, slot) =>
@@ -465,6 +468,7 @@ export function createThreadsService(
 
       return {
         workers: [...workers, waitsWorker, forgetsWorker],
+        works: uses.flatMap((installed) => listStepWork(installed)),
         stop: () => {
           for (const release of releases) {
             release();
@@ -503,4 +507,13 @@ function pickRunner(use: Runnable<Scope>): Pick<StepDeps, 'binding' | 'options'>
   const runner = use[runnerKey];
 
   return { binding: runner.getBinding(), options: runner.options };
+}
+
+// What the rules know the steps of a runner by when they go outside.
+function listStepWork(installed: InstalledUse): readonly Effect[] {
+  const use: object = installed.use;
+
+  return isRunnable(use) && use[runnerKey].options.reaches !== undefined
+    ? [`${installed.feature}.step`]
+    : [];
 }

@@ -35,10 +35,10 @@ export async function setupTestRuntime(
     made,
     runtime: {
       ...docker,
-      create: (id, spec, answer) => {
+      create: (id, spec, answer, forwards) => {
         made.add(id);
 
-        return docker.create(id, spec, answer);
+        return docker.create(id, spec, answer, forwards);
       },
     },
   };
