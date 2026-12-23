@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { SESSION_SUBJECT_TYPE, createDevices } from '@heynixie/devices';
 import { createHTTPTransport, createLiveFeeds } from '@heynixie/http-surface';
-import type { FrameAnswer, OpenCapability } from '@heynixie/http-surface';
+import type { Caller, FrameAnswer, OpenCapability } from '@heynixie/http-surface';
+import type { UntypedCapability } from '@heynixie/kernel';
 import { createTestIDs, manualClock } from '@heynixie/kernel/test-utils';
 import { readSocketPath, serveStarting } from '@heynixie/local-server';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
@@ -115,9 +116,9 @@ export async function startGardenSmall(page: (origin: string) => FrameAnswer) {
           );
     };
 
-    const openCapability: OpenCapability = (caller) =>
+    const pickCapability = (caller: Caller) =>
       match(caller)
-        .returnType<ReturnType<OpenCapability>>()
+        .returnType<ReturnType<OpenCapability> & Pick<UntypedCapability, 'listOffered'>>()
         .with({ kind: 'session' }, (session) => makeOwn(session.sessionID, session.sessionKind))
         .with({ kind: 'signed-out' }, () => signIn)
         .with({ kind: 'reader' }, () => {
@@ -145,7 +146,9 @@ export async function startGardenSmall(page: (origin: string) => FrameAnswer) {
 
     listening.attach({
       web: createHTTPTransport({
-        openCapability,
+        openCapability: pickCapability,
+        listOffered: (caller) =>
+          host.readPorts((wired) => pickCapability(caller).listOffered(wired)),
         live: createLiveFeeds({ clock: parts.clock, ids: parts.ids, log: parts.log }),
         signedIn: built.signedIn,
         readHeadSeq: () => host.readHeadSeq(),

@@ -3,11 +3,12 @@ import type { ReadTransaction, SubjectRef } from '../core-tier/types.ts';
 import type { InstalledOperation } from '../kernel-parts.ts';
 import { buildFeatureReadTx } from '../transactions/build-feature-read-tx.ts';
 import { buildTxScope } from '../transactions/build-tx-scope.ts';
-import type { ActionOrigin, InvalidInput, Issue } from '../types.ts';
+import type { InvalidInput, Issue } from '../types.ts';
 import { checkApplied } from './apply-action.ts';
+import { buildActionOrigin } from './build-action-origin.ts';
 import { describeError } from './describe-error.ts';
 import { pickRefusalSentence } from './pick-refusal-sentence.ts';
-import type { ActDeps } from './types.ts';
+import type { ActDeps, ActionAsker } from './types.ts';
 
 export type Checked =
   | { readonly kind: 'invalid'; readonly issues: readonly Issue[] }
@@ -29,7 +30,7 @@ export type Checked =
 
 interface CheckRequest {
   readonly installed: InstalledOperation;
-  readonly origin: ActionOrigin;
+  readonly asker: ActionAsker;
   readonly value: unknown;
 }
 
@@ -48,6 +49,7 @@ export async function runCheck(
     return null;
   }
 
+  const action = buildActionOrigin(deps.context.operations, request.asker);
   const reads: SubjectRef[] = [];
 
   const ftx = buildFeatureReadTx(
@@ -56,7 +58,7 @@ export async function runCheck(
       { env: deps.env, log: deps.context.log, ids: deps.context.ids },
       {
         feature: installed.feature,
-        actorID: request.origin.actor.id,
+        actorID: request.asker.actor.id,
         nowMs: deps.context.clock.now(),
         reads,
         writes: null,
@@ -69,7 +71,7 @@ export async function runCheck(
       const issues = await inputCheck.check({
         schema: installed.operation.input,
         value: request.value,
-        tx: { wired: ftx.wired, action: request.origin },
+        tx: { wired: ftx.wired, action },
       });
 
       if (issues.length > 0) {
@@ -85,7 +87,7 @@ export async function runCheck(
   }
 
   try {
-    const found = await check?.(request.value, { ...ftx, action: request.origin });
+    const found = await check?.(request.value, { ...ftx, action });
 
     if (found === undefined) {
       return null;

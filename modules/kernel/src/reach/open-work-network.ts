@@ -44,6 +44,7 @@ const NOT_JUDGED: JudgedPlace = {
   isAllowed: false,
   reason: 'the rules gave no answer',
   ruling: null,
+  credits: [],
 };
 
 // What stands for a place that no request can use, whose words may hold more than a place.
@@ -279,6 +280,7 @@ function collectRulings(
             place: entry.place,
             ruling: judged.ruling,
             reason: judged.reason,
+            credits: judged.credits,
             copies: [...sources, ...covers],
           },
         ];

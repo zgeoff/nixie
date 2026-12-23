@@ -1,22 +1,19 @@
 import { isBroughtAllowed } from '../authoring/is-brought-allowed.ts';
 import { isUseAllowed } from '../authoring/is-use-allowed.ts';
-import type { UseLimit } from '../authoring/is-use-allowed.ts';
 import type { SubjectRef } from '../core-tier/types.ts';
 import type { InstalledOperation, KernelReadTx, KernelWriteTx } from '../kernel-parts.ts';
 import type { FoundPlace } from '../places/parse-found-place.ts';
-import type { Actor, Check, JudgedImpact, Presence, Ruling, WiredRead } from '../types.ts';
+import type { Check, JudgedImpact, Presence, Ruling, WiredRead } from '../types.ts';
 import { findEffectIssue } from './find-effect-issue.ts';
 import { markWaitStage } from './mark-wait-stage.ts';
 import { pickEffects } from './pick-effects.ts';
 import { readImpact } from './read-impact.ts';
 import { POLICY_STOPPED, runPolicy } from './run-policy.ts';
-import type { ActDeps, CardContacts, WaitMarks } from './types.ts';
+import type { ActDeps, ActionAsker, CardContacts, WaitMarks } from './types.ts';
 
 export interface JudgeRequest {
   readonly installed: InstalledOperation;
-  readonly actor: Actor;
-  readonly cause: readonly SubjectRef[];
-  readonly onlyUses: readonly UseLimit[];
+  readonly asker: ActionAsker;
   readonly presence: Presence | null;
   readonly value: unknown;
   readonly inputDigest: string;
@@ -71,6 +68,7 @@ export async function judgeAction(
   request: JudgeRequest,
 ): Promise<Judgement> {
   const installed = request.installed;
+  const asker = request.asker;
   const atMs = ktx.nowMs;
   const marks = request.marks;
 
@@ -86,7 +84,7 @@ export async function judgeAction(
 
   const read = await readImpact(deps, ktx, {
     installed,
-    origin: { actor: request.actor, cause: request.cause },
+    asker,
     value: request.value,
   });
 
@@ -120,11 +118,11 @@ export async function judgeAction(
   // The work's own limits decide these, so no rule is asked.
   const broughtBy = installed.broughtBy;
 
-  if (broughtBy !== null && !isBroughtAllowed(request.onlyUses, { ...installed, broughtBy })) {
+  if (broughtBy !== null && !isBroughtAllowed(asker.onlyUses, { ...installed, broughtBy })) {
     return { ...ruled, ruling: buildDenial(installed.name) };
   }
 
-  const refused = (impact.uses ?? []).find((used) => !isUseAllowed(request.onlyUses, used));
+  const refused = (impact.uses ?? []).find((used) => !isUseAllowed(asker.onlyUses, used));
 
   if (refused !== undefined) {
     return { ...ruled, ruling: buildDenial(`that ${refused.type}`) };
@@ -147,14 +145,14 @@ export async function judgeAction(
     wired,
     input: {
       check: request.check,
-      actor: request.actor,
+      actor: asker.actor,
       operation: installed.name,
       input: request.value,
       inputDigest: request.inputDigest,
       contentArgs: installed.operation.content ?? null,
       impact,
       effects,
-      cause: request.cause,
+      cause: asker.cause,
       presence: request.presence,
       atMs,
       ...(answers === null ? {} : { answers }),

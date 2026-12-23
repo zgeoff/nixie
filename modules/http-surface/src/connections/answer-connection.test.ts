@@ -64,6 +64,7 @@ function setupTest(options: Partial<Pick<HTTPTransportOptions, 'origin'>> = {}) 
 
   const transport = createHTTPTransport({
     openCapability: sessions.openOver(you),
+    listOffered: () => Promise.resolve(you.listOffered()),
     live: createLiveFeeds({ clock, ids: { uuid: () => 'feed-1' }, log: () => {} }),
     signedIn: sessions,
     readHeadSeq: you.readHeadSeq,

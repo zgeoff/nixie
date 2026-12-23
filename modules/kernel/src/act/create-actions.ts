@@ -26,9 +26,9 @@ import { readActionFacts } from './read-action-facts.ts';
 import { readActionResult } from './read-action-result.ts';
 import { readActionView } from './read-action-view.ts';
 import { readFoundAction } from './read-found-action.ts';
+import type { FindRequest } from './read-found-action.ts';
 import { readImpact } from './read-impact.ts';
 import { readIsInputErased } from './read-is-input-erased.ts';
-import type { OnceKey } from './read-once-replay.ts';
 import { readReply } from './read-reply.ts';
 import { resumeAction } from './resume-action.ts';
 import { runAct } from './run-act.ts';
@@ -44,7 +44,7 @@ export interface KernelActions extends Actions {
 
   // What the action under the key became, or null when none began. The signal ends a wait for one
   // that runs now.
-  readonly findAction: (key: OnceKey, signal: AbortSignal) => Promise<ActionResult | null>;
+  readonly findAction: (request: FindRequest, signal: AbortSignal) => Promise<ActionResult | null>;
 }
 
 const UNDRAWN: DrawnCard = { description: { kind: 'failed' }, contacts: null, reads: [] };
@@ -52,14 +52,11 @@ const UNDRAWN: DrawnCard = { description: { kind: 'failed' }, contacts: null, re
 export function createActions(deps: ActDeps): KernelActions {
   const flights = createOnceFlights();
 
-  const readFound = (key: OnceKey, signal: AbortSignal) =>
-    readFoundAction(deps, flights, key, signal);
-
   const readFoundReply = async (
-    key: OnceKey,
+    request: FindRequest,
     signal: AbortSignal,
   ): Promise<ActionResult | null> => {
-    const found = await readFound(key, signal);
+    const found = await readFoundAction(deps, flights, request, signal);
 
     return found === null ? null : readReply(deps, found);
   };
@@ -90,7 +87,7 @@ export function createActions(deps: ActDeps): KernelActions {
       // Worked out anew, so a card about places that have changed since is stale.
       const read = await readImpact(deps, ktx, {
         installed,
-        origin: { actor: view.actor, cause: view.cause },
+        asker: view,
         value: parsed.value,
       });
 
@@ -179,7 +176,7 @@ export function createActions(deps: ActDeps): KernelActions {
 
       const checked = await runCheck(deps, ktx.tx, {
         installed,
-        origin: { actor: view.actor, cause: view.cause },
+        asker: view,
         value: parsed.value,
       });
 
@@ -351,9 +348,7 @@ async function readJudgement(
 
   const judged = await judgeAction(deps, ktx, ktx.wired, {
     installed,
-    actor: view.actor,
-    cause: view.cause,
-    onlyUses: view.onlyUses,
+    asker: view,
     presence: null,
     value: parsed.value,
     inputDigest: buildInputDigest(installed.name, parsed.plain, deps.env.fingerprint),

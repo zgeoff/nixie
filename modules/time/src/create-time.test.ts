@@ -70,7 +70,7 @@ async function setupTest(startAt: string) {
     );
 
   return {
-    listTools: () => running.host.capability().list(),
+    findListing: (name: string) => running.host.capability().findListing(name),
     place,
     row,
     script,
@@ -940,7 +940,7 @@ test('#time.now refuses an input with a field, since it takes none', async () =>
 test('#time.now is offered with its description and a closed empty input', async () => {
   const ctx = await setupTest('2027-06-01T00:00Z');
 
-  const listing = ctx.listTools().find((candidate) => candidate.operation === 'time.now');
+  const listing = ctx.findListing('time.now');
 
   expect(listing).toMatchObject({
     toolName: 'time_now',

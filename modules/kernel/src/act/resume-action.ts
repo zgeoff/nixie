@@ -251,9 +251,7 @@ async function runApproval(
   const judged = await deps.context.read((ktx) =>
     judgeAction(deps, ktx, deps.env.wired.wireRead(ktx.tx), {
       installed,
-      actor: view.actor,
-      cause: view.cause,
-      onlyUses: view.onlyUses,
+      asker: view,
       presence: request.answerer.presence,
       value: input.value,
       inputDigest,
@@ -295,8 +293,7 @@ async function runApproval(
 
   const prepared = await runPrepare(deps, {
     installed,
-    actor: view.actor,
-    cause: view.cause,
+    asker: view,
     value: input.value,
     signal: AbortSignal.any([deps.context.signal, approval.run.signal]),
     isClaimed,
@@ -408,9 +405,7 @@ async function writeApproved(
 
   const judged = await judgeAction(deps, ktx, ktx.wired, {
     installed: approved.installed,
-    actor: view.actor,
-    cause: view.cause,
-    onlyUses: view.onlyUses,
+    asker: view,
     presence: request.answerer.presence,
     value: approved.value,
     inputDigest: approved.inputDigest,
@@ -461,8 +456,7 @@ async function writeApproved(
   return applyAction(deps, ktx, {
     actionID: request.actionID,
     installed: approved.installed,
-    actor: view.actor,
-    cause: view.cause,
+    asker: view,
     askedAtMs: view.askedAtMs,
     startedSeq: view.startedSeq,
     value: approved.value,

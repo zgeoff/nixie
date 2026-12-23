@@ -18,6 +18,7 @@ export function buildLazyListing<Extra extends object>(
   return {
     ...extra,
     operation: entry.name,
+    group: { name: entry.feature, about: entry.about },
     toolName: buildToolName(entry.name, operation.toolName),
     description: operation.description,
     get input() {
@@ -33,6 +34,7 @@ export function buildLazyListing<Extra extends object>(
     },
     effects: entry.effects,
     content: operation.content ?? null,
+    pins: operation.pins ?? {},
     keepsResult: isEntryResultKept(entry),
   };
 }

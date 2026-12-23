@@ -3,7 +3,10 @@ import type { HeldFile } from './create-held-files.ts';
 
 // Whether the action comes from where the upload did: the same actor, and the same cause when the
 // upload had one, such as the session that sent it.
-export function isOwnUpload(held: HeldFile | undefined, action: ActionOrigin): boolean {
+export function isOwnUpload(
+  held: HeldFile | undefined,
+  action: Pick<ActionOrigin, 'actor' | 'cause'>,
+): boolean {
   const from = held?.isUpload === true && held.isStored ? held.action : null;
 
   if (from === null || from.actor.id !== action.actor.id) {

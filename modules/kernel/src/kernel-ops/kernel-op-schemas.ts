@@ -279,6 +279,7 @@ const resultKind = z.enum([
 const recordSend = z.object({
   sendID,
   outcome: z.enum(['done', 'failed', 'unknown', 'abandoned', 'pending']),
+  state: z.enum(['queued', 'waiting-answer', 'attempting', 'working']).exactOptional(),
   mayHaveGone,
   tooLate,
   sources: subjectRefs,
@@ -295,7 +296,7 @@ const actionRecord = z.object({
   rulings: z.array(recordRuling),
   reads: subjectRefs,
   sources: z.union([subjectRefs, z.literal('untraced')]),
-  result: resultKind,
+  result: z.union([resultKind, z.literal('preparing')]),
   earlierShortID: z.string().exactOptional(),
   sends: z.array(recordSend),
 }) satisfies z.ZodType<ActionRecord>;
@@ -374,6 +375,16 @@ export const KERNEL_OP_SCHEMAS = {
         .describe('Lists only the actions asked from this time on.')
         .exactOptional(),
       toMs: field.time().describe('Lists only the actions asked before this time.').exactOptional(),
+      state: z
+        .literal('open')
+        .describe(
+          'Lists only the actions that have not ended: those that wait on an answer, run now, or have a send still to end.',
+        )
+        .exactOptional(),
+      actionID: actionID
+        .meta({ field: 'id', subjectType: 'kernel.action' })
+        .describe('Returns the record of this one action alone. Pass no other field with it.')
+        .exactOptional(),
       about: field
         .subject()
         .describe(
@@ -394,6 +405,9 @@ export const KERNEL_OP_SCHEMAS = {
     })
     .refine((request) => request.newestFirst !== true || request.afterSeq === undefined, {
       error: 'afterSeq pages oldest first, so leave out newestFirst',
+    })
+    .refine((request) => request.actionID === undefined || Object.keys(request).length === 1, {
+      error: 'actionID names one record, so pass no other field with it',
     }) satisfies z.ZodType<ActivityRequest>,
   resultRequest: z.strictObject({ actionID }),
   resultOutput: z.object({
