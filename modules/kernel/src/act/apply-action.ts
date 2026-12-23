@@ -9,7 +9,6 @@ import type {
   AnyScope,
   Applied,
   ApplyTx,
-  DescriptionField,
   JudgedImpact,
   SendID,
 } from '../types.ts';
@@ -24,7 +23,7 @@ import { markWaitStage } from './mark-wait-stage.ts';
 import { pickRefusalSentence } from './pick-refusal-sentence.ts';
 import { pickStoredForm } from './pick-stored-form.ts';
 import { readStoppedCause } from './read-stopped-cause.ts';
-import type { ActDeps, WaitMarks } from './types.ts';
+import type { ActDeps, CardContacts, WaitMarks } from './types.ts';
 import { writeDescribed } from './write-described.ts';
 import { writeSettled, writeSettledAs } from './write-settled.ts';
 import type { SettledResult } from './write-settled.ts';
@@ -41,7 +40,7 @@ export interface ApplyRequest {
 
   // Nothing says where a send of the action would go.
   readonly namesNoPlace: boolean;
-  readonly contactFields: readonly DescriptionField[];
+  readonly cardContacts: CardContacts;
   readonly prepared: unknown;
 
   // What prepare read, which counts among the action's reads.

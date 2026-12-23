@@ -22,12 +22,14 @@ export function parseContact(contact: Contact): ParsedContact {
     return { kind: 'parsed', place: { origin, within: null } };
   }
 
-  return isRange(contact.within)
-    ? { kind: 'parsed', place: { origin, within: contact.within.toLowerCase() } }
-    : {
+  const within = toRange(contact.within);
+
+  return within === null
+    ? {
         kind: 'invalid',
         reason: `${contact.within} is not a range for ${origin}: name a network, such as 192.168.1.0/24`,
-      };
+      }
+    : { kind: 'parsed', place: { origin, within } };
 }
 
 const SCHEMES: ReadonlyMap<string, string> = new Map([
@@ -60,6 +62,15 @@ function toOrigin(written: string): string | null {
 
 const RANGE = z.union([z.cidrv4(), z.cidrv6()]);
 
-function isRange(text: string): boolean {
-  return RANGE.safeParse(text).success;
+// An IPv6 range is written in its one short form, so two ways to write it are the same range.
+function toRange(text: string): string | null {
+  if (!RANGE.safeParse(text).success) {
+    return null;
+  }
+
+  const [address = '', bits = ''] = text.split('/');
+
+  return address.includes(':')
+    ? `${new URL(`http://[${address}]`).hostname.slice(1, -1)}/${bits}`
+    : text;
 }

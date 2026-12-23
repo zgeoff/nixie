@@ -6,15 +6,9 @@ import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import { buildFeatureReadTx } from '../transactions/build-feature-read-tx.ts';
 import { buildKernelReadTx } from '../transactions/build-kernel-write-tx.ts';
 import { buildTxScope } from '../transactions/build-tx-scope.ts';
-import type {
-  ActionOrigin,
-  AnsweredAction,
-  DescriptionField,
-  Impact,
-  JudgedImpact,
-} from '../types.ts';
+import type { ActionOrigin, AnsweredAction, Impact, JudgedImpact } from '../types.ts';
 import { describeError } from './describe-error.ts';
-import type { ActDeps } from './types.ts';
+import type { ActDeps, CardContacts } from './types.ts';
 
 export interface ImpactRequest {
   readonly installed: InstalledOperation;
@@ -33,7 +27,7 @@ export type ReadImpact =
 
       // What the card says of where the requests go. A destination that only a contact gave is one
       // that no words of the feature name, so the card names it too.
-      readonly contactFields: readonly DescriptionField[];
+      readonly cardContacts: CardContacts;
       readonly reads: readonly SubjectRef[];
     }
   | {
@@ -121,10 +115,14 @@ export async function readImpact(
     impact: { ...impact, destinations: places.destinations, contacts: places.contacts },
     answers,
     namesNoPlace: impact.destinations.length === 0 && impact.contacts === undefined,
-    contactFields: buildContactFields({
-      destinations: impact.destinations,
+    cardContacts: {
+      fields: buildContactFields({
+        destinations: impact.destinations,
+        contacts: places.contacts,
+      }),
       contacts: places.contacts,
-    }),
+      reads: places.contacts.length === 0 ? [] : reads,
+    },
     reads,
   };
 }

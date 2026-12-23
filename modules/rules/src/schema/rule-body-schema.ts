@@ -1,7 +1,6 @@
 import { parseContact } from '@heynixie/kernel';
 import type { Contact } from '@heynixie/kernel';
 import { z } from 'zod';
-import { PLACE_LIST_NAME } from '../constants.ts';
 
 const NAME_MAX_CHARS = 120;
 const NOTE_MAX_CHARS = 1000;
@@ -76,15 +75,7 @@ const destinationSchema = z
   .refine((entry) => entry.within === undefined || entry.kind === 'origin', {
     error: 'only a place of the kind origin takes a range',
     path: ['within'],
-  })
-  .refine(
-    (entry) => entry.kind !== 'origin' || (entry.in ?? []).every((name) => isOriginName(name)),
-    {
-      error:
-        'an origin is a scheme, a host and a port, such as http://192.168.1.20:11434, in lowercase and with no usual port',
-      path: ['in'],
-    },
-  );
+  });
 
 const priceSchema = z
   .strictObject({ atMost: z.number().optional(), over: z.number().optional() })
@@ -196,19 +187,4 @@ function listOf<Item extends z.ZodType>(item: Item) {
 
 function isContact(contact: Contact): boolean {
   return parseContact(contact).kind === 'parsed';
-}
-
-// A name that no place could ever have would read as a rule and match nothing.
-function isOriginName(name: string): boolean {
-  if (PLACE_LIST_NAME.test(name)) {
-    return true;
-  }
-
-  if (name.includes('*')) {
-    return /^https?:\/\/[^/\s]+$/u.test(name);
-  }
-
-  const parsed = parseContact(name);
-
-  return parsed.kind === 'parsed' && parsed.place.origin === name;
 }

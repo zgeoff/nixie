@@ -1,3 +1,4 @@
+import type { SubjectRef } from '../core-tier/types.ts';
 import type { KernelWriteTx } from '../kernel-parts.ts';
 import type { ActionID, Check, Destination, JudgedImpact, Ruling } from '../types.ts';
 import { ACTION_RULED } from './constants.ts';
@@ -12,6 +13,9 @@ export interface RuledEntry {
   // The places the ruling covered, which an action that forgot its input can't work out again.
   readonly contacts: JudgedImpact['contacts'];
 
+  // The subjects the contacts were read from, so a forget of one erases them here too.
+  readonly copies: readonly SubjectRef[];
+
   // An allow for the user's routine read, which clients ignore. Any other ruling still shows.
   readonly routine: boolean;
 
@@ -25,6 +29,7 @@ export async function writeRuled(ktx: KernelWriteTx, entry: RuledEntry): Promise
   await ktx.append({
     kind: ACTION_RULED,
     subject: { type: 'kernel.action', id: entry.actionID },
+    references: entry.copies.map((target) => ({ role: 'copies', target })),
     clear: {
       position: entry.position,
       check: entry.check,

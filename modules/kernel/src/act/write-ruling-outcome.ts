@@ -3,10 +3,10 @@ import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import type { SubjectRef } from '../core-tier/types.ts';
 import type { InstalledOperation, KernelWriteTx } from '../kernel-parts.ts';
-import type { ActionID, ChoiceSpec, DescriptionField, JudgedImpact, Ruling } from '../types.ts';
+import type { ActionID, ChoiceSpec, JudgedImpact, Ruling } from '../types.ts';
 import { drawDescription } from './draw-description.ts';
 import { readRunRejection } from './read-run-rejection.ts';
-import type { ActDeps } from './types.ts';
+import type { ActDeps, CardContacts } from './types.ts';
 import { writeDescribed } from './write-described.ts';
 import { writeSettled, writeSettledAs } from './write-settled.ts';
 import type { SettledResult } from './write-settled.ts';
@@ -17,7 +17,7 @@ export interface RulingOutcome {
   readonly value: unknown;
   readonly ruling: Exclude<Ruling, { kind: 'allow' }>;
   readonly impact: JudgedImpact;
-  readonly contactFields: readonly DescriptionField[];
+  readonly cardContacts: CardContacts;
 
   // The stretch of work that asks, or null for work with no end.
   readonly run: SubjectRef | null;

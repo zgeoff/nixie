@@ -2,10 +2,10 @@ import type { ReadTransaction, SubjectRef } from '../core-tier/types.ts';
 import type { InstalledOperation } from '../kernel-parts.ts';
 import { buildFeatureReadTx } from '../transactions/build-feature-read-tx.ts';
 import { buildTxScope } from '../transactions/build-tx-scope.ts';
-import type { Description, DescriptionField, Question } from '../types.ts';
+import type { Description, Question } from '../types.ts';
 import { buildInputDigest } from './build-input-digest.ts';
 import { parsePlainData } from './parse-plain-data.ts';
-import type { ActDeps } from './types.ts';
+import type { ActDeps, CardContacts } from './types.ts';
 
 export interface DrawnQuestion {
   readonly description: Question['description'];
@@ -20,7 +20,7 @@ export interface DrawRequest {
   readonly value: unknown;
 
   // The lines that name where the requests go, which the kernel adds to the operation's own.
-  readonly contactFields: readonly DescriptionField[];
+  readonly cardContacts: CardContacts;
 }
 
 // Draws what the person answering sees, from the store as it stands. A version digest lets an
@@ -32,7 +32,8 @@ export async function drawDescription(
 ): Promise<DrawnQuestion> {
   const installed = request.installed;
   const value = request.value;
-  const reads: SubjectRef[] = [];
+  const contacts = request.cardContacts;
+  const reads: SubjectRef[] = contacts.fields.length === 0 ? [] : [...contacts.reads];
 
   const ftx = buildFeatureReadTx(
     tx,
@@ -56,7 +57,7 @@ export async function drawDescription(
     const own = buildWithoutFileFacts(drawn);
 
     // Last, so each field keeps the place an edit names it by.
-    const description = { ...own, fields: [...own.fields, ...request.contactFields] };
+    const description = { ...own, fields: [...own.fields, ...contacts.fields] };
 
     // A card that shows a file copies what the file is, so a forget of the file erases the card.
     for (const field of description.fields) {
@@ -65,7 +66,7 @@ export async function drawDescription(
       }
     }
 
-    const plain = parsePlainData(description);
+    const plain = parsePlainData({ description, contacts: contacts.contacts });
 
     if (plain.kind === 'invalid') {
       return { description: { kind: 'failed' }, expiresAtMs, reads };

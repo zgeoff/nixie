@@ -79,7 +79,7 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
   const backoffUntilMs = new Map<string, number>();
 
   // The lane of each open send, and the time after which it may not start. Its intent never changes,
-  // so each is worked out once, and again after an attempt or an answer for a time.
+  // so each is worked out once: a lane again after a check of the rules, and a time after an answer.
   const lanes = new Map<string, LaneUse>();
   const startLimits = new Map<string, StartLimit>();
 
@@ -153,7 +153,8 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
       return;
     }
 
-    // The rules were checked, so the send no longer waits for them, however long its attempt takes.
+    // The check may have found another service, and the send waits for the rules no longer.
+    lanes.delete(sendID);
     deps.context.failures.clearSend(toTagged<ActionID>(row.action_id));
 
     if (claim === null) {
@@ -364,8 +365,7 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
     running.set(row.send_id, { lane, done: runOne(row, step) });
   };
 
-  // What the worker needs of each send that goes on: whether something holds it, its lane once it may
-  // go, and the time after which it may not start.
+  // What the worker needs of each send that goes on.
   const readOpenSends = (): Promise<readonly OpenSend[]> =>
     deps.context.read(async (ktx) => {
       const rows = await readOpenRows(ktx);

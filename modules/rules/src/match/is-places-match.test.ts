@@ -197,6 +197,60 @@ test.each<PlacesRow>([
     covers: false,
     catches: true,
   },
+  {
+    title: 'the origin of a site that it contacts on another port alone',
+    listed: [{ kind: 'origin', in: ['https://shop.example'] }],
+    destinations: [{ kind: 'host', id: 'shop.example' }],
+    contacts: [{ kind: 'origin', id: 'https://shop.example:8443' }],
+    covers: false,
+    catches: false,
+  },
+  {
+    title: 'the origin of a site that it reaches with no contact of its own',
+    listed: [{ kind: 'origin', in: ['https://shop.example'] }],
+    destinations: [{ kind: 'host', id: 'shop.example' }],
+    contacts: [],
+    covers: true,
+    catches: true,
+  },
+  {
+    title: 'its origin and its IPv6 range, each written in another way',
+    listed: [{ kind: 'origin', in: ['http://Lamp.example:80'], within: 'FD00::/64' }],
+    destinations: [{ kind: 'host', id: 'lamp.example' }],
+    contacts: [{ kind: 'origin', id: 'http://lamp.example', within: 'fd00::/64' }],
+    covers: true,
+    catches: true,
+  },
+  {
+    title: 'a shop, for a checkout that shows a payment frame',
+    listed: [{ kind: 'host', in: ['shop.example'] }],
+    destinations: [
+      { kind: 'host', id: 'shop.example' },
+      { kind: 'payment-frame', id: 'https://pay.example' },
+    ],
+    contacts: [],
+    covers: true,
+    catches: true,
+  },
+  {
+    title: 'a payment frame, for a checkout that shows it',
+    listed: [{ kind: 'payment-frame', in: ['https://pay.example'] }],
+    destinations: [
+      { kind: 'host', id: 'shop.example' },
+      { kind: 'payment-frame', id: 'https://pay.example' },
+    ],
+    contacts: [],
+    covers: false,
+    catches: true,
+  },
+  {
+    title: 'a shop, for an action that names a payment frame alone',
+    listed: [{ kind: 'host', in: ['shop.example'] }],
+    destinations: [{ kind: 'payment-frame', id: 'https://pay.example' }],
+    contacts: [],
+    covers: false,
+    catches: false,
+  },
 ])('it reads a list that names $title', (row) => {
   const held = { destinations: row.destinations ?? [], contacts: row.contacts };
 

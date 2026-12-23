@@ -24,6 +24,13 @@ test('it keeps the range of a contact on a private network', () => {
   });
 });
 
+test('it writes an IPv6 range in its short form', () => {
+  expect(parseContact({ origin: 'http://nas.example', within: 'FD00:0:0::/64' })).toStrictEqual({
+    kind: 'parsed',
+    place: { origin: 'http://nas.example', within: 'fd00::/64' },
+  });
+});
+
 test.each([
   ['a path', 'https://shop.example/pay'],
   ['a slash at the end', 'https://shop.example/'],

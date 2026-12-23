@@ -20,15 +20,20 @@ export function readPlaces(
     return held.flat();
   };
 
+  // A feature may write any text as a destination, also of the kind origin.
+  const readHostLists = async (place: RuledPlace): Promise<Pick<RuledPlace, 'hostLists'>> => {
+    const host = place.kind === 'origin' ? URL.parse(place.id)?.hostname : undefined;
+
+    return host === undefined ? {} : { hostLists: await readLists({ kind: 'host', id: host }) };
+  };
+
   return Promise.all(
     places.map(async (place) => ({
       kind: place.kind,
       id: place.id,
       ...(place.within === undefined ? {} : { within: place.within }),
       lists: await readLists(place),
-      ...(place.kind === 'origin'
-        ? { hostLists: await readLists({ kind: 'host', id: new URL(place.id).hostname }) }
-        : {}),
+      ...(await readHostLists(place)),
     })),
   );
 }

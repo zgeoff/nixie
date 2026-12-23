@@ -1175,6 +1175,29 @@ test('it tests a draft allow against an action without running it or writing a r
   expect(listed).toMatchObject({ kind: 'done', value: [] });
 });
 
+test('it tests an action whose destination calls itself an origin and is none', async () => {
+  const ctx = await setupTest();
+
+  const tested = await ctx.owner.act('rules.test', {
+    draft: {
+      body: { name: 'the dock', ruling: 'deny', impact: { destinations: [{ kind: 'origin' }] } },
+    },
+    action: {
+      operation: 'notebook.write',
+      actorID: 'assistant',
+      input: {},
+      impact: {
+        changesData: true,
+        undoable: true,
+        widensAccess: false,
+        destinations: [{ kind: 'origin', id: 'dock' }],
+      },
+    },
+  });
+
+  expect(tested).toMatchObject({ kind: 'done', value: { draft: { kind: 'deny' } } });
+});
+
 test('it tells you the rules never decide your own action when you test one', async () => {
   const ctx = await setupTest();
 

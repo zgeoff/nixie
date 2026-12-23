@@ -6,10 +6,12 @@ test('it names each contact that is not a destination, with its origin and range
     buildContactFields({
       destinations: [
         { kind: 'host', id: 'Shop.example' },
+        { kind: 'host', id: 'bücher.example' },
         { kind: 'address', id: 'robin@post.example' },
       ],
       contacts: [
         { origin: 'https://shop.example', within: null },
+        { origin: 'https://xn--bcher-kva.example', within: null },
         { origin: 'https://shop.example:8443', within: null },
         { origin: 'http://shop.example', within: null },
         { origin: 'https://shop.example', within: '192.168.1.0/24' },

@@ -45,6 +45,7 @@ test.each([
   { kind: 'origin', in: ['http://192.168.1.20:11434'], within: '192.168.1.20/32' },
   { kind: 'origin', in: ['https://*.shop.example:8443'] },
   { kind: 'origin', in: ['@known'] },
+  { kind: 'origin', in: ['https://Shop.example:443'] },
   { kind: 'origin' },
 ])('it accepts the place %j', (place) => {
   const ctx = setupTest();
@@ -55,9 +56,6 @@ test.each([
 test.each([
   ['a range on a host', { kind: 'host', in: ['nas.example'], within: '192.168.1.0/24' }],
   ['a range that is no network', { kind: 'origin', in: ['http://nas.example'], within: 'home' }],
-  ['an origin with a path', { kind: 'origin', in: ['https://shop.example/pay'] }],
-  ['an origin with its usual port', { kind: 'origin', in: ['https://shop.example:443'] }],
-  ['an origin with no scheme', { kind: 'origin', in: ['shop.example:8443'] }],
 ])('it refuses %s, which no action could ever match', (_name, place) => {
   const ctx = setupTest();
 

@@ -7,7 +7,6 @@ import { parseImpactPlaces } from '../places/parse-impact-places.ts';
 import type {
   Actor,
   Check,
-  DescriptionField,
   Destination,
   JudgedImpact,
   Presence,
@@ -19,7 +18,7 @@ import { markWaitStage } from './mark-wait-stage.ts';
 import { pickEffects } from './pick-effects.ts';
 import { readImpact } from './read-impact.ts';
 import { POLICY_STOPPED, runPolicy } from './run-policy.ts';
-import type { ActDeps, WaitMarks } from './types.ts';
+import type { ActDeps, CardContacts, WaitMarks } from './types.ts';
 
 export interface JudgeRequest {
   readonly installed: InstalledOperation;
@@ -57,7 +56,7 @@ export type Judgement =
       readonly namesNoPlace: boolean;
 
       // What the card says of where the requests go.
-      readonly contactFields: readonly DescriptionField[];
+      readonly cardContacts: CardContacts;
     }
   | {
       readonly kind: 'failed';
@@ -120,7 +119,7 @@ export async function judgeAction(
     atMs,
     impact,
     namesNoPlace: read.namesNoPlace,
-    contactFields: read.contactFields,
+    cardContacts: read.cardContacts,
   } as const;
 
   // The work's own limits decide these, so no rule is asked.

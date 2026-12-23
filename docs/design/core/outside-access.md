@@ -258,7 +258,10 @@ impact: async (input, tx) => ({
   range. So the card of an action that writes contacts alone names them all. For `'any'` the card
   says that the action can contact any site.
 - The kernel keeps the card's words when the action names any contact, as for a destination. The
-  lines that name contacts are part of the card's version, so a change makes an open card stale.
+  contacts are part of the card's version, so a change makes an open card stale, also a change
+  between two sites that the card names.
+- A ruling and a card that copy a contact keep a link to what the action read it from. A forget of
+  that erases the copies too.
 
 ### Holding to what was approved
 

@@ -93,7 +93,7 @@ export function createActions(deps: ActDeps): KernelActions {
       const drawn = await drawDescription(deps, ktx.tx, {
         installed,
         value: parsed.value,
-        contactFields: read.contactFields,
+        cardContacts: read.cardContacts,
       });
 
       return drawn.description;
@@ -297,6 +297,7 @@ async function checkPolicy(
     phase: 'commit',
     ruling: judged.ruling,
     contacts: judged.impact.contacts,
+    copies: judged.cardContacts.reads,
     routine: false,
     ...(request.destination === undefined ? {} : { destination: request.destination }),
   });

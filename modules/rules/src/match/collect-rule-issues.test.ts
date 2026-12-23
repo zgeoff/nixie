@@ -55,3 +55,32 @@ test('it flags a host with a scheme, a port or a path, and never one that is an 
     'it names the host tracker.example:8443, and a host has no scheme, port or path, so that name matches no place',
   ]);
 });
+
+test('it flags an origin with a path or no scheme, and never a pattern, a list or a usual port', () => {
+  const issues = collectRuleIssues(
+    {
+      name: 'the lamp at home',
+      ruling: 'allow',
+      impact: {
+        destinations: [
+          {
+            kind: 'origin',
+            in: [
+              'https://shop.example/pay',
+              'shop.example:8443',
+              'https://Shop.example:443',
+              'https://*.shop.example:8443',
+              '@known',
+            ],
+          },
+        ],
+      },
+    },
+    { effects: new Set(), placeLists: new Set(['@known']), causeTypes: new Set() },
+  );
+
+  expect(issues).toStrictEqual([
+    'it names the origin https://shop.example/pay, and an origin is a scheme, a host and a port, such as http://192.168.1.20:11434, so that name matches no place',
+    'it names the origin shop.example:8443, and an origin is a scheme, a host and a port, such as http://192.168.1.20:11434, so that name matches no place',
+  ]);
+});

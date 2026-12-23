@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
+import { SendRefusedError } from '../authoring/send-refused-error.ts';
 import { buildTestFerry } from '../test-utils/build-test-ferry.ts';
 import type { Harbour } from '../test-utils/build-test-ferry.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
@@ -123,7 +124,12 @@ test('it lets an operation with no send name the places its feature will look at
 
   const result = await ctx.you.act('ferry.watch', { route: 'north' });
 
-  expect(result.kind).toBe('done');
+  expect(result).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    value: null,
+    sources: [],
+  });
 });
 
 test('it fails an operation with no send that names a destination itself', async () => {
@@ -133,7 +139,11 @@ test('it fails an operation with no send that names a destination itself', async
 
   const result = await ctx.you.act('ferry.watch', { route: 'north' });
 
-  expect(result.kind).toBe('failed');
+  expect(result).toStrictEqual({
+    kind: 'failed',
+    actionID: expect.any(String),
+    reason: 'ferry.watch reaches a destination but declares no send',
+  });
 });
 
 test('it names on the card each contact that is not a destination', async () => {
@@ -178,13 +188,45 @@ test.each([
     seenDescriptionVersion: card.version,
   });
 
+  const { id: _id, ...current } = await ctx.readCard();
+
   expect({ answered, crossings: ctx.harbour.crossings }).toStrictEqual({
-    answered: expect.objectContaining({
+    answered: {
       kind: 'done',
-      value: expect.objectContaining({ kind: 'stale' }),
-    }),
+      actionID: expect.any(String),
+      value: { kind: 'stale', current: current.value },
+      sources: expect.any(Array),
+    },
     crossings: [],
   });
+
+  expect(current.version).not.toBe(card.version);
+});
+
+test('it makes an open card stale when a contact moves between two sites that the card names', async () => {
+  const ctx = await setupTest();
+
+  const destinations = [
+    { kind: 'host', id: 'north.example' },
+    { kind: 'host', id: 'south.example' },
+  ];
+
+  ctx.asks.add('ferry.cross');
+  ctx.harbour.places.set('north', { destinations, contacts: ['https://north.example'] });
+
+  await ctx.you.act('ferry.cross', { route: 'north' });
+
+  const card = await ctx.readCard();
+
+  ctx.harbour.places.set('north', { destinations, contacts: ['https://south.example'] });
+
+  const answered = await ctx.you.act('kernel.answer', {
+    questionID: card.id,
+    choice: 'approve',
+    seenDescriptionVersion: card.version,
+  });
+
+  expect(answered).toMatchObject({ kind: 'done', value: { kind: 'stale' } });
 });
 
 test('it keeps the places of each ruling for the attempts and probes to come', async () => {
@@ -238,4 +280,48 @@ test('it lets a send to one service go while four to another get no answer', asy
     before: ['north', 'south', 'east', 'west', 'home'],
     after: ['north', 'south', 'east', 'west', 'home', 'far north'],
   });
+});
+
+test('it moves a later attempt to the lane of the service it goes to now', async () => {
+  const ctx = await setupTest();
+
+  const silent = Promise.withResolvers<string>();
+  const slow = ['south', 'east', 'west', 'far north'];
+
+  for (const route of ['north', ...slow]) {
+    ctx.harbour.places.set(route, { contacts: ['https://silent.example'] });
+  }
+
+  ctx.harbour.cross = (route) =>
+    route === 'north'
+      ? Promise.reject(new SendRefusedError('the tide is out', { canClear: true }))
+      : silent.promise;
+
+  await ctx.you.act('ferry.cross', { route: 'north' });
+
+  await waitForQuiet();
+
+  // The next attempt finds the new place, and the one after goes out in its lane.
+  ctx.harbour.places.set('north', { contacts: ['https://quick.example'] });
+  ctx.clock.advance(30_000);
+
+  await waitForQuiet();
+
+  ctx.clock.advance(110_000);
+
+  await waitForQuiet();
+
+  for (const route of slow) {
+    await ctx.you.act('ferry.cross', { route });
+  }
+
+  await waitForQuiet();
+
+  ctx.clock.advance(15_000);
+
+  await waitForQuiet();
+
+  expect(ctx.harbour.crossings).toStrictEqual(['north', 'north', ...slow, 'north']);
+
+  silent.resolve('late');
 });

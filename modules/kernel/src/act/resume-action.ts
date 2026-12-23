@@ -8,7 +8,7 @@ import type {
   ResumeRequest,
   ResumeResult,
 } from '../kernel-parts.ts';
-import type { ActionID, JudgedImpact, Ruling } from '../types.ts';
+import type { ActionID, Ruling } from '../types.ts';
 import { applyAction } from './apply-action.ts';
 import { buildInputDigest } from './build-input-digest.ts';
 import { buildStoredInput } from './build-stored-input.ts';
@@ -22,7 +22,7 @@ import { readActionResult } from './read-action-result.ts';
 import { readActionView } from './read-action-view.ts';
 import { runPrepare } from './run-prepare.ts';
 import type { Prepared } from './run-prepare.ts';
-import type { ActDeps, WaitMarks } from './types.ts';
+import type { ActDeps, CardContacts, WaitMarks } from './types.ts';
 import { withWriteSkippingWait } from './with-write-skipping-wait.ts';
 import { ActionStoppedError } from './write-new-action.ts';
 import { writeRuled } from './write-ruled.ts';
@@ -109,7 +109,7 @@ async function writeResume(
       return writeRefusedAnswer(deps, request, {
         phase: 'commit',
         ruling: error.ruling,
-        contacts: error.contacts,
+        cardContacts: error.cardContacts,
       });
     }
 
@@ -166,14 +166,14 @@ async function readUnclaimed(
 class LiftableDenyError extends Error {
   readonly ruling: Deny;
 
-  readonly contacts: JudgedImpact['contacts'];
+  readonly cardContacts: CardContacts;
 
-  constructor(ruling: Deny, contacts: JudgedImpact['contacts']) {
+  constructor(ruling: Deny, cardContacts: CardContacts) {
     super('the policy refused the answer at its commit, and better evidence may lift that');
 
     this.name = 'LiftableDenyError';
     this.ruling = ruling;
-    this.contacts = contacts;
+    this.cardContacts = cardContacts;
   }
 }
 
@@ -182,7 +182,7 @@ type Deny = Extract<Ruling, { kind: 'deny' }>;
 interface RefusedAnswer {
   readonly phase: 'before-prepare' | 'commit';
   readonly ruling: Deny;
-  readonly contacts: JudgedImpact['contacts'];
+  readonly cardContacts: CardContacts;
 }
 
 // An answer refused before anything began runs nothing and leaves the question open; the
@@ -202,7 +202,8 @@ async function writeRefusedAnswer(
       check: request.check.kind,
       phase: refused.phase,
       ruling,
-      contacts: refused.contacts,
+      contacts: refused.cardContacts.contacts,
+      copies: refused.cardContacts.reads,
       routine: false,
     });
   });
@@ -277,7 +278,7 @@ async function runApproval(
     return writeRefusedAnswer(deps, request, {
       phase: 'before-prepare',
       ruling: judged.ruling,
-      contacts: judged.impact.contacts,
+      cardContacts: judged.cardContacts,
     });
   }
 
@@ -390,7 +391,8 @@ async function writeApproved(
     check: request.check.kind,
     phase: 'before-prepare',
     ruling: approved.before.ruling,
-    contacts: approved.before.impact.contacts,
+    contacts: approved.before.cardContacts.contacts,
+    copies: approved.before.cardContacts.reads,
     routine: false,
   });
 
@@ -431,7 +433,7 @@ async function writeApproved(
   }
 
   if (judged.ruling.kind === 'deny' && judged.ruling.canRetry === true && !approved.isClaimed) {
-    throw new LiftableDenyError(judged.ruling, judged.impact.contacts);
+    throw new LiftableDenyError(judged.ruling, judged.cardContacts);
   }
 
   await writeRuled(ktx, {
@@ -440,7 +442,8 @@ async function writeApproved(
     check: request.check.kind,
     phase: 'commit',
     ruling: judged.ruling,
-    contacts: judged.impact.contacts,
+    contacts: judged.cardContacts.contacts,
+    copies: judged.cardContacts.reads,
     routine: false,
   });
 
@@ -464,7 +467,7 @@ async function writeApproved(
     startedSeq: view.startedSeq,
     value: approved.value,
     impact: judged.impact,
-    contactFields: judged.contactFields,
+    cardContacts: judged.cardContacts,
     namesNoPlace: judged.namesNoPlace,
     prepared: approved.prepared.value,
     reads: approved.prepared.reads,

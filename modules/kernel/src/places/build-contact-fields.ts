@@ -1,5 +1,5 @@
 import type { DescriptionField, Destination } from '../types.ts';
-import { toSiteHost } from './to-site-host.ts';
+import { parseContact } from './parse-contact.ts';
 import type { ContactPlace } from './types.ts';
 
 interface CardPlaces {
@@ -17,16 +17,11 @@ export function buildContactFields(places: CardPlaces): readonly DescriptionFiel
   const reached = new Set(
     places.destinations
       .filter((place) => place.kind === 'host')
-      .map((place) => place.id.toLowerCase()),
+      .map((place) => toWrittenOrigin(place.id)),
   );
 
   return places.contacts
-    .filter(
-      (contact) =>
-        contact.within !== null ||
-        contact.origin !== `https://${toSiteHost(contact.origin)}` ||
-        !reached.has(toSiteHost(contact.origin)),
-    )
+    .filter((contact) => contact.within !== null || !reached.has(contact.origin))
     .map((contact) => ({
       label: 'Contacts',
       value:
@@ -34,4 +29,12 @@ export function buildContactFields(places: CardPlaces): readonly DescriptionFiel
           ? contact.origin
           : `${contact.origin}, at an address in ${contact.within}`,
     }));
+}
+
+// The plain https origin of a site as the feature wrote it, which can be in capitals or another
+// script.
+function toWrittenOrigin(host: string): string {
+  const parsed = parseContact(`https://${host}`);
+
+  return parsed.kind === 'parsed' ? parsed.place.origin : host;
 }

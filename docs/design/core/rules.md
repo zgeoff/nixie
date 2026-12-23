@@ -267,6 +267,8 @@ standing rule. You answer with a tap from two minutes ago, and the policy refuse
   `*.shop.example` for its subdomains, and an `origin` entry for any other port, scheme or range.
 - A site that an action reaches only through contacts that each fit an allow is covered too. So an
   `origin` entry alone covers an action whose one contact is that origin.
+- An `origin` entry is compared with a site's contacts when the action names any for it, and with
+  plain https on the usual port when it names none.
 - An allow that lists only people never covers an action with `'any'` and no destination, because
   the list says nothing of where it goes.
 - An ask or a deny on an `origin` entry with no `within` catches that origin in any range. An allow
