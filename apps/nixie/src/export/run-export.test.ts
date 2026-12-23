@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { hostContract } from '@heynixie/contract/host';
 import type { ExportAnswer } from '@heynixie/contract/host';
+import { requestExport } from '@heynixie/local-server';
 import { implement } from '@orpc/server';
 import { RPCHandler } from '@orpc/server/fetch';
 import { runExport } from './run-export.ts';
@@ -54,11 +55,10 @@ function setupTest() {
       runExport({
         to: join(folder, 'log.db'),
         socketPath,
-        send: fetch,
         print: (line) => {
           lines.push(line);
         },
-        hostDeadlineMs,
+        requestExport: (path) => requestExport(socketPath, fetch, path, hostDeadlineMs),
       }),
   };
 }

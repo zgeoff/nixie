@@ -1,22 +1,21 @@
 import type { BackupAnswer } from '@heynixie/contract/host';
-import { runLongHostCall } from './run-long-host-call.ts';
+import { requestLongHost } from './request-long-host.ts';
+import type { LongHostAnswer } from './request-long-host.ts';
 
 export type RequestedBackup =
   | BackupAnswer
-  | { readonly kind: 'not-running'; readonly detail: string }
-  | { readonly kind: 'failed'; readonly detail: string }
-  | { readonly kind: 'unfinished' };
+  | Exclude<LongHostAnswer<BackupAnswer>, { readonly kind: 'answered' | 'cut-off' }>;
 
 // Asks the running host to copy the store it holds. A host that stops answering during the backup
 // counts as not running, because it no longer holds the store. A backup past its deadline means a
 // nixie took it on and still holds the store.
-export async function requestHostBackup(
+export async function requestBackup(
   socketPath: string,
   send: typeof fetch,
   folder: string,
   deadlineMs: number,
 ): Promise<RequestedBackup> {
-  const requested = await runLongHostCall({
+  const requested = await requestLongHost({
     socketPath,
     send,
     deadlineMs,

@@ -1,5 +1,12 @@
 import { checkONNXEncoder } from '@heynixie/encoder-onnx';
-import { readSocketPath, requestHealth, requestOperatorCode } from '@heynixie/local-server';
+import {
+  readSocketPath,
+  requestBackup,
+  requestExport,
+  requestHealth,
+  requestOperatorCode,
+  requestStagedBackup,
+} from '@heynixie/local-server';
 import { createLog, toErrorFields } from '@heynixie/logger';
 import { checkDataFile, openSqliteStore, restoreBackup, writeBackup } from '@heynixie/store-sqlite';
 import { isOneOf, systemClock } from '@zgeoff/std';
@@ -122,12 +129,13 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
       return 2;
     }
 
+    const socketPath = readSocketPath(dataPath);
+
     return runExport({
       to: parsed.to,
-      socketPath: readSocketPath(dataPath),
-      send: io.fetch,
+      socketPath,
       print: io.print,
-      hostDeadlineMs: HOST_EXPORT_TIMEOUT_MS,
+      requestExport: (path) => requestExport(socketPath, io.fetch, path, HOST_EXPORT_TIMEOUT_MS),
     });
   }
 
@@ -170,10 +178,12 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
       return 2;
     }
 
+    const socketPath = readSocketPath(dataPath);
+
     return runStageBackup({
-      socketPath: readSocketPath(dataPath),
-      send: io.fetch,
+      socketPath,
       print: io.print,
+      requestStagedBackup: () => requestStagedBackup(socketPath, io.fetch),
     });
   }
 
@@ -253,14 +263,17 @@ function runCopyCommand(
   const clock = io.clock ?? systemClock;
 
   if (parsed.kind === 'backup') {
+    const socketPath = readSocketPath(paths.dataPath);
+
     return runBackup({
       to: parsed.to,
       dataPath: paths.dataPath,
       filesDir: paths.filesDir,
       rootKeyPath: paths.rootKeyPath,
-      socketPath: readSocketPath(paths.dataPath),
-      send: io.fetch,
+      socketPath,
       print: io.print,
+      requestBackup: (folder, deadlineMs) =>
+        requestBackup(socketPath, io.fetch, folder, deadlineMs),
       hostDeadlineMs: HOST_BACKUP_TIMEOUT_MS,
       clock,
       ids: systemIDs,
