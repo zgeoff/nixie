@@ -18,6 +18,7 @@ async function setupTest(sends: 'running' | 'held' = 'running') {
 
   const clock = manualClock(0);
   const rounds: number[] = [];
+  const stops: boolean[] = [];
   const kit = defineFeature()({ name: 'garden', subjects: {}, migrations: [] });
 
   const garden = kit.feature({
@@ -28,6 +29,7 @@ async function setupTest(sends: 'running' | 'held' = 'running') {
         everyMs: 1000,
         work: (context) => {
           rounds.push(context.atMs);
+          stops.push(context.signal.aborted);
 
           return Promise.resolve({ nextAtMs: context.atMs + 500 });
         },
@@ -66,7 +68,7 @@ async function setupTest(sends: 'running' | 'held' = 'running') {
     await started.host.stop({ graceMs: 0 });
   });
 
-  return { started, clock, rounds, outside, actors: installation.actors };
+  return { started, clock, rounds, stops, outside, actors: installation.actors };
 }
 
 test('it runs a worker only when asked, at the time on the clock', async () => {
@@ -77,6 +79,14 @@ test('it runs a worker only when asked, at the time on the clock', async () => {
   const nextAtMs = await ctx.started.runWorker('garden.water');
 
   expect({ nextAtMs, rounds: ctx.rounds }).toStrictEqual({ nextAtMs: 5500, rounds: [5000] });
+});
+
+test('it tells the round of a worker that its host is stopping', async () => {
+  const ctx = await setupTest();
+
+  await ctx.started.runWorker('garden.water', AbortSignal.abort());
+
+  expect(ctx.stops).toStrictEqual([true]);
 });
 
 test('it refuses to run a worker that no feature has', async () => {

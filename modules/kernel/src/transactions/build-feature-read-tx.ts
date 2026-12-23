@@ -1,7 +1,6 @@
 import { ERASED_KIND } from '@heynixie/events';
 import invariant from 'tiny-invariant';
 import { buildTextDigest } from '../act/build-text-digest.ts';
-import { RESULT_EXPIRY_ACTOR } from '../act/constants.ts';
 import { freezeDeep } from '../act/freeze-deep.ts';
 import { readIntactEnvelopes } from '../act/read-intact-envelopes.ts';
 import type { OwnAction } from '../act/types.ts';
@@ -36,6 +35,7 @@ export function buildFeatureReadTx(tx: ReadTransaction, scope: FeatureTxScope): 
     readAttachment: (eventID, attachmentID) => openAttachment(tx, scope, eventID, attachmentID),
     readIsErased: (subject, afterSeq) => scope.log.readIsErased(tx, subject, afterSeq),
     readHeadSeq: () => scope.log.readHeadSeq(tx),
+    readLastForgetSeq: () => scope.log.readLastForgetSeq(tx),
     readExpired: (eventIDs) => readExpired(tx, scope, eventIDs),
     readSubjectState: (subject) => scope.log.readSubjectState(tx, subject),
     derived: { read: (eventID, name) => readOwnDerived(tx, scope, eventID, name) },
@@ -148,7 +148,7 @@ function toPayloadOpened(eventID: string, read: PayloadRead): PayloadOpened {
   }
 
   if (read.kind === 'erased') {
-    return { kind: 'erased' };
+    return { kind: 'erased', why: read.why };
   }
 
   return {
@@ -207,7 +207,6 @@ async function readOwnEnvelopes(
   return takeOwned(scope, envelopes, eventIDs);
 }
 
-// The log keeps who erased each event, and the result expiry erases as an actor of its own.
 async function readExpired(
   tx: ReadTransaction,
   scope: FeatureTxScope,
@@ -217,11 +216,13 @@ async function readExpired(
     return new Set();
   }
 
-  await readOwnEnvelopes(tx, scope, eventIDs);
+  const envelopes = await readOwnEnvelopes(tx, scope, eventIDs);
 
-  const erasers = await scope.log.readErasers(tx, eventIDs);
-
-  return new Set(eventIDs.filter((eventID) => erasers.get(eventID) === RESULT_EXPIRY_ACTOR.id));
+  return new Set(
+    envelopes
+      .filter((event) => event.payload.kind === 'erased' && event.payload.why === 'expiry')
+      .map((envelope) => envelope.eventID),
+  );
 }
 
 async function readOwnDerived(

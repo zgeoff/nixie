@@ -88,7 +88,7 @@ test('#collectActionText collects the sentence and field values of the summary, 
 });
 
 test.each([
-  ['an erased result', { kind: 'erased', erasedAtMs: 4 }],
+  ['an erased result', { kind: 'erased', erasedAtMs: 4, why: 'forget' }],
   ['a result the log no longer holds', null],
 ] as const)('#collectActionText collects nothing from %s', (_name, settled) => {
   expect(

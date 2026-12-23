@@ -1,7 +1,7 @@
-import type { JsonObject, ReadDb, ReadTx } from '@heynixie/kernel';
-import { z } from 'zod';
-import type { RepeatSchedule } from '../schedule/types.ts';
+import type { ReadDb, ReadTx } from '@heynixie/kernel';
 import type { TimersScope, TimersTables } from '../types.ts';
+import { parseRepeatContent } from './parse-repeat-content.ts';
+import type { RepeatContent } from './parse-repeat-content.ts';
 
 export type RepeatRow = TimersTables['timers_repeats'];
 
@@ -21,17 +21,6 @@ export function readRepeatOfTimer(
     .executeTakeFirst();
 }
 
-export interface RepeatContent {
-  readonly schedule: RepeatSchedule;
-  readonly payload: JsonObject;
-}
-
-// Only what writeRepeatSet took is ever stored.
-const storedContent = z.custom<RepeatContent>(
-  (value) =>
-    typeof value === 'object' && value !== null && 'schedule' in value && 'payload' in value,
-);
-
 // The table holds no schedule, because its event is what a forget erases.
 export async function readRepeatContent(
   tx: ReadTx<TimersScope>,
@@ -43,5 +32,5 @@ export async function readRepeatContent(
     throw new Error(`the schedule of ${repeat.key} is ${opened.kind}, but its row remains`);
   }
 
-  return storedContent.parse(opened.payload);
+  return parseRepeatContent(opened.payload);
 }

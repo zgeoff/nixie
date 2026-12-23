@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test';
+import { EVENTS_OWNER } from '@heynixie/events';
 import { waitFor } from '@zgeoff/testing';
+import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { SendRefusedError } from '../../authoring/send-refused-error.ts';
@@ -76,7 +78,9 @@ async function setupTest() {
   const answer = Promise.withResolvers<() => Promise<unknown>>();
 
   // What the held note's record step does once the send has ended.
-  const ledger = { record: () => Promise.resolve() };
+  const ledger: { record: (openBoard: () => Promise<unknown>) => Promise<void> } = {
+    record: () => Promise.resolve(),
+  };
 
   // The attempt waits for the test's answer, so a test can forget while it is out.
   const hold = kit.operation({
@@ -106,7 +110,10 @@ async function setupTest() {
 
         return reply();
       },
-      record: () => ledger.record(),
+      record: (tx) =>
+        ledger.record(() =>
+          tx.append({ kind: 'post.board-opened', subject: tx.newSubject('post.board') }),
+        ),
     },
   });
 
@@ -135,6 +142,15 @@ async function setupTest() {
     deliver: () => {
       delivered.resolve(undefined);
     },
+
+    // The database refuses every new board.
+    jamBoards: () =>
+      testHost.store.withWriteTransaction(async (tx) => {
+        await sql`
+          create trigger jam_boards before insert on events_log when new.kind = 'post.board-opened'
+          begin select raise(abort, 'the disk is full'); end
+        `.execute(EVENTS_OWNER.toTables(tx));
+      }),
     openBoard: () =>
       testHost.write(post, (tx) =>
         tx.append({ kind: 'post.board-opened', subject: tx.newSubject('post.board'), payload: {} }),
@@ -186,6 +202,11 @@ async function setupTest() {
         .act('kernel.forget', { subject: { type: 'kernel.action', id: actionID } }),
     forgetBoard: (boardID: string) =>
       testHost.write(post, (tx) => tx.forget({ type: 'post.board', id: boardID })),
+    readIntentKinds: async () => {
+      const payloads = await testHost.readKindPayloads('kernel.send-queued');
+
+      return payloads.map((payload) => payload.kind);
+    },
     readOutcomePayloads: () => testHost.readKindPayloads('kernel.send-outcome'),
     readTextsInFile: (texts: readonly string[]) => {
       const bytes = new TextDecoder('latin1').decode(testHost.store.readBytes());
@@ -297,7 +318,9 @@ test('it erases the outcome of a send with the action a forget erases', async ()
 
   const outcomes = await ctx.readOutcomePayloads();
 
-  expect(outcomes).toStrictEqual([{ kind: 'erased', erasedAtMs: expect.any(Number) }]);
+  expect(outcomes).toStrictEqual([
+    { kind: 'erased', erasedAtMs: expect.any(Number), why: 'forget' },
+  ]);
 });
 
 test('it records a send that fails after a forget erased its action, with none of its words', async () => {
@@ -379,4 +402,105 @@ test('it forgets an action whose send waits even when its feature cannot record 
   const forgotten = await ctx.forgetAction(actionID);
 
   expect(forgotten).toMatchObject({ kind: 'done', value: { abandonedSends: 1 } });
+});
+
+test('it fails a forget, and keeps the send, when the store fails as its feature records the end', async () => {
+  const ctx = await setupTest();
+  const board = await ctx.openBoard();
+  const actionID = await ctx.holdLate(board.eventID);
+
+  ctx.answerAttempt(() =>
+    Promise.reject(new SendRefusedError('the service is busy', { canClear: true })),
+  );
+
+  await ctx.waitForRetry();
+  await ctx.jamBoards();
+
+  ctx.ledger.record = async (openBoard) => {
+    await openBoard();
+  };
+
+  await Promise.allSettled([ctx.forgetAction(actionID)]);
+
+  const intents = await ctx.readIntentKinds();
+  const payloads = await ctx.readActionPayloads(actionID);
+
+  expect({ intents, settled: payloads.settled?.kind }).toStrictEqual({
+    intents: ['present'],
+    settled: 'present',
+  });
+});
+
+test('it erases what an ended send was to say when its action is forgotten', async () => {
+  const ctx = await setupTest();
+  const board = await ctx.openBoard();
+
+  await ctx.refuse('west', 'the service says marker-said-8802', board.eventID);
+
+  const before = await ctx.readIntentKinds();
+
+  await ctx.forgetBoard(board.subject.id);
+
+  expect({
+    before,
+    after: await ctx.readIntentKinds(),
+    texts: ctx.readTextsInFile(['marker-said-8802']),
+  }).toStrictEqual({ before: ['present'], after: ['erased'], texts: [] });
+});
+
+test('it keeps what a send is to say while its attempt is out, and erases it as the send ends', async () => {
+  const ctx = await setupTest();
+  const board = await ctx.openBoard();
+  const actionID = await ctx.holdLate(board.eventID);
+
+  await ctx.forgetBoard(board.subject.id);
+
+  const whileOut = await ctx.readIntentKinds();
+
+  ctx.answerAttempt(() => Promise.resolve(null));
+
+  await ctx.settlesAgain(actionID);
+
+  expect({ whileOut, ended: await ctx.readIntentKinds() }).toStrictEqual({
+    whileOut: ['present'],
+    ended: ['erased'],
+  });
+});
+
+test('it erases what a feature records of a send that ends after its action was forgotten', async () => {
+  const ctx = await setupTest();
+  const board = await ctx.openBoard();
+  const actionID = await ctx.holdLate(board.eventID);
+
+  ctx.ledger.record = async (openBoard) => {
+    await openBoard();
+  };
+
+  await ctx.forgetAction(actionID);
+
+  ctx.answerAttempt(() => Promise.resolve(null));
+
+  await ctx.settlesAgain(actionID);
+
+  const boards = await ctx.readKindPayloads('post.board-opened');
+
+  // The first board is no part of the action, so it stays.
+  expect(boards.map((payload) => payload.kind)).toStrictEqual(['present', 'erased']);
+});
+
+test('it erases what a send that a forget calls off was to say', async () => {
+  const ctx = await setupTest();
+  const board = await ctx.openBoard();
+  const actionID = await ctx.holdLate(board.eventID);
+
+  ctx.answerAttempt(() =>
+    Promise.reject(new SendRefusedError('the service is busy', { canClear: true })),
+  );
+
+  await ctx.waitForRetry();
+  await ctx.forgetAction(actionID);
+
+  const kinds = await ctx.readIntentKinds();
+
+  expect(kinds).toStrictEqual(['erased']);
 });

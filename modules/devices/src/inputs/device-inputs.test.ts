@@ -31,7 +31,7 @@ test.each([
 });
 
 test('it refuses a revoke with no session ID', () => {
-  const parsed = deviceInputs.revoke.safeParse({ clientActionID: 'act-1' });
+  const parsed = deviceInputs.revoke.safeParse({});
 
   expect(parsed.error?.issues.map((found) => found.message)).toStrictEqual([
     'set sessionID to a session that devices.list returned',
@@ -44,4 +44,14 @@ test.each([
   { name: 'null', input: null, success: false },
 ])('it reads $name as success $success for an operation with no input', (row) => {
   expect(deviceInputs.none.safeParse(row.input).success).toBe(row.success);
+});
+
+test('it refuses a code for a kind that no code signs in, and names those that one does', () => {
+  const parsed = deviceInputs
+    .issueOperatorCode({ byCode: ['app', 'screen'] })
+    .safeParse({ sessionKind: 'reader' });
+
+  expect(parsed.error?.issues.map((found) => found.message)).toStrictEqual([
+    'set sessionKind to one of app, screen',
+  ]);
 });

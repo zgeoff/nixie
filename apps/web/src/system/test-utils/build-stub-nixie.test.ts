@@ -98,3 +98,51 @@ test('it answers an operation at once again after the test releases it', async (
 
   expect(result).toStrictEqual({ kind: 'done', actionID: 'action-stub', value: [] });
 });
+
+test('it acts once under one client action ID, and finds what the press became', async () => {
+  const stub = buildStubNixie({ 'conversation.post': { messageID: 'message-1' } });
+
+  stub.loseAnswer('conversation.post');
+
+  const post = () =>
+    stub.nixie.client.act(
+      'conversation.post',
+      { text: 'Water the ferns.' },
+      { clientActionID: 'press-1' },
+    );
+
+  await expect(post()).rejects.toThrow('Failed to fetch');
+
+  const found = await stub.nixie.client.find('conversation.post', 'press-1');
+  const unknown = await stub.nixie.client.find('conversation.post', 'press-2');
+  const again = await post();
+
+  expect({ isSame: Bun.deepEquals(found, again), unknown, finds: stub.finds }).toStrictEqual({
+    isSame: true,
+    unknown: null,
+    finds: ['press-1', 'press-2'],
+  });
+});
+
+test('it takes each uploaded file under an ID of its own', async () => {
+  const stub = buildStubNixie({});
+
+  const first = await stub.nixie.client.uploadFile(new File(['a'], 'leaf.png'));
+  const second = await stub.nixie.client.uploadFile(new File(['b'], 'bed.png'));
+
+  expect({ first, second, uploads: stub.uploads }).toStrictEqual({
+    first: { kind: 'uploaded', fileID: 'file-1' },
+    second: { kind: 'uploaded', fileID: 'file-2' },
+    uploads: ['leaf.png', 'bed.png'],
+  });
+});
+
+test('it answers with the new whole result of an operation after a change', async () => {
+  const stub = buildStubNixie({ 'kernel.actors': [] });
+
+  stub.updateResult('kernel.actors', { kind: 'stopped', hasBegun: false });
+
+  const result = await stub.nixie.client.act('kernel.actors', {});
+
+  expect(result).toStrictEqual({ kind: 'stopped', hasBegun: false });
+});

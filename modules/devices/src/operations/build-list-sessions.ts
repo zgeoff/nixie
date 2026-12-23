@@ -2,20 +2,30 @@ import { done, field } from '@heynixie/kernel';
 import { z } from 'zod';
 import { READ_IMPACT, SESSION_IDLE_MS } from '../constants.ts';
 import { deviceInputs } from '../inputs/device-inputs.ts';
-import { pickDeviceName } from '../state/pick-device-name.ts';
+import { findCauseSession } from '../life/find-cause-session.ts';
+import type { SessionKinds } from '../session-kinds/resolve-session-kinds.ts';
+import { readSessionNames } from '../state/read-session-names.ts';
 import type { DeviceKit } from '../types.ts';
 
 const sessionView = z.object({
   sessionID: z.string(),
+  sessionKind: z.string(),
 
   // null when the sealed name would not open.
   deviceName: field.ownerText().nullable(),
   createdAtMs: field.time(),
   lastUsedAtMs: field.time(),
+
+  // The session that asks for the list.
+  isThisOne: z.boolean(),
+
+  // The session whose code signed this one in, or null for a code from the host and for a session
+  // from before nixie kept it.
+  issuedOn: z.string().nullable(),
 });
 
 // The live sessions, oldest first. A revoked or lapsed session is gone from the list.
-export function buildListSessions(kit: DeviceKit) {
+export function buildListSessions(kit: DeviceKit, kinds: SessionKinds) {
   return kit.operation({
     description:
       'Lists the signed-in devices, oldest first. A revoked or lapsed session is left out.',
@@ -26,21 +36,26 @@ export function buildListSessions(kit: DeviceKit) {
     apply: async (tx) => {
       const rows = await tx.db
         .selectFrom('devices_sessions')
-        .select(['session_id', 'enrolled_event_id', 'created_at_ms', 'last_used_at_ms'])
+        .selectAll()
         .where('revoked_at_ms', 'is', null)
         .where('last_used_at_ms', '>=', tx.nowMs - SESSION_IDLE_MS)
         .orderBy('created_at_ms')
         .orderBy('session_id')
         .execute();
 
-      const payloads = await tx.readPayloads(rows.map((row) => row.enrolled_event_id));
+      const names = await readSessionNames(tx, rows);
+
+      const asking = findCauseSession(tx.action.cause);
 
       return done(
-        rows.map((row) => ({
+        rows.map((row, index) => ({
           sessionID: row.session_id,
-          deviceName: pickDeviceName(payloads.get(row.enrolled_event_id)),
+          sessionKind: row.session_kind ?? kinds.first.name,
+          deviceName: names[index] ?? null,
           createdAtMs: row.created_at_ms,
           lastUsedAtMs: row.last_used_at_ms,
+          isThisOne: row.session_id === asking,
+          issuedOn: row.issued_on,
         })),
       );
     },

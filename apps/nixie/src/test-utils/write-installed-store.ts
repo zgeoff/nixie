@@ -18,21 +18,28 @@ interface StoreTemplate {
   readonly rootKey: Uint8Array;
 }
 
-// One installed template per install time, built once per test process and kept as bytes.
-// Concurrent callers share one build.
-const templates = new Map<number, Promise<StoreTemplate>>();
+// One installed template per install time and root key, built once per test process and kept as
+// bytes. Concurrent callers share one build.
+const templates = new Map<string, Promise<StoreTemplate>>();
+
+// The key of every store whose caller gives none.
+const processRootKey = crypto.getRandomValues(new Uint8Array(32));
 
 // Before any test's first read of the system clock, so no test starts a store installed after it.
 const processStartedAtMs = Math.floor(performance.timeOrigin);
 
 // Writes a store installed at installedAtMs, and its root key, into folder. Every store a process
-// writes for one time is a copy of one real install, so they share the root key, the installation
+// writes for one time and key is a copy of one real install, so they share the root key, the installation
 // ID and the actor IDs: a test that needs two installs to differ runs the install itself.
 export async function writeInstalledStore(
   folder: string,
   installedAtMs: number = processStartedAtMs,
+  rootKey: Uint8Array = processRootKey,
 ): Promise<InstalledStore> {
-  const template = await (templates.get(installedAtMs) ?? createSharedTemplate(installedAtMs));
+  const templateKey = `${installedAtMs}/${rootKey.toHex()}`;
+
+  const template = await (templates.get(templateKey) ??
+    createSharedTemplate(templateKey, installedAtMs, rootKey));
 
   const store = getStorePaths(folder);
 
@@ -42,20 +49,23 @@ export async function writeInstalledStore(
   return store;
 }
 
-function createSharedTemplate(installedAtMs: number): Promise<StoreTemplate> {
-  const building = createTemplate(installedAtMs);
+function createSharedTemplate(
+  templateKey: string,
+  installedAtMs: number,
+  rootKey: Uint8Array,
+): Promise<StoreTemplate> {
+  const building = createTemplate(installedAtMs, rootKey);
 
-  templates.set(installedAtMs, building);
+  templates.set(templateKey, building);
 
   return building;
 }
 
-async function createTemplate(installedAtMs: number): Promise<StoreTemplate> {
+async function createTemplate(installedAtMs: number, rootKey: Uint8Array): Promise<StoreTemplate> {
   const folder = await mkdtemp(join(tmpdir(), 'nixie-installed-'));
 
   try {
     const store = getStorePaths(folder);
-    const rootKey = crypto.getRandomValues(new Uint8Array(32));
 
     await writeFile(store.rootKeyPath, rootKey, { mode: 0o600 });
 

@@ -1,5 +1,4 @@
-import type { InstalledUse, WiredRead, WiredTx } from '@heynixie/kernel';
-import type { SealedSecret } from '../sealed/create-sealed-secret.ts';
+import type { InstalledUse, SealedSecret, WiredRead, WiredTx } from '@heynixie/kernel';
 import type { Binding } from '../types.ts';
 import type { OAuthGrant, SignInTrouble } from '../use/types.ts';
 import type { RemovalOutcome } from './sites-projection.ts';

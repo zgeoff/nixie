@@ -15,6 +15,9 @@ import { pickSessionFailure } from '../session/pick-session-failure.ts';
 import { shouldRetryQuery } from '../session/should-retry-query.ts';
 import type { Actor } from '../session/use-session.ts';
 import type { NixieClient } from '../types.ts';
+import { browserTabStorage } from '../unsent/browser-tab-storage.ts';
+import { removeUnsentMessages } from '../unsent/remove-unsent-messages.ts';
+import { UnsentProvider } from '../unsent/unsent-provider.tsx';
 import { NixieClientContext } from '../utils/nixie-client-context.ts';
 import { startPlatformTimer } from '../utils/start-platform-timer.ts';
 import { buildRouter } from './build-router.tsx';
@@ -30,6 +33,7 @@ export interface SignedInAppProps {
 
   // the actor this session acts as
   readonly you: Actor;
+  readonly sessionID: string;
 
   // runs when nixie refuses the session, with a notice for the enrol form, or when the owner
   // signs out, with none
@@ -41,7 +45,7 @@ export interface SignedInAppProps {
 // nixie keeps the session while the reads try again.
 export function SignedInApp(props: SignedInAppProps): ReactNode {
   const [app] = useState(() => {
-    const page = { isCleared: false };
+    const page = { isCleared: false, isSigningOut: false, hasEnded: false };
 
     // The one way out of the signed-in page. Several calls can be refused at once, and only the first
     // clears it, so none can clear the page of a later enrolment.
@@ -55,8 +59,14 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
       props.onSignedOut(notice);
     };
 
+    // The live stream can end before the sign-out that ended it answers. The page waits for that
+    // answer, because it drops the cookie, and could drop the one of a new enrolment.
     const endSession = (): void => {
-      clearPage(describeCallError(new ORPCError('UNAUTHORIZED')));
+      page.hasEnded = true;
+
+      if (!page.isSigningOut) {
+        clearPage(describeCallError(new ORPCError('UNAUTHORIZED')));
+      }
     };
 
     const onError = (error: Error): void => {
@@ -68,6 +78,7 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
     const nixie: NixieClient = {
       client: props.client,
       now: props.now,
+      storage: browserTabStorage,
       page: browserPageView,
 
       // a press that waits to go out again ends with the session that made it
@@ -91,14 +102,24 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
     });
 
     // Signing out ends the session on nixie first, so a failed sign-out leaves the owner signed
-    // in and says so. A session nixie already ended counts as signed out.
+    // in and says so. A session known to have ended counts as signed out.
     const signOut = async (): Promise<void> => {
+      page.isSigningOut = true;
+
       try {
         await props.client.session.signOut({});
       } catch (error) {
-        if (pickSessionFailure(error) !== 'signed-out') {
+        if (!page.hasEnded && pickSessionFailure(error) !== 'signed-out') {
+          page.isSigningOut = false;
           throw error;
         }
+      }
+
+      // the words you wrote leave this browser with the session
+      try {
+        await removeUnsentMessages(nixie.storage, props.sessionID);
+      } catch (error) {
+        globalThis.reportError(error);
       }
 
       clearPage(null);
@@ -129,7 +150,11 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
       <NixieClientContext value={app.nixie}>
         <YouContext value={props.you}>
           <WebModulesContext value={props.modules}>
-            <LiveProvider onRefused={app.endSession}>{pages}</LiveProvider>
+            <LiveProvider onRefused={app.endSession}>
+              <UnsentProvider onSignedOut={app.endSession} sessionID={props.sessionID}>
+                {pages}
+              </UnsentProvider>
+            </LiveProvider>
           </WebModulesContext>
         </YouContext>
       </NixieClientContext>

@@ -20,7 +20,7 @@ export function buildSecretsProjection<Tables extends TableShape<Tables>>(
 ): Projection<Tables> {
   return {
     name: `${type}-secrets`,
-    version: 1,
+    version: 2,
     kinds: [kinds.stored, kinds.renewal],
 
     reset: async (db) => {
@@ -30,7 +30,7 @@ export function buildSecretsProjection<Tables extends TableShape<Tables>>(
 
     apply: async (db, event) => {
       if (event.kind === kinds.renewal) {
-        const renewal = parseRenewalClear(event.clear, event.eventID);
+        const renewal = parseRenewalClear(event.kind, event.clear);
 
         // Only a token from the provider settles a mark with neither flag.
         const isRenewed = !renewal.isUnsure && !renewal.isEnded;
@@ -49,7 +49,7 @@ export function buildSecretsProjection<Tables extends TableShape<Tables>>(
         return;
       }
 
-      const clear = parseSecretClear(event.clear, event.eventID);
+      const clear = parseSecretClear(event.kind, event.clear);
 
       const row = {
         ref: clear.ref,
@@ -77,7 +77,7 @@ export function buildSecretsProjection<Tables extends TableShape<Tables>>(
         return;
       }
 
-      const clear = parseSecretClear(envelope.clear, envelope.eventID);
+      const clear = parseSecretClear(envelope.kind, envelope.clear);
 
       const applied = await toTableWriter<SecretAuditRow>(db)
         .selectFrom(names.audit)
@@ -103,7 +103,7 @@ async function writeAuditRow(
   names: SecretTableNames,
   envelope: EventEnvelope,
 ): Promise<void> {
-  const clear = parseSecretClear(envelope.clear, envelope.eventID);
+  const clear = parseSecretClear(envelope.kind, envelope.clear);
 
   await toTableWriter<SecretAuditRow>(db)
     .insertInto(names.audit)

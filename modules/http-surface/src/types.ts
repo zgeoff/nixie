@@ -82,39 +82,54 @@ export interface FailedCheck {
 }
 
 export type CheckedSession =
-  | { readonly kind: 'live'; readonly sessionID: string }
-  | { readonly kind: 'refused' }
+  | {
+      readonly kind: 'live';
+
+      // Null for a token that the settings hold, which has no session.
+      readonly sessionID: string | null;
+      readonly sessionKind: string;
+    }
+
+  // The ended session, or null for a token nixie never issued.
+  | { readonly kind: 'refused'; readonly sessionID: string | null }
   | { readonly kind: 'stopped' }
   | FailedCheck;
 
-type Enrolled =
-  | { readonly kind: 'enrolled'; readonly sessionID: string; readonly token: string }
-  | { readonly kind: 'invalid-code' }
-  | { readonly kind: 'reused' }
-  | { readonly kind: 'stopped' };
-
-type SignedOut =
-  | { readonly kind: 'signed-out'; readonly signedOutAtMs: number }
-  | { readonly kind: 'not-found' }
-  | { readonly kind: 'stopped' };
-
-interface EnrolInput {
-  readonly clientActionID: string;
-  readonly code: string;
-  readonly deviceName: string;
-}
-
 interface CheckOptions {
-  // An open feed is no use of the session, so a check for one records none.
+  // open is for a feed or a file still being sent, which is no use of the session.
   readonly for: 'call' | 'open';
 }
 
-// Sessions as the distribution keeps them. check records no action, so a client that calls or follows
-// adds nothing to the log by its checks, but for a session's use, once an hour.
+interface WaitRequest {
+  readonly sessionID: string;
+  readonly until: 'ended';
+  readonly signal: AbortSignal;
+}
+
+interface SessionKind {
+  readonly name: string;
+
+  // Who a session of the kind acts as, so a client can tell its own actions and messages apart.
+  readonly actor: Actor;
+  readonly hasFeed?: true;
+}
+
+// What the transport needs of the devices service. A check records no action, so a client that calls
+// or follows adds nothing to the log by it, but for a session's use, once an hour.
 export interface SessionPort {
-  readonly check: (token: string, options: CheckOptions) => Promise<CheckedSession>;
-  readonly enrol: (input: EnrolInput) => Promise<Enrolled>;
-  readonly signOut: (sessionID: string) => Promise<SignedOut>;
+  // The first kind is the user's own browser. Only it has a feed, and only it signs in again.
+  readonly sessionKinds: readonly [SessionKind, ...SessionKind[]];
+  readonly sessions: {
+    readonly check: (token: string, options: CheckOptions) => Promise<CheckedSession>;
+
+    // Whether a sign-in with the code can succeed, asked before the sign-in is recorded.
+    readonly checkCode: (code: string) => Promise<'closed' | 'open' | 'stopped'>;
+    readonly readDeviceName: (sessionID: string) => Promise<string | null>;
+  };
+  readonly recordRefusedToken: (sessionID: string | null) => Promise<void>;
+
+  // Resolves once the session has ended, at once when it already has.
+  readonly waitForClose: (request: WaitRequest) => Promise<'ended'>;
 }
 
 interface PresenceCheck {
@@ -126,9 +141,19 @@ interface PresenceCheck {
 type VerifyPresence = (request: Request, check: PresenceCheck) => Promise<Presence | null>;
 
 // Who sent a request, as the distribution picks a capability by.
-export interface Caller {
+export type Caller =
+  | SessionCaller
+
+  // A token that the settings hold. Its name is its kind of session.
+  | { readonly kind: 'reader'; readonly name: string }
+
+  // For session.enrol alone, before there is a session.
+  | { readonly kind: 'signed-out' };
+
+export interface SessionCaller {
   readonly kind: 'session';
   readonly sessionID: string;
+  readonly sessionKind: string;
 }
 
 // The caller's own capability. Its actions name the session as their cause.
@@ -206,9 +231,6 @@ export interface LiveFeeds {
 export interface HTTPTransportOptions {
   readonly openCapability: OpenCapability;
   readonly live: LiveFeeds;
-
-  // The actor a session acts as, so a client can tell your own actions and messages apart.
-  readonly actor: Actor;
   readonly signedIn: SessionPort;
   readonly readHeadSeq: () => Promise<number>;
 
@@ -217,7 +239,7 @@ export interface HTTPTransportOptions {
   readonly verifyPresence: VerifyPresence | null;
   readonly clock: Clock;
 
-  // How often an open feed checks its session again, for a revoke made anywhere else.
+  // How often an open feed checks its session again, for one that went unused for too long.
   readonly sessionRecheckMs: number;
 
   // The bytes of uploads and opened files, or null for a nixie that takes no files.
@@ -238,6 +260,7 @@ export interface HTTPTransport {
 // The session of one request, as its token was checked.
 export interface RequestSession {
   readonly sessionID: string;
+  readonly sessionKind: string;
   readonly tokenSource: 'cookie' | 'bearer';
 
   // Kept only for this request, so a long feed can check its session again.
@@ -246,6 +269,7 @@ export interface RequestSession {
 
 export type SignIn =
   | { readonly kind: 'signed-in'; readonly session: RequestSession }
+  | { readonly kind: 'reader'; readonly name: string }
   | { readonly kind: 'signed-out' }
   | { readonly kind: 'stopped' }
   | FailedCheck;
@@ -257,3 +281,7 @@ export interface RequestContext {
   // Filled by oRPC's response headers plugin, so a procedure can set or drop the session cookie.
   readonly resHeaders?: Headers;
 }
+
+// Why a feed or a file closes: its session ended, or nixie stops or can't tell, and then the page
+// keeps its session and comes back.
+export type FeedEnd = 'signed-out' | 'stopped';

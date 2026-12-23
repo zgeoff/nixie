@@ -858,6 +858,9 @@ test('it destroys its sandbox and runs nothing when its thread stops during the 
 test('it destroys its sandbox and runs nothing when its thread is forgotten during the create, and the thread runs code again', async () => {
   const ctx = await setupTest();
 
+  // A thread has a record by the time its code runs, and here its first run leaves one.
+  await ctx.task('seed-order').act('code.run', { language: 'bash', program: 'echo 0' });
+
   const runLines = ctx.fake.exec;
   const programs: string[] = [];
 
@@ -905,7 +908,7 @@ test('it destroys its sandbox and runs nothing when its thread is forgotten duri
       reason: 'A forget came during this action, so nixie kept nothing from it.',
     },
     programs: [],
-    made: 2,
+    made: 3,
     again: 'done',
   });
 });

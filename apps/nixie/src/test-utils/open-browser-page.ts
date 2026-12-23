@@ -177,6 +177,21 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
         };
       })()`);
     },
+
+    // Loses the reply to each request that names the operation, once nixie has answered it, until
+    // the page loads again.
+    loseReplies: async (operation: string) => {
+      await view.evaluate(`(() => {
+        const send = globalThis.fetch;
+        globalThis.fetch = async (input, init) => {
+          const request = new Request(input, init);
+          const body = request.method === 'GET' ? '' : await request.clone().text();
+          const reply = await send(request);
+          if (body.includes(${JSON.stringify(operation)})) throw new TypeError('Failed to fetch');
+          return reply;
+        };
+      })()`);
+    },
     releaseReplies: async () => {
       await view.evaluate('globalThis.releaseHeldReplies()');
     },

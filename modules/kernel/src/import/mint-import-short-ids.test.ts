@@ -12,7 +12,9 @@ async function setupTest() {
     keyRing: openLocalKeyRing(rootKey),
     ids: { uuid: () => crypto.randomUUID() },
     projections: [],
-    inMemory: [{ name: 'shed', kinds: ['shed.painted'], apply: () => {}, forget: () => {} }],
+    inMemory: [
+      { name: 'shed', kinds: ['shed.painted'], apply: () => {}, forget: () => {}, clear: () => {} },
+    ],
   });
 
   await store.withWriteTransaction((tx) => log.bindKeyRing(tx));

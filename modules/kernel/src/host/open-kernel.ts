@@ -19,6 +19,7 @@ import type {
   KernelParts,
   KernelWriteTx,
 } from '../kernel-parts.ts';
+import type { PassNetwork } from '../network/types.ts';
 import { createNotices } from '../notices/create-notices.ts';
 import { createQuestions } from '../questions/create-questions.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
@@ -51,6 +52,7 @@ export interface KernelOpening {
   readonly ids: IDSource;
   readonly policy: Policy;
   readonly policyTimeoutMs: number;
+  readonly network: PassNetwork | null;
   readonly whenUnknown: KernelContext['whenUnknown'];
   readonly resultsKeptMs: number | null;
   readonly scrubText: (text: string) => string;
@@ -69,6 +71,7 @@ export interface KernelOpening {
   readonly installed: ReadonlySet<string>;
   readonly owners: ActionsEnv['owners'];
   readonly shortIDPrefixes: ReadonlyMap<string, string>;
+  readonly neverForgotten: ReadonlySet<string>;
   readonly wired: WiredRegistry;
   readonly signal: AbortSignal;
 }
@@ -125,11 +128,13 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
     ids: opening.ids,
     policy: opening.policy,
     policyTimeoutMs: opening.policyTimeoutMs,
+    network: opening.network,
     whenUnknown: opening.whenUnknown,
     fingerprint: (purpose, bytes) => opening.keyRing.fingerprint(purpose, bytes),
     resultsKeptMs: opening.resultsKeptMs,
     scrubText: opening.scrubText,
     operations,
+    neverForgotten: opening.neverForgotten,
     inputChecks: opening.inputChecks,
     outbox: opening.outbox,
     readFileFacts: (ktx, file) => {
@@ -169,6 +174,21 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
     fingerprint: (purpose, bytes) => opening.keyRing.fingerprint(purpose, bytes),
     forget: (tx, request) =>
       parts().actions.forget(enterWrite(tx, request.actorID, request.atMs), request),
+    dropWords: async (tx, request) => {
+      const dropped = await log.dropWords(tx, request.subject, {
+        actorID: request.actorID,
+        atMs: request.atMs,
+      });
+
+      if (dropped.erasedEventIDs.length > 0) {
+        // The store's scrub never throws: one a reader blocks stays pending and is retried.
+        tx.queueCommitHook(() => {
+          void opening.store.scrub();
+        });
+      }
+
+      return dropped.erasedEventIDs.length;
+    },
     stopCause: (tx, request) =>
       writeStopCause(
         { context, parts, env },
@@ -214,6 +234,8 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
     context,
     parts,
     enter: (tx) => enterWrite(opening.wired.readWrite(tx.wired), 'kernel', tx.nowMs),
+    enterRead: (tx) =>
+      buildKernelReadTx(opening.wired.readRead(tx.wired), { owner: KERNEL_OWNER, nowMs: tx.nowMs }),
     featureRead: (ktx, feature, reads) =>
       buildFeatureReadTx(
         ktx.tx,

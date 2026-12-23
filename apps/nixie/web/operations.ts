@@ -273,6 +273,7 @@ declare module '@heynixie/contract' {
     readonly 'devices.issue-code': {
       readonly input: {
         readonly clientActionID: string;
+        readonly sessionKind?: 'app';
       };
       readonly output:
         | {
@@ -285,7 +286,9 @@ declare module '@heynixie/contract' {
         | {
             readonly kind: 'reused';
           };
-      readonly refusal: never;
+      readonly refusal: {
+        readonly kind: 'wrong-session';
+      };
     };
 
     // Lists the signed-in devices, oldest first. A revoked or lapsed session is left out.
@@ -294,6 +297,7 @@ declare module '@heynixie/contract' {
       readonly input: Readonly<Record<string, never>>;
       readonly output: readonly {
         readonly sessionID: string;
+        readonly sessionKind: string;
         readonly deviceName: string | null;
 
         // field: time
@@ -301,50 +305,49 @@ declare module '@heynixie/contract' {
 
         // field: time
         readonly lastUsedAtMs: number;
+        readonly isThisOne: boolean;
+        readonly issuedOn: string | null;
       }[];
       readonly refusal: never;
     };
 
-    // Signs a device out by its session ID from devices.list. Revoking a revoked session answers the time of the first revoke.
+    // Renames a signed-in device by its session ID from devices.list.
+    // effects: devices.rename
+    readonly 'devices.rename': {
+      readonly input: {
+        readonly sessionID: string;
+        readonly deviceName: string;
+      };
+      readonly output: null;
+      readonly refusal: {
+        readonly kind: 'not-found';
+      };
+    };
+
+    // Signs a device out by its session ID from devices.list, with every device that was signed in from it, and names each one signed out.
     // effects: devices.revoke
     readonly 'devices.revoke': {
       readonly input: {
-        readonly clientActionID: string;
         readonly sessionID: string;
       };
-      readonly output:
-        | {
-            readonly kind: 'revoked';
-
-            // field: time
-            readonly revokedAtMs: number;
-          }
-        | {
-            readonly kind: 'not-found';
-          }
-        | {
-            readonly kind: 'reused';
-          };
-      readonly refusal: never;
+      readonly output: {
+        readonly ended: readonly (string | null)[];
+      };
+      readonly refusal: {
+        readonly kind: 'not-found';
+      };
     };
 
-    // Ends the session that asks.
+    // Signs out the device that asks, with every device that was signed in from it, and names each one signed out.
     // effects: devices.sign-out
     readonly 'devices.sign-out': {
-      readonly input: {
-        readonly sessionID: string;
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly ended: readonly (string | null)[];
       };
-      readonly output:
-        | {
-            readonly kind: 'signed-out';
-
-            // field: time
-            readonly signedOutAtMs: number;
-          }
-        | {
-            readonly kind: 'not-found';
-          };
-      readonly refusal: never;
+      readonly refusal: {
+        readonly kind: 'not-found';
+      };
     };
 
     // Lists the files nixie keeps, the last saved first, each with its name, type and size, when it was saved and what it was made with. Pass the next of a page as after for the page that follows. A file whose record is damaged has no name.
@@ -416,6 +419,28 @@ declare module '@heynixie/contract' {
             readonly kind: 'too-big';
             readonly maxBytes: number;
           };
+    };
+
+    // Returns whether nixie works: one status for the whole, and each part with the reason it is not ready or a note.
+    // effects: health.read
+    readonly 'health.read': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly status: 'ready' | 'degraded' | 'unready';
+        readonly parts: readonly (
+          | {
+              readonly part: string;
+              readonly isReady: true;
+              readonly note?: string;
+            }
+          | {
+              readonly part: string;
+              readonly isReady: false;
+              readonly reason: string;
+            }
+        )[];
+      };
+      readonly refusal: never;
     };
 
     // Sets the persona, or the override of one prompt, against the version you read. Leave base null when there is none yet.
@@ -1320,7 +1345,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Forgets a subject for good: erases its events, every event copied from them, and the results of actions drawn from it. Use it when {{ owner.name }} asks nixie to forget something. It returns how many events and action results it erased. When mayLeaveQuotes is true, a record was damaged, so something that quotes the subject may stay. A forget has no undo.
+    // Forgets a subject for good: erases its events, every event that copies or quotes them, and the results of actions drawn from it. Use it when {{ owner.name }} asks nixie to forget something. It returns how many events and action results it erased. When mayLeaveQuotes is true, a record was damaged, so something that quotes the subject may stay. A forget has no undo.
     // effects: kernel.forget
     readonly 'kernel.forget': {
       readonly input: {
@@ -1336,7 +1361,22 @@ declare module '@heynixie/contract' {
         readonly abandonedSends: number;
         readonly mayLeaveQuotes?: true;
       };
-      readonly refusal: never;
+      readonly refusal:
+        | {
+            readonly code: 'unknown-subject' | 'kept-by-nixie';
+            readonly subject: {
+              readonly type: string;
+              readonly id: string;
+            };
+          }
+        | {
+            readonly code: 'never-forgotten';
+            readonly subject: {
+              readonly type: string;
+              readonly id: string;
+            };
+            readonly endedBy: string;
+          };
     };
 
     // Records that a question's card was on screen, so whoever asked can tell it was seen. Only the first time counts.
@@ -1769,7 +1809,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Says what stands in the way of work: what is paused or held, why and since when, the background work that keeps failing, with how many times, since when and the latest reason, and each feature that nixie left out, with the reason. Use it when {{ owner.name }} asks what is wrong, or why something has not happened. An entry of failing with send is an action that waits to go out, because the rules could not be checked. An entry with untilRestart is an index in memory that stopped, and misses anything newer until nixie restarts. nixie keeps trying every other entry on its own.
+    // Says what stands in the way of work: what is paused or held, why and since when, the background work that keeps failing, with how many times, since when and the latest reason, and each feature that nixie left out, with the reason. Use it when {{ owner.name }} asks what is wrong, or why something has not happened. An entry of failing with send is an action that waits to go out, because the rules could not be checked. An entry with untilRestart is an index in memory that stopped, and misses anything newer until nixie restarts. An entry with needsRebuild is a list that lacks something nixie could not read, and nixie rebuilds it at each start. nixie keeps trying every other entry on its own.
     // effects: kernel.status
     readonly 'kernel.status': {
       readonly input: Readonly<Record<string, never>>;
@@ -1799,6 +1839,7 @@ declare module '@heynixie/contract' {
             readonly operation: string;
           };
           readonly untilRestart?: true;
+          readonly needsRebuild?: true;
         }[];
         readonly leftOut: readonly {
           readonly name: string;
