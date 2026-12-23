@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { openNixieKeyRing } from './open-nixie-key-ring.ts';
+import { openRootKeyRing } from './open-root-key-ring.ts';
 
 function setupTest() {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-key-'));
@@ -26,7 +26,7 @@ function setupTest() {
 test('it opens a key ring from a 32-byte root key', () => {
   const ctx = setupTest();
 
-  expect(openNixieKeyRing(ctx.writeKey(32))).toMatchObject({ kind: 'opened' });
+  expect(openRootKeyRing(ctx.writeKey(32))).toMatchObject({ kind: 'opened' });
 });
 
 test.each([
@@ -38,7 +38,7 @@ test.each([
   const ctx = setupTest();
   const path = ctx.writeKey(byteLength);
 
-  expect(openNixieKeyRing(path)).toStrictEqual({
+  expect(openRootKeyRing(path)).toStrictEqual({
     kind: 'refused',
     reason: 'bad-root',
     detail: `the root key at ${path} holds ${byteLength} bytes; it must hold exactly 32`,
@@ -48,7 +48,7 @@ test.each([
 test('it refuses a missing key file and says where to put the key', () => {
   const ctx = setupTest();
 
-  expect(openNixieKeyRing(ctx.missingPath)).toStrictEqual({
+  expect(openRootKeyRing(ctx.missingPath)).toStrictEqual({
     kind: 'refused',
     reason: 'missing-root',
     detail: `put the 32-byte root key at ${ctx.missingPath}`,
@@ -59,7 +59,7 @@ test('it gives the root key in each way that a text writes bytes', () => {
   const ctx = setupTest();
   const path = ctx.writeKey(32);
   const key = readFileSync(path);
-  const opened = openNixieKeyRing(path);
+  const opened = openRootKeyRing(path);
 
   expect(opened).toMatchObject({
     rootKeyTexts: [

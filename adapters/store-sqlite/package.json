@@ -2,13 +2,14 @@
   "name": "@heynixie/store-sqlite",
   "version": "0.0.0",
   "private": true,
-  "description": "the SQLite store: the file, its writer lock and the worker thread that runs its queries",
+  "description": "the SQLite store: the file, the root key read beside it, its writer lock and the worker thread that runs its queries",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
     "./test-utils": "./src/test-utils/index.ts"
   },
   "dependencies": {
+    "@heynixie/events": "workspace:*",
     "@heynixie/storage": "workspace:*",
     "@zgeoff/kysely-bun-sqlite": "catalog:",
     "@zgeoff/std": "catalog:",

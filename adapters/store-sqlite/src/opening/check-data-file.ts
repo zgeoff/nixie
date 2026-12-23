@@ -11,7 +11,7 @@ export function checkDataFile(dataPath: string): DataFileIssue | null {
   const stats = statSync(dataPath, { throwIfNoEntry: false });
 
   if (stats === undefined) {
-    return { reason: 'not-installed', detail: `no store at ${dataPath}; run nixie install first` };
+    return { reason: 'not-installed', detail: `no store at ${dataPath}; run the install first` };
   }
 
   if (stats.size === 0) {

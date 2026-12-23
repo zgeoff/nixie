@@ -92,7 +92,7 @@ test('it refuses to start when nothing was installed at the data path', async ()
   expect(result).toStrictEqual({
     kind: 'refused',
     reason: 'not-installed',
-    detail: `no store at ${ctx.config.dataPath}; run nixie install first`,
+    detail: `no store at ${ctx.config.dataPath}; run the install first`,
   });
 });
 

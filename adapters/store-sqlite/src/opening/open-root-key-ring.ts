@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { openLocalKeyRing } from '@heynixie/events';
-import type { KeyRing } from '@heynixie/kernel';
+import type { KeyRing } from '@heynixie/events';
 
 export type OpenedKeyRing =
   | {
@@ -18,8 +18,8 @@ export type OpenedKeyRing =
 
 const rootKeyBytes = 32;
 
-// Reads the root key from a file outside the database. The importer opens its target the same way.
-export function openNixieKeyRing(rootKeyPath: string): OpenedKeyRing {
+// Reads the root key from a file outside the database.
+export function openRootKeyRing(rootKeyPath: string): OpenedKeyRing {
   let bytes: Uint8Array;
 
   try {

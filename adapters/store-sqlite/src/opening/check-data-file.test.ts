@@ -21,7 +21,7 @@ test('it refuses a data path with no store and leaves the path empty', () => {
   expect({ issue, created: existsSync(ctx.dataPath) }).toStrictEqual({
     issue: {
       reason: 'not-installed',
-      detail: `no store at ${ctx.dataPath}; run nixie install first`,
+      detail: `no store at ${ctx.dataPath}; run the install first`,
     },
     created: false,
   });
