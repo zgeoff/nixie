@@ -151,6 +151,11 @@ export function createHeldSkills(assistantActorID: string): HeldSkills {
           });
         }
       },
+
+      clear: () => {
+        held.clear();
+        unheld.clear();
+      },
     },
   };
 }

@@ -2,8 +2,10 @@ import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { done } from '../authoring/done.ts';
+import { SendRefusedError } from '../authoring/send-refused-error.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
+import { waitForQuiet } from '../test-utils/wait-for-quiet.ts';
 
 async function setupTest() {
   const kit = defineFeature<object>()({
@@ -53,21 +55,56 @@ async function setupTest() {
     apply: () => Promise.resolve(done(null)),
   });
 
+  const visit = kit.operation({
+    description: 'Visits a pier.',
+    input: z.object({ eventID: z.string() }),
+    output: z.null(),
+    impact: async (input, tx) => {
+      const read = await tx.readPayload(moved.get(input.eventID) ?? input.eventID);
+
+      return {
+        changesData: true,
+        undoable: false,
+        destinations: [],
+        widensAccess: false,
+        contacts: read.kind === 'present' ? [z.string().parse(read.payload['site'])] : [],
+      };
+    },
+    describe: () => ({ sentence: 'Visit it.', fields: [] }),
+    apply: (tx, input) => tx.send(input),
+    send: {
+      intent: z.object({ eventID: z.string() }),
+      retry: { kind: 'never' },
+      waitMs: 0,
+      attempt: () => Promise.reject(new SendRefusedError('the pier is shut', { canClear: true })),
+      record: () => Promise.resolve(),
+    },
+  });
+
   const asks = { isAsking: false };
 
   const testHost = await startTestHost({
     policy: (_wired, input) =>
       Promise.resolve({
-        kind: asks.isAsking && input.operation === 'harbour.watch' ? 'ask' : 'allow',
+        kind:
+          asks.isAsking && ['harbour.watch', 'harbour.visit'].includes(input.operation)
+            ? 'ask'
+            : 'allow',
         reason: { text: 'as the test says', credits: [] },
       }),
     features: [
       kit.feature({
-        operations: { 'harbour.build': build, 'harbour.watch': watch },
+        operations: { 'harbour.build': build, 'harbour.watch': watch, 'harbour.visit': visit },
 
         // A feature may append only a kind that something reads.
         inMemory: [
-          { name: 'harbour.piers', kinds: ['harbour.built'], apply: () => {}, forget: () => {} },
+          {
+            name: 'harbour.piers',
+            kinds: ['harbour.built'],
+            apply: () => {},
+            forget: () => {},
+            clear: () => {},
+          },
         ],
       }),
     ],
@@ -86,6 +123,7 @@ async function setupTest() {
         ...(await testHost.readKindPayloads('kernel.action-described')),
         ...(await testHost.readKindPayloads('kernel.action-settled')),
         ...(await testHost.readKindPayloads('kernel.question-raised')),
+        ...(await testHost.readKindPayloads('kernel.question-answered')),
       ];
 
       return JSON.stringify(kept);
@@ -155,4 +193,50 @@ test('it erases the contacts that a stale answer copied from a second source', a
     before: before.includes('moved.example'),
     after: after.includes('moved.example'),
   }).toStrictEqual({ answered: 'stale', before: true, after: false });
+});
+
+test('it erases the contacts that a later card of a send and its approval copied from a second source', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.you.act('harbour.build', { site: 'https://tide.example' });
+  const second = await ctx.you.act('harbour.build', { site: 'https://moved.example' });
+
+  invariant(first.kind === 'done' && second.kind === 'done', 'both piers are built');
+
+  await ctx.you.act('harbour.visit', { eventID: first.value.eventID });
+
+  await waitForQuiet();
+
+  ctx.asks.isAsking = true;
+
+  ctx.moved.set(first.value.eventID, second.value.eventID);
+  ctx.clock.advance(30_000);
+
+  await waitForQuiet();
+
+  const listed = await ctx.you.act('kernel.questions', { state: 'open' });
+
+  invariant(listed.kind === 'done', listed.kind);
+
+  const [card] = listed.value;
+
+  invariant(card?.description.kind === 'drawn', 'the send asks before it goes to the second pier');
+
+  await ctx.you.act('kernel.answer', {
+    questionID: card.id,
+    choice: 'approve',
+    seenDescriptionVersion: card.description.version,
+  });
+
+  const before = await ctx.readKept();
+
+  await ctx.you.act('kernel.forget', {
+    subject: { type: 'harbour.pier', id: second.value.pierID },
+  });
+
+  const after = await ctx.readKept();
+
+  expect({
+    before: before.split('moved.example').length > 3,
+    after: after.includes('moved.example'),
+  }).toStrictEqual({ before: true, after: false });
 });

@@ -1,7 +1,15 @@
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
-import type { KernelParts, KernelReadTx, KernelWriteTx, StoredInput } from '../kernel-parts.ts';
-import type { Question, QuestionID, WithdrawnBy } from '../types.ts';
+import { collectTouched } from '../act/collect-sources.ts';
+import type {
+  DrawnCard,
+  KernelParts,
+  KernelReadTx,
+  KernelWriteTx,
+  StoredInput,
+} from '../kernel-parts.ts';
+import { toStoredContacts } from '../places/to-stored-contacts.ts';
+import type { QuestionID, WithdrawnBy } from '../types.ts';
 import type { Closing } from './close-question.ts';
 import { closeQuestion } from './close-question.ts';
 import { buildQuestionState } from './decisions/build-question.ts';
@@ -56,10 +64,15 @@ export async function claimQuestion(
       { kind: 'attempt' },
       { kind: 'unknown-send' },
       async (route) => {
+        const approved = await readApprovedCard(ktx, parts, claim, { row, card: reading.card });
+
         await ktx.append({
           kind: 'kernel.question-answered',
           subject: { type: 'kernel.question', id: row.question_id },
-          references: [{ role: 'copies', target: { type: 'kernel.action', id: row.action_id } }],
+          references: collectTouched({
+            reads: [{ type: 'kernel.action', id: row.action_id }, ...(approved?.reads ?? [])],
+            writes: [],
+          }).map((target) => ({ role: 'copies', target })),
           clear: {
             choice: claim.answer.choice,
             byActorID: claim.answerer.actor.id,
@@ -70,6 +83,7 @@ export async function claimQuestion(
           // The note is the user's own words, so it stays sealed, and a forget of the action
           // erases it.
           payload: {
+            ...(approved === null ? {} : { contacts: toStoredContacts(approved.contacts ?? []) }),
             ...((claim.answer.edits ?? []).length > 0
               ? { inputJSON: JSON.stringify(claim.input) }
               : {}),
@@ -101,6 +115,9 @@ export function readQuestionRow(
 
 export interface AnswerReading {
   readonly facts: AnswerFacts;
+
+  // The card the facts judge, or null when nothing was drawn.
+  readonly card: DrawnCard | null;
   readonly stored: StoredInput;
 }
 
@@ -120,40 +137,51 @@ export async function readAnswerFacts(
   const stored = await parts().actions.readInput(ktx, actionID);
 
   if (stored.kind === 'erased') {
-    return { stored, facts: { nowMs, input: 'erased', current: null, canRetry } };
+    return { stored, card: null, facts: { nowMs, input: 'erased', current: null, canRetry } };
   }
 
   // Nothing of a gone operation can run, so its input answers as one nixie cannot read.
   if (stored.kind === 'unreadable' || stored.kind === 'gone') {
     return {
       stored,
+      card: null,
       facts: { nowMs, input: { unreadable: stored.detail }, current: null, canRetry },
     };
   }
 
-  const current = await readCurrentDescription(ktx, parts, row, stored.input);
+  const card = await readCurrentCard(ktx, parts, row, stored.input);
 
-  return { stored, facts: { nowMs, input: 'present', current, canRetry } };
+  return {
+    stored,
+    card,
+    facts: { nowMs, input: 'present', current: card.description, canRetry },
+  };
 }
 
-export async function readCurrentDescription(
+const UNDRAWN: DrawnCard = { description: { kind: 'failed' }, contacts: null, reads: [] };
+
+export async function readCurrentCard(
   ktx: KernelReadTx,
   parts: KernelParts,
   row: QuestionRow,
   input: unknown,
-): Promise<Question['description']> {
+): Promise<DrawnCard> {
   if (isAsk(row)) {
     const raised = await parts().actions.readRaised(ktx, row.raised_event_id);
 
     return raised === null || row.description_version === null
-      ? { kind: 'failed' }
-      : { kind: 'drawn', value: raised, version: row.description_version };
+      ? UNDRAWN
+      : {
+          description: { kind: 'drawn', value: raised, version: row.description_version },
+          contacts: null,
+          reads: [],
+        };
   }
 
   try {
     return await parts().actions.redraw(ktx, QUESTION_SCHEMAS.actionID.parse(row.action_id), input);
   } catch {
-    return { kind: 'failed' };
+    return UNDRAWN;
   }
 }
 
@@ -211,4 +239,30 @@ async function closeAndReread(
   invariant(closed !== undefined, 'a question just closed is still recorded');
 
   return { kind: 'closed', state: readClosedState(closed), row: closed };
+}
+
+interface ClaimedCard {
+  readonly row: QuestionRow;
+
+  // The card whose version the answer was checked against.
+  readonly card: DrawnCard | null;
+}
+
+// The card whose places the answer approves, or null for an answer that approves none. An edit
+// approves the places of the edited action, and what an attempt asked names no place.
+function readApprovedCard(
+  ktx: KernelWriteTx,
+  parts: KernelParts,
+  claim: ClaimInput,
+  claimed: ClaimedCard,
+): Promise<DrawnCard | null> | DrawnCard | null {
+  const row = claimed.row;
+
+  if (claim.answer.choice !== 'approve' || isAsk(row)) {
+    return null;
+  }
+
+  return (claim.answer.edits ?? []).length === 0
+    ? claimed.card
+    : readCurrentCard(ktx, parts, row, claim.input);
 }

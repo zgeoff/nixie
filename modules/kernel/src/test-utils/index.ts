@@ -20,6 +20,7 @@ export {
   type InstalledHostOptions,
 } from './start-installed-host.ts';
 
+export { createTestPassNetwork, type TestPassNetwork } from './create-test-pass-network.ts';
 export { createProjectionStore } from './create-projection-store.ts';
 export { createTestIDs } from './create-test-ids.ts';
 export { listNamedKinds } from './list-named-kinds.ts';

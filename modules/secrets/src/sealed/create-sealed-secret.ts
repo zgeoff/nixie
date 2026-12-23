@@ -1,20 +1,15 @@
 import { inspect } from 'node:util';
-
-const brand: unique symbol = Symbol('nixie.secrets.sealed');
-
-// Stands for one secret in a request, on a socket or in a page. It holds nothing, so a transport
-// that ignores it sends nothing. It has no text and no JSON form, so it can't leak, and nothing can
-// bring one back.
-export interface SealedSecret {
-  readonly [brand]: true;
-}
+import { sealedSecretMark } from '@heynixie/kernel';
+import type { SealedSecret } from '@heynixie/kernel';
 
 const SHOWN = '[a sealed secret]';
 
-// Only the service that made it knows which secret it is for, so one made elsewhere opens nothing.
+// It holds nothing, so a transport that ignores it sends nothing, and it has no text and no JSON form,
+// so it can't leak. Only the service that made it knows which secret it is for, so one made elsewhere
+// opens nothing.
 export function createSealedSecret(): SealedSecret {
   return Object.freeze({
-    [brand]: true as const,
+    [sealedSecretMark]: true as const,
     toString: refuseText,
     toJSON: refuseText,
     [Symbol.toPrimitive]: refuseText,

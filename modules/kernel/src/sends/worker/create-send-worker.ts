@@ -1,4 +1,4 @@
-import { nameLog, toErrorFields } from '@heynixie/logger';
+import { toErrorFields } from '@heynixie/logger';
 import { toTagged } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import { describeError } from '../../act/describe-error.ts';
@@ -9,7 +9,6 @@ import { readSendHolds } from '../../holds/read-send-holds.ts';
 import type { KernelReadTx } from '../../kernel-parts.ts';
 import type { ActionID, AnyOperation, ProbeResult } from '../../types.ts';
 import type { Waker } from '../../wake/create-waker.ts';
-import { buildSendKey } from '../build-send-key.ts';
 import { failedWorkBackoffMs, idleSleepMs } from '../constants.ts';
 import { collectEndedWaits } from '../decide/collect-ended-waits.ts';
 import { collectStarts } from '../decide/collect-starts.ts';
@@ -23,17 +22,15 @@ import { readSendLane } from '../steps/read-send-lane.ts';
 import { readSendRow } from '../steps/read-send-row.ts';
 import { writeAttemptResult } from '../steps/write-attempt-result.ts';
 import { writeClaim } from '../steps/write-claim.ts';
-import { writeDestinationCheck } from '../steps/write-destination-check.ts';
 import { writeOperationGone } from '../steps/write-operation-gone.ts';
 import { writeProbeResult } from '../steps/write-probe-result.ts';
 import type { Probed } from '../steps/write-probe-result.ts';
 import { writeSendLost } from '../steps/write-send-lost.ts';
 import { writeTooLate } from '../steps/write-too-late.ts';
-import type { AttemptResult, SendRow, SendsDeps } from '../types.ts';
+import type { SendRow, SendsDeps } from '../types.ts';
 import { readOpenRows } from './read-open-rows.ts';
-import { runSendAttempt } from './run-send-attempt.ts';
-import { runSendProbe } from './run-send-probe.ts';
-import { runWithinLimit } from './run-within-limit.ts';
+import { readProbeResult } from './read-probe-result.ts';
+import { runClaimedAttempt } from './run-claimed-attempt.ts';
 
 export interface SendWorker {
   readonly start: () => void;
@@ -160,29 +157,7 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
       return;
     }
 
-    const result = await runWithinLimit<AttemptResult<unknown>>(
-      deps,
-      {
-        feature: claim.feature,
-        limitMs: claim.send.timeLimitMs,
-        signal,
-        late: { kind: 'unknown', reason: 'it took longer than its time limit' },
-      },
-      (access) =>
-        runSendAttempt(claim.send, claim.intent, {
-          action: claim.origin,
-          key: claim.key,
-          attempt: claim.attempt,
-          times: claim.times,
-          given: claim.given,
-          signal: access.signal,
-          log: nameLog(deps.context.writeLine, claim.feature),
-          read: access.read,
-          write: access.write,
-          checkDestination: (destination) =>
-            access.refuseLate(() => writeDestinationCheck(deps, claim, destination)),
-        }),
-    );
+    const result = await runClaimedAttempt(deps, claim, signal);
 
     const writeEnded = (ended: typeof result): Promise<void> =>
       deps.context.write((ktx) =>
@@ -209,7 +184,7 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
   };
 
   const runProbe = async (due: SendRow): Promise<void> => {
-    const found = await readProbeResult(due);
+    const found = await readProbeResult(deps, due, signal);
 
     if (found === 'held') {
       return;
@@ -241,70 +216,6 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
 
       await writeFound({ kind: 'unknown' }, landed);
     }
-  };
-
-  // Null for a send with no probe. One whose operation or intent is gone cannot be probed either, and
-  // its outcome stays unknown. Held for one that something holds since it fell due.
-  const readProbeResult = async (due: SendRow): Promise<ProbeResult<unknown> | 'held' | null> => {
-    const installed = deps.context.operations.get(due.operation);
-    const send = installed?.operation.send;
-
-    if (installed === undefined || send === undefined) {
-      return { kind: 'unknown' };
-    }
-
-    // Work that goes on was probed before, so only its operation can have lost its probe since.
-    if (send.probe === undefined && due.state === 'unknown') {
-      return null;
-    }
-
-    const actionID = toTagged<ActionID>(due.action_id);
-
-    const read = await deps.context.read(async (ktx) => {
-      const facts = await readHoldFacts(ktx);
-
-      return {
-        intent: await readSendIntent(ktx.tx, deps.context.log, due, send),
-        action: await deps.parts().actions.readAction(ktx, actionID),
-        holds: await readSendHolds(ktx, facts, due, send.runsWhileHeld === true),
-      };
-    });
-
-    if (read.holds.length > 0) {
-      return 'held';
-    }
-
-    if (read.intent.kind !== 'present' || read.action === null) {
-      return { kind: 'unknown' };
-    }
-
-    const intent = read.intent.value;
-    const action = { actor: read.action.actor, cause: read.action.cause };
-
-    return runWithinLimit<ProbeResult<unknown>>(
-      deps,
-      {
-        feature: installed.feature,
-        limitMs: send.timeLimitMs,
-        signal,
-        late: { kind: 'unknown' },
-      },
-      (access) =>
-        runSendProbe(send, intent, {
-          action,
-          key: buildSendKey(due),
-          attempt: due.attempts,
-          times: {
-            queuedAtMs: due.queued_at_ms,
-            approvedAtMs: due.answered_at_ms,
-            startedAtMs: due.last_attempt_at_ms,
-          },
-          isRestored: due.is_restored === 1,
-          signal: access.signal,
-          log: nameLog(deps.context.writeLine, installed.feature),
-          read: access.read,
-        }),
-    );
   };
 
   // The end of its attempt could not be recorded and nothing runs it now, so whether it went is

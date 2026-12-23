@@ -117,6 +117,11 @@ export function createCurrentBodies<Body>(
           });
         }
       },
+
+      clear: () => {
+        held.clear();
+        unheld.clear();
+      },
     },
   };
 }

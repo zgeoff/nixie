@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
-import { clientHeaderName } from '@heynixie/contract';
+import { buildNixieClient, clientHeaderName } from '@heynixie/contract';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import {
   addCameraData,
@@ -115,7 +115,23 @@ async function setupTest() {
     );
   };
 
+  const client = buildNixieClient({
+    baseURL: 'http://nixie.test',
+    fetch: (input, init) => {
+      const request = new Request(input, init);
+
+      // a browser says how long a file is
+      if (init?.body instanceof Blob) {
+        request.headers.set('content-length', String(init.body.size));
+      }
+
+      return transport.answerRequest(request);
+    },
+    headers: { [clientHeaderName]: 'test', authorization: `Bearer ${enrolled.token}` },
+  });
+
   return {
+    client,
     answerWeb,
     writeRecording,
     writePicture,
@@ -427,4 +443,40 @@ test('it lets the conversation read a picture that you sent to a task, and no ot
     conversation: { kind: 'picture' },
     otherTask: { kind: 'missing' },
   });
+});
+
+test('it takes a picture that the web client uploads, and shows it on the message that names it', async () => {
+  const ctx = await setupTest();
+  const picture = await encodeTestPicture({ width: 4, height: 3 }, 'png');
+
+  const uploaded = await ctx.client.uploadFile(
+    new File([picture], 'bed.png', { type: 'image/png' }),
+  );
+
+  invariant(uploaded.kind === 'uploaded', 'nixie took the picture');
+
+  const posted = await ctx.client.act(
+    'conversation.post',
+    { text: 'What grows here?', files: [uploaded.fileID] },
+    { clientActionID: 'press-1' },
+  );
+
+  const opened = await ctx.open(uploaded.fileID);
+
+  invariant(opened.kind === 'done', `the open ended ${opened.kind}`);
+
+  expect({ posted: posted.kind, opened: opened.value }).toStrictEqual({
+    posted: 'done',
+    opened: { name: 'bed.png', mediaType: 'image/png', bytes: expect.any(Number) },
+  });
+});
+
+test('it tells the web client why it refused a file', async () => {
+  const ctx = await setupTest();
+
+  const refused = await ctx.client.uploadFile(
+    new File(['no picture at all'], 'bed.png', { type: 'image/png' }),
+  );
+
+  expect(refused).toMatchObject({ kind: 'refused', result: { kind: expect.any(String) } });
 });
