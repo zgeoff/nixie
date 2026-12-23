@@ -1,0 +1,36 @@
+{
+  "name": "@heynixie/design-system",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the parts of nixie's screens, as React components that Ladle shows",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build:stories": "ladle build",
+    "dev": "ladle serve",
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "dependencies": {
+    "@ark-ui/react": "catalog:",
+    "@heynixie/styled-system": "workspace:*",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "ts-pattern": "catalog:"
+  },
+  "devDependencies": {
+    "@fontsource/dm-sans": "catalog:",
+    "@fontsource/gabarito": "catalog:",
+    "@heynixie/panda-preset": "workspace:*",
+    "@ladle/react": "catalog:",
+    "@pandacss/dev": "catalog:",
+    "@testing-library/react": "catalog:",
+    "@testing-library/user-event": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@zgeoff/bun-test-react": "catalog:",
+    "@zgeoff/testing": "catalog:",
+    "vite": "catalog:"
+  }
+}

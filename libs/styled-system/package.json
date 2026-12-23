@@ -1,0 +1,19 @@
+{
+  "name": "@heynixie/styled-system",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the style functions that Panda CSS generates from the preset",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "codegen": "panda codegen --silent",
+    "postinstall": "panda codegen --silent",
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "devDependencies": {
+    "@heynixie/panda-preset": "workspace:*",
+    "@pandacss/dev": "catalog:"
+  }
+}

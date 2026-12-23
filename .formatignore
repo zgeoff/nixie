@@ -5,10 +5,13 @@
 
 # written by panda codegen on install
 apps/web/src/styled-system/**
+libs/styled-system/src/generated/**
+libs/design-system/src/generated/**
 
 # build output
 **/dist/**
 **/coverage/**
+libs/design-system/build/**
 
 # another project's list of patterns, as data
 modules/secrets/src/scan/public-rules.generated.ts

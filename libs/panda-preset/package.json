@@ -1,0 +1,17 @@
+{
+  "name": "@heynixie/panda-preset",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the design tokens of nixie's look, as a Panda CSS preset",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "dependencies": {
+    "@pandacss/dev": "catalog:",
+    "@pandacss/preset-base": "catalog:"
+  }
+}
