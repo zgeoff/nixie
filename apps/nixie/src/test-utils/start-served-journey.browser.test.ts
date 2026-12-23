@@ -27,10 +27,20 @@ import { writeJourneyModel } from './write-journey-model.ts';
 import type { JourneyModel, JourneyTurn } from './write-journey-model.ts';
 import { writeWebClientBuild } from './write-web-client-build.ts';
 
+interface StartedOn {
+  readonly served: InstalledStore;
+  readonly model: JourneyModel;
+  readonly webDir: string;
+}
+
 async function setupTest() {
   const folder = await mkdtemp(join(tmpdir(), 'nixie-web-journey-'));
 
   const running: ServedJourney[] = [];
+
+  // what each nixie was started on, for its restart
+  const starts = new Map<ServedJourney, StartedOn>();
+
   const counters: StreamCounter[] = [];
 
   // Bun runs these hooks first in, first out: every nixie stops before its folder goes.
@@ -127,18 +137,27 @@ async function setupTest() {
       });
 
       running.push(started);
+      starts.set(started, { served, model, webDir });
 
       return started;
     },
 
-    // Stops nixie, and starts it again on the same store and port.
-    restart: async (model: JourneyModel, stopped: ServedJourney) => {
+    // Stops nixie, and starts it again on the same store, model and port.
+    restart: async (stopped: ServedJourney) => {
+      const startedOn = starts.get(stopped);
+
+      invariant(startedOn !== undefined, 'the test started this nixie');
+
       await stopped.stop();
 
-      const webDir = await writeWebClientBuild(folder);
-      const started = await startServedJourney(store, stopped.port, { clock, model, webDir });
+      const started = await startServedJourney(startedOn.served, stopped.port, {
+        clock,
+        model: startedOn.model,
+        webDir: startedOn.webDir,
+      });
 
       running.push(started);
+      starts.set(started, startedOn);
 
       return started;
     },
@@ -256,7 +275,7 @@ test.each([
     await served.stop();
     await page.clickButton(row.button);
     await page.waitForText('nixie has not answered. Trying again…');
-    await ctx.restart(model, served);
+    await ctx.restart(served);
 
     const shown = await page.waitForText(row.after);
 
