@@ -1,7 +1,9 @@
+import { ERASED_KIND } from '@heynixie/events';
 import { toTagged } from '@zgeoff/std';
 import type { SubjectRef } from '../core-tier/types.ts';
 import type { ForgetRequest, KernelWriteTx } from '../kernel-parts.ts';
 import type { ActionID, ForgetResult } from '../types.ts';
+import { readEventsAfter } from './read-events-after.ts';
 import type { ActDeps } from './types.ts';
 
 const NOTHING_FORGOTTEN: ForgetResult = {
@@ -21,6 +23,7 @@ export async function writeForget(
 ): Promise<ForgetResult> {
   const log = deps.context.log;
 
+  const startSeq = await log.readHeadSeq(ktx.tx);
   const item = await log.traceCopies(ktx.tx, [request.subject]);
 
   // An action forgotten by name has a send of its own, which no source names.
@@ -67,7 +70,9 @@ export async function writeForget(
     ]);
 
   // What ended a send or a question wrote to its action, so a second forget finds nothing left.
-  const written = await eraseActions(deps, ktx, actionIDs, request);
+  await eraseActions(deps, ktx, actionIDs, request);
+
+  const mayLeaveQuotes = await readHasLostClear(deps, ktx, startSeq);
 
   // The store's scrub never throws: one a reader blocks stays pending and is retried. Work still
   // running in a cause the forget erased is cut off once, so it can't write what was forgotten back;
@@ -84,9 +89,7 @@ export async function writeForget(
     erasedResults: drawn.erased,
     withdrawnQuestions,
     abandonedSends,
-    ...(first.mayLeaveQuotes === true || drawn.mayLeaveQuotes || written.mayLeaveQuotes
-      ? { mayLeaveQuotes: true }
-      : {}),
+    ...(mayLeaveQuotes ? { mayLeaveQuotes } : {}),
   };
 }
 
@@ -194,7 +197,6 @@ interface ErasedActions {
 
   // How many of the actions lost something.
   readonly erased: number;
-  readonly mayLeaveQuotes: boolean;
 }
 
 // Erases each action, what copies or quotes it, and what its ended sends were to say.
@@ -207,7 +209,6 @@ async function eraseActions(
   const log = deps.context.log;
   const eventIDs: string[] = [];
   let erased = 0;
-  let mayLeaveQuotes = false;
 
   for (const actionID of actionIDs) {
     const subject = { type: 'kernel.action', id: actionID };
@@ -224,8 +225,27 @@ async function eraseActions(
     eventIDs.push(...result.erasedEventIDs);
 
     erased += result.erasedEventIDs.length > 0 ? 1 : 0;
-    mayLeaveQuotes ||= result.mayLeaveQuotes === true;
   }
 
-  return { eventIDs, erased, mayLeaveQuotes };
+  return { eventIDs, erased };
+}
+
+// Whether anything erased since the seq had lost its clear fields, which could name a quote. Read from
+// the log's own records, so it counts what the end of a send or a question erased too.
+async function readHasLostClear(
+  deps: ActDeps,
+  ktx: KernelWriteTx,
+  afterSeq: number,
+): Promise<boolean> {
+  const log = deps.context.log;
+
+  const events = await readEventsAfter(log, ktx.tx, afterSeq);
+
+  const erasedIDs = events
+    .filter((event) => event.kind === ERASED_KIND)
+    .flatMap((event) => event.references.map((reference) => reference.target.id));
+
+  const erased = await log.readEnvelopes(ktx.tx, erasedIDs);
+
+  return [...erased.values()].some((event) => event.isClearLost === true);
 }

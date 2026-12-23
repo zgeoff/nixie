@@ -344,6 +344,31 @@ test('#restoreStoreCopy refuses data from the old store after the copy, joined w
   expect(ctx.probeRestored()).toBe(false);
 });
 
+test('#restoreStoreCopy refuses data from one of two restores that started at the same seq, joined with later keys from the other', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write((tables) => seedCounters(tables, { id: 'log', total: 1 }));
+  await ctx.copy('first', 10_000);
+  await ctx.restore('first', 'first', 'second.db');
+
+  const second = await ctx.openAt('second.db');
+
+  // Nothing was written since the restore, so a restore of this copy starts its line at the same seq.
+  await second.copy('second-idle', 20_000);
+  await second.write((tables) => seedCounters(tables, { id: 'log', total: 2 }));
+  await second.copy('second-later', 30_000);
+  await ctx.restore('second-idle', 'second-idle', 'third.db');
+
+  const third = await ctx.openAt('third.db');
+
+  await third.write((tables) => seedCounters(tables, { id: 'log', total: 3 }));
+  await third.copy('third-copy', 40_000);
+
+  const restored = await ctx.restore('second-later', 'third-copy');
+
+  expect(restored).toStrictEqual({ kind: 'refused', reason: 'apart-other-line' });
+});
+
 test('#restoreStoreCopy joins old data from a restored store with its newest keys, and what it forgot stays gone', async () => {
   const ctx = await setupTest();
 

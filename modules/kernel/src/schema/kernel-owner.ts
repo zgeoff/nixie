@@ -7,6 +7,7 @@ import { HOLDS_PROJECTION } from '../holds/holds-projection.ts';
 import { WORKER_FAILURES_PROJECTION } from '../host/workers/worker-failures-projection.ts';
 import { NOTICES_PROJECTION } from '../notices/notices-projection.ts';
 import { QUESTIONS_PROJECTION } from '../questions/questions-projection.ts';
+import { REACH_RULINGS_PROJECTION } from '../reach/reach-rulings-projection.ts';
 import { sendsProjection } from '../sends/sends-projection.ts';
 import { KERNEL_MIGRATIONS } from './kernel-migrations.ts';
 import type { KernelTables } from './kernel-tables.ts';
@@ -23,4 +24,5 @@ export const KERNEL_PROJECTIONS: readonly Projection<KernelTables>[] = [
   STOPPED_CAUSES_PROJECTION,
   HOLDS_PROJECTION,
   HELD_ANSWERS_PROJECTION,
+  REACH_RULINGS_PROJECTION,
 ];

@@ -34,7 +34,7 @@ export async function writeCopy(db: Kysely<unknown>, request: CopyRequest): Prom
       const seq = readRowNumber(highest.rows[0], 'seq') ?? 0;
 
       const lines =
-        await sql`select json_group_array(json_object('lineID', line_id, 'fromSeq', from_seq)) as lines from (select line_id, from_seq from ${sql.id('copied', LINES_TABLE)} order by from_seq)`.execute(
+        await sql`select json_group_array(json_object('lineID', line_id, 'fromSeq', from_seq)) as lines from (select line_id, from_seq from ${sql.id('copied', LINES_TABLE)} order by from_seq, rowid)`.execute(
           db,
         );
 

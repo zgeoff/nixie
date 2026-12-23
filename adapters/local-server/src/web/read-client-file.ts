@@ -4,6 +4,9 @@ export type ClientFile =
   | { readonly kind: 'asset'; readonly file: Bun.BunFile; readonly cacheControl: string }
   | { readonly kind: 'page'; readonly file: Bun.BunFile }
 
+  // The path is longer than the system lets a path be, so it names no file.
+  | { readonly kind: 'too-long' }
+
   // The folder holds no page, so it is no build of the client.
   | { readonly kind: 'no-page' };
 
@@ -15,7 +18,11 @@ export async function readClientFile(webDir: string, pathname: string): Promise<
   if (cacheControl !== null) {
     // The path of a parsed URL starts at the root and holds no climbing segment, so the file is
     // always inside the web folder. A decoded path could climb out of it.
-    const asset = Bun.file(join(webDir, pathname));
+    const asset = openFile(join(webDir, pathname));
+
+    if (asset === null) {
+      return { kind: 'too-long' };
+    }
 
     const exists = await asset.exists();
 
@@ -41,4 +48,17 @@ function pickCacheControl(pathname: string): string | null {
   return pathname.startsWith('/icons/') || pathname === '/manifest.webmanifest'
     ? 'public, max-age=3600'
     : null;
+}
+
+// The file at the path, or null for a path too long for the system, which Bun throws on at once.
+function openFile(path: string): Bun.BunFile | null {
+  try {
+    return Bun.file(path);
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'ENAMETOOLONG') {
+      return null;
+    }
+
+    throw error;
+  }
 }

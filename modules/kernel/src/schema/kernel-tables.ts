@@ -4,6 +4,7 @@ import type { ActionState } from '../act/types.ts';
 import type { HoldsTables } from '../holds/types.ts';
 import type { NoticesTables } from '../notices/types.ts';
 import type { QuestionsTables } from '../questions/types.ts';
+import type { ReachTables } from '../reach/types.ts';
 import type { SendsTables } from '../sends/types.ts';
 
 export type KernelSubjectType =
@@ -16,7 +17,8 @@ export type KernelSubjectType =
   | 'kernel.tool-use'
   | 'kernel.worker';
 
-export interface KernelTables extends QuestionsTables, NoticesTables, SendsTables, HoldsTables {
+export interface KernelTables
+  extends QuestionsTables, NoticesTables, SendsTables, HoldsTables, ReachTables {
   readonly kernel_actions: {
     action_id: string;
     short_id: string;

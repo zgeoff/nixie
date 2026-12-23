@@ -1845,6 +1845,12 @@ declare module '@heynixie/contract' {
           readonly name: string;
           readonly reason: string;
         }[];
+        readonly refusedPlaces: readonly {
+          readonly work: string;
+          readonly origin: string;
+          readonly reason: string;
+          readonly sinceMs: number;
+        }[];
       };
       readonly refusal: never;
     };

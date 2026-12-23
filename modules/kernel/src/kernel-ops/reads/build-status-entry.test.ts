@@ -137,6 +137,7 @@ test('it lists each feature nixie left out, with the reason, beside the holds', 
       holds: [],
       failing: [],
       leftOut: [{ name: 'stall', reason: 'a brought feature may not bring others' }],
+      refusedPlaces: [],
     },
   });
 });
@@ -145,7 +146,10 @@ test('it reads the status of a store with nothing held as no holds', async () =>
   const ctx = await setupTest();
   const status = await ctx.owner.act('kernel.status', {});
 
-  expect(status).toMatchObject({ kind: 'done', value: { holds: [], failing: [], leftOut: [] } });
+  expect(status).toMatchObject({
+    kind: 'done',
+    value: { holds: [], failing: [], leftOut: [], refusedPlaces: [] },
+  });
 });
 
 test('it lists an index in memory at its first failure, until a restart, with known secrets cut', async () => {
@@ -273,8 +277,8 @@ test('it finishes a forget with the feature left out, and lists its projection u
 
   expect({ forgotten: forgotten.kind, status, later }).toStrictEqual({
     forgotten: 'done',
-    status: { ...read, value: { holds: [], failing: [waiting], leftOut: [] } },
-    later: { ...read, value: { holds: [], failing: [], leftOut: [] } },
+    status: { ...read, value: { holds: [], failing: [waiting], leftOut: [], refusedPlaces: [] } },
+    later: { ...read, value: { holds: [], failing: [], leftOut: [], refusedPlaces: [] } },
   });
 });
 
@@ -321,6 +325,7 @@ test('it starts after a forget with the feature left out and a damaged record be
           { worker: 'orchard.index', ...damaged },
         ],
         leftOut: [],
+        refusedPlaces: [],
       },
       sources: [],
     },

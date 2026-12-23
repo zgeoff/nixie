@@ -18,6 +18,8 @@
     "migration/v1-import": { "entry": ["src/test-utils/run-import-child.ts"] },
     // Vite loads the PostCSS config, which runs the style codegen, by its path
     "apps/web": { "entry": ["postcss.config.js"] },
+    // the restore's kill test starts the child by its path
+    "adapters/store-sqlite": { "entry": ["src/test-utils/run-restore-child.ts"] },
     // the image build downloads the encoder's model with this script, by its path
     "adapters/encoder-onnx": { "entry": ["src/download/run-pinned-download.ts"] },
     "apps/nixie": {
@@ -38,6 +40,8 @@
         "src/test-utils/recover/run-send-program.ts"
       ]
     },
+    // the test of what the server prints starts this program by its path
+    "adapters/local-server": { "entry": ["src/test-utils/run-faulty-server.ts"] },
     // the verify CLI launches the harness by its path
     "verify": { "entry": ["src/verify/harness/run-verify-harness.ts"] },
     // rig and chex load their configs by path, rig loads the imp lane's start hook by path, and the
