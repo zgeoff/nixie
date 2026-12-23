@@ -4,19 +4,26 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineFeature } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
-import type { NetworkAccess, RuntimeSpec } from '@heynixie/sandbox';
+import type { Guest, NetworkAccess, RuntimeSpec } from '@heynixie/sandbox';
 import { GUEST_TOOL_PORT } from '@heynixie/sandbox';
 import { sandboxes } from '@heynixie/sandboxes';
-import type { TestImpdOptions } from '@impz/testing';
+import { createImpClient } from '@impz/client';
+import type { TestExecHandler, TestImpdOptions } from '@impz/testing';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import type { PinnedImage } from '../sandbox/add-pinned-image.ts';
-import { startFakeImp } from '../test-utils/start-fake-imp.ts';
+import { readForwardedBody } from '../test-utils/read-forwarded-body.ts';
+import { startHostImpd } from '../test-utils/start-host-impd.ts';
 import type { ImpForward } from '../types.ts';
 import { startImpRuntime } from './start-imp-runtime.ts';
 
-async function setupTest(features: NonNullable<TestImpdOptions['features']>) {
-  const imp = await startFakeImp({ features });
+type MemoryKillsRead = Awaited<ReturnType<Guest['readMemoryKills']>>;
+
+async function setupTest(options: TestImpdOptions) {
+  const imp = await startHostImpd(options);
+
+  // impd creates an imp only from an image it holds
+  await imp.impd.seedImage('nixie-desk');
 
   const limits = { vcpus: 1, memoryMiB: 256, diskMiB: 1024 };
 
@@ -36,6 +43,33 @@ async function setupTest(features: NonNullable<TestImpdOptions['features']>) {
   return {
     imp,
     specOf,
+
+    // what impd was asked to add, whether or not it did
+    readImageAdds: () =>
+      imp.impd.calls.filter((call) => call.procedure === 'images/add').map((call) => call.input),
+
+    readHeldImages: async () => {
+      const images = await imp.port.listImages();
+
+      // impd holds its own builder image, and the one this setup seeds
+      return images
+        .filter((image) => image.name !== 'imp-builder' && image.name !== 'nixie-desk')
+        .toSorted((one, other) => one.name.localeCompare(other.name));
+    },
+    stubImages: (...refs: readonly string[]) => {
+      for (const ref of refs) {
+        imp.impd.stubImage(ref, { digest: ref.slice(ref.indexOf('@') + 1) });
+      }
+    },
+
+    // Has impd hold an image before the test starts, past the record of what impd was asked.
+    addHeldImage: async (name: string, ref: string, digest: string) => {
+      imp.impd.stubImage(ref, { digest });
+
+      const client = createImpClient({ url: imp.impd.impdUrl, token: imp.token });
+
+      await client.images.add({ ref, name });
+    },
     answerKey: () => Promise.resolve(new Response('key')),
     readImpName,
     startRuntime: (...images: readonly PinnedImage[]) =>
@@ -58,7 +92,9 @@ async function setupTest(features: NonNullable<TestImpdOptions['features']>) {
 
       invariant(name !== null, 'the runtime made the imp');
 
-      return imp.readForwardedBody(name, GUEST_TOOL_PORT);
+      const guest = await imp.impd.startGuest(name);
+
+      return readForwardedBody(guest, GUEST_TOOL_PORT);
     },
 
     // Starts a host whose one feature has a sandbox kind with this network, on the runtime.
@@ -85,7 +121,7 @@ async function setupTest(features: NonNullable<TestImpdOptions['features']>) {
 test.each<{ network: 'none' | 'public' }>([{ network: 'none' }, { network: 'public' }])(
   'it creates an imp with $network policy, out of every backup, under the sandbox ID label',
   async (row) => {
-    const ctx = await setupTest({ publicEgress: true });
+    const ctx = await setupTest({ features: { publicEgress: true } });
     const runtime = await ctx.startRuntime();
 
     await runtime.create('desk-1', ctx.specOf(row.network), null);
@@ -109,20 +145,20 @@ test.each([
   { publicEgress: true, networks: ['none', 'public'] },
   { publicEgress: false, networks: ['none'] },
 ])('it offers $networks on an impd whose public egress is $publicEgress', async (row) => {
-  const ctx = await setupTest({ publicEgress: row.publicEgress });
+  const ctx = await setupTest({ features: { publicEgress: row.publicEgress } });
   const runtime = await ctx.startRuntime();
 
   expect(runtime.networks).toStrictEqual(row.networks);
 });
 
 test('it refuses at start a kind with public network on an impd without public egress', async () => {
-  const ctx = await setupTest({ publicEgress: false });
+  const ctx = await setupTest({ features: { publicEgress: false } });
 
   await expect(ctx.startHostWith('public')).rejects.toThrow(/needs the network access public/u);
 });
 
 test('it refuses to start on an impd without the backup opt-out, naming the feature impd must offer', async () => {
-  const ctx = await setupTest({ publicEgress: true, backupOptOut: false });
+  const ctx = await setupTest({ features: { publicEgress: true, backupOptOut: false } });
 
   await expect(ctx.startRuntime()).rejects.toThrow(
     'impd does not offer features.backupOptOut, so it cannot leave a sandbox out of its backups and nixie holds no sandbox. Run nixie on an impd that offers features.backupOptOut.',
@@ -130,7 +166,7 @@ test('it refuses to start on an impd without the backup opt-out, naming the feat
 });
 
 test('it refuses an answer from the host for a sandbox with public network, before impd makes it', async () => {
-  const ctx = await setupTest({ publicEgress: true });
+  const ctx = await setupTest({ features: { publicEgress: true } });
   const runtime = await ctx.startRuntime();
 
   const creating = runtime.create('fetch-1', ctx.specOf('public'), () =>
@@ -145,7 +181,7 @@ test('it refuses an answer from the host for a sandbox with public network, befo
 });
 
 test('it puts the imp to sleep, and wakes it on open', async () => {
-  const ctx = await setupTest({ publicEgress: true });
+  const ctx = await setupTest({ features: { publicEgress: true } });
   const runtime = await ctx.startRuntime();
 
   await runtime.create('desk-1', ctx.specOf('none'), null);
@@ -163,7 +199,7 @@ test('it puts the imp to sleep, and wakes it on open', async () => {
 });
 
 test('it takes a sleep of an imp that sleeps, or is gone, as no error', async () => {
-  const ctx = await setupTest({ publicEgress: true });
+  const ctx = await setupTest({ features: { publicEgress: true } });
   const runtime = await ctx.startRuntime();
 
   await runtime.create('desk-1', ctx.specOf('none'), null);
@@ -175,7 +211,7 @@ test('it takes a sleep of an imp that sleeps, or is gone, as no error', async ()
 });
 
 test('it opens nothing for a sandbox that impd no longer holds', async () => {
-  const ctx = await setupTest({ publicEgress: true });
+  const ctx = await setupTest({ features: { publicEgress: true } });
   const runtime = await ctx.startRuntime();
   const guest = await runtime.open('desk-1', ctx.specOf('none'), null);
 
@@ -183,7 +219,7 @@ test('it opens nothing for a sandbox that impd no longer holds', async () => {
 });
 
 test('it destroys the imp, and takes a second destroy as no error', async () => {
-  const ctx = await setupTest({ publicEgress: true });
+  const ctx = await setupTest({ features: { publicEgress: true } });
   const runtime = await ctx.startRuntime();
 
   await runtime.create('desk-1', ctx.specOf('none'), null);
@@ -196,7 +232,7 @@ test('it destroys the imp, and takes a second destroy as no error', async () => 
 });
 
 test('it answers the guest’s port from the create, closes it on sleep, and answers again on open', async () => {
-  const ctx = await setupTest({ publicEgress: true });
+  const ctx = await setupTest({ features: { publicEgress: true } });
   const runtime = await ctx.startRuntime();
 
   await runtime.create('desk-1', ctx.specOf('none'), () =>
@@ -221,7 +257,7 @@ test('it answers the guest’s port from the create, closes it on sleep, and ans
 });
 
 test('it leaves nothing on the guest’s port of a sandbox with no answer', async () => {
-  const ctx = await setupTest({ publicEgress: true });
+  const ctx = await setupTest({ features: { publicEgress: true } });
   const runtime = await ctx.startRuntime();
 
   await runtime.create('desk-1', ctx.specOf('none'), null);
@@ -232,7 +268,7 @@ test('it leaves nothing on the guest’s port of a sandbox with no answer', asyn
 });
 
 test('it closes the guest’s port when it destroys the sandbox', async () => {
-  const ctx = await setupTest({ publicEgress: true });
+  const ctx = await setupTest({ features: { publicEgress: true } });
   const runtime = await ctx.startRuntime();
 
   const name = 'nixie-desk';
@@ -244,15 +280,18 @@ test('it closes the guest’s port when it destroys the sandbox', async () => {
 
   invariant(impName !== null, 'the runtime made the imp');
 
+  // impd finds no imp by name once it is destroyed
+  const guest = await ctx.imp.impd.startGuest(impName);
+
   await runtime.destroy('desk-1');
 
-  const after = await ctx.imp.readForwardedBody(impName, GUEST_TOOL_PORT);
+  const after = await readForwardedBody(guest, GUEST_TOOL_PORT);
 
   expect({ before, after }).toStrictEqual({ before: name, after: null });
 });
 
 test('it leaves no forward and no server of a sandbox destroyed while impd still holds its forward up', async () => {
-  const ctx = await setupTest({ publicEgress: true });
+  const ctx = await setupTest({ features: { publicEgress: true } });
 
   const opened = Promise.withResolvers<{
     readonly forward: ImpForward;
@@ -321,7 +360,7 @@ test('it leaves no forward and no server of a sandbox destroyed while impd still
 });
 
 test('it opens the forward again before the guest’s next process once impd ended it', async () => {
-  const ctx = await setupTest({ publicEgress: true });
+  const ctx = await setupTest({ features: { publicEgress: true } });
   const runtime = await ctx.startRuntime();
 
   const guest = await runtime.create('desk-1', ctx.specOf('none'), () =>
@@ -344,7 +383,7 @@ test('it opens the forward again before the guest’s next process once impd end
 });
 
 test('it opens the forward again once a process starts after impd ended it on the way', async () => {
-  const ctx = await setupTest({ publicEgress: true });
+  const ctx = await setupTest({ features: { publicEgress: true } });
 
   const forwards: ImpForward[] = [];
 
@@ -388,34 +427,53 @@ test('it opens the forward again once a process starts after impd ended it on th
 test('it adds each image under its name at the start, at the digest of its reference', async () => {
   const ctx = await setupTest({});
 
+  ctx.stubImages(
+    `example.test/guest@sha256:${'a'.repeat(64)}`,
+    `example.test/code@sha256:${'c'.repeat(64)}`,
+  );
+
   await ctx.startRuntime(
     { name: 'nixie-guest', ref: `example.test/guest@sha256:${'a'.repeat(64)}` },
     { name: 'nixie-code', ref: `example.test/code@sha256:${'c'.repeat(64)}` },
   );
 
-  expect(ctx.imp.imageAdds).toStrictEqual([
-    {
-      name: 'nixie-guest',
-      digest: `sha256:${'a'.repeat(64)}`,
-      ref: `example.test/guest@sha256:${'a'.repeat(64)}`,
-    },
-    {
-      name: 'nixie-code',
-      digest: `sha256:${'c'.repeat(64)}`,
-      ref: `example.test/code@sha256:${'c'.repeat(64)}`,
-    },
-  ]);
+  const held = await ctx.readHeldImages();
+
+  expect({ asked: ctx.readImageAdds(), held }).toStrictEqual({
+    asked: [
+      { name: 'nixie-guest', ref: `example.test/guest@sha256:${'a'.repeat(64)}` },
+      { name: 'nixie-code', ref: `example.test/code@sha256:${'c'.repeat(64)}` },
+    ],
+    held: [
+      {
+        name: 'nixie-code',
+        digest: `sha256:${'c'.repeat(64)}`,
+        ref: `example.test/code@sha256:${'c'.repeat(64)}`,
+      },
+      {
+        name: 'nixie-guest',
+        digest: `sha256:${'a'.repeat(64)}`,
+        ref: `example.test/guest@sha256:${'a'.repeat(64)}`,
+      },
+    ],
+  });
 });
 
 test('it adds the image of a sandbox again before the create when impd dropped it since the start', async () => {
   const ctx = await setupTest({});
+
+  ctx.stubImages(
+    `example.test/guest@sha256:${'a'.repeat(64)}`,
+    `example.test/code@sha256:${'c'.repeat(64)}`,
+  );
 
   const runtime = await ctx.startRuntime(
     { name: 'nixie-model-guest-aaaaaaaaaaaa', ref: `example.test/guest@sha256:${'a'.repeat(64)}` },
     { name: 'nixie-code-cccccccccccc', ref: `example.test/code@sha256:${'c'.repeat(64)}` },
   );
 
-  ctx.imp.images.clear();
+  await ctx.imp.impd.client.images.delete({ name: 'nixie-model-guest-aaaaaaaaaaaa' });
+  await ctx.imp.impd.client.images.delete({ name: 'nixie-code-cccccccccccc' });
 
   // names as long as nixie's own, which impd checks at a create
   await runtime.create(
@@ -426,10 +484,26 @@ test('it adds the image of a sandbox again before the create when impd dropped i
 
   await runtime.create('run-1', { ...ctx.specOf('none'), image: 'nixie-code-cccccccccccc' }, null);
 
-  expect([...ctx.imp.images.keys()]).toStrictEqual([
-    'nixie-model-guest-aaaaaaaaaaaa',
-    'nixie-code-cccccccccccc',
-  ]);
+  const held = await ctx.readHeldImages();
+
+  expect({
+    asked: ctx.readImageAdds(),
+    held: held.map((image) => image.name),
+  }).toStrictEqual({
+    asked: [
+      {
+        name: 'nixie-model-guest-aaaaaaaaaaaa',
+        ref: `example.test/guest@sha256:${'a'.repeat(64)}`,
+      },
+      { name: 'nixie-code-cccccccccccc', ref: `example.test/code@sha256:${'c'.repeat(64)}` },
+      {
+        name: 'nixie-model-guest-aaaaaaaaaaaa',
+        ref: `example.test/guest@sha256:${'a'.repeat(64)}`,
+      },
+      { name: 'nixie-code-cccccccccccc', ref: `example.test/code@sha256:${'c'.repeat(64)}` },
+    ],
+    held: ['nixie-code-cccccccccccc', 'nixie-model-guest-aaaaaaaaaaaa'],
+  });
 });
 
 test('it names the image and its reference when impd refuses to add it again at a create', async () => {
@@ -437,11 +511,17 @@ test('it names the image and its reference when impd refuses to add it again at 
 
   const ref = `example.test/code@sha256:${'c'.repeat(64)}`;
 
+  ctx.stubImages(ref);
+
   const runtime = await ctx.startRuntime({ name: 'nixie-code', ref });
 
-  ctx.imp.images.clear();
+  await ctx.imp.impd.client.images.delete({ name: 'nixie-code' });
 
-  ctx.imp.refuseImageAdd = true;
+  ctx.imp.impd.fail('images/add', {
+    code: 'FORBIDDEN',
+    status: 403,
+    message: 'this token may not add images',
+  });
 
   const creating = runtime.create('run-1', { ...ctx.specOf('none'), image: 'nixie-code' }, null);
 
@@ -463,12 +543,16 @@ test.each([
   async (row) => {
     const ctx = await setupTest({});
 
-    ctx.imp.refuseImageAdd = true;
+    await ctx.addHeldImage(
+      'nixie-guest',
+      `${row.ref}@sha256:${row.heldRef.repeat(64)}`,
+      `sha256:${row.digest.repeat(64)}`,
+    );
 
-    ctx.imp.images.set('nixie-guest', {
-      name: 'nixie-guest',
-      digest: `sha256:${row.digest.repeat(64)}`,
-      ref: `${row.ref}@sha256:${row.heldRef.repeat(64)}`,
+    ctx.imp.impd.fail('images/add', {
+      code: 'FORBIDDEN',
+      status: 403,
+      message: 'this token may not add images',
     });
 
     await ctx.startRuntime({
@@ -476,7 +560,19 @@ test.each([
       ref: `example.test/guest@sha256:${'a'.repeat(64)}`,
     });
 
-    expect(ctx.imp.imageAdds).toStrictEqual([]);
+    const held = await ctx.readHeldImages();
+
+    expect({
+      asked: ctx.readImageAdds(),
+      held: held.find((image) => image.name === 'nixie-guest'),
+    }).toStrictEqual({
+      asked: [],
+      held: {
+        name: 'nixie-guest',
+        digest: `sha256:${row.digest.repeat(64)}`,
+        ref: `${row.ref}@sha256:${row.heldRef.repeat(64)}`,
+      },
+    });
   },
 );
 
@@ -494,11 +590,11 @@ test.each([
 ])('it refuses to start with $title', async (row) => {
   const ctx = await setupTest({});
 
-  ctx.imp.images.set('nixie-guest', {
-    name: 'nixie-guest',
-    digest: `sha256:${'a'.repeat(64)}`,
-    ref: `example.test/guest@sha256:${'a'.repeat(64)}`,
-  });
+  await ctx.addHeldImage(
+    'nixie-guest',
+    `example.test/guest@sha256:${'a'.repeat(64)}`,
+    `sha256:${'a'.repeat(64)}`,
+  );
 
   await expect(ctx.startRuntime({ name: 'nixie-guest', ref: row.ref })).rejects.toThrow(
     row.message,
@@ -508,7 +604,11 @@ test.each([
 test('it names the image and its reference when impd refuses to add it', async () => {
   const ctx = await setupTest({});
 
-  ctx.imp.refuseImageAdd = true;
+  ctx.imp.impd.fail('images/add', {
+    code: 'FORBIDDEN',
+    status: 403,
+    message: 'this token may not add images',
+  });
 
   const starting = ctx.startRuntime({
     name: 'nixie-guest',
@@ -521,21 +621,9 @@ test('it names the image and its reference when impd refuses to add it', async (
 });
 
 test('it refuses to start on an impd that does not enforce egress, naming the feature', async () => {
-  const ctx = await setupTest({});
+  const ctx = await setupTest({ isEgressEnforced: false });
 
-  const starting = startImpRuntime({
-    images: [],
-    port: {
-      ...ctx.imp.port,
-      readFeatures: async () => {
-        const features = await ctx.imp.port.readFeatures();
-
-        return { ...features, isEgressEnforced: false };
-      },
-    },
-  });
-
-  await expect(starting).rejects.toThrow(
+  await expect(ctx.startRuntime()).rejects.toThrow(
     'impd does not report egress.isEnforced as true, so it cannot keep a sandbox off the network and nixie holds no sandbox. Run nixie on an impd that enforces egress.',
   );
 });
@@ -551,7 +639,7 @@ test('it does not start on an impd that is not serving', async () => {
 test.each(['8.0.0', '10.0.0'])(
   'it refuses to start on an impd of version %s, which imp client 9 does not speak',
   async (version) => {
-    const imp = await startFakeImp({ version });
+    const imp = await startHostImpd({ version });
 
     const starting = startImpRuntime({ port: imp.port, images: [] });
 
@@ -641,7 +729,7 @@ test('it cuts exec output past 1 MiB, and passes the command env alone', async (
   expect({
     length: result.stdout.bytes.length,
     isCut: result.stdout.isCut,
-    env: ctx.imp.execs.map((exec) => exec.options.env),
+    env: ctx.imp.execs.map((exec) => exec.env),
   }).toStrictEqual({ length: 1024 * 1024, isCut: true, env: [{ HOME: '/tmp' }] });
 });
 
@@ -677,17 +765,30 @@ test('it refuses a guest path that climbs', async () => {
   await expect(guest.copyOut(['/tmp/../etc/passwd'])).rejects.toThrow('must not climb');
 });
 
-test.each([
-  { memoryKills: 2, read: { kind: 'count', kills: 2 } },
-  { memoryKills: 'missing', read: { kind: 'unsupported' } },
-  { memoryKills: 'lost', read: { kind: 'failed' } },
-] as const)('it reads a guest whose memory kills are $memoryKills as $read.kind', async (row) => {
-  const ctx = await setupTest({});
+test.each<{ memoryKills: string; exec: TestExecHandler; read: MemoryKillsRead }>([
+  {
+    memoryKills: '2',
+    exec: (run) => {
+      run.stdout.write('low 0\nhigh 0\nmax 2\noom 2\noom_kill 2\noom_group_kill 0\n');
+
+      return { code: 0 };
+    },
+    read: { kind: 'count', kills: 2 },
+  },
+  { memoryKills: 'missing', exec: () => ({ code: 0 }), read: { kind: 'unsupported' } },
+  {
+    memoryKills: 'lost',
+    exec: (run) => {
+      run.drop();
+
+      return { code: 0 };
+    },
+    read: { kind: 'failed' },
+  },
+])('it reads a guest whose memory kills are $memoryKills as $read.kind', async (row) => {
+  const ctx = await setupTest({ guest: { exec: row.exec } });
   const runtime = await ctx.startRuntime();
   const guest = await runtime.create('desk-1', ctx.specOf('none'), null);
-
-  ctx.imp.memoryKills = row.memoryKills;
-
   const read = await guest.readMemoryKills();
 
   expect(read).toStrictEqual(row.read);

@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildImpPort } from '@heynixie/sandbox-imp';
-import { startFakeImp } from '@heynixie/sandbox-imp/test-utils';
+import { startHostImpd } from '@heynixie/sandbox-imp/test-utils';
 import { isRecord } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -39,7 +39,7 @@ async function setupTest() {
     // A model whose sandbox host is down until the test brings it back.
     writeModelOnDownHost: async (turns: readonly JourneyTurn[]) => {
       const scripted = await writeModel(turns);
-      const imp = await startFakeImp();
+      const imp = await startHostImpd();
 
       imp.impd.fail('system/info', {
         code: 'SERVICE_UNAVAILABLE',

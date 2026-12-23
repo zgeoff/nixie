@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { createFakeCodeRuntime } from '@heynixie/code/test-utils';
 import { defineFeature } from '@heynixie/kernel';
 import { buildImpPort } from '@heynixie/sandbox-imp';
-import { startFakeImp } from '@heynixie/sandbox-imp/test-utils';
+import { startHostImpd } from '@heynixie/sandbox-imp/test-utils';
 import { secrets } from '@heynixie/secrets';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
@@ -87,7 +87,7 @@ async function setupTest() {
 
 test("it prints the kind, the sandbox and the reason of a create that failed, without impd's token", async () => {
   const ctx = await setupTest();
-  const imp = await startFakeImp();
+  const imp = await startHostImpd();
 
   const port = buildImpPort({ url: imp.impd.url, token: 'bean42' });
 

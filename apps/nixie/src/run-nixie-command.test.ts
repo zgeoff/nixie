@@ -17,7 +17,7 @@ import { buildNixieClient, clientHeaderName } from '@heynixie/contract';
 import { createFolderStorage } from '@heynixie/files';
 import { encodeTestPicture } from '@heynixie/files/test-utils';
 import { startImpRuntime } from '@heynixie/sandbox-imp';
-import { startFakeImp } from '@heynixie/sandbox-imp/test-utils';
+import { startHostImpd } from '@heynixie/sandbox-imp/test-utils';
 import { openSqliteStore, openWriterLock } from '@heynixie/store-sqlite';
 import { openBusyReader, readTableRows } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
@@ -324,9 +324,13 @@ function setupTest() {
       };
     },
 
-    // a model whose sandboxes run on a fake impd
+    // a model whose sandboxes run on a test impd
     startFakeModel: async () => {
-      const imp = await startFakeImp();
+      const imp = await startHostImpd();
+
+      // the two images that a test here names, which the test impd adds with no registry
+      imp.impd.stubImage(`guest@sha256:${'a'.repeat(64)}`, { digest: `sha256:${'a'.repeat(64)}` });
+      imp.impd.stubImage(`code@sha256:${'b'.repeat(64)}`, { digest: `sha256:${'b'.repeat(64)}` });
 
       const ports: Pick<CommandIO, 'openRuntime'> = {
         openRuntime: (_settings, images) =>
@@ -336,7 +340,13 @@ function setupTest() {
           }),
       };
 
-      return { imp, ports };
+      // the name of each image that impd was asked to add
+      const readImageAdds = () =>
+        imp.impd.calls
+          .filter((call) => call.procedure === 'images/add')
+          .map((call) => z.object({ name: z.string() }).parse(call.input).name);
+
+      return { ports, readImageAdds };
     },
 
     // starts the host in this process with its files in a folder, as nixie start does with
@@ -1477,7 +1487,7 @@ test('it refuses a model whose impd token file is missing, naming the settings t
 test('it refuses a start with a token that impd refuses', async () => {
   const ctx = setupTest();
 
-  const imp = await startFakeImp();
+  const imp = await startHostImpd();
 
   await ctx.run(['install']);
 
@@ -1494,7 +1504,7 @@ test('it refuses a start with a token that impd refuses', async () => {
 test('it cuts the impd token from the refusal of a start', async () => {
   const ctx = setupTest();
 
-  const imp = await startFakeImp();
+  const imp = await startHostImpd();
 
   await ctx.run(['install']);
 
@@ -1519,7 +1529,7 @@ test('it cuts the impd token from the refusal of a start', async () => {
 test('it cuts the impd token from what the running nixie prints of an impd that fails', async () => {
   const ctx = setupTest();
 
-  const imp = await startFakeImp();
+  const imp = await startHostImpd();
 
   await ctx.run(['install']);
 
@@ -1864,7 +1874,7 @@ test.each([
 
     expect({
       code,
-      images: model.imp.imageAdds.map((image) => image.name).join(' '),
+      images: model.readImageAdds().join(' '),
       lines: ctx.lines.slice(-2),
     }).toStrictEqual({
       code: 0,
@@ -1926,7 +1936,7 @@ test('it refuses a second start of a running store as store-locked, before it op
 
   const code = await ctx.run(['start'], ctx.modelEnv, second.ports);
 
-  expect({ code, line: ctx.lines.at(-1), adds: second.imp.imageAdds }).toStrictEqual({
+  expect({ code, line: ctx.lines.at(-1), adds: second.readImageAdds() }).toStrictEqual({
     code: 1,
     line: expect.stringMatching(/^refused store-locked: /u),
     adds: [],

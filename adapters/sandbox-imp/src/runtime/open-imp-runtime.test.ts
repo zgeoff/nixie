@@ -2,11 +2,11 @@ import { expect, test } from 'bun:test';
 import { TEST_TOKEN } from '@impz/testing';
 import { buildImpPort } from '../port/build-imp-port.ts';
 import type { ImpConnection } from '../port/build-imp-port.ts';
-import { startFakeImp } from '../test-utils/start-fake-imp.ts';
+import { startHostImpd } from '../test-utils/start-host-impd.ts';
 import { openImpRuntime } from './open-imp-runtime.ts';
 
 async function setupTest() {
-  const imp = await startFakeImp();
+  const imp = await startHostImpd();
 
   const image = { name: 'nixie-guest', ref: `example.test/guest@sha256:${'a'.repeat(64)}` };
 
@@ -130,16 +130,9 @@ test('it refuses an image that impd refuses, naming its reference', async () => 
 });
 
 test('it refuses an impd that enforces no egress', async () => {
-  const ctx = await setupTest();
+  const imp = await startHostImpd({ isEgressEnforced: false });
 
-  const opening = openImpRuntime({
-    images: [],
-    port: {
-      ...ctx.port,
-      readFeatures: () =>
-        Promise.resolve({ hasBackupOptOut: true, isEgressEnforced: false, hasPublicEgress: true }),
-    },
-  });
+  const opening = openImpRuntime({ port: imp.port, images: [] });
 
   await expect(opening).rejects.toThrow('impd does not report egress.isEnforced as true');
 });

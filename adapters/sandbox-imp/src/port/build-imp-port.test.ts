@@ -1,18 +1,20 @@
 import { expect, test } from 'bun:test';
 import { setImmediate } from 'node:timers/promises';
 import { TEST_TOKEN } from '@impz/testing';
-import { startFakeImp } from '../test-utils/start-fake-imp.ts';
+import { startHostImpd } from '../test-utils/start-host-impd.ts';
 import type { ImpPort } from '../types.ts';
 import { buildImpPort } from './build-imp-port.ts';
 
 async function setupTest() {
-  const imp = await startFakeImp();
+  const imp = await startHostImpd();
 
   return {
     impd: imp.impd,
     buildPort: (token: string) => buildImpPort({ url: imp.impd.url, token }),
-    createImp: (name: string) =>
-      imp.port.createImp({
+    createImp: async (name: string) => {
+      await imp.impd.seedImage('guest');
+
+      await imp.port.createImp({
         name,
         image: 'guest',
         vcpus: 1,
@@ -20,7 +22,8 @@ async function setupTest() {
         diskMib: 1024,
         labels: {},
         policy: 'none',
-      }),
+      });
+    },
 
     // the error's own texts and its cause's
     readTexts: (error: unknown) => {
