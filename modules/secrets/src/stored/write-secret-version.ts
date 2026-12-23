@@ -1,6 +1,7 @@
 import type { SecretScrub } from '../types.ts';
 import { buildSecretMark } from './build-secret-mark.ts';
-import { findSecretLabel, findSecretShortID, readCurrentRow } from './read-secret-value.ts';
+import { findSecretShortID } from './find-secret-short-id.ts';
+import { findSecretLabel, readCurrentRow } from './read-secret-value.ts';
 import type {
   SecretReplace,
   SecretTableNames,

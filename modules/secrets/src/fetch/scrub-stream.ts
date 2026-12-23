@@ -1,4 +1,5 @@
-import { scrubBytes, scrubSettledBytes } from '../scrub/scrub-bytes.ts';
+import { scrubBytes } from '../scrub/scrub-bytes.ts';
+import { scrubSettledBytes } from '../scrub/scrub-settled-bytes.ts';
 import type { ValueForm } from '../scrub/types.ts';
 import { toCleanError } from './to-clean-error.ts';
 

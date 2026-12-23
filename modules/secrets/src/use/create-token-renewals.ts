@@ -103,14 +103,14 @@ export function createTokenRenewals(plan: TokenRenewalPlan): TokenRenewals {
         });
       }
 
-      plan.scrub.add(tokens.data.access_token);
+      plan.scrub.add(tokens.data.access_token, { sameAs: stored.value });
 
       const next = tokens.data.refresh_token;
 
       if (next === undefined || next === stored.value) {
         await grant.slot.mark(stored.version, { isUnsure: false, isEnded: false });
       } else {
-        plan.scrub.add(next);
+        plan.scrub.add(next, { sameAs: stored.value });
 
         const written = await grant.slot.write(next, stored.version);
 

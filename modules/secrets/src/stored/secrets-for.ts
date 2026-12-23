@@ -3,12 +3,8 @@ import { toTableReader } from '../tables/to-table-reader.ts';
 import { buildSecretMark } from './build-secret-mark.ts';
 import { buildSecretsMigration } from './build-secrets-migration.ts';
 import { buildSecretsProjection } from './build-secrets-projection.ts';
-import {
-  findSecretLabel,
-  findSecretShortID,
-  readSecretValue,
-  readSecretVersion,
-} from './read-secret-value.ts';
+import { findSecretShortID } from './find-secret-short-id.ts';
+import { findSecretLabel, readSecretValue, readSecretVersion } from './read-secret-value.ts';
 import type {
   SecretAuditRow,
   SecretRef,

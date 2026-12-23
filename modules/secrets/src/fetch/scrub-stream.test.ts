@@ -69,6 +69,19 @@ test.each([
         .replaceAll('/', String.raw`\/`)
         .replaceAll('é', ['\\', 'u00E9'].join('')),
   },
+  {
+    form: 'in JSON with every character escaped',
+    write: (value: string) =>
+      Buffer.from(value, 'utf16le')
+        .swap16()
+        .toString('hex')
+        .replaceAll(/.{4}/gu, (hex) => ['\\', 'u', hex].join('')),
+  },
+  {
+    form: 'in HTML with every character by number',
+    write: (value: string) =>
+      Array.from(value, (char) => `&#${String(char.codePointAt(0))};`).join(''),
+  },
   { form: 'in HTML', write: (value: string) => Bun.escapeHTML(value) },
   {
     form: 'in HTML by number',
@@ -110,6 +123,41 @@ test.each(['4000001234567899', '4000 0012-3456%207899', '4000\u{A0}0012.3456 - 7
     expect(splits).toSatisfyAll((split) => split === 'n=[secret removed].');
   },
 );
+
+test.each([
+  { form: 'in base64', write: (value: string) => Buffer.from(value).toString('base64url') },
+  {
+    form: 'in HTML by number',
+    write: (value: string) =>
+      Array.from(value, (char) => `&#${String(char.codePointAt(0))};`).join(''),
+  },
+])('it scrubs a number that was kept with its gaps, and one without, $form', async (row) => {
+  const ctx = setupTest('4000 0012-3456 7899');
+
+  const splits = await ctx.readEverySplit(
+    `${row.write('4000 0012-3456 7899')},${row.write('4000001234567899')}`,
+  );
+
+  expect(splits).toSatisfyAll((split) => split === '[secret removed],[secret removed]');
+});
+
+// An engine that tries every way to read these would outlast the test.
+test.each([
+  { name: 'letters outside ASCII', value: 'é'.repeat(60), text: '&#233;'.repeat(59) },
+  { name: 'backslashes', value: '\\'.repeat(60), text: '\\'.repeat(90) },
+  {
+    name: 'backslashes and quotes',
+    value: String.raw`\"`.repeat(40),
+    text: String.raw`\\"`.repeat(39),
+  },
+])('it reads a text that is nearly a value of $name', async (row) => {
+  const ctx = setupTest(`${row.value}end`);
+  const text = `${row.text} no`;
+
+  const passed = await ctx.readChunks([Buffer.from(text)]);
+
+  expect(passed).toBe(text);
+});
 
 test('it gives what one scrub gives for a value that begins again inside itself', async () => {
   const ctx = setupTest('ababab-ababac');

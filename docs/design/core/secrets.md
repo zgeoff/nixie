@@ -191,7 +191,8 @@ await act('secrets.reveal', { ref }); // → { value }, on your page alone
   characters and a card's code are left alone, and everything else is scrubbed. A picture is PNG,
   JPEG, WebP or GIF by its type and by its first bytes.
 - The mark names the kind of secret, which is the `type` of its use, and its short ID, when its
-  feature gave one. Any other reads `[secret removed]`.
+  feature gave one. A sign-in's token takes the mark of its sign-in. Any other reads
+  `[secret removed]`.
 - A secret that joins `alsoKnown` while nixie runs, such as a token whose file was replaced, is
   scrubbed from then on.
 - What the assistant opens or types, and what a terminal sends, is also scanned for the public

@@ -69,15 +69,17 @@ export function makeBoundFetch(plan: BoundFetchPlan): BoundFetch {
       const reply = await sendWith(value);
 
       if (reply.status !== 401 || plan.source.readAfterRefusal === undefined) {
-        return buildScrubbedReply(reply, [...forms], request.method);
+        return buildScrubbedReply(reply, forms, request.method);
       }
 
-      await discardBody(reply);
+      // nothing waits for the first body to close, and a caller that has stopped renews nothing
+      void discardBody(reply);
+      request.signal.throwIfAborted();
 
       const renewed = await plan.source.readAfterRefusal(value, request.signal);
       const second = await sendWith(requireValue(renewed));
 
-      return buildScrubbedReply(second, [...forms], request.method);
+      return buildScrubbedReply(second, forms, request.method);
     } catch (error) {
       throw toCleanError(error, forms);
     }

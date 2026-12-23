@@ -7,3 +7,9 @@ test('it replaces a form in text with the marker', () => {
     'failed with [secret removed]',
   );
 });
+
+test('it leaves a text that holds no value as it was, half of a character pair included', () => {
+  const text = `leeks ${String.fromCodePoint(0xd8_3c)}`;
+
+  expect(scrubText(text, buildValueForms('fake-value'))).toBe(text);
+});

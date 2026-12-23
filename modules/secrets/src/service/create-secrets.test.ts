@@ -295,6 +295,19 @@ test('it still names the entry in its mark for a new value, a reply and a restar
   ]);
 });
 
+test("it names the entry in the mark of a sign-in's token", async () => {
+  const ctx = await setupTest();
+
+  const ref = await ctx.host.host.writePorts((wired) =>
+    ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail', shortID: 'acc_7k2d' }),
+  );
+
+  const reply = await ctx.web.fetch('https://mail.test/inbox', { secret: ctx.signIn.seal(ref) });
+  const text = await reply.text();
+
+  expect(text).toBe('You sent Bearer [sign-in removed: acc_7k2d]');
+});
+
 test.each([
   { name: 'a kept value', text: 'q=token-turnip-1', shapes: false, found: { rule: 'kept' } },
   {

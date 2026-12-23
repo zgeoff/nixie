@@ -395,6 +395,50 @@ test('it hands a second refusal to the caller, and keeps the sign-in', async () 
   });
 });
 
+test('it renews without waiting for a refused reply to close', async () => {
+  const ctx = await setupTest();
+  const account = await ctx.connect();
+
+  ctx.answers.set('https://mail.test/inbox', () =>
+    ctx.sent.length === 2
+      ? new Response(new ReadableStream({ cancel: () => new Promise(() => {}) }), { status: 401 })
+      : new Response('One letter'),
+  );
+
+  const reply = await ctx.web.fetch('https://mail.test/inbox', {
+    secret: ctx.mail.accounts.seal(account),
+  });
+
+  const text = await reply.text();
+
+  expect(text).toBe('One letter');
+});
+
+test('it renews nothing for a request that stopped when it was refused', async () => {
+  const ctx = await setupTest();
+  const account = await ctx.connect();
+
+  const stop = new AbortController();
+
+  ctx.answers.set('https://mail.test/inbox', () => {
+    stop.abort(new Error('no longer needed'));
+
+    return new Response('denied', { status: 401 });
+  });
+
+  const sent = ctx.web.fetch('https://mail.test/inbox', {
+    secret: ctx.mail.accounts.seal(account),
+    signal: stop.signal,
+  });
+
+  await expect(sent).rejects.toThrowWithMessage(Error, 'no longer needed');
+
+  expect(ctx.sent.map((request) => request.url)).toStrictEqual([
+    'https://accounts.test/token',
+    'https://mail.test/inbox',
+  ]);
+});
+
 test('it renews once for two requests that are refused together', async () => {
   const ctx = await setupTest();
   const account = await ctx.connect();

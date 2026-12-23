@@ -42,4 +42,8 @@ export interface KnownAs {
 
   // The mark that names it. Left out, the value keeps the mark it has.
   readonly mark?: string | undefined;
+
+  // A value whose mark this one takes, when that one is known, as a sign-in's token takes the mark of
+  // the grant that it came from.
+  readonly sameAs?: string;
 }

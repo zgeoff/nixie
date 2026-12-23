@@ -24,18 +24,22 @@ export function buildValueForms(
 
   const digits = value.replaceAll(/[ -]/gu, '');
 
+  // each spelling of a number, because base64 hides the marks between the digits
   if (/^\d{12,19}$/u.test(digits)) {
+    const spellings = [...new Set([digits, value])];
+
     return [
       toForm(buildNumberParts(digits), mark),
-      ...buildBase64Parts(digits).map((parts) => toForm(parts, mark)),
+      ...spellings.flatMap((spelling) => buildEscapedForms(spelling, mark)),
+      ...spellings.flatMap((spelling) => buildBase64Forms(spelling, mark)),
       ...(value === digits ? [] : [toForm(buildBareParts(value), mark)]),
     ];
   }
 
   return [
     toForm(buildBareParts(value), mark),
-    { ...toForm(buildEscapedParts(value), mark), isEncoded: true },
-    ...buildBase64Parts(value).map((parts) => toForm(parts, mark)),
+    ...buildEscapedForms(value, mark),
+    ...buildBase64Forms(value, mark),
   ];
 }
 
@@ -47,7 +51,7 @@ function buildCodePattern(code: string): RegExp {
   return new RegExp(String.raw`(?<!${plain}|%3\d)${digits}(?!\d|%3\d)`, 'gu');
 }
 
-function toForm(parts: readonly FormPart[], mark: Mark): ValueForm {
+function toForm(parts: readonly FormPart[], mark: Mark, isEncoded = false): ValueForm {
   const longest = parts.map(
     (part) => (part.upTo ?? 1) * Math.max(...part.ways.map((way) => way.length)),
   );
@@ -56,7 +60,7 @@ function toForm(parts: readonly FormPart[], mark: Mark): ValueForm {
     pattern: buildFormPattern(parts),
     parts,
     maxLength: longest.reduce((total, length) => total + length, 0),
-    isEncoded: false,
+    isEncoded,
     mark,
   };
 }
@@ -73,6 +77,14 @@ function buildNumberParts(digits: string): readonly FormPart[] {
   const parts = Array.from(digits, (digit): FormPart => ({ ways: [['%', '3', digit], [digit]] }));
 
   return parts.flatMap((part, index) => (index === 0 ? [part] : [GAP, part]));
+}
+
+function buildEscapedForms(value: string, mark: Mark): readonly ValueForm[] {
+  return buildEscapedParts(value).map((parts) => toForm(parts, mark, true));
+}
+
+function buildBase64Forms(value: string, mark: Mark): readonly ValueForm[] {
+  return buildBase64Parts(value).map((parts) => toForm(parts, mark));
 }
 
 const leadingBytes = [0, 1, 2] as const;

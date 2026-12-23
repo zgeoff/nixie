@@ -1,46 +1,30 @@
 import { toLatin1 } from './to-latin1.ts';
 import type { ByteChoice, FormPart } from './types.ts';
 
-// Each character bare or in any escape, so a sender that escapes every character, only some, or only
-// the reserved ones is matched. The escapes come first, because one may begin with the bare
-// character, as &amp; does.
-export function buildEscapedParts(value: string): readonly FormPart[] {
-  return Array.from(value, (char): FormPart => {
-    const bare = [...toLatin1(char)];
+// Each character bare or in any escape, so a sender that escapes all, some or none is matched. A
+// backslash takes a list of its own for where nothing is escaped with one: read both ways at once, a
+// run of them would match in more ways than an engine can try.
+export function buildEscapedParts(value: string): readonly (readonly FormPart[])[] {
+  const chars = [...value];
 
-    const percent = Array.from(Buffer.from(char, 'utf8'), (byte) =>
-      buildEscape('%', byte, 2),
-    ).flat();
+  const escaped = chars.map((char): FormPart => {
+    const bare = char === '\\' ? [] : [[...toLatin1(char)]];
 
-    // JSON and HTML leave these as they are, and an escape for each would triple the pattern
-    if (/^[\w.~-]$/u.test(char)) {
-      return { ways: [percent, bare] };
-    }
-
-    return {
-      ways: [
-        percent,
-        ...buildJSONEscapes(char),
-        ...buildHTMLEscapes(char),
-        ...(char === ' ' ? [['+']] : []),
-        bare,
-      ],
-    };
+    return { ways: [...buildJSONEscapes(char), ...buildSafeEscapes(char), ...bare] };
   });
+
+  if (!value.includes('\\')) {
+    return [escaped];
+  }
+
+  const plain = chars.map((char): FormPart => ({
+    ways: [...buildSafeEscapes(char), [...toLatin1(char)]],
+  }));
+
+  return [escaped, plain];
 }
 
 type Way = readonly ByteChoice[];
-
-// An escape that writes a number in hex, in either letter case.
-function buildEscape(start: string, code: number, length: number): Way {
-  return [...start, ...toAnyCase(code.toString(16).padStart(length, '0'))];
-}
-
-function toAnyCase(text: string): Way {
-  return Array.from(text, (char) =>
-    /[a-z]/iu.test(char) ? `${char.toLowerCase()}${char.toUpperCase()}` : char,
-  );
-}
 
 const JSON_ESCAPES: Readonly<Record<string, string>> = {
   '"': '"',
@@ -62,6 +46,25 @@ function buildJSONEscapes(char: string): readonly Way[] {
   return short === undefined ? [numbered] : [numbered, ['\\', short]];
 }
 
+// An escape that writes a number in hex, in either letter case.
+function buildEscape(start: string, code: number, length: number): Way {
+  return [...start, ...toAnyCase(code.toString(16).padStart(length, '0'))];
+}
+
+function toAnyCase(text: string): Way {
+  return Array.from(text, (char) =>
+    /[a-z]/iu.test(char) ? `${char.toLowerCase()}${char.toUpperCase()}` : char,
+  );
+}
+
+// The escapes that begin with no backslash. They come before the bare character, because one may begin
+// with it, as &amp; does.
+function buildSafeEscapes(char: string): readonly Way[] {
+  const bytes = Array.from(Buffer.from(char, 'utf8'), (byte) => buildEscape('%', byte, 2));
+
+  return [bytes.flat(), ...buildHTMLEscapes(char), ...(char === ' ' ? [['+']] : [])];
+}
+
 const HTML_NAMES: Readonly<Record<string, string>> = {
   '&': 'amp',
   '<': 'lt',
@@ -77,12 +80,12 @@ function buildHTMLEscapes(char: string): readonly Way[] {
   const name = HTML_NAMES[char];
 
   // some writers pad the number with zeros, as in &#039;
-  const ways: Way[] = [
-    ['&', '#', ...decimal, ';'],
-    ['&', '#', ...decimal.padStart(3, '0'), ';'],
-    ['&', '#', 'xX', ...toAnyCase(hex), ';'],
-    ['&', '#', 'xX', ...toAnyCase(hex.padStart(4, '0')), ';'],
-  ];
+  const decimals = new Set([decimal, decimal.padStart(3, '0')]);
+  const hexes = new Set([hex, hex.padStart(4, '0')]);
 
-  return name === undefined ? ways : [['&', ...toAnyCase(name), ';'], ...ways];
+  return [
+    ...(name === undefined ? [] : [['&', ...toAnyCase(name), ';']]),
+    ...Array.from(decimals, (digits) => ['&', '#', ...digits, ';']),
+    ...Array.from(hexes, (digits) => ['&', '#', 'xX', ...toAnyCase(digits), ';']),
+  ];
 }
