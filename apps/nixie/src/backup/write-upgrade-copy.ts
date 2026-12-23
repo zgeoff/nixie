@@ -113,8 +113,9 @@ const KEPT_COPIES = 3;
 function removeOtherCopies(request: UpgradeCopyRequest, folder: string): void {
   const parent = dirname(request.dataPath);
   const copies = readCopies(request.dataPath);
-  const ran = copies.find((copy) => join(parent, copy.name) === folder)?.ran;
-  const others = copies.filter((copy) => join(parent, copy.name) !== folder);
+  const taken = basename(folder);
+  const ran = copies.find((copy) => copy.name === taken)?.ran;
+  const others = copies.filter((copy) => copy.name !== taken);
 
   const kept = new Set([
     ...others.filter((copy) => copy.ran === ran).slice(0, KEPT_COPIES - 1),
@@ -134,7 +135,7 @@ function removeOtherCopies(request: UpgradeCopyRequest, folder: string): void {
   const prefix = `${basename(request.dataPath)}.schema-`;
 
   for (const name of readdirSync(parent)) {
-    if (name.startsWith(prefix) && name.endsWith('.partial') && join(parent, name) !== folder) {
+    if (name.startsWith(prefix) && name.endsWith('.partial')) {
       rmSync(join(parent, name), { recursive: true, force: true });
     }
   }

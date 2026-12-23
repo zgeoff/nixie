@@ -6,10 +6,13 @@ import { COPY_MARK_TABLE, EARLIER_MARK_TABLE, LINES_TABLE } from './constants.ts
 
 type JoinRefusal = 'no-mark' | 'apart-older' | 'apart-other-line';
 
-// isCopy says that the joined store carries a copy's mark, so what was about to go out may have gone
-// since.
 export type Joined =
-  | { readonly kind: 'joined'; readonly isCopy: boolean }
+  | {
+      readonly kind: 'joined';
+
+      // The joined store carries a copy's mark, so what was about to go out may have gone since.
+      readonly isCopy: boolean;
+    }
   | { readonly kind: 'refused'; readonly reason: JoinRefusal };
 
 export interface JoinRequest {

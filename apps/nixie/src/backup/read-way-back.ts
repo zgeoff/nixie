@@ -1,5 +1,6 @@
 import type { openSqliteStore } from '@heynixie/store-sqlite';
 import { isOneOf } from '@zgeoff/std';
+import { formatShellWord } from './format-shell-word.ts';
 import { readMarkedCopy } from './read-marked-copy.ts';
 
 export interface RefusedStart {
@@ -29,7 +30,7 @@ export async function readWayBack(
     const ledger = await opened.store.readMigrations([]);
 
     if (copy !== null && ledger.ran > copy.ran) {
-      return `The store was upgraded before this. To go back, run nixie restore --from ${copy.folder} --yes with this release, then start the release you had.`;
+      return `The store was upgraded before this. To go back, run nixie restore --from ${formatShellWord(copy.folder)} --yes with this release, then start the release you had.`;
     }
 
     return refused.reason === 'newer-store'

@@ -65,7 +65,8 @@ async function setupTest() {
 
   const writeCopy = (copied: Store, name: string) =>
     writeUpgradeCopy(copied, {
-      dataPath: join(folder, name),
+      // Kept as it is given, as NIXIE_DATA_PATH is.
+      dataPath: `${folder}/${name}`,
       clock,
       ids: {
         uuid: () => crypto.randomUUID(),
@@ -349,6 +350,28 @@ test('it keeps the older copy with the same count of migrations when 3 newer cop
     ],
     isOlderKept: true,
   });
+});
+
+test('it keeps the copy just taken beside copies of higher versions, however the data path is written', async () => {
+  const ctx = await setupTest();
+  const restored = await ctx.openStore('restored.db');
+
+  await ctx.runSheds(restored, 1);
+
+  for (const count of [2, 3, 4]) {
+    await ctx.runSheds(ctx.store, count);
+    await ctx.writeCopy(ctx.store, 'nixie.db');
+
+    ctx.endUpgrade('nixie.db');
+  }
+
+  await ctx.writeCopy(restored, './nixie.db');
+
+  expect(ctx.readCopies()).toStrictEqual([
+    { sheds: 1, files: ['keys.db', 'nixie.db'] },
+    { sheds: 3, files: ['nixie.db'] },
+    { sheds: 4, files: ['nixie.db'] },
+  ]);
 });
 
 test('it keeps the 3 newest copies when no upgrade ran a migration', async () => {

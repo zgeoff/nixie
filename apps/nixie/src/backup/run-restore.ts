@@ -12,6 +12,7 @@ import type {
 } from '@heynixie/store-sqlite';
 import { match } from 'ts-pattern';
 import { BACKUP_FILES_FOLDER, RESTORE_KEYS_SUFFIX, RESTORING_SUFFIX } from './constants.ts';
+import { formatShellWord } from './format-shell-word.ts';
 import { readMarkedCopy } from './read-marked-copy.ts';
 import type { writeMissingFiles } from './write-missing-files.ts';
 
@@ -42,9 +43,13 @@ export interface RestoreCommand {
   readonly moveStore: (from: string, to: string) => void;
 }
 
-// isHeld says that nixie starts held, because work may have run since the backup.
 type Restored =
-  | { readonly kind: 'restored'; readonly isHeld: boolean }
+  | {
+      readonly kind: 'restored';
+
+      // Work may have run since the backup, so nixie starts held.
+      readonly isHeld: boolean;
+    }
   | { readonly kind: 'refused'; readonly reason: string; readonly detail: string };
 
 // Restores a backup with nixie stopped, with the newest keys there are: a fresh copy of the store
@@ -112,7 +117,9 @@ export async function runRestore(command: RestoreCommand): Promise<number> {
   }
 
   if (!command.isConfirmed) {
-    command.print(`refused unconfirmed: to restore, run nixie restore --from ${from} --yes`);
+    command.print(
+      `refused unconfirmed: to restore, run nixie restore --from ${formatShellWord(from)} --yes`,
+    );
 
     return 2;
   }
@@ -152,7 +159,7 @@ export async function runRestore(command: RestoreCommand): Promise<number> {
 
   const next = restored.isHeld
     ? 'nixie starts held, and runs its work again once you resume it'
-    : 'the store is as it was before the upgrade, so nothing is held';
+    : 'the store is as it was before the upgrade, with no new hold';
 
   command.print(`restored ${command.dataPath} from ${from}; ${next}`);
 

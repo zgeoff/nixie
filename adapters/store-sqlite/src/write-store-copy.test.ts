@@ -411,9 +411,14 @@ test('#restoreStoreCopy puts a copy back as a copy when its store wrote more sin
   const joined = await ctx.restore('before', 'now', 'restored.db', true);
   const restored = await ctx.openAt('restored.db');
 
-  expect({ joined, mark: await restored.readMark() }).toMatchObject({
+  expect({ joined, mark: await restored.readMark() }).toStrictEqual({
     joined: { kind: 'joined', isCopy: true },
-    mark: { copyID: 'before', seq: 1 },
+    mark: {
+      copyID: 'before',
+      takenAtMs: 10_000,
+      seq: 1,
+      lines: [{ lineID: 'store.db-line', fromSeq: 0 }],
+    },
   });
 });
 
@@ -432,9 +437,14 @@ test('#restoreStoreCopy brings back the mark that the copied store still carried
   const joined = await ctx.restore('before', 'now', 'restored.db', true);
   const restored = await ctx.openAt('restored.db');
 
-  expect({ joined, mark: await restored.readMark() }).toMatchObject({
+  expect({ joined, mark: await restored.readMark() }).toStrictEqual({
     joined: { kind: 'joined', isCopy: true },
-    mark: { copyID: 'first' },
+    mark: {
+      copyID: 'first',
+      takenAtMs: 10_000,
+      seq: 1,
+      lines: [{ lineID: 'store.db-line', fromSeq: 0 }],
+    },
   });
 });
 

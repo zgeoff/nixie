@@ -77,7 +77,7 @@ says how to go back.
   1. Run the `nixie restore` command that it prints, with the release that printed it.
 
      Expect:
-     `restored <data_path> from <copy_folder>; the store is as it was before the upgrade, so nothing is held`.
+     `restored <data_path> from <copy_folder>; the store is as it was before the upgrade, with no new hold`.
 
   2. Start the release you had. Unless you had paused nixie, it runs its work again at once, and a
      send that waited goes out once.
