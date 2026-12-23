@@ -41,9 +41,13 @@ test('it opens no turn for a message that is forgotten while the step reads it',
   const secret = await ctx.say('The shed code is 4417.');
 
   await ctx.waitForHold();
-  await ctx.forget(secret);
+
+  // The message is read in a transaction, so the forget waits for it and commits just after.
+  const forgotten = ctx.forget(secret);
 
   ctx.open();
+
+  await forgotten;
 
   await ctx.settle();
   await ctx.say('Hi.');
@@ -78,9 +82,12 @@ test('it keeps no words of a message that is forgotten as it joins a turn', asyn
 
   const secret = await joining.promise;
 
-  await ctx.forget(secret);
+  // The message is read in a transaction, so the forget waits for it and commits just after.
+  const forgotten = ctx.forget(secret);
 
   ctx.open();
+
+  await forgotten;
 
   await ctx.settle();
 
@@ -380,9 +387,13 @@ test('it rebuilds a transcript with no word of a message that is forgotten as th
 
   await ctx.say('Hi.');
   await ctx.waitForHold();
-  await ctx.forget(secret);
+
+  // The message is read in a transaction, so the forget waits for it and commits just after.
+  const forgotten = ctx.forget(secret);
 
   ctx.open();
+
+  await forgotten;
 
   await ctx.settle();
 

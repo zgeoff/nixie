@@ -33,10 +33,12 @@ import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
 import { MAX_MANDATE_HOURS, READER_KIND, TASKS_FEATURE, WEB_TRANSPORT } from './constants.ts';
 import { listSessionKinds } from './list-session-kinds.ts';
+import { makeFenceSource } from './make-fence-source.ts';
 import { makeModelSend } from './make-model-send.ts';
 import { makeSandboxLog } from './make-sandbox-log.ts';
 import { NO_BACKUPS } from './no-backups.ts';
 import type { NixieBackups } from './open-nixie-backups.ts';
+import { systemIDs } from './system-ids.ts';
 import type { Actors, UntypedFeature } from './types.ts';
 
 // The deployment's model: the profile of its one credential binding, which runs until the owner
@@ -146,6 +148,7 @@ const NO_MODEL: NixieFeatureOptions = {
   wakeAfterMs: null,
   codeRunner: null,
   clock: systemClock,
+  newFence: makeFenceSource(systemIDs),
   outage: null,
   fileStorage: null,
   guestProxies: null,

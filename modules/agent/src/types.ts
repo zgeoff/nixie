@@ -2,13 +2,12 @@ import type {
   ActionResult,
   JsonObject,
   SubjectRef,
-  UntypedCapability,
   WiredRead,
   WiredTx,
   useKey,
 } from '@heynixie/kernel';
 import type { Guest } from '@heynixie/sandbox';
-import type { OverLimit } from '@heynixie/threads';
+import type { OverLimit, Step } from '@heynixie/threads';
 
 // Threads, as the model reads them and as a feature hears of their turns.
 
@@ -47,9 +46,9 @@ export interface ThreadMessage {
   // The subject a transcript copy of the text copies, so forgetting the message erases the copy.
   readonly source: SubjectRef;
 
-  // The marks of what the text shows the model, such as a skill's version, which the loop counts as
+  // The items the text shows the model, such as a skill's version, which the loop counts as
   // seen while the message stays in the model's window.
-  readonly marks?: readonly string[];
+  readonly shownItems?: readonly string[];
 }
 
 export type TurnOutcome = 'finished' | 'interrupted' | 'failed' | 'limit';
@@ -111,20 +110,8 @@ export interface IdleWake {
   readonly renderText: (nowMs: number) => string;
 }
 
-// A thread as its tools see it: they act through this capability, whose cause holds the thread's
-// reference.
-export interface ToolHolder {
-  readonly threadID: string;
-  readonly capability: Pick<
-    UntypedCapability,
-    'cause' | 'listOffered' | 'findListing' | 'onlyUses'
-  > & {
-    // over-limit: the thread's run may do no more of the operation, and nothing ran.
-    readonly actByName: (
-      ...args: Parameters<UntypedCapability['actByName']>
-    ) => Promise<ActionResult | OverLimit>;
-  };
-}
+// What a tool surface needs of a thread's step. It acts through act, under a key that acts once.
+export type ToolStep = Pick<Step, 'thread' | 'capability' | 'act' | 'findAction' | 'stopped'>;
 
 // Context sources, such as memory and the skill catalog.
 
@@ -138,9 +125,9 @@ export interface ContextQuery {
   // The sources of every block the model's next request still carries.
   readonly given: readonly SubjectRef[];
 
-  // The marks of every block the model's next request still carries, so a source sends an item
+  // The shown items of every block the model's next request still carries, so a source sends an item
   // once per epoch and again only at a new version.
-  readonly givenMarks: readonly string[];
+  readonly givenItems: readonly string[];
 
   // How much the thread's model can hold, which a source may fit its blocks to.
   readonly contextWindow: number;
@@ -172,12 +159,12 @@ export interface ContextBlock {
   readonly text: string;
   readonly sources: readonly SubjectRef[];
 
-  // One mark per item the block gave, as <namespace>:<id>@<version>, such as memory:k3f9@4. The
-  // loop stores marks in the clear, so a mark holds an ID and a version, never words.
-  readonly marks?: readonly string[];
+  // One per item the block gave, as <namespace>:<id>@<version>, such as memory:k3f9@4. The
+  // loop stores shown items in the clear, so a shown item holds an ID and a version, never words.
+  readonly shownItems?: readonly string[];
 
   // The text is one status line, which leads the transcript that opens. The model reads no title of it,
-  // and the loop keeps no mark. A read that opens no transcript drops the block.
+  // and the loop keeps no shown item. A read that opens no transcript drops the block.
   readonly isStatus?: true;
 
   // The system-message type that the block takes in a transcript that it opens. It follows the status
@@ -203,9 +190,9 @@ export interface GateQuery {
   // The sources of every result the thread's model has received since its last compaction.
   readonly seen: readonly SubjectRef[];
 
-  // The marks of every result the thread's next request still carries, so a gate knows what the
+  // The shown items of every result the thread's next request still carries, so a gate knows what the
   // model holds apart from what a result copied words from.
-  readonly seenMarks: readonly string[];
+  readonly seenItems: readonly string[];
 }
 
 export type GateDecision =
@@ -215,14 +202,14 @@ export type GateDecision =
       readonly text: string;
       readonly sources: readonly SubjectRef[];
 
-      // The marks of the items the text delivers, as a tool result's marks. Required, so a gate
+      // The items the text shows the model, as a tool result's. Required, so a gate
       // that delivers instructions can't leave the next use blocked until the model reads them.
-      readonly marks: readonly string[];
+      readonly shownItems: readonly string[];
     };
 
 export type InstructionGate = (query: GateQuery, signal: AbortSignal) => Promise<GateDecision>;
 
-// The model's tool surface for one thread, built by the distribution from the thread's capability.
+// The model's tools for one step of a thread.
 
 export interface ToolSpec {
   readonly name: string;
@@ -232,11 +219,18 @@ export interface ToolSpec {
 
 export interface ToolUse {
   readonly threadID: string;
+
+  // What the tool use acts under, so the same ID again acts no second time.
   readonly toolUseID: string;
   readonly name: string;
   readonly input: unknown;
   readonly seen: readonly SubjectRef[];
-  readonly seenMarks: readonly string[];
+  readonly seenItems: readonly string[];
+
+  // The zone that its times are read and shown in. Left out, the surface reads the user's.
+  readonly zone?: string;
+
+  // Aborts when the user interrupts the turn, and as the step ends.
   readonly signal: AbortSignal;
 }
 
@@ -255,17 +249,23 @@ export interface ToolOutcome {
   // true when only the assistant may read the words, such as a private note's.
   readonly isPrivate: boolean;
 
-  // One mark per item the result delivers, in a context block's mark form, such as skills:k3f9@4.
+  // One per item the result delivers, in a context block's form, such as skills:k3f9@4.
   // The loop stores them with the result and gives them back while the next request carries it.
-  readonly marks?: readonly string[];
+  readonly shownItems?: readonly string[];
+}
+
+export interface ToolList {
+  readonly loaded: readonly ToolSpec[];
+}
+
+export interface ToolsAsk {
+  readonly wired: WiredRead;
 }
 
 export interface ToolSurface {
-  readonly specs: (wired: WiredRead) => Promise<readonly ToolSpec[]>;
+  readonly readTools: (asked: ToolsAsk) => Promise<ToolList>;
   readonly use: (use: ToolUse) => Promise<ToolOutcome>;
 }
-
-export type ToolSurfaceFor = (holder: ToolHolder) => ToolSurface;
 
 // The model provider. A provider streams deltas, then ends with exactly one answer or failure.
 

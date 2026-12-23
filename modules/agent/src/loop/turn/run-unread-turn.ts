@@ -59,7 +59,12 @@ export async function runUnreadTurn(run: StepRun): Promise<Moved> {
 
     const gaps = step.isLasting ? pickTurnGaps(run.allRecords, opening, tx.nowMs) : {};
 
-    await writeInputs(tx, run.thread, { turnID: id, messages: plan.messages, gaps });
+    await writeInputs(tx, run.thread, {
+      turnID: id,
+      messages: plan.messages,
+      gaps,
+      zone: run.runtime.timeZone,
+    });
 
     return id;
   });

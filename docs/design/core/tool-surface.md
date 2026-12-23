@@ -7,9 +7,10 @@
 
 The tool package turns the operations a thread may use into tools for a model, and turns what became
 of each tool use into words. It is `@heynixie/tool-surface`, so that any distribution can use it.
-Today it sits inside the standard distribution, puts every form in each prompt, and opens a new
-transcript when that list changes. When a read fails for a moment, it stores "could not show the
-result" for good. This design settles those, and gives a runner with no agent the same tools.
+Before this design, that code sat inside the standard distribution, put every form in each prompt,
+and opened a new transcript when that list changed. When a read failed for a moment, it stored
+"could not show the result" for good. This design settles those, and gives a runner with no agent
+the same tools.
 
 ## Shape
 
@@ -59,7 +60,6 @@ const running = agent.create({
   buildSurface: (host) =>
     createToolSurface(host, {
       startsLoaded: ['memory.recall', 'web.search'], // the rest wait for a search
-      tools: { 'kernel.withdraw': { name: 'proposal_withdraw' } },
       gate: skills.gate,
       threadNames, // what to call a thread in a sentence
       wordRuling: rules.renderHeld,
@@ -76,20 +76,18 @@ function createToolSurface(host: SurfaceHost, options: ToolSurfaceOptions): Assi
 
 interface ToolSurfaceOptions {
   startsLoaded: readonly string[] | 'all'; // operations, by full name
-  tools?: Record<string, { name?: string; description?: string }>; // left out: the operation's own
   gate?: InstructionGate; // left out: nothing has instructions to read first
   threadNames: (wired: WiredRead, threadID: string) => Promise<ThreadNames>;
-  // For a held action and a denied one. null or left out: reason.text, as it is
-  wordRuling?: (reason: RulingReason) => string | null;
+  // null or left out: reason.text, as it is
+  wordRuling?: (reason: RulingReason, ruling: 'held' | 'denied') => string | null;
   ownerName: string;
   triggers?: ReadTriggers; // as built
-  listShownItems?: ListShownItems; // which items a result showed the model. Built as collectResultMarks
+  listShownItems?: ListShownItems; // which items a result showed the model
   log: Log; // each fault gives the operation and the error's class, and no words
 }
 
 interface ThreadNames {
-  self: string; // 'this conversation', or 'this task'
-  other: string; // 'the conversation', or 'the task "Water the beans" (tsk_4k2p)'
+  other: string; // for another thread to read: 'the conversation', or '"Water the beans"'
 }
 ```
 
@@ -121,6 +119,7 @@ interface SurfaceHost {
   clock: Pick<Clock, 'now'>;
   words: ModelWords;
   newFence: () => string; // 12 random hex characters, from the distribution
+  read: <T>(work: (wired: WiredRead) => Promise<T>) => Promise<T>; // for a tool use, which runs outside a transaction
 }
 
 interface ToolSurface {
@@ -181,7 +180,7 @@ const { loaded } = await tools.readTools({ wired, canLoad: false, carried: [] })
 // → [memory_recall, web_search, …, tool_search, tool_call]
 
 await tools.use({ toolUseID: request.id, name: 'tool_search', input: { query: 'calendar' }, … });
-// → text with the name and the form of each match
+// → text with the name, the fields in plain words and an example of each match
 
 await tools.use({
   toolUseID: request.id,
@@ -198,16 +197,18 @@ already began with input that reads differently, it answers what became of the f
 ### The package
 
 - `@heynixie/tool-surface` is a core package under `modules/`, with an entry in `reserved-kinds.ts`,
-  a place in the `core` zone and an edge of its own. It imports the kernel, threads, the agent,
-  files and libs, and no feature. It declares no feature, table, event or operation of its own.
+  a place in the `core` zone and an edge of its own. It imports the kernel, threads, the agent and
+  libs, and no feature. What it shows of a file comes through `ModelWords`. It declares no feature,
+  table, event or operation of its own.
 - The translation of IDs, times and files, the markers around text from outside, and `actOnce` move
   to `modules/agent`. The walk of a value beside its schema (`isMatchingNode`, `pickTarget`) moves
   from files to the kernel, beside `field`. So the agent needs no edge to files.
-- `pick-name-leaks.ts` gains one exception, for the word `files` in `modules/agent/src`, because a
-  message carries files.
+- `pick-name-leaks.ts` lets this package and the agent write `files`, because a message carries
+  files, and `time` where they word a field that holds a time. It lets this package write `agent`.
 - This package and the scripts package never import each other.
 - No text in the package names the conversation, a task or a rule. Those words come from
-  `threadNames` and `wordRuling`.
+  `threadNames` and `wordRuling`. Two of v1's texts stay: the type `task-limit` of the message that
+  says two threads reached their limit, and the notice that a rule denied an action held for you.
 - The words of every tool, result and refusal stay as they are today, letter for letter, apart from
   the changes this design names.
 
@@ -252,8 +253,9 @@ already began with input that reads differently, it answers what became of the f
   the tools the last one had loaded, in the form they have now. One opened by `startFresh` doesn't.
 - When `canLoad` is false, `loaded` holds every offered tool, `groups` is empty, and there is no
   search tool.
-- A fixed list ignores `canLoad`. Its `tool_search` and `tool_call` read the offered tools at each
-  use, so a tool that arrives in the middle of a phone call works in it.
+- A fixed list ignores `canLoad`. At each use, `tool_search` reads the offered tools, and
+  `tool_call` reads the tools that the thread may use, so a tool that arrives in the middle of a
+  phone call works in it.
 - Rules, cards and the instruction gate see the operation inside a `tool_call`, never `tool_call`.
 
 ### Results
@@ -264,7 +266,8 @@ already began with input that reads differently, it answers what became of the f
   nothing is stored for it.
 - The third failure in a row of one result or message stores "nixie could not show this" and is
   reported, so no result can hold a thread for good. The count is in memory, and a restart starts it
-  again.
+  again. Your own page shows that text at the first failure, because nixie stores nothing it shows
+  there.
 - That text keeps today's three forms: the action ran, it was refused and did nothing, or part of it
   may have happened. It gives the action's short ID when there is one. A fault in the wording itself
   gives it at once.
@@ -359,6 +362,8 @@ compaction later opens with the new form.
   with v1 settles it.
 - **The distribution says what starts loaded.** Turned down: a flag on the operation, because one
   feature can't see the others.
+- **An operation declares its tool's name.** Turned down: a distribution that renames one, because
+  no distribution needs to.
 - **Assumes each model API takes a tool form late and keeps its cache.** One provider documents it.
   [Agent](agent.md#designers-calls-and-assumptions) says how the builder checks each API. A provider
   that refuses such a form sets `canLoadTools: false`. One that only loses its cache doesn't.

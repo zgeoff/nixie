@@ -16,7 +16,7 @@ export async function readModelRequest(run: StepRun): Promise<ModelRequest | nul
   const layout: RequestLayout = {
     threadID: run.thread.threadID,
     settings: run.runtime.settings,
-    timeZone: run.runtime.timeZone,
+    homeZone: run.runtime.homeZone,
     ownerName: run.runtime.ownerName,
   };
 

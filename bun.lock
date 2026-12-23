@@ -198,6 +198,7 @@
         "@heynixie/threads": "workspace:*",
         "@heynixie/time": "workspace:*",
         "@heynixie/timers": "workspace:*",
+        "@heynixie/tool-surface": "workspace:*",
         "@orpc/client": "catalog:",
         "@orpc/server": "catalog:",
         "@zgeoff/std": "catalog:",
@@ -953,6 +954,22 @@
         "@heynixie/storage": "workspace:*",
       },
     },
+    "modules/tool-surface": {
+      "name": "@heynixie/tool-surface",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/agent": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/threads": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+      },
+    },
     "modules/versions": {
       "name": "@heynixie/versions",
       "version": "0.0.0",
@@ -1275,6 +1292,8 @@
     "@heynixie/time": ["@heynixie/time@workspace:modules/time"],
 
     "@heynixie/timers": ["@heynixie/timers@workspace:modules/timers"],
+
+    "@heynixie/tool-surface": ["@heynixie/tool-surface@workspace:modules/tool-surface"],
 
     "@heynixie/v1-cli": ["@heynixie/v1-cli@workspace:migration/v1-cli"],
 

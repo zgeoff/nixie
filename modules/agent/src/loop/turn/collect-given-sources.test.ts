@@ -31,7 +31,7 @@ function setupTest() {
       kind: 'context',
       turnID,
       sources: [{ type: 'memory.item', id: itemID }],
-      marks: [`memory:${itemID}@${String(version)}`],
+      shownItems: [`memory:${itemID}@${String(version)}`],
     }),
     ended: (turnID: string): RecordSpec => ({
       kind: 'turn-ended',
@@ -43,7 +43,7 @@ function setupTest() {
   };
 }
 
-test('it gives every mark and source the transcript still carries, so a source sends an item once', () => {
+test('it gives every shown item and source the transcript still carries, so a source sends an item once', () => {
   const ctx = setupTest();
 
   const records = ctx.build(
@@ -59,7 +59,7 @@ test('it gives every mark and source the transcript still carries, so a source s
       { type: 'memory.item', id: 'pin' },
       { type: 'memory.item', id: 'trigger' },
     ],
-    givenMarks: ['memory:pin@1', 'memory:trigger@3'],
+    givenItems: ['memory:pin@1', 'memory:trigger@3'],
   });
 });
 
@@ -74,7 +74,7 @@ test('it gives each version of an edited item that the transcript carries, so a 
     ctx.context('t-2', 'pin', 2),
   );
 
-  expect(collectGivenSources(records).givenMarks).toStrictEqual(['memory:pin@1', 'memory:pin@2']);
+  expect(collectGivenSources(records).givenItems).toStrictEqual(['memory:pin@1', 'memory:pin@2']);
 });
 
 test("it keeps the compacting turn's context and drops what came before the summary", () => {
@@ -90,7 +90,7 @@ test("it keeps the compacting turn's context and drops what came before the summ
     ctx.context('t-2', 'after', 1),
   );
 
-  expect(collectGivenSources(records).givenMarks).toStrictEqual(['memory:pin@1', 'memory:after@1']);
+  expect(collectGivenSources(records).givenItems).toStrictEqual(['memory:pin@1', 'memory:after@1']);
 });
 
 test('it keeps only the context that came after a renewal', () => {
@@ -106,10 +106,10 @@ test('it keeps only the context that came after a renewal', () => {
     ctx.context('t-2', 'after', 1),
   );
 
-  expect(collectGivenSources(records).givenMarks).toStrictEqual(['memory:after@1']);
+  expect(collectGivenSources(records).givenItems).toStrictEqual(['memory:after@1']);
 });
 
-test('it drops the marks and sources of a context record a forget erased', () => {
+test('it drops the shown items and sources of a context record a forget erased', () => {
   const ctx = setupTest();
 
   const records = ctx.build(
@@ -122,6 +122,6 @@ test('it drops the marks and sources of a context record a forget erased', () =>
 
   expect(collectGivenSources(records)).toStrictEqual({
     given: [{ type: 'memory.item', id: 'kept' }],
-    givenMarks: ['memory:kept@1'],
+    givenItems: ['memory:kept@1'],
   });
 });

@@ -97,6 +97,18 @@ test.each<{ from: string; specifier: string; names: string[] }>([
   { from: 'modules/threads/src/a.test.ts', specifier: '@heynixie/files', names: ['threads-tests'] },
   { from: 'modules/agent/src/a.ts', specifier: '@heynixie/threads', names: [] },
   { from: 'modules/agent/src/a.ts', specifier: '@heynixie/timers', names: ['agent'] },
+  { from: 'modules/tool-surface/src/a.ts', specifier: '@heynixie/agent', names: [] },
+  { from: 'modules/tool-surface/src/a.ts', specifier: '@heynixie/files', names: ['tool-surface'] },
+  {
+    from: 'modules/tool-surface/src/a.ts',
+    specifier: '@heynixie/rules',
+    names: ['module', 'tool-surface'],
+  },
+  {
+    from: 'modules/agent/src/a.ts',
+    specifier: '@heynixie/tool-surface',
+    names: ['agent'],
+  },
   {
     from: 'modules/threads/src/a.ts',
     specifier: '@heynixie/agent',
@@ -211,7 +223,7 @@ test('it holds the same packages in the core zone as the list of package kinds',
 test('it gives each core package one tier inside core', async () => {
   const ctx = await setupTest();
 
-  const tiers = ['storage', 'events', 'kernel', 'core-service', 'threads', 'agent'];
+  const tiers = ['storage', 'events', 'kernel', 'core-service', 'threads', 'agent', 'tool-surface'];
 
   expect(tiers.flatMap((tier) => ctx.readFolders(tier)).toSorted()).toStrictEqual(
     ctx.readFolders('core').toSorted(),

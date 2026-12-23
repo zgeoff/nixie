@@ -1,13 +1,13 @@
+import { createModelWords, formatClockText, renderOutsideText } from '@heynixie/agent';
 import type {
+  AgentService,
   AgentSurface,
   ChosenModel,
   Harness,
   Outage,
   SurfaceHost,
-  ToolSurfaceFor,
   WriteUpdate,
 } from '@heynixie/agent';
-import { formatClockText } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID, createConversation } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import type { FilesService } from '@heynixie/files';
@@ -20,18 +20,14 @@ import { createReminders } from '@heynixie/reminders';
 import type { PersistentKind, SandboxHost } from '@heynixie/sandboxes';
 import { skills } from '@heynixie/skills';
 import { createTime } from '@heynixie/time';
+import { createToolSurface } from '@heynixie/tool-surface';
+import type { ReadTriggers, ToolSurfaceOptions } from '@heynixie/tool-surface';
 import invariant from 'tiny-invariant';
 import { buildCodeFeature } from '../code/build-code-feature.ts';
 import type { CodeWiring, NixieCodeRunner } from '../code/build-code-feature.ts';
 import { buildNixieNotebook } from '../notebook/build-nixie-notebook.ts';
 import type { Actors } from '../start/types.ts';
 import type { NixieTaskPrices } from '../tasks/build-nixie-tasks.ts';
-import { fillOwnerName } from '../tools/fill-owner-name.ts';
-import { makeToolSurface } from '../tools/make-tool-surface.ts';
-import { makeMessageWording } from '../tools/messages/make-message-wording.ts';
-import { makeUserWording } from '../tools/messages/make-user-wording.ts';
-import { renderOutsideText } from '../tools/render/render-outside-text.ts';
-import type { ToolSurfaceOptions, TriggerListing } from '../tools/types.ts';
 import { IDLE_WAKE_SENTENCE } from './constants.ts';
 import { SESSION_PARTS } from './session-parts.ts';
 
@@ -89,6 +85,9 @@ export interface NixieAssistantOptions {
   // The clock the code feature stamps its records with.
   readonly clock: Clock;
 
+  // Fresh random characters, which close a block of text from outside nixie.
+  readonly newFence: () => string;
+
   // The time nixie was off before this start, or null when it was not off for long.
   readonly outage: Outage | null;
 
@@ -97,11 +96,20 @@ export interface NixieAssistantOptions {
   readonly onUpdate?: WriteUpdate;
 }
 
-// What the start fills in: the host the words and the tools read, and the features the conversation
-// reaches, which the capabilities table names once these are built.
+// What is built after these features: the agent that words a message for the user, and the features
+// that the conversation reaches, which the capabilities table names once these are built.
 interface HeldAssistant {
-  host: SurfaceHost | null;
+  agent: Pick<AgentService, 'wordForUser'> | null;
   features: readonly string[];
+}
+
+// What the tools read of the features and services built after these.
+interface SurfaceReads {
+  readonly readTriggers: ReadTriggers;
+
+  // The name of the task that a thread works for, or null for any other thread.
+  readonly readTaskName: (wired: WiredRead, threadID: string) => Promise<string | null>;
+  readonly wordRuling: NonNullable<ToolSurfaceOptions['wordRuling']>;
 }
 
 // The assistant's features that the capabilities table types against: the conversation, skills,
@@ -114,6 +122,7 @@ export function buildNixieAssistantFeatures(
     | 'zone'
     | 'codeRunner'
     | 'clock'
+    | 'newFence'
     | 'ownerName'
     | 'wakeAfterMs'
     | 'readCarriedTask'
@@ -127,47 +136,20 @@ export function buildNixieAssistantFeatures(
     readonly onCodeFailure: CodeWiring['onFailure'];
   },
 ) {
-  const held: HeldAssistant = { host: null, features: [] };
+  const held: HeldAssistant = { agent: null, features: [] };
   const ownerName = options.ownerName ?? DEFAULT_OWNER_NAME;
   const owner = { name: ownerName };
-
-  const getHost = (): SurfaceHost => {
-    invariant(held.host !== null, 'the assistant was used before its service started');
-
-    return held.host;
-  };
-
   const readZone = () => Promise.resolve(options.zone());
-  const threadFiles = options.files.readThreadFile;
+  const words = createModelWords({ readZone, files: options.files.readThreadFile });
   const wakeAfterMs = options.wakeAfterMs;
   const instructing = instructions(SESSION_PARTS);
 
   const skilling = skills({
     assistantActorID: actors.assistant.id,
-    renderOutsideText,
+    renderOutsideText: (text) => renderOutsideText(text, options.newFence()),
     conversationThreadID: CONVERSATION_THREAD_ID,
   });
 
-  const surfaceOptions: ToolSurfaceOptions = {
-    gate: skilling.gate,
-    shortIDs: {
-      readShortID: (subject, wired) => getHost().shortIDs.readShortID(subject, wired),
-      resolve: (shortID, wired) => getHost().shortIDs.resolve(shortID, wired),
-    },
-    zone: options.zone,
-    collectResultMarks: skilling.collectResultMarks,
-    readFile: async (threadID, fileID, wired) => {
-      const info = await threadFiles.readInfo(threadID, fileID, wired);
-
-      // A damaged file shows by its ID alone, as one that the thread may not open.
-      return info === null || 'kind' in info ? null : info;
-    },
-    report: (failure) => {
-      options.log('assistant.words_failed', { ...failure }, 'warn');
-    },
-  };
-
-  const wording = { surface: surfaceOptions, ownerName, nowMs: () => options.clock.now() };
   const readCarriedTask = options.readCarriedTask;
 
   const carrying =
@@ -185,11 +167,11 @@ export function buildNixieAssistantFeatures(
     ownerName,
     readZone,
     ...carrying,
-    wordForUser: makeUserWording({
-      ...wording,
-      threadID: CONVERSATION_THREAD_ID,
-      findOperation: (operation) => getHost().findOperation(operation),
-    }),
+    wordForUser: (wired, message) => {
+      invariant(held.agent !== null, 'the assistant was used before its service was built');
+
+      return held.agent.wordForUser(wired, message, CONVERSATION_THREAD_ID);
+    },
     readDeviceName: (wired, cause) => readCauseDevice(options.readDeviceName, wired, cause),
     ...(wakeAfterMs === null
       ? {}
@@ -221,23 +203,36 @@ export function buildNixieAssistantFeatures(
     onFailure: options.onCodeFailure,
   });
 
-  // What a thread reads and does through: the regular tools, with each trigger the thread may wait
-  // for, and each message in words.
-  const buildSurface = (
-    host: SurfaceHost,
-    readTriggers: (wired: WiredRead, threadID: string) => Promise<readonly TriggerListing[]>,
-  ): AgentSurface => {
-    held.host = host;
+  // What a thread reads and does through: its tools, with each trigger the thread may wait for, and
+  // each message in words.
+  const buildSurface = (host: SurfaceHost, reads: SurfaceReads): AgentSurface =>
+    createToolSurface(host, {
+      gate: skilling.gate,
+      startsLoaded: 'all',
+      threadNames: async (wired, threadID) => {
+        if (threadID === CONVERSATION_THREAD_ID) {
+          return { other: 'the conversation' };
+        }
 
-    return {
-      readTools: async (wired, threadID) => {
-        const triggers = await readTriggers(wired, threadID);
+        const taskName = await reads.readTaskName(wired, threadID);
 
-        return makeNamedSurface({ ...surfaceOptions, triggers: () => triggers }, ownerName);
+        if (taskName !== null) {
+          return { other: `"${taskName}"` };
+        }
+
+        const shortID = await host.shortIDs.readShortID(
+          { type: 'threads.thread', id: threadID },
+          wired,
+        );
+
+        return { other: shortID ?? threadID };
       },
-      wordMessage: makeMessageWording(wording),
-    };
-  };
+      wordRuling: reads.wordRuling,
+      ownerName,
+      triggers: reads.readTriggers,
+      listShownItems: skilling.listShownItems,
+      log: options.log,
+    });
 
   return {
     held,
@@ -245,7 +240,7 @@ export function buildNixieAssistantFeatures(
     instructing,
     skilling,
     reminding,
-    surfaceOptions,
+    words,
     buildSurface,
     features: [
       chatting.feature,
@@ -269,22 +264,4 @@ function readCauseDevice(
   const session = cause.find((subject) => subject.type === SESSION_SUBJECT_TYPE);
 
   return session === undefined ? Promise.resolve(null) : readDeviceName(wired, session.id);
-}
-
-// The regular tools, whose words name the owner as configured.
-function makeNamedSurface(options: ToolSurfaceOptions, ownerName: string): ToolSurfaceFor {
-  const makeSurface = makeToolSurface(options);
-
-  return (holder) => {
-    const surface = makeSurface(holder);
-
-    return {
-      specs: async (wired) => {
-        const specs = await surface.specs(wired);
-
-        return fillOwnerName(specs, ownerName);
-      },
-      use: surface.use,
-    };
-  };
 }

@@ -4,6 +4,7 @@ import { threads } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { AGENT_THREAD_TYPE } from '../../constants.ts';
+import { createModelWords } from '../../words/create-model-words.ts';
 import { agent } from '../service/agent.ts';
 import type { ModelRequestEnd, ModelTurnEnd } from '../service/types.ts';
 import { readThreadRecords } from '../state/read-thread-records.ts';
@@ -35,6 +36,9 @@ export async function startGarden(options: GardenOptions = {}) {
   const turnEnds: ModelTurnEnd[] = [];
   const requestEnds: ModelRequestEnd[] = [];
 
+  // The user's zone, which a test changes as the user would.
+  const zone = { name: 'UTC' };
+
   const model: GardenModel = {
     isSet: true,
     name: 'greenhouse-1',
@@ -52,7 +56,7 @@ export async function startGarden(options: GardenOptions = {}) {
     bedSuffix: options.bedSuffix ?? '',
   };
 
-  const build = () => {
+  const createParts = () => {
     const garden = buildGarden({
       options,
       hooks,
@@ -104,7 +108,9 @@ export async function startGarden(options: GardenOptions = {}) {
         }),
       readContext: () => Promise.resolve(options.readContext?.() ?? []),
       contextOperations: ['garden.look'],
-      zone: 'UTC',
+      words: createModelWords({ readZone: () => Promise.resolve(zone.name), files: null }),
+      newFence: () => 'c0ffee123456',
+      homeZone: 'UTC',
       ownerName: 'Robin',
       onUpdate: (update) => {
         updates.push(update);
@@ -121,7 +127,7 @@ export async function startGarden(options: GardenOptions = {}) {
     };
   };
 
-  let parts = build();
+  let parts = createParts();
 
   let testHost = await startTestHost({
     features: [parts.feature],
@@ -160,7 +166,7 @@ export async function startGarden(options: GardenOptions = {}) {
 
     const crashed = testHost;
 
-    parts = build();
+    parts = createParts();
 
     const begin = async () => {
       testHost = await crashed.crash([parts.feature], parts.services);
@@ -253,6 +259,7 @@ export async function startGarden(options: GardenOptions = {}) {
     dug,
     hooks,
     model,
+    zone,
     clock: testHost.clock,
     settle: () => waitForQuiet(),
     say: (words: string, wake: boolean | { atMs: number } = true) =>
@@ -315,7 +322,7 @@ export async function startGarden(options: GardenOptions = {}) {
     // Stops the host, and starts the next one once the clock reads the time.
     sleepUntil: async (atMs: number, next: Partial<GardenStart>) => {
       facts = { ...facts, ...next };
-      parts = build();
+      parts = createParts();
 
       const clock = testHost.clock;
       const restarting = testHost.restart([parts.feature], parts.services);
@@ -328,7 +335,7 @@ export async function startGarden(options: GardenOptions = {}) {
     },
     restart: async (next: Partial<GardenStart> = {}) => {
       facts = { ...facts, ...next };
-      parts = build();
+      parts = createParts();
 
       testHost = await testHost.restart([parts.feature], parts.services);
 

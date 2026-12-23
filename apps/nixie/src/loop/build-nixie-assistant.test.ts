@@ -1335,7 +1335,7 @@ test('it shows the model a time field as ISO text read in your zone', async () =
   const dueAtMs = {
     type: 'string',
     description:
-      'When the reminder comes. Write it as an ISO 8601 date and time, such as 2027-01-01T09:00, read in UTC, or with a UTC offset, such as 2027-01-01T09:00+00:00.',
+      "When the reminder comes. Write it as an ISO 8601 date and time, such as 2027-01-01T09:00, read in the user's zone, or with a UTC offset, such as 2027-01-01T09:00+00:00.",
   };
 
   expect(set?.inputSchema).toStrictEqual(

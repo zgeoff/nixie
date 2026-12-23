@@ -19,6 +19,7 @@ export async function runContextRead(run: StepRun, turnID: string): Promise<Move
 
     if (blocks !== null) {
       await writeContext(tx, {
+        zone: run.runtime.timeZone,
         threadID,
         turnID,
         blocks: blocks

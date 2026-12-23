@@ -1,0 +1,167 @@
+import { renderOutsideFields, renderOutsideText } from '@heynixie/agent';
+import type { OutsideWords, SchemaNode } from '@heynixie/agent';
+import type { ActionResult } from '@heynixie/kernel';
+import invariant from 'tiny-invariant';
+import { match } from 'ts-pattern';
+import { UNKNOWN_SEND_TEXT } from '../constants.ts';
+import type { ToolSurfaceOptions } from '../types.ts';
+import { pickHoldText } from './pick-hold-text.ts';
+import { renderInputIssues } from './render-input-issues.ts';
+
+export interface ResultView {
+  // What the operation returned or refused with, as the model reads it.
+  readonly value: unknown;
+
+  // The names the input schema declares, which a refusal may repeat.
+  readonly names: ReadonlySet<string>;
+
+  // The input as the model sent it, and the schema the model reads for it, which word a refusal of
+  // the input.
+  readonly sentInput: unknown;
+  readonly inputSchema: SchemaNode;
+
+  // The fence ID for text from outside nixie: a send's failure, and the value when isOutside.
+  readonly fence: string;
+
+  // true when the value the operation returned is text from outside nixie.
+  readonly isOutside: boolean;
+
+  // The fields of the value that hold text from outside nixie, when the rest is nixie's own.
+  readonly outside: readonly OutsideWords[];
+
+  readonly wordRuling: NonNullable<ToolSurfaceOptions['wordRuling']>;
+}
+
+export interface RenderedResult {
+  readonly text: string;
+  readonly isError: boolean;
+}
+
+// The text the model reads for one tool use. A call that waits tells the model so and gives it
+// nothing more, so it never claims the action ran.
+export function renderToolResult(result: ActionResult, view: ResultView): RenderedResult {
+  invariant(result.kind !== 'diverged', 'a regular tool use passes no key, so it never diverges');
+
+  return match(result)
+    .returnType<RenderedResult>()
+    .with({ kind: 'done' }, () => ({ isError: false, text: renderValue(view) }))
+    .with({ kind: 'refused' }, () => ({ isError: false, text: renderValue(view) }))
+    .with({ kind: 'asked' }, (asked) => ({ isError: false, text: renderAsked(asked, view) }))
+    .with({ kind: 'denied' }, (denied) => ({
+      isError: true,
+      text:
+        view.wordRuling(denied.reason, 'denied') ?? `This call was refused: ${denied.reason.text}`,
+    }))
+    .with({ kind: 'rejected' }, (rejected) => ({
+      isError: true,
+      text:
+        rejected.earlierShortID === undefined
+          ? 'This call was rejected by the owner, so it did not run.'
+          : `denied: the user declined this same action earlier in this run (\`${rejected.earlierShortID}\`), so it asks nothing more. Do not propose it again.`,
+    }))
+    .with({ kind: 'withdrawn' }, () => ({
+      isError: true,
+      text: 'This call was withdrawn before it ran, so it did not run.',
+    }))
+    .with({ kind: 'expired' }, () => ({
+      isError: true,
+      text: 'The owner did not answer in time, so this call did not run.',
+    }))
+    .with({ kind: 'sending' }, (sending) => ({ isError: false, text: renderSending(sending) }))
+    .with({ kind: 'sent' }, (sent) => renderSent(sent, view))
+    .with({ kind: 'invalid' }, (invalid) => ({
+      isError: true,
+      text: renderInputIssues(invalid.issues, {
+        value: view.sentInput,
+        schema: view.inputSchema,
+        names: view.names,
+      }),
+    }))
+    .with({ kind: 'unreachable' }, (unreachable) => ({
+      isError: true,
+      text: `You may not call ${unreachable.operation}.`,
+    }))
+    .with({ kind: 'revoked' }, () => ({
+      isError: true,
+      text: 'You may no longer make this call, because the work that allowed it has stopped.',
+    }))
+    .with({ kind: 'failed' }, (failed) => ({
+      isError: true,
+      text: `The call failed: ${failed.reason}`,
+    }))
+    .with({ kind: 'stopped' }, () => ({
+      isError: true,
+      text: 'nixie is stopping, so the call did not run.',
+    }))
+    .exhaustive();
+}
+
+function renderValue(view: ResultView): string {
+  const value = view.value;
+
+  if (value === undefined) {
+    return 'Done.';
+  }
+
+  if (view.isOutside) {
+    return renderOutsideText(JSON.stringify(value), view.fence);
+  }
+
+  return view.outside.length === 0
+    ? JSON.stringify(value)
+    : renderOutsideFields(value, view.outside, view.fence);
+}
+
+// v1's words for a call that waits, which name the question so the model can withdraw it.
+function renderAsked(asked: Extract<ActionResult, { kind: 'asked' }>, view: ResultView): string {
+  const waiting = `Waiting for approval as \`${asked.shortID}\`. You can keep working; you will hear the answer in your inbox.`;
+
+  if (asked.reason === undefined) {
+    return waiting;
+  }
+
+  const why = view.wordRuling(asked.reason, 'held') ?? `Held because ${asked.reason.text}.`;
+
+  return `${waiting} ${why}`;
+}
+
+function renderSending(sending: Extract<ActionResult, { kind: 'sending' }>): string {
+  const why = pickHoldText(sending.heldBy ?? []);
+
+  const standing =
+    why === null
+      ? 'No answer yet. You get it in a message when it comes'
+      : `No answer yet, because ${why}. You get it in a message when it comes`;
+
+  return `${standing}, so do not make this call again.`;
+}
+
+function renderSent(
+  sent: Extract<ActionResult, { kind: 'sent' }>,
+  view: ResultView,
+): RenderedResult {
+  return match(sent.outcome)
+    .returnType<RenderedResult>()
+    .with({ kind: 'done' }, () => ({ isError: false, text: 'Done.' }))
+    .with({ kind: 'failed', mayHaveGone: true }, (failed) => ({
+      isError: true,
+      text: `There will be no further attempts. ${UNKNOWN_SEND_TEXT} The last try ended with:\n${renderOutsideText(failed.reason, view.fence)}`,
+    }))
+    .with({ kind: 'failed', tooLate: true }, () => ({
+      isError: true,
+      text: 'The time to send this had passed, so it was not sent.',
+    }))
+    .with({ kind: 'failed' }, (failed) => ({
+      isError: true,
+      text: `The call failed:\n${renderOutsideText(failed.reason, view.fence)}`,
+    }))
+    .with({ kind: 'unknown' }, () => ({ isError: true, text: UNKNOWN_SEND_TEXT }))
+    .with({ kind: 'abandoned' }, (abandoned) => ({
+      isError: true,
+      text:
+        abandoned.mayHaveGone === true
+          ? `There will be no further attempts. ${UNKNOWN_SEND_TEXT}`
+          : 'There will be no further attempts.',
+    }))
+    .exhaustive();
+}

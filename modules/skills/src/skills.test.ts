@@ -505,32 +505,32 @@ test('it keeps a covered call waiting after a file read, and runs it once skills
   });
 
   const fileValue = fileRead.kind === 'done' ? fileRead.value : null;
-  const fileMarks = ctx.skilling.collectResultMarks('skills.read', fileValue);
+  const fileItems = ctx.skilling.listShownItems('skills.read', fileValue);
 
   const afterFile = await ctx.skilling.gate(
-    { threadID: 'conversation', name: 'notebook_write', seenMarks: fileMarks },
+    { threadID: 'conversation', name: 'notebook_write', seenItems: fileItems },
     signal,
   );
 
   const read = await ctx.assistant.act('skills.read', { name: 'garden' });
 
   const readValue = read.kind === 'done' ? read.value : null;
-  const marks = ctx.skilling.collectResultMarks('skills.read', readValue);
+  const shownItems = ctx.skilling.listShownItems('skills.read', readValue);
 
   const afterInstructions = await ctx.skilling.gate(
-    { threadID: 'conversation', name: 'notebook_write', seenMarks: [...fileMarks, ...marks] },
+    { threadID: 'conversation', name: 'notebook_write', seenItems: [...fileItems, ...shownItems] },
     signal,
   );
 
-  expect({ fileMarks, afterFile, marks, afterInstructions }).toStrictEqual({
-    fileMarks: [],
+  expect({ fileItems, afterFile, shownItems, afterInstructions }).toStrictEqual({
+    fileItems: [],
     afterFile: {
       kind: 'stop',
       text: expect.stringContaining('notebook_write did not run. The skill garden covers it.'),
       sources: [{ type: 'skills.skill', id: expect.any(String) }],
-      marks: [expect.stringMatching(/^skills:.+@1$/u)],
+      shownItems: [expect.stringMatching(/^skills:.+@1$/u)],
     },
-    marks: [expect.stringMatching(/^skills:.+@1$/u)],
+    shownItems: [expect.stringMatching(/^skills:.+@1$/u)],
     afterInstructions: { kind: 'run' },
   });
 });
@@ -551,14 +551,14 @@ test("it lets a covered call run once the model holds the gate's own showing of 
   const signal = new AbortController().signal;
 
   const first = await ctx.skilling.gate(
-    { threadID: 'conversation', name: 'notebook_write', seenMarks: [] },
+    { threadID: 'conversation', name: 'notebook_write', seenItems: [] },
     signal,
   );
 
-  const seenMarks = first.kind === 'stop' ? first.marks : [];
+  const seenItems = first.kind === 'stop' ? first.shownItems : [];
 
   const second = await ctx.skilling.gate(
-    { threadID: 'conversation', name: 'notebook_write', seenMarks },
+    { threadID: 'conversation', name: 'notebook_write', seenItems },
     signal,
   );
 
@@ -621,7 +621,7 @@ test('it gives the catalog of the skills kept before a restart', async () => {
   const fresh = await ctx.restart();
 
   const blocks = await fresh.catalog(
-    { threadID: 'conversation', contextWindow: 200_000, givenMarks: [] },
+    { threadID: 'conversation', contextWindow: 200_000, givenItems: [] },
     new AbortController().signal,
   );
 
@@ -633,7 +633,7 @@ test('it gives the catalog of the skills kept before a restart', async () => {
         { type: 'skills.skill', id: expect.any(String) },
         { type: 'skills.skill', id: expect.any(String) },
       ],
-      marks: [expect.stringMatching(/^skills-catalog:[0-9a-f]{64}@1$/u)],
+      shownItems: [expect.stringMatching(/^skills-catalog:[0-9a-f]{64}@1$/u)],
     },
   ]);
 });

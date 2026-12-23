@@ -415,6 +415,40 @@ test('it goes on, and says so, when nixie can not word a message', async () => {
   expect(texts).toStrictEqual(['nixie could not show this message.', 'Hello.', 'Hi.']);
 });
 
+test('it holds the conversation for 3 steps while a read of a message fails, and no longer', async () => {
+  const ctx = await setupTest();
+  const file = await ctx.upload('beans.png');
+
+  ctx.script({ text: 'What was in it?' }, { text: 'Good morning.' });
+
+  ctx.fileReads.isBroken = true;
+
+  await ctx.post({ text: 'Look at this.', files: [file] });
+  await ctx.pass(60_000);
+
+  const held = { failed: ctx.fileReads.failed, requests: ctx.requests.length };
+
+  await ctx.pass(60_000);
+
+  const first = ctx.readLastInput();
+
+  await ctx.post({ text: 'Good morning.' });
+
+  expect({
+    held,
+    first,
+    failed: ctx.fileReads.failed,
+    next: ctx.readLastInput(),
+    requests: ctx.requests.length,
+  }).toStrictEqual({
+    held: { failed: 2, requests: 0 },
+    first: expect.stringContaining('nixie could not show this message.'),
+    failed: 3,
+    next: expect.stringContaining('Good morning.'),
+    requests: 2,
+  });
+});
+
 test('it shows a file of a message to the user, the model and a read of the record', async () => {
   const ctx = await setupTest();
   const file = await ctx.upload('beans.png');
