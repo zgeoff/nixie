@@ -1,12 +1,6 @@
-import {
-  LISTED_ACTORS,
-  NIXIE_ROLES,
-  buildNixie,
-  buildNixieFeatures,
-  openNixieKeyRing,
-} from '@heynixie/nixie';
+import { LISTED_ACTORS, NIXIE_ROLES, buildNixie, buildNixieFeatures } from '@heynixie/nixie';
 import type { Actors, Nixie, NixieHostDeps } from '@heynixie/nixie';
-import { openSqliteStore } from '@heynixie/store-sqlite';
+import { openRootKeyRing, openSqliteStore } from '@heynixie/store-sqlite';
 import { v1Code } from '@heynixie/v1-code';
 import { v1Conversation } from '@heynixie/v1-conversation';
 import { v1Definitions } from '@heynixie/v1-definitions';
@@ -50,7 +44,7 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
 
   const target = createKernelTarget({
     openKeyRing: (rootKeyPath) => {
-      const opened = openNixieKeyRing(rootKeyPath);
+      const opened = openRootKeyRing(rootKeyPath);
 
       return opened.kind === 'opened' ? opened : { kind: 'refused', detail: opened.detail };
     },

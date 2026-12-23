@@ -8,6 +8,7 @@ import { defineFeature } from '@heynixie/kernel';
 import type { LogExportPorts } from '@heynixie/log-export';
 import type { RuleBody } from '@heynixie/rules';
 import { secrets } from '@heynixie/secrets';
+import { openInstalledStore } from '@heynixie/store-sqlite';
 import { readTableRows } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
@@ -16,7 +17,6 @@ import { z } from 'zod';
 import { buildNixie } from '../start/build-nixie.ts';
 import { openPublicNetwork } from '../start/open-nixie-host.ts';
 import type { NixieHost, OpenedHost } from '../start/open-nixie-host.ts';
-import { openNixieStore } from '../start/open-nixie-store.ts';
 import { startWiredHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
 import { startTestNixie } from '../start/test-utils/start-test-nixie.ts';
@@ -152,7 +152,7 @@ async function setupTest() {
 
     // The key of each saved file as a stopped nixie's log holds it.
     readFileKeys: async () => {
-      const opened = await openNixieStore(installed, deps);
+      const opened = await openInstalledStore(installed, deps);
 
       invariant(opened.kind === 'opened', 'the store did not open');
 

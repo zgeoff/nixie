@@ -65,7 +65,7 @@ export function createKernelTestTarget<const Features extends readonly Feature[]
       policyTimeoutMs: 5000,
       scrubText: (text) => text,
       scrubPayload: (event) => event.payload,
-      outbox: { get: () => () => Promise.resolve({ kind: 'delivered' }) },
+      outbox: () => Promise.resolve({ kind: 'delivered' }),
     };
   };
 

@@ -93,12 +93,10 @@ export async function startOnceHost(plan: OnceHostPlan): Promise<StartedOnceHost
     roles: { owner: 'Owner' },
     features: [feature],
     policy: (_tx, input) => Promise.resolve(pickRuling(input, plan)),
-    outbox: {
-      get: () => (_tx, notice) => {
-        plan.onNotice(notice);
+    outbox: (_tx, notice) => {
+      plan.onNotice(notice);
 
-        return Promise.resolve({ kind: 'delivered' });
-      },
+      return Promise.resolve({ kind: 'delivered' });
     },
   });
 
