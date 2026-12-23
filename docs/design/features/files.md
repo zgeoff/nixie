@@ -16,6 +16,7 @@ forget it.
 | Say whether the assistant sent the file to you                                                                | kept    |                                                                            |
 | Forgetting a file forgets the whole code run, with its output and its other files, and the page says so first | kept    |                                                                            |
 | The page never navigates to a file's bytes                                                                    | kept    |                                                                            |
+| Anything that isn't a picture is served as plain bytes, so a browser never runs it                            | kept    | Built                                                                      |
 
 The gallery of made pictures belongs to the images sketch, and uses the same list.
 
@@ -25,7 +26,7 @@ The files service owns the facts, so it owns the list. Only you hold the operati
 
 ```ts
 // files.list
-{ kind: 'image', limit: 40, after: 'fle_3k9a' } // NEW
+{ kind: 'image', limit: 40, after: 'fle_3k9a' } // NEW; kind is 'image', 'other' or left out
 // => {
 //   files: [{
 //     file: 'fle_8d1c', name: 'chart.png', mediaType: 'image/png', bytes: 48210,
@@ -52,20 +53,22 @@ await files.save(tx.wired, staged, { copies: [project], isListed: false }); // N
 
 The page calls `files.open`, then reads the bytes from the web route. Both exist. A thumbnail uses
 the same route, so a page of large pictures reads each one in full. Uploaded pictures are already
-shrunk, and a picture past 5 MiB shows as a plain file until you open it.
+shrunk.
 
 ## Forgetting from the page
 
-A forget of the file's subject follows `copies`, so it takes the code run that made it and the run's
-other files. The page says so first. Each feature words its own subjects:
+Forgetting a code run takes its files, and forgetting a file alone leaves the run. So the page asks
+the feature that made the file what to forget, and says so first:
 
 ```ts
 // The code feature's web module, asked with the file's madeWith.
-describeForget: (subject) => ForgetLines | null, // NEW
-// => ['This forgets the whole code run: its output and its 3 files.']
+describeForget: (subject) => { lines: readonly string[]; forget: readonly SubjectRef[] } | null, // NEW
+// => { lines: ['This forgets the whole code run: its output and its 3 files.'], forget: [run] }
 ```
 
-- When no module answers, the page says that the file and what it was made with go.
+- An upload has no `madeWith`, so the file is forgotten alone.
+- When no module answers for a `madeWith`, the page forgets the file alone and says that the rest
+  stays.
 - A file that a message or a note still names shows there as forgotten.
 - When the forget is running and you open the file, the page says "The file is gone."
 
@@ -79,8 +82,8 @@ module adds to the tile.
 
 - **Files:** `files.list`, for you alone, with `feature`, `madeWith` and paging.
 - **Files:** `isListed: false` on a save.
-- **Web client:** the hook for lines before a forget, and a hook where a feature adds a line to a
-  file's tile.
+- **Web client:** the hook that says what a forget takes, and a hook where a feature adds a line to
+  a file's tile.
 
 ```ts
 describeFile: (file) => { label: string; href?: string } | null, // NEW

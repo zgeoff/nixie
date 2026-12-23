@@ -7,25 +7,29 @@ open it.
 
 ## Behaviours
 
-| v1                                                                                                                           | v2      | Why                                                                                                          |
-| ---------------------------------------------------------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------ |
-| Write a note with a title, Markdown text and tags                                                                            | kept    |                                                                                                              |
-| Edit by up to 50 find-and-replace pairs in order, then an append. One failed pair changes nothing                            | kept    |                                                                                                              |
-| An append alone needs no version. Every other edit names the version the assistant read                                      | kept    |                                                                                                              |
-| Checklists: permanent item numbers, sections, checked items hidden by default, and a batch of changes that makes one version | kept    |                                                                                                              |
-| Find by words, by meaning or both, with a snippet around each match. Say when search by meaning isn't ready                  | kept    |                                                                                                              |
-| Read a long note in parts, at a phrase, or at an older version                                                               | kept    |                                                                                                              |
-| Link a note or a checklist item to a note, a memory, a moment or something said. Linking again replaces the reason           | kept    |                                                                                                              |
-| Unlink, list broken links, and walk links up to 3 steps and 200 notes                                                        | kept    |                                                                                                              |
-| Retire a note, edit it while retired, and bring it back                                                                      | kept    |                                                                                                              |
-| Retire a note on a date, once, also when the date passed while nixie was off                                                 | kept    |                                                                                                              |
-| Forget a note                                                                                                                | changed | The assistant names the version it read, so it can't erase words it hasn't seen                              |
-| The assistant hears once when you forget a note                                                                              | kept    |                                                                                                              |
-| Private notes are left out of the page until you turn on "Show private notes"                                                | kept    |                                                                                                              |
-| The assistant sees when you last opened a private note                                                                       | kept    |                                                                                                              |
-| Limits: 50,000 characters, 250 notes with the retired ones, link reasons of 200 characters                                   | changed | Text keeps 50,000 and notes keep 250. Reasons take 500 and tags 20 of 50 characters, which v2 already allows |
-| A note as an input file of a code run                                                                                        | kept    |                                                                                                              |
-| "Repeated reasons" and "Orphans" on the check page                                                                           | dropped | You chose to leave out both housekeeping lists                                                               |
+| v1                                                                                                                                                                                           | v2      | Why                                                                                                                                |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Write a note with a title, Markdown text and tags                                                                                                                                            | kept    |                                                                                                                                    |
+| Edit by up to 50 find-and-replace pairs in order, then an append. One failed pair changes nothing                                                                                            | kept    |                                                                                                                                    |
+| An append alone needs no version. Every other edit names the version the assistant read                                                                                                      | kept    |                                                                                                                                    |
+| Checklists: permanent item numbers, sections, checked items hidden by default, and a batch of changes that makes one version                                                                 | kept    |                                                                                                                                    |
+| Find by words, by meaning or both, with a snippet around each match. Say when search by meaning isn't ready                                                                                  | kept    |                                                                                                                                    |
+| Read a long note in parts, at a phrase, or at an older version                                                                                                                               | kept    |                                                                                                                                    |
+| Link a note or a checklist item to a note, a memory, a moment or something said. Linking again replaces the reason                                                                           | kept    |                                                                                                                                    |
+| Unlink, list broken links, and walk links up to 3 steps and 200 items of any kind, or fewer at the size limit, and say when it was cut                                                       | kept    |                                                                                                                                    |
+| Retire a note, edit it while retired, and bring it back                                                                                                                                      | kept    |                                                                                                                                    |
+| Retire a note on a date, once, also when the date passed while nixie was off                                                                                                                 | kept    |                                                                                                                                    |
+| Forget a note                                                                                                                                                                                | changed | The assistant names the version it read, so it can't erase words it hasn't seen                                                    |
+| The assistant hears once when you forget a note                                                                                                                                              | kept    |                                                                                                                                    |
+| Private notes are left out of the page and its search until you turn on "Show private notes". Each then shows its title, tags, links and counts, and its text stays closed until you open it | kept    |                                                                                                                                    |
+| The assistant sees when you last opened a private note                                                                                                                                       | kept    |                                                                                                                                    |
+| Limits: 50,000 characters, 250 notes with the retired ones, link reasons of 200 characters                                                                                                   | changed | Text keeps 50,000, so the built limit of 20,000 rises, and notes keep 250. Reasons take 500 and tags 20 of 50 characters, as built |
+| A note as an input file of a code run                                                                                                                                                        | kept    |                                                                                                                                    |
+| "Repeated reasons" and "Orphans" on the check page                                                                                                                                           | dropped | You chose to leave out both housekeeping lists                                                                                     |
+| Five types of link, each with its own targets. `related` needs a reason. A link to itself, or a loop of `part-of`, is refused                                                                | kept    |                                                                                                                                    |
+| A checklist item takes 500 characters, its detail 2,000 and a section name 120                                                                                                               | kept    |                                                                                                                                    |
+| The page lists 20 notes at a time, also oldest first or by tag, and shows a history with writer and size. Pictures from other sites never load                                               | kept    |                                                                                                                                    |
+| Settings for the length of a note, the number of notes and the notice after a forget                                                                                                         | kept    | They become options of the feature                                                                                                 |
 
 ## Operations
 
@@ -80,13 +84,13 @@ while nixie was off.
 ## Private notes
 
 One function decides what a reader sees of a note: everything, that it is private, or nothing. The
-assistant sees everything. You see that it is private, and open it with an operation that only you
+assistant sees everything. You see all but the text, and open that with an operation that only you
 hold:
 
 ```ts
 // notebook.open-private
 { noteID: 'nte_4f2a', version: 2 }
-// => { title, body, tags, links }, and appends 'notebook.private-opened'
+// => { body, previousBody, openItems, ownerOpenedAtMs }, and appends 'notebook.private-opened'
 // notebook.read then gives the assistant ownerOpenedAtMs
 ```
 
@@ -106,7 +110,9 @@ capability.act('kernel.result', { actionID, showPrivate: true }); // NEW
 ```
 
 - The words of a private line are in no activity summary and in no search of the activity page.
-- With "Show private notes" off, the page gives no sign that a private note exists, search included.
+- With "Show private notes" off, lists and search give no sign that a private note exists. Its own
+  address says only that the note is private.
+- You can forget a private note without opening it.
 - Only the notebook page marks a note as opened by you. Turning on the switch doesn't.
 - A note whose text is damaged shows as one line that says so, with a way to forget it.
 
@@ -135,7 +141,7 @@ code({
 
 ```ts
 // The web module of the notebook.
-describeForget: (subject) => ForgetLines | null, // NEW
+describeForget: (subject) => { lines: readonly string[]; forget: readonly SubjectRef[] } | null, // NEW
 ```
 
 ## Prompt words

@@ -11,16 +11,18 @@ wall screens feature is the only one that uses it today.
 | ---------------------------------------------------------------------------------------------------------------------------- | ------- | ------------------------------------------------------------- |
 | Create a project, and commit a batch of puts, moves and removals as one revision                                             | kept    |                                                               |
 | A commit names the revision it expects, and refuses as stale when the project has moved on                                   | kept    |                                                               |
-| The same operation twice returns the first revision                                                                          | kept    | The kernel's action key already gives this                    |
+| The same operation twice returns the first revision. With other input it is refused                                          | kept    | The kernel's action key already gives this                    |
 | Restore an older revision as a new one                                                                                       | kept    |                                                               |
 | List a folder, and read a file by its path or by an ID that survives a move                                                  | kept    |                                                               |
 | An unchanged file is stored once, across all revisions                                                                       | kept    |                                                               |
-| Refuse a path that leaves the project, and one path that is both a file and a folder                                         | kept    |                                                               |
-| Pin a revision by a name, such as `published`                                                                                | kept    |                                                               |
+| Refuse a path that leaves the project or holds a backslash, a link, and one path that is both a file and a folder            | kept    |                                                               |
+| Pin a revision by a name, such as `published`, read it by that name, and unpin it                                            | kept    |                                                               |
 | Scopes keep one user of the module away from another's projects                                                              | changed | Each feature has its own tables, so there is no scope to pass |
 | Limits of 256 MiB for each project and 4 GiB for all, counted across revisions. At the limit an edit fails and history stays | changed | The limit for all counts one feature's projects               |
 | Forgetting a project erases every revision, and is refused while something refers to it                                      | kept    |                                                               |
 | Bytes left by a crash are removed at the next start                                                                          | kept    | The files service does this for staged files                  |
+| List projects, and read the history of one                                                                                   | kept    |                                                               |
+| Create, commit and restore say so when storage fails, and change nothing                                                     | kept    |                                                               |
 
 ## The helper
 
@@ -28,6 +30,7 @@ Projects are a helper package, as versions are. A feature builds its own set, an
 and subjects are that feature's:
 
 ```ts
+// NEW: the package doesn't exist yet
 const widgets = createProjects<'screens', 'widget'>({ files: kit.uses.files, limits });
 
 // In prepare, outside any transaction: the new bytes are staged with the files service.
@@ -42,6 +45,7 @@ await widgets.commit(tx, staged);
 
 await widgets.pin(tx, { project: 'wdg_5t', revision: 13 }, 'published');
 await widgets.readFile(context, { project: 'wdg_5t', revision: 13 }, { path: 'index.html' });
+// Also: readPin, unpin, listRevisions, list and discard.
 ```
 
 - The manifest holds the project's name, and each file's path, ID, size, type and digest. It is
@@ -66,7 +70,7 @@ A feature that hands out bytes this way decides who may have them, in its own op
 ## When something arrives in the middle
 
 - **A forget** while a commit is staged: the commit refuses as missing, and the staged bytes go
-  after an hour.
+  within the hour, or at the next start.
 - **A crash** between staging and commit leaves staged bytes, which the files service removes.
 - **A second commit** against the same revision refuses as stale.
 

@@ -8,22 +8,26 @@ out.
 
 ## Behaviours
 
-| What v1 does                                                                                | Here                                                                                          |
-| ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| Shows each tool's input, result, outcome and rule decision                                  | Kept, on the activity page                                                                    |
-| Shows them beside the step that ran them, in the conversation                               | Changed: the conversation shows one line per turn, and each tool on it opens its activity row |
-| Clips a long result, and reads the whole on a press                                         | Kept                                                                                          |
-| Lets the user forget one tool result                                                        | Kept, on its activity row                                                                     |
-| Hides words the assistant marked private until the user opens them                          | Kept                                                                                          |
-| Answers the assistant's own questions about the past from the log                           | Kept                                                                                          |
-| Shows the working line only when the deployment names a model for it                        | Kept                                                                                          |
-| Writes the line 6 seconds into a step, then at most every 15 seconds, and only for new work | Kept                                                                                          |
-| Writes it only while a visible tab watches, and stops when the last one leaves              | Kept                                                                                          |
-| Gives the model the persona and the turn's last 4 calls, each clipped, as observations only | Kept                                                                                          |
-| Shows no line over 100 characters, on two lines, or holding a known secret                  | Kept                                                                                          |
-| Clears the line when nixie waits on the user, the turn ends or anything is forgotten        | Kept                                                                                          |
-| Never logs the line or shows it to the assistant                                            | Kept                                                                                          |
-| Counts its spending, and outside any task's limit                                           | Kept                                                                                          |
+| What v1 does                                                                                                                                   | Here                                                                       |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Shows each tool's input, result and outcome, and gives the assistant the rule decision too                                                     | Kept. The activity page shows the user the decision as well                |
+| Folds each step in the conversation into one line, which opens in place                                                                        | Kept, and each tool on it links to its activity row                        |
+| Clips a long result, and reads the whole on a press                                                                                            | Kept                                                                       |
+| Lets the user forget one tool result in the conversation                                                                                       | Kept, on its activity row, and for a task's results too                    |
+| Leaves a private note's words out of the activity                                                                                              | Changed: the words are hidden, and the user can always open them           |
+| Answers the assistant's own questions about the past from the log                                                                              | Kept                                                                       |
+| Shows the working line on the conversation and on each task's page, only when the deployment names a model for it                              | Kept                                                                       |
+| Writes the line 6 seconds into a step, then at most every 15 seconds, and only for new work                                                    | Kept                                                                       |
+| Writes it only while a visible tab watches, and stops when the last one leaves                                                                 | Kept                                                                       |
+| Gives the model the persona and the turn's last 4 calls, each clipped, as observations only, with known secrets taken out first                | Kept                                                                       |
+| Shows no line over 100 characters, on two lines, or holding a known secret                                                                     | Kept                                                                       |
+| Clears the line when the turn ends, and stays quiet while any card of the thread is open, or for the rest of a turn once anything is forgotten | Kept                                                                       |
+| Never logs the line or shows it to the assistant                                                                                               | Kept                                                                       |
+| Counts its spending outside any task's limit, and asks nothing once the deployment's spending stop is reached                                  | Kept                                                                       |
+| Records that the user opened a private note, and tells the assistant when                                                                      | Kept, for any private words                                                |
+| Refuses to forget an action that hasn't run yet                                                                                                | Changed: the forget withdraws its card and drops what it was about to send |
+| Gives up after 10 seconds, or when the answer is cut off, and shows no error                                                                   | Kept                                                                       |
+| Asks nothing again when the user leaves and comes back to the same work                                                                        | Kept                                                                       |
 
 ## The feature in code
 
@@ -41,7 +45,6 @@ The working line is a feature with one worker and no operation, table or event:
 ```ts
 // working-line
 export function createWorkingLine(options: {
-  readonly threadID: string;
   readonly renderPersona: (wired: WiredRead) => Promise<string>;
 
   // The agent's read port, which the distribution wires.
@@ -61,7 +64,7 @@ const answer = await kit.uses.asks.ask({
   // NEW
   system: `${persona}\n\n${INSTRUCTIONS}`,
   prompt, // up to 4 calls, each with 510 bytes of input and 510 of result
-  maxTokens: 60,
+  maxTokens: 256, // a cut-off answer shows no line
   signal, // aborts after 10 seconds, at a forget, at the turn's end and when nobody watches
 });
 // → { kind: 'answered', text: 'Sorting the seed list by colour…' }

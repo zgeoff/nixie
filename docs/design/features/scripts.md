@@ -18,6 +18,8 @@ that offers both ways is the test of the whole architecture.
 | ----------------------------------------------------------------------------------------------- | ------------------------------------- |
 | Runs Python, Bun or shell in a new sandbox, with no network and no credentials, and destroys it | kept, built                           |
 | Copies chosen files in, and keeps each file the program wrote                                   | kept, built                           |
+| Copies in a note, a fetched page, and up to 10 skills' files, read-only                         | kept, not built                       |
+| Shows the model up to 4 pictures the program made                                               | kept, not built                       |
 | Stops at 60 s, and says which limit was reached with the output so far                          | kept, built                           |
 | Shows the first 32 KiB of each stream, with the rest as a file                                  | kept, built                           |
 | Runs two programs at once, and refuses a third                                                  | kept, built                           |
@@ -110,8 +112,8 @@ nothing first. A result that a script returns is marked as outside text, because
 its words came from is lost inside the script.
 
 A tool's name can hold characters that a script can't write after a dot, so `garden.open-door` reads
-`nixie.garden.openDoor`. Of two tools that would read the same, the later one is left out and
-`kernel.status` says so.
+`nixie.garden.openDoor`. Of two tools that would read the same, scripts leaves out the later one,
+and `nixie.scripts.help` says so. Both still work as regular tools.
 
 **Prompt words.** The tool's text stays under 900 characters. It names the areas it can reach, gives
 one short example, and points at `nixie.scripts.help` for an action's exact form.
@@ -120,10 +122,9 @@ one short example, and points at `nixie.scripts.help` for an action's exact form
 
 - **Agent:** the translation of short IDs and times given to scripts as well as the regular tools,
   with a time that `Date` can read.
-- **Kernel, actions:** `findAction` that answers for a key whose operation changed its form or went,
-  and compares no input.
+- **Kernel, actions:** `findAction`, which looks a key up and compares no input, as today.
   [Decision 0068](../../decisions/0068-an-action-runs-once-under-its-callers-key.md) still says that
-  other input stops the script, so it changes with this.
+  other input stops the script, so its text changes: a replayed action keeps its first answer.
 - **Kernel, actions:** a parked question for each of several actions under one step, which works
   today.
 - **Threads:** a script's thread with its own run and its starter's limits, which works today.
@@ -131,8 +132,12 @@ one short example, and points at `nixie.scripts.help` for an action's exact form
 - **Agent, tools on demand:** `execute` needs only the areas and `help`, so it must not force every
   form into the prompt.
 - **Files:** a file's name and type with its ID, so a script can tell a picture from a table.
+- **Files:** another feature's words as a file for a program, such as a note, a page or a skill.
+- **Agent:** a tool result that shows the model a picture.
 
 ## Open choices
 
+- **The name `scripts.run`.** The model sees only `execute`. Rules and the activity page show
+  `scripts.run`, and the name isn't settled.
 - **Stopping a turn while `execute` runs.** The script stops too, because you meant "stop".
 - **How long a turn waits for a script.** 30 seconds, then the turn goes on and hears the end later.

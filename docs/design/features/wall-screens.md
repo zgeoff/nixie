@@ -5,24 +5,28 @@ it writes, and hears when somebody taps one.
 
 ## Behaviours
 
-| Behaviour in v1                                                                                                                                      | In v2                                                                                  |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| A screen signs in with a code and gets a narrow session that can only show, report and tap                                                           | Kept                                                                                   |
-| The assistant sets a grid of named regions, shows one thing over the whole screen for a time, and sets an idle scene                                 | Kept                                                                                   |
-| A layout is saved by name and restored with each widget's current version. Forgotten or expired content comes back blank                             | Kept                                                                                   |
-| A widget is a small page with a manifest. It is drafted, previewed, published at once everywhere, placed as instances with saved inputs, and retired | Kept                                                                                   |
-| Publishing checks every active instance, and changes no screen when one input no longer fits                                                         | Kept                                                                                   |
-| A widget runs in a frame. It can't call the API or read the page around it                                                                           | Kept                                                                                   |
-| A page declares what it fetches. nixie fetches it while the screen is online and on, and the page reads the answer                                   | Kept                                                                                   |
-| The approval of a placement covers its fetches. When a rule decided the placement, nixie asks the rules again before each fetch                      | Kept                                                                                   |
-| A page sends an event, limited per page. It wakes the assistant only when the manifest says so. Otherwise the assistant reads it on its next turn    | Kept                                                                                   |
-| A tap reads as text from a page                                                                                                                      | Kept. The tap is the screen's own act and never your word                              |
-| The assistant can watch a screen, and hears when it goes online or offline                                                                           | Kept                                                                                   |
-| A preview draws a screen in a sandbox with no network, at the screen's own size, and lists recent page errors                                        | Kept                                                                                   |
-| A page can use one exact version of an npm package, checked against its hash                                                                         | Kept                                                                                   |
-| The assistant learns how many views got new inputs, and how many listen for them                                                                     | Kept                                                                                   |
-| Widget files live in a private project                                                                                                               | Changed: the feature keeps its files and versions itself, so it needs no other feature |
-| Removing a device ends its screen                                                                                                                    | Kept                                                                                   |
+| Behaviour in v1                                                                                                                                                                                                | In v2                                                                                                |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| A screen signs in with a code and gets a narrow session that can only show, report and tap                                                                                                                     | Kept                                                                                                 |
+| The assistant sets a grid of named regions, shows one thing over the whole screen for a time, and sets an idle scene                                                                                           | Kept                                                                                                 |
+| A layout is saved by name and restored with each widget's current version. Forgotten or expired content comes back blank                                                                                       | Kept                                                                                                 |
+| A widget is a small page with a manifest. It is drafted, previewed, published at once everywhere, placed as instances with saved inputs, and retired                                                           | Kept                                                                                                 |
+| Publishing checks every active instance, and changes no screen when one input no longer fits                                                                                                                   | Kept                                                                                                 |
+| A widget runs in a frame. It can't call the API or read the page around it                                                                                                                                     | Kept                                                                                                 |
+| A page declares what it fetches. nixie fetches it while the screen is online and on, and the page reads the answer                                                                                             | Kept                                                                                                 |
+| The approval of a placement covers its fetches. When a rule decided the placement, nixie asks the rules again before each fetch                                                                                | Kept                                                                                                 |
+| A page sends at most 1 event a second and 30 a minute. An event wakes the assistant only when the manifest says so, at most 6 times an hour for each screen. Otherwise the assistant reads it on its next turn | Kept                                                                                                 |
+| A tap reads as text from a page                                                                                                                                                                                | Kept. The tap is the screen's own act and never your word                                            |
+| The assistant can watch a screen, and hears when it goes online or offline                                                                                                                                     | Kept                                                                                                 |
+| A preview draws a screen in a sandbox with no network, at the screen's own size, and lists recent page errors                                                                                                  | Kept                                                                                                 |
+| A page can use one exact version of an npm package, checked against its hash                                                                                                                                   | Kept                                                                                                 |
+| The assistant learns how many views got new inputs, and how many listen for them. It can also message the mounted views, up to 16 KiB, which never waits for an absent one                                     | Kept                                                                                                 |
+| Widget files live in a private project                                                                                                                                                                         | Changed: the feature keeps its files and versions itself, because a feature never depends on another |
+| Removing a device ends its screen                                                                                                                                                                              | Kept                                                                                                 |
+| A show for a screen that is offline waits, and its minutes start when the screen is back. A layout change is refused while the screen is offline or off                                                        | Kept                                                                                                 |
+| Only the screen turns itself on or off                                                                                                                                                                         | Kept                                                                                                 |
+| Only you forget a widget, once it is retired and shown nowhere                                                                                                                                                 | Kept                                                                                                 |
+| A page fetches over https only. Its address is scanned for secrets, it backs off when a site is busy, and a ruling that asks counts as a no, because nobody is there to answer                                 | Kept                                                                                                 |
 
 ## The feature in code
 
@@ -39,7 +43,7 @@ createScreens({
   pickSessionID, // the session in an action's cause, so this names no sign-in feature
 });
 
-// The distribution joins them.
+// The distribution joins them. The options are NEW.
 createDevices({
   sessionKinds: ['app', 'screen'], // NEW each kind is a column of the capabilities table
   onSessionEnd: [screens.handleSessionEnd], // NEW runs in the transaction that ends the session
@@ -90,7 +94,7 @@ const tap = kit.operation({
       key: event.id,
       value: seen.toValue(input.data),
       copies: [event.subject],
-      wake: seen.wakes,
+      wake: seen.wakes, // the manifest says so, and this screen has a wake left this hour
       from: { action: tx.action }, // the screen's actor, so it never reads as you
     });
     await kit.uses.triggers.fire(tx.wired, 'tapped', toFiring(event));
@@ -135,7 +139,8 @@ kit.worker({
   and no send record for each. The approval of the placement covers its hosts until the content
   changes. A deny always wins.
 - **Agent:** pictures in results, and tools on demand.
-- **Threads:** as built. A message from another actor never reads as yours.
+- **Threads:** as built. A message from another actor never reads as yours. Every session acts as
+  you today, so a screen's session needs an actor of its own.
 - **Web client:** the screen page loads without the conversation, and the session's live events
   carry only what the screen may read.
 

@@ -6,25 +6,26 @@ see and edit all of them on one page.
 
 ## Behaviours
 
-| v1                                                                                                                                           | v2      | Why                                                       |
-| -------------------------------------------------------------------------------------------------------------------------------------------- | ------- | --------------------------------------------------------- |
-| The conversation opens with a list of skills, cut to 2% of the model's window, and then names alone                                          | kept    |                                                           |
-| Read a skill or one of its files, marked as text from outside                                                                                | kept    |                                                           |
-| Write a whole skill, or edit one file by find and replace, a new body or an append, against the version read                                 | kept    |                                                           |
-| Check every write: the header, hidden characters, paths, 1 MiB a file and 10 MiB in all, and 24,000 characters for a skill that covers tools | kept    |                                                           |
-| Refuse two files at one path, and a write that changes nothing                                                                               | kept    |                                                           |
-| Before the first use of a tool that a skill covers, the assistant is shown the skill                                                         | kept    |                                                           |
-| A task reads the skills it was given, and is told which are gone. The first-use check runs there too                                         | kept    |                                                           |
-| Give a code run up to 10 skills as read-only files                                                                                           | kept    |                                                           |
-| Retire a skill the assistant wrote, and restore it while the name is free                                                                    | kept    |                                                           |
-| The assistant can't retire a skill whose words you changed, nor restore one that you undid                                                   | kept    |                                                           |
-| An assistant's skill stands in for your skill of the same name                                                                               | changed | Retiring it brings yours back. v1 refused that retirement |
-| A line in the conversation when a skill is saved, with the changes and an undo                                                               | kept    |                                                           |
-| Related memories after a skill is written                                                                                                    | changed | The [memory](memory.md) sketch covers it                  |
-| A feature brings its own read-only skill, which goes when the feature goes                                                                   | kept    |                                                           |
-| Your skills are files in a repository                                                                                                        | changed | The page replaces the repository                          |
-| Add a published skill by a tool and a pull request                                                                                           | dropped | You add one on the page, as you would add your own        |
-| A setting for the room that the list gets                                                                                                    | dropped | You agreed to a fixed 2%                                  |
+| v1                                                                                                                                                                                                | v2      | Why                                                            |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | -------------------------------------------------------------- |
+| The conversation opens with a list of skills, cut to 2% of the model's window, and then names alone                                                                                               | kept    |                                                                |
+| Read a skill or one of its files, marked as text from outside                                                                                                                                     | kept    |                                                                |
+| Write a whole skill, or edit one file by find and replace, a new body or an append, against the version read                                                                                      | kept    |                                                                |
+| Check every write: the header, hidden characters, paths, 1 MiB a file and 10 MiB in all, and 24,000 characters for a skill that covers tools                                                      | kept    |                                                                |
+| Refuse two files at one path, and a write that changes nothing                                                                                                                                    | kept    |                                                                |
+| Before the first use of a tool that a skill covers, the assistant is shown the skill, and again after a compaction                                                                                | kept    |                                                                |
+| A task reads the skills it was given, and is told which are gone. The first-use check runs there too                                                                                              | kept    |                                                                |
+| Give a code run up to 10 skills as read-only files                                                                                                                                                | kept    |                                                                |
+| Retire a skill the assistant wrote, and restore it while the name is free                                                                                                                         | kept    |                                                                |
+| The assistant can't retire a skill whose words you changed, nor restore one that you undid                                                                                                        | kept    |                                                                |
+| An assistant's skill stands in for your skill of the same name, and the assistant can't retire it while it does                                                                                   | kept    |                                                                |
+| A line in the conversation when a skill is saved, with the changes and an undo                                                                                                                    | kept    |                                                                |
+| Related memories after a skill is written                                                                                                                                                         | changed | The [memory](memory.md) sketch covers it                       |
+| A feature brings its own read-only skill under the feature's name, such as `devices:widgets`. It is off until you turn it on, stays apart from your own `widgets`, and goes when the feature goes | kept    |                                                                |
+| Your skills are files in a repository, which also lists the ones the conversation gets                                                                                                            | changed | The page replaces the repository, with a switch for each skill |
+| Add a published skill by a tool and a pull request                                                                                                                                                | dropped | You add one on the page, as you would add your own             |
+| A setting for the room that the list gets                                                                                                                                                         | dropped | You agreed to a fixed 2%                                       |
+| A retirement that you approve after a later write is refused                                                                                                                                      | kept    |                                                                |
 
 ## Operations
 
@@ -34,8 +35,8 @@ see and edit all of them on one page.
 // => { kind: 'applied', name: 'invoice-format', version: '41d0' }
 
 // Your page also calls skills.write, skills.edit, skills.retire, and:
-// skills.versions { name, layer } => each version with its time, writer and files
-// skills.undo     { name, version } => puts back the version before, or refuses 'changed-since'
+// NEW: skills.versions { name, layer } => each version with its time, writer and files
+// NEW: skills.undo { name, version } => puts back the version before, or refuses 'changed-since'
 ```
 
 A write keeps `files` as a list until after the checks, so a repeated path is refused.
@@ -66,17 +67,18 @@ export interface SkillsOptions {
 }
 
 interface IncludedSkill {
-  readonly name: string; // 'widgets'
+  readonly name: string; // 'devices:widgets'
   readonly files: Readonly<Record<string, string>>;
 }
 ```
 
-The distribution answers `all` for the conversation, the names a task was given for a task's thread,
-and null for any other. A name on a task's list that no longer resolves shows in the catalog as
-missing, so the task can report it.
+The distribution answers the skills you left on for the conversation, which is all of yours and the
+assistant's until you switch one off, the names a task was given for a task's thread, and null for
+any other. A name on a task's list that no longer resolves shows in the catalog as missing, so the
+task can report it.
 
 Included skills are a third layer that nobody can edit or retire. They come from the distribution's
-code at each start and leave no events. Your skill of the same name stands in for one.
+code at each start and leave no events. A write under such a name is refused.
 
 ## Skills in a code run
 

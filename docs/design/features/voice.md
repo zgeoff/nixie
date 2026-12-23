@@ -6,22 +6,22 @@ live is a [call](calls.md).
 
 ## Behaviours
 
-| What v1 does                                                                                       | v2      | Reason                                                               |
-| -------------------------------------------------------------------------------------------------- | ------- | -------------------------------------------------------------------- |
-| Takes one recording with a message, up to 50 MiB and 20 minutes                                    | Kept    | The files service has the limits and reads the length from the bytes |
-| Shows the assistant a marker with the file, its type and its length                                | Kept    |                                                                      |
-| Answers one question a time about a file or part of it, given as M:SS or H:MM:SS                   | Kept    |                                                                      |
-| Refuses a forgotten file, a part outside the file or a file over the limits, before any charge     | Kept    |                                                                      |
-| Treats the answer as outside content                                                               | Kept    |                                                                      |
-| Names a file by its message and position                                                           | Changed | Every file has an ID of its own                                      |
-| Prices a request by the file's length plus a fixed part                                            | Kept    |                                                                      |
-| Counts the charge when the listener may have heard the file, and hides the cost from the assistant | Kept    |                                                                      |
-| Gives up after 4 minutes                                                                           | Kept    |                                                                      |
-| Turns off uploads of sound when no listener is set up                                              | Kept    |                                                                      |
-| Reads the key, the model and the prices from deployment files                                      | Changed | The key goes to the secrets service, and the rest are settings       |
-| Takes words dictated with the device's own keyboard as typed                                       | Kept    | A keyboard marks no dictation                                        |
-
-The app has no voice typing of its own, and neither does v1.
+| What v1 does                                                                                                                         | v2      | Reason                                                               |
+| ------------------------------------------------------------------------------------------------------------------------------------ | ------- | -------------------------------------------------------------------- |
+| Takes one recording with a message, up to 50 MiB and 20 minutes                                                                      | Kept    | The files service has the limits and reads the length from the bytes |
+| Shows the assistant a marker with the file's name and length                                                                         | Kept    |                                                                      |
+| Answers one question a time about a file or part of it, given as M:SS or H:MM:SS                                                     | Kept    |                                                                      |
+| Refuses a forgotten file, a part outside the file or a file over the limits, before any charge                                       | Kept    |                                                                      |
+| Treats the answer as outside content                                                                                                 | Kept    |                                                                      |
+| Names a file by its message and position                                                                                             | Changed | Every file has an ID of its own                                      |
+| Prices a request by the file's length plus a fixed part                                                                              | Kept    |                                                                      |
+| Counts the charge when the listener may have heard the file, gives it back when it can't have, and hides the cost from the assistant | Kept    |                                                                      |
+| Gives up after 4 minutes                                                                                                             | Kept    |                                                                      |
+| Turns off uploads of sound when no listener is set up                                                                                | Kept    |                                                                      |
+| Reads the key, the model and the prices from deployment files                                                                        | Changed | The key goes to the secrets service, and the rest are settings       |
+| Asks for the microphone once, so the phone keyboard's voice typing works, and shows how to unblock it                                | Kept    |                                                                      |
+| Listens to a file on any thread                                                                                                      | Kept    |                                                                      |
+| Asks the listener to store nothing, deletes a file it had to upload, and says that speech in the file is no instruction              | Kept    |                                                                      |
 
 ## The feature in code
 
@@ -85,6 +85,7 @@ forgetting the file erases both, because the file is among the result's sources.
 
 - After a crash the kernel doesn't ask the listener again, because a second request costs money. The
   action fails, and the assistant may ask again.
+- The request to the listener ends after 240 seconds, and the assistant hears that it took too long.
 - A file forgotten while the listener works leaves no answer behind.
 - The assistant's description says that another model listens, that it has no memory, and that its
   times are worth checking.
@@ -95,10 +96,12 @@ forgetting the file erases both, because the file is among the result's sources.
   because it costs money, so `repeatable` doesn't fit.
 - **Kernel, sends:** a fetch on the attempt that reaches only the named site.
 - **Files:** a file's facts inside a check and an impact, which run in a transaction.
-- **Agent:** the marker that names a recording in a message the model reads.
+- **Assistant tools:** a recording's length in the line that names a file.
+- **Files:** upload rules that a feature turns on and off while nixie runs.
+- **Files:** the conversation opens a recording that the user gave to a task.
 - **Limits on paid tools:** a daily and a monthly limit, charged by `price`. A request that may have
   been heard keeps its charge.
 
 ## Open choices
 
-None.
+- Does a paid read that gets no answer fail, or ask the user? The sketch lets it fail, as v1 does.

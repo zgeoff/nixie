@@ -6,41 +6,49 @@ own mailbox is a separate feature, [mail](mail.md).
 
 ## Behaviours
 
-| v1                                                                                                                                       | v2      | Why it differs                                                             |
-| ---------------------------------------------------------------------------------------------------------------------------------------- | ------- | -------------------------------------------------------------------------- |
-| **Accounts**                                                                                                                             |         |                                                                            |
-| You register an OAuth client of your own, then connect accounts through Google's consent page                                            | Kept    |                                                                            |
-| A return from Google works once, for the device session that started it, until it runs out                                               | Kept    |                                                                            |
-| Adding an account takes a passkey tap when Google sends you back. Signing in again to a known account takes none                         | Changed | The tap approves `google.connect`, so it comes before you leave for Google |
-| Signing in again keeps the account's ID, and is refused for a different Google account                                                   | Kept    |                                                                            |
-| You can grant only some permissions, and each tool needs only its own                                                                    | Kept    |                                                                            |
-| The assistant is told when an account breaks, and again 2 days later                                                                     | Kept    |                                                                            |
-| Turning an account off blocks every request at once                                                                                      | Changed | Nothing new starts, and a request already on its way finishes              |
-| Turning one back on takes a tap                                                                                                          | Kept    |                                                                            |
-| Forgetting an account blocks it, revokes the grant, erases it, and reports whether Google confirmed                                      | Kept    |                                                                            |
-| With one usable account the call needn't name it. With several, the assistant gets the choices                                           | Kept    |                                                                            |
-| A task can be held to some accounts, and never learns of the others                                                                      | Kept    |                                                                            |
-| **Gmail**                                                                                                                                |         |                                                                            |
-| Search, read in parts, and read an attachment as text or a picture                                                                       | Kept    |                                                                            |
-| Change labels on whole threads, and make a missing label                                                                                 | Kept    |                                                                            |
-| Write a draft, send a new mail, reply, and send a draft                                                                                  | Kept    |                                                                            |
-| A reply's recipients come from the message, and a change to them since the card stops it                                                 | Kept    |                                                                            |
-| A draft that changed since the card sends nothing                                                                                        | Kept    |                                                                            |
-| Subject and text can be edited on the card. The edit drops the HTML                                                                      | Kept    |                                                                            |
-| A poll every 2 minutes wakes work for matching mail, and a reply wakes whoever sent the mail                                             | Kept    |                                                                            |
-| Tools set, list and cancel wake rules                                                                                                    | Changed | `google.mail-arrived` is a trigger, waited for like any other              |
-| **Calendar**                                                                                                                             |         |                                                                            |
-| List calendars, list events between two times, and read an event                                                                         | Kept    |                                                                            |
-| Create, change and cancel an event. Those that email guests are separate tools                                                           | Kept    |                                                                            |
-| The guests are destinations. A guest added since the card stops the change                                                               | Kept    |                                                                            |
-| Answer an invitation, with the organizer as destination                                                                                  | Kept    |                                                                            |
-| **Drive**                                                                                                                                |         |                                                                            |
-| Search, and read Docs, Sheets, Slides, text and pictures                                                                                 | Kept    |                                                                            |
-| Create a Doc or a text file, shared with nobody                                                                                          | Kept    |                                                                            |
-| Replace a private file's content. Shared and trashed files are refused                                                                   | Kept    |                                                                            |
-| Move one private file to trash, unless anything on the card changed                                                                      | Kept    |                                                                            |
-| **Unknown outcomes**                                                                                                                     |         |                                                                            |
-| Each write leaves a mark in Google, such as a Message-ID or an event ID, that a check looks for. A move to trash has none, so nixie asks | Kept    |                                                                            |
+| v1                                                                                                                                                                | v2      | Why it differs                                                                                                                                  |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Accounts**                                                                                                                                                      |         |                                                                                                                                                 |
+| You register an OAuth client of your own, then connect accounts through Google's consent page                                                                     | Kept    |                                                                                                                                                 |
+| A return from Google works once, for the device session that started it, until it runs out                                                                        | Kept    |                                                                                                                                                 |
+| Adding an account takes a passkey tap when Google sends you back. Signing in again to a known account takes none                                                  | Changed | A tap approves an action, and the return from Google isn't one. The tap approves `google.connect` before you leave, and covers that one sign-in |
+| Signing in again keeps the account's ID, and is refused for a different Google account                                                                            | Kept    |                                                                                                                                                 |
+| You can grant only some permissions, and each tool needs only its own                                                                                             | Kept    |                                                                                                                                                 |
+| The assistant is told when an account breaks and again 2 days later, when a grant is within 3 days of its end, and when an account is turned off or on            | Kept    | The 2 days are an option                                                                                                                        |
+| When an account works again, it hears which calls failed and which task runs went without it                                                                      | Kept    |                                                                                                                                                 |
+| `connection.list` lists the accounts, their services and their state                                                                                              | Kept    | `google.list-accounts`                                                                                                                          |
+| Turning an account off stops the next request, so a job of several stops halfway                                                                                  | Changed | What has begun finishes                                                                                                                         |
+| A queued action that starts while its account is off sends nothing. A new call hears that it is off, and where to turn it on                                      | Kept    |                                                                                                                                                 |
+| Turning one back on takes a tap                                                                                                                                   | Kept    |                                                                                                                                                 |
+| Forgetting an account blocks it, revokes the grant, erases it with its waits and the words of its wakes, and reports whether Google confirmed                     | Kept    |                                                                                                                                                 |
+| The OAuth client can go only when no account or open sign-in uses it                                                                                              | Kept    |                                                                                                                                                 |
+| With Google gone from the settings, queued actions and held matches stay, and go on once it returns                                                               | Kept    |                                                                                                                                                 |
+| With one usable account the call needn't name it. With several, the assistant gets the choices                                                                    | Kept    |                                                                                                                                                 |
+| A task can be held to some accounts, and never learns of the others. That holds for what it waits for too                                                         | Kept    |                                                                                                                                                 |
+| **Gmail**                                                                                                                                                         |         |                                                                                                                                                 |
+| Search, read in parts, and read an attachment as text or a picture                                                                                                | Kept    |                                                                                                                                                 |
+| Change labels on whole threads, and make a missing label                                                                                                          | Kept    |                                                                                                                                                 |
+| Write a draft, send a new mail, reply to one or all, and send a draft, with Cc, Bcc and HTML                                                                      | Kept    |                                                                                                                                                 |
+| A reply can name any message. Its recipients come from Gmail before the card, and a change to them since the card stops it                                        | Changed | It names a message that nixie has read or found, so the rules and the card judge a saved copy. The live check stays                             |
+| A draft that changed since the card sends nothing                                                                                                                 | Kept    |                                                                                                                                                 |
+| You can edit the subject and text of a new mail, and the text of a reply. A stored draft can't be edited. A changed text drops the HTML                           | Kept    |                                                                                                                                                 |
+| A poll every 2 minutes wakes work for matching mail, and a reply wakes whoever sent the mail. It skips sent mail, drafts, spam and trash                          | Kept    | The time is an option                                                                                                                           |
+| The poll goes on during a pause, and backs off from a minute to an hour while Gmail is silent                                                                     | Kept    |                                                                                                                                                 |
+| Tools set, list and cancel wake rules. A caller can wake another task, and cancel any rule                                                                        | Changed | `google.mail-arrived` is a trigger, waited for like any other. Each waiter sets and ends its own                                                |
+| **Calendar**                                                                                                                                                      |         |                                                                                                                                                 |
+| List calendars, list events between two times, and read an event                                                                                                  | Kept    |                                                                                                                                                 |
+| Create, change and cancel an event. Those that email guests are separate tools                                                                                    | Kept    |                                                                                                                                                 |
+| The guests are destinations. A guest added since the card stops the change                                                                                        | Kept    |                                                                                                                                                 |
+| Answer an invitation, with the organizer as destination                                                                                                           | Kept    |                                                                                                                                                 |
+| **Drive**                                                                                                                                                         |         |                                                                                                                                                 |
+| Search, and read Docs, the first tab of Sheets, Slides, text and pictures, up to 25 MiB. A later part is refused once the file changed                            | Kept    |                                                                                                                                                 |
+| Create a Doc or a text file, shared with nobody                                                                                                                   | Kept    |                                                                                                                                                 |
+| Replace the content of a private Doc or text file, or rename it. Shared and trashed files are refused                                                             | Kept    |                                                                                                                                                 |
+| Move one private file to trash, unless anything on the card changed                                                                                               | Kept    |                                                                                                                                                 |
+| **Unknown outcomes**                                                                                                                                              |         |                                                                                                                                                 |
+| A check follows each unknown write, by a mark such as a Message-ID, or by reading the labels, the event or your answer. A move to trash has none, so nixie asks   | Kept    |                                                                                                                                                 |
+| When the check finds nothing, drafts, Drive changes and calendar changes that email nobody are tried again. Mail, and calendar changes that email guests, ask you | Kept    | The probe answers `missing` for the first group and `unknown` for the second                                                                    |
+| For mail, Calendar and Drive, finding nothing counts only 5 minutes after the attempt                                                                             | Kept    |                                                                                                                                                 |
 
 ## In code
 
@@ -48,10 +56,10 @@ One feature owns the accounts and all three services, because the services share
 `toolName` keeps the names the model knows, such as `gmail_send`.
 
 ```ts
-await nixie.gmail.reply({ message: 'gms_7f3a', text: 'Ten works for me.' });
+await nixie.act('google.mail-reply', { message: 'gms_7f3a', text: 'Ten works for me.' });
 // → { message: 'gms_9c1e', thread: 'gth_2b8d', repliesWakeUntil: '2026-03-09T10:15:00Z' }
-//   or { refused: 'choose-account', accounts: [{ account: 'gac_4k2p', address: 'sam@example.org' }] }
-//   or { refused: 'read-it-first' }
+//   or { kind: 'choose-account', accounts: [{ account: 'gac_4k2p', address: 'sam@example.org' }] }
+//   or { kind: 'read-it-first' }
 ```
 
 Signing in:
@@ -143,7 +151,8 @@ without a request of their own:
 
       return gmail.send(context, intent);
     },
-    probe: (intent, context) => gmail.findSent(context, intent),
+    probe: (intent, context) => gmail.findSent(context, intent), // finding none is `unknown`
+    settlesWithinMs: 300_000,
     // …
   },
 }),
@@ -156,12 +165,16 @@ as destination. When Google stays silent they end as failed, and never ask you.
 // Which account, when the call names none: those on, with the scope, inside what the caller is held to
 const usable = await readUsableAccounts(tx, tx.action.onlyUses); // NEW onlyUses
 
-// Off: nothing new starts, and what waits stays waiting. What has begun ends on its own
-await tx.hold({ type: 'google.account', id: input.account }, 'google.off');
+// Off: `check` refuses a new call and says where to turn it on. A queued attempt reads the account
+// before its first request, and sends nothing
+if (await context.read((tx) => readIsOff(tx, intent.account))) {
+  throw new SendRefusedError('You turned this account off.');
+}
 
 kit.worker({
   name: 'poll-mail',
-  everyMs: 120_000,
+  everyMs: options.pollEveryMs, // 2 minutes
+  runsWhileHeld: true, // it brings in mail and wakes nobody
   reaches: (tx) => readPolledAccounts(tx), // NEW
   work: (context) => pollEachAccount(context), // one account's failure backs off that account alone
 });
@@ -176,15 +189,16 @@ kit.worker({
   forgotten; a copy saved of what nixie read; each write's outcome; and the cursor moved.
 - **Tables:** `google_accounts` (identity digest, scopes, state), `google_seen` (outside ID,
   account, version) and `google_cursors`. An address is in a sealed payload.
-- **Ports for the distribution:** `readUserAddresses`, which [mail](mail.md) takes for `@owner`. An
-  account that is off still counts until it is forgotten.
+- **Ports for the distribution:** `readUserAddresses`, which [mail](mail.md) and the rules take for
+  `@owner`. An account that is off still counts until it is forgotten.
 - **Rules:** the standard distribution asks before mail to an address no rule covers and before a
   move to trash. The feature holds no such choice.
 
 ## Needs from the core
 
 - **Secrets:** a browser sign-in that the service owns from start to stored token, with the client
-  secret sealed, the account's identity and the scopes handed over, and word when a sign-in ends.
+  secret sealed, the account's identity and the scopes handed over, and word when a sign-in ends and
+  when a grant is about to.
 - **Web server package:** one address for every feature's return from an outside sign-in, tied to
   the device session that began it.
 - **Kernel, sends:** the network inside an attempt, an end time, and a repeatable read that fails
@@ -193,7 +207,8 @@ kit.worker({
 - **Kernel, operations:** an operation offered only while some account can use it, and the caller's
   own limits readable in `check`, `impact` and `apply`.
 - **Kernel, questions:** the asker is told what you changed on a card.
-- **Threads:** the wait set for whoever asked, as in [mail](mail.md#needs-from-the-core).
+- **Threads:** the wait set for whoever asked, as in [mail](mail.md#needs-from-the-core), and a wait
+  that keeps the accounts its waiter is held to.
 - **Agent and tool surface:** tools loaded on demand. Google brings about 25.
 - **Agent:** a picture in a result, for an attachment or a Drive file.
 - **Passkeys:** a tap that approves `google.connect` and `google.turn-on`, by the distribution's
@@ -201,6 +216,4 @@ kit.worker({
 
 ## Open choices
 
-- **Must a reply name a message that nixie has already read?** Yes. The assistant gets
-  `read-it-first`, and reads the message before it replies. A message found by search counts,
-  because the search saves the recipients.
+None.

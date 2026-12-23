@@ -7,22 +7,25 @@ wrong and get the same answer.
 
 ## Behaviours
 
-| What v1 does                                                                              | v2      | Reason for a change                                                                     |
-| ----------------------------------------------------------------------------------------- | ------- | --------------------------------------------------------------------------------------- |
-| `/health/live` answers whether the process can query its database                         | kept    | v2 answers ready whatever happens today                                                 |
-| `/health/ready` answers 503 when the database can't be used                               | kept    |                                                                                         |
-| Answers 200 and `degraded` when something it depends on is down, so nixie stays reachable | kept    |                                                                                         |
-| Watches the disk, and warns at 90% full                                                   | kept    |                                                                                         |
-| Watches backups, and warns when none was published in two intervals                       | kept    |                                                                                         |
-| Watches the sandbox host and its images                                                   | kept    |                                                                                         |
-| Reports failed conversation turns as advice, which never changes the status               | kept    |                                                                                         |
-| Answers probes from the last reports in memory, so a slow check never holds one up        | kept    |                                                                                         |
-| `nixie health` prints the report and exits by it                                          | kept    |                                                                                         |
-| Shows the last good backup and each plan's sign-in on a page                              | changed | A plan's sign-in shows on the [Models page](models.md), beside the button that fixes it |
-| Reports the model gateway and the definitions sync                                        | dropped | v2 has neither                                                                          |
-| Logs one JSON line per event, with a level                                                | kept    |                                                                                         |
-| Never logs a field that holds an object or a list, so no message text gets in             | kept    |                                                                                         |
-| Logs a part once when it breaks and once when it recovers                                 | kept    |                                                                                         |
+| What v1 does                                                                                              | v2      | Reason for a change                                                                                                                       |
+| --------------------------------------------------------------------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `/health/live` answers whether the process can query its database                                         | kept    | v2 answers ready whatever happens today                                                                                                   |
+| `/health/ready` answers 503 when the database can't be used                                               | kept    |                                                                                                                                           |
+| Answers 200 and `degraded` when something it depends on is down, so nixie stays reachable                 | kept    |                                                                                                                                           |
+| Watches the disk, and warns at 90% full                                                                   | kept    |                                                                                                                                           |
+| Watches backups, and warns when none was published in two intervals                                       | kept    |                                                                                                                                           |
+| Watches the sandbox host and its images                                                                   | kept    |                                                                                                                                           |
+| Watches the conversation's own sandbox, and whether its work has started                                  | kept    |                                                                                                                                           |
+| Counts a check that has not run yet as not ready                                                          | kept    |                                                                                                                                           |
+| Reports failed conversation turns as advice, which never changes the status                               | kept    |                                                                                                                                           |
+| Answers from the last disk and sandbox reports in memory, so a slow check never holds a probe up          | kept    |                                                                                                                                           |
+| `nixie health` prints the report and exits 0 only when it is ready. `--live` asks about the process alone | kept    |                                                                                                                                           |
+| Answers anyone who can reach the address with every part and its reason                                   | changed | Browsers now open the same address, so the two public addresses answer the status word alone. The host command and the page give the rest |
+| Shows the last good backup and each plan's sign-in on a page                                              | kept    | A plan's sign-in is on the [Models page](models.md), beside the button that fixes it                                                      |
+| Reports the model gateway and the definitions sync                                                        | dropped | v2 has neither                                                                                                                            |
+| Logs one JSON line per event, with a level when it isn't info                                             | kept    |                                                                                                                                           |
+| Leaves out of a line any field that holds an object or a list                                             | kept    | Text still passes, so v2 also needs its own check that no words get in                                                                    |
+| Logs a part when it breaks, again when its reason changes, and once when it recovers                      | kept    |                                                                                                                                           |
 
 ## In code
 
@@ -53,7 +56,7 @@ await act('health.read', {});
 ```
 
 ```text
-{"time":"2027-03-02T10:15:00.000Z","event":"health.part_unready","level":"warn","part":"disk"}
+{"time":"2027-03-02T10:15:00.000Z","event":"health.part_unready","level":"warn","probe":"ready","part":"disk","reason":"the data volume is 93% full"}
 ```
 
 - `required` failing means `unready` and 503. `dependency` failing means `degraded` and 200.
@@ -75,4 +78,5 @@ await act('health.read', {});
 - **Agent:** a turn's failure, as threads report it to their feature today.
 - **Kernel and services:** one log function with an event name and plain fields. Today each reports
   a failure through a callback of its own, and the app prints words.
-- **Kernel:** the failing work that `kernel.status` already lists, outside an action too.
+- **Kernel:** the failing work that `kernel.status` already lists, outside an action too. The host
+  exposes none today.
