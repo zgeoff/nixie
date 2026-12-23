@@ -2,13 +2,15 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { buildSandboxSpec, sandboxSizes } from '@heynixie/sandbox';
+import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { buildStubSandboxAdapter } from '../test-utils/build-stub-sandbox-adapter';
 import { makeFolderExec, readDiskFiles } from '../test-utils/make-folder-exec';
 import type { DesktopDiskSeed } from '../test-utils/seed-desktop-disk';
 import { seedDesktopDisk } from '../test-utils/seed-desktop-disk';
-import { computerOwner } from './computer-owner';
+import { computerOwner, legacyComputerOwners } from './computer-owner';
 import { probeCopyIncomplete } from './probe-copy-incomplete';
 import { startComputer } from './start-computer';
 import { writeCopyState } from './write-copy-state';
@@ -20,8 +22,28 @@ async function setupTest() {
 
   const lost: { path: string | null } = { path: null };
 
+  // while held, an exec that archives waits until the test lets it go or its signal aborts
+  const hold = { isHeld: false, waiting: Promise.withResolvers<void>() };
+  const reached = Promise.withResolvers<void>();
+  const folderExec = makeFolderExec(root, { loseWrite: (path) => path === lost.path });
+  const events: { event: string; fields: unknown }[] = [];
+  const clock = createFakeClock({ startMs: 1_000_000 });
+
   const adapter = buildStubSandboxAdapter(() => Promise.resolve(0), {
-    exec: makeFolderExec(root, { loseWrite: (path) => path === lost.path }),
+    isSuspendable: true,
+    exec: async (command, execContext, signal) => {
+      if (hold.isHeld && command.argv.includes('--create')) {
+        reached.resolve();
+
+        signal?.addEventListener('abort', () => {
+          hold.waiting.reject(signal.reason);
+        });
+
+        await hold.waiting.promise;
+      }
+
+      return folderExec(command, execContext);
+    },
   });
 
   const startImage = (image: string) => {
@@ -36,8 +58,10 @@ async function setupTest() {
       },
       deniedRanges: [],
       timeZone: 'UTC',
-      logger: () => {},
-      clock: createFakeClock({ startMs: 1_000_000 }),
+      logger: (event, fields) => {
+        events.push({ event, fields });
+      },
+      clock,
     });
 
     onTestFinished(() => computer.stop());
@@ -51,6 +75,10 @@ async function setupTest() {
     computer: startImage('computer-new'),
     startImage,
     lost,
+    hold,
+    heldExecReached: reached.promise,
+    events,
+    clock,
     seed: { desktopDisk: (input: DesktopDiskSeed) => seedDesktopDisk({ adapter, root }, input) },
   };
 }
@@ -422,4 +450,206 @@ test('it replaces 2 desktops of the current image whose copies never finished', 
 
   expect(gate).toBe('ready');
   expect(marks).toStrictEqual([{ id: created.id, isIncomplete: false }]);
+});
+
+test('it moves the disk in the background when the old sandbox is one to replace', async () => {
+  const ctx = await setupTest();
+
+  const old = await ctx.seed.desktopDisk({
+    image: 'computer-old',
+    files: { '/home/stub/files/note.txt': 'tide times' },
+  });
+
+  ctx.computer.startMove();
+
+  await waitFor(() => {
+    expect(ctx.adapter.destroyed).toStrictEqual([old.id]);
+  });
+});
+
+test('it logs the start of a move, and its end with the files, bytes and time it took', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.desktopDisk({
+    image: 'computer-old',
+    files: { '/home/stub/files/note.txt': 'tide times', '/home/stub/profile/Default/Cookies': 'c' },
+  });
+
+  await ctx.computer.settleMove();
+
+  expect(ctx.events).toStrictEqual([
+    { event: 'computer.move_started', fields: { sandboxes: 1 } },
+    { event: 'computer.move_finished', fields: { files: 2, bytes: 11, durationMs: 0 } },
+  ]);
+});
+
+test('it creates no sandbox in the background when the deployment has none', async () => {
+  const ctx = await setupTest();
+
+  ctx.computer.startMove();
+
+  await ctx.computer.stop();
+
+  expect(ctx.adapter.created).toStrictEqual([]);
+});
+
+test('it leaves a current sandbox asleep and untouched in the background', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.desktopDisk({ image: 'computer-new', files: {} });
+
+  ctx.computer.startMove();
+
+  await ctx.computer.stop();
+
+  expect([ctx.adapter.created.length, ctx.adapter.execs]).toStrictEqual([1, []]);
+});
+
+test('it answers moving to a call that waits out its turn behind a move', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.desktopDisk({
+    image: 'computer-old',
+    files: { '/home/stub/files/note.txt': 'tide times' },
+  });
+
+  ctx.hold.isHeld = true;
+
+  ctx.computer.startMove();
+
+  await ctx.heldExecReached;
+
+  const gate = ctx.computer.settleMove();
+
+  ctx.clock.advance(60_000);
+
+  const answer = await gate;
+
+  expect(answer).toBe('moving');
+});
+
+test('it closes a watch as moving while a move runs, without waiting for it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.desktopDisk({
+    image: 'computer-old',
+    files: { '/home/stub/files/note.txt': 'tide times' },
+  });
+
+  const closed = Promise.withResolvers<string | undefined>();
+
+  ctx.hold.isHeld = true;
+
+  ctx.computer.startMove();
+
+  await ctx.heldExecReached;
+
+  ctx.computer.watch({ send: () => {}, close: closed.resolve }, 'laptop');
+
+  const answer = await closed.promise;
+
+  expect(answer).toBe('moving');
+});
+
+test('it starts the move that a watch finds is needed, and closes the watch as moving', async () => {
+  const ctx = await setupTest();
+
+  const old = await ctx.seed.desktopDisk({
+    image: 'computer-old',
+    files: { '/home/stub/files/note.txt': 'tide times' },
+  });
+
+  const closed = Promise.withResolvers<string | undefined>();
+
+  ctx.computer.watch({ send: () => {}, close: closed.resolve }, 'laptop');
+
+  const answer = await closed.promise;
+
+  expect(answer).toBe('moving');
+
+  await waitFor(() => {
+    expect(ctx.adapter.destroyed).toStrictEqual([old.id]);
+  });
+});
+
+test('it closes a watch as moving when the disks of an earlier release are still to copy', async () => {
+  const ctx = await setupTest();
+
+  await ctx.adapter.create(
+    buildSandboxSpec({
+      kind: 'computer',
+      image: 'browser-image',
+      owner: legacyComputerOwners.browser,
+      limits: sandboxSizes.computer,
+    }),
+  );
+
+  const closed = Promise.withResolvers<string | undefined>();
+
+  ctx.computer.watch({ send: () => {}, close: closed.resolve }, 'laptop');
+
+  const answer = await closed.promise;
+
+  expect(answer).toBe('moving');
+});
+
+test('it stops during a move without waiting for it, and keeps the old disk', async () => {
+  const ctx = await setupTest();
+
+  const old = await ctx.seed.desktopDisk({
+    image: 'computer-old',
+    files: { '/home/stub/files/note.txt': 'tide times' },
+  });
+
+  ctx.hold.isHeld = true;
+
+  ctx.computer.startMove();
+
+  await ctx.heldExecReached;
+
+  await ctx.computer.stop();
+
+  await waitFor(() => {
+    expect(ctx.events.map((entry) => entry.event)).toContain('computer.copy_failed');
+  });
+
+  expect(ctx.adapter.destroyed).toStrictEqual([]);
+
+  const disk = await readDiskFiles(ctx.root, old.id);
+
+  expect(disk).toStrictEqual([['/home/stub/files/note.txt', 'tide times']]);
+});
+
+test('it copies from the old disk again after a restart in the middle of a move', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.desktopDisk({
+    image: 'computer-old',
+    files: { '/home/stub/files/note.txt': 'tide times' },
+  });
+
+  ctx.hold.isHeld = true;
+
+  ctx.computer.startMove();
+
+  await ctx.heldExecReached;
+
+  await ctx.computer.stop();
+
+  ctx.hold.isHeld = false;
+
+  const gate = await ctx.startImage('computer-new').settleMove();
+  const survivors = await ctx.adapter.list(computerOwner);
+
+  const [survivor] = survivors;
+
+  invariant(survivor);
+
+  const disk = await readDiskFiles(ctx.root, survivor.id);
+
+  expect([gate, survivors.length, disk]).toStrictEqual([
+    'ready',
+    1,
+    [['/home/stub/files/note.txt', 'tide times']],
+  ]);
 });

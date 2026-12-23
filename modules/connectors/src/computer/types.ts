@@ -16,6 +16,18 @@ export interface DesktopState {
   // true once no sandbox of an earlier release is left, in this process
   isMoved: boolean;
 
+  // the moves of a disk that run or wait for their turn now
+  readonly moves: { count: number };
+
+  // the move that started with no caller to wait for it
+  backgroundMove: Promise<void> | null;
+
+  // resolves once the new disk of the latest move carries its copy state
+  marking: Promise<void>;
+
+  // aborts when the computer stops, which ends a move between its steps
+  readonly stopped: AbortController;
+
   // the end of the chain of calls, which holds the sandbox one call at a time
   turn: Promise<void>;
   holds: number;
@@ -62,7 +74,7 @@ export type CallResult =
   // another call held the sandbox for the whole wait
   | { readonly status: 'busy' }
 
-  // the browser and shell sandboxes of an earlier release are not yet copied into the computer
+  // the disk is not yet copied into the computer, from an earlier image or an earlier release
   | { readonly status: 'moving' }
 
   // the kernel killed a process of the sandbox for memory during the call

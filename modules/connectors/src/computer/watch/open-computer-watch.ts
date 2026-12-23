@@ -14,8 +14,9 @@ export interface WatchHost {
   // keeps the sandbox awake until the returned function runs
   readonly hold: () => () => void;
 
-  // the guest to open the stream on, or null when none can start; it wakes the sandbox
-  readonly readGuest: (isEnded: () => boolean) => Promise<GuestSession | null>;
+  // the guest to open the stream on, moving while a disk moves, or null when none can start; it
+  // wakes the sandbox
+  readonly readGuest: (isEnded: () => boolean) => Promise<GuestSession | 'moving' | null>;
 }
 
 // What a watch asks of the hold on the desktop.
@@ -91,8 +92,14 @@ export function openComputerWatch(
     socket.close();
   };
 
+  const endMoving = (): void => {
+    end();
+
+    socket.close('moving');
+  };
+
   ignoreRejection(
-    startStream(host, { state, socket, serverFilter, end: endAndClose }),
+    startStream(host, { state, socket, serverFilter, end: endAndClose, endMoving }),
     'a failed start is logged and ends the watch',
   );
 
@@ -157,6 +164,9 @@ interface StreamStart {
   readonly socket: WatchSocket;
   readonly serverFilter: ServerMessageFilter;
   readonly end: () => void;
+
+  // ends the watch and tells the viewer that the computer is moving
+  readonly endMoving: () => void;
 }
 
 async function startStream(host: WatchHost, start: StreamStart): Promise<void> {
@@ -164,6 +174,12 @@ async function startStream(host: WatchHost, start: StreamStart): Promise<void> {
     const guest = await host.readGuest(() => start.state.isEnded);
 
     if (start.state.isEnded) {
+      return;
+    }
+
+    if (guest === 'moving') {
+      start.endMoving();
+
       return;
     }
 

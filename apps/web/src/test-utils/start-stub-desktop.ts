@@ -1,4 +1,5 @@
 import { onTestFinished } from 'bun:test';
+import { watchMovingCloseCode } from '@heynixie/contract';
 
 type Phase = 'version' | 'security' | 'init' | 'messages';
 
@@ -25,6 +26,9 @@ export interface StubDesktop {
   // each key event the viewer sent, in order
   readonly received: Received;
 
+  // while moving, the desktop closes each socket as the server of a moving computer does
+  readonly computer: { isMoving: boolean };
+
   // sends a ServerCutText message with the text to every viewer
   readonly sendCutText: (text: string) => void;
 }
@@ -37,6 +41,8 @@ export function startStubDesktop(): StubDesktop {
 
   const sockets = new Set<Bun.ServerWebSocket<DesktopSocketData>>();
 
+  const computer = { isMoving: false };
+
   const answerRequest = (request: Request, upgrading: Bun.Server<DesktopSocketData>) =>
     answerUpgrade(request, upgrading, received);
 
@@ -46,6 +52,12 @@ export function startStubDesktop(): StubDesktop {
     fetch: answerRequest,
     websocket: {
       open: (socket) => {
+        if (computer.isMoving) {
+          socket.close(watchMovingCloseCode);
+
+          return;
+        }
+
         sockets.add(socket);
         socket.sendBinary(new TextEncoder().encode('RFB 003.008\n'));
       },
@@ -73,6 +85,7 @@ export function startStubDesktop(): StubDesktop {
   return {
     url: `ws://127.0.0.1:${String(server.port)}/`,
     received,
+    computer,
     sendCutText: (text) => {
       for (const socket of sockets) {
         socket.sendBinary(buildServerCutText(text));

@@ -9,10 +9,13 @@ import type { ComputerTabs } from './build-tabs';
 import { computerOwner, legacyComputerOwners } from './computer-owner';
 import { makeHandover } from './handover/make-handover';
 import type { Handover, HandoverRecords } from './handover/types';
+import { defaultIdleMs, holdAwake, scheduleSleep, stopGuest } from './hold-awake';
 import type { GuestSession, OutOfCallScans } from './make-guest-session';
 import { makeGuestSession } from './make-guest-session';
 import { moveOldSandboxes } from './move-old-sandboxes';
+import { probeMoveNeeded, probeSandboxReplaced } from './probe-move-needed';
 import { readySandbox } from './ready-sandbox';
+import { startBackgroundMove } from './start-background-move';
 import { takeTurn } from './take-turn';
 import { admitRunningCall, findAdmission } from './takeover/admit-running-call';
 import { makeGuestHooks } from './takeover/make-guest-hooks';
@@ -21,6 +24,7 @@ import { trackRunningCall } from './takeover/track-running-call';
 import type { ComputerTakeover, TakeoverRecords } from './takeover/types';
 import { waitForRunningCalls } from './takeover/wait-for-running-calls';
 import type { CallResult, ComputerCall, ComputerContext, DesktopState } from './types';
+import { waitForMarking } from './wait-for-marking';
 import type { WatchHost } from './watch/open-computer-watch';
 import type { WatchConnection, WatchSocket } from './watch/types';
 import { watchAsDevice } from './watch/watch-as-device';
@@ -89,6 +93,10 @@ export interface Computer {
   // asks first, and the answer is moving until a copy has succeeded.
   readonly settleMove: () => Promise<MoveGate>;
 
+  // Starts to move the disk in the background when a computer sandbox exists that the next use
+  // would replace. It returns at once, and the move holds the turn that calls take.
+  readonly startMove: () => void;
+
   // keeps the sandbox awake until the returned function runs, or until `forMs` passes
   readonly hold: (forMs: number) => () => void;
 
@@ -134,7 +142,6 @@ const noHandoverRecords: HandoverRecords = {
 };
 
 const defaultTurnWaitMs = 60_000;
-const defaultIdleMs = 30 * 60 * 1000;
 
 export function startComputer(options: ComputerOptions): Computer {
   const state: DesktopState = {
@@ -142,6 +149,10 @@ export function startComputer(options: ComputerOptions): Computer {
     guest: null,
     isAsleep: false,
     isMoved: false,
+    moves: { count: 0 },
+    backgroundMove: null,
+    marking: Promise.resolve(),
+    stopped: new AbortController(),
     turn: Promise.resolve(),
     holds: 0,
     idle: null,
@@ -195,6 +206,9 @@ export function startComputer(options: ComputerOptions): Computer {
   return {
     call: (call) => runCall(context, call),
     settleMove: () => settleMove(context),
+    startMove: () => {
+      startBackgroundMove(context, () => probeSandboxReplaced(context));
+    },
     hold: (forMs) => holdAwake(context, forMs),
     watch: (socket, deviceID) => watchAsDevice(host, takeover, socket, deviceID),
     takeover: {
@@ -227,144 +241,43 @@ export function startComputer(options: ComputerOptions): Computer {
     idleMs: options.idleMs ?? defaultIdleMs,
 
     // The hold of a server that stops ends at the next start, which writes its record.
-    stop: () => {
+    stop: async () => {
+      state.stopped.abort();
       takeover.stop();
       handover.stop();
 
       state.takeover = null;
+
+      await waitForMarking(state.marking, context.clock);
 
       return stopGuest(state);
     },
   };
 }
 
-// A hold of null lasts until the function it returns runs.
-function holdAwake(context: ComputerContext, forMs: number | null): () => void {
-  const state = context.state;
-
-  const ended = new AbortController();
-
-  state.holds += 1;
-  state.idle?.abort();
-
-  const release = (): void => {
-    if (ended.signal.aborted) {
-      return;
-    }
-
-    ended.abort();
-
-    state.holds -= 1;
-
-    scheduleSleep(context);
-  };
-
-  if (forMs !== null) {
-    ignoreRejection(
-      releaseAfter(context.clock.sleep(forMs, ended.signal), release),
-      'the timer only sleeps, and an aborted sleep resolves',
-    );
-  }
-
-  return release;
-}
-
-// Puts the sandbox to sleep once it has idled for its time, unless a call or a hold wants it.
-function scheduleSleep(context: ComputerContext): void {
-  const state = context.state;
-
-  if (state.holds > 0 || state.sandbox === null) {
-    return;
-  }
-
-  state.idle?.abort();
-
-  const idle = new AbortController();
-
-  state.idle = idle;
-
-  ignoreRejection(
-    sleepAfterIdle(context, idle, context.options.idleMs ?? defaultIdleMs),
-    'a failed sleep is logged as computer.sleep_failed',
-  );
-}
-
-async function sleepAfterIdle(
-  context: ComputerContext,
-  idle: AbortController,
-  idleMs: number,
-): Promise<void> {
-  await context.clock.sleep(idleMs, idle.signal);
-
-  const state = context.state;
-
-  if (idle.signal.aborted || state.sandbox === null || state.holds > 0) {
-    return;
-  }
-
-  const release = await takeTurn(state, 0, context.clock);
-
-  if (release === null) {
-    return;
-  }
-
-  try {
-    if (idle.signal.aborted || state.sandbox.suspension.kind !== 'memory') {
-      return;
-    }
-
-    for (const tab of state.tabs.keys()) {
-      state.idleClosed.add(tab);
-    }
-
-    await stopGuest(state);
-
-    await state.sandbox.suspension.sleep();
-
-    state.isAsleep = true;
-  } catch (error) {
-    context.options.logger('computer.sleep_failed', { reason: String(error) }, 'warn');
-  } finally {
-    release();
-  }
-}
-
-// A guest that stops takes the desktop's windows with it, so a hold on it ends.
-async function stopGuest(state: DesktopState): Promise<void> {
-  const guest = state.guest;
-
-  state.guest = null;
-
-  state.tabs.clear();
-
-  ignoreRejection(state.takeover?.end('restart'), 'the take-over logs what fails when it ends');
-
-  if (guest !== null) {
-    try {
-      await guest.stream.stop();
-    } catch {
-      // a guest that is already gone has nothing to stop
-    }
-  }
-}
-
-async function releaseAfter(waiting: Promise<unknown>, release: () => void): Promise<void> {
-  await waiting;
-
-  release();
-}
-
-// The guest for a watch's stream: the running one, or one started after waking the sandbox. The
-// turn is held only while it starts. The result is null when another call kept the turn past the
-// limit, the move did not finish, or the watch ended first.
+// The guest for a watch's stream, started after waking the sandbox when none runs. The turn is held
+// only while it starts. A watch never waits for a move: it starts a needed one and answers moving.
+// Null means no guest can start for this watch.
 async function readWatchGuest(
   context: ComputerContext,
   isEnded: () => boolean,
-): Promise<GuestSession | null> {
+): Promise<GuestSession | 'moving' | null> {
   const state = context.state;
 
   if (state.guest !== null && !state.isAsleep) {
     return state.guest;
+  }
+
+  if (state.moves.count > 0) {
+    return 'moving';
+  }
+
+  const isMoveNeeded = await probeMoveNeeded(context);
+
+  if (isMoveNeeded) {
+    startBackgroundMove(context, () => probeMoveNeeded(context));
+
+    return 'moving';
   }
 
   const release = await takeTurn(
@@ -374,7 +287,7 @@ async function readWatchGuest(
   );
 
   if (release === null) {
-    return null;
+    return state.moves.count > 0 ? 'moving' : null;
   }
 
   state.idle?.abort();
@@ -458,7 +371,7 @@ async function runInTurnOrBusy(
   );
 
   if (release === null) {
-    return { status: 'busy' };
+    return { status: context.state.moves.count > 0 ? 'moving' : 'busy' };
   }
 
   onTurn?.();
@@ -572,7 +485,7 @@ async function settleMove(context: ComputerContext): Promise<MoveGate> {
   );
 
   if (release === null) {
-    return 'busy';
+    return context.state.moves.count > 0 ? 'moving' : 'busy';
   }
 
   context.state.idle?.abort();

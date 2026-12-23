@@ -145,7 +145,7 @@ export async function refuseUntilMoved(options: ComputerToolOptions): Promise<Di
     ? refuseComputer('BUSY', 'another call is using the computer; try again in a moment')
     : refuseComputer(
         'COMPUTER_MOVING',
-        'the computer is moving to a new disk and cannot be used yet; try again in a moment',
+        'the computer is moving to a new disk and cannot be used yet; try again in a few minutes',
       );
 }
 
@@ -246,7 +246,7 @@ export function sortCallResult(result: CallResult): ComputerOutcome {
   if (result.status === 'moving') {
     return refused(
       'COMPUTER_MOVING',
-      'the computer is moving to a new disk and cannot be used yet; try again in a moment',
+      'the computer is moving to a new disk and cannot be used yet; try again in a few minutes',
     );
   }
 

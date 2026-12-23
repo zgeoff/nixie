@@ -156,6 +156,18 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
     },
   },
   {
+    // A deploy that changes the computer's image replaces its disk, which starts here so the first
+    // use does not wait for the copy. The server never waits for it.
+    name: 'computer_move',
+    feature: 'computer',
+    needs: ['add_images', 'computer'],
+    start: (reader) => {
+      reader.get('computer').startMove();
+
+      return Promise.resolve();
+    },
+  },
+  {
     name: 'reminder_moves',
     needs: ['server_parts', 'definitions_seed', 'conversation_task'],
     start: (reader) => runServerReminderMoves(reader.get('server_parts')),

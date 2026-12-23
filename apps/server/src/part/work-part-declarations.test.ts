@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test';
+import { computerOwner } from '@heynixie/connectors/computer';
+import { buildSandboxSpec, sandboxSizes } from '@heynixie/sandbox';
 import { waitForCondition } from '@heynixie/testing';
 import invariant from 'tiny-invariant';
 import { readStoppedProposal } from '../test-utils';
@@ -52,6 +54,31 @@ function setupTest() {
     },
   };
 }
+
+test('it moves the computer to a new image once nixie starts, before any use of it', async () => {
+  const nixie = await startInProcessNixie({ features: ['computer'] });
+
+  await nixie.waitForLogEvent('ready');
+
+  const old = await nixie.guest.adapter.create(
+    buildSandboxSpec({
+      kind: 'computer',
+      image: 'computer-old',
+      owner: computerOwner,
+      limits: sandboxSizes.computer,
+    }),
+  );
+
+  nixie.signalStop();
+
+  await nixie.waitForExit();
+
+  const again = nixie.startAgain();
+
+  const started = await again.waitForLogEvent('computer.move_started');
+
+  expect([old.spec.image, started['sandboxes']]).toStrictEqual(['computer-old', 1]);
+});
 
 test('it logs a skill export that fails at the error level', async () => {
   // nothing listens on the discard port, so the export's first request fails

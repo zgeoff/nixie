@@ -34,6 +34,9 @@ export type WatchState =
   // the socket is open and the desktop has sent nothing yet, as while the sandbox wakes
   | { readonly kind: 'waking' }
   | { readonly kind: 'watching' }
+
+  // the server closed the socket because the computer's disk moves
+  | { readonly kind: 'moving' }
   | { readonly kind: 'ended' }
   | { readonly kind: 'unavailable' }
   | { readonly kind: 'failed' };

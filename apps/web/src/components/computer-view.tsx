@@ -52,9 +52,13 @@ const messages = {
   ended: 'The connection to the computer ended.',
   unavailable: 'This nixie has no computer to watch.',
   failed: 'The computer can’t be watched right now.',
+  moving: 'Your computer is moving to a new version.',
 } as const satisfies Record<WatchState['kind'], string>;
 
 const holdEndedMessage = 'Your hold on the computer ended.';
+
+// how long the page waits before it asks again for a computer that is moving
+const movingRetryMs = 2000;
 
 // A paste is typed key by key, so a long one would flood the connection to the desktop.
 const maxPasteCharacters = 2000;
@@ -65,6 +69,9 @@ export function ComputerView(props: ComputerViewProps): ReactNode {
   const target = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<WatchState>({ kind: 'connecting' });
   const [attempt, setAttempt] = useState(0);
+
+  // true from the close that says the computer is moving until the desktop shows again
+  const [isMoving, setIsMoving] = useState(false);
   const [takeover, setTakeover] = useState<TakeoverState>({ kind: 'watching' });
   const [viewer, setViewer] = useState<Viewer | null>(null);
   const isHoldingNow = useRef(false);
@@ -87,7 +94,15 @@ export function ComputerView(props: ComputerViewProps): ReactNode {
           target: element,
           loadViewer: props.loadViewer,
           signal: running.signal,
-          onState: setState,
+          onState: (next) => {
+            setState(next);
+
+            if (next.kind === 'moving') {
+              setIsMoving(true);
+            } else if (next.kind === 'watching') {
+              setIsMoving(false);
+            }
+          },
           onViewer: setViewer,
           onCopy: (text) => {
             if (isHoldingNow.current) {
@@ -106,6 +121,21 @@ export function ComputerView(props: ComputerViewProps): ReactNode {
       running.abort();
     };
   }, [attempt, nixie.client, props.loadViewer]);
+
+  // Each attempt that ends before the desktop shows leads to the next one while the computer moves.
+  useEffect(() => {
+    if (!isMoving || state.kind === 'connecting' || state.kind === 'waking') {
+      return () => {};
+    }
+
+    const retry = setTimeout(() => {
+      setAttempt((earlier) => earlier + 1);
+    }, movingRetryMs);
+
+    return () => {
+      clearTimeout(retry);
+    };
+  }, [isMoving, state]);
 
   const isHolding = takeover.kind === 'holding';
 
@@ -149,7 +179,7 @@ export function ComputerView(props: ComputerViewProps): ReactNode {
     }
   }, [isHolding]);
 
-  const isOver = state.kind === 'ended' || state.kind === 'failed';
+  const isOver = !isMoving && (state.kind === 'ended' || state.kind === 'failed');
 
   // The server closes the holder's stream when a hold ends without the holder, by the idle time or a
   // restart, and a stream that ended holds no desktop whatever the buttons last said.
@@ -204,7 +234,7 @@ export function ComputerView(props: ComputerViewProps): ReactNode {
       <p className={notice} role="status">
         {isHolding
           ? 'You have taken over the computer. Your keys and pointer reach it.'
-          : messages[state.kind]}
+          : messages[isMoving ? 'moving' : state.kind]}
       </p>
       <div className={controls}>
         {isHolding ? (
