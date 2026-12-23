@@ -94,7 +94,7 @@ test('it flags each deferred tool and ends with the search tool when tool search
       {
         name: 'mcp__nixie__tool_search',
         description: expect.any(String),
-        inputSchema: expect.any(Object),
+        inputSchema: expect.objectContaining({ type: 'object' }),
       },
     ],
     groups: undefined,
@@ -176,36 +176,36 @@ test('it groups only the deferred declarations that survive scope, pin and case 
       {
         name: 'mcp__nixie__memory_recall',
         description: expect.any(String),
-        inputSchema: expect.any(Object),
+        inputSchema: expect.objectContaining({ type: 'object' }),
       },
       {
         name: 'mcp__nixie__phone_send',
         description: expect.any(String),
-        inputSchema: expect.any(Object),
+        inputSchema: expect.objectContaining({ type: 'object' }),
         isDeferred: true,
       },
       {
         name: 'mcp__nixie__phone_read',
         description: expect.any(String),
-        inputSchema: expect.any(Object),
+        inputSchema: expect.objectContaining({ type: 'object' }),
         isDeferred: true,
       },
       {
         name: 'mcp__nixie__boxxy_Open',
         description: expect.any(String),
-        inputSchema: expect.any(Object),
+        inputSchema: expect.objectContaining({ type: 'object' }),
         isDeferred: true,
       },
       {
         name: 'mcp__nixie__boxxy_close',
         description: expect.any(String),
-        inputSchema: expect.any(Object),
+        inputSchema: expect.objectContaining({ type: 'object' }),
         isDeferred: true,
       },
       {
         name: 'mcp__nixie__tool_search',
         description: expect.any(String),
-        inputSchema: expect.any(Object),
+        inputSchema: expect.objectContaining({ type: 'object' }),
       },
     ],
     groups: [
@@ -234,19 +234,19 @@ test('it keeps owner text and server descriptions and defers even a served tool 
       {
         name: 'mcp__nixie__gmail_read',
         description: expect.any(String),
-        inputSchema: expect.any(Object),
+        inputSchema: expect.objectContaining({ type: 'object' }),
         isDeferred: true,
       },
       {
         name: 'mcp__nixie__tracker_open',
         description: expect.any(String),
-        inputSchema: expect.any(Object),
+        inputSchema: expect.objectContaining({ type: 'object' }),
         isDeferred: true,
       },
       {
         name: 'mcp__nixie__tool_search',
         description: expect.any(String),
-        inputSchema: expect.any(Object),
+        inputSchema: expect.objectContaining({ type: 'object' }),
       },
     ],
     groups: [
@@ -264,18 +264,25 @@ test('it lists no search tool to an older guest, even from a run that lists it',
     { registry: ctx.registry },
   );
 
-  expect(listing.declarations).toStrictEqual([
-    {
-      name: 'beds.read',
-      description: 'Reads one bed.',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          bed: { type: 'integer', minimum: -9_007_199_254_740_991, maximum: 9_007_199_254_740_991 },
+  expect(listing).toStrictEqual({
+    declarations: [
+      {
+        name: 'beds.read',
+        description: 'Reads one bed.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            bed: {
+              type: 'integer',
+              minimum: -9_007_199_254_740_991,
+              maximum: 9_007_199_254_740_991,
+            },
+          },
+          required: ['bed'],
+          additionalProperties: false,
         },
-        required: ['bed'],
-        additionalProperties: false,
       },
-    },
-  ]);
+    ],
+    serverIDs: ['boxxy', 'boxxy2', 'call', 'tracker'],
+  });
 });

@@ -1332,24 +1332,24 @@ test("it sends nothing after a round whose first result's images alone pass the 
 });
 
 test.each([
-  { change: 'adds its first tool', before: [], after: ['boxxy.item_get'], line: undefined },
+  { change: 'adds its first tool', before: [], after: ['boxxy.item_get'], lines: [] },
   {
     change: 'removes its last tool',
     before: ['boxxy.item_get'],
     after: [],
-    line: '- boxxy: 1 tools',
+    lines: ['- boxxy: 1 tools'],
   },
   {
     change: 'adds another tool',
     before: ['boxxy.item_get'],
     after: ['boxxy.item_get', 'boxxy.item_list'],
-    line: '- boxxy: 1 tools',
+    lines: ['- boxxy: 1 tools'],
   },
   {
     change: 'removes one tool',
     before: ['boxxy.item_get', 'boxxy.item_list'],
     after: ['boxxy.item_get'],
-    line: '- boxxy: 2 tools',
+    lines: ['- boxxy: 2 tools'],
   },
 ])(
   'it keeps the opening consistent when a server $change after the list is read',
@@ -1390,12 +1390,12 @@ test.each([
     invariant(request?.type === 'request');
 
     expect({
-      line: request.input.system.split('\n').find((line) => line.startsWith('- boxxy:')),
+      lines: request.input.system.split('\n').filter((line) => line.startsWith('- boxxy:')),
       names: request.input.tools
         .filter((tool) => tool.isDeferred === true && tool.name.startsWith('mcp__nixie__boxxy_'))
         .map((tool) => tool.name),
     }).toStrictEqual({
-      line: scenario.line,
+      lines: scenario.lines,
       names: scenario.before.map((name) => name.replace('boxxy.', 'mcp__nixie__boxxy_')),
     });
   },

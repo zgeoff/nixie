@@ -25,8 +25,16 @@ test('it lists one of 2 tools whose names are equal apart from case, whatever or
 
   expect(listing).toStrictEqual({
     declarations: [
-      { name: 'boxxy.item_list', description: expect.any(String), inputSchema: expect.any(Object) },
-      { name: 'boxxy.Item_Get', description: expect.any(String), inputSchema: expect.any(Object) },
+      {
+        name: 'boxxy.item_list',
+        description: expect.any(String),
+        inputSchema: expect.objectContaining({ type: 'object' }),
+      },
+      {
+        name: 'boxxy.Item_Get',
+        description: expect.any(String),
+        inputSchema: expect.objectContaining({ type: 'object' }),
+      },
     ],
     serverIDs: ['boxxy', 'boxxy2', 'call'],
   });
