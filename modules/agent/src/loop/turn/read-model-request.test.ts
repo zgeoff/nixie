@@ -117,7 +117,11 @@ async function setupTest() {
       appendAnswer(turnID, 'output_cap', 'Let me look', [toolUseID]),
     turnEnd: (turnID: string) => append(LOOP_KINDS.turnEnded, { turnID, outcome: 'finished' }),
     summary: (turnID: string | null, summary: string) =>
-      append(LOOP_KINDS.compacted, { turnID, requestID: null, zone: null }, { summary }),
+      append(
+        LOOP_KINDS.compacted,
+        { turnID, requestID: null, zone: turnID === null ? null : 'UTC' },
+        { summary },
+      ),
     renewal: () =>
       append(
         LOOP_KINDS.renewed,

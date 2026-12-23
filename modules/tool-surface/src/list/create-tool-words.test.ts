@@ -86,7 +86,7 @@ test('it leaves a tool as its operation words it when it is given no words', asy
 
   const listing = ctx.readListing('garden.rake');
 
-  expect(ctx.create().word(listing)).toBe(listing);
+  expect(ctx.create().word(listing)).toStrictEqual(listing);
 });
 
 test.each([
@@ -122,6 +122,27 @@ test('it leaves out a tool whose name another operation was given, and reports i
   });
 });
 
+test('it lets two tools swap their names', async () => {
+  const ctx = await setupTest();
+
+  const words = ctx.create({
+    'garden.dig': { name: 'garden_rake' },
+    'garden.rake': { name: 'garden_dig' },
+  });
+
+  expect({
+    names: ['garden.dig', 'garden.rake'].map(
+      (operation) => words.word(ctx.readListing(operation))?.toolName,
+    ),
+    found: ['garden_dig', 'garden_rake'].map(
+      (name) => words.findTool(ctx.capability, name)?.operation,
+    ),
+  }).toStrictEqual({
+    names: ['garden_rake', 'garden_dig'],
+    found: ['garden.rake', 'garden.dig'],
+  });
+});
+
 test.each([
   ['an operation that is not installed', { 'garden.sow': {} }, 'garden.sow is not installed'],
   [
@@ -132,7 +153,7 @@ test.each([
   [
     'one name twice',
     { 'garden.dig': { name: 'spade' }, 'garden.rake': { name: 'spade' } },
-    'garden.rake takes the name spade, which another tool has',
+    'garden.dig and garden.rake share the name spade',
   ],
   [
     'a field that the operation lacks',
@@ -143,4 +164,15 @@ test.each([
   const ctx = await setupTest();
 
   expect(() => ctx.create(tools)).toThrow(issue);
+});
+
+test('it keeps the name it checked when its caller changes the options later', async () => {
+  const ctx = await setupTest();
+
+  const tools = { 'garden.dig': { name: 'spade' } };
+  const words = ctx.create(tools);
+
+  tools['garden.dig'].name = 'Big Spade';
+
+  expect(words.word(ctx.readListing('garden.dig'))?.toolName).toBe('spade');
 });

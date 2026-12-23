@@ -305,6 +305,7 @@ test.each([
   ['agent.opened', { reason: 'first', digest: 'd-1', model: 'fern' }, 'zone'],
   ['agent.heads-up', { turnID: 't-1' }, 'zone'],
   ['agent.compacted', { turnID: null, requestID: null }, 'zone'],
+  ['agent.compacted', { turnID: 't-1', requestID: 'q-1', zone: null }, 'zone'],
   ['agent.renewed', { reason: 'forget', afterMessageID: null, sources: [] }, 'zone'],
   ['agent.news', { turnID: 't-1', version: '2.0.0', persona: 'p-1' }, 'zone'],
   ['agent.task-state', { turnID: 't-1' }, 'zone'],

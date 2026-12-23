@@ -337,7 +337,11 @@ async function setupTest() {
       stopped: controller.signal,
     });
 
-  const surfaceHost = createSurfaceHost({ host: testHost.host, zone: 'Australia/Sydney' });
+  const surfaceHost = createSurfaceHost({
+    host: testHost.host,
+    zone: 'Australia/Sydney',
+    findOperation: testHost.capability(['garden.make-bed']).findListing,
+  });
 
   const surfaceOptions: ToolSurfaceOptions = {
     startsLoaded: 'all',
@@ -351,9 +355,10 @@ async function setupTest() {
     },
   };
 
-  const makeSurface = (decision: GateDecision | null) =>
+  const makeSurface = (decision: GateDecision | null, tools: ToolSurfaceOptions['tools'] = {}) =>
     createToolSurface(surfaceHost, {
       ...surfaceOptions,
+      tools,
       ...(decision === null
         ? {}
         : {
@@ -646,6 +651,45 @@ test('it gives a result the shown items listed from its full IDs', async () => {
     'done',
     [expect.stringMatching(/^garden:[0-9a-f-]{36}@1$/u)],
   ]);
+});
+
+test('it offers, gates, runs and finds a tool by the name the distribution gives it', async () => {
+  const ctx = await setupTest();
+
+  const surface = ctx.makeSurface(
+    { kind: 'run' },
+    {
+      'garden.make-bed': { name: 'spade', description: 'Turns the soil over.' },
+    },
+  )(ctx.openThread(['garden.make-bed']));
+
+  const list = await ctx.surfaceHost.read((wired) => surface.readTools({ wired }));
+  const used = await surface.use(ctx.buildUse('spade', {}));
+  const old = await surface.use(ctx.buildUse('garden_make_bed', {}));
+
+  expect({
+    offered: list.loaded.map((tool) => [tool.name, tool.description]),
+    used: used.kind,
+    old: old.text,
+    gated: ctx.queries.map((query) => [query.operation, query.name]),
+    found: ['spade', 'garden_make_bed'].map((name) => surface.findOperation(name)),
+  }).toStrictEqual({
+    offered: [['spade', 'Turns the soil over.']],
+    used: 'done',
+    old: 'You have no tool named garden_make_bed.',
+    gated: [['garden.make-bed', 'spade']],
+    found: ['garden.make-bed', null],
+  });
+});
+
+test("it asks the gate by the tool's name when a model calls it by its operation's", async () => {
+  const ctx = await setupTest();
+
+  const surface = ctx.makeSurface({ kind: 'run' })(ctx.openThread(['garden.dig']));
+
+  await surface.use(ctx.buildUse('garden.dig', {}));
+
+  expect(ctx.queries.map((query) => query.name)).toStrictEqual(['garden_dig']);
 });
 
 test('it asks the gate by the operation and the tool name, with what the thread has seen', async () => {

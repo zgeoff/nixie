@@ -430,3 +430,12 @@ test('it says that an interrupted use did not run, though the store then fails',
 
   expect([outcome.kind, ctx.ruled]).toStrictEqual(['interrupted', []]);
 });
+
+test('it finds no operation behind the names of its own tools, though another tool shares one', async () => {
+  const ctx = await setupTest([]);
+
+  const tools = ctx.openTools();
+  const found = ['tool_search', 'tool_call', 'garden_dig'].map((name) => tools.findOperation(name));
+
+  expect(found).toStrictEqual([null, null, 'garden.dig']);
+});

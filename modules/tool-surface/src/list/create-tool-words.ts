@@ -21,7 +21,8 @@ export function createToolWords(
   host: Pick<SurfaceHost, 'findOperation'>,
   options: Pick<ToolSurfaceOptions, 'tools' | 'log'>,
 ): ToolWords {
-  const tools = new Map(Object.entries(options.tools ?? {}));
+  // A copy, so what is checked here is what the model reads, whatever the caller changes later.
+  const tools = new Map(Object.entries(structuredClone(options.tools ?? {})));
 
   const issues = collectWordingIssues(host, tools);
 
@@ -38,7 +39,9 @@ export function createToolWords(
   const reported = new Set<string>();
 
   const word = (listing: Listing): Listing | null => {
-    const holder = renamed.get(listing.toolName.toLowerCase());
+    const wording = tools.get(listing.operation);
+    const name = wording?.name ?? listing.toolName;
+    const holder = renamed.get(name.toLowerCase());
 
     if (holder !== undefined && holder !== listing.operation) {
       if (!reported.has(listing.operation)) {
@@ -48,8 +51,6 @@ export function createToolWords(
 
       return null;
     }
-
-    const wording = tools.get(listing.operation);
 
     return wording === undefined ? listing : buildWorded(listing, wording);
   };
@@ -73,7 +74,7 @@ function collectWordingIssues(
   host: Pick<SurfaceHost, 'findOperation'>,
   tools: ReadonlyMap<string, ToolWording>,
 ): readonly string[] {
-  const names = new Set<string>();
+  const holders = new Map<string, string>();
 
   const issues: string[] = [];
 
@@ -94,11 +95,13 @@ function collectWordingIssues(
         );
       }
 
-      if (names.has(name)) {
-        issues.push(`${operation} takes the name ${name}, which another tool has`);
+      const holder = holders.get(name);
+
+      if (holder !== undefined) {
+        issues.push(`${holder} and ${operation} share the name ${name}`);
       }
 
-      names.add(name);
+      holders.set(name, operation);
     }
 
     const fields = pickProperties(listing);

@@ -88,7 +88,7 @@ clear part of each event, each field optional but zone
   agent.turn-started     choice, the whole ModelChoice
   agent.tool-use-ended   actionID, loads (the names of the tools it loaded)
   agent.request-ended    cutBy 'restart' | 'forget' | 'user', retryAtMs
-  agent.compacted        zone, null in an import, cause 'threshold' | 'overflow', tokensBefore, tokensAfter
+  agent.compacted        zone, null only in an import, cause 'threshold' | 'overflow', tokensBefore, tokensAfter
 sealed part
   agent.opened           tools, as built: the whole form of each tool that started loaded or was carried in
   agent.tool-use-ended   changed
@@ -119,7 +119,7 @@ interface ToolUse {
 
 `ToolSurface.findOperation` gives the operation behind a tool's name, so a turn that a restart cut
 can read what became of each use. The tool package owns `readTools` and `ToolGroup`. The agent calls
-it as each turn begins and as a transcript opens:
+`readTools` as each turn begins and as a transcript opens:
 
 ```ts
 const surface = tools.forStep(step); // one for each step

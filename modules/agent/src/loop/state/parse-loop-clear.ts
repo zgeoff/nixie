@@ -151,11 +151,13 @@ const turnEnded = z.object({
 });
 
 // A summary that an import wrote names no turn, no request and no zone.
-const compacted = z.object({
-  turnID: z.string().nullable(),
-  requestID: z.string().nullable(),
-  zone: zone.nullable(),
-});
+const compacted = z
+  .object({
+    turnID: z.string().nullable(),
+    requestID: z.string().nullable(),
+    zone: zone.nullable(),
+  })
+  .refine((summary) => summary.zone !== null || summary.turnID === null, { path: ['zone'] });
 
 const cleared = z.object({ reason: z.enum(CLEAR_REASONS) });
 
