@@ -15,6 +15,7 @@ import type {
   IDSource,
   InputOf,
   Issue,
+  Log,
   Operation,
   Outcome,
   OutputOf,
@@ -444,10 +445,12 @@ export interface HostPlan<
   readonly scrubText: (text: string) => string;
 
   // Cuts the secrets that nothing may store, such as the host's root key, out of the payload of each
-  // event that a feature, a service or the kernel appends. A distribution that has none passes the
-  // payload back unchanged.
+  // appended event. A distribution that has none passes the payload back unchanged.
   readonly scrubPayload: ScrubPayload;
   readonly outbox: Outbox;
+
+  // Gets each line for the person who runs nixie. Pass one that cuts every known secret.
+  readonly log: Log;
 
   // The name and type of a file a card shows, or null when nothing holds it. Left out, a card shows
   // no file's name.

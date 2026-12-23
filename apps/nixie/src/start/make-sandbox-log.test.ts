@@ -1,9 +1,10 @@
-import { expect, onTestFinished, spyOn, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createFakeCodeRuntime } from '@heynixie/code/test-utils';
 import { defineFeature } from '@heynixie/kernel';
+import type { LogFields } from '@heynixie/kernel';
 import { buildImpPort } from '@heynixie/sandbox-imp';
 import { startHostImpd } from '@heynixie/sandbox-imp/test-utils';
 import { secrets } from '@heynixie/secrets';
@@ -16,7 +17,7 @@ import { startTestNixie } from './test-utils/start-test-nixie.ts';
 // The standard distribution with a code image, on the code feature's fake runtime, with one more
 // feature that keeps a secret in the vault.
 async function setupTest() {
-  const folder = await mkdtemp(join(tmpdir(), 'nixie-sandbox-warnings-'));
+  const folder = await mkdtemp(join(tmpdir(), 'nixie-sandbox-log-'));
 
   const stack = new AsyncDisposableStack();
 
@@ -24,12 +25,7 @@ async function setupTest() {
 
   stack.defer(() => rm(folder, { recursive: true, force: true }));
 
-  const warn = spyOn(console, 'warn').mockImplementation(() => {});
-
-  stack.defer(() => {
-    warn.mockRestore();
-  });
-
+  const lines: LogFields[] = [];
   const runtime = createFakeCodeRuntime(() => ({ stdout: '42 herons counted' }));
 
   const kit = defineFeature<object>()({
@@ -55,8 +51,8 @@ async function setupTest() {
     deps: {
       clock: systemClock,
       ids: systemIDs,
-      onCommitHookError: (error) => {
-        throw error;
+      log: (event, fields) => {
+        lines.push({ event, ...fields });
       },
       code: { runtime: runtime.runtime, image: 'code-test' },
     },
@@ -73,7 +69,7 @@ async function setupTest() {
 
   return {
     runtime,
-    readLines: () => warn.mock.calls.map((call) => call.join(' ')),
+    lines,
     putSecret: (value: string) =>
       nixie.host.writePorts((wired) =>
         kit.uses.tokens.put({ wired }, { value, label: 'the shed' }),
@@ -85,7 +81,7 @@ async function setupTest() {
   };
 }
 
-test("it prints the kind, the sandbox and the reason of a create that failed, without impd's token", async () => {
+test("it logs the kind, the sandbox and the class of a create that failed, and none of impd's message", async () => {
   const ctx = await setupTest();
   const imp = await startHostImpd();
 
@@ -119,12 +115,18 @@ test("it prints the kind, the sandbox and the reason of a create that failed, wi
 
   await ctx.runProgram('seq 3');
 
-  expect(ctx.readLines()).toStrictEqual([
-    `sandbox warning: could not create the code.run sandbox ${String(ids[0])}: impd refused the create: PRECONDITION_FAILED no room for [secret removed]`,
+  expect(ctx.lines).toStrictEqual([
+    {
+      event: 'sandboxes.sandbox_failed',
+      kind: 'code.run',
+      sandboxID: String(ids[0]),
+      doing: 'create',
+      error: 'Error',
+    },
   ]);
 });
 
-test('it prints the step and the code of a run that broke, without the program, its output and a secret that the error quotes', async () => {
+test('it logs the step and the code of a run that broke, without the program, its output and a secret that the error quotes', async () => {
   const ctx = await setupTest();
 
   const program = 'grep --count shed-door-4417 ponds.txt';
@@ -145,7 +147,7 @@ test('it prints the step and the code of a run that broke, without the program, 
 
   const result = await ctx.runProgram(program);
 
-  expect({ result, lines: ctx.readLines() }).toStrictEqual({
+  expect({ result, lines: ctx.lines }).toStrictEqual({
     result: {
       kind: 'refused',
       actionID: expect.any(String),
@@ -156,9 +158,12 @@ test('it prints the step and the code of a run that broke, without the program, 
       },
     },
     lines: [
-      expect.stringMatching(
-        /^sandbox warning: a code run broke in the code\.run sandbox [\da-f-]{36} while it copied its files out: ECONNRESET$/u,
-      ),
+      {
+        event: 'code.run_broke',
+        sandboxID: expect.any(String),
+        step: 'copy-out',
+        code: 'ECONNRESET',
+      },
     ],
   });
 });

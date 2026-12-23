@@ -4,6 +4,7 @@ import type { SubjectRef } from '@heynixie/kernel';
 import { startInstalledHost } from '@heynixie/kernel/test-utils';
 import type { Encoder, SearchResult } from '@heynixie/search';
 import { openSqliteStore } from '@heynixie/store-sqlite';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { buildNixieSearch } from '../../start/build-nixie-search.ts';
@@ -29,15 +30,14 @@ export async function startSearchHost(plan: SearchHostPlan) {
   const isNew = !existsSync(plan.dataPath);
 
   const opened = await openSqliteStore(plan.dataPath, {
-    onCommitHookError: (error) => {
-      console.error(error);
-    },
+    log: throwHookFailure,
   });
 
   invariant(opened.kind === 'opened', `the store did not open: ${opened.kind}`);
 
   const notebook = buildSearchNotebook('notes');
   const quick = buildQuickClock();
+  const logged: Readonly<Record<string, unknown>>[] = [];
 
   const started = await startInstalledHost(opened.store, {
     isNew,
@@ -49,8 +49,11 @@ export async function startSearchHost(plan: SearchHostPlan) {
     },
     roles: { owner: 'Owner' },
     features: [notebook.feature],
-    services: [buildNixieSearch(plan.encoder, null)],
+    services: [buildNixieSearch(plan.encoder, null, throwHookFailure)],
     stopTimeoutMs: plan.stopTimeoutMs ?? DEFAULT_STOP_TIMEOUT_MS,
+    log: (event, fields) => {
+      logged.push({ event, ...fields });
+    },
   });
 
   invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
@@ -63,6 +66,7 @@ export async function startSearchHost(plan: SearchHostPlan) {
 
   return {
     host: started.host,
+    logged,
 
     // The host's stop stops search too, within the stop timeout, in real time.
     stop: () => {

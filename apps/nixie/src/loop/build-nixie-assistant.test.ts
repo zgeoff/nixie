@@ -8,6 +8,7 @@ import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { seedDamagedPayload } from '@heynixie/events/test-utils';
 import type { ActionID, JsonObject, QuestionID, SubjectID } from '@heynixie/kernel';
 import { openSqliteStore } from '@heynixie/store-sqlite';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { NIXIE_VERSION } from '../nixie-version.ts';
@@ -246,9 +247,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
         {
           clock: testHost.clock,
           ids: systemIDs,
-          onCommitHookError: (error: unknown) => {
-            throw error;
-          },
+          log: throwHookFailure,
           model,
           code: { runtime: fake.runtime, image: 'code-test' },
         },
@@ -275,9 +274,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       await nixie.stop({ graceMs: 0 });
 
       const stopped = await openSqliteStore(join(testHost.folder, 'nixie.db'), {
-        onCommitHookError: (error: unknown) => {
-          throw error;
-        },
+        log: throwHookFailure,
       });
 
       invariant(stopped.kind === 'opened', `the store was ${stopped.kind}`);

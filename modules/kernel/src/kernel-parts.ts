@@ -52,6 +52,7 @@ import type {
   Issue,
   KernelScope,
   LeftOut,
+  Log,
   Outbox,
   Policy,
   Presence,
@@ -245,6 +246,9 @@ interface InputCheck {
 export interface KernelContext {
   readonly store: Store;
   readonly log: EventLog;
+
+  // The distribution's log of lines, beside the log of events above.
+  readonly writeLine: Log;
   readonly clock: Clock;
   readonly ids: IDSource;
   readonly policy: Policy;

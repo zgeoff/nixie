@@ -30,7 +30,7 @@ function setupTest() {
       return lock;
     },
     open: async (options: Partial<Parameters<typeof openSqliteStore>[1]> = {}) => {
-      const opened = await openSqliteStore(path, { onCommitHookError: () => {}, ...options });
+      const opened = await openSqliteStore(path, { log: () => {}, ...options });
 
       if (opened.kind === 'opened') {
         onTestFinished(() => opened.store.close());

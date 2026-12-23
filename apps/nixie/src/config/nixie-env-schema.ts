@@ -1,3 +1,5 @@
+import { LOG_LEVELS } from '@heynixie/logger';
+import { isOneOf } from '@zgeoff/std';
 import { z } from 'zod';
 import { isTimeZone } from '../start/is-time-zone.ts';
 import { parseIPRanges } from '../start/parse-ip-ranges.ts';
@@ -20,6 +22,10 @@ const contextWindow = buildSetting(
   (value) => parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
 );
 
+const logLevel = buildSetting('must be debug, info, warn or error', (value) =>
+  isOneOf(value, LOG_LEVELS) ? value : null,
+);
+
 const ranges = buildSetting(
   'must hold addresses or networks, such as 203.0.113.4 or 10.0.0.0/8, split on commas or spaces',
   parseIPRanges,
@@ -33,6 +39,7 @@ export const nixieEnvSchema = z.object({
   NIXIE_WAKE_AFTER: duration,
   NIXIE_OWNER_TOKEN_PATH: text,
   NIXIE_DEFINITIONS_DIR: text,
+  NIXIE_LOG_LEVEL: logLevel,
   NIXIE_PORT: port,
   NIXIE_WEB_DIR: text,
   NIXIE_ENCODER_DIR: text,

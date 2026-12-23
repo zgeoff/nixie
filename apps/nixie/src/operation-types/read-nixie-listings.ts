@@ -24,8 +24,8 @@ export async function readNixieListings(): Promise<readonly WireListing[]> {
     const deps = {
       clock: systemClock,
       ids: systemIDs,
-      onCommitHookError: (error: unknown) => {
-        throw error;
+      log: (event: string) => {
+        invariant(event !== 'store.commit_hook_failed', 'a commit hook failed');
       },
     };
 
