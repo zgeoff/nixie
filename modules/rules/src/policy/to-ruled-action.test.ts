@@ -5,6 +5,7 @@ import { toConditionInput, toRuledAction } from './to-ruled-action.ts';
 test('#toRuledAction gives an operation that declares no effects its own name as its effect', () => {
   const action = toRuledAction(buildMockPolicyInput({ effects: [] }), 'UTC', {
     places: [],
+    contacts: [],
     uses: [],
   });
 
@@ -14,6 +15,7 @@ test('#toRuledAction gives an operation that declares no effects its own name as
 test('#toRuledAction reads every argument as content when the operation marks none', () => {
   const action = toRuledAction(buildMockPolicyInput(), 'Europe/London', {
     places: [],
+    contacts: [],
     uses: [],
   });
 
@@ -22,7 +24,13 @@ test('#toRuledAction reads every argument as content when the operation marks no
     actorID: 'assistant',
     effects: ['notebook.write'],
     cause: [{ type: 'agent.thread', id: 'main' }],
-    impact: { changesData: true, undoable: true, destinations: [], widensAccess: false },
+    impact: {
+      changesData: true,
+      undoable: true,
+      destinations: [],
+      contacts: [],
+      widensAccess: false,
+    },
     input: { title: 'groceries' },
     contentArgs: 'all',
     atMs: Date.UTC(2031, 2, 3),
@@ -33,6 +41,7 @@ test('#toRuledAction reads every argument as content when the operation marks no
 test('#toRuledAction reads the content arguments the operation marks', () => {
   const action = toRuledAction(buildMockPolicyInput({ contentArgs: ['body'] }), 'UTC', {
     places: [],
+    contacts: [],
     uses: [],
   });
 
@@ -45,6 +54,7 @@ test('#toRuledAction reads the places and the things used that the policy read, 
       changesData: true,
       undoable: false,
       destinations: [{ kind: 'host', id: 'seeds.example' }],
+      contacts: [{ origin: 'https://seeds.example', within: null }],
       widensAccess: false,
       uses: [{ type: 'vault.card', id: '9a1f0c2e-5b7d-4e8a-a3c6-0d2f4b6e8a1c' }],
       price: 12,
@@ -53,6 +63,7 @@ test('#toRuledAction reads the places and the things used that the policy read, 
 
   const action = toRuledAction(input, 'UTC', {
     places: [{ kind: 'host', id: 'seeds.example', lists: ['@known'] }],
+    contacts: [{ kind: 'host', id: 'seeds.example', lists: [] }],
     uses: [{ type: 'vault.card', id: 'crd4' }],
   });
 
@@ -66,6 +77,7 @@ test('#toRuledAction reads the places and the things used that the policy read, 
       undoable: false,
       widensAccess: false,
       destinations: [{ kind: 'host', id: 'seeds.example', lists: ['@known'] }],
+      contacts: [{ kind: 'host', id: 'seeds.example', lists: [] }],
       uses: [{ type: 'vault.card', id: 'crd4' }],
       price: 12,
     },
@@ -86,11 +98,12 @@ test('#toConditionInput gives a condition the cause types and the place IDs', ()
       changesData: true,
       undoable: false,
       destinations: [{ kind: 'email', id: 'sam@school.example' }],
+      contacts: [{ origin: 'https://post.example', within: null }],
       widensAccess: false,
     },
   });
 
-  const read = { places: input.impact.destinations, uses: [] };
+  const read = { places: input.impact.destinations, contacts: [], uses: [] };
 
   expect(toConditionInput(toRuledAction(input, 'UTC', read))).toStrictEqual({
     operation: 'notebook.write',

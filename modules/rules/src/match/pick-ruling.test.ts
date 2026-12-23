@@ -476,7 +476,13 @@ test.each<[string, PlacesRow]>([
   });
 
   const action = buildMockRuledAction({
-    impact: { changesData: true, undoable: true, widensAccess: false, destinations: row.places },
+    impact: {
+      changesData: true,
+      undoable: true,
+      widensAccess: false,
+      destinations: row.places,
+      contacts: [],
+    },
   });
 
   const ruled = ctx.pick([rule], action);
@@ -644,6 +650,7 @@ test('it asks about an action with a price and no rate under a rule that allows 
       undoable: false,
       widensAccess: false,
       destinations: [],
+      contacts: [],
       price: null,
     },
   });
@@ -665,6 +672,7 @@ test('it refuses an action with a price and no rate that a deny rule matches', (
       undoable: false,
       widensAccess: false,
       destinations: [],
+      contacts: [],
       price: null,
     },
   });

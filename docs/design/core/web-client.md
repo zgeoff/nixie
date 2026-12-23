@@ -99,6 +99,7 @@ const end = await press.run({ bed: 'b3' });
 // → { kind: 'done', value: null }
 
 interface Press<Name extends OperationName> {
+  name: Name;
   run: (input: InputOf<Name>) => Promise<PressEnd<Name>>;
   state: 'idle' | 'sending' | 'waiting-for-tap' | 'retrying';
 }
@@ -167,11 +168,14 @@ type UnsentState = 'sending' | 'waiting' | 'held' | 'refused' | 'files-missing';
   two: an act refused for a tap is pressed again under the same ID, and so is one answered `stopped`
   before anything began.
 - After no answer, or a 408, 429 or 5xx, the client tries again with the same ID for up to a minute.
-  Then it says that nixie may have done it, and keeps the ID for your next press.
+  Then it says that nixie may have done it, and keeps the ID for the same press in the next 2
+  minutes, from any page. Once the page shows something newer, the same press takes a new ID, so
+  nixie never gives it an old answer.
 - When the browser refuses to open the passkey sheet without a new press, the button stays at
   `waiting-for-tap` and keeps its options. The next press opens the sheet at once, under the same
   ID. Options that have lapsed are asked for again.
 - A changed input takes a new ID.
+- When the session ends, the client stops retrying its presses.
 - The client sends an ID with every change and with no read, because a kept read would fill
   activity.
 - `failed` or `tooLate` with `mayHaveGone` reads as "this may have gone out", and never as "nothing

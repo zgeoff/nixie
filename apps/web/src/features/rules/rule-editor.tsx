@@ -4,10 +4,11 @@ import { useState } from 'react';
 import { match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
-import { runRead } from '../../system/act/run-read.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { PressWait } from '../../system/act/press-wait.tsx';
+import { runForValue } from '../../system/act/run-for-value.ts';
+import { usePress } from '../../system/act/use-press.ts';
+import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
-import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { parseRuleDraft } from './parse-rule-draft.ts';
 import type { SaveOutcome } from './pick-save-outcome.ts';
 import { pickSaveOutcome } from './pick-save-outcome.ts';
@@ -37,7 +38,7 @@ const draftBox = css({
 // Edits a rule as JSON against the version the owner opened. A save after someone else changed
 // the rule comes back stale: the draft stays, and the owner saves again from the newer version.
 export function RuleEditor(props: RuleEditorProps): ReactNode {
-  const nixie = useNixieClient();
+  const press = usePress('rules.change');
   const queryClient = useQueryClient();
   const [text, setText] = useState(() => JSON.stringify(props.body, null, 2));
   const [base, setBase] = useState(props.rule.version);
@@ -46,7 +47,7 @@ export function RuleEditor(props: RuleEditorProps): ReactNode {
 
   const save = useMutation({
     mutationFn: (change: RuleChange) =>
-      runRead(nixie, 'rules.change', {
+      runForValue(press, {
         kind: 'edit',
         rule: props.rule.rule,
         base: change.base,
@@ -96,6 +97,7 @@ export function RuleEditor(props: RuleEditorProps): ReactNode {
       >
         {save.isPending ? 'Saving…' : 'Save'}
       </button>
+      <PressWait state={press.state} />
       {saved === null ? null : <p role="status">Saved as version {saved}.</p>}
       {outcome === null ? null : (
         <SaveProblem
@@ -148,7 +150,7 @@ function SaveProblem(props: SaveProblemProps): ReactNode {
       <p role="alert">The stored rule would not open ({damaged.detail}), so nothing was saved.</p>
     ))
     .with({ kind: 'failed' }, () => (
-      <p role="alert">The rule did not save. {describeCallError(props.error)}</p>
+      <p role="alert">{describePressError('The rule did not save.', props.error)}</p>
     ))
     .exhaustive();
 }

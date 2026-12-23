@@ -1,9 +1,10 @@
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
+import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
-import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
+import { usePress } from '../../system/act/use-press.ts';
+import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { formatRetryWait } from './format-retry-wait.ts';
 import type { RetryWait, TurnTrouble } from './types.ts';
 import { useConversationCatchingUp } from './use-conversation-catching-up.ts';
@@ -71,12 +72,12 @@ const button = css({
 });
 
 function RetryControl(): ReactNode {
-  const nixie = useNixieClient();
+  const press = usePress('conversation.retry');
   const isCatchingUp = useConversationCatchingUp();
-  const retry = useMutation({ mutationFn: () => runOperation(nixie, 'conversation.retry', {}) });
+  const retry = useMutation({ mutationFn: () => runOperation(press, {}) });
 
   return (
-    <p>
+    <div>
       <button
         className={button}
         disabled={isCatchingUp || retry.isPending}
@@ -88,8 +89,12 @@ function RetryControl(): ReactNode {
         {retry.isPending ? 'Retrying…' : 'Retry'}
       </button>
       {retry.isError ? (
-        <span role="status"> The retry did not go through. {describeCallError(retry.error)}</span>
+        <span role="status">
+          {' '}
+          {describePressError('The retry did not go through.', retry.error)}
+        </span>
       ) : null}
-    </p>
+      <PressWait state={press.state} />
+    </div>
   );
 }
