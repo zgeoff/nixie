@@ -75,9 +75,9 @@ because its name could later mean other code.
 ## Moving to a new image
 
 When a release brings a new image, the service moves each persistent sandbox that has a carry-over,
-with nobody waiting for it. It starts once the host holds the new image and the old sandbox sleeps.
-A copy taken while somebody has the sandbox open would lose what they write after it. Until the move
-starts, an open shares the old sandbox.
+with nobody waiting for it. A move starts once the host holds the new image and the old sandbox
+sleeps. A copy taken while somebody has the sandbox open would lose what they write after it. Until
+the move starts, an open shares the old sandbox.
 
 The new sandbox takes the key only after the whole copy, in one write that also marks the old one
 for destruction. A crash on either side of that write leaves one sandbox with all the files. The
@@ -86,8 +86,8 @@ comes back.
 
 An open during a move waits for it, or is refused at once when its caller asks for that. An open
 never starts a move. A failed move leaves the old sandbox in use, and the service tries again only
-after somebody has used it and it sleeps, or at the next start. A page that keeps asking therefore
-can't keep a failing copy running.
+after somebody has used it and it sleeps, or at the next start. An open refused during a move
+doesn't count as use, so a page that keeps asking can't keep a failing copy running.
 
 A removed key ends the command that its move is running and refuses the next one. The service waits
 a limited time for the copy to let go of both sandboxes, then destroys them.

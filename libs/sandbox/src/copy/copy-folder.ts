@@ -1,5 +1,4 @@
 import { join } from 'node:path';
-import invariant from 'tiny-invariant';
 import { collectCopyBatches } from './collect-copy-batches.ts';
 import { collectNameLists } from './collect-name-lists.ts';
 import { copyLargeFile } from './copy-large-file.ts';
@@ -35,10 +34,8 @@ export async function copyFolder(
   // The commands run from the root, so a path below it reads the same in every runtime.
   const rooted = { ...ends, source: toRootPath(ends.source), target: toRootPath(ends.target) };
 
-  invariant((options.pageEntries ?? PAGE_ENTRIES) > 0, 'a listing holds at least one entry');
-
   const listing = {
-    pageEntries: options.pageEntries ?? PAGE_ENTRIES,
+    pageEntries: Math.max(options.pageEntries ?? PAGE_ENTRIES, 1),
     skipped: options.skipped ?? [],
     signal: ends.signal,
   };

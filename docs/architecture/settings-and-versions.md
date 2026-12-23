@@ -1,10 +1,10 @@
 # Settings and versions
 
-A feature often keeps a value that people change over time: a setting, or a text such as a note. Two
-helpers keep such values for it, and both work the same way. The value stays sealed in the event
-that set it, and the feature's tables hold only which event that was, the version, the time and who
-did it. So a forget that erases the event erases the value everywhere, and the history survives
-without the words.
+A feature often keeps a value that people change over time: a setting, or a text such as a note. A
+helper for settings and one for versioned items keep such values for it, and both work the same way.
+The value stays sealed in the event that set it, and the feature's tables hold only which event that
+was, the version, the time and who did it. So a forget that erases the event erases the value
+everywhere, and the history survives without the words.
 
 Both run inside the feature's own transactions. [The event log](./event-log.md) owns the events they
 write, and

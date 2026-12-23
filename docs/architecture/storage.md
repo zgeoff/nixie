@@ -24,7 +24,7 @@ A transaction may wait only for the database. One that waits for a request, a ti
 back with an `OutsideWaitError`, because every other read and write waits behind it. Code that needs
 an outside answer gets it before the transaction opens.
 
-A second connection for reads would let a long read run beside a write. Nixie has none, because no
+A second connection for reads would let a long read run beside a write. nixie has none, because no
 measurement shows that reads wait long enough behind writes for anyone to notice.
 
 ## Migrations
