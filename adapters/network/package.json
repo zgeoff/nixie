@@ -2,7 +2,7 @@
   "name": "@heynixie/network",
   "version": "0.0.0",
   "private": true,
-  "description": "the one way out: checks every address a host resolves to, and connects to the one it checked",
+  "description": "the one way out: checks every address a host resolves to, and connects to the one it checked, for nixie and for a sandbox on the public web",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",

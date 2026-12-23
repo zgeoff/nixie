@@ -1,6 +1,6 @@
 import type { HealthCheck, Service } from '@heynixie/kernel';
 import { sandboxes } from '@heynixie/sandboxes';
-import type { SandboxHost, SandboxesOptions } from '@heynixie/sandboxes';
+import type { GuestProxies, GuestScan, SandboxHost, SandboxesOptions } from '@heynixie/sandboxes';
 import { timers } from '@heynixie/timers';
 import type { NixieRuntime } from '../types.ts';
 
@@ -14,22 +14,32 @@ interface NixieServices {
   readonly checks: readonly HealthCheck[];
 }
 
+interface NixieBoxes {
+  readonly runtime: NixieRuntime | null;
+
+  // What sandboxes on the public web leave through. Null for a plan that starts no nixie.
+  readonly guestProxies: GuestProxies | null;
+  readonly scan: GuestScan;
+  readonly onFailure: SandboxesOptions['onFailure'];
+}
+
 const NO_HOST: SandboxHost = { isReady: true, lastAnswerAtMs: null, reason: null };
 
 // The services nixie turns on. The timers read times in the configured zone. The sandboxes service
 // runs only with a runtime, which a start with a model has.
-export function buildNixieServices(
-  zone: string,
-  runtime: NixieRuntime | null,
-  onSandboxFailure: SandboxesOptions['onFailure'],
-): NixieServices {
+export function buildNixieServices(zone: string, own: NixieBoxes): NixieServices {
   const timing = timers.create({ readZone: () => Promise.resolve(zone) });
 
-  if (runtime === null) {
+  if (own.runtime === null) {
     return { services: [timing], readHost: () => NO_HOST, checks: [] };
   }
 
-  const boxes = sandboxes.create({ runtime, onFailure: onSandboxFailure });
+  const boxes = sandboxes.create({
+    runtime: own.runtime,
+    ...(own.guestProxies === null ? {} : { guestProxies: own.guestProxies }),
+    scan: own.scan,
+    onFailure: own.onFailure,
+  });
 
   return {
     services: [timing, boxes],

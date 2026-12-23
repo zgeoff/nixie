@@ -23,7 +23,8 @@ a key, keeps its files, and sleeps between uses. The diagram shows a persistent 
 the adapter that speaks to one sort of host. A carry-over is the feature's own code that copies the
 files that matter from an old sandbox to a new one.
 
-[Features](./features.md) says how a feature uses a service.
+[Features](./features.md) says how a feature uses a service, and
+[a sandbox's network](./sandbox-network.md) says what a sandbox reaches and who may open it.
 
 ## One sandbox for a key
 

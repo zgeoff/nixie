@@ -16,7 +16,7 @@ import type {
 } from '@heynixie/kernel';
 import { listOperations, openInstallation, startHost } from '@heynixie/kernel';
 import type { LogExportPorts } from '@heynixie/log-export';
-import { openNetwork, resolveHostAddresses } from '@heynixie/network';
+import { openGuestProxies, openNetwork, resolveHostAddresses } from '@heynixie/network';
 import type { WaysOut } from '@heynixie/network';
 import type { Store } from '@heynixie/storage';
 import { toSettledResult } from '@zgeoff/std';
@@ -201,6 +201,10 @@ async function resolveNixiePlan(
     ...deps,
     fileStorage: deps.fileStorage ?? createStoreStorage(store),
     network: network.waysOut,
+    guestProxies: openGuestProxies({
+      resolveHost: resolveHostAddresses,
+      deniedRanges: deps.deniedRanges ?? [],
+    }),
     ...(logExport === undefined ? {} : { logExport }),
   });
 
