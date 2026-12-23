@@ -249,10 +249,11 @@ After a restore:
 
 ## Build order
 
-1. `StepEnd` with `isTurnOpen`, `runsWhileHeld: 'user'`, and messages left unread.
-2. `maxActions` and `OverLimit`, then `followsStarter` over it.
-3. `hear`, then `forgotten`, once the kernel has `readLastForgetSeq`.
-4. The reads, then `threads.restored`, once the kernel has `Host.restoredFrom`.
+1. Messages left unread, and `forgotten`, once the kernel has `readLastForgetSeq`. The agent needs
+   both before the rest.
+2. `StepEnd` with `isTurnOpen`, and `runsWhileHeld: 'user'`.
+3. `maxActions` and `OverLimit`, then `followsStarter` over it.
+4. `hear` and the reads, then `threads.restored`, once the kernel has `Host.restoredFrom`.
 
 First tests, each on a real store: a retry of your turn goes on in a pause while a mail waits; a
 step that takes one of two messages is followed by another; a step repeated after a crash counts
@@ -260,10 +261,13 @@ nothing twice.
 
 ## Done when
 
+Calls and scripts come later, so a stand-in runner takes the place of each here.
+
 - [ ] Both cases above pass as tests on a real store.
 - [ ] In a pause, a mail and an idle wake start no step, and your message starts one.
-- [ ] A task run at its limit gets `over-limit`, from `act` and from a script it started.
+- [ ] A task run at its limit gets `over-limit`, from `act` and from a thread it started with
+      `followsStarter`.
 - [ ] A call goes on through a pause, with its socket open.
-- [ ] A brought operation reaches a script with no row added for scripts.
+- [ ] A brought operation reaches a runner with `followsStarter`, with no row added for it.
 - [ ] `threads.read-restored` lists the same threads before and after the resume.
 - [ ] Each v1 test named under Behaviours passes on v2.

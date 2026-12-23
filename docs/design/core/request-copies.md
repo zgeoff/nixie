@@ -22,20 +22,26 @@ distribution that leaves this part out keeps none.
 
 ```ts
 // The distribution, and only when it offers copies. The hook is the agent's onRequestSent.
-const copies = createRequestCopies({ files, days: 7, bytes: 2 * GiB });
+// storage: a FileStorage in a folder of its own, outside the files folder that the backup job reads.
+const copies = createRequestCopies({ storage, days: 7, bytes: 2 * GiB });
 
 // Yours alone.
 await act('models.keep-copies', { forHours: 24 }); // 1 to 24, 'always', or null to stop
-await act('models.read-copies', { threadID }); // → [{ requestID, atMs, fileID }]
+await act('models.read-copies', { threadID }); // → [{ requestID, atMs, bytes }]
+await act('models.read-copy', { requestID }); // → the body as a file, which the page downloads
 ```
 
 ## Constraints
 
 - The setting outlasts a restart. A time runs on during a pause.
-- A copy holds the body and no header, and is scrubbed.
+- A copy holds the body and no header, and is scrubbed. It holds the pictures as the model got them,
+  and names each one's file among what it quotes.
+- A copy is sealed as a stored file is, and never enters the files service.
 - A copy names everything its body quotes, so a forget of any of it removes the copy.
 - It checks those sources in the transaction that names it, and is deleted when one is gone.
-- The oldest go first past the days or the bytes. A backup leaves them out.
+- The oldest go first past the days or the bytes.
+- A backup leaves the copies out, by hand and on a schedule. A storage that is in nixie's store is
+  refused at the start. After a restore, a record whose copy is gone is removed.
 - A copy that fails to save is logged, and the request still goes.
 - The next start deletes a copy with no record.
 

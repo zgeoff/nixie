@@ -195,8 +195,9 @@ On SIGTERM, in this order:
 1. Add `libs/settings` and move the settings built today onto it, under the names they have.
 2. Add `adapters/local-server`, with `serveStarting` and the host socket.
 3. Build the kernel's `stop({ graceMs })`, then the order of the stop.
-4. Join the start as above. Change the verify CLI to read the `nixie.serving` line in the same
-   change.
+4. Join the start as above, all but `endRestoredSessions`, which
+   [backup and restore](backup-and-health.md) adds. Change the verify CLI to read the
+   `nixie.serving` line in the same change.
 
 **Write these tests first:**
 

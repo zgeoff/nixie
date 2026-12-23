@@ -176,7 +176,7 @@ type WaitReason =
   | 'key-refused';
 
 // Wired to the agent's onRequestPriced, in the write that ends the request.
-models.noteRequestEnded(wired, end); // end: { provider, model, usage, error: FailureKind | null }
+models.noteRequestEnded(wired, end); // end: { provider, model, usage, startedAtMs, error: FailureKind | null }
 models.findPrice({ provider: end.provider, model: end.model }, end.usage);
 
 models.readWaiting; // { wakesOn, read }, for what needs you. Its read answers { items, nextAtMs }
@@ -287,7 +287,8 @@ for `renewal-failed`. So each adapter reports `auth` with no knowledge of secret
 
 - An `auth` with a key, or with a sign-in that still renews, is `key-refused`. The work waits for an
   hour, or until you connect.
-- A refusal counts only when the credential hasn't changed since the request started.
+- A refusal counts only when you haven't connected the provider since the request's `startedAtMs`.
+  Otherwise it marks nothing, and the step tries again at once with the credential of now.
 
 ### Money
 
@@ -372,7 +373,8 @@ for `renewal-failed`. So each adapter reports `auth` with no knowledge of secret
 ## Build order
 
 1. Choices, the provider on `ChosenModel`, and reading an older store.
-2. The `auth` wait with the agent, the `403` rule and `retryAtMs`.
+2. The `auth` wait with the agent, the `403` rule and `retryAtMs`. The agent's `onRequestPriced`
+   comes here for turns and compactions, and asks join it later.
 3. The adapters for pasted keys, with their lists, prices and the hour's cache writes.
 4. The deployment's first key and the model at home.
 5. [Signing in with a code](model-code-sign-in.md), then `readWaiting` and the page.

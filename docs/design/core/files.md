@@ -252,7 +252,8 @@ holds the photo, so it uploads again and sends the same message.
 - A picture past 25 million pixels is refused from its header, before it decodes.
 - A PNG that passes `maxBytes` becomes a JPEG. One still past it is `too-big`.
 - The bytes of a copy never reach an event, a table or the disk. A caller that holds one in memory
-  drops it when the file is forgotten.
+  drops it when the file is forgotten. The one exception is a
+  [copy of a request](./request-copies.md) that you chose to keep.
 - An animated picture shows its first frame once it is scaled or cut.
 
 ### Opening
@@ -371,7 +372,7 @@ No part of this service calls an outside service.
 
 ## Build order
 
-1. The columns and the projection's version, then `files.list`.
+1. The columns and the projection's version, then `files.list` and `listKept`.
 2. The one opening rule, with `isShared`, `opensUploads` and `readOwn`, and `damaged` as a value.
 3. `readPicture` and `fitPicture`, then `files.look` and `readThumbnail`.
 4. The scrub in `stage`, and `isOn`.

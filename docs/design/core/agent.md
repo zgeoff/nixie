@@ -255,8 +255,8 @@ so each open transcript is followed by a new one, once.
   that has gone is refused. The turn goes on.
 - Every request of a transcript sends the forms that its opening kept. At the start of a turn,
   `readTools` only shows whether `loaded` or the groups changed.
-- With `canLoadTools: false`, every tool is in `loaded`. Otherwise a tool with a trigger field is
-  never in it.
+- With `canLoadTools: false`, every tool is in `loaded`, those with a trigger field too. Otherwise a
+  tool with a trigger field is never in it.
 
 ### Context after a change
 
@@ -348,8 +348,8 @@ so each open transcript is followed by a new one, once.
 - **Assumes each model API takes a tool whose form arrives after the request's first bytes, without
   losing its cache.** v1 measured this for tools it had named at the opening, and not for new ones.
   Before building, send two requests to each API, with a new tool loaded between them, and compare
-  the cached tokens. If one loses its cache, its adapter pays that once for each search that finds a
-  new tool.
+  the cached tokens. If one loses its cache, nixie still loads tools and pays that once for each
+  search that finds a new tool. Only an API that refuses such a tool gets `canLoadTools: false`.
 
 ## Accepted risks
 
@@ -373,7 +373,8 @@ so each open transcript is followed by a new one, once.
 
 1. `ModelWords` and `AgentSurface`, with the translation moved in, beside the tool package. The zone
    goes on each record in the same change.
-2. `cutBy`, `retryAtMs`, the waits, `inTurn` and `silentAfterMs`, with model providers.
+2. `cutBy`, `retryAtMs`, the waits, `inTurn` and `silentAfterMs`, with model providers and once
+   threads has `step.forgotten`.
 3. The 64 messages, `over-limit` and the news, once [thread steps](thread-steps.md) has its parts.
 4. [What a message shows the model](agent-pictures.md).
 5. The check of each API with two requests, then tools on demand.

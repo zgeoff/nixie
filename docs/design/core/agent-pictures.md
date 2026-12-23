@@ -161,7 +161,8 @@ still name the file to look at it again.
   and a size for each kind of thread, such as a lower one for tasks.
 - A picture counts by its recorded size, in base64. Which ones go follows from the records and the
   limit alone, so a later request leaves out the same ones as the request before it.
-- Past the limit, the newest records that fit half of it stay, whole. A record is never split.
+- Past the limit, the newest records that fit half of it stay, whole. A record is never split. The
+  newest record with a picture stays even when it alone passes half.
 - A message of the current turn that passes the limit alone ends the turn as failed, with a sentence
   that says so. From the next turn on it is markers and a notice.
 - A tool's result that passes the limit alone shows markers and a notice, and the turn goes on.
@@ -214,6 +215,9 @@ still name the file to look at it again.
 2. Pictures of a message, on each provider's adapter, once files has `readPicture`.
 3. Pictures of a tool's result and of a late result.
 4. The limit, the notices and the retry with fewer pictures.
+
+Steps 2 and 4 need `step.forgotten` and a step that may leave messages unread, which are step 1 of
+[thread steps](thread-steps.md).
 
 First tests: a pasted closing tag stays inside its block; a damaged picture shows a marker and the
 turn goes on; the same records leave out the same pictures after a restart.

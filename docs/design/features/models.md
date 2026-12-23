@@ -42,7 +42,7 @@ const models = createModels({
   ],
   first: { choice: { provider: 'anthropic-key', model: 'fern-4', effort: 'high' }, readKey }, // optional
 });
-const copies = createRequestCopies({ files, days: 7, bytes: 2 * GiB }); // optional
+const copies = createRequestCopies({ storage, days: 7, bytes: 2 * GiB }); // optional
 ```
 
 ```ts

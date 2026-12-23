@@ -340,8 +340,10 @@ devices, files and secrets.
 3. Add `clientActionID` and `find`, and drop `key` and `repeat`, in one change across the contract,
    the conversation, the web client and the verify tool.
 4. Add the kinds of session and reader tokens.
-5. Add taps, once devices has passkeys. Until then `tapLevels` asks for none.
-6. Add the lock, then `locks`, once secrets has them.
+5. Add taps, once devices has passkeys, and the retry of a press under the same `clientActionID`.
+   Until then `tapLevels` asks for none.
+6. Add the lock.
+7. Add `locks`, once secrets has them.
 
 **Write these tests first:**
 

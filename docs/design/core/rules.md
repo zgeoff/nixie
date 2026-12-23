@@ -376,7 +376,7 @@ standing rule. You answer with a tap from two minutes ago, and the policy refuse
 
 1. `createRules` with its consent complete, on the kernel's `readInstalled`. The late
    `policy(config)` call goes.
-2. `tapLevels`, `answerTakes` and `canRetry`, in one change with the kernel and the web server.
+2. `tapLevels`, `answerTakes` and `canRetry`, in one change with the kernel.
 3. `contacts` and subdomains, in one change with the kernel, then the `reach` check.
 4. The narrowing check, with its random test.
 5. `ListKeeper` with its times, `cardOffers`, `alwaysAsk`, `neverStanding` and `pins`.

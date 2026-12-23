@@ -228,11 +228,13 @@ sign-in as the session that started it. No server log held the code.
 ## Build order
 
 1. Prove `Origin` on a WebSocket in the browser lane.
-2. Build connections with one made-up feature, through a lock, a revoke and a slow client.
+2. Build connections with one made-up feature, through a revoke and a slow client, with devices'
+   `waitForClose` for the end of a session. The [browser lock](browser-lock.md) adds
+   `until: 'locked'`, `canRunLocked` and the tests here that need a lock.
 3. Build frames with the same feature.
-4. Build the return, once secrets has `finishSignIn`.
+4. Build the return, once secrets has `finishSignIn` and a browser can lock.
 
-**Write these tests first:**
+**Write these tests first,** the one with a lock when the lock is built:
 
 - A lock that falls while a connection's operation runs closes the socket with 4423, before any
   message of the feature.

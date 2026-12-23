@@ -85,7 +85,10 @@ interface BackupsOptions {
   everyMs: number;
   staging: BackupStaging | null; // the one switch
   copyStore: (folder: string) => Promise<CopyMark>;
-  openCopy: (folder: string) => Promise<{ kind: 'opens' } | { kind: 'broken'; reason: string }>;
+  // takenAtMs: from the mark in the copy itself. listKeptFiles is asked about that moment
+  openCopy: (
+    folder: string,
+  ) => Promise<{ kind: 'opens'; takenAtMs: number } | { kind: 'broken'; reason: string }>;
   listKeptFiles: WiredReadPort<[{ savedBeforeMs: number }], readonly string[]> | null;
   checkEveryMs?: number; // 30 days
   checkRetryMs?: number; // 24 hours, and how long an answer may take
@@ -263,7 +266,8 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
 ### The 30-day check
 
 - The job fetches the two databases and lists the names of the files. nixie opens the copy, reads 20
-  sealed values, and checks that each file it kept from before the set is in the list.
+  sealed values, and checks that each file it kept from before the copy's `takenAtMs` is in the
+  list.
 - A `broken` check and one with no answer make `backups.check` not ready, and put one item in
   `backups.waiting`, until a later check passes.
 
@@ -349,7 +353,8 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
 1. Move the backup, restore, upgrade copy and heartbeat code into the store's adapter with their
    tests, changing nothing.
 2. Add `libs/backup-set`, and the lock, the cleared sets and the root key checks of a restore.
-3. End the sessions after a restore, and put a failed upgrade back with no hold.
+3. End the sessions after a restore, in the start too. A failed upgrade is put back with no hold
+   since [stored shapes](stored-shapes.md), so keep that path and its tests.
 4. Build the staging adapter and the backups module, on a stand-in for the job.
 5. Port the job and `fetch`, then the 30-day check.
 

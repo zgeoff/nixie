@@ -318,7 +318,8 @@ card.
 ## Build order
 
 1. `readInstalled`, so [rules](rules.md) can take its whole consent when it is made.
-2. `canRetry` and `answers`, in one change with `tapLevels` and the web server's retry.
+2. `canRetry` and `answers`, in one change with `tapLevels`. Prove them on the kernel's test host
+   with made-up tap evidence. The web server's retry comes with its taps.
 3. `createKernelPorts`, `HealthCheck`, `restoredFrom` and `stop({ graceMs })`.
 4. `holds`, `origin` and `onlyUses`.
 5. `listOffered`, `isOffered`, `about`, `pins`, `recordsUse`, `readLastCredited`, the open actions,
@@ -331,7 +332,7 @@ Steps 1 to 3 come before any feature, because other designs build on them.
 
 The first three are the first tests to write.
 
-- A press refused for a tap goes through with the same `clientActionID` and a tap, and acts once.
+- An action refused for a tap goes through with the same key and a tap, and acts once.
 - An approval refused for a tap goes through the same way, and the approved action runs once.
 - The tables rebuilt from the log hold the same keys.
 - A step under way at a stop commits within `graceMs`, and nothing new starts.

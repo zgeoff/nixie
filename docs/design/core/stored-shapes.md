@@ -249,7 +249,8 @@ Give each feature its one parser and its story part in a pull request of its own
 the work: about 30 projections and 76 operations.
 
 1. Take the copy before a rebuild, compare versions as numbers, and refuse a newer store.
-2. Test a restore after a refused rebuild. Then word the refusal, and put a failed upgrade back.
+2. Test a restore after a refused rebuild. Then word the refusal, and put a failed upgrade back with
+   no hold, in the restore as it is built today.
 3. Add `parseStored`, and give the kernel's kinds and reminders one parser each.
 4. Build the shape writer, the story and the opening check with reminders alone.
 5. Add the other features one at a time. Then add the compare step to `breaking-change.yml`.

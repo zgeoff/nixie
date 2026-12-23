@@ -222,7 +222,8 @@ already began with input that reads differently, it answers what became of the f
 - A time field's form says "read in the user's zone", and never names the zone. A refusal of a time
   may name it.
 - A tool with a trigger field never starts loaded, and the start refuses a `startsLoaded` that names
-  one. A trigger that comes or goes then opens no transcript.
+  one. A trigger that comes or goes then opens no transcript. With `canLoadTools: false`, every tool
+  starts loaded, these too.
 - Two tools with one name stop the start when both come from features, and leave the later one out
   when either is brought. The report names both operations.
 
@@ -357,7 +358,7 @@ compaction later opens with the new form.
   feature can't see the others.
 - **Assumes each model API takes a tool form late and keeps its cache.** One provider documents it.
   [Agent](agent.md#designers-calls-and-assumptions) says how the builder checks each API. A provider
-  that can't sets `canLoadTools: false`.
+  that refuses such a form sets `canLoadTools: false`. One that only loses its cache doesn't.
 
 ## Accepted risks
 
@@ -377,7 +378,7 @@ compaction later opens with the new form.
    and "mark" to "shown item". Nothing a model reads changes. The tests that need the `time` feature
    stay in `apps/nixie`.
 4. Send each model API the two requests that the [agent](./agent.md#designers-calls-and-assumptions)
-   design asks for. An adapter that loses its cache sets `canLoadTools: false`.
+   design asks for. An adapter whose API refuses the late tool sets `canLoadTools: false`.
 5. Search, groups and carried tools. The tool is named `tool_search`.
 6. `forStep` with a fixed list.
 
