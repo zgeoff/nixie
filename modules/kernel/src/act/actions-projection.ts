@@ -18,7 +18,7 @@ import {
 // apply wrote, a rebuild after an erasure gives the same rows, and no row holds the user's words.
 export const ACTIONS_PROJECTION: Projection<KernelTables> = {
   name: 'actions',
-  version: 11,
+  version: 12,
   kinds: [ACTION_STARTED, ACTION_RULED, ACTION_SETTLED, ACTION_EDITED, ACTION_DESCRIBED],
   reset: async (db) => {
     await db.deleteFrom('kernel_action_reads').execute();

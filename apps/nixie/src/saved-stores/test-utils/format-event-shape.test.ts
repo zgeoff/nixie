@@ -17,7 +17,7 @@ test('it writes the kind, then the shape of each part of the event', () => {
     [],
   );
 
-  expect(line).toBe(
+  expect(line).toStrictEqual(
     'garden.planted clear{bedID:string} payload{plant:string,seeds:number} references[copies:garden.bed|quotes:garden.bed] attachments[bytes|{rows:number}]',
   );
 });

@@ -15,7 +15,7 @@ import {
 
 export const HOLDS_PROJECTION: Projection<KernelTables> = {
   name: 'kernel-holds',
-  version: 3,
+  version: 4,
   kinds: [HOLD_KINDS.held, HOLD_KINDS.released, HOLD_KINDS.letThrough, HOLD_KINDS.restored],
   reset: async (db) => {
     await db.deleteFrom('kernel_holds').execute();
@@ -81,7 +81,7 @@ export const HOLDS_PROJECTION: Projection<KernelTables> = {
 
         await db
           .insertInto('kernel_restored_from')
-          .values({ copy_id: RESTORED_CLEAR.parse(event.clear).copyID })
+          .values({ copy_id: parseStored(HOLD_KINDS.restored, RESTORED_CLEAR, event.clear).copyID })
           .execute();
       })
       .otherwise(() => Promise.resolve());

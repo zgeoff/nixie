@@ -25,5 +25,5 @@ test.each([
   { name: 'an added item', saved: [1], now: [1, 2], issue: 'answer is [1,2], and was [1]' },
   { name: 'an object in place of a list', saved: [], now: {}, issue: 'answer is {}, and was []' },
 ])('it judges $name', (row) => {
-  expect(findAnswerIssue(row.saved, row.now, 'answer')).toBe(row.issue);
+  expect(findAnswerIssue(row.saved, row.now, 'answer')).toStrictEqual(row.issue);
 });

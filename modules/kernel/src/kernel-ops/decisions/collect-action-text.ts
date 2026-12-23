@@ -4,6 +4,7 @@ import { parseSummary } from '../../act/parse-summary.ts';
 import { SETTLED_PAYLOAD_SCHEMA } from '../../act/settled-payload-schema.ts';
 import type { PayloadRead } from '../../core-tier/types.ts';
 import type { ActionResult } from '../../types.ts';
+import { KERNEL_OP_SCHEMAS } from '../kernel-op-schemas.ts';
 import { isPrivateResult } from './is-private-result.ts';
 
 export interface ActionTextFacts {
@@ -50,7 +51,13 @@ function collectResultText(facts: ActionTextFacts): string[] {
     return [];
   }
 
-  const result = stored.result;
+  // A result that is damaged further in has no text to search, and never fails the search.
+  const result = KERNEL_OP_SCHEMAS.resultOutput.shape.result.safeParse(stored.result).data ?? null;
+
+  if (result === null) {
+    return [];
+  }
+
   const isPrivate = isPrivateResult(result, facts.isSummaryPrivate || facts.mayBePrivate);
 
   if (isPrivate && !facts.isAsker) {

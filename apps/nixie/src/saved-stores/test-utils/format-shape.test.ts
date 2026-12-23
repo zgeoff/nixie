@@ -13,13 +13,13 @@ test.each([
   { value: [{ cm: 1 }, { km: 1 }, { cm: 2 }], expected: '[{cm:number}|{km:number}]' },
   { value: { 'a:b': 1 }, expected: '{"a:b":number}' },
 ])('it writes $value as $expected', (row) => {
-  expect(formatShape(row.value, 'payload', [])).toBe(row.expected);
+  expect(formatShape(row.value, 'payload', [])).toStrictEqual(row.expected);
 });
 
 test('it writes keys that are data as one key, with each distinct shape under them', () => {
   const value = { byBed: { north: { seeds: 2 }, south: { seeds: 9 }, east: null }, count: 3 };
 
-  expect(formatShape(value, 'payload', ['payload.byBed'])).toBe(
+  expect(formatShape(value, 'payload', ['payload.byBed'])).toStrictEqual(
     '{byBed:{*:null|{seeds:number}},count:number}',
   );
 });
