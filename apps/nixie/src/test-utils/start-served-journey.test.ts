@@ -11,6 +11,8 @@ import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { buildJourneyClock } from './build-journey-clock.ts';
 import { readModelRequestTexts } from './read-model-request-texts.ts';
+import { startMemoryJourney } from './start-memory-journey.ts';
+import type { MemoryJourney } from './start-memory-journey.ts';
 import { startServedJourney } from './start-served-journey.ts';
 import type { ServedJourney, ServedJourneyOptions } from './start-served-journey.ts';
 import { writeInstalledStore } from './write-installed-store.ts';
@@ -37,6 +39,16 @@ async function setupTest() {
 
   return {
     writeModel,
+
+    // the last message as you read it, or null for none or one that is gone
+    readLast: async (journey: MemoryJourney) => {
+      const read = await journey.you.act('conversation.read', {});
+
+      const last = read.kind === 'done' ? read.value.at(-1) : undefined;
+
+      return last?.state === 'present' ? last.text : null;
+    },
+    startInMemory: (model: JourneyModel) => startMemoryJourney(store, { model, clock }),
 
     // A model whose sandbox host answers until the test silences it.
     writeModelOnSilentHost: async (turns: readonly JourneyTurn[]) => {
@@ -342,37 +354,24 @@ test('it brings a pinned memory into the model request after a restart, and leav
     }),
   ]);
 
-  const first = await ctx.start(0, { model });
-  const laptop = await first.enrol('Laptop');
+  const first = await ctx.startInMemory(model);
 
-  const readLast = async (served: ServedJourney) => {
-    const read = await served.client(laptop.token).act('conversation.read', {});
-
-    const last = read.kind === 'done' ? read.value.at(-1) : undefined;
-
-    return last?.state === 'present' ? last.text : null;
-  };
-
-  await first
-    .client(laptop.token)
-    .act('conversation.post', { text: 'Remember where my bees are.' });
+  await first.you.act('conversation.post', { text: 'Remember where my bees are.' });
 
   await waitFor(async () => {
-    const last = await readLast(first);
+    const last = await ctx.readLast(first);
 
     expect(last).toBe('Noted.');
   });
 
-  await first.stop();
+  const second = await first.restart();
 
-  const second = await ctx.start(first.port, { model });
-
-  const you = second.client(laptop.token);
+  const you = second.you;
 
   await you.act('conversation.post', { text: 'Where are my bees?' });
 
   await waitFor(async () => {
-    const last = await readLast(second);
+    const last = await ctx.readLast(second);
 
     expect(last).toBe('Your bees are at the mark.');
   });
@@ -387,7 +386,7 @@ test('it brings a pinned memory into the model request after a restart, and leav
   await you.act('conversation.post', { text: 'And now, where are my bees?' });
 
   await waitFor(async () => {
-    const last = await readLast(second);
+    const last = await ctx.readLast(second);
 
     expect(last).toBe('I hold nothing about your bees.');
   });
