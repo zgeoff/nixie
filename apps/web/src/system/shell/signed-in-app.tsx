@@ -1,7 +1,7 @@
 import type { NixieClient as ContractNixieClient } from '@heynixie/contract';
 import { ORPCError } from '@orpc/client';
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { RouterProvider } from '@tanstack/react-router';
+import { CatchBoundary, RouterProvider } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { YouContext } from '../actors/you-context.ts';
@@ -69,13 +69,25 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
       client: props.client,
       now: props.now,
       page: browserPageView,
-      startTimer: startPlatformTimer,
+
+      // a press that waits to go out again ends with the session that made it
+      startTimer: (onTimeout, delayMs) =>
+        startPlatformTimer(() => {
+          if (!page.isCleared) {
+            onTimeout();
+          }
+        }, delayMs),
     };
 
     const queryClient = new QueryClient({
       queryCache: new QueryCache({ onError }),
       mutationCache: new MutationCache({ onError }),
-      defaultOptions: { queries: { retry: shouldRetryQuery, retryDelay: pickRetryDelay } },
+      defaultOptions: {
+        queries: { retry: shouldRetryQuery, retryDelay: pickRetryDelay },
+
+        // by default a press made offline waits for the network, and says nothing
+        mutations: { networkMode: 'always' },
+      },
     });
 
     // Signing out ends the session on nixie first, so a failed sign-out leaves the owner signed
@@ -95,14 +107,19 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
     return { nixie, queryClient, router: buildRouter({ signOut }, props.modules), endSession };
   });
 
+  // a module whose provider throws loses its own pages alone
   const pages = props.modules.reduceRight<ReactNode>(
     (children, module) =>
       module.Provider === undefined ? (
         children
       ) : (
-        <module.Provider key={module.name} onSignedOut={app.endSession}>
-          {children}
-        </module.Provider>
+        <CatchBoundary
+          errorComponent={() => children}
+          getResetKey={() => module.name}
+          key={module.name}
+        >
+          <module.Provider onSignedOut={app.endSession}>{children}</module.Provider>
+        </CatchBoundary>
       ),
     <RouterProvider router={app.router} />,
   );

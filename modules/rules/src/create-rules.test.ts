@@ -1236,6 +1236,42 @@ test('it tests a draft allow against an action without running it or writing a r
   expect(listed).toMatchObject({ kind: 'done', value: [] });
 });
 
+test('it tests an action whose destination calls itself an origin and is none', async () => {
+  const ctx = await setupTest();
+
+  const tested = await ctx.owner.act('rules.test', {
+    draft: {
+      body: { name: 'the dock', ruling: 'deny', impact: { destinations: [{ kind: 'origin' }] } },
+    },
+    action: {
+      operation: 'notebook.write',
+      actorID: 'assistant',
+      input: {},
+      impact: {
+        changesData: true,
+        undoable: true,
+        widensAccess: false,
+        destinations: [{ kind: 'origin', id: 'dock' }],
+      },
+    },
+  });
+
+  expect(tested).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    value: {
+      current: { kind: 'ask', text: 'no rule allows notebook.write', credits: [] },
+      draft: {
+        kind: 'deny',
+        text: 'the rule the dock refuses notebook.write',
+        credits: [{ rule: 'draft', version: 1, isDraft: true }],
+      },
+      issues: [],
+    },
+    sources: [],
+  });
+});
+
 test('it tells you the rules never decide your own action when you test one', async () => {
   const ctx = await setupTest();
 
@@ -1656,6 +1692,7 @@ test('it records which place the ruling on a redirect covered', async () => {
     payload: {
       text: 'the rule no trackers refuses web.open',
       credits: [{ item: { type: 'rules.rule', id: expect.any(String) }, version: 1 }],
+      contacts: [{ origin: 'https://tracker.test', within: null }],
       destination: { kind: 'host', id: 'tracker.test' },
     },
   });
@@ -2053,5 +2090,67 @@ test('it tests a payment with no known rate as asking, under a draft that allows
     kind: 'ask',
     text: 'nixie has no exchange rate today, so it does not know what it costs',
     credits: [],
+  });
+});
+
+test('it judges where a tested action goes by its contacts, and a contact left out as none', async () => {
+  const ctx = await setupTest();
+
+  const testWith = async (contacts?: readonly string[]) => {
+    const tested = await ctx.owner.act('rules.test', {
+      draft: {
+        body: {
+          name: 'no trackers',
+          ruling: 'deny',
+          impact: { destinations: [{ kind: 'host', in: ['tracker.example'] }] },
+        },
+      },
+      action: {
+        operation: 'web.open',
+        actorID: 'assistant',
+        input: {},
+        impact: {
+          changesData: false,
+          undoable: true,
+          widensAccess: false,
+          destinations: [{ kind: 'address', id: 'robin@post.example' }],
+          ...(contacts === undefined ? {} : { contacts: [...contacts] }),
+        },
+      },
+    });
+
+    invariant(tested.kind === 'done', `the test ended ${tested.kind}`);
+
+    return tested.value.draft.kind;
+  };
+
+  expect([await testWith(['https://cdn.tracker.example:8443']), await testWith()]).toStrictEqual([
+    'deny',
+    'ask',
+  ]);
+});
+
+test('it refuses to test an action whose contact has a path', async () => {
+  const ctx = await setupTest();
+
+  const tested = await ctx.owner.act('rules.test', {
+    draft: { body: { name: 'anything', ruling: 'allow' } },
+    action: {
+      operation: 'web.open',
+      actorID: 'assistant',
+      input: {},
+      impact: {
+        changesData: false,
+        undoable: true,
+        widensAccess: false,
+        destinations: [],
+        contacts: ['https://garden.example/peas'],
+      },
+    },
+  });
+
+  expect(tested).toStrictEqual({
+    kind: 'invalid',
+    issues: [{ path: ['action', 'impact', 'contacts'], message: expect.any(String) }],
   });
 });

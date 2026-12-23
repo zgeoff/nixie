@@ -1,0 +1,170 @@
+import { PLACE_LIST_NAME } from '../constants.ts';
+import type { MatchFields, RuledAction, RuledPlace } from '../types.ts';
+import { isPatternMatch } from './is-pattern-match.ts';
+import { normalizeHost } from './normalize-host.ts';
+import { normalizeOrigin } from './normalize-origin.ts';
+
+type DestinationList = NonNullable<NonNullable<MatchFields['impact']>['destinations']>;
+
+type HeldPlaces = Pick<RuledAction['impact'], 'destinations' | 'contacts'>;
+
+// Whether a rule's list of places fits an action. An allow covers one only when each place fits, and
+// reads a host as plain https there and nowhere else. An ask or a deny catches any one place, and
+// reads a host as every way to reach it and its subdomains.
+export function isPlacesMatch(
+  listed: DestinationList,
+  held: HeldPlaces,
+  isCovering: boolean,
+): boolean {
+  if (listed === 'none') {
+    return held.destinations.length === 0 && held.contacts !== 'any' && held.contacts.length === 0;
+  }
+
+  return isCovering ? isCovered(listed, held) : isCaught(listed, held);
+}
+
+type Entry = Exclude<DestinationList, 'none'>[number];
+
+// A shop's checkout shows a payment frame of another site, which the card names and an allow for the
+// shop needn't.
+const PAYMENT_FRAME = 'payment-frame';
+
+function isCovered(listed: readonly Entry[], held: HeldPlaces): boolean {
+  const destinations = held.destinations.filter((place) => place.kind !== PAYMENT_FRAME);
+  const isFit = (place: RuledPlace) => listed.some((entry) => isEntryCovering(entry, place));
+  const namesSites = listed.some((entry) => isSiteKind(entry.kind));
+  const contacts = held.contacts;
+
+  // With no destination either, the list says nothing of an action that can go anywhere.
+  if (contacts === 'any') {
+    return !namesSites && destinations.length > 0 && destinations.every((place) => isFit(place));
+  }
+
+  // Only frames are left, so the sites it contacts must say whose checkout it is.
+  if (destinations.length === 0 && held.destinations.length > 0) {
+    return namesSites && contacts.length > 0 && contacts.every((contact) => isFit(contact));
+  }
+
+  // A site is reached only by its contacts, so one whose contacts all fit is covered by them.
+  const isSiteCovered = (place: RuledPlace): boolean => {
+    const host = place.kind === 'host' ? normalizeHost(place.id) : null;
+    const ways = contacts.filter((contact) => host !== null && toHost(contact) === host);
+
+    return ways.length > 0 && ways.every((contact) => isFit(contact));
+  };
+
+  return (
+    destinations.every((place) => isFit(place) || isSiteCovered(place)) &&
+    (!namesSites || contacts.every((contact) => isFit(contact)))
+  );
+}
+
+function isEntryCovering(entry: Entry, place: RuledPlace): boolean {
+  if (entry.kind === 'origin' && isSiteKind(place.kind)) {
+    return isRangeOf(entry, place) && isListed(entry, toOrigin(place), place.lists);
+  }
+
+  const id = place.kind === 'host' ? normalizeHost(place.id) : place.id;
+
+  return entry.kind === place.kind && isListed(entry, id, place.lists);
+}
+
+function isSiteKind(kind: string): boolean {
+  return kind === 'host' || kind === 'origin';
+}
+
+function isRangeOf(entry: Entry, place: RuledPlace): boolean {
+  const range = normalizeOrigin({ name: '', within: entry.within }).within;
+
+  return range === (place.within ?? null);
+}
+
+// A name such as @known stands for a list that another feature keeps. A name that nothing keeps
+// holds no place, and the editor flags it.
+function isListed(entry: Entry, id: string, lists: readonly string[] | undefined): boolean {
+  return (
+    entry.in === undefined ||
+    entry.in.some((name) => {
+      const pattern = toPattern(entry, name);
+
+      return PLACE_LIST_NAME.test(name)
+        ? lists?.includes(name) === true
+        : isPatternMatch(pattern, id);
+    })
+  );
+}
+
+function toPattern(entry: Entry, name: string): string {
+  if (entry.kind === 'origin') {
+    return normalizeOrigin({ name, within: undefined }).origin;
+  }
+
+  return entry.kind === 'host' ? normalizeHost(name) : name;
+}
+
+function toOrigin(place: RuledPlace): string {
+  return place.kind === 'origin'
+    ? normalizeOrigin({ name: place.id, within: undefined }).origin
+    : `https://${normalizeHost(place.id)}`;
+}
+
+// Null for a place that calls itself an origin and is none, which has no host.
+function toHost(place: RuledPlace): string | null {
+  if (place.kind !== 'origin') {
+    return normalizeHost(place.id);
+  }
+
+  const host = URL.parse(place.id)?.hostname ?? '';
+
+  return host === '' ? null : normalizeHost(host);
+}
+
+function isCaught(listed: readonly Entry[], held: HeldPlaces): boolean {
+  const isFit = (place: RuledPlace) => listed.some((entry) => isEntryCatching(entry, place));
+  const contacts = held.contacts === 'any' ? [] : held.contacts;
+
+  const contacted = new Set(contacts.map((contact) => toHost(contact)));
+
+  // The contacts say on which scheme, port and range a site is reached, so an origin meets those.
+  const isReachFit = (place: RuledPlace) =>
+    listed.some(
+      (entry) =>
+        !(entry.kind === 'origin' && place.kind === 'host' && contacted.has(toHost(place))) &&
+        isEntryCatching(entry, place),
+    );
+
+  return (
+    held.destinations.some((place) => isReachFit(place)) ||
+    (held.contacts === 'any'
+      ? listed.some(
+          (entry) => isSiteKind(entry.kind) && entry.in === undefined && entry.within === undefined,
+        )
+      : held.contacts.some((contact) => isFit(contact)))
+  );
+}
+
+function isEntryCatching(entry: Entry, place: RuledPlace): boolean {
+  if (!isSiteKind(entry.kind) || !isSiteKind(place.kind)) {
+    return entry.kind === place.kind && isListed(entry, place.id, place.lists);
+  }
+
+  if (entry.kind === 'origin') {
+    return (
+      (entry.within === undefined || isRangeOf(entry, place)) &&
+      isListed(entry, toOrigin(place), place.lists)
+    );
+  }
+
+  const host = toHost(place);
+
+  if (host === null) {
+    return false;
+  }
+
+  return (
+    isListed(entry, host, place.hostLists ?? place.lists) ||
+    (entry.in ?? []).some(
+      (name) => !PLACE_LIST_NAME.test(name) && host.endsWith(`.${normalizeHost(name)}`),
+    )
+  );
+}

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { buildActQuery } from '../act/build-act-query.ts';
+import { buildOperationQuery } from '../act/build-operation-query.ts';
 import { describeCallError } from '../errors/describe-call-error.ts';
 import { pageStyles } from '../shell/page-styles.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
@@ -11,7 +11,7 @@ import { useEachMinute } from './use-each-minute.ts';
 // enough to show on every page.
 export function FailuresPage(): ReactNode {
   const nixie = useNixieClient();
-  const status = useQuery(buildActQuery(nixie, 'kernel.status', {}));
+  const status = useQuery(buildOperationQuery(nixie, 'kernel.status', {}));
   const failing = status.data?.failing ?? [];
 
   // A try that fails for a new reason writes no event, so the page in view reads the list again.

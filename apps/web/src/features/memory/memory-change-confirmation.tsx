@@ -1,16 +1,17 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { match } from 'ts-pattern';
-import { buildActKey } from '../../system/act/build-act-query.ts';
-import { runAct } from '../../system/act/run-act.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { buildOperationKey } from '../../system/act/build-operation-query.ts';
+import { PressWait } from '../../system/act/press-wait.tsx';
+import { runOperation } from '../../system/act/run-operation.ts';
+import { usePress } from '../../system/act/use-press.ts';
+import { describePressError } from '../../system/errors/describe-press-error.ts';
 import {
   BACKUPS_KEEP_FORGOTTEN_TEXT,
   REPEATS_KEEP_FORGOTTEN_TEXT,
 } from '../../system/forget/constants.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
-import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import type { MemoryChange } from './types.ts';
 
 const questions = {
@@ -40,7 +41,11 @@ export interface MemoryChangeConfirmationProps {
 }
 
 export function MemoryChangeConfirmation(props: MemoryChangeConfirmationProps): ReactNode {
-  const nixie = useNixieClient();
+  const pin = usePress('memory.pin');
+  const retire = usePress('memory.retire');
+  const restore = usePress('memory.restore');
+  const forget = usePress('memory.forget');
+  const presses = [pin, retire, restore, forget];
   const isCatchingUp = useCatchingUp('memory.recall');
   const queryClient = useQueryClient();
   const reference = { item: props.itemID, version: props.version };
@@ -49,11 +54,11 @@ export function MemoryChangeConfirmation(props: MemoryChangeConfirmationProps): 
     // Returns whether something that quotes a forgotten item may stay.
     mutationFn: async (change: MemoryChange): Promise<boolean> => {
       const done = await match(change)
-        .with('pin', () => runAct(nixie, 'memory.pin', { ...reference, isPinned: true }))
-        .with('unpin', () => runAct(nixie, 'memory.pin', { ...reference, isPinned: false }))
-        .with('retire', () => runAct(nixie, 'memory.retire', reference))
-        .with('restore', () => runAct(nixie, 'memory.restore', reference))
-        .with('forget', () => runAct(nixie, 'memory.forget', reference))
+        .with('pin', () => runOperation(pin, { ...reference, isPinned: true }))
+        .with('unpin', () => runOperation(pin, { ...reference, isPinned: false }))
+        .with('retire', () => runOperation(retire, reference))
+        .with('restore', () => runOperation(restore, reference))
+        .with('forget', () => runOperation(forget, reference))
         .exhaustive();
 
       return done.kind === 'ran' && 'mayLeaveQuotes' in done.value;
@@ -67,8 +72,8 @@ export function MemoryChangeConfirmation(props: MemoryChangeConfirmationProps): 
     },
     onSettled: () =>
       Promise.all([
-        queryClient.invalidateQueries({ queryKey: buildActKey('memory.recall') }),
-        queryClient.invalidateQueries({ queryKey: buildActKey('memory.notices') }),
+        queryClient.invalidateQueries({ queryKey: buildOperationKey('memory.recall') }),
+        queryClient.invalidateQueries({ queryKey: buildOperationKey('memory.notices') }),
       ]),
   });
 
@@ -89,8 +94,11 @@ export function MemoryChangeConfirmation(props: MemoryChangeConfirmationProps): 
       <button disabled={write.isPending} onClick={props.onClosed} type="button">
         Keep it as it is
       </button>
+      {presses.map((press) => (
+        <PressWait key={press.name} state={press.state} />
+      ))}
       {write.isError ? (
-        <p role="alert">The change did not finish. {describeCallError(write.error)}</p>
+        <p role="alert">{describePressError('The change did not finish.', write.error)}</p>
       ) : null}
     </div>
   );

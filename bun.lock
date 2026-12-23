@@ -173,8 +173,12 @@
       },
       "devDependencies": {
         "@heynixie/sandbox-docker": "workspace:*",
+        "@heynixie/web": "workspace:*",
+        "@tanstack/react-router": "catalog:",
+        "@types/react": "catalog:",
         "@zgeoff/rig": "catalog:",
         "@zgeoff/testing": "catalog:",
+        "react": "catalog:",
       },
     },
     "apps/small": {
@@ -204,6 +208,7 @@
         "@orpc/client": "catalog:",
         "@tanstack/react-query": "catalog:",
         "@tanstack/react-router": "catalog:",
+        "@zgeoff/std": "catalog:",
         "react": "catalog:",
         "react-dom": "catalog:",
         "react-markdown": "catalog:",
