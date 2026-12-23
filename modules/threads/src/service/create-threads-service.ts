@@ -12,7 +12,6 @@ import type {
   WiredRead,
   WiredTx,
   Worker,
-  WorkerContext,
   WriteTx,
 } from '@heynixie/kernel';
 import { search } from '@heynixie/search';
@@ -160,7 +159,6 @@ const STEP_EVERY_MS = 60_000;
 const STEP_BACK_OFF_MS = 1000;
 const WAITS_EVERY_MS = 15 * 60_000;
 const FORGETS_EVERY_MS = 60_000;
-const RESTORES_EVERY_MS = 60 * 60_000;
 const SOURCE_GONE_MS = 24 * 60 * 60_000;
 
 // The threads service. Each call builds its own kit, so every host turns on a fresh one.
@@ -361,29 +359,7 @@ export function createThreadsService(
     work: (ctx) => ctx.write((tx) => writeWaitsChecked(tx, triggerDeps, sourceGoneMs)),
   });
 
-  // What a restore cut is noted before any step changes it, so every runner's worker waits for this.
-  let noted: Promise<void> | null = null;
-
-  const noteRestored = async (ctx: WorkerContext<ThreadsScope>): Promise<void> => {
-    noted ??= ctx.write(writeRestored);
-
-    try {
-      await noted;
-    } catch (error) {
-      noted = null;
-      throw error;
-    }
-  };
-
-  const restoresWorker = kit.worker({
-    name: 'restores',
-    everyMs: RESTORES_EVERY_MS,
-
-    // The note is taken while the restore still holds nixie.
-    runsWhileHeld: true,
-    work: noteRestored,
-  });
-
+  const noteRestored = kit.port(writeRestored);
   const forgets = createForgetWatch();
 
   const forgetsWorker = kit.worker({
@@ -480,8 +456,6 @@ export function createThreadsService(
               subjectTypes: [THREAD_SUBJECT_TYPE, HOLD_SUBJECT_TYPE],
             },
             work: async (ctx) => {
-              await noteRestored(ctx);
-
               // Threads whose cause was stopped this round, which wait for the next wake.
               const revoked = new Set<string>();
 
@@ -534,7 +508,8 @@ export function createThreadsService(
       });
 
       return {
-        workers: [...workers, waitsWorker, forgetsWorker, restoresWorker],
+        workers: [...workers, waitsWorker, forgetsWorker],
+        onRestored: () => context.write((tx) => noteRestored(tx.wired)),
         works: uses.flatMap((installed) => listStepWork(installed)),
         stop: () => {
           for (const release of releases) {

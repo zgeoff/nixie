@@ -110,7 +110,7 @@ interface MessageType {
 ```ts
 // On threads.messages.use, about the feature's own messages.
 await kit.uses.threads.readDelivered(wired, threadID, ['draft-7', 'draft-8']);
-// → { 'draft-7': 'present', 'draft-8': 'forgotten' }, and no entry for a key never delivered
+// → Map { 'draft-7' => 'present', 'draft-8' => 'forgotten' }, with no entry for a key never delivered
 
 // Each open thread that may use at least one of them, by its column and its open task run.
 await kit.uses.threads.readThreadsThatMay(wired, ['garden.dig']); // → ['conversation', '6f1c…']
@@ -158,8 +158,8 @@ Limits on a task run:
 - An action counts from the moment `act` first takes its key. The same key again never counts.
 - An action that ends `invalid`, `unreachable`, `denied`, `refused` or `failed` inside `act` gives
   its place back. So does one that ends `rejected` because you had said no before. Every other
-  result keeps its place, even when you then say no. So does an action that a crash cut, because
-  part of it may have run.
+  result keeps its place, even when you then say no. So does one that failed when a crash cut its
+  step, because part of it may have run.
 - A limit names only operations the task run has, and is a whole number of 1 or more.
 - An action at the limit writes nothing and asks nothing. The task run goes on.
 
@@ -191,8 +191,8 @@ Words:
 After a restore:
 
 - The first start under the restored hold writes one `threads.restored` event: each thread with an
-  open task run or an open step, and each whose actions wait for your answer or for a send, with
-  their number. A later start writes no second one.
+  open task run or an open step, and each whose actions hadn't ended, with their number. A later
+  start writes no second one.
 - No thread steps before that event is written.
 
 ## When something arrives in the middle
@@ -209,17 +209,17 @@ After a restore:
 
 ## Contracts shared with other pieces
 
-| Contract                                                                | Owner                                                        | Who relies on it                                                              |
-| ----------------------------------------------------------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------- |
-| `Step`, `StepEnd`, `Sender`, `hear`, `endsBatch`                        | threads                                                      | the agent, calls, tasks                                                       |
-| `runsWhileHeld` on a runner                                             | threads                                                      | the conversation takes `'user'`, and a call takes `true`                      |
-| `followsStarter`                                                        | threads                                                      | [scripts](./scripts.md)                                                       |
-| `OverLimit`                                                             | threads                                                      | the agent passes it on, and the assistant's tools word it                     |
-| `step.network`                                                          | the kernel, in [background network](./background-network.md) | runners                                                                       |
-| `readLastForgetSeq`                                                     | [events and forgetting](./events-and-forgetting.md)          | `forgotten`                                                                   |
-| `Host.restoredFrom`, `host.stop({ graceMs })`, `capability.listOffered` | [kernel actions](./kernel-actions.md)                        | threads                                                                       |
-| A restored hold that names its copy and time, `readOpenActionCounts`    | [kernel actions](./kernel-actions.md)                        | `threads.read-restored`                                                       |
-| `threads.read-restored`                                                 | threads                                                      | the page that shows a restore, in [backup and health](./backup-and-health.md) |
+| Contract                                                                  | Owner                                                        | Who relies on it                                                              |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| `Step`, `StepEnd`, `Sender`, `hear`, `endsBatch`                          | threads                                                      | the agent, calls, tasks                                                       |
+| `runsWhileHeld` on a runner                                               | threads                                                      | the conversation takes `'user'`, and a call takes `true`                      |
+| `followsStarter`                                                          | threads                                                      | [scripts](./scripts.md)                                                       |
+| `OverLimit`                                                               | threads                                                      | the agent passes it on, and the assistant's tools word it                     |
+| `step.network`                                                            | the kernel, in [background network](./background-network.md) | runners                                                                       |
+| `readLastForgetSeq`                                                       | [events and forgetting](./events-and-forgetting.md)          | `forgotten`                                                                   |
+| `Host.restoredFrom`, `host.stop({ graceMs })`, `capability.listOffered`   | [kernel actions](./kernel-actions.md)                        | threads                                                                       |
+| `onRestored`, `readOpenActionCounts`, a restored hold that names its copy | [kernel actions](./kernel-actions.md)                        | `threads.read-restored`                                                       |
+| `threads.read-restored`                                                   | threads                                                      | the page that shows a restore, in [backup and health](./backup-and-health.md) |
 
 ## Designer's calls and assumptions
 
@@ -235,10 +235,6 @@ After a restore:
 
 - **Typed words older than 50 messages don't count as typed.** The fetch is then refused with a
   reason.
-- **A resume in the first moment of a start leaves no `threads.restored`.** A service writes it as
-  soon as nixie runs, before any step. When you resume before that write, `threads.read-restored`
-  answers as if there was no restore. The page that shows it then shows nothing, and your tasks
-  still list what is open.
 - **A script keeps its limits when you narrow the task run that started it.** You stop the script,
   or add a rule.
 

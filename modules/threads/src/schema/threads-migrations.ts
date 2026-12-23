@@ -96,6 +96,10 @@ export const THREADS_MIGRATIONS: readonly Migration[] = [
         db,
       );
 
+      await sql`ALTER TABLE threads_threads ADD COLUMN is_turn_open INTEGER NOT NULL DEFAULT 0`.execute(
+        db,
+      );
+
       await sql`ALTER TABLE threads_threads ADD COLUMN max_actions TEXT NOT NULL DEFAULT '{}'`.execute(
         db,
       );

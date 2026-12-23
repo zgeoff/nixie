@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { EVENTS_OWNER, openLocalKeyRing } from '@heynixie/events';
 import { defineFeature, done } from '@heynixie/kernel';
-import type { AttemptContext, Clock, ProbeResult, RetryRule } from '@heynixie/kernel';
+import type { AttemptContext, Clock, ProbeResult, RetryRule, Service } from '@heynixie/kernel';
 import { capabilityAllExcept, startInstalledHost } from '@heynixie/kernel/test-utils';
 import type { Migration, Store } from '@heynixie/storage';
 import invariant from 'tiny-invariant';
@@ -29,6 +29,9 @@ export interface BarnPlan {
   // The version of the barn's one projection, and whether it can still read a kept note. Left out,
   // version 1, which can.
   readonly notes?: { readonly version: number; readonly isReadable: boolean };
+
+  // The services beside the barn. Left out, none.
+  readonly services?: readonly Service[];
 
   // Copies the store beside it before an upgrade, as nixie start does.
   readonly isUpgradeCopied?: boolean;
@@ -69,6 +72,7 @@ export async function startBarnHost(plan: BarnPlan) {
       : {}),
     roles: { owner: 'Owner' },
     features: [barn],
+    ...(plan.services === undefined ? {} : { services: plan.services }),
   });
 
   invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);

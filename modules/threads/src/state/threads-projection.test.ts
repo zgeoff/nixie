@@ -17,6 +17,7 @@ async function setupTest() {
           'thread.thread_id',
           'thread.is_stepping',
           'thread.is_user_turn',
+          'thread.is_turn_open',
           'message.message_id',
           'message.state',
         ])
@@ -89,9 +90,25 @@ test.each([
     const rows = await ctx.readLiveAndRebuilt();
 
     expect(rows).toStrictEqual({
-      live: [{ thread_id: 'home', is_stepping: 0, is_user_turn: 0, message_id: 'late-1', state }],
+      live: [
+        {
+          thread_id: 'home',
+          is_stepping: 0,
+          is_user_turn: 0,
+          is_turn_open: 0,
+          message_id: 'late-1',
+          state,
+        },
+      ],
       rebuilt: [
-        { thread_id: 'home', is_stepping: 0, is_user_turn: 0, message_id: 'late-1', state },
+        {
+          thread_id: 'home',
+          is_stepping: 0,
+          is_user_turn: 0,
+          is_turn_open: 0,
+          message_id: 'late-1',
+          state,
+        },
       ],
     });
   },
@@ -138,6 +155,7 @@ test.each([
           thread_id: 'home',
           is_stepping: 0,
           is_user_turn: 0,
+          is_turn_open: 0,
           message_id: 'letter-1',
           state: 'unread',
         },
@@ -147,6 +165,7 @@ test.each([
           thread_id: 'home',
           is_stepping: 0,
           is_user_turn: 0,
+          is_turn_open: 0,
           message_id: 'letter-1',
           state: 'unread',
         },
@@ -192,6 +211,7 @@ test('it drops the news a window holds on a thread that ends, live and rebuilt a
         thread_id: 'home',
         is_stepping: 0,
         is_user_turn: 0,
+        is_turn_open: 0,
         message_id: 'letter-1',
         state: 'dropped',
       },
@@ -201,6 +221,7 @@ test('it drops the news a window holds on a thread that ends, live and rebuilt a
         thread_id: 'home',
         is_stepping: 0,
         is_user_turn: 0,
+        is_turn_open: 0,
         message_id: 'letter-1',
         state: 'dropped',
       },
@@ -247,8 +268,8 @@ test.each([
     const rows = await ctx.readLiveAndRebuilt();
 
     expect({
-      live: rows.live.map((row) => row.is_user_turn),
-      rebuilt: rows.rebuilt.map((row) => row.is_user_turn),
-    }).toStrictEqual({ live: [isUserTurn], rebuilt: [isUserTurn] });
+      live: rows.live.map((row) => [row.is_user_turn, row.is_turn_open]),
+      rebuilt: rows.rebuilt.map((row) => [row.is_user_turn, row.is_turn_open]),
+    }).toStrictEqual({ live: [[isUserTurn, isUserTurn]], rebuilt: [[isUserTurn, isUserTurn]] });
   },
 );

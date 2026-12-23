@@ -3,7 +3,8 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { KEY_TABLES, LOG_SEQ } from '@heynixie/events';
-import { SendRefusedError } from '@heynixie/kernel';
+import { SendRefusedError, defineFeature } from '@heynixie/kernel';
+import type { Service } from '@heynixie/kernel';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { restoreStoreCopy } from '../restore-store-copy.ts';
@@ -445,4 +446,48 @@ test('it asks once when the first start was cut before it finished', async () =>
 
     expect(questions).toStrictEqual(['unknown-send']);
   });
+});
+
+test('it tells each service of a restored copy while nixie is held, and again when that start was cut', async () => {
+  const ctx = setupTest();
+  const heard: unknown[] = [];
+
+  const createScout = (): Service => {
+    const kit = defineFeature<object>()({ name: 'scout', subjects: {}, migrations: [] });
+
+    return {
+      key: 'scout',
+      owner: kit.feature({ operations: {} }),
+      start: (_uses, context) => ({
+        onRestored: async () => {
+          const holds = await context.read((tx) => tx.readHolds());
+
+          heard.push(...holds.map((hold) => hold.reason));
+        },
+      }),
+    };
+  };
+
+  await ctx.copyWithQueued();
+  await ctx.restore('copy', 'copy');
+
+  const cut = ctx.start('restored.db', 86_400_000, {
+    services: [createScout()],
+    wrap: (store) => ({
+      ...store,
+      removeCopyMark: () => Promise.reject(new Error('the power went')),
+    }),
+  });
+
+  await expect(cut).toReject();
+
+  const restored = await ctx.start('restored.db', 86_400_000, { services: [createScout()] });
+
+  await restored.stop();
+  await ctx.start('restored.db', 86_400_000, { services: [createScout()] });
+
+  // The copy was taken while nixie was paused.
+  const held = [{ kind: 'paused' }, { kind: 'restored', copyID: 'copy', takenAtMs: 10_000 }];
+
+  expect(heard).toStrictEqual([...held, ...held]);
 });

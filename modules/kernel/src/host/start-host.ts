@@ -454,6 +454,11 @@ async function runStart<
     const copy = refusal.copy;
 
     await opened.context.write((ktx) => opened.parts().sends.writeRestored(ktx, copy));
+
+    for (const service of running) {
+      await service.running.onRestored?.();
+    }
+
     await plan.store.removeCopyMark();
   }
 

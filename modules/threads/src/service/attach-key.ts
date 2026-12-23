@@ -31,7 +31,7 @@ export interface ThreadsPorts {
   readonly readDelivered: (
     wired: WiredRead,
     query: DeliveredQuery,
-  ) => Promise<Readonly<Record<string, DeliveredState>>>;
+  ) => Promise<ReadonlyMap<string, DeliveredState>>;
   readonly readThreadsThatMay: (
     wired: WiredRead,
     operations: readonly string[],

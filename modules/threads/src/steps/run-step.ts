@@ -314,7 +314,7 @@ export async function runStep(
 
     // The step went on with what an earlier one left, and asks for no time that is due already.
     hasFinishedTurn =
-      (thread.is_stepping === 1 || thread.next_at_ms !== null) &&
+      (thread.is_stepping === 1 || thread.is_turn_open === 1) &&
       !isTurnOpen &&
       (nextAtMs === null || nextAtMs > endedAtMs);
   } catch (error) {
@@ -555,6 +555,7 @@ async function writeStepEnded(
     thread?.is_stepping === 0 &&
     thread.is_interrupted === 0 &&
     thread.next_at_ms === ended.nextAtMs &&
+    thread.is_turn_open === (ended.isTurnOpen ? 1 : 0) &&
     (ended.isTurnOpen || thread.is_user_turn === 0)
   ) {
     return;

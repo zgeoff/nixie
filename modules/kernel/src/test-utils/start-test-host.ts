@@ -454,8 +454,13 @@ async function startOnStore<
 
       return start.started;
     },
-    writeRestored: (copy) =>
-      opened.context.write((ktx) => opened.parts().sends.writeRestored(ktx, copy)),
+    writeRestored: async (copy) => {
+      await opened.context.write((ktx) => opened.parts().sends.writeRestored(ktx, copy));
+
+      for (const service of started.services) {
+        await service.running.onRestored?.();
+      }
+    },
   };
 
   testKernelContexts.set(testHost, opened.context);

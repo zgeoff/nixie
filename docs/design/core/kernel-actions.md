@@ -165,6 +165,12 @@ interface ReadTx<S extends Scope> {
   readOpenActionCounts: (subjectType: string) => Promise<ReadonlyMap<string, number>>;
 }
 
+interface RunningService {
+  // …existing members. The start of a restored store calls it once nixie is held, before it settles
+  // anything that the copy cut. A start cut in between calls it again.
+  onRestored?: () => Promise<void>;
+}
+
 // readHolds says which copy a restored store came from, and when that copy was made.
 type HoldReason = /* …existing */ { kind: 'restored'; copyID: string; takenAtMs: number };
 

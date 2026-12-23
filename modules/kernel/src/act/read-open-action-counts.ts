@@ -13,7 +13,12 @@ export async function readOpenActionCounts(
     .select((eb) => ['kernel_action_causes.subject_id', eb.fn.countAll<number>().as('count')])
     .where('kernel_action_causes.subject_type', '=', subjectType)
     .where('kernel_actions.routine', '=', 0)
-    .where('kernel_actions.action_id', 'in', selectWaitingIDs(ktx))
+    .where((eb) =>
+      eb.or([
+        eb('kernel_actions.state', '=', 'preparing'),
+        eb('kernel_actions.action_id', 'in', selectWaitingIDs(ktx)),
+      ]),
+    )
     .groupBy('kernel_action_causes.subject_id')
     .execute();
 

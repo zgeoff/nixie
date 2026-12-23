@@ -10,10 +10,17 @@ async function setupTest() {
 
   // The keys that the next steps plant peas under. isHung keeps a step from ever ending.
   // hangsFirst keeps it from taking what woke it.
-  const script: { keys: readonly string[]; isHung: boolean; hangsFirst: boolean } = {
+  // retryAtMs ends a step with its turn open until then.
+  const script: {
+    keys: readonly string[];
+    isHung: boolean;
+    hangsFirst: boolean;
+    retryAtMs: number | null;
+  } = {
     keys: [],
     isHung: false,
     hangsFirst: false,
+    retryAtMs: null,
   };
 
   const hung = Promise.withResolvers<void>();
@@ -42,6 +49,10 @@ async function setupTest() {
 
           await Promise.withResolvers<void>().promise;
         }
+
+        return script.retryAtMs === null
+          ? undefined
+          : { nextAtMs: script.retryAtMs, isTurnOpen: true };
       },
     });
 
@@ -95,6 +106,15 @@ async function setupTest() {
 
       await act('desk.post', { threadID: id, words: 'go on' });
     },
+
+    // Opens a thread that has no run, with a message to step on.
+    openChat: async (id: string) => {
+      const bench = running.parts.bench;
+
+      await running.host.write(bench.feature, (tx) => bench.work.open(tx.wired, { id, cause: [] }));
+
+      await act('desk.post', { threadID: id, words: 'go on' });
+    },
     step: () => running.host.runWorker('threads.bench-1'),
     finish: (id: string) => {
       const bench = running.parts.bench;
@@ -113,7 +133,6 @@ async function setupTest() {
     },
     restore: (copyID: string, takenAtMs: number) =>
       running.host.writeRestored({ copyID, takenAtMs }),
-    note: () => running.host.runWorker('threads.restores'),
     resume: () => act('kernel.resume', {}),
     readRestored: async () => {
       const read = await act('threads.read-restored', {});
@@ -143,7 +162,6 @@ test('it lists a thread with a started step, and one with neither a run nor a st
 
   await ctx.crash();
   await ctx.restore('copy-1', 500);
-  await ctx.note();
 
   const restored = await ctx.readRestored();
 
@@ -169,7 +187,6 @@ test('it lists a step that was cut before it took what woke it', async () => {
 
   await ctx.crash();
   await ctx.restore('copy-1', 500);
-  await ctx.note();
 
   const restored = await ctx.readRestored();
 
@@ -181,7 +198,6 @@ test('it lists the same threads after the resume, a later step and a restart', a
 
   await ctx.startJob('job');
   await ctx.restore('copy-1', 500);
-  await ctx.note();
 
   const before = await ctx.readRestored();
 
@@ -189,7 +205,6 @@ test('it lists the same threads after the resume, a later step and a restart', a
   await ctx.step();
   await ctx.finish('job');
   await ctx.crash();
-  await ctx.note();
 
   expect({ before, after: await ctx.readRestored() }).toStrictEqual({
     before: {
@@ -202,23 +217,36 @@ test('it lists the same threads after the resume, a later step and a restart', a
   });
 });
 
-test('it notes what a restore cut before the worker of a runner steps anything', async () => {
+test('it lists what a restore cut when the user resumes at once', async () => {
   const ctx = await setupTest();
 
   await ctx.startJob('job');
   await ctx.restore('copy-1', 500);
-  await ctx.step();
+  await ctx.resume();
 
   const restored = await ctx.readRestored();
 
-  expect(restored).toMatchObject({ threads: [{ threadID: 'job' }] });
+  expect(restored).toMatchObject({ copiedAtMs: 500, threads: [{ threadID: 'job' }] });
+});
+
+test('it lists a thread whose turn waited to go on, with no run', async () => {
+  const ctx = await setupTest();
+
+  ctx.script.retryAtMs = 60_000;
+
+  await ctx.openChat('chat');
+  await ctx.step();
+  await ctx.restore('copy-1', 500);
+
+  const restored = await ctx.readRestored();
+
+  expect(restored).toMatchObject({
+    threads: [{ threadID: 'chat', hasOpenRun: false, hasOpenStep: true }],
+  });
 });
 
 test('it answers null for a store that was never restored', async () => {
   const ctx = await setupTest();
-
-  await ctx.note();
-
   const restored = await ctx.readRestored();
 
   expect(restored).toBeNull();

@@ -194,7 +194,7 @@ export interface Threads<Types extends MessageTypes> {
     wired: WiredRead,
     threadID: string,
     keys: readonly string[],
-  ) => Promise<Readonly<Record<string, DeliveredState>>>;
+  ) => Promise<ReadonlyMap<string, DeliveredState>>;
 
   // The open threads that may use at least one of the operations, by their column and their run. It
   // answers from the features as they stood before the commit it runs in, so a feature can tell each

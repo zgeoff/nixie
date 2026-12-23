@@ -52,5 +52,10 @@ test('it says which of its messages a thread has and which were forgotten, and l
 
   const delivered = await ctx.readDelivered(['draft-7', 'draft-8', 'draft-9', 'draft-10']);
 
-  expect(delivered).toStrictEqual({ 'draft-7': 'present', 'draft-8': 'forgotten' });
+  expect(delivered).toStrictEqual(
+    new Map([
+      ['draft-7', 'present'],
+      ['draft-8', 'forgotten'],
+    ]),
+  );
 });

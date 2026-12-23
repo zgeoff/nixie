@@ -4,8 +4,8 @@ import { RESTORE_SUBJECT_TYPE, THREAD_KINDS, THREAD_SUBJECT_TYPE } from '../cons
 import type { RESTORED_THREADS } from '../state/thread-schemas.ts';
 import type { ThreadsScope } from '../types.ts';
 
-// Lists the threads that a restore cut in the middle of something, once for each copy, while the
-// restore still holds nixie. It must run before any step does.
+// Lists the threads that a restore cut in the middle of something, once for each copy. A start cut
+// before it ended runs this again.
 export async function writeRestored(tx: WriteTx<ThreadsScope>): Promise<void> {
   const holds = await tx.readHolds();
 
@@ -39,7 +39,7 @@ async function readCutThreads(tx: ReadTx<ThreadsScope>): Promise<z.infer<typeof 
 
   const rows = await tx.db
     .selectFrom('threads_threads')
-    .select(['thread_id', 'kind', 'run_id', 'is_stepping', 'woken_by'])
+    .select(['thread_id', 'kind', 'run_id', 'is_stepping', 'is_turn_open', 'woken_by'])
     .orderBy('thread_id')
     .execute();
 
@@ -49,8 +49,9 @@ async function readCutThreads(tx: ReadTx<ThreadsScope>): Promise<z.infer<typeof 
       kind: row.kind,
       hasOpenRun: row.run_id !== null,
 
-      // A step says what woke it as it begins, before it takes anything.
-      hasOpenStep: row.is_stepping === 1 || row.woken_by !== null,
+      // A step says what woke it as it begins, before it takes anything. A turn that waits to go on is
+      // as open as one that a step was in.
+      hasOpenStep: row.is_stepping === 1 || row.is_turn_open === 1 || row.woken_by !== null,
       openActions: openActions.get(row.thread_id) ?? 0,
     }))
     .filter((thread) => thread.hasOpenRun || thread.hasOpenStep || thread.openActions > 0);

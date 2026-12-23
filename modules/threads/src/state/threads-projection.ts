@@ -87,6 +87,7 @@ async function writeThreadEvent(
           is_interrupted: 0,
           next_at_ms: null,
           is_user_turn: 0,
+          is_turn_open: 0,
           wakes_in_row: 0,
           wakes_in_row_from: null,
           woken_by: null,
@@ -109,6 +110,7 @@ async function writeThreadEvent(
           is_interrupted: 0,
           next_at_ms: null,
           is_user_turn: 0,
+          is_turn_open: 0,
           woken_by: null,
         }))
         .where('thread_id', '=', id)
@@ -133,6 +135,7 @@ async function writeThreadEvent(
           is_interrupted: 0,
           next_at_ms: null,
           is_user_turn: 0,
+          is_turn_open: 0,
           woken_by: null,
         }))
         .where('thread_id', '=', id)
@@ -275,6 +278,7 @@ async function writeThreadEvent(
           is_stepping: 0,
           next_at_ms: clear.nextAtMs,
           woken_by: null,
+          is_turn_open: isTurnOpen ? 1 : 0,
           ...(isTurnOpen ? {} : { is_user_turn: 0 }),
           ...(clear.heardInterrupt ? { is_interrupted: 0 } : {}),
         })

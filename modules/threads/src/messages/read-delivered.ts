@@ -12,9 +12,9 @@ export interface DeliveredQuery {
 export async function readDelivered(
   tx: ReadTx<ThreadsScope>,
   query: DeliveredQuery,
-): Promise<Readonly<Record<string, DeliveredState>>> {
+): Promise<ReadonlyMap<string, DeliveredState>> {
   if (query.keys.length === 0) {
-    return {};
+    return new Map();
   }
 
   const digests = new Map(query.keys.map((key) => [tx.fingerprint(key), key]));
@@ -33,5 +33,5 @@ export async function readDelivered(
     return key === undefined ? [] : [[key, row.is_forgotten === 1 ? 'forgotten' : 'present']];
   });
 
-  return Object.fromEntries(entries);
+  return new Map(entries);
 }
