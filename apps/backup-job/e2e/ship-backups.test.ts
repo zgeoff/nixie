@@ -70,9 +70,9 @@ async function setupTest() {
       keys: openRepository('keys', 'key-repository', 'key-word'),
     },
 
-    // A restic that puts the floor over set 1 as the data is written, then ends each removal from the
-    // data repository with this line of shell.
-    writeCutShortRestic: (removal: string) => {
+    // A restic that puts the floor over set 1 as the data is written, then removes the keys with this
+    // line of shell, and never removes the data.
+    writeCutShortRestic: (removeKeys: string) => {
       const path = join(folder, 'cut-short-restic');
       const floor = join(backupDir, 'floor.json');
       const keySnapshots = join(folder, 'key-repository', 'snapshots');
@@ -81,13 +81,15 @@ async function setupTest() {
         path,
         [
           '#!/bin/sh',
+          `restic='${Bun.which(restic) ?? restic}'`,
           'case "$RESTIC_REPOSITORY $*" in',
           `  *data-repository*" backup "*) echo '{"format":1,"set":1}' > '${floor}' ;;`,
 
           // Waits until the keys are gone, as in the fault.
-          `  *data-repository*" forget "*) while ls '${keySnapshots}' | grep -q .; do sleep 0.1; done; ${removal} ;;`,
+          `  *data-repository*" forget "*) while ls '${keySnapshots}' | grep -q .; do sleep 0.1; done; exit 1 ;;`,
+          `  *key-repository*" forget "*) ${removeKeys} ;;`,
           'esac',
-          `exec '${Bun.which(restic) ?? restic}' "$@"`,
+          'exec "$restic" "$@"',
         ].join('\n'),
       );
 
@@ -160,16 +162,22 @@ test.skipIf(isResticMissing)(
 );
 
 test.skipIf(isResticMissing).each([
-  ['storage refuses the removal of its data', 'exit 1'],
-  ['the job is killed before it removes its data', 'kill -9 $PPID; exit 1'],
+  ['storage refused the removal of its data', 1, 'exec "$restic" "$@"'],
+  [
+    'the job was killed before it pruned the keys and removed the data',
+    137,
+    '"$restic" --no-cache forget "$3"; kill -9 $PPID',
+  ],
 ])(
   'it publishes the next set after a forget withdrew the first one and %s',
-  async (_when, removal) => {
+  async (_when, cutShortExitCode, removeKeys) => {
     const ctx = await setupTest();
 
     ctx.stage(1, 100);
 
-    await ctx.runJob(['run'], { NIXIE_BACKUP_RESTIC: ctx.writeCutShortRestic(removal) });
+    const cutShort = await ctx.runJob(['run'], {
+      NIXIE_BACKUP_RESTIC: ctx.writeCutShortRestic(removeKeys),
+    });
 
     const orphans = await ctx.readData();
 
@@ -179,12 +187,14 @@ test.skipIf(isResticMissing).each([
     const [keys, data] = await Promise.all([ctx.readKeyBlobs(), ctx.readData()]);
 
     expect({
+      cutShortExitCode: cutShort.exitCode,
       orphans,
       exitCode: job.exitCode,
       receipt: ctx.readReceipt('000000000002'),
       data,
       keys,
     }).toStrictEqual({
+      cutShortExitCode,
       orphans: [
         expect.objectContaining({ tags: expect.toIncludeAllMembers(['seq-100', 'unfinished']) }),
       ],

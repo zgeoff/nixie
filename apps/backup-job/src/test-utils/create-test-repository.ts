@@ -146,6 +146,9 @@ export function createTestRepository(name: string): TestRepository {
         (snapshot) => !snapshotIDs.includes(snapshot.snapshotID),
       );
     },
+    prune: async () => {
+      await hooks.hook('prune');
+    },
     removeOldSnapshots: async () => {
       await hooks.hook('removeOldSnapshots');
     },

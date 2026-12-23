@@ -125,12 +125,16 @@ export function openResticRepository(options: ResticRepositoryOptions): Reposito
       throw new RepositoryError(`restic listed the ${label} repository in an unknown shape`);
     }
 
-    return listed.map((snapshot) => ({
-      snapshotID: snapshot.id,
-      mark: parseTags(snapshot.tags),
-      isUnfinished: snapshot.tags.includes(UNFINISHED_TAG),
-      paths: snapshot.paths,
-    }));
+    return listed.map((snapshot) => {
+      const mark = parseTags(snapshot.tags);
+
+      return {
+        snapshotID: snapshot.id,
+        mark,
+        isUnfinished: mark !== null && snapshot.tags.includes(UNFINISHED_TAG),
+        paths: snapshot.paths,
+      };
+    });
   };
 
   const startList = () => start([...readFlags, 'snapshots', '--json']);
@@ -160,6 +164,11 @@ export function openResticRepository(options: ResticRepositoryOptions): Reposito
       requireDone('tag', ended);
     },
     removeSnapshots,
+    prune: async () => {
+      const ended = await start(['prune', '--max-unused', '0']);
+
+      requireDone('prune', ended);
+    },
     removeOldSnapshots: async (retention, newest) => {
       const ended = await start([
         'forget',

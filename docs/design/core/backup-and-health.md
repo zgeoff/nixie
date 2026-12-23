@@ -257,6 +257,8 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
   and the next set that gets past the floor removes it before it thins out the data.
 - After it takes the tag off, the job lists the data again, because restic reports success when
   storage refuses a new tag. A set whose data still has the tag fails.
+- When there are no older keys to remove, the job still prunes the key repository. A withdraw killed
+  between the removal of its keys and the prune leaves their bytes with no snapshot.
 - The job refuses with `no-folder` when the files folder isn't there, because a missing mount looks
   the same as a nixie with no files. nixie makes the folder when it starts.
 - It writes no first keys while the data repository holds a finished backup. Otherwise a mistyped

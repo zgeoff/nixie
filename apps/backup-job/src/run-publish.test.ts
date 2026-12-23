@@ -706,7 +706,13 @@ test('it still refuses a mistyped key address while finished data sits beside un
 
   await ctx.run();
 
-  ctx.data.add({ snapshotID: 'stray', paths: [], isUnfinished: true, mark: null });
+  ctx.data.add({
+    snapshotID: 'stray',
+    paths: [],
+    isUnfinished: true,
+    mark: { publish: 2, copyID: 'copy-9', logSeq: 150, lines: [{ lineID: 'first', fromSeq: 0 }] },
+  });
+
   ctx.stage(2, 200);
 
   await runPublish(
@@ -726,6 +732,54 @@ test('it still refuses a mistyped key address while finished data sits beside un
       failure: expect.stringContaining('there are no keys at the address of theirs'),
     },
     keys: [],
+  });
+});
+
+test('it fails a set while storage keeps the data of one that was cut short', async () => {
+  const ctx = setupTest();
+
+  ctx.data.add({
+    snapshotID: 'stray',
+    paths: [],
+    isUnfinished: true,
+    mark: { publish: 1, copyID: 'copy-1', logSeq: 100, lines: [{ lineID: 'first', fromSeq: 0 }] },
+  });
+
+  ctx.stage(2, 200);
+
+  await runPublish(
+    { data: { ...ctx.data, removeSnapshots: () => Promise.resolve() }, keys: ctx.keys },
+    {
+      backupDir: ctx.backupDir,
+      filesDir: ctx.filesDir,
+      retention: { hourly: 24, daily: 7, weekly: 4, monthly: 6 },
+    },
+  );
+
+  expect(ctx.readReceipt(2)).toStrictEqual({
+    format: 1,
+    set: 2,
+    outcome: 'failed',
+    failure: 'the data repository kept data of a set that was cut short',
+  });
+});
+
+test('it fails a first set whose key repository could not be pruned', async () => {
+  const ctx = setupTest();
+
+  ctx.stage(1, 100);
+
+  ctx.keys.setHookAt('prune', 1, () => {
+    throw new RepositoryError('no answer');
+  });
+
+  await ctx.run();
+
+  expect(ctx.readReceipt(1)).toStrictEqual({
+    format: 1,
+    set: 1,
+    outcome: 'failed',
+    failure: 'no answer',
   });
 });
 

@@ -216,7 +216,18 @@ async function removeUnfinishedData(data: Repository, mark: SnapshotMark): Promi
 
   const unfinished = listed.filter((snapshot) => snapshot.isUnfinished);
 
+  if (unfinished.length === 0) {
+    return;
+  }
+
   await data.removeSnapshots(unfinished.map((snapshot) => snapshot.snapshotID));
+
+  // restic passes over a snapshot it can't read, and still reports success.
+  const left = await data.listSnapshots();
+
+  if (left.some((snapshot) => snapshot.isUnfinished)) {
+    throw new RepositoryError('the data repository kept data of a set that was cut short');
+  }
 }
 
 async function removeOlderKeys(repositories: Repositories, newestID: string): Promise<void> {
@@ -232,7 +243,8 @@ async function removeOlderKeys(repositories: Repositories, newestID: string): Pr
 
   const olderIDs = listed.map((snapshot) => snapshot.snapshotID).filter((id) => id !== newestID);
 
-  await keys.removeSnapshots(olderIDs);
+  // With no older snapshot, a removal that was cut short may still have left the bytes of its keys.
+  await (olderIDs.length === 0 ? keys.prune() : keys.removeSnapshots(olderIDs));
 
   const left = await keys.listSnapshots();
 
