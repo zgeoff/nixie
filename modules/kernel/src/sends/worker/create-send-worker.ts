@@ -25,6 +25,7 @@ import { writeClaim } from '../steps/write-claim.ts';
 import { writeDestinationCheck } from '../steps/write-destination-check.ts';
 import { writeOperationGone } from '../steps/write-operation-gone.ts';
 import { writeProbeResult } from '../steps/write-probe-result.ts';
+import type { Probed } from '../steps/write-probe-result.ts';
 import { writeSendLost } from '../steps/write-send-lost.ts';
 import { writeTooLate } from '../steps/write-too-late.ts';
 import type { AttemptResult, SendRow, SendsDeps } from '../types.ts';
@@ -208,12 +209,16 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
       return;
     }
 
-    const writeFound = (result: ProbeResult<unknown> | null): Promise<void> =>
+    const writeFound = (
+      result: ProbeResult<unknown> | null,
+      landed: Pick<Probed, 'hasLanded'> = {},
+    ): Promise<void> =>
       deps.context.write((ktx) =>
         writeProbeResult(ktx, deps, {
           sendID: due.send_id,
           attempt: due.attempts,
           found: result,
+          ...landed,
         }),
       );
 
@@ -226,7 +231,9 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
       }
 
       // The probe found the send and nixie could not record it, so the outcome is unknown, not lost.
-      await writeFound({ kind: 'unknown' });
+      const landed: Pick<Probed, 'hasLanded'> = found.kind === 'landed' ? { hasLanded: true } : {};
+
+      await writeFound({ kind: 'unknown' }, landed);
     }
   };
 
