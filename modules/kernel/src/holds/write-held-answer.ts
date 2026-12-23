@@ -21,11 +21,14 @@ export async function writeHeldAnswer(
     kind: ANSWER_HELD,
     subject: { type: 'kernel.question', id: answer.questionID },
     references: [{ role: 'copies', target: { type: 'kernel.action', id: question.action_id } }],
-    payload: z
-      .record(z.string(), z.json())
-      .parse(
-        ANSWER_HELD_PAYLOAD.parse({ actor: answerer.actor, presence: answerer.presence, answer }),
-      ),
+    payload: z.record(z.string(), z.json()).parse(
+      ANSWER_HELD_PAYLOAD.parse({
+        actor: answerer.actor,
+        presence: answerer.presence,
+        cause: answerer.cause,
+        answer,
+      }),
+    ),
   });
 
   return { kind: 'held', by };

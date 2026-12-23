@@ -34,7 +34,12 @@ export function parseRuling(value: unknown): Ruling | PolicyFault {
   }
 
   if (value.kind === 'deny') {
-    return { kind: 'deny', reason: reason ?? buildReason('the policy gave no reason') };
+    const deny = {
+      kind: 'deny',
+      reason: reason ?? buildReason('the policy gave no reason'),
+    } as const;
+
+    return 'canRetry' in value && value.canRetry === true ? { ...deny, canRetry: true } : deny;
   }
 
   return NO_RULING;

@@ -9,7 +9,10 @@ function setupTest() {
 
   const stop = new AbortController();
 
-  const wired: WiredRead = { [wiredKey]: 'read' };
+  const wired: WiredRead = {
+    [wiredKey]: 'read',
+    readInstalled: () => ({ operations: [], subjectTypes: new Set(), works: new Set() }),
+  };
 
   const input: PolicyInput = {
     check: { kind: 'new' },

@@ -22,13 +22,16 @@ test.each([
 });
 
 test.each([
-  ['a type of the kernel', 'kernel.action', new Set(['tasks.run'])],
-  ['a type that something installed has', 'tasks.run', new Set(['tasks.run'])],
-  ['any type when nobody said which types there are', 'tasks.jbo', null],
-])('it never flags %s in a cause', (_type, cause, causeTypes) => {
+  ['a type of the kernel', 'kernel.action'],
+  ['a type that a feature has', 'tasks.run'],
+])('it never flags %s in a cause', (_type, cause) => {
   const issues = collectRuleIssues(
     { name: 'no night jobs', ruling: 'deny', cause: [cause] },
-    { effects: new Set(), placeLists: new Set(), causeTypes },
+    {
+      effects: new Set(),
+      placeLists: new Set(),
+      causeTypes: new Set(['kernel.action', 'tasks.run']),
+    },
   );
 
   expect(issues).toStrictEqual([]);

@@ -2,9 +2,10 @@ import { toTagged } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { parseActInput } from '../../act/parse-act-input.ts';
-import type { KernelOpsKit, KernelReadTx } from '../../kernel-parts.ts';
+import { pickEffects } from '../../act/pick-effects.ts';
+import type { BorrowedImpact, KernelOpsKit, KernelReadTx } from '../../kernel-parts.ts';
 import { buildEditedInput } from '../../questions/decisions/build-edited-input.ts';
-import type { ActionID, Edit, Impact } from '../../types.ts';
+import type { ActionID, Edit } from '../../types.ts';
 import { ANSWER_ONLY_IMPACT, pickAnswerImpact } from '../decisions/pick-answer-impact.ts';
 import { KERNEL_OP_SCHEMAS } from '../kernel-op-schemas.ts';
 
@@ -14,7 +15,7 @@ export async function readAnswerImpact(
   kit: KernelOpsKit,
   ktx: KernelReadTx,
   value: unknown,
-): Promise<Impact> {
+): Promise<BorrowedImpact> {
   const answer = KERNEL_OP_SCHEMAS.answer.parse(value);
 
   const row = await ktx.db
@@ -27,7 +28,7 @@ export async function readAnswerImpact(
   const plan = pickAnswerImpact(question, answer.choice);
 
   if (plan.kind === 'answer-only') {
-    return plan.impact;
+    return { impact: plan.impact, answers: null };
   }
 
   // What the user fills in for an attempt changes nothing of the action they approved.
@@ -36,6 +37,8 @@ export async function readAnswerImpact(
   return readTargetImpact(kit, ktx, toTagged<ActionID>(plan.actionID), edits);
 }
 
+const ANSWER_ONLY: BorrowedImpact = { impact: ANSWER_ONLY_IMPACT, answers: null };
+
 // An input that is gone, or edits the answer will refuse, run nothing, so they carry the answer's
 // own impact.
 async function readTargetImpact(
@@ -43,7 +46,7 @@ async function readTargetImpact(
   ktx: KernelReadTx,
   actionID: ActionID,
   edits: readonly Edit[],
-): Promise<Impact> {
+): Promise<BorrowedImpact> {
   const actions = kit.parts().actions;
 
   const view = await actions.readAction(ktx, actionID);
@@ -58,7 +61,7 @@ async function readTargetImpact(
   const stored = await actions.readInput(ktx, actionID);
 
   if (installed === undefined || stored.kind !== 'present') {
-    return ANSWER_ONLY_IMPACT;
+    return ANSWER_ONLY;
   }
 
   const input =
@@ -67,24 +70,29 @@ async function readTargetImpact(
       : await readEditedInput(kit, ktx, { actionID, stored: stored.input, edits });
 
   if (input === null) {
-    return ANSWER_ONLY_IMPACT;
+    return ANSWER_ONLY;
   }
 
   const parsed = parseActInput(installed.operation, input);
 
   if (parsed.kind === 'invalid') {
-    return ANSWER_ONLY_IMPACT;
+    return ANSWER_ONLY;
   }
 
   // An edit that the check turns down runs nothing, and impact may rely on what the check held.
   if (edits.length > 0 && (await actions.checkEdited(ktx, actionID, input)) !== null) {
-    return ANSWER_ONLY_IMPACT;
+    return ANSWER_ONLY;
   }
 
-  return installed.operation.impact(parsed.value, {
+  const impact = await installed.operation.impact(parsed.value, {
     ...kit.featureRead(ktx, installed.feature),
     action: { actor: view.actor, cause: view.cause },
   });
+
+  return {
+    impact,
+    answers: { operation: installed.name, effects: pickEffects(installed, impact) },
+  };
 }
 
 interface EditRequest {

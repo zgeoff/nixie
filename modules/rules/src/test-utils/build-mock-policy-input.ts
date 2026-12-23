@@ -18,12 +18,15 @@ export function buildMockPolicyInput(overrides: Partial<PolicyInput> = {}): Poli
   };
 }
 
-export function buildMockAnswerCheck(answeredBy: Actor): PolicyInput['check'] {
+export function buildMockAnswerCheck(
+  answeredBy: Actor,
+): Extract<PolicyInput['check'], { kind: 'answer' }> {
   return {
     kind: 'answer',
     questionID: toTagged<QuestionID>('question-1'),
     answeredBy,
     presence: null,
+    cause: [],
     atMs: Date.UTC(2031, 2, 3),
   };
 }

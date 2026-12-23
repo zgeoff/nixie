@@ -1,32 +1,19 @@
-import type { PolicyInput, Ruling } from '@heynixie/kernel';
+import type { PolicyInput, Presence, Ruling } from '@heynixie/kernel';
+import { isRecord } from '@zgeoff/std';
 import { P, match } from 'ts-pattern';
 import { z } from 'zod';
 import { renderRuleWords } from '../mandate/render-rule-words.ts';
 import type { RulesRuling } from '../match/pick-ruling.ts';
 import { buildAlwaysAllowRule } from '../propose/build-always-allow-rule.ts';
 import type { RuledUse } from '../types.ts';
-import type { RulesPolicyConfig } from './types.ts';
-
-export type ConsentConfig = Pick<
-  RulesPolicyConfig,
-  | 'you'
-  | 'widensAccess'
-  | 'widenByRule'
-  | 'presence'
-  | 'latestWordWins'
-  | 'questionLimitMs'
-  | 'questionLimitByOperationMs'
->;
+import { pickTap } from './pick-tap.ts';
+import type { ConsentOptions, Tap } from './types.ts';
 
 export interface ConsentFacts {
   readonly input: PolicyInput;
 
-  // whether the actor's presence, or the answerer's, is a fresh tap bound to this input
-  readonly isTapped: boolean;
-  readonly isAnswerTapped: boolean;
-
-  // the rules' ruling on this action; null when the installed effects are not read yet
-  readonly ruleRuling: (latestAfterMs: number | null) => RulesRuling | null;
+  // the rules' ruling on this action
+  readonly ruleRuling: (latestAfterMs: number | null) => RulesRuling;
 
   // what an offered rule pins: the things the action uses, by short ID, and whether a feature that
   // another feature brought declares the operation
@@ -34,48 +21,80 @@ export interface ConsentFacts {
   readonly isBrought: boolean;
 }
 
-// What the standard consent decides before and around the rules: your own action runs, needing a
-// fresh tap only when it widens access; an answer stands, and needs the answerer's fresh tap when it
-// approves a widening; a matching deny refuses, and otherwise an action that widens access asks.
-export function pickConsent(config: ConsentConfig, facts: ConsentFacts): Ruling {
+// What the standard consent decides before and around the rules: your own action runs, with the tap
+// that approving it would take; an answer stands, with the tap its action takes; a matching deny
+// refuses, and otherwise an action that widens access asks.
+export function pickConsent(consent: ConsentOptions, facts: ConsentFacts): Ruling {
   const input = facts.input;
-  const widens = input.impact.widensAccess && config.presence === 'tap-to-widen';
 
-  if (input.actor.id === config.you) {
-    return pickTapRuling(widens && !facts.isTapped, 'you acted');
+  if (input.actor.id === consent.you) {
+    return pickOwnRuling(consent, input);
   }
 
   return match(input.check)
     .with({ kind: 'answer' }, (answer) => {
-      const answerer = answer.answeredBy.id === config.you ? 'you' : answer.answeredBy.label;
+      const answerer = answer.answeredBy.id === consent.you ? 'you' : answer.answeredBy.label;
 
-      return pickTapRuling(widens && !facts.isAnswerTapped, `${answerer} approved it`);
+      return pickTapRuling(consent, input, {
+        presence: answer.presence,
+        text: `${answerer} approved it`,
+      });
     })
     .with({ kind: 'attempt', answeredAtMs: P.number }, (attempt) => {
-      const deniedAfterMs = config.latestWordWins ? attempt.answeredAtMs : null;
+      const deniedAfterMs = consent.latestWordWins ? attempt.answeredAtMs : null;
 
       return pickAfterAnswer(facts, deniedAfterMs);
     })
-    .otherwise(() => pickByRules(config, facts));
+    .otherwise(() => pickByRules(consent, facts));
 }
 
-function pickTapRuling(needsTap: boolean, text: string): Ruling {
-  if (!needsTap) {
-    return buildAllow(text);
-  }
+// A later attempt of a send carries no evidence of its own, and the action took its tap at the start.
+function pickOwnRuling(consent: ConsentOptions, input: PolicyInput): Ruling {
+  const text = 'you acted';
 
-  return {
-    kind: 'deny',
-    reason: {
-      text: 'it widens access, so it needs a fresh passkey tap',
-      credits: [],
-      detail: { needs: 'presence', level: 'fresh' },
-    },
-  };
+  return match(input.check)
+    .with({ kind: 'attempt' }, () => buildAllow(text))
+    .with({ kind: 'answer' }, (answer) =>
+      pickTapRuling(consent, input, { presence: answer.presence, text }),
+    )
+    .with({ kind: 'new' }, () => pickTapRuling(consent, input, { presence: input.presence, text }))
+    .exhaustive();
 }
 
 function buildAllow(text: string): Ruling {
   return { kind: 'allow', reason: { text, credits: [] } };
+}
+
+interface Press {
+  readonly presence: Presence | null;
+
+  // what the record says when the action goes through
+  readonly text: string;
+}
+
+function pickTapRuling(consent: ConsentOptions, input: PolicyInput, press: Press): Ruling {
+  const level = pickInputTap(consent, input);
+
+  if (level === 'none' || (press.presence !== null && consent.isPresent(press.presence, level))) {
+    return buildAllow(press.text);
+  }
+
+  return {
+    kind: 'deny',
+    canRetry: true,
+    reason: { text: `it needs a ${level} passkey tap`, credits: [], detail: { level } },
+  };
+}
+
+// An answer takes the tap of the action it lets run, whose impact its own input carries.
+function pickInputTap(consent: ConsentOptions, input: PolicyInput): Tap {
+  const action = input.answers ?? input;
+
+  return pickTap(consent.tapLevels, {
+    operation: action.operation,
+    effects: action.effects,
+    widensAccess: input.impact.widensAccess,
+  });
 }
 
 // An answer stands against every rule but a deny: with the latest word winning, only a deny changed
@@ -83,7 +102,7 @@ function buildAllow(text: string): Ruling {
 function pickAfterAnswer(facts: ConsentFacts, deniedAfterMs: number | null): Ruling {
   const ruled = facts.ruleRuling(deniedAfterMs);
 
-  if (ruled === null || ruled.kind !== 'deny') {
+  if (ruled.kind !== 'deny') {
     return buildAllow('you approved it, and no rule written since refuses it');
   }
 
@@ -96,70 +115,75 @@ function buildRuledDeny(ruled: RulesRuling): Ruling {
   return withDetail({ kind: 'deny', reason: { text: ruled.text, credits } }, pickErrors(ruled));
 }
 
+// Adds to what the detail holds already.
 function withDetail<Held extends Ruling>(ruling: Held, detail: Readonly<Record<string, unknown>>) {
+  const held = isRecord(ruling.reason.detail) ? ruling.reason.detail : {};
+
   return Object.keys(detail).length === 0
     ? ruling
-    : { ...ruling, reason: { ...ruling.reason, detail: z.json().parse(detail) } };
+    : { ...ruling, reason: { ...ruling.reason, detail: z.json().parse({ ...held, ...detail }) } };
 }
 
 function pickErrors(ruled: RulesRuling) {
   return ruled.conditionErrors === undefined ? {} : { conditionErrors: ruled.conditionErrors };
 }
 
-function pickByRules(config: ConsentConfig, facts: ConsentFacts): Ruling {
+function pickByRules(consent: ConsentOptions, facts: ConsentFacts): Ruling {
   const input = facts.input;
   const ruled = facts.ruleRuling(null);
 
-  if (ruled?.kind === 'deny') {
+  if (ruled.kind === 'deny') {
     return buildRuledDeny(ruled);
   }
 
   const isByRule =
-    config.widensAccess === 'by-rule' ||
-    config.widenByRule.some(
+    consent.widensAccess === 'by-rule' ||
+    consent.widenByRule.some(
       (entry) => entry.actorID === input.actor.id && entry.operations.includes(input.operation),
     );
 
   if (input.impact.widensAccess && !isByRule && input.check.kind === 'new') {
-    const ask = buildAsk(config, input, 'it widens access, so it always asks', []);
+    const ask = buildAsk(consent, input, 'it widens access, so it always asks', []);
 
-    return ruled === null ? ask : withDetail(ask, pickErrors(ruled));
-  }
-
-  if (ruled === null) {
-    return buildAsk(config, input, 'the rules have not read the installed effects yet', []);
+    return withDetail(ask, pickErrors(ruled));
   }
 
   const credits = ruled.credits.map((rule) => ({ item: rule.item, version: rule.version }));
 
   return match(ruled.kind)
-    .with('ask', () => buildRuledAsk(config, facts, ruled, credits))
+    .with('ask', () => buildRuledAsk(consent, facts, ruled, credits))
     .with('allow', () => ({ kind: 'allow' as const, reason: { text: ruled.text, credits } }))
     .exhaustive();
 }
 
+type Asked = Extract<Ruling, { kind: 'ask' }>;
+
 function buildAsk(
-  config: ConsentConfig,
+  consent: ConsentOptions,
   input: PolicyInput,
   text: string,
   credits: Ruling['reason']['credits'],
-): Ruling {
-  const limitMs = config.questionLimitByOperationMs?.[input.operation] ?? config.questionLimitMs;
+): Asked {
+  const limitMs = consent.questionLimitByOperationMs?.[input.operation] ?? consent.questionLimitMs;
 
-  return { kind: 'ask', reason: { text, credits }, expiresAtMs: input.atMs + limitMs };
+  return {
+    kind: 'ask',
+    reason: { text, credits, detail: { answerTakes: pickInputTap(consent, input) } },
+    expiresAtMs: input.atMs + limitMs,
+  };
 }
 
 // The question carries the hold for each client to word. When only a missing rule made it ask, it
 // also offers the rule that allows this action and nothing wider, in words that name the actor by
 // its label. No allow rule beats an ask rule, so a question an ask rule raised offers none.
 function buildRuledAsk(
-  config: ConsentConfig,
+  consent: ConsentOptions,
   facts: ConsentFacts,
   ruled: RulesRuling,
   credits: Ruling['reason']['credits'],
 ): Ruling {
   const input = facts.input;
-  const ask = buildAsk(config, input, ruled.text, credits);
+  const ask = buildAsk(consent, input, ruled.text, credits);
   const held = ruled.held === undefined ? {} : { held: { ...ruled.held, effects: input.effects } };
   const always = credits.length > 0 ? null : buildOffer(facts);
 

@@ -80,15 +80,14 @@ export interface RuledAction {
   readonly input: unknown;
   readonly contentArgs: ReadonlySet<string> | 'all';
   readonly atMs: number;
-  readonly zone: string;
+
+  // null when your zone can't be read
+  readonly zone: string | null;
 }
 
 // What is installed for a rule to name.
 export interface InstalledNames {
-  // null before the rules read the installed effects
-  readonly effects: ReadonlySet<string> | null;
+  readonly effects: ReadonlySet<string>;
   readonly placeLists: ReadonlySet<string>;
-
-  // null when the distribution doesn't say which cause types there are
-  readonly causeTypes: ReadonlySet<string> | null;
+  readonly causeTypes: ReadonlySet<string>;
 }

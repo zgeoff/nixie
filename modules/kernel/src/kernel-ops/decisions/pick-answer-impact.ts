@@ -9,7 +9,7 @@ export type AnswerImpactPlan =
   | { readonly kind: 'target'; readonly actionID: string }
   | { readonly kind: 'answer-only'; readonly impact: Impact };
 
-// Rejecting or dropping settles the action and sends nothing more, and an answer to a closed or
+// Rejecting, dropping or saying that a send happened settles the action and sends nothing more, and an answer to a closed or
 // unknown question changes nothing at all.
 export const ANSWER_ONLY_IMPACT: Impact = {
   changesData: true,
@@ -18,7 +18,7 @@ export const ANSWER_ONLY_IMPACT: Impact = {
   widensAccess: false,
 };
 
-const RUNS_TARGET: ReadonlySet<string> = new Set(['approve', 'retry', 'happened']);
+const RUNS_TARGET: ReadonlySet<string> = new Set(['approve', 'retry']);
 
 // An answer that runs the action it is about carries that action's impact, so a rule judges an
 // approval by what it lets happen.

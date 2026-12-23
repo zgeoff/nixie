@@ -55,7 +55,15 @@ export function makeConditionEnvironment(wrapperRoom = 0): Environment {
     // A time method that names no zone reads the zone configured for this evaluation.
     environment.registerFunction(
       `google.protobuf.Timestamp.${localFunctionNames[part]}(): int`,
-      (instant: Date) => getZonedPart(instant, conditionWork.zone, part),
+      (instant: Date) => {
+        const zone = conditionWork.zone;
+
+        if (zone === null) {
+          throw new Error('the configured zone could not be read');
+        }
+
+        return getZonedPart(instant, zone, part);
+      },
     );
   }
 

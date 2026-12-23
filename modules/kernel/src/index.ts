@@ -36,6 +36,7 @@ export type {
   Deferred,
   Description,
   DescriptionField,
+  Effect,
   Feature,
   FeatureKit,
   ForgetResult,

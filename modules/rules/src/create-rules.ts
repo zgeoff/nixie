@@ -1,4 +1,4 @@
-import type { InvalidInput, ReadTx, WiredReadPort, WriteTx } from '@heynixie/kernel';
+import type { InvalidInput, ReadTx, WiredRead, WiredReadPort, WriteTx } from '@heynixie/kernel';
 import { defineFeature, done, invalid, refuse } from '@heynixie/kernel';
 import { versioned } from '@heynixie/versions';
 import invariant from 'tiny-invariant';
@@ -20,10 +20,11 @@ import { pickRuling } from './match/pick-ruling.ts';
 import type { RulesRuling } from './match/pick-ruling.ts';
 import { collectRulesSince } from './policy/collect-rules-since.ts';
 import { pickConsent } from './policy/pick-consent.ts';
+import { readConditionZone } from './policy/read-condition-zone.ts';
 import { readPlaces } from './policy/read-places.ts';
 import { readUses } from './policy/read-uses.ts';
 import { toConditionInput, toRuledAction } from './policy/to-ruled-action.ts';
-import type { ListKeeper, RulesPolicyConfig } from './policy/types.ts';
+import type { ConsentOptions, ListKeeper } from './policy/types.ts';
 import { buildLapsesMigration } from './schema/build-lapses-migration.ts';
 import { buildLapsesProjection } from './schema/build-lapses-projection.ts';
 import { buildMandateRulesMigration } from './schema/build-mandate-rules-migration.ts';
@@ -69,10 +70,20 @@ export interface RulesOptions {
   // The task whose rules a card offers, by its ID, or null for no such task or one that has ended.
   // Left out, no task has rules of its own.
   readonly readTask?: WiredReadPort<[taskID: string], RuledTask | null>;
+  readonly consent: ConsentOptions;
+
+  // the keeper of each list of places a rule can name, such as @known for the places the user knows
+  readonly placeLists?: Readonly<Record<`@${string}`, ListKeeper>>;
+
+  // the zone your local time reads in, for a condition, a mandate's end and the words of both
+  readonly readZone: WiredReadPort<[], string>;
 }
 
 export function createRules(options: RulesOptions) {
   const maxMandateHours = options.maxMandateHours;
+  const consent = options.consent;
+  const placeLists = options.placeLists ?? {};
+  const readZone = options.readZone;
 
   const items = versioned<RulesTables>()({
     owner: 'rules',
@@ -92,46 +103,27 @@ export function createRules(options: RulesOptions) {
     ],
   });
 
-  // The policy's config, which says which operations there are, the zone and your actor.
-  let config: RulesPolicyConfig | null = null;
-  const readPlaceLists = (): Readonly<Record<string, ListKeeper>> => config?.placeLists ?? {};
-
   // What a rule's names are checked against, for the issues you see beside it.
-  const readInstalled = (): InstalledNames => ({
-    effects: readKnown(),
-    placeLists: new Set(Object.keys(readPlaceLists())),
-    causeTypes: config?.causeTypes ?? null,
-  });
+  const readNames = (wired: WiredRead): InstalledNames => {
+    const installed = wired.readInstalled();
 
-  const readKnown = (): ReadonlySet<string> | null => {
-    if (config === null) {
-      return null;
-    }
-
-    // an operation that declares effects is known by them alone; a bare one is its own effect
-    return new Set(
-      config
-        .operations()
-        .flatMap((listed): readonly string[] =>
+    return {
+      // an operation that declares effects is known by them alone; a bare one is its own effect
+      effects: new Set(
+        installed.operations.flatMap((listed): readonly string[] =>
           listed.effects.length === 0 ? [listed.operation] : listed.effects,
         ),
-    );
-  };
-
-  const readListed = (operation: string) =>
-    config?.operations().find((listed) => listed.operation === operation);
-
-  const readEffects = (operation: string): readonly string[] => {
-    const effects = readListed(operation)?.effects ?? [];
-
-    return effects.length === 0 ? [operation] : effects;
+      ),
+      placeLists: new Set(Object.keys(placeLists)),
+      causeTypes: installed.subjectTypes,
+    };
   };
 
   const readStoredRules = async (
     tx: ReadTx<RulesScope>,
     state: 'active' | 'retired' | 'any',
   ): Promise<readonly ListedRule[]> => {
-    const installed = readInstalled();
+    const installed = readNames(tx.wired);
     const stored: ListedRule[] = [];
 
     const heads = await items.list(tx, { state });
@@ -221,8 +213,6 @@ export function createRules(options: RulesOptions) {
       .with({ kind: 'restore' }, (restore) => items.restore(tx, item, restore.base))
       .exhaustive();
   };
-
-  const readZone = () => config?.readZone() ?? 'UTC';
 
   const writeRule = async (tx: WriteTx<RulesScope>, body: RuleBody) => {
     const written = await items.write(tx, body);
@@ -368,8 +358,7 @@ export function createRules(options: RulesOptions) {
       apply: async (tx, input) => {
         const stored = await readStoredRules(tx, 'active');
 
-        const installed = readInstalled();
-        const issues = collectRuleIssues(input.draft.body, installed);
+        const issues = collectRuleIssues(input.draft.body, readNames(tx.wired));
         const draft = { rule: input.draft.rule ?? null, body: input.draft.body };
         const drafted = collectDraftRules(stored, draft, issues, tx.nowMs);
 
@@ -377,38 +366,32 @@ export function createRules(options: RulesOptions) {
           return refuse({ code: 'missing' as const });
         }
 
-        const marked = readListed(input.action.operation)?.content;
+        const marked = readListed(tx.wired, input.action.operation)?.content;
         const tested = input.action.impact;
 
         const action: RuledAction = {
           operation: input.action.operation,
           actorID: input.action.actorID,
-          effects: readEffects(input.action.operation),
+          effects: readEffects(tx.wired, input.action.operation),
           cause: input.action.cause ?? [],
           impact: {
             changesData: tested.changesData,
             undoable: tested.undoable,
             widensAccess: tested.widensAccess,
-            destinations: await readPlaces(tx.wired, tested.destinations, readPlaceLists()),
+            destinations: await readPlaces(tx.wired, tested.destinations, placeLists),
             ...(tested.uses === undefined ? {} : { uses: tested.uses }),
             ...(tested.price === undefined ? {} : { price: tested.price }),
           },
           input: input.action.input,
           contentArgs: marked === undefined || marked === null ? 'all' : new Set(marked),
           atMs: tx.nowMs,
-          zone: readZone(),
+          zone: await readConditionZone(readZone, tx.wired),
         };
 
         const condition = toConditionInput(action);
 
         const decide = (inForce: readonly StoredRule[]): RulesRuling =>
-          installed.effects === null
-            ? {
-                kind: 'ask',
-                text: 'the rules have not read the installed effects yet',
-                credits: [],
-              }
-            : pickRuling(inForce, action, () => ({ condition }));
+          pickRuling(inForce, action, () => ({ condition }));
 
         const toTested = (ruled: RulesRuling) => ({
           kind: ruled.kind,
@@ -424,7 +407,7 @@ export function createRules(options: RulesOptions) {
           current: toTested(decide(stored)),
           draft: toTested(decide(drafted.rules)),
           issues:
-            input.action.actorID === config?.you ? [...issues, OWN_ACTION_ISSUE] : [...issues],
+            input.action.actorID === consent.you ? [...issues, OWN_ACTION_ISSUE] : [...issues],
         });
       },
     }),
@@ -473,45 +456,24 @@ export function createRules(options: RulesOptions) {
     workers: [lapses],
   });
 
-  const policy = (chosen: RulesPolicyConfig) => {
-    config = chosen;
+  const policy = kit.policy(async (input, tx) => {
+    const stored = input.actor.id === consent.you ? [] : await readStoredRules(tx, 'active');
 
-    return kit.policy(async (input, tx) => {
-      const stored = input.actor.id === chosen.you ? [] : await readStoredRules(tx, 'active');
-      const known = readKnown();
+    const places = await readPlaces(tx.wired, input.impact.destinations, placeLists);
+    const uses = await readUses(input.impact.uses ?? [], tx.readShortID);
+    const zone = await readConditionZone(readZone, tx.wired);
 
-      const places = await readPlaces(tx.wired, input.impact.destinations, readPlaceLists());
-      const uses = await readUses(input.impact.uses ?? [], tx.readShortID);
+    const action = toRuledAction(input, zone, { places, uses });
+    const condition = toConditionInput(action);
 
-      const action = toRuledAction(input, chosen.readZone(), { places, uses });
-      const condition = toConditionInput(action);
-
-      const ruleRuling = (latestAfterMs: number | null) => {
-        if (known === null) {
-          return null;
-        }
-
-        const since = collectRulesSince(stored, latestAfterMs);
-
-        return pickRuling(since, action, () => ({ condition }));
-      };
-
-      const isTapped =
-        input.presence !== null && chosen.isFreshTap(input.presence, input.inputDigest);
-
-      const answer = input.check.kind === 'answer' ? input.check.presence : null;
-      const isAnswerTapped = answer !== null && chosen.isFreshTap(answer, input.inputDigest);
-
-      return pickConsent(chosen, {
-        input,
-        isTapped,
-        isAnswerTapped,
-        ruleRuling,
-        uses,
-        isBrought: chosen.isBrought(input.operation),
-      });
+    return pickConsent(consent, {
+      input,
+      ruleRuling: (latestAfterMs) =>
+        pickRuling(collectRulesSince(stored, latestAfterMs), action, () => ({ condition })),
+      uses,
+      isBrought: readListed(tx.wired, input.operation)?.broughtBy !== undefined,
     });
-  };
+  });
 
   return {
     feature,
@@ -523,6 +485,16 @@ export function createRules(options: RulesOptions) {
     // Takes back what a yes to the task's card added, once the task has ended.
     takeBackTask: kit.port(grants.writeTakenBack),
   };
+}
+
+function readEffects(wired: WiredRead, operation: string): readonly string[] {
+  const effects = readListed(wired, operation)?.effects ?? [];
+
+  return effects.length === 0 ? [operation] : effects;
+}
+
+function readListed(wired: WiredRead, operation: string) {
+  return wired.readInstalled().operations.find((listed) => listed.operation === operation);
 }
 
 function collectConditionIssues(input: ChangeInput): readonly InvalidInput[] {

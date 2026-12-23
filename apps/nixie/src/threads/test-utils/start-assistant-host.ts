@@ -6,7 +6,7 @@ import { EVENTS_OWNER } from '@heynixie/events';
 import { seedDamagedClear } from '@heynixie/events/test-utils';
 import { files } from '@heynixie/files';
 import { createOutsideStorage, createShed, encodeTestPicture } from '@heynixie/files/test-utils';
-import { defineFeature, field, listOperations, toBroughtReach } from '@heynixie/kernel';
+import { defineFeature, field, toBroughtReach } from '@heynixie/kernel';
 import type { Actor, OperationsOf, Policy, ShortIDs, SubjectRef } from '@heynixie/kernel';
 import {
   buildMarket,
@@ -179,6 +179,8 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
 
     const rules = createRules({
       maxMandateHours: 24,
+      consent: buildNixieConsent(ACTORS),
+      readZone: () => Promise.resolve(ZONE),
       readTask: async (wired, taskID) => {
         const grant = await tasks.readTaskGrant(wired, taskID);
 
@@ -308,16 +310,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       reason: { text: 'The rules say so.', credits: [] },
     });
 
-  const consent = buildNixieConsent(
-    ACTORS,
-    () => ZONE,
-    () => listOperations(parts.features, parts.services),
-    {
-      isBrought: () => false,
-    },
-  );
-
-  const policy = options.isRuled === true ? parts.rules.policy(consent) : stubPolicy;
+  const policy: Policy = options.isRuled === true ? parts.rules.policy : stubPolicy;
 
   let testHost = await startTestHost({
     features: parts.features,

@@ -40,6 +40,9 @@ export interface Settle {
 
   // Subjects the result came from beyond those it names itself.
   readonly sources?: readonly SubjectRef[];
+
+  // Gives the action's key back, though its own result is not a deny that can be lifted.
+  readonly freesKey?: true;
 }
 
 export async function writeSettledAs(ktx: KernelWriteTx, settle: Settle): Promise<SettledResult> {
@@ -52,6 +55,9 @@ export async function writeSettledAs(ktx: KernelWriteTx, settle: Settle): Promis
     .select(['routine', 'is_summary_private'])
     .where('action_id', '=', actionID)
     .executeTakeFirstOrThrow();
+
+  const freesKey =
+    settle.freesKey === true || (result.kind === 'denied' && result.canRetry === true);
 
   const isRoutine = row.routine === 1 && result.kind === 'done';
 
@@ -70,6 +76,7 @@ export async function writeSettledAs(ktx: KernelWriteTx, settle: Settle): Promis
       ...pickClearSources(kept.result, settle.sources ?? []),
       ...('earlierShortID' in kept.result ? pick(kept.result, ['earlierShortID']) : {}),
       ...(isRoutine ? { routine: true } : {}),
+      ...(freesKey ? { freesKey: true } : {}),
     },
     payload: isRoutine ? { routine: true } : pickPayload(kept, settle.stored, ktx.scrubText),
   });

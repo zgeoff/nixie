@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { pickAnswerImpact } from './pick-answer-impact.ts';
 
-test.each(['approve', 'retry', 'happened'])(
+test.each(['approve', 'retry'])(
   "it takes the action's impact for %s on an open question",
   (choice) => {
     expect(pickAnswerImpact({ state: 'open', actionID: 'a-1' }, choice)).toStrictEqual({
@@ -11,7 +11,7 @@ test.each(['approve', 'retry', 'happened'])(
   },
 );
 
-test.each(['reject', 'drop'])("it takes the answer's own impact for %s", (choice) => {
+test.each(['reject', 'drop', 'happened'])("it takes the answer's own impact for %s", (choice) => {
   expect(pickAnswerImpact({ state: 'open', actionID: 'a-1' }, choice)).toStrictEqual({
     kind: 'answer-only',
     impact: { changesData: true, undoable: false, destinations: [], widensAccess: false },

@@ -9,9 +9,9 @@ import { buildKernelReadTx } from '../transactions/build-kernel-write-tx.ts';
 import { buildTxScope } from '../transactions/build-tx-scope.ts';
 import type {
   Actor,
+  AnsweredAction,
   Check,
   Destination,
-  Effect,
   Impact,
   Presence,
   Ruling,
@@ -20,6 +20,7 @@ import type {
 import { describeError } from './describe-error.ts';
 import { findEffectIssue } from './find-effect-issue.ts';
 import { markWaitStage } from './mark-wait-stage.ts';
+import { pickEffects } from './pick-effects.ts';
 import { POLICY_STOPPED, runPolicy } from './run-policy.ts';
 import type { ActDeps, WaitMarks } from './types.ts';
 
@@ -101,20 +102,25 @@ export async function judgeAction(
   );
 
   let impact: Impact;
+  let answers: AnsweredAction | null = null;
 
   markWaitStage(marks, 'impact');
 
   try {
-    impact =
-      installed.kernelImpact === null
-        ? await installed.operation.impact(request.value, {
-            ...ftx,
-            action: { actor: request.actor, cause: request.cause },
-          })
-        : await installed.kernelImpact(
-            buildKernelReadTx(tx, { owner: KERNEL_OWNER, nowMs: atMs }),
-            request.value,
-          );
+    if (installed.kernelImpact === null) {
+      impact = await installed.operation.impact(request.value, {
+        ...ftx,
+        action: { actor: request.actor, cause: request.cause },
+      });
+    } else {
+      const borrowed = await installed.kernelImpact(
+        buildKernelReadTx(tx, { owner: KERNEL_OWNER, nowMs: atMs }),
+        request.value,
+      );
+
+      impact = borrowed.impact;
+      answers = borrowed.answers;
+    }
   } catch (error) {
     return {
       kind: 'failed',
@@ -138,13 +144,7 @@ export async function judgeAction(
   }
 
   // A borrowed impact says what the other action does, not what this one does.
-  // The rules read an empty list as the operation's own name, which can miss a rule written
-  // against the declared effects, so an empty list counts as all of them.
-  const reported = impact.effects ?? [];
-
-  const effects: readonly Effect[] =
-    borrowsImpact || reported.length === 0 ? installed.effects : reported;
-
+  const effects = borrowsImpact ? installed.effects : pickEffects(installed, impact);
   const effectIssue = findEffectIssue(installed, effects, deps.context.operations);
 
   if (effectIssue !== null) {
@@ -195,6 +195,7 @@ export async function judgeAction(
       cause: request.cause,
       presence: request.presence,
       atMs,
+      ...(answers === null ? {} : { answers }),
     },
     clock: deps.context.clock,
     timeoutMs: deps.context.policyTimeoutMs,

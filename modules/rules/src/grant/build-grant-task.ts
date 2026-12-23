@@ -18,7 +18,7 @@ export interface GrantTaskDeps {
   readonly readTask: WiredReadPort<[taskID: string], RuledTask | null>;
   readonly readChanges: (tx: ReadTx<RulesScope>, task: RuledTask) => Promise<TaskRuleChanges>;
   readonly writeChange: (tx: WriteTx<RulesScope>, change: TaskRuleChange) => Promise<WrittenRule>;
-  readonly readZone: () => string;
+  readonly readZone: WiredReadPort<[], string>;
 }
 
 type GrantTaskInput = z.output<typeof grantTaskInputSchema>;
@@ -78,7 +78,8 @@ export function buildGrantTask(
         return { sentence: 'Let a task that has ended run without asking', fields: [] };
       }
 
-      const zone = deps.readZone();
+      const zone = await deps.readZone(tx.wired);
+
       const changes = plan.proposed.changes;
       const mayStillAsk = plan.proposed.mayStillAsk;
       const refused = plan.proposed.refused;

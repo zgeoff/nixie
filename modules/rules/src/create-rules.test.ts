@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { defineFeature, done, listOperations } from '@heynixie/kernel';
+import { defineFeature, done } from '@heynixie/kernel';
 import {
   buildMarket,
   buildSubjectsService,
@@ -10,6 +10,7 @@ import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createRules } from './create-rules.ts';
+import type { ConsentOptions } from './policy/types.ts';
 import { ruleBodySchema } from './schema/rule-body-schema.ts';
 import { buildTestFetch } from './test-utils/build-test-fetch.ts';
 import { buildWalletFeature } from './test-utils/build-wallet-feature.ts';
@@ -18,7 +19,7 @@ interface NotebookTables {
   readonly notebook_notes: { note_id: string };
 }
 
-async function setupTest() {
+async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
   const kit = defineFeature<NotebookTables>()({
     name: 'notebook',
     subjects: { note: { shortIDPrefix: 'nte' } },
@@ -94,10 +95,30 @@ async function setupTest() {
 
   const contacted: string[] = [];
   const web = buildTestFetch({ moves, contacted });
-  const ruling = createRules({ maxMandateHours: 24 });
 
   // the hosts the test keeper lists as @known
   const knownHosts = new Set<string>();
+
+  // what your zone reads as, or null when it can't be read
+  const zone: { current: string | null } = { current: 'UTC' };
+
+  const ruling = createRules({
+    maxMandateHours: 24,
+    consent: {
+      you: 'owner',
+      widensAccess: 'ask',
+      widenByRule: [{ actorID: 'system/host', operations: ['devices.issue-operator-code'] }],
+      tapLevels,
+      isPresent: (presence, level) => presence.evidence === 'fresh' || presence.evidence === level,
+      latestWordWins: true,
+      questionLimitMs: 60_000,
+    },
+    placeLists: { '@known': (_wired, place) => Promise.resolve(knownHosts.has(place.id)) },
+    readZone: () =>
+      zone.current === null
+        ? Promise.reject(new Error('the settings could not be read'))
+        : Promise.resolve(zone.current),
+  });
 
   const wallet = buildWalletFeature({
     currency: 'USD',
@@ -110,9 +131,6 @@ async function setupTest() {
   const features = [ruling.feature, notebook, devices, market, web, wallet] as const;
   const services = [buildSubjectsService('tasks', ['run', 'job'])];
 
-  // An operation the rules read as absent, as if its feature were not installed.
-  const absent: { operation: string | null } = { operation: null };
-
   const testHost = await startTestHost({
     features,
     services,
@@ -122,32 +140,7 @@ async function setupTest() {
       { id: 'system/host', label: 'the host' },
       { id: 'system/sign-in', label: 'sign-in' },
     ],
-    policy: ruling.policy({
-      you: 'owner',
-      readZone: () => 'UTC',
-      operations: () =>
-        listOperations(features, services).filter(
-          (listed) => listed.operation !== absent.operation,
-        ),
-      isBrought: (operation) =>
-        features.some((installed) =>
-          (installed.features?.() ?? []).some((brought) =>
-            Object.hasOwn(brought.operations, operation),
-          ),
-        ),
-      isFreshTap: () => false,
-      placeLists: { '@known': (_wired, place) => Promise.resolve(knownHosts.has(place.id)) },
-      widensAccess: 'ask',
-      widenByRule: [
-        {
-          actorID: 'system/host',
-          operations: ['devices.issue-operator-code'],
-        },
-      ],
-      presence: 'none',
-      latestWordWins: true,
-      questionLimitMs: 60_000,
-    }),
+    policy: ruling.policy,
     startMs: Date.UTC(2031, 2, 3),
   });
 
@@ -173,9 +166,7 @@ async function setupTest() {
   ]);
 
   return {
-    setAbsent: (operation: string | null) => {
-      absent.operation = operation;
-    },
+    zone,
     knownHosts,
     addCard: async () => {
       const added = await owner.act('wallet.add-card', {});
@@ -232,6 +223,42 @@ async function setupTest() {
         { id: 'assistant', label: 'the assistant' },
         [],
       ),
+
+    // Approves the one open card with a stronger tap each time, and gives the first that goes through.
+    readWeakestTap: async () => {
+      const page = testHost.host.capability(
+        { id: 'owner', label: 'you' },
+        ['kernel.questions', 'kernel.answer'],
+        { transport: 'push' },
+      );
+
+      const open = await page.act('kernel.questions', { state: 'open' });
+
+      invariant(open.kind === 'done', 'the owner can list the questions');
+
+      const [question] = open.value;
+
+      invariant(question?.description.kind === 'drawn', 'the card has its description');
+
+      const answer = {
+        questionID: question.id,
+        choice: 'approve',
+        seenDescriptionVersion: question.description.version,
+      };
+
+      for (const level of ['none', 'recent', 'fresh'] as const) {
+        const pressed = await page.act('kernel.answer', answer, {
+          once: 'press-1',
+          ...(level === 'none' ? {} : { presence: { transport: 'push', evidence: level } }),
+        });
+
+        if (pressed.kind === 'done' && pressed.value.kind === 'answered') {
+          return level;
+        }
+      }
+
+      return null;
+    },
     issueCodeAs: (actorID: string) =>
       testHost.host.capability({ id: actorID, label: actorID }, ['devices.issue-operator-code']),
     describeChange: (
@@ -557,55 +584,99 @@ test('it refuses the host a code when a deny names that code beside an absent ef
   });
 });
 
-test("it flags a deny's effect while its feature is absent, and applies the deny once the feature is installed", async () => {
+test('it flags a deny of a tool no server brings yet, and refuses the first use of the tool once one does', async () => {
   const ctx = await setupTest();
-
-  ctx.setAbsent('notebook.write');
 
   await ctx.owner.act('rules.change', {
     kind: 'write',
-    body: { name: 'no notes', ruling: 'deny', effects: ['notebook.write'] },
+    body: { name: 'no waving', ruling: 'deny', effects: ['stall.wave'] },
   });
 
-  const listedWhileAbsent = await ctx.owner.act('rules.list', {});
+  const listedBefore = await ctx.owner.act('rules.list', {});
 
-  ctx.setAbsent(null);
+  await ctx.openStall('stall', ['wave']);
 
-  const result = await ctx.assistant.act('notebook.write', { title: 'groceries' });
+  const waved = await ctx.asAssistantInMarket().actByName('stall.wave', {});
   const listed = await ctx.owner.act('rules.list', {});
 
-  expect(result).toStrictEqual({
-    kind: 'denied',
-    actionID: expect.any(String),
-    reason: {
-      text: 'the rule no notes refuses notebook.write',
-      credits: [{ item: { type: 'rules.rule', id: expect.any(String) }, version: 1 }],
+  invariant(listedBefore.kind === 'done' && listed.kind === 'done', 'the owner can list the rules');
+
+  expect({
+    before: listedBefore.value.map((rule) => rule.issues),
+    waved,
+    after: listed.value.map((rule) => rule.issues),
+  }).toStrictEqual({
+    before: [
+      [
+        'it names stall.wave, which no installed feature has, so that name matches no action until a feature that has it is installed',
+      ],
+    ],
+    waved: {
+      kind: 'denied',
+      actionID: expect.any(String),
+      reason: {
+        text: 'the rule no waving refuses stall.wave',
+        credits: [{ item: { type: 'rules.rule', id: expect.any(String) }, version: 1 }],
+      },
+    },
+    after: [[]],
+  });
+});
+
+test.each([
+  { takes: 'none', tapLevels: 'none', act: 'widen' },
+  { takes: 'none', tapLevels: {}, act: 'write' },
+  { takes: 'recent', tapLevels: {}, act: 'widen' },
+  { takes: 'none', tapLevels: { 'rules.change': 'none' }, act: 'widen' },
+  { takes: 'fresh', tapLevels: { 'rules.change': 'fresh' }, act: 'widen' },
+  { takes: 'recent', tapLevels: { 'notebook.write': 'recent' }, act: 'write' },
+  { takes: 'fresh', tapLevels: { 'notebook.write': 'fresh' }, act: 'write' },
+] as const)(
+  'it names $takes on the card as the weakest tap that approves a $act under $tapLevels',
+  async (row) => {
+    const ctx = await setupTest(row.tapLevels);
+
+    const asked =
+      row.act === 'write'
+        ? await ctx.assistant.act('notebook.write', { title: 'groceries' })
+        : await ctx.assistant.act('rules.change', {
+            kind: 'write',
+            body: { name: 'all notes', ruling: 'allow', effects: ['notebook.write'] },
+          });
+
+    invariant(asked.kind === 'asked', `the action ended ${asked.kind}`);
+
+    const weakest = await ctx.readWeakestTap();
+
+    expect([asked.reason?.detail, weakest]).toStrictEqual([
+      expect.objectContaining({ answerTakes: row.takes }),
+      row.takes,
+    ]);
+  },
+);
+
+test("it asks when a condition reads your local time and your zone can't be read", async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('rules.change', {
+    kind: 'write',
+    body: {
+      name: 'notes by day',
+      ruling: 'deny',
+      effects: ['notebook.write'],
+      condition: 'now.getHours() > 21',
+      note: 'late at night',
     },
   });
 
-  expect([listedWhileAbsent, listed]).toStrictEqual(
-    [
-      [
-        'it names notebook.write, which no installed feature has, so that name matches no action until a feature that has it is installed',
-      ],
-      [],
-    ].map((issues) => ({
-      kind: 'done',
-      actionID: expect.any(String),
-      sources: [{ type: 'rules.rule', id: expect.any(String) }],
-      value: [
-        {
-          rule: expect.stringMatching(/^rul_/u),
-          item: expect.any(String),
-          version: 1,
-          state: 'active',
-          atMs: expect.any(Number),
-          body: { name: 'no notes', ruling: 'deny', effects: ['notebook.write'] },
-          issues,
-        },
-      ],
-    })),
-  );
+  ctx.zone.current = null;
+
+  const asked = await ctx.assistant.act('notebook.write', { title: 'groceries' });
+
+  expect(asked).toMatchObject({
+    kind: 'asked',
+    reason: { detail: { held: { by: 'condition-error', rule: 'notes by day' } } },
+  });
 });
 
 test('it lists a rule that names an unknown effect with its issue', async () => {
@@ -851,6 +922,7 @@ test('it offers with a question the always-allow rule that pins every argument b
   invariant(asked.kind === 'asked', 'no rule allows the write');
 
   expect(asked.reason?.detail).toStrictEqual({
+    answerTakes: 'none',
     held: { by: 'no-rule', effects: ['notebook.write'] },
     always: {
       name: 'always notebook.write',
@@ -872,6 +944,7 @@ test('it offers no always-allow rule for an operation that marks no free text', 
   invariant(asked.kind === 'asked', 'no rule allows the tag');
 
   expect(asked.reason?.detail).toStrictEqual({
+    answerTakes: 'none',
     held: { by: 'no-rule', effects: ['notebook.tag'] },
   });
 });
@@ -934,6 +1007,7 @@ test('it offers no rule when an ask rule raised the question, and names that rul
   invariant(asked.kind === 'asked', 'the ask rule asks');
 
   expect(asked.reason?.detail).toStrictEqual({
+    answerTakes: 'none',
     held: { by: 'ask-rule', rule: 'ask first', effects: ['notebook.write'] },
   });
 });
@@ -1534,6 +1608,7 @@ test.each([
         text: 'no rule allows wallet.pay',
         credits: [],
         detail: {
+          answerTakes: 'none',
           held: { by: 'no-rule', effects: ['wallet.pay'] },
           always: {
             name: 'always wallet.pay',
@@ -1577,6 +1652,7 @@ test('it asks about a payment with no rate under a rule that allows every paymen
     reason: {
       text: 'nixie has no exchange rate today, so it does not know what it costs',
       credits: [],
+      detail: { answerTakes: 'none' },
     },
   });
 });
@@ -1639,6 +1715,7 @@ test('it lets a rule on one card allow a payment with that card, and ask about o
         text: 'no rule allows wallet.pay',
         credits: [],
         detail: {
+          answerTakes: 'none',
           held: { by: 'no-rule', effects: ['wallet.pay'] },
           always: {
             name: 'always wallet.pay',
@@ -1672,6 +1749,7 @@ test('it offers a rule that pins the card a payment used and its price as the mo
   invariant(asked.kind === 'asked', 'no rule allows the payment');
 
   expect(asked.reason?.detail).toStrictEqual({
+    answerTakes: 'none',
     held: { by: 'no-rule', effects: ['wallet.pay'] },
     always: {
       name: 'always wallet.pay',
@@ -1699,6 +1777,7 @@ test('it offers a rule that names only the effect of an operation a feature brou
   invariant(asked.kind === 'asked', 'no rule allows the wave');
 
   expect(asked.reason?.detail).toStrictEqual({
+    answerTakes: 'none',
     held: { by: 'no-rule', effects: ['stall.wave'] },
     always: {
       name: 'always stall.wave',
@@ -1732,7 +1811,7 @@ test('it allows a place once the list a rule names holds it', async () => {
       reason: {
         text: 'no rule allows web.open',
         credits: [],
-        detail: { held: { by: 'no-rule', effects: ['web.open'] } },
+        detail: { answerTakes: 'none', held: { by: 'no-rule', effects: ['web.open'] } },
       },
     },
     after: {

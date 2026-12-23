@@ -521,6 +521,10 @@
                 },
                 "required": ["text", "credits"],
                 "additionalProperties": false
+              },
+              "canRetry": {
+                "type": "boolean",
+                "const": true
               }
             },
             "required": ["kind", "actionID", "reason"],
@@ -1095,6 +1099,10 @@
                   },
                   "required": ["text", "credits"],
                   "additionalProperties": false
+                },
+                "canRetry": {
+                  "type": "boolean",
+                  "const": true
                 }
               },
               "required": ["kind", "actionID", "reason"],

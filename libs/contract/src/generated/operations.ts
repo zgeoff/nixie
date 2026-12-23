@@ -648,6 +648,7 @@ export interface Operations {
                   }[];
                   readonly detail?: unknown;
                 };
+                readonly canRetry?: true;
               }
             | {
                 readonly kind: 'rejected';
@@ -814,6 +815,7 @@ export interface Operations {
                   }[];
                   readonly detail?: unknown;
                 };
+                readonly canRetry?: true;
               }
             | {
                 readonly kind: 'rejected';
@@ -1102,6 +1104,7 @@ export interface Operations {
                   }[];
                   readonly detail?: unknown;
                 };
+                readonly canRetry?: true;
               }
             | {
                 readonly kind: 'rejected';
@@ -1506,6 +1509,7 @@ export interface Operations {
               }[];
               readonly detail?: unknown;
             };
+            readonly canRetry?: true;
           }
         | {
             readonly kind: 'rejected';

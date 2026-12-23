@@ -33,7 +33,8 @@ export interface KernelTables extends QuestionsTables, NoticesTables, SendsTable
     settled_event_id: string | null;
     settled_at_ms: number | null;
 
-    // 1 for the user's own routine read, which activity leaves out.
+    // 1 for what activity leaves out: the user's own routine read, and an action refused in a way
+    // that better evidence may lift.
     routine: 0 | 1;
 
     // The seq of the latest settle, so activity lists an action again when its result changes.

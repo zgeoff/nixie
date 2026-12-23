@@ -1,3 +1,4 @@
+import { pick } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import type { SubjectRef } from '../core-tier/types.ts';
@@ -35,7 +36,12 @@ export function writeRulingOutcome(
       writeSettled(
         ktx,
         outcome.actionID,
-        { kind: 'denied', actionID: outcome.actionID, reason: ruling.reason },
+        {
+          kind: 'denied',
+          actionID: outcome.actionID,
+          reason: ruling.reason,
+          ...pick(ruling, ['canRetry']),
+        },
         [],
       ),
     )

@@ -54,7 +54,14 @@ export type ActionResult<Output = unknown, Refusal = unknown, Sent = unknown> =
       readonly sentence?: string;
       readonly isPrivate?: true;
     }
-  | { readonly kind: 'denied'; readonly actionID: ActionID; readonly reason: RulingReason }
+  | {
+      readonly kind: 'denied';
+      readonly actionID: ActionID;
+      readonly reason: RulingReason;
+
+      // The same request may go through under the same key, once better evidence comes with it.
+      readonly canRetry?: true;
+    }
   | {
       readonly kind: 'rejected';
       readonly actionID: ActionID;
