@@ -228,7 +228,8 @@ await act('secrets.reveal', { ref }); // → { value }, on your page alone
 - What the assistant opens or types, and what a terminal sends, is also scanned for the public
   shapes of keys. Page traffic is scanned for kept values only.
 - A host name leaves in lower case, with wide letters made plain and letters outside ASCII encoded.
-  So in the host of an address, a kept value is found in any letter case and in that encoding.
+  So in the host of an address, nixie looks for a kept value in any letter case and in that
+  encoding.
 - The shapes are a fixed list, with a check for text that only looks like a key. `re2js` runs each
   in linear time, behind `scanText`, so the engine can change.
 - A match names its rule and never the text.

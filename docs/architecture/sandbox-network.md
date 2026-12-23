@@ -82,8 +82,8 @@ have moved, so a kind that starts to name one takes a new name when its older im
 
 ## What this leaves open
 
-The scan finds a secret in the forms it knows, so a program that encrypts one first can get it out,
-and so can one that splits it, such as over the labels of a host name. It finds no secret that is
-too short for the log's scrubbing to look for. A program in a public sandbox gets a secret only when
+The scan finds a secret only in the forms it knows, so a program can get one out by encrypting it
+first, or by splitting it, such as over the labels of a host name. It finds no secret that is too
+short for the log's scrubbing to look for. A program in a public sandbox gets a secret only when
 nixie wrote the program. A page in a browser can also load parts from a site that a rule denies,
 because the action that opened the browser allowed any.
