@@ -532,11 +532,9 @@
         "@heynixie/storage": "workspace:*",
         "@zgeoff/std": "catalog:",
         "kysely": "catalog:",
+        "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
         "zod": "catalog:",
-      },
-      "devDependencies": {
-        "tiny-invariant": "catalog:",
       },
     },
     "modules/instructions": {

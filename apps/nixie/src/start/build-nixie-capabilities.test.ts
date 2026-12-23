@@ -400,7 +400,7 @@ test('it keeps the code operations from the conversation and a task with no code
   });
 });
 
-test('it keeps from you only what a task, the host command and sign-in do, taking back a question, and the triggers a wait names', () => {
+test('it keeps from you only what a task, the host command and sign-in do, taking back a question, the triggers a wait names, and the look at a picture, which waits for the model', () => {
   const ctx = setupTest();
   const capabilities = ctx.build(true);
 
@@ -413,6 +413,7 @@ test('it keeps from you only what a task, the host command and sign-in do, takin
     'tasks.send',
     'tasks.end',
     'kernel.withdraw',
+    'files.look',
     'devices.issue-operator-code',
     'log.export',
     'devices.enrol',

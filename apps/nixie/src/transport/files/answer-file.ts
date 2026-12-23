@@ -28,7 +28,9 @@ export function answerFile(
   }
 
   if (web !== null && request.method === 'GET' && fileID !== '') {
-    return answerDownload(web, you, fileID);
+    return url.searchParams.get('size') === 'thumbnail'
+      ? answerDownload(you, fileID, web.readThumbnail)
+      : answerDownload(you, fileID, web.readOpened);
   }
 
   return Promise.resolve(new Response('not found', { status: 404 }));
@@ -50,7 +52,6 @@ async function answerUpload(
 
   // Refused on its type and length before a byte of it is read.
   const result = await you.actByName('files.upload', {
-    name: url.searchParams.get('name') ?? '',
     mediaType: request.headers.get('content-type') ?? '',
     bytes: length,
   });
@@ -62,19 +63,22 @@ async function answerUpload(
   const file = uploaded.parse(result.value).file;
 
   const bytes = await request.bytes();
-  const written = await web.writeUpload(file, bytes);
+
+  // The name goes with the bytes and never in the action, which the log keeps.
+  const written = await web.writeUpload(file, {
+    name: url.searchParams.get('name') ?? '',
+    bytes,
+  });
 
   return written.kind === 'stored'
     ? Response.json({ file })
     : Response.json(written, { status: 422 });
 }
 
-const opened = z.object({ name: z.string(), mediaType: z.string() });
-
 async function answerDownload(
-  web: FilesWeb,
   you: OperationCapability,
   fileID: string,
+  readBytes: FilesWeb['readOpened'] | FilesWeb['readThumbnail'],
 ): Promise<Response> {
   const result = await you.actByName('files.open', { file: fileID });
 
@@ -82,18 +86,16 @@ async function answerDownload(
     return Response.json(result, { status: 403 });
   }
 
-  const read = await web.readOpened(fileID);
+  const read = await readBytes(fileID);
 
   if (read.kind !== 'read') {
     return new Response('not found', { status: 404 });
   }
 
-  const info = opened.parse(result.value);
-
   return new Response(read.bytes, {
     headers: {
-      'content-type': pickServedType(info.mediaType),
-      'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(info.name)}`,
+      'content-type': pickServedType(read.file.mediaType),
+      'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(read.file.name)}`,
       'x-content-type-options': 'nosniff',
       'cache-control': 'private, no-store',
     },

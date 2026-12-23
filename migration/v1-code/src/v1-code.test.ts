@@ -129,6 +129,7 @@ async function setupTest(contents: V1Contents) {
       storage: createStoreStorage(store),
       userID: owner.id,
       threadType: 'threads.thread',
+      scrubBytes: (bytes) => bytes,
       uploads: [],
     }),
     sandboxes.create({ runtime: runtime.runtime, onFailure: () => {} }),

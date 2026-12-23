@@ -254,13 +254,13 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
 
   const signIn = devices();
   const modelChoice = buildNixieModels(options.model?.bootstrap ?? null);
-  const files = buildNixieFiles(actors, options.fileStorage);
 
   const vault = secrets.create({
     send: options.vaultSend ?? sendNothing,
     alsoKnown: options.mountedSecrets,
   });
 
+  const files = buildNixieFiles(actors, options.fileStorage, vault.scrubBytes);
   const warnings = makeSandboxWarnings(vault.scrubText);
 
   const assistant = buildNixieAssistantFeatures(actors, {

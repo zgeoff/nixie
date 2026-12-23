@@ -131,7 +131,6 @@ async function setupTest() {
       const bytes = await encodeTestPicture({ width: 4, height: 3 }, 'png');
 
       const made = await nixie.you.actByName('files.upload', {
-        name,
         mediaType: 'image/png',
         bytes: bytes.length,
       });
@@ -140,7 +139,7 @@ async function setupTest() {
 
       const file = z.object({ file: z.string() }).parse(made.value).file;
 
-      await nixie.files.writeUpload(file, bytes);
+      await nixie.files.writeUpload(file, { name, bytes });
 
       const posted = await nixie.you.actByName('conversation.post', {
         text: 'A bed.',

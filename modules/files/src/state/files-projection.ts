@@ -1,24 +1,17 @@
+import { parseStored } from '@heynixie/kernel';
 import type { Projection } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { FILE_KINDS } from '../constants.ts';
 import type { FilesTables } from '../types.ts';
+import { parseSavedClear } from './parse-saved-clear.ts';
 
-const staged = z.object({ atMs: z.int() });
-
-const saved = z.object({
-  feature: z.string(),
-  mediaType: z.string(),
-  ruleType: z.string(),
-  bytes: z.int(),
-  threadIDs: z.array(z.string()),
-});
-
-const opened = z.object({ threadID: z.string() });
+const storedStaged = z.object({ atMs: z.int() });
+const storedOpened = z.object({ threadID: z.string() });
 
 export const FILES_PROJECTION: Projection<FilesTables> = {
   name: 'files',
-  version: 1,
+  version: 2,
   kinds: Object.values(FILE_KINDS),
   reset: async (db) => {
     await db.deleteFrom('files_files').execute();
@@ -34,17 +27,25 @@ export const FILES_PROJECTION: Projection<FilesTables> = {
           .values({
             file_id: fileID,
             state: 'staged',
-            staged_at_ms: staged.parse(event.clear).atMs,
+            staged_at_ms: parseStored(FILE_KINDS.staged, storedStaged, event.clear).atMs,
             event_id: null,
             feature: null,
             media_type: null,
             rule_type: null,
             bytes: null,
+            saved_seq: null,
+            saved_at_ms: null,
+            made_with_type: null,
+            made_with_id: null,
+            is_shared: 0,
+            is_listed: 1,
+            thread_id: null,
           })
           .execute();
       })
       .with(FILE_KINDS.saved, async () => {
-        const clear = saved.parse(event.clear);
+        const clear = parseSavedClear(event.clear);
+        const madeWith = event.references.find((reference) => reference.role === 'copies')?.target;
 
         await db
           .updateTable('files_files')
@@ -55,13 +56,31 @@ export const FILES_PROJECTION: Projection<FilesTables> = {
             media_type: clear.mediaType,
             rule_type: clear.ruleType,
             bytes: clear.bytes,
+            saved_seq: event.seq,
+            saved_at_ms: event.atMs,
+            made_with_type: madeWith?.type ?? null,
+            made_with_id: madeWith?.id ?? null,
+            is_shared: clear.isShared ? 1 : 0,
+            is_listed: clear.isListed ? 1 : 0,
+            thread_id: clear.threadIDs[0] ?? null,
           })
           .where('file_id', '=', fileID)
           .execute();
 
         await writeOpens(db, fileID, clear.threadIDs);
       })
-      .with(FILE_KINDS.opened, () => writeOpens(db, fileID, [opened.parse(event.clear).threadID]))
+      .with(FILE_KINDS.opened, async () => {
+        const threadID = parseStored(FILE_KINDS.opened, storedOpened, event.clear).threadID;
+
+        await db
+          .updateTable('files_files')
+          .set({ thread_id: threadID })
+          .where('file_id', '=', fileID)
+          .where('thread_id', 'is', null)
+          .execute();
+
+        await writeOpens(db, fileID, [threadID]);
+      })
       .with(FILE_KINDS.dropped, async () => {
         await db
           .updateTable('files_files')

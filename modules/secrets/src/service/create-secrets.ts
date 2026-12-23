@@ -17,7 +17,7 @@ import type { Unsealing } from '../sealed/types.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
 import { parseSecretRef, secretsFor } from '../stored/secrets-for.ts';
 import type { SecretRef, SecretsScope } from '../stored/types.ts';
-import type { CardPart, HttpSend } from '../types.ts';
+import type { CardPart, HttpSend, SecretScrub } from '../types.ts';
 import { createSecretDoor } from '../use/create-secret-door.ts';
 import type { SecretDoor } from '../use/create-secret-door.ts';
 import type { SecretUse } from '../use/types.ts';
@@ -47,12 +47,11 @@ export interface SecretsOptions {
   readonly alsoKnown: ReadonlySet<string>;
 }
 
-export interface SecretsService extends Service<typeof SECRETS_SERVICE> {
+// The plan's scrubText and the files service's scrubBytes cut out every secret nixie knows.
+export interface SecretsService
+  extends Service<typeof SECRETS_SERVICE>, Pick<SecretScrub, 'scrubText' | 'scrubBytes'> {
   // For the network and the browser, which take a sealed secret. No feature gets it.
   readonly unsealing: Unsealing;
-
-  // For the plan's scrubText: scrubs every secret nixie knows.
-  readonly scrubText: (text: string) => string;
 
   // For the plan's scrubPayload: cuts each secret in alsoKnown out of an event.
   readonly scrubPayload: ScrubPayload;
@@ -531,6 +530,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     check: readRepeatedType,
     scrubText: scrub.scrubText,
     scrubPayload: makePayloadScrubber(options.alsoKnown),
+    scrubBytes: scrub.scrubBytes,
     scanText: makeTextScanner(scrub),
     canHoldSecret,
     unsealing: {

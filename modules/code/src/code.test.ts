@@ -2,7 +2,13 @@ import { expect, test } from 'bun:test';
 import { EVENTS_OWNER } from '@heynixie/events';
 import { seedDamagedClear, seedStaleProjections } from '@heynixie/events/test-utils';
 import { files } from '@heynixie/files';
-import { createOutsideStorage, createShed } from '@heynixie/files/test-utils';
+import {
+  PNG,
+  createOutsideStorage,
+  createShed,
+  encodeTestPicture,
+} from '@heynixie/files/test-utils';
+import { field } from '@heynixie/kernel';
 import type { Actor, Clock, SubjectRef } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { sandboxes } from '@heynixie/sandboxes';
@@ -38,7 +44,9 @@ async function setupTest() {
       storage: outside.storage,
       userID: user.id,
       threadType: 'threads.thread',
-      uploads: [],
+      scrubBytes: (bytes) => bytes,
+      opensUploads: (threadID) => threadID === 'conversation',
+      uploads: [{ types: ['image/png'], maxBytes: 1_000_000 }],
     });
 
     const threading = threads.create({
@@ -70,6 +78,8 @@ async function setupTest() {
 
     return {
       bench,
+      service,
+      shed,
       threading,
       features: [feature, shed.feature, bench.feature],
       services: [service, sandboxesService, threading],
@@ -98,7 +108,13 @@ async function setupTest() {
     });
 
   const capabilityOfUser = () =>
-    testHost.host.capability(user, ['code.forget', 'files.open', 'kernel.forget']);
+    testHost.host.capability(user, [
+      'code.forget',
+      'files.open',
+      'files.list',
+      'files.upload',
+      'kernel.forget',
+    ]);
 
   const writeRun = async (path: string, text: string, threadID = 'conversation') => {
     const result = await inThread(threadID).act('code.run', {
@@ -169,6 +185,9 @@ async function setupTest() {
     },
     user: capabilityOfUser(),
     conversation: inThread('conversation'),
+    looker: testHost.host.capability(assistant, ['files.look'], {
+      cause: [{ type: 'threads.thread', id: 'conversation' }],
+    }),
     outsideThreads: testHost.host.capability(assistant, [...reach]),
     task: (taskID: string) => inThread(`tasks/${taskID}`),
     conversationThenTask: (taskID: string) =>
@@ -191,6 +210,52 @@ async function setupTest() {
       invariant(painted.kind === 'done', `painting ended ${JSON.stringify(painted)}`);
 
       return z.object({ picture: z.string() }).parse(painted.value).picture;
+    },
+
+    // Uploads a photo as you, and sends it to the task in a message.
+    sendPhotoToTask: async (taskID: string) => {
+      const photo = await encodeTestPicture({ width: 40, height: 30 }, 'png');
+
+      const made = await capabilityOfUser().actByName('files.upload', {
+        mediaType: 'image/png',
+        bytes: photo.length,
+      });
+
+      invariant(made.kind === 'done', `the upload ended ${JSON.stringify(made)}`);
+
+      const file = z.object({ file: z.string() }).parse(made.value).file;
+
+      await first.service.web.writeUpload(file, { name: 'fence.png', bytes: photo });
+
+      const givenFile = field.file();
+      const schema = z.toJSONSchema(z.object({ file: givenFile }));
+
+      await testHost.host.writePorts((wired) =>
+        first.service.give(wired, {
+          schema,
+          value: { file },
+          threadID: `tasks/${taskID}`,
+          message: { type: 'threads.message', id: 'message-1' },
+          from: { kind: 'action', action: { actor: user, cause: [] } },
+        }),
+      );
+
+      return file;
+    },
+
+    // Saves a picture that every thread may open, as a library of pictures does.
+    writeSharedPicture: async () => {
+      const staged = await first.shed.files.stage({
+        name: 'cove.png',
+        mediaType: 'image/png',
+        bytes: PNG,
+      });
+
+      const saved = await testHost.host.writePorts((wired) =>
+        first.shed.files.save(wired, staged, { copies: [], isShared: true }),
+      );
+
+      return saved.id;
     },
     damageFile: (fileID: string) => {
       const sealed = outside.held.get(fileID);
@@ -260,14 +325,14 @@ test('it runs a program, returns what it printed, and keeps each file it wrote s
   );
 });
 
-test('it names a file by its path under out/, and types it by its extension', async () => {
+test('it names a file by its bare name, and types it by its extension', async () => {
   const ctx = await setupTest();
   const file = await ctx.writeFile('out/beds/harvest.csv', 'parsnip,4');
   const opened = await ctx.user.actByName('files.open', { file });
 
   expect(opened).toMatchObject({
     kind: 'done',
-    value: { name: 'beds/harvest.csv', mediaType: 'text/csv', bytes: 9 },
+    value: { name: 'harvest.csv', mediaType: 'text/csv', bytes: 9 },
   });
 });
 
@@ -464,6 +529,54 @@ test('it sends a file that no code run wrote as the source of its own message', 
     before: [{ value: { text: '', fileIDs: [picture] }, state: 'present' }],
     after: [{ state: 'forgotten' }],
   });
+});
+
+test('it looks at one corner of a photo that you sent to a task, and sends it to you, from the conversation', async () => {
+  const ctx = await setupTest();
+  const photo = await ctx.sendPhotoToTask('fence');
+
+  const looked = await ctx.looker.actByName('files.look', {
+    file: photo,
+    region: { left: 0, top: 0, width: 0.25, height: 0.25 },
+  });
+
+  const sent = await ctx.conversation.act('code.send-file', { file: photo });
+  const shown = await ctx.readShown();
+
+  expect({ looked: looked.kind, sent: sent.kind, shown }).toMatchObject({
+    looked: 'done',
+    sent: 'done',
+    shown: [{ value: { fileIDs: [photo] } }],
+  });
+});
+
+test('it refuses to send a photo that you sent to another task', async () => {
+  const ctx = await setupTest();
+  const photo = await ctx.sendPhotoToTask('fence');
+  const sent = await ctx.task('seeds').act('code.send-file', { file: photo });
+
+  expect(sent.kind).toBe('invalid');
+});
+
+test('it sends a shared picture from any thread', async () => {
+  const ctx = await setupTest();
+  const picture = await ctx.writeSharedPicture();
+  const sent = await ctx.task('seeds').act('code.send-file', { file: picture });
+
+  expect(sent).toMatchObject({ kind: 'done', value: { kind: 'sent', file: picture } });
+});
+
+test('it leaves the kept streams of a run out of the list of files', async () => {
+  const ctx = await setupTest();
+
+  await ctx.conversation.act('code.run', {
+    language: 'bash',
+    program: 'fill 40000\nwrite out/a.csv a',
+  });
+
+  const listed = await ctx.user.actByName('files.list', { limit: 30 });
+
+  expect(listed).toMatchObject({ kind: 'done', value: { files: [{ name: 'a.csv' }] } });
 });
 
 test('it refuses to send a file the thread may not open', async () => {

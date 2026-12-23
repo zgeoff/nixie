@@ -1336,7 +1336,6 @@ test('it keeps a file you forgot after the backup forgotten through a restore on
   const saving = await ctx.startFilesHost(filesDir);
 
   const made = await saving.you.actByName('files.upload', {
-    name: 'beans.png',
     mediaType: 'image/png',
     bytes: picture.length,
   });
@@ -1345,7 +1344,7 @@ test('it keeps a file you forgot after the backup forgotten through a restore on
 
   const fileID = z.object({ file: z.string() }).parse(made.value).file;
 
-  await saving.files.writeUpload(fileID, picture);
+  await saving.files.writeUpload(fileID, { name: 'beans.png', bytes: picture });
 
   const posted = await saving.you.act('conversation.post', { text: 'the beans', files: [fileID] });
 

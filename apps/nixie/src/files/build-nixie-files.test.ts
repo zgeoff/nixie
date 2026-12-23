@@ -38,6 +38,7 @@ async function setupTest() {
         throw error;
       },
       code: { runtime: createFakeCodeRuntime(runFakeLines).runtime, image: 'code-test' },
+      mountedSecrets: new Set(['trowel-pass-1']),
     },
   );
 
@@ -48,7 +49,6 @@ async function setupTest() {
 
   const writeUpload = async (name: string, mediaType: string, bytes: Uint8Array) => {
     const made = await nixie.you.actByName('files.upload', {
-      name,
       mediaType,
       bytes: bytes.length,
     });
@@ -57,7 +57,7 @@ async function setupTest() {
 
     const file = z.object({ file: z.string() }).parse(made.value).file;
 
-    const stored = await nixie.files.writeUpload(file, bytes);
+    const stored = await nixie.files.writeUpload(file, { name, bytes });
 
     invariant(stored.kind === 'stored', `the bytes of ${name} were refused`);
 
@@ -84,6 +84,7 @@ async function setupTest() {
   return {
     answerWeb,
     writeRecording,
+    writePicture,
 
     // Uploads the pictures, then the recordings, one at a time.
     writeFiles: async (pictures: number, recordings: number) => {
@@ -127,7 +128,7 @@ async function setupTest() {
   };
 }
 
-test('it serves a file that code wrote in the conversation to the web, named by its path under out/', async () => {
+test('it serves a file that code wrote in the conversation to the web, named by its bare name', async () => {
   const ctx = await setupTest();
   const file = await ctx.writeCodeFile('out/beds/harvest.csv', 'parsnip,4');
   const opened = await ctx.answerWeb(file);
@@ -142,7 +143,7 @@ test('it serves a file that code wrote in the conversation to the web, named by 
     status: 200,
     text: 'parsnip,4',
     type: 'application/octet-stream',
-    name: "attachment; filename*=UTF-8''beds%2Fharvest.csv",
+    name: "attachment; filename*=UTF-8''harvest.csv",
   });
 });
 
@@ -295,4 +296,28 @@ test.each([
     status: 422,
     body: row.refusal,
   });
+});
+
+test('it keeps a password that nixie knows out of a file that a code run wrote', async () => {
+  const ctx = await setupTest();
+  const file = await ctx.writeCodeFile('out/login.txt', 'user:gardener:trowel-pass-1');
+  const opened = await ctx.answerWeb(file);
+  const text = await opened.text();
+
+  expect(text).toBe('user:gardener:[secret removed]');
+});
+
+test('it serves a WebP thumbnail of a picture you uploaded', async () => {
+  const ctx = await setupTest();
+  const file = await ctx.writePicture('bean.png');
+
+  await ctx.post([file]);
+
+  const opened = await ctx.answerWeb(`${file}?size=thumbnail`);
+  const bytes = await opened.bytes();
+
+  expect({
+    type: opened.headers.get('content-type'),
+    size: await new Bun.Image(bytes).metadata(),
+  }).toStrictEqual({ type: 'image/webp', size: { width: 4, height: 3, format: 'webp' } });
 });
