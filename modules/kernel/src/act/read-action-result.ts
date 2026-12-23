@@ -1,7 +1,5 @@
-import { parseStored } from '@heynixie/events';
 import type { KernelReadTx, KernelWriteTx } from '../kernel-parts.ts';
 import type { ActionID, ActionResult } from '../types.ts';
-import { ACTION_SETTLED } from './constants.ts';
 import { SETTLED_PAYLOAD_SCHEMA } from './settled-payload-schema.ts';
 import type { ActDeps } from './types.ts';
 
@@ -32,7 +30,13 @@ export async function readActionResult(
   const read = await deps.context.log.readPayload(ktx.tx, row.settled_event_id);
 
   if (read.kind === 'present') {
-    const stored = parseStored(ACTION_SETTLED, SETTLED_PAYLOAD_SCHEMA, read.payload);
+    const parsed = SETTLED_PAYLOAD_SCHEMA.safeParse(read.payload);
+
+    if (!parsed.success) {
+      return { kind: 'failed', actionID, reason: 'the record of this action is unreadable' };
+    }
+
+    const stored = parsed.data;
 
     if ('routine' in stored) {
       return { kind: 'failed', actionID, reason: 'nixie keeps no result of a routine read' };

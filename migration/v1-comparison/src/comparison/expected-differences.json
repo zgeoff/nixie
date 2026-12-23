@@ -282,14 +282,14 @@
           "side": "v1",
           "thread": "conversation",
           "part": "the tool memory_remember",
-          "digest": "aab16ceb4a27",
+          "digest": "e9adf6c7198c",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
           "part": "the tool memory_edit",
-          "digest": "d38a28b3f42b",
+          "digest": "3b793cd55e1f",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -331,14 +331,14 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool memory_remember",
-          "digest": "48096a13561c",
+          "digest": "8dbf247a8ab1",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool memory_edit",
-          "digest": "9667989a2121",
+          "digest": "d0edbac3bafa",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -612,14 +612,14 @@
           "side": "v1",
           "thread": "conversation",
           "part": "the tool reminder_set",
-          "digest": "46cf195dd014",
+          "digest": "4813793a7b00",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
           "part": "the tool reminder_update",
-          "digest": "d10922cd50e3",
+          "digest": "4e0496eeb79b",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -633,7 +633,7 @@
           "side": "v1",
           "thread": "conversation",
           "part": "the tool reminder_snooze",
-          "digest": "7fc268f7fc9f",
+          "digest": "b3e54af5afcf",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -737,14 +737,14 @@
           "side": "v1",
           "thread": "conversation",
           "part": "the tool rule_propose_mandate",
-          "digest": "72894c35ed84",
+          "digest": "7ce7a2cc2ec2",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool rule_propose_mandate",
-          "digest": "41ba875d55bc",
+          "digest": "43edb6147ce6",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -878,7 +878,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "f4385154a583",
+          "digest": "df6b9173519f",
           "steps": [4]
         }
       ]
@@ -940,28 +940,28 @@
           "side": "v1",
           "thread": "conversation",
           "part": "a message",
-          "digest": "cd3c1f273f14",
+          "digest": "e10d8931d914",
           "steps": [3]
         },
         {
           "side": "v1",
           "thread": "conversation",
           "part": "a message",
-          "digest": "23b267305a30",
+          "digest": "1d4f445645f5",
           "steps": [3]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "f1c72e0c388a",
+          "digest": "3c4012a92376",
           "steps": [3]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "a2bc33212eb0",
+          "digest": "7671747969ad",
           "steps": [3]
         },
         {
@@ -1140,14 +1140,14 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool memory_remember",
-          "digest": "48096a13561c",
+          "digest": "8dbf247a8ab1",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool memory_edit",
-          "digest": "9667989a2121",
+          "digest": "d0edbac3bafa",
           "steps": [6]
         },
         {
@@ -1303,14 +1303,14 @@
           "side": "v1",
           "thread": "conversation",
           "part": "the tool task_list_runs",
-          "digest": "10e4af436aaa",
+          "digest": "877a9b3965eb",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
           "part": "the tool task_define",
-          "digest": "c14614e1d9c4",
+          "digest": "b3e5c395e49d",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {

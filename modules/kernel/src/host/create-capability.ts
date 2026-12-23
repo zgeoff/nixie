@@ -9,6 +9,7 @@ import type { EventEnvelope, SubjectRef } from '../core-tier/types.ts';
 import type { InstalledOperation, KernelContext } from '../kernel-parts.ts';
 import type { ActOptions, Actor, UntypedCapability } from '../types.ts';
 import { buildListing, isEntryResultKept } from './build-listing.ts';
+import { buildUnknownCauseIssue } from './build-unknown-cause-issue.ts';
 import { collectToolNameIssues } from './collect-tool-name-issues.ts';
 
 export interface CapabilityDeps {
@@ -57,9 +58,7 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
   const unknownCause = grant.cause.find((subject) => !deps.causeTypes.has(subject.type));
 
   if (unknownCause !== undefined) {
-    throw new Error(
-      `the cause type ${unknownCause.type} is not declared: the kernel, a feature or a service's owner declares each cause type`,
-    );
+    throw new Error(buildUnknownCauseIssue(unknownCause.type));
   }
 
   const run = grant.run;

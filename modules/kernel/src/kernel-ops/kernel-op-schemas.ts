@@ -321,6 +321,13 @@ const shownInput = z.discriminatedUnion('kind', [
   z.object({ kind: z.enum(['forgotten', 'private', 'damaged']) }),
 ]);
 
+const refusedPlace = z.object({
+  work: z.string(),
+  origin: z.string(),
+  reason: z.string(),
+  sinceMs: atMs,
+});
+
 export const KERNEL_OP_SCHEMAS = {
   nothing: z.null(),
   onlyRequest: z.strictObject({ only: subjectRef.exactOptional() }),
@@ -329,6 +336,7 @@ export const KERNEL_OP_SCHEMAS = {
     holds: z.array(hold),
     failing: z.array(failingWorker),
     leftOut: z.array(leftOut),
+    refusedPlaces: z.array(refusedPlace),
   }) satisfies z.ZodType<Status>,
   answer: z.strictObject({
     questionID,

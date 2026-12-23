@@ -5,7 +5,11 @@ import { buildMockTranscriptRecord } from './test-utils/build-mock-transcript-re
 function setupTest() {
   return {
     input: buildMockTranscriptRecord({ kind: 'input' }),
-    failedTurn: buildMockTranscriptRecord({ kind: 'turn-ended', detail: { outcome: 'failed' } }),
+    failedTurn: buildMockTranscriptRecord({
+      eventID: 'event-failed',
+      kind: 'turn-ended',
+      detail: { outcome: 'failed' },
+    }),
     finishedTurn: buildMockTranscriptRecord({
       kind: 'turn-ended',
       detail: { outcome: 'finished' },
@@ -33,7 +37,7 @@ test('it finds a failed turn that nothing followed', () => {
   const ctx = setupTest();
 
   expect(findTurnTrouble([ctx.input, ctx.failedRequest, ctx.failedTurn])).toStrictEqual({
-    hasFailedTurn: true,
+    failedTurnEventID: 'event-failed',
     failedSummaries: 0,
   });
 });
@@ -42,7 +46,7 @@ test('it forgets a failed turn once another begins', () => {
   const ctx = setupTest();
 
   expect(findTurnTrouble([ctx.input, ctx.failedTurn, ctx.input])).toStrictEqual({
-    hasFailedTurn: false,
+    failedTurnEventID: null,
     failedSummaries: 0,
   });
 });
@@ -59,7 +63,7 @@ test('it counts each summary that failed in a row, across turns, and none that w
     ctx.failedSummary,
   ];
 
-  expect(findTurnTrouble(records)).toStrictEqual({ hasFailedTurn: false, failedSummaries: 2 });
+  expect(findTurnTrouble(records)).toStrictEqual({ failedTurnEventID: null, failedSummaries: 2 });
 });
 
 test.each(['compacted', 'renewed'] as const)(
@@ -68,7 +72,7 @@ test.each(['compacted', 'renewed'] as const)(
     const ctx = setupTest();
 
     expect(findTurnTrouble([ctx.failedSummary, ctx[rebuilt]])).toStrictEqual({
-      hasFailedTurn: false,
+      failedTurnEventID: null,
       failedSummaries: 0,
     });
   },
@@ -78,19 +82,25 @@ test('it finds nothing that failed before the newest fresh start', () => {
   const ctx = setupTest();
   const records = [ctx.input, ctx.failedSummary, ctx.failedTurn, ctx.startedFresh];
 
-  expect(findTurnTrouble(records)).toStrictEqual({ hasFailedTurn: false, failedSummaries: 0 });
+  expect(findTurnTrouble(records)).toStrictEqual({ failedTurnEventID: null, failedSummaries: 0 });
 });
 
 test('it finds a turn that failed after the newest fresh start', () => {
   const ctx = setupTest();
   const records = [ctx.input, ctx.startedFresh, ctx.failedTurn];
 
-  expect(findTurnTrouble(records)).toStrictEqual({ hasFailedTurn: true, failedSummaries: 0 });
+  expect(findTurnTrouble(records)).toStrictEqual({
+    failedTurnEventID: 'event-failed',
+    failedSummaries: 0,
+  });
 });
 
 test('it still finds a failed turn once a forget cleared the transcript to rebuild it', () => {
   const ctx = setupTest();
   const records = [ctx.input, ctx.failedTurn, ctx.clearedToRebuild];
 
-  expect(findTurnTrouble(records)).toStrictEqual({ hasFailedTurn: true, failedSummaries: 0 });
+  expect(findTurnTrouble(records)).toStrictEqual({
+    failedTurnEventID: 'event-failed',
+    failedSummaries: 0,
+  });
 });

@@ -656,7 +656,7 @@ test('it lets one piece of work go on while the rest is paused', async () => {
 
   expect(status).toMatchObject({
     kind: 'done',
-    value: { holds: [{ reason: 'kernel.paused' }], leftOut: [] },
+    value: { holds: [{ reason: 'kernel.paused' }], leftOut: [], refusedPlaces: [] },
   });
 });
 
@@ -775,6 +775,7 @@ test('it keeps the time of the first pause when nixie is paused again', async ()
       ],
       failing: [],
       leftOut: [],
+      refusedPlaces: [],
     },
   });
 });
