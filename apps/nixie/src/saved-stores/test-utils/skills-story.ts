@@ -4,8 +4,8 @@ import { writeStoryStep } from './write-story-step.ts';
 
 const readSkill = z.object({ version: z.string() });
 
-// A skill edited and replaced, one retired, one retired and restored, one retired and written again,
-// and one forgotten.
+// A skill edited, one edited and retired, one replaced, one retired and restored, one retired and
+// written again, and one forgotten.
 export const SKILLS_STORY: StoryPart = {
   feature: 'skills',
   write: async (nixie) => {
@@ -36,6 +36,16 @@ export const SKILLS_STORY: StoryPart = {
     });
 
     await writeStoryStep(nixie, 'retired', 'skills.retire', { name: 'pruning' });
+    await writeSkill(nixie, 'watering', 'Waters a bed.');
+
+    const watered = await writeStoryStep(nixie, 'skill', 'skills.read', { name: 'watering' });
+
+    await writeStoryStep(nixie, 'applied', 'skills.write', {
+      name: 'watering',
+      version: readSkill.parse(watered).version,
+      files: [{ path: 'SKILL.md', text: buildSkillText('watering', 'Waters a bed at dawn.') }],
+    });
+
     await writeSkill(nixie, 'composting', 'Turns the heap.');
     await writeStoryStep(nixie, 'retired', 'skills.retire', { name: 'composting' });
 
@@ -57,6 +67,10 @@ export const SKILLS_STORY: StoryPart = {
       operation: 'skills.read',
       input: { name: 'seed-sowing', path: 'references/spacing.md' },
     },
+    { operation: 'skills.read', input: { name: 'watering' } },
+    { operation: 'skills.read', input: { name: 'composting' } },
+    { operation: 'skills.read', input: { name: 'mulching' } },
+    { operation: 'skills.read', input: { name: 'pruning' } },
     { operation: 'skills.read', input: { name: 'surprise-party' } },
   ],
   dataKeys: ['payload.body.files'],
@@ -73,19 +87,19 @@ async function writeSkill(nixie: StoryNixie, name: string, description: string):
   });
 }
 
-const source = z.object({ type: z.string(), id: z.string() });
-const record = z.object({ sources: z.array(source) });
+const subjectSchema = z.object({ type: z.string(), id: z.string() });
+const record = z.object({ reads: z.tuple([subjectSchema]) });
 const activityPage = z.object({ records: z.tuple([record]) });
 
-// No skills operation answers with a skill's ID, so the forget takes it from the record of a read.
+// No skills operation answers with a skill's ID, so the forget takes it from the record of the
+// last write, which must be of this skill.
 async function writeForgottenSkill(nixie: StoryNixie, name: string): Promise<void> {
-  await writeStoryStep(nixie, 'skill', 'skills.read', { name });
-
   const page = await nixie.act('kernel.activity', { newestFirst: true, limit: 1 });
 
   const [newest] = activityPage.parse(page).records;
+  const [subject] = newest.reads;
 
-  for (const subject of newest.sources) {
-    await nixie.act('kernel.forget', { subject });
-  }
+  await nixie.act('kernel.forget', { subject });
+
+  await writeStoryStep(nixie, 'not-listed', 'skills.read', { name });
 }

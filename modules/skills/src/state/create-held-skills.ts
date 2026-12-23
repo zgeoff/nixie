@@ -66,28 +66,21 @@ export function createHeldSkills(assistantActorID: string): HeldSkills {
           return;
         }
 
-        const number = parseVersionsClear(event.kind, event.clear).version;
-        const change = event.kind.slice(PREFIX.length);
+        const clear = parseVersionsClear(event.kind, event.clear);
 
-        if (change === 'retired' || change === 'restored') {
+        if (clear.change === 'retire' || clear.change === 'restore') {
+          const state = clear.change === 'retire' ? 'retired' : 'active';
           const waiting = unheld.get(event.subject.id);
 
           if (before === undefined && waiting !== undefined) {
-            unheld.set(event.subject.id, {
-              ...waiting,
-              state: change === 'retired' ? 'retired' : 'active',
-            });
+            unheld.set(event.subject.id, { ...waiting, state });
           }
 
           if (before !== undefined) {
             held.set(event.subject.id, {
               ...before,
               seq: event.seq,
-              skill: {
-                ...before.skill,
-                number,
-                state: change === 'retired' ? 'retired' : 'active',
-              },
+              skill: { ...before.skill, number: clear.version, state },
             });
           }
 
@@ -114,7 +107,7 @@ export function createHeldSkills(assistantActorID: string): HeldSkills {
           skill: {
             item: event.subject,
             state: before?.skill.state ?? waiting?.state ?? 'active',
-            number,
+            number: clear.version,
             name: skill.name,
             description: skill.description,
             version: skill.version,

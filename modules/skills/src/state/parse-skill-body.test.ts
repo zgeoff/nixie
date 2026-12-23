@@ -2,17 +2,20 @@ import { expect, test } from 'bun:test';
 import { UnreadableEventError } from '@heynixie/kernel';
 import { parseSkillBody } from './parse-skill-body.ts';
 
-test('it reads the name and the files of a skill, and drops a field it does not know', () => {
-  const body = parseSkillBody('skills.skill-written', {
-    body: { name: 'garden', files: { 'SKILL.md': 'Water.', 'beds/raised.md': 'Drain.' }, hue: 1 },
-    stale: true,
-  });
+test.each([['skills.skill-written'], ['skills.skill-edited']])(
+  'it reads the name and the files of %s, and drops a field it does not know',
+  (kind) => {
+    const body = parseSkillBody(kind, {
+      body: { name: 'garden', files: { 'SKILL.md': 'Water.', 'beds/raised.md': 'Drain.' }, hue: 1 },
+      stale: true,
+    });
 
-  expect(body).toStrictEqual({
-    name: 'garden',
-    files: { 'SKILL.md': 'Water.', 'beds/raised.md': 'Drain.' },
-  });
-});
+    expect(body).toStrictEqual({
+      name: 'garden',
+      files: { 'SKILL.md': 'Water.', 'beds/raised.md': 'Drain.' },
+    });
+  },
+);
 
 test.each([
   ['skills.skill-written', {}, 'body'],
