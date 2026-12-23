@@ -143,6 +143,78 @@ test.each([
   expect(scrubbed).toBe(row.scrubbed);
 });
 
+test.each([
+  { name: 'a record', code: '472', id: '7c1e472a-90bd-4f16-8a2c-d35be0f6a1bc' },
+  {
+    name: 'a record with a group that is the code',
+    code: '4821',
+    id: '7c1ea2fa-4821-4f16-8a2c-d35be0f6a1bc',
+  },
+  {
+    name: 'a record that ends in the code',
+    code: '472',
+    id: '7c1ea2fa-90bd-4f16-8a2c-d35be0f6a472',
+  },
+  { name: 'a record named in short, code first', code: '472', id: 'nte_472k' },
+  { name: 'a record named in short, code last', code: '472', id: 'nte_k472' },
+  { name: 'a mail', code: '472', id: '18f472ab90cd3e5f' },
+  { name: 'a mail in capitals', code: '472', id: '18F472AB90CD3E5F' },
+  { name: 'a record in capitals', code: '472', id: '7C1E472A-90BD-4F16-8A2C-D35BE0F6A1BC' },
+  { name: 'a record with its underscore escaped', code: '472', id: 'nte%5F472k' },
+  {
+    name: 'a record with its hyphens escaped',
+    code: '472',
+    id: '7c1e472a%2D90bd%2D4f16%2D8a2c%2Dd35be0f6a1bc',
+  },
+])('it leaves the ID of $name whole when it holds the digits of a card code', (row) => {
+  const forms = buildValueForms(row.code, 'security-code');
+
+  const texts = [
+    row.id,
+    `Opened ${row.id}.`,
+    `https://orchard.test/beds/${row.id}/rows`,
+    `next=%2Fbeds%2F${row.id}%2Frows`,
+    `{"id":"${row.id}"}`,
+    `Opened “${row.id}”—see «${row.id}»…`,
+  ];
+
+  expect(texts.map((text) => scrubText(text, forms))).toStrictEqual(texts);
+});
+
+test.each([
+  { text: 'CVV472', scrubbed: 'CVV[secret removed]' },
+  { text: 'cvv-472', scrubbed: 'cvv-[secret removed]' },
+  { text: 'cvc_472', scrubbed: 'cvc_[secret removed]' },
+  { text: '472USD', scrubbed: '[secret removed]USD' },
+  { text: 'c=%34%37%32', scrubbed: 'c=[secret removed]' },
+  { text: '{"code":"472"}', scrubbed: '{"code":"[secret removed]"}' },
+  { text: 'Expires0930CVC472Edit', scrubbed: 'Expires0930CVC[secret removed]Edit' },
+  { text: 'nte_472k 472', scrubbed: 'nte_472k [secret removed]' },
+  { text: 'nte_472k-472', scrubbed: 'nte_472k-[secret removed]' },
+  { text: 'abcdef472', scrubbed: 'abcdef[secret removed]' },
+  { text: '%23472deadbeef', scrubbed: '%23[secret removed]deadbeef' },
+  { text: '%2523472deadbeef', scrubbed: '%2523472deadbeef' },
+  { text: '%25F472deadbeef', scrubbed: '%25F[secret removed]deadbeef' },
+  { text: 'abc_472x%41', scrubbed: 'abc_[secret removed]x%41' },
+  { text: 'abc_472x%2541', scrubbed: 'abc_[secret removed]x%2541' },
+  { text: '%41bc_472x', scrubbed: '%41bc_[secret removed]x' },
+  { text: 'éabc_472x', scrubbed: 'éabc_[secret removed]x' },
+  { text: 'abc_472xé', scrubbed: 'abc_[secret removed]xé' },
+  { text: 'AbCdEf472aBcDeF', scrubbed: 'AbCdEf[secret removed]aBcDeF' },
+  { text: 'abcdef012347%32', scrubbed: 'abcdef012347%32' },
+  { text: 'abcdefabcd47%32', scrubbed: 'abcdefabcd[secret removed]' },
+])('it still scrubs a card code that no whole ID holds, in $text', (row) => {
+  const scrubbed = scrubText(row.text, buildValueForms('472', 'security-code'));
+
+  expect(scrubbed).toBe(row.scrubbed);
+});
+
+test('it scrubs a card code of 4 digits that is all of a short ID after its prefix', () => {
+  const scrubbed = scrubText('cvc_4821', buildValueForms('4821', 'security-code'));
+
+  expect(scrubbed).toBe('cvc_[secret removed]');
+});
+
 test('it never takes a short value for a card code, so it still finds its base64', () => {
   const header = `Basic ${Buffer.from('garden:4821').toString('base64')}`;
   const scrubbed = scrubText(header, buildValueForms('4821'));

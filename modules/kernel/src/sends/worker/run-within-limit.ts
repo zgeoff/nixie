@@ -5,6 +5,9 @@ import type { SendsDeps } from '../types.ts';
 export interface LimitedAccess extends Pick<AttemptContext, 'read' | 'signal' | 'write'> {
   // Runs another use of the attempt, and refuses it once the attempt has ended.
   readonly refuseLate: <T>(use: () => Promise<T>) => Promise<T>;
+
+  // Starts the time limit again, as when a service sends a byte.
+  readonly noteHeard: () => void;
 }
 
 export interface LimitedWork<T> {
@@ -21,9 +24,9 @@ export interface LimitedWork<T> {
   readonly late: T;
 }
 
-// Runs one attempt or probe within its time limit. At the limit, or once it is cut, its signal aborts
-// and every use of the tables is refused, a write about to commit too. A grace later the work counts
-// as late, whether or not it has returned. Work that is cut before it starts never runs.
+// Runs one attempt or probe within its time limit, counted from what it last heard. At the limit, or
+// once it is cut, its signal aborts and every use of the tables is refused, a write about to commit
+// too. A grace later it counts as late, returned or not. Work cut before it starts never runs.
 export async function runWithinLimit<T>(
   deps: SendsDeps,
   plan: LimitedWork<T>,
@@ -59,11 +62,32 @@ export async function runWithinLimit<T>(
     return result;
   };
 
+  // Aborts when something is heard, and a new one takes its place.
+  const quiet = { until: new AbortController() };
+
+  const noteHeard = (): void => {
+    quiet.until.abort();
+  };
+
   const waitForLimit = async (): Promise<T> => {
     const ended = AbortSignal.any([settled.signal, plan.signal]);
     const waited = AbortSignal.any([ended, ...cuts]);
 
-    await deps.context.clock.sleep(plan.limitMs ?? defaultTimeLimitMs, waited);
+    // It waits the whole limit again each time, because the clock on the wall can be set back.
+    for (;;) {
+      const heard = quiet.until.signal;
+
+      await deps.context.clock.sleep(
+        plan.limitMs ?? defaultTimeLimitMs,
+        AbortSignal.any([waited, heard]),
+      );
+
+      if (waited.aborted || !heard.aborted) {
+        break;
+      }
+
+      quiet.until = new AbortController();
+    }
 
     // The work ends on its own, or by nixie's own stop.
     if (ended.aborted) {
@@ -96,6 +120,7 @@ export async function runWithinLimit<T>(
             ),
           ),
         refuseLate,
+        noteHeard,
       });
 
       return late.aborted ? await lateResult : result;

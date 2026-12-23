@@ -46,6 +46,7 @@ export function createTestPassNetwork(): TestPassNetwork {
     }
 
     requests.push(url);
+    checked.noteHeard();
 
     if (answer === 'silent') {
       const callers = init?.signal === undefined || init.signal === null ? [] : [init.signal];
@@ -56,7 +57,11 @@ export function createTestPassNetwork(): TestPassNetwork {
       over.throwIfAborted();
     }
 
-    return typeof answer === 'function' ? answer() : new Response('fine');
+    const reply = typeof answer === 'function' ? answer() : new Response('fine');
+
+    checked.noteHeard();
+
+    return toNotedReply(reply, checked.noteHeard);
   };
 
   // It says nothing by itself, and ends when it is closed or its work ends.
@@ -106,6 +111,19 @@ function waitForAbort(signal: AbortSignal): Promise<void> {
       { once: true },
     );
   });
+}
+
+// Notes each chunk of the body as it arrives, as the real network does.
+function toNotedReply(reply: Response, noteHeard: () => void): Response {
+  const noter = new TransformStream<Uint8Array, Uint8Array>({
+    transform: (chunk, controller) => {
+      noteHeard();
+
+      controller.enqueue(chunk);
+    },
+  });
+
+  return reply.body === null ? reply : new Response(reply.body.pipeThrough(noter), reply);
 }
 
 async function* listenUntil(over: AbortSignal): AsyncIterable<string> {

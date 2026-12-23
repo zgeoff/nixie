@@ -19,6 +19,9 @@ export interface PinnedRequest {
   // cuts off the request, and the reply while it is read
   readonly signal: AbortSignal;
   readonly maxBytes: number;
+
+  // called once the connection opens, as the reply begins, and at each part of its body
+  readonly noteHeard: () => void;
   readonly trust: Trust;
 }
 
@@ -31,6 +34,7 @@ export async function sendPinnedRequest(pinned: PinnedRequest): Promise<Response
     isHead: pinned.request.method === 'HEAD',
     maxBytes: pinned.maxBytes,
     signal: pinned.signal,
+    noteHeard: pinned.noteHeard,
   });
 }
 
@@ -68,6 +72,8 @@ function sendRequest(pinned: PinnedRequest): Promise<IncomingMessage> {
   outgoing.on('socket', (socket) => {
     socket.once(openedEvent, () => {
       connection.opened = true;
+
+      pinned.noteHeard();
     });
   });
 

@@ -6,8 +6,7 @@ const SITE = 'https://tools.orchard.test';
 // The one service that every sign-in of the story uses.
 export const STORY_ACCOUNTS = 'https://accounts.orchard.test';
 
-// Every value is invented, and is no short number, because the scrub would cut that out of any random ID
-// that holds it. No action carries a value or a label, so each one holds the story's mark itself. Each
+// Every value is invented. No action carries a value or a label, so each one holds the story's mark itself. Each
 // optional field of a stored secret is in one entry and not in another.
 export const STORY_SECRETS: ReadonlyMap<string, PutSecret> = new Map<string, PutSecret>([
   [
