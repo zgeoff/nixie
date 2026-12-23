@@ -1,4 +1,5 @@
 import type { CardPart, SecretScrub } from '../types.ts';
+import { buildHostForms } from './build-host-forms.ts';
 import { buildValueForms } from './build-value-forms.ts';
 import { PLAIN_MARK } from './constants.ts';
 import { isTooShortToScrub } from './is-too-short-to-scrub.ts';
@@ -10,6 +11,11 @@ import type { ValueForm } from './types.ts';
 // A mark that a later add may name.
 interface KnownMark {
   text: string;
+}
+
+interface HeldForms {
+  readonly forms: readonly ValueForm[];
+  readonly hostForms: readonly ValueForm[];
 }
 
 const NONE: ReadonlySet<string> = new Set();
@@ -25,8 +31,9 @@ export function createSecretScrub(alsoKnown: ReadonlySet<string> = NONE): Secret
 
   // one list that only grows, so each scrub compiles only the forms added since the last
   const forms: ValueForm[] = [];
+  const hostForms: ValueForm[] = [];
 
-  const held = new Map<symbol, readonly ValueForm[]>();
+  const held = new Map<symbol, HeldForms>();
 
   const readFrom = { size: 0 };
 
@@ -53,8 +60,10 @@ export function createSecretScrub(alsoKnown: ReadonlySet<string> = NONE): Secret
     listed.set(value, added);
 
     const cardPart = isCode ? known.cardPart : undefined;
+    const built = buildValueForms(value, cardPart, added);
 
-    forms.push(...buildValueForms(value, cardPart, added));
+    forms.push(...built);
+    hostForms.push(...buildHostForms(value, built));
   };
 
   const addAlsoKnown = (): void => {
@@ -84,8 +93,9 @@ export function createSecretScrub(alsoKnown: ReadonlySet<string> = NONE): Secret
       }
 
       const id = Symbol('held');
+      const built = buildForms(value, cardPart);
 
-      held.set(id, buildForms(value, cardPart));
+      held.set(id, { forms: built, hostForms: buildHostForms(value, built) });
 
       return () => {
         held.delete(id);
@@ -97,10 +107,17 @@ export function createSecretScrub(alsoKnown: ReadonlySet<string> = NONE): Secret
       let scrubbed = scrubText(text, forms);
 
       for (const heldForms of held.values()) {
-        scrubbed = scrubText(scrubbed, heldForms);
+        scrubbed = scrubText(scrubbed, heldForms.forms);
       }
 
       return scrubbed;
+    },
+    isInHost: (host) => {
+      addAlsoKnown();
+
+      const lists = [hostForms, ...Array.from(held.values(), (heldForms) => heldForms.hostForms)];
+
+      return lists.some((listed) => scrubText(host, listed) !== host);
     },
     scrubBytes: (bytes) => {
       addAlsoKnown();
@@ -108,7 +125,7 @@ export function createSecretScrub(alsoKnown: ReadonlySet<string> = NONE): Secret
       let scrubbed = scrubBytes(bytes, forms);
 
       for (const heldForms of held.values()) {
-        scrubbed = scrubBytes(scrubbed, heldForms);
+        scrubbed = scrubBytes(scrubbed, heldForms.forms);
       }
 
       return scrubbed;
