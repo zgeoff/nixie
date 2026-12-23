@@ -18,7 +18,7 @@ test('it counts none for work that stays inside', () => {
   expect(calls).toBe(0);
 });
 
-test("it leaves out the engine's own look at its memory use", () => {
+test("it leaves out the engine's own looks at its memory use, however many", () => {
   const file = openSync('/proc/self/statm', 'r');
 
   onTestFinished(() => {
@@ -26,7 +26,8 @@ test("it leaves out the engine's own look at its memory use", () => {
   });
 
   const calls = countCalls(() => {
-    readSync(file, new Uint8Array(100));
+    readSync(file, new Uint8Array(100), 0, 100, 0);
+    readSync(file, new Uint8Array(100), 0, 100, 0);
   });
 
   expect(calls).toBe(0);
