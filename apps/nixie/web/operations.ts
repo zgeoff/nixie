@@ -4460,7 +4460,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Lists every wait that a thread set, and every one that a feature set for a thread, such as for the reply to a mail. Each has its waitID, the threadID it wakes, what it waits for in on and match, windowMinutes, when it ends, when it was set and when it last woke its thread. canFire is false while nothing can fire it, and broken then says why. Use it before you set a wait that may already stand, or to find one to end with threads_stop_wait. What starts a task isn't here; tasks_list shows it.
+    // Lists every wait that a thread set, and every one that a feature set for a thread, such as for the reply to a mail. Each has its waitID, the threadID it wakes, what it waits for in on and match, windowMinutes, when it ends, when it was set and when it last woke its thread. canFire is false while nothing can fire it, and broken then says why. Use it before you set a wait that may already stand, or to find one to end with threads_stop_wait. What a feature waits for itself, such as the times that start some work, isn't here.
     // effects: threads.list-waits
     readonly 'threads.list-waits': {
       readonly input: Readonly<Record<string, never>>;
@@ -4562,7 +4562,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Ends a wait, whoever set it, so nothing later wakes its thread for it, and returns stopped. Use it once you no longer wait for that, such as after a code has come. What the wait already delivered stays, and still wakes the thread. It never ends what starts a task; stop the task with tasks_stop instead.
+    // Ends a wait, whoever set it, so nothing later wakes its thread for it, and returns stopped. Use it once you no longer wait for that, such as after a code has come. What the wait already delivered stays, and still wakes the thread. It never ends what a feature waits for itself, such as the times that start some work.
     // effects: threads.stop-wait
     readonly 'threads.stop-wait': {
       readonly input: {
@@ -4578,7 +4578,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Waits for something to happen, wakes a thread with a message each time it does, and returns the waitID. Use it when you need to hear of something later, such as before you give your address to a site that mails a code, or while you expect a reply. To run separate work each time instead, create a task with a when. The first match wakes the thread at once. A wait never delivers what came before it, so recent lists what it just missed, newest first. Asking for the same thing again changes the end and the window of the wait that stands, and isNew is false. To see every wait, use threads_list_waits; to end one, use threads_stop_wait.
+    // Waits for something to happen, wakes a thread with a message each time it does, and returns the waitID. Use it when you need to hear of something later, such as before you give your address to a site that mails a code, or while you expect a reply. To start separate work each time instead, use a tool that starts work and takes a when. The first match wakes the thread at once. A wait never delivers what came before it, so recent lists what it just missed, newest first. Asking for the same thing again changes the end and the window of the wait that stands, and isNew is false. To see every wait, use threads_list_waits; to end one, use threads_stop_wait.
     // effects: threads.wait
     readonly 'threads.wait': {
       readonly input: {
