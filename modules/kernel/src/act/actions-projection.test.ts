@@ -73,7 +73,7 @@ test('it holds the same keys after a rebuild, and none for an action refused for
   });
 });
 
-test('it keeps the key of a deny that an older nixie stored', async () => {
+test('it keeps the key of a deny that no better evidence lifts', async () => {
   const ctx = await setupTest();
 
   await ctx.start('action-1');

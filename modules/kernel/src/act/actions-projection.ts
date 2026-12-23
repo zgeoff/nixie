@@ -167,8 +167,7 @@ async function writeActionEvent(
   // A refusal or a failure can quote anything the action read.
   const quoted = clear.state === 'refused' || clear.state === 'failed' ? clear.reads : [];
 
-  // An older refusal names its reads as sources too, and one insert of both can pass the store's
-  // limit on values.
+  // One insert of both can pass the store's limit on values.
   const batches = [clear.sources ?? [], quoted].filter((batch) => batch.length > 0);
 
   for (const sources of batches) {

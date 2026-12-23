@@ -119,6 +119,7 @@ async function setupTest() {
             expiresAtMs: null,
             expirySource: null,
             descriptionVersion: null,
+            deadlineMs: null,
           },
           payload: draft.payload,
         }),

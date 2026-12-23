@@ -35,56 +35,7 @@ async function setupTest() {
 
   await store.withWriteTransaction((tx) => log.bindKeyRing(tx));
 
-  // A store as it was before the migration, whose sends an older version of the projection read.
-  const openOlderStore = async () => {
-    const added = KERNEL_MIGRATIONS.findIndex((migration) => migration.name === 'add-send-ends');
-
-    const olderStore = await createTestStore([
-      EVENTS_OWNER,
-      { name: 'kernel', migrations: KERNEL_MIGRATIONS.slice(0, added) },
-    ]);
-
-    const older = openLog({
-      ...sendsProjection,
-      version: sendsProjection.version - 1,
-      reset: () => Promise.resolve(),
-      apply: () => Promise.resolve(),
-    });
-
-    await olderStore.withWriteTransaction(async (tx) => {
-      await older.bindKeyRing(tx);
-      await older.syncProjections(tx);
-    });
-
-    return {
-      append: (sendID: string, draft: SendDraft) =>
-        olderStore.withWriteTransaction((tx) =>
-          older.append(tx, {
-            eventID: crypto.randomUUID(),
-            actorID: 'kernel',
-            subject: { type: 'kernel.send', id: sendID },
-            payload: {},
-            ...draft,
-          }),
-        ),
-      upgrade: async () => {
-        await olderStore.runMigrations([EVENTS_OWNER, kernelOwner], 0);
-        await olderStore.withWriteTransaction((tx) => openLog(sendsProjection).syncProjections(tx));
-      },
-      readSends: () =>
-        olderStore.withReadTransaction((tx) =>
-          kernelOwner
-            .toTables(tx)
-            .selectFrom('kernel_sends')
-            .select(['send_id', 'state', 'attempts', 'may_have_gone', 'when_unknown', 'brought_by'])
-            .orderBy('send_id')
-            .execute(),
-        ),
-    };
-  };
-
   return {
-    openOlderStore,
     appendSendEvent: (sendID: string, draft: SendDraft) =>
       store.withWriteTransaction((tx) =>
         log.append(tx, {
@@ -111,7 +62,7 @@ async function setupTest() {
   };
 }
 
-test('it queues a send that an older nixie committed, due then, which asks when nobody can settle it', async () => {
+test('it queues a committed send, due then, with its retry rule and what becomes of it when nobody can settle it', async () => {
   const ctx = await setupTest();
 
   const queued = await ctx.appendSendEvent('s-1', {
@@ -123,6 +74,7 @@ test('it queues a send that an older nixie committed, due then, which asks when 
       askedAtMs: 400,
       approvedAtMs: 700,
       retry: { kind: 'with-key', windowMs: 60_000 },
+      whenUnknown: 'fail',
     },
     payload: { intent: { bed: 'north' } },
   });
@@ -155,7 +107,7 @@ test('it queues a send that an older nixie committed, due then, which asks when 
     send_key: null,
     refused_keys: 0,
     is_restored: 0,
-    when_unknown: 'ask',
+    when_unknown: 'fail',
     brought_by: null,
     failed_looks: 0,
     unknown_reason: null,
@@ -170,7 +122,14 @@ test('it starts a new key, with a window of its own, after a plain refusal', asy
   await ctx.appendSendEvent('s-1', {
     kind: 'kernel.send-queued',
     atMs: 1000,
-    clear: { actionID: 'a-1', operation: 'garden.water', askedAtMs: null, approvedAtMs: null },
+    clear: {
+      actionID: 'a-1',
+      operation: 'garden.water',
+      askedAtMs: null,
+      approvedAtMs: null,
+      retry: { kind: 'never' },
+      whenUnknown: 'ask',
+    },
     payload: { intent: { bed: 'north' } },
   });
 
@@ -210,7 +169,14 @@ test('it holds a send for an attempt question, then queues it once the owner app
   await ctx.appendSendEvent('s-1', {
     kind: 'kernel.send-queued',
     atMs: 1000,
-    clear: { actionID: 'a-1', operation: 'garden.water', askedAtMs: null, approvedAtMs: null },
+    clear: {
+      actionID: 'a-1',
+      operation: 'garden.water',
+      askedAtMs: null,
+      approvedAtMs: null,
+      retry: { kind: 'never' },
+      whenUnknown: 'ask',
+    },
     payload: { intent: { bed: 'north' } },
   });
 
@@ -244,7 +210,14 @@ test('it counts an attempt that asked the user apart, and keeps the event that h
   await ctx.appendSendEvent('s-1', {
     kind: 'kernel.send-queued',
     atMs: 1000,
-    clear: { actionID: 'a-1', operation: 'garden.water', askedAtMs: null, approvedAtMs: null },
+    clear: {
+      actionID: 'a-1',
+      operation: 'garden.water',
+      askedAtMs: null,
+      approvedAtMs: null,
+      retry: { kind: 'never' },
+      whenUnknown: 'ask',
+    },
     payload: { intent: { bed: 'north' } },
   });
 
@@ -288,7 +261,14 @@ test("it keeps what the user filled in for an attempt when they later approve th
   await ctx.appendSendEvent('s-1', {
     kind: 'kernel.send-queued',
     atMs: 1000,
-    clear: { actionID: 'a-1', operation: 'garden.water', askedAtMs: null, approvedAtMs: null },
+    clear: {
+      actionID: 'a-1',
+      operation: 'garden.water',
+      askedAtMs: null,
+      approvedAtMs: null,
+      retry: { kind: 'never' },
+      whenUnknown: 'ask',
+    },
     payload: { intent: { bed: 'north' } },
   });
 
@@ -335,7 +315,14 @@ test('it leaves an unknown send with no due time for the owner to settle', async
   await ctx.appendSendEvent('s-1', {
     kind: 'kernel.send-queued',
     atMs: 1000,
-    clear: { actionID: 'a-1', operation: 'garden.water', askedAtMs: null, approvedAtMs: null },
+    clear: {
+      actionID: 'a-1',
+      operation: 'garden.water',
+      askedAtMs: null,
+      approvedAtMs: null,
+      retry: { kind: 'never' },
+      whenUnknown: 'ask',
+    },
     payload: { intent: { bed: 'north' } },
   });
 
@@ -366,7 +353,14 @@ test('it records when the owner chose to send an unknown send again', async () =
   await ctx.appendSendEvent('s-1', {
     kind: 'kernel.send-queued',
     atMs: 1000,
-    clear: { actionID: 'a-1', operation: 'garden.water', askedAtMs: null, approvedAtMs: null },
+    clear: {
+      actionID: 'a-1',
+      operation: 'garden.water',
+      askedAtMs: null,
+      approvedAtMs: null,
+      retry: { kind: 'never' },
+      whenUnknown: 'ask',
+    },
     payload: { intent: { bed: 'north' } },
   });
 
@@ -404,7 +398,14 @@ test('it ends a send with the event that records its outcome', async () => {
   await ctx.appendSendEvent('s-1', {
     kind: 'kernel.send-queued',
     atMs: 1000,
-    clear: { actionID: 'a-1', operation: 'garden.water', askedAtMs: null, approvedAtMs: null },
+    clear: {
+      actionID: 'a-1',
+      operation: 'garden.water',
+      askedAtMs: null,
+      approvedAtMs: null,
+      retry: { kind: 'never' },
+      whenUnknown: 'ask',
+    },
     payload: { intent: { bed: 'north' } },
   });
 
@@ -423,34 +424,20 @@ test('it ends a send with the event that records its outcome', async () => {
   });
 });
 
-test('it ends a send from an outcome event that an older kernel wrote with its reason in clear', async () => {
-  const ctx = await setupTest();
-
-  await ctx.appendSendEvent('s-1', {
-    kind: 'kernel.send-queued',
-    atMs: 1000,
-    clear: { actionID: 'a-1', operation: 'garden.water', askedAtMs: null, approvedAtMs: null },
-    payload: { intent: { bed: 'north' } },
-  });
-
-  await ctx.appendSendEvent('s-1', {
-    kind: 'kernel.send-outcome',
-    atMs: 2000,
-    clear: { kind: 'failed', reason: 'the bed is flooded', by: null, confirmedBy: null },
-  });
-
-  const send = await ctx.readSend('s-1');
-
-  expect(send?.state).toBe('failed');
-});
-
 test('it keeps a send as it was when its intent is erased', async () => {
   const ctx = await setupTest();
 
   const queued = await ctx.appendSendEvent('s-1', {
     kind: 'kernel.send-queued',
     atMs: 1000,
-    clear: { actionID: 'a-1', operation: 'garden.water', askedAtMs: null, approvedAtMs: null },
+    clear: {
+      actionID: 'a-1',
+      operation: 'garden.water',
+      askedAtMs: null,
+      approvedAtMs: null,
+      retry: { kind: 'never' },
+      whenUnknown: 'ask',
+    },
     payload: { intent: { bed: 'north' } },
   });
 
@@ -459,92 +446,6 @@ test('it keeps a send as it was when its intent is erased', async () => {
   const send = await ctx.readSend('s-1');
 
   expect(send).toMatchObject({ state: 'queued', next_attempt_at_ms: 1000 });
-});
-
-test('it keeps each send of a store from before the kernel kept what becomes of one, when the store opens', async () => {
-  const ctx = await setupTest();
-  const older = await ctx.openOlderStore();
-
-  const queued = {
-    kind: 'kernel.send-queued',
-    atMs: 1000,
-    clear: {
-      actionID: 'a-1',
-      operation: 'garden.water',
-      askedAtMs: 400,
-      approvedAtMs: null,
-      retry: { kind: 'never' },
-    },
-    payload: { intent: { bed: 'north' } },
-  };
-
-  const started = {
-    kind: 'kernel.send-attempt-started',
-    atMs: 2000,
-    clear: { attempt: 1, key: 'a-1.0' },
-  };
-
-  await older.append('s-1', queued);
-  await older.append('s-2', queued);
-  await older.append('s-2', started);
-  await older.append('s-3', queued);
-  await older.append('s-3', started);
-
-  await older.append('s-3', {
-    kind: 'kernel.send-unknown',
-    atMs: 3000,
-    clear: { attempts: 1, streak: 1, probeAtMs: null, reason: 'no-retry' },
-  });
-
-  await older.upgrade();
-
-  const sends = await older.readSends();
-
-  const kept = { when_unknown: 'ask', brought_by: null } as const;
-
-  expect(sends).toStrictEqual([
-    { send_id: 's-1', state: 'queued', attempts: 0, may_have_gone: 0, ...kept },
-    { send_id: 's-2', state: 'attempting', attempts: 1, may_have_gone: 0, ...kept },
-    { send_id: 's-3', state: 'unknown', attempts: 1, may_have_gone: 1, ...kept },
-  ]);
-});
-
-test('it looks at a send first that an older nixie queued on your answer to a question asked midway', async () => {
-  const ctx = await setupTest();
-
-  await ctx.appendSendEvent('s-1', {
-    kind: 'kernel.send-queued',
-    atMs: 1000,
-    clear: { actionID: 'a-1', operation: 'garden.water', askedAtMs: null, approvedAtMs: null },
-    payload: { intent: { bed: 'north' } },
-  });
-
-  await ctx.appendSendEvent('s-1', {
-    kind: 'kernel.send-attempt-started',
-    atMs: 1000,
-    clear: { attempt: 1, key: 'a-1.0' },
-  });
-
-  await ctx.appendSendEvent('s-1', {
-    kind: 'kernel.send-held',
-    atMs: 2000,
-    clear: { attempt: 1, isRefusal: true, mayHaveChanged: true },
-  });
-
-  await ctx.appendSendEvent('s-1', {
-    kind: 'kernel.send-answered',
-    atMs: 5000,
-    clear: { choice: 'approve', hasGiven: false },
-  });
-
-  const send = await ctx.readSend('s-1');
-
-  expect(send).toMatchObject({
-    state: 'unknown',
-    next_attempt_at_ms: 62_000,
-    asked_midway_at_ms: 2000,
-    may_have_gone: 1,
-  });
 });
 
 test('it rebuilds the same send row after a queued send is forgotten', async () => {
@@ -562,7 +463,14 @@ test('it rebuilds the same send row after a queued send is forgotten', async () 
     {
       kind: 'kernel.send-queued',
       subject,
-      clear: { actionID: 'a-1', operation: 'garden.water', askedAtMs: null, approvedAtMs: null },
+      clear: {
+        actionID: 'a-1',
+        operation: 'garden.water',
+        askedAtMs: null,
+        approvedAtMs: null,
+        retry: { kind: 'never' },
+        whenUnknown: 'ask',
+      },
       payload: { intent: { bed: 'north' } },
     },
     1000,

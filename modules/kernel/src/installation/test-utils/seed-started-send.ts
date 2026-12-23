@@ -27,7 +27,7 @@ export async function seedStartedSend(
       held_by: null,
       owner_retry_at_ms: null,
       committed_event_id: `event-of-${sendID}`,
-      retry: null,
+      retry: '{"kind":"never"}',
       may_have_gone: 0,
       send_key: null,
       refused_keys: 0,

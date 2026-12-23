@@ -63,10 +63,8 @@ export const QUESTION_SCHEMAS = {
       kind: z.literal('unknown-send'),
       sendID,
       attempts: z.number(),
-
-      // An older question kept neither, and its send's own record still says both.
-      why: unknownReason.exactOptional(),
-      probes: z.array(probeCheck).exactOptional(),
+      why: unknownReason,
+      probes: z.array(probeCheck),
     }),
   ]),
   sealedReason: z.object({ text: z.string(), detail }),

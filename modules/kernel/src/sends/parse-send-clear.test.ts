@@ -5,7 +5,14 @@ import { parseSendClear } from './parse-send-clear.ts';
 test.each([
   [
     'kernel.send-queued',
-    { actionID: 'action-1', operation: 'garden.order', askedAtMs: null, approvedAtMs: null },
+    {
+      actionID: 'action-1',
+      operation: 'garden.order',
+      askedAtMs: null,
+      approvedAtMs: null,
+      retry: { kind: 'never' },
+      whenUnknown: 'ask',
+    },
   ],
   [
     'kernel.send-queued',
@@ -52,7 +59,8 @@ test('it drops a field it does not know, at every level', () => {
     operation: 'garden.order',
     askedAtMs: null,
     approvedAtMs: null,
-  };
+    whenUnknown: 'ask',
+  } as const;
 
   const clear = parseSendClear('kernel.send-queued', {
     ...queued,
@@ -80,6 +88,22 @@ test.each([
       retry: { kind: 'with-key' },
     },
     'retry.windowMs',
+  ],
+  [
+    'kernel.send-queued',
+    { actionID: 'action-1', operation: 'garden.order', askedAtMs: null, approvedAtMs: null },
+    'retry',
+  ],
+  [
+    'kernel.send-queued',
+    {
+      actionID: 'action-1',
+      operation: 'garden.order',
+      askedAtMs: null,
+      approvedAtMs: null,
+      retry: { kind: 'never' },
+    },
+    'whenUnknown',
   ],
   ['kernel.send-restored', {}, 'takenAtMs'],
   ['kernel.send-held', { attempt: 1 }, 'isRefusal'],

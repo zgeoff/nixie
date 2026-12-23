@@ -19,7 +19,7 @@ const clears = {
 
     // The operation's own deadline, which the expiry may come before, and which putting the
     // question off never moves.
-    deadlineMs: z.number().nullable().exactOptional(),
+    deadlineMs: z.number().nullable(),
   }),
   'kernel.question-answered': z.object({
     choice: z.string(),

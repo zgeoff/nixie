@@ -205,7 +205,7 @@ After a restore:
 | a stop of nixie        | Goes on for 30 seconds, then counts as cut by a crash                                                                                                        | May commit in that time                                 | the same                                               |
 | a silent service       | The runner's own network rules, in [background network](./background-network.md)                                                                             | The send's own limit                                    | the same                                               |
 | the same request twice | Two wakes before it runs are one step                                                                                                                        | One key, one action, one count                          | Its starter's key makes one thread                     |
-| an older store         | A stored time with no `isTurnOpen` reads as an open turn when the thread has one                                                                             | A task run with no `maxActions` has no limits           | A thread stored without a starter keeps its own column |
+| an older store         | Every stored time says whether its turn is open                                                                                                              | A task run with no `maxActions` has no limits           | A thread stored without a starter keeps its own column |
 
 ## Contracts shared with other pieces
 

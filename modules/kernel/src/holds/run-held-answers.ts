@@ -54,7 +54,7 @@ async function runHeldAnswer(
 
     const result = await answerQuestion(
       { context, parts },
-      { actor: given.actor, presence: given.presence, cause: given.cause ?? [] },
+      { actor: given.actor, presence: given.presence, cause: given.cause },
       { ...given.answer, questionID: toTagged<QuestionID>(row.question_id) },
       { kind: 'held', atMs: row.at_ms },
     );

@@ -278,11 +278,10 @@ impact: async (input, tx) => ({
   place. When a later check finds a new one, the kernel asks again and sends nothing, even when the
   rules now allow it. A deny still wins, also one that was there before you approved.
 - Only contacts are compared. A feature checks in its attempt whether whom it reaches has changed.
-- An edit on the card approves the places of the edited action. An approval that an older store kept
-  covers the action's present contacts.
+- An edit on the card approves the places of the edited action.
 - The allowed places are kept, sealed, with each ruling. A probe reaches only those, after a restart
-  too, and the rules judge each again first: a deny wins, and an ask doesn't stop it. A send from an
-  older store, which kept no list, is probed at no place, so its outcome stays unknown.
+  too, and the rules judge each again first: a deny wins, and an ask doesn't stop it. A list that is
+  missing or damaged covers no place, so the send's outcome stays unknown.
 
 ### Redirects and places found on the way
 
@@ -316,7 +315,6 @@ happens to its network.
 | a stop of nixie                 | goes on for 30 seconds, then is cut  | the same                                                        |
 | a silent service                | cut off at `timeLimitMs`             | cut off at its limit                                            |
 | the same request twice          | one send                             | one probe                                                       |
-| an older store                  | reaches what the check finds now     | reaches no place                                                |
 | a rule that now denies          | stops the next attempt               | stops that place                                                |
 | a disconnected account          | the secret is gone, so it is refused | the same                                                        |
 

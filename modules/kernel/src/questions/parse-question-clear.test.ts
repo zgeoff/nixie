@@ -14,6 +14,7 @@ test.each([
       expiresAtMs: null,
       expirySource: null,
       descriptionVersion: null,
+      deadlineMs: null,
     },
   ],
   [
@@ -59,6 +60,20 @@ test('it drops a field it does not know', () => {
 
 test.each([
   ['kernel.question-raised', { actionID: 'action-1', reason: 'whim' }, 'reason'],
+  [
+    'kernel.question-raised',
+    {
+      actionID: 'action-1',
+      reason: 'ruling',
+      reasonJSON: '{}',
+      sendID: null,
+      choicesJSON: '[]',
+      expiresAtMs: null,
+      expirySource: null,
+      descriptionVersion: null,
+    },
+    'deadlineMs',
+  ],
   ['kernel.question-answered', { choice: 'approve', byActorID: 'owner' }, 'presenceJSON'],
   ['kernel.question-expired', {}, 'source'],
   ['kernel.question-withdrawn', { byJSON: null }, 'byJSON'],

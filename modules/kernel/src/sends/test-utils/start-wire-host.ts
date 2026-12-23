@@ -7,7 +7,6 @@ import { waitForQuiet } from '../../test-utils/wait-for-quiet.ts';
 import type { ActionID, Feature, OperationsOf } from '../../types.ts';
 import { buildTestWire } from './build-test-wire.ts';
 import type { Line } from './build-test-wire.ts';
-import { seedOlderSends } from './seed-older-sends.ts';
 
 type WireHost = TestHost<OperationsOf<readonly [ReturnType<typeof buildTestWire>]>>;
 
@@ -158,15 +157,6 @@ export async function startWireHost(line: Line, options: WireHostOptions = {}) {
       await running.host.writeRestored({ copyID: 'copy-1', takenAtMs: 0 });
 
       running.host = await running.host.crash([buildTestWire(line)]);
-
-      await waitForQuiet();
-    },
-
-    // Starts on the store as an older nixie wrote it, before a send kept what becomes of it.
-    restartFromOlder: async () => {
-      await seedOlderSends(running.host.store);
-
-      running.host = await running.host.restart([buildTestWire(line)]);
 
       await waitForQuiet();
     },

@@ -128,7 +128,7 @@ type Sending = { kind: 'sending'; /* …existing fields */ heldBy?: readonly Hol
 
 ```ts
 // The kernel's events. A new state 'working' joins kernel_sends.
-'kernel.send-queued': { /* …existing fields */ whenUnknown?: 'ask' | 'fail'; broughtBy?: string };
+'kernel.send-queued': { /* …existing fields */ whenUnknown: 'ask' | 'fail'; broughtBy?: string };
 'kernel.send-answered': { /* …existing fields */ givenAtMs?: number };
 'kernel.send-held': { /* …existing fields */ mayHaveChanged?: true };
 'kernel.send-working': { attempt: number; lookAtMs: number };
@@ -146,8 +146,8 @@ type Sending = { kind: 'sending'; /* …existing fields */ heldBy?: readonly Hol
 }
 ```
 
-An older store holds none of these. A queued send with no `whenUnknown` asks. No event holds a lane,
-because its name can come from the sealed intent.
+Every queued send holds its `whenUnknown`. No event holds a lane, because its name can come from the
+sealed intent.
 
 ## Four sends against the contract
 
@@ -327,7 +327,6 @@ that may have gone. They end what comes after it.
 | a crash or restart, or a stop of nixie past its 30 seconds | goes on, its lane worked out again                                      | unknown at the next start, then the probe                                                                             | goes on at its time, or at once when that has passed | stays open                                              |
 | a silent service                                           | nothing to see                                                          | ends at `timeLimitMs`, as unknown                                                                                     | the probe ends at its limit, as unknown              | nothing to see                                          |
 | the same request twice                                     | the action's key makes it one send                                      | the same send, and the same key to the service                                                                        | the same                                             | the first answer counts                                 |
-| an older store                                             | a missing field means the default above                                 | unknown at the start                                                                                                  | goes on                                              | stays open                                              |
 
 - "Abandoned" says `mayHaveGone` whenever an earlier attempt may have gone.
 - A send that is still working is probed as in the third column, except that a stop ends it as

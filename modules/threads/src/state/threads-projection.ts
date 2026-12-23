@@ -17,7 +17,7 @@ const MESSAGE_KINDS: ReadonlySet<string> = new Set([
 // still knows that it came, but a message with nothing to say starts no step.
 export const THREADS_PROJECTION: Projection<ThreadsTables> = {
   name: 'threads',
-  version: 4,
+  version: 5,
   kinds: Object.values(THREAD_KINDS),
   reset: async (db) => {
     await db.deleteFrom('threads_awaited').execute();
@@ -270,7 +270,7 @@ async function writeThreadEvent(
     })
     .with({ kind: THREAD_KINDS.stepEnded }, async (parsed) => {
       const clear = parsed.clear;
-      const isTurnOpen = clear.isTurnOpen ?? clear.nextAtMs !== null;
+      const isTurnOpen = clear.isTurnOpen;
 
       await db
         .updateTable('threads_threads')

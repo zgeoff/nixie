@@ -64,7 +64,7 @@ async function readDetail(
 ): Promise<WaitingQuestion['detail']> {
   const raised = await readRaisedText(ktx, context, row);
 
-  const reason = buildQuestionReason(row, raised, null);
+  const reason = buildQuestionReason(row, raised);
 
   return reason.kind === 'ruling' ? (reason.reason.detail ?? null) : null;
 }
