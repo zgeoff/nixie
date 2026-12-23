@@ -145,7 +145,7 @@ test('it says a held approval was released once its question leaves the list', (
       [question],
       [{ question, answer: { kind: 'answered', answer, choice: 'approve' } }],
     ),
-  ).toStrictEqual([{ question, outcome: { kind: 'released' } }]);
+  ).toStrictEqual([{ question, outcome: { kind: 'released', choice: 'approve' } }]);
 });
 
 test('it leaves a question answerable while it is still open after a failed answer', () => {

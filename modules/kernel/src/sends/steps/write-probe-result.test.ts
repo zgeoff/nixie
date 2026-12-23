@@ -3,6 +3,7 @@ import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { KERNEL_OWNER } from '../../schema/kernel-owner.ts';
 import { startTestHost } from '../../test-utils/start-test-host.ts';
+import { waitForQuiet } from '../../test-utils/wait-for-quiet.ts';
 import { buildTestCourier } from '../test-utils/build-test-courier.ts';
 import type { CourierRequest, Mailbox } from '../test-utils/build-test-courier.ts';
 
@@ -101,6 +102,10 @@ test('it mails again under the same key when the service shows no mail after fiv
   const restarted = await ctx.restart([ctx.buildCourier()]);
 
   restarted.clock.advance(300_000);
+
+  await waitForQuiet();
+
+  restarted.clock.advance(30_000);
 
   await waitFor(async () => {
     await restarted.runWorker('kernel.due');

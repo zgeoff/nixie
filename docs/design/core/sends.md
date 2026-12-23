@@ -280,7 +280,8 @@ send: {
   the write that records a probe's `landed`, an ID that another send holds makes the answer
   `unknown`.
 - `isRestored` is true for every send that had not ended when the copy was taken, until it ends. A
-  probe that reads nixie's own notes answers `unknown` then.
+  probe answers `unknown` then when it reads nixie's own notes, or looks for the key alone. A
+  refusal after the copy may have given a later attempt a key that the copy doesn't hold.
 
 ### Still working
 

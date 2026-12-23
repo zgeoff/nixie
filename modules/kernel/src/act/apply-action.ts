@@ -225,7 +225,7 @@ export async function applyAction(
 
   await keepWords(applied.privacy.isPrivate === true);
 
-  const [sendID] = await sends.flush(ktx, request.actionID, request.impact.uses ?? []);
+  const [sendID] = await sends.flush(ktx, request.actionID, request.impact);
 
   const result = buildAppliedResult(request.actionID, applied, sendID);
 

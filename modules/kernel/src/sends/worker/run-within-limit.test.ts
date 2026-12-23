@@ -47,6 +47,7 @@ async function setupTest() {
   // What each attempt or probe read, and the read it was given, kept to call after it ended.
   const seen: { by: string; values: string[] }[] = [];
   const kept: AttemptContext['read'][] = [];
+  const signals: AbortSignal[] = [];
   const writeLate: (() => Promise<string>)[] = [];
   const times: { by: string; times: SendTimes }[] = [];
   const attemptOutcomes: ('sent' | 'cut' | 'cut-after-note')[] = [];
@@ -77,6 +78,7 @@ async function setupTest() {
         });
 
         kept.push(context.read);
+        signals.push(context.signal);
         writeLate.push(() => context.write(() => Promise.resolve('late')));
         times.push({ by: 'attempt', times: context.times });
 
@@ -131,6 +133,7 @@ async function setupTest() {
     ...testHost,
     seen,
     kept,
+    signals,
     writeLate,
     times,
     attemptOutcomes,
@@ -179,6 +182,14 @@ test('it refuses a read made after the send attempt ended', async () => {
   await expect(lateRead(() => Promise.resolve('late'))).rejects.toThrow(
     /a send attempt of post used the store after it ended/u,
   );
+});
+
+test('it aborts the signal of a send attempt once the attempt has ended', async () => {
+  const ctx = await setupTest();
+
+  await ctx.post('north', 5000);
+
+  expect(ctx.signals.map((signal) => signal.aborted)).toStrictEqual([true]);
 });
 
 test('it lets the probe of an unknown send read its own feature tables', async () => {
@@ -234,7 +245,7 @@ test('it tells the attempt and the probe when the send was queued and last began
   const ctx = await setupTest();
 
   const startMs = ctx.clock.now();
-  const expected = { queuedAtMs: startMs, startedAtMs: startMs };
+  const expected = { queuedAtMs: startMs, approvedAtMs: null, startedAtMs: startMs };
 
   ctx.attemptOutcomes.push('cut');
 

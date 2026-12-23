@@ -5,7 +5,7 @@ import { CAUSE_STOPPED } from './constants.ts';
 import type { ActDeps } from './types.ts';
 
 // Stops a cause in the caller's transaction: records the stop, withdraws its open questions and
-// abandons its sends that have not started. From then on every capability in the cause is revoked.
+// abandons its sends whose next step is an attempt or that are still working. From then on every capability in the cause is revoked.
 export async function writeStopCause(
   deps: ActDeps,
   ktx: KernelWriteTx,

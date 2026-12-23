@@ -4,8 +4,7 @@
 - Updated: 2026-12-23
 - Decided by: the user
 - Status: decided
-- Not built yet: `whenUnknown`, and an end with no question for a read, a payment and a forgotten
-  send, in [Sends](../design/core/sends.md)
+- Not built yet: card payments, in [Wallet](../design/features/wallet.md)
 
 ## Decision
 
