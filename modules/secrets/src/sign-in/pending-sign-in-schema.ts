@@ -16,14 +16,18 @@ const providerSchema = z
     'a provider gives its issuer, or says that it names none',
   );
 
-// A path of nixie's own pages, as a browser reads it, and never the address of another site.
+// A path of nixie's own pages, and never the address of another site. The path that is judged is the
+// one that is kept, as a browser reads it: /a/..//b.test is a path that names another site.
 const localPath = z
   .string()
+  .startsWith('/')
+  .transform((path) => {
+    const url = URL.parse(path, 'https://nixie.invalid');
+
+    return url?.origin === 'https://nixie.invalid' ? url.pathname + url.search + url.hash : '';
+  })
   .refine(
-    (path) =>
-      path.startsWith('/') &&
-      !/[\\\p{Cc}]/u.test(path) &&
-      URL.parse(path, 'https://nixie.invalid')?.origin === 'https://nixie.invalid',
+    (path) => /^\/(?!\/)/u.test(path),
     "returnTo is a path of nixie's own, such as /settings/connections",
   );
 

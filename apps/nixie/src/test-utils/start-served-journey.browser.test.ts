@@ -1346,3 +1346,22 @@ test('it brings a return from an outside sign-in to the page that finishes it, a
 
   expect(address).toBe(new URL('/sign-in/finish', served.url).href);
 });
+
+test('it goes on to the page that finishes an outside sign-in once a signed-out browser enrols', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+  const code = await served.issueCode();
+
+  await page.view.navigate(
+    new URL('/sign-in/return?state=s2&error=access_denied', served.url).href,
+  );
+
+  await page.waitForSelector('input[autocomplete=one-time-code]');
+  await page.enrol(code);
+
+  const shown = await page.waitForText('No sign-in waits for this page.');
+
+  expect(shown).toInclude('Finish signing in');
+});

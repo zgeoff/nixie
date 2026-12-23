@@ -988,6 +988,10 @@ test.each([
     title: 'a page of another site in backslashes',
     input: { returnTo: String.raw`/\elsewhere.test/` },
   },
+  {
+    title: 'a page of another site after a step back',
+    input: { returnTo: '/plots/..//elsewhere.test/' },
+  },
   { title: 'no issuer and no word on it', input: { issuer: null } },
   { title: 'a parameter that nixie sets', input: { params: { response_mode: 'form_post' } } },
   { title: "a secret that is no client's", input: { client: 'other/client/1' } },
@@ -999,6 +1003,17 @@ test.each([
     .actByName('garden.connect', row.input, {});
 
   expect(asked.kind).toBe('failed');
+});
+
+test('it opens the page as a browser reads its path, which is the path that was checked', async () => {
+  const ctx = await setupTest();
+  const begun = await ctx.connect({ returnTo: '/beds/../plots?bed=north#top' });
+
+  ctx.provider.token = () => Promise.resolve(buildAccountAnswer('fern'));
+
+  const answer = await ctx.finish({ state: begun.state });
+
+  expect(answer).toStrictEqual({ kind: 'finished', to: '/plots?bed=north#top' });
 });
 
 test('it begins no sign-in for work that no browser of yours asked for', async () => {
