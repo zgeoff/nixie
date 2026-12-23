@@ -122,7 +122,7 @@ async function readReason(
 ): Promise<RulingReason> {
   const raised = await readRaisedText(ktx, deps.context, row);
 
-  const reason = buildQuestionReason(row, raised, null);
+  const reason = buildQuestionReason(row, raised);
 
   if (reason.kind !== 'ruling') {
     throw new Error('only an answer to a card that the rules raised is told');
