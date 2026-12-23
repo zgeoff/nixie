@@ -80,8 +80,8 @@ const LINE_ID = 'story';
 const uploadRoom = z.object({ file: z.string() });
 
 // Starts the standard distribution on a store with the story's key, with a model that answers
-// only what is queued, stand-ins for the network and for each copy of the store, a feature that keeps secrets and saves files, and
-// no worker running. The caller stops it.
+// only what is queued, stand-ins for the network and for each copy of the store, a feature that keeps
+// secrets and saves files, and no worker running. The caller stops it.
 export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNixie> {
   const opened = await openSqliteStore(plan.dataPath, {
     log: plan.log,

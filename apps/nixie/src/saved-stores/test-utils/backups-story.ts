@@ -47,7 +47,6 @@ export const BACKUPS_STORY: StoryPart = {
   reads: [{ operation: 'backups.read', input: {} }],
 };
 
-// The job answers for a set, and nixie looks at the folder.
 async function runAnswered(nixie: StoryNixie, receipt: Receipt): Promise<void> {
   nixie.backupJob.answer(receipt);
 
