@@ -3,6 +3,7 @@ import { buildValueForms } from './build-value-forms.ts';
 import { PLAIN_MARK } from './constants.ts';
 import { isTooShortToScrub } from './is-too-short-to-scrub.ts';
 import { resolvePatternSet } from './resolve-pattern-set.ts';
+import { scrubBytes } from './scrub-bytes.ts';
 import { scrubText } from './scrub-text.ts';
 import type { ValueForm } from './types.ts';
 
@@ -97,6 +98,17 @@ export function createSecretScrub(alsoKnown: ReadonlySet<string> = NONE): Secret
 
       for (const heldForms of held.values()) {
         scrubbed = scrubText(scrubbed, heldForms);
+      }
+
+      return scrubbed;
+    },
+    scrubBytes: (bytes) => {
+      addAlsoKnown();
+
+      let scrubbed = scrubBytes(bytes, forms);
+
+      for (const heldForms of held.values()) {
+        scrubbed = scrubBytes(scrubbed, heldForms);
       }
 
       return scrubbed;

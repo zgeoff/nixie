@@ -18,27 +18,44 @@ async function setupTest() {
   const sessions = createSessionStandIn();
 
   // The files the stand-in for the files service holds, each with the length its upload said.
-  const stored = new Map<string, Uint8Array<ArrayBuffer>>();
+  const stored = new Map<string, { name: string; bytes: Uint8Array<ArrayBuffer> }>();
   const expected = new Map<string, number>();
 
   const web: FilesPort = {
-    writeUpload: (fileID, bytes) => {
-      const isWhole = expected.get(fileID) === bytes.length;
+    writeUpload: (fileID, upload) => {
+      const isWhole = expected.get(fileID) === upload.bytes.length;
 
       if (!isWhole) {
         return Promise.resolve({ kind: 'not-what-it-said' });
       }
 
-      stored.set(fileID, Uint8Array.from(bytes));
+      stored.set(fileID, { name: upload.name, bytes: Uint8Array.from(upload.bytes) });
 
       return Promise.resolve({ kind: 'stored' });
     },
     readOpened: (fileID) => {
-      const bytes = stored.get(fileID);
+      const upload = stored.get(fileID);
 
-      return bytes === undefined
+      return upload === undefined
         ? Promise.resolve({ kind: 'missing' })
-        : Promise.resolve({ kind: 'read', bytes });
+        : Promise.resolve({
+            kind: 'read',
+            file: { name: upload.name, mediaType: 'image/png' },
+            bytes: upload.bytes,
+          });
+    },
+
+    // The thumbnail of a stored file of 4 bytes is its last one. A longer file has none.
+    readThumbnail: (fileID) => {
+      const upload = stored.get(fileID);
+
+      return upload?.bytes.length === 4
+        ? Promise.resolve({
+            kind: 'read',
+            file: { name: upload.name, mediaType: 'image/webp' },
+            bytes: upload.bytes.slice(3),
+          })
+        : Promise.resolve({ kind: 'no-thumbnail' });
     },
   };
 
@@ -126,7 +143,7 @@ async function setupTest() {
     sessionID: enrolled.sessionID,
     upload: (bytes: Uint8Array, init: UploadHeaders) =>
       transport.answerRequest(
-        new Request('http://nixie.test/rpc/files/?name=bed.png', {
+        new Request('http://nixie.test/rpc/files/?name=bed%20%22one%22.png', {
           method: 'POST',
           headers: {
             ...headers,
@@ -152,6 +169,25 @@ test('it takes an upload whose bytes are as long as it said, and answers its fil
   expect({ status: response.status, body: await response.json() }).toStrictEqual({
     status: 200,
     body: { file: 'file-1' },
+  });
+});
+
+test('it gives the name of an upload to the files service with its bytes, and to no action', async () => {
+  const ctx = await setupTest();
+
+  await ctx.upload(Uint8Array.from([1, 2, 3, 4]), { type: 'image/png' });
+
+  const opened = await ctx.download('file-1');
+
+  expect({
+    acts: ctx.acts,
+    name: opened.headers.get('content-disposition'),
+  }).toStrictEqual({
+    acts: [
+      { operation: 'files.upload', input: { mediaType: 'image/png', bytes: 4 }, presence: null },
+      { operation: 'files.open', input: { file: 'file-1' }, presence: null },
+    ],
+    name: `attachment; filename*=UTF-8''bed%20%22one%22.png`,
   });
 });
 
@@ -236,4 +272,29 @@ test('it takes an upload and opens a file on the capability of the session that 
   await ctx.download('file-1');
 
   expect(ctx.actedOn).toStrictEqual([ctx.sessionID, ctx.sessionID]);
+});
+
+test('it serves a thumbnail as a WebP when the request asks for that size', async () => {
+  const ctx = await setupTest();
+
+  await ctx.upload(Uint8Array.from([1, 2, 3, 4]), { type: 'image/png' });
+
+  const response = await ctx.download('file-1?size=thumbnail');
+  const bytes = await response.bytes();
+
+  expect({
+    status: response.status,
+    type: response.headers.get('content-type'),
+    bytes: [...bytes],
+  }).toStrictEqual({ status: 200, type: 'image/webp', bytes: [4] });
+});
+
+test('it answers 404 for the thumbnail of a file that has none', async () => {
+  const ctx = await setupTest();
+
+  await ctx.upload(Uint8Array.from([1, 2, 3, 4, 5]), { type: 'image/png' });
+
+  const response = await ctx.download('file-1?size=thumbnail');
+
+  expect(response.status).toBe(404);
 });

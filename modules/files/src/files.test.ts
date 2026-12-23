@@ -49,6 +49,7 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
       userID: user.id,
       threadType: 'desk.thread',
       pickSharedThread: (threadID) => (threadID === 'home/corner' ? 'home' : null),
+      scrubBytes: (bytes) => bytes,
       uploads: [
         { types: ['image/png', 'image/jpeg'], maxBytes: 25 * 1024 * 1024, maxPerMessage: 2 },
         { types: ['image/webp'], maxBytes: 25 * 1024 * 1024, maxPerMessage: 1 },
@@ -128,8 +129,8 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
     inThread,
 
     // Makes room for an upload of yours, and returns its file ID.
-    startUpload: async (name: string, mediaType: string, byteCount: number) => {
-      const made = await actAs(user, [], 'files.upload', { name, mediaType, bytes: byteCount });
+    startUpload: async (mediaType: string, byteCount: number) => {
+      const made = await actAs(user, [], 'files.upload', { mediaType, bytes: byteCount });
 
       invariant(made.kind === 'done', `the upload ended ${JSON.stringify(made)}`);
 
@@ -154,14 +155,17 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
         { subject: 'beans' },
         { once },
       ),
-    readInfo: (threadID: string, fileID: string) =>
-      current.parts.shed.files.readInfo(
+    readInfo: async (threadID: string, fileID: string) => {
+      const info = await current.parts.shed.files.readInfo(
         {
           action: { actor: assistant, cause: [{ type: 'desk.thread', id: threadID }] },
           read: (work) => running.host.read(current.parts.shed.feature, work),
         },
         fileID,
-      ),
+      );
+
+      return info !== null && 'id' in info ? info : null;
+    },
     findPainted: (once: string) =>
       capabilityOf(assistant, [{ type: 'desk.thread', id: 'home' }]).findAction('shed.paint', once),
     writeFile: async (mediaType: string, byteCount: number) => {
@@ -644,7 +648,6 @@ test('it will not let another session claim an upload', async () => {
   const picture = await encodeTestPicture({ width: 4, height: 3 }, 'png');
 
   const made = await ctx.actAs(ctx.user, phone, 'files.upload', {
-    name: 'bean.png',
     mediaType: 'image/png',
     bytes: picture.length,
   });
@@ -653,7 +656,7 @@ test('it will not let another session claim an upload', async () => {
 
   const file = z.object({ file: z.string() }).parse(made.value).file;
 
-  await ctx.service.web.writeUpload(file, picture);
+  await ctx.service.web.writeUpload(file, { name: 'robin.png', bytes: picture });
 
   const refused = await ctx.giveAs(ctx.user, laptop, [file]);
 
@@ -665,17 +668,17 @@ test('it keeps an upload that a send started to store when a later send of wrong
 
   const flac = buildFLACBytes({ sampleRate: 44_100, samples: 90 * 44_100 });
 
-  const file = await ctx.startUpload('robin.flac', 'audio/flac', flac.length);
+  const file = await ctx.startUpload('audio/flac', flac.length);
 
   const hold = ctx.holdStore();
 
   await hold.entered;
 
-  const whole = ctx.service.web.writeUpload(file, flac);
+  const whole = ctx.service.web.writeUpload(file, { name: 'robin.flac', bytes: flac });
 
   await ctx.settle();
 
-  const short = ctx.service.web.writeUpload(file, flac.subarray(1));
+  const short = ctx.service.web.writeUpload(file, { name: 'robin.flac', bytes: flac.subarray(1) });
 
   await ctx.settle();
   await hold.release();
@@ -694,9 +697,9 @@ test('it counts saved uploads against the rule that took them, past its most per
   const picture = await encodeTestPicture({ width: 4, height: 3 }, 'png');
 
   const writeSavedUpload = async (name: string) => {
-    const file = await ctx.startUpload(name, 'image/png', picture.length);
+    const file = await ctx.startUpload('image/png', picture.length);
 
-    await ctx.service.web.writeUpload(file, picture);
+    await ctx.service.web.writeUpload(file, { name, bytes: picture });
     await ctx.giveAs(ctx.user, [], [file]);
 
     return file;
@@ -735,9 +738,9 @@ test('it names a file by its name and type on the card that shows it', async () 
 test('it names a fresh upload by its name and type on the card of the post that holds it', async () => {
   const ctx = await setupTest();
   const picture = await encodeTestPicture({ width: 4, height: 3 }, 'png');
-  const file = await ctx.startUpload('robin.png', 'image/png', picture.length);
+  const file = await ctx.startUpload('image/png', picture.length);
 
-  await ctx.service.web.writeUpload(file, picture);
+  await ctx.service.web.writeUpload(file, { name: 'robin.png', bytes: picture });
 
   const facts = await ctx.host.host.readPorts((wired) =>
     ctx.service.readFileFacts(wired, { type: 'files.file', id: file }),
@@ -1051,7 +1054,7 @@ test('it fails the action, and saves nothing, when the clean-up took a file stag
 test('it refuses the bytes of an upload that the clean-up drops after deciding to, and keeps none', async () => {
   const ctx = await setupTest();
   const picture = await encodeTestPicture({ width: 4, height: 3 }, 'png');
-  const file = await ctx.startUpload('bean.png', 'image/png', picture.length);
+  const file = await ctx.startUpload('image/png', picture.length);
 
   const put = Promise.withResolvers<void>();
 
@@ -1082,7 +1085,7 @@ test('it refuses the bytes of an upload that the clean-up drops after deciding t
 
   await ctx.settle();
 
-  const writing = ctx.service.web.writeUpload(file, picture);
+  const writing = ctx.service.web.writeUpload(file, { name: 'bean.png', bytes: picture });
 
   await ctx.settle();
   await third.release();
@@ -1104,7 +1107,7 @@ test('it refuses the bytes of an upload that the clean-up drops after deciding t
 test('it removes the bytes of an upload whose time ran out while they were put, once they are put', async () => {
   const ctx = await setupTest();
   const picture = await encodeTestPicture({ width: 4, height: 3 }, 'png');
-  const file = await ctx.startUpload('bean.png', 'image/png', picture.length);
+  const file = await ctx.startUpload('image/png', picture.length);
 
   const resume = Promise.withResolvers<void>();
   const reached = Promise.withResolvers<void>();
@@ -1119,7 +1122,7 @@ test('it removes the bytes of an upload whose time ran out while they were put, 
     return resume.promise;
   };
 
-  const writing = ctx.service.web.writeUpload(file, picture);
+  const writing = ctx.service.web.writeUpload(file, { name: 'bean.png', bytes: picture });
 
   await reached.promise;
 
@@ -1244,8 +1247,8 @@ test('it stores an uploaded photo of over 12 MB shrunk to 1568 pixels on its lon
   const located = addEXIFSegment(jpeg, { orientation: 1, note: 'lat 51.5 long -0.12' });
   const photo = addCameraData(located, 12_000_000);
 
-  const file = await ctx.startUpload('allotment.jpg', 'image/jpeg', photo.length);
-  const written = await ctx.service.web.writeUpload(file, photo);
+  const file = await ctx.startUpload('image/jpeg', photo.length);
+  const written = await ctx.service.web.writeUpload(file, { name: 'allotment.jpg', bytes: photo });
 
   await ctx.giveAs(ctx.user, [], [file]);
 
@@ -1275,8 +1278,8 @@ test('it stores an uploaded photo of over 12 MB shrunk to 1568 pixels on its lon
 test('it refuses an uploaded webp that says it is a PNG', async () => {
   const ctx = await setupTest();
   const webp = await encodeTestPicture({ width: 40, height: 30 }, 'webp');
-  const file = await ctx.startUpload('robin.png', 'image/png', webp.length);
-  const refused = await ctx.service.web.writeUpload(file, webp);
+  const file = await ctx.startUpload('image/png', webp.length);
+  const refused = await ctx.service.web.writeUpload(file, { name: 'robin.png', bytes: webp });
 
   expect(refused).toStrictEqual({ kind: 'not-what-it-said' });
 });
@@ -1284,16 +1287,16 @@ test('it refuses an uploaded webp that says it is a PNG', async () => {
 test('it stores an uploaded photo sent again after the storage failed to put it', async () => {
   const ctx = await setupTest();
   const photo = await encodeTestPicture({ width: 2400, height: 1800 }, 'jpeg');
-  const file = await ctx.startUpload('pond.jpg', 'image/jpeg', photo.length);
+  const file = await ctx.startUpload('image/jpeg', photo.length);
 
   ctx.outside.at = (moment) =>
     moment === 'put' ? Promise.reject(new Error('the disk is full')) : Promise.resolve();
 
-  await Promise.allSettled([ctx.service.web.writeUpload(file, photo)]);
+  await Promise.allSettled([ctx.service.web.writeUpload(file, { name: 'pond.jpg', bytes: photo })]);
 
   ctx.outside.at = () => Promise.resolve();
 
-  const written = await ctx.service.web.writeUpload(file, photo);
+  const written = await ctx.service.web.writeUpload(file, { name: 'pond.jpg', bytes: photo });
 
   expect(written).toStrictEqual({ kind: 'stored' });
 });
@@ -1306,7 +1309,7 @@ test('it stores the bytes of an upload once when they are sent twice at once', a
   // A JPEG ends at its end marker, so the zeros after it only make both the same length.
   const padded = Uint8Array.from([...small, ...new Uint8Array(large.length - small.length)]);
 
-  const file = await ctx.startUpload('pond.jpg', 'image/jpeg', large.length);
+  const file = await ctx.startUpload('image/jpeg', large.length);
 
   const puts: string[] = [];
 
@@ -1319,8 +1322,8 @@ test('it stores the bytes of an upload once when they are sent twice at once', a
   };
 
   const written = await Promise.all([
-    ctx.service.web.writeUpload(file, large),
-    ctx.service.web.writeUpload(file, padded),
+    ctx.service.web.writeUpload(file, { name: 'pond.jpg', bytes: large }),
+    ctx.service.web.writeUpload(file, { name: 'pond.jpg', bytes: padded }),
   ]);
 
   expect({ kinds: written.map((result) => result.kind).toSorted(), puts }).toStrictEqual({
@@ -1333,11 +1336,11 @@ test('it counts an uploaded picture against the rule that took it, though it is 
   const ctx = await setupTest();
   const robin = await encodeTestPicture({ width: 40, height: 30 }, 'webp');
   const wren = await encodeTestPicture({ width: 30, height: 40 }, 'webp');
-  const first = await ctx.startUpload('robin.webp', 'image/webp', robin.length);
-  const second = await ctx.startUpload('wren.webp', 'image/webp', wren.length);
+  const first = await ctx.startUpload('image/webp', robin.length);
+  const second = await ctx.startUpload('image/webp', wren.length);
 
-  await ctx.service.web.writeUpload(first, robin);
-  await ctx.service.web.writeUpload(second, wren);
+  await ctx.service.web.writeUpload(first, { name: 'robin.webp', bytes: robin });
+  await ctx.service.web.writeUpload(second, { name: 'wren.webp', bytes: wren });
 
   const given = await ctx.giveAs(ctx.user, [], [first, second]);
 
@@ -1348,11 +1351,11 @@ test('it counts a saved upload against the rule that took it, though it is store
   const ctx = await setupTest();
   const robin = await encodeTestPicture({ width: 40, height: 30 }, 'webp');
   const wren = await encodeTestPicture({ width: 30, height: 40 }, 'webp');
-  const first = await ctx.startUpload('robin.webp', 'image/webp', robin.length);
-  const second = await ctx.startUpload('wren.webp', 'image/webp', wren.length);
+  const first = await ctx.startUpload('image/webp', robin.length);
+  const second = await ctx.startUpload('image/webp', wren.length);
 
-  await ctx.service.web.writeUpload(first, robin);
-  await ctx.service.web.writeUpload(second, wren);
+  await ctx.service.web.writeUpload(first, { name: 'robin.webp', bytes: robin });
+  await ctx.service.web.writeUpload(second, { name: 'wren.webp', bytes: wren });
   await ctx.giveAs(ctx.user, [], [first]);
   await ctx.giveAs(ctx.user, [], [second]);
 
@@ -1373,8 +1376,8 @@ test.each([
 ])('it refuses an uploaded picture with $title, and keeps none of it', async (row) => {
   const ctx = await setupTest();
   const picture = await row.build();
-  const file = await ctx.startUpload('bean.png', 'image/png', picture.length);
-  const written = await ctx.service.web.writeUpload(file, picture);
+  const file = await ctx.startUpload('image/png', picture.length);
+  const written = await ctx.service.web.writeUpload(file, { name: 'bean.png', bytes: picture });
   const given = await ctx.giveAs(ctx.user, [], [file]);
 
   expect({ written, given, held: ctx.outside.held.size }).toStrictEqual({
@@ -1389,9 +1392,9 @@ test('it stores an uploaded recording with the type and length its bytes give, w
 
   const flac = buildFLACBytes({ sampleRate: 44_100, samples: 90 * 44_100 });
 
-  const file = await ctx.startUpload('robin.mp3', 'audio/mpeg', flac.length);
+  const file = await ctx.startUpload('audio/mpeg', flac.length);
 
-  await ctx.service.web.writeUpload(file, flac);
+  await ctx.service.web.writeUpload(file, { name: 'robin.mp3', bytes: flac });
   await ctx.giveAs(ctx.user, [], [file]);
 
   const info = await ctx.service.readThreadFile.readInfo('home', file);
@@ -1410,8 +1413,8 @@ test('it takes an uploaded recording of exactly 20 minutes', async () => {
 
   const flac = buildFLACBytes({ sampleRate: 44_100, samples: 20 * 60 * 44_100 });
 
-  const file = await ctx.startUpload('dawn.flac', 'audio/flac', flac.length);
-  const written = await ctx.service.web.writeUpload(file, flac);
+  const file = await ctx.startUpload('audio/flac', flac.length);
+  const written = await ctx.service.web.writeUpload(file, { name: 'dawn.flac', bytes: flac });
 
   expect(written).toStrictEqual({ kind: 'stored' });
 });
@@ -1434,8 +1437,8 @@ test.each([
   },
 ])('it refuses an uploaded recording of $title as too long', async (row) => {
   const ctx = await setupTest();
-  const file = await ctx.startUpload('dusk', row.type, row.bytes.length);
-  const written = await ctx.service.web.writeUpload(file, row.bytes);
+  const file = await ctx.startUpload(row.type, row.bytes.length);
+  const written = await ctx.service.web.writeUpload(file, { name: 'dusk', bytes: row.bytes });
   const given = await ctx.giveAs(ctx.user, [], [file]);
 
   expect({ written, given }).toStrictEqual({
@@ -1449,8 +1452,8 @@ test('it refuses bytes uploaded as a recording that no reader of audio reads', a
 
   const bytes = new TextEncoder().encode('<script>alert(1)</script>');
 
-  const file = await ctx.startUpload('song.mp3', 'audio/mpeg', bytes.length);
-  const written = await ctx.service.web.writeUpload(file, bytes);
+  const file = await ctx.startUpload('audio/mpeg', bytes.length);
+  const written = await ctx.service.web.writeUpload(file, { name: 'song.mp3', bytes });
 
   expect(written).toStrictEqual({ kind: 'unreadable' });
 });
@@ -1460,15 +1463,19 @@ test('it refuses an uploaded recording whose bytes are of a type its rule takes 
 
   const m4a = buildMP4Bytes({ timescale: 1000, duration: 5000 });
 
-  const file = await ctx.startUpload('song.mp3', 'audio/mpeg', m4a.length);
-  const written = await ctx.service.web.writeUpload(file, m4a);
+  const file = await ctx.startUpload('audio/mpeg', m4a.length);
+  const written = await ctx.service.web.writeUpload(file, { name: 'song.mp3', bytes: m4a });
 
   expect(written).toStrictEqual({ kind: 'not-what-it-said' });
 });
 
 test('it refuses the bytes of an upload nobody made room for', async () => {
   const ctx = await setupTest();
-  const written = await ctx.service.web.writeUpload('no-such-file', PNG);
+
+  const written = await ctx.service.web.writeUpload('no-such-file', {
+    name: 'robin.png',
+    bytes: PNG,
+  });
 
   expect(written).toStrictEqual({ kind: 'no-upload' });
 });

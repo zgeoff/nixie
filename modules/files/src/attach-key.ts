@@ -1,5 +1,14 @@
-import type { InstalledUse, WiredTx } from '@heynixie/kernel';
-import type { FileAsker, FileInfo, Files, NewFile, SaveOptions, StagedFile } from './types.ts';
+import type { InstalledUse, Scope, WiredTx } from '@heynixie/kernel';
+import type {
+  FileAsker,
+  FileInfo,
+  FileRead,
+  FileReader,
+  Files,
+  NewFile,
+  SaveOptions,
+  StagedFile,
+} from './types.ts';
 
 // Joins a use to the running service. Only this package holds the symbol.
 export const attachKey: unique symbol = Symbol('nixie.files.attach');
@@ -12,6 +21,11 @@ export type FilesPorts = Pick<Files, 'readInfo' | 'readBytes'> & {
     staged: StagedFile,
     options: SaveOptions,
   ) => Promise<FileInfo>;
+  readonly readOwn: <S extends Scope>(
+    context: Pick<FileReader<S>, 'read'>,
+    feature: string,
+    fileID: string,
+  ) => Promise<FileRead>;
 };
 
 export interface Attachable {
