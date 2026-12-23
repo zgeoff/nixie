@@ -21,6 +21,7 @@ function setupTest() {
     },
     input: (turnID: string): RecordSpec => ({
       kind: 'input',
+      zone: 'UTC',
       turnID,
       wake: false,
       messageID: `m-${turnID}`,
@@ -65,6 +66,7 @@ function setupTest() {
     }),
     news: (turnID: string): RecordSpec => ({
       kind: 'news',
+      zone: 'UTC',
       turnID,
       version: '2.0.0',
       persona: 'p-1',

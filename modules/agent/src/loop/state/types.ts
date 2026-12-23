@@ -35,16 +35,18 @@ export interface RecordBase {
   readonly eventID: string;
   readonly atMs: number;
   readonly erased: boolean;
+}
 
-  // The zone that each request words the record's times in. Left out by a version that didn't record
-  // it, and by a kind whose time no request words.
-  readonly zone?: string;
+// Of a record whose time a request shows.
+interface ShownTime {
+  // The zone the record was written in, which every request shows its times in.
+  readonly zone: string;
 }
 
 // One transcript record as its row tells it, with no words.
 export type LoopRecord = RecordBase &
   (
-    | {
+    | ({
         readonly kind: 'input';
         readonly turnID: string;
         readonly wake: false;
@@ -67,7 +69,7 @@ export type LoopRecord = RecordBase &
 
         // The items the message showed the model, left out when it showed none.
         readonly shownItems?: readonly string[];
-      }
+      } & ShownTime)
     | {
         readonly kind: 'input';
         readonly turnID: string;
@@ -77,16 +79,16 @@ export type LoopRecord = RecordBase &
       }
     | { readonly kind: 'wake'; readonly key: string }
     | { readonly kind: 'cursor'; readonly messageID: string }
-    | {
+    | ({
         readonly kind: 'context';
         readonly turnID: string;
         readonly sources: readonly SubjectRef[];
         readonly shownItems: readonly string[];
-      }
+      } & ShownTime)
 
     // The prompt, the tools and the status lines that every request of the transcript sends. It names no
     // turn, since a quiet wake may open a transcript and its turn's records leave the requests.
-    | {
+    | ({
         readonly kind: 'opened';
         readonly reason: OpeningReason;
 
@@ -95,8 +97,8 @@ export type LoopRecord = RecordBase &
 
         // The name of the model it opened on.
         readonly model: string;
-      }
-    | { readonly kind: 'heads-up'; readonly turnID: string }
+      } & ShownTime)
+    | ({ readonly kind: 'heads-up'; readonly turnID: string } & ShownTime)
     | {
         readonly kind: 'request-started';
         readonly turnID: string;
@@ -170,6 +172,9 @@ export type LoopRecord = RecordBase &
         readonly kind: 'compacted';
         readonly turnID: string | null;
         readonly requestID: string | null;
+
+        // null in a summary that an import wrote, which each transcript shows in the zone it opened in.
+        readonly zone: string | null;
       }
     | { readonly kind: 'interrupt'; readonly turnID: string }
 
@@ -181,7 +186,7 @@ export type LoopRecord = RecordBase &
 
     // What the model was told of what happened outside the thread, with the version and the persona
     // that later news is held against. It commits just before the turn's messages.
-    | {
+    | ({
         readonly kind: 'news';
         readonly turnID: string;
         readonly version: string;
@@ -189,16 +194,19 @@ export type LoopRecord = RecordBase &
 
         // When the newest outage told of ended, or null before any was.
         readonly outageToMs: number | null;
-      }
+      } & ShownTime)
 
     // Where the turn's own actions stood once a restart had cut the turn.
-    | { readonly kind: 'task-state'; readonly turnID: string }
+    | ({ readonly kind: 'task-state'; readonly turnID: string } & ShownTime)
 
     // Opens a transcript with the thread's recent messages, read after afterMessageID.
-    | {
+    | ({
         readonly kind: 'renewed';
         readonly reason: RenewalReason;
         readonly afterMessageID: string | null;
         readonly sources: readonly SubjectRef[];
-      }
+      } & ShownTime)
   );
+
+// A record of a kind that keeps its zone.
+export type ZonedRecord = Extract<LoopRecord, ShownTime>;

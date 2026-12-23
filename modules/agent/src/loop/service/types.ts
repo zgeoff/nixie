@@ -129,9 +129,6 @@ export interface AgentOptions<Profile> {
   // 12 random hex characters, for the fence of text from outside nixie.
   readonly newFence: () => string;
 
-  // The IANA zone from the settings. A record kept before records named their zone reads in it.
-  readonly homeZone: string;
-
   // The name the user's messages show as their sender.
   readonly ownerName: string;
   readonly onUpdate?: WriteUpdate;

@@ -48,6 +48,7 @@ function setupTest(hasContext = false) {
       ),
     input: (turnID = 't-1'): RecordSpec => ({
       kind: 'input',
+      zone: 'UTC',
       turnID,
       wake: false,
       messageID: 'm-1',
@@ -111,6 +112,7 @@ function setupTest(hasContext = false) {
     }),
     renewed: (reason: RenewalReason): RecordSpec => ({
       kind: 'renewed',
+      zone: 'UTC',
       reason,
       afterMessageID: null,
       sources: [],
@@ -172,6 +174,7 @@ test('it reads the context once before the first request when a reader is wired'
 
   const read = ctx.build(ctx.input(), {
     kind: 'context',
+    zone: 'UTC',
     turnID: 't-1',
     sources: [],
     shownItems: [],
@@ -185,7 +188,14 @@ test('it reads the context once before the first request when a reader is wired'
 
 test('it reads the context again for a message that joined the turn, and for a rebuilt transcript', () => {
   const ctx = setupTest(true);
-  const context: RecordSpec = { kind: 'context', turnID: 't-1', sources: [], shownItems: [] };
+
+  const context: RecordSpec = {
+    kind: 'context',
+    zone: 'UTC',
+    turnID: 't-1',
+    sources: [],
+    shownItems: [],
+  };
 
   const joined = ctx.build(
     ctx.input(),
@@ -422,7 +432,7 @@ test.each([
     joined: () => [ctx.input()],
     summarised: (id: string) => [
       ctx.compacting(id),
-      { kind: 'compacted', turnID: 't-1', requestID: id } satisfies RecordSpec,
+      { kind: 'compacted', zone: 'UTC', turnID: 't-1', requestID: id } satisfies RecordSpec,
     ],
     'cut-summary': (id: string) => [ctx.compacting(id), ctx.cut(id, 'compaction')],
   };
@@ -489,7 +499,15 @@ test.each([
 
 test('it reads the context and rebuilds the transcript before a request that a message sends early', () => {
   const ctx = setupTest(true);
-  const context: RecordSpec = { kind: 'context', turnID: 't-1', sources: [], shownItems: [] };
+
+  const context: RecordSpec = {
+    kind: 'context',
+    zone: 'UTC',
+    turnID: 't-1',
+    sources: [],
+    shownItems: [],
+  };
+
   const failed = [ctx.input(), context, ctx.started(), ctx.failed('r-1', 'rate_limit')];
   const joined = ctx.build(...failed, ctx.input());
   const forgotten = ctx.build(...failed, { kind: 'cleared', reason: 'forget' }, ctx.input());
@@ -802,7 +820,7 @@ test('it rebuilds once for a refusal for size that follows a summary written in 
   const refused = [
     ctx.input(),
     ctx.compacting('r-1'),
-    { kind: 'compacted', turnID: 't-1', requestID: 'r-1' } satisfies RecordSpec,
+    { kind: 'compacted', zone: 'UTC', turnID: 't-1', requestID: 'r-1' } satisfies RecordSpec,
     ctx.started('r-2'),
     ctx.failed('r-2', 'overflow'),
   ];
@@ -1070,6 +1088,7 @@ test('it sends the request once a renewal follows the clear', () => {
     { kind: 'cleared', reason: 'import' },
     {
       kind: 'renewed',
+      zone: 'UTC',
       reason: 'import',
       afterMessageID: null,
       sources: [ctx.source],
@@ -1087,7 +1106,7 @@ test('it renews again after a later clear', () => {
   const ctx = setupTest();
 
   const records = ctx.build(
-    { kind: 'renewed', reason: 'import', afterMessageID: null, sources: [] },
+    { kind: 'renewed', zone: 'UTC', reason: 'import', afterMessageID: null, sources: [] },
     ctx.input(),
     { kind: 'cleared', reason: 'import' },
   );
@@ -1138,7 +1157,7 @@ test('it sends the request when the only erased record sits before the newest su
   const records = ctx.build(
     ctx.input('t-0'),
     ctx.turnEnded('t-0'),
-    { kind: 'compacted', turnID: null, requestID: null },
+    { kind: 'compacted', zone: null, turnID: null, requestID: null },
     ctx.input(),
   );
 
@@ -1155,7 +1174,7 @@ test('it renews again when a forget erased the renewal itself', () => {
   const ctx = setupTest();
 
   const records = ctx.build(
-    { kind: 'renewed', reason: 'forget', afterMessageID: null, sources: [ctx.source] },
+    { kind: 'renewed', zone: 'UTC', reason: 'forget', afterMessageID: null, sources: [ctx.source] },
     ctx.input(),
   );
 
@@ -1193,7 +1212,7 @@ test('it sends the request after the heads-up, and no second heads-up in a later
     ctx.input('t-0'),
     ctx.started('r-0', 't-0'),
     ctx.answer('r-0', 750, 't-0'),
-    { kind: 'heads-up', turnID: 't-0' },
+    { kind: 'heads-up', zone: 'UTC', turnID: 't-0' },
     ctx.turnEnded('t-0'),
     ctx.input(),
   );
@@ -1390,6 +1409,7 @@ test.each([
 
   const records = ctx.build({
     kind: 'input',
+    zone: 'UTC',
     turnID: 't-1',
     wake: false,
     messageID: 'm-1',

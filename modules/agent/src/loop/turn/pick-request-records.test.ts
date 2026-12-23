@@ -25,6 +25,7 @@ function setupTest() {
     },
     input: (turnID: string, erased = false): RecordSpec => ({
       kind: 'input',
+      zone: 'UTC',
       turnID,
       wake: false,
       messageID: `m-${turnID}`,
@@ -43,6 +44,7 @@ function setupTest() {
     }),
     context: (turnID: string): RecordSpec => ({
       kind: 'context',
+      zone: 'UTC',
       turnID,
       sources: [],
       shownItems: [],
@@ -90,7 +92,7 @@ test('it leaves out the records of an omitted turn, and keeps a summary made in 
   const picked = ctx.pick({
     'input-1': ctx.input('t-1'),
     'wake-2': { kind: 'input', turnID: 't-2', wake: true, key: 'clock' },
-    'summary-2': { kind: 'compacted', turnID: 't-2', requestID: 'r-2' },
+    'summary-2': { kind: 'compacted', zone: 'UTC', turnID: 't-2', requestID: 'r-2' },
     'answer-2': ctx.answer('t-2', ['c-2']),
     'end-2': ctx.turnEnd('t-2', true),
     'input-3': ctx.input('t-3'),
@@ -104,15 +106,15 @@ test("it picks the newest summary, its turn's own messages and context, and what
 
   const picked = ctx.pick({
     'input-1': ctx.input('t-1'),
-    'summary-1': { kind: 'compacted', turnID: 't-1', requestID: 'r-1' },
+    'summary-1': { kind: 'compacted', zone: 'UTC', turnID: 't-1', requestID: 'r-1' },
     'answer-1': ctx.answer('t-1'),
     'input-2': ctx.input('t-2'),
     'context-2': ctx.context('t-2'),
-    'heads-up-2': { kind: 'heads-up', turnID: 't-2' },
+    'heads-up-2': { kind: 'heads-up', zone: 'UTC', turnID: 't-2' },
     'answer-2': ctx.answer('t-2', ['c-2']),
     'call-2': { kind: 'tool-use-input', turnID: 't-2', toolUseID: 'c-2' },
     'result-2': ctx.result('t-2', 'c-2'),
-    'summary-2': { kind: 'compacted', turnID: 't-2', requestID: 'r-2' },
+    'summary-2': { kind: 'compacted', zone: 'UTC', turnID: 't-2', requestID: 'r-2' },
     'answer-3': ctx.answer('t-2'),
   });
 
@@ -131,7 +133,7 @@ test('it leaves tool uses, results and forgotten messages out of the recent mess
     'call-1': { kind: 'tool-use-input', turnID: 't-1', toolUseID: 'c-1' },
     'result-1': ctx.result('t-1', 'c-1'),
     'answer-2': ctx.answer('t-1'),
-    summary: { kind: 'compacted', turnID: null, requestID: null },
+    summary: { kind: 'compacted', zone: null, turnID: null, requestID: null },
   });
 
   expect(picked).toStrictEqual({ shown: ['summary'], recent: ['answer-2'] });
@@ -141,15 +143,15 @@ test("it picks a renewal, the newest summary before it, the open turn's messages
   const ctx = setupTest();
 
   const picked = ctx.pick({
-    'summary-1': { kind: 'compacted', turnID: null, requestID: null },
+    'summary-1': { kind: 'compacted', zone: null, turnID: null, requestID: null },
     'input-1': ctx.input('t-1'),
     'answer-1': ctx.answer('t-1'),
     'end-1': ctx.turnEnd('t-1'),
-    'summary-2': { kind: 'compacted', turnID: null, requestID: null },
+    'summary-2': { kind: 'compacted', zone: null, turnID: null, requestID: null },
     'input-2': ctx.input('t-2'),
     'forgotten-2': ctx.input('t-2', true),
     'context-2': ctx.context('t-2'),
-    renewal: { kind: 'renewed', reason: 'forget', afterMessageID: null, sources: [] },
+    renewal: { kind: 'renewed', zone: 'UTC', reason: 'forget', afterMessageID: null, sources: [] },
     'answer-2': ctx.answer('t-2'),
   });
 
@@ -165,7 +167,7 @@ test('it picks an input recorded before the opening for a tool use answered afte
   const picked = ctx.pick({
     'call-1': { kind: 'tool-use-input', turnID: 't-1', toolUseID: 'c-1' },
     'call-2': { kind: 'tool-use-input', turnID: 't-1', toolUseID: 'c-2' },
-    summary: { kind: 'compacted', turnID: null, requestID: null },
+    summary: { kind: 'compacted', zone: null, turnID: null, requestID: null },
     'answer-1': ctx.answer('t-1', ['c-1', 'c-2']),
     'call-2-again': { kind: 'tool-use-input', turnID: 't-1', toolUseID: 'c-2' },
   });

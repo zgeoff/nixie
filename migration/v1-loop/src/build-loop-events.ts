@@ -55,7 +55,7 @@ export function buildLoopEvents(plan: LoopPlan, options: LoopEventOptions): Impo
   }
 
   if (summary !== null) {
-    const compacted = { turnID: null, requestID: null } satisfies CompactedClear;
+    const compacted = { turnID: null, requestID: null, zone: null } satisfies CompactedClear;
     const words = { summary: summary.text } satisfies CompactedPayload;
 
     // The summary names the v1 record it copies, as every imported copy does, so forgetting the

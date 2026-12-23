@@ -79,7 +79,6 @@ export function createTestConversation(options: TestConversationOptions) {
     readContext: () => Promise.resolve([]),
     words: createModelWords({ readZone, files: null }),
     newFence: () => 'c0ffee123456',
-    homeZone: zone,
     ownerName: 'Robin',
     appVersion: '2.0.0',
     outage: null,

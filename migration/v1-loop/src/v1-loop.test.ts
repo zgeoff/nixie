@@ -235,7 +235,7 @@ test("it carries v1's newest summary and both cursors into the loop, the summary
     {
       kind: 'agent.compacted',
       atMs: 7000,
-      clear: { turnID: null, requestID: null },
+      clear: { turnID: null, requestID: null, zone: null },
       references: [
         {
           role: 'copied-from',

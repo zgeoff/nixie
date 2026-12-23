@@ -80,9 +80,7 @@ const FAILURE_KINDS = [
 
 const subjectRef = z.object({ type: z.string(), id: z.string() });
 const shownItems = z.array(z.string());
-
-// Absent in an event of a version that didn't record it.
-const zone = z.string().exactOptional();
+const zone = z.string();
 const turn = z.object({ turnID: z.string() });
 const zonedTurn = z.object({ turnID: z.string(), zone });
 const request = z.object({ turnID: z.string(), requestID: z.string() });
@@ -152,11 +150,11 @@ const turnEnded = z.object({
   omitted: z.boolean().default(false),
 });
 
-// A summary that an import wrote names no turn and no request.
+// A summary that an import wrote names no turn, no request and no zone.
 const compacted = z.object({
   turnID: z.string().nullable(),
   requestID: z.string().nullable(),
-  zone,
+  zone: zone.nullable(),
 });
 
 const cleared = z.object({ reason: z.enum(CLEAR_REASONS) });
@@ -181,7 +179,7 @@ interface LoopEvent {
   readonly clear: unknown;
 }
 
-type WithoutBase<T> = T extends unknown ? Omit<T, Exclude<keyof RecordBase, 'zone'>> : never;
+type WithoutBase<T> = T extends unknown ? Omit<T, keyof RecordBase> : never;
 
 // What a transcript event keeps in the clear: a record, apart from its place in the log.
 export type LoopClear = WithoutBase<LoopRecord>;
@@ -256,7 +254,6 @@ const wakeInput = z.object({
   turnID: z.string(),
   key: z.string(),
   scopeID: z.string().exactOptional(),
-  zone,
 });
 
 const messageInput = z.object({

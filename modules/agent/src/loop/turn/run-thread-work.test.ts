@@ -99,7 +99,7 @@ test('it rebuilds the transcript for a request refused for its size and answers 
 
   await ctx.appendRecord({
     kind: LOOP_KINDS.compacted,
-    clear: { turnID: null, requestID: null },
+    clear: { turnID: null, requestID: null, zone: null },
     payload: { summary: 'Robin keeps bees.' },
   });
 
@@ -1254,7 +1254,7 @@ test("it opens the first request after an import with the imported summary, then
 
   await ctx.appendRecord({
     kind: LOOP_KINDS.compacted,
-    clear: { turnID: null, requestID: null },
+    clear: { turnID: null, requestID: null, zone: null },
     payload: { summary: 'Robin asked when the market opens.' },
   });
 
@@ -1276,6 +1276,40 @@ test("it opens the first request after an import with the imported summary, then
       ),
     },
     { role: 'user', text: expect.stringContaining('Is it open now?') },
+  ]);
+});
+
+test('it shows the time of an imported summary in the zone the transcript opened in, after a change of your zone too', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'At eight.' }, { text: 'Yes.' });
+
+  await ctx.appendRecord({
+    kind: LOOP_KINDS.compacted,
+    clear: { turnID: null, requestID: null, zone: null },
+    payload: { summary: 'Robin asked when the market opens.' },
+  });
+
+  await ctx.appendRecord({ kind: LOOP_KINDS.cleared, clear: { reason: 'import' }, payload: {} });
+
+  ctx.zone.name = 'Asia/Tokyo';
+
+  await ctx.say('When does it open?');
+  await ctx.settle();
+
+  ctx.zone.name = 'Europe/Lisbon';
+
+  await ctx.say('Is it open now?');
+  await ctx.settle();
+
+  const summaries = ctx.requests.map((request) => request.messages[0]);
+
+  expect(summaries).toStrictEqual([
+    {
+      role: 'user',
+      text: expect.stringMatching(/^<system-message type="summary" id="\w+" at="[^"]+, Tokyo">/u),
+    },
+    summaries[0],
   ]);
 });
 

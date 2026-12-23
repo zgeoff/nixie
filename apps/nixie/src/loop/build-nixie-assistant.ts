@@ -165,7 +165,6 @@ export function buildNixieAssistant(
     contextOperations,
     words: built.words,
     newFence: options.newFence,
-    homeZone: options.zone(),
     ownerName,
     ...(options.onUpdate === undefined ? {} : { onUpdate: options.onUpdate }),
     buildSurface: (host) =>

@@ -27,7 +27,7 @@ async function setupTest() {
 
     await append(
       LOOP_KINDS.input,
-      { turnID, messageID, source, sentAtMs: 1 },
+      { turnID, zone: 'UTC', messageID, source, sentAtMs: 1 },
       { text, from: 'owner' },
       [{ role: 'copies', target: source }],
     );
@@ -90,11 +90,15 @@ async function setupTest() {
 
       await append(
         LOOP_KINDS.context,
-        { turnID, sources: [], shownItems: [] },
+        { turnID, zone: 'UTC', sources: [], shownItems: [] },
         { blocks: [{ title: 'Shelves', text: `The shelf of ${turnID} is oak.` }] },
       );
 
-      await append(LOOP_KINDS.headsUp, { turnID, tokensLeft: 10 }, { text: 'Space runs low.' });
+      await append(
+        LOOP_KINDS.headsUp,
+        { turnID, zone: 'UTC', tokensLeft: 10 },
+        { text: 'Space runs low.' },
+      );
     },
 
     // An answer that stopped for one tool use, with its input and result.
@@ -113,11 +117,11 @@ async function setupTest() {
       appendAnswer(turnID, 'output_cap', 'Let me look', [toolUseID]),
     turnEnd: (turnID: string) => append(LOOP_KINDS.turnEnded, { turnID, outcome: 'finished' }),
     summary: (turnID: string | null, summary: string) =>
-      append(LOOP_KINDS.compacted, { turnID, requestID: null }, { summary }),
+      append(LOOP_KINDS.compacted, { turnID, requestID: null, zone: null }, { summary }),
     renewal: () =>
       append(
         LOOP_KINDS.renewed,
-        { reason: 'forget', afterMessageID: null, sources: [] },
+        { reason: 'forget', zone: 'UTC', afterMessageID: null, sources: [] },
         { messages: [{ from: 'owner', atMs: 1, text: 'Is the jam ripe?' }] },
       ),
 
@@ -170,7 +174,7 @@ async function setupTest() {
           system: 'You are a helpful assistant.',
           tools: [],
           settings: { recentTokens },
-          homeZone: 'UTC',
+          zone: 'UTC',
           ownerName: 'Robin',
         };
 

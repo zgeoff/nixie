@@ -257,7 +257,6 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
         },
       }),
       newFence: makeFenceSource(systemIDs),
-      homeZone: ZONE,
       ownerName: 'your human',
       appVersion: '2.0.0',
       outage: facts.outage,

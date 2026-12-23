@@ -16,7 +16,6 @@ export async function readModelRequest(run: StepRun): Promise<ModelRequest | nul
   const layout: RequestLayout = {
     threadID: run.thread.threadID,
     settings: run.runtime.settings,
-    homeZone: run.runtime.homeZone,
     ownerName: run.runtime.ownerName,
   };
 
@@ -25,9 +24,9 @@ export async function readModelRequest(run: StepRun): Promise<ModelRequest | nul
   const opened = findOpened(run.records);
   const definitions = opened === undefined ? null : pickDefinitions(payloads.get(opened.eventID));
 
-  return definitions === null
+  return opened === undefined || definitions === null
     ? null
-    : buildModelRequest(run.records, payloads, { ...layout, ...definitions });
+    : buildModelRequest(run.records, payloads, { ...layout, ...definitions, zone: opened.zone });
 }
 
 const RECENT_PAGE = 50;

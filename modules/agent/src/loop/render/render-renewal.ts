@@ -1,5 +1,5 @@
 import { LOOP_KINDS } from '../constants.ts';
-import type { LoopRecord } from '../state/types.ts';
+import type { LoopRecord, ZonedRecord } from '../state/types.ts';
 import { formatMessageTime } from '../time/format-message-time.ts';
 import { formatMessageWhen } from '../time/format-message-when.ts';
 import type { LoopPayload } from '../turn/loop-payload-schemas.ts';
@@ -33,10 +33,14 @@ export function renderRenewal(
 
 type HistoryMessage = LoopPayload<typeof LOOP_KINDS.renewed>['messages'][number];
 
-function renderHistoryLine(message: HistoryMessage, frame: InputFrame, record: LoopRecord): string {
+function renderHistoryLine(
+  message: HistoryMessage,
+  frame: InputFrame,
+  record: ZonedRecord,
+): string {
   const text = message.text;
   const atMs = message.atMs;
-  const zone = record.zone ?? frame.homeZone;
+  const zone = record.zone;
   const sent = formatMessageTime(atMs, zone, record.atMs);
 
   if (message.from === 'owner') {
