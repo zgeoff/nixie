@@ -21,3 +21,28 @@ test.each([
 
   expect(refusal).toBe(row.refusal);
 });
+
+test.each([
+  {
+    url: 'https://marrowfat-kept-7.ads.test/',
+    refusal: 'the request names a host that holds one of nixie’s secrets',
+  },
+  { url: 'https://marrowfat-kept-7.shop.test/', refusal: null },
+  { url: 'https://ads.test/marrowfat-kept-7', refusal: null },
+])(
+  'it finds a typed value without its capitals in the host of $url, unless it is for that site',
+  (row) => {
+    const scrub = createSecretScrub();
+
+    scrub.add('Marrowfat-Kept-7');
+
+    const typed = {
+      forms: scrub.buildForms('Marrowfat-Kept-7'),
+      origins: ['https://marrowfat-kept-7.shop.test'],
+    };
+
+    const refusal = findLeavingRefusal({ held: [typed], scrub }, { url: row.url, text: '' });
+
+    expect(refusal).toBe(row.refusal);
+  },
+);
