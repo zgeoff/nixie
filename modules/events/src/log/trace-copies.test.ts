@@ -118,6 +118,27 @@ test('it reaches the imported copies of an event, and none that only share where
   });
 });
 
+test('it reaches the imported copies of an event that is both where a copy came from and a copy', async () => {
+  const ctx = await setupTest();
+
+  const fromOrigin = { role: 'copied-from', target: { type: 'event', id: 'origin' } };
+
+  await ctx.writeNote('quote', 'n-2', [
+    { role: 'quotes', target: { type: 'notes.note', id: 'n-1' } },
+  ]);
+
+  await ctx.writeNote('origin', 'n-3', [
+    { role: 'copied-from', target: { type: 'event', id: 'quote' } },
+  ]);
+
+  await ctx.writeNote('source', 'n-1', [fromOrigin]);
+  await ctx.writeNote('downstream', 'n-4', [fromOrigin]);
+
+  const traced = await ctx.trace('n-1');
+
+  expect(traced.events).toStrictEqual(['quote', 'origin', 'source', 'downstream']);
+});
+
 test('it stops at a subject that keeps an event it does not reach', async () => {
   const ctx = await setupTest();
 

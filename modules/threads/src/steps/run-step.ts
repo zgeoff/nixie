@@ -133,7 +133,8 @@ export async function runStep(
   // Calls whose answer is still to come, until a commit keeps that the step knows so.
   const waiting = new Set<string>();
 
-  // Set once a commit has kept that the step took a message that was due to wake it.
+  // Set once a commit has kept that the step took a message that was due to wake it, or heard what
+  // one tells of from a repeated call.
   let hasTaken = false;
   const watches: (() => void)[] = [];
 
@@ -199,7 +200,9 @@ export async function runStep(
         throw new StepOverError(threadID);
       }
 
-      await commit((tx) => writeHeard(tx, threadID, result));
+      const hasHeard = await commit((tx) => writeHeard(tx, threadID, result));
+
+      hasTaken ||= hasHeard;
 
       if (result.kind === 'asked' || result.kind === 'sending') {
         waiting.add(result.actionID);
@@ -277,9 +280,9 @@ export async function runStep(
 
   const left = unreadBefore.filter((id) => unreadAfter.includes(id));
 
-  // What a step leaves beside a message it took wakes the next step at once. A step that got rid of
+  // What a step leaves beside a message it took wakes the next step at once. A step that took
   // none would step again for good, whatever time it asked to look again.
-  const isStuck = left.length > 0 && left.length === unreadBefore.length && !hasTaken;
+  const isStuck = left.length > 0 && !hasTaken;
 
   if (isStuck) {
     throw new Error(
@@ -399,18 +402,19 @@ async function readIsOnlyTidying(tx: WriteTx<ThreadsScope>, thread: ThreadRow): 
 }
 
 // A repeat after a crash can return a result that a late message also tells of. The step has it now.
+// Returns whether such a message was there to wake the step.
 async function writeHeard(
   tx: WriteTx<ThreadsScope>,
   threadID: string,
   result: ActionResult,
-): Promise<void> {
+): Promise<boolean> {
   if (result.kind === 'asked' || result.kind === 'sending' || !('actionID' in result)) {
-    return;
+    return false;
   }
 
   const late = await tx.db
     .selectFrom('threads_messages')
-    .select('message_id')
+    .select(['message_id', 'state'])
     .where('thread_id', '=', threadID)
     .where('action_id', '=', result.actionID)
     .where('state', 'in', ['held', 'unread'])
@@ -422,6 +426,8 @@ async function writeHeard(
       subject: { type: MESSAGE_SUBJECT_TYPE, id: message.message_id },
     });
   }
+
+  return late.some((message) => message.state === 'unread');
 }
 
 // The waking messages due now. One that wakes later starts no step before its time.

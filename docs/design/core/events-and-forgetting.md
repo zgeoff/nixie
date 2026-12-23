@@ -185,6 +185,8 @@ await tx.append({
   throws, and goes on feeding the index. The replay never gave it that event's words.
 - The kernel's own projections get no such pass. A fault there fails the forget, and nothing
   changes, because later forgets find their way by those rows. A failure of the store does the same.
+  The exception is an event whose `clear` part is lost: the row stays as it was, so a damaged record
+  can still be forgotten.
 - An expiry leaves a record whose `forget` throws, and reports it.
 - A projection's tables never hold a person's words. This is what makes the rules above safe.
 

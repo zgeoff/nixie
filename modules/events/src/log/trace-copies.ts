@@ -25,7 +25,8 @@ export async function traceCopies(
 
   const add = (events: readonly FoundEvent[]): void => {
     for (const event of events) {
-      if (!found.has(event.eventID)) {
+      // One first reached as an origin is looked at again, now for its own imported copies.
+      if (!found.has(event.eventID) || originIDs.delete(event.eventID)) {
         found.set(event.eventID, event);
         pendingEvents.push(event);
       }
@@ -42,7 +43,9 @@ export async function traceCopies(
         const own = await readOwnEvents(tx, subject);
         const holders = await readHolders(tx, subject);
 
-        add([...own, ...holders]);
+        // What is already an origin stays one, or a forget of one copy would take the others.
+        add(own.filter((event) => !found.has(event.eventID)));
+        add(holders);
       }
 
       continue;
@@ -59,10 +62,10 @@ export async function traceCopies(
     for (const origin of origins) {
       if (!found.has(origin.eventID)) {
         originIDs.add(origin.eventID);
+        found.set(origin.eventID, origin);
+        pendingEvents.push(origin);
       }
     }
-
-    add(origins);
 
     if (!originIDs.has(event.eventID)) {
       const imported = await readImportedCopies(tx, event.eventID);

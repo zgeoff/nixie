@@ -189,13 +189,16 @@ test('it refuses at run time what became unremovable after the ask, with the sam
   const sentence = `nixie can't forget garden.bed ${subject.id}, because it must be ended. The garden feature ends it.`;
   const atRun = answered.kind === 'done' ? answered.value : null;
 
-  expect({ early, atRun }).toMatchObject({
-    early: {
-      kind: 'refused',
-      sentence,
-      refusal: { code: 'never-forgotten', subject, endedBy: 'garden' },
-    },
-    atRun: { kind: 'answered', result: { kind: 'refused', sentence } },
+  const refused = {
+    kind: 'refused' as const,
+    actionID: expect.any(String),
+    sentence,
+    refusal: { code: 'never-forgotten' as const, subject, endedBy: 'garden' },
+  };
+
+  expect({ early, atRun }).toStrictEqual({
+    early: refused,
+    atRun: { kind: 'answered', result: refused },
   });
 });
 
