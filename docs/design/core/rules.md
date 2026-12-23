@@ -203,8 +203,8 @@ An `except` block reads the lists the other way to its rule, as it does today.
 ### The standard starter rules
 
 These are all of them. `allow-reads` loses its `destinations: 'none'`. None covers
-`devices.sign-out-all`, because the [devices guard](devices-and-taps.md) always allows it. A
-feature's page owns its own.
+`devices.sign-out-all`, because the [devices guard](devices-and-taps.md) always allows it from the
+host. A feature's page owns its own.
 
 | Starter rules                                                                                                | With no question, they let                                                                   |
 | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
