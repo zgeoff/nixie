@@ -5,6 +5,10 @@ import type { Feature, JsonValue } from '@heynixie/kernel';
 export interface StoryPart {
   readonly feature: string;
 
+  // Names the part and its saved stores, for a feature with more than one part. Without it, the
+  // feature's name does.
+  readonly name?: string;
+
   // Runs each operation and worker of the feature that appends an event.
   readonly write: (nixie: StoryNixie) => Promise<void>;
   readonly reads: readonly StoryRead[];

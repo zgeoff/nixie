@@ -112,6 +112,7 @@ bun run stores:save --first # saves every part's store in 0001, once the user as
 // The standard distribution's test utilities. Each feature adds its own part.
 interface StoryPart {
   feature: string;
+  name?: string; // names its saved stores, for a feature with more than one part
   write: (nixie: StoryNixie) => Promise<void>; // runs each operation and worker that appends
   reads: readonly { operation: string; input: JsonValue }[];
   dataKeys?: readonly string[]; // paths whose keys are data, such as 'payload.byFile' or 'input.byFile'

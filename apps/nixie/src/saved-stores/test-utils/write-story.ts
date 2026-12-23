@@ -13,8 +13,8 @@ import { startStoredNixie } from './start-stored-nixie.ts';
 import type { SavedRead, SavedReads, StoryPart, StoryRead } from './types.ts';
 
 export interface WrittenStory {
-  // The part's feature, which names its folder in a saved store.
-  readonly feature: string;
+  // The part's name, which names its folder in a saved store.
+  readonly name: string;
   readonly dataPath: string;
   readonly saved: SavedReads;
 
@@ -34,6 +34,7 @@ export async function writeStory(
   dataKeys: ReadonlyMap<string, readonly string[]>,
 ): Promise<WrittenStory> {
   const clock = manualClock(STORY_START_MS);
+  const partName = part.name ?? part.feature;
 
   await mkdir(folder, { recursive: true });
 
@@ -73,7 +74,7 @@ export async function writeStory(
     const issue = nixie.findAnswersIssue();
 
     if (issue !== null) {
-      throw new Error(`the ${part.feature} part went wrong: ${issue}`);
+      throw new Error(`the ${partName} part went wrong: ${issue}`);
     }
   };
 
@@ -125,5 +126,5 @@ export async function writeStory(
   // A write-ahead log left beside the data file holds commits that a copy of the file would miss.
   invariant(!existsSync(`${dataPath}-wal`), 'the story left a write-ahead log');
 
-  return { feature: part.feature, dataPath, saved: { atMs: clock.now(), reads }, lines, logged };
+  return { name: partName, dataPath, saved: { atMs: clock.now(), reads }, lines, logged };
 }
