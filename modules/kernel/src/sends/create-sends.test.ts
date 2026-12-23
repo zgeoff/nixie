@@ -10,6 +10,7 @@ import type { WriteTransaction } from '@heynixie/storage';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import { toTagged } from '@zgeoff/std';
 import { z } from 'zod';
+import { createActsInFlight } from '../act/create-acts-in-flight.ts';
 import { createCauseGrants } from '../act/create-cause-grants.ts';
 import { createPreparesInFlight } from '../act/create-prepares-in-flight.ts';
 import { createFailureRecorder } from '../failures/create-failure-recorder.ts';
@@ -150,6 +151,8 @@ async function setupTest() {
       signal: stopping.signal,
       grants: createCauseGrants(),
       allHeld: { isHeld: false },
+      restored: { copyID: null },
+      acts: createActsInFlight(),
       prepares: createPreparesInFlight(),
       failures: createFailureRecorder({ clock, scrubText: (text) => text, onFailure: () => {} }),
       write,

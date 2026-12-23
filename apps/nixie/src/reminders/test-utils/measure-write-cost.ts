@@ -130,7 +130,7 @@ try {
 
   counts.isCounting = false;
 
-  await started.nixie.stop();
+  await started.nixie.stop({ graceMs: 0 });
 
   const sorted = each.toSorted((left, right) => left - right);
   const pickPercentile = (share: number) => round(sorted[Math.floor((sorted.length - 1) * share)]);

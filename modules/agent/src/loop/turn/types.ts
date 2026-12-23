@@ -74,7 +74,8 @@ export interface TurnContext {
   readonly blocks: readonly ReadBlock[];
 }
 
-export type WorkContext = WorkerContext<LoopScope>;
+// A turn under way when nixie begins to stop goes on until its signal aborts, so it hears no closing.
+export type WorkContext = Omit<WorkerContext<LoopScope>, 'closing'>;
 
 // A message no step has taken yet.
 export interface UnreadMessage extends ThreadMessage {

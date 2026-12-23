@@ -77,6 +77,7 @@ export function buildTestPlan<
     scrubText: options.scrubText ?? keepText,
     outbox: options.outbox ?? { get: () => () => Promise.resolve({ kind: 'delivered' }) },
     ...(options.readFileFacts === undefined ? {} : { readFileFacts: options.readFileFacts }),
+    ...(options.ports === undefined ? {} : { ports: options.ports }),
   };
 }
 

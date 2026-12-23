@@ -1,6 +1,7 @@
 // The seams between the kernel's areas. Each area's builder implements its interface in its own
 // folder (act/, questions/, notices/, sends/); start wires them together. Internal to the package.
 import type { Transaction } from 'kysely';
+import type { ActsInFlight } from './act/create-acts-in-flight.ts';
 import type { CauseGrants } from './act/create-cause-grants.ts';
 import type { PreparesInFlight } from './act/create-prepares-in-flight.ts';
 import type { ActionInput, ActionsRequest, ReadActions, WaitMarks } from './act/types.ts';
@@ -267,7 +268,11 @@ export interface KernelContext {
   // Whether a hold stands on all of nixie, as the last commit left it, for the workers to ask before
   // each round. Only one process holds the store, so memory can't fall behind it.
   readonly allHeld: { isHeld: boolean };
+
+  // The ID of the copy the store was restored from, until the user resumes nixie, or null.
+  readonly restored: { copyID: string | null };
   readonly prepares: PreparesInFlight;
+  readonly acts: ActsInFlight;
 
   readonly failures: FailureRecorder;
   readonly write: <T>(work: (ktx: KernelWriteTx) => Promise<T>) => Promise<T>;
@@ -578,5 +583,8 @@ export interface Sends {
   ) => Promise<void>;
   readonly sweep: () => Promise<void>;
   readonly start: () => void;
+
+  // Claims no more sends, and resolves once each attempt and probe under way is recorded.
+  readonly close: () => Promise<void>;
   readonly stop: () => Promise<void>;
 }

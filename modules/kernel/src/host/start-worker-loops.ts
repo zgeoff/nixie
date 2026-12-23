@@ -9,6 +9,14 @@ interface LoopWake extends NextWake {
   readonly isWaiting?: boolean;
 }
 
+export interface LoopSignals {
+  // Aborts when the host begins to stop. The round goes on, and takes no more work.
+  readonly closing: AbortSignal;
+
+  // Aborts once the grace of the stop is over.
+  readonly signal: AbortSignal;
+}
+
 export interface WorkerLoop {
   readonly name: string;
   readonly everyMs: number;
@@ -17,7 +25,7 @@ export interface WorkerLoop {
   readonly backOffMs?: number;
   readonly wakesOn?: Worker<AnyScope>['wakesOn'];
   readonly batchesWakes?: boolean;
-  readonly work: (atMs: number, signal: AbortSignal) => Promise<LoopWake | void>;
+  readonly work: (atMs: number, signals: LoopSignals) => Promise<LoopWake | void>;
 }
 
 export interface WorkerFailure {
@@ -31,6 +39,9 @@ interface StoppedLoops {
 }
 
 export interface WorkerLoops {
+  // Starts no more rounds, and resolves once each round under way has ended.
+  readonly close: () => Promise<void>;
+
   // Stops every loop and waits up to timeoutMs on the clock for the work still running. Then it
   // closes the fence, so no work starts another transaction, and waits up to timeoutMs more for the
   // open transactions. Returns the workers still running, and whether one holds the store.
@@ -61,15 +72,24 @@ export interface WorkerLoopsDeps {
 // a commit that wakes it, whichever comes first, until stop. Work that fails is reported and the
 // loop goes on after its back-off; a report that throws is dropped, so it can't end the loop.
 export function startWorkerLoops(loops: readonly WorkerLoop[], deps: WorkerLoopsDeps): WorkerLoops {
+  const closing = new AbortController();
   const controller = new AbortController();
   const running = new Set<string>();
 
   const done = Promise.all(
-    loops.map((loop) => runLoop(loop, { ...deps, signal: controller.signal, running })),
+    loops.map((loop) =>
+      runLoop(loop, { ...deps, closing: closing.signal, signal: controller.signal, running }),
+    ),
   );
 
   return {
+    close: async () => {
+      closing.abort();
+
+      await done;
+    },
     stop: async (timeoutMs) => {
+      closing.abort();
       controller.abort();
 
       await waitAtMost(done, timeoutMs, deps.clock);
@@ -88,8 +108,7 @@ export function startWorkerLoops(loops: readonly WorkerLoop[], deps: WorkerLoops
   };
 }
 
-interface LoopDeps extends WorkerLoopsDeps {
-  readonly signal: AbortSignal;
+interface LoopDeps extends WorkerLoopsDeps, LoopSignals {
   readonly running: Set<string>;
 }
 
@@ -108,7 +127,7 @@ async function runLoop(loop: WorkerLoop, deps: LoopDeps): Promise<void> {
     }
   });
 
-  while (!deps.signal.aborted) {
+  while (!deps.closing.aborted) {
     const atMs = deps.clock.now();
 
     // Drops the wakes so far: this work reads what those transactions committed.
@@ -134,7 +153,7 @@ async function runLoop(loop: WorkerLoop, deps: LoopDeps): Promise<void> {
     deps.running.delete(loop.name);
 
     if (ended === null) {
-      await deps.clock.sleep(backOffMs, deps.signal);
+      await deps.clock.sleep(backOffMs, deps.closing);
 
       continue;
     }
@@ -149,7 +168,7 @@ async function runLoop(loop: WorkerLoop, deps: LoopDeps): Promise<void> {
     });
 
     if (sleepMs > 0) {
-      await deps.clock.sleep(sleepMs, AbortSignal.any([deps.signal, waker.arm()]));
+      await deps.clock.sleep(sleepMs, AbortSignal.any([deps.closing, waker.arm()]));
     }
   }
 
@@ -169,7 +188,7 @@ function isWokenBy(loop: WorkerLoop, commit: Commit): boolean {
 // Returns null for work that failed, once the failure is reported.
 async function runWork(loop: WorkerLoop, deps: LoopDeps, atMs: number): Promise<LoopWake | null> {
   try {
-    const ended = await loop.work(atMs, deps.signal);
+    const ended = await loop.work(atMs, { closing: deps.closing, signal: deps.signal });
 
     // A round a hold kept from running neither failed nor succeeded.
     if (ended?.isWaiting !== true) {

@@ -94,7 +94,7 @@ export async function startBarnHost(plan: BarnPlan) {
   return {
     store: opened.store,
     capability,
-    stop: () => host.stop(),
+    stop: () => host.stop({ graceMs: 0 }),
     readWrappedKeys: () =>
       opened.store.withReadTransaction(async (tx) => {
         const rows = await EVENTS_OWNER.toTables(tx)

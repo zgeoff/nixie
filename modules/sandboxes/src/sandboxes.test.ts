@@ -333,7 +333,7 @@ test('it refuses an open still waiting for a slot when the service stops while a
 
   const waiting = Promise.allSettled([runs.open()]);
 
-  await ctx.getHost().host.stop();
+  await ctx.getHost().host.stop({ graceMs: 0 });
 
   const [queued] = await waiting;
 
@@ -1731,7 +1731,7 @@ test('it reports nothing when nixie stops during a create that then fails', asyn
 
   await asked.promise;
 
-  await ctx.getHost().host.stop();
+  await ctx.getHost().host.stop({ graceMs: 0 });
 
   made.reject(new Error('the runtime is stopping too'));
 

@@ -173,7 +173,7 @@ test('it leaves a send queued, with no ruling and no attempt, when nixie stops w
 
   await reading.promise;
 
-  await ctx.host.stop();
+  await ctx.host.stop({ graceMs: 0 });
 
   const send = await ctx.readSend();
 

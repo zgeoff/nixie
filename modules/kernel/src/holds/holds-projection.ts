@@ -3,16 +3,24 @@ import { match } from 'ts-pattern';
 import type { z } from 'zod';
 import type { EventEnvelope, Projection } from '../core-tier/types.ts';
 import type { KernelTables } from '../schema/kernel-tables.ts';
-import { EVERYTHING, HOLD_CLEAR, HOLD_KINDS, LET_THROUGH_CLEAR } from './constants.ts';
+import {
+  EVERYTHING,
+  HOLD_CLEAR,
+  HOLD_KINDS,
+  LET_THROUGH_CLEAR,
+  RESTORED_CLEAR,
+  RESTORED_REASON,
+} from './constants.ts';
 
 export const HOLDS_PROJECTION: Projection<KernelTables> = {
   name: 'kernel-holds',
-  version: '2',
-  kinds: [HOLD_KINDS.held, HOLD_KINDS.released, HOLD_KINDS.letThrough],
+  version: '3',
+  kinds: [HOLD_KINDS.held, HOLD_KINDS.released, HOLD_KINDS.letThrough, HOLD_KINDS.restored],
   reset: async (db) => {
     await db.deleteFrom('kernel_holds').execute();
     await db.deleteFrom('kernel_let_through').execute();
     await db.deleteFrom('kernel_past_holds').execute();
+    await db.deleteFrom('kernel_restored_from').execute();
   },
   apply: async (db, event) => {
     await match(event.kind)
@@ -42,6 +50,10 @@ export const HOLDS_PROJECTION: Projection<KernelTables> = {
           .where('reason', '=', released.reason)
           .execute();
 
+        if (released.subject.type === EVERYTHING.type && released.reason === RESTORED_REASON) {
+          await db.deleteFrom('kernel_restored_from').execute();
+        }
+
         const left = await db
           .selectFrom('kernel_holds')
           .select('reason')
@@ -60,6 +72,15 @@ export const HOLDS_PROJECTION: Projection<KernelTables> = {
           .insertInto('kernel_let_through')
           .values({ subject_type: through.subject.type, subject_id: through.subject.id })
           .onConflict((conflict) => conflict.doNothing())
+          .execute();
+      })
+      .with(HOLD_KINDS.restored, async () => {
+        // A copy restored over one that still waits takes its place.
+        await db.deleteFrom('kernel_restored_from').execute();
+
+        await db
+          .insertInto('kernel_restored_from')
+          .values({ copy_id: RESTORED_CLEAR.parse(event.clear).copyID })
           .execute();
       })
       .otherwise(() => Promise.resolve());

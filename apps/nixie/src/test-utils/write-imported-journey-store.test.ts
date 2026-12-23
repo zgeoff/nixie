@@ -71,7 +71,7 @@ async function setupTest() {
       );
 
       if (started.kind === 'started') {
-        onTestFinished(() => started.nixie.stop());
+        onTestFinished(() => started.nixie.stop({ graceMs: 0 }));
       }
 
       return started;

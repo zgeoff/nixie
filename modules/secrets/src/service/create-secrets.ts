@@ -465,6 +465,10 @@ export function createSecrets(options: SecretsOptions): SecretsService {
       const failed: unknown[] = [];
 
       for (const signIn of first.due) {
+        if (context.closing.aborted) {
+          break;
+        }
+
         try {
           const use = await readUse(signIn);
 

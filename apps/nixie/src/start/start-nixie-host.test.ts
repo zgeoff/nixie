@@ -56,7 +56,7 @@ function setupTest() {
 
     if (started.kind === 'started') {
       stack.defer(async () => {
-        await started.nixie.stop();
+        await started.nixie.stop({ graceMs: 0 });
       });
     }
 
@@ -161,7 +161,7 @@ test('it opens the search encoder in a start and closes it once the host stops',
     expect(ctx.encoderSessions).toStrictEqual(['open']);
   });
 
-  await nixie.stop();
+  await nixie.stop({ graceMs: 0 });
 
   expect(ctx.encoderSessions).toStrictEqual(['open', 'close']);
 });
@@ -251,7 +251,7 @@ test('it answers stopped to a check from the moment nixie begins to stop, and on
 
   const nixie = await ctx.startInstalled();
 
-  const stopping = nixie.stop();
+  const stopping = nixie.stop({ graceMs: 0 });
 
   const during = await nixie.sessions.check('any-token');
 

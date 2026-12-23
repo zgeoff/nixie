@@ -60,6 +60,28 @@ export interface Question<Choice extends string = string> {
   readonly state: QuestionState<Choice>;
 }
 
+// What an open question asks about, for a reader that draws no card, such as the one that tells the
+// user a card waits.
+export interface WaitingQuestion {
+  readonly questionID: QuestionID;
+  readonly shortID: string;
+  readonly actionID: ActionID;
+  readonly operation: string;
+  readonly actorID: string;
+  readonly cause: readonly SubjectRef[];
+  readonly why: 'ruling' | 'send' | 'unknown-send';
+
+  // The ruling's own, such as the tap an answer takes, or null for a question that a send raised. It
+  // can hold words of the card, so a reader takes what it needs and stores none of it.
+  readonly detail: RulingReason['detail'] | null;
+  readonly raisedAtMs: number;
+  readonly seenAtMs: number | null;
+
+  // No event says that a question put off is back, so look again then.
+  readonly laterUntilMs: number | null;
+  readonly expiresAtMs: number | null;
+}
+
 export interface Edit {
   readonly path: readonly (string | number)[];
   readonly value: JsonValue;

@@ -120,7 +120,7 @@ function setupTest() {
       );
 
       invariant(started.kind === 'started', 'the host did not start');
-      onTestFinished(() => started.nixie.stop());
+      onTestFinished(() => started.nixie.stop({ graceMs: 0 }));
 
       return started.nixie;
     },

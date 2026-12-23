@@ -25,6 +25,7 @@ import type {
   Host,
   HostPlan,
   IDSource,
+  KernelPorts,
   LateNotice,
   LeftOut,
   OperationMap,
@@ -79,6 +80,9 @@ export interface TestHostOptions<
 
   // Reads the name and type of a file a card shows; by default a card shows no file's name.
   readonly readFileFacts?: ReadFileFacts;
+
+  // The kernel's own ports, which each restart binds to the host it starts.
+  readonly ports?: KernelPorts;
 
   // Draws every ID, on this host and each restart; createTestIDs by default.
   readonly ids?: IDSource;
@@ -252,6 +256,7 @@ async function startOnStore<
       },
     },
     ...(options.readFileFacts === undefined ? {} : { readFileFacts: options.readFileFacts }),
+    ...(options.ports === undefined ? {} : { ports: options.ports }),
   };
 
   const opening: Opening = {
@@ -303,7 +308,7 @@ async function startOnStore<
       return;
     }
 
-    const report = await host.stop();
+    const report = await host.stop({ graceMs: 0 });
 
     if (report.abandoned.length > 0 || report.errors.length > 0) {
       throw new Error(`the test host stopped uncleanly: ${JSON.stringify(report)}`);
@@ -417,7 +422,12 @@ async function startOnStore<
         throw new Error(`no worker is named ${name}; workers are named <feature>.<worker>`);
       }
 
-      const ended = await loop.work(shared.clock.now(), new AbortController().signal);
+      const signals = {
+        closing: new AbortController().signal,
+        signal: new AbortController().signal,
+      };
+
+      const ended = await loop.work(shared.clock.now(), signals);
 
       return ended?.nextAtMs ?? null;
     },
@@ -428,7 +438,7 @@ async function startOnStore<
 
       handle.ended = 'restarted';
 
-      await host.stop();
+      await host.stop({ graceMs: 0 });
 
       return startNext(store, features, services);
     },

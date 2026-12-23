@@ -71,7 +71,7 @@ export async function startSecretProbeHost(plan: SecretProbePlan) {
   });
 
   invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
-  onTestFinished(() => started.nixie.stop());
+  onTestFinished(() => started.nixie.stop({ graceMs: 0 }));
 
   const tokens = readProbeTokens(probe);
   const you = started.nixie.you;

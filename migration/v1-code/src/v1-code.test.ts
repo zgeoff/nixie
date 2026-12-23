@@ -262,7 +262,7 @@ async function setupTest(contents: V1Contents) {
     const started = await startHost(installation, hostPlan);
 
     invariant(started.kind === 'started', `nixie did not start: ${JSON.stringify(started)}`);
-    onTestFinished(() => started.host.stop());
+    onTestFinished(() => started.host.stop({ graceMs: 0 }));
 
     const host = started.host;
 
@@ -292,7 +292,7 @@ async function setupTest(contents: V1Contents) {
         }),
       readConversation: () =>
         host.capability(owner, ['conversation.read']).act('conversation.read', {}),
-      stop: () => host.stop(),
+      stop: () => host.stop({ graceMs: 0 }),
     };
   };
 

@@ -396,7 +396,7 @@ export function createThreadsService(
               // Threads whose cause was stopped this round, which wait for the next wake.
               const revoked = new Set<string>();
 
-              while (!ctx.signal.aborted) {
+              while (!ctx.closing.aborted) {
                 const next = await ctx.read((tx) =>
                   readNextThread(
                     tx,
@@ -412,7 +412,7 @@ export function createThreadsService(
                 const threadID = next.thread?.thread_id;
 
                 // Another slot may have claimed it while this one read.
-                if (threadID === undefined || steps.has(threadID)) {
+                if (threadID === undefined || steps.has(threadID) || ctx.closing.aborted) {
                   return { nextAtMs: threadID === undefined ? next.nextAtMs : ctx.atMs };
                 }
 

@@ -45,7 +45,7 @@ function setupTest() {
       const statuses: string[] = [];
 
       for (let round = 0; round < times; round += 1) {
-        const [settled] = await Promise.allSettled([work({ signal: stop.signal })]);
+        const [settled] = await Promise.allSettled([work({ closing: stop.signal })]);
 
         statuses.push(settled.status);
       }
@@ -95,7 +95,7 @@ test('it reports no failure when nixie stops during a try', async () => {
     return Promise.reject(new Error('the call was called off'));
   };
 
-  const next = await work({ signal: ctx.stop.signal });
+  const next = await work({ closing: ctx.stop.signal });
 
   expect(next).toStrictEqual({ nextAtMs: null });
 });

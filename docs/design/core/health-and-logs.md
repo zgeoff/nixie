@@ -188,7 +188,8 @@ toErrorFields(error); // → { error: 'TypeError', code: 'ECONNRESET' }, with no
 
 ## Build order
 
-1. Declare `Log`, `HealthCheck`, `PartReport` and `HealthPort` in the kernel, and add `libs/logger`.
+1. Declare `Log` and `HealthPort` in the kernel, beside `HealthCheck` and `PartReport`, and add
+   `libs/logger`.
 2. Pass `log` to the kernel, the services and the adapters, and drop each `console` call.
 3. Build the health module, with the store, disk and work checks.
 4. Serve the status, and answer `health` on the host socket.

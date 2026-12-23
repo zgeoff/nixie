@@ -63,7 +63,7 @@ const result = await you.act(
 
 const recorded = await you.act('post.count', {});
 
-await started.host.stop();
+await started.host.stop({ graceMs: 0 });
 
 console.log(JSON.stringify({ result, recorded }));
 

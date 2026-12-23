@@ -135,7 +135,7 @@ export async function startAssistantTestHost(
   );
 
   invariant(started.kind === 'started', `start refused: ${JSON.stringify(started)}`);
-  onTestFinished(() => started.nixie.stop());
+  onTestFinished(() => started.nixie.stop({ graceMs: 0 }));
 
   return {
     nixie: started.nixie,

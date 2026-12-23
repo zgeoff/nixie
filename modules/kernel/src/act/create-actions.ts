@@ -46,9 +46,9 @@ export function createActions(deps: ActDeps): KernelActions {
     readFoundAction(deps, flights, key, signal);
 
   return {
-    act: (request) => runAct(deps, flights, request),
+    act: (request) => deps.context.acts.track(runAct(deps, flights, request)),
     findAction: readFound,
-    resume: (request) => resumeAction(deps, request),
+    resume: (request) => deps.context.acts.track(resumeAction(deps, request)),
     redraw: async (ktx, actionID, input) => {
       const view = await readActionView(deps, ktx, actionID);
 

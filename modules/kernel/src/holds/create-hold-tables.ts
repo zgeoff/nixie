@@ -18,6 +18,13 @@ export async function addPastHolds(db: Kysely<unknown>): Promise<void> {
     .execute();
 }
 
+export async function addRestoredFrom(db: Kysely<unknown>): Promise<void> {
+  await db.schema
+    .createTable('kernel_restored_from')
+    .addColumn('copy_id', 'text', (column) => column.primaryKey())
+    .execute();
+}
+
 export async function createHoldTables(db: Kysely<unknown>): Promise<void> {
   await db.schema
     .createTable('kernel_holds')

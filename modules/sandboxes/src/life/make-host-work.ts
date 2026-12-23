@@ -13,7 +13,7 @@ export interface HostWorkPlan {
   readonly findIssue: (networks: SandboxRuntime['networks']) => string | null;
 }
 
-type HostWork = (context: Pick<WorkerContext<Scope>, 'signal'>) => Promise<NextWake>;
+type HostWork = (context: Pick<WorkerContext<Scope>, 'closing'>) => Promise<NextWake>;
 
 // The work of the worker that asks the sandbox host again until it answers and can hold nixie's
 // sandboxes. Each failed round throws, so the page of what keeps failing shows the reason. A wrong
@@ -22,7 +22,7 @@ export function makeHostWork(plan: HostWorkPlan): HostWork {
   const failures = { count: 0 };
 
   return async (context) => {
-    const signal = context.signal;
+    const signal = context.closing;
     const extraWaitMs = pickExtraWaitMs(failures.count);
 
     if (!plan.gate.readIsOpen() && extraWaitMs > 0) {

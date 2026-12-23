@@ -155,7 +155,7 @@ function setupTest() {
         throw new Error(`the host did not start: ${JSON.stringify(started)}`);
       }
 
-      onTestFinished(() => started.host.stop());
+      onTestFinished(() => started.host.stop({ graceMs: 0 }));
 
       return started.host;
     };
@@ -167,7 +167,7 @@ function setupTest() {
       readWeedingCount: () =>
         host.capability({ id: 'owner', label: 'Owner' }, ['garden.count']).act('garden.count', {}),
       stopAndRestart: async () => {
-        await host.stop();
+        await host.stop({ graceMs: 0 });
 
         const next = await boot('start');
 

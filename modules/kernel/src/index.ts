@@ -13,6 +13,7 @@ export { allowAll } from './authoring/allow-all.ts';
 export { defineCapabilities } from './authoring/define-capabilities.ts';
 export { listOperations } from './authoring/list-operations.ts';
 export { createDeferred } from './feature-kit/create-deferred.ts';
+export { createKernelPorts } from './feature-kit/create-kernel-ports.ts';
 export { declined, type Declined } from './feature-kit/declined.ts';
 export { defineFeature } from './feature-kit/define-feature.ts';
 export { useKey } from './feature-kit/use-key.ts';
@@ -42,6 +43,7 @@ export type {
   ForgetResult,
   GrantCapability,
   GrantOptions,
+  HealthCheck,
   Host,
   HostPlan,
   IDSource,
@@ -50,6 +52,7 @@ export type {
   InstalledUse,
   InvalidInput,
   Issue,
+  KernelPorts,
   LateNotice,
   Listing,
   NextWake,
@@ -59,6 +62,7 @@ export type {
   Outbox,
   OutboxReceipt,
   OutputOf,
+  PartReport,
   Policy,
   PolicyInput,
   PrepareContext,
@@ -78,10 +82,12 @@ export type {
   ServiceContext,
   ServiceUse,
   ShortIDs,
+  StopOptions,
   TableFacts,
   UntypedCapability,
   UseBinding,
   UseProjection,
+  WaitingQuestion,
   WiredPort,
   WiredRead,
   WiredReadPort,

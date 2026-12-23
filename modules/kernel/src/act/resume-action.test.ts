@@ -134,7 +134,7 @@ async function setupTest() {
   const capability = testHost.capability();
 
   const stopHost = () => {
-    stops.push(testHost.host.stop());
+    stops.push(testHost.host.stop({ graceMs: 0 }));
   };
 
   return {

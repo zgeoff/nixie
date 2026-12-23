@@ -97,6 +97,7 @@ async function setupTest() {
       return running.host.capability().act('kernel.resume', request);
     },
     readStatus: () => running.host.capability().act('kernel.status', {}),
+    readRestoredFrom: () => running.host.host.restoredFrom,
     writeRestored: () => running.host.writeRestored({ copyID: 'copy-1', takenAtMs: 0 }),
 
     // Answers the open card at the index, the oldest first.
@@ -640,6 +641,36 @@ test("it lets no work through a later pause when it was resumed under only a res
       },
     ],
   });
+});
+
+test('#restoredFrom names the copy a store was restored from until the user resumes nixie, across a restart and a rebuild', async () => {
+  const ctx = await setupTest();
+
+  const before = ctx.readRestoredFrom();
+
+  await ctx.writeRestored();
+  await ctx.restart();
+
+  const restored = ctx.readRestoredFrom();
+
+  await ctx.pause();
+  await ctx.rebuild();
+
+  const rebuilt = ctx.readRestoredFrom();
+
+  await ctx.resume();
+
+  const resumed = ctx.readRestoredFrom();
+
+  await ctx.restart();
+
+  expect([before, restored, rebuilt, resumed, ctx.readRestoredFrom()]).toStrictEqual([
+    null,
+    'copy-1',
+    'copy-1',
+    null,
+    null,
+  ]);
 });
 
 test('it refuses to pause a subject nixie has never seen', async () => {

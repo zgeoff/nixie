@@ -1,7 +1,7 @@
 import type { SubjectRef } from '../core-tier/types.ts';
 import type { KernelContext, KernelWriteTx } from '../kernel-parts.ts';
 import { EVERYTHING, HOLD_KINDS } from './constants.ts';
-import { readIsAllHeld } from './read-holds.ts';
+import { readIsAllHeld, readRestoredCopyID } from './read-holds.ts';
 
 export interface HoldChange {
   readonly kind: 'held' | 'released';
@@ -11,7 +11,7 @@ export interface HoldChange {
 
 // Writes nothing when the hold already stands as asked, so a second pause keeps the first one's time.
 export async function writeHold(
-  context: Pick<KernelContext, 'allHeld'>,
+  context: Pick<KernelContext, 'allHeld' | 'restored'>,
   ktx: KernelWriteTx,
   change: HoldChange,
 ): Promise<void> {
@@ -38,9 +38,11 @@ export async function writeHold(
 
   if (change.subject.type === EVERYTHING.type) {
     const isHeld = await readIsAllHeld(ktx);
+    const copyID = await readRestoredCopyID(ktx);
 
     ktx.afterCommit(() => {
       context.allHeld.isHeld = isHeld;
+      context.restored.copyID = copyID;
     });
   }
 }

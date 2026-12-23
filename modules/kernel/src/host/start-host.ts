@@ -2,7 +2,8 @@ import invariant from 'tiny-invariant';
 import type { EventLog } from '../core-tier/types.ts';
 import { createFailureRecorder } from '../failures/create-failure-recorder.ts';
 import type { FailureRecorder } from '../failures/create-failure-recorder.ts';
-import { readIsAllHeld } from '../holds/read-holds.ts';
+import { portsKey } from '../feature-kit/ports-key.ts';
+import { readIsAllHeld, readRestoredCopyID } from '../holds/read-holds.ts';
 import { installationKey } from '../installation/installation-key.ts';
 import type { HeldInstallation } from '../installation/installation-key.ts';
 import type { OpenedInstallation } from '../installation/open-installation.ts';
@@ -25,6 +26,7 @@ import { addUseProjections } from './add-use-projections.ts';
 import { bindKits, bindUses, buildPortScope } from './bind-kits.ts';
 import type { KitBindingDeps } from './bind-kits.ts';
 import { buildInstalled } from './build-installed.ts';
+import { buildKernelReads } from './build-kernel-reads.ts';
 import { buildListing } from './build-listing.ts';
 import { buildShortIDs } from './build-short-ids.ts';
 import { collectCauseTypes } from './collect-cause-types.ts';
@@ -50,7 +52,8 @@ export interface StartOptions {
   // Gets each worker's work that failed; the worker keeps running.
   readonly onWorkerFailure?: (failure: WorkerFailure) => void;
 
-  // How long stop waits on the clock for a running worker's work before it abandons it.
+  // How long stop waits on the clock, once its grace is over, for a running worker's work before it
+  // abandons it.
   readonly stopTimeoutMs?: number;
 }
 
@@ -297,6 +300,10 @@ async function runStart<
 
   const releases = bindKits(plan.features, bindingDeps);
 
+  if (plan.ports !== undefined) {
+    releases.push(plan.ports[portsKey].bind(buildKernelReads(opened)));
+  }
+
   cleanup.stop = async () => {
     for (const release of releases) {
       release();
@@ -384,7 +391,7 @@ async function runStart<
   });
 
   host.created = created;
-  cleanup.stop = created.host.stop;
+  cleanup.stop = () => created.host.stop({ graceMs: 0 });
 
   // Before any sweep settles a result, so nothing acts or is kept before a service can do its part,
   // such as cut the secrets it loads.
@@ -399,6 +406,7 @@ async function runStart<
   }
 
   opened.context.allHeld.isHeld = await opened.context.read(readIsAllHeld);
+  opened.context.restored.copyID = await opened.context.read(readRestoredCopyID);
 
   // The start sweep probes sends, which a conversion never reaches out for.
   if (!conversion) {

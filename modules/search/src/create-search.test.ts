@@ -118,8 +118,8 @@ async function setupTest() {
       log,
       garden,
       transactions,
-      runWorkUntil: (atMs: number, signal: AbortSignal) =>
-        garden.encodeWorker.work({ ...context, atMs, signal }),
+      runWorkUntil: (atMs: number, closing: AbortSignal) =>
+        garden.encodeWorker.work({ ...context, atMs, closing }),
       runWorkAbortingAfterRead: (atMs: number) => {
         const controller = new AbortController();
 
@@ -133,17 +133,17 @@ async function setupTest() {
             return result;
           },
           atMs,
-          signal: controller.signal,
+          closing: controller.signal,
         });
       },
       runWork: (atMs: number) =>
-        garden.encodeWorker.work({ ...context, atMs, signal: new AbortController().signal }),
+        garden.encodeWorker.work({ ...context, atMs, closing: new AbortController().signal }),
       runWorkFailingRead: (atMs: number) =>
         garden.encodeWorker.work({
           ...context,
           read: () => Promise.reject(new Error('the disk is unreadable')),
           atMs,
-          signal: new AbortController().signal,
+          closing: new AbortController().signal,
         }),
       runWorkFailingWrite: (atMs: number) =>
         garden.encodeWorker.work({
@@ -155,7 +155,7 @@ async function setupTest() {
               throw new Error('the disk is full');
             }),
           atMs,
-          signal: new AbortController().signal,
+          closing: new AbortController().signal,
         }),
     };
   };

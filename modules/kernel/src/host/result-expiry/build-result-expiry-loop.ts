@@ -23,7 +23,7 @@ export function buildResultExpiryLoop(
   return {
     name: RESULT_EXPIRY_LOOP,
     everyMs: EXPIRE_EVERY_MS,
-    work: async (atMs) => {
+    work: async (atMs, signals) => {
       let hasExpired = false;
 
       // One record that stays can quote results that are due in several batches.
@@ -41,7 +41,7 @@ export function buildResultExpiryLoop(
             reportedIDs.add(eventID);
           }
 
-          isDone = expired.due < BATCH;
+          isDone = expired.due < BATCH || signals.closing.aborted;
           hasExpired ||= expired.due > 0;
         }
       } finally {

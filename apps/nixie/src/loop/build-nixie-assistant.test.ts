@@ -235,7 +235,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       caption: string,
     ) => coder(threadID).act('code.send-file', { file: fileID, caption }),
     restart: async (model: NixieModelDeps = testHost.model) => {
-      await nixie.stop();
+      await nixie.stop({ graceMs: 0 });
 
       const started = await startNixieHost(
         {
@@ -255,7 +255,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       );
 
       invariant(started.kind === 'started', `the restart was refused: ${JSON.stringify(started)}`);
-      onTestFinished(() => started.nixie.stop());
+      onTestFinished(() => started.nixie.stop({ graceMs: 0 }));
 
       nixie = started.nixie;
     },
@@ -271,7 +271,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
         }
       }
 
-      await nixie.stop();
+      await nixie.stop({ graceMs: 0 });
 
       const stopped = await openSqliteStore(join(testHost.folder, 'nixie.db'), {
         onCommitHookError: (error: unknown) => {
