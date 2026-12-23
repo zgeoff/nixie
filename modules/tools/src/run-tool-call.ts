@@ -290,6 +290,7 @@ export async function runToolCall(
       expectWindow: prepared?.expectWindow,
       policyTool,
       declaration: pickCallDeclaration(registered, effects),
+      runsInStep: registered?.definition.execution === 'direct',
       ...(prepared?.attachments === undefined ? {} : { attachments: prepared.attachments }),
       ...(prepared?.isKeptWhenAllowed === true ? { isKeptWhenAllowed: true } : {}),
       ...(plan === undefined ? {} : { paid: plan }),

@@ -61,6 +61,9 @@ interface CallPolicy {
   // the declaration the decision point read: the variant's when the call picked one
   readonly declaration: EffectDeclaration | null;
 
+  // whether the tool runs inside the turn, so the task's step runs the call once it is approved
+  readonly runsInStep: boolean;
+
   // Sealed under the call record's key, for a card to show. Only a call that asks keeps them,
   // unless the tool keeps them for an allowed call too.
   readonly attachments?: readonly Uint8Array<ArrayBuffer>[];
@@ -380,6 +383,7 @@ export function makeCallRecorder(
             content: declaration.content,
             frame: decided.frame,
             deadlineAt: decided.deadlineAt,
+            runsInStep: decided.runsInStep,
             ...(run.stepRunID === undefined ? {} : { stepKey: toStepKey(run.stepRunID) }),
           },
         );

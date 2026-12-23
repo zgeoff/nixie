@@ -235,6 +235,7 @@ function buildVerdict(options: AttemptCheckOptions, facts: VerdictFacts): Attemp
         sources: facts.frame.sources,
       },
       deadlineAt: action.deadline_at,
+      runsInStep: action.runs_in_step === 1,
       reopen: { proposalID: facts.input.proposalID, actionID: action.action_id },
     },
   };

@@ -4,11 +4,19 @@ import {
   claimAction,
   makeQueueRunnerActions,
   runActionAttempt,
+  runInStepActions,
 } from '@heynixie/actions';
 import { createTestStep, queueTestAction, readTestAction } from '@heynixie/actions/test-utils';
 import { buildTestClient, createDeviceSession, startTestAPI } from '@heynixie/api/test-utils';
 import { codingActionDeclarations } from '@heynixie/coding';
 import type { ActionAttempt } from '@heynixie/connectors/connector';
+import {
+  buildStubImageProvider,
+  readImageID,
+  readToolResult,
+  seedOwnerPhoto,
+  startTestImages,
+} from '@heynixie/connectors/test-utils';
 import type { JSONObject } from '@heynixie/log/records';
 import { readRecords, withWriteTransaction, writeRecords } from '@heynixie/log/records';
 import { makeDecisionPoint } from '@heynixie/policy/rules';
@@ -16,6 +24,7 @@ import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { toolCalledCodec } from '@heynixie/tools/records';
 import { buildToolRegistry } from '@heynixie/tools/registry';
+import { runApprovedCall, runToolCall } from '@heynixie/tools/run';
 import { testToolTextValues } from '@heynixie/tools/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -39,18 +48,30 @@ async function setupTest() {
     run: () => Promise.reject(new Error('notes.post runs as an action, never inside the turn')),
   });
 
-  const api = await startTestAPI();
+  const api = await startTestAPI(undefined, { features: ['images'] });
   const step = await createTestStep(api.context);
   const laptop = await createDeviceSession(api.context, 'laptop');
 
   const client = buildTestClient(api.url, laptop.token);
   const calls: ActionAttempt[] = [];
+  const provider = buildStubImageProvider();
+
+  const images = await startTestImages({
+    log: api.context.log,
+    providers: { main: provider, second: buildStubImageProvider() },
+    rules: [],
+  });
+
+  const imageRun = { ...images.run, thread: step.lease.workID };
+
+  const callImageTool = (tool: string, input: JSONObject) =>
+    runToolCall({ tool, input, toolUseID: null }, imageRun, images.toolOptions);
 
   const checkAttempt = makeAttemptCheck({
     log: api.context.log,
     clock: api.clock,
     definitions: api.context.definitions,
-    registry: buildToolRegistry([postNote], testToolTextValues),
+    registry: buildToolRegistry([postNote, ...images.tools], testToolTextValues),
     findRunnerDeclaration: (tool) => codingActionDeclarations.get(tool) ?? null,
     decisions: (findDeclaration) =>
       makeDecisionPoint({
@@ -81,6 +102,23 @@ async function setupTest() {
       leaseMs: 60_000,
       checkAttempt,
     });
+  };
+
+  const approveNext = async () => {
+    const listed = await client.approvals.listItems();
+
+    const item = listed.items.at(0);
+
+    invariant(item, 'an action waits for its approval');
+
+    const answered = await client.approvals.answerProposal({
+      proposalID: item.proposal.proposalID,
+      actionHash: item.proposal.actionHash,
+      choice: 'approve',
+      clientActionID: crypto.randomUUID(),
+    });
+
+    return { state: answered.state, proposalID: item.proposal.proposalID };
   };
 
   const readNewestSequence = async () => {
@@ -171,23 +209,40 @@ async function setupTest() {
     approveThenRun: async (tool: string) => {
       await runNext(tool);
 
-      const listed = await client.approvals.listItems();
-
-      const item = listed.items.at(0);
-
-      invariant(item, 'the held action opened a card');
-
-      const answered = await client.approvals.answerProposal({
-        proposalID: item.proposal.proposalID,
-        actionHash: item.proposal.actionHash,
-        choice: 'approve',
-        clientActionID: crypto.randomUUID(),
-      });
+      const answered = await approveNext();
 
       await runNext(tool);
 
       return answered.state;
     },
+
+    importPhoto: async () => {
+      const photo = await seedOwnerPhoto(api.context.log, {
+        thread: step.lease.workID,
+        width: 64,
+        height: 48,
+      });
+
+      const reply = await callImageTool('image.import', {
+        photo: { eventID: String(photo), number: 1 },
+      });
+
+      return readImageID(readToolResult(reply));
+    },
+
+    approveDrawThenRunStep: async (input: JSONObject) => {
+      await callImageTool('image.draw', input);
+
+      const answered = await approveNext();
+
+      const settled = await runInStepActions(api.context, step.lease, {
+        checkAttempt,
+        runCall: (request) => runApprovedCall(request, imageRun, images.toolOptions),
+      });
+
+      return { actionID: answered.proposalID, replies: settled.map((entry) => entry.reply) };
+    },
+    readDrawRequests: () => provider.requests,
   };
 }
 
@@ -236,5 +291,33 @@ test('it releases a held model action whose stored hash is of the older form, wh
     state: 'approved',
     action: expect.objectContaining({ status: 'done', is_approved: 1 }),
     args: [{ text: 'Boat is ready' }],
+  });
+});
+
+test.each([
+  { name: 'references', pick: (image: string) => ({ references: [image] }) },
+  { name: 'from', pick: (image: string) => ({ from: image }) },
+])('it draws from a photo named in $name once the owner approves the draw', async (row) => {
+  const ctx = await setupTest();
+  const photo = await ctx.importPhoto();
+
+  const drawn = await ctx.approveDrawThenRunStep({
+    prompt: 'a paper boat in this style',
+    ...row.pick(photo),
+  });
+
+  expect({
+    action: await ctx.readAction(drawn.actionID),
+    replies: drawn.replies,
+    prompts: ctx.readDrawRequests().map((request) => request.prompt),
+  }).toStrictEqual({
+    action: expect.objectContaining({ status: 'done', reason: null }),
+    replies: [
+      {
+        result: expect.objectContaining({ image: expect.stringMatching(/^[a-z0-9]{10}$/u) }),
+        images: expect.toBeArrayOfSize(1),
+      },
+    ],
+    prompts: ['a paper boat in this style'],
   });
 });
