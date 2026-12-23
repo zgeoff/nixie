@@ -6,6 +6,9 @@ interface EndedAction {
 
   // The earlier question whose no stands for this action too.
   readonly earlierShortID?: string;
+
+  // How its send ended.
+  readonly outcome?: Extract<ActionResult, { readonly kind: 'sent' }>['outcome'];
 }
 
 // Whether an action keeps its place in its run's limits once the step has its result. One that came to
@@ -15,11 +18,11 @@ export function isPlaceKept(ended: EndedAction): boolean {
     .returnType<boolean>()
     .with('invalid', 'unreachable', 'denied', 'refused', 'failed', () => false)
     .with('rejected', () => ended.earlierShortID === undefined)
+    .with('sent', () => ended.outcome?.kind !== 'failed' || ended.outcome.mayHaveGone === true)
     .with(
       'done',
       'asked',
       'sending',
-      'sent',
       'withdrawn',
       'expired',
       'revoked',

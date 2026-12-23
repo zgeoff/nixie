@@ -16,7 +16,11 @@ async function setupTest() {
   const planted: string[] = [];
 
   // Runs inside the transaction of each planting.
-  const hooks = { onPlant: (): void => {}, onDig: (): void => {} };
+  const hooks = {
+    onPlant: (): void => {},
+    onDig: (): void => {},
+    onFetch: (): Promise<void> => Promise.resolve(),
+  };
 
   // How each action that a step asked for ended, in one word.
   const results: string[] = [];
@@ -91,11 +95,20 @@ async function setupTest() {
           : Promise.resolve(`dug ${bed}`);
       },
 
-      // The service has no such page, so the send fails and nothing was sent.
-      fetch: (page) =>
-        page === 'gone'
-          ? Promise.reject(new SendRefusedError('no such page'))
-          : Promise.resolve(page),
+      // The service has no page that is gone, and changed something before it failed on a torn one.
+      fetch: async (page) => {
+        await hooks.onFetch();
+
+        if (page === 'gone') {
+          throw new SendRefusedError('no such page');
+        }
+
+        if (page === 'torn') {
+          throw new SendRefusedError('the page tore', { mayHaveChanged: true });
+        }
+
+        return page;
+      },
       plant: (seed) => {
         hooks.onPlant();
         planted.push(seed);
@@ -178,6 +191,9 @@ async function setupTest() {
     },
     wake: (threadID: string) =>
       running.host.capability().actByName('desk.post', { threadID, words: 'go on' }),
+    advance: (waitMs: number) => {
+      running.host.clock.advance(waitMs);
+    },
     openStall: () =>
       running.host.capability().actByName('market.open', { name: 'stall', words: ['greet'] }),
     crash: async () => {
@@ -260,6 +276,21 @@ test('it counts no call whose send failed while the step waited for it', async (
   await ctx.settle();
 
   expect(ctx.results).toStrictEqual(['sent', 'done', 'over-limit yard.fetch 1']);
+});
+
+test('it counts a call whose send failed and may have changed something', async () => {
+  const ctx = await setupTest();
+
+  ctx.script.bench = [
+    ['a', 'yard.fetch', { page: 'torn' }],
+    ['b', 'yard.fetch', { page: 'ferns' }],
+  ];
+
+  await ctx.start({ maxActions: { 'yard.fetch': 1 } });
+  await ctx.wake('job');
+  await ctx.settle();
+
+  expect(ctx.results).toStrictEqual(['sent', 'over-limit yard.fetch 1']);
 });
 
 test('it counts a call that waits for the user', async () => {
@@ -355,6 +386,63 @@ test('it keeps the place of an action that a crash cut as it reached outside', a
   await ctx.settle();
 
   expect(ctx.results).toStrictEqual(['failed', 'over-limit yard.dig 1']);
+});
+
+test('it gives a place back once when a crash cuts a step after its send failed', async () => {
+  const ctx = await setupTest();
+
+  ctx.script.bench = [
+    ['a', 'yard.fetch', { page: 'gone' }],
+    ['b', 'yard.fetch', { page: 'ferns' }],
+  ];
+
+  ctx.script.isHung = true;
+
+  await ctx.start({ maxActions: { 'yard.fetch': 1 } });
+  await ctx.wake('job');
+
+  await ctx.hung;
+
+  ctx.script.bench = [...ctx.script.bench, ['c', 'yard.fetch', { page: 'moss' }]];
+  ctx.script.isHung = false;
+
+  await ctx.crash();
+  await ctx.settle();
+
+  expect(ctx.results).toStrictEqual(['sent', 'done', 'sent', 'done', 'over-limit yard.fetch 1']);
+});
+
+test('it keeps the place of a send that a crash cut and the service then refused', async () => {
+  const ctx = await setupTest();
+
+  const crashed = Promise.withResolvers<void>();
+
+  ctx.script.bench = [
+    ['a', 'yard.fetch', { page: 'gone' }],
+    ['b', 'yard.fetch', { page: 'ferns' }],
+  ];
+
+  ctx.hooks.onFetch = () => {
+    ctx.hooks.onFetch = () => Promise.resolve();
+
+    crashed.resolve(ctx.crash());
+
+    return Promise.resolve();
+  };
+
+  await ctx.start({ maxActions: { 'yard.fetch': 1 } });
+  await ctx.wake('job');
+
+  await crashed.promise;
+
+  await ctx.settle();
+
+  // The kernel waits this long before it sends again.
+  ctx.advance(30_000);
+
+  await ctx.settle();
+
+  expect(ctx.results).toStrictEqual(['sent', 'over-limit yard.fetch 1']);
 });
 
 test('it counts what a script does toward the run of the thread that started it, after that run ended too', async () => {
