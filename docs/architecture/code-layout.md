@@ -57,7 +57,10 @@ import extension, and `./guest-main` is the entry that runs inside a sandbox.
 | `modules/tasks`             | feature      | tasks: an ongoing one works on one thread, a one-off on a thread for each run, with its limits, its waits and what it may do                     |                                |
 | `modules/time`              | feature      | the time now, and the triggers that fire at one time or on a schedule                                                                            |                                |
 | `libs/contract`             | lib          | the oRPC contract of nixie's API, and the link every client calls it with                                                                        | `./test-utils`                 |
+| `libs/design-system`        | lib          | the parts of nixie's screens, as React components that Ladle shows                                                                               |                                |
+| `libs/panda-preset`         | lib          | the design tokens of nixie's look, as a Panda CSS preset                                                                                         |                                |
 | `libs/sandbox`              | lib          | what sandbox runtimes share: commands, streams and files in a guest, and the contract each runtime fills                                         | `./test-utils`                 |
+| `libs/styled-system`        | lib          | the style functions that Panda CSS generates from the preset                                                                                     |                                |
 | `libs/wire`                 | lib          | the frames that carry a guest's requests                                                                                                         |                                |
 | `adapters/encoder-onnx`     | adapter      | the text encoder on the ONNX runtime                                                                                                             |                                |
 | `adapters/model-provider`   | adapter      | the model APIs, the program that calls them from a sandbox, and the way out that adds the credential                                             | `./test-utils`, `./guest-main` |
@@ -83,6 +86,11 @@ import extension, and `./guest-main` is the entry that runs inside a sandbox.
 | `verify`                    | verify       | the verify CLI, which drives a running nixie as its user would and records what it checked                                                       |                                |
 
 <!-- end generated:packages -->
+
+`libs/panda-preset`, `libs/styled-system` and `libs/design-system` hold the look of nixie's screens.
+The preset names the colours, sizes, type and motion, the styled system generates the style
+functions from those names, and the design system builds the parts of a screen from them and shows
+each one in Ladle. No app imports these packages yet.
 
 ## Edges
 
