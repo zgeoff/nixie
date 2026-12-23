@@ -3,7 +3,6 @@ import { toTagged } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import { describeError } from '../../act/describe-error.ts';
 import { PolicyFaultError } from '../../act/policy-fault-error.ts';
-import { readRuledContacts } from '../../act/read-ruled-contacts.ts';
 import { withWriteSkippingWait } from '../../act/with-write-skipping-wait.ts';
 import { readHoldFacts } from '../../holds/read-holds.ts';
 import { readSendHolds } from '../../holds/read-send-holds.ts';
@@ -17,10 +16,10 @@ import { collectStarts } from '../decide/collect-starts.ts';
 import type { LaneUse } from '../decide/collect-starts.ts';
 import { pickNextTryAt } from '../decide/pick-next-try-at.ts';
 import { isSendAway } from '../is-send-away.ts';
-import { resolveLane } from '../resolve-lane.ts';
 import { resolveStartBefore } from '../resolve-start-before.ts';
 import { SendFaultError } from '../send-fault-error.ts';
 import { readSendIntent } from '../steps/read-send-intent.ts';
+import { readSendLane } from '../steps/read-send-lane.ts';
 import { readSendRow } from '../steps/read-send-row.ts';
 import { writeAttemptResult } from '../steps/write-attempt-result.ts';
 import { writeClaim } from '../steps/write-claim.ts';
@@ -404,20 +403,7 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
       return known;
     }
 
-    const intent =
-      send?.lane === undefined ? null : await readSendIntent(ktx.tx, deps.context.log, row, send);
-
-    const feature = row.operation.slice(0, row.operation.indexOf('.'));
-    const readable = intent?.kind === 'present' ? intent : null;
-
-    const contacts = await readRuledContacts(
-      ktx,
-      deps.context.log,
-      toTagged<ActionID>(row.action_id),
-    );
-
-    const first = contacts === null || contacts === 'any' ? undefined : contacts[0];
-    const lane = resolveLane(send, feature, readable, first?.origin ?? null);
+    const lane = await readSendLane(ktx, deps, row, send);
 
     // An operation that is away may name a lane once it is back.
     if (send !== undefined) {
