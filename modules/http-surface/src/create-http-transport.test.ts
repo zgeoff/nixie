@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { buildRPCLink, clientHeaderName, readErrorStatus } from '@heynixie/contract';
 import type { ContractClient, ContractInputs } from '@heynixie/contract';
 import { createORPCClient } from '@orpc/client';
-import { isRecord } from '@zgeoff/std';
+import { isRecord, toSettledResult } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
@@ -254,7 +254,13 @@ function setupTest() {
 
     streams.push({ controller, done });
 
-    return { events, state };
+    const leave = async () => {
+      controller.abort();
+
+      await done;
+    };
+
+    return { events, state, leave };
   };
 
   return {
@@ -1236,6 +1242,93 @@ test('#live.show holds you present, and a feed alone does not', async () => {
     whileOnlyOpen: null,
     onceShown: 1500,
   });
+});
+
+test('#live.show counts a browser as gone once it locks after its feed closed, and keeps the time of another one', async () => {
+  const ctx = setupTest();
+
+  const phone = await ctx.signIn('code-1');
+  const laptop = await ctx.signIn('code-2');
+  const laptopFeed = await ctx.follow(laptop.client, {});
+
+  await waitFor(() => {
+    expect(laptopFeed.events).toHaveLength(1);
+  });
+
+  await laptop.client.live.show({ feedID: 'feed-1', threadID: null });
+
+  const phoneFeed = await ctx.follow(phone.client, {});
+
+  await waitFor(() => {
+    expect(phoneFeed.events).toHaveLength(1);
+  });
+
+  ctx.clock.advance(500);
+
+  await phone.client.live.show({ feedID: 'feed-2', threadID: null });
+  await phoneFeed.leave();
+
+  const beforeLock = ctx.live.readLastShownAtMs();
+
+  ctx.sessions.lock(phone.sessionID);
+
+  const afterLock = ctx.live.readLastShownAtMs();
+
+  // the wait of the laptop's page, and of its feed
+  await waitFor(() => {
+    expect(ctx.sessions.countWaits()).toBe(2);
+  });
+
+  await ctx.sessions.unlock({ sessionID: phone.sessionID, lockNumber: 1, evidence: null });
+
+  expect({
+    beforeLock,
+    afterLock,
+    afterUnlock: ctx.live.readLastShownAtMs(),
+  }).toStrictEqual({ beforeLock: 1500, afterLock: 1000, afterUnlock: 1000 });
+});
+
+test('#live.show leaves no time behind when it arrives as the browser locks', async () => {
+  const ctx = setupTest();
+
+  const phone = await ctx.signIn('code-1');
+  const feed = await ctx.follow(phone.client, {});
+
+  await waitFor(() => {
+    expect(feed.events).toHaveLength(1);
+  });
+
+  ctx.sessions.lockAfterNextCheck(phone.sessionID);
+
+  await toSettledResult(phone.client.live.show({ feedID: 'feed-1', threadID: null }));
+
+  await feed.leave();
+
+  expect(ctx.live.readLastShownAtMs()).toBeNull();
+});
+
+test('#createHTTPTransport gives up its wait for the lock of a shown page when it stops, and logs nothing', async () => {
+  const ctx = setupTest();
+
+  const phone = await ctx.signIn('code-1');
+  const feed = await ctx.follow(phone.client, {});
+
+  await waitFor(() => {
+    expect(feed.events).toHaveLength(1);
+  });
+
+  await phone.client.live.show({ feedID: 'feed-1', threadID: null });
+  await feed.leave();
+
+  const whileOpen = ctx.sessions.countWaits();
+
+  ctx.transport.stop();
+
+  await waitFor(() => {
+    expect(ctx.sessions.countWaits()).toBe(0);
+  });
+
+  expect({ whileOpen, lines: ctx.lines }).toStrictEqual({ whileOpen: 1, lines: [] });
 });
 
 test.each([

@@ -54,13 +54,26 @@ export function createSessionWaits(): SessionWaits {
     entry.changed.resolve(undefined);
   };
 
+  // So a wait that takes over from one that leaves knows at once when the session locks itself.
+  const findKept = (sessionID: string): SessionRow | null => {
+    for (const entry of waiting) {
+      const isOpen = entry.until === 'locked' && entry.close === null;
+
+      if (entry.sessionID === sessionID && isOpen && entry.session !== null) {
+        return entry.session;
+      }
+    }
+
+    return null;
+  };
+
   return {
     start: (sessionID, until, signal) => {
       const entry: Waiting = {
         sessionID,
         until,
         close: null,
-        session: null,
+        session: findKept(sessionID),
         changed: Promise.withResolvers<undefined>(),
       };
 

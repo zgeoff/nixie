@@ -857,8 +857,6 @@ test.each([
 
     const page = await ctx.openShownPage(nixie);
 
-    const shownAtMs = ctx.live.readLastShownAtMs();
-
     await page.leave();
 
     // the server has dropped the feed once nobody watches its thread
@@ -866,14 +864,19 @@ test.each([
       expect(ctx.live.watchers.read('thread-1')).toBe(0);
     });
 
+    const shownAtMs = ctx.live.readLastShownAtMs();
+
     await row.lock(ctx, page);
+
+    // before any other request, because nobody asks for an idle lock
+    const lastShownAtMs = ctx.live.readLastShownAtMs();
 
     const current = await page.client.session.current({});
 
     expect({
       shownAtMs,
       isLocked: current.lock.isLocked,
-      lastShownAtMs: ctx.live.readLastShownAtMs(),
+      lastShownAtMs,
     }).toStrictEqual({ shownAtMs: Date.UTC(2031, 2, 3), isLocked: true, lastShownAtMs: null });
   },
 );

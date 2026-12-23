@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createFakeClock } from '@zgeoff/testing/clock';
+import { createSessionStandIn } from '../test-utils/create-session-stand-in.ts';
 import { createLiveFeeds } from './create-live-feeds.ts';
 import { hubKey } from './hub-key.ts';
 
@@ -7,6 +8,14 @@ function setupTest() {
   const clock = createFakeClock({ startMs: 1000 });
   const lines: Readonly<Record<string, unknown>>[] = [];
   const uuids = { made: 0 };
+  const sessions = createSessionStandIn();
+
+  sessions.signIn();
+  sessions.signIn();
+
+  const log = (event: string, fields?: Readonly<Record<string, unknown>>) => {
+    lines.push({ event, ...fields });
+  };
 
   const live = createLiveFeeds({
     clock,
@@ -17,9 +26,7 @@ function setupTest() {
         return `feed-${String(uuids.made)}`;
       },
     },
-    log: (event, fields) => {
-      lines.push({ event, ...fields });
-    },
+    log,
   });
 
   const changes = { heard: 0 };
@@ -36,18 +43,18 @@ function setupTest() {
     live,
     changes,
     open: (sessionID: string) => hub.subscribe(true, sessionID),
-    show: (feedID: string, threadID: string | null) =>
-      hub.show({ feedID, sessionID: 'phone', threadID }),
+    show: (feedID: string, threadID: string | null, sessionID = 'session-1') =>
+      hub.show({ feedID, sessionID, threadID }, { log, signedIn: sessions }),
   };
 }
 
 test('it counts the feeds that show a thread, and leaves out one that shows none or never said', () => {
   const ctx = setupTest();
 
-  ctx.open('phone');
-  ctx.open('phone');
-  ctx.open('phone');
-  ctx.open('phone');
+  ctx.open('session-1');
+  ctx.open('session-1');
+  ctx.open('session-1');
+  ctx.open('session-1');
   ctx.show('feed-1', 'thread-1');
   ctx.show('feed-2', 'thread-1');
   ctx.show('feed-3', null);
@@ -58,7 +65,7 @@ test('it counts the feeds that show a thread, and leaves out one that shows none
 test('it counts a feed for 90 seconds after its page last said what it shows, and tells the watchers', async () => {
   const ctx = setupTest();
 
-  ctx.open('phone');
+  ctx.open('session-1');
   ctx.show('feed-1', 'thread-1');
   ctx.clock.advance(60_000);
   ctx.show('feed-1', 'thread-1');
@@ -81,9 +88,9 @@ test('it counts a feed for 90 seconds after its page last said what it shows, an
 
 test('it stops counting a feed at once when it closes or shows another thread', () => {
   const ctx = setupTest();
-  const first = ctx.open('phone');
+  const first = ctx.open('session-1');
 
-  ctx.open('phone');
+  ctx.open('session-1');
   ctx.show('feed-1', 'thread-1');
   ctx.show('feed-2', 'thread-1');
   first.leave();
@@ -108,7 +115,7 @@ test('it tells nobody of a change once they unsubscribe', () => {
     heard.push('change');
   });
 
-  ctx.open('phone');
+  ctx.open('session-1');
   ctx.show('feed-1', 'thread-1');
 
   unsubscribe();
@@ -120,7 +127,7 @@ test('it tells nobody of a change once they unsubscribe', () => {
 
 test("it sends a feature's preview under the feature's name", () => {
   const ctx = setupTest();
-  const feed = ctx.open('phone');
+  const feed = ctx.open('session-1');
 
   ctx.live.previewsFor('watering')({ threadID: 'thread-1', value: { bed: 'peas' } });
 
@@ -139,7 +146,7 @@ test("it sends a feature's preview under the feature's name", () => {
 
 test('it sends a preview of 4 KB in all, and drops one a byte larger with a line that holds none of it', () => {
   const ctx = setupTest();
-  const feed = ctx.open('phone');
+  const feed = ctx.open('session-1');
   const writePreview = ctx.live.previewsFor('watering');
 
   // The rest of the preview takes 69 bytes as JSON.
@@ -174,7 +181,7 @@ test('it tells every watcher of a change, and logs the failure of one that throw
     heard.push('change');
   });
 
-  ctx.open('phone');
+  ctx.open('session-1');
 
   const isShown = ctx.show('feed-1', 'thread-1');
 
@@ -188,7 +195,7 @@ test('it tells every watcher of a change, and logs the failure of one that throw
 test('it refuses to show a thread on a feed that has ended', () => {
   const ctx = setupTest();
 
-  ctx.open('phone');
+  ctx.open('session-1');
   ctx.live[hubKey].stop();
 
   const isShown = ctx.show('feed-1', 'thread-1');
@@ -201,17 +208,17 @@ test('it refuses to show a thread on a feed that has ended', () => {
 
 test('it forgets what a browser showed once it is locked, and not what another one shows', () => {
   const ctx = setupTest();
-  const phone = ctx.open('phone');
+  const phone = ctx.open('session-1');
 
-  ctx.open('phone');
+  ctx.open('session-1');
   ctx.show('feed-1', 'thread-1');
   ctx.show('feed-2', 'thread-1');
   phone.end('locked');
 
   const alone = { count: ctx.live.watchers.read('thread-1'), at: ctx.live.readLastShownAtMs() };
 
-  ctx.open('laptop');
-  ctx.live[hubKey].show({ feedID: 'feed-3', sessionID: 'laptop', threadID: 'thread-1' });
+  ctx.open('session-2');
+  ctx.show('feed-3', 'thread-1', 'session-2');
   phone.end('locked');
 
   const withLaptop = {
