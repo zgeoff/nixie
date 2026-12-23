@@ -3,7 +3,7 @@ export { readStreamOutput } from './exec/read-stream-output.ts';
 export { runCommand } from './exec/run-command.ts';
 export { startExecStream } from './exec/start-exec-stream.ts';
 export type { ProcessIO } from './exec/start-exec-stream.ts';
-export { MEMORY_KILLS_ARGV, buildGuestFiles } from './guest/build-guest-files.ts';
+export { buildGuestFiles } from './guest/build-guest-files.ts';
 export type { GuestFiles, GuestProcesses, StartGuestProcess } from './guest/build-guest-files.ts';
 export { parseMemoryEvents } from './memory/parse-memory-events.ts';
 
