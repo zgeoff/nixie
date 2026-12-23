@@ -15,16 +15,16 @@ import type { OpenTurn, Step } from './pick-step.ts';
 import { pickUnkeptAnswer } from './pick-unkept-answer.ts';
 import { readModelRequest } from './read-model-request.ts';
 import { readRecheckAtMs } from './read-recheck-at-ms.ts';
-import { runCall } from './run-call.ts';
 import { runCompaction } from './run-compaction.ts';
 import { runContextRead } from './run-context-read.ts';
-import { runCutCall } from './run-cut-call.ts';
+import { runCutToolUse } from './run-cut-tool-use.ts';
 import { runFreshUnread } from './run-fresh-unread.ts';
 import { runModelRequest } from './run-model-request.ts';
 import { runOpening } from './run-opening.ts';
 import { runRenewal } from './run-renewal.ts';
-import { runSkippedCall } from './run-skipped-call.ts';
+import { runSkippedToolUse } from './run-skipped-tool-use.ts';
 import { runTaskState } from './run-task-state.ts';
+import { runToolUse } from './run-tool-use.ts';
 import { runUnreadJoin } from './run-unread-join.ts';
 import { runUnreadTurn } from './run-unread-turn.ts';
 import { sendRetryUpdate } from './send-retry-update.ts';
@@ -46,7 +46,7 @@ import { writeTurnEnd } from './write-turn-end.ts';
 // The steps that send a request, or that the context window decides, wait for the thread's model.
 const MODEL_STEPS: ReadonlySet<Step['kind']> = new Set(['request', 'compact', 'heads-up']);
 
-// The steps with every call of the turn answered, so a message that came since can join it.
+// The steps with every tool use of the turn answered, so a message that came since can join it.
 const JOINED_STEPS: ReadonlySet<Step['kind']> = new Set([
   'request',
   'open',
@@ -135,7 +135,7 @@ export async function runThreadWork(
         waitsFor: isModelMissing ? waitsFor : null,
       });
 
-      // A rebuilt transcript holds none of the turn's calls, so it reads of none.
+      // A rebuilt transcript holds none of the turn's tool uses, so it reads of none.
       if (step.kind === 'renew') {
         known.isCut = false;
       }
@@ -312,9 +312,11 @@ function runStep(run: StepRun, step: Step): Promise<Moved> {
 
       return 'continue';
     })
-    .with({ kind: 'end-call' }, (end) => runCutCall(run, end))
-    .with({ kind: 'skip-call' }, (skip) => runSkippedCall(run, skip.turnID, skip.call, skip.reason))
-    .with({ kind: 'call' }, (call) => runCall(run, call.turnID, call.call))
+    .with({ kind: 'end-tool-use' }, (end) => runCutToolUse(run, end))
+    .with({ kind: 'skip-tool-use' }, (skip) =>
+      runSkippedToolUse(run, skip.turnID, skip.ref, skip.reason),
+    )
+    .with({ kind: 'tool-use' }, (use) => runToolUse(run, use.turnID, use.ref))
     .with({ kind: 'open' }, (open) => runOpening(run, open.turnID, open.reason))
     .with({ kind: 'context' }, (context) => runContextRead(run, context.turnID))
     .with({ kind: 'heads-up' }, async (headsUp) => {

@@ -32,7 +32,7 @@ export interface DeskTables {
     seq: number;
     thread_id: string;
     kind: 'input' | 'answer' | 'result' | 'interrupted';
-    call_id: string | null;
+    tool_use_id: string | null;
     body: string;
   };
 }
@@ -64,7 +64,7 @@ export type Desk = ReturnType<typeof buildDesk>;
 const recordSchema = z.object({
   threadID: z.string(),
   kind: z.enum(['input', 'answer', 'result', 'interrupted']),
-  callID: z.string().nullable(),
+  toolUseID: z.string().nullable(),
   body: z.string(),
 });
 
@@ -103,7 +103,7 @@ export function buildDesk(options: DeskOptions) {
         up: async (db) => {
           await sql`CREATE TABLE desk_records (
             event_id TEXT PRIMARY KEY, seq INTEGER NOT NULL, thread_id TEXT NOT NULL,
-            kind TEXT NOT NULL, call_id TEXT, body TEXT NOT NULL
+            kind TEXT NOT NULL, tool_use_id TEXT, body TEXT NOT NULL
           ) STRICT`.execute(db);
         },
       },
@@ -144,7 +144,12 @@ export function buildDesk(options: DeskOptions) {
       for (const message of unread) {
         options.onTaken?.(message);
 
-        await writeRecord(tx, { threadID, kind: 'input', callID: null, body: describe(message) });
+        await writeRecord(tx, {
+          threadID,
+          kind: 'input',
+          toolUseID: null,
+          body: describe(message),
+        });
       }
     });
 
@@ -154,8 +159,10 @@ export function buildDesk(options: DeskOptions) {
     const later = answer === undefined ? records : records.slice(records.indexOf(answer) + 1);
 
     const open = (
-      typeof answer?.call_id === 'string' ? callsSchema.parse(JSON.parse(answer.call_id)) : []
-    ).filter((call) => !later.some((record) => record.call_id === call.id));
+      typeof answer?.tool_use_id === 'string'
+        ? callsSchema.parse(JSON.parse(answer.tool_use_id))
+        : []
+    ).filter((call) => !later.some((record) => record.tool_use_id === call.id));
 
     for (const call of open) {
       await at('before-act');
@@ -168,7 +175,7 @@ export function buildDesk(options: DeskOptions) {
         writeRecord(tx, {
           threadID,
           kind: 'result',
-          callID: call.id,
+          toolUseID: call.id,
           body: `${call.operation}: ${JSON.stringify(pickShown(result, undefined))}`,
         }),
       );
@@ -210,7 +217,7 @@ export function buildDesk(options: DeskOptions) {
       await writeRecord(tx, {
         threadID,
         kind: 'answer',
-        callID: calls.length === 0 ? null : JSON.stringify(calls),
+        toolUseID: calls.length === 0 ? null : JSON.stringify(calls),
         body: next.text,
       });
 
@@ -239,7 +246,12 @@ export function buildDesk(options: DeskOptions) {
 
     await step.commit(async (tx) => {
       if (end.isInterrupted) {
-        await writeRecord(tx, { threadID, kind: 'interrupted', callID: null, body: 'interrupted' });
+        await writeRecord(tx, {
+          threadID,
+          kind: 'interrupted',
+          toolUseID: null,
+          body: 'interrupted',
+        });
       }
 
       await options.turnEnded?.(tx, { threadID, ...end });
@@ -296,7 +308,7 @@ export function buildDesk(options: DeskOptions) {
               seq: event.seq,
               thread_id: record.threadID,
               kind: record.kind,
-              call_id: record.callID,
+              tool_use_id: record.toolUseID,
               body: record.body,
             })
             .execute();

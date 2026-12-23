@@ -3,14 +3,14 @@ import type { LoopRecord } from '../state/types.ts';
 import type { LoopScope } from '../types.ts';
 import { isJsonObject } from './to-json-object.ts';
 
-// The input of the newest call under the ID, or null when it would not open.
-export async function readCallInput(
+// The input of the newest tool use under the ID, or null when it would not open.
+export async function readToolUseInput(
   tx: ReadTx<LoopScope>,
   records: readonly LoopRecord[],
-  callID: string,
+  toolUseID: string,
 ): Promise<JsonObject | null> {
   const record = records.findLast(
-    (candidate) => candidate.kind === 'call-input' && candidate.callID === callID,
+    (candidate) => candidate.kind === 'tool-use-input' && candidate.toolUseID === toolUseID,
   );
 
   if (record === undefined || record.erased) {

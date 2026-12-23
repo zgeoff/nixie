@@ -1,15 +1,15 @@
 import invariant from 'tiny-invariant';
 import type { LoopRecord } from '../state/types.ts';
 
-// The request whose answer made the call, and the call: a provider may number its calls afresh in
-// each answer, so its ID alone can name two uses of one turn.
-export function getUseKey(records: readonly LoopRecord[], callID: string): string {
+// The request whose answer made the tool use, and the tool use's ID: a provider may number its tool
+// uses afresh in each answer, so the ID alone can name two uses of one turn.
+export function getUseKey(records: readonly LoopRecord[], toolUseID: string): string {
   const answer = records.findLast(
     (record) =>
-      record.kind === 'message' && record.calls.some((candidate) => candidate.id === callID),
+      record.kind === 'message' && record.toolUses.some((candidate) => candidate.id === toolUseID),
   );
 
-  invariant(answer?.kind === 'message', 'a use runs only for a call of an answer');
+  invariant(answer?.kind === 'message', 'a use runs only for a tool use of an answer');
 
-  return `${answer.requestID}/${callID}`;
+  return `${answer.requestID}/${toolUseID}`;
 }

@@ -23,8 +23,8 @@ function setupTest() {
           ...base,
           kind: 'message',
           requestID: 'request-1',
-          stop: 'calls',
-          calls: [],
+          stop: 'tool_uses',
+          toolUses: [],
           contextTokens: null,
           reply: null,
         }));

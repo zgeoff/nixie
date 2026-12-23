@@ -4,7 +4,7 @@ import type { KnownTurn } from './types.ts';
 
 // What the records tell of an open turn that this process meets for the first time. One that has an
 // answer was open before a restart, which cut it unless it only waited to try its model again. A
-// turn told where its actions stand isn't told again until a later answer makes calls.
+// turn told where its actions stand isn't told again until a later answer holds a tool use.
 export function pickKnownTurn(turnID: string, records: readonly LoopRecord[]): KnownTurn {
   const last = records.at(-1);
 

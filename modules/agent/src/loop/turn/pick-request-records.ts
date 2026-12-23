@@ -61,27 +61,29 @@ export function pickRequestRecords(allRecords: readonly LoopRecord[]): RequestRe
       (record) =>
         !isOfTurn(record) &&
         !record.erased &&
-        (record.kind === 'input' || (record.kind === 'message' && record.stop !== 'calls')),
+        (record.kind === 'input' || (record.kind === 'message' && record.stop !== 'tool_uses')),
     ),
   };
 }
 
-// An answer after the opening shows the newest input recorded for each of its calls. The loop
+// An answer after the opening shows the newest input recorded for each of its tool uses. The loop
 // writes that input after the answer, so this finds one only when the log holds it out of place.
 function collectEarlierInputs(
   before: readonly LoopRecord[],
   after: readonly LoopRecord[],
 ): LoopRecord[] {
   const recorded = new Set(
-    after.flatMap((record) => (record.kind === 'call-input' ? [record.callID] : [])),
+    after.flatMap((record) => (record.kind === 'tool-use-input' ? [record.toolUseID] : [])),
   );
 
   const missing = new Set(
     after
-      .flatMap((record) => (record.kind === 'message' ? record.calls : []))
-      .map((call) => call.id)
-      .filter((callID) => !recorded.has(callID)),
+      .flatMap((record) => (record.kind === 'message' ? record.toolUses : []))
+      .map((ref) => ref.id)
+      .filter((toolUseID) => !recorded.has(toolUseID)),
   );
 
-  return before.filter((record) => record.kind === 'call-input' && missing.has(record.callID));
+  return before.filter(
+    (record) => record.kind === 'tool-use-input' && missing.has(record.toolUseID),
+  );
 }

@@ -14,7 +14,7 @@ export function isOmittedTurn(records: readonly LoopRecord[], turnID: string): b
     inputs.every((record) => record.wake) &&
     messages.length === 1 &&
     message?.reply === null &&
-    message.calls.length === 1 &&
-    message.calls[0]?.name === SILENT_END_NAME
+    message.toolUses.length === 1 &&
+    message.toolUses[0]?.name === SILENT_END_NAME
   );
 }

@@ -15,7 +15,7 @@ export interface AnswerFacts {
 }
 
 // The source holds the package's own names, because the package sends reasoning back only when they
-// match. A call that the output cap or a refusal cut can hold part of its input, so those answers
+// match. A tool use that the output cap or a refusal cut can hold part of its input, so those answers
 // hold none. Usage goes out only as the API reported it, since the package counts the rest as 0.
 export function toProviderEvent(message: AssistantMessage, facts: AnswerFacts): ModelEvent {
   const usage = toUsage(message.usage);
@@ -37,11 +37,11 @@ export function toProviderEvent(message: AssistantMessage, facts: AnswerFacts): 
     return { kind: 'failed', error: pickFailureKind(error), detail, ...failedUsage };
   }
 
-  const keepsCalls = stop !== 'output_cap' && stop !== 'refusal';
+  const keepsToolUses = stop !== 'output_cap' && stop !== 'refusal';
   const content: AnswerBlock[] = [];
 
   for (const block of message.content) {
-    const answer = toAnswerBlock(block, keepsCalls);
+    const answer = toAnswerBlock(block, keepsToolUses);
 
     if (answer === 'malformed') {
       return {
@@ -108,7 +108,7 @@ function pickStop(message: AssistantMessage, isRefused: boolean): Stop | null {
   }
 
   if (message.stopReason === 'toolUse') {
-    return 'calls';
+    return 'tool_uses';
   }
 
   return message.stopReason === 'stop' ? 'end' : null;
@@ -116,7 +116,7 @@ function pickStop(message: AssistantMessage, isRefused: boolean): Stop | null {
 
 function toAnswerBlock(
   block: AssistantMessage['content'][number],
-  keepsCalls: boolean,
+  keepsToolUses: boolean,
 ): AnswerBlock | 'malformed' | null {
   if (block.type === 'text') {
     return {
@@ -135,7 +135,7 @@ function toAnswerBlock(
     };
   }
 
-  if (block.type !== 'toolCall' || !keepsCalls) {
+  if (block.type !== 'toolCall' || !keepsToolUses) {
     return null;
   }
 
@@ -146,7 +146,7 @@ function toAnswerBlock(
   }
 
   return {
-    type: 'call',
+    type: 'tool-use',
     id: block.id,
     name: block.name,
     input,

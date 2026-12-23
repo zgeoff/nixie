@@ -66,23 +66,23 @@ function setupTest(hasContext = false) {
       turnID,
       requestID,
       stop: 'end',
-      calls: [],
+      toolUses: [],
       contextTokens,
       reply: null,
     }),
-    calls: (requestID = 'r-1', ids: readonly string[] = ['c-1', 'c-2']): RecordSpec => ({
+    toolUses: (requestID = 'r-1', ids: readonly string[] = ['c-1', 'c-2']): RecordSpec => ({
       kind: 'message',
       turnID: 't-1',
       requestID,
-      stop: 'calls',
-      calls: ids.map((id) => ({ id, name: 'notes.write' })),
+      stop: 'tool_uses',
+      toolUses: ids.map((id) => ({ id, name: 'notes.write' })),
       contextTokens: 100,
       reply: null,
     }),
-    ended: (callID: string, outcome: 'done' | 'stopped' = 'done'): RecordSpec => ({
-      kind: 'call-ended',
+    ended: (toolUseID: string, outcome: 'done' | 'stopped' = 'done'): RecordSpec => ({
+      kind: 'tool-use-ended',
       turnID: 't-1',
-      callID,
+      toolUseID,
       outcome,
       sources: [],
       marks: [],
@@ -90,10 +90,10 @@ function setupTest(hasContext = false) {
       isUntraced: false,
       endsTurn: false,
     }),
-    endedSilently: (callID: string): RecordSpec => ({
-      kind: 'call-ended',
+    endedSilently: (toolUseID: string): RecordSpec => ({
+      kind: 'tool-use-ended',
       turnID: 't-1',
-      callID,
+      toolUseID,
       outcome: 'done',
       sources: [],
       marks: [],
@@ -183,7 +183,7 @@ test('it reads the context again for a message that joined the turn, and for a r
     ctx.input(),
     context,
     ctx.started(),
-    ctx.calls('r-1', ['c-1']),
+    ctx.toolUses('r-1', ['c-1']),
     ctx.ended('c-1'),
     ctx.input(),
   );
@@ -215,9 +215,9 @@ test('it ends a request that a killed round left open as interrupted before anyt
   });
 });
 
-test("it runs an answer's calls in order and sends the next request once each has a result", () => {
+test("it runs an answer's tool uses in order and sends the next request once each has a result", () => {
   const ctx = setupTest();
-  const round = [ctx.input(), ctx.started(), ctx.calls()];
+  const round = [ctx.input(), ctx.started(), ctx.toolUses()];
   const none = ctx.build(...round);
   const first = ctx.build(...round, ctx.ended('c-1'));
   const both = ctx.build(...round, ctx.ended('c-1'), ctx.ended('c-2'));
@@ -227,37 +227,37 @@ test("it runs an answer's calls in order and sends the next request once each ha
     pickStep(first, ctx.facts),
     pickStep(both, ctx.facts),
   ]).toMatchObject([
-    { kind: 'call', call: { id: 'c-1' } },
-    { kind: 'call', call: { id: 'c-2' } },
+    { kind: 'tool-use', ref: { id: 'c-1' } },
+    { kind: 'tool-use', ref: { id: 'c-2' } },
     { kind: 'request', turnID: 't-1', cutBy: null },
   ]);
 });
 
-test('it never sends again a call whose intent has no result, and gives it an unknown end', () => {
+test('it never sends again a tool use whose intent has no result, and gives it an unknown end', () => {
   const ctx = setupTest();
 
-  const records = ctx.build(ctx.input(), ctx.started(), ctx.calls(), {
-    kind: 'call-started',
+  const records = ctx.build(ctx.input(), ctx.started(), ctx.toolUses(), {
+    kind: 'tool-use-started',
     turnID: 't-1',
-    callID: 'c-1',
+    toolUseID: 'c-1',
     name: 'notes.write',
   });
 
-  expect(pickStep(records, ctx.facts)).toMatchObject({ kind: 'end-call', call: { id: 'c-1' } });
+  expect(pickStep(records, ctx.facts)).toMatchObject({ kind: 'end-tool-use', ref: { id: 'c-1' } });
 });
 
-test('it ends a call that the host stopped as one that a crash cut', () => {
+test('it ends a tool use that the host stopped as one that a crash cut', () => {
   const ctx = setupTest();
 
   const records = ctx.build(
     ctx.input(),
     ctx.started(),
-    ctx.calls(),
-    { kind: 'call-started', turnID: 't-1', callID: 'c-1', name: 'notes.write' },
+    ctx.toolUses(),
+    { kind: 'tool-use-started', turnID: 't-1', toolUseID: 'c-1', name: 'notes.write' },
     ctx.ended('c-1', 'stopped'),
   );
 
-  expect(pickStep(records, ctx.facts)).toMatchObject({ kind: 'end-call', call: { id: 'c-1' } });
+  expect(pickStep(records, ctx.facts)).toMatchObject({ kind: 'end-tool-use', ref: { id: 'c-1' } });
 });
 
 test('it ends the turn on an interrupt, after it closes the open request', () => {
@@ -329,7 +329,7 @@ test('it counts the failed requests of a thread with a run from the last answer'
     ctx.started(),
     ctx.failed('r-1', 'rate_limit'),
     ctx.started('r-2'),
-    ctx.calls('r-2', ['c-1']),
+    ctx.toolUses('r-2', ['c-1']),
     ctx.ended('c-1'),
     ctx.started('r-3'),
     ctx.failed('r-3', 'rate_limit'),
@@ -404,7 +404,11 @@ test.each([
   const ctx = setupTest();
 
   const parts = {
-    answered: (id: string) => [ctx.started(id), ctx.calls(id, [`c-${id}`]), ctx.ended(`c-${id}`)],
+    answered: (id: string) => [
+      ctx.started(id),
+      ctx.toolUses(id, [`c-${id}`]),
+      ctx.ended(`c-${id}`),
+    ],
     failed: (id: string) => [ctx.started(id), ctx.failed(id, 'rate_limit')],
     cut: (id: string) => [ctx.started(id), ctx.cut(id)],
     joined: () => [ctx.input()],
@@ -707,7 +711,7 @@ test('it ends the turn at the request limit', () => {
     ctx.input(),
     ...['r-1', 'r-2', 'r-3'].flatMap((requestID) => [
       ctx.started(requestID),
-      ctx.calls(requestID, [`c-${requestID}`]),
+      ctx.toolUses(requestID, [`c-${requestID}`]),
       ctx.ended(`c-${requestID}`),
     ]),
   );
@@ -726,7 +730,7 @@ test('it sends past the request limit on a thread with no request limit', () => 
     ctx.input(),
     ...['r-1', 'r-2', 'r-3'].flatMap((requestID) => [
       ctx.started(requestID),
-      ctx.calls(requestID, [`c-${requestID}`]),
+      ctx.toolUses(requestID, [`c-${requestID}`]),
       ctx.ended(`c-${requestID}`),
     ]),
   );
@@ -738,17 +742,17 @@ test('it sends past the request limit on a thread with no request limit', () => 
   });
 });
 
-test('it closes each unanswered call of the round before it ends an interrupted turn', () => {
+test('it closes each unanswered tool use of the round before it ends an interrupted turn', () => {
   const ctx = setupTest();
 
   const round = [
     ctx.input(),
     ctx.started(),
-    ctx.calls(),
+    ctx.toolUses(),
     {
-      kind: 'call-started',
+      kind: 'tool-use-started',
       turnID: 't-1',
-      callID: 'c-1',
+      toolUseID: 'c-1',
       name: 'notes.write',
     } satisfies RecordSpec,
     { kind: 'interrupt', turnID: 't-1' } satisfies RecordSpec,
@@ -763,9 +767,9 @@ test('it closes each unanswered call of the round before it ends an interrupted 
     pickStep(unsent, ctx.facts),
     pickStep(stopped, ctx.facts),
   ]).toMatchObject([
-    { kind: 'end-call', call: { id: 'c-1' } },
-    { kind: 'skip-call', call: { id: 'c-2' } },
-    { kind: 'end-call', call: { id: 'c-1' } },
+    { kind: 'end-tool-use', ref: { id: 'c-1' } },
+    { kind: 'skip-tool-use', ref: { id: 'c-2' } },
+    { kind: 'end-tool-use', ref: { id: 'c-1' } },
   ]);
 });
 
@@ -823,7 +827,7 @@ test('it rebuilds again for a refusal for size when the transcript grew after th
     ctx.input(),
     ctx.renewed('overflow'),
     ctx.started('r-1'),
-    ctx.calls('r-1', ['c-1']),
+    ctx.toolUses('r-1', ['c-1']),
     ctx.ended('c-1'),
     ctx.started('r-2'),
     ctx.failed('r-2', 'overflow'),
@@ -1213,18 +1217,18 @@ test('it sends no heads-up below the heads-up share', () => {
   });
 });
 
-test('it answers the calls of an open round before it renews', () => {
+test('it answers the tool uses of an open round before it renews', () => {
   const ctx = setupTest();
 
-  const records = ctx.build(ctx.input(), ctx.started('r-1'), ctx.calls('r-1', ['c-1']), {
+  const records = ctx.build(ctx.input(), ctx.started('r-1'), ctx.toolUses('r-1', ['c-1']), {
     kind: 'cleared',
     reason: 'import',
   });
 
   expect(pickStep(records, ctx.facts)).toStrictEqual({
-    kind: 'call',
+    kind: 'tool-use',
     turnID: 't-1',
-    call: { id: 'c-1', name: 'notes.write' },
+    ref: { id: 'c-1', name: 'notes.write' },
   });
 });
 
@@ -1239,17 +1243,22 @@ test('it reads no context for a turn that only woke, and reads it for a wake bes
   ]);
 });
 
-test('it ends the turn silently once a call that ends it has ended, and sends the next request after any other', () => {
+test('it ends the turn silently once a tool use that ends it has ended, and sends the next request after any other', () => {
   const ctx = setupTest();
 
   const silent = ctx.build(
     ctx.wake(),
     ctx.started(),
-    ctx.calls('r-1', ['c-1']),
+    ctx.toolUses('r-1', ['c-1']),
     ctx.endedSilently('c-1'),
   );
 
-  const other = ctx.build(ctx.wake(), ctx.started(), ctx.calls('r-1', ['c-1']), ctx.ended('c-1'));
+  const other = ctx.build(
+    ctx.wake(),
+    ctx.started(),
+    ctx.toolUses('r-1', ['c-1']),
+    ctx.ended('c-1'),
+  );
 
   expect([pickStep(silent, ctx.facts), pickStep(other, ctx.facts)]).toStrictEqual([
     { kind: 'end-turn', turnID: 't-1', end: { outcome: 'finished', silent: true } },
@@ -1257,21 +1266,26 @@ test('it ends the turn silently once a call that ends it has ended, and sends th
   ]);
 });
 
-test("it skips the calls of an answer the thread's limit stopped, then ends the turn at the limit", () => {
+test("it skips the tool uses of an answer the thread's limit stopped, then ends the turn at the limit", () => {
   const ctx = setupTest();
   const limited: RecordSpec = { kind: 'limited', turnID: 't-1', requestID: 'r-1' };
-  const open = ctx.build(ctx.input(), ctx.started('r-1'), ctx.calls('r-1', ['c-1']), limited);
+  const open = ctx.build(ctx.input(), ctx.started('r-1'), ctx.toolUses('r-1', ['c-1']), limited);
 
   const closed = ctx.build(
     ctx.input(),
     ctx.started('r-1'),
-    ctx.calls('r-1', ['c-1']),
+    ctx.toolUses('r-1', ['c-1']),
     limited,
     ctx.ended('c-1'),
   );
 
   expect([pickStep(open, ctx.facts), pickStep(closed, ctx.facts)]).toStrictEqual([
-    { kind: 'skip-call', turnID: 't-1', call: { id: 'c-1', name: 'notes.write' }, reason: 'limit' },
+    {
+      kind: 'skip-tool-use',
+      turnID: 't-1',
+      ref: { id: 'c-1', name: 'notes.write' },
+      reason: 'limit',
+    },
     { kind: 'end-turn', turnID: 't-1', end: { outcome: 'limit' } },
   ]);
 });

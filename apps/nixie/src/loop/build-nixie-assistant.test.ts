@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ModelRequest } from '@heynixie/agent';
-import type { ScriptedCall, ScriptedReply } from '@heynixie/agent/test-utils';
+import type { ScriptedReply, ScriptedToolUse } from '@heynixie/agent/test-utils';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { seedDamagedPayload } from '@heynixie/events/test-utils';
@@ -295,7 +295,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     callTool: async (name: string, input: JsonObject) => {
       const count = testHost.scripted.requests.length + 2;
 
-      testHost.scripted.push({ calls: [{ name, input }] }, { text: 'Done.' });
+      testHost.scripted.push({ toolUses: [{ name, input }] }, { text: 'Done.' });
 
       await readYou().act('conversation.post', { text: 'Look it up.' });
 
@@ -695,8 +695,8 @@ test("it offers the model the skills, time and code tools, and keeps skills_list
 
 test('it shows the model a skill fenced as outside text before the first call to a tool it covers', async () => {
   const ctx = await setupTest([
-    { calls: [{ name: 'time_now', input: {} }], stop: 'calls' },
-    { calls: [{ name: 'time_now', input: {} }], stop: 'calls' },
+    { toolUses: [{ name: 'time_now', input: {} }], stop: 'tool_uses' },
+    { toolUses: [{ name: 'time_now', input: {} }], stop: 'tool_uses' },
     { text: 'It is morning.' },
   ]);
 
@@ -729,21 +729,21 @@ test('it shows the model a skill fenced as outside text before the first call to
 });
 
 test('it shows the model what a code run that waited for you printed once you approve it, and lets it send the file', async () => {
-  const sendCalls: ScriptedCall[] = [];
+  const sendCalls: ScriptedToolUse[] = [];
   const sendGate = Promise.withResolvers<void>();
 
   const ctx = await setupTest([
     {
-      calls: [
+      toolUses: [
         {
           name: 'code_run',
           input: { language: 'bash', program: 'echo 3 beds\nwrite out/beds.txt three' },
         },
       ],
-      stop: 'calls',
+      stop: 'tool_uses',
     },
     { text: 'I asked you to approve the count.' },
-    { calls: sendCalls, stop: 'calls', gate: sendGate.promise },
+    { toolUses: sendCalls, stop: 'tool_uses', gate: sendGate.promise },
     { text: 'The count is below.' },
   ]);
 
@@ -862,8 +862,8 @@ test('it tells the model to check again after a forget takes the calls of the tu
 
   const ctx = await setupTest([
     { text: 'I will water the ferns.' },
-    { calls: [{ name: 'time_now', input: {} }] },
-    { calls: [{ name: 'time_now', input: {} }], gate: gate.promise },
+    { toolUses: [{ name: 'time_now', input: {} }] },
+    { toolUses: [{ name: 'time_now', input: {} }], gate: gate.promise },
     { text: 'It is late.' },
   ]);
 
@@ -904,8 +904,8 @@ test('it tells the model to check again after a forget takes the calls of the tu
 
 test('it tells the model to check again when the opening of its transcript would not open in the middle of a turn', async () => {
   const ctx = await setupTest([
-    { calls: [{ name: 'time_now', input: {} }] },
-    { calls: [{ name: 'time_now', input: {} }] },
+    { toolUses: [{ name: 'time_now', input: {} }] },
+    { toolUses: [{ name: 'time_now', input: {} }] },
     { text: 'Held.', gate: Promise.withResolvers<void>().promise },
     { text: 'It is late.' },
   ]);
@@ -991,7 +991,7 @@ test('it keeps a held call outcome out of your conversation, page by page, while
 test('it names the ask rule that outranked a matching allow rule in a held call, without running it', async () => {
   const ctx = await setupTest([
     {
-      calls: [
+      toolUses: [
         {
           name: 'skills_write',
           input: {
@@ -1005,7 +1005,7 @@ test('it names the ask rule that outranked a matching allow rule in a held call,
           },
         },
       ],
-      stop: 'calls',
+      stop: 'tool_uses',
     },
     { text: 'I asked you to approve the skill.' },
   ]);
@@ -1030,8 +1030,10 @@ test('it names the ask rule that outranked a matching allow rule in a held call,
 test('it names the ask rule in the held result of a memory write', async () => {
   const ctx = await setupTest([
     {
-      calls: [{ name: 'memory_remember', input: { text: 'Waters before nine', subject: 'owner' } }],
-      stop: 'calls',
+      toolUses: [
+        { name: 'memory_remember', input: { text: 'Waters before nine', subject: 'owner' } },
+      ],
+      stop: 'tool_uses',
     },
     { text: 'I asked you to approve the memory.' },
   ]);
@@ -1051,8 +1053,10 @@ test('it names the ask rule in the held result of a memory write', async () => {
 test('it keeps a memory out of recall until you approve the held call, then tells the model once', async () => {
   const ctx = await setupTest([
     {
-      calls: [{ name: 'memory_remember', input: { text: 'Waters before nine', subject: 'owner' } }],
-      stop: 'calls',
+      toolUses: [
+        { name: 'memory_remember', input: { text: 'Waters before nine', subject: 'owner' } },
+      ],
+      stop: 'tool_uses',
     },
     { text: 'I asked you to approve the memory.' },
     { text: 'Now I remember it.' },
@@ -1093,10 +1097,10 @@ test('it asks you again when the conversation repeats a call you declined', asyn
   };
 
   const ctx = await setupTest([
-    { calls: [call] },
+    { toolUses: [call] },
     { text: 'I asked you to approve the memory.' },
     { text: 'I will leave it.' },
-    { calls: [call] },
+    { toolUses: [call] },
     { text: 'I asked you once more.' },
   ]);
 
@@ -1125,7 +1129,7 @@ test('it asks you again when the conversation repeats a call you declined', asyn
 test('it gives the model the refusal of a mandate that ends in the past, in its words', async () => {
   const ctx = await setupTest([
     {
-      calls: [
+      toolUses: [
         {
           name: 'rule_propose_mandate',
           input: {
@@ -1135,7 +1139,7 @@ test('it gives the model the refusal of a mandate that ends in the past, in its 
           },
         },
       ],
-      stop: 'calls',
+      stop: 'tool_uses',
     },
     { text: 'The mandate was refused.' },
   ]);
@@ -1175,7 +1179,7 @@ test('it sends the conversation to the profile you choose for it, from the next 
 
 test('it lets the model list your notes and shows each note by its short ID', async () => {
   const ctx = await setupTest([
-    { calls: [{ name: 'notebook_list', input: {} }], stop: 'calls' },
+    { toolUses: [{ name: 'notebook_list', input: {} }], stop: 'tool_uses' },
     { text: 'You have a shopping note.' },
   ]);
 
@@ -1201,7 +1205,7 @@ test('it lets the model list your notes and shows each note by its short ID', as
 
 test('it lets the model read what nixie did, with each summary fenced as text from outside', async () => {
   const ctx = await setupTest([
-    { calls: [{ name: 'kernel_activity', input: { newestFirst: true } }], stop: 'calls' },
+    { toolUses: [{ name: 'kernel_activity', input: { newestFirst: true } }], stop: 'tool_uses' },
     { text: 'You wrote a shopping note.' },
   ]);
 
@@ -1226,7 +1230,7 @@ test('it lets the model read what nixie did, with each summary fenced as text fr
 
 test("it keeps the value of a past action's result from the model", async () => {
   const ctx = await setupTest([
-    { calls: [{ name: 'kernel_result', input: { actionID: 'a-1' } }], stop: 'calls' },
+    { toolUses: [{ name: 'kernel_result', input: { actionID: 'a-1' } }], stop: 'tool_uses' },
     { text: 'I cannot read that.' },
   ]);
 
@@ -1560,7 +1564,7 @@ test('it brings an unpinned memory that matches your message into the conversati
 
 test('it remembers a fact from your message and a note it wrote, citing both by short ID', async () => {
   const ctx = await setupTest([
-    { calls: [{ name: 'notebook_write', input: { title: 'Garlic', body: 'Plant in March.' } }] },
+    { toolUses: [{ name: 'notebook_write', input: { title: 'Garlic', body: 'Plant in March.' } }] },
     { text: 'Saved a note.' },
   ]);
 
@@ -1575,7 +1579,7 @@ test('it remembers a fact from your message and a note it wrote, citing both by 
 
   ctx.reply(
     {
-      calls: [
+      toolUses: [
         {
           name: 'memory_remember',
           input: {
@@ -1612,7 +1616,7 @@ test('it remembers a fact from your message and a note it wrote, citing both by 
 
 test('it adds a note to the sources a memory keeps, citing the note by short ID in an edit', async () => {
   const ctx = await setupTest([
-    { calls: [{ name: 'notebook_write', input: { title: 'Garlic', body: 'Plant in March.' } }] },
+    { toolUses: [{ name: 'notebook_write', input: { title: 'Garlic', body: 'Plant in March.' } }] },
     { text: 'Saved a note.' },
   ]);
 
@@ -1627,7 +1631,7 @@ test('it adds a note to the sources a memory keeps, citing the note by short ID 
 
   ctx.reply(
     {
-      calls: [
+      toolUses: [
         {
           name: 'memory_remember',
           input: { text: 'Plants garlic in March', subject: 'owner', from: [messageShortID] },
@@ -1647,7 +1651,7 @@ test('it adds a note to the sources a memory keeps, citing the note by short ID 
 
   ctx.reply(
     {
-      calls: [
+      toolUses: [
         { name: 'memory_edit', input: { item: itemShortID, version: 1, from: [noteShortID] } },
       ],
     },
@@ -1678,7 +1682,7 @@ test('it adds a note to the sources a memory keeps, citing the note by short ID 
 test('it refuses a memory from a short ID nixie never gave, and remembers nothing', async () => {
   const ctx = await setupTest([
     {
-      calls: [
+      toolUses: [
         {
           name: 'memory_remember',
           input: { text: 'Plants garlic in March', subject: 'owner', from: ['m9zzz'] },
@@ -1722,7 +1726,7 @@ test('it refuses a memory from a message you forgot, and remembers nothing', asy
 
   ctx.reply(
     {
-      calls: [
+      toolUses: [
         {
           name: 'memory_remember',
           input: { text: 'Plants garlic in March', subject: 'owner', from: [messageShortID] },
@@ -1754,7 +1758,7 @@ test('it refuses a memory from a message you forgot, and remembers nothing', asy
 
 test('it edits a memory to come from your message and a note together, citing both by short ID', async () => {
   const ctx = await setupTest([
-    { calls: [{ name: 'notebook_write', input: { title: 'Garlic', body: 'Plant in March.' } }] },
+    { toolUses: [{ name: 'notebook_write', input: { title: 'Garlic', body: 'Plant in March.' } }] },
     { text: 'Saved a note.' },
   ]);
 
@@ -1769,7 +1773,7 @@ test('it edits a memory to come from your message and a note together, citing bo
 
   ctx.reply(
     {
-      calls: [
+      toolUses: [
         {
           name: 'memory_remember',
           input: { text: 'Plants garlic in March', subject: 'owner' },
@@ -1789,7 +1793,7 @@ test('it edits a memory to come from your message and a note together, citing bo
 
   ctx.reply(
     {
-      calls: [
+      toolUses: [
         {
           name: 'memory_edit',
           input: { item: itemShortID, version: 1, from: [messageShortID, noteShortID] },

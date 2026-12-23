@@ -21,7 +21,7 @@ const TRANSCRIPT_ENTRY = z.strictObject({
 });
 
 // The newest records of one thread, with their words, so the owner can see what the assistant
-// read, called and answered, and why a turn ended. The assistant reads its transcript only in its
+// read, used and answered, and why a turn ended. The assistant reads its transcript only in its
 // requests, so words a tool marked private read as null here, whoever asks.
 export function buildReadTranscript(kit: FeatureKit<LoopScope>) {
   return kit.operation({
