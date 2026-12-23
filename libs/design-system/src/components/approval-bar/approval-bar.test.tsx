@@ -56,7 +56,7 @@ test('it closes on Escape, and focuses More', async () => {
   const ctx = setupTest();
 
   await ctx.user.click(ctx.rendered.getByRole('button', { name: 'More' }));
-  await ctx.user.tab({ shift: true });
+  await ctx.user.tab();
   await ctx.user.keyboard('{Escape}');
 
   await waitFor(() => {
@@ -109,4 +109,15 @@ test("it also calls the caller's own key handler", async () => {
   await user.keyboard('{Escape}');
 
   expect(handleKeyDown).toHaveBeenCalledTimes(1);
+});
+
+test('it moves from More into the answers it reveals on Tab', async () => {
+  const ctx = setupTest();
+
+  ctx.rendered.getByRole('button', { name: 'More' }).focus();
+
+  await ctx.user.keyboard('{Enter}');
+  await ctx.user.tab();
+
+  expect(document.activeElement).toBe(ctx.rendered.getByRole('button', { name: 'Always allow' }));
 });

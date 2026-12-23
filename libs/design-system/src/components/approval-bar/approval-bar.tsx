@@ -17,9 +17,22 @@ const barStyles = css({
   width: '[620px]',
 });
 
+// The answers show above the title and follow More in the document, so Tab goes from More into them.
+// The closed part is 81 high with the borders.
+const layoutStyles = css({
+  alignItems: 'center',
+  columnGap: '18',
+  display: 'grid',
+  gridTemplateColumns: '[minmax(0, 1fr) auto auto]',
+  gridTemplateRows: '[auto 67px]',
+  paddingBottom: '10',
+});
+
 const openedStyles = css({
   '&[data-state=closed]': { animation: '[collapse {durations.open} {easings.open}]' },
   '&[data-state=open]': { animation: '[expand {durations.open} {easings.open}]' },
+  gridColumn: '[1 / -1]',
+  gridRow: '[1]',
   overflow: 'hidden',
 });
 
@@ -27,22 +40,17 @@ const openedInsideStyles = css({ paddingBottom: '14', paddingTop: '18' });
 const reasonStyles = css({ textStyle: 'reason' });
 const answersStyles = css({ alignItems: 'center', display: 'flex', gap: '22', marginTop: '14' });
 
-// the part that shows when closed, 81 high with the borders
-const rowStyles = css({
-  alignItems: 'center',
-  display: 'flex',
-  gap: '18',
-  height: '[77px]',
-  paddingBottom: '10',
-});
-
 const wordsStyles = css({
   display: 'flex',
-  flex: '[1]',
   flexDirection: 'column',
   gap: '3',
+  gridColumn: '[1]',
+  gridRow: '[2]',
   minWidth: '[0]',
 });
+
+const moreStyles = css({ display: 'flex', gridColumn: '[2]', gridRow: '[2]' });
+const approveStyles = css({ display: 'flex', gridColumn: '[3]', gridRow: '[2]' });
 
 const titleStyles = css({
   overflow: 'hidden',
@@ -109,7 +117,24 @@ export function ApprovalBar(props: ApprovalBarProps) {
       className={barStyles}
       onKeyDown={handleKeyDown}
     >
-      <Collapsible.Root onOpenChange={(details) => handleOpen(details.open)} open={isOpen}>
+      <Collapsible.Root
+        className={layoutStyles}
+        onOpenChange={(details) => handleOpen(details.open)}
+        open={isOpen}
+      >
+        <div className={wordsStyles}>
+          <p className={titleStyles} id={titleID}>
+            {title}
+          </p>
+          <p className={jobStyles}>{job}</p>
+        </div>
+        <span className={moreStyles}>
+          <Collapsible.Trigger asChild>
+            <TextAction ref={moreRef} size="medium">
+              {isOpen ? 'Less' : 'More'}
+            </TextAction>
+          </Collapsible.Trigger>
+        </span>
         <Collapsible.Content className={openedStyles}>
           <div className={openedInsideStyles}>
             <p className={reasonStyles}>{reason}</p>
@@ -127,20 +152,9 @@ export function ApprovalBar(props: ApprovalBarProps) {
             </div>
           </div>
         </Collapsible.Content>
-        <div className={rowStyles}>
-          <div className={wordsStyles}>
-            <p className={titleStyles} id={titleID}>
-              {title}
-            </p>
-            <p className={jobStyles}>{job}</p>
-          </div>
-          <Collapsible.Trigger asChild>
-            <TextAction ref={moreRef} size="medium">
-              {isOpen ? 'Less' : 'More'}
-            </TextAction>
-          </Collapsible.Trigger>
+        <span className={approveStyles}>
           <Pressable kind="sky" label="Approve" onClick={onApprove} size="medium" />
-        </div>
+        </span>
       </Collapsible.Root>
     </section>
   );
