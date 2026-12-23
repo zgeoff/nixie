@@ -21,7 +21,10 @@ function setupTest() {
     asking: () => Promise.reject(new NeedsUserError('north asks: which street?')),
     askingAfter: () =>
       Promise.reject(
-        new NeedsUserError('north asks: which street?', { fields: [], mayHaveChanged: true }),
+        new NeedsUserError('north asks: which street?', {
+          fields: [{ label: 'Street', edit: { path: ['street'], kind: 'text' } }],
+          mayHaveChanged: true,
+        }),
       ),
     working: () => Promise.reject(new StillWorkingError({ lookAtMs: 60_000 })),
     finds: (found: ProbeResult<string>) => () => Promise.resolve(found),
@@ -43,6 +46,13 @@ function setupTest() {
     'an answer to a question before an attempt': (line: Line) => begin(line, office.asking),
     'the end of an attempt that is out': (line: Line) => begin(line, office.unanswered),
     'a probe': (line: Line) => begin(line, office.lost),
+    'a probe after your answer': async (line: Line) => {
+      const begun = await begin(line, office.askingAfter);
+
+      await begun.host.answer('approve', { street: 'Fern Row' });
+
+      return begun;
+    },
     'a look at work that goes on': (line: Line) => begin(line, office.working),
     'your answer whether it went': async (line: Line) => {
       const begun = await begin(line, office.lost);
@@ -62,6 +72,7 @@ function setupTest() {
     stop: (host: WireHost) => host.stopJob('j-1'),
     restart: (host: WireHost) => host.restart(),
     crash: (host: WireHost) => host.crash(),
+    pause: (host: WireHost) => host.pause(),
   };
 
   return {
@@ -102,6 +113,7 @@ test.each([
   ['an answer to a question before an attempt', { outcome: 'abandoned' }, 0],
   ['the end of an attempt that is out', { outcome: 'abandoned', mayHaveGone: true }, 0],
   ['a probe', { outcome: 'abandoned', mayHaveGone: true }, 0],
+  ['a probe after your answer', { outcome: 'abandoned', mayHaveGone: true }, 0],
   ['a look at work that goes on', { outcome: 'abandoned', mayHaveGone: true }, 0],
   ['your answer whether it went', { outcome: 'abandoned', mayHaveGone: true }, 1],
 ] as const)(
@@ -131,6 +143,7 @@ test.each([
   ['an answer to a question before an attempt', 'missing', { outcome: 'abandoned' }, 0],
   ['the end of an attempt that is out', 'missing', { outcome: 'abandoned' }, 1],
   ['a probe', 'missing', { outcome: 'abandoned' }, 1],
+  ['a probe after your answer', 'missing', { outcome: 'abandoned' }, 1],
   ['a look at work that goes on', 'missing', { outcome: 'abandoned', mayHaveGone: true }, 0],
 ] as const)(
   'it makes no further attempt after a stop of the work of a wire whose next step is %s, which a probe finds %s',
@@ -186,10 +199,12 @@ test.each([
   ['restart', 'an attempt', 2, 0],
   ['restart', 'the end of an attempt that is out', 1, 1],
   ['restart', 'a probe', 1, 1],
+  ['restart', 'a probe after your answer', 1, 1],
   ['restart', 'a look at work that goes on', 1, 1],
   ['crash', 'an attempt', 2, 0],
   ['crash', 'the end of an attempt that is out', 1, 1],
   ['crash', 'a probe', 1, 1],
+  ['crash', 'a probe after your answer', 1, 1],
   ['crash', 'a look at work that goes on', 1, 1],
 ] as const)(
   'it goes on after a %s with a wire whose next step is %s',
@@ -263,6 +278,7 @@ test.each([
   ['an answer to a question before an attempt', 'unknown'],
   ['the end of an attempt that is out', 'unknown'],
   ['a probe', 'unknown'],
+  ['a probe after your answer', 'unknown'],
   ['a look at work that goes on', 'pending'],
   ['your answer whether it went', 'unknown'],
 ] as const)(
@@ -614,6 +630,269 @@ test.each([
   },
 );
 
+test.each([
+  ['never', { kind: 'never' }, { kind: 'unknown' }],
+  ['never', { kind: 'never' }, { kind: 'missing' }],
+  ['never', { kind: 'never' }, null],
+  ['with-key', { kind: 'with-key', windowMs: 1000 }, { kind: 'unknown' }],
+  ['with-key', { kind: 'with-key', windowMs: 1000 }, { kind: 'missing' }],
+  ['with-key', { kind: 'with-key', windowMs: 1000 }, null],
+  ['repeatable', { kind: 'repeatable' }, { kind: 'unknown' }],
+  ['repeatable', { kind: 'repeatable' }, { kind: 'missing' }],
+  ['repeatable', { kind: 'repeatable' }, null],
+] as const)(
+  'it goes on once, with your answer and the same key, with a %s wire that asked you midway (%j), when its probe finds %j',
+  async (_name, retry, found) => {
+    const ctx = setupTest();
+    const line = ctx.buildLine({ retry });
+    const given: unknown[] = [];
+
+    line.attempt = ctx.office.askingAfter;
+    line.look = found === null ? null : ctx.office.finds(found);
+
+    const host = await startWireHost(line);
+
+    await host.send('north 7');
+    await host.pass(5000);
+
+    line.attempt = (wire) => {
+      given.push(wire.given);
+
+      return Promise.resolve('receipt-2');
+    };
+
+    await host.answer('approve', { street: 'Fern Row' });
+
+    const attemptsBeforeLook = line.attempts.length;
+
+    await host.pass(55_000);
+
+    const settled = await ctx.readEnd(host, line);
+
+    expect({
+      ...settled,
+      attemptsBeforeLook,
+      given,
+      keys: new Set(line.attempts).size,
+    }).toStrictEqual({
+      sends: [{ outcome: 'done' }],
+      questions: [],
+      attempts: 2,
+      looks: found === null ? 0 : 1,
+      attemptsBeforeLook: found === null ? 2 : 1,
+      given: [{ street: 'Fern Row' }],
+      keys: 1,
+    });
+  },
+);
+
+test.each([
+  { kind: 'never' },
+  { kind: 'with-key', windowMs: 86_400_000 },
+  { kind: 'repeatable' },
+] as const)(
+  'it never sends a wire again that asked you midway and that its probe finds, with the rule %j',
+  async (retry) => {
+    const ctx = setupTest();
+    const line = ctx.buildLine({ retry });
+
+    const begun = await ctx.seed['a probe after your answer'](line);
+
+    line.look = ctx.office.finds({ kind: 'landed', sent: 'receipt-1' });
+
+    await ctx.passThrough(begun.host);
+
+    const settled = await ctx.readEnd(begun.host, line);
+
+    expect(settled).toStrictEqual({
+      sends: [{ outcome: 'done' }],
+      questions: [],
+      attempts: 1,
+      looks: 1,
+    });
+  },
+);
+
+test.each([
+  { answeredAfterMs: 20_000, looks: [0, 0, 1] },
+  { answeredAfterMs: 90_000, looks: [1, 1, 1] },
+] satisfies { answeredAfterMs: number; looks: number[] }[])(
+  'it probes a wire that asked you midway a minute after its attempt ended, or at once when you answer after $answeredAfterMs ms',
+  async (row) => {
+    const ctx = setupTest();
+    const line = ctx.buildLine();
+
+    line.attempt = ctx.office.askingAfter;
+    line.look = ctx.office.finds({ kind: 'landed', sent: 'receipt-1' });
+
+    const host = await startWireHost(line);
+
+    await host.send('north 7');
+    await host.pass(row.answeredAfterMs);
+    await host.answer('approve');
+
+    const looks: number[] = [line.looks.length];
+
+    for (const waitMs of [39_999, 1]) {
+      await host.pass(waitMs);
+
+      looks.push(line.looks.length);
+    }
+
+    expect(looks).toStrictEqual(row.looks);
+  },
+);
+
+test('it goes straight on, with no look, once you answer a wire that asked before it changed anything', async () => {
+  const ctx = setupTest();
+  const line = ctx.buildLine();
+
+  const begun = await ctx.seed['an answer to a question before an attempt'](line);
+
+  line.attempt = () => Promise.resolve('receipt-2');
+
+  await begun.host.answer('approve');
+
+  const settled = await ctx.readEnd(begun.host, line);
+
+  expect(settled).toStrictEqual({
+    sends: [{ outcome: 'done' }],
+    questions: [],
+    attempts: 2,
+    looks: 0,
+  });
+});
+
+test('it goes straight on when a wire you sent again asks before it changed anything', async () => {
+  const ctx = setupTest();
+  const line = ctx.buildLine();
+
+  const begun = await ctx.seed['your answer whether it went'](line);
+
+  line.attempt = ctx.office.asking;
+
+  // The attempt starts a while after your word, as a pause makes it.
+  await begun.host.pause();
+  await begun.host.answer('retry');
+  await begun.host.pass(1000);
+  await begun.host.resume();
+
+  line.attempt = () => Promise.resolve('receipt-3');
+
+  await begun.host.answer('approve');
+
+  const settled = await ctx.readEnd(begun.host, line);
+
+  expect(settled).toStrictEqual({
+    sends: [{ outcome: 'done' }],
+    questions: [],
+    attempts: 3,
+    looks: 1,
+  });
+});
+
+test('it lets your answer start one attempt only, and asks whether it went once that one is lost', async () => {
+  const ctx = setupTest();
+  const line = ctx.buildLine();
+
+  const begun = await ctx.seed['a probe after your answer'](line);
+
+  line.attempt = ctx.office.lost;
+
+  await ctx.passThrough(begun.host);
+  await ctx.passThrough(begun.host);
+
+  const settled = await ctx.readEnd(begun.host, line);
+
+  expect(settled).toStrictEqual({
+    sends: [{ outcome: 'unknown' }],
+    questions: ['unknown-send'],
+    attempts: 2,
+    looks: 2,
+  });
+});
+
+test('it asks whether a wire went after a restore, when nobody can tell what became of your answer', async () => {
+  const ctx = setupTest();
+  const line = ctx.buildLine();
+
+  const begun = await ctx.seed['a probe after your answer'](line);
+
+  await begun.host.restore();
+  await begun.host.resume();
+  await ctx.passThrough(begun.host);
+
+  const settled = await ctx.readEnd(begun.host, line);
+
+  expect(settled).toStrictEqual({
+    sends: [{ outcome: 'unknown' }],
+    questions: ['unknown-send'],
+    attempts: 1,
+    looks: 1,
+  });
+});
+
+test.each([
+  ['a restart', 'restart', { outcome: 'done' }, 2],
+  ['a crash', 'crash', { outcome: 'done' }, 2],
+  ['a pause', 'pause', { outcome: 'done' }, 2],
+  ['a stop', 'stop', { outcome: 'abandoned', mayHaveGone: true }, 1],
+  ['a forget', 'forget', { outcome: 'abandoned', mayHaveGone: true }, 1],
+] as const)(
+  'it keeps your answer for the next attempt, or gives the wire up, after %s between its probe and that attempt',
+  async (_name, event, end, attempts) => {
+    const ctx = setupTest();
+    const line = ctx.buildLine();
+    const rules = { areBroken: false };
+    const given: unknown[] = [];
+
+    line.attempt = ctx.office.askingAfter;
+    line.look = ctx.office.finds({ kind: 'unknown' });
+
+    const host = await startWireHost(line, {
+      policy: (_wired, input) =>
+        rules.areBroken && input.check.kind === 'attempt'
+          ? Promise.reject(new Error('the rules are out'))
+          : Promise.resolve({ kind: 'allow', reason: { text: 'fine', credits: [] } }),
+    });
+
+    const sent = await host.send('north 7', { job: 'j-1' });
+
+    await host.answer('approve', { street: 'Fern Row' });
+
+    line.attempt = (wire) => {
+      given.push(wire.given);
+
+      return Promise.resolve('receipt-2');
+    };
+
+    // The probe goes, and the attempt after it waits for the rules.
+    rules.areBroken = true;
+
+    await host.pass(60_000);
+
+    const looks = line.looks.length;
+
+    await ctx.events[event](host, sent);
+
+    rules.areBroken = false;
+
+    await ctx.passThrough(host);
+    await host.resume();
+
+    const settled = await ctx.readEnd(host, line);
+
+    expect({ ...settled, looksBefore: looks, given }).toStrictEqual({
+      sends: [end],
+      questions: [],
+      attempts,
+      looks: 1,
+      looksBefore: 1,
+      given: attempts === 2 ? [{ street: 'Fern Row' }] : [],
+    });
+  },
+);
+
 test('it refuses a write of an attempt past its limit', async () => {
   const ctx = setupTest();
   const line = ctx.buildLine({ whenUnknown: 'fail' });
@@ -886,6 +1165,13 @@ test('it sends a wire in the lane of its feature when its own lane throws', asyn
 
 test.each([
   { title: 'looks at the wire', state: 'a probe', waiting: 'unknown', looks: 1, attempts: 1 },
+  {
+    title: 'looks at the wire that you answered',
+    state: 'a probe after your answer',
+    waiting: 'unknown',
+    looks: 1,
+    attempts: 1,
+  },
   {
     title: 'starts the next attempt',
     state: 'an attempt',

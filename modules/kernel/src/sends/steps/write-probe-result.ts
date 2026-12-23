@@ -87,6 +87,7 @@ export async function writeProbeResult(
 
   const step = pickProbeStep(found, {
     retry: pickRetryRule(parseRetryRule(row), send.retry),
+    isAnswered: row.asked_midway_at_ms !== null,
     isRestored: row.is_restored === 1,
     streak: row.unknown_streak,
     attempts: countScheduledTries(row),

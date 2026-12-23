@@ -217,6 +217,11 @@ export interface SendsTables {
     committed_event_id: string;
     outcome_event_id: string | null;
 
+    // when the latest attempt asked the user after it may have changed something, or null when it did
+    // not. Their answer lets one more attempt go, which goes on with the same work. A restore clears
+    // it, because that attempt may have gone since the copy.
+    asked_midway_at_ms: number | null;
+
     // the event that holds what the user filled in when the latest attempt asked
     given_event_id: string | null;
 

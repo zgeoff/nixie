@@ -147,6 +147,7 @@ test('it queues a send that an older nixie committed, due then, which asks when 
     committed_event_id: queued.eventID,
     outcome_event_id: null,
     given_event_id: null,
+    asked_midway_at_ms: null,
     uses: null,
     retry: '{"kind":"with-key","windowMs":60000}',
     may_have_gone: 0,
