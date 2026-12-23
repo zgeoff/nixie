@@ -2,7 +2,7 @@ import { defineRig } from '@zgeoff/rig';
 
 export default defineRig({
   lanes: {
-    // tests on a real impd, which a person runs by hand; a test there boots a VM per sandbox
+    // tests on a real impd; a test there boots a VM per sandbox
     imp: { limit: '60s', start: 'scripts/test-utils/prepare-imp-lane.ts', testMemory: '1G' },
   },
   programs: {

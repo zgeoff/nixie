@@ -55,7 +55,9 @@ export function useOutbox(onSignedOut: () => void): Outbox {
     const opening = openings.current;
 
     try {
-      const sent = await runRead(nixie, 'conversation.post', buildPostInput(entry));
+      const sent = await runRead(nixie, 'conversation.post', buildPostInput(entry), {
+        clientActionID: entry.clientMessageID,
+      });
 
       update(entry.clientMessageID, { status: 'sent', messageID: sent.messageID });
 

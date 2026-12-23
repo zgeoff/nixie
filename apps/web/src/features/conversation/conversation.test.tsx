@@ -964,3 +964,48 @@ test('it offers Start fresh and no Stop once it reads that a turn ended while th
 
   expect(rendered.queryByRole('button', { name: 'Stop' })).toBeNull();
 });
+
+test('it sends a message again under the client action ID it went out with first', async () => {
+  const user = userEvent.setup();
+  const streams = buildLiveStreams();
+
+  const stub = buildStubNixie({
+    'conversation.read': [],
+    'conversation.post': { messageID: 'message-1' },
+    'agent.transcript': [],
+    'kernel.actors': [],
+    'kernel.questions': [],
+  });
+
+  const answer = stub.hold('conversation.post');
+
+  const rendered = render(
+    <LiveProvider onRefused={() => {}}>
+      <OutboxProvider onSignedOut={() => {}}>
+        <Conversation />
+      </OutboxProvider>
+    </LiveProvider>,
+    { nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } } },
+  );
+
+  await user.type(rendered.getByRole('textbox', { name: 'Message' }), 'Water the ferns.');
+  await user.click(rendered.getByRole('button', { name: 'Send' }));
+
+  answer.reject(new TypeError('Failed to fetch'));
+
+  const retry = await rendered.findByRole('button', { name: 'Retry' });
+
+  stub.release('conversation.post');
+
+  await user.click(retry);
+  await rendered.findByText('Sent');
+
+  const names = stub.calls
+    .filter((call) => call.operation === 'conversation.post')
+    .map((call) => call.clientActionID);
+
+  expect({ names, isOne: new Set(names).size === 1 }).toStrictEqual({
+    names: [expect.toBeString(), expect.toBeString()],
+    isOne: true,
+  });
+});
