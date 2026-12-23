@@ -4,10 +4,10 @@ Back up the store before you move nixie to another disk, and on a schedule you c
 forget something, [replace your older backups](#after-a-forget), because they still hold it. Run
 each command with the same `NIXIE_DATA_PATH`, `NIXIE_ROOT_KEY_PATH`, `NIXIE_FILES_DIR` and
 `NIXIE_BACKUP_DIR` as `nixie start`. The exception is the trial restore in
-[After a forget](#after-a-forget). Give it a data path and a files folder of its own. When a command
-can't go on, it prints `refused <reason>:` and the cause, and most refusals then say what to do.
-When `nixie start` refuses, read the same in the `reason` and `detail` of its `nixie.start_refused`
-log line.
+[After a forget](#after-a-forget). Give it a data path and a files folder of its own, and no backup
+folder. When a command can't go on, it prints `refused <reason>:` and the cause, and most refusals
+then say what to do. When `nixie start` refuses, read the same in the `reason` and `detail` of its
+`nixie.start_refused` log line.
 
 ## Back up
 
@@ -40,8 +40,8 @@ when it ran and into which folder.
 A restore replaces the store and loses what nixie wrote since the backup. When the backup holds
 `files`, the restore adds each file that the files folder lacks, and never replaces or removes a
 file there. When `NIXIE_BACKUP_DIR` names the folder that nixie shares with a backup job, the
-restore also removes the sets that wait there, because they hold the store that goes. The warning
-names each one. Copy out any that you want to keep before you confirm.
+restore also removes the sets that wait there, because they hold the store that goes. Before you
+confirm, copy out any set in the warning that you want to keep.
 
 1. Stop nixie.
 2. Run the restore without `--yes`, and read the warning it prints:
@@ -51,8 +51,9 @@ names each one. Copy out any that you want to keep before you confirm.
    ```
 
    Expect: a `warning:` line that says what the restore loses or brings back, then a line about the
-   files it adds when the backup holds `files`, then `refused unconfirmed:` and the command with
-   `--yes`. Nothing changes.
+   files it adds when the backup holds `files`, then a `warning:` line with the sets it removes when
+   any wait in `NIXIE_BACKUP_DIR`, then `refused unconfirmed:` and the command with `--yes`. Nothing
+   changes.
 
 3. Run it again with `--yes`:
 
@@ -91,7 +92,7 @@ When `nixie start` refuses a store because of the release you changed to, read h
 
 When the restore's last line says that nixie starts held, nixie ran or was restored after it took
 the copy, or had not started since an earlier restore. Start the release you had, then resume nixie
-as step 4 of [Restore](#restore) says.
+as step 6 of [Restore](#restore) says.
 
 ## After a forget
 
