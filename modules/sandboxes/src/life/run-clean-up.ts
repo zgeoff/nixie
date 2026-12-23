@@ -10,6 +10,10 @@ export interface CleanUpRequest {
   readonly isUnused: CleanUpFacts['isUnused'];
   readonly putsToSleep: boolean;
 
+  // Aborts when nixie begins to stop. From then no other sandbox is destroyed or put to sleep, and
+  // the next start's clean-up finds the rest.
+  readonly closing: AbortSignal;
+
   // Does work on a persistent sandbox in its key's turn, and only while nobody has it open.
   readonly whileClosed: (row: SandboxRow, work: () => Promise<void>) => Promise<void>;
 }
@@ -21,6 +25,13 @@ export async function runCleanUp(life: SandboxLife, request: CleanUpRequest): Pr
   const plan = collectCleanUp({ rows, live: life.live, isUnused: request.isUnused });
   const stuck: string[] = [];
 
+  // Asked as each piece starts, because one can wait for its key's turn first.
+  const runUnlessClosing = async (work: () => Promise<void>) => {
+    if (!request.closing.aborted) {
+      await work();
+    }
+  };
+
   for (const row of rows) {
     if (plan.remove.includes(row.id)) {
       const remove = async () => {
@@ -31,17 +42,21 @@ export async function runCleanUp(life: SandboxLife, request: CleanUpRequest): Pr
         }
       };
 
-      await (row.state === 'ready' ? request.whileClosed(row, remove) : remove());
+      await (row.state === 'ready'
+        ? request.whileClosed(row, () => runUnlessClosing(remove))
+        : runUnlessClosing(remove));
     }
 
     if (request.putsToSleep && plan.idle.includes(row.id)) {
-      await request.whileClosed(row, async () => {
+      const sleep = async () => {
         try {
           await sleepSandbox(life, row.id);
         } catch (error) {
           writeFailure(life, { sandboxID: row.id, doing: 'sleep', error });
         }
-      });
+      };
+
+      await request.whileClosed(row, () => runUnlessClosing(sleep));
     }
   }
 

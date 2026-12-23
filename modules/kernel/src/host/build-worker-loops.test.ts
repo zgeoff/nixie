@@ -142,6 +142,44 @@ async function setupTest() {
       return status.kind === 'done' ? status.value.failing : [];
     },
     recordStatements: () => testHost.store.recordStatements(),
+    clock: testHost.clock,
+    stop: () => testHost.host.stop({ graceMs: 30_000 }),
+
+    // Takes the store's one turn and keeps it until released, so the work queued behind waits.
+    holdStore: () => {
+      const entered = Promise.withResolvers<void>();
+      const gate = Promise.withResolvers<void>();
+
+      const held = testHost.store.withReadTransaction(async () => {
+        entered.resolve();
+
+        await gate.promise;
+      });
+
+      return {
+        entered: entered.promise,
+        release: () => {
+          gate.resolve();
+
+          return held;
+        },
+      };
+    },
+
+    // Starts nixie again, and returns when each question expired.
+    readExpiriesAfterRestart: async () => {
+      const next = await testHost.restart();
+
+      await waitForQuiet();
+
+      const listed = await next.capability().act('kernel.questions', {});
+
+      const questions = listed.kind === 'done' ? listed.value : [];
+
+      return questions.map((question) =>
+        question.state.kind === 'expired' ? question.state.atMs : null,
+      );
+    },
     plant: () => testHost.capability().act('garden.plant', {}),
     weed: () => testHost.capability().act('garden.weed', {}),
     order: async () => {
@@ -261,6 +299,44 @@ test('#kernel.due gives a held approval again and delivers its late result in a 
       },
     ],
   });
+});
+
+test('#kernel.due expires no other question once nixie begins to stop, and expires it after the next start', async () => {
+  const ctx = await setupTest();
+
+  await ctx.plant();
+  await ctx.plant();
+
+  await waitForQuiet();
+
+  // The round reads the due questions, then expires each: a hold on each side of the read parks it at
+  // its first expiry.
+  const first = ctx.holdStore();
+
+  await first.entered;
+
+  ctx.clock.advance(5000);
+
+  await waitForQuiet();
+
+  const second = ctx.holdStore();
+
+  void first.release();
+
+  await second.entered;
+  await waitForQuiet();
+
+  const stopping = ctx.stop();
+
+  void second.release();
+
+  await stopping;
+
+  ctx.clock.advance(1);
+
+  const expiredAtMs = await ctx.readExpiriesAfterRestart();
+
+  expect(expiredAtMs).toIncludeSameMembers([5000, 5001]);
 });
 
 test('#act acts as the feature through its own operation', async () => {

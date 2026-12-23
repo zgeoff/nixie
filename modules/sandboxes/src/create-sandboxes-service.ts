@@ -139,7 +139,7 @@ export function createSandboxesService(options: SandboxesOptions): SandboxesServ
 
         // A remove commits its note, and the sandbox goes soon after.
         wakesOn: { subjectTypes: [SANDBOX_SUBJECT_TYPE] },
-        work: async () => {
+        work: async (ctx) => {
           // Nothing can be destroyed or put to sleep before the host answers, and its own worker
           // shows that it is down.
           if (waiting?.gate.readIsOpen() === false) {
@@ -149,6 +149,7 @@ export function createSandboxesService(options: SandboxesOptions): SandboxesServ
           await runCleanUp(life, {
             isUnused: readIsUnused,
             putsToSleep: round.isFirst,
+            closing: ctx.closing,
             whileClosed: (row, work) =>
               persistent.get(row.kind)?.whileClosed(row.key ?? '', work) ?? work(),
           });
