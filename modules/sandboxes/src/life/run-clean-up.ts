@@ -16,6 +16,9 @@ export interface CleanUpRequest {
 
   // Does work on a persistent sandbox in its key's turn, and only while nobody has it open.
   readonly whileClosed: (row: SandboxRow, work: () => Promise<void>) => Promise<void>;
+
+  // Ends the move of a given-up sandbox's files, and returns once nothing uses them.
+  readonly endCarryOver: (row: SandboxRow) => Promise<void>;
 }
 
 // Throws when one would not go, so the worker backs off and its failure shows.
@@ -24,6 +27,9 @@ export async function runCleanUp(life: SandboxLife, request: CleanUpRequest): Pr
 
   const plan = collectCleanUp({ rows, live: life.live, isUnused: request.isUnused });
   const stuck: string[] = [];
+  const givenUp = rows.filter((row) => row.state === 'leaving');
+
+  await Promise.all(givenUp.map((row) => request.endCarryOver(row)));
 
   // Asked again as each piece starts, because one can wait for its key's turn first.
   const runUnlessClosing = async (work: () => Promise<void>) => {

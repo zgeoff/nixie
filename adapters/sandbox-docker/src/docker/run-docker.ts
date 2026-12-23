@@ -1,3 +1,5 @@
+import { HostSilentError } from '@heynixie/sandbox';
+
 export interface DockerOutcome {
   readonly code: number;
   readonly stdout: string;
@@ -15,7 +17,7 @@ export async function runDocker(
     stdin: 'ignore',
     stdout: 'pipe',
     stderr: 'pipe',
-    ...(signal === undefined ? {} : { signal }),
+    ...(signal === undefined ? {} : { signal, killSignal: 'SIGKILL' }),
   });
 
   const [stdout, stderr, code] = await Promise.all([
@@ -25,6 +27,30 @@ export async function runDocker(
   ]);
 
   return { code, stdout, stderr };
+}
+
+// What the CLI says when no daemon answers it.
+const NO_DAEMON =
+  /cannot connect to the docker daemon|error during connect|docker daemon is not running/iu;
+
+// Runs one docker command that needs the daemon. It throws when no daemon answers, or the signal
+// aborts, and the caller decides what another failure means.
+export async function askDocker(
+  dockerPath: string,
+  args: readonly string[],
+  signal?: AbortSignal,
+): Promise<DockerOutcome> {
+  signal?.throwIfAborted();
+
+  const outcome = await runDocker(dockerPath, args, signal);
+
+  signal?.throwIfAborted();
+
+  if (outcome.code !== 0 && NO_DAEMON.test(outcome.stderr)) {
+    throw new HostSilentError(`no docker daemon answers: ${outcome.stderr.trim()}`);
+  }
+
+  return outcome;
 }
 
 class DockerError extends Error {
@@ -42,8 +68,9 @@ export async function requireDocker(
   dockerPath: string,
   action: string,
   args: readonly string[],
+  signal?: AbortSignal,
 ): Promise<string> {
-  const outcome = await runDocker(dockerPath, args);
+  const outcome = await askDocker(dockerPath, args, signal);
 
   if (outcome.code !== 0) {
     throw new DockerError(action, outcome);

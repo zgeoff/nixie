@@ -194,7 +194,7 @@ export function assembleNixieFeatures(
             send: options.model.send,
             harness: options.model.harness,
             guest: options.model.sandboxes?.kind ?? null,
-            readIsHostReady: own.readIsHostReady,
+            readHost: own.readHost,
           },
     prices: { priceAnswer: parts.modelChoice.priceAnswer, hasPrices: parts.modelChoice.hasPrices },
     readDeviceName: parts.signedIn.readDeviceName,

@@ -46,6 +46,8 @@ export async function createSandbox(
       signal: request.signal,
     });
 
+    life.memory.watch({ id, kind: sandbox.kind, guest, isNew: true });
+
     return { id, guest };
   } catch (error) {
     request.giveUp(id, {

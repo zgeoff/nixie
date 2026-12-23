@@ -127,6 +127,7 @@ function setupTest() {
     failures,
     listHeld,
     askHost: () => getHost().runWorker('sandboxes.host'),
+    moveFiles: () => getHost().runWorker('sandboxes.carry-over'),
     pause: () => getHost().capability().act('kernel.pause', {}),
     countSlept: async () => {
       const payloads = await getHost().readKindPayloads(SANDBOX_KINDS.slept);
@@ -304,6 +305,9 @@ test.each<{
     ctx.settings.image = 'kind:2';
 
     const changed = await ctx.startPersistent(entry.row);
+
+    await ctx.moveFiles();
+
     const replaced = await changed.open('k');
     const [replacedNotes] = await replaced.copyOut(['notes']);
 
@@ -406,7 +410,7 @@ test('it asks the sandbox host again while all of nixie is paused', async () => 
   expect(opened.status).toBe('fulfilled');
 });
 
-test('it makes no sandbox on a host that comes back without the network access a kind needs', async () => {
+test('it keeps a kind closed on a host that comes back without the network access the kind needs', async () => {
   const ctx = setupTest();
 
   ctx.late.isOn = true;
@@ -418,11 +422,11 @@ test('it makes no sandbox on a host that comes back without the network access a
 
   expect({
     asked: asked.status === 'rejected' ? String(asked.reason) : 'answered',
-    opened: opened.status,
+    opened: opened.status === 'rejected' ? String(opened.reason) : 'opened',
     held: ctx.listHeld(),
   }).toStrictEqual({
-    asked: expect.stringContaining('kinds.box needs the network access public'),
-    opened: 'rejected',
+    asked: 'answered',
+    opened: expect.stringContaining('kinds.box needs the network access public'),
     held: [],
   });
 });

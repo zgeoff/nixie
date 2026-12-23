@@ -8,8 +8,8 @@ import type { RootProfile } from './build-create-argv.ts';
 import { buildDockerGuest } from './build-docker-guest.ts';
 import { makeTurns } from './make-turns.ts';
 import { removeContainer } from './remove-container.ts';
-import { requireImage } from './require-image.ts';
-import { requireDocker, runDocker } from './run-docker.ts';
+import { requireImage, takeImage } from './require-image.ts';
+import { askDocker, requireDocker } from './run-docker.ts';
 
 // Opens the server on this host that runs one sandbox's answer.
 export type ServeAnswer = (options: Bun.Serve.Options<undefined>) => Bun.Server<undefined>;
@@ -47,9 +47,14 @@ export function startDockerRuntime(options: DockerRuntimeOptions): SandboxRuntim
 
   // A call that overlaps another for the same sandbox could pause it while the other still runs a
   // command in it, and that command would never end.
-  const runInTurn = makeTurns();
+  const turns = makeTurns();
 
-  const listen = async (id: string, guest: Guest, answer: AnswerGuest | null): Promise<void> => {
+  const listen = async (
+    id: string,
+    guest: Guest,
+    answer: AnswerGuest | null,
+    signal: AbortSignal,
+  ): Promise<void> => {
     if (answer === null || listeners.has(id)) {
       return;
     }
@@ -57,16 +62,21 @@ export function startDockerRuntime(options: DockerRuntimeOptions): SandboxRuntim
     const starting = startListener(guest, options, answer);
 
     listeners.set(id, starting);
+    void forgetFailed(id, starting);
 
-    try {
-      await starting;
-    } catch (error) {
+    // A destroy ends the wait, and closes the listener once its relay went with the container.
+    await waitUnlessAborted(starting, signal);
+  };
+
+  const forgetFailed = async (id: string, starting: Promise<Listener>): Promise<void> => {
+    const [settled] = await Promise.allSettled([starting]);
+
+    if (settled.status === 'rejected' && listeners.get(id) === starting) {
       listeners.delete(id);
-      throw error;
     }
   };
 
-  // Ends the port before the sandbox pauses or goes, so a frozen relay never holds it.
+  // Ends the port before the sandbox pauses, so a frozen relay never holds it.
   const hush = async (id: string): Promise<void> => {
     const listening = listeners.get(id);
 
@@ -82,10 +92,12 @@ export function startDockerRuntime(options: DockerRuntimeOptions): SandboxRuntim
   return {
     networks: ['none'],
     create: (id, spec, answer) =>
-      runInTurn(id, async () => {
+      turns.runInTurn(id, async (signal) => {
         requireSandboxSpec(spec);
 
         await requireImage(options.dockerPath, spec.image);
+
+        signal.throwIfAborted();
 
         await requireDocker(
           options.dockerPath,
@@ -97,45 +109,55 @@ export function startDockerRuntime(options: DockerRuntimeOptions): SandboxRuntim
           ),
         );
 
-        await requireDocker(options.dockerPath, 'start', ['start', toName(id)]);
+        await requireDocker(options.dockerPath, 'start', ['start', toName(id)], signal);
 
         const guest = buildDockerGuest({ dockerPath: options.dockerPath, container: toName(id) });
 
-        await listen(id, guest, answer);
+        await listen(id, guest, answer, signal);
 
         return guest;
       }),
     open: (id, _spec, answer) =>
-      runInTurn(id, async () => {
-        const status = await readStatus(options.dockerPath, id);
+      turns.runInTurn(id, async (signal) => {
+        const status = await readStatus(options.dockerPath, id, signal);
 
         if (status === null) {
           return null;
         }
 
         if (status === 'paused') {
-          await requireDocker(options.dockerPath, 'unpause', ['unpause', toName(id)]);
+          await requireDocker(options.dockerPath, 'unpause', ['unpause', toName(id)], signal);
         }
 
         const guest = buildDockerGuest({ dockerPath: options.dockerPath, container: toName(id) });
 
-        await listen(id, guest, answer);
+        await listen(id, guest, answer, signal);
 
         return guest;
       }),
     sleep: (id) =>
-      runInTurn(id, async () => {
+      turns.runInTurn(id, async (signal) => {
         await hush(id);
 
-        if ((await readStatus(options.dockerPath, id)) === 'running') {
-          await requireDocker(options.dockerPath, 'pause', ['pause', toName(id)]);
+        if ((await readStatus(options.dockerPath, id, signal)) === 'running') {
+          await requireDocker(options.dockerPath, 'pause', ['pause', toName(id)], signal);
         }
       }),
     destroy: (id) =>
-      runInTurn(id, async () => {
-        await hush(id);
+      turns.cutIn(id, async () => {
+        // The container goes first, because its relay may hang, and ends with it.
         await removeContainer(options.dockerPath, toName(id));
+        await hush(id);
       }),
+    ping: async (signal) => {
+      await requireDocker(
+        options.dockerPath,
+        'version',
+        ['version', '--format', '{{.Server.Version}}'],
+        signal,
+      );
+    },
+    takeImage: (image) => takeImage(options.dockerPath, image),
   };
 }
 
@@ -163,6 +185,22 @@ async function startListener(
   }
 }
 
+async function waitUnlessAborted(work: Promise<unknown>, signal: AbortSignal): Promise<void> {
+  const aborted = Promise.withResolvers<never>();
+
+  const onAbort = (): void => {
+    aborted.reject(signal.reason);
+  };
+
+  signal.addEventListener('abort', onAbort, { once: true });
+
+  try {
+    await Promise.race([work, aborted.promise]);
+  } finally {
+    signal.removeEventListener('abort', onAbort);
+  }
+}
+
 async function stopListener(listener: Listener): Promise<void> {
   listener.relay.server.stop();
 
@@ -176,13 +214,16 @@ function toName(id: string): string {
   return `${NAME_PREFIX}${id}`;
 }
 
-async function readStatus(dockerPath: string, id: string): Promise<string | null> {
-  const outcome = await runDocker(dockerPath, [
-    'inspect',
-    '--format',
-    '{{.State.Status}}',
-    toName(id),
-  ]);
+async function readStatus(
+  dockerPath: string,
+  id: string,
+  signal: AbortSignal,
+): Promise<string | null> {
+  const outcome = await askDocker(
+    dockerPath,
+    ['inspect', '--format', '{{.State.Status}}', toName(id)],
+    signal,
+  );
 
   if (outcome.code === 0) {
     return outcome.stdout.trim();

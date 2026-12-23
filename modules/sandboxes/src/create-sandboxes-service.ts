@@ -1,5 +1,5 @@
 import { defineFeature } from '@heynixie/kernel';
-import type { InstalledUse, Service } from '@heynixie/kernel';
+import type { HealthCheck, InstalledUse, Service } from '@heynixie/kernel';
 import type { SandboxRuntime } from '@heynixie/sandbox';
 import { attachKey, readAttachable } from './attach-key.ts';
 import type { Attachable } from './attach-key.ts';
@@ -7,22 +7,36 @@ import {
   HOST_FIRST_WAIT_MS,
   HOST_LONGEST_WAIT_MS,
   HOST_WORKER_NAME,
+  PING_EVERY_MS,
   SANDBOXES_SERVICE,
+  SANDBOX_KINDS,
   SANDBOX_SUBJECT_TYPE,
   UNUSED_MS,
 } from './constants.ts';
 import { findKindIssue } from './find-kind-issue.ts';
-import { createRuntimeGate } from './life/create-runtime-gate.ts';
-import type { RuntimeGate } from './life/create-runtime-gate.ts';
+import { createHostState } from './life/create-host-state.ts';
+import { createImageTakes } from './life/create-image-takes.ts';
+import type { ImageTakes } from './life/create-image-takes.ts';
+import { createMemoryWatch } from './life/create-memory-watch.ts';
+import { createOpenHealth } from './life/create-open-health.ts';
 import { makeHostWork } from './life/make-host-work.ts';
 import type { PersistentLife } from './life/make-persistent-sandboxes.ts';
+import { makeWatchedRuntime } from './life/make-watched-runtime.ts';
+import { pickHostReport } from './life/pick-host-report.ts';
+import { runCarryOvers } from './life/run-carry-overs.ts';
 import { runCleanUp } from './life/run-clean-up.ts';
-import type { LifeRuntime, SandboxLife } from './life/types.ts';
+import type { SandboxLife } from './life/types.ts';
 import { SANDBOXES_MIGRATIONS } from './schema/sandboxes-migrations.ts';
 import { readKeyRows, readSandboxRows } from './state/read-sandbox-rows.ts';
 import { SANDBOXES_PROJECTION } from './state/sandboxes-projection.ts';
 import { writeNotes } from './state/write-notes.ts';
-import type { LateRuntime, SandboxFailure, SandboxRow, SandboxesTables } from './types.ts';
+import type {
+  LateRuntime,
+  SandboxFailure,
+  SandboxHost,
+  SandboxRow,
+  SandboxesTables,
+} from './types.ts';
 
 export interface SandboxesOptions {
   // A late one lets nixie start while the sandbox host is down. The service asks it again until it
@@ -32,12 +46,19 @@ export interface SandboxesOptions {
 }
 
 export interface SandboxesService extends Service<typeof SANDBOXES_SERVICE> {
-  // Whether the sandbox host can hold nixie's sandboxes. While it can't, each open fails at once.
-  readonly readIsHostReady: () => boolean;
+  // How the sandbox host is, from memory. An open is still tried while it is silent, and fails at once
+  // only before the host has ever answered.
+  readonly readHost: () => SandboxHost;
+
+  // Whether nixie can use its sandboxes, for the health of the whole. It answers from memory.
+  readonly healthCheck: HealthCheck;
 }
 
 const CLEAN_UP_EVERY_MS = 60 * 60 * 1000;
 const CLEAN_UP_BACK_OFF_MS = 10_000;
+
+// How soon a sandbox on an older image is looked at again while the host takes the new one.
+const IMAGE_LOOK_MS = 5000;
 
 // The sandboxes service: it notes each sandbox before the runtime makes it, finds persistent ones
 // again, and cleans up what nobody holds.
@@ -60,12 +81,32 @@ export function createSandboxesService(options: SandboxesOptions): SandboxesServ
   };
 
   const removeKey = kit.port(writeNotes.keyRemoved);
-  const held = createHeldRuntime(options.runtime);
-  const waiting = held.waiting;
+  const late = isLate(options.runtime) ? options.runtime : null;
+  const host = createHostState(options.runtime);
+  const health = createOpenHealth();
+
+  // Why each kind that a late host turned out unable to hold stays closed.
+  const kindIssues = new Map<string, string>();
+
+  // Null until the service starts.
+  const running: { images: ImageTakes | null } = { images: null };
 
   return {
     key: SANDBOXES_SERVICE,
-    readIsHostReady: () => waiting?.gate.readIsOpen() ?? true,
+    readHost: host.readHost,
+    healthCheck: {
+      part: SANDBOXES_SERVICE,
+      weight: 'dependency',
+      check: () =>
+        Promise.resolve(
+          pickHostReport({
+            isReady: host.readHost().isReady,
+            kindIssues: [...kindIssues.values()],
+            refusedImages: running.images?.listRefused() ?? [],
+            failedKinds: health.listFailed(),
+          }),
+        ),
+    },
     owner: kit.feature({ operations: {}, projections: [kit.projection(SANDBOXES_PROJECTION)] }),
     check: (uses) => {
       const named = readNamed(uses);
@@ -84,9 +125,34 @@ export function createSandboxesService(options: SandboxesOptions): SandboxesServ
       const live = new Set<string>();
       const stopping = new AbortController();
 
+      const clock = context.clock;
+      const runtime = makeWatchedRuntime(host, clock);
+      const named = readNamed(uses);
+
+      const images = createImageTakes({
+        images: named.map(([, use]) => use[attachKey].kind.image),
+        runtime,
+        state: host,
+        clock,
+        onFailure: options.onFailure,
+        stopping: stopping.signal,
+      });
+
+      running.images = images;
+
+      if (late === null) {
+        host.recordAnswer(clock.now());
+      }
+
       const life: SandboxLife = {
-        runtime: held.runtime,
-        clock: context.clock,
+        runtime,
+        memory: createMemoryWatch(clock, (kill) => {
+          context.log('sandboxes.memory_kill', { ...kill }, 'warn');
+        }),
+        images,
+        health,
+        findKindIssue: (name) => kindIssues.get(name) ?? null,
+        clock,
         onFailure: options.onFailure,
         stopping: stopping.signal,
         live,
@@ -109,8 +175,6 @@ export function createSandboxesService(options: SandboxesOptions): SandboxesServ
           readKeyRows: (kind, key) => context.read((tx) => notes.readKeyRows(tx.wired, kind, key)),
         },
       };
-
-      const named = readNamed(uses);
 
       const persistent = new Map<string, PersistentLife>();
 
@@ -140,9 +204,9 @@ export function createSandboxesService(options: SandboxesOptions): SandboxesServ
         // A remove commits its note, and the sandbox goes soon after.
         wakesOn: { subjectTypes: [SANDBOX_SUBJECT_TYPE] },
         work: async (ctx) => {
-          // Nothing can be destroyed or put to sleep before the host answers, and its own worker
-          // shows that it is down.
-          if (waiting?.gate.readIsOpen() === false) {
+          // Nothing can be destroyed or put to sleep before the host first answers, and its own
+          // worker shows that it is down.
+          if (host.getRuntime() === null) {
             return { nextAtMs: context.clock.now() + HOST_LONGEST_WAIT_MS };
           }
 
@@ -152,6 +216,8 @@ export function createSandboxesService(options: SandboxesOptions): SandboxesServ
             closing: ctx.closing,
             whileClosed: (row, work) =>
               persistent.get(row.kind)?.whileClosed(row.key ?? '', work) ?? work(),
+            endCarryOver: (row) =>
+              persistent.get(row.kind)?.endCarryOver(row.key ?? '', row.id) ?? Promise.resolve(),
           });
 
           round.isFirst = false;
@@ -160,25 +226,45 @@ export function createSandboxesService(options: SandboxesOptions): SandboxesServ
         },
       });
 
-      const asking =
-        waiting === null
-          ? []
-          : [
-              kit.worker({
-                name: HOST_WORKER_NAME,
-                everyMs: CLEAN_UP_EVERY_MS,
-                backOffMs: HOST_FIRST_WAIT_MS,
-                runsWhileHeld: true,
-                work: makeHostWork({
-                  ...waiting,
-                  clock: context.clock,
-                  findIssue: (networks) => findNamedIssue(named, networks),
-                }),
-              }),
-            ];
+      const asking = kit.worker({
+        name: HOST_WORKER_NAME,
+        everyMs: PING_EVERY_MS,
+        backOffMs: HOST_FIRST_WAIT_MS,
+        runsWhileHeld: true,
+        work: makeHostWork({
+          state: host,
+          late,
+          clock,
+          onConnected: (connected) => {
+            for (const [name, use] of named) {
+              const issue = findKindIssue(name, use[attachKey].kind, connected.networks);
+
+              if (issue !== null) {
+                kindIssues.set(name, issue);
+              }
+            }
+          },
+        }),
+      });
+
+      const carrying = kit.worker({
+        name: 'carry-over',
+        everyMs: CLEAN_UP_EVERY_MS,
+        backOffMs: CLEAN_UP_BACK_OFF_MS,
+
+        // A sandbox on an older image can move once it sleeps.
+        wakesOn: { kinds: [SANDBOX_KINDS.slept] },
+        work: async (ctx) => {
+          const ended = await runCarryOvers(life, persistent, ctx.closing);
+
+          return { nextAtMs: ended === 'waits' ? clock.now() + IMAGE_LOOK_MS : null };
+        },
+      });
+
+      images.start();
 
       return {
-        workers: [cleanUp, ...asking],
+        workers: [cleanUp, asking, carrying],
         stop: () => {
           stopping.abort();
 
@@ -191,23 +277,6 @@ export function createSandboxesService(options: SandboxesOptions): SandboxesServ
       };
     },
   };
-}
-
-interface HeldRuntime {
-  readonly runtime: LifeRuntime;
-
-  // null for a runtime whose host answered before nixie started
-  readonly waiting: { readonly late: LateRuntime; readonly gate: RuntimeGate } | null;
-}
-
-function createHeldRuntime(runtime: SandboxesOptions['runtime']): HeldRuntime {
-  if (!isLate(runtime)) {
-    return { runtime, waiting: null };
-  }
-
-  const gate = createRuntimeGate(runtime.reason);
-
-  return { runtime: gate.runtime, waiting: { late: runtime, gate } };
 }
 
 function isLate(runtime: SandboxesOptions['runtime']): runtime is LateRuntime {

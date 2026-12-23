@@ -5,6 +5,7 @@ export { startExecStream } from './exec/start-exec-stream.ts';
 export type { ProcessIO } from './exec/start-exec-stream.ts';
 export { buildGuestFiles } from './guest/build-guest-files.ts';
 export type { GuestFiles, GuestProcesses, StartGuestProcess } from './guest/build-guest-files.ts';
+export { HostSilentError } from './host-silent-error.ts';
 export { parseMemoryEvents } from './memory/parse-memory-events.ts';
 
 export {

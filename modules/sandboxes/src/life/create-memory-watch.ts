@@ -1,0 +1,102 @@
+import type { Clock } from '@heynixie/kernel';
+import type { Guest, MemoryKillRead } from '@heynixie/sandbox';
+import { MEMORY_READ_LIMIT_MS } from '../constants.ts';
+import { waitWithin } from './wait-within.ts';
+
+export interface MemoryKill {
+  readonly sandboxID: string;
+
+  // <owner>.<name>, such as press.run.
+  readonly kind: string;
+
+  // How many since the last read.
+  readonly kills: number;
+}
+
+export interface WatchedSandbox {
+  readonly id: string;
+  readonly kind: string;
+  readonly guest: Pick<Guest, 'readMemoryKills'>;
+  readonly isNew: boolean;
+}
+
+export interface MemoryWatch {
+  // Counts from now on. A new sandbox starts at none, and an older one at what its guest says.
+  readonly watch: (sandbox: WatchedSandbox) => void;
+
+  // Reads the count a last time before the sandbox sleeps or goes, and reports a rise. It waits at
+  // most 2 seconds, and never throws.
+  readonly readRise: (sandboxID: string) => Promise<void>;
+  readonly drop: (sandboxID: string) => void;
+}
+
+interface Watched {
+  readonly kind: string;
+
+  // Null once the sandbox is about to sleep or go, because a read could wake it.
+  guest: WatchedSandbox['guest'] | null;
+
+  // Null while no count is known, so no rise can be told.
+  last: Promise<number | null>;
+}
+
+export function createMemoryWatch(clock: Clock, onKill: (kill: MemoryKill) => void): MemoryWatch {
+  const watched = new Map<string, Watched>();
+
+  return {
+    watch: (sandbox) => {
+      const known = watched.get(sandbox.id);
+
+      watched.set(sandbox.id, {
+        kind: sandbox.kind,
+        guest: sandbox.guest,
+        last: known?.last ?? (sandbox.isNew ? Promise.resolve(0) : readKills(clock, sandbox.guest)),
+      });
+    },
+    readRise: async (sandboxID) => {
+      const sandbox = watched.get(sandboxID);
+      const guest = sandbox?.guest ?? null;
+
+      if (sandbox === undefined || guest === null) {
+        return;
+      }
+
+      sandbox.guest = null;
+
+      const [before, now] = await Promise.all([sandbox.last, readKills(clock, guest)]);
+
+      if (now === null) {
+        return;
+      }
+
+      sandbox.last = Promise.resolve(now);
+
+      if (before !== null && now > before) {
+        onKill({ sandboxID, kind: sandbox.kind, kills: now - before });
+      }
+    },
+    drop: (sandboxID) => {
+      watched.delete(sandboxID);
+    },
+  };
+}
+
+async function readKills(
+  clock: Clock,
+  guest: Pick<Guest, 'readMemoryKills'>,
+): Promise<number | null> {
+  const ended = new AbortController();
+
+  try {
+    const read: MemoryKillRead = await waitWithin(guest.readMemoryKills(ended.signal), {
+      clock,
+      limitMs: MEMORY_READ_LIMIT_MS,
+    });
+
+    return read.kind === 'count' ? read.kills : null;
+  } catch {
+    return null;
+  } finally {
+    ended.abort();
+  }
+}

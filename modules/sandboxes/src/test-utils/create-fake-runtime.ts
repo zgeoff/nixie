@@ -1,7 +1,9 @@
+import { HostSilentError } from '@heynixie/sandbox';
 import type {
   AnswerGuest,
   ExecResult,
   Guest,
+  MemoryKillRead,
   RunSpec,
   RuntimeSpec,
   SandboxRuntime,
@@ -44,6 +46,15 @@ export interface FakeRuntime {
 
   // Left as it starts, each command exits 0 and prints nothing.
   exec: FakeExec;
+
+  // Set, nothing answers at the host, and every call fails with this message.
+  silence: string | null;
+
+  // The images the host refuses to take.
+  readonly refusedImages: Set<string>;
+
+  // The count of memory kills that every guest gives, or null for guests that keep none.
+  memoryKills: number | null;
 }
 
 // A sandbox runtime in memory, whose sandboxes hold files as a disk does, and listen for their
@@ -53,8 +64,23 @@ export function createFakeRuntime(
 ): FakeRuntime {
   const held = new Map<string, FakeSandbox>();
 
+  const reach = async (moment: RuntimeMoment, id: string): Promise<void> => {
+    throwIfSilent();
+
+    await fake.at(moment, id);
+  };
+
+  const throwIfSilent = (): void => {
+    if (fake.silence !== null) {
+      throw new HostSilentError(fake.silence);
+    }
+  };
+
   const fake: FakeRuntime = {
     held,
+    silence: null,
+    refusedImages: new Set(),
+    memoryKills: null,
     at: () => Promise.resolve(),
     exec: () => {
       const empty = { bytes: new Uint8Array(0), totalBytes: 0, isCut: false };
@@ -70,7 +96,7 @@ export function createFakeRuntime(
     runtime: {
       networks,
       create: async (id, spec, answer) => {
-        await fake.at('create', id);
+        await reach('create', id);
 
         held.set(id, { spec, files: new Map(), isAwake: true, answer });
 
@@ -79,7 +105,7 @@ export function createFakeRuntime(
         return buildGuest(fake, id);
       },
       open: async (id, _spec, answer) => {
-        await fake.at('open', id);
+        await reach('open', id);
 
         const sandbox = held.get(id);
 
@@ -93,7 +119,7 @@ export function createFakeRuntime(
         return buildGuest(fake, id);
       },
       sleep: async (id) => {
-        await fake.at('sleep', id);
+        await reach('sleep', id);
 
         const sandbox = held.get(id);
 
@@ -103,12 +129,21 @@ export function createFakeRuntime(
         }
       },
       destroy: async (id) => {
-        await fake.at('destroy', id);
+        await reach('destroy', id);
 
         held.delete(id);
 
         await fake.at('destroyed', id);
       },
+      ping: () => Promise.try(throwIfSilent),
+      takeImage: (image) =>
+        Promise.try(() => {
+          throwIfSilent();
+
+          if (fake.refusedImages.has(image)) {
+            throw new Error(`the host refused ${image}`);
+          }
+        }),
     },
   };
 
@@ -147,6 +182,13 @@ function buildGuest(fake: FakeRuntime, id: string): Guest {
       }));
     },
     readFilePaths: () => Promise.try(() => [...readAwake().files.keys()]),
-    readMemoryKills: () => Promise.resolve({ kind: 'unsupported' }),
+    readMemoryKills: () => {
+      const read: MemoryKillRead =
+        fake.memoryKills === null
+          ? { kind: 'unsupported' }
+          : { kind: 'count', kills: fake.memoryKills };
+
+      return Promise.resolve(read);
+    },
   };
 }
