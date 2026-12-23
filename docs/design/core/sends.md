@@ -273,11 +273,10 @@ send: {
 - An attempt that asked you with `mayHaveChanged` counts as one that may have gone. Your answer to
   it never approves the action.
 - After that answer, the probe still goes first. Unless it finds the send `landed` or `working`, one
-  attempt goes at once with your answer, under any `retry`, and also when no try is left. A send
-  with no probe goes straight to that attempt. The attempt goes on with the same work, so nothing
-  goes twice. When it is refused, or asks before it changes anything, the next one may go too. After
-  a restore your answer no longer allows this attempt, because the attempt may have gone since the
-  copy.
+  attempt goes at once with your answer, under any `retry`, and also with no probe or no try left.
+  The attempt goes on with the same work, so nothing goes twice. When it is refused, or asks before
+  it changes anything, the next one may go too. After a restore your answer no longer allows this
+  attempt, because the attempt may have gone since the copy.
 
 ### Probes
 

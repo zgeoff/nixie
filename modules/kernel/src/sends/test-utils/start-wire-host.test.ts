@@ -28,6 +28,10 @@ function setupTest() {
       ),
     working: () => Promise.reject(new StillWorkingError({ lookAtMs: 60_000 })),
     finds: (found: ProbeResult<string>) => () => Promise.resolve(found),
+
+    // An office that keeps no book has nothing to look in.
+    keeps: (found: ProbeResult<string> | null): Line['look'] =>
+      found && (() => Promise.resolve(found)),
   };
 
   const begin = async (line: Line, meets: Line['attempt']) => {
@@ -658,7 +662,7 @@ test.each([
     const given: unknown[] = [];
 
     line.attempt = ctx.office.askingAfter;
-    line.look = row.found && ctx.office.finds(row.found);
+    line.look = ctx.office.keeps(row.found);
 
     const host = await startWireHost(line);
 

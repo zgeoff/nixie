@@ -4,6 +4,7 @@ import { match } from 'ts-pattern';
 import { z } from 'zod';
 import type { JsonObject, ProjectedEvent, Projection } from '../core-tier/types.ts';
 import type { KernelTables } from '../schema/kernel-tables.ts';
+import { defaultSettlesWithinMs } from './constants.ts';
 import { isAskedMidway } from './decide/is-asked-midway.ts';
 import { isOwnerRetry } from './decide/is-owner-retry.ts';
 import { RETRY_RULE } from './parse-retry-rule.ts';
@@ -209,7 +210,7 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
           ? {
               // The worker looks at it first. The event after this one says when.
               state: isAskedMidway(held) ? 'unknown' : 'queued',
-              next_attempt_at_ms: event.atMs,
+              next_attempt_at_ms: pickLookFrom(held, event.atMs),
               ...answeredAttempt,
             }
           : {
@@ -314,6 +315,14 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
       });
     })
     .otherwise(async () => {});
+}
+
+// An older nixie wrote no time for the look, and only its operation knows the wait, so it gets the
+// usual one.
+function pickLookFrom(held: SendRow, answeredAtMs: number): number {
+  return isAskedMidway(held)
+    ? Math.max(answeredAtMs, (held.asked_midway_at_ms ?? answeredAtMs) + defaultSettlesWithinMs)
+    : answeredAtMs;
 }
 
 // An attempt that may have gone uses up the answer that let it go. One that was refused, or that asked

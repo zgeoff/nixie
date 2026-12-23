@@ -539,7 +539,7 @@ test('it looks at a send first that an older nixie queued on your answer to a qu
 
   expect(send).toMatchObject({
     state: 'unknown',
-    next_attempt_at_ms: 5000,
+    next_attempt_at_ms: 62_000,
     asked_midway_at_ms: 2000,
     may_have_gone: 1,
   });
