@@ -102,24 +102,24 @@ export function MemoryBlocks(props: MemoryBlocksProps) {
     const root = rootRef.current;
     const measure = measureRef.current;
 
-    if (root === null || measure === null) {
-      return;
-    }
-
     const readWidths = () => {
+      const copies = [...(measure?.children ?? [])];
+
       setMeasured({
-        availableWidth: root.offsetWidth,
-        widths: [...measure.children].map((child) => child.getBoundingClientRect().width),
+        availableWidth: root?.offsetWidth ?? 0,
+        widths: copies.map((copy) => copy.getBoundingClientRect().width),
       });
     };
 
     // the words change width when their font arrives
     const observer = new ResizeObserver(readWidths);
 
-    readWidths();
+    if (root !== null && measure !== null) {
+      readWidths();
 
-    observer.observe(root);
-    observer.observe(measure);
+      observer.observe(root);
+      observer.observe(measure);
+    }
 
     return () => {
       observer.disconnect();

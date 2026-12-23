@@ -12,7 +12,7 @@ export function collectGroup(
   const known = memories.filter((memory) => !memory.isPutAway);
 
   return match(group)
-    .with('ending', () => known.filter((memory) => memory.endsAt?.startsWith(month)))
+    .with('ending', () => known.filter((memory) => memory.endsAt?.startsWith(month) === true))
     .with('guesses', () => known.filter((memory) => memory.source === 'guess'))
     .with('kept', () => known.filter((memory) => memory.isKept))
     .with('new', () =>

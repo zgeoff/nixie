@@ -300,20 +300,18 @@ function GrowMark(props: GrowMarkProps) {
   useEffect(() => {
     const mark = markRef.current;
 
-    if (mark === null) {
-      return;
-    }
-
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {
           onNear();
         }
       },
-      { root: mark.closest('[data-theme]'), rootMargin: '600px' },
+      { root: mark?.closest('[data-theme]') ?? null, rootMargin: '600px' },
     );
 
-    observer.observe(mark);
+    if (mark !== null) {
+      observer.observe(mark);
+    }
 
     return () => {
       observer.disconnect();
