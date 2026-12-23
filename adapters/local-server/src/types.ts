@@ -1,4 +1,9 @@
-import type { BackupAnswer, ExportAnswer, OperatorCode } from '@heynixie/contract/host';
+import type {
+  BackupAnswer,
+  ExportAnswer,
+  HealthAnswer,
+  OperatorCode,
+} from '@heynixie/contract/host';
 import type { HTTPTransport } from '@heynixie/http-surface';
 import type { Clock, HealthPort } from '@heynixie/kernel';
 
@@ -25,6 +30,9 @@ export interface ServeStartingOptions {
 export interface HostCommands {
   readonly issueCode: () => Promise<OperatorCode>;
 
+  // Each part and what is wrong with it, from memory. The network gets the status word alone.
+  readonly readHealth: () => HealthAnswer;
+
   // Left out where a distribution has no such command, and the call answers UNSUPPORTED.
   readonly backup?: (folder: string) => Promise<BackupAnswer>;
   readonly exportLog?: (path: string) => Promise<ExportAnswer>;
@@ -45,8 +53,8 @@ export interface Listening {
   // Serves the host. Until then health answers unready, and anything else is refused as starting.
   readonly attach: (parts: AttachedParts) => void;
 
-  // Ends every feed, and refuses each new web request and host command. One under way goes on, so
-  // the host can stop before its answers are cut.
+  // Ends every feed and connection, and refuses each new web request and host command. One under way
+  // goes on, so the host can stop before its answers are cut.
   readonly endRequests: () => void;
 
   // Lets the last answers leave, then closes the port and the socket.

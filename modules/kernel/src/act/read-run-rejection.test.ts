@@ -8,7 +8,7 @@ import { buildTestPump } from '../holds/test-utils/build-test-pump.ts';
 import type { PumpOutside } from '../holds/test-utils/build-test-pump.ts';
 import { buildTestService } from '../test-utils/build-test-service.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
-import type { Ruling, ServiceContext } from '../types.ts';
+import type { PolicyInput, Ruling, ServiceContext } from '../types.ts';
 
 async function setupTest() {
   const job = { type: 'pump.job', id: 'job-1' } as const;
@@ -21,11 +21,11 @@ async function setupTest() {
     ofAttempts: 'allow',
   };
 
-  const pickRuling = (check: 'new' | 'answer' | 'attempt'): Ruling['kind'] =>
+  const pickRuling = (check: PolicyInput['check']['kind']): Ruling['kind'] =>
     match(check)
       .with('new', () => rule.kind)
       .with('attempt', () => rule.ofAttempts)
-      .with('answer', () => 'allow' as const)
+      .with('answer', 'reach', () => 'allow' as const)
       .exhaustive();
 
   const outside: PumpOutside = {

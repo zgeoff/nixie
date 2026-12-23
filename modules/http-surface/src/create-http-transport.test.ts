@@ -42,6 +42,7 @@ function setupTest() {
   });
 
   const actedOn: string[] = [];
+  const refusals: { failure: string | null } = { failure: null };
 
   // The session of each capability that the transport opened.
   const opened: string[] = [];
@@ -106,22 +107,32 @@ function setupTest() {
     },
   });
 
+  const openCapability = sessions.openOver(you);
+
   const transport = createHTTPTransport({
     openCapability: (caller) => {
-      opened.push(caller.sessionID);
+      const capability = openCapability(caller);
+      const name = caller.kind === 'session' ? caller.sessionID : caller.kind;
+
+      opened.push(name);
 
       return {
-        ...you,
-        actByName: (name, input, options) => {
-          actedOn.push(caller.sessionID);
+        ...capability,
+        actByName: (operation, input, options) => {
+          actedOn.push(name);
 
-          return you.actByName(name, input, options);
+          return capability.actByName(operation, input, options);
         },
       };
     },
     live,
-    actor: { id: 'actor-you', label: 'you' },
-    signedIn: sessions,
+    signedIn: {
+      ...sessions,
+      recordRefusedToken: (sessionID) =>
+        refusals.failure === null
+          ? sessions.recordRefusedToken(sessionID)
+          : Promise.reject(new Error(refusals.failure)),
+    },
     readHeadSeq: you.readHeadSeq,
     readCurrentPreviews: () => Promise.resolve([]),
     verifyPresence: (_request, check) => {
@@ -133,6 +144,17 @@ function setupTest() {
     clock,
     sessionRecheckMs: 60_000,
     files: null,
+    connections: [],
+    framePages: [
+      {
+        name: 'beds',
+        answer: (path) =>
+          path === 'ticket-1'
+            ? Promise.resolve({ body: '<p>north bed</p>', mediaType: 'text/html' })
+            : Promise.resolve(null),
+      },
+    ],
+    origin: null,
     log: (event, fields) => {
       lines.push({ event, ...fields });
     },
@@ -152,8 +174,8 @@ function setupTest() {
       }),
     );
 
-  const signIn = async (code: string) => {
-    sessions.issueCode(code);
+  const signIn = async (code: string, sessionKind = 'app') => {
+    sessions.issueCode(code, sessionKind);
 
     const enrolled = await buildClient(null).session.enrol({
       clientActionID: `enrol-${code}`,
@@ -196,6 +218,9 @@ function setupTest() {
   };
 
   return {
+    failRefusals: (reason: string) => {
+      refusals.failure = reason;
+    },
     baseURL,
     clock,
     sessions,
@@ -343,7 +368,14 @@ test('#session.enrol sets a host-only HttpOnly Secure SameSite=Lax cookie that s
   }).toStrictEqual({
     cookie: 'nixie_session=token-1; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=34560000',
     body: { json: { sessionID: 'session-1' } },
-    current: { json: { sessionID: 'session-1', actor: { id: 'actor-you', label: 'you' } } },
+    current: {
+      json: {
+        sessionID: 'session-1',
+        sessionKind: 'app',
+        deviceName: 'Phone',
+        actor: { id: 'actor-you', label: 'you' },
+      },
+    },
   });
 });
 
@@ -420,7 +452,7 @@ test('#operations.act runs each action on the session that called it', async () 
     input: { text: 'Buy milk' },
   });
 
-  expect(ctx.actedOn).toStrictEqual([signedIn.sessionID]);
+  expect(ctx.actedOn).toStrictEqual(['signed-out', signedIn.sessionID]);
 });
 
 test('#operations.act answers a feature refusal as a value with its sentence, never as a transport error', async () => {
@@ -533,7 +565,7 @@ test('#operations.act ends the open streams of a session the action revoked, and
   expect(readErrorStatus(later)).toBe(401);
 });
 
-test('#operations.act drops the cookie of a browser that revokes its own session', async () => {
+test('#operations.act leaves the cookie alone when the session has ended, because the browser can have signed in again', async () => {
   const ctx = setupTest();
 
   ctx.sessions.issueCode('code-1');
@@ -563,9 +595,10 @@ test('#operations.act drops the cookie of a browser that revokes its own session
     }),
   });
 
-  expect(revoked.headers.get('set-cookie')).toBe(
-    'nixie_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0',
-  );
+  expect({ status: revoked.status, cookie: revoked.headers.get('set-cookie') }).toStrictEqual({
+    status: 200,
+    cookie: null,
+  });
 });
 
 test('#session.signOut ends the session and its streams, and refuses its later calls', async () => {
@@ -587,12 +620,12 @@ test('#session.signOut ends the session and its streams, and refuses its later c
   const later = await signedIn.client.operations.list({}).catch((error: unknown) => error);
 
   expect({ signedOut, status: readErrorStatus(later) }).toStrictEqual({
-    signedOut: { signedOutAtMs: 5000 },
+    signedOut: { ended: ['Laptop'] },
     status: 401,
   });
 });
 
-test('#live.follow ends a stream whose session a revoke elsewhere ended, at its next check', async () => {
+test('#live.follow ends a stream as soon as a revoke elsewhere ends its session', async () => {
   const ctx = setupTest();
 
   const signedIn = await ctx.signIn('code-1');
@@ -603,7 +636,6 @@ test('#live.follow ends a stream whose session a revoke elsewhere ended, at its 
   });
 
   ctx.sessions.revoke(signedIn.sessionID);
-  ctx.clock.advance(60_000);
 
   await waitFor(() => {
     expect(live.state.error).toMatchObject({ code: 'UNAUTHORIZED' });
@@ -1073,4 +1105,271 @@ test('#createHTTPTransport lists, digests and follows on the capability of the s
   });
 
   expect(ctx.opened).toStrictEqual([phone.sessionID, laptop.sessionID, phone.sessionID]);
+});
+
+test('#live.follow ends a stream whose session went unused for too long, at its next check', async () => {
+  const ctx = setupTest();
+
+  const signedIn = await ctx.signIn('code-1');
+  const live = await ctx.follow(signedIn.client, {});
+
+  await waitFor(() => {
+    expect(live.events).toHaveLength(1);
+  });
+
+  ctx.sessions.lapse(signedIn.sessionID);
+  ctx.clock.advance(60_000);
+
+  await waitFor(() => {
+    expect(live.state.error).toMatchObject({ code: 'UNAUTHORIZED' });
+  });
+});
+
+test('#live.follow signs nobody out when the wait for the end of its session fails', async () => {
+  const ctx = setupTest();
+
+  const signedIn = await ctx.signIn('code-1');
+  const live = await ctx.follow(signedIn.client, {});
+
+  await waitFor(() => {
+    expect(live.events).toHaveLength(1);
+  });
+
+  ctx.sessions.failWaits('disk I/O error');
+
+  await waitFor(() => {
+    expect(live.state.error).toMatchObject({ code: 'STOPPED' });
+  });
+
+  expect(ctx.lines).toStrictEqual([{ event: 'web.session_wait_failed', error: 'Error' }]);
+});
+
+test('#live.follow gives the session of a screen no feed and no event, with FORBIDDEN', async () => {
+  const ctx = setupTest();
+
+  const screen = await ctx.signIn('code-1', 'screen');
+  const live = await ctx.follow(screen.client, {});
+
+  await waitFor(() => {
+    expect(live.state.error).toMatchObject({ code: 'FORBIDDEN' });
+  });
+
+  expect(live.events).toStrictEqual([]);
+});
+
+test('#operations.act answers UNAUTHORIZED to an action whose session ended first, and runs nothing', async () => {
+  const ctx = setupTest();
+
+  const signedIn = await ctx.signIn('code-1');
+
+  ctx.sessions.revokeAfterNextCheck(signedIn.sessionID);
+
+  const failure = await signedIn.client.operations
+    .act({ operation: 'example.write', input: { text: 'Buy milk' } })
+    .catch((error: unknown) => error);
+
+  expect({ status: readErrorStatus(failure), acts: ctx.you.acts }).toStrictEqual({
+    status: 401,
+    acts: [],
+  });
+});
+
+test('#session.signOut answers UNAUTHORIZED to a session that another device signed out first', async () => {
+  const ctx = setupTest();
+
+  const signedIn = await ctx.signIn('code-1');
+
+  ctx.sessions.revokeAfterNextCheck(signedIn.sessionID);
+
+  const failure = await signedIn.client.session.signOut({}).catch((error: unknown) => error);
+
+  expect(readErrorStatus(failure)).toBe(401);
+});
+
+test('#session.current names the kind and the actor of a screen', async () => {
+  const ctx = setupTest();
+
+  const screen = await ctx.signIn('code-1', 'screen');
+  const current = await screen.client.session.current({});
+
+  expect(current).toStrictEqual({
+    sessionID: screen.sessionID,
+    sessionKind: 'screen',
+    deviceName: 'Laptop',
+    actor: { id: 'actor-screen', label: 'screen' },
+  });
+});
+
+test('#session.enrol refuses a live screen session with FORBIDDEN and 403, and leaves the code unused', async () => {
+  const ctx = setupTest();
+
+  const screen = await ctx.signIn('code-1', 'screen');
+
+  ctx.sessions.issueCode('code-2');
+
+  const input = {
+    clientActionID: 'enrol-2',
+    code: 'code-2',
+    deviceName: 'Kitchen',
+    tokenDelivery: 'bearer',
+  } as const;
+
+  const refused = await screen.client.session.enrol(input).catch((error: unknown) => error);
+  const enrolled = await ctx.buildClient(null).session.enrol(input);
+
+  expect({ status: readErrorStatus(refused), enrolled }).toStrictEqual({
+    status: 403,
+    enrolled: { sessionID: 'session-2', token: 'token-2' },
+  });
+});
+
+test('#session.enrol signs in a screen whose session has ended', async () => {
+  const ctx = setupTest();
+
+  const screen = await ctx.signIn('code-1', 'screen');
+
+  ctx.sessions.revoke(screen.sessionID);
+  ctx.sessions.issueCode('code-2');
+
+  const enrolled = await screen.client.session.enrol({
+    clientActionID: 'enrol-2',
+    code: 'code-2',
+    deviceName: 'Kitchen',
+    tokenDelivery: 'bearer',
+  });
+
+  expect(enrolled.sessionID).toBe('session-2');
+});
+
+test('it runs what a reader asks on its own capability', async () => {
+  const ctx = setupTest();
+  const reader = ctx.buildClient('reader-token');
+
+  const result = await reader.operations.act({
+    operation: 'example.write',
+    input: { text: 'peas' },
+  });
+
+  await reader.operations.list({});
+
+  expect({ kind: result.kind, opened: ctx.opened }).toStrictEqual({
+    kind: 'done',
+    opened: ['reader', 'reader'],
+  });
+});
+
+test.each<[string, (client: ContractClient) => Promise<unknown>]>([
+  [
+    'a press',
+    (client) =>
+      client.operations.act({ operation: 'example.write', input: {}, clientActionID: 'press-1' }),
+  ],
+  [
+    'a tap',
+    (client) =>
+      client.operations.act({
+        operation: 'example.write',
+        input: {},
+        presence: { evidence: 'tap' },
+      }),
+  ],
+  [
+    'a look for a press',
+    (client) => client.operations.find({ operation: 'example.write', clientActionID: 'press-1' }),
+  ],
+  ['a digest', (client) => client.operations.digest({ operation: 'example.write', input: {} })],
+  ['a page it shows', (client) => client.live.show({ feedID: 'feed-1', threadID: null })],
+  ['a session of its own', (client) => client.session.current({})],
+  ['a sign-out', (client) => client.session.signOut({})],
+  [
+    'a sign-in',
+    (client) =>
+      client.session.enrol({
+        clientActionID: 'enrol-1',
+        code: 'code-1',
+        deviceName: 'Laptop',
+        tokenDelivery: 'bearer',
+      }),
+  ],
+])('it refuses a reader %s with FORBIDDEN and 403, and runs nothing', async (_what, call) => {
+  const ctx = setupTest();
+
+  const failure = await call(ctx.buildClient('reader-token')).catch((error: unknown) => error);
+
+  expect({ failure, status: readErrorStatus(failure), actedOn: ctx.actedOn }).toStrictEqual({
+    failure: expect.objectContaining({ code: 'FORBIDDEN' }),
+    status: 403,
+    actedOn: [],
+  });
+});
+
+test('#live.follow gives a reader no feed and no event, with FORBIDDEN', async () => {
+  const ctx = setupTest();
+
+  const live = await ctx.follow(ctx.buildClient('reader-token'), {});
+
+  await waitFor(() => {
+    expect(live.state.error).toMatchObject({ code: 'FORBIDDEN' });
+  });
+
+  expect(live.events).toStrictEqual([]);
+});
+
+test('it notes each token it refuses under the session it was of, and none for a live one', async () => {
+  const ctx = setupTest();
+
+  const signedIn = await ctx.signIn('code-1');
+
+  await signedIn.client.operations.list({});
+
+  ctx.sessions.revoke(signedIn.sessionID);
+
+  await signedIn.client.operations.list({}).catch((error: unknown) => error);
+
+  await ctx
+    .buildClient('token-never')
+    .operations.list({})
+    .catch((error: unknown) => error);
+
+  expect(ctx.sessions.refusals).toStrictEqual([signedIn.sessionID, null]);
+});
+
+test('it refuses a token with 401 when the refusal can not be noted, and logs the class of the error alone', async () => {
+  const ctx = setupTest();
+
+  ctx.failRefusals('disk I/O error');
+
+  const failure = await ctx
+    .buildClient('token-never')
+    .operations.list({})
+    .catch((error: unknown) => error);
+
+  expect({ status: readErrorStatus(failure), lines: ctx.lines }).toStrictEqual({
+    status: 401,
+    lines: [{ event: 'web.refusal_not_recorded', error: 'Error' }],
+  });
+});
+
+test('it serves a page by its frame ticket with no session and no client header', async () => {
+  const ctx = setupTest();
+
+  const response = await ctx.transport.answerRequest(
+    new Request('http://nixie.test/rpc/pages/beds/ticket-1'),
+  );
+
+  const body = await response.text();
+
+  expect([response.status, body]).toStrictEqual([200, '<p>north bed</p>']);
+});
+
+test('it answers 404 for a frame ticket that nobody issued', async () => {
+  const ctx = setupTest();
+
+  const response = await ctx.transport.answerRequest(
+    new Request('http://nixie.test/rpc/pages/beds/ticket-2'),
+  );
+
+  const body = await response.text();
+
+  expect([response.status, body]).toStrictEqual([404, 'not found']);
 });

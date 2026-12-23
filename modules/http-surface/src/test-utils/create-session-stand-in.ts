@@ -1,11 +1,25 @@
-import type { CheckedSession, SessionPort } from '../types.ts';
+import type { WireActionResult } from '@heynixie/contract';
+import { isRecord } from '@zgeoff/std';
+import type {
+  Caller,
+  CheckedSession,
+  OpenCapability,
+  OperationCapability,
+  SessionPort,
+} from '../types.ts';
 
 export interface SessionStandIn extends SessionPort {
-  // Makes a code that enrols one device.
-  readonly issueCode: (code: string) => void;
+  // Makes a code that enrols one device, as a session of the kind.
+  readonly issueCode: (code: string, sessionKind?: string) => void;
+
+  // Enrols a device from a fresh code, past the transport.
+  readonly signIn: (sessionKind?: string) => { readonly sessionID: string; readonly token: string };
 
   // Ends a session the way a revoke made anywhere would.
   readonly revoke: (sessionID: string) => void;
+
+  // Ends the session with nobody told, as one that went unused for too long.
+  readonly lapse: (sessionID: string) => void;
 
   // Ends the session once its next check has answered live, as a revoke that lands in between does.
   readonly revokeAfterNextCheck: (sessionID: string) => void;
@@ -15,96 +29,276 @@ export interface SessionStandIn extends SessionPort {
 
   // Makes every later check fail with the error, as one of a store that can't be read does.
   readonly fail: (error: Error) => void;
+
+  // Makes every later check hold its answer back, as one of a store that is busy does, until the
+  // function it returns is called.
+  readonly holdChecks: () => () => void;
+
+  // Makes every wait for the end of a session fail.
+  readonly failWaits: (reason: string) => void;
+
+  // Opens the capability for each caller, with the sign-in and the sign-out of this stand-in beside
+  // its operations, and denies whatever an ended session asks, as the devices guard does.
+  readonly openOver: (capability: OperationCapability) => OpenCapability;
+
+  // How many waits for the end of a session are open.
+  readonly countWaits: () => number;
+
+  // The session of each token that was refused, in order.
+  readonly refusals: readonly (string | null)[];
 }
 
-// Sessions kept in memory, standing in for the devices feature in the transport's tests.
+interface StandInSession {
+  readonly sessionID: string;
+  readonly sessionKind: string;
+  readonly deviceName: string;
+  live: boolean;
+}
+
+// The token of a reader, which has no session.
+const READER_TOKEN = 'reader-token';
+
+// Sessions kept in memory, standing in for the devices service in the transport's tests.
 export function createSessionStandIn(): SessionStandIn {
-  const codes = new Set<string>();
+  const codes = new Map<string, string>();
+  const knownCodes = new Set<string>();
   const clientActionIDs = new Set<string>();
-  const sessions = new Map<string, { sessionID: string; live: boolean }>();
+  const sessions = new Map<string, StandInSession>();
+
+  const refusals: (string | null)[] = [];
+
+  const waits = new Set<{ sessionID: string; closed: PromiseWithResolvers<'ended'> }>();
 
   // The sessions that a check still finds live, and the next one doesn't.
   const leaving = new Set<string>();
 
-  let stopped = false;
-  let failure: Error | null = null;
+  const state: {
+    isStopped: boolean;
+    held: Promise<void> | null;
+    failure: Error | null;
+    waitFailure: string | null;
+  } = {
+    isStopped: false,
+    held: null,
+    failure: null,
+    waitFailure: null,
+  };
+
+  const findSession = (sessionID: string) =>
+    [...sessions.values()].find((session) => session.sessionID === sessionID);
+
+  const lapse = (sessionID: string) => {
+    const session = findSession(sessionID);
+
+    if (session !== undefined) {
+      session.live = false;
+    }
+  };
+
+  const revoke = (sessionID: string) => {
+    lapse(sessionID);
+
+    for (const wait of waits) {
+      if (wait.sessionID === sessionID) {
+        wait.closed.resolve('ended');
+      }
+    }
+  };
+
+  const enrol = (input: unknown): unknown => {
+    const fields = isRecord(input) ? input : {};
+    const clientActionID = String(fields['clientActionID']);
+    const code = String(fields['code']);
+
+    if (clientActionIDs.has(clientActionID)) {
+      return { kind: 'reused' };
+    }
+
+    clientActionIDs.add(clientActionID);
+
+    const sessionKind = codes.get(code);
+
+    if (sessionKind === undefined) {
+      return { kind: 'invalid-code' };
+    }
+
+    codes.delete(code);
+
+    const number = String(sessions.size + 1);
+    const session = { sessionID: `session-${number}`, token: `token-${number}` };
+
+    sessions.set(session.token, {
+      sessionID: session.sessionID,
+      sessionKind,
+      deviceName: String(fields['deviceName']),
+      live: true,
+    });
+
+    return { kind: 'enrolled', ...session };
+  };
+
+  const signOut = (sessionID: string): unknown => {
+    revoke(sessionID);
+
+    return { ended: [findSession(sessionID)?.deviceName ?? null] };
+  };
+
+  // What this stand-in answers in place of the capability, or null for what it leaves to it.
+  const pickAnswer = (caller: Caller, name: string, input: unknown): WireActionResult | null => {
+    if (state.isStopped) {
+      return { kind: 'stopped', hasBegun: false };
+    }
+
+    if (caller.kind === 'session' && findSession(caller.sessionID)?.live !== true) {
+      return {
+        kind: 'denied',
+        actionID: 'action-denied',
+        reason: { text: 'The device that asked for this was signed out.', credits: [] },
+      };
+    }
+
+    if (caller.kind === 'signed-out' && name === 'devices.enrol') {
+      return { kind: 'done', actionID: 'action-enrol', value: enrol(input) };
+    }
+
+    return caller.kind === 'session' && name === 'devices.sign-out'
+      ? { kind: 'done', actionID: 'action-sign-out', value: signOut(caller.sessionID) }
+      : null;
+  };
 
   return {
-    issueCode: (code) => {
-      codes.add(code);
+    sessionKinds: [
+      { name: 'app', actor: { id: 'actor-you', label: 'you' }, hasFeed: true },
+      { name: 'screen', actor: { id: 'actor-screen', label: 'screen' } },
+      { name: 'reader', actor: { id: 'actor-reader', label: 'reader' } },
+    ],
+    refusals,
+    countWaits: () => waits.size,
+    issueCode: (code, sessionKind = 'app') => {
+      codes.set(code, sessionKind);
+      knownCodes.add(code);
     },
-    revoke(sessionID) {
-      for (const session of sessions.values()) {
-        if (session.sessionID === sessionID) {
-          session.live = false;
-        }
-      }
+    signIn: (sessionKind = 'app') => {
+      const number = String(sessions.size + 1);
+      const signedIn = { sessionID: `session-${number}`, token: `token-${number}` };
+
+      sessions.set(signedIn.token, {
+        sessionID: signedIn.sessionID,
+        sessionKind,
+        deviceName: 'Laptop',
+        live: true,
+      });
+
+      return signedIn;
     },
+    revoke,
+    lapse,
     revokeAfterNextCheck: (sessionID) => {
       leaving.add(sessionID);
     },
     stop: () => {
-      stopped = true;
+      state.isStopped = true;
     },
     fail: (error) => {
-      failure = error;
+      state.failure = error;
     },
-    check(token) {
-      const session = sessions.get(token);
+    holdChecks: () => {
+      const released = Promise.withResolvers<void>();
 
-      if (stopped) {
-        return Promise.resolve({ kind: 'stopped' });
-      }
+      state.held = released.promise;
 
-      if (failure !== null) {
-        return Promise.resolve({ kind: 'failed', step: 'read-session', error: failure });
-      }
+      return () => {
+        state.held = null;
 
-      const checked: CheckedSession =
-        session?.live === true
-          ? { kind: 'live', sessionID: session.sessionID }
-          : { kind: 'refused' };
-
-      if (session !== undefined && leaving.delete(session.sessionID)) {
-        session.live = false;
-      }
-
-      return Promise.resolve(checked);
+        released.resolve();
+      };
     },
-    enrol(input) {
-      if (stopped) {
-        return Promise.resolve({ kind: 'stopped' });
+    failWaits: (reason) => {
+      state.waitFailure = reason;
+
+      for (const wait of waits) {
+        wait.closed.reject(new Error(reason));
       }
-
-      if (clientActionIDs.has(input.clientActionID)) {
-        return Promise.resolve({ kind: 'reused' });
-      }
-
-      clientActionIDs.add(input.clientActionID);
-
-      if (!codes.delete(input.code)) {
-        return Promise.resolve({ kind: 'invalid-code' });
-      }
-
-      const sessionID = `session-${sessions.size + 1}`;
-      const token = `token-${sessions.size + 1}`;
-
-      sessions.set(token, { sessionID, live: true });
-
-      return Promise.resolve({ kind: 'enrolled', sessionID, token });
     },
-    signOut(sessionID) {
-      const session = [...sessions.values()].find(
-        (item) => item.sessionID === sessionID && item.live,
-      );
+    openOver: (capability) => (caller) => ({
+      ...capability,
+      actByName: (name, input, options) => {
+        const answer = pickAnswer(caller, name, input);
 
-      if (session === undefined) {
-        return Promise.resolve({ kind: 'not-found' });
+        return answer === null
+          ? capability.actByName(name, input, options)
+          : Promise.resolve(answer);
+      },
+    }),
+    sessions: {
+      check: async (token) => {
+        if (state.isStopped) {
+          return { kind: 'stopped' };
+        }
+
+        if (state.failure !== null) {
+          return { kind: 'failed', step: 'read-session', error: state.failure };
+        }
+
+        if (token === READER_TOKEN) {
+          return { kind: 'live', sessionID: null, sessionKind: 'reader' };
+        }
+
+        const session = sessions.get(token);
+
+        const checked: CheckedSession =
+          session?.live === true
+            ? { kind: 'live', sessionID: session.sessionID, sessionKind: session.sessionKind }
+            : { kind: 'refused', sessionID: session?.sessionID ?? null };
+
+        if (session !== undefined && leaving.delete(session.sessionID)) {
+          revoke(session.sessionID);
+        }
+
+        await state.held;
+
+        return checked;
+      },
+      checkCode: (code) => {
+        if (state.isStopped) {
+          return Promise.resolve('stopped');
+        }
+
+        const checked = knownCodes.has(code) ? 'open' : 'closed';
+
+        return Promise.resolve(checked);
+      },
+      readDeviceName: (sessionID) => Promise.resolve(findSession(sessionID)?.deviceName ?? null),
+    },
+    recordRefusedToken: (sessionID) => {
+      refusals.push(sessionID);
+
+      return Promise.resolve();
+    },
+    waitForClose: async (request) => {
+      if (state.waitFailure !== null) {
+        throw new Error(state.waitFailure);
       }
 
-      session.live = false;
+      if (findSession(request.sessionID)?.live !== true) {
+        return 'ended';
+      }
 
-      return Promise.resolve({ kind: 'signed-out', signedOutAtMs: 5000 });
+      const wait = { sessionID: request.sessionID, closed: Promise.withResolvers<'ended'>() };
+
+      const onAbort = () => {
+        wait.closed.reject(new Error('the wait was given up'));
+      };
+
+      waits.add(wait);
+      request.signal.addEventListener('abort', onAbort, { once: true });
+
+      try {
+        return await wait.closed.promise;
+      } finally {
+        waits.delete(wait);
+        request.signal.removeEventListener('abort', onAbort);
+      }
     },
   };
 }

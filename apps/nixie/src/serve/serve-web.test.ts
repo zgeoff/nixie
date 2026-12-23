@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildNixieClient, clientHeaderName, readErrorStatus } from '@heynixie/contract';
+import { digestFixedToken } from '@heynixie/devices';
 import { createLiveFeeds } from '@heynixie/http-surface';
 import type { HTTPTransport } from '@heynixie/http-surface';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
@@ -13,6 +14,7 @@ import invariant from 'tiny-invariant';
 import type { NixieHost } from '../start/open-nixie-host.ts';
 import { startNixieHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
+import { signInDevice } from '../start/test-utils/sign-in-device.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { serveWeb } from './serve-web.ts';
 
@@ -53,26 +55,21 @@ async function setupTest() {
     return response;
   };
 
-  const signIn = async (nixie: NixieHost, deviceName: string) => {
-    const issued = await nixie.hostCommands.act('devices.issue-operator-code', {});
-
-    invariant(issued.kind === 'done', `the code ended ${issued.kind}`);
-
-    const enrolled = await nixie.sessions.enrol({
-      clientActionID: `enrol ${deviceName}`,
-      code: issued.value.code,
-      deviceName,
-    });
-
-    invariant(enrolled.kind === 'enrolled', `the enrolment ended ${enrolled.kind}`);
-
-    const client = buildNixieClient({
+  // A client with that token, or a signed-out one.
+  const buildClient = (token: string | null) =>
+    buildNixieClient({
       baseURL: 'http://nixie.test',
       fetch: send,
-      headers: { [clientHeaderName]: 'test-page', authorization: `Bearer ${enrolled.token}` },
+      headers: {
+        [clientHeaderName]: 'test-page',
+        ...(token === null ? {} : { authorization: `Bearer ${token}` }),
+      },
     });
 
-    return { sessionID: enrolled.sessionID, client };
+  const signIn = async (nixie: NixieHost, deviceName: string) => {
+    const device = await signInDevice(nixie, deviceName);
+
+    return { sessionID: device.sessionID, client: buildClient(device.token) };
   };
 
   return {
@@ -86,14 +83,17 @@ async function setupTest() {
 
       attach({
         ...nixie,
-        sessions: {
-          ...nixie.sessions,
-          check: async (token, options) => {
-            const checked = await nixie.sessions.check(token, options);
+        signedIn: {
+          ...nixie.signedIn,
+          sessions: {
+            ...nixie.signedIn.sessions,
+            check: async (token, options) => {
+              const checked = await nixie.signedIn.sessions.check(token, options);
 
-            checks.answered += 1;
+              checks.answered += 1;
 
-            return checked;
+              return checked;
+            },
           },
         },
       });
@@ -102,6 +102,7 @@ async function setupTest() {
     },
 
     signIn,
+    buildClient,
 
     // Signs a browser in, and holds its live stream open as an idle page does.
     openIdlePage: async (nixie: NixieHost) => {
@@ -130,6 +131,8 @@ async function setupTest() {
       await waitFor(() => {
         expect(seen).toHaveLength(1);
       });
+
+      return { sessionID: page.sessionID, reading };
     },
 
     // Starts nixie on the test's installed store, as a start does once every service is ready.
@@ -140,6 +143,7 @@ async function setupTest() {
           clock,
           ids: systemIDs,
           log: throwHookFailure,
+          readerTokenDigests: [digestFixedToken('dashboard-token')],
         },
       );
 
@@ -187,10 +191,12 @@ test("it answers each signed-in browser on its own session's capability", async 
 
   ctx.attach({
     ...nixie,
-    youOn: (sessionID) => {
-      actingAs.push(sessionID);
+    openCapability: (caller) => {
+      const name = caller.kind === 'session' ? caller.sessionID : caller.kind;
 
-      return nixie.youOn(sessionID);
+      actingAs.push(name);
+
+      return nixie.openCapability(caller);
     },
   });
 
@@ -403,5 +409,148 @@ test('it answers for a press whose message was forgotten since in the words the 
       actionID: posted.actionID,
       reason: 'the record of this action was forgotten',
     },
+  });
+});
+
+test('it ends the open page of a session that another device revokes, with no wait for its next check', async () => {
+  const ctx = await setupTest();
+  const nixie = await ctx.startHost();
+
+  ctx.attach(nixie);
+
+  const laptop = await ctx.signIn(nixie, 'laptop');
+  const page = await ctx.openIdlePage(nixie);
+
+  await laptop.client.act('devices.revoke', { sessionID: page.sessionID });
+
+  const ended = await page.reading;
+
+  expect(ended).toMatchObject({ status: 'rejected', reason: { code: 'UNAUTHORIZED' } });
+});
+
+test('it posts nothing for a browser signed out before its message commits, and answers 401', async () => {
+  const ctx = await setupTest();
+  const nixie = await ctx.startHost();
+  const phone = await ctx.signIn(nixie, 'phone');
+
+  // Signs the phone out after its request was let in, before its action begins.
+  ctx.attach({
+    ...nixie,
+    openCapability: (caller) => {
+      const capability = nixie.openCapability(caller);
+
+      return {
+        ...capability,
+        actByName: async (name, input, options) => {
+          await nixie.you.act('devices.revoke', { sessionID: phone.sessionID });
+
+          return capability.actByName(name, input, options);
+        },
+      };
+    },
+  });
+
+  const refused = await toSettledResult(
+    phone.client.act('conversation.post', { text: 'Water the ferns.' }),
+  );
+
+  const read = await nixie.you.act('conversation.read', {});
+
+  invariant(refused.status === 'rejected', 'the post is refused');
+
+  expect({ status: readErrorStatus(refused.reason), read }).toMatchObject({
+    status: 401,
+    read: { kind: 'done', value: [] },
+  });
+});
+
+test('it lets a reader token read the conversation and the tasks, and lists nothing else', async () => {
+  const ctx = await setupTest();
+  const nixie = await ctx.startHost();
+
+  ctx.attach(nixie);
+
+  const phone = await ctx.signIn(nixie, 'phone');
+
+  await phone.client.act('conversation.post', { text: 'Water the ferns.' });
+
+  const reader = ctx.buildClient('dashboard-token');
+
+  const listed = await reader.list({});
+  const read = await reader.act('conversation.read', {});
+  const tasks = await reader.act('tasks.list', {});
+
+  expect({
+    operations: listed.operations.map((listing) => listing.operation).toSorted(),
+    read,
+    tasks,
+  }).toMatchObject({
+    operations: ['conversation.read', 'tasks.list'],
+    read: { kind: 'done', value: [{ text: 'Water the ferns.' }] },
+    tasks: { kind: 'done', value: { tasks: [] } },
+  });
+});
+
+test('it runs no other operation for a reader token, and notes no refusal of it', async () => {
+  const ctx = await setupTest();
+  const nixie = await ctx.startHost();
+
+  ctx.attach(nixie);
+
+  const headSeq = await nixie.host.readHeadSeq();
+
+  const posted = await ctx
+    .buildClient('dashboard-token')
+    .act('conversation.post', { text: 'Water the ferns.' });
+
+  const headSeqAfter = await nixie.host.readHeadSeq();
+
+  expect({ posted, headSeqAfter }).toStrictEqual({
+    posted: { kind: 'unreachable', operation: 'conversation.post' },
+    headSeqAfter: headSeq,
+  });
+});
+
+test("it leaves a reader's reads out of activity", async () => {
+  const ctx = await setupTest();
+  const nixie = await ctx.startHost();
+
+  ctx.attach(nixie);
+
+  await ctx.buildClient('dashboard-token').act('conversation.read', {});
+
+  const activity = await nixie.you.act('kernel.activity', {});
+
+  invariant(activity.kind === 'done', `the read ended ${activity.kind}`);
+
+  expect(
+    activity.value.records.filter((record) => record.actorID === nixie.actors.reader.id),
+  ).toStrictEqual([]);
+});
+
+test('it adds nothing to the log for a code nixie never made', async () => {
+  const ctx = await setupTest();
+  const nixie = await ctx.startHost();
+
+  ctx.attach(nixie);
+
+  const headSeq = await nixie.host.readHeadSeq();
+
+  const refused = await toSettledResult(
+    ctx.buildClient(null).session.enrol({
+      clientActionID: 'enrol-1',
+      code: 'WXYZ-2345',
+      deviceName: 'Phone',
+      tokenDelivery: 'bearer',
+    }),
+  );
+
+  const headSeqAfter = await nixie.host.readHeadSeq();
+
+  invariant(refused.status === 'rejected', 'the sign-in is refused');
+
+  expect({ reason: refused.reason, headSeqAfter }).toStrictEqual({
+    reason: expect.objectContaining({ code: 'ENROLMENT_CODE_INVALID' }),
+    headSeqAfter: headSeq,
   });
 });

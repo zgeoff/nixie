@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { isVersionTextShown } from '../decide/is-version-text-shown.ts';
 import { noteIDInput } from '../inputs/note-id-input.ts';
 import { NOTEBOOK_NOTES } from '../notes/notebook-notes.ts';
+import { pickVersionKind } from '../reads/pick-version-kind.ts';
 import { readVersionContent } from '../reads/read-version-content.ts';
 import { readVisibleNote } from '../reads/read-visible-note.ts';
 import type { NotebookContext, NotebookScope } from '../types.ts';
@@ -74,7 +75,12 @@ async function readVersions(
       continue;
     }
 
-    const content = note.state === 'forgotten' ? null : await readVersionContent(tx, head.eventID);
+    const kind = pickVersionKind(head.version, heads[0]?.version ?? head.version);
+
+    const content =
+      note.state === 'forgotten'
+        ? null
+        : await readVersionContent(tx, { eventID: head.eventID, kind });
 
     versions.push({
       ...shown,

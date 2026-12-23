@@ -22,13 +22,23 @@ export type Check =
       // The cause of the work that answered, such as your page, and not of the action it answers.
       readonly cause: readonly SubjectRef[];
       readonly atMs: number;
+
+      // The answer was held while its work waited, and now runs as it was given. Left out for one
+      // given now.
+      readonly wasHeld?: true;
     }
   | {
       readonly kind: 'attempt';
       readonly sendID: SendID;
       readonly attempt: number;
       readonly answeredAtMs: number | null;
-    };
+    }
+
+  // Work with no action, such as a poll, before it goes to a place. Its ask raises no question.
+  | { readonly kind: 'reach'; readonly work: string };
+
+// A check of an action, which its record keeps.
+export type ActionCheck = Exclude<Check, { readonly kind: 'reach' }>;
 
 export interface PolicyInput {
   readonly check: Check;

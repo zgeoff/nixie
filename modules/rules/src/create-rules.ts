@@ -110,11 +110,14 @@ export function createRules(options: RulesOptions) {
 
     return {
       // an operation that declares effects is known by them alone; a bare one is its own effect
-      effects: new Set(
-        installed.operations.flatMap((listed): readonly string[] =>
+      effects: new Set([
+        ...installed.operations.flatMap((listed): readonly string[] =>
           listed.effects.length === 0 ? [listed.operation] : listed.effects,
         ),
-      ),
+
+        // work with no action, such as a poll, which a rule names as an effect
+        ...installed.works,
+      ]),
       placeLists: new Set(Object.keys(placeLists)),
       causeTypes: installed.subjectTypes,
     };

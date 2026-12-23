@@ -303,7 +303,49 @@ test.each([
         },
       ),
     ],
-    'set backOffMs of the worker garden/weeder to a whole number of milliseconds above zero',
+    'set backOffMs of the worker garden/weeder to whole numbers of milliseconds above zero',
+  ],
+  [
+    'a longest back-off that is shorter than the first',
+    (ctx) => [
+      ctx.buildFeature(
+        'garden',
+        {},
+        {
+          operations: {},
+          workers: [
+            {
+              name: 'weeder',
+              everyMs: 1000,
+              backOffMs: { first: 2000, longest: 1000 },
+              work: () => Promise.resolve(),
+            },
+          ],
+        },
+      ),
+    ],
+    'set the longest backOffMs of the worker garden/weeder to at least its first',
+  ],
+  [
+    'a worker that goes outside under the name of an operation',
+    (ctx) => [
+      ctx.buildFeature(
+        'garden',
+        {},
+        {
+          operations: { 'garden.water': ctx.noop },
+          workers: [
+            {
+              name: 'water',
+              everyMs: 1000,
+              reaches: () => [],
+              work: () => Promise.resolve(),
+            },
+          ],
+        },
+      ),
+    ],
+    'garden.water names a worker that goes outside and an operation; rename one of them',
   ],
 ] satisfies [string, (ctx: ReturnType<typeof setupTest>) => Feature[], string][])(
   'it refuses %s',

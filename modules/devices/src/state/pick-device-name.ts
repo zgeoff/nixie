@@ -1,8 +1,13 @@
 import type { PayloadOpened } from '@heynixie/kernel';
+import { parseStored } from '@heynixie/kernel';
+import { z } from 'zod';
 
-// The name an enrolment's payload holds, or null when it was forgotten.
+// Both an enrolment and a rename hold the name in this field.
+const storedName = z.object({ deviceName: z.string().min(1) });
+
+// The name that an enrolment's or a rename's payload holds, or null when it can't be opened.
 export function pickDeviceName(opened: PayloadOpened | undefined): string | null {
-  const deviceName = opened?.kind === 'present' ? opened.payload['deviceName'] : null;
-
-  return typeof deviceName === 'string' ? deviceName : null;
+  return opened?.kind === 'present'
+    ? parseStored('devices.renamed', storedName, opened.payload).deviceName
+    : null;
 }

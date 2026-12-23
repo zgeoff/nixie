@@ -9,6 +9,9 @@ export interface OpenedPass {
   // Lets the work reach one more place.
   readonly allow: (place: ContactPlace) => void;
 
+  // Puts these places on the pass in place of the ones there.
+  readonly replace: (places: readonly ContactPlace[]) => void;
+
   // Whether a request of the work left, or may have.
   readonly hasLeft: () => boolean;
 }
@@ -27,6 +30,9 @@ export function createNetworkPass(
     pass,
     allow: (place) => {
       state.places.push(place);
+    },
+    replace: (named) => {
+      state.places.splice(0, state.places.length, ...named);
     },
     hasLeft: () => state.leftCount > 0,
   };

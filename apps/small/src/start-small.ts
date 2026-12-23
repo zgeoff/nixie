@@ -1,9 +1,10 @@
 import { openInstallation, startHost } from '@heynixie/kernel';
-import type { Clock, IDSource, Log } from '@heynixie/kernel';
-import { openInstalledStore } from '@heynixie/store-sqlite';
+import type { Actor, Clock, Feature, HostPlan, IDSource, Log, Service } from '@heynixie/kernel';
+import { createDiskCheck, createStoreCheck, openInstalledStore } from '@heynixie/store-sqlite';
 import type { StoreFiles } from '@heynixie/store-sqlite';
 import { buildSmall } from './build-small.ts';
-import { ROLES } from './constants.ts';
+import type { SmallOptions } from './build-small.ts';
+import { DISK_FULL_PERCENT, ROLES } from './constants.ts';
 
 export interface SmallParts {
   readonly files: StoreFiles;
@@ -14,6 +15,37 @@ export interface SmallParts {
 
 // Starts the small distribution on an installed store. A refusal leaves the store closed.
 export async function startSmall(parts: SmallParts) {
+  const started = await startOnStore(parts, ROLES, buildSmall);
+
+  if (started.kind === 'refused') {
+    return started;
+  }
+
+  return {
+    kind: started.kind,
+    host: started.host,
+    actors: started.actors,
+    capabilities: started.built.capabilities,
+    signedIn: started.built.signedIn,
+    health: started.built.health,
+    storeEnded: started.storeEnded,
+  };
+}
+
+// The same start, on the roles and the plan that the caller gives.
+export async function startOnStore<
+  const Role extends string,
+  const Features extends readonly Feature[],
+  const Services extends readonly Service[],
+  Built extends { readonly plan: HostPlan<Features, Services> },
+>(
+  parts: SmallParts,
+  roles: Readonly<Record<Role, string>>,
+  build: (
+    actors: Readonly<Record<Role, Actor>>,
+    options: SmallOptions,
+  ) => Built & { readonly plan: HostPlan<Features, Services> },
+) {
   const opened = await openInstalledStore(parts.files, {
     log: parts.log,
   });
@@ -26,7 +58,7 @@ export async function startSmall(parts: SmallParts) {
     keyRing: opened.keyRing,
     clock: parts.clock,
     ids: parts.ids,
-    roles: ROLES,
+    roles,
   }).catch(async (error: unknown) => {
     await opened.store.close();
 
@@ -39,9 +71,16 @@ export async function startSmall(parts: SmallParts) {
     return installation;
   }
 
-  const small = buildSmall(installation.actors, parts.log);
+  const built = build(installation.actors, {
+    log: parts.log,
+    clock: parts.clock,
+    checks: [
+      createStoreCheck(opened.store),
+      createDiskCheck({ paths: [parts.files.dataPath], fullPercent: DISK_FULL_PERCENT }),
+    ],
+  });
 
-  const started = await startHost(installation, small.plan);
+  const started = await startHost(installation, built.plan);
 
   if (started.kind === 'refused') {
     return started;
@@ -51,7 +90,9 @@ export async function startSmall(parts: SmallParts) {
     kind: 'started' as const,
     host: started.host,
     actors: installation.actors,
-    capabilities: small.capabilities,
-    signedIn: small.signedIn,
+    built,
+
+    // Nothing works once the store's thread has ended.
+    storeEnded: opened.store.ended,
   };
 }

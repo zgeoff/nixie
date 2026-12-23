@@ -12,8 +12,10 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildHostClient } from '@heynixie/contract/host';
+import type { ServerSocket } from '@heynixie/http-surface';
 import { toSettledResult } from '@zgeoff/std';
 import { withFileLock } from '@zgeoff/std/with-file-lock';
+import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { serveStarting } from './serve-starting.ts';
@@ -45,12 +47,41 @@ function setupTest() {
 
   const clock = createFakeClock({ startMs: 1000 });
   const health: { status: 'ready' | 'degraded' | 'unready' } = { status: 'ready' };
-  const ends = { count: 0 };
+  const ends = { count: 0, sockets: 0 };
 
   const parts = {
     web: {
       answerRequest: (request) =>
         Promise.resolve(new Response(`api ${new URL(request.url).pathname}`)),
+
+      // An echo, which says no more than the web server's own events allow it to.
+      answerConnection: (_request, accept) => {
+        const held: { socket: ServerSocket | null } = { socket: null };
+
+        accept({
+          opened: (socket) => {
+            held.socket = socket;
+
+            socket.send('open');
+            socket.ping();
+          },
+          received: (data) => {
+            held.socket?.send(data);
+
+            if (data === 'close') {
+              held.socket?.close(4408);
+            }
+          },
+          answered: () => {
+            held.socket?.send(new Uint8Array([7]));
+          },
+          closed: () => {
+            ends.sockets += 1;
+          },
+        });
+
+        return Promise.resolve(null);
+      },
       stop: () => {
         ends.count += 1;
       },
@@ -58,6 +89,10 @@ function setupTest() {
     health: { readStatus: () => health.status },
     commands: {
       issueCode: () => Promise.resolve({ code: 'BEANS-PEAS1', expiresAtMs: 9000 }),
+      readHealth: () => ({
+        status: health.status,
+        parts: [{ part: 'disk', isReady: false, reason: 'the volume that holds beds is 93% full' }],
+      }),
       backup: (to) => Promise.resolve({ kind: 'written', copyID: to, copyMs: 4 }),
       exportLog: () => Promise.resolve({ kind: 'asked' }),
     },
@@ -146,7 +181,7 @@ test('it answers liveness as ready, and all else as unready or starting, until a
       status: 503,
       body: 'nixie is starting or stopping; try again in a moment',
       cache: 'private, no-store',
-      policy: "frame-ancestors 'none'",
+      policy: "frame-ancestors 'none'; frame-src about: 'self'",
       frame: 'DENY',
     },
   ]);
@@ -169,7 +204,7 @@ test('it answers health on the host socket, and every other command as starting,
   );
 
   expect({ health, refused }).toStrictEqual({
-    health: { status: 'unready' },
+    health: { status: 'unready', parts: [] },
     refused: Array.from({ length: 4 }, () => expect.objectContaining({ code: 'STARTING' })),
   });
 });
@@ -182,7 +217,10 @@ test('it refuses each command that the attached host does not have', async () =>
   open.listening.attach({
     web: null,
     health: ctx.parts.health,
-    commands: { issueCode: ctx.parts.commands.issueCode },
+    commands: {
+      issueCode: ctx.parts.commands.issueCode,
+      readHealth: ctx.parts.commands.readHealth,
+    },
   });
 
   const issued = await ctx.host.issueCode({});
@@ -212,7 +250,10 @@ test('it runs the commands of the host that is attached', async () => {
   ];
 
   expect(answers).toStrictEqual([
-    { status: 'ready' },
+    {
+      status: 'ready',
+      parts: [{ part: 'disk', isReady: false, reason: 'the volume that holds beds is 93% full' }],
+    },
     {},
     { code: 'BEANS-PEAS1', expiresAtMs: 9000 },
     { kind: 'written', copyID: '/beds', copyMs: 4 },
@@ -271,7 +312,7 @@ test.each([
     {
       body: '<p>client page</p>',
       cache: 'private, no-store',
-      policy: "frame-ancestors 'none'",
+      policy: "frame-ancestors 'none'; frame-src about: 'self'",
       frame: 'DENY',
     },
   ],
@@ -281,7 +322,7 @@ test.each([
     {
       body: '<p>client page</p>',
       cache: 'private, no-store',
-      policy: "frame-ancestors 'none'",
+      policy: "frame-ancestors 'none'; frame-src about: 'self'",
       frame: 'DENY',
     },
   ],
@@ -291,7 +332,7 @@ test.each([
     {
       body: '<p>client page</p>',
       cache: 'private, no-store',
-      policy: "frame-ancestors 'none'",
+      policy: "frame-ancestors 'none'; frame-src about: 'self'",
       frame: 'DENY',
     },
   ],
@@ -301,7 +342,7 @@ test.each([
     {
       body: '<p>client page</p>',
       cache: 'private, no-store',
-      policy: "frame-ancestors 'none'",
+      policy: "frame-ancestors 'none'; frame-src about: 'self'",
       frame: 'DENY',
     },
   ],
@@ -350,7 +391,7 @@ test.each(['GET', 'HEAD'])(
     expect(answer).toMatchObject({
       status: 500,
       cache: 'private, no-store',
-      policy: "frame-ancestors 'none'",
+      policy: "frame-ancestors 'none'; frame-src about: 'self'",
       frame: 'DENY',
     });
   },
@@ -395,7 +436,7 @@ test('it opens the host socket alone when it has no address to listen on', async
 
   expect({ port: open.listening.port, health }).toStrictEqual({
     port: null,
-    health: { status: 'unready' },
+    health: { status: 'unready', parts: [] },
   });
 });
 
@@ -448,7 +489,7 @@ test('it lets one of two that start at once serve, and refuses the other', async
 
   expect({ kinds: starts.map((started) => started.kind).toSorted(), health }).toStrictEqual({
     kinds: ['refused', 'serving'],
-    health: { status: 'unready' },
+    health: { status: 'unready', parts: [] },
   });
 });
 
@@ -461,7 +502,7 @@ test('it takes over the socket that a killed nixie left', async () => {
 
   const health = await ctx.host.health({});
 
-  expect(health).toStrictEqual({ status: 'unready' });
+  expect(health).toStrictEqual({ status: 'unready', parts: [] });
 });
 
 test('it refuses a folder at the path of the socket, and leaves it there', async () => {
@@ -524,7 +565,7 @@ test('it stops listening on the socket when another start holds the lock and han
       detail: expect.stringContaining(ctx.socketPath),
     },
     next: expect.any(Number),
-    health: { status: 'unready' },
+    health: { status: 'unready', parts: [] },
   });
 });
 
@@ -674,4 +715,68 @@ test('it cuts an answer that a client never finishes reading, a second into its 
   const answer = await underWay;
 
   expect(answer.status).toBe('rejected');
+});
+
+test('it carries a connection both ways, answers its pings, and closes it with the code it is given', async () => {
+  const ctx = setupTest();
+
+  const open = await ctx.open();
+
+  open.listening.attach(ctx.parts);
+
+  const socket = new WebSocket(`ws://127.0.0.1:${String(open.port)}/rpc/connect/beds.watch`);
+
+  const heard: unknown[] = [];
+  const closed = Promise.withResolvers<number>();
+
+  socket.binaryType = 'arraybuffer';
+
+  socket.addEventListener('message', (event) => {
+    const message: unknown =
+      event.data instanceof ArrayBuffer ? new Uint8Array(event.data) : event.data;
+
+    heard.push(message);
+  });
+
+  socket.addEventListener('close', (event) => {
+    closed.resolve(event.code);
+  });
+
+  await waitFor(() => {
+    expect(heard).toStrictEqual(['open', new Uint8Array([7])]);
+  });
+
+  socket.send('close');
+
+  const code = await closed.promise;
+
+  expect({ code, last: heard.at(-1), sockets: ctx.ends.sockets }).toStrictEqual({
+    code: 4408,
+    last: 'close',
+    sockets: 1,
+  });
+});
+
+test('it closes a connection that sends a message longer than 1 MiB', async () => {
+  const ctx = setupTest();
+
+  const open = await ctx.open();
+
+  open.listening.attach(ctx.parts);
+
+  const socket = new WebSocket(`ws://127.0.0.1:${String(open.port)}/rpc/connect/beds.watch`);
+
+  const closed = Promise.withResolvers<number>();
+
+  socket.addEventListener('open', () => {
+    socket.send(new Uint8Array(1024 * 1024 + 1));
+  });
+
+  socket.addEventListener('close', (event) => {
+    closed.resolve(event.code);
+  });
+
+  const code = await closed.promise;
+
+  expect({ code, sockets: ctx.ends.sockets }).toStrictEqual({ code: 1009, sockets: 1 });
 });
