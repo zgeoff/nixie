@@ -107,6 +107,13 @@ export interface WrittenFile {
   readonly path: string;
   readonly mediaType: string;
   readonly content: Uint8Array<ArrayBuffer>;
+
+  // The whole of a stream that the result shows cut, which nixie keeps and no list of files shows.
+  readonly isStream?: true;
+}
+
+interface StagedOutput extends StagedFile {
+  readonly isStream: boolean;
 }
 
 interface RunEnding {
@@ -124,4 +131,4 @@ export type FinishedRun =
 
 export type PreparedRun =
   | { readonly kind: 'refused'; readonly message: string }
-  | (RunEnding & { readonly kind: 'ran'; readonly staged: readonly StagedFile[] });
+  | (RunEnding & { readonly kind: 'ran'; readonly staged: readonly StagedOutput[] });

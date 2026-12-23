@@ -41,8 +41,13 @@ export function createFilesUse(): Files & FilesUse {
     service: FILES_SERVICE,
     stage: (file, asker) => readInstalled().ports.stage(file, asker),
     save: writeSavedFile,
-    readInfo: (context, fileID) => readInstalled().ports.readInfo(context, fileID),
+    readInfo: (from, fileID) => readInstalled().ports.readInfo(from, fileID),
     readBytes: (context, fileID) => readInstalled().ports.readBytes(context, fileID),
+    readOwn: (context, fileID) => {
+      const use = readInstalled();
+
+      return use.ports.readOwn(context, use.feature, fileID);
+    },
     [useKey]: {
       bind: (binding) => {
         installed.feature = binding.feature;

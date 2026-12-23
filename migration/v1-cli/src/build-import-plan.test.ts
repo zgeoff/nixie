@@ -1224,6 +1224,7 @@ test.each([
     'deny' as const,
     'read',
     [
+      'files.look',
       'memory.recall',
       'notebook.find',
       'notebook.read',
@@ -1242,6 +1243,7 @@ test.each([
     'allow' as const,
     'read',
     [
+      'files.look',
       'memory.recall',
       'notebook.find',
       'notebook.read',
@@ -1561,6 +1563,7 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'devices.list',
     'devices.revoke',
     'devices.sign-out',
+    'files.list',
     'files.open',
     'files.upload',
     'instructions.change',

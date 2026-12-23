@@ -127,19 +127,33 @@ interface UploadRefusal {
 
 // The bytes of files, which go round the two operations that decide on them.
 export interface FilesPort {
+  // The name comes with the bytes, so no action holds it.
   readonly writeUpload: (
     fileID: string,
-    bytes: Uint8Array,
+    upload: NamedBytes,
   ) => Promise<{ readonly kind: 'stored' } | UploadRefusal>;
 
   // The bytes of a file whose open operation answered done.
-  readonly readOpened: (
+  readonly readOpened: (fileID: string) => Promise<OpenedFile>;
+
+  // The same as a small WebP, or no-thumbnail for a file that is no picture.
+  readonly readThumbnail: (
     fileID: string,
-  ) => Promise<
-    | { readonly kind: 'read'; readonly bytes: Uint8Array<ArrayBuffer> }
-    | { readonly kind: 'missing' | 'damaged' }
-  >;
+  ) => Promise<OpenedFile | { readonly kind: 'no-thumbnail' }>;
 }
+
+interface NamedBytes {
+  readonly name: string;
+  readonly bytes: Uint8Array;
+}
+
+type OpenedFile =
+  | {
+      readonly kind: 'read';
+      readonly file: { readonly name: string; readonly mediaType: string };
+      readonly bytes: Uint8Array<ArrayBuffer>;
+    }
+  | { readonly kind: 'missing' | 'damaged' };
 
 // The pages that show a thread, for a feature that works only while somebody looks.
 export interface Watchers {
