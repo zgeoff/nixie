@@ -66,8 +66,11 @@ flowchart LR
 const backups = createBackups({
   everyMs: settings.backupEveryMs,
   staging: createFolderStaging({ folder: settings.backupDir }), // null: backups are off
-  copyStore: (folder) => copyStore(store, { folder, apart: 'keys' }),
-  openCopy: (folder) => checkStoreCopy(folder, { keyRing, sample: 20 }), // for the 30-day check
+  clock,
+  copyStore: (folder) => copyStore(store, { folder, clock, ids }),
+  readLineID: () => store.readLineID(),
+  // for the 30-day check, which joins the pair in storePath and removes it
+  openCopy: (folder) => checkStoreCopy(folder, { storePath, keyRing, sample: 20, ids, log }),
   listKeptFiles: files.listKept, // null when the files live in the store
 });
 // backups.feature, backups.check for health, and backups.waiting for the notifier
@@ -84,6 +87,8 @@ await act('backups.read', {});
 interface BackupsOptions {
   everyMs: number;
   staging: BackupStaging | null; // the one switch
+  clock: Clock; // health counts from the start
+  readLineID: () => Promise<string | null>; // the store's line of history, null before its first copy
   copyStore: (folder: string) => Promise<CopyMark>;
   // takenAtMs: from the mark in the copy itself. listKeptFiles is asked about that moment
   openCopy: (
@@ -94,11 +99,14 @@ interface BackupsOptions {
   checkRetryMs?: number; // 24 hours, and how long an answer may take
 }
 
+// Each event's subject is `backups.set`, by a random ID. An ask makes the subject that the next staged
+// set takes.
 type BackupEvents = {
+  'backups.asked': {};
   'backups.staged': { set: number; logSeq: number; why: Manifest['why'] };
-  'backups.received': { set: number; outcome: 'published' | 'failed'; failure?: string };
+  'backups.received': { set: number; outcome: 'published' | 'failed'; failure: string | null };
   'backups.withdrawn': { set: number };
-  'backups.checked': { outcome: 'opens' | 'broken' | 'no-answer'; reason?: string };
+  'backups.checked': { outcome: 'opens' | 'broken' | 'no-answer'; reason: string | null };
 };
 
 // For the newest forget. Everything you forgot is out of the backups when the newest is.
@@ -121,8 +129,8 @@ The capabilities table gives `backups.stage` to you, the conversation and the ho
     receipt.json    written by the job
   floor.json        the job publishes no set at or below this number
   job.lock          held by the job for a pass, and by nixie while it removes sets
-  restore-check/    nixie's request for a fetch
-  restore-check-fetch/  the job's answer, and the pair it fetched
+  restore-check/    nixie's request for a fetch, in request.json
+  restore-check-fetch/  the job's answer in answer.json, and the two databases it fetched in pair/
 <files dir>/        the sealed files, which the job mounts read-only
 ```
 
@@ -156,11 +164,16 @@ pickPairIssue(data: CopyMark, keys: CopyMark); // → null | 'keys-older' | 'oth
 // The adapter of the store's folder implements it.
 interface BackupStaging {
   listSets: () => Promise<readonly { set: number; manifest: Manifest | null; receipt: string | null }[]>;
-  writeSet: (set: number, write: (folder: string) => Promise<Manifest>) => Promise<void>; // marker last
+  // write makes the folder and its copies. The adapter measures them, and writes the marker last
+  writeSet: (
+    set: number,
+    write: (folder: string) => Promise<Omit<Manifest, 'copies'>>,
+  ) => Promise<void>;
   removeSet: (set: number) => Promise<'removed' | 'job-running'>;
   readFloor: () => Promise<number>; // 0 when there is none
   writeFloor: (set: number) => Promise<void>;
   askForFetch: (atMs: number) => Promise<void>;
+  readAskedFetch: () => Promise<number | null>; // when the open request was made, also over a restart
   readFetched: (atMs: number) => Promise<Fetched | null>;
   clearFetch: () => Promise<void>;
 }
@@ -174,7 +187,7 @@ type Fetched =
 
 ```ts
 // The store's adapter. Moved from the app, with the behaviour and the tests they have now.
-copyStore(store, { folder, apart: 'keys' }); // one consistent copy, by the store's own connection
+copyStore(store, { folder, clock, ids }); // one consistent copy, by the store's own connection
 // io: the clock, the IDs and the log that the distribution chose
 writeBackup(store, { folder, dataPath, filesDir, rootKeyPath, ...io }); // the files too
 restoreBackup({ from, dataPath, filesDir, backupDir, rootKeyPath, isConfirmed, warn, ...io });
@@ -229,6 +242,7 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
 - A folder with no marker is removed. One with a marker and no record gets its record, when the last
   line in its manifest is the store's own.
 - A set is removed only after its receipt is recorded.
+- An ask is an event, so it stands over a restart. The next set staged, for any reason, answers it.
 - With backups off, nothing is staged, also after a forget.
 - `backups.read` never reads the folder. The worker keeps in memory whether its last look worked.
 - nixie never holds a credential of the storage.
@@ -246,7 +260,8 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
 - `job.lock` is a lock on the open file, which the system frees when its holder dies. The file being
   there means nothing.
 - A fetch refuses data that the newest keys don't fit, and names data that they do. On any failure
-  the folder stays marked as unfinished.
+  the folder stays marked as unfinished: a fetch fills `<folder>.partial`, and renames it at the
+  end.
 - The job leaves out names that end in `.partial`. It runs as nixie's user, because a set is
   readable by that user alone.
 - nixie refuses to start when the files folder and the backup folder are one inside the other, or
@@ -286,6 +301,8 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
 - The job fetches the two databases and lists the names of the files. nixie opens the copy, reads 20
   sealed values, and checks that each file it kept from before the copy's `takenAtMs` is in the
   list.
+- nixie asks for the first pair once a set is published. An answer may take a day, counted from the
+  start when nixie started after it asked.
 - A `broken` check and one with no answer make `backups.check` not ready, and put one item in
   `backups.waiting`, until a later check passes.
 
@@ -294,7 +311,9 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
 - `backups.check` is a `dependency`. It isn't ready after two intervals with no set received,
   counted from the last one received or from the start, whichever is later.
 - `backups.waiting` wakes on `backups.set`. It gives one item, at level `alert`, while a set has
-  failed or none was received for an interval, and its `nextAtMs` is when that interval ends.
+  failed or none was received for an interval, and its `nextAtMs` is when that interval ends. The
+  interval runs from the first set staged since the last one received, so a forget that replaces the
+  set that waits doesn't start it again. It never starts before nixie did.
 - A copy made with `nixie backup` counts for neither, and the file that recorded it goes.
 
 ### What arrives in the middle

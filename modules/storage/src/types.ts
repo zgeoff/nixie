@@ -182,8 +182,9 @@ export interface Store {
   // file or its write-ahead log, and throws while a reader holds the log.
   readonly scrub: () => Promise<void>;
 
-  // Copies the store as it stands at one moment into two new files. Refused inside a transaction.
-  readonly writeCopy: (request: CopyRequest) => Promise<void>;
+  // Copies the store as it stands at one moment into two new files, and returns the mark that both
+  // carry. Refused inside a transaction.
+  readonly writeCopy: (request: CopyRequest) => Promise<CopyMark>;
 
   // The mark of the copy this store was opened from, until removeCopyMark; null for a store that is
   // no copy.

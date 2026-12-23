@@ -10,6 +10,15 @@ export {
 
 export { writeBackup, type BackupRequest } from './backup/write-backup.ts';
 export type { UpgradeCopyRequest } from './backup/write-upgrade-copy.ts';
+
+export {
+  checkStoreCopy,
+  type CheckedCopy,
+  type CopyCheckOptions,
+} from './staging/check-store-copy.ts';
+
+export { copyStore, type StagedCopyRequest } from './staging/copy-store.ts';
+export { createFolderStaging, type FolderStagingOptions } from './staging/create-folder-staging.ts';
 export { openNodeFolder } from './files-folder/open-node-folder.ts';
 export { readOutage } from './heartbeat/read-outage.ts';
 export { startHeartbeat, type HeartbeatOptions } from './heartbeat/start-heartbeat.ts';

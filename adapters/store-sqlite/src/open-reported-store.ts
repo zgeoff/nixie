@@ -84,7 +84,7 @@ export async function openReportedStore(
         life.copies += 1;
 
         try {
-          await store.writeCopy(request);
+          return await store.writeCopy(request);
         } finally {
           life.copies -= 1;
         }

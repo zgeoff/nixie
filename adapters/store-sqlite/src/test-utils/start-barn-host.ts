@@ -35,7 +35,7 @@ export interface BarnPlan {
 }
 
 // One key for every start, so each opens the same log.
-const ROOT_KEY = Uint8Array.from({ length: 32 }, (_, index) => index + 9);
+export const BARN_ROOT_KEY = Uint8Array.from({ length: 32 }, (_, index) => index + 9);
 
 // The kernel on a SQLite file, with one feature that posts letters and keeps notes it can forget.
 // Time stands still at the plan's time, so a test sets the time of each start.
@@ -61,7 +61,7 @@ export async function startBarnHost(plan: BarnPlan) {
 
   const started = await startInstalledHost(store, {
     isNew,
-    keyRing: openLocalKeyRing(ROOT_KEY),
+    keyRing: openLocalKeyRing(BARN_ROOT_KEY),
     clock,
     ids,
     ...(plan.isUpgradeCopied === true

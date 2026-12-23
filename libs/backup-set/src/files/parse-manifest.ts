@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { SET_FILES } from './constants.ts';
+import { SET_FILES } from '../constants.ts';
+import type { Manifest } from '../types.ts';
 import { parseFile } from './parse-file.ts';
-import type { Manifest } from './types.ts';
 
 const wholeNumber = z.int().nonnegative();
 const lineSchema = z.strictObject({ lineID: z.string(), fromSeq: wholeNumber });

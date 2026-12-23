@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
+import type { Receipt } from '../types.ts';
 import { parseReceipt } from './parse-receipt.ts';
-import type { Receipt } from './types.ts';
 
 test.each<Receipt>([
   { format: 1, set: 41, outcome: 'published', publish: 7 },

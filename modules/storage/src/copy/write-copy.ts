@@ -3,13 +3,14 @@ import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import { readRowNumber } from '../rows/read-row-number.ts';
 import { readRowString } from '../rows/read-row-string.ts';
-import type { CopyRequest } from '../types.ts';
+import type { CopyMark, CopyRequest } from '../types.ts';
 import { COPY_MARK_TABLE, EARLIER_MARK_TABLE, LINES_TABLE } from './constants.ts';
+import { readMarkRow } from './read-mark-row.ts';
 
 // Copies the database at one moment into two new files: the data, and the rows of the tables kept
 // apart. Each carries the copy's mark, with the store's lines of history, and the data keeps any
 // mark the store itself still carried. The caller makes the files appear as one.
-export async function writeCopy(db: Kysely<unknown>, request: CopyRequest): Promise<void> {
+export async function writeCopy(db: Kysely<unknown>, request: CopyRequest): Promise<CopyMark> {
   await sql`create table if not exists ${sql.table(LINES_TABLE)} (line_id text primary key, from_seq integer not null) strict`.execute(
     db,
   );
@@ -76,6 +77,12 @@ export async function writeCopy(db: Kysely<unknown>, request: CopyRequest): Prom
           db,
         );
       }
+
+      const written = await readMarkRow(db, 'apart');
+
+      invariant(written !== null, 'the copy holds the mark it was given');
+
+      return written;
     } finally {
       await sql`detach apart`.execute(db);
     }

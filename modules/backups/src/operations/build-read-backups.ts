@@ -1,0 +1,106 @@
+import { done, field } from '@heynixie/kernel';
+import type { Operation, ReadTx } from '@heynixie/kernel';
+import { z } from 'zod';
+import { READS_BACKUPS } from '../constants.ts';
+import { pickForgetInBackups } from '../reads/pick-forget-in-backups.ts';
+import type { ForgetInBackups } from '../reads/pick-forget-in-backups.ts';
+import type { BackupsMemory } from '../round/types.ts';
+import { parseBackupEvent } from '../state/parse-backup-event.ts';
+import { readLastCheck } from '../state/read-last-check.ts';
+import { readSet } from '../state/read-set.ts';
+import type { BackupsScope, NumberedSet } from '../types.ts';
+
+const readInput = z.strictObject({});
+const waitingOutput = z.object({ set: z.int(), stagedAtMs: field.time() });
+
+const checkOutput = z.object({
+  outcome: z.enum(['opens', 'broken', 'no-answer']),
+  atMs: field.time(),
+});
+
+const onOutput = z.object({
+  state: z.literal('on'),
+
+  // When storage last took a set, or null before the first.
+  lastReceivedAtMs: field.time().nullable(),
+  waiting: waitingOutput.nullable(),
+
+  // Why the newest set that the job answered for failed, or null when it was published.
+  failure: z.string().nullable(),
+  lastCheck: checkOutput.nullable(),
+  forget: z.enum(['pending', 'failed', 'complete', 'unknown']),
+});
+
+const offOutput = z.object({ state: z.literal('off') });
+const readOutput = z.discriminatedUnion('state', [offOutput, onOutput]);
+
+// Reads the record and what the worker last saw, and never the folder, which can be slow or gone.
+export function buildReadBackups(
+  memory: Pick<BackupsMemory, 'isLookGood'> | null,
+): Operation<BackupsScope, z.infer<typeof readInput>, z.infer<typeof readOutput>> {
+  return {
+    description:
+      'Returns how the backups are: when storage last took one, the one that waits to be sent, why ' +
+      'the newest failed, and how the last check of a stored backup went. forget says whether the ' +
+      'newest thing that was forgotten is out of every backup: complete once no backup can open it, ' +
+      'pending until the next backup, failed when that backup failed, and unknown when nixie ' +
+      "can't read its backup folder.",
+    toolName: 'backups_read',
+    input: readInput,
+    output: readOutput,
+    impact: () => READS_BACKUPS,
+    describe: () => ({ sentence: 'Read how the backups are', fields: [] }),
+    sources: () => [],
+    apply: async (tx) => {
+      if (memory === null) {
+        return done({ state: 'off' } as const);
+      }
+
+      const published = await readSet(tx, { states: ['published'], order: 'newest' });
+      const waiting = await readSet(tx, { states: ['staged'], order: 'newest' });
+      const answered = await readSet(tx, { states: ['published', 'failed'], order: 'newest' });
+      const check = await readLastCheck(tx);
+      const failure = await readFailure(tx, answered);
+      const forget = await readForgetInBackups(tx, memory);
+
+      return done({
+        state: 'on',
+        lastReceivedAtMs: published?.receivedAtMs ?? null,
+        waiting: waiting === null ? null : { set: waiting.set, stagedAtMs: waiting.stagedAtMs },
+        failure,
+        lastCheck: check === null ? null : { outcome: check.outcome, atMs: check.atMs },
+        forget,
+      } as const);
+    },
+  };
+}
+
+type Tx = ReadTx<BackupsScope>;
+
+async function readFailure(tx: Tx, answered: NumberedSet | null): Promise<string | null> {
+  if (answered?.state !== 'failed' || answered.receivedEventID === null) {
+    return null;
+  }
+
+  const opened = await tx.readPayload(answered.receivedEventID);
+
+  const received =
+    opened.kind === 'present' ? parseBackupEvent('backups.received', opened.payload) : null;
+
+  return received?.kind === 'backups.received' ? received.payload.failure : null;
+}
+
+async function readForgetInBackups(
+  tx: Tx,
+  memory: Pick<BackupsMemory, 'isLookGood'>,
+): Promise<ForgetInBackups> {
+  const minLogSeq = await tx.readLastForgetSeq();
+  const published = await readSet(tx, { states: ['published'], order: 'newest', minLogSeq });
+
+  return pickForgetInBackups({
+    isLookGood: memory.isLookGood,
+    hasForgotten: minLogSeq > 0,
+    isPublished: published !== null,
+    newest: await readSet(tx, { states: ['staged', 'failed'], order: 'newest', minLogSeq }),
+  });
+}

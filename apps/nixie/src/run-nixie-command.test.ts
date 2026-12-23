@@ -325,7 +325,6 @@ function setupTest() {
             ];
           }),
       ),
-    readBackupRecord: (): unknown => JSON.parse(readFileSync(`${dataPath}.last-backup`, 'utf8')),
     readFiles: (name: string) => readdirSync(join(folder, name)).toSorted(),
 
     // each file in a folder of the test's folder, with its text
@@ -802,13 +801,12 @@ test("it refuses a host backup into a relative folder, so the host's working fol
 
   const answer = await requestHostBackup(ctx.socketPath, fetch, 'saved', 60_000);
 
-  expect({ answer, isRecorded: existsSync(`${ctx.dataPath}.last-backup`) }).toStrictEqual({
+  expect({ answer }).toStrictEqual({
     answer: {
       kind: 'refused',
       reason: 'not-absolute',
       detail: 'saved is not an absolute path; name the folder by its absolute path',
     },
-    isRecorded: false,
   });
 });
 
@@ -898,7 +896,6 @@ test('it backs up a stopped nixie by opening the store, and records the backup b
     code,
     lines: ctx.lines,
     files: ctx.readFiles('saved'),
-    record: ctx.readBackupRecord(),
   }).toStrictEqual({
     code: 0,
     lines: [
@@ -908,12 +905,6 @@ test('it backs up a stopped nixie by opening the store, and records the backup b
       'the backup holds no root key, and opens only with the one nixie reads now: keep a copy of the root key file somewhere safe, apart from the backup',
     ],
     files: ['keys.db', 'nixie.db'],
-    record: {
-      version: 1,
-      copyID: expect.any(String),
-      takenAtMs: expect.any(Number),
-      folder: saved,
-    },
   });
 });
 
@@ -1052,9 +1043,7 @@ test('it refuses a backup of a stopped nixie with a files folder while NIXIE_ROO
   expect({
     code,
     lines: ctx.lines,
-    made: ['saved', 'saved.partial', 'nixie.db.last-backup'].filter((name) =>
-      existsSync(join(ctx.folder, name)),
-    ),
+    made: ['saved', 'saved.partial'].filter((name) => existsSync(join(ctx.folder, name))),
   }).toStrictEqual({
     code: 1,
     lines: [
@@ -1083,9 +1072,7 @@ test('it refuses a backup of a stopped nixie with a files folder when NIXIE_ROOT
   expect({
     code,
     lines: ctx.lines,
-    made: ['saved', 'saved.partial', 'nixie.db.last-backup'].filter((name) =>
-      existsSync(join(ctx.folder, name)),
-    ),
+    made: ['saved', 'saved.partial'].filter((name) => existsSync(join(ctx.folder, name))),
   }).toStrictEqual({
     code: 1,
     lines: [
@@ -1114,9 +1101,7 @@ test('it refuses a backup of a stopped nixie with a files folder when NIXIE_ROOT
   expect({
     code,
     lines: ctx.lines,
-    made: ['saved', 'saved.partial', 'nixie.db.last-backup'].filter((name) =>
-      existsSync(join(ctx.folder, name)),
-    ),
+    made: ['saved', 'saved.partial'].filter((name) => existsSync(join(ctx.folder, name))),
   }).toStrictEqual({
     code: 1,
     lines: [
@@ -1140,8 +1125,8 @@ test('it refuses a backup when NIXIE_FILES_DIR names a folder that does not exis
   expect({
     code,
     lines: ctx.lines,
-    made: ['saved', 'saved.partial', 'saved.partial.partial', 'nixie.db.last-backup'].filter(
-      (name) => existsSync(join(ctx.folder, name)),
+    made: ['saved', 'saved.partial', 'saved.partial.partial'].filter((name) =>
+      existsSync(join(ctx.folder, name)),
     ),
   }).toStrictEqual({
     code: 1,
@@ -1168,8 +1153,8 @@ test('it refuses a backup when NIXIE_FILES_DIR names a file, and writes no backu
   expect({
     code,
     lines: ctx.lines,
-    made: ['saved', 'saved.partial', 'saved.partial.partial', 'nixie.db.last-backup'].filter(
-      (name) => existsSync(join(ctx.folder, name)),
+    made: ['saved', 'saved.partial', 'saved.partial.partial'].filter((name) =>
+      existsSync(join(ctx.folder, name)),
     ),
   }).toStrictEqual({
     code: 1,
@@ -1256,7 +1241,6 @@ test.each(['saved.partial', 'nixie.db.restoring', 'nixie.db.restore-keys', 'nixi
       code,
       lines: ctx.lines,
       isMade: existsSync(join(ctx.folder, name)),
-      isRecorded: existsSync(`${ctx.dataPath}.last-backup`),
     }).toStrictEqual({
       code: 1,
       lines: [
@@ -1265,7 +1249,6 @@ test.each(['saved.partial', 'nixie.db.restoring', 'nixie.db.restore-keys', 'nixi
         ),
       ],
       isMade: false,
-      isRecorded: false,
     });
   },
 );

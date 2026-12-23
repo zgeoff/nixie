@@ -107,7 +107,6 @@ test('it refuses a backup that a running nixie took on and did not finish within
     code,
     lines: ctx.lines,
     hasBackup: ctx.readHasFile('saved'),
-    hasRecord: ctx.readHasFile('nixie.db.last-backup'),
   }).toStrictEqual({
     code: 1,
     lines: [
@@ -116,6 +115,5 @@ test('it refuses a backup that a running nixie took on and did not finish within
       ),
     ],
     hasBackup: false,
-    hasRecord: false,
   });
 });

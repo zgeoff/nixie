@@ -534,6 +534,22 @@
         "@zgeoff/testing": "catalog:",
       },
     },
+    "modules/backups": {
+      "name": "@heynixie/backups",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/backup-set": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/logger": "workspace:*",
+        "kysely": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/storage": "workspace:*",
+        "tiny-invariant": "catalog:",
+      },
+    },
     "modules/code": {
       "name": "@heynixie/code",
       "version": "0.0.0",
@@ -1159,6 +1175,8 @@
     "@heynixie/agent": ["@heynixie/agent@workspace:modules/agent"],
 
     "@heynixie/backup-set": ["@heynixie/backup-set@workspace:libs/backup-set"],
+
+    "@heynixie/backups": ["@heynixie/backups@workspace:modules/backups"],
 
     "@heynixie/code": ["@heynixie/code@workspace:modules/code"],
 

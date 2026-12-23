@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
+import type { Manifest } from '../types.ts';
 import { parseManifest } from './parse-manifest.ts';
-import type { Manifest } from './types.ts';
 
 function setupTest() {
   const manifest: Manifest = {
