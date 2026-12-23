@@ -74,7 +74,9 @@ async function setupTest() {
     resultsKeptMs: 31_536_000_000,
     scrubText: (text) => text.replaceAll('violet-key', '[cut]'),
     scrubPayload: (event) =>
-      settling.isDamaged && event.kind === 'kernel.action-settled' ? { result: 42 } : event.payload,
+      settling.isDamaged && event.kind === 'kernel.action-settled'
+        ? { result: { kind: 'done', actionID: 'act-1', sources: [] } }
+        : event.payload,
     actors: [
       { id: 'owner', label: 'you' },
       { id: 'helper', label: 'the helper' },
@@ -175,7 +177,7 @@ test('it reads what a past action was given and returned', async () => {
   });
 });
 
-test('it reads a result that does not fit as failed', async () => {
+test('it reads a done result with no value as failed', async () => {
   const ctx = await setupTest();
 
   ctx.settling.isDamaged = true;
@@ -186,14 +188,17 @@ test('it reads a result that does not fit as failed', async () => {
 
   const read = await ctx.readResult('owner', counted.actionID);
 
-  expect(read).toMatchObject({
+  expect(read).toStrictEqual({
     kind: 'done',
+    actionID: expect.any(String),
+    sources: [],
     value: {
       result: {
         kind: 'failed',
         actionID: counted.actionID,
         reason: 'the record of this action is unreadable',
       },
+      input: { kind: 'private' },
     },
   });
 });

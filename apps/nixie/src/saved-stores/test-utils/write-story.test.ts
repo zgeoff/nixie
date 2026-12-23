@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { readTableRows } from '@heynixie/store-sqlite/test-utils';
 import { z } from 'zod';
 import { collectDataKeys } from './collect-data-keys.ts';
 import { collectShapeIssues } from './collect-shape-issues.ts';
@@ -126,7 +127,9 @@ test('it restores a backup as often as a part asks', async () => {
     new Map(),
   );
 
-  expect(story.lines.filter((line) => line.startsWith('kernel.restored '))).toBeArrayOfSize(1);
+  const events = readTableRows(story.dataPath, 'events_log');
+
+  expect(events.filter((event) => event['kind'] === 'kernel.restored')).toBeArrayOfSize(2);
 });
 
 test('it fails when a part queues an answer that the model is never asked for', async () => {
