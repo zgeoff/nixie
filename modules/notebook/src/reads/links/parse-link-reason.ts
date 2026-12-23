@@ -6,15 +6,7 @@ import { parseLinkedPayload } from '../../state/parse-linked-payload.ts';
 // present, so an erased or damaged payload fails the call with the event named.
 export function parseLinkReason(opened: PayloadOpened, linkID: string): string | null {
   return match(opened)
-    .with({ kind: 'present' }, (present) => {
-      const parsed = parseLinkedPayload(present.payload);
-
-      if (parsed === null) {
-        throw new Error(`notebook link ${linkID} holds no link`);
-      }
-
-      return parsed.reason;
-    })
+    .with({ kind: 'present' }, (present) => parseLinkedPayload(present.payload).reason)
     .with({ kind: 'erased' }, () => {
       throw new Error(`notebook link ${linkID} is erased but still listed`);
     })
