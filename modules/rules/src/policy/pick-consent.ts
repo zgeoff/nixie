@@ -7,6 +7,7 @@ import type { RulesRuling } from '../match/pick-ruling.ts';
 import { buildAlwaysAllowRule } from '../propose/build-always-allow-rule.ts';
 import type { RuledUse } from '../types.ts';
 import { pickTap } from './pick-tap.ts';
+import { toContactPlace } from './to-contact-place.ts';
 import type { ConsentOptions, Tap } from './types.ts';
 
 export interface ConsentFacts {
@@ -218,6 +219,10 @@ function buildOffer(facts: ConsentFacts) {
     contentArgs: input.contentArgs === null ? 'unmarked' : new Set(input.contentArgs),
     isBrought: facts.isBrought,
     destinations: input.impact.destinations,
+    contacts:
+      input.impact.contacts === 'any'
+        ? 'any'
+        : input.impact.contacts.map((contact) => toContactPlace(contact)),
     uses: facts.uses,
     ...(input.impact.price === undefined ? {} : { price: input.impact.price }),
   });

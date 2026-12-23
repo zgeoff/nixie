@@ -9,6 +9,19 @@ test.each([
     'kernel.action-ruled',
     { text: 'a rule', credits: [{ item: { type: 'garden.rule', id: 'rule-1' }, version: 2 }] },
   ],
+  ['kernel.action-ruled', { text: 'a rule', credits: [], contacts: 'any' }],
+  [
+    'kernel.action-ruled',
+    {
+      text: 'a rule',
+      credits: [],
+      contacts: [
+        { origin: 'https://garden.test', within: null },
+        { origin: 'https://shed.test', within: '192.168.1.0/24' },
+      ],
+      destination: { kind: 'web', id: 'garden.test' },
+    },
+  ],
   [
     'kernel.action-described',
     { sentence: 'Plant a bed', fields: [{ label: 'Bed', value: 'north' }] },
@@ -28,12 +41,14 @@ test('it drops a field it does not know, at every level', () => {
     credits: [
       { item: { type: 'garden.rule', id: 'rule-1', stale: true }, version: 2, stale: true },
     ],
-    destination: { kind: 'web', id: 'garden.test' },
+    contacts: [{ origin: 'https://garden.test', within: null, stale: true }],
+    stale: true,
   });
 
   expect(payload).toStrictEqual({
     text: 'a rule',
     credits: [{ item: { type: 'garden.rule', id: 'rule-1' }, version: 2 }],
+    contacts: [{ origin: 'https://garden.test', within: null }],
   });
 });
 
@@ -52,6 +67,11 @@ test('it drops a field of a result that it does not know, and keeps the whole va
 test.each([
   ['kernel.action-started', { input: null, actor: { id: 'owner' } }, 'actor.label'],
   ['kernel.action-ruled', { text: 'a rule', credits: [{ version: 2 }] }, 'credits.0.item'],
+  [
+    'kernel.action-ruled',
+    { text: 'a rule', credits: [], destination: { kind: 'web' } },
+    'destination.id',
+  ],
   ['kernel.action-described', { sentence: 'Plant a bed' }, 'fields'],
   ['kernel.action-edited', 'south', 'content'],
   ['kernel.action-settled', { result: 'done' }, 'content'],

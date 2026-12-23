@@ -192,7 +192,12 @@ export interface OutsideResult {
 
 // An impact read through the kernel's own tables, for an operation whose impact is that of
 // another action, such as an answer that runs the action it approves.
-type KernelImpact = (ktx: KernelReadTx, value: unknown) => Promise<BorrowedImpact>;
+// It adds each subject that the other action's impact reads to reads.
+type KernelImpact = (
+  ktx: KernelReadTx,
+  value: unknown,
+  reads: SubjectRef[],
+) => Promise<BorrowedImpact>;
 
 export interface BorrowedImpact {
   readonly impact: Impact;
@@ -234,7 +239,11 @@ export interface KernelOpsKit {
 
   // A feature's read transaction over the same store transaction, such as the feature of the
   // action an answer approves.
-  readonly featureRead: (ktx: KernelReadTx, feature: string) => ReadTx<AnyScope>;
+  readonly featureRead: (
+    ktx: KernelReadTx,
+    feature: string,
+    reads: SubjectRef[],
+  ) => ReadTx<AnyScope>;
 }
 
 // A service's check of every input, under the service's key, so a failure names the service.
@@ -377,10 +386,13 @@ export interface TouchedSubjects {
 
 export interface Actions {
   readonly resume: (request: ResumeRequest) => Promise<ResumeResult>;
+
+  // Adds each subject the card drew on to reads, when given.
   readonly redraw: (
     ktx: KernelReadTx,
     actionID: ActionID,
     input: unknown,
+    reads?: SubjectRef[],
   ) => Promise<Question['description']>;
 
   // The description a question was raised with, for one that nothing redraws, or null once it is

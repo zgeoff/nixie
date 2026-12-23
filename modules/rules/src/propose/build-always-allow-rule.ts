@@ -1,4 +1,5 @@
-import type { RuleBody, RuleCheck, RuledUse } from '../types.ts';
+import { normalizeHost } from '../match/normalize-host.ts';
+import type { RuleBody, RuleCheck, RuledPlace, RuledUse } from '../types.ts';
 
 export interface AlwaysAllowFacts {
   readonly operation: string;
@@ -13,7 +14,8 @@ export interface AlwaysAllowFacts {
   // a feature that another brought, such as a connected server's tools, whose rule names its effect
   // alone, because nobody marked which of its arguments are free text
   readonly isBrought: boolean;
-  readonly destinations: readonly { readonly kind: string; readonly id: string }[];
+  readonly destinations: readonly RuledPlace[];
+  readonly contacts: readonly RuledPlace[] | 'any';
   readonly uses: readonly RuledUse[];
   readonly price?: number | null;
 }
@@ -41,7 +43,16 @@ export function buildAlwaysAllowRule(facts: AlwaysAllowFacts): AlwaysAllowPropos
     return checks;
   }
 
-  const unpinnable = facts.destinations.find((place) => UNPINNABLE_PLACE.test(place.id));
+  const places = pickPlaces(facts);
+
+  if (places === null) {
+    return {
+      kind: 'none',
+      reason: 'it can contact any site, so a rule has no place to hold it to',
+    };
+  }
+
+  const unpinnable = places.find((place) => UNPINNABLE_PLACE.test(place.id));
 
   if (unpinnable !== undefined) {
     return { kind: 'none', reason: `the place ${unpinnable.id} can't be named exactly` };
@@ -57,8 +68,6 @@ export function buildAlwaysAllowRule(facts: AlwaysAllowFacts): AlwaysAllowPropos
     return { kind: 'none', reason: `the ${unnamed.type} it uses has no ID yet for a rule to name` };
   }
 
-  const kinds = [...new Set(facts.destinations.map((place) => place.kind))];
-
   return {
     kind: 'rule',
     body: {
@@ -70,15 +79,7 @@ export function buildAlwaysAllowRule(facts: AlwaysAllowFacts): AlwaysAllowPropos
       ...(uses.length === 0 ? {} : { uses }),
       impact: {
         ...(facts.price === undefined ? {} : { price: { atMost: facts.price } }),
-        destinations:
-          kinds.length === 0
-            ? 'none'
-            : kinds.map((kind) => ({
-                kind,
-                in: facts.destinations
-                  .filter((place) => place.kind === kind)
-                  .map((place) => place.id),
-              })),
+        destinations: places.length === 0 ? 'none' : buildEntries(places),
       },
     },
   };
@@ -119,4 +120,54 @@ function pickChecks(facts: AlwaysAllowFacts): PickedChecks {
   }
 
   return { kind: 'checks', checks };
+}
+
+// The places a rule must name to cover this action and no more, or null for one no list can cover.
+// A rule that names people alone covers the action whatever it contacts, and one that names a site
+// must name each way the action reaches it.
+function pickPlaces(
+  facts: Pick<AlwaysAllowFacts, 'destinations' | 'contacts'>,
+): readonly RuledPlace[] | null {
+  const contacts = facts.contacts;
+  const people = facts.destinations.filter((place) => place.kind !== 'host');
+  const sites = facts.destinations.filter((place) => place.kind === 'host');
+
+  if (contacts === 'any') {
+    return people.length > 0 && sites.length === 0 ? people : null;
+  }
+
+  if (sites.length === 0) {
+    return people;
+  }
+
+  const hosts = new Set(contacts.map((contact) => toHost(contact)));
+
+  // One that a contact stands for already is left out, so the rule allows no other way to reach it.
+  return [...people, ...sites.filter((site) => !hosts.has(toHost(site))), ...contacts];
+}
+
+function toHost(place: RuledPlace): string {
+  const host = place.kind === 'origin' ? new URL(place.id).hostname : place.id;
+
+  return normalizeHost(host);
+}
+
+type Entry = Exclude<NonNullable<NonNullable<RuleBody['impact']>['destinations']>, 'none'>[number];
+
+function buildEntries(places: readonly RuledPlace[]): Entry[] {
+  const groups = Map.groupBy(places, (place) => JSON.stringify([place.kind, place.within]));
+
+  return [...groups.values()].flatMap((group) => {
+    const [first] = group;
+
+    return first === undefined
+      ? []
+      : [
+          {
+            kind: first.kind,
+            in: group.map((place) => place.id),
+            ...(first.within === undefined ? {} : { within: first.within }),
+          },
+        ];
+  });
 }

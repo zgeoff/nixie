@@ -2,6 +2,8 @@ import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 
 export interface StubTimer {
+  // the time that passed so far
+  readonly now: () => number;
   readonly startTimer: (onTimeout: () => void, delayMs: number) => () => void;
 
   readonly advance: (durationMs: number) => void;
@@ -39,6 +41,7 @@ export function buildStubTimer(): StubTimer {
   };
 
   return {
+    now: () => state.now,
     startTimer: (onTimeout, delayMs) => {
       const timer: PendingTimer = { dueAt: state.now + delayMs, onTimeout, startedAt: state.now };
 
