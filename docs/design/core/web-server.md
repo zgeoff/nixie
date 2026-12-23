@@ -58,8 +58,8 @@ flowchart LR
 ### Building the server
 
 ```ts
-// Before the features. A dropped preview is a line for printFailure.
-const live = createLiveFeeds({ clock, ids, printFailure });
+// Before the features. A dropped preview is a line of the log.
+const live = createLiveFeeds({ clock, ids, log });
 live.watchers; // the working line
 live.readLastShownAtMs(); // the notifier. Of any session; null since nixie started
 live.previewsFor('working-line'); // → (preview) => void. Adds the feature's name
@@ -81,7 +81,7 @@ const web = createHTTPTransport({
   origin: 'https://nixie.example',
   clock,
   sessionRecheckMs: 30_000,
-  printFailure,
+  log,
 });
 
 // adapters/local-server owns the socket and the web client's files.

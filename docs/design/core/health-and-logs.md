@@ -91,7 +91,7 @@ context.log('mail.poll_failed', { account: 'acc_2k7d', status: 503 }, 'warn');
 ```
 
 ```ts
-// The kernel module.
+// libs/logger declares both, and the kernel hands them on, so a feature takes them from the kernel.
 type Log = (event: string, fields?: LogFields, level?: 'debug' | 'info' | 'warn' | 'error') => void;
 type LogFields = Readonly<Record<string, string | number | boolean | null>>;
 
@@ -131,16 +131,20 @@ toErrorFields(error); // → { error: 'TypeError', code: 'ECONNRESET' }, with no
   statuses, names of operations and error classes are fine.
 - An adapter is made before the vault, so nothing scrubs its lines. It logs IDs, counts, statuses
   and error classes alone. `scrubLog` covers everything made after.
-- The story that writes the saved stores marks each such text with a word of its own. The check
-  fails when that word is in a log line.
-- Packages never call `console`. A lint rule refuses it outside `libs/logger` and an app's entry.
+- A start that refuses keeps its reason and nixie's own sentence about it, with the path of a file
+  it could not read, because nothing else is left to tell you.
+- The story that writes the saved stores puts a word of its own at both ends of each such text, so a
+  text cut short is found too. The check fails when that word is in a log line.
+- Packages never call `console`. A lint rule refuses it outside an app's entry, a program that only
+  CI or a person runs, and tests.
 - The kernel adds `feature`, and logs each worker's first failure, each change of its reason's
   class, and its recovery.
 - `StartOptions.onWorkerFailure` goes, because the kernel logs each worker's failure. The store's
   adapter takes `log` in place of `onCommitHookError`, and logs `store.commit_hook_failed` with the
   error's class.
 - nixie writes `error` only for something a person should look at, so a deployment can watch for it.
-- A line is written before the call returns, so a crash loses none.
+- A line is written before the call returns, so a crash loses none. A line that can't be written is
+  lost, and the work goes on.
 
 ### What arrives in the middle
 

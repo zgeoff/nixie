@@ -59,11 +59,11 @@ test('it never lets a field replace the time, the event or the level', () => {
 test("it writes no field that holds an object or a list, such as a message's text or a tool's result", () => {
   const ctx = setupTest();
 
-  const fields = JSON.parse(
-    '{"taskID":"t-1","content":[{"text":"Is the ferry running?"}],"result":{"output":"At nine."}}',
-  );
-
-  ctx.log('turn.ended', fields);
+  // As a caller with an untyped value would.
+  Reflect.apply(ctx.log, undefined, [
+    'turn.ended',
+    { taskID: 't-1', content: [{ text: 'Is the ferry running?' }], result: { output: 'At nine.' } },
+  ]);
 
   expect(ctx.written).toStrictEqual([
     '{"time":"2027-03-02T10:15:00.000Z","event":"turn.ended","taskID":"t-1"}\n',
