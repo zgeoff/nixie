@@ -22,6 +22,7 @@ test('it gives the range of the place a request goes to', () => {
   expect(checkNetworkPass(ctx.opened.pass, 'http://lamp.example/on')).toStrictEqual({
     within: ['192.168.1.0/24'],
     signal: ctx.work.signal,
+    noteHeard: expect.any(Function),
     takeBack: expect.any(Function),
   });
 });
@@ -35,6 +36,7 @@ test.each([
   expect(checkNetworkPass(ctx.opened.pass, url)).toStrictEqual({
     within: [null],
     signal: ctx.work.signal,
+    noteHeard: expect.any(Function),
     takeBack: expect.any(Function),
   });
 });
@@ -98,6 +100,7 @@ test('it gives each range of a site that the work names more than once', () => {
   expect(checkNetworkPass(ctx.opened.pass, 'http://lamp.example/')).toStrictEqual({
     within: ['192.168.1.0/24', '10.0.0.0/8'],
     signal: ctx.work.signal,
+    noteHeard: expect.any(Function),
     takeBack: expect.any(Function),
   });
 });

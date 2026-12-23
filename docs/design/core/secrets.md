@@ -197,13 +197,14 @@ await act('secrets.reveal', { ref }); // → { value }, on your page alone
 - A request's own secret is scrubbed from its reply at any length. In other text, a value under 8
   characters isn't looked for unless it is a card's code, and `put` says so at once.
 - A card's code is scrubbed only where no digit stands beside it, and never inside a whole random
-  ID, because an operation given a cut ID finds nothing. Three shapes count as one: a UUID, 12 to 64
-  hex digits in one case, and a nixie short ID with a letter after its prefix. No letter or digit
-  may stand beside the ID.
+  ID, because an operation given a cut ID finds nothing. A UUID, 12 to 64 hex digits in one case,
+  and a nixie short ID with a letter after its prefix count as a random ID when no letter or digit
+  stands beside them. An escape beside them counts as the character it stands for.
   - `CVV472`, `cvv-472` and `472USD` are scrubbed, and so is `cvc_4821`, which could be a label and
     its code. About 1 short ID in 1.7 million is cut that way.
-  - A code is left in a text that has one of those shapes, such as `cvc_472x`.
-  - A service's ID in mixed letters can still be cut, because words run together look the same.
+  - A code that sits inside one of those shapes is left, as in `cvc_472x`.
+  - A service's ID in mixed letters can still be cut, because it looks the same as words run
+    together.
 - A card's number is also found with marks between its digits, and as a JSON number.
 - When a whole number of 8 digits or more in a result holds a secret, the number becomes the mark as
   text, even where the operation's output is typed as a number. A shorter number or a fraction is

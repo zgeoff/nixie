@@ -62,26 +62,31 @@ export async function runWithinLimit<T>(
     return result;
   };
 
-  const heard = { atMs: deps.context.clock.now() };
+  // Aborts when something is heard, and a new one takes its place.
+  const quiet = { until: new AbortController() };
 
   const noteHeard = (): void => {
-    heard.atMs = deps.context.clock.now();
+    quiet.until.abort();
   };
 
   const waitForLimit = async (): Promise<T> => {
     const ended = AbortSignal.any([settled.signal, plan.signal]);
     const waited = AbortSignal.any([ended, ...cuts]);
-    const limitMs = plan.limitMs ?? defaultTimeLimitMs;
-    let leftMs = limitMs;
 
-    while (leftMs > 0 && !waited.aborted) {
-      await deps.context.clock.sleep(leftMs, waited);
+    // It waits the whole limit again each time, because the clock on the wall can be set back.
+    for (;;) {
+      const heard = quiet.until.signal;
 
-      const nowMs = deps.context.clock.now();
+      await deps.context.clock.sleep(
+        plan.limitMs ?? defaultTimeLimitMs,
+        AbortSignal.any([waited, heard]),
+      );
 
-      // A clock that was set back must not stretch the limit.
-      heard.atMs = Math.min(heard.atMs, nowMs);
-      leftMs = heard.atMs + limitMs - nowMs;
+      if (waited.aborted || !heard.aborted) {
+        break;
+      }
+
+      quiet.until = new AbortController();
     }
 
     // The work ends on its own, or by nixie's own stop.

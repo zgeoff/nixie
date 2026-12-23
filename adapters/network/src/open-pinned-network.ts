@@ -97,7 +97,14 @@ async function sendRequest(
   url: string,
   init: NetworkRequest,
 ): Promise<Response> {
+  const maxBytes = init.maxBytes ?? REPLY_MOST_BYTES;
+
   const prepared = await prepare(async () => {
+    // A limit that no count reaches would let one reply go on for good.
+    if (!Number.isSafeInteger(maxBytes)) {
+      throw new RangeError(`maxBytes is ${String(maxBytes)}: give a whole number of bytes`);
+    }
+
     const built = new Request(url, init);
 
     const either = AbortSignal.any([checked.signal, built.signal]);
@@ -119,6 +126,8 @@ async function sendRequest(
 
   requireRunning(signal);
 
+  checked.noteHeard();
+
   return sendPinnedRequest({
     target,
     host: toBareHost(target.hostname),
@@ -126,7 +135,8 @@ async function sendRequest(
     request,
     body: prepared.body,
     signal,
-    maxBytes: init.maxBytes ?? REPLY_MOST_BYTES,
+    maxBytes,
+    noteHeard: checked.noteHeard,
     trust: checks.trust,
   });
 }

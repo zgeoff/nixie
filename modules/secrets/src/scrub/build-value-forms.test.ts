@@ -158,6 +158,14 @@ test.each([
   { name: 'a record named in short, code first', code: '472', id: 'nte_472k' },
   { name: 'a record named in short, code last', code: '472', id: 'nte_k472' },
   { name: 'a mail', code: '472', id: '18f472ab90cd3e5f' },
+  { name: 'a mail in capitals', code: '472', id: '18F472AB90CD3E5F' },
+  { name: 'a record in capitals', code: '472', id: '7C1E472A-90BD-4F16-8A2C-D35BE0F6A1BC' },
+  { name: 'a record with its underscore escaped', code: '472', id: 'nte%5F472k' },
+  {
+    name: 'a record with its hyphens escaped',
+    code: '472',
+    id: '7c1e472a%2D90bd%2D4f16%2D8a2c%2Dd35be0f6a1bc',
+  },
 ])('it leaves the ID of $name whole when it holds the digits of a card code', (row) => {
   const forms = buildValueForms(row.code, 'security-code');
 
@@ -183,6 +191,15 @@ test.each([
   { text: 'nte_472k 472', scrubbed: 'nte_472k [secret removed]' },
   { text: 'nte_472k-472', scrubbed: 'nte_472k-[secret removed]' },
   { text: 'abcdef472', scrubbed: 'abcdef[secret removed]' },
+  { text: '%23472deadbeef', scrubbed: '%23[secret removed]deadbeef' },
+  { text: '%2523472deadbeef', scrubbed: '%2523472deadbeef' },
+  { text: '%25F472deadbeef', scrubbed: '%25F[secret removed]deadbeef' },
+  { text: 'abc_472x%41', scrubbed: 'abc_[secret removed]x%41' },
+  { text: 'abc_472x%2541', scrubbed: 'abc_[secret removed]x%2541' },
+  { text: '%41bc_472x', scrubbed: '%41bc_[secret removed]x' },
+  { text: 'éabc_472x', scrubbed: 'éabc_[secret removed]x' },
+  { text: 'abc_472xé', scrubbed: 'abc_[secret removed]xé' },
+  { text: 'AbCdEf472aBcDeF', scrubbed: 'AbCdEf[secret removed]aBcDeF' },
   { text: 'abcdef012347%32', scrubbed: 'abcdef012347%32' },
   { text: 'abcdefabcd47%32', scrubbed: 'abcdefabcd[secret removed]' },
 ])('it still scrubs a card code that no whole ID holds, in $text', (row) => {

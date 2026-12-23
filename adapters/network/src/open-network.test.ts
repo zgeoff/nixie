@@ -53,6 +53,18 @@ function setupTest() {
       });
     }
 
+    // the first bytes of a packed reply, which unpack to nothing yet
+    if (url.pathname === '/held') {
+      return new Response(
+        new ReadableStream({
+          start: (controller) => {
+            controller.enqueue(gzipSync('the packed shed').subarray(0, 10));
+          },
+        }),
+        { headers: { 'content-encoding': 'gzip' } },
+      );
+    }
+
     if (url.pathname === '/bomb') {
       return new Response(brotliCompressSync(Buffer.alloc(4096)), {
         headers: { 'content-encoding': 'br' },
@@ -129,7 +141,15 @@ function setupTest() {
       const origin = new URL(url).origin.replace(/^ws/u, 'http');
       const over = new AbortController();
 
-      const opened = createNetworkPass([{ origin, within: place.within ?? null }], over.signal);
+      const heard = { count: 0 };
+
+      const opened = createNetworkPass(
+        [{ origin, within: place.within ?? null }],
+        over.signal,
+        () => {
+          heard.count += 1;
+        },
+      );
 
       const network = openNetwork({
         hostAddresses: ['192.168.7.7'],
@@ -140,6 +160,7 @@ function setupTest() {
 
       return {
         over,
+        heard,
         network,
         pass: opened.pass,
         hasLeft: opened.hasLeft,
@@ -511,6 +532,53 @@ test('it opens a reply that the service packed', async () => {
     encoding: reply.headers.get('content-encoding'),
   }).toStrictEqual({ text: 'the packed shed', encoding: null });
 });
+
+test('it notes a request as it leaves, its reply, and the bytes that a decoder still holds back', async () => {
+  const ctx = setupTest();
+
+  ctx.answer('shed.test', ['127.0.0.1']);
+
+  const work = ctx.reach(`http://shed.test:${String(ctx.sitePort)}/held`, { isLocal: true });
+
+  const reply = await work.fetch();
+
+  const reading = reply.text();
+
+  await waitFor(() => {
+    expect(work.heard.count).toBe(3);
+  });
+
+  work.over.abort(new Error('the work ended'));
+
+  await expect(reading).rejects.toThrow('the work ended');
+});
+
+test('it notes nothing for a request that is refused', async () => {
+  const ctx = setupTest();
+  const work = ctx.reach('https://shed.test/');
+
+  await expect(work.fetch()).rejects.toMatchObject({ name: 'PlaceRefusedError' });
+
+  expect(work.heard.count).toBe(0);
+});
+
+test.each([NaN, Infinity, 1.5])(
+  'it sends nothing for a reply limit of %p, which is no whole number of bytes',
+  async (maxBytes) => {
+    const ctx = setupTest();
+
+    ctx.answer('shed.test', ['127.0.0.1']);
+
+    const work = ctx.reach(`http://shed.test:${String(ctx.sitePort)}/`, { isLocal: true });
+
+    await expect(work.fetch({ maxBytes })).rejects.toThrow(RangeError);
+
+    expect({ reached: ctx.reached, hasLeft: work.hasLeft() }).toStrictEqual({
+      reached: [],
+      hasLeft: false,
+    });
+  },
+);
 
 test('it refuses a reply that is packed in a way it can not open', async () => {
   const ctx = setupTest();

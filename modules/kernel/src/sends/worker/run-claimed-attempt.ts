@@ -2,7 +2,6 @@ import { nameLog } from '@heynixie/logger';
 import { attemptsOut } from '../../network/attempts-out.ts';
 import { buildFeatureNetwork } from '../../network/build-feature-network.ts';
 import { createNetworkPass } from '../../network/create-network-pass.ts';
-import { withHeardReplies } from '../../network/with-heard-replies.ts';
 import type { AttemptContext, ContactPlace } from '../../types.ts';
 import type { ClaimedAttempt } from '../steps/write-claim.ts';
 import { writeDestinationCheck } from '../steps/write-destination-check.ts';
@@ -28,7 +27,7 @@ export function runClaimedAttempt(
     (access) => {
       // An action that may contact any site has no request of its own.
       const contacts = claim.contacts === 'any' ? [] : claim.contacts;
-      const pass = createNetworkPass(contacts, access.signal);
+      const pass = createNetworkPass(contacts, access.signal, access.noteHeard);
       const work = buildFeatureNetwork(deps.context.network, pass);
       const found: ContactPlace[] = [];
 
@@ -41,7 +40,7 @@ export function runClaimedAttempt(
         signal: access.signal,
         log: nameLog(deps.context.writeLine, claim.feature),
         destinations: claim.destinations,
-        network: withHeardReplies(work.network, access.noteHeard),
+        network: work.network,
         read: access.read,
         write: access.write,
         checkDestination: (place) =>

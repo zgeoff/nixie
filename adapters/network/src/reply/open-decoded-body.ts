@@ -1,5 +1,5 @@
-import type { Readable, Transform } from 'node:stream';
-import { pipeline } from 'node:stream';
+import type { Readable } from 'node:stream';
+import { Transform, pipeline } from 'node:stream';
 import {
   createBrotliDecompress,
   createGunzip,
@@ -15,11 +15,23 @@ const DECODERS: ReadonlyMap<string, () => Transform> = new Map<string, () => Tra
   ['zstd', createZstdDecompress],
 ]);
 
-// The body as the service wrote it. Throws for a way of packing it that nixie can't open, because the
+// The body as the service wrote it, with noteHeard called at each part that comes, before a decoder can
+// hold it back. Throws for a way of packing it that nixie can't open, because the
 // scrub finds no secret in packed bytes.
-export function openDecodedBody(source: Readable, encoding: string): Readable {
+export function openDecodedBody(
+  source: Readable,
+  encoding: string,
+  noteHeard: () => void,
+): Readable {
+  const noter = new Transform({
+    transform: (chunk: Uint8Array, _encoding, passOn) => {
+      noteHeard();
+      passOn(null, chunk);
+    },
+  });
+
   if (encoding === 'identity') {
-    return source;
+    return pipeline(source, noter, () => {});
   }
 
   const createDecoder = DECODERS.get(encoding);
@@ -30,5 +42,5 @@ export function openDecodedBody(source: Readable, encoding: string): Readable {
   }
 
   // A failure of either end reaches whoever reads the decoder.
-  return pipeline(source, createDecoder(), () => {});
+  return pipeline(source, noter, createDecoder(), () => {});
 }

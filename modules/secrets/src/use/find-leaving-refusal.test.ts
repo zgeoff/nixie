@@ -12,7 +12,7 @@ test.each([
     refusal: 'the request carries another of nixie’s secrets',
   },
   { url: 'https://ads.test/7c1e472a-90bd-4f16-8a2c-d35be0f6a1bc', refusal: null },
-])('it judges a request to $url, with a card code kept', (row) => {
+])('it finds a kept card code in a request to $url, unless a whole ID holds it', (row) => {
   const scrub = createSecretScrub();
 
   scrub.add('472', { cardPart: 'security-code' });

@@ -148,7 +148,8 @@ interface PassNetwork {
 // The kernel module exports the check and no way to make a pass.
 // takeBack says that no connection opened. Until then the request counts as one that left.
 // within lists each range the address may be in, with null for a public one.
-checkNetworkPass(pass, url); // → { within, signal, takeBack }, or throws PlaceRefusedError
+// noteHeard says that a request is leaving, that its reply began or that more bytes of it came.
+checkNetworkPass(pass, url); // → { within, signal, noteHeard, takeBack }, or PlaceRefusedError
 ```
 
 ### Work with no action
@@ -227,8 +228,9 @@ impact: async (input, tx) => ({
   of its own, and asks `openNetwork` for one.
 - The adapter sets no time limit of its own on a reply. `timeLimitMs` and the agent's
   `silentAfterMs` end a silent one.
-- `fetch` gives up on a reply past `maxBytes`, 32 MiB when left out, counted after decompression.
-  Every request keeps the limit, with a secret or without. A socket ends at 16 MiB in one message or
+- `fetch` gives up on a reply past `maxBytes`, 32 MiB when left out, counted after decompression. It
+  sends nothing when `maxBytes` is no whole number, because no reply reaches `Infinity`. Every
+  request keeps the limit, with a secret or without. A socket ends at 16 MiB in one message or
   unread in all, at 10,000 unread messages, or at a handshake past 30 seconds.
 
 ### What counts as sent

@@ -53,23 +53,36 @@ export function buildValueForms(
   ];
 }
 
+// The hex digits of an ID, which come in one case.
+const HEX_CASES = [String.raw`\da-f`, String.raw`\dA-F`];
+const HYPHEN = '(?:-|%2[Dd])';
+const UNDERSCORE = '(?:_|%5[Ff])';
+
 // Each ID shape that no word can fill, so a code written beside a word or a mark is still found. A
 // short ID counts only with a letter after its prefix, because cvc_4821 can be a label and its code.
 const ID_SHAPES = [
+  ...HEX_CASES.flatMap((hex) => [
+    {
+      whole: `[${hex}]{8}(?:${HYPHEN}[${hex}]{4}){3}${HYPHEN}[${hex}]{12}`,
+      start: `(?:[${hex}]|${HYPHEN}){0,35}`,
+    },
+    { whole: `[${hex}]{12,64}`, start: `[${hex}]{0,63}` },
+  ]),
   {
-    whole: String.raw`[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}`,
-    start: String.raw`[\da-f-]{0,35}`,
+    whole: `[a-z]{3}${UNDERSCORE}(?=\\d{0,3}[a-z])[\\da-z]{4}`,
+    start: `[a-z]{3}${UNDERSCORE}[\\da-z]{0,3}`,
   },
-  { whole: String.raw`[\da-f]{12,64}`, start: String.raw`[\da-f]{0,63}` },
-  {
-    whole: String.raw`[a-z]{3}_(?=\d{0,3}[a-z])[\da-z]{4}`,
-    start: String.raw`[a-z]{3}_[\da-z]{0,3}`,
-  },
-] as const;
+];
 
-// No letter or digit stands beside an ID, but an escape such as %2F may.
-const ID_START = String.raw`(?:(?<![\dA-Za-z])|(?<=%[\dA-Fa-f]{2}))`;
-const ID_END = String.raw`(?![\dA-Za-z]|%3\d)`;
+// An escape of an ASCII mark. The escape of a percent sign is left out, because what follows it is an
+// escape too, once the text is decoded.
+const ESCAPED_MARK = String.raw`%(?:[01][\dA-Fa-f]|2[0-46-9A-Fa-f]|3[A-Fa-f]|40|5[B-Fb-f]|60|7[B-Fb-f])`;
+
+// What stands beside an ID is an ASCII mark or the end of the text. A letter outside ASCII takes bytes
+// from 80 up.
+const BESIDE = String.raw`\dA-Za-z\x80-\xff%`;
+const ID_START = `(?:(?<![${BESIDE}])|(?<=${ESCAPED_MARK}))`;
+const ID_END = `(?:(?![${BESIDE}])|(?=${ESCAPED_MARK}))`;
 
 // Looks back from the code for the start of an ID that reaches past it.
 const NOT_IN_ID = ID_SHAPES.map(

@@ -504,7 +504,12 @@ test('it leaves the IDs in a result whole when they hold the digits of a kept ca
 
   const noted = await ctx.host.capability().actByName('post.note', { text }, {});
 
-  expect(noted).toMatchObject({ kind: 'done', value: { text } });
+  expect(noted).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    sources: [],
+    value: { text },
+  });
 });
 
 test("it scrubs a card code's new value from a result as soon as it replaces the old", async () => {

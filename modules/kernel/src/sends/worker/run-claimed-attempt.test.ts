@@ -180,7 +180,7 @@ test('it lets a reply go on past the time limit while its bytes keep coming', as
     return reply.text();
   };
 
-  await ctx.cross();
+  const actionID = await ctx.cross();
 
   for (let part = 0; part < 6; part += 1) {
     ctx.clock.advance(30_000);
@@ -193,15 +193,11 @@ test('it lets a reply go on past the time limit while its bytes keep coming', as
 
   await waitForQuiet();
 
-  ctx.clock.advance(65_000);
+  const read = await ctx.you.act('kernel.result', { actionID });
 
-  await waitForQuiet();
-
-  const questions = await ctx.readQuestions();
-
-  expect({ questions, tries: ctx.harbour.crossings }).toStrictEqual({
-    questions: [],
-    tries: ['north'],
+  expect(read).toMatchObject({
+    kind: 'done',
+    value: { result: { kind: 'done', value: { log: 'rowrowrowrowrowrow' } } },
   });
 });
 
@@ -260,10 +256,51 @@ test.each([
 
   await waitForQuiet();
 
-  expect({ before, after: signals.map((signal) => signal.aborted) }).toStrictEqual({
+  const after = signals.map((signal) => signal.aborted);
+
+  // the five seconds an attempt gets to wind up, then the minute before its probe
+  ctx.clock.advance(5000);
+
+  await waitForQuiet();
+
+  ctx.clock.advance(60_000);
+
+  await waitForQuiet();
+
+  const questions = await ctx.readQuestions();
+
+  expect({ before, after, asked: questions.map((one) => one.reason.kind) }).toStrictEqual({
     before: [false],
     after: [true],
+    asked: ['unknown-send'],
   });
+});
+
+test('it ends an attempt at the time limit when all it does is ask for a place that is refused', async () => {
+  const ctx = await setupTest();
+
+  const signals: AbortSignal[] = [];
+
+  ctx.harbour.cross = async (_route, context) => {
+    signals.push(context.signal);
+
+    await ctx.clock.sleep(50_000, context.signal);
+    await Promise.allSettled([context.network.fetch('https://south.example/tickets')]);
+
+    return new Promise<string>(() => {});
+  };
+
+  await ctx.cross();
+
+  ctx.clock.advance(50_000);
+
+  await waitForQuiet();
+
+  ctx.clock.advance(10_000);
+
+  await waitForQuiet();
+
+  expect(signals.map((signal) => signal.aborted)).toStrictEqual([true]);
 });
 
 test('it believes a refusal that the feature gives itself after a request', async () => {

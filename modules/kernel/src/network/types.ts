@@ -58,6 +58,10 @@ export interface CheckedPass {
   // Aborts when the work ends, which cuts off the request, its reply and its socket.
   readonly signal: AbortSignal;
 
+  // Says that a request is leaving, that its reply began or that more bytes of it came. Each starts the
+  // work's time limit again. A socket's messages don't count.
+  readonly noteHeard: () => void;
+
   // Says that no connection opened. Until then the request counts as one that left.
   readonly takeBack: () => void;
 }
@@ -65,6 +69,7 @@ export interface CheckedPass {
 export interface PassState {
   readonly places: ContactPlace[];
   readonly signal: AbortSignal;
+  readonly noteHeard: () => void;
 
   // The requests that left, and those that may have.
   leftCount: number;
