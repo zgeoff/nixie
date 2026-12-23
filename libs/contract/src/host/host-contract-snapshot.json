@@ -181,9 +181,50 @@
           "status": {
             "type": "string",
             "enum": ["ready", "degraded", "unready"]
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "part": {
+                      "type": "string"
+                    },
+                    "isReady": {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    "note": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["part", "isReady"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "part": {
+                      "type": "string"
+                    },
+                    "isReady": {
+                      "type": "boolean",
+                      "const": false
+                    },
+                    "reason": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["part", "isReady", "reason"],
+                  "additionalProperties": false
+                }
+              ]
+            }
           }
         },
-        "required": ["status"],
+        "required": ["status", "parts"],
         "additionalProperties": false
       }
     ],

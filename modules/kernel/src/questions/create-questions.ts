@@ -1,5 +1,6 @@
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
+import { collectTouched } from '../act/collect-sources.ts';
 import type { JsonObject } from '../core-tier/types.ts';
 import { runHeldAnswers } from '../holds/run-held-answers.ts';
 import type {
@@ -22,7 +23,7 @@ import type {
   WithdrawnBy,
 } from '../types.ts';
 import { answerQuestion } from './answer-question.ts';
-import { claimQuestion, readCurrentDescription, readQuestionRow } from './claim-question.ts';
+import { claimQuestion, readCurrentCard, readQuestionRow } from './claim-question.ts';
 import { closeQuestion } from './close-question.ts';
 import { buildQuestion, buildStoredDescription } from './decisions/build-question.ts';
 import { isCausedBy } from './decisions/is-caused-by.ts';
@@ -68,7 +69,8 @@ export function createQuestions(context: KernelContext, parts: KernelParts): Que
         current: claimed.kind === 'stale' ? claimed.current : buildUndescribed(claimed.issues),
       };
     },
-    answer: (answerer, answer) => answerQuestion({ context, parts }, answerer, answer, null),
+    answer: (answerer, answer, checkAgain) =>
+      answerQuestion({ context, parts }, answerer, answer, { kind: 'now', checkAgain }),
     runHeld: (write, closing) => runHeldAnswers(context, parts, write, closing),
     withdraw: (ktx, by, erasedEventIDs) => withdrawQuestions(ktx, parts, by, erasedEventIDs),
     withdrawUsing: (ktx, subject, asker) => withdrawUsing(ktx, parts, subject, asker),
@@ -105,7 +107,10 @@ async function raiseQuestion(
   const envelope = await ktx.append({
     kind: 'kernel.question-raised',
     subject: { type: 'kernel.question', id: questionID },
-    references: [{ role: 'copies', target: { type: 'kernel.action', id: draft.actionID } }],
+    references: collectTouched({
+      reads: [{ type: 'kernel.action', id: draft.actionID }, ...(draft.copies ?? [])],
+      writes: [],
+    }).map((target) => ({ role: 'copies', target })),
     clear: {
       actionID: draft.actionID,
       reason: draft.reason.kind,
@@ -318,9 +323,9 @@ async function readOpenCard(
 
   const input = stored.kind === 'present' ? stored.input : null;
 
-  const description = await readCurrentDescription(ktx, parts, row, input);
+  const card = await readCurrentCard(ktx, parts, row, input);
 
-  return { description, isGone: stored.kind === 'gone' };
+  return { description: card.description, isGone: stored.kind === 'gone' };
 }
 
 // Each expiry commits on its own, so one that fails leaves the others expired, and the round throws

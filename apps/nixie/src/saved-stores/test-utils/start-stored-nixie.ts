@@ -1,19 +1,31 @@
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
+import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import { openEventLog, openLocalKeyRing } from '@heynixie/events';
 import type { EventLog } from '@heynixie/events';
 import { seedStaleProjections } from '@heynixie/events/test-utils';
 import { createStoreStorage } from '@heynixie/files';
 import { openInstallation } from '@heynixie/kernel';
-import type { Clock, Feature, HostPlan, Log } from '@heynixie/kernel';
+import type {
+  Clock,
+  Feature,
+  HostPlan,
+  JsonValue,
+  Log,
+  SubjectRef,
+  UntypedCapability,
+} from '@heynixie/kernel';
 import { startManualHost } from '@heynixie/kernel/test-utils';
 import type { Store } from '@heynixie/storage';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { closeUnstartedSearch } from '../../start/close-unstarted-search.ts';
 import { NIXIE_ROLES } from '../../start/constants.ts';
 import { systemIDs } from '../../start/system-ids.ts';
 import { buildTestNixie } from '../../start/test-utils/start-test-nixie.ts';
+import { answerStoryRequest } from './answer-story-request.ts';
 import { buildStoryModel } from './build-story-model.ts';
+import { buildStoryShed } from './build-story-shed.ts';
 import { IDLE_WAKE_MS, JSON_VALUE, STORY_ROOT_KEY } from './constants.ts';
 import type { ChangeFeatures, StoryNixie } from './types.ts';
 
@@ -33,6 +45,10 @@ export type StoredNixie =
   | {
       readonly kind: 'started';
       readonly act: StoryNixie['act'];
+      readonly actAs: StoryNixie['actAs'];
+      readonly actOn: StoryNixie['actOn'];
+      readonly checkToken: StoryNixie['checkToken'];
+      readonly upload: StoryNixie['upload'];
       readonly runWorker: StoryNixie['runWorker'];
       readonly queueAnswers: StoryNixie['queueAnswers'];
 
@@ -45,8 +61,11 @@ export type StoredNixie =
     }
   | { readonly kind: 'refused'; readonly reason: string; readonly detail: string };
 
+const uploadRoom = z.object({ file: z.string() });
+
 // Starts the standard distribution on a store with the story's key, with a model that answers
-// only what is queued, no network and no worker running. The caller stops it.
+// only what is queued, a stand-in for the network, a feature that keeps secrets and saves files, and
+// no worker running. The caller stops it.
 export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNixie> {
   const opened = await openSqliteStore(plan.dataPath, {
     log: plan.log,
@@ -77,15 +96,23 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
   const scripted = buildScriptedProvider();
   const queued = { count: 0 };
 
-  const nixie = buildTestNixie(installation.actors, {
-    zone: 'UTC',
-    clock: plan.clock,
-    ids: systemIDs,
-    log: plan.log,
-    fileStorage: createStoreStorage(store),
-    model: buildStoryModel(scripted.provider),
-    wakeAfterMs: IDLE_WAKE_MS,
-  });
+  const nixie = buildTestNixie(
+    installation.actors,
+    {
+      zone: 'UTC',
+      clock: plan.clock,
+      ids: systemIDs,
+      log: plan.log,
+      fileStorage: createStoreStorage(store),
+      model: buildStoryModel(scripted.provider),
+      wakeAfterMs: IDLE_WAKE_MS,
+      network: {
+        fetch: answerStoryRequest,
+        connect: () => Promise.reject(new Error('the story opens no socket')),
+      },
+    },
+    buildStoryShed,
+  );
 
   const hostPlan: HostPlan<readonly Feature[]> = {
     ...nixie,
@@ -110,22 +137,52 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
 
   await host.writePorts((wired) => nixie.built.assistant.openConversation(wired));
 
-  const you = host.capability(installation.actors.owner, nixie.capabilities.for('you'), {
-    transport: 'http',
-    inspection: true,
-    cause: [],
-  });
+  const makeYours = (cause: readonly SubjectRef[]) =>
+    host.capability(installation.actors.owner, nixie.capabilities.for('you'), {
+      transport: 'http',
+      inspection: true,
+      cause,
+    });
+
+  const you = makeYours([]);
 
   return {
     kind: 'started',
-    act: async (operation, input) => {
-      const result = await you.actByName(operation, input);
+    act: (operation, input) => runAct(you, operation, input),
+    actAs: (caller, operation, input) =>
+      runAct(
+        host.capability(installation.actors[caller], nixie.capabilities.for(caller)),
+        operation,
+        input,
+      ),
+    actOn: (sessionID, operation, input) =>
+      runAct(makeYours([{ type: SESSION_SUBJECT_TYPE, id: sessionID }]), operation, input),
+    checkToken: async (token) => {
+      const signedIn = nixie.built.signedIn;
 
-      if (result.kind !== 'done') {
-        throw new Error(`${operation} was not done: ${JSON.stringify(result)}`);
+      const checked = await signedIn.sessions.check(token, { for: 'call' });
+
+      if (checked.kind === 'refused') {
+        await signedIn.recordRefusedToken(checked.sessionID);
+
+        return;
       }
 
-      return JSON_VALUE.parse(result.value);
+      invariant(checked.kind === 'live', () => `the token was not checked: ${checked.kind}`);
+    },
+    upload: async (file) => {
+      const room = await runAct(you, 'files.upload', {
+        mediaType: file.mediaType,
+        bytes: file.bytes.length,
+      });
+
+      const fileID = uploadRoom.parse(room).file;
+
+      const written = await nixie.built.files.web.writeUpload(fileID, file);
+
+      invariant(written.kind === 'stored', () => `${file.name} was not stored: ${written.kind}`);
+
+      return fileID;
     },
     runWorker: async (name) => {
       const round = started.runWorker(name, stopping.signal);
@@ -161,4 +218,19 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       invariant(report.errors.length === 0, () => `a stop failed: ${JSON.stringify(report)}`);
     },
   };
+}
+
+// Returns what the action gave, and throws unless it is done.
+async function runAct(
+  capability: UntypedCapability,
+  operation: string,
+  input: JsonValue,
+): Promise<JsonValue> {
+  const result = await capability.actByName(operation, input);
+
+  if (result.kind !== 'done') {
+    throw new Error(`${operation} was not done: ${JSON.stringify(result)}`);
+  }
+
+  return JSON_VALUE.parse(result.value);
 }

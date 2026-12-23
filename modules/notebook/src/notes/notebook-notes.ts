@@ -2,7 +2,7 @@ import { versioned } from '@heynixie/versions';
 import { z } from 'zod';
 import type { NotebookTables } from '../types.ts';
 
-export const noteContentSchema = z.strictObject({
+export const noteContentSchema = z.object({
   title: z.string(),
   body: z.string(),
   tags: z.array(z.string()),

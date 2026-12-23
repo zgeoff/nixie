@@ -201,7 +201,7 @@ test('it keeps a forgotten message in place with no text, and erases its event',
         state: 'forgotten',
       },
     ],
-    payload: { kind: 'erased', erasedAtMs: 1_800_000_000_000 },
+    payload: { kind: 'erased', erasedAtMs: 1_800_000_000_000, why: 'forget' },
   });
 });
 

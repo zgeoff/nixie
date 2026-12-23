@@ -64,6 +64,7 @@ export function buildMarket() {
               : stalls.filter((open) => open.name !== stall.name);
         },
         forget: () => {},
+        clear: () => {},
       },
     ],
     features: () => stalls.map((stall) => buildStall(stall)),

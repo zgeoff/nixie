@@ -10,7 +10,7 @@ import { STORY_ROOT_KEY, STORY_START_MS } from './constants.ts';
 import { markTexts } from './mark-texts.ts';
 import { readEventShapes } from './read-event-shapes.ts';
 import { startStoredNixie } from './start-stored-nixie.ts';
-import type { SavedRead, SavedReads, StoryPart } from './types.ts';
+import type { SavedRead, SavedReads, StoryPart, StoryRead } from './types.ts';
 
 export interface WrittenStory {
   // The part's feature, which names its folder in a saved store.
@@ -79,6 +79,7 @@ export async function writeStory(
 
   let nixie = await start();
 
+  const added: StoryRead[] = [];
   const reads: SavedRead[] = [];
   let lines: readonly string[] = [];
 
@@ -86,7 +87,14 @@ export async function writeStory(
     await part.write(
       markTexts({
         act: (operation, input) => nixie.act(operation, input),
+        actAs: (caller, operation, input) => nixie.actAs(caller, operation, input),
+        actOn: (sessionID, operation, input) => nixie.actOn(sessionID, operation, input),
+        checkToken: (token) => nixie.checkToken(token),
+        upload: (file) => nixie.upload(file),
         runWorker: (name) => nixie.runWorker(name),
+        addRead: (read) => {
+          added.push(read);
+        },
         advance: clock.advance,
         queueAnswers: (...answers) => {
           nixie.queueAnswers(...answers);
@@ -103,7 +111,7 @@ export async function writeStory(
 
     throwAnswersIssue();
 
-    for (const read of part.reads) {
+    for (const read of [...part.reads, ...added]) {
       const output = await nixie.act(read.operation, read.input);
 
       reads.push({ ...read, output });

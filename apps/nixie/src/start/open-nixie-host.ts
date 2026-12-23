@@ -1,9 +1,11 @@
 import type { WirePreview } from '@heynixie/contract';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
+import type { DevicesService } from '@heynixie/devices';
 import { createStoreStorage } from '@heynixie/files';
 import type { FilesWeb } from '@heynixie/files';
-import type { SessionPort } from '@heynixie/http-surface';
+import type { Health } from '@heynixie/health';
+import type { OpenCapability } from '@heynixie/http-surface';
 import type {
   Capability,
   Host,
@@ -18,20 +20,27 @@ import { openNetwork, resolveHostAddresses } from '@heynixie/network';
 import type { WaysOut } from '@heynixie/network';
 import type { Store } from '@heynixie/storage';
 import { toSettledResult } from '@zgeoff/std';
+import invariant from 'tiny-invariant';
+import { match } from 'ts-pattern';
 import type { NixieOperations } from './build-nixie-features.ts';
 import { buildNixie } from './build-nixie.ts';
 import type { Nixie, NixieHostDeps, NixieParts, NixiePlanOptions } from './build-nixie.ts';
-import { buildSessionPort } from './build-session-port.ts';
 import { buildStoppableWaysOut } from './build-stoppable-ways-out.ts';
-import { LONG_QUESTION_OPERATIONS, NIXIE_ROLES, NIXIE_STOP_TIMEOUT_MS } from './constants.ts';
+import {
+  APP_KIND,
+  LONG_QUESTION_OPERATIONS,
+  NIXIE_ROLES,
+  NIXIE_STOP_TIMEOUT_MS,
+} from './constants.ts';
 import { findConsentIssue } from './find-consent-issue.ts';
 import { resolveHostStart } from './resolve-host-start.ts';
 import type { Actors, NixieRole } from './types.ts';
 
 export type { NixieOperations } from './build-nixie-features.ts';
 
-// The host commands': the codes that sign a device in while nobody can, and the export of the log.
-type HostCommandOperation = 'devices.issue-operator-code' | 'log.export';
+// The host commands': the codes that sign a device in while nobody can, the end of every session, and
+// the export of the log.
+type HostCommandOperation = 'devices.issue-operator-code' | 'devices.sign-out-all' | 'log.export';
 
 // A thread's own, and what only the host commands and sign-in reach.
 type NotYoursOperation =
@@ -54,7 +63,11 @@ export interface NixieHost {
 
   // The same, on one signed-in device, whose session each action names as its cause.
   readonly youOn: (sessionID: string) => NixieHost['you'];
-  readonly sessions: SessionPort;
+
+  // What the web server serves each request with: yours on the session that sent it, a reader's own
+  // reads, or sign-in alone before there is a session.
+  readonly openCapability: OpenCapability;
+  readonly signedIn: DevicesService;
 
   // The bytes of the files a client uploads and opens.
   readonly files: FilesWeb;
@@ -63,7 +76,11 @@ export interface NixieHost {
   // model, because the start of a turn ends a wait on the page.
   readonly readCurrentPreviews: () => Promise<readonly WirePreview[]>;
 
-  // The host commands', which issue a sign-in code while nobody is signed in, and export the log.
+  // How nixie is, from memory: one word for a deployment, and each part for you.
+  readonly health: Pick<Health, 'status' | 'readReport'>;
+
+  // The host commands', which issue a sign-in code while nobody is signed in, sign every device out,
+  // and export the log.
   readonly hostCommands: Capability<Pick<NixieOperations, HostCommandOperation>>;
   readonly stop: Host<NixieOperations>['stop'];
 
@@ -242,7 +259,12 @@ async function startNixie(
     transport: 'http',
   });
 
-  let isStopping = false;
+  const reader = host.capability(actors.reader, capabilities.for('reader'), {
+    transport: 'http',
+    inspection: true,
+  });
+
+  const youOn = (sessionID: string) => makeYours([{ type: SESSION_SUBJECT_TYPE, id: sessionID }]);
 
   return {
     kind: 'started',
@@ -251,27 +273,21 @@ async function startNixie(
       actors,
       host,
       log: nixie.built.log,
+      health: nixie.built.health,
       you: makeYours([]),
-      youOn: (sessionID) => makeYours([{ type: SESSION_SUBJECT_TYPE, id: sessionID }]),
-      sessions: buildSessionPort({
-        signIn,
-        openSignOut: (sessionID) =>
-          host.capability(
-            actors.owner,
-            capabilities
-              .for('you')
-              .filter((name): name is 'devices.sign-out' => name === 'devices.sign-out'),
-            {
-              transport: 'http',
-              cause: [{ type: SESSION_SUBJECT_TYPE, id: sessionID }],
-            },
-          ),
-        isStopping: () => isStopping,
-        readTokenSession: (token) =>
-          host.readPorts((wired) => nixie.built.signIn.readTokenSession(wired, token)),
-        recordUse: (sessionID) =>
-          host.writePorts((wired) => nixie.built.signIn.recordUse(wired, sessionID)),
-      }),
+      youOn,
+      openCapability: (caller) =>
+        match(caller)
+          .returnType<ReturnType<OpenCapability>>()
+          .with({ kind: 'session' }, (session) => {
+            invariant(session.sessionKind === APP_KIND, 'only your own browsers have a session');
+
+            return youOn(session.sessionID);
+          })
+          .with({ kind: 'reader' }, () => reader)
+          .with({ kind: 'signed-out' }, () => signIn)
+          .exhaustive(),
+      signedIn: nixie.built.signedIn,
       files: nixie.built.files.web,
       readCurrentPreviews: async () => {
         const agent = nixie.built.assistant.agent;
@@ -297,8 +313,6 @@ async function startNixie(
       },
       hostCommands: host.capability(actors.host, capabilities.for('host')),
       stop: async (options) => {
-        isStopping = true;
-
         // The host's stop closes search within its budget, so a stop that throws leaves search to it.
         const stopped = await host.stop(options).catch((error: unknown) => {
           deps.stopNetwork();

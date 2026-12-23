@@ -153,8 +153,9 @@ async function runServed(
   const report = await stopAfter(started, async () => {
     listening.attach({
       web: null,
-      health: { readStatus: () => 'ready' },
+      health: started.health.status,
       commands: {
+        readHealth: started.health.readReport,
         issueCode: async () => {
           const issued = await runCodeOperation(started);
 
@@ -170,7 +171,7 @@ async function runServed(
     try {
       io.print(`running ${parts.files.dataPath}`);
 
-      await io.stopRequested;
+      await Promise.race([io.stopRequested, started.storeEnded]);
     } finally {
       listening.endRequests();
     }
