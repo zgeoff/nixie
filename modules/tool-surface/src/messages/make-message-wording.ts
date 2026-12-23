@@ -181,16 +181,13 @@ async function resolveWords(
 
   if (waitBroken.is(message) && message.value !== null) {
     const broken = message.value;
+
     const waitID = await readShownID(parts, { type: 'threads.wait', id: broken.waitID }, reader);
 
     return { text: renderBrokenWait({ ...broken, waitID }), messageType: 'message' };
   }
 
   return resolveTypedWords(parts, message, reader);
-}
-
-function toThread(id: string): SubjectRef {
-  return { type: 'threads.thread', id };
 }
 
 // A subject by its short ID, which the thread that reads it may write back.
@@ -202,4 +199,8 @@ async function readShownID(
   const shortID = await parts.host.shortIDs.readShortID(subject, reader.wired);
 
   return shortID ?? subject.id;
+}
+
+function toThread(id: string): SubjectRef {
+  return { type: 'threads.thread', id };
 }

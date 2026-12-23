@@ -717,7 +717,7 @@ test('it wakes the conversation for what its model waits for, and offers the mod
     tools: new Set(tools.map((names) => names.join(' '))),
     last: ctx.readLastInput(),
   }).toStrictEqual({
-    tools: new Set(['threads_wait threads_list_waits threads_stop_wait']),
+    tools: new Set(['threads_list_waits threads_stop_wait threads_wait']),
     last: expect.stringContaining('19:00'),
   });
 });
