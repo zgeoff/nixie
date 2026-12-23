@@ -27,7 +27,7 @@ interface PixelSpan {
 }
 
 // 0.1 + 0.2 is a little over 0.3, which would round a part out to one pixel too many
-const ROUNDING_SLACK = 1e-6;
+const ROUNDING_SLACK = 1e-9;
 
 function pickSpan(from: number, share: number, side: number): PixelSpan {
   const start = Math.min(side - 1, Math.floor(from * side + ROUNDING_SLACK));

@@ -9,6 +9,22 @@ import { parseSavedClear } from './parse-saved-clear.ts';
 const storedStaged = z.object({ atMs: z.int() });
 const storedOpened = z.object({ threadID: z.string() });
 
+// What the row of a file holds before it is saved, and again once it is forgotten.
+const UNSAVED = {
+  event_id: null,
+  feature: null,
+  media_type: null,
+  rule_type: null,
+  bytes: null,
+  saved_seq: null,
+  saved_at_ms: null,
+  made_with_type: null,
+  made_with_id: null,
+  is_shared: 0,
+  is_listed: 1,
+  thread_id: null,
+};
+
 export const FILES_PROJECTION: Projection<FilesTables> = {
   name: 'files',
   version: 2,
@@ -28,18 +44,7 @@ export const FILES_PROJECTION: Projection<FilesTables> = {
             file_id: fileID,
             state: 'staged',
             staged_at_ms: parseStored(FILE_KINDS.staged, storedStaged, event.clear).atMs,
-            event_id: null,
-            feature: null,
-            media_type: null,
-            rule_type: null,
-            bytes: null,
-            saved_seq: null,
-            saved_at_ms: null,
-            made_with_type: null,
-            made_with_id: null,
-            is_shared: 0,
-            is_listed: 1,
-            thread_id: null,
+            ...UNSAVED,
           })
           .execute();
       })
@@ -72,6 +77,17 @@ export const FILES_PROJECTION: Projection<FilesTables> = {
       .with(FILE_KINDS.opened, async () => {
         const threadID = parseStored(FILE_KINDS.opened, storedOpened, event.clear).threadID;
 
+        const row = await db
+          .selectFrom('files_files')
+          .select('state')
+          .where('file_id', '=', fileID)
+          .executeTakeFirst();
+
+        // in a rebuild, a forgotten file is dropped before the event that opened it comes
+        if (row?.state !== 'saved') {
+          return;
+        }
+
         await db
           .updateTable('files_files')
           .set({ thread_id: threadID })
@@ -103,7 +119,7 @@ export const FILES_PROJECTION: Projection<FilesTables> = {
 
     await db
       .updateTable('files_files')
-      .set({ state: 'dropped', event_id: null })
+      .set({ ...UNSAVED, state: 'dropped' })
       .where('file_id', '=', event.subject.id)
       .execute();
 

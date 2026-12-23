@@ -310,8 +310,8 @@ holds the photo, so it uploads again and sends the same message.
   v1 writes each file there before the store's write commits, so an imported store opens under
   either recipe with every file.
 - `stage` scrubs every secret nixie knows from a file's bytes before it seals them. A picture and an
-  upload of yours stay whole. A file counts as a picture only when its bytes are of the type it
-  claims, so a page of text named as one is scrubbed.
+  upload of yours stay whole. A file counts as a picture only when its bytes start as the type it
+  claims and its header reads, so text sent as a picture is scrubbed.
 - No expiry removes a file. A file goes when you forget it or what it copies.
 - `listKept` gives the ID of every file saved before that moment and still kept, so a file saved
   after a backup was staged doesn't fail its check.
@@ -367,6 +367,11 @@ No part of this service calls an outside service.
 - **A large file takes several times its size in memory.** A file of 50 MB took 315 to 350 MB to
   save in the store and 230 MB to read, against about 100 MB and 160 MB in a folder. A host with
   little memory keeps its files in a folder.
+- **The scrub finds no secret inside a compressed file,** such as a zip or a spreadsheet, and leaves
+  one hidden in a real picture. A task that writes such a file can keep a password it was shown, so
+  forget the file when you find one.
+- **The scrub of a large file holds up other work.** 20 MiB, the most that a code run writes, took
+  0.1 to 0.4 seconds.
 - **Pictures are decoded in nixie's own process,** also those from outside. One that crashes the
   decoder restarts nixie, and the work goes on.
 - **An upgrade may scale a picture into different bytes,** which costs one cached request.

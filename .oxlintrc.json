@@ -356,6 +356,7 @@
         "modules/files/src/pictures/cut-picture.ts",
         "modules/files/src/pictures/encode-thumbnail.ts",
         "modules/files/src/pictures/fit-picture.ts",
+        "modules/files/src/pictures/probe-is-picture.ts",
         "modules/files/src/pictures/read-fitting-upload.ts"
       ],
       "rules": { "zgeoff/no-domain-io": ["error", { "allow": ["Bun.Image"] }] }

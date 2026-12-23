@@ -70,10 +70,12 @@ test('it keeps the name of an upload in the record of the file alone, and a forg
   const host = await startFilesHost();
   const picture = await encodeTestPicture({ width: 4, height: 3 }, 'png');
   const sent = await host.sendUpload('home', 'secret-garden.png', picture);
+
+  await host.look('files.open', { file: sent.file });
+  await host.look('files.list', { limit: 30 });
+
   const before = await host.readKindsHolding('secret-garden');
 
-  await host.act('files.open', { file: sent.file });
-  await host.act('files.list', { limit: 30 });
   await host.forgetMessage(sent.message);
 
   const after = await host.readKindsHolding('secret-garden');
@@ -346,35 +348,47 @@ test('#readPicture says when a picture is past the size asked for', async () => 
   expect(read).toStrictEqual({ kind: 'too-big', maxBytes: 20_000 });
 });
 
-test('#readPicture gives a damaged record as damaged, and a picture forgotten while its bytes came as missing', async () => {
+test('#readPicture gives a damaged record as damaged', async () => {
   const host = await startFilesHost();
   const picture = await encodeTestPicture({ width: 40, height: 30 }, 'png');
-  const broken = await host.writeFile('home', { mediaType: 'image/png', bytes: picture });
-  const forgotten = await host.writeFile('home', { mediaType: 'image/png', bytes: picture });
+  const file = await host.writeFile('home', { mediaType: 'image/png', bytes: picture });
 
-  await host.seedDamagedFile(broken);
+  await host.seedDamagedFile(file);
 
-  host.outside.at = async (moment, id) => {
-    if (moment === 'get' && id === forgotten) {
-      await host.forgetFile(forgotten);
+  const read = await host.service.readThreadFile.readPicture('home', file, {
+    longEdge: 1568,
+    maxBytes: 5_000_000,
+  });
+
+  expect(read).toStrictEqual({ kind: 'damaged', detail: expect.any(String) });
+});
+
+test('#readPicture gives no picture of a file that is forgotten while the picture is made', async () => {
+  const host = await startFilesHost();
+
+  // large, so the forget ends while it decodes
+  const picture = buildNoisePNG({ width: 1500, height: 1500 });
+
+  const file = await host.writeFile('home', { mediaType: 'image/png', bytes: picture });
+
+  const forgetting: Promise<unknown>[] = [];
+
+  host.outside.at = (moment) => {
+    if (moment === 'get') {
+      forgetting.push(host.forgetFile(file));
     }
+
+    return Promise.resolve();
   };
 
-  const reads = [
-    await host.service.readThreadFile.readPicture('home', broken, {
-      longEdge: 1568,
-      maxBytes: 5_000_000,
-    }),
-    await host.service.readThreadFile.readPicture('home', forgotten, {
-      longEdge: 1568,
-      maxBytes: 5_000_000,
-    }),
-  ];
+  const read = await host.service.readThreadFile.readPicture('home', file, {
+    longEdge: 1568,
+    maxBytes: 5_000_000,
+  });
 
-  expect(reads).toStrictEqual([
-    { kind: 'damaged', detail: expect.any(String) },
-    { kind: 'missing' },
-  ]);
+  await Promise.all(forgetting);
+
+  expect(read).toStrictEqual({ kind: 'missing' });
 });
 
 test('#readThumbnail makes a WebP of at most 512 pixels, and keeps none', async () => {

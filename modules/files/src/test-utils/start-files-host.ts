@@ -3,13 +3,15 @@ import { seedDamagedPayload, seedStaleProjections } from '@heynixie/events/test-
 import { defineFeature, field } from '@heynixie/kernel';
 import type { Actor, SubjectRef } from '@heynixie/kernel';
 import { buildSubjectsService, startTestHost } from '@heynixie/kernel/test-utils';
+import { buildOwner } from '@heynixie/storage';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { FILE_KINDS, FILE_SUBJECT_TYPE } from '../constants.ts';
+import { FILES_SERVICE, FILE_KINDS, FILE_SUBJECT_TYPE } from '../constants.ts';
 import type { FilesOptions } from '../create-files-service.ts';
 import { createFilesUse } from '../create-files-use.ts';
 import { files } from '../files.ts';
-import type { NewFile, SaveOptions } from '../types.ts';
+import { FILES_MIGRATIONS } from '../schema/files-migrations.ts';
+import type { FilesTables, NewFile, SaveOptions } from '../types.ts';
 import { createOutsideStorage } from './create-outside-storage.ts';
 import { createShed } from './create-shed.ts';
 
@@ -78,6 +80,12 @@ export async function startFilesHost(changed: Partial<FilesOptions> = {}) {
     outside,
     actInThread,
     act: (operation: string, input: unknown) => act(USER, [], operation, input),
+
+    // Your own look through a client, which keeps no result.
+    look: (operation: string, input: unknown) =>
+      running.host.host
+        .capability(USER, [...READS], { inspection: true })
+        .actByName(operation, input),
 
     // One page of files.list, as you read it.
     readList: async (input: object = {}) => {
@@ -203,6 +211,22 @@ export async function startFilesHost(changed: Partial<FilesOptions> = {}) {
 
       return holding.toSorted();
     },
+
+    // Every row the projection holds of a file, and of a thread that opens one.
+    readRows: () =>
+      running.host.store.withReadTransaction(async (tx) => {
+        const tables = buildOwner<FilesTables>(FILES_SERVICE, FILES_MIGRATIONS).toTables(tx);
+
+        const rows = await tables
+          .selectFrom('files_files')
+          .selectAll()
+          .orderBy('file_id')
+          .execute();
+
+        const opens = await tables.selectFrom('files_opens').selectAll().execute();
+
+        return { files: rows, opens };
+      }),
     readKeptIDs: (savedBeforeMs: number) =>
       running.host.host.readPorts((wired) =>
         current.parts.service.listKept(wired, { savedBeforeMs }),

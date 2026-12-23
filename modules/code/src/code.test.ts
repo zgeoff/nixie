@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { EVENTS_OWNER } from '@heynixie/events';
 import { seedDamagedClear, seedStaleProjections } from '@heynixie/events/test-utils';
 import { files } from '@heynixie/files';
+import type { PictureRegion } from '@heynixie/files';
 import {
   PNG,
   createOutsideStorage,
@@ -242,6 +243,14 @@ async function setupTest() {
 
       return file;
     },
+
+    // Reads part of a picture as a request of the conversation does.
+    readPicture: (file: string, region: PictureRegion) =>
+      first.service.readThreadFile.readPicture('conversation', file, {
+        longEdge: 80,
+        maxBytes: 1_000_000,
+        region,
+      }),
 
     // Saves a picture that every thread may open, as a library of pictures does.
     writeSharedPicture: async () => {
@@ -535,16 +544,16 @@ test('it looks at one corner of a photo that you sent to a task, and sends it to
   const ctx = await setupTest();
   const photo = await ctx.sendPhotoToTask('fence');
 
-  const looked = await ctx.looker.actByName('files.look', {
-    file: photo,
-    region: { left: 0, top: 0, width: 0.25, height: 0.25 },
-  });
+  const region = { left: 0, top: 0, width: 0.5, height: 0.5 };
 
+  const looked = await ctx.looker.actByName('files.look', { file: photo, region });
+  const corner = await ctx.readPicture(photo, region);
   const sent = await ctx.conversation.act('code.send-file', { file: photo });
   const shown = await ctx.readShown();
 
-  expect({ looked: looked.kind, sent: sent.kind, shown }).toMatchObject({
-    looked: 'done',
+  expect({ looked, corner, sent: sent.kind, shown }).toMatchObject({
+    looked: { kind: 'done', value: { picture: { file: photo, region } } },
+    corner: { kind: 'picture', width: 80, height: 60 },
     sent: 'done',
     shown: [{ value: { fileIDs: [photo] } }],
   });

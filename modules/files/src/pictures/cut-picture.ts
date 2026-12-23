@@ -16,7 +16,12 @@ export async function cutPicture(
 
   const size = await image.metadata();
 
-  const part = Math.max(region.width * size.width, region.height * size.height);
+  // a part that reaches past the edge is only as large as what is inside it
+  const part = Math.max(
+    Math.min(region.width, 1 - region.left) * size.width,
+    Math.min(region.height, 1 - region.top) * size.height,
+  );
+
   const scale = Math.min(1, longEdge / part);
 
   const png = await image

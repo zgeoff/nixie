@@ -76,7 +76,7 @@ async function setupTest() {
   const answerWeb = (path: string, init: RequestInit = {}) =>
     answerFile(
       nixie.files,
-      nixie.you,
+      nixie.youOn,
       { kind: 'signed-in', caller: { sessionID: 'phone', tokenSource: 'bearer', token: 'tkn' } },
       new Request(`http://nixie.test${FILES_PATH}${path}`, init),
     );
@@ -106,6 +106,8 @@ async function setupTest() {
     },
     post: (files: readonly string[]) =>
       nixie.you.actByName('conversation.post', { text: 'from the allotment', files }),
+    postOn: (sessionID: string, files: readonly string[]) =>
+      nixie.youOn(sessionID).actByName('conversation.post', { text: 'from the allotment', files }),
     readMessages: () => nixie.you.act('conversation.read', {}),
     open: (file: string) => nixie.you.actByName('files.open', { file }),
 
@@ -207,7 +209,7 @@ test('it serves a 12 MB photo uploaded on the web at 1568 pixels with no locatio
 
   const before = await ctx.answerWeb(file);
 
-  await ctx.post([file]);
+  await ctx.postOn('phone', [file]);
 
   const opened = await ctx.answerWeb(file);
   const bytes = await opened.bytes();
@@ -320,4 +322,24 @@ test('it serves a WebP thumbnail of a picture you uploaded', async () => {
     type: opened.headers.get('content-type'),
     size: await new Bun.Image(bytes).metadata(),
   }).toStrictEqual({ type: 'image/webp', size: { width: 4, height: 3, format: 'webp' } });
+});
+
+test('it posts a picture only from the device that uploaded it', async () => {
+  const ctx = await setupTest();
+  const picture = await encodeTestPicture({ width: 4, height: 3 }, 'png');
+
+  const answered = await ctx.answerWeb('?name=bean.png', {
+    method: 'POST',
+    headers: { 'content-type': 'image/png', 'content-length': String(picture.length) },
+    body: picture,
+  });
+
+  const body = await answered.json();
+
+  const uploaded = z.object({ file: z.string() }).parse(body);
+
+  const elsewhere = await ctx.postOn('tablet', [uploaded.file]);
+  const here = await ctx.postOn('phone', [uploaded.file]);
+
+  expect([elsewhere.kind, here.kind]).toStrictEqual(['refused', 'done']);
 });

@@ -36,3 +36,12 @@ test('#pickPixelBox adds no pixel when the shares add up with a rounding error',
 
   expect(box).toStrictEqual({ left: 1, top: 0, width: 2, height: 1 });
 });
+
+test('#pickPixelBox takes a pixel that the part reaches by a sliver', () => {
+  const box = pickPixelBox(
+    { left: 0.49999995, top: 0, width: 0.1, height: 1 },
+    { width: 10, height: 1 },
+  );
+
+  expect(box).toStrictEqual({ left: 4, top: 0, width: 2, height: 1 });
+});

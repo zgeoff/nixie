@@ -147,6 +147,22 @@ test('it lists the files of an older store with the same facts after its tables 
   expect(after).toStrictEqual(before);
 });
 
+test('it keeps the same rows of a file that was given on and forgotten, live and after a rebuild', async () => {
+  const host = await startFilesHost();
+  const file = await host.writeFile('home', { name: 'beds.csv' });
+
+  await host.giveFile(file, 'task');
+  await host.forgetFile(file);
+
+  const live = await host.readRows();
+
+  await host.restartStale();
+
+  const rebuilt = await host.readRows();
+
+  expect(rebuilt).toStrictEqual(live);
+});
+
 test('it erases the list that named a file when the file is forgotten', async () => {
   const host = await startFilesHost();
   const file = await host.writeFile('home', { name: 'harvest.csv' });

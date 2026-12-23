@@ -3,6 +3,7 @@ import invariant from 'tiny-invariant';
 import { addEXIFSegment } from '../test-utils/add-exif-segment.ts';
 import { buildNoisePNG } from '../test-utils/build-noise-png.ts';
 import { buildPNGHeader } from '../test-utils/build-png-header.ts';
+import { buildRedRows } from '../test-utils/build-red-rows.ts';
 import { buildTestGIF } from '../test-utils/build-test-gif.ts';
 import { encodeTestPicture } from '../test-utils/encode-test-picture.ts';
 import { encodePNG } from './encode-png.ts';
@@ -280,4 +281,30 @@ test('it returns a part of a picture that claims more than 25 million pixels as 
   });
 
   expect(fitted).toStrictEqual({ kind: 'unreadable', reason: 'ERR_IMAGE_TOO_MANY_PIXELS' });
+});
+
+test('#fitPicture keeps the detail of a part that reaches past the edge', async () => {
+  // 100 columns, each its own shade of red
+  const picture = await encodePNG({ width: 100, height: 1, rows: buildRedRows(100, 1) });
+
+  const fitted = await fitPicture(picture, {
+    longEdge: 10,
+    maxBytes: 5_000_000,
+    region: { left: 0.9, top: 0, width: 1, height: 1 },
+  });
+
+  invariant(fitted.kind === 'picture', `the picture was ${fitted.kind}`);
+
+  const flat = await new Bun.Image(fitted.bytes).png({ compressionLevel: 0 }).bytes();
+
+  const pixels = await readPNGRows(flat, (size) => ({
+    left: 0,
+    top: 0,
+    width: size.width,
+    height: size.height,
+  }));
+
+  const reds = pixels.rows.filter((_, index) => index % 4 === 1);
+
+  expect([...reds]).toStrictEqual([90, 91, 92, 93, 94, 95, 96, 97, 98, 99]);
 });

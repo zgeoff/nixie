@@ -1,15 +1,16 @@
 import type { FilesWeb } from '@heynixie/files';
 import { z } from 'zod';
-import type { OperationCapability, SignIn } from '../types.ts';
+import type { SignIn, TransportPorts } from '../types.ts';
 import { pickServedType } from './pick-served-type.ts';
 
 export const FILES_PATH = '/rpc/files/';
 
 // Files in and out, each decided by an ordinary operation of your capability, so the rules and the
-// record hold here too. Only the bytes go round the action.
+// record hold here too. Only the bytes go round the action. Each names the session it came from, so no
+// other device can post what this one uploads.
 export function answerFile(
   web: FilesWeb | null,
-  you: OperationCapability,
+  youOn: TransportPorts['youOn'],
   signIn: SignIn,
   request: Request,
 ): Promise<Response> {
@@ -22,6 +23,8 @@ export function answerFile(
 
     return Promise.resolve(new Response(null, { status }));
   }
+
+  const you = youOn(signIn.caller.sessionID);
 
   if (web !== null && request.method === 'POST' && fileID === '') {
     return answerUpload(web, you, request, url);
@@ -38,9 +41,11 @@ export function answerFile(
 
 const uploaded = z.object({ file: z.string() });
 
+type DeviceCapability = ReturnType<TransportPorts['youOn']>;
+
 async function answerUpload(
   web: FilesWeb,
-  you: OperationCapability,
+  you: DeviceCapability,
   request: Request,
   url: URL,
 ): Promise<Response> {
@@ -76,7 +81,7 @@ async function answerUpload(
 }
 
 async function answerDownload(
-  you: OperationCapability,
+  you: DeviceCapability,
   fileID: string,
   readBytes: FilesWeb['readOpened'] | FilesWeb['readThumbnail'],
 ): Promise<Response> {

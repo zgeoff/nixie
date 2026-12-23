@@ -28,7 +28,6 @@ import type { HeldFile } from './life/create-held-files.ts';
 import { fitFileName } from './life/fit-file-name.ts';
 import { fitUpload } from './life/fit-upload.ts';
 import { isOwnUpload } from './life/is-own-upload.ts';
-import { isPicture } from './life/is-picture.ts';
 import { pickMediaType } from './life/pick-media-type.ts';
 import { runCleanUp } from './life/run-clean-up.ts';
 import { writeGiven } from './life/write-given.ts';
@@ -40,6 +39,7 @@ import { buildUploadFile } from './operations/build-upload-file.ts';
 import type { ExpectedUpload } from './operations/build-upload-file.ts';
 import { encodeThumbnail } from './pictures/encode-thumbnail.ts';
 import { fitPicture } from './pictures/fit-picture.ts';
+import { probeIsPicture } from './pictures/probe-is-picture.ts';
 import { readFittingUpload } from './pictures/read-fitting-upload.ts';
 import { FILES_MIGRATIONS } from './schema/files-migrations.ts';
 import { FILES_PROJECTION } from './state/files-projection.ts';
@@ -257,8 +257,12 @@ export function createFilesService(options: FilesOptions): FilesService {
     readOpenFile(tx, options, fileID, { kind: 'feature', name: feature }),
   );
 
-  // The file may be forgotten while its bytes come, so it is looked up again once they are here.
-  const readContents = async (saved: SavedFile | DamagedRecord | null): Promise<FileRead> => {
+  // Opens the bytes of a file and turns them into what was asked for. The file may be forgotten at any
+  // point of that, so it is looked up again at the end, whatever came of it.
+  const readContents = async <T>(
+    saved: SavedFile | DamagedRecord | null,
+    convert: (file: FileInfo, bytes: Uint8Array<ArrayBuffer>) => Promise<T> | T,
+  ): Promise<T | DamagedRecord | { readonly kind: 'missing' }> => {
     if (saved?.kind !== 'saved') {
       return saved ?? { kind: 'missing' };
     }
@@ -267,24 +271,23 @@ export function createFilesService(options: FilesOptions): FilesService {
 
     const sealed = await storage.read(fileID);
 
-    const isStillSaved = await readContext().read(
-      async (tx) => (await readSaved(tx.wired, fileID)) !== null,
-    );
-
     // No bytes means they were removed since, such as after this store was copied. It isn't damage.
-    if (!isStillSaved || sealed === null) {
+    if (sealed === null) {
       return { kind: 'missing' };
     }
 
-    try {
-      return {
-        kind: 'read',
-        file: saved.info,
-        bytes: unsealBytes(saved.key, sealed, ['file', fileID]),
-      };
-    } catch {
-      return { kind: 'damaged', detail: `the stored bytes of ${saved.info.name} don't open` };
-    }
+    const bytes = unsealSaved(saved, sealed);
+
+    const converted: T | DamagedRecord =
+      bytes === null
+        ? { kind: 'damaged', detail: `the stored bytes of ${saved.info.name} don't open` }
+        : await convert(saved.info, bytes);
+
+    const isGone = await readContext().read(
+      async (tx) => (await readSaved(tx.wired, fileID)) === null,
+    );
+
+    return isGone ? { kind: 'missing' } : converted;
   };
 
   const ports: FilesPorts = {
@@ -297,7 +300,9 @@ export function createFilesService(options: FilesOptions): FilesService {
       const mediaType = pickMediaType(file.mediaType);
 
       // A cut in a picture breaks it, and its compressed bytes can hold a short secret by chance.
-      const bytes = isPicture(mediaType, given) ? given : options.scrubBytes(given);
+      const isWhole = await probeIsPicture(mediaType, given);
+
+      const bytes = isWhole ? given : options.scrubBytes(given);
 
       // A feature's file stays whole, and a recording's bytes give its type and length when they
       // can. Any other type is taken at its word.
@@ -362,12 +367,12 @@ export function createFilesService(options: FilesOptions): FilesService {
     readBytes: async (context, fileID) => {
       const saved = await context.read((tx) => readForAsker(tx.wired, fileID, context));
 
-      return readContents(saved);
+      return readContents(saved, toFileRead);
     },
     readOwn: async (context, feature, fileID) => {
       const saved = await context.read((tx) => readForFeature(tx.wired, feature, fileID));
 
-      return readContents(saved);
+      return readContents(saved, toFileRead);
     },
   };
 
@@ -401,22 +406,19 @@ export function createFilesService(options: FilesOptions): FilesService {
     readBytes: async (threadID, fileID) => {
       const saved = await readContext().read((tx) => readForThread(tx.wired, threadID, fileID));
 
-      return readContents(saved);
+      return readContents(saved, toFileRead);
     },
     readPicture: async (threadID, fileID, fit) => {
       const saved = await readContext().read((tx) => readForThread(tx.wired, threadID, fileID));
-      const read = await readContents(saved);
 
-      if (read.kind !== 'read') {
-        return read;
-      }
+      return readContents(saved, async (file, bytes) => {
+        const asStored =
+          saved?.kind === 'saved' && saved.isUpload
+            ? await readFittingUpload(bytes, file.mediaType, fit)
+            : null;
 
-      const asStored =
-        saved?.kind === 'saved' && saved.isUpload
-          ? await readFittingUpload(read.bytes, read.file.mediaType, fit)
-          : null;
-
-      return asStored ?? fitPicture(read.bytes, fit);
+        return asStored ?? fitPicture(bytes, fit);
+      });
     },
   };
 
@@ -450,7 +452,7 @@ export function createFilesService(options: FilesOptions): FilesService {
     readOpened: async (fileID) => {
       const saved = await readContext().read((tx) => readSaved(tx.wired, fileID));
 
-      return readContents(saved);
+      return readContents(saved, toFileRead);
     },
     readThumbnail: async (fileID) => {
       const saved = await readContext().read((tx) => readSaved(tx.wired, fileID));
@@ -459,21 +461,17 @@ export function createFilesService(options: FilesOptions): FilesService {
         return { kind: 'no-thumbnail' };
       }
 
-      const read = await readContents(saved);
+      return readContents(saved, async (file, bytes) => {
+        const thumbnail = await encodeThumbnail(bytes);
 
-      if (read.kind !== 'read') {
-        return read;
-      }
-
-      const bytes = await encodeThumbnail(read.bytes);
-
-      return bytes === null
-        ? { kind: 'no-thumbnail' }
-        : {
-            kind: 'read',
-            file: { ...read.file, mediaType: 'image/webp', bytes: bytes.byteLength },
-            bytes,
-          };
+        return thumbnail === null
+          ? { kind: 'no-thumbnail' }
+          : {
+              kind: 'read',
+              file: { ...file, mediaType: 'image/webp', bytes: thumbnail.byteLength },
+              bytes: thumbnail,
+            };
+      });
     },
   };
 
@@ -585,10 +583,22 @@ export function createFilesService(options: FilesOptions): FilesService {
   };
 }
 
+function unsealSaved(saved: SavedFile, sealed: Uint8Array): Uint8Array<ArrayBuffer> | null {
+  try {
+    return unsealBytes(saved.key, sealed, ['file', saved.info.id]);
+  } catch {
+    return null;
+  }
+}
+
 function pickInfo(saved: SavedFile | DamagedRecord | null): FileInfo | DamagedFile | null {
   if (saved === null) {
     return null;
   }
 
   return saved.kind === 'saved' ? saved.info : { kind: 'damaged' };
+}
+
+function toFileRead(file: FileInfo, bytes: Uint8Array<ArrayBuffer>): FileRead {
+  return { kind: 'read', file, bytes };
 }

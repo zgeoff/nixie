@@ -71,7 +71,7 @@ export function createHTTPTransport(ports: TransportPorts): HTTPTransport {
       }
 
       if (new URL(request.url).pathname.startsWith(FILES_PATH)) {
-        return answerFile(ports.files, ports.you, signIn, request);
+        return answerFile(ports.files, ports.youOn, signIn, request);
       }
 
       const result = await handler.handle(request, {
