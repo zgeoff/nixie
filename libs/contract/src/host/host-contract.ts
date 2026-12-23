@@ -40,6 +40,20 @@ const exportAnswer = z.discriminatedUnion('kind', [
 
 export type ExportAnswer = z.output<typeof exportAnswer>;
 
+const stageBackupAnswer = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('staging') }),
+
+  // The user's rules ask first, so nixie makes the backup only once the user approves.
+  z.object({ kind: z.literal('asked') }),
+  z.object({
+    kind: z.literal('refused'),
+    reason: z.enum(['off', 'set-waits', 'restore-waits', 'denied', 'failed']),
+    detail: z.string(),
+  }),
+]);
+
+export type StageBackupAnswer = z.output<typeof stageBackupAnswer>;
+
 const operatorCode = z.object({ code: z.string(), expiresAtMs: z.int() });
 
 export type OperatorCode = z.output<typeof operatorCode>;
@@ -84,6 +98,9 @@ export const hostContract = {
   // A copy of the store the host holds, into a new folder named by its absolute path. A backup is
   // machine work, like the copy before an upgrade, so it runs no operation and meets no rule.
   backup: optionalCall.input(z.object({ folder: z.string() })).output(backupAnswer),
+
+  // A backup for the job that ships them, ahead of the schedule. It returns before the copy is made.
+  stageBackup: optionalCall.input(z.object({})).output(stageBackupAnswer),
 
   // The whole log in clear text, into a new file named by its absolute path. The rules judge it like
   // any other action.

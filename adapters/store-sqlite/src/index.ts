@@ -1,4 +1,11 @@
 export { createUpgradeCopy, type UpgradeCopy } from './backup/create-upgrade-copy.ts';
+
+export {
+  readFoldersIssue,
+  type FoldersIssue,
+  type GuardedFolders,
+} from './backup/read-folders-issue.ts';
+
 export { readStoreNames } from './backup/read-store-names.ts';
 export { readWayBack, type RefusedStart } from './backup/read-way-back.ts';
 

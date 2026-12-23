@@ -42,8 +42,8 @@ import type { Actors, NixieRole } from './types.ts';
 
 export type { NixieOperations } from './build-nixie-features.ts';
 
-// The host commands': the codes that sign a device in while nobody can, the end of every session, and
-// the export of the log.
+// The host commands' alone: the codes that sign a device in while nobody can, the end of every session,
+// and the export of the log.
 type HostCommandOperation = 'devices.issue-operator-code' | 'devices.sign-out-all' | 'log.export';
 
 // A thread's own, and what only the host commands and sign-in reach.
@@ -87,8 +87,8 @@ export interface NixieHost {
   readonly health: Pick<Health, 'status' | 'readReport'>;
 
   // The host commands', which issue a sign-in code while nobody is signed in, sign every device out,
-  // and export the log.
-  readonly hostCommands: Capability<Pick<NixieOperations, HostCommandOperation>>;
+  // export the log, and ask for a backup.
+  readonly hostCommands: Capability<Pick<NixieOperations, HostCommandOperation | 'backups.stage'>>;
   readonly stop: Host<NixieOperations>['stop'];
 
   // Cuts every secret the vault knows from each line.

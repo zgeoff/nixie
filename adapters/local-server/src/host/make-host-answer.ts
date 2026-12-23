@@ -46,6 +46,15 @@ export function makeHostAnswer(
 
         return backup(call.input.folder);
       }),
+      stageBackup: implementer.stageBackup.handler((call) => {
+        const stageBackup = requireCommands(call.errors).stageBackup;
+
+        if (stageBackup === undefined) {
+          throw call.errors.UNSUPPORTED();
+        }
+
+        return stageBackup();
+      }),
       exportLog: implementer.exportLog.handler((call) => {
         const exportLog = requireCommands(call.errors).exportLog;
 

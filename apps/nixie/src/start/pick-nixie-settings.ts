@@ -5,6 +5,12 @@ import type { NixiePlanOptions } from './build-nixie.ts';
 import { pickNetworkSettings } from './pick-network-settings.ts';
 import type { NetworkSettings } from './pick-network-settings.ts';
 
+interface BackupSettings {
+  // The folder nixie shares with the backup job.
+  readonly folder: string;
+  readonly everyMs: number;
+}
+
 interface NixieServeSettings {
   // 0 picks a free port.
   readonly port: number;
@@ -37,6 +43,9 @@ export interface NixieSettings extends Pick<NixiePlanOptions, 'ownerName' | 'wak
   // The folder the files' sealed bytes go in. Null keeps them in the store, and install never
   // reads it.
   readonly filesDir: string | null;
+
+  // Null makes no backups. Install never reads it.
+  readonly backup: BackupSettings | null;
 
   // What nixie's network may reach. Install reaches nothing, so it reads none of it.
   readonly network: NetworkSettings;
@@ -79,6 +88,7 @@ export function pickNixieSettings(
         model: null,
         encoderDir: null,
         filesDir: null,
+        backup: null,
         network: pickNetworkSettings({}),
       },
     };
@@ -130,6 +140,7 @@ export function pickNixieSettings(
       model: model.kind === 'set' ? model.settings : null,
       encoderDir: settings.NIXIE_ENCODER_DIR ?? null,
       filesDir: settings.NIXIE_FILES_DIR ?? null,
+      backup: pickBackupSettings(settings),
       network: pickNetworkSettings(settings),
       ...(ownerName === undefined ? {} : { ownerName }),
       ...(wakeAfterMs === undefined ? {} : { wakeAfterMs }),
@@ -141,4 +152,13 @@ function pickServeSettings(settings: NixieEnvSettings): NixieServeSettings | nul
   const port = settings.NIXIE_PORT;
 
   return port === undefined ? null : { port, origin: settings.NIXIE_ORIGIN ?? null };
+}
+
+const DEFAULT_BACKUP_EVERY_MS = 60 * 60 * 1000;
+
+function pickBackupSettings(settings: NixieEnvSettings): BackupSettings | null {
+  const folder = settings.NIXIE_BACKUP_DIR;
+  const everyMs = settings.NIXIE_BACKUP_EVERY ?? DEFAULT_BACKUP_EVERY_MS;
+
+  return folder === undefined || everyMs === 'off' ? null : { folder, everyMs };
 }

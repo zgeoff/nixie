@@ -11,6 +11,7 @@ import {
   createStoreCheck,
   openInstalledStore,
   openNodeFolder,
+  readFoldersIssue,
   readOutage,
   readWayBack,
   startHeartbeat,
@@ -24,6 +25,7 @@ import type { CommandIO } from '../run-nixie-command.ts';
 import { serveWeb } from '../serve/serve-web.ts';
 import { DISK_FULL_PERCENT, NIXIE_STOP_GRACE_MS } from './constants.ts';
 import { openCopiedHost } from './open-copied-host.ts';
+import { openNixieBackups } from './open-nixie-backups.ts';
 import type { NixieHost } from './open-nixie-host.ts';
 import { openNixieModel } from './open-nixie-model.ts';
 import { pickNixieEncoder } from './pick-nixie-encoder.ts';
@@ -45,7 +47,14 @@ export async function runNixieStart(
   deps: NixieStartDeps,
 ): Promise<number> {
   // Before the socket, which opens beside the data file and would refuse a missing folder first.
-  const issue = checkDataFile(settings.dataPath);
+  const issue =
+    checkDataFile(settings.dataPath) ??
+    readFoldersIssue({
+      filesDir: settings.filesDir,
+      backupDir: settings.backup?.folder ?? null,
+      rootKeyPath: settings.rootKeyPath,
+      sources: [],
+    });
 
   if (issue !== null) {
     logRefusal(deps.log, issue);
@@ -216,11 +225,23 @@ async function openHost(
     checks: [
       createStoreCheck(opened.store),
       createDiskCheck({
-        paths: [settings.dataPath, ...(settings.filesDir === null ? [] : [settings.filesDir])],
+        paths: [settings.dataPath, settings.filesDir, settings.backup?.folder].filter(
+          (path) => path !== null && path !== undefined,
+        ),
         fullPercent: DISK_FULL_PERCENT,
       }),
     ],
     ...started.model,
+    ...(settings.backup === null
+      ? {}
+      : {
+          backups: openNixieBackups(
+            opened.store,
+            opened.keyRing,
+            { dataPath: settings.dataPath, backup: settings.backup },
+            deps,
+          ),
+        }),
     ...(encoder === null ? {} : { encoder }),
     ...(settings.filesDir === null
       ? {}

@@ -749,7 +749,7 @@ test('it names backup, restore, export and health with their flags in the usage 
 
   expect(ctx.lines).toStrictEqual([
     expect.stringMatching(
-      /^usage: nixie install \| nixie start \| nixie enrol-code \| nixie backup --to <folder> \| nixie restore --from <folder> --yes \| nixie export --to <file> \| nixie health \[--live\], /u,
+      /^usage: nixie install \| nixie start \| nixie enrol-code \| nixie backup --to <folder> \| nixie stage-backup \| nixie restore --from <folder> --yes \| nixie export --to <file> \| nixie health \[--live\], /u,
     ),
   ]);
 });
@@ -981,27 +981,23 @@ test("it copies a running nixie's files folder into the backup its host writes, 
   });
 });
 
-test('it leaves the root key out of the backup a running nixie writes when the root key file sits in the files folder', async () => {
+test('it refuses to start when the root key file sits in the files folder', async () => {
   const ctx = setupTest();
 
   await ctx.writeInstalledStore();
 
-  const filesDir = ctx.writeFilesFolder('kept-files', {
-    'b7e3c1a0-file': 'a picture of the beans',
-  });
+  const filesDir = ctx.writeFilesFolder('kept-files', {});
 
   renameSync(ctx.rootKeyPath, join(filesDir, 'root.key'));
 
-  await ctx.startRunning({
+  const code = await ctx.run(['start'], {
     NIXIE_FILES_DIR: filesDir,
     NIXIE_ROOT_KEY_PATH: join(filesDir, 'root.key'),
   });
 
-  const code = await ctx.run(['backup', '--to', join(ctx.folder, 'saved')]);
-
-  expect({ code, copied: ctx.readTexts(join('saved', 'files')) }).toStrictEqual({
-    code: 0,
-    copied: { 'b7e3c1a0-file': 'a picture of the beans' },
+  expect({ code, log: ctx.readLog() }).toMatchObject({
+    code: 1,
+    log: [{ event: 'nixie.start_refused', reason: 'root-key-in-folder' }],
   });
 });
 
@@ -1803,7 +1799,7 @@ test('it answers check-encoder with an empty NIXIE_ENCODER_DIR with the usage li
       'refused bad-setting: NIXIE_OWNER_ZONE must be an IANA time zone, such as Australia/Sydney',
       'refused bad-setting: NIXIE_PORT must be a port from 1 to 65535, or 0 for any free port',
       expect.stringMatching(
-        /^usage: nixie install \| nixie start \| nixie enrol-code.*by keywords alone$/u,
+        /^usage: nixie install \| nixie start \| nixie enrol-code.*backs itself up there$/u,
       ),
     ],
   });
@@ -1818,7 +1814,7 @@ test('it answers enrol-code with an empty NIXIE_DATA_PATH with the usage line', 
     code: 2,
     lines: [
       expect.stringMatching(
-        /^usage: nixie install \| nixie start \| nixie enrol-code.*by keywords alone$/u,
+        /^usage: nixie install \| nixie start \| nixie enrol-code.*backs itself up there$/u,
       ),
     ],
   });
@@ -2404,6 +2400,7 @@ test('it answers health with each part once a start has checked it', async () =>
       parts: [
         { part: 'store', isReady: true },
         { part: 'disk', isReady: true },
+        { part: 'backups', isReady: true, note: 'backups are off' },
         { part: 'work', isReady: true },
       ],
     },

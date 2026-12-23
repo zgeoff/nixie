@@ -145,6 +145,7 @@
       },
       "dependencies": {
         "@heynixie/agent": "workspace:*",
+        "@heynixie/backups": "workspace:*",
         "@heynixie/code": "workspace:*",
         "@heynixie/contract": "workspace:*",
         "@heynixie/conversation": "workspace:*",
@@ -187,6 +188,7 @@
         "zod": "catalog:",
       },
       "devDependencies": {
+        "@heynixie/backup-set": "workspace:*",
         "@heynixie/sandbox-docker": "workspace:*",
         "@heynixie/web": "workspace:*",
         "@tanstack/react-router": "catalog:",

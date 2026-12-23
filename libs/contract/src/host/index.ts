@@ -7,4 +7,5 @@ export {
   type ExportAnswer,
   type HealthAnswer,
   type OperatorCode,
+  type StageBackupAnswer,
 } from './host-contract.ts';

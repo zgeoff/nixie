@@ -1,5 +1,6 @@
 import type { BackupAnswer } from '@heynixie/contract/host';
 import type { HostCommands } from '@heynixie/local-server';
+import { runStageOperation } from '../backup/run-stage-operation.ts';
 import type { NixieHost } from '../start/open-nixie-host.ts';
 import { runLogExport } from './run-log-export.ts';
 
@@ -23,6 +24,7 @@ export function openHostCommands(
     },
     readHealth: nixie.health.readReport,
     backup,
+    stageBackup: () => runStageOperation(hostCommands),
     exportLog: (path) => runLogExport(hostCommands, path),
   };
 }
