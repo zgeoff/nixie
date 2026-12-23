@@ -397,7 +397,7 @@ export type PolicyCheck =
   | { readonly kind: 'bad-place'; readonly reason: string };
 
 // Where an action goes as the store stands now.
-export interface ActionPlaces {
+interface ActionPlaces {
   readonly destinations: readonly Destination[];
   readonly contacts: JudgedImpact['contacts'];
 }

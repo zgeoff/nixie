@@ -2,7 +2,7 @@ import { checkNetworkPass } from '../network/check-network-pass.ts';
 import { PlaceRefusedError } from '../network/place-refused-error.ts';
 import type { NetworkPass, PassNetwork } from '../types.ts';
 
-export type TestAnswer = 'silent' | 'unresolved' | (() => Response);
+type TestAnswer = 'silent' | 'unresolved' | (() => Response);
 
 export interface TestPassNetwork {
   readonly network: PassNetwork;
