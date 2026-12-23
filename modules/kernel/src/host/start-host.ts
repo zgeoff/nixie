@@ -162,6 +162,7 @@ export async function startKernelHost<
 
   const points = {
     onProjectionStopped: failures.recordStopped,
+    onProjectionMarked: failures.recordMarked,
     ...(options.upgrade === undefined ? {} : { beforeUpgrade: options.upgrade.beforeUpgrade }),
   };
 
@@ -295,6 +296,7 @@ async function runStart<
     ]),
     owners: refusal.owners,
     shortIDPrefixes: refusal.shortIDPrefixes,
+    neverForgotten: refusal.neverForgotten,
     wired,
     signal: controller.signal,
   });
@@ -446,6 +448,7 @@ type CollectedOperations = Extract<
 interface OpenedStore extends LoggedStore {
   readonly operations: CollectedOperations;
   readonly shortIDPrefixes: ReadonlyMap<string, string>;
+  readonly neverForgotten: ReadonlySet<string>;
 }
 
 async function openStore(
@@ -487,5 +490,6 @@ async function openStore(
     ...logged,
     operations: collected.operations,
     shortIDPrefixes: collected.shortIDPrefixes,
+    neverForgotten: collected.neverForgotten,
   };
 }

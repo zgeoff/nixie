@@ -24,7 +24,7 @@ export async function removeKeylessContent(
     .execute();
 
   for (const row of keyless) {
-    await eraseEventRecord(tx, row.event_id, erasedAtMs);
+    await eraseEventRecord(tx, row.event_id, { atMs: erasedAtMs, why: 'forget' });
   }
 
   await db

@@ -231,5 +231,5 @@ test('it erases the note of a put-off question when the action is forgotten', as
 
   const payloads = await ctx.readPutOffPayloads();
 
-  expect(payloads).toStrictEqual([{ kind: 'erased', erasedAtMs: 1_000_000 }]);
+  expect(payloads).toStrictEqual([{ kind: 'erased', erasedAtMs: 1_000_000, why: 'forget' }]);
 });

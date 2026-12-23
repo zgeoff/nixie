@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { ORPCError } from '@orpc/client';
-import { ActionFailureError } from '../../system/act/action-failure-error.ts';
-import { SendEndingError } from '../../system/act/send-ending-error.ts';
+import { ActionFailureError } from '../act/action-failure-error.ts';
+import { SendEndingError } from '../act/send-ending-error.ts';
 import { pickSendOutcome } from './pick-send-outcome.ts';
 
 test('it retries a send that never reached nixie', () => {
@@ -120,4 +120,28 @@ test('it keeps a send that nixie called off for the owner, as not sent', () => {
 
 test('it signs the owner out when nixie refuses the session', () => {
   expect(pickSendOutcome(new ORPCError('UNAUTHORIZED'))).toStrictEqual({ status: 'signed-out' });
+});
+
+test('it tells a message you had nixie forget from one that failed', () => {
+  expect(
+    pickSendOutcome(
+      new ActionFailureError('conversation.post', {
+        kind: 'failed',
+        actionID: 'a-1',
+        reason: 'the record of this action was forgotten',
+      }),
+    ),
+  ).toStrictEqual({ status: 'forgotten' });
+});
+
+test.each([
+  'the result of this action expired: it is old enough that it was removed, which is no error',
+  'the record of this action is missing',
+  'the record of this action is damaged',
+])('it marks a send as maybe sent when nixie says that %s', (reason) => {
+  expect(
+    pickSendOutcome(
+      new ActionFailureError('conversation.post', { kind: 'failed', actionID: 'a-1', reason }),
+    ),
+  ).toMatchObject({ status: 'unknown' });
 });

@@ -450,7 +450,7 @@ test('#readPayload opens a present payload, and reports an erased one', async ()
 
   expect({ present, erased }).toStrictEqual({
     present: { kind: 'present', payload: { crop: 'bean' } },
-    erased: { kind: 'erased' },
+    erased: { kind: 'erased', why: 'forget' },
   });
 });
 
@@ -502,7 +502,7 @@ test('#readPayloads gives each event of a mixed batch what reading it alone give
   expect([...opened]).toStrictEqual([
     [kale.eventID, damaged],
     [bean.eventID, { kind: 'present', payload: { crop: 'bean' } }],
-    [dill.eventID, { kind: 'erased' }],
+    [dill.eventID, { kind: 'erased', why: 'forget' }],
   ]);
 });
 
