@@ -1,6 +1,7 @@
 import { z } from 'zod';
-import type { ActionFacts, KernelReadTx, KernelWriteTx } from '../kernel-parts.ts';
+import type { KernelReadTx, KernelWriteTx } from '../kernel-parts.ts';
 import type { ActionID } from '../types.ts';
+import type { ActionFacts } from './types.ts';
 
 const SUBJECTS = z.array(z.object({ type: z.string(), id: z.string() }));
 

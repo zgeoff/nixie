@@ -1,5 +1,5 @@
 import { match } from 'ts-pattern';
-import type { ActionFacts } from '../../kernel-parts.ts';
+import type { ActionFacts } from '../../act/types.ts';
 import type { SendChecks } from '../../sends/steps/read-send-checks.ts';
 import type { Question, QuestionState } from '../../types.ts';
 import { QUESTION_SCHEMAS } from '../question-schemas.ts';

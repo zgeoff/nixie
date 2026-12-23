@@ -4,6 +4,7 @@ import type { Transaction } from 'kysely';
 import type { ActsInFlight } from './act/create-acts-in-flight.ts';
 import type { CauseGrants } from './act/create-cause-grants.ts';
 import type { PreparesInFlight } from './act/create-prepares-in-flight.ts';
+import type { readActionFacts } from './act/read-action-facts.ts';
 import type { ActionInput, ActionsRequest, ReadActions, WaitMarks } from './act/types.ts';
 import type { UseLimit } from './authoring/is-use-allowed.ts';
 import type {
@@ -346,14 +347,6 @@ export interface ActionView {
   readonly value: unknown;
 }
 
-// What the action's row holds, for work that a damaged record must not stop.
-export interface ActionFacts {
-  readonly operation: string;
-  readonly actorID: string;
-  readonly cause: readonly SubjectRef[];
-  readonly once: string | null;
-}
-
 export interface ResumeRequest {
   readonly actionID: ActionID;
   readonly answer: Answer;
@@ -465,10 +458,7 @@ export interface Actions {
   ) => Promise<ActionView | null>;
 
   // Opens no event, so it answers for an action whose record is damaged, where readAction throws.
-  readonly readActionFacts: (
-    ktx: KernelReadTx | KernelWriteTx,
-    actionID: ActionID,
-  ) => Promise<ActionFacts | null>;
+  readonly readActionFacts: typeof readActionFacts;
   readonly readIsInputErased: (
     ktx: KernelReadTx | KernelWriteTx,
     actionID: ActionID,
