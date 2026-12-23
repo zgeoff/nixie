@@ -4,7 +4,7 @@ import { SANDBOX_KINDS } from '../constants.ts';
 import { parseSandboxClear } from './parse-sandbox-clear.ts';
 import type { SandboxClear } from './parse-sandbox-clear.ts';
 
-test.each<SandboxClear>([
+test.each<Extract<SandboxClear, { readonly clear: unknown }>>([
   {
     kind: SANDBOX_KINDS.began,
     clear: {
@@ -26,9 +26,7 @@ test.each<SandboxClear>([
   { kind: SANDBOX_KINDS.ready, clear: { replaces: null } },
   { kind: SANDBOX_KINDS.ready, clear: { replaces: 'sandbox-1' } },
 ])('it reads a well-formed $kind, and drops a field it does not know', (event) => {
-  const clear = 'clear' in event ? event.clear : {};
-
-  expect(parseSandboxClear(event.kind, { ...clear, stale: true })).toStrictEqual(event);
+  expect(parseSandboxClear(event.kind, { ...event.clear, stale: true })).toStrictEqual(event);
 });
 
 test.each([
