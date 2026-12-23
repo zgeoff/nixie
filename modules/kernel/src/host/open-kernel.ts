@@ -22,6 +22,7 @@ import type {
 import type { PassNetwork } from '../network/types.ts';
 import { createNotices } from '../notices/create-notices.ts';
 import { createQuestions } from '../questions/create-questions.ts';
+import { createRefusedPlaces } from '../reach/create-refused-places.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import { createSends } from '../sends/create-sends.ts';
 import { buildFeatureReadTx } from '../transactions/build-feature-read-tx.ts';
@@ -53,6 +54,7 @@ export interface KernelOpening {
   readonly policy: Policy;
   readonly policyTimeoutMs: number;
   readonly network: PassNetwork | null;
+  readonly you: string;
   readonly whenUnknown: KernelContext['whenUnknown'];
   readonly resultsKeptMs: number | null;
   readonly scrubText: (text: string) => string;
@@ -129,6 +131,11 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
     policy: opening.policy,
     policyTimeoutMs: opening.policyTimeoutMs,
     network: opening.network,
+    you: opening.you,
+    refusedPlaces: createRefusedPlaces({
+      now: opening.clock.now,
+      scrubText: opening.scrubText,
+    }),
     whenUnknown: opening.whenUnknown,
     fingerprint: (purpose, bytes) => opening.keyRing.fingerprint(purpose, bytes),
     resultsKeptMs: opening.resultsKeptMs,

@@ -35,6 +35,8 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'kernel.question-expired': NO_PART,
   'kernel.question-seen': NO_PART,
   'kernel.question-withdrawn': NO_PART,
+  'kernel.reach-ruled':
+    'only work that goes outside with no action writes it, and no worker of the standard distribution goes outside in the story',
   'kernel.released': NO_PART,
   'kernel.restored': NO_PART,
   'kernel.send-answered': NO_PART,

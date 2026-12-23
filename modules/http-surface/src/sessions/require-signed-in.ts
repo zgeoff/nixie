@@ -1,4 +1,5 @@
 // oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
+import { ORPCError } from '@orpc/server';
 import { match } from 'ts-pattern';
 import type { SignIn } from '../types.ts';
 
@@ -21,7 +22,7 @@ export function requireSignedIn(signIn: SignIn, errors: SignInErrors): SignedIn 
       throw errors.STOPPED();
     })
     .with({ kind: 'failed' }, (failed) => {
-      throw new Error('the session check failed', { cause: failed.error });
+      throw new ORPCError('INTERNAL_SERVER_ERROR', { cause: failed.error });
     })
     .with({ kind: 'signed-out' }, () => {
       throw errors.UNAUTHORIZED();

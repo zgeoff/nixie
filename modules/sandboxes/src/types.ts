@@ -121,7 +121,7 @@ export type SandboxFailure =
   | { readonly sandboxID: string; readonly doing: 'destroy' | 'sleep'; readonly error: unknown }
   | {
       readonly sandboxID: string;
-      readonly doing: 'create' | 'wake';
+      readonly doing: 'create' | 'wake' | 'answer';
 
       // <owner>.<name>, such as press.run.
       readonly kind: string;

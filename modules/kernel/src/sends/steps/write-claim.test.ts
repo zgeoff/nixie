@@ -418,7 +418,7 @@ test('it ends a send that waits on a failing policy, and lists it as failing no 
       kind: 'done',
       actionID: expect.any(String),
       sources: [],
-      value: { holds: [], failing: [], leftOut: [] },
+      value: { holds: [], failing: [], leftOut: [], refusedPlaces: [] },
     },
   });
 });
