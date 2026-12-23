@@ -13,5 +13,5 @@
   },
   "include": ["apps/web", "research/paste-spans"],
   // git ignores build output
-  "exclude": ["**/dist", "**/node_modules"]
+  "exclude": ["**/dist"]
 }
