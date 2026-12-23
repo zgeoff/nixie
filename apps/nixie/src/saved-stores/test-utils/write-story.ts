@@ -76,7 +76,8 @@ export async function writeStory(
     return started;
   };
 
-  // Throws unless the model gave every answer queued, and waits for the writes that nixie makes on its own.
+  // Throws unless the model gave every answer queued, and waits for the writes that nixie makes on its
+  // own.
   const finishRunning = async () => {
     const issue = nixie.findAnswersIssue();
 
