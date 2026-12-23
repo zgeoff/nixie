@@ -253,9 +253,10 @@ impact: async (input, tx) => ({
 - [Rules](rules.md) owns how a rule matches a place. A rule that lists hosts never allows `'any'`,
   and an ask or a deny on one host doesn't catch it. In an allow, a bare host covers plain https on
   the usual port with no range. Any other place needs its origin and range in the rule.
-- The card names each contact that isn't one of the destinations, with its origin and range. A
-  contact counts as a destination only when it is plain https on the usual port, with no range. For
-  `'any'` the card says that the action can contact any site.
+- The card names each contact that isn't one of the destinations the action wrote, with its origin
+  and range. A contact counts as one of them only when it is plain https on the usual port, with no
+  range. So the card of an action that writes contacts alone names them all. For `'any'` the card
+  says that the action can contact any site.
 - The kernel keeps the card's words when the action names any contact, as for a destination. The
   lines that name contacts are part of the card's version, so a change makes an open card stale.
 

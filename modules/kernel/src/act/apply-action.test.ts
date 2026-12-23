@@ -539,7 +539,7 @@ test('#act fails an action that sends but names no destination', async () => {
     result: {
       kind: 'failed',
       actionID: expect.any(String),
-      reason: 'garden.smuggle sends, but its impact names no destination',
+      reason: 'garden.smuggle sends, but its impact names no destination and no contacts',
     },
     sends: 0,
   });
@@ -560,7 +560,7 @@ test.each([
       result: {
         kind: 'failed',
         actionID: expect.any(String),
-        reason: 'garden.hush sends, but its impact names no destination',
+        reason: 'garden.hush sends, but its impact names no destination and no contacts',
       },
       labels: 0,
       sends: 0,

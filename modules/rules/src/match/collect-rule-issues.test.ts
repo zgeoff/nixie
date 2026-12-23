@@ -36,3 +36,22 @@ test.each([
 
   expect(issues).toStrictEqual([]);
 });
+
+test('it flags a host with a scheme, a port or a path, and never one that is an address', () => {
+  const issues = collectRuleIssues(
+    {
+      name: 'no trackers',
+      ruling: 'deny',
+      impact: {
+        destinations: [
+          { kind: 'host', in: ['tracker.example:8443', '[2001:db8::7]', 'shop.example'] },
+        ],
+      },
+    },
+    { effects: new Set(), placeLists: new Set(), causeTypes: new Set() },
+  );
+
+  expect(issues).toStrictEqual([
+    'it names the host tracker.example:8443, and a host has no scheme, port or path, so that name matches no place',
+  ]);
+});

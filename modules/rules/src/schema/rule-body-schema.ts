@@ -1,4 +1,7 @@
+import { parseContact } from '@heynixie/kernel';
+import type { Contact } from '@heynixie/kernel';
 import { z } from 'zod';
+import { PLACE_LIST_NAME } from '../constants.ts';
 
 const NAME_MAX_CHARS = 120;
 const NOTE_MAX_CHARS = 1000;
@@ -42,24 +45,46 @@ const checkSchema = z
   ])
   .describe('One check on an argument of the action, which the rule needs to pass.');
 
-const destinationSchema = z.strictObject({
-  // The words of a rule print the kind bare, so free text could change what the sentence says. A
-  // refine keeps the pattern out of the tool schema that the model reads.
-  kind: z
-    .string()
-    .min(1)
-    .refine((kind) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(kind), {
-      error: 'a kind of place is lowercase letters, digits and hyphens, such as email',
-    })
-    .describe('The kind of place, such as email.'),
-  in: z
-    .array(z.string().min(1))
-    .min(1)
-    .optional()
-    .describe(
-      'The places of that kind, exact or with *, such as *@example.org, or a list by its name, such as @known. Leave it out for any.',
-    ),
-});
+const destinationSchema = z
+  .strictObject({
+    // The words of a rule print the kind bare, so free text could change what the sentence says. A
+    // refine keeps the pattern out of the tool schema that the model reads.
+    kind: z
+      .string()
+      .min(1)
+      .refine((kind) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(kind), {
+        error: 'a kind of place is lowercase letters, digits and hyphens, such as email',
+      })
+      .describe('The kind of place, such as email.'),
+    in: z
+      .array(z.string().min(1))
+      .min(1)
+      .optional()
+      .describe(
+        'The places of that kind, exact or with *, such as *@example.org, or a list by its name, such as @known. Leave it out for any. A host in an allow rule covers plain https there alone, and in an ask or a deny every way to reach it and its subdomains.',
+      ),
+    within: z
+      .string()
+      .refine((range) => isContact({ origin: 'https://range.example', within: range }), {
+        error: 'a range is a network, such as 192.168.1.0/24',
+      })
+      .optional()
+      .describe(
+        'For a place of the kind origin alone: the private network its address must be in, such as 192.168.1.20/32.',
+      ),
+  })
+  .refine((entry) => entry.within === undefined || entry.kind === 'origin', {
+    error: 'only a place of the kind origin takes a range',
+    path: ['within'],
+  })
+  .refine(
+    (entry) => entry.kind !== 'origin' || (entry.in ?? []).every((name) => isOriginName(name)),
+    {
+      error:
+        'an origin is a scheme, a host and a port, such as http://192.168.1.20:11434, in lowercase and with no usual port',
+      path: ['in'],
+    },
+  );
 
 const priceSchema = z
   .strictObject({ atMost: z.number().optional(), over: z.number().optional() })
@@ -167,4 +192,23 @@ export const mandateRuleSchema = z
 
 function listOf<Item extends z.ZodType>(item: Item) {
   return z.array(item).min(1).optional();
+}
+
+function isContact(contact: Contact): boolean {
+  return parseContact(contact).kind === 'parsed';
+}
+
+// A name that no place could ever have would read as a rule and match nothing.
+function isOriginName(name: string): boolean {
+  if (PLACE_LIST_NAME.test(name)) {
+    return true;
+  }
+
+  if (name.includes('*')) {
+    return /^https?:\/\/[^/\s]+$/u.test(name);
+  }
+
+  const parsed = parseContact(name);
+
+  return parsed.kind === 'parsed' && parsed.place.origin === name;
 }

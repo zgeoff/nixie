@@ -1595,6 +1595,7 @@ test('it records which place the ruling on a redirect covered', async () => {
     payload: {
       text: 'the rule no trackers refuses web.open',
       credits: [{ item: { type: 'rules.rule', id: expect.any(String) }, version: 1 }],
+      contacts: [{ origin: 'https://tracker.test', within: null }],
       destination: { kind: 'host', id: 'tracker.test' },
     },
   });
@@ -1992,5 +1993,67 @@ test('it tests a payment with no known rate as asking, under a draft that allows
     kind: 'ask',
     text: 'nixie has no exchange rate today, so it does not know what it costs',
     credits: [],
+  });
+});
+
+test('it judges where a tested action goes by its contacts, and a contact left out as none', async () => {
+  const ctx = await setupTest();
+
+  const testWith = async (contacts?: readonly string[]) => {
+    const tested = await ctx.owner.act('rules.test', {
+      draft: {
+        body: {
+          name: 'no trackers',
+          ruling: 'deny',
+          impact: { destinations: [{ kind: 'host', in: ['tracker.example'] }] },
+        },
+      },
+      action: {
+        operation: 'web.open',
+        actorID: 'assistant',
+        input: {},
+        impact: {
+          changesData: false,
+          undoable: true,
+          widensAccess: false,
+          destinations: [{ kind: 'address', id: 'robin@post.example' }],
+          ...(contacts === undefined ? {} : { contacts: [...contacts] }),
+        },
+      },
+    });
+
+    invariant(tested.kind === 'done', `the test ended ${tested.kind}`);
+
+    return tested.value.draft.kind;
+  };
+
+  expect([await testWith(['https://cdn.tracker.example:8443']), await testWith()]).toStrictEqual([
+    'deny',
+    'ask',
+  ]);
+});
+
+test('it refuses to test an action whose contact has a path', async () => {
+  const ctx = await setupTest();
+
+  const tested = await ctx.owner.act('rules.test', {
+    draft: { body: { name: 'anything', ruling: 'allow' } },
+    action: {
+      operation: 'web.open',
+      actorID: 'assistant',
+      input: {},
+      impact: {
+        changesData: false,
+        undoable: true,
+        widensAccess: false,
+        destinations: [],
+        contacts: ['https://garden.example/peas'],
+      },
+    },
+  });
+
+  expect(tested).toStrictEqual({
+    kind: 'invalid',
+    issues: [{ path: ['action', 'impact', 'contacts'], message: expect.any(String) }],
   });
 });

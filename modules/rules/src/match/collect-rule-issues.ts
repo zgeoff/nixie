@@ -46,6 +46,24 @@ export function collectRuleIssues(body: RuleBody, installed: InstalledNames): re
     ),
   );
 
+  const hosts = blocks.flatMap((fields) => {
+    const destinations = fields.impact?.destinations;
+
+    return destinations === undefined || destinations === 'none'
+      ? []
+      : destinations.filter((entry) => entry.kind === 'host').flatMap((entry) => entry.in ?? []);
+  });
+
+  // An IPv6 host is in brackets, which hold its colons.
+  issues.push(
+    ...[...new Set(hosts)]
+      .filter((host) => /[:/]/u.test(host.replace(/^\[.*\]$/u, '')))
+      .map(
+        (host) =>
+          `it names the host ${host}, and a host has no scheme, port or path, so that name matches no place`,
+      ),
+  );
+
   if (body.condition !== undefined) {
     const checked = checkCondition({ cel: body.condition, note: body.note });
 

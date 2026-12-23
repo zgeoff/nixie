@@ -16,12 +16,14 @@ import { createOnceFlights } from './create-once-flights.ts';
 import type { OnceFlights } from './create-once-flights.ts';
 import { drawDescription } from './draw-description.ts';
 import { judgeAction } from './judge-action.ts';
+import type { Judgement } from './judge-action.ts';
 import { parseActInput } from './parse-act-input.ts';
 import { parseSummary } from './parse-summary.ts';
 import { PolicyFaultError } from './policy-fault-error.ts';
 import { readActionResult } from './read-action-result.ts';
 import { readActionView } from './read-action-view.ts';
 import { readFoundAction } from './read-found-action.ts';
+import { readImpact } from './read-impact.ts';
 import type { OnceKey } from './read-once-replay.ts';
 import { readReply } from './read-reply.ts';
 import { resumeAction } from './resume-action.ts';
@@ -77,7 +79,22 @@ export function createActions(deps: ActDeps): KernelActions {
         return { kind: 'failed' };
       }
 
-      const drawn = await drawDescription(deps, ktx.tx, installed, parsed.value);
+      // Worked out anew, so a card about places that have changed since is stale.
+      const read = await readImpact(deps, ktx.tx, {
+        installed,
+        origin: { actor: view.actor, cause: view.cause },
+        value: parsed.value,
+      });
+
+      if (read.kind === 'failed') {
+        return { kind: 'failed' };
+      }
+
+      const drawn = await drawDescription(deps, ktx.tx, {
+        installed,
+        value: parsed.value,
+        contactFields: read.contactFields,
+      });
 
       return drawn.description;
     },
@@ -261,10 +278,10 @@ async function checkPolicy(
   ktx: KernelWriteTx,
   request: PolicyCheckRequest,
 ): Promise<PolicyCheck> {
-  const ruling = await readCheckRuling(deps, ktx, request);
+  const judged = await readJudgement(deps, ktx, request);
 
-  if (ruling.kind === 'unusable-input') {
-    return ruling;
+  if (judged.kind === 'unusable-input') {
+    return judged;
   }
 
   const position = await ktx.db
@@ -278,19 +295,22 @@ async function checkPolicy(
     position: position.count,
     check: request.check.kind,
     phase: 'commit',
-    ruling,
+    ruling: judged.ruling,
+    contacts: judged.impact.contacts,
     routine: false,
     ...(request.destination === undefined ? {} : { destination: request.destination }),
   });
 
-  return ruling;
+  return judged.ruling;
 }
 
-async function readCheckRuling(
+async function readJudgement(
   deps: ActDeps,
   ktx: KernelWriteTx,
   request: PolicyCheckRequest,
-): Promise<PolicyCheck> {
+): Promise<
+  Extract<Judgement, { kind: 'ruled' }> | Extract<PolicyCheck, { kind: 'unusable-input' }>
+> {
   const view = await readActionView(deps, ktx, request.actionID);
 
   const installed = view === null ? undefined : deps.context.operations.get(view.operation);
@@ -331,5 +351,5 @@ async function readCheckRuling(
     throw new PolicyFaultError(judged.ruling.reason.text);
   }
 
-  return judged.ruling;
+  return judged;
 }

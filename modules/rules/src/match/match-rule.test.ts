@@ -14,6 +14,7 @@ function setupTest() {
             undoable: false,
             widensAccess: false,
             destinations: [],
+            contacts: [],
             ...impact,
           },
         }),

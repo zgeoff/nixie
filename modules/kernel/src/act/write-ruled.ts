@@ -1,5 +1,5 @@
 import type { KernelWriteTx } from '../kernel-parts.ts';
-import type { ActionID, Check, Destination, Ruling } from '../types.ts';
+import type { ActionID, Check, Destination, JudgedImpact, Ruling } from '../types.ts';
 import { ACTION_RULED } from './constants.ts';
 
 export interface RuledEntry {
@@ -8,6 +8,9 @@ export interface RuledEntry {
   readonly check: Check['kind'];
   readonly phase: 'before-prepare' | 'commit';
   readonly ruling: Ruling;
+
+  // The places the ruling covered, which an action that forgot its input can't work out again.
+  readonly contacts: JudgedImpact['contacts'];
 
   // An allow for the user's routine read, which clients ignore. Any other ruling still shows.
   readonly routine: boolean;
@@ -35,6 +38,10 @@ export async function writeRuled(ktx: KernelWriteTx, entry: RuledEntry): Promise
         item: { type: credit.item.type, id: credit.item.id },
         version: credit.version,
       })),
+      contacts:
+        entry.contacts === 'any'
+          ? 'any'
+          : entry.contacts.map((contact) => ({ origin: contact.origin, within: contact.within })),
       ...(entry.destination === undefined
         ? {}
         : { destination: { kind: entry.destination.kind, id: entry.destination.id } }),

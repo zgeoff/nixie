@@ -72,10 +72,19 @@ test.each([
     changesData: row.changesData,
     undoable: true,
     destinations: [],
+    contacts: [],
     widensAccess: false,
   };
 
-  const judged = { kind: 'ruled', ruling, isFault: false, atMs: 0, impact } as const;
+  const judged = {
+    kind: 'ruled',
+    ruling,
+    isFault: false,
+    atMs: 0,
+    impact,
+    namesNoPlace: true,
+    contactFields: [],
+  } as const;
 
   expect(
     isRoutine({ inspection: row.inspection, once: row.once }, judged, row.isLook),

@@ -3,24 +3,21 @@ import { isUseAllowed } from '../authoring/is-use-allowed.ts';
 import type { UseLimit } from '../authoring/is-use-allowed.ts';
 import type { ReadTransaction, SubjectRef } from '../core-tier/types.ts';
 import type { InstalledOperation } from '../kernel-parts.ts';
-import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
-import { buildFeatureReadTx } from '../transactions/build-feature-read-tx.ts';
-import { buildKernelReadTx } from '../transactions/build-kernel-write-tx.ts';
-import { buildTxScope } from '../transactions/build-tx-scope.ts';
+import { parseImpactPlaces } from '../places/parse-impact-places.ts';
 import type {
   Actor,
-  AnsweredAction,
   Check,
+  DescriptionField,
   Destination,
-  Impact,
+  JudgedImpact,
   Presence,
   Ruling,
   WiredRead,
 } from '../types.ts';
-import { describeError } from './describe-error.ts';
 import { findEffectIssue } from './find-effect-issue.ts';
 import { markWaitStage } from './mark-wait-stage.ts';
 import { pickEffects } from './pick-effects.ts';
+import { readImpact } from './read-impact.ts';
 import { POLICY_STOPPED, runPolicy } from './run-policy.ts';
 import type { ActDeps, WaitMarks } from './types.ts';
 
@@ -54,7 +51,13 @@ export type Judgement =
       // The policy broke and nobody ruled, so the ruling is a deny that stands in for one.
       readonly isFault: boolean;
       readonly atMs: number;
-      readonly impact: Impact;
+      readonly impact: JudgedImpact;
+
+      // Nothing says where a send of the action would go.
+      readonly namesNoPlace: boolean;
+
+      // What the card says of where the requests go.
+      readonly contactFields: readonly DescriptionField[];
     }
   | {
       readonly kind: 'failed';
@@ -85,97 +88,66 @@ export async function judgeAction(
     };
   }
 
-  const reads: SubjectRef[] = [];
-
-  const ftx = buildFeatureReadTx(
-    tx,
-    buildTxScope(
-      { env: deps.env, log: deps.context.log, ids: deps.context.ids },
-      {
-        feature: installed.feature,
-        actorID: request.actor.id,
-        nowMs: atMs,
-        reads,
-        writes: null,
-      },
-    ),
-  );
-
-  let impact: Impact;
-  let answers: AnsweredAction | null = null;
-
   markWaitStage(marks, 'impact');
 
-  try {
-    if (installed.kernelImpact === null) {
-      impact = await installed.operation.impact(request.value, {
-        ...ftx,
-        action: { actor: request.actor, cause: request.cause },
-      });
-    } else {
-      const borrowed = await installed.kernelImpact(
-        buildKernelReadTx(tx, { owner: KERNEL_OWNER, nowMs: atMs }),
-        request.value,
-      );
+  const read = await readImpact(deps, tx, {
+    installed,
+    origin: { actor: request.actor, cause: request.cause },
+    value: request.value,
+  });
 
-      impact = borrowed.impact;
-      answers = borrowed.answers;
-    }
-  } catch (error) {
-    return {
-      kind: 'failed',
-      reason: `the impact of ${installed.name} failed: ${describeError(error)}`,
-      reads,
-    };
-  } finally {
-    markWaitStage(marks, null);
+  markWaitStage(marks, null);
+
+  if (read.kind === 'failed') {
+    return read;
   }
 
-  // An operation that borrows another action's impact sends nothing itself; that action keeps its
-  // own send and is judged with the same destinations at its answer check.
+  const answers = read.answers;
   const borrowsImpact = installed.kernelImpact !== null;
-
-  if (!borrowsImpact && impact.destinations.length > 0 && installed.operation.send === undefined) {
-    return {
-      kind: 'failed',
-      reason: `${installed.name} reaches a destination but declares no send`,
-      reads,
-    };
-  }
+  let impact = read.impact;
 
   // A borrowed impact says what the other action does, not what this one does.
   const effects = borrowsImpact ? installed.effects : pickEffects(installed, impact);
   const effectIssue = findEffectIssue(installed, effects, deps.context.operations);
 
   if (effectIssue !== null) {
-    return { kind: 'failed', reason: effectIssue, reads };
+    return { kind: 'failed', reason: effectIssue, reads: read.reads };
   }
+
+  const ruled = {
+    kind: 'ruled',
+    isFault: false,
+    atMs,
+    impact,
+    namesNoPlace: read.namesNoPlace,
+    contactFields: read.contactFields,
+  } as const;
 
   // The work's own limits decide these, so no rule is asked.
   const broughtBy = installed.broughtBy;
 
   if (broughtBy !== null && !isBroughtAllowed(request.onlyUses, { ...installed, broughtBy })) {
-    return { kind: 'ruled', ruling: buildDenial(installed.name), isFault: false, atMs, impact };
+    return { ...ruled, ruling: buildDenial(installed.name) };
   }
 
   const refused = (impact.uses ?? []).find((used) => !isUseAllowed(request.onlyUses, used));
 
   if (refused !== undefined) {
-    return {
-      kind: 'ruled',
-      ruling: buildDenial(`that ${refused.type}`),
-      isFault: false,
-      atMs,
-      impact,
-    };
+    return { ...ruled, ruling: buildDenial(`that ${refused.type}`) };
   }
 
   if (marks?.waited === 'policy') {
-    return { kind: 'ruled', ruling: buildFaultDenial(POLICY_WAITED), isFault: true, atMs, impact };
+    return { ...ruled, ruling: buildFaultDenial(POLICY_WAITED), isFault: true };
   }
 
   if (request.destination !== undefined) {
-    impact = { ...impact, destinations: [request.destination] };
+    const found = parseImpactPlaces({ destinations: [request.destination] });
+
+    if (found.kind === 'invalid') {
+      return { ...ruled, ruling: { kind: 'deny', reason: { text: found.reason, credits: [] } } };
+    }
+
+    impact = { ...impact, destinations: found.destinations, contacts: found.contacts };
   }
 
   markWaitStage(marks, 'policy');
@@ -209,10 +181,10 @@ export async function judgeAction(
   }
 
   if (ruling.kind === 'fault') {
-    return { kind: 'ruled', ruling: buildFaultDenial(ruling.reason), isFault: true, atMs, impact };
+    return { ...ruled, ruling: buildFaultDenial(ruling.reason), isFault: true, impact };
   }
 
-  return { kind: 'ruled', ruling, isFault: false, atMs, impact };
+  return { ...ruled, ruling, impact };
 }
 
 function buildDenial(what: string): Ruling {

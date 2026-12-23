@@ -3,6 +3,7 @@ import { toTagged } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import { describeError } from '../../act/describe-error.ts';
 import { PolicyFaultError } from '../../act/policy-fault-error.ts';
+import { readRuledContacts } from '../../act/read-ruled-contacts.ts';
 import { withWriteSkippingWait } from '../../act/with-write-skipping-wait.ts';
 import { readHoldFacts } from '../../holds/read-holds.ts';
 import { readSendHolds } from '../../holds/read-send-holds.ts';
@@ -408,7 +409,15 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
 
     const feature = row.operation.slice(0, row.operation.indexOf('.'));
     const readable = intent?.kind === 'present' ? intent : null;
-    const lane = resolveLane(send, feature, readable);
+
+    const contacts = await readRuledContacts(
+      ktx,
+      deps.context.log,
+      toTagged<ActionID>(row.action_id),
+    );
+
+    const first = contacts === null || contacts === 'any' ? undefined : contacts[0];
+    const lane = resolveLane(send, feature, readable, first?.origin ?? null);
 
     // An operation that is away may name a lane once it is back.
     if (send !== undefined) {

@@ -3,7 +3,7 @@ import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import type { SubjectRef } from '../core-tier/types.ts';
 import type { InstalledOperation, KernelWriteTx } from '../kernel-parts.ts';
-import type { ActionID, ChoiceSpec, Impact, Ruling } from '../types.ts';
+import type { ActionID, ChoiceSpec, DescriptionField, JudgedImpact, Ruling } from '../types.ts';
 import { drawDescription } from './draw-description.ts';
 import { readRunRejection } from './read-run-rejection.ts';
 import type { ActDeps } from './types.ts';
@@ -16,7 +16,8 @@ export interface RulingOutcome {
   readonly installed: InstalledOperation;
   readonly value: unknown;
   readonly ruling: Exclude<Ruling, { kind: 'allow' }>;
-  readonly impact: Pick<Impact, 'uses' | 'replacesOlder'>;
+  readonly impact: JudgedImpact;
+  readonly contactFields: readonly DescriptionField[];
 
   // The stretch of work that asks, or null for work with no end.
   readonly run: SubjectRef | null;
@@ -107,7 +108,7 @@ async function writeQuestion(
     await withdrawReplaced(deps, ktx, outcome.actionID, uses);
   }
 
-  const drawn = await drawDescription(deps, ktx.tx, outcome.installed, outcome.value);
+  const drawn = await drawDescription(deps, ktx.tx, outcome);
 
   // Nothing has run, so no output says whether the result is private; an operation that may keep
   // it private keeps these words private too.

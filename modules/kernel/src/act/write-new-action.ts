@@ -2,7 +2,7 @@ import { toTagged } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import type { EventEnvelope, JsonValue, SubjectRef } from '../core-tier/types.ts';
 import type { InstalledOperation, KernelWriteTx } from '../kernel-parts.ts';
-import type { ActionID, ActionResult, Impact, Ruling } from '../types.ts';
+import type { ActionID, ActionResult, DescriptionField, JudgedImpact, Ruling } from '../types.ts';
 import { applyAction } from './apply-action.ts';
 import { buildStoredInput } from './build-stored-input.ts';
 import { ACTION_STARTED, CUT_OFF_REASON, FORGOTTEN_REASON } from './constants.ts';
@@ -44,7 +44,8 @@ export interface NewAction {
     | {
         readonly kind: 'ruled';
         readonly ruling: Ruling;
-        readonly impact: Impact;
+        readonly impact: JudgedImpact;
+        readonly contactFields: readonly DescriptionField[];
         readonly prepared: Prepared | null;
       }
     | { readonly kind: 'revoked'; readonly cause: SubjectRef }
@@ -197,6 +198,7 @@ async function writeAfterStart(
     check: 'new',
     phase: 'before-prepare',
     ruling: before.ruling,
+    contacts: before.impact.contacts,
     routine: action.routine,
   });
 
@@ -207,6 +209,7 @@ async function writeAfterStart(
       value: action.value,
       ruling: pickOutsideRuling(action.installed, before.ruling),
       impact: before.impact,
+      contactFields: before.contactFields,
       run: action.request.run,
       inputDigest: action.inputDigest,
     });
@@ -295,6 +298,7 @@ async function writeAtCommit(
     check: 'new',
     phase: 'commit',
     ruling: judged.ruling,
+    contacts: judged.impact.contacts,
     routine: action.routine,
   });
 
@@ -305,6 +309,7 @@ async function writeAtCommit(
       value: action.value,
       ruling: pickCommitRuling(action.installed, judged.ruling),
       impact: judged.impact,
+      contactFields: judged.contactFields,
       run: action.request.run,
       inputDigest: action.inputDigest,
     });
@@ -323,6 +328,8 @@ async function writeAtCommit(
     startedSeq: commit.started.startedSeq,
     value: action.value,
     impact: judged.impact,
+    contactFields: judged.contactFields,
+    namesNoPlace: judged.namesNoPlace,
     prepared: prepared.value,
     reads: prepared.reads,
     marks: commit.started.marks,

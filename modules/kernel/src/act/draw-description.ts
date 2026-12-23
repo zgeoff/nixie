@@ -2,7 +2,7 @@ import type { ReadTransaction, SubjectRef } from '../core-tier/types.ts';
 import type { InstalledOperation } from '../kernel-parts.ts';
 import { buildFeatureReadTx } from '../transactions/build-feature-read-tx.ts';
 import { buildTxScope } from '../transactions/build-tx-scope.ts';
-import type { Description, Question } from '../types.ts';
+import type { Description, DescriptionField, Question } from '../types.ts';
 import { buildInputDigest } from './build-input-digest.ts';
 import { parsePlainData } from './parse-plain-data.ts';
 import type { ActDeps } from './types.ts';
@@ -15,14 +15,23 @@ export interface DrawnQuestion {
   readonly reads: readonly SubjectRef[];
 }
 
+export interface DrawRequest {
+  readonly installed: InstalledOperation;
+  readonly value: unknown;
+
+  // The lines that name where the requests go, which the kernel adds to the operation's own.
+  readonly contactFields: readonly DescriptionField[];
+}
+
 // Draws what the person answering sees, from the store as it stands. A version digest lets an
 // answer prove it saw this drawing; a description that fails to draw is recorded as failed.
 export async function drawDescription(
   deps: ActDeps,
   tx: ReadTransaction,
-  installed: InstalledOperation,
-  value: unknown,
+  request: DrawRequest,
 ): Promise<DrawnQuestion> {
+  const installed = request.installed;
+  const value = request.value;
   const reads: SubjectRef[] = [];
 
   const ftx = buildFeatureReadTx(
@@ -44,7 +53,10 @@ export async function drawDescription(
   try {
     const drawn = await installed.operation.describe(value, ftx);
 
-    const description = buildWithoutFileFacts(drawn);
+    const own = buildWithoutFileFacts(drawn);
+
+    // Last, so each field keeps the place an edit names it by.
+    const description = { ...own, fields: [...own.fields, ...request.contactFields] };
 
     // A card that shows a file copies what the file is, so a forget of the file erases the card.
     for (const field of description.fields) {
