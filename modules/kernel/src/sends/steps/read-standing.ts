@@ -23,7 +23,7 @@ export async function readStanding(
     id: row.action_id,
   });
 
-  const action = await deps.parts().actions.readAction(ktx, toTagged<ActionID>(row.action_id));
+  const action = await deps.parts().actions.readActionFacts(ktx, toTagged<ActionID>(row.action_id));
 
   let stoppedAtMs: number | null = null;
 

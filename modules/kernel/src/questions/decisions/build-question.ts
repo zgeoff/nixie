@@ -1,5 +1,5 @@
 import { match } from 'ts-pattern';
-import type { ActionView } from '../../kernel-parts.ts';
+import type { ActionFacts } from '../../act/types.ts';
 import type { SendChecks } from '../../sends/steps/read-send-checks.ts';
 import type { Question, QuestionState } from '../../types.ts';
 import { QUESTION_SCHEMAS } from '../question-schemas.ts';
@@ -16,16 +16,16 @@ export interface RecordedReason {
 
 export function buildQuestion(
   row: QuestionRow,
-  action: ActionView,
+  action: ActionFacts,
   description: Question['description'],
   recorded: RecordedReason,
 ): Question {
   return {
     id: QUESTION_SCHEMAS.questionID.parse(row.question_id),
     shortID: row.short_id,
-    actionID: action.id,
+    actionID: QUESTION_SCHEMAS.actionID.parse(row.action_id),
     operation: action.operation,
-    actorID: action.actor.id,
+    actorID: action.actorID,
     cause: action.cause,
     reason: buildQuestionReason(row, recorded.raised, recorded.checks),
     choices: QUESTION_SCHEMAS.choices.parse(JSON.parse(row.choices_json)),

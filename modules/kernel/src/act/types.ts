@@ -154,3 +154,11 @@ export interface ActDeps {
   readonly parts: KernelParts;
   readonly env: ActionsEnv;
 }
+
+// What the action's row holds, for work that a damaged record must not stop.
+export interface ActionFacts {
+  readonly operation: string;
+  readonly actorID: string;
+  readonly cause: readonly SubjectRef[];
+  readonly once: string | null;
+}

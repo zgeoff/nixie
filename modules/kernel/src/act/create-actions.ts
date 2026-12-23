@@ -22,10 +22,12 @@ import type { Judgement } from './judge-action.ts';
 import { parseActInput } from './parse-act-input.ts';
 import { parseSummary } from './parse-summary.ts';
 import { PolicyFaultError } from './policy-fault-error.ts';
+import { readActionFacts } from './read-action-facts.ts';
 import { readActionResult } from './read-action-result.ts';
 import { readActionView } from './read-action-view.ts';
 import { readFoundAction } from './read-found-action.ts';
 import { readImpact } from './read-impact.ts';
+import { readIsInputErased } from './read-is-input-erased.ts';
 import type { OnceKey } from './read-once-replay.ts';
 import { readReply } from './read-reply.ts';
 import { resumeAction } from './resume-action.ts';
@@ -199,6 +201,8 @@ export function createActions(deps: ActDeps): KernelActions {
     readResult: (ktx, actionID) => readActionResult(deps, ktx, actionID),
     checkPolicy: (ktx, request) => checkPolicy(deps, ktx, request),
     readAction: (ktx, actionID) => readActionView(deps, ktx, actionID),
+    readActionFacts: (ktx, actionID) => readActionFacts(ktx, actionID),
+    readIsInputErased: (ktx, actionID) => readIsInputErased(deps.context.log, ktx, actionID),
     featureWriteTx: (ktx, feature, touched) =>
       buildFeatureWriteTx(
         ktx.tx,
