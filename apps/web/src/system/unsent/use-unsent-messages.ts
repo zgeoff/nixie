@@ -1,7 +1,6 @@
 import { use, useSyncExternalStore } from 'react';
 import invariant from 'tiny-invariant';
-import type { UnsentSender } from './create-unsent-sender.ts';
-import type { UnsentEntry } from './types.ts';
+import type { UnsentEntry, UnsentSender } from './types.ts';
 import { UnsentContext } from './unsent-context.ts';
 
 export interface UnsentMessages extends Pick<UnsentSender, 'add' | 'send' | 'discard'> {

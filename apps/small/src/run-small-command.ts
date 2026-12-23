@@ -126,6 +126,7 @@ async function runStart(
     webDir: null,
     socketPath: readSocketPath(parts.files.dataPath),
     clock: parts.clock,
+    log: parts.log,
   });
 
   if (served.kind === 'refused') {

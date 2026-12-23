@@ -45,9 +45,9 @@ export type RetryWait =
 // One record of the conversation's transcript, newest last.
 export type TranscriptRecord = OutputOf<'agent.transcript'>[number];
 
-// What the last turns came to nothing over: whether the last one failed, with none begun since, and
-// how many summaries in a row failed.
+// What the last turns came to nothing over: the event that ended the last one, when it failed and
+// none began since, and how many summaries in a row failed.
 export interface TurnTrouble {
-  readonly hasFailedTurn: boolean;
+  readonly failedTurnEventID: string | null;
   readonly failedSummaries: number;
 }

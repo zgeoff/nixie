@@ -1,3 +1,18 @@
+export { createUpgradeCopy, type UpgradeCopy } from './backup/create-upgrade-copy.ts';
+export { readStoreNames } from './backup/read-store-names.ts';
+export { readWayBack, type RefusedStart } from './backup/read-way-back.ts';
+
+export {
+  restoreBackup,
+  type BackupRestoreRequest,
+  type RestoredBackup,
+} from './backup/restore-backup.ts';
+
+export { writeBackup, type BackupRequest } from './backup/write-backup.ts';
+export type { UpgradeCopyRequest } from './backup/write-upgrade-copy.ts';
+export { openNodeFolder } from './files-folder/open-node-folder.ts';
+export { readOutage } from './heartbeat/read-outage.ts';
+export { startHeartbeat, type HeartbeatOptions } from './heartbeat/start-heartbeat.ts';
 export { checkDataFile } from './opening/check-data-file.ts';
 export { openInstalledStore, type InstalledStoreOptions } from './opening/open-installed-store.ts';
 export { openKeywordIndex } from './open-keyword-index.ts';

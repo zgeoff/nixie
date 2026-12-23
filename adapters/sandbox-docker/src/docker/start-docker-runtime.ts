@@ -145,7 +145,17 @@ async function startListener(
   answer: AnswerGuest,
 ): Promise<Listener> {
   const serve = options.serve ?? Bun.serve;
-  const server = serve({ hostname: '127.0.0.1', port: 0, idleTimeout: 0, fetch: answer });
+
+  const server = serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    idleTimeout: 0,
+    fetch: answer,
+
+    // Never Bun's own error page and print, which hold file paths, source and the request.
+    development: false,
+    error: () => new Response(null, { status: 500 }),
+  });
 
   try {
     invariant(server.port !== undefined, 'a server on a TCP port has its port');

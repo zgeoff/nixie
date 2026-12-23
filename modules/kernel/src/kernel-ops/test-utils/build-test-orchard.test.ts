@@ -36,7 +36,7 @@ test.each([
     expect(status).toStrictEqual({
       kind: 'done',
       actionID: expect.any(String),
-      value: { holds: [], failing: [...row.failing], leftOut: [] },
+      value: { holds: [], failing: [...row.failing], leftOut: [], refusedPlaces: [] },
       sources: [],
     });
   },

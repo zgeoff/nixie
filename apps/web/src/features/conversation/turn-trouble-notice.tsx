@@ -6,6 +6,7 @@ import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { formatRetryWait } from './format-retry-wait.ts';
+import { pickWaitIdentity } from './pick-wait-identity.ts';
 import type { RetryWait, TurnTrouble } from './types.ts';
 import { useConversationCatchingUp } from './use-conversation-catching-up.ts';
 
@@ -41,7 +42,11 @@ export function TurnTroubleNotice(props: TurnTroubleNoticeProps): ReactNode {
       {failure === null ? null : (
         <div className={notice}>
           <p role="alert">{failure}</p>
-          {isRetryOffered(props.retryWait) ? <RetryControl /> : null}
+          {isRetryOffered(props.retryWait) ? (
+            <RetryControl
+              shown={pickWaitIdentity(props.retryWait) ?? props.trouble.failedTurnEventID}
+            />
+          ) : null}
         </div>
       )}
     </>
@@ -53,9 +58,9 @@ function pickFailureText(props: TurnTroubleNoticeProps): string | null {
     return formatRetryWait(props.retryWait);
   }
 
-  return props.trouble.hasFailedTurn
-    ? 'nixie failed to answer. It waits until you retry or send a message.'
-    : null;
+  return props.trouble.failedTurnEventID === null
+    ? null
+    : 'nixie failed to answer. It waits until you retry or send a message.';
 }
 
 // A retry can't bring back what the model needs, and the turn goes on by itself once it is back.
@@ -71,8 +76,13 @@ const button = css({
   _disabled: { cursor: 'default', opacity: 0.5 },
 });
 
-function RetryControl(): ReactNode {
-  const press = usePress('conversation.retry');
+interface RetryControlProps {
+  // the wait or the failed turn that the page shows
+  readonly shown: unknown;
+}
+
+function RetryControl(props: RetryControlProps): ReactNode {
+  const press = usePress('conversation.retry', props.shown);
   const isCatchingUp = useConversationCatchingUp();
   const retry = useMutation({ mutationFn: () => runOperation(press, {}) });
 

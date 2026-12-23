@@ -37,7 +37,7 @@ import type { Answer, Question, QuestionState, WithdrawnBy } from './asks/types.
 import type { Status } from './health/types.ts';
 import type { Outbox } from './outbox/types.ts';
 import type { ScrubPayload, TableFacts } from './plan/types.ts';
-import type { Check, Policy, Ruling, RulingReason } from './policy/types.ts';
+import type { ActionCheck, Policy, Ruling, RulingReason } from './policy/types.ts';
 import type { KernelPorts } from './ports/types.ts';
 
 export type * from './asks/types.ts';
@@ -265,7 +265,7 @@ export interface ActionRecord {
   readonly cause: readonly SubjectRef[];
   readonly atMs: number;
   readonly rulings: readonly {
-    readonly check: Check['kind'];
+    readonly check: ActionCheck['kind'];
     readonly phase: 'before-prepare' | 'commit';
     readonly ruling: Ruling;
     readonly atMs: number;
@@ -398,6 +398,10 @@ export interface HostPlan<
   readonly capabilities: TableFacts;
   readonly policy: Policy;
   readonly policyTimeoutMs: number;
+
+  // The user's actor ID. What this actor did or approved stands in for an answer when background work
+  // goes to the same place.
+  readonly you: string;
 
   // The way out of nixie. Left out, no work reaches anything.
   readonly network?: PassNetwork;

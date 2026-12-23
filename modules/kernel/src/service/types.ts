@@ -5,12 +5,15 @@ import type { useKey } from '../feature-kit/use-key.ts';
 import type {
   ActionOrigin,
   AnyScope,
+  AskedNetwork,
   Clock,
+  Effect,
   Feature,
   InvalidInput,
   KitBinding,
   Listing,
   Log,
+  NetworkAsked,
   ReadTx,
   Scope,
   ShortIDs,
@@ -69,6 +72,10 @@ export interface RunningService {
   // under its name.
   readonly workers?: readonly Worker<AnyScope>[];
 
+  // The names its requests with no action go by, such as calls.step, each a feature's or its own. A
+  // rule can name one, and openNetwork takes no other.
+  readonly works?: readonly Effect[];
+
   // Start waits for it before any worker runs and before any action is taken, such as for values
   // the service loads after it starts. A rejection fails the start.
   readonly ready?: Promise<void>;
@@ -89,6 +96,10 @@ export interface ServiceContext {
 
   // Throws until every service has started, so call it from a worker's round and never in start.
   readonly capability: GrantCapability;
+
+  // Opens a network for work with no action, in the name of the feature it is for. The rules judge
+  // each place alone. Call it from work, and never in start.
+  readonly openNetwork: (asked: NetworkAsked) => Promise<AskedNetwork>;
 
   // The short ID a model reads for a subject, and back.
   readonly shortIDs: ShortIDs;

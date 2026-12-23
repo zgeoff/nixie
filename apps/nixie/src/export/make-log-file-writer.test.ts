@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { readStoreNames } from '@heynixie/store-sqlite';
 import type { ExportFileResult } from '@heynixie/store-sqlite';
 import { makeLogFileWriter } from './make-log-file-writer.ts';
 
@@ -22,11 +23,17 @@ function setupTest(result: ExportFileResult) {
   // Not there until a test makes it.
   const webDir = join(folder, 'web');
 
-  const writeLogFile = makeLogFileWriter({ dataPath, webDir }, (request) => {
-    writtenPaths.push(request.path);
+  const writeLogFile = makeLogFileWriter(
+    { dataPath, webDir },
+    {
+      writeFile: (request) => {
+        writtenPaths.push(request.path);
 
-    return Promise.resolve(result);
-  });
+        return Promise.resolve(result);
+      },
+      readStoreNames,
+    },
+  );
 
   return {
     folder,
