@@ -63,10 +63,16 @@ async function recheckUntilEnded(
   life: ConnectionLife,
   session: RequestSession,
 ): Promise<void> {
+  const clock = ports.clock;
+  let checkAtMs = clock.now() + ports.sessionRecheckMs;
+
   while (life.readEnd() === null) {
-    await ports.clock.sleep(ports.sessionRecheckMs, life.signal);
+    await clock.sleep(Math.max(checkAtMs - clock.now(), 0), life.signal);
 
     if (life.readEnd() === null) {
+      // From the start of the check, so a slow one puts off no later one.
+      checkAtMs = clock.now() + ports.sessionRecheckMs;
+
       await endWithSession(ports, life, session);
     }
   }

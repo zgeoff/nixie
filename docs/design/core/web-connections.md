@@ -230,7 +230,7 @@ sign-in as the session that started it. No server log held the code.
 - **A call drops when a phone reads nothing for about 80 seconds.** You hear it stop, and the page
   joins the call again.
 - **A client that was behind when its session ended still reads what was sent before the end.** That
-  is `maxWaitingBytes` at most, and the connection then closes.
+  is `maxWaitingBytes` and one message at most, and the connection then closes.
 - **A sign-in started in one browser can't finish in another.** The page says which device to use,
   and you start again there.
 

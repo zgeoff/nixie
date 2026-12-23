@@ -68,7 +68,7 @@ export function createGardenFeature(signedIn: Pick<DevicesService, 'isSessionLiv
   const takeTicket = kit.port(async (tx, ticket: string) => {
     const found = tickets.get(ticket);
 
-    if (found === undefined) {
+    if (found === undefined || tx.nowMs >= found.untilMs) {
       return false;
     }
 
@@ -78,7 +78,7 @@ export function createGardenFeature(signedIn: Pick<DevicesService, 'isSessionLiv
       tickets.delete(ticket);
     });
 
-    return isLive && tx.nowMs < found.untilMs;
+    return isLive;
   });
 
   const live: LiveConnection = {
