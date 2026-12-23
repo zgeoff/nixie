@@ -2,14 +2,15 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { use, useState } from 'react';
 import { css } from '../../styled-system/css';
-import { buildActKey } from '../../system/act/build-act-query.ts';
+import { buildOperationKey } from '../../system/act/build-operation-query.ts';
+import { PressWait } from '../../system/act/press-wait.tsx';
 import { readAgain } from '../../system/act/read-again.ts';
-import { runAct } from '../../system/act/run-act.ts';
+import { runOperation } from '../../system/act/run-operation.ts';
+import { usePress } from '../../system/act/use-press.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { useModuleTimelineNotes } from '../../system/modules/use-module-timeline-notes.ts';
 import { HeldCallsNotice } from '../../system/shell/held-calls-notice.tsx';
-import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { Composer } from './composer.tsx';
 import { conversationThreadID } from './constants.ts';
 import { ConversationList } from './conversation-list.tsx';
@@ -46,7 +47,7 @@ const notice = css({
 });
 
 export function Conversation(): ReactNode {
-  const nixie = useNixieClient();
+  const stopPress = usePress('agent.interrupt');
   const queryClient = useQueryClient();
   const [isEarlierWanted, setEarlierWanted] = useState(false);
   const conversation = useConversation(isEarlierWanted);
@@ -58,7 +59,7 @@ export function Conversation(): ReactNode {
   const [sends, setSends] = useState(0);
 
   const interrupt = useMutation({
-    mutationFn: () => runAct(nixie, 'agent.interrupt', { threadID: conversationThreadID }),
+    mutationFn: () => runOperation(stopPress, { threadID: conversationThreadID }),
   });
 
   // Without live updates, only the transcript tells that the turn on the page ended.
@@ -81,7 +82,7 @@ export function Conversation(): ReactNode {
   const readFreshStart = async (): Promise<void> => {
     await Promise.all([
       conversation.onReadOn(),
-      readAgain(queryClient, buildActKey('agent.transcript')),
+      readAgain(queryClient, buildOperationKey('agent.transcript')),
     ]);
   };
 
@@ -162,9 +163,10 @@ export function Conversation(): ReactNode {
       </ConversationScroller>
       <TurnTroubleNotice retryWait={retryWait} trouble={records.trouble} />
       <HeldCallsNotice />
+      <PressWait state={stopPress.state} />
       {interrupt.isError ? (
         <p className={notice} role="alert">
-          The stop did not go through. {describeCallError(interrupt.error)}
+          {describePressError('The stop did not go through.', interrupt.error)}
         </p>
       ) : null}
       <div className={composerBar}>

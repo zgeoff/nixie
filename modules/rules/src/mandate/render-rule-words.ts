@@ -135,12 +135,16 @@ function renderDestinations(
   const listed = joinOr(
     destinations.map((destination) =>
       destination.in === undefined
-        ? `any ${destination.kind}`
-        : `${destination.kind} ${joinOr(destination.in.map((place) => renderValue(place)))}`,
+        ? `any ${destination.kind}${renderRange(destination.within, renderValue)}`
+        : `${destination.kind} ${joinOr(destination.in.map((place) => renderValue(place)))}${renderRange(destination.within, renderValue)}`,
     ),
   );
 
   return isAllow ? `every place it reaches is ${listed}` : `a place it reaches is ${listed}`;
+}
+
+function renderRange(within: string | undefined, renderValue: RenderValue): string {
+  return within === undefined ? '' : ` at an address in ${renderValue(within)}`;
 }
 
 function renderUses(

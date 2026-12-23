@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
-import { buildActKey, buildActQuery } from '../../system/act/build-act-query.ts';
+import { buildOperationKey, buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { readAgain } from '../../system/act/read-again.ts';
 import { useLiveFeed } from '../../system/live/use-live-feed.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -24,7 +24,7 @@ export function useTurnRecords(): TurnRecords {
   const feed = useLiveFeed();
 
   const transcript = useQuery({
-    ...buildActQuery(nixie, 'agent.transcript', { threadID: conversationThreadID }),
+    ...buildOperationQuery(nixie, 'agent.transcript', { threadID: conversationThreadID }),
     refetchOnWindowFocus: false,
   });
 
@@ -39,7 +39,7 @@ export function useTurnRecords(): TurnRecords {
       feed.addReader({
         operation: 'agent.transcript',
         shouldRead: (event) => shouldReadTrouble(event, latest.current),
-        read: () => readAgain(queryClient, buildActKey('agent.transcript')),
+        read: () => readAgain(queryClient, buildOperationKey('agent.transcript')),
       }),
     [feed, queryClient],
   );

@@ -25,7 +25,7 @@ export function buildVersionsProjection<Tables extends TableShape<Tables>>(
 ): Projection<Tables> {
   return {
     name: `${type}-versions`,
-    version: 2,
+    version: 3,
     kinds,
 
     reset: async (db) => {
