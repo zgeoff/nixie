@@ -4,9 +4,9 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
-import { buildActKey } from '../../system/act/build-act-query.ts';
+import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { readRefusalCode } from '../../system/act/read-refusal-code.ts';
-import { runAct } from '../../system/act/run-act.ts';
+import { runOperation } from '../../system/act/run-operation.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { formatNoticeSummary } from './format-notice-summary.ts';
@@ -100,15 +100,15 @@ function EntryChanges(props: EntryChangesProps): ReactNode {
   const change = useMutation({
     mutationFn: (picked: EntryChange) =>
       match(picked)
-        .with('undo', () => runAct(nixie, 'memory.undo', { notice: notice.noticeID }))
+        .with('undo', () => runOperation(nixie, 'memory.undo', { notice: notice.noticeID }))
         .with('retire', () =>
-          runAct(nixie, 'memory.retire', { item: notice.itemID, version: notice.version }),
+          runOperation(nixie, 'memory.retire', { item: notice.itemID, version: notice.version }),
         )
         .exhaustive(),
     onSettled: () =>
       Promise.all([
-        queryClient.invalidateQueries({ queryKey: buildActKey('memory.notices') }),
-        queryClient.invalidateQueries({ queryKey: buildActKey('memory.recall') }),
+        queryClient.invalidateQueries({ queryKey: buildOperationKey('memory.notices') }),
+        queryClient.invalidateQueries({ queryKey: buildOperationKey('memory.recall') }),
       ]),
   });
 

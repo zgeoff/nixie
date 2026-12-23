@@ -27,7 +27,7 @@ async function setupTest() {
 
   sessions.issueCode('code-1');
 
-  const live = createLiveFeeds({ clock, ids: { uuid: () => 'feed-1' }, printFailure: () => {} });
+  const live = createLiveFeeds({ clock, ids: { uuid: () => 'feed-1' }, log: () => {} });
 
   const ports = {
     openCapability: () => you,
@@ -40,7 +40,7 @@ async function setupTest() {
     clock,
     sessionRecheckMs: 60_000,
     files: null,
-    printFailure: () => {},
+    log: () => {},
   };
 
   await sessions.enrol({ clientActionID: 'enrol-1', code: 'code-1', deviceName: 'Laptop' });

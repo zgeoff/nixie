@@ -1,3 +1,4 @@
+import { toErrorFields } from '@heynixie/logger';
 import { describeError } from '../act/describe-error.ts';
 import type { LoopSignals, LoopWake, RoundReports, WorkerLoop } from './start-worker-loops.ts';
 
@@ -18,7 +19,13 @@ export async function runLoopWork(
 
     return ended ?? { nextAtMs: null };
   } catch (error) {
-    await round.onFailure({ worker: loop.name, reason: describeError(error) }).catch(() => {});
+    await round
+      .onFailure({
+        worker: loop.name,
+        reason: describeError(error),
+        error: toErrorFields(error),
+      })
+      .catch(() => {});
 
     return null;
   }

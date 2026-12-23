@@ -212,6 +212,7 @@ test('it prints the code and exits 1 when the store closes with a scrub left to 
   expect({ code, lines: ctx.lines.slice(1) }).toStrictEqual({
     code: 1,
     lines: [
+      expect.stringContaining('"event":"kernel.stop_failed","level":"error","step":"scrub"'),
       expect.stringMatching(/^enrolment code /u),
       expect.stringMatching(/^stop left undone: scrub/u),
     ],

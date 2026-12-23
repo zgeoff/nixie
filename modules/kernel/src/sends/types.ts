@@ -14,6 +14,7 @@ import type {
   Destination,
   Hold,
   Impact,
+  Log,
   ReadTx,
   Scope,
   SendID,
@@ -59,6 +60,9 @@ export interface AttemptContext<S extends Scope = AnyScope> {
   // edit path, or null when none asked. Check it as you would any input.
   readonly given: JsonObject | null;
   readonly signal: AbortSignal;
+
+  // Writes a line for the person who runs nixie, as a worker's log does.
+  readonly log: Log;
 
   // Reads the feature's own tables, such as a stored secret, each call in its own short read
   // transaction. Read before the request, never across it: a read after the attempt ends, or after

@@ -2,7 +2,7 @@ import type { QueryClient, QueryKey } from '@tanstack/react-query';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
-import { buildActKey } from '../act/build-act-query.ts';
+import { buildOperationKey } from '../act/build-operation-query.ts';
 import { readAgain } from '../act/read-again.ts';
 import { collectWatchedOperations } from '../modules/collect-watched-operations.ts';
 import { collectWatchedSubjectTypes } from '../modules/collect-watched-subject-types.ts';
@@ -58,7 +58,7 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
     createReadBatcher({
       startTimer: nixie.startTimer,
       delayMs: batchDelayMs,
-      read: (operation) => readWhenIdle(queryClient, buildActKey(operation)),
+      read: (operation) => readWhenIdle(queryClient, buildOperationKey(operation)),
     }),
   );
 
@@ -74,12 +74,12 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
       }
 
       if (event?.eventKind === 'events.erased' && erasableOperations.has(operation)) {
-        await queryClient.resetQueries({ queryKey: buildActKey(operation) });
+        await queryClient.resetQueries({ queryKey: buildOperationKey(operation) });
 
         return true;
       }
 
-      return readAgain(queryClient, buildActKey(operation));
+      return readAgain(queryClient, buildOperationKey(operation));
     };
 
     return createLiveFeed({

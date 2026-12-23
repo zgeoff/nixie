@@ -1,3 +1,4 @@
+import { toErrorFields } from '@heynixie/logger';
 import type { SearchService } from '@heynixie/search';
 
 // Closes the search of a host whose stops never ran, and returns what failed to close in the words
@@ -10,6 +11,6 @@ export async function closeUnstartedSearch(
 
     return [];
   } catch (error) {
-    return [`search failed to close: ${error instanceof Error ? error.message : String(error)}`];
+    return [`search failed to close: ${toErrorFields(error).error}`];
   }
 }

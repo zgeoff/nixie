@@ -1,12 +1,12 @@
 import { devices } from '@heynixie/devices';
 import { defineCapabilities } from '@heynixie/kernel';
-import type { HostPlan, OperationsOf } from '@heynixie/kernel';
+import type { HostPlan, Log, OperationsOf } from '@heynixie/kernel';
 import { LIMITS } from './constants.ts';
 import { decide } from './decide.ts';
 import type { Actors } from './types.ts';
 
 // The small distribution, from top to bottom. An install and a start both call it.
-export function buildSmall(actors: Actors) {
+export function buildSmall(actors: Actors, log: Log) {
   const signedIn = devices();
   const features = [signedIn.feature] as const;
 
@@ -45,6 +45,7 @@ export function buildSmall(actors: Actors) {
     outbox: () => Promise.resolve({ kind: 'delivered' }),
     scrubText: (text) => text,
     scrubPayload: (event) => event.payload,
+    log,
     ...LIMITS,
   };
 

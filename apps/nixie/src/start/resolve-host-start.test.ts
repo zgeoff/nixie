@@ -32,8 +32,7 @@ test('it keeps a refused start and joins the error of a search close that throws
     refusal: {
       kind: 'refused',
       reason: 'projection',
-      detail:
-        'a projection failed to rebuild; search failed to close: the keyword index would not close',
+      detail: 'a projection failed to rebuild; search failed to close: Error',
     },
     stops: 1,
   });

@@ -9,7 +9,7 @@ import type { LogExportPorts } from '@heynixie/log-export';
 import type { RuleBody } from '@heynixie/rules';
 import { secrets } from '@heynixie/secrets';
 import { openInstalledStore } from '@heynixie/store-sqlite';
-import { readTableRows } from '@heynixie/store-sqlite/test-utils';
+import { readTableRows, throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -40,9 +40,7 @@ async function setupTest() {
   const deps = {
     clock: systemClock,
     ids: systemIDs,
-    onCommitHookError: (error: unknown) => {
-      throw error;
-    },
+    log: throwHookFailure,
   };
 
   const kit = defineFeature<object>()({

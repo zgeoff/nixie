@@ -39,7 +39,7 @@ export async function readStoredThreads(
   dataPath: string,
   feature: string,
 ): Promise<readonly StoredThread[]> {
-  const opened = await openSqliteStore(dataPath, { onCommitHookError: () => {} });
+  const opened = await openSqliteStore(dataPath, { log: () => {} });
 
   invariant(opened.kind === 'opened', `the store did not open: ${opened.kind}`);
 

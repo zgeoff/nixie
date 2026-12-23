@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { use, useEffect, useRef, useState } from 'react';
-import { buildActQuery } from '../../system/act/build-act-query.ts';
+import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
 import { useLiveFeed } from '../../system/live/use-live-feed.ts';
@@ -68,7 +68,7 @@ export function useConversation(isEarlierWanted: boolean): ConversationView {
   });
 
   const page = useQuery({
-    ...buildActQuery(nixie, 'conversation.read', { newest: true, limit: pageSize }),
+    ...buildOperationQuery(nixie, 'conversation.read', { newest: true, limit: pageSize }),
     staleTime: Number.POSITIVE_INFINITY,
     refetchOnWindowFocus: false,
 

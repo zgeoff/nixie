@@ -1,4 +1,4 @@
-import type { ReadTx, Scope, WriteTx } from '../../types.ts';
+import type { Log, ReadTx, Scope, WriteTx } from '../../types.ts';
 import type { ActionResult } from '../types.ts';
 
 export interface Worker<S extends Scope> {
@@ -48,4 +48,8 @@ export interface WorkerContext<S extends Scope> {
   // Aborts once the time to finish in is over. It never aborts before closing does.
   readonly signal: AbortSignal;
   readonly atMs: number;
+
+  // Writes a line for the person who runs nixie, and never throws. No field holds words from the
+  // user, a model, a tool, a page or another machine.
+  readonly log: Log;
 }

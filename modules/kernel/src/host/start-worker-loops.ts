@@ -1,3 +1,4 @@
+import type { ErrorFields } from '@heynixie/logger';
 import type { AnyScope, Clock, NextWake, Worker } from '../types.ts';
 import { createWaker } from '../wake/create-waker.ts';
 import type { Commit, CommitWakes } from '../wake/types.ts';
@@ -31,6 +32,7 @@ export interface WorkerLoop {
 export interface WorkerFailure {
   readonly worker: string;
   readonly reason: string;
+  readonly error: ErrorFields;
 }
 
 interface StoppedLoops {

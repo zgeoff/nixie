@@ -57,7 +57,9 @@ test('it refuses a second nixie on the store of one that runs, and the first run
 
   expect(second).toStrictEqual({
     exitCode: 1,
-    stdout: expect.stringMatching(/^refused already-running: [^\n]*\n$/u),
+    stdout: expect.stringMatching(
+      /^\{[^\n]*"event":"nixie\.start_refused"[^\n]*"reason":"already-running"[^\n]*\n$/u,
+    ),
     stderr: '',
   });
 
@@ -65,7 +67,7 @@ test('it refuses a second nixie on the store of one that runs, and the first run
 
   expect({ exitCode, output: first.output() }).toStrictEqual({
     exitCode: 0,
-    output: expect.stringMatching(/\nstopped\n$/u),
+    output: expect.stringMatching(/"event":"nixie\.stopped"\}\n$/u),
   });
 });
 
@@ -85,7 +87,9 @@ test('it refuses a second nixie while the first is frozen, and the first goes on
   expect({ second, issued }).toStrictEqual({
     second: {
       exitCode: 1,
-      stdout: expect.stringMatching(/^refused already-running: [^\n]*\n$/u),
+      stdout: expect.stringMatching(
+        /^\{[^\n]*"event":"nixie\.start_refused"[^\n]*"reason":"already-running"[^\n]*\n$/u,
+      ),
       stderr: '',
     },
     issued: { kind: 'issued', code: expect.any(String), expiresAtMs: expect.any(Number) },
@@ -107,7 +111,9 @@ test('it ends the process of a start that refuses, and the next start takes the 
   expect({ refused, port: next.port }).toStrictEqual({
     refused: {
       exitCode: 1,
-      stdout: expect.stringMatching(/^refused key: [^\n]*\n$/u),
+      stdout: expect.stringMatching(
+        /^\{[^\n]*"event":"nixie\.start_refused"[^\n]*"reason":"key"[^\n]*\n$/u,
+      ),
       stderr: '',
     },
     port,

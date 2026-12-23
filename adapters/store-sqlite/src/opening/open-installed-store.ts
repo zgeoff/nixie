@@ -1,11 +1,11 @@
+import type { Log } from '@heynixie/logger';
 import { checkDataFile } from './check-data-file.ts';
 import { openKeyedStore } from './open-keyed-store.ts';
 import { openRootKeyRing } from './open-root-key-ring.ts';
 import type { OpenedKeyedStore, StoreFiles } from './types.ts';
 
 export interface InstalledStoreOptions {
-  // Gets each error a commit hook threw; the write that queued the hook still returns its result.
-  readonly onCommitHookError: (error: unknown) => void;
+  readonly log: Log;
 
   // Gets the root key as text, for the vault to scrub. Left out, nobody scrubs it.
   readonly mountedSecrets?: Set<string>;
