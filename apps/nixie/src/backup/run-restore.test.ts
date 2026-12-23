@@ -110,7 +110,7 @@ function setupTest() {
       ids: systemIDs,
       writeCopy: writeStoreCopy,
       checkFile: checkDataFile,
-      openStore: (path) => openSqliteStore(path, { onCommitHookError: () => {} }),
+      openStore: (path) => openSqliteStore(path, { log: () => {} }),
     });
 
   const buildRestore = (from: string, filesDir: string | null): RestoreCommand => ({
@@ -119,6 +119,7 @@ function setupTest() {
     filesDir,
     isConfirmed: true,
     print,
+    log: () => {},
     clock,
     ids: systemIDs,
     openLock: openWriterLock,
@@ -276,7 +277,7 @@ function setupTest() {
     // The newest line of history a backup's store was on, from the backup's own mark.
     readNewestLine: async (name: string) => {
       const opened = await openSqliteStore(join(folder, name, COPY_FILES.data), {
-        onCommitHookError: () => {},
+        log: () => {},
       });
 
       invariant(opened.kind === 'opened', `the backup did not open: ${opened.kind}`);

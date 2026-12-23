@@ -1,9 +1,11 @@
 import type { JsonObject } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { HOUR_MS, STORY_START_MS } from './constants.ts';
+import { HOUR_MS, STORY_MARK, STORY_START_MS } from './constants.ts';
 import type { StoryNixie, StoryPart } from './types.ts';
 
+// A condition is code, so each one holds the story's mark as a value that changes nothing.
+const MARKED = `"${STORY_MARK}" != ""`;
 const SMALL_RULE = { ruling: 'ask', effects: ['notebook.link'] };
 
 const FULL_RULE = {
@@ -30,7 +32,7 @@ const FULL_RULE = {
   ],
   except: [{ effects: ['notebook.retire'], impact: { destinations: 'none' } }],
   expiresAtMs: STORY_START_MS + 9000 * HOUR_MS,
-  condition: 'now.getHours() > 8',
+  condition: `now.getHours() > 8 && ${MARKED}`,
   note: 'once the shop is open',
 };
 
@@ -90,7 +92,7 @@ export const RULES_STORY: StoryPart = {
         {
           ruling: 'allow',
           effects: ['notebook.edit'],
-          condition: 'now.getHours("UTC") < 17',
+          condition: `now.getHours("UTC") < 17 && ${MARKED}`,
           note: 'before the evening',
         },
       ],

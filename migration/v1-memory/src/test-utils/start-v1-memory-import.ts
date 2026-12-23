@@ -133,6 +133,7 @@ export async function startV1MemoryImport() {
       scrubText: (text: string) => text,
       scrubPayload: (event: Parameters<ScrubPayload>[0]) => event.payload,
       outbox: () => Promise.resolve({ kind: 'delivered' as const }),
+      log: () => {},
     };
   };
 

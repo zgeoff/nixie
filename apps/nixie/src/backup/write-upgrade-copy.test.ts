@@ -28,7 +28,7 @@ async function setupTest() {
   });
 
   const openStore = async (name: string) => {
-    const opened = await openSqliteStore(join(folder, name), { onCommitHookError: () => {} });
+    const opened = await openSqliteStore(join(folder, name), { log: () => {} });
 
     invariant(opened.kind === 'opened', 'the store opened');
 
