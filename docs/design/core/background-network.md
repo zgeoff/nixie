@@ -125,7 +125,7 @@ interface ServiceContext {
 - A look adds no event, except when a place's ruling is new or has changed. When the rules can't
   rule, the place is refused for 60 seconds and nothing is recorded.
 - The event keeps a `copies` link to what a worker's `reaches` read, and to the action in
-  `coveredBy`. A forget of either erases the place from it.
+  `coveredBy`. A forget of either erases the place from the event.
 - A refused place shows in `refusedPlaces` until it is allowed, or its work no longer names it. It
   is no failure of the worker.
 - A ruling stands for 60 seconds. After that the kernel asks again before a new request. It asks
@@ -175,6 +175,10 @@ interface ServiceContext {
 
 ## Accepted risks
 
+- **The record of a ruling keeps a runner's place, sealed, after a forget of what the runner read it
+  from.** You would not notice. Only a worker's `reaches` is linked to what it read. A runner names
+  a fixed service, such as speech. One that reads its place from a record passes `coveredBy`, and a
+  forget of that action erases the place.
 - **A deny takes up to a minute to close an open socket.** Hanging up or stopping the work is at
   once.
 
