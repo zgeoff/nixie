@@ -1,3 +1,4 @@
+import { sql } from 'kysely';
 import { z } from 'zod';
 import type { KernelContext, KernelReadTx } from '../kernel-parts.ts';
 import type { WaitingQuestion } from '../types.ts';
@@ -20,7 +21,7 @@ export async function readWaitingQuestions(
     .select(['kernel_actions.operation', 'kernel_actions.actor_id', 'kernel_actions.cause'])
     .where('kernel_questions.state', '=', 'open')
     .orderBy('kernel_questions.raised_at_ms')
-    .orderBy('kernel_questions.question_id')
+    .orderBy(sql`kernel_questions.rowid`)
     .execute();
 
   const waiting: WaitingQuestion[] = [];

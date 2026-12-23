@@ -201,9 +201,18 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
       return context.restored.copyID;
     },
     stop: (options) => {
-      stopping ??= runStop(options.graceMs);
+      if (stopping !== null) {
+        return stopping;
+      }
 
-      return stopping;
+      // Set before the stop begins, because the stop's first abort can run code that stops again.
+      const started = Promise.withResolvers<StopReport>();
+
+      stopping = started.promise;
+
+      started.resolve(runStop(options.graceMs));
+
+      return started.promise;
     },
   };
 

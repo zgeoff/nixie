@@ -113,13 +113,16 @@ async function setupTest() {
       },
     };
 
+    // A nixie that isn't stopping.
+    const idle = new AbortController().signal;
+
     return {
       search,
       log,
       garden,
       transactions,
-      runWorkUntil: (atMs: number, closing: AbortSignal) =>
-        garden.encodeWorker.work({ ...context, atMs, closing }),
+      runWorkUntil: (atMs: number, closing: AbortSignal, signal = closing) =>
+        garden.encodeWorker.work({ ...context, atMs, closing, signal }),
       runWorkAbortingAfterRead: (atMs: number) => {
         const controller = new AbortController();
 
@@ -134,16 +137,18 @@ async function setupTest() {
           },
           atMs,
           closing: controller.signal,
+          signal: controller.signal,
         });
       },
       runWork: (atMs: number) =>
-        garden.encodeWorker.work({ ...context, atMs, closing: new AbortController().signal }),
+        garden.encodeWorker.work({ ...context, atMs, closing: idle, signal: idle }),
       runWorkFailingRead: (atMs: number) =>
         garden.encodeWorker.work({
           ...context,
           read: () => Promise.reject(new Error('the disk is unreadable')),
           atMs,
-          closing: new AbortController().signal,
+          closing: idle,
+          signal: idle,
         }),
       runWorkFailingWrite: (atMs: number) =>
         garden.encodeWorker.work({
@@ -155,7 +160,8 @@ async function setupTest() {
               throw new Error('the disk is full');
             }),
           atMs,
-          closing: new AbortController().signal,
+          closing: idle,
+          signal: idle,
         }),
     };
   };
@@ -571,6 +577,62 @@ test('it stores the texts a batch encoded before its signal aborted, and not the
   await work;
 
   gate.resolve();
+
+  const stored = await Promise.all([ctx.readVectors(host, 'e-1'), ctx.readVectors(host, 'e-2')]);
+
+  expect(stored.map((read) => read.kind)).toStrictEqual(['present', 'missing']);
+});
+
+test('it stores the text it is encoding when nixie begins to stop, and starts no other', async () => {
+  const ctx = await setupTest();
+
+  const gate = Promise.withResolvers<void>();
+  const entered = Promise.withResolvers<void>();
+
+  const host = await ctx.openHost({
+    id: 'fake-encoder-1',
+    open: () =>
+      Promise.resolve({
+        ...ctx.session,
+        encode: async (texts, kind) => {
+          if (kind === 'document' && texts.some((text) => text.includes('boiler'))) {
+            entered.resolve();
+
+            await gate.promise;
+          }
+
+          return ctx.session.encode(texts, kind);
+        },
+      }),
+  });
+
+  await ctx.write((tx) =>
+    host.log.append(tx, ctx.buildEvent('garden.planted', 'e-1', 'bed-1', 'the boiler cupboard')),
+  );
+
+  await ctx.write((tx) =>
+    host.log.append(tx, ctx.buildEvent('garden.planted', 'e-2', 'bed-2', 'the radiator valve')),
+  );
+
+  await host.runWork(1000);
+
+  await waitFor(async () => {
+    const ready = await host.garden.encodeQuery('beans');
+
+    expect(ready).toMatchObject({ kind: 'vector' });
+  });
+
+  const closing = new AbortController();
+  const signal = new AbortController().signal;
+
+  const work = host.runWorkUntil(3000, closing.signal, signal);
+
+  await entered.promise;
+
+  closing.abort();
+  gate.resolve();
+
+  await work;
 
   const stored = await Promise.all([ctx.readVectors(host, 'e-1'), ctx.readVectors(host, 'e-2')]);
 

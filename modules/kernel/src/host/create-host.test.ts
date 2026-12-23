@@ -136,8 +136,9 @@ function setupTest() {
     apply: () => Promise.resolve(done(null)),
   });
 
-  // A prepare that waits on a service which never answers and ignores the abort.
+  // A prepare that waits for the digger and ignores the abort.
   const digStarted = Promise.withResolvers<undefined>();
+  const diggerCame = Promise.withResolvers<undefined>();
 
   const dig = kit.operation({
     description: 'Digs a bed once the digger arrives.',
@@ -148,7 +149,7 @@ function setupTest() {
     prepare: async () => {
       digStarted.resolve(undefined);
 
-      await new Promise<void>(() => {});
+      await diggerCame.promise;
     },
     apply: () => Promise.resolve(done(null)),
   });
@@ -344,6 +345,9 @@ function setupTest() {
     answerAttempt: () => attemptAnswers.shift()?.resolve(undefined),
     stalled: stalled.promise,
     digStarted: digStarted.promise,
+    bringDigger: () => {
+      diggerCame.resolve(undefined);
+    },
     endStall: () => {
       stallEnd.resolve(undefined);
     },
@@ -509,6 +513,111 @@ test('#stop lets a send attempt under way record its outcome within the grace', 
   expect({ report, send }).toStrictEqual({
     report: { abandoned: [], errors: [] },
     send: { state: 'done', attempts: 1 },
+  });
+});
+
+test('#stop leaves a send queued when the rules allow its attempt only after the stop began', async () => {
+  const ctx = setupTest();
+  const finish = Promise.withResolvers<undefined>();
+  const asked = Promise.withResolvers<undefined>();
+  const allowed = Promise.withResolvers<undefined>();
+  const seen: unknown[] = [];
+
+  const started = await ctx.start(
+    async () => {
+      await finish.promise;
+      await waitForQuiet();
+
+      const send = await started.readSend();
+
+      seen.push(send);
+    },
+    {
+      policy: async (_wired, input) => {
+        if (input.check.kind === 'attempt') {
+          asked.resolve(undefined);
+
+          await allowed.promise;
+        }
+
+        return allowAll();
+      },
+    },
+  );
+
+  await started.water();
+
+  await asked.promise;
+
+  const stopping = started.host.stop({ graceMs: 30_000 });
+
+  allowed.resolve(undefined);
+  finish.resolve(undefined);
+
+  const report = await stopping;
+
+  expect({ report, seen, failures: ctx.failures }).toStrictEqual({
+    report: { abandoned: [], errors: [] },
+    seen: [{ state: 'queued', attempts: 0 }],
+    failures: [],
+  });
+});
+
+test('#stop joins the stop under way when a worker stops nixie as it hears the first', async () => {
+  const ctx = setupTest();
+  const entered = Promise.withResolvers<undefined>();
+  const finish = Promise.withResolvers<undefined>();
+  const joined: Promise<unknown>[] = [];
+
+  const started = await ctx.start(async (context) => {
+    context.closing.addEventListener('abort', () => {
+      joined.push(started.host.stop({ graceMs: 0 }));
+    });
+
+    entered.resolve(undefined);
+
+    await finish.promise;
+
+    ctx.steps.push(`aborted ${String(context.signal.aborted)}`);
+  });
+
+  await entered.promise;
+
+  const stopping = started.host.stop({ graceMs: 30_000 });
+
+  await waitForQuiet();
+
+  finish.resolve(undefined);
+
+  const reports = await Promise.all([stopping, ...joined]);
+
+  expect({ reports, steps: ctx.steps }).toStrictEqual({
+    reports: [
+      { abandoned: [], errors: [] },
+      { abandoned: [], errors: [] },
+    ],
+    steps: ['scrubbed', 'aborted false', 'scrubbed', 'store closed'],
+  });
+});
+
+test('#stop lets a prepare under way finish and its action commit within the grace', async () => {
+  const ctx = setupTest();
+
+  const started = await ctx.start(() => Promise.resolve());
+
+  const digging = started.dig();
+
+  await ctx.digStarted;
+
+  const stopping = started.host.stop({ graceMs: 30_000 });
+
+  ctx.bringDigger();
+
+  const [result, report] = await Promise.all([digging, stopping]);
+
+  expect({ result, report }).toStrictEqual({
+    result: { kind: 'done', actionID: expect.any(String), value: null, sources: [] },
+    report: { abandoned: [], errors: [] },
   });
 });
 

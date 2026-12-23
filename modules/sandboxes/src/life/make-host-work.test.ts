@@ -45,7 +45,9 @@ function setupTest() {
       const statuses: string[] = [];
 
       for (let round = 0; round < times; round += 1) {
-        const [settled] = await Promise.allSettled([work({ closing: stop.signal })]);
+        const [settled] = await Promise.allSettled([
+          work({ closing: stop.signal, signal: stop.signal }),
+        ]);
 
         statuses.push(settled.status);
       }
@@ -95,7 +97,29 @@ test('it reports no failure when nixie stops during a try', async () => {
     return Promise.reject(new Error('the call was called off'));
   };
 
-  const next = await work({ closing: ctx.stop.signal });
+  const next = await work({ closing: ctx.stop.signal, signal: ctx.stop.signal });
 
   expect(next).toStrictEqual({ nextAtMs: null });
+});
+
+test('it lets a try under way open the gate after nixie begins to stop', async () => {
+  const ctx = setupTest();
+
+  const closing = new AbortController();
+
+  ctx.host.connect = () => {
+    closing.abort();
+
+    return Promise.resolve(createFakeRuntime().runtime);
+  };
+
+  const next = await ctx.workOn(manualClock(0))({
+    closing: closing.signal,
+    signal: ctx.stop.signal,
+  });
+
+  expect({ next, isOpen: ctx.gate.readIsOpen() }).toStrictEqual({
+    next: { nextAtMs: null },
+    isOpen: true,
+  });
 });

@@ -257,8 +257,6 @@ collectMarkedValues(schema, value); // → [{ path: ['photo'], mark: { kind: 'fi
 - `host.stop` first claims nothing new: no step, no round of a worker, no send. What is under way
   keeps its signal and may commit. At `graceMs` the signals abort, and the next start treats the
   rest as cut by a crash.
-- A worker hears the start of a stop as `closing`. The threads service checks it before each step,
-  because one round of its worker runs step after step.
 - `kernel.activity({ about, state: 'open' })` lists the actions of that work that haven't ended,
   each with its sends and their states. A page can then say which of them a stop cancels.
 - The kernel keeps the newest time of a ruling for each item in its `credits`, in clear, because a

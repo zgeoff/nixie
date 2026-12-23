@@ -5,9 +5,11 @@ import { NeedsUserError } from '../authoring/needs-user-error.ts';
 import { createKernelPorts } from '../feature-kit/create-kernel-ports.ts';
 import { buildTestCourier } from '../sends/test-utils/build-test-courier.ts';
 import type { Mailbox } from '../sends/test-utils/build-test-courier.ts';
+import { createTestIDs } from '../test-utils/create-test-ids.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
+import type { IDSource } from '../types.ts';
 
-async function setupTest() {
+async function setupTest(ids: IDSource = createTestIDs()) {
   const mailbox: Mailbox = {
     deliver: () => Promise.resolve('msg-1'),
     look: () => Promise.resolve({ kind: 'unknown' }),
@@ -22,6 +24,7 @@ async function setupTest() {
   const testHost = await startTestHost({
     features: [buildTestCourier(mailbox)],
     ports,
+    ids,
     policy: (_wired, input) =>
       Promise.resolve({
         kind:
@@ -42,9 +45,9 @@ async function setupTest() {
     rule,
     you,
     readWaiting,
-    mail: () =>
+    mail: (noteID = 'run-1') =>
       testHost
-        .capability(['courier.mail'], { cause: [{ type: 'courier.note', id: 'run-1' }] })
+        .capability(['courier.mail'], { cause: [{ type: 'courier.note', id: noteID }] })
         .act('courier.mail', { to: 'fern@example.test' }),
 
     // Lets the clock pass until an attempt raised a card.
@@ -152,4 +155,32 @@ test('it leaves out a question once it is answered', async () => {
   const waiting = await ctx.readWaiting();
 
   expect(waiting).toStrictEqual([]);
+});
+
+test('it gives questions raised in the same millisecond in the order they were raised', async () => {
+  const ids = createTestIDs();
+
+  // Each ID sorts before the one drawn before it.
+  const ctx = await setupTest({
+    ...ids,
+    uuid: () =>
+      ids.uuid().replace(/.{12}$/u, (end) => {
+        const left = 0xff_ff_ff_ff_ff_ff - Number.parseInt(end, 16);
+
+        return left.toString(16).padStart(12, '0');
+      }),
+  });
+
+  ctx.rule.asks = true;
+
+  const first = await ctx.mail();
+  const second = await ctx.mail('run-2');
+  const waiting = await ctx.readWaiting();
+
+  invariant(first.kind === 'asked' && second.kind === 'asked', 'both mails ask');
+
+  expect(waiting.map((question) => question.actionID)).toStrictEqual([
+    first.actionID,
+    second.actionID,
+  ]);
 });

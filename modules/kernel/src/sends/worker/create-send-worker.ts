@@ -34,6 +34,10 @@ export interface SendWorker {
 // The name its failures show under, beside the workers' names.
 const SEND_WORKER = 'kernel.sends';
 
+class ClosedClaimError extends Error {
+  override readonly name = 'ClosedClaimError';
+}
+
 // Runs each due send: a claim transaction, the attempt outside any transaction, then an outcome
 // transaction. A probe runs the same way for an unknown send whose probe time has come.
 export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
@@ -87,11 +91,20 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
   const runAttempt = async (row: SendRow): Promise<void> => {
     const sendID = row.send_id;
 
-    const claim = await withWriteSkippingWait(deps, (ktx, marks) =>
-      closing.signal.aborted
-        ? Promise.resolve('unchecked' as const)
-        : writeClaim(ktx, deps, marks, sendID),
-    );
+    const claim = await withWriteSkippingWait(deps, async (ktx, marks) => {
+      if (closing.signal.aborted) {
+        return 'unchecked';
+      }
+
+      const claimed = await writeClaim(ktx, deps, marks, sendID);
+
+      // The rules can take seconds, and the throw leaves the send queued as it was.
+      if (closing.signal.aborted && claimed !== null && claimed !== 'unchecked') {
+        throw new ClosedClaimError();
+      }
+
+      return claimed;
+    });
 
     // Nothing asked the rules about it, so a send that waits for them still does.
     if (claim === 'unchecked') {
@@ -220,6 +233,10 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
 
       clearBroken(row.send_id);
     } catch (error) {
+      if (error instanceof ClosedClaimError) {
+        return;
+      }
+
       const nowMs = deps.context.clock.now();
 
       if (error instanceof PolicyFaultError) {

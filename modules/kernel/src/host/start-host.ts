@@ -300,10 +300,6 @@ async function runStart<
 
   const releases = bindKits(plan.features, bindingDeps);
 
-  if (plan.ports !== undefined) {
-    releases.push(plan.ports[portsKey].bind(buildKernelReads(opened)));
-  }
-
   cleanup.stop = async () => {
     for (const release of releases) {
       release();
@@ -311,6 +307,10 @@ async function runStart<
 
     await plan.store.close();
   };
+
+  if (plan.ports !== undefined) {
+    releases.push(plan.ports[portsKey].bind(buildKernelReads(opened)));
+  }
 
   releases.push(...bindUses(plan.features, start.services, bindingDeps));
 

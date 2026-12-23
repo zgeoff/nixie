@@ -1,12 +1,17 @@
 import { expect, test } from 'bun:test';
 import { QUESTION_SCHEMAS } from '../questions/question-schemas.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
+import type { Feature } from '../types.ts';
 import { createKernelPorts } from './create-kernel-ports.ts';
+import { defineFeature } from './define-feature.ts';
 
 function setupTest() {
   const ports = createKernelPorts();
 
-  return { ports, start: () => startTestHost({ features: [], ports }) };
+  return {
+    ports,
+    start: (features: readonly Feature[] = []) => startTestHost({ features, ports }),
+  };
 }
 
 test('it refuses a read before a host takes the ports, naming the port', () => {
@@ -64,6 +69,30 @@ test('it refuses a second host while the first one runs', async () => {
   await ctx.start();
 
   await expect(ctx.start()).rejects.toThrow('these kernel ports belong to a host that still runs');
+});
+
+test("it leaves a refused host's features free to start again", async () => {
+  const ctx = setupTest();
+
+  const garden = defineFeature()({ name: 'garden', subjects: {}, migrations: [] }).feature({
+    operations: {},
+  });
+
+  const first = await ctx.start();
+
+  await expect(ctx.start([garden])).rejects.toThrow(
+    'these kernel ports belong to a host that still runs',
+  );
+
+  await first.host.stop({ graceMs: 0 });
+
+  const retried = await ctx.start([garden]);
+  const status = await ctx.ports.readStatus();
+
+  expect({ restoredFrom: retried.host.restoredFrom, status }).toStrictEqual({
+    restoredFrom: null,
+    status: { holds: [], failing: [], leftOut: [] },
+  });
 });
 
 test('it answers null for a question nixie never asked', async () => {
