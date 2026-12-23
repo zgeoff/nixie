@@ -174,7 +174,8 @@ These rules hold for each shape that a kept store may hold.
 
 ### Shapes that the core designs add
 
-Give each one its reader's default, its projection's new version and its line in `shapes.txt`.
+Give each one its projection's new version and its line in `shapes.txt`. One that comes after the
+first kept store needs its reader's default too.
 
 | What is stored                                                                | New field                                      | What a reader takes when it is absent        |
 | ----------------------------------------------------------------------------- | ---------------------------------------------- | -------------------------------------------- |
