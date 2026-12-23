@@ -5,14 +5,16 @@ import { useEffect, useRef, useState } from 'react';
 import { P, isMatching, match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../act/build-operation-query.ts';
-import { runRead } from '../act/run-read.ts';
+import { NoAnswerError } from '../act/no-answer-error.ts';
+import { PressWait } from '../act/press-wait.tsx';
+import { runForValue } from '../act/run-for-value.ts';
+import { usePress } from '../act/use-press.ts';
 import { ActionContents } from '../activity/action-contents.tsx';
 import { describeCallError } from '../errors/describe-call-error.ts';
 import { BACKUPS_KEEP_FORGOTTEN_TEXT } from '../forget/constants.ts';
 import { useCatchingUp } from '../live/use-catching-up.ts';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import { formatSentenceStart } from '../utils/format-sentence-start.ts';
-import { useNixieClient } from '../utils/use-nixie-client.ts';
 import type { GivenAnswer } from './build-answer-input.ts';
 import { buildAnswerInput } from './build-answer-input.ts';
 import { canApproveQuestion } from './can-approve-question.ts';
@@ -163,7 +165,8 @@ const noteField = css({ display: 'flex', flexBasis: '100%', flexDirection: 'colu
 // API's answer, never from a model's reply, and the raw input shows only in the closed part of a
 // card that runs a program. The answer names the description shown, which nixie refuses once stale.
 export function QuestionCard(props: QuestionCardProps): ReactNode {
-  const nixie = useNixieClient();
+  const answerPress = usePress('kernel.answer');
+  const rulePress = usePress('rules.change');
   const queryClient = useQueryClient();
   const modules = useWebModules();
   const question = props.question;
@@ -188,18 +191,20 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
 
   const answer = useMutation({
     mutationFn: async (given: CardAnswer) => {
-      const result = await runRead(
-        nixie,
-        'kernel.answer',
-        buildAnswerInput(question, given, edits, note),
-      );
+      const result = await runForValue(answerPress, buildAnswerInput(question, given, edits, note));
 
       // Saved once the approval stands, so a card that changed leaves no rule behind.
       if (given.rule !== undefined && (result.kind === 'answered' || result.kind === 'held')) {
         try {
-          await runRead(nixie, 'rules.change', { kind: 'write', body: given.rule });
+          await runForValue(rulePress, { kind: 'write', body: given.rule });
         } catch (error) {
-          setRuleError(describeCallError(error));
+          // the card has no button left to press again
+          const sentence =
+            error instanceof NoAnswerError
+              ? 'Approved. nixie did not answer about the rule, so check Rules for it.'
+              : `Approved, but nixie did not save the rule. ${describeCallError(error)}`;
+
+          setRuleError(sentence);
         }
       }
 
@@ -335,9 +340,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
         <p className={meta}>{BACKUPS_KEEP_FORGOTTEN_TEXT}</p>
       ) : null}
       {outcome === null ? null : renderOutcome(outcome)}
-      {ruleError === null ? null : (
-        <p role="alert">Approved, but nixie did not save the rule. {ruleError}</p>
-      )}
+      {ruleError === null ? null : <p role="alert">{ruleError}</p>}
       {outcome === null &&
       (answer.data?.kind === 'not-run' || answer.data?.kind === 'invalid-edit') ? (
         <p role="status">{formatAnswer(answer.data, answer.variables?.choice ?? '')}</p>
@@ -438,6 +441,8 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
           )}
         </div>
       ) : null}
+      <PressWait state={answerPress.state} />
+      <PressWait state={rulePress.state} />
     </section>
   );
 }

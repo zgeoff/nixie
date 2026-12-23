@@ -93,13 +93,18 @@ test('it saves the rule as it came, beside the approval', async () => {
     expect(ctx.calls.filter((call) => call.operation !== 'kernel.actors')).toStrictEqual([
       {
         operation: 'kernel.answer',
+        clientActionID: expect.any(String),
         input: {
           questionID: 'question-1',
           choice: 'approve',
           seenDescriptionVersion: 'version-1',
         },
       },
-      { operation: 'rules.change', input: { kind: 'write', body: rule } },
+      {
+        operation: 'rules.change',
+        clientActionID: expect.any(String),
+        input: { kind: 'write', body: rule },
+      },
     ]);
   });
 });
