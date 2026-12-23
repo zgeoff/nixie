@@ -98,8 +98,7 @@ the event and the projection's own tables, never the clock or randomness.
 The log keeps events for good, so a release reads events that much older releases wrote. Give each
 kind one parser that takes every shape the kind ever had, and call it from the projection and from
 every other read of the kind. Build it on `parseStored`, whose error names the kind and the field
-that doesn't fit, so a refused start can say which event it can't read. Before you change what a
-kind stores, read
+that doesn't fit, so a refused start can name both. Before you change what a kind stores, read
 [the rules for changing a shape](../design/core/stored-shapes.md#changing-a-shape).
 
 `forget` runs when an event is erased, when an erased record is imported, and during a rebuild for

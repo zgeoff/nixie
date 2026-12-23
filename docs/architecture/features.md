@@ -210,8 +210,8 @@ To install the feature:
    gets the tool with `startAssistantTestHost` from `apps/nixie/src/loop/test-utils/`: post a
    message, and check that the scripted model's first request lists the tool.
 5. Add the feature's part of the story to `STORY_PARTS` in
-   `apps/nixie/src/saved-stores/test-utils/`. The part runs each operation and worker that writes an
-   event, and names the operations that read them. For a kind that no story can write, give the
+   `apps/nixie/src/saved-stores/test-utils/`. The part runs each operation and worker that writes
+   events, and names the operations that read them. For a kind that no story can write, give the
    reason in `UNWRITTEN_KINDS`. Then run `bun run stores:save`, and commit
    `apps/nixie/saved-stores/`.
 

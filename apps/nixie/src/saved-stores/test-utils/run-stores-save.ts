@@ -3,7 +3,7 @@ import { SAVED_STORES_FOLDER } from './constants.ts';
 import { STORY_PARTS } from './story-parts.ts';
 import { writeNextStore } from './write-next-store.ts';
 
-// Runs the story for bun run stores:save. Pass --first only when the owner asks for store 0001.
+// Runs the story for bun run stores:save. Pass --first only when the user asks for store 0001.
 const step = await writeNextStore({
   folder: SAVED_STORES_FOLDER,
   parts: STORY_PARTS,

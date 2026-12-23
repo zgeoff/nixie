@@ -14,7 +14,7 @@ interface NextStoreRequest {
   readonly folder: string;
   readonly parts: readonly StoryPart[];
 
-  // Saves the first store, which the owner asks for.
+  // Saves the first store, which the user asks for.
   readonly isFirst: boolean;
 }
 

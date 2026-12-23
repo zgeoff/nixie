@@ -6,7 +6,7 @@ export interface SaveFacts {
   // The names of the saved stores, such as 0001.
   readonly stores: readonly string[];
 
-  // The owner asked for the first store.
+  // The user asked for the first store.
   readonly isFirst: boolean;
 }
 
