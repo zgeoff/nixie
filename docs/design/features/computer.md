@@ -210,6 +210,18 @@ kit.worker({
   awake, so this needs no open handle. The driver sends it `POST /scan` with the `url`, `headers`
   and `body` as JSON, and lets the request go only on a `200` whose `rule` is null. It blocks
   WebSockets and service workers, which it can't scan.
+- **The driver sends the exact encrypted request that it asked the proxy to scan.** The proxy can't
+  check this inside a tunnel. It scans a plain request itself, in the form that it sends on.
+  - Stop every request that will be encrypted once it is final, and send that same one after the
+    scan, with nothing added or changed. Include redirects, retries after a sign-in, and the first
+    request of a new tab. A hook that shows a request before the browser adds its cookies is too
+    early.
+  - Put the whole head in `headers`: the method, the address as the site gets it, and every header.
+  - Block a request that the driver can't stop, can't read whole, can't turn into text without a
+    loss, or can't fit in one scan.
+  - Test it on a site that records what arrives. Compare that with what was scanned, for a host in
+    capitals, a cookie and a redirect. Then have the scan refuse a redirect's second request, and
+    check that the site never gets it.
 - **The desktop's proxy ports.** The browser's account uses the port `GUEST_TUNNEL_PORT`, and every
   other account `GUEST_PROXY_PORT`. In the image, keep the other accounts from the first, as v1 did
   with a network namespace for the terminal. Test that the terminal's account can't reach

@@ -1,11 +1,14 @@
 import type { ActionResult } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 
+type SentOutcome = Extract<ActionResult, { readonly kind: 'sent' }>['outcome'];
+
 interface EndedAction {
   readonly kind: ActionResult['kind'];
 
   // The earlier question whose no stands for this action too.
   readonly earlierShortID?: string;
+  readonly outcome?: SentOutcome;
 }
 
 // Whether an action keeps its place in its run's limits once the step has its result. One that came to
@@ -15,11 +18,11 @@ export function isPlaceKept(ended: EndedAction): boolean {
     .returnType<boolean>()
     .with('invalid', 'unreachable', 'denied', 'refused', 'failed', () => false)
     .with('rejected', () => ended.earlierShortID === undefined)
+    .with('sent', () => isSentPlaceKept(ended.outcome))
     .with(
       'done',
       'asked',
       'sending',
-      'sent',
       'withdrawn',
       'expired',
       'revoked',
@@ -27,5 +30,14 @@ export function isPlaceKept(ended: EndedAction): boolean {
       'diverged',
       () => true,
     )
+    .exhaustive();
+}
+
+// An abandoned send may be one the user was asked about, so it keeps its place.
+function isSentPlaceKept(outcome: SentOutcome | undefined): boolean {
+  return match(outcome)
+    .returnType<boolean>()
+    .with({ kind: 'failed' }, (failed) => failed.mayHaveGone === true)
+    .with(undefined, { kind: 'done' }, { kind: 'unknown' }, { kind: 'abandoned' }, () => true)
     .exhaustive();
 }
