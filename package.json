@@ -192,7 +192,7 @@
     "@zgeoff/commitlint-config": "0.1.2",
     "@zgeoff/diet": "0.3.15",
     "@zgeoff/format-codemod": "0.4.2",
-    "@zgeoff/oxlint-config": "0.16.17",
+    "@zgeoff/oxlint-config": "0.16.21",
     "@zgeoff/rig": "catalog:",
     "@zgeoff/testing": "catalog:",
     "knip": "6.53.0",
