@@ -79,7 +79,6 @@ const FAILURE_KINDS = [
 
 const subjectRef = z.object({ type: z.string(), id: z.string() });
 const marks = z.array(z.string());
-const keptMarks = marks.nullish().transform((kept) => kept ?? []);
 const turn = z.object({ turnID: z.string() });
 const request = z.object({ turnID: z.string(), requestID: z.string() });
 const queuedWake = z.object({ key: z.string() });
@@ -88,7 +87,7 @@ const cursor = z.object({ messageID: z.string() });
 const context = z.object({
   turnID: z.string(),
   sources: z.array(subjectRef),
-  marks: keptMarks,
+  marks,
 });
 
 const opened = z.object({ reason: z.enum(OPENING_REASONS), digest: z.string(), model: z.string() });
@@ -98,7 +97,7 @@ const requestStarted = z.object({
   requestID: z.string(),
   purpose: z.enum(PURPOSES),
   cutBy: z.string().exactOptional(),
-  contextWindow: z.number().exactOptional(),
+  contextWindow: z.number(),
 });
 
 const toolUseRef = z.object({ id: z.string(), name: z.string() });
@@ -120,7 +119,7 @@ const toolUseEnded = z.object({
   toolUseID: z.string(),
   outcome: z.enum(TOOL_USE_OUTCOMES),
   sources: z.array(subjectRef).default([]),
-  marks: keptMarks,
+  marks: marks.default([]),
   private: z.boolean().default(false),
   untraced: z.boolean().default(false),
   endsTurn: z.boolean().default(false),
@@ -144,15 +143,15 @@ const turnEnded = z.object({
 
 // A summary that an import wrote names no turn and no request.
 const compacted = z.object({
-  turnID: z.string().nullable().default(null),
-  requestID: z.string().nullable().default(null),
+  turnID: z.string().nullable(),
+  requestID: z.string().nullable(),
 });
 
 const cleared = z.object({ reason: z.enum(CLEAR_REASONS) });
 
 const renewed = z.object({
   reason: z.enum(RENEWAL_REASONS),
-  afterMessageID: z.string().nullable().default(null),
+  afterMessageID: z.string().nullable(),
   sources: z.array(subjectRef),
 });
 
@@ -165,7 +164,6 @@ const news = z.object({
 
 interface LoopEvent {
   readonly kind: string;
-  readonly atMs: number;
   readonly clear: unknown;
 }
 
@@ -174,9 +172,8 @@ type WithoutBase<T> = T extends unknown ? Omit<T, keyof RecordBase> : never;
 // What a transcript event keeps in the clear: a record, apart from its place in the log.
 export type LoopClear = WithoutBase<LoopRecord>;
 
-// The one reader of what each transcript event keeps in the clear, in every shape a kept store holds.
-// It throws UnreadableEventError for one that doesn't fit. An older message with no time of its own
-// takes its event's.
+// The one reader of what each transcript event keeps in the clear. It throws UnreadableEventError for
+// one that doesn't fit.
 export function parseLoopClear(event: LoopEvent): LoopClear {
   const clear = event.clear;
 
@@ -248,7 +245,7 @@ const messageInput = z.object({
   turnID: z.string(),
   messageID: z.string(),
   source: subjectRef,
-  sentAtMs: z.number().optional(),
+  sentAtMs: z.number(),
   shortID: z.string().exactOptional(),
   messageType: z.string().exactOptional(),
   sinceTurnMs: z.number().exactOptional(),
@@ -262,7 +259,5 @@ function parseInput(kind: typeof LOOP_KINDS.input, event: LoopEvent): LoopClear 
     return { kind: 'input', wake: true, ...parseStored(kind, wakeInput, event.clear) };
   }
 
-  const { sentAtMs = event.atMs, ...input } = parseStored(kind, messageInput, event.clear);
-
-  return { kind: 'input', wake: false, ...input, sentAtMs };
+  return { kind: 'input', wake: false, ...parseStored(kind, messageInput, event.clear) };
 }

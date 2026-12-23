@@ -25,6 +25,7 @@ function setupTest() {
       turnID: 't-1',
       requestID: 'r-1',
       purpose: 'turn',
+      contextWindow: 1000,
     },
     summary: { ...base, eventID: 'e-summary', kind: 'compacted', turnID: 't-1', requestID: 'r-1' },
     rebuild: {

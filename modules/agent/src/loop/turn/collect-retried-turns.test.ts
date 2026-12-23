@@ -33,6 +33,7 @@ function setupTest() {
       turnID,
       requestID: 'r-1',
       purpose: 'turn',
+      contextWindow: 1000,
       atMs: 0,
     }),
     failed: (turnID: string, atMs: number): RecordSpec => ({

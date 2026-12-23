@@ -270,11 +270,11 @@ function pickRefusalEnd(
   }
 
   const refused = turn.findLast((record) => record.kind === 'request-started');
-  const contextWindow = refused?.kind === 'request-started' ? refused.contextWindow : undefined;
 
   return failTurn(turnID, {
     kind: 'overflow-after-rebuild',
-    contextWindow: contextWindow ?? facts.settings.contextWindow,
+    contextWindow:
+      refused?.kind === 'request-started' ? refused.contextWindow : facts.settings.contextWindow,
   });
 }
 
