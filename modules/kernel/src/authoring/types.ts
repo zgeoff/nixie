@@ -81,3 +81,5 @@ export interface Description {
   // and nobody is shown it.
   readonly basis?: string;
 }
+
+export type SchemaNode = Readonly<Record<string, unknown>>;

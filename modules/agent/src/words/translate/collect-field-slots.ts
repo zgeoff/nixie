@@ -1,11 +1,11 @@
-import { isMatchingNode, pickTarget } from '@heynixie/kernel';
+import { collectValueParts, isMatchingNode, listSchemaNodes } from '@heynixie/kernel';
 import { isRecord } from '@zgeoff/std';
+import { TEXT_MARKS } from '../constants.ts';
 import type { FieldSlot, SchemaNode, ValuePath } from '../types.ts';
 
 // How a union's matching branches combine: every branch for an ID or a time, so nothing is translated
-// by a guess; any branch for outside text, so nothing shows as nixie's own by a guess; the first
-// branch for a file, as a parse takes it, so a file field never passes a value as text.
-export type UnionRule = 'every-branch' | 'any-branch' | 'first-branch';
+// by a guess; any branch for outside text, so nothing shows as nixie's own by a guess.
+export type UnionRule = 'every-branch' | 'any-branch';
 
 // The values that the schema marks with the field mark, each with its path, found by walking the value
 // and the schema together, following each reference into the schema. In a union only the branches
@@ -31,21 +31,35 @@ function collectSlots(
   path: ValuePath,
   walk: Walk,
 ): readonly FieldSlot[] {
-  const node = pickTarget(schema, walk.root);
-
-  if (!isRecord(node) || value === undefined || value === null) {
+  if (value === undefined || value === null) {
     return [];
   }
 
+  return listSchemaNodes(schema, walk.root).flatMap((node) =>
+    isRecord(node) ? collectNodeSlots(node, value, path, walk) : [],
+  );
+}
+
+function collectNodeSlots(
+  node: SchemaNode,
+  value: unknown,
+  path: ValuePath,
+  walk: Walk,
+): readonly FieldSlot[] {
   if (node['field'] === walk.shownItem) {
     return [{ path, value, subjectTypes: pickSubjectTypes(node) }];
   }
 
+  // A part that may not apply counts only for outside text, as any branch does.
+  const parts = collectValueParts(node, value).filter(
+    (part) => !part.isName && (part.isSure || walk.union === 'any-branch'),
+  );
+
   return [
     ...collectUnionSlots(node, value, path, walk),
-    ...pickBranches(node, 'allOf').flatMap((branch) => collectSlots(branch, value, path, walk)),
-    ...collectPropertySlots(node, value, path, walk),
-    ...collectItemSlots(node, value, path, walk),
+    ...parts.flatMap((part) =>
+      collectSlots(part.schema, part.value, [...path, ...part.path], walk),
+    ),
   ];
 }
 
@@ -60,9 +74,6 @@ function pickSubjectTypes(node: SchemaNode): readonly string[] {
   return typeof subjectType === 'string' ? [subjectType] : [];
 }
 
-// The marks of fields where the model writes text for a stored value: a short ID, or a time.
-const TEXT_MARKS: readonly string[] = ['id', 'time', 'subject'];
-
 function collectUnionSlots(
   node: SchemaNode,
   value: unknown,
@@ -74,10 +85,6 @@ function collectUnionSlots(
   );
 
   const found = matching.map((branch) => collectSlots(branch, value, path, walk));
-
-  if (walk.union === 'first-branch') {
-    return found[0] ?? [];
-  }
 
   if (walk.union === 'any-branch') {
     return collectDistinctSlots(found.flat());
@@ -116,43 +123,4 @@ function collectDistinctSlots(slots: readonly FieldSlot[]): readonly FieldSlot[]
   const byPath = new Map(slots.map((slot) => [JSON.stringify(slot.path), slot]));
 
   return [...byPath.values()];
-}
-
-function collectPropertySlots(
-  node: SchemaNode,
-  value: unknown,
-  path: ValuePath,
-  walk: Walk,
-): readonly FieldSlot[] {
-  if (!isRecord(value)) {
-    return [];
-  }
-
-  const properties = isRecord(node['properties']) ? node['properties'] : {};
-  const rest = node['additionalProperties'];
-
-  return Object.entries(value).flatMap(([key, child]) => {
-    const field = key in properties ? properties[key] : rest;
-
-    return collectSlots(field, child, [...path, key], walk);
-  });
-}
-
-function collectItemSlots(
-  node: SchemaNode,
-  value: unknown,
-  path: ValuePath,
-  walk: Walk,
-): readonly FieldSlot[] {
-  if (!Array.isArray(value)) {
-    return [];
-  }
-
-  const leading = Array.isArray(node['prefixItems']) ? node['prefixItems'] : [];
-
-  return value.flatMap((item: unknown, index) => {
-    const itemSchema: unknown = index < leading.length ? leading[index] : node['items'];
-
-    return collectSlots(itemSchema, item, [...path, index], walk);
-  });
 }

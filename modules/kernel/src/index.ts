@@ -29,12 +29,16 @@ export {
   collectMarkedValues,
   type FieldMark,
   type MarkedValue,
+  type WalkOptions,
 } from './authoring/collect-marked-values.ts';
 
 export { field, type SubjectID } from './authoring/field.ts';
+export { collectParsedFiles, type ParsedFile } from './authoring/collect-parsed-files.ts';
+export { buildFieldSchema } from './authoring/build-field-schema.ts';
+export { collectValueParts, type ValuePart } from './authoring/collect-value-parts.ts';
 export { isMatchingNode } from './authoring/is-matching-node.ts';
 export { invalid } from './authoring/invalid.ts';
-export { pickTarget } from './authoring/pick-target.ts';
+export { listSchemaNodes } from './authoring/list-schema-nodes.ts';
 export { refuse } from './authoring/refuse.ts';
 export { NeedsUserError } from './authoring/needs-user-error.ts';
 export { SendRefusedError } from './authoring/send-refused-error.ts';

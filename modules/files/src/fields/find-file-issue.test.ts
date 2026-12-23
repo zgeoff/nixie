@@ -21,6 +21,11 @@ async function setupTest() {
     file: z.object({ cover: file }),
     link: z.object({ cover: linkOrFile }),
     record: z.object({ cover: namedFiles }),
+    word: z.object({ cover: z.union([z.string().refine((text) => text !== 'fence'), file]) }),
+    text: z.object({ cover: z.union([z.string(), file]) }),
+    closed: z.union([z.strictObject({ cover: z.string() }), z.object({ cover: file })]),
+    changed: z.object({ cover: file.transform((id) => ({ id })) }),
+    keys: z.object({ cover: z.record(file, z.string()) }),
   };
 
   const build = (input: z.ZodType) =>
@@ -46,6 +51,11 @@ async function setupTest() {
           'frame.file': build(inputs.file),
           'frame.link': build(inputs.link),
           'frame.record': build(inputs.record),
+          'frame.word': build(inputs.word),
+          'frame.text': build(inputs.text),
+          'frame.closed': build(inputs.closed),
+          'frame.changed': build(inputs.changed),
+          'frame.keys': build(inputs.keys),
         },
       }),
     ],
@@ -64,9 +74,21 @@ async function setupTest() {
 
   const inThread = (id: string, operation: string, input: unknown) =>
     testHost.host
-      .capability(assistant, ['shed.paint', 'frame.file', 'frame.link', 'frame.record'], {
-        cause: [{ type: 'desk.thread', id }],
-      })
+      .capability(
+        assistant,
+        [
+          'shed.paint',
+          'frame.file',
+          'frame.link',
+          'frame.record',
+          'frame.word',
+          'frame.text',
+          'frame.closed',
+          'frame.changed',
+          'frame.keys',
+        ],
+        { cause: [{ type: 'desk.thread', id }] },
+      )
       .actByName(operation, input);
 
   return {
@@ -90,6 +112,14 @@ test.each([
     'frame.record',
     (id: string) => ({ cover: { constructor: id } }),
   ],
+  ['a choice of a refined text or a file', 'frame.word', (id: string) => ({ cover: id })],
+  [
+    'the second of two objects, which the first refuses for a key it lacks',
+    'frame.closed',
+    (id: string) => ({ cover: id, more: true }),
+  ],
+  ['a field that a transform changes', 'frame.changed', (id: string) => ({ cover: id })],
+  ['the name of a key', 'frame.keys', (id: string) => ({ cover: { [id]: 'front' } })],
 ] as const)(
   'it refuses in %s a file that only another thread may open',
   async (_name, operation, build) => {
@@ -101,3 +131,21 @@ test.each([
     expect({ own: own.kind, other: other.kind }).toStrictEqual({ own: 'done', other: 'invalid' });
   },
 );
+
+test.each([
+  ['a link in a choice of a link or a file', 'frame.link', 'https://example.com/fence.png'],
+  ['a text in a choice of a refined text or a file', 'frame.word', 'the old gate'],
+  ['a text in a choice of a text or a file', 'frame.text', 'the old gate'],
+] as const)('it takes %s', async (_name, operation, cover) => {
+  const ctx = await setupTest();
+  const framed = await ctx.inThread('home', operation, { cover });
+
+  expect(framed.kind).toBe('done');
+});
+
+test('it refuses a text that names no file in a field that takes only a file', async () => {
+  const ctx = await setupTest();
+  const framed = await ctx.inThread('home', 'frame.file', { cover: 'the old gate' });
+
+  expect(framed.kind).toBe('invalid');
+});

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { SUBJECT_TYPE_NAME } from '../constants.ts';
+import { buildFileNoteCheck } from './collect-parsed-files.ts';
 
 export type SubjectType = `${string}.${string}`;
 
@@ -51,12 +52,17 @@ export const field = {
   // A stored file, held by its ID and never by its bytes. isShown marks a picture the model sees at
   // once. The kernel holds no file, so nothing here enforces the types or the size.
   file: (rule: FileRule = {}) =>
-    z.string().meta({
-      field: 'file',
-      ...(rule.types === undefined ? {} : { mediaTypes: [...rule.types] }),
-      ...(rule.maxBytes === undefined ? {} : { maxBytes: rule.maxBytes }),
-      ...(rule.isShown === undefined ? {} : { isShown: rule.isShown }),
-    }),
+    z
+      .string()
+      .check(
+        buildFileNoteCheck({ mediaTypes: rule.types ?? null, maxBytes: rule.maxBytes ?? null }),
+      )
+      .meta({
+        field: 'file',
+        ...(rule.types === undefined ? {} : { mediaTypes: [...rule.types] }),
+        ...(rule.maxBytes === undefined ? {} : { maxBytes: rule.maxBytes }),
+        ...(rule.isShown === undefined ? {} : { isShown: rule.isShown }),
+      }),
   limit: () =>
     z
       .object({

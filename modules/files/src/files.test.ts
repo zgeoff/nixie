@@ -613,6 +613,22 @@ test('#give gives none of a value when the sender may not open one of its files'
   });
 });
 
+test('#give takes a link in a field that takes a link or a file, and still gives a file there', async () => {
+  const ctx = await setupTest();
+  const picture = await ctx.paint('home');
+
+  const cover = z.union([z.url(), field.file()]);
+  const schema = z.object({ covers: z.array(cover) });
+
+  const refused = await ctx.giveValue('home', 'task', schema, {
+    covers: ['https://example.com/bed.png', picture],
+  });
+
+  const info = await ctx.readInfo('task', picture);
+
+  expect({ refused, id: info?.id }).toStrictEqual({ refused: null, id: picture });
+});
+
 test('#give gives the rest of a partial request when a file has gone or the sender may not open one', async () => {
   const ctx = await setupTest();
   const mine = await ctx.paint('home');

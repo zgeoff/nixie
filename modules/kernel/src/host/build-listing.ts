@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { freezeDeep } from '../act/freeze-deep.ts';
+import { buildFieldSchema } from '../authoring/build-field-schema.ts';
+import { linkedFieldSchemas } from '../authoring/linked-field-schemas.ts';
 import type { InstalledOperation } from '../kernel-parts.ts';
 import type { Listing } from '../types.ts';
 import { buildToolName } from './build-tool-name.ts';
@@ -61,6 +63,10 @@ function resolveSchema(
   const schema = freezeDeep(z.toJSONSchema(type, { io }));
 
   known.set(type, schema);
+
+  let fieldSchema: unknown = null;
+
+  linkedFieldSchemas.set(schema, () => (fieldSchema ??= buildFieldSchema(type, io)));
 
   return schema;
 }
