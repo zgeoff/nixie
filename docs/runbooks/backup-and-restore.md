@@ -39,9 +39,9 @@ when it ran and into which folder.
 
 A restore replaces the store and loses what nixie wrote since the backup. When the backup holds
 `files`, the restore adds each file that the files folder lacks, and never replaces or removes a
-file there. When `NIXIE_BACKUP_DIR` names the folder that nixie shares with a backup job, the
-restore also removes the sets that wait there, because they hold the store that goes. Before you
-confirm, copy out any set in the warning that you want to keep.
+file there. When you set `NIXIE_BACKUP_DIR` to the folder that nixie shares with a backup job, the
+restore also removes the sets that wait there, because they are copies of the store you replace.
+Before you confirm, copy out any set in the warning that you want to keep.
 
 1. Stop nixie.
 2. Run the restore without `--yes`, and read the warning it prints:
