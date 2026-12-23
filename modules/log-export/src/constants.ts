@@ -23,10 +23,3 @@ export const EXPORT_COLUMNS = [
 
 // The store has one connection, so each page is one short transaction that other work waits for.
 export const PAGE_SIZE = 500;
-
-// The actor that erases each result once nixie has kept it long enough.
-export const EXPIRY_ACTOR_ID = 'system/kernel.result-expiry';
-
-// The actor that marks each event whose key a restored store lacks. The log then can't say whether a
-// forget or the expiry took the key.
-export const RESTORE_ACTOR_ID = 'kernel';

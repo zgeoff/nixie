@@ -6,6 +6,9 @@ export interface Commit {
   readonly loop: string | null;
   readonly kinds: ReadonlySet<string>;
   readonly subjectTypes: ReadonlySet<string>;
+
+  // True when it forgot something, and not when it only expired or dropped words.
+  readonly hasForgotten: boolean;
 }
 
 export type CommitListener = (commit: Commit) => void;

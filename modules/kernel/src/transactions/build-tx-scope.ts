@@ -59,6 +59,8 @@ export function buildTxScope(deps: TxScopeDeps, request: TxScopeRequest): Featur
         atMs: request.nowMs,
         actionID: request.actionID ?? null,
       }),
+    dropWords: (tx, subject) =>
+      deps.env.dropWords(tx, { subject, actorID: request.actorID, atMs: request.nowMs }),
     cause: request.cause ?? [],
     readOpenQuestions: deps.env.readOpenQuestions,
     readActions: deps.env.readActions,

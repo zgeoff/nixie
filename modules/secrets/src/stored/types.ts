@@ -63,7 +63,7 @@ export type SecretsReadTx<S extends Scope> = Pick<ReadTx<S>, 'db' | 'readPayload
 
 export type SecretsWriteTx<S extends Scope> = Pick<
   WriteTx<S>,
-  'db' | 'readPayload' | 'readPayloads' | 'append' | 'newSubject' | 'newID' | 'forget'
+  'db' | 'readPayload' | 'readPayloads' | 'append' | 'newSubject' | 'newID' | 'forget' | 'dropWords'
 >;
 
 // The read a prepare, a worker or a send attempt gets, which opens a read transaction.

@@ -176,3 +176,23 @@ test('it keeps the first writer of a skill when the replay erases its first vers
 
   expect(held.list().map((skill) => skill.layer)).toStrictEqual(['assistant']);
 });
+
+test('it holds no skill once cleared', () => {
+  const held = setupTest();
+
+  held.projection.apply(
+    buildMockSkillEvent({
+      seq: 1,
+      change: 'written',
+      version: 1,
+      body: {
+        name: 'garden',
+        files: { 'SKILL.md': '---\nname: garden\ndescription: Plans a bed.\n---\nWater.\n' },
+      },
+    }),
+  );
+
+  held.projection.clear();
+
+  expect(held.list()).toStrictEqual([]);
+});

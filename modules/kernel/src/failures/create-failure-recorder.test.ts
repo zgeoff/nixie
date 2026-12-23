@@ -317,3 +317,24 @@ test('it writes a line for an index that stopped, and none of its reason', async
 
   expect(ctx.lines).toStrictEqual([{ event: 'kernel.index_stopped', index: 'garden-beds' }]);
 });
+
+test('it lists a projection that needs a rebuild, and writes a line with none of its reason', async () => {
+  const ctx = await setupTest();
+
+  ctx.recorder.recordMarked({ name: 'garden-beds', reason: 'no room for turnip-7' });
+
+  const listed = ctx.recorder.list();
+
+  expect({ listed, lines: ctx.lines }).toStrictEqual({
+    listed: [
+      {
+        worker: 'garden-beds',
+        times: 1,
+        sinceMs: expect.any(Number),
+        reason: 'no room for turnip-7',
+        needsRebuild: true,
+      },
+    ],
+    lines: [{ event: 'kernel.projection_marked', projection: 'garden-beds' }],
+  });
+});

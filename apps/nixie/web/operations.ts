@@ -1320,7 +1320,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Forgets a subject for good: erases its events, every event copied from them, and the results of actions drawn from it. Use it when {{ owner.name }} asks nixie to forget something. It returns how many events and action results it erased. When mayLeaveQuotes is true, a record was damaged, so something that quotes the subject may stay. A forget has no undo.
+    // Forgets a subject for good: erases its events, every event that copies or quotes them, and the results of actions drawn from it. Use it when {{ owner.name }} asks nixie to forget something. It returns how many events and action results it erased. When mayLeaveQuotes is true, a record was damaged, so something that quotes the subject may stay. A forget has no undo.
     // effects: kernel.forget
     readonly 'kernel.forget': {
       readonly input: {
@@ -1336,7 +1336,22 @@ declare module '@heynixie/contract' {
         readonly abandonedSends: number;
         readonly mayLeaveQuotes?: true;
       };
-      readonly refusal: never;
+      readonly refusal:
+        | {
+            readonly code: 'unknown-subject' | 'kept-by-nixie';
+            readonly subject: {
+              readonly type: string;
+              readonly id: string;
+            };
+          }
+        | {
+            readonly code: 'never-forgotten';
+            readonly subject: {
+              readonly type: string;
+              readonly id: string;
+            };
+            readonly endedBy: string;
+          };
     };
 
     // Records that a question's card was on screen, so whoever asked can tell it was seen. Only the first time counts.
@@ -1769,7 +1784,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Says what stands in the way of work: what is paused or held, why and since when, the background work that keeps failing, with how many times, since when and the latest reason, and each feature that nixie left out, with the reason. Use it when {{ owner.name }} asks what is wrong, or why something has not happened. An entry of failing with send is an action that waits to go out, because the rules could not be checked. An entry with untilRestart is an index in memory that stopped, and misses anything newer until nixie restarts. nixie keeps trying every other entry on its own.
+    // Says what stands in the way of work: what is paused or held, why and since when, the background work that keeps failing, with how many times, since when and the latest reason, and each feature that nixie left out, with the reason. Use it when {{ owner.name }} asks what is wrong, or why something has not happened. An entry of failing with send is an action that waits to go out, because the rules could not be checked. An entry with untilRestart is an index in memory that stopped, and misses anything newer until nixie restarts. An entry with needsRebuild is a list that lacks something nixie could not read, and nixie rebuilds it at each start. nixie keeps trying every other entry on its own.
     // effects: kernel.status
     readonly 'kernel.status': {
       readonly input: Readonly<Record<string, never>>;
@@ -1799,6 +1814,7 @@ declare module '@heynixie/contract' {
             readonly operation: string;
           };
           readonly untilRestart?: true;
+          readonly needsRebuild?: true;
         }[];
         readonly leftOut: readonly {
           readonly name: string;

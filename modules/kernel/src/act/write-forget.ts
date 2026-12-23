@@ -4,190 +4,138 @@ import type { ForgetRequest, KernelWriteTx } from '../kernel-parts.ts';
 import type { ActionID, ForgetResult } from '../types.ts';
 import type { ActDeps } from './types.ts';
 
-// Erases the subject's events, each event an erased event was copied from, and each event that
-// copies a subject once all its events are erased; then the records, questions and queued sends of
-// actions that drew on a wholly erased subject or an erased action. A scrub follows the commit.
+const NOTHING_FORGOTTEN: ForgetResult = {
+  erasedEvents: 0,
+  erasedResults: 0,
+  withdrawnQuestions: 0,
+  abandonedSends: 0,
+};
+
+// Erases the subject and what copies it, quotes it or was copied from it, then the same for each
+// action that drew on one of those, and stops there. The sends of those actions end, and their
+// questions are withdrawn. It writes nothing when all of that is forgotten already.
 export async function writeForget(
   deps: ActDeps,
   ktx: KernelWriteTx,
   request: ForgetRequest,
 ): Promise<ForgetResult> {
-  const by = { actorID: request.actorID, atMs: request.atMs };
+  const log = deps.context.log;
 
-  const followed = await eraseWithCopies(deps, ktx, request.subject, by);
+  const item = await log.traceCopies(ktx.tx, [request.subject]);
 
-  const erased = followed.eventIDs;
-  let mayLeaveQuotes = followed.mayLeaveQuotes;
-
-  const subjects = await readErasedSubjects(deps, ktx, request.subject, erased);
-  const actionIDs = await readSourcedActions(ktx, subjects);
-  const readers = await readReadingActions(ktx, subjects);
-
-  // An action forgotten by name has a send of its own, which nothing else here finds.
-  const forgotten = subjects
+  // An action forgotten by name has a send of its own, which no source names.
+  const namedIDs = item.subjects
     .filter((subject) => subject.type === 'kernel.action')
     .map((subject) => toTagged<ActionID>(subject.id));
 
-  const abandonedSends = await deps
-    .parts()
-    .sends.abandonForForget(ktx, [...new Set([...forgotten, ...actionIDs])], readers);
+  const drawnIDs = await readDrawnActions(ktx, item.subjects, namedIDs);
+  const readerIDs = await readReadingActions(ktx, item.subjects);
+  const ended = await readEndedSendEvents(ktx, deps, namedIDs);
 
-  let erasedResults = 0;
+  const first = await log.erase(
+    ktx.tx,
+    {
+      subject: request.subject,
+      eventIDs: [...item.events.map((event) => event.eventID), ...ended],
+    },
+    request,
+  );
 
-  // Each erased result's action is erased with the subject, so work whose cause holds it is cut off.
-  const cutOff = [...subjects];
+  const drawn = await eraseActions(deps, ktx, drawnIDs, request);
 
-  for (const actionID of actionIDs) {
-    const subject = { type: 'kernel.action', id: actionID };
+  if (first.erasedEventIDs.length === 0 && drawn.eventIDs.length === 0) {
+    // Nothing holds words of a subject that only work was done for, so only the work ends.
+    if (item.events.length === 0) {
+      ktx.afterCommit(() => {
+        deps.context.grants.abortRunning(item.subjects, request.actionID);
+      });
+    }
 
-    const result = await deps.context.log.erase(ktx.tx, { subject }, by);
-
-    erasedResults += result.erasedEventIDs.length > 0 ? 1 : 0;
-    mayLeaveQuotes ||= result.mayLeaveQuotes === true;
-
-    cutOff.push(subject);
+    return NOTHING_FORGOTTEN;
   }
+
+  const actionIDs = [...namedIDs, ...drawnIDs];
+
+  const abandonedSends = await deps.parts().sends.abandonForForget(ktx, actionIDs, readerIDs);
 
   // After the records, so a question whose input they held is withdrawn too.
   const withdrawnQuestions = await deps
     .parts()
-    .questions.withdraw(ktx, { kind: 'forget', subject: request.subject }, erased);
+    .questions.withdraw(ktx, { kind: 'forget', subject: request.subject }, [
+      ...first.erasedEventIDs,
+      ...drawn.eventIDs,
+    ]);
+
+  // What ended a send or a question wrote to its action, so a second forget finds nothing left.
+  const written = await eraseActions(deps, ktx, actionIDs, request);
 
   // The store's scrub never throws: one a reader blocks stays pending and is retried. Work still
   // running in a cause the forget erased is cut off once, so it can't write what was forgotten back;
   // the cause records no stop, and its next action runs.
+  const cutOff = [...item.subjects, ...drawnIDs.map((id) => ({ type: 'kernel.action', id }))];
+
   ktx.afterCommit(() => {
     void deps.context.store.scrub();
     deps.context.grants.abortRunning(cutOff, request.actionID);
   });
 
   return {
-    erasedEvents: erased.length,
-    erasedResults,
+    erasedEvents: first.erasedEventIDs.length,
+    erasedResults: drawn.erased,
     withdrawnQuestions,
     abandonedSends,
-    ...(mayLeaveQuotes ? { mayLeaveQuotes } : {}),
+    ...(first.mayLeaveQuotes === true || drawn.mayLeaveQuotes || written.mayLeaveQuotes
+      ? { mayLeaveQuotes: true }
+      : {}),
   };
 }
 
-interface Eraser {
-  readonly actorID: string;
-  readonly atMs: number;
-}
-
-interface ErasedEvents {
-  readonly eventIDs: readonly string[];
-  readonly mayLeaveQuotes: boolean;
-}
-
-async function eraseWithCopies(
-  deps: ActDeps,
-  ktx: KernelWriteTx,
-  subject: SubjectRef,
-  by: Eraser,
-): Promise<ErasedEvents> {
-  const log = deps.context.log;
-
-  const first = await log.erase(ktx.tx, { subject }, by);
-
-  const erased = [...first.erasedEventIDs];
-  const pending = [...first.erasedEventIDs];
-  let mayLeaveQuotes = first.mayLeaveQuotes === true;
-
-  const followed = new Set([`${subject.type}/${subject.id}`]);
-
-  for (let eventID = pending.shift(); eventID !== undefined; eventID = pending.shift()) {
-    const envelope = await log.readEnvelope(ktx.tx, eventID);
-
-    if (envelope === null) {
-      continue;
-    }
-
-    const linked = collectCopiedFrom(envelope.references);
-    const key = `${envelope.subject.type}/${envelope.subject.id}`;
-
-    // A copy of a subject that keeps other events may copy only those, so it stays.
-    const isWhollyErased = await log.readIsErased(ktx.tx, envelope.subject);
-
-    if (isWhollyErased && !followed.has(key)) {
-      followed.add(key);
-      linked.push(...(await log.readCopies(ktx.tx, envelope.subject)));
-    }
-
-    for (const target of linked) {
-      const next = await log.erase(ktx.tx, { eventID: target }, by);
-
-      erased.push(...next.erasedEventIDs);
-      pending.push(...next.erasedEventIDs);
-
-      mayLeaveQuotes ||= next.mayLeaveQuotes === true;
-    }
-  }
-
-  return { eventIDs: erased, mayLeaveQuotes };
-}
-
-function collectCopiedFrom(
-  references: readonly { readonly role: string; readonly target: SubjectRef }[],
-): string[] {
-  return references
-    .filter((reference) => reference.role === 'copied-from' && reference.target.type === 'event')
-    .map((reference) => reference.target.id);
-}
-
-async function readErasedSubjects(
-  deps: ActDeps,
-  ktx: KernelWriteTx,
-  subject: SubjectRef,
-  erased: readonly string[],
-): Promise<readonly SubjectRef[]> {
-  const found = new Map([[`${subject.type}/${subject.id}`, subject]]);
-
-  for (const eventID of erased) {
-    const envelope = await deps.context.log.readEnvelope(ktx.tx, eventID);
-
-    if (envelope === null) {
-      continue;
-    }
-
-    const isWhollyErased = await deps.context.log.readIsErased(ktx.tx, envelope.subject);
-
-    if (isWhollyErased) {
-      found.set(`${envelope.subject.type}/${envelope.subject.id}`, envelope.subject);
-    }
-  }
-
-  return [...found.values()];
-}
-
-// An answer holds a copy of the result it approved, so what draws on a found action is found too.
-async function readSourcedActions(
+// The actions that drew on one of the subjects, and each answer that approved one of those, because
+// an answer holds a copy of the result. What only read such a result stays.
+async function readDrawnActions(
   ktx: KernelWriteTx,
   subjects: readonly SubjectRef[],
+  namedIDs: readonly ActionID[],
 ): Promise<readonly ActionID[]> {
-  const actionIDs = new Set<ActionID>();
+  const drawnIDs = new Set<ActionID>();
 
-  const pending = [...subjects];
+  for (const subject of subjects) {
+    for (const actionID of await readSourcedActions(ktx, subject)) {
+      drawnIDs.add(actionID);
+    }
+  }
 
-  for (let subject = pending.shift(); subject !== undefined; subject = pending.shift()) {
-    const rows = await ktx.db
-      .selectFrom('kernel_action_sources')
-      .select('action_id')
-      .where('subject_type', '=', subject.type)
-      .where('subject_id', '=', subject.id)
-      .execute();
+  for (const actionID of drawnIDs) {
+    const readers = await readSourcedActions(ktx, { type: 'kernel.action', id: actionID });
 
-    for (const row of rows) {
-      const actionID = toTagged<ActionID>(row.action_id);
+    for (const readerID of readers) {
+      const reader = await ktx.db
+        .selectFrom('kernel_actions')
+        .select('operation')
+        .where('action_id', '=', readerID)
+        .executeTakeFirst();
 
-      if (!actionIDs.has(actionID)) {
-        actionIDs.add(actionID);
-        pending.push({ type: 'kernel.action', id: actionID });
+      if (reader?.operation === 'kernel.answer') {
+        drawnIDs.add(readerID);
       }
     }
   }
 
-  return [...actionIDs];
+  return [...drawnIDs].filter((actionID) => !namedIDs.includes(actionID));
+}
+
+async function readSourcedActions(
+  ktx: KernelWriteTx,
+  subject: SubjectRef,
+): Promise<readonly ActionID[]> {
+  const rows = await ktx.db
+    .selectFrom('kernel_action_sources')
+    .select('action_id')
+    .where('subject_type', '=', subject.type)
+    .where('subject_id', '=', subject.id)
+    .execute();
+
+  return rows.map((row) => toTagged<ActionID>(row.action_id));
 }
 
 // The actions that read an erased subject, so a queued send drawn from it never goes out.
@@ -211,4 +159,73 @@ async function readReadingActions(
   }
 
   return [...actionIDs];
+}
+
+// An attempt still needs what its send was to say, so only a send that has ended is erased.
+async function readEndedSendEvents(
+  ktx: KernelWriteTx,
+  deps: ActDeps,
+  actionIDs: readonly ActionID[],
+): Promise<readonly string[]> {
+  const eventIDs: string[] = [];
+
+  for (const actionID of actionIDs) {
+    const rows = await ktx.db
+      .selectFrom('kernel_sends')
+      .select('send_id')
+      .where('action_id', '=', actionID)
+      .where('outcome_event_id', 'is not', null)
+      .execute();
+
+    for (const row of rows) {
+      const traced = await deps.context.log.traceCopies(ktx.tx, [
+        { type: 'kernel.send', id: row.send_id },
+      ]);
+
+      eventIDs.push(...traced.events.map((event) => event.eventID));
+    }
+  }
+
+  return eventIDs;
+}
+
+interface ErasedActions {
+  readonly eventIDs: readonly string[];
+
+  // How many of the actions lost something.
+  readonly erased: number;
+  readonly mayLeaveQuotes: boolean;
+}
+
+// Erases each action, what copies or quotes it, and what its ended sends were to say.
+async function eraseActions(
+  deps: ActDeps,
+  ktx: KernelWriteTx,
+  actionIDs: readonly ActionID[],
+  by: ForgetRequest,
+): Promise<ErasedActions> {
+  const log = deps.context.log;
+  const eventIDs: string[] = [];
+  let erased = 0;
+  let mayLeaveQuotes = false;
+
+  for (const actionID of actionIDs) {
+    const subject = { type: 'kernel.action', id: actionID };
+
+    const traced = await log.traceCopies(ktx.tx, [subject]);
+    const sent = await readEndedSendEvents(ktx, deps, [actionID]);
+
+    const result = await log.erase(
+      ktx.tx,
+      { subject, eventIDs: [...traced.events.map((event) => event.eventID), ...sent] },
+      by,
+    );
+
+    eventIDs.push(...result.erasedEventIDs);
+
+    erased += result.erasedEventIDs.length > 0 ? 1 : 0;
+    mayLeaveQuotes ||= result.mayLeaveQuotes === true;
+  }
+
+  return { eventIDs, erased, mayLeaveQuotes };
 }

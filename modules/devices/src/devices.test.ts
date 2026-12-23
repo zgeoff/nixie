@@ -518,6 +518,22 @@ test('it refuses a revoke whose client action ID first revoked another session',
   expect(deskChecked).toStrictEqual({ kind: 'live', sessionID: desk.sessionID, isUseDue: false });
 });
 
+test('it refuses to forget a session, and says that the devices feature ends it', async () => {
+  const ctx = await setupTest();
+  const enrolled = await ctx.enrolFirst();
+
+  const subject = { type: 'devices.session', id: enrolled.sessionID };
+
+  const forgotten = await ctx.capability().act('kernel.forget', { subject });
+
+  expect(forgotten).toStrictEqual({
+    kind: 'refused',
+    actionID: expect.any(String),
+    refusal: { code: 'never-forgotten', subject, endedBy: 'devices' },
+    sentence: `nixie can't forget devices.session ${enrolled.sessionID}, because it must be ended. The devices feature ends it.`,
+  });
+});
+
 test('it refuses to revoke a session ID nixie never issued', async () => {
   const ctx = await setupTest();
 
