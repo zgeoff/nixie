@@ -9,28 +9,34 @@ export type SocketUse =
   | { readonly kind: 'unknown'; readonly error: Error };
 
 // Asks the kernel alone whether something listens at the path, so a frozen process counts too.
-export function readSocketUse(socketPath: string): Promise<SocketUse> {
-  const answered = Promise.withResolvers<SocketUse>();
+export async function readSocketUse(socketPath: string): Promise<SocketUse> {
+  const error = await readConnectError(socketPath);
+
+  if (error === null) {
+    return { kind: 'taken' };
+  }
+
+  const code: unknown = Reflect.get(error, 'code');
+
+  // Linux refuses a connection to a regular file too, and that file is somebody's to keep.
+  const isStale =
+    code === 'ECONNREFUSED' &&
+    lstatSync(socketPath, { throwIfNoEntry: false })?.isSocket() !== false;
+
+  return code === 'ENOENT' || isStale ? { kind: 'free' } : { kind: 'unknown', error };
+}
+
+// Null when the path takes a connection.
+function readConnectError(socketPath: string): Promise<Error | null> {
+  const answered = Promise.withResolvers<Error | null>();
   const socket = createConnection({ path: socketPath });
 
   socket.once('connect', () => {
     socket.destroy();
-    answered.resolve({ kind: 'taken' });
+    answered.resolve(null);
   });
 
-  socket.once('error', (error) => {
-    const code: unknown = Reflect.get(error, 'code');
-
-    // Linux refuses a connection to a regular file too, and that file is somebody's to keep.
-    const isStale =
-      code === 'ECONNREFUSED' &&
-      lstatSync(socketPath, { throwIfNoEntry: false })?.isSocket() !== false;
-
-    const use: SocketUse =
-      code === 'ENOENT' || isStale ? { kind: 'free' } : { kind: 'unknown', error };
-
-    answered.resolve(use);
-  });
+  socket.once('error', answered.resolve);
 
   return answered.promise;
 }

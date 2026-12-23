@@ -327,10 +327,11 @@ async function runUntilStopped(
 
     await io.stopRequested;
   } finally {
-    await stopHeartbeat();
-
+    // First the two that can't fail, so a heartbeat that ends badly leaves neither behind.
     listening.endRequests();
     watch.stop();
+
+    await stopHeartbeat();
   }
 
   return nixie.stop({ graceMs: NIXIE_STOP_GRACE_MS });
