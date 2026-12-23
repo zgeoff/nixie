@@ -11,6 +11,7 @@ import { transportImplementer } from '../transport-implementer.ts';
 import type {
   ActOptions,
   DigestResult,
+  Diverged,
   HTTPTransportOptions,
   OperationCapability,
   Presence,
@@ -27,7 +28,7 @@ interface ActScope {
   readonly capability: OperationCapability;
 }
 
-// list, act, digest and download over the session's own capability. Adding an operation changes none of them.
+// list, act, find, digest and download over the session's own capability. Adding an operation changes none of them.
 export function createOperationProcedures(ports: HTTPTransportOptions, hub: LiveHub) {
   const openScope = (context: RequestContext, session: RequestSession): ActScope => ({
     ports,
@@ -47,10 +48,34 @@ export function createOperationProcedures(ports: HTTPTransportOptions, hub: Live
       };
     }),
 
-    act: transportImplementer.operations.act.handler((options) => {
+    act: transportImplementer.operations.act.handler(async (options) => {
       const session = requireSession(options.context.signIn, options.errors);
 
-      return writeAction(openScope(options.context, session), options.input, options.signal);
+      const result = await writeAction(
+        openScope(options.context, session),
+        options.input,
+        options.signal,
+      );
+
+      if (result.kind === 'diverged') {
+        throw options.errors.CLIENT_ACTION_ID_REUSED();
+      }
+
+      return result;
+    }),
+
+    find: transportImplementer.operations.find.handler(async (options) => {
+      const session = requireSession(options.context.signIn, options.errors);
+      const capability = openScope(options.context, session).capability;
+
+      const found = await capability.findAction(
+        options.input.operation,
+        buildOnceKey(session, options.input.clientActionID),
+      );
+
+      invariant(found?.kind !== 'diverged', 'a lookup that compares no input came back diverged');
+
+      return found;
     }),
 
     digest: transportImplementer.operations.digest.handler((options) => {
@@ -75,6 +100,8 @@ export function createOperationProcedures(ports: HTTPTransportOptions, hub: Live
 
       const result = await writeAction(scope, options.input, options.signal);
 
+      invariant(result.kind !== 'diverged', 'an act with no key came back diverged');
+
       if (result.kind !== 'done') {
         throw errors.NOT_DONE({ data: result });
       }
@@ -93,6 +120,7 @@ export function createOperationProcedures(ports: HTTPTransportOptions, hub: Live
 interface ActRequest {
   readonly operation: string;
   readonly input: unknown;
+  readonly clientActionID?: string | undefined;
   readonly presence?: { readonly evidence?: unknown } | undefined;
   readonly waitForOutcomeMs?: number | undefined;
 }
@@ -103,7 +131,7 @@ async function writeAction(
   scope: ActScope,
   request: ActRequest,
   signal: AbortSignal | undefined,
-): Promise<WireActionResult> {
+): Promise<WireActionResult | Diverged> {
   const presence = await readPresence(scope, request);
 
   if (presence.kind === 'invalid') {
@@ -111,6 +139,9 @@ async function writeAction(
   }
 
   const options: ActOptions = {
+    ...(request.clientActionID === undefined
+      ? {}
+      : { once: buildOnceKey(scope.session, request.clientActionID) }),
     ...(presence.value === null ? {} : { presence: presence.value }),
     ...(request.waitForOutcomeMs === undefined
       ? {}
@@ -121,8 +152,6 @@ async function writeAction(
   const result = await scope.capability.actByName(request.operation, request.input, options);
 
   await writeEndedSessions(scope);
-
-  invariant(result.kind !== 'diverged', 'an act with no key came back diverged');
 
   return result;
 }
@@ -151,6 +180,11 @@ async function readPresence(scope: ActScope, act: ActRequest): Promise<PresenceR
   });
 
   return { kind: 'read', value };
+}
+
+// The session's own ID comes first, so two sessions that send one ID make two presses.
+function buildOnceKey(session: RequestSession, clientActionID: string): string {
+  return `${session.sessionID}/${clientActionID}`;
 }
 
 async function writeEndedSessions(scope: ActScope): Promise<void> {

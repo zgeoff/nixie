@@ -1,4 +1,4 @@
-import type { InputOf, OperationName, OutputOf } from '@heynixie/contract';
+import type { ActRequestOptions, InputOf, OperationName, OutputOf } from '@heynixie/contract';
 import type { NixieClient } from '../types.ts';
 import { pickActDone } from './read-done.ts';
 import type { ActDone } from './read-done.ts';
@@ -9,8 +9,9 @@ export async function runAct<Name extends OperationName>(
   nixie: NixieClient,
   name: Name,
   input: InputOf<Name>,
+  options?: ActRequestOptions,
 ): Promise<ActDone<OutputOf<Name>>> {
-  const result = await nixie.client.act(name, input);
+  const result = await nixie.client.act(name, input, options);
 
   return pickActDone(name, result);
 }

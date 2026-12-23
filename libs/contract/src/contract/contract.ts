@@ -6,6 +6,11 @@ import { wireListing } from './wire-listing.ts';
 import { wireLiveEvent } from './wire-live-event.ts';
 
 const clientActionIDSchema = z.string().trim().min(1).max(200);
+
+const clientActionIDReused = {
+  message: 'This client action ID was used for a different action',
+};
+
 const operationSchema = z.string().min(1).max(200);
 const presenceSchema = z.object({ evidence: z.json() });
 const sessionActorSchema = z.object({ id: z.string(), label: z.string() });
@@ -22,9 +27,7 @@ export const contract = {
     enrol: open
       .errors({
         ENROLMENT_CODE_INVALID: { message: 'The enrolment code is unknown, used or lapsed' },
-        CLIENT_ACTION_ID_REUSED: {
-          message: 'This client action ID was used for a different action',
-        },
+        CLIENT_ACTION_ID_REUSED: clientActionIDReused,
       })
       .input(
         z.object({
@@ -44,18 +47,27 @@ export const contract = {
   operations: {
     list: signedIn.input(z.object({})).output(listedSchema),
 
-    // presence is opaque evidence a transport that can verify it checks against the input's
-    // digest. A nixie that verifies none acts without it.
+    // clientActionID names one press of the session, and a read carries none. A repeat of the press
+    // answers what the first became. presence is opaque evidence a transport that can verify it checks
+    // against the input's digest; a nixie that verifies none acts without it.
     act: signedIn
+      .errors({ CLIENT_ACTION_ID_REUSED: clientActionIDReused })
       .input(
         z.object({
           operation: operationSchema,
           input: z.unknown(),
+          clientActionID: clientActionIDSchema.optional(),
           presence: presenceSchema.optional(),
           waitForOutcomeMs: z.int().min(0).max(30_000).optional(),
         }),
       )
       .output(wireActionResult),
+
+    // What the press under this session's clientActionID became, or null when none began. It never
+    // acts.
+    find: signedIn
+      .input(z.object({ operation: operationSchema, clientActionID: clientActionIDSchema }))
+      .output(wireActionResult.nullable()),
 
     digest: signedIn
       .input(z.object({ operation: operationSchema, input: z.unknown() }))

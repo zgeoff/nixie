@@ -399,7 +399,7 @@ test('#operations.act answers a done action as a value, through the capability o
 
   expect({ result, acts: ctx.you.acts }).toStrictEqual({
     result: { kind: 'done', actionID: 'action-1', value: { noteID: 'note-1' } },
-    acts: [{ operation: 'example.write', input: { text: 'Buy milk' }, presence: null }],
+    acts: [{ operation: 'example.write', input: { text: 'Buy milk' }, presence: null, once: null }],
   });
 });
 
@@ -433,6 +433,42 @@ test('#operations.act answers a feature refusal as a value with its sentence, ne
     actionID: 'action-1',
     refusal: { code: 'too-long', limit: 40 },
     sentence: 'Keep the note under 40 characters.',
+  });
+});
+
+test('#operations.act names the action by its session and the client action ID, and a read by nothing', async () => {
+  const ctx = setupTest();
+
+  const session = await ctx.signIn('code-1');
+
+  await session.client.operations.act({
+    operation: 'example.write',
+    input: { text: 'beans' },
+    clientActionID: 'press-1',
+  });
+
+  await session.client.operations.act({ operation: 'example.write', input: { text: 'peas' } });
+
+  expect(ctx.you.acts.map((act) => act.once)).toStrictEqual([`${session.sessionID}/press-1`, null]);
+});
+
+test('#operations.find answers what a press became, and null for a press of another session', async () => {
+  const ctx = setupTest();
+
+  const first = await ctx.signIn('code-1');
+  const second = await ctx.signIn('code-2');
+
+  const press = { operation: 'example.write', clientActionID: 'press-1' };
+
+  await first.client.operations.act({ ...press, input: { text: 'beans' } });
+
+  const found = await first.client.operations.find(press);
+  const missed = await second.client.operations.find(press);
+
+  expect({ found, missed, acts: ctx.you.acts.length }).toStrictEqual({
+    found: { kind: 'done', actionID: 'action-1', value: { noteID: 'note-1' } },
+    missed: null,
+    acts: 1,
   });
 });
 
@@ -819,6 +855,7 @@ test('#operations.act passes on the presence the transport verified against the 
       operation: 'example.write',
       input: { text: 'Buy milk' },
       presence: { transport: 'test', evidence: 'tap-for-digest-of-example.write' },
+      once: null,
     },
   ]);
 });
@@ -835,7 +872,7 @@ test('#operations.act acts without presence when the evidence does not verify', 
   });
 
   expect(ctx.you.acts).toStrictEqual([
-    { operation: 'example.write', input: { text: 'Buy milk' }, presence: null },
+    { operation: 'example.write', input: { text: 'Buy milk' }, presence: null, once: null },
   ]);
 });
 
