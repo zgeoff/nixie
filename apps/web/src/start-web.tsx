@@ -65,6 +65,7 @@ function App(props: AppProps): ReactNode {
         modules={pickUsableModules(props.modules, signedIn.heldOperations)}
         now={readNow}
         onSignedOut={session.markSignedOut}
+        sessionID={signedIn.sessionID}
         you={signedIn.you}
       />
     ))
