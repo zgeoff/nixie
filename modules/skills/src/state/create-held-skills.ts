@@ -1,9 +1,10 @@
-import type { MemoryProjection } from '@heynixie/kernel';
-import { isRecord } from '@zgeoff/std';
+import { UnreadableEventError } from '@heynixie/kernel';
+import type { JsonObject, MemoryProjection } from '@heynixie/kernel';
+import { parseVersionsClear } from '@heynixie/versions';
 import { SKILL_SUBJECT_TYPE } from '../constants.ts';
 import { checkWrittenSkill } from '../definitions/check-written-skill.ts';
-import { skillBodySchema } from '../schema/skill-body-schema.ts';
-import type { ListedSkill } from '../types.ts';
+import type { ListedSkill, Skill } from '../types.ts';
+import { parseSkillBody } from './parse-skill-body.ts';
 
 export interface HeldSkills {
   readonly projection: MemoryProjection;
@@ -65,7 +66,7 @@ export function createHeldSkills(assistantActorID: string): HeldSkills {
           return;
         }
 
-        const number = pickVersionNumber(event.clear);
+        const number = parseVersionsClear(event.kind, event.clear).version;
         const change = event.kind.slice(PREFIX.length);
 
         if (change === 'retired' || change === 'restored') {
@@ -84,7 +85,7 @@ export function createHeldSkills(assistantActorID: string): HeldSkills {
               seq: event.seq,
               skill: {
                 ...before.skill,
-                number: number ?? before.skill.number,
+                number,
                 state: change === 'retired' ? 'retired' : 'active',
               },
             });
@@ -93,14 +94,9 @@ export function createHeldSkills(assistantActorID: string): HeldSkills {
           return;
         }
 
-        const data = isRecord(event.data) ? event.data['body'] : null;
-        const parsed = skillBodySchema.safeParse(data);
+        const skill = pickReadableSkill(event.kind, event.data);
 
-        const checked = parsed.success
-          ? checkWrittenSkill(parsed.data.name, parsed.data.files)
-          : null;
-
-        if (checked?.kind !== 'checked' || number === null) {
+        if (skill === null) {
           held.delete(event.subject.id);
 
           return;
@@ -119,12 +115,12 @@ export function createHeldSkills(assistantActorID: string): HeldSkills {
             item: event.subject,
             state: before?.skill.state ?? waiting?.state ?? 'active',
             number,
-            name: checked.skill.name,
-            description: checked.skill.description,
-            version: checked.skill.version,
-            coveredTools: checked.skill.coveredTools,
-            body: checked.skill.body,
-            files: [...checked.skill.files.keys()].filter((path) => path !== 'SKILL.md').toSorted(),
+            name: skill.name,
+            description: skill.description,
+            version: skill.version,
+            coveredTools: skill.coveredTools,
+            body: skill.body,
+            files: [...skill.files.keys()].filter((path) => path !== 'SKILL.md').toSorted(),
           },
         });
       },
@@ -155,9 +151,19 @@ export function createHeldSkills(assistantActorID: string): HeldSkills {
   };
 }
 
-function pickVersionNumber(clear: unknown): number | null {
-  const versions = isRecord(clear) ? clear['versions'] : null;
-  const version = isRecord(versions) ? versions['version'] : null;
+// Null for a version that this release can't read, or whose files no longer pass the checks. The
+// index leaves that skill out and keeps the others.
+function pickReadableSkill(eventKind: string, payload: JsonObject): Skill | null {
+  try {
+    const body = parseSkillBody(eventKind, payload);
+    const checked = checkWrittenSkill(body.name, body.files);
 
-  return typeof version === 'number' ? version : null;
+    return checked.kind === 'checked' ? checked.skill : null;
+  } catch (error) {
+    if (error instanceof UnreadableEventError) {
+      return null;
+    }
+
+    throw error;
+  }
 }

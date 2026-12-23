@@ -1,3 +1,4 @@
+export { parseVersionsClear, type VersionsClear } from './projection/parse-versions-clear.ts';
 export { versioned, type VersionedFactory } from './versioned.ts';
 
 export type {

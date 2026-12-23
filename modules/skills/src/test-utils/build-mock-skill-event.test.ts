@@ -13,7 +13,7 @@ test("it builds a skill's event with the version in its clear fields and the bod
     eventID: 'event-2',
     kind: 'skills.skill-edited',
     subject: { type: 'skills.skill', id: 'skill-1' },
-    clear: { versions: { version: 2 } },
+    clear: { versions: { change: 'edit', version: 2 } },
     data: { body: { name: 'garden', files: {} } },
   });
 });
