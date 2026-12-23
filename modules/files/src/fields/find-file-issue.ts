@@ -1,13 +1,17 @@
-import type { FileInfo } from '../types.ts';
+import type { DamagedFile, FileInfo } from '../types.ts';
 import type { FileField } from './collect-file-fields.ts';
 
 // Why the file doesn't fit its field, or null.
 export function findFileIssue(
   field: Pick<FileField, 'mediaTypes' | 'maxBytes'>,
-  info: Pick<FileInfo, 'mediaType' | 'bytes'> | null,
+  info: Pick<FileInfo, 'mediaType' | 'bytes'> | DamagedFile | null,
 ): string | null {
   if (info === null) {
     return 'no file you can open has this ID; check the ID, or ask for the file to be uploaded again';
+  }
+
+  if ('kind' in info) {
+    return "the record of this file is damaged, so nixie can't open it; ask for the file to be sent again";
   }
 
   if (field.mediaTypes !== null && !field.mediaTypes.some((type) => isOfType(info, type))) {

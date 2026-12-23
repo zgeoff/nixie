@@ -29,4 +29,24 @@ export const FILES_MIGRATIONS: readonly Migration[] = [
       ) STRICT`.execute(db);
     },
   },
+  {
+    name: 'add-files-list',
+    up: async (db) => {
+      await sql`ALTER TABLE files_files ADD COLUMN saved_seq INTEGER`.execute(db);
+      await sql`ALTER TABLE files_files ADD COLUMN saved_at_ms INTEGER`.execute(db);
+      await sql`ALTER TABLE files_files ADD COLUMN made_with_type TEXT`.execute(db);
+      await sql`ALTER TABLE files_files ADD COLUMN made_with_id TEXT`.execute(db);
+
+      await sql`ALTER TABLE files_files ADD COLUMN is_shared INTEGER NOT NULL DEFAULT 0`.execute(
+        db,
+      );
+
+      await sql`ALTER TABLE files_files ADD COLUMN is_listed INTEGER NOT NULL DEFAULT 1`.execute(
+        db,
+      );
+
+      await sql`ALTER TABLE files_files ADD COLUMN thread_id TEXT`.execute(db);
+      await sql`CREATE INDEX files_files_by_saved ON files_files (saved_seq)`.execute(db);
+    },
+  },
 ];

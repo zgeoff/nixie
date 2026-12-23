@@ -348,6 +348,38 @@ export interface Operations {
     readonly refusal: never;
   };
 
+  // Lists the files nixie keeps, the last saved first, each with its name, type and size, when it was saved and what it was made with. Pass the next of a page as after for the page that follows. A file whose record is damaged has no name.
+  // effects: files.list
+  readonly 'files.list': {
+    readonly input: {
+      readonly kind?: 'image' | 'other';
+      readonly feature?: string;
+      readonly limit: number;
+      readonly after?: number;
+    };
+    readonly output: {
+      readonly files: readonly {
+        // field: file
+        readonly file: string;
+        readonly name: string | null;
+        readonly mediaType: string;
+        readonly bytes: number;
+        readonly durationMs: number | null;
+
+        // field: time
+        readonly savedAtMs: number;
+        readonly feature: string;
+        readonly threadID: string | null;
+        readonly madeWith: {
+          readonly type: string;
+          readonly id: string;
+        } | null;
+      }[];
+      readonly next: number | null;
+    };
+    readonly refusal: never;
+  };
+
   // Opens a file for whoever asks.
   // effects: files.open
   readonly 'files.open': {
@@ -361,7 +393,7 @@ export interface Operations {
       readonly bytes: number;
     };
     readonly refusal: {
-      readonly kind: 'no-file';
+      readonly kind: 'no-file' | 'damaged';
     };
   };
 
@@ -369,7 +401,6 @@ export interface Operations {
   // effects: files.upload
   readonly 'files.upload': {
     readonly input: {
-      readonly name: string;
       readonly mediaType: string;
       readonly bytes: number;
     };

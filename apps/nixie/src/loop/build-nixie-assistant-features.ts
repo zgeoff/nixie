@@ -153,7 +153,12 @@ export function buildNixieAssistantFeatures(
     },
     zone: options.zone,
     collectResultMarks: skilling.collectResultMarks,
-    readFile: (threadID, fileID, wired) => threadFiles.readInfo(threadID, fileID, wired),
+    readFile: async (threadID, fileID, wired) => {
+      const info = await threadFiles.readInfo(threadID, fileID, wired);
+
+      // A damaged file shows by its ID alone, as one that the thread may not open.
+      return info === null || 'kind' in info ? null : info;
+    },
     report: (failure) => {
       console.warn('words', failure);
     },
