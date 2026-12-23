@@ -52,8 +52,9 @@ A refusal reads `refused <reason>:` and the cause. These need more from you:
 - Each secret you gave nixie, such as a token. Its row has `withheld` as its `payload_status`.
 - The contents of your files, and the keys that open them. The log records each file's name and
   size.
-- What you forgot before the export. Its row has `erased` as its `payload_status`, and the time in
-  `erased_at`.
+- What you forgot before the export, and what nixie removed for its age or to save room. Its row has
+  `erased` as its `payload_status`, the time in `erased_at`, and in `erased_by` the reason:
+  `forget`, `expiry` or `dropped`.
 
 When an old message quotes a secret, the export takes the secret out of the message, except for a
 value shorter than 8 characters or a secret you have since removed. If you ever typed such a secret

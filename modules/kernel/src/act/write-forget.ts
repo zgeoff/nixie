@@ -44,6 +44,13 @@ export async function writeForget(
   const drawn = await eraseActions(deps, ktx, drawnIDs, request);
 
   if (first.erasedEventIDs.length === 0 && drawn.eventIDs.length === 0) {
+    // Nothing holds words of a subject that only work was done for, so only the work ends.
+    if (item.events.length === 0) {
+      ktx.afterCommit(() => {
+        deps.context.grants.abortRunning(item.subjects, request.actionID);
+      });
+    }
+
     return NOTHING_FORGOTTEN;
   }
 

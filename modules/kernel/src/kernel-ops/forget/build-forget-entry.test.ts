@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
+import type { SubjectRef } from '../../core-tier/types.ts';
 import { startTestHost } from '../../test-utils/start-test-host.ts';
 import type { PolicyInput, Ruling } from '../../types.ts';
 import { buildTestGarden } from '../test-utils/build-test-garden.ts';
@@ -26,6 +27,7 @@ async function setupTest() {
     judged,
     rulings,
     capability,
+    actFor: (cause: readonly SubjectRef[]) => host.capability(['garden.plant'], { cause }),
     restartWithEndedBeds: async () => {
       const restarted = await host.restart([buildTestGarden({ label: 'a bed', isBedEnded: true })]);
 
@@ -133,6 +135,23 @@ test.each([
     kind: 'refused',
     refusal: { ...row.refusal, subject: row.subject },
     sentence: row.message,
+  });
+});
+
+test('#kernel.forget takes a subject that only the cause of an action names', async () => {
+  const ctx = await setupTest();
+
+  const planted = await ctx
+    .actFor([{ type: 'garden.bed', id: 'visitors' }])
+    .act('garden.plant', { name: 'herbs' });
+
+  const forgotten = await ctx.capability.act('kernel.forget', {
+    subject: { type: 'garden.bed', id: 'visitors' },
+  });
+
+  expect({ planted: planted.kind, forgotten: forgotten.kind }).toStrictEqual({
+    planted: 'done',
+    forgotten: 'done',
   });
 });
 

@@ -146,6 +146,7 @@ await tx.append({
   its action.
 - It all goes in one transaction. File bytes and the scrub go after the commit, and a sweep finishes
   what a crash left.
+- An answer that approved an action holds a copy of its result, so it goes with that result.
 - `kernel.forget` refuses a subject the log doesn't hold, and a subject of the kernel's own other
   than an action. It also refuses a subject that is `neverForgotten`, and names the feature that can
   end it. It checks before it asks and again when it runs, and says the same both times.

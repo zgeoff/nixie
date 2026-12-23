@@ -4,7 +4,8 @@ import type { SubjectRef, SubjectState } from '../types.ts';
 import { EVENTS_OWNER } from './events-owner.ts';
 
 // Present while any event of the subject is, or when its feature dropped the words of every one.
-// Erased once every one is and one went for another reason, and unknown when the log holds none. The log's own erasure records name the subject too, and never count.
+// Erased once every one is and one went for another reason, and unknown when the log holds none. The
+// log's own erasure records name the subject too, and never count.
 export async function readSubjectState(
   tx: ReadTransaction,
   subject: SubjectRef,

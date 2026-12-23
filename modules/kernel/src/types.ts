@@ -29,8 +29,8 @@ import type {
   Ruling,
 } from './host/types.ts';
 import type { Worker } from './host/workers/types.ts';
-import type { Contact, Destination } from './places/types.ts';
 import type { ForgetResult } from './kernel-ops/forget/types.ts';
+import type { Contact, Destination } from './places/types.ts';
 import type { Send } from './sends/types.ts';
 import type { ServiceUse } from './service/types.ts';
 import type { WiredRead, WiredTx } from './transactions/types.ts';

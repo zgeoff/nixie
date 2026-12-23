@@ -135,6 +135,14 @@ export async function createSecretsScope<
           write: (work) => store.withWriteTransaction((tx) => work(toWriteTx(tx))),
         })
         .mark(base, { isUnsure, isEnded: false }),
+    renew: (ref: SecretRef, value: string, base: number) =>
+      secrets
+        .slot(ref, {
+          read: (work) => store.withReadTransaction((tx) => work(toReadTx(tx))),
+          write: (work) => store.withWriteTransaction((tx) => work(toWriteTx(tx))),
+        })
+        .write(value, base),
+    readLastForgetSeq: () => store.withReadTransaction((tx) => log.readLastForgetSeq(tx)),
     withdraw: (ref: SecretRef) =>
       store.withWriteTransaction((tx) => secrets.withdraw(toWriteTx(tx), ref)),
     readLast: (ref: SecretRef) =>

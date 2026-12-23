@@ -277,6 +277,23 @@ test('it leaves an expired text as a gap with its own reason and still finishes'
   });
 });
 
+test('it keeps the short ID of a record beside its payload', async () => {
+  const ctx = await setupTest();
+
+  await ctx.plant([
+    { eventID: 'named', shortID: 'bed-1', payload: { text: 'Leeks.' } },
+    { eventID: 'unnamed', subject: { type: 'garden.bed', id: 'south' } },
+  ]);
+
+  await ctx.erase('named', 'expiry', 2000);
+  await ctx.exportLog();
+
+  expect(ctx.written[0]?.rows.slice(0, 2)).toMatchObject([
+    { event_id: 'named', short_id: 'bed-1', payload: null },
+    { event_id: 'unnamed', short_id: null, payload: '{}' },
+  ]);
+});
+
 test('it writes one damaged row for a payload that fails to open and one for a damaged envelope, and finishes', async () => {
   const ctx = await setupTest();
 

@@ -494,6 +494,58 @@ test('it asks nothing about a waiting send after a failed upgrade is put back, a
   }).toStrictEqual({ holds: ['kernel.paused'], questions: [], posted: 1 });
 });
 
+test('it asks nothing after a restore about a mail that a forget dropped', async () => {
+  const ctx = setupTest();
+  const posted: string[] = [];
+
+  const post = (key: string) => {
+    posted.push(key);
+
+    return Promise.resolve('posted');
+  };
+
+  const original = await ctx.start(1000, { post });
+
+  await original.capability.act('kernel.pause', {});
+
+  const mail = await original.capability.act('barn.post', { letter: 'north' });
+
+  invariant('actionID' in mail, 'the mail has an action');
+
+  const copiedAtSeq = await original.readHeadSeq();
+
+  await original.stop();
+  await ctx.backup('saved');
+
+  const live = await ctx.start(2000, { post });
+
+  await live.capability.act('kernel.forget', {
+    subject: { type: 'kernel.action', id: mail.actionID },
+  });
+
+  await live.stop();
+  await ctx.restore('saved');
+
+  const restored = await ctx.start(3000, { post });
+  const questions = await restored.readQuestions();
+  const lastForgetSeq = await restored.readLastForgetSeq();
+
+  await restored.capability.act('kernel.resume', {});
+
+  await waitFor(async () => {
+    const sends = await restored.readSends();
+
+    expect(sends).toStrictEqual(['abandoned']);
+  });
+
+  expect({
+    questions,
+    asked: await restored.readQuestions(),
+    posted,
+    isPastCopy: lastForgetSeq > copiedAtSeq,
+  }).toStrictEqual({ questions: [], asked: [], posted: [], isPastCopy: true });
+});
+
 test('it starts held when another restore came after the copy', async () => {
   const ctx = setupTest();
 

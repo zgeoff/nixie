@@ -107,6 +107,24 @@ export async function startBarnHost(plan: BarnPlan) {
 
         return rows.map((row) => row.wrapped);
       }),
+    readLastForgetSeq: () =>
+      opened.store.withReadTransaction(async (tx) => {
+        const row = await EVENTS_OWNER.toTables(tx)
+          .selectFrom('events_last_forget')
+          .select('seq')
+          .executeTakeFirst();
+
+        return row?.seq ?? 0;
+      }),
+    readHeadSeq: () =>
+      opened.store.withReadTransaction(async (tx) => {
+        const row = await EVENTS_OWNER.toTables(tx)
+          .selectFrom('events_log')
+          .select((eb) => eb.fn.max('seq').as('headSeq'))
+          .executeTakeFirst();
+
+        return row?.headSeq ?? 0;
+      }),
     readSends: async () => {
       const page = await capability.act('kernel.activity', {});
 

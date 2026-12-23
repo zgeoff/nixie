@@ -234,6 +234,8 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
     context,
     parts,
     enter: (tx) => enterWrite(opening.wired.readWrite(tx.wired), 'kernel', tx.nowMs),
+    enterRead: (tx) =>
+      buildKernelReadTx(opening.wired.readRead(tx.wired), { owner: KERNEL_OWNER, nowMs: tx.nowMs }),
     featureRead: (ktx, feature, reads) =>
       buildFeatureReadTx(
         ktx.tx,

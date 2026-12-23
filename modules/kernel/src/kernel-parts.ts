@@ -240,6 +240,7 @@ export interface KernelOpsKit {
   readonly context: KernelContext;
   readonly parts: KernelParts;
   readonly enter: (tx: WriteTx<KernelScope>) => KernelWriteTx;
+  readonly enterRead: (tx: ReadTx<KernelScope>) => KernelReadTx;
 
   // A feature's read transaction over the same store transaction, such as the feature of the
   // action an answer approves.

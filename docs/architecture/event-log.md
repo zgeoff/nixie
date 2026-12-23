@@ -13,17 +13,17 @@ operation, a port or a worker, and declares its projections with `kit.projection
 
 Each event has an envelope that anyone can read without the feature that wrote it:
 
-| Field             | What it holds                                                                                                      |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `eventID`         | A random UUID, or the ID an imported event had in its source                                                       |
-| `seq`             | The event's place in the log, which is an order and never an identity                                              |
-| `atMs`, `actorID` | When the event happened and who caused it                                                                          |
-| `kind`            | `<owner>.<name>`, such as `reminders.set`                                                                          |
-| `subject`         | What the event is about, as `{ type, id }`, where `type` is `<kind owner>.<name>`, such as `reminders.reminder`    |
-| `references`      | Explicit links to other things, each `{ role, target: { type, id } }`, stored as rows                              |
-| `clear`           | A JSON object stored unencrypted, `{}` by default, which survives erasure                                          |
-| `shortID`         | The short ID the model reads for the subject, or `null`                                                            |
-| `payload`         | Present, or erased with its erasure time, which is `null` when an imported event's source never recorded that time |
+| Field             | What it holds                                                                                                             |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `eventID`         | A random UUID, or the ID an imported event had in its source                                                              |
+| `seq`             | The event's place in the log, which is an order and never an identity                                                     |
+| `atMs`, `actorID` | When the event happened and who caused it                                                                                 |
+| `kind`            | `<owner>.<name>`, such as `reminders.set`                                                                                 |
+| `subject`         | What the event is about, as `{ type, id }`, where `type` is `<kind owner>.<name>`, such as `reminders.reminder`           |
+| `references`      | Explicit links to other things, each `{ role, target: { type, id } }`, stored as rows                                     |
+| `clear`           | A JSON object stored unencrypted, `{}` by default, which survives erasure                                                 |
+| `shortID`         | The short ID the model reads for the subject, or `null`                                                                   |
+| `payload`         | Present, or erased with its erasure time and its reason. Each is `null` when an imported event's source never recorded it |
 
 The payload and each attachment are encrypted with AES-256-GCM under a data key that belongs to that
 event alone. The key ring wraps each data key under the root key, which the host holds outside the
@@ -57,24 +57,50 @@ transaction rolls back only when the caller lets the error propagate.
 
 ## Erasing
 
-`log.erase(tx, { eventID } | { subject }, { actorID, atMs })` deletes the data key, the sealed
-payload and the attachments of each matching event. The envelope stays, with its `clear` part, and
-its payload reads as erased. The log then calls `forget` on each projection that lists the event's
-kind, and appends one `events.erased` event that references each erased event. Its `clear` part
-holds `count`, the number erased, and `target`: `subject` when the erase named a subject, and
-`event` when it named one event.
+`log.erase(tx, target, { actorID, atMs, why })` deletes the data key, the sealed payload and the
+attachments of each matching event. The target names one event or a subject. The envelope stays,
+with its `clear` part, and its payload reads as erased, with the reason. The log then calls `forget`
+on each projection that lists the event's kind, and appends one `events.erased` event that
+references each erased event. Its `clear` part holds `count`, the number erased, and `target`:
+`subject` when the erase named a subject, and `event` when it named one event.
 
-`erase` refuses, and changes nothing, when a projection that the log once rebuilt is not installed
-now and read the kind of an event the erase would reach. That projection's rows may still hold a
-copy that only its own `forget` can clear. Install it, sync, and erase again.
+Words leave the log for one of three reasons, and the reason decides what else goes:
+
+| Reason    | When                                                     | What goes with the words                                                                   |
+| --------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `forget`  | The user asks nixie to forget an item                    | Each copy and quote, however long the chain, and the results of the actions that opened it |
+| `expiry`  | The result of an action is a year old                    | Each quote of the result                                                                   |
+| `dropped` | A feature calls `tx.dropWords` on its own item, for room | Nothing. The item still reads as present, and its short ID still resolves                  |
+
+A later forget takes over the reason of words that went another way, so they then read as forgotten.
+A second forget of the same item writes nothing. `log.readLastForgetSeq(tx)` gives the place of the
+last forget in the log, which an expiry or a drop never moves. A worker with `wakesOn.forgets` wakes
+on that forget.
+
+The kernel follows a forget with `log.traceCopies`, which reads the stored references. So it passes
+through a link whose own words are gone or damaged. It stops at a subject that keeps an event it
+didn't reach, because a copy of that subject may copy only the event that stays. It takes the
+results of the actions that opened the item or a copy, and never the result of an action that only
+read such a result. An answer that approved such an action holds a copy of its result, so the answer
+goes too. What a send was to say goes once the send has ended, because an attempt still needs it.
+
+A broken feature never blocks a forget. When a table projection's `forget` throws, the log undoes
+what that projection wrote and rebuilds it from the log, without each event it can't replay. A
+projection that is not installed is only marked. Either way `kernel.status` lists the projection
+with `needsRebuild`, and the next start that can replay every event rebuilds it whole and takes it
+off the list. An in-memory projection whose `forget` throws is emptied with its `clear`, and gets no
+event until the next start. Two faults still fail a forget: one in the kernel's own projections, and
+one of the store. An expiry goes the other way. It leaves the record, and tries it again later.
+
+`kernel.forget` refuses a subject that the log doesn't hold, and one of the kernel's own other than
+an action. It also refuses a subject whose feature declares it `neverForgotten`, such as a session,
+and names the feature that ends it.
 
 `erase` also erases a [damaged record](#what-the-root-key-protects), because it works from the
 stored rows and never opens the payload. The key goes, so nothing can read the record again. When a
 record's `clear` part does not parse, `erase` marks that part as lost and sets `mayLeaveQuotes` in
-its result, because an event that quotes the record may be left. When a projection's `forget` then
-throws because it needs the lost `clear` part, the projection keeps its rows, and the erase and each
-later rebuild go on. When the store fails, or the key ring is missing or is not the log's own, the
-erase still fails and changes nothing.
+its result, because an event that quotes the record may be left. When the store fails, or the key
+ring is missing or is not the log's own, the erase still fails and changes nothing.
 
 The kernel calls `log.eraseQuotes` when it removes old results, to erase what quotes a subject.
 `log.eraseQuotes` skips each damaged event and returns its ID, because only a forget may destroy a
@@ -83,7 +109,8 @@ projection refuses. When the store fails, `log.eraseQuotes` throws.
 
 Erasing a subject also erases every event with a reference `{ role: 'copies', target: <subject> }`.
 When an event copies content from another subject, give it that reference, so erasing the source
-also erases the copy. Erasure follows `copies` one level only.
+also erases the copy. `erase` follows `copies` one level only, and a forget names every event that
+its trace found.
 
 After the erasing transaction commits, call the store's `scrub`. Deleted pages are overwritten as
 they are freed, and `scrub` clears the write-ahead log, so no erased key or ciphertext stays on
@@ -122,8 +149,9 @@ An in-memory projection keeps its state outside the store, and sees only committ
 call `log.replayInMemory(tx)` once. After that commits, the log feeds each in-memory projection
 through commit hooks, so a transaction or savepoint that rolls back feeds it nothing. When an
 in-memory projection throws, the log stops feeding it until the next start, and keeps feeding the
-others. The commit hook then throws one error that names the projection and the event, and the store
-hands that error to the host.
+others. In a replay, one that can't forget an erased event skips it, because the replay never gave
+it those words. The commit hook then throws one error that names the projection and the event, and
+the store hands that error to the host.
 
 ## What the root key protects
 
@@ -176,7 +204,7 @@ bound one. `openLocalKeyRing(rootKey)` takes the 32-byte root key.
 A copy of the store keeps the key tables, which `KEY_TABLES` lists, in a second file, and a restore
 joins the copy's data with the newest keys. On the first start after a restore, call
 `log.eraseKeyless(tx, by)` before `syncProjections`. It marks each event whose key is gone as
-erased, takes it out of the projections, and drops each key no event uses, so content forgotten
+forgotten, takes it out of the projections, and drops each key no event uses, so content forgotten
 after the copy stays forgotten. With no live store to take newer keys from, the restore uses the
 copy's own keys, and that content comes back.
 
@@ -200,17 +228,17 @@ so other work goes on between pages. An event erased before the export reaches i
 as its `payload_status`. An erase that comes later leaves the file as it is. The file has one table,
 `events`, with a row for each event:
 
-| Column                                            | What it holds                                                                                           |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `seq`, `event_id`, `kind`, `actor_id`, `short_id` | The envelope fields of the same names                                                                   |
-| `at`, `erased_at`                                 | Times in ISO 8601, in UTC                                                                               |
-| `origin`                                          | `native`, or `imported` for imported history                                                            |
-| `subject_type`, `subject_id`                      | The event's subject                                                                                     |
-| `references`, `clear`                             | The references and the clear part, as JSON                                                              |
-| `attachments`                                     | The ID and the size of each attachment, as JSON, without its bytes                                      |
-| `payload`                                         | The payload as JSON, or null when `payload_status` is not `present`                                     |
-| `payload_status`                                  | `present`, `erased`, `withheld` or `damaged`                                                            |
-| `erased_by`                                       | `forget`, or `expiry` for a result nixie erased for its age; null when the log doesn't say which it was |
+| Column                                            | What it holds                                                                 |
+| ------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `seq`, `event_id`, `kind`, `actor_id`, `short_id` | The envelope fields of the same names                                         |
+| `at`, `erased_at`                                 | Times in ISO 8601, in UTC                                                     |
+| `origin`                                          | `native`, or `imported` for imported history                                  |
+| `subject_type`, `subject_id`                      | The event's subject                                                           |
+| `references`, `clear`                             | The references and the clear part, as JSON                                    |
+| `attachments`                                     | The ID and the size of each attachment, as JSON, without its bytes            |
+| `payload`                                         | The payload as JSON, or null when `payload_status` is not `present`           |
+| `payload_status`                                  | `present`, `erased`, `withheld` or `damaged`                                  |
+| `erased_by`                                       | `forget`, `expiry` or `dropped`; null for a record imported as already erased |
 
 A damaged event is one row, and the export goes on past it. When the envelope itself is damaged, the
 row holds only the fields nixie could still read.

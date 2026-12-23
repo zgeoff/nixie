@@ -25,7 +25,7 @@ export function buildForgetEntry(kit: KernelOpsKit): KernelOperationEntry {
     refusal: KERNEL_OP_SCHEMAS.forgetRefusal,
     describeRefusal: describeForgetRefusal,
     check: async (request, tx) => {
-      const refused = await readForgetRefusal(tx, kit.context, request.subject);
+      const refused = await readForgetRefusal(kit.enterRead(tx), kit.context, request.subject);
 
       return refused ?? undefined;
     },
@@ -35,7 +35,7 @@ export function buildForgetEntry(kit: KernelOpsKit): KernelOperationEntry {
       fields: [],
     }),
     apply: async (tx, request) => {
-      const refused = await readForgetRefusal(tx, kit.context, request.subject);
+      const refused = await readForgetRefusal(kit.enterRead(tx), kit.context, request.subject);
 
       if (refused !== null) {
         return refused;
