@@ -119,7 +119,7 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       log: openEventLog({ keyRing, ids: systemIDs, projections: [], inMemory: [] }),
     },
     stop: async () => {
-      const report = await host.stop();
+      const report = await host.stop({ graceMs: 0 });
 
       invariant(report.errors.length === 0, () => `a stop failed: ${JSON.stringify(report)}`);
     },

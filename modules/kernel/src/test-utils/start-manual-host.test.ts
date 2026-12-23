@@ -63,7 +63,7 @@ async function setupTest(sends: 'running' | 'held' = 'running') {
   invariant(started.kind === 'started', 'the host starts');
 
   onTestFinished(async () => {
-    await started.host.stop();
+    await started.host.stop({ graceMs: 0 });
   });
 
   return { started, clock, rounds, outside, actors: installation.actors };
