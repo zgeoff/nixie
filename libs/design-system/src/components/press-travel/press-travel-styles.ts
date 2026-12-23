@@ -13,7 +13,7 @@ export const pressTravelStyles = css({
     _active: { '--press': '0px' },
     _hover: { '--lift': '0px' },
     cursor: 'not-allowed',
-    opacity: 0.45,
+    opacity: '[0.45]',
   },
   _hoverable: { _hover: { '--lift': '-1px' } },
   alignItems: 'flex-start',

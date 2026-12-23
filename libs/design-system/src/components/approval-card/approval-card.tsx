@@ -50,12 +50,13 @@ const answersStyles = css({
   top: '[calc(100% - 38px)]',
 });
 
+// a light Approve fills the notch, and a dark one leaves the page showing round it
 const approveStyles = css({
   display: 'grid',
   position: 'absolute',
   right: '0',
-  top: '[calc(100% - 48px)]',
-  width: '[114px]',
+  top: '[calc(100% - 44px - 2 * {borderWidths.press})]',
+  width: '[calc(109px + 2.5 * {borderWidths.press})]',
 });
 
 export interface ApprovalCardProps extends Omit<
@@ -133,7 +134,7 @@ export function ApprovalCard(props: ApprovalCardProps) {
         </TextAction>
       </div>
       <div className={approveStyles}>
-        <Pressable kind="pink" label="Approve" onClick={onApprove} size="large" />
+        <Pressable kind="pink" label="Approve" onClick={onApprove} size="notch" />
       </div>
     </article>
   );

@@ -7,7 +7,7 @@ const rootStyles = css({
   '--rise': '0px',
   borderRadius: 'block',
   display: 'inline-flex',
-  height: '42',
+  height: 'block',
   maxWidth: 'full',
   minWidth: '[0]',
   padding: '0',
@@ -16,7 +16,7 @@ const rootStyles = css({
 
 const pressableStyles = css({
   _active: { '--rise': '0px' },
-  _disabled: { _hover: { '--rise': '0px' }, cursor: 'not-allowed', opacity: 0.45 },
+  _disabled: { _hover: { '--rise': '0px' }, cursor: 'not-allowed', opacity: '[0.45]' },
   _hoverable: { _hover: { '--rise': '-2px' } },
   backgroundColor: '[transparent]',
   cursor: 'pointer',

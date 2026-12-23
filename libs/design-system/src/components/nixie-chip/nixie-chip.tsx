@@ -42,7 +42,7 @@ const barStyles = css({
   height: '[8px]',
   left: '[96px]',
   position: 'absolute',
-  top: '[-6px]',
+  top: '[calc({borderWidths.picture} - 8px)]',
   width: '42',
 });
 
@@ -56,19 +56,19 @@ const waitingStyles = css({
   height: '22',
   left: '[105px]',
   position: 'absolute',
-  top: '[-26px]',
+  top: '[calc(2 * {borderWidths.picture} - 30px)]',
   width: '24',
 });
 
 const sheenStyles = css({
   fill: '[none]',
   height: '22',
-  left: '[-2px]',
+  left: '[calc(-1 * {borderWidths.picture})]',
   position: 'absolute',
   stroke: '[#ffffffb0]',
   strokeLinecap: 'round',
   strokeWidth: '[1.8px]',
-  top: '[-2px]',
+  top: '[calc(-1 * {borderWidths.picture})]',
   width: '24',
 });
 

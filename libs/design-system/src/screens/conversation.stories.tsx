@@ -66,7 +66,7 @@ const desktop = {
   wordmark: css({ left: '[40px]', top: '[36px]' }),
 };
 
-const hiddenStyles = css({ opacity: 0 });
+const hiddenStyles = css({ opacity: '[0]' });
 
 interface ConversationProps {
   readonly theme: ScreenProps['theme'];

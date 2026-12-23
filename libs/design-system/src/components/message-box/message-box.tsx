@@ -1,6 +1,7 @@
 import { css, cx } from '@heynixie/styled-system';
 import type { ComponentProps, FormEvent } from 'react';
 import { useRef, useState } from 'react';
+import { match } from 'ts-pattern';
 import type { IconName } from '../icon/icon.tsx';
 import { Icon } from '../icon/icon.tsx';
 import { Send } from '../send/send.tsx';
@@ -27,20 +28,20 @@ const formStyles = css({
 
 const faceStyles = css({
   _phone: {
-    borderRadius: '[26px]',
+    borderRadius: '[calc(29px - 1.5 * {borderWidths.press})]',
     gap: '12',
-    height: '[48px]',
-    paddingLeft: '14',
-    paddingRight: '[5px]',
+    height: '[calc(52px - 2 * {borderWidths.press})]',
+    paddingLeft: '[calc(16px - {borderWidths.press})]',
+    paddingRight: '[calc(7px - {borderWidths.press})]',
   },
   alignItems: 'center',
   backgroundColor: 'bg.raised',
-  borderRadius: '[30px]',
+  borderRadius: '[calc(33px - 1.5 * {borderWidths.press})]',
   display: 'flex',
   gap: '14',
-  height: '[56px]',
-  paddingLeft: '18',
-  paddingRight: '7',
+  height: '[calc(60px - 2 * {borderWidths.press})]',
+  paddingLeft: '[calc(20px - {borderWidths.press})]',
+  paddingRight: '[calc(9px - {borderWidths.press})]',
   paddingTop: '4',
 });
 
@@ -123,7 +124,14 @@ const buttonStyles = css({
 });
 
 const addStyles = css({ marginInline: '[-9px]' });
-const smallStyles = css({ marginInline: '[-10px]' });
+const micStyles = css({ marginInline: '[-10px]' });
+
+// 20 from the icon before it, in place of the row's gap, so both keep the whole of their touch area
+const callStyles = css({
+  _phone: { marginLeft: '[-2px]' },
+  marginLeft: '[-4px]',
+  marginRight: '[-10px]',
+});
 
 const holderStyles = css({
   alignItems: 'center',
@@ -135,18 +143,21 @@ const holderStyles = css({
 });
 
 interface BoxButtonProps {
-  readonly icon: IconName;
+  readonly icon: Extract<IconName, 'add' | 'call' | 'mic'>;
   readonly label: string;
 }
 
 function BoxButton(props: BoxButtonProps) {
-  const isAdd = props.icon === 'add';
-  const marginStyles = isAdd ? addStyles : smallStyles;
+  const marginStyles = match(props.icon)
+    .with('add', () => addStyles)
+    .with('call', () => callStyles)
+    .with('mic', () => micStyles)
+    .exhaustive();
 
   return (
     <button aria-label={props.label} className={cx(buttonStyles, marginStyles)} type="button">
       <span className={holderStyles}>
-        <Icon name={props.icon} size={isAdd ? '26' : '24'} />
+        <Icon name={props.icon} size={props.icon === 'add' ? '26' : '24'} />
       </span>
     </button>
   );

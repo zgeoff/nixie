@@ -4,7 +4,7 @@ export const colors = {
   bg: {
     page: { value: { base: '#ffffff', _dark: '#131418', _light: '#ffffff' } },
     card: { value: { base: '#ffffff', _dark: '#202125', _light: '#ffffff' } },
-    raised: { value: { base: '#ffffff', _dark: '#313238', _light: '#ffffff' } },
+    raised: { value: { base: '#ffffff', _dark: '#3a3b43', _light: '#ffffff' } },
     slip: { value: { base: '#eceff8', _dark: '#292a30', _light: '#eceff8' } },
     waiting: { value: { base: '#e2f2ff', _dark: '#25262b', _light: '#e2f2ff' } },
     needsYou: { value: { base: '#ffe3f0', _dark: '#25262b', _light: '#ffe3f0' } },
@@ -18,10 +18,10 @@ export const colors = {
     onBright: { value: { base: '#1d2140', _dark: '#161a38', _light: '#1d2140' } },
   },
   border: {
-    press: { value: { base: '#1d2140', _dark: '#0a0b0e', _light: '#1d2140' } },
+    press: { value: { base: '#1d2140', _dark: 'transparent', _light: '#1d2140' } },
     card: { value: { base: '#1d2140', _dark: '#1d214000', _light: '#1d2140' } },
     slip: { value: { base: '#1d2140', _dark: '#9c9eaa', _light: '#1d2140' } },
-    block: { value: { base: '#1d2140', _dark: '#14172e', _light: '#1d2140' } },
+    block: { value: { base: '#1d2140', _dark: 'transparent', _light: '#1d2140' } },
     ground: { value: { base: '#1d2140', _dark: '#4c4d56', _light: '#1d2140' } },
     waiting: { value: { base: '#e2f2ff', _dark: '#8fcbfa', _light: '#e2f2ff' } },
     approval: { value: { base: '#1d2140', _dark: '#25262b', _light: '#1d2140' } },
@@ -39,7 +39,7 @@ export const colors = {
     sky: { value: { base: '#62b4f0', _dark: '#5ba3d8', _light: '#62b4f0' } },
     pink: { value: { base: '#ea6da1', _dark: '#d3659a', _light: '#ea6da1' } },
     yellow: { value: { base: '#f0c53a', _dark: '#d3ae37', _light: '#f0c53a' } },
-    plain: { value: { base: '#dfe2f0', _dark: '#1c1d21', _light: '#dfe2f0' } },
+    plain: { value: { base: '#dfe2f0', _dark: '#292a30', _light: '#dfe2f0' } },
   },
   sheen: {
     plain: { value: { base: '#d3d8ec', _dark: '#55565f', _light: '#d3d8ec' } },

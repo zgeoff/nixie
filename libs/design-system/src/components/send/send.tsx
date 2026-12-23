@@ -8,28 +8,35 @@ import { Sheen } from '../sheen/sheen.tsx';
 const buttonStyles = css({ _phone: { height: '38', width: '38' }, height: '44', width: '44' });
 const shellStyles = css({ backgroundColor: 'lip.pink' });
 
+// a circle as wide as the button, less the ring of a light one, and 5 up, so the lip shows under it
 const faceStyles = css({
-  _phone: { height: '[33px]', width: '[33px]' },
+  _phone: {
+    height: '[calc(38px - 2.5 * {borderWidths.press})]',
+    width: '[calc(38px - 2.5 * {borderWidths.press})]',
+  },
   backgroundColor: 'bright.pink',
   borderRadius: 'round',
-  height: '[39px]',
-  left: '[0.5px]',
+  height: '[calc(44px - 2.5 * {borderWidths.press})]',
+  left: '[calc(0.25 * {borderWidths.press})]',
   position: 'absolute',
-  top: '[-4.5px]',
-  width: '[39px]',
+  top: '[calc(0.25 * {borderWidths.press} - 5px)]',
+  width: '[calc(44px - 2.5 * {borderWidths.press})]',
 });
 
 const arrowStyles = css({
-  _phone: { left: '7', top: '4' },
+  _phone: {
+    left: '[calc(9px - {borderWidths.press})]',
+    top: '[calc(6px - {borderWidths.press})]',
+  },
   fill: '[none]',
   height: '20',
-  left: '10',
+  left: '[calc(12px - {borderWidths.press})]',
   position: 'absolute',
   stroke: 'text.onBright',
   strokeLinecap: 'round',
   strokeLinejoin: 'round',
   strokeWidth: '[2.6px]',
-  top: '7',
+  top: '[calc(9px - {borderWidths.press})]',
   width: '20',
 });
 

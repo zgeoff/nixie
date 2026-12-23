@@ -8,6 +8,7 @@ import { radii } from './tokens/radii.ts';
 import { sizes } from './tokens/sizes.ts';
 import { spacing } from './tokens/spacing.ts';
 import { textStyles } from './tokens/text-styles.ts';
+import { themed } from './tokens/themed.ts';
 
 export const preset = definePreset({
   conditions: {
@@ -30,7 +31,7 @@ export const preset = definePreset({
   presets: [presetBase],
   theme: {
     keyframes: motion.keyframes,
-    semanticTokens: { colors },
+    semanticTokens: { colors, ...themed },
     textStyles,
     tokens: {
       borderWidths,

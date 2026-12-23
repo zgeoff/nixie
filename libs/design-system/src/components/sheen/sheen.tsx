@@ -5,12 +5,12 @@ import { cva } from '@heynixie/styled-system';
 const sheenStyles = cva({
   base: {
     fill: '[none]',
-    left: '[-2px]',
+    left: '[calc(-1 * {borderWidths.press})]',
     pointerEvents: 'none',
     position: 'absolute',
     strokeLinecap: 'round',
     strokeWidth: '[2px]',
-    top: '[-2px]',
+    top: '[calc(-1 * {borderWidths.press})]',
   },
   variants: {
     size: {

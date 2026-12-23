@@ -10,7 +10,7 @@ const actionStyles = css({
     outlineStyle: 'solid',
     outlineWidth: '[2px]',
   },
-  _disabled: { cursor: 'not-allowed', opacity: 0.45 },
+  _disabled: { cursor: 'not-allowed', opacity: '[0.45]' },
   _focusVisible: { outline: '[none]' },
   alignItems: 'center',
   backgroundColor: '[transparent]',

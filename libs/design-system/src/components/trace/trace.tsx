@@ -48,6 +48,7 @@ export function Trace(props: TraceProps) {
         {shown.map((entry) => (
           <PictureBlock
             border={1.75}
+            dark={{ height: entry.slot.height - 1, width: entry.slot.width - 2 }}
             height={entry.slot.height}
             key={entry.slot.x}
             radius={entry.slot.radius}

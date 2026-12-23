@@ -221,7 +221,16 @@ function GroupPicture(props: GroupPictureProps) {
         .with('Work', () => (
           <>
             <PictureBlock border={2} height={9} radius={2.88} tone="sky" width={24} x={0} y={9} />
-            <PictureBlock border={2} height={10} radius={5} tone="blank" width={10} x={7} y={0} />
+            <PictureBlock
+              border={2}
+              dark={{ height: 9, radius: 4.5, width: 9, x: 7.5 }}
+              height={10}
+              radius={5}
+              tone="blank"
+              width={10}
+              x={7}
+              y={0}
+            />
           </>
         ))
         .with('Brain', () => (
@@ -229,6 +238,7 @@ function GroupPicture(props: GroupPictureProps) {
             <PictureBlock border={2} height={9} radius={2.88} tone="blank" width={24} x={0} y={9} />
             <PictureBlock
               border={2}
+              dark={{ height: 8 }}
               height={9}
               radius={2.88}
               tone="yellow"
@@ -240,8 +250,26 @@ function GroupPicture(props: GroupPictureProps) {
         ))
         .with('Stuff', () => (
           <>
-            <PictureBlock border={2} height={16} radius={4.8} tone="blank" width={15} x={0} y={2} />
-            <PictureBlock border={2} height={10} radius={3.2} tone="sky" width={11} x={13} y={8} />
+            <PictureBlock
+              border={2}
+              dark={{ width: 13 }}
+              height={16}
+              radius={4.8}
+              tone="blank"
+              width={15}
+              x={0}
+              y={2}
+            />
+            <PictureBlock
+              border={2}
+              dark={{ height: 9, width: 9, x: 15, y: 9 }}
+              height={10}
+              radius={3.2}
+              tone="sky"
+              width={11}
+              x={13}
+              y={8}
+            />
           </>
         ))
         .with('Setup', () => (

@@ -51,9 +51,15 @@ const tasksStyles = css({
 const countStyles = css({ srOnly: true });
 
 const taskBlocks = [
-  { width: 62, x: 202, y: 33 },
-  { width: 56, x: 210, y: 20 },
-  { transform: 'rotate(-4 203 4)', width: 54, x: 203, y: 4 },
+  { dark: { height: 11, y: 35 }, width: 62, x: 202, y: 33 },
+  { dark: { height: 11, y: 22 }, width: 56, x: 210, y: 20 },
+  {
+    dark: { height: 11, transform: 'rotate(-4 203 9)', y: 9 },
+    transform: 'rotate(-4 203 4)',
+    width: 54,
+    x: 203,
+    y: 4,
+  },
 ];
 
 export interface NixieCardProps extends Omit<

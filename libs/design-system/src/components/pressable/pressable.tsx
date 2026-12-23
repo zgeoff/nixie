@@ -15,6 +15,9 @@ const buttonStyles = cva({
       large: { height: '48' },
       medium: { height: '44' },
       menu: { height: '46' },
+
+      // the notch of the approval card, which leaves room round a dark button and none round a light one
+      notch: { height: '[calc(44px + 2 * {borderWidths.press})]' },
       small: { height: '40' },
     },
   },
@@ -36,7 +39,8 @@ const shellStyles = cva({
   },
 });
 
-// the face keeps its height when the shell shrinks, so the lip under it closes
+// The face keeps its height when the shell shrinks, so the lip under it closes. Each measure is that
+// of a dark face, which has no ring round it, less the ring of a light one.
 const faceStyles = cva({
   base: {
     alignItems: 'center',
@@ -54,18 +58,49 @@ const faceStyles = cva({
     },
     shape: { pill: {}, round: {} },
     size: {
-      large: { borderBottomRadius: '[22px]', height: '[38px]', textStyle: 'pressLarge' },
-      medium: { borderBottomRadius: '[20px]', height: '[35px]' },
-      menu: { borderBottomRadius: '[21px]', height: '[37px]' },
-      small: { borderBottomRadius: '[18px]', height: '[31px]', textStyle: 'pressSmall' },
+      large: {
+        borderBottomRadius: '[calc(24px - {borderWidths.press})]',
+        height: '[calc(42px - 2 * {borderWidths.press})]',
+        textStyle: 'pressLarge',
+      },
+      medium: {
+        borderBottomRadius: '[calc(22px - {borderWidths.press})]',
+        height: '[calc(39px - 2 * {borderWidths.press})]',
+      },
+      menu: {
+        borderBottomRadius: '[calc(23px - {borderWidths.press})]',
+        height: '[calc(41px - 2 * {borderWidths.press})]',
+      },
+      notch: {
+        borderBottomRadius: '[22px]',
+        height: '[calc(39px - 0.5 * {borderWidths.press})]',
+        textStyle: 'pressLarge',
+      },
+      small: {
+        borderBottomRadius: '[calc(20px - {borderWidths.press})]',
+        height: '[calc(35px - 2 * {borderWidths.press})]',
+        textStyle: 'pressSmall',
+      },
     },
   },
   compoundVariants: [
     { css: { textStyle: 'press' }, kind: 'plain', size: 'medium' },
     { css: { textStyle: 'pressBright' }, kind: ['pink', 'sky'], size: 'medium' },
-    { css: { paddingInline: '[15.5px]' }, shape: 'pill', size: 'small' },
-    { css: { paddingInline: '[16.5px]' }, shape: 'pill', size: 'medium' },
-    { css: { paddingInline: '[18.5px]' }, shape: 'pill', size: 'large' },
+    {
+      css: { paddingInline: '[calc(17.5px - {borderWidths.press})]' },
+      shape: 'pill',
+      size: 'small',
+    },
+    {
+      css: { paddingInline: '[calc(18.5px - {borderWidths.press})]' },
+      shape: 'pill',
+      size: 'medium',
+    },
+    {
+      css: { paddingInline: '[calc(20.5px - {borderWidths.press})]' },
+      shape: 'pill',
+      size: ['large', 'notch'],
+    },
   ],
 });
 
@@ -74,7 +109,7 @@ interface SharedPressableProps extends Omit<
   'aria-label' | 'children' | 'className' | 'style'
 > {
   readonly kind: 'pink' | 'plain' | 'sky';
-  readonly size: 'large' | 'medium' | 'menu' | 'small';
+  readonly size: 'large' | 'medium' | 'menu' | 'notch' | 'small';
 }
 
 interface PillPressableProps extends SharedPressableProps {
@@ -97,7 +132,7 @@ export function Pressable(props: PressableProps) {
   const { label, ...buttonProps } = { label: null, ...rest };
 
   const sheenSize = match(size)
-    .with('large', () => '48' as const)
+    .with('large', 'notch', () => '48' as const)
     .with('medium', () => '44' as const)
     .with('menu', () => '46' as const)
     .with('small', () => '40' as const)

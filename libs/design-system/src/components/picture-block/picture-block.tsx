@@ -1,4 +1,4 @@
-import { cva } from '@heynixie/styled-system';
+import { css, cva, cx } from '@heynixie/styled-system';
 
 const blockStyles = cva({
   variants: {
@@ -14,33 +14,69 @@ const blockStyles = cva({
   },
 });
 
-export type PictureTone = 'bare' | 'blank' | 'ground' | 'pink' | 'raised' | 'sky' | 'yellow';
+const inLightStyles = css({ opacity: 'inLight' });
+const inDarkStyles = css({ opacity: 'inDark' });
 
-export interface PictureBlockProps {
-  readonly border?: number;
+interface PictureShape {
   readonly height: number;
   readonly radius: number;
-  readonly tone: PictureTone;
   readonly transform?: string;
   readonly width: number;
   readonly x: number;
   readonly y: number;
 }
 
+export type PictureTone = 'bare' | 'blank' | 'ground' | 'pink' | 'raised' | 'sky' | 'yellow';
+
+export interface PictureBlockProps extends PictureShape {
+  readonly border?: number;
+
+  // what differs in dark, where the shape has no border and needs a gap from the ones it touches
+  readonly dark?: Partial<PictureShape>;
+  readonly tone: PictureTone;
+}
+
 // One rounded shape of a small picture. The border sits inside the box, as a CSS border does.
 export function PictureBlock(props: PictureBlockProps) {
-  const border = props.border ?? 0;
+  const { border = 0, dark, tone, ...shape } = props;
+
+  if (border === 0 && dark === undefined) {
+    return <PictureRect border={0} className={blockStyles({ tone })} shape={shape} />;
+  }
 
   return (
+    <>
+      <PictureRect
+        border={border}
+        className={cx(blockStyles({ tone }), inLightStyles)}
+        shape={shape}
+      />
+      <PictureRect
+        border={0}
+        className={cx(blockStyles({ tone }), inDarkStyles)}
+        shape={{ ...shape, ...dark }}
+      />
+    </>
+  );
+}
+
+interface PictureRectProps {
+  readonly border: number;
+  readonly className: string;
+  readonly shape: PictureShape;
+}
+
+function PictureRect(props: PictureRectProps) {
+  return (
     <rect
-      className={blockStyles({ tone: props.tone })}
-      height={props.height - border}
-      rx={Math.max(props.radius - border / 2, 0)}
-      strokeWidth={border}
-      transform={props.transform}
-      width={props.width - border}
-      x={props.x + border / 2}
-      y={props.y + border / 2}
+      className={props.className}
+      height={props.shape.height - props.border}
+      rx={Math.max(props.shape.radius - props.border / 2, 0)}
+      strokeWidth={props.border}
+      transform={props.shape.transform}
+      width={props.shape.width - props.border}
+      x={props.shape.x + props.border / 2}
+      y={props.shape.y + props.border / 2}
     />
   );
 }
