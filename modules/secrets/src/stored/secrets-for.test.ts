@@ -74,6 +74,7 @@ async function setupTest() {
           methods: ['GET'],
           placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
         },
+        findRefusal: () => null,
         source: secrets.source(ref, (work) => testHost.read(locker, work)),
         send: recorded.send,
         scrub: createSecretScrub(),

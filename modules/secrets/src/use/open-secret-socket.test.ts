@@ -1,26 +1,27 @@
 import { expect, test } from 'bun:test';
+import type { NetworkSocket } from '@heynixie/kernel';
 import { createSecretScrub } from '../scrub/create-secret-scrub.ts';
 import type { Placement } from '../types.ts';
 import { createRequestsInFlight } from './create-requests-in-flight.ts';
 import { openSecretSocket } from './open-secret-socket.ts';
-import type { SecretSocket } from './types.ts';
 
-function setupTest(socket: SecretSocket | Error) {
+function setupTest(socket: NetworkSocket | Error) {
   const requests = createRequestsInFlight();
   const addresses: string[] = [];
 
   return {
     requests,
     addresses,
-    open: (placement: Placement, origin = 'wss://speech.test') =>
+    open: (placement: Placement, origin = 'wss://speech.test', mayGoPlain = false) =>
       openSecretSocket(
         {
           scrub: createSecretScrub(),
           headers: new Headers(),
           request: requests.start('speech'),
           source: { read: () => Promise.resolve({ kind: 'present', value: 'socket-chard-7' }) },
-          binding: { origins: [origin], methods: ['GET'], placement },
-          network: {
+          use: { binding: { origins: [origin], methods: ['GET'], placement } },
+          out: {
+            mayGoPlain,
             connect: (url) => {
               addresses.push(url);
 
@@ -28,7 +29,7 @@ function setupTest(socket: SecretSocket | Error) {
             },
           },
         },
-        'wss://speech.test/live',
+        `${origin.replace(/^http/u, 'ws')}/live`,
       ),
   };
 }
@@ -63,6 +64,7 @@ test('it scrubs the secret from each message, and from an error while it reads t
         };
       },
     },
+    [Symbol.asyncDispose]: () => Promise.resolve(),
   });
 
   const socket = await ctx.open({ kind: 'header', header: 'authorization', scheme: 'bearer' });
@@ -87,7 +89,7 @@ test('it gives and sends nothing more once the secret is withdrawn', async () =>
 
   const ctx = setupTest({
     send: (text) => {
-      sent.push(text);
+      sent.push(String(text));
     },
     close: () => {},
     messages: {
@@ -95,6 +97,7 @@ test('it gives and sends nothing more once the secret is withdrawn', async () =>
         next: () => Promise.resolve({ done: false, value: 'still talking' }),
       }),
     },
+    [Symbol.asyncDispose]: () => Promise.resolve(),
   });
 
   const socket = await ctx.open({ kind: 'header', header: 'authorization', scheme: 'bearer' });
@@ -128,4 +131,36 @@ test('it opens a socket for a secret whose site is written as https', async () =
   await expect(opened).rejects.toThrow('closed');
 
   expect(ctx.addresses).toStrictEqual(['wss://speech.test/live?key=socket-chard-7']);
+});
+
+test('it scrubs the secret from a message of bytes', async () => {
+  const ctx = setupTest({
+    send: () => {},
+    close: () => {},
+    messages: {
+      [Symbol.asyncIterator]: () => ({
+        next: () => Promise.resolve({ done: false, value: Buffer.from('you sent socket-chard-7') }),
+      }),
+    },
+    [Symbol.asyncDispose]: () => Promise.resolve(),
+  });
+
+  const socket = await ctx.open({ kind: 'header', header: 'authorization', scheme: 'bearer' });
+  const heard = await socket.messages[Symbol.asyncIterator]().next();
+
+  const message: unknown = heard.value;
+
+  expect(message).toStrictEqual(Buffer.from('you sent [secret removed]'));
+});
+
+test('it takes a secret over a plain socket only where the network says that it may', async () => {
+  const ctx = setupTest(new Error('closed'));
+  const placement: Placement = { kind: 'query', name: 'key' };
+  const refused = ctx.open(placement, 'http://speech.test');
+  const opened = ctx.open(placement, 'http://speech.test', true);
+
+  await expect(refused).rejects.toThrow('a secret goes over plain http only');
+  await expect(opened).rejects.toThrow('closed');
+
+  expect(ctx.addresses).toStrictEqual(['ws://speech.test/live?key=socket-chard-7']);
 });

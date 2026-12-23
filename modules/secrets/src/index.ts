@@ -1,6 +1,6 @@
 export type { SealedSecret } from '@heynixie/kernel';
-export type { FetchInitWithSecret, FetchWithSecret } from './sealed/types.ts';
-export { withSecrets, type NetworkWithSecrets } from './sealed/with-secrets.ts';
+export { scrubReply } from './fetch/scrub-reply.ts';
+export { withSecrets } from './sealed/with-secrets.ts';
 export { SecretRefusedError } from './secret-refused-error.ts';
 
 export type {

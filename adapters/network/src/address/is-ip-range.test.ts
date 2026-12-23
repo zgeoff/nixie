@@ -23,7 +23,12 @@ test.each(['203.0.113.7', '203.0.113.7/24', '2001:db8::7/64', '2001:db8::7', '0.
   '#openNetwork opens with %p denied, a range isIPRange takes',
   (range) => {
     expect(() =>
-      openNetwork({ resolveHost: () => Promise.resolve([]), deniedRanges: [range] }),
+      openNetwork({
+        resolveHost: () => Promise.resolve([]),
+        deniedRanges: [range],
+        hostAddresses: [],
+        localOrigins: [],
+      }),
     ).not.toThrow();
   },
 );

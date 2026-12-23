@@ -13,6 +13,7 @@ const httpsOrigin = httpsURL.refine(
 // token goes.
 export const signInSchema = z.strictObject({
   tokenURL: httpsURL,
+  authorizeURL: httpsURL.exactOptional(),
   revokeURL: httpsURL.exactOptional(),
   origins: z.array(httpsOrigin).min(1),
   clientID: z.string().min(1),

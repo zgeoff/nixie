@@ -2,13 +2,15 @@ import type { Outage, WriteUpdate } from '@heynixie/agent';
 import type { FileStorage } from '@heynixie/files';
 import type { Clock, HealthCheck, HostPlan, IDSource, Log } from '@heynixie/kernel';
 import type { LogExportPorts } from '@heynixie/log-export';
-import type { WaysOut } from '@heynixie/network';
+import type { Network } from '@heynixie/network';
 import type { Encoder } from '@heynixie/search';
+import { withSecrets } from '@heynixie/secrets';
 import type { NixieCodeRunner } from '../code/build-code-feature.ts';
 import type { CarriedTask } from '../loop/build-nixie-assistant-features.ts';
 import type { NixieFeatureOptions, NixieModelDeps } from './build-nixie-features.ts';
 import { buildNixieFeatures } from './build-nixie-features.ts';
 import { RESULTS_KEPT_MS } from './constants.ts';
+import type { NetworkSettings } from './pick-network-settings.ts';
 import type { Actors } from './types.ts';
 
 export type NixieFeatures = ReturnType<typeof buildNixieFeatures>;
@@ -48,9 +50,8 @@ export interface NixieHostDeps {
   // listed needs.
   readonly fileStorage?: FileStorage;
 
-  // The host's own addresses, then the deny list, which the network a start opens never reaches.
-  // Left out, it denies only what is not public.
-  readonly deniedRanges?: readonly string[];
+  // What the network a start opens may reach. Left out, it reaches every public address and no other.
+  readonly networkSettings?: NetworkSettings;
 
   // Each secret the start read from a mounted file, for the vault to scrub. Left out, the vault knows
   // only the secrets it keeps.
@@ -72,9 +73,9 @@ export interface NixiePlanOptions {
 }
 
 export interface NixieParts extends NixiePlanOptions, NixieHostDeps {
-  // The one way out of nixie, which the vault's renewals and revokes leave through. Left out, the
-  // vault sends nothing, as install and a plan built only to be listed need.
-  readonly network?: WaysOut;
+  // The one way out of nixie. Left out, no work reaches anything, as install and a plan built only to
+  // be listed need.
+  readonly network?: Network;
 
   // What the export of the whole log reads and writes through. Left out, the export fails, as on
   // install and a plan built only to be listed.
@@ -93,7 +94,7 @@ const POLICY_TIMEOUT_MS = 5000;
 // the policy the rules build, which a signed-out device never reaches. Install, start and the
 // one-time import each start a host from it. Nothing here knows about installing.
 export function buildNixie(actors: Actors, parts: NixieParts): Nixie {
-  return assembleNixie(buildNixieFeatures(actors, toFeatureOptions(parts)));
+  return assembleNixie(buildNixieFeatures(actors, toFeatureOptions(parts)), parts.network);
 }
 
 export function toFeatureOptions(parts: NixieParts): NixieFeatureOptions {
@@ -109,7 +110,6 @@ export function toFeatureOptions(parts: NixieParts): NixieFeatureOptions {
     clock: parts.clock,
     ...(parts.onUpdate === undefined ? {} : { onUpdate: parts.onUpdate }),
     fileStorage: parts.fileStorage ?? null,
-    vaultSend: parts.network?.fetch ?? null,
     mountedSecrets: parts.mountedSecrets ?? new Set(),
     readerTokenDigests: parts.readerTokenDigests ?? [],
     logExport: parts.logExport ?? null,
@@ -119,7 +119,7 @@ export function toFeatureOptions(parts: NixieParts): NixieFeatureOptions {
 }
 
 // The plan on features already built, under the policy the rules build over all of them.
-export function assembleNixie(built: NixieFeatures): Nixie {
+export function assembleNixie(built: NixieFeatures, network?: Network): Nixie {
   const features = built.features;
   const services = built.services;
 
@@ -139,5 +139,6 @@ export function assembleNixie(built: NixieFeatures): Nixie {
     outbox: built.assistant.outbox,
     log: built.log,
     ports: built.ports,
+    ...(network === undefined ? {} : { network: withSecrets(network, built.vault.unsealing) }),
   };
 }

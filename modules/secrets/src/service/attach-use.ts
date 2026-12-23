@@ -1,4 +1,4 @@
-import type { InstalledUse, SealedSecret, WiredRead, WiredTx } from '@heynixie/kernel';
+import type { ActionID, InstalledUse, SealedSecret, WiredRead, WiredTx } from '@heynixie/kernel';
 import type { Binding } from '../types.ts';
 import type { OAuthGrant, SignInTrouble } from '../use/types.ts';
 import type { RemovalOutcome } from './sites-projection.ts';
@@ -13,7 +13,7 @@ export const attachUse: unique symbol = Symbol('nixie.secrets.attach');
 export type Sites = Binding;
 
 // What the provider of a renewing sign-in needs. The stored value is the refresh token.
-export type DefaultSignIn = Omit<OAuthGrant, 'slot'>;
+export type DefaultSignIn = Omit<OAuthGrant, 'openNetwork' | 'slot'>;
 
 // A sign-in of one secret's own, such as one MCP server's. A client secret is sealed with it.
 export type SignIn = Omit<DefaultSignIn, 'clientSecret'> & { readonly clientSecret?: string };
@@ -79,11 +79,11 @@ export interface SecretsList {
   readonly removed: readonly RemovedSecret[];
 }
 
-// The transaction of whoever writes. Only an action's own has action, and a change of sites needs
-// one.
-interface PutTx {
+// The transaction of whoever writes. Only an action's own has action. A put that signs in names the
+// action to the rules at each renewal, so its impact lists the provider's sites in contacts.
+export interface PutTx {
   readonly wired: WiredTx;
-  readonly action?: { readonly widensAccess: boolean };
+  readonly action?: { readonly id: ActionID; readonly widensAccess: boolean };
 }
 
 interface WriteTx {
@@ -97,7 +97,8 @@ interface ReadTx {
 // A feature's secrets of one type. It never sees a value.
 export interface SecretHandle {
   // Adds one, or changes the one ref names, and returns its ref. A change of sites or signIn throws
-  // unless the action's impact says that it widens access, so the rules always see it.
+  // unless the action's impact says that it widens access, so the rules always see it. Sites that
+  // only take some of the present ones away need no such action.
   readonly put: (tx: PutTx, secret: PutSecret) => Promise<string>;
 
   // From this commit nobody can use it. The service then tells its provider and erases it, and a

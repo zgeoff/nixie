@@ -4,7 +4,7 @@ import { openEventLog, openLocalKeyRing } from '@heynixie/events';
 import type { EventLog } from '@heynixie/events';
 import { seedStaleProjections } from '@heynixie/events/test-utils';
 import { createStoreStorage } from '@heynixie/files';
-import { openInstallation } from '@heynixie/kernel';
+import { checkNetworkPass, openInstallation } from '@heynixie/kernel';
 import type {
   Clock,
   Feature,
@@ -107,7 +107,14 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       model: buildStoryModel(scripted.provider),
       wakeAfterMs: IDLE_WAKE_MS,
       network: {
-        fetch: answerStoryRequest,
+        localOrigins: new Set(),
+        fetch: async (pass, url) => {
+          checkNetworkPass(pass, url);
+
+          const reply = await answerStoryRequest(url);
+
+          return reply;
+        },
         connect: () => Promise.reject(new Error('the story opens no socket')),
       },
     },

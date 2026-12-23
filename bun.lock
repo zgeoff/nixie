@@ -75,6 +75,11 @@
       "dependencies": {
         "@heynixie/kernel": "workspace:*",
       },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+        "tiny-invariant": "catalog:",
+        "zod": "catalog:",
+      },
     },
     "adapters/sandbox-docker": {
       "name": "@heynixie/sandbox-docker",

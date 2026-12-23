@@ -2,7 +2,8 @@ import { pickModelSettings } from '../model-guest/pick-model-settings.ts';
 import type { NixieModelSettings } from '../model-guest/pick-model-settings.ts';
 import type { NixieEnvSettings } from '../types.ts';
 import type { NixiePlanOptions } from './build-nixie.ts';
-import { pickDeniedRanges } from './pick-denied-ranges.ts';
+import { pickNetworkSettings } from './pick-network-settings.ts';
+import type { NetworkSettings } from './pick-network-settings.ts';
 
 interface NixieServeSettings {
   // 0 picks a free port.
@@ -34,9 +35,8 @@ export interface NixieSettings extends Pick<NixiePlanOptions, 'ownerName' | 'wak
   // reads it.
   readonly filesDir: string | null;
 
-  // The addresses and networks nixie's network never reaches. Install reaches nothing, and denies
-  // none.
-  readonly deniedRanges: readonly string[];
+  // What nixie's network may reach. Install reaches nothing, so it reads none of it.
+  readonly network: NetworkSettings;
 }
 
 export type PickedSettings =
@@ -76,7 +76,7 @@ export function pickNixieSettings(
         model: null,
         encoderDir: null,
         filesDir: null,
-        deniedRanges: [],
+        network: pickNetworkSettings({}),
       },
     };
   }
@@ -127,7 +127,7 @@ export function pickNixieSettings(
       model: model.kind === 'set' ? model.settings : null,
       encoderDir: settings.NIXIE_ENCODER_DIR ?? null,
       filesDir: settings.NIXIE_FILES_DIR ?? null,
-      deniedRanges: pickDeniedRanges(settings),
+      network: pickNetworkSettings(settings),
       ...(ownerName === undefined ? {} : { ownerName }),
       ...(wakeAfterMs === undefined ? {} : { wakeAfterMs }),
     },
