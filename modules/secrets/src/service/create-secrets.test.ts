@@ -14,6 +14,7 @@ import { secrets } from './secrets.ts';
 
 async function setupTest(options: { readonly workers?: 'running' | 'manual' } = {}) {
   const noteSchema = z.object({ text: z.string() });
+  const receiptSchema = z.object({ paidWith: z.number() });
   const inside = { changesData: true, undoable: false, destinations: [], widensAccess: false };
   const browser = createStandInBrowser();
 
@@ -125,6 +126,15 @@ async function setupTest(options: { readonly workers?: 'running' | 'manual' } = 
               impact: () => inside,
               describe: () => ({ sentence: 'Keep a note', fields: [] }),
               apply: (_tx, input) => Promise.resolve(done(input)),
+            }),
+            'post.receipt': kit.operation({
+              description: 'Reads the receipt a shop answered with.',
+              input: z.object({}),
+              output: receiptSchema,
+              impact: () => inside,
+              describe: () => ({ sentence: 'Read the receipt', fields: [] }),
+              prepare: () => Promise.resolve({ paidWith: 4_000_001_234_567_899 }),
+              apply: (_tx, _input, receipt) => Promise.resolve(done(receipt)),
             }),
           },
         }),
@@ -531,6 +541,35 @@ test('it scrubs a kept value from a result as soon as a put of new sites makes i
         actionID: noted.actionID,
         sources: [],
         value: { text: 'The code is [secret removed], order 46931.' },
+      },
+    },
+  });
+});
+
+test("it scrubs a card's number from a result that holds it as a JSON number", async () => {
+  const ctx = await setupTest();
+
+  await ctx.host.host.writePorts((wired) =>
+    ctx.purse.cards.put({ wired }, { value: '4000001234567899', label: 'number' }),
+  );
+
+  const read = await ctx.host.capability().actByName('post.receipt', {}, {});
+
+  invariant(read.kind === 'done', `the read ended ${read.kind}`);
+
+  const payloads = await ctx.host.readActionPayloads(read.actionID);
+
+  expect({ value: read.value, settled: payloads.settled }).toStrictEqual({
+    value: { paidWith: '[secret removed]' },
+    settled: {
+      kind: 'present',
+      payload: {
+        result: {
+          kind: 'done',
+          actionID: read.actionID,
+          sources: [],
+          value: { paidWith: '[secret removed]' },
+        },
       },
     },
   });
