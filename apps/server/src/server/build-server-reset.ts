@@ -23,6 +23,9 @@ export interface ServerResetControl {
 export interface ServerResetControlOptions extends Omit<ServerResetOptions, 'stopWork'> {
   readonly work: Cleanup;
 
+  // ends the computer's background move, which the work's stop leaves running
+  readonly endComputerMove: () => Promise<void>;
+
   // removes the request bodies that the turn-input log holds, after the log's own reset
   readonly runTurnInputsReset: () => Promise<void>;
 
@@ -136,6 +139,10 @@ async function runStoppedReset<Reset>(
 
   return run({
     ...options,
-    stopWork: makeStopWork(options),
+    stopWork: async () => {
+      await makeStopWork(options)();
+
+      await options.endComputerMove();
+    },
   });
 }

@@ -98,6 +98,10 @@ export interface Computer {
   // so a caller that must not wait leaves it running.
   readonly startMove: () => Promise<void>;
 
+  // Stops a background move and resolves once it has ended, so it creates no sandbox afterwards. A
+  // reset asks before it destroys the sandboxes.
+  readonly endMove: () => Promise<void>;
+
   // keeps the sandbox awake until the returned function runs, or until `forMs` passes
   readonly hold: (forMs: number) => () => void;
 
@@ -208,6 +212,7 @@ export function startComputer(options: ComputerOptions): Computer {
     call: (call) => runCall(context, call),
     settleMove: () => settleMove(context),
     startMove: () => startDeployMove(context),
+    endMove: () => endBackgroundMove(context),
     hold: (forMs) => holdAwake(context, forMs),
     watch: (socket, deviceID) => watchAsDevice(host, takeover, socket, deviceID),
     takeover: {
@@ -523,6 +528,14 @@ async function startDeployMove(context: ComputerContext): Promise<void> {
   } catch (error) {
     context.options.logger('computer.move_failed', { reason: String(error) }, 'warn');
   }
+}
+
+// A stop does not wait for a move, because a create that stalls would hold the server's exit. A
+// reset has to, or the new sandbox could land after the reset has destroyed the others.
+async function endBackgroundMove(context: ComputerContext): Promise<void> {
+  context.state.stopped.abort();
+
+  await context.state.backgroundMove;
 }
 
 export const actSettleMs = 10_000;

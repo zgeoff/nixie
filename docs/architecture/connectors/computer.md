@@ -50,8 +50,10 @@ A new desktop image makes the computer's sandbox one to replace, so the server s
 it has added the image, instead of at the first use. The move holds the same turn as a tool call,
 creates no sandbox where none exists and starts no guest. A call that waits out its turn behind a
 move answers that the computer is moving. A move that fails or that a stopping server cuts short
-keeps the old disk, and the next use tries again. The copy skips a source folder with nothing in it,
-so an empty disk that a stop left with no copy state cannot wipe the files from another disk.
+keeps the old disk, and the next use tries again. A full reset waits for the move to end before it
+destroys the sandboxes, so no new sandbox lands afterwards. The copy skips a source folder with
+nothing in it, so an empty disk that a stop left with no copy state cannot wipe the files from
+another disk.
 
 The copy leaves out the caches that Chromium rebuilds, so the first visit to a site after a move
 loads more slowly. Small files travel together in archives that one sandbox writes and the other

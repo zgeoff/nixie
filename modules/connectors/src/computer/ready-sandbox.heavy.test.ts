@@ -60,6 +60,13 @@ async function setupTest() {
 
   const woken: string[] = [];
 
+  // while held, a create waits until the test resolves it
+  const creating = {
+    isHeld: false,
+    reached: Promise.withResolvers<void>(),
+    released: Promise.withResolvers<void>(),
+  };
+
   const toTracked = (sandbox: Sandbox): Sandbox => ({
     ...sandbox,
     suspension: {
@@ -87,6 +94,12 @@ async function setupTest() {
   const adapter: typeof stub = {
     ...stub,
     create: async (spec) => {
+      if (creating.isHeld) {
+        creating.reached.resolve();
+
+        await creating.released.promise;
+      }
+
       const sandbox = await stub.create(spec);
 
       return toTracked(sandbox);
@@ -130,6 +143,7 @@ async function setupTest() {
     hold,
     marker,
     woken,
+    creating,
     heldExecReached: reached.promise,
     events,
     clock,
@@ -704,16 +718,25 @@ test('it copies from the old disk again after a restart in the middle of a move'
 });
 
 test.each([
-  { order: 'after the old desktop', images: ['computer-old', 'computer-new'] },
-  { order: 'before the old desktop', images: ['computer-new', 'computer-old'] },
+  {
+    order: 'after the old desktop',
+    disks: [
+      { image: 'computer-old', files: { '/home/stub/files/note.txt': 'tide times' } },
+      { image: 'computer-new', files: {} },
+    ],
+  },
+  {
+    order: 'before the old desktop',
+    disks: [
+      { image: 'computer-new', files: {} },
+      { image: 'computer-old', files: { '/home/stub/files/note.txt': 'tide times' } },
+    ],
+  },
 ])('it keeps the old files when an empty disk with no copy state is listed $order', async (row) => {
   const ctx = await setupTest();
 
-  for (const image of row.images) {
-    await ctx.seed.desktopDisk({
-      image,
-      files: image === 'computer-old' ? { '/home/stub/files/note.txt': 'tide times' } : {},
-    });
+  for (const disk of row.disks) {
+    await ctx.seed.desktopDisk(disk);
   }
 
   await ctx.computer.settleMove();
@@ -794,4 +817,35 @@ test('it closes a watch as moving when its lone disk has a copy that never finis
   ctx.marker.released.resolve();
 
   expect(answer).toBe('moving');
+});
+
+test('it ends a move only once a sandbox it is creating exists, so a sweep after it leaves none', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.desktopDisk({
+    image: 'computer-old',
+    files: { '/home/stub/files/note.txt': 'tide times' },
+  });
+
+  ctx.creating.isHeld = true;
+
+  const move = ctx.computer.startMove();
+
+  await ctx.creating.reached.promise;
+
+  const ended = ctx.computer.endMove();
+
+  ctx.creating.released.resolve();
+
+  await ended;
+
+  for (const sandbox of await ctx.adapter.list(computerOwner)) {
+    await sandbox.destroy();
+  }
+
+  await move;
+
+  const left = await ctx.adapter.list(computerOwner);
+
+  expect(left).toStrictEqual([]);
 });
