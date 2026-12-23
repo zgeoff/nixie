@@ -286,8 +286,8 @@ type WirePreview =
 - The server listens on this machine alone unless the deployment names an address. An address that
   others can reach needs an `origin`, or nixie refuses to start.
 - An `origin` is `https`, or `http` on localhost. The server never trusts a forwarded host.
-- Each of nixie's own pages carries `frame-ancestors 'none'`, `X-Frame-Options: DENY` and
-  `private, no-store`.
+- Each of nixie's own pages carries `frame-ancestors 'none'`, `frame-src about: 'self'`,
+  `X-Frame-Options: DENY` and `private, no-store`.
 - A built file with a hash in its name is cached for a year. The manifest, the icons and the service
   worker are cached for an hour.
 - `/health/live` is 200 whenever the listener answers. `/health/ready` is 503 for `unready` alone.
