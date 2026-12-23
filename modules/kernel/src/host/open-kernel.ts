@@ -214,12 +214,12 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
     context,
     parts,
     enter: (tx) => enterWrite(opening.wired.readWrite(tx.wired), 'kernel', tx.nowMs),
-    featureRead: (ktx, feature) =>
+    featureRead: (ktx, feature, reads) =>
       buildFeatureReadTx(
         ktx.tx,
         buildTxScope(
           { env, log, ids: opening.ids },
-          { feature, actorID: 'kernel', nowMs: ktx.nowMs, reads: null, writes: null },
+          { feature, actorID: 'kernel', nowMs: ktx.nowMs, reads, writes: null },
         ),
       ),
   };

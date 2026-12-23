@@ -6,6 +6,7 @@ import type { RuledAction, RuledPlace, RuledUse } from '../types.ts';
 // short ID of each thing it uses.
 export interface ReadFacts {
   readonly places: readonly RuledPlace[];
+  readonly contacts: readonly RuledPlace[] | 'any';
   readonly uses: readonly RuledUse[];
 }
 
@@ -26,6 +27,7 @@ export function toRuledAction(
       undoable: input.impact.undoable,
       widensAccess: input.impact.widensAccess,
       destinations: read.places,
+      contacts: read.contacts,
       ...(read.uses.length === 0 ? {} : { uses: read.uses }),
       ...(input.impact.price === undefined ? {} : { price: input.impact.price }),
     },
