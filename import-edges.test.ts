@@ -110,6 +110,7 @@ test.each<{ from: string; specifier: string; names: string[] }>([
   { from: 'apps/nixie/web/a.ts', specifier: './web-modules.ts', names: [] },
   { from: 'apps/nixie/web/a.ts', specifier: '@heynixie/rules', names: ['web-entry'] },
   { from: 'apps/nixie/web/a.ts', specifier: '../src/index.ts', names: ['web-entry'] },
+  { from: 'apps/nixie/web/a.test.tsx', specifier: '../src/index.ts', names: [] },
   {
     from: 'migration/v1-import/src/a.ts',
     specifier: '../../../apps/nixie/web/main.ts',

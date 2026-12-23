@@ -189,7 +189,7 @@
             "from": ["web-entry"],
             "allow": ["client", "lib"],
             "allowWithin": "*/*/*",
-            "ignore": ["**/*.test.ts"],
+            "ignore": ["**/*.test.ts", "**/*.test.tsx"],
             "reason": "a web entry runs in the browser, so it lists the client's pages and reaches nixie only through the contract"
           },
           {
