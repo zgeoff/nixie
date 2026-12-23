@@ -29,12 +29,6 @@ test.each([
     state: 'waiting',
   },
   {
-    name: 'one with no written time',
-    change: { writtenAtMs: null },
-    looked: ['press-1'],
-    state: 'held',
-  },
-  {
     name: 'one of another session',
     change: { sessionID: 'session-2' },
     looked: [],

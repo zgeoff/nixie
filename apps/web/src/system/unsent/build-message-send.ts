@@ -10,9 +10,7 @@ export interface WrittenMessage {
   // the ID of each file, once nixie holds its bytes
   readonly files: readonly string[];
   readonly zone: string;
-
-  // null when the browser no longer knows
-  readonly writtenAtMs: number | null;
+  readonly writtenAtMs: number;
 }
 
 // One operation that posts what you write. post answers its value. Both throw how a post ended that

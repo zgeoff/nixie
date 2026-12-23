@@ -13,6 +13,8 @@ test.each([
       filesID: 'press-1',
       operation: 'conversation.post',
       text: 'Water the ferns.',
+      sessionID: 'session-1',
+      writtenAtMs: 1_800_000_000_000,
     }),
   );
 

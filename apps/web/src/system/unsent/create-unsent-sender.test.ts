@@ -35,7 +35,7 @@ function setupTest() {
         buildMessageSend('conversation.post', (message) => ({
           text: message.text,
           ...(message.files.length === 0 ? {} : { files: message.files }),
-          ...(message.writtenAtMs === null ? {} : { writtenAtMs: message.writtenAtMs }),
+          writtenAtMs: message.writtenAtMs,
         })),
         buildMessageSend('tasks.message', (message) => ({
           to: message.about?.id ?? '',
@@ -198,29 +198,6 @@ test('it holds a message that passed 2 minutes old while its send waited, instea
   });
 
   expect(ctx.stub.calls).toHaveLength(1);
-});
-
-test('it holds a stored message with no written time and no session, and names neither when you send it', async () => {
-  const ctx = setupTest();
-
-  ctx.device.texts.set(
-    'nixie.unsent.message.old-1',
-    JSON.stringify({
-      clientActionID: 'old-1',
-      operation: 'conversation.post',
-      text: 'Water the ferns.',
-    }),
-  );
-
-  const page = ctx.openPage();
-
-  expect(page.list()[0]).toMatchObject({ state: 'held', isFromOtherSession: true });
-
-  page.send('old-1');
-
-  await waitFor(() => {
-    expect(ctx.readPosted()).toStrictEqual([{ text: 'Water the ferns.' }]);
-  });
 });
 
 test('it retries a send nixie did not answer after growing pauses, and sends it once nixie answers', async () => {
@@ -1003,6 +980,7 @@ test('it keeps what a new sign-in wrote when an old tab hears of the sign-out la
       operation: 'conversation.post',
       text: 'Sow the peas.',
       sessionID: 'session-2',
+      writtenAtMs: 1_800_000_000_000,
     }),
   );
 

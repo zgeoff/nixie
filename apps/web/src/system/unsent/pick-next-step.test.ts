@@ -76,7 +76,13 @@ test('it waits for the first message that tries again later, so none overtakes i
 
 test('it passes over a message that waits for you, and has nothing to do with none', () => {
   const held = parseUnsentMessage(
-    JSON.stringify({ clientActionID: 'press-1', operation: 'conversation.post', text: 'Ferns.' }),
+    JSON.stringify({
+      clientActionID: 'press-1',
+      operation: 'conversation.post',
+      text: 'Ferns.',
+      sessionID: 'session-2',
+      writtenAtMs: 1_000_000,
+    }),
   );
 
   const next = parseUnsentMessage(
