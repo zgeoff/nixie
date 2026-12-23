@@ -9,7 +9,13 @@ async function setupTest() {
   const assistant: Actor = { id: 'assistant', label: 'Assistant' };
 
   // The keys that the next steps plant peas under. isHung keeps a step from ever ending.
-  const script: { keys: readonly string[]; isHung: boolean } = { keys: [], isHung: false };
+  // hangsFirst keeps it from taking what woke it.
+  const script: { keys: readonly string[]; isHung: boolean; hangsFirst: boolean } = {
+    keys: [],
+    isHung: false,
+    hangsFirst: false,
+  };
+
   const hung = Promise.withResolvers<void>();
 
   const createParts = () => {
@@ -17,6 +23,12 @@ async function setupTest() {
 
     const bench = buildBench({
       runStep: async (step) => {
+        if (script.hangsFirst) {
+          hung.resolve();
+
+          await Promise.withResolvers<void>().promise;
+        }
+
         const unread = await step.unread();
 
         await step.commit((tx) => tx.take(unread));
@@ -142,6 +154,26 @@ test('it lists a thread with a started step, and one with neither a run nor a st
       { threadID: 'done', kind: 'bench', hasOpenRun: false, hasOpenStep: false, openActions: 2 },
     ],
   });
+});
+
+test('it lists a step that was cut before it took what woke it', async () => {
+  const ctx = await setupTest();
+
+  ctx.script.hangsFirst = true;
+
+  await ctx.startJob('cut');
+
+  void ctx.step();
+
+  await ctx.hung;
+
+  await ctx.crash();
+  await ctx.restore('copy-1', 500);
+  await ctx.note();
+
+  const restored = await ctx.readRestored();
+
+  expect(restored).toMatchObject({ threads: [{ threadID: 'cut', hasOpenStep: true }] });
 });
 
 test('it lists the same threads after the resume, a later step and a restart', async () => {

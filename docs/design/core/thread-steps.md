@@ -146,7 +146,8 @@ count toward the same 3. Its third action is over the limit, and the program hea
 Steps:
 
 - A step that took at least one waking message may leave others unread. They wake the next step at
-  once. A step that took none of them fails, as today, because it would step again for good.
+  once. A step that took none of them fails, as today, because it would step again for good. One
+  that finished what an earlier step left doesn't fail.
 - A step that runs during a pause reads all that is unread, whoever sent it. It takes at most what
   its runner takes in one request.
 - A hold on one thread, or on a subject in its cause, stops that thread under every `runsWhileHeld`.
@@ -157,7 +158,8 @@ Limits on a task run:
 - An action counts from the moment `act` first takes its key. The same key again never counts.
 - An action that ends `invalid`, `unreachable`, `denied`, `refused` or `failed` inside `act` gives
   its place back. So does one that ends `rejected` because you had said no before. Every other
-  result keeps its place, even when you then say no.
+  result keeps its place, even when you then say no. So does an action that a crash cut, because
+  part of it may have run.
 - A limit names only operations the task run has, and is a whole number of 1 or more.
 - An action at the limit writes nothing and asks nothing. The task run goes on.
 
@@ -181,29 +183,29 @@ Words:
   gives them. `readPast` and `threads.read` do, as yours.
 - A feature that waits for a quiet conversation counts heard words as yours.
 - `wasTyped` never finds heard words, and neither does the read of your zone.
-- `wasTyped` looks at your newest 50 messages in the action's last thread. The whole text must sit
-  inside one typed part.
+- `wasTyped` looks at your newest 50 messages in the action's last thread, heard ones included. The
+  whole text must sit inside one typed part.
 - The wake limit is told to a thread ID. The distribution passes the conversation's thread, never a
   feature's name.
 
 After a restore:
 
 - The first start under the restored hold writes one `threads.restored` event: each thread with an
-  open task run or an open step, and each whose actions hadn't ended, with their number. A later
-  start writes no second one.
+  open task run or an open step, and each whose actions wait for your answer or for a send, with
+  their number. A later start writes no second one.
 - No thread steps before that event is written.
 
 ## When something arrives in the middle
 
-|                        | a step                                                                                                                                         | an action in it                                         | a thread that follows its starter                      |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------ |
-| a forget               | `forgotten` aborts. The runner looks whether its own words went before it ends anything, and otherwise goes on. The message reads as forgotten | Its key holds, and its result reads without words       | Its starter's words go, and its permissions stay       |
-| a pause                | One under way ends its step, unless its runner has `runsWhileHeld: true`. That one goes on. What starts next follows `runsWhileHeld`           | The kernel holds its send                               | Waits, unless its runner says otherwise                |
-| a crash or restart     | Runs again, and in a pause too under `runsWhileHeld`                                                                                           | `act` returns what its keys became, and the count holds | Reads the table again                                  |
-| a stop of nixie        | Goes on for 30 seconds, then counts as cut by a crash                                                                                          | May commit in that time                                 | the same                                               |
-| a silent service       | The runner's own network rules, in [background network](./background-network.md)                                                               | The send's own limit                                    | the same                                               |
-| the same request twice | Two wakes before it runs are one step                                                                                                          | One key, one action, one count                          | Its starter's key makes one thread                     |
-| an older store         | A stored time with no `isTurnOpen` reads as an open turn when the thread has one                                                               | A task run with no `maxActions` has no limits           | A thread stored without a starter keeps its own column |
+|                        | a step                                                                                                                                                       | an action in it                                         | a thread that follows its starter                      |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------- | ------------------------------------------------------ |
+| a forget               | `forgotten` aborts. The runner looks whether its own words went before it ends anything, and otherwise goes on. The message reads as forgotten               | Its key holds, and its result reads without words       | Its starter's words go, and its permissions stay       |
+| a pause                | One under way finishes its turn and starts no other, unless its runner has `runsWhileHeld: true`. That one goes on. What starts next follows `runsWhileHeld` | The kernel holds its send                               | Waits, unless its runner says otherwise                |
+| a crash or restart     | Runs again, and in a pause too under `runsWhileHeld`                                                                                                         | `act` returns what its keys became, and the count holds | Reads the table again                                  |
+| a stop of nixie        | Goes on for 30 seconds, then counts as cut by a crash                                                                                                        | May commit in that time                                 | the same                                               |
+| a silent service       | The runner's own network rules, in [background network](./background-network.md)                                                                             | The send's own limit                                    | the same                                               |
+| the same request twice | Two wakes before it runs are one step                                                                                                                        | One key, one action, one count                          | Its starter's key makes one thread                     |
+| an older store         | A stored time with no `isTurnOpen` reads as an open turn when the thread has one                                                                             | A task run with no `maxActions` has no limits           | A thread stored without a starter keeps its own column |
 
 ## Contracts shared with other pieces
 
@@ -233,6 +235,10 @@ After a restore:
 
 - **Typed words older than 50 messages don't count as typed.** The fetch is then refused with a
   reason.
+- **A resume in the first moment of a start leaves no `threads.restored`.** A service writes it as
+  soon as nixie runs, before any step. When you resume before that write, `threads.read-restored`
+  answers as if there was no restore. The page that shows it then shows nothing, and your tasks
+  still list what is open.
 - **A script keeps its limits when you narrow the task run that started it.** You stop the script,
   or add a rule.
 

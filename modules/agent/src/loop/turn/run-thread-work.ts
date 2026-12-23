@@ -74,6 +74,9 @@ export async function runThreadWork(
 ): Promise<ThreadWorkEnd> {
   const threadStep = thread.step;
 
+  // Whether this step has gone on with a turn.
+  let hasRunTurn = false;
+
   while (!ctx.signal.aborted) {
     const read = await ctx.read(async (tx) => ({
       records: await readThreadRecords(tx, thread.threadID),
@@ -82,6 +85,14 @@ export async function runThreadWork(
 
     const records = pickCurrentTranscript(read.records);
     const turn = collectOpenTurn(records);
+
+    // A step ends with its turn, so whatever came since starts a step of its own, or waits in a pause.
+    if (turn === null && hasRunTurn && !threadStep.isInterrupted()) {
+      return { nextAtMs: pickIdleWakeAtMs(read.records, thread.idleWake), isTurnOpen: false };
+    }
+
+    hasRunTurn ||= turn !== null;
+
     const found = turn === null ? null : await runtime.readModel();
     const waitsFor = found !== null && 'waitsFor' in found ? found.waitsFor : null;
     const model = found !== null && 'waitsFor' in found ? null : found;
@@ -155,6 +166,11 @@ export async function runThreadWork(
 
     if (isModelMissing) {
       return endForRecheck(ctx, recheckMs);
+    }
+
+    // A turn that only ends here, such as one of an earlier run, leaves the step to what woke it.
+    if (step.kind === 'end-turn' && step.end.outcome === 'interrupted') {
+      hasRunTurn = false;
     }
 
     const moved = await runStep(run, step);

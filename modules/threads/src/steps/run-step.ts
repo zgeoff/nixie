@@ -221,9 +221,13 @@ export async function runStep(
       const once = `${threadID}/${key}`;
       const limits = collectRunLimits(limitedRuns, operation);
       const counting = { threadID, operation, once, limits };
+      let hasBegun = false;
 
       if (limits.length > 0) {
         const earlier = await capability.findAction(operation, once);
+
+        hasBegun = earlier !== null;
+
         const over = await commit((tx) => writeActionCounted(tx, counting, earlier !== null));
 
         if (over !== null) {
@@ -243,7 +247,7 @@ export async function runStep(
       }
 
       const hasHeard = await commit(async (tx) => {
-        await writeActionSettled(tx, counting, result);
+        await writeActionSettled(tx, counting, { result, hasBegun });
 
         return writeHeard(tx, threadID, result);
       });
@@ -292,19 +296,27 @@ export async function runStep(
   const unreadBefore = await readWakingIDs(ctx, threadID, stepping.scope);
 
   let heardInterrupt = false;
+  let hasFinishedTurn = false;
 
   try {
     const next = await deps.options.runStep(step);
 
     heardInterrupt = running.interrupt.signal.aborted;
 
-    await commit((tx) =>
-      writeStepEnded(tx, threadID, {
-        nextAtMs: next?.nextAtMs ?? null,
-        isTurnOpen: next?.isTurnOpen === true,
-        heardInterrupt,
-      }),
-    );
+    const nextAtMs = next?.nextAtMs ?? null;
+    const isTurnOpen = next?.isTurnOpen === true;
+
+    const endedAtMs = await commit(async (tx) => {
+      await writeStepEnded(tx, threadID, { nextAtMs, isTurnOpen, heardInterrupt });
+
+      return tx.nowMs;
+    });
+
+    // The step went on with what an earlier one left, and asks for no time that is due already.
+    hasFinishedTurn =
+      (thread.is_stepping === 1 || thread.next_at_ms !== null) &&
+      !isTurnOpen &&
+      (nextAtMs === null || nextAtMs > endedAtMs);
   } catch (error) {
     // The thread finished or its cause was stopped under the step, and whoever did it decided what
     // comes next.
@@ -330,9 +342,9 @@ export async function runStep(
 
   const left = unreadBefore.filter((id) => unreadAfter.includes(id));
 
-  // What a step leaves beside a message it took wakes the next step at once. A step that took
-  // none would step again for good, whatever time it asked to look again.
-  const isStuck = left.length > 0 && !hasTaken;
+  // What a step leaves beside a message it took wakes the next step at once, and so does what it leaves
+  // once it finished an earlier turn. Any other step that took none would step again for good.
+  const isStuck = left.length > 0 && !hasTaken && !hasFinishedTurn;
 
   if (isStuck) {
     throw new Error(

@@ -359,6 +359,29 @@ test('it shows the user and the model a reminder that came through a pause of ni
   });
 });
 
+test('it starts no turn in a pause of nixie for a reminder that came while the model answered the user', async () => {
+  const ctx = await setupTest();
+
+  const gate = Promise.withResolvers<void>();
+
+  ctx.script({ text: 'In March.', gate: gate.promise }, { text: 'Time to water.' });
+
+  await ctx.act('kernel.pause', {});
+  await ctx.post({ text: 'When do I sow beans?' });
+  await ctx.remind('water the beans');
+
+  gate.resolve();
+
+  await ctx.settle();
+
+  const paused = ctx.requests.length;
+
+  await ctx.act('kernel.resume', {});
+  await ctx.settle();
+
+  expect({ paused, resumed: ctx.requests.length }).toStrictEqual({ paused: 1, resumed: 2 });
+});
+
 test('it tries a turn of the user again in a pause of nixie, while a reminder that comes later waits', async () => {
   const ctx = await setupTest();
 

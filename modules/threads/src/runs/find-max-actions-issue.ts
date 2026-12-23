@@ -8,7 +8,7 @@ export function findMaxActionsIssue(
       return `maxActions names ${operation}, which the run does not have`;
     }
 
-    if (!Number.isInteger(max) || max < 1) {
+    if (!Number.isSafeInteger(max) || max < 1) {
       return `maxActions gives ${operation} ${String(max)}; give a whole number of 1 or more`;
     }
   }

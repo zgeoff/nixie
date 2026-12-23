@@ -15,7 +15,7 @@ async function setupTest() {
   const planted: string[] = [];
 
   // Runs inside the transaction of each planting.
-  const hooks = { onPlant: (): void => {} };
+  const hooks = { onPlant: (): void => {}, onDig: (): void => {} };
 
   // How each action that a step asked for ended, in one word.
   const results: string[] = [];
@@ -82,10 +82,13 @@ async function setupTest() {
     });
 
     const yard = buildYard({
-      dig: (bed) =>
-        bed === 'rock'
+      dig: (bed) => {
+        hooks.onDig();
+
+        return bed === 'rock'
           ? Promise.reject(new Error('the spade broke'))
-          : Promise.resolve(`dug ${bed}`),
+          : Promise.resolve(`dug ${bed}`);
+      },
       fetch: (page) => Promise.resolve(page),
       plant: (seed) => {
         hooks.onPlant();
@@ -304,6 +307,32 @@ test('it counts nothing twice when a crash cuts the action that took the last pl
   await ctx.settle();
 
   expect(ctx.results).toStrictEqual(['done', 'over-limit yard.plant 1']);
+});
+
+test('it keeps the place of an action that a crash cut as it reached outside', async () => {
+  const ctx = await setupTest();
+
+  const crashed = Promise.withResolvers<void>();
+
+  ctx.script.bench = [
+    ['a', 'yard.dig', { bed: 'north' }],
+    ['b', 'yard.dig', { bed: 'south' }],
+  ];
+
+  ctx.hooks.onDig = () => {
+    ctx.hooks.onDig = () => {};
+
+    crashed.resolve(ctx.crash());
+  };
+
+  await ctx.start({ maxActions: { 'yard.dig': 1 } });
+  await ctx.wake('job');
+
+  await crashed.promise;
+
+  await ctx.settle();
+
+  expect(ctx.results).toStrictEqual(['failed', 'over-limit yard.dig 1']);
 });
 
 test('it counts what a script does toward the run of the thread that started it, after that run ended too', async () => {

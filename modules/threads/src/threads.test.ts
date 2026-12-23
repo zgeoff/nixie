@@ -1672,6 +1672,37 @@ test('it fails a step that took nothing, when one of two messages that woke it w
   await expect(stepping).rejects.toThrow('the step of job left 1 waking messages unread');
 });
 
+test('it lets a step that finishes an earlier turn leave the message that came since', async () => {
+  const ctx = await setupTest();
+
+  const counts: number[] = [];
+
+  ctx.script.bench = async (step) => {
+    const unread = await step.unread();
+
+    counts.push(unread.length);
+
+    const isFirst = counts.length === 1;
+
+    if (isFirst) {
+      await ctx.tell('job', 'and sow the peas');
+    }
+
+    // The second step only finishes the turn, and takes no message.
+    if (counts.length !== 2) {
+      await step.commit((tx) => tx.take(unread));
+    }
+
+    return isFirst ? { nextAtMs: 0, isTurnOpen: true } : undefined;
+  };
+
+  await ctx.openBench('job');
+  await ctx.tell('job', 'hello');
+  await ctx.runBench();
+
+  expect(counts).toStrictEqual([1, 1, 1]);
+});
+
 test('it lets a step leave a message beside the late result that it heard from a repeated call', async () => {
   const ctx = await setupTest();
 

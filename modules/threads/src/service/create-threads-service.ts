@@ -416,7 +416,9 @@ export function createThreadsService(
     readRecord: kit.readPort((tx, threadID, query) =>
       readRecordMessages(tx, { threadID, query }, known.types),
     ),
-    wasTyped: kit.readPort(readWasTyped),
+    wasTyped: kit.readPort((tx, action, typed) =>
+      readWasTyped(tx, { action, text: typed }, known.types),
+    ),
     access: 'feature-code',
     check: (uses) => {
       known.types = collectMessageTypes(uses);

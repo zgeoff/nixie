@@ -54,13 +54,21 @@ export async function writeActionCounted(
   return null;
 }
 
-// Keeps the action's place or gives it back, the first time a step has its result. A result that came
-// after its step moved on, such as a failure after the user's answer, keeps the place.
+export interface Settling {
+  readonly result: ActionResult;
+
+  // The action began before this call of act, such as in a step that a crash cut.
+  readonly hasBegun: boolean;
+}
+
+// Keeps the action's place or gives it back, the first time a step has its result. A failure keeps the
+// place when the step moved on before it came, or a crash cut the action, since part of it may have run.
 export async function writeActionSettled(
   tx: WriteTx<ThreadsScope>,
   counting: Counting,
-  result: ActionResult,
+  settling: Settling,
 ): Promise<void> {
+  const result = settling.result;
   const operation = counting.operation;
   const keyDigest = tx.fingerprint(counting.once);
   const taken: RunLimit[] = [];
@@ -79,7 +87,8 @@ export async function writeActionSettled(
 
   const isLate = await readIsLate(tx, result);
 
-  const isKept = isLate || isPlaceKept(result);
+  const isCut = settling.hasBegun && result.kind === 'failed';
+  const isKept = isLate || isCut || isPlaceKept(result);
 
   await tx.append({
     kind: THREAD_KINDS.actionSettled,

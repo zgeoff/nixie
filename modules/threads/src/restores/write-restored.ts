@@ -39,7 +39,7 @@ async function readCutThreads(tx: ReadTx<ThreadsScope>): Promise<z.infer<typeof 
 
   const rows = await tx.db
     .selectFrom('threads_threads')
-    .select(['thread_id', 'kind', 'run_id', 'is_stepping'])
+    .select(['thread_id', 'kind', 'run_id', 'is_stepping', 'woken_by'])
     .orderBy('thread_id')
     .execute();
 
@@ -48,7 +48,9 @@ async function readCutThreads(tx: ReadTx<ThreadsScope>): Promise<z.infer<typeof 
       threadID: row.thread_id,
       kind: row.kind,
       hasOpenRun: row.run_id !== null,
-      hasOpenStep: row.is_stepping === 1,
+
+      // A step says what woke it as it begins, before it takes anything.
+      hasOpenStep: row.is_stepping === 1 || row.woken_by !== null,
       openActions: openActions.get(row.thread_id) ?? 0,
     }))
     .filter((thread) => thread.hasOpenRun || thread.hasOpenStep || thread.openActions > 0);
