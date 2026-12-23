@@ -3,7 +3,8 @@ import type { PutSecret, SignIn } from '@heynixie/secrets';
 const SITE = 'https://tools.orchard.test';
 const ACCOUNTS = 'https://accounts.orchard.test';
 
-// Every value is invented. Each optional field of a stored secret is in one entry and not in another.
+// Every value is invented, and is no short number, because the scrub would cut that out of any random ID
+// that holds it. Each optional field of a stored secret is in one entry and not in another.
 export const STORY_SECRETS: ReadonlyMap<string, PutSecret> = new Map<string, PutSecret>([
   ['seed shop', { value: 'seed-key-foxglove', label: 'Seed shop', shortID: 'acc_7k2d' }],
   ['bulb shop', { value: 'bulb-key-bluebell', label: 'Bulb shop' }],
@@ -60,12 +61,12 @@ export const STORY_SECRETS: ReadonlyMap<string, PutSecret> = new Map<string, Put
   [
     'gift card',
     {
-      value: '482',
+      value: 'gift-card-daisy',
       label: 'Gift card',
       sites: {
         origins: [SITE],
         methods: [],
-        placement: { kind: 'typed', cardPart: 'security-code' },
+        placement: { kind: 'typed', cardPart: 'number' },
       },
     },
   ],
