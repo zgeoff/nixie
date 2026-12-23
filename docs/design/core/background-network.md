@@ -74,7 +74,8 @@ threads.runners.use({ slots: 2, reaches: (tx) => [{ origin: SPEECH }], runStep }
 const speech = await step.network.connect(SPEECH_URL, { secret });
 
 // The kernel's event for a place whose ruling is new or has changed. Origin, range and reason sealed.
-'kernel.reach-ruled': { work: string; ruling: 'allow' | 'ask' | 'deny' };
+// `credits` names the items that decided it, by ID and version.
+'kernel.reach-ruled': { work: string; ruling: 'allow' | 'ask' | 'deny'; credits?: Credit[] };
 
 interface Status {
   // …existing fields

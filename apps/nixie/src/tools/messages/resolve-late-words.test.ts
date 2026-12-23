@@ -14,6 +14,7 @@ function setupTest() {
 
   const listing: Listing = {
     operation: 'garden.post',
+    group: { name: 'garden', about: null },
     toolName: 'garden_post',
     description: 'Posts a note to the gardening club and returns its reply.',
     input: {},
@@ -21,6 +22,7 @@ function setupTest() {
     refusal: null,
     effects: [],
     content: null,
+    pins: {},
     keepsResult: true,
   };
 

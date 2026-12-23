@@ -48,7 +48,7 @@ export interface GivenFiles {
 
   // Whoever sends the message, who must be able to open each file.
   readonly from:
-    | { readonly kind: 'action'; readonly action: ActionOrigin }
+    | { readonly kind: 'action'; readonly action: Pick<ActionOrigin, 'actor' | 'cause'> }
     | { readonly kind: 'thread'; readonly threadID: string }
     | { readonly kind: 'feature'; readonly name: string };
 

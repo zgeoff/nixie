@@ -166,7 +166,12 @@ async function setupTest() {
         plan,
         { language: 'bash', program, files: [...inputs] },
         {
-          action: { actor: { id: 'assistant', label: 'Assistant' }, cause: [] },
+          action: {
+            actor: { id: 'assistant', label: 'Assistant' },
+            cause: [],
+            onlyUses: [],
+            holds: () => false,
+          },
           signal: host.signal,
           read: (work) => store.read(feature, work),
         },

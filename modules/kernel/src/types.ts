@@ -3,6 +3,8 @@
 import type { z } from 'zod';
 import type { ReadOwnActions } from './act/types.ts';
 import type { SubjectID } from './authoring/field.ts';
+import type { UseLimit } from './authoring/is-use-allowed.ts';
+import type { Description, Effect, Impact } from './authoring/types.ts';
 import type {
   AttachmentOpened,
   DerivedAttachments,
@@ -20,22 +22,15 @@ import type {
 import type { Declined } from './feature-kit/declined.ts';
 import type { KitHandle, kitKey } from './feature-kit/kit-key.ts';
 import type { PastHold, StoreHold } from './holds/types.ts';
-import type {
-  FileFacts,
-  OperationMap,
-  Policy,
-  PolicyInput,
-  Question,
-  Ruling,
-} from './host/types.ts';
+import type { OperationMap, Policy, PolicyInput, Question, Ruling } from './host/types.ts';
 import type { Worker } from './host/workers/types.ts';
 import type { ForgetResult } from './kernel-ops/forget/types.ts';
-import type { Contact, Destination } from './places/types.ts';
 import type { Send } from './sends/types.ts';
 import type { ServiceUse } from './service/types.ts';
 import type { NoIntent, WiredRead, WiredTx } from './transactions/types.ts';
 
 export type { Log, LogFields } from '@heynixie/logger';
+export type * from './authoring/types.ts';
 export type * from './host/health/types.ts';
 export type * from './host/types.ts';
 export type * from './host/workers/types.ts';
@@ -69,86 +64,6 @@ export interface Actor {
 export interface Presence {
   readonly transport: string;
   readonly evidence: JsonValue;
-}
-
-// ---------------------------------------------------------------------------------------------
-// Impact, effects, descriptions.
-export interface Impact {
-  readonly changesData: boolean;
-  readonly undoable: boolean;
-  readonly destinations: readonly Destination[];
-  readonly widensAccess: boolean;
-
-  // The places its requests go to. Left out, https at each destination of kind 'host'. 'any' is a
-  // sandbox that may contact any site, and gives the action no request of its own.
-  readonly contacts?: readonly Contact[] | 'any';
-
-  // What this one call does, out of the operation's declared effects and those another feature
-  // declares on an operation of its own. Left out or empty, the call does everything the operation
-  // declares.
-  readonly effects?: readonly Effect[];
-
-  // The things this one call uses, such as one connected account, which a rule can name.
-  readonly uses?: readonly SubjectRef[];
-
-  // What it costs, in the distribution's one currency, or null when no rate is known, so the rules
-  // ask. Left out, it costs nothing.
-  readonly price?: number | null;
-
-  // A newer proposal about the same thing: when this action raises a question, the open question of
-  // the same actor, in work of the same cause, about any of uses closes.
-  readonly replacesOlder?: true;
-}
-
-export type Effect = `${string}.${string}`;
-
-interface FieldEditFacts {
-  readonly path: readonly (string | number)[];
-
-  // Inputs that an edit of this field makes wrong, such as the HTML of a letter whose text changed.
-  // The kernel takes them out of the edited input before the schema, the check and the rules see it.
-  readonly clears?: readonly (readonly (string | number)[])[];
-}
-
-type FieldEdit =
-  | (FieldEditFacts & { readonly kind: 'text' | 'time' | 'list' })
-  | (FieldEditFacts & { readonly kind: 'schema'; readonly schema: Record<string, unknown> });
-
-// A point on a picture, from 0 to 1 across and down, so it holds at any size.
-interface PicturePoint {
-  readonly x: number;
-  readonly y: number;
-}
-
-// One line of a card: words, a form with no words of its own yet, HTML as it will look, or a
-// stored file, which a client shows by its name and type. A forget of the file withdraws the
-// question.
-export type DescriptionField =
-  | { readonly label: string; readonly value: string; readonly edit?: FieldEdit }
-  | { readonly label: string; readonly edit: FieldEdit }
-  | { readonly label: string; readonly html: string }
-  | {
-      readonly label: string;
-      readonly file: SubjectRef;
-      readonly point?: PicturePoint;
-
-      // The file's name and type, which the kernel reads in when it lists the question; an
-      // operation's own value is never kept.
-      readonly facts?: FileFacts;
-    };
-
-export interface Description {
-  readonly sentence: string;
-  readonly fields: readonly DescriptionField[];
-
-  // The words on the approve choice, such as 'Post'; 'Approve' when left out.
-  readonly approveLabel?: string;
-  readonly approvingChangesNothing?: true;
-
-  // A value that changes when what the description was drawn from changes, such as a note's
-  // version. It goes into the description's version, so an answer to an older drawing is stale,
-  // and nobody is shown it.
-  readonly basis?: string;
 }
 
 export interface Issue {
@@ -293,6 +208,12 @@ export interface ReadTx<S extends Scope> {
     cause: readonly SubjectRef[],
     afterMs: number,
   ) => Promise<readonly PastHold[]>;
+
+  // When each of this feature's own subjects last decided a ruling, by ID, with no entry for one that
+  // never did. Another owner's subject throws.
+  readonly readLastCredited: (
+    subjects: readonly SubjectRef[],
+  ) => Promise<ReadonlyMap<string, number>>;
 }
 
 export interface CauseState {
@@ -348,10 +269,8 @@ export interface WriteTx<S extends Scope> extends ReadTx<S> {
 }
 
 export interface ApplyTx<S extends Scope, Intent> extends WriteTx<S> {
-  readonly action: {
+  readonly action: ActionOrigin & {
     readonly id: ActionID;
-    readonly actor: Actor;
-    readonly cause: readonly SubjectRef[];
     readonly askedAtMs: number;
     readonly appliedAtMs: number;
     readonly widensAccess: boolean;
@@ -383,6 +302,14 @@ export type {
 export interface ActionOrigin {
   readonly actor: Actor;
   readonly cause: readonly SubjectRef[];
+
+  // The things the work may use, such as the one account a task is held to.
+  readonly onlyUses: readonly UseLimit[];
+
+  // Whether the caller may ask for the operation now, on each of the things when any are named. It
+  // asks no rule, so use it to leave something out and never to allow something. It gives the same
+  // answer once a card is answered and across a restart, and false once the operation has gone.
+  readonly holds: (operation: string, uses?: readonly SubjectRef[]) => boolean;
 }
 
 interface CheckTx<S extends Scope> extends ReadTx<S> {
@@ -394,6 +321,10 @@ export interface PrepareContext<S extends Scope> {
   readonly signal: AbortSignal;
   readonly read: <T>(work: (tx: ReadTx<S>) => Promise<T>) => Promise<T>;
 }
+
+// exact: the same value. first-words: a text that starts with the same words. any: every value, for an
+// argument that no rule should hold an action to.
+export type Pin = 'exact' | 'first-words' | 'any';
 
 interface OperationFields<
   S extends Scope,
@@ -407,6 +338,18 @@ interface OperationFields<
   readonly description: string;
   readonly toolName?: string;
   readonly input: z.ZodType<Input>;
+
+  // Whether a caller's list of tools shows the operation now, such as only once an account is
+  // connected. It hides the operation and refuses nothing, so the operation checks for itself. Left
+  // out, or when it throws, the operation shows.
+  readonly isOffered?: (tx: ReadTx<S>) => Awaitable<boolean>;
+
+  // The kinds that an action may append although its impact says that it changes nothing, such as a
+  // count of what a search showed. Each is one of the feature's own.
+  readonly recordsUse?: readonly `${S['name']}.${string}`[];
+
+  // How a rule offered on a card pins each argument. One left out is pinned exactly.
+  readonly pins?: Readonly<Partial<Record<keyof Input & string, Pin>>>;
 
   // The top-level input fields that hold content, such as a message's text, which a rule must not
   // read. Leave it out and the policy treats every field as content.
@@ -517,6 +460,9 @@ export type SubjectTypes<
 export interface Feature<S extends Scope = AnyScope, Ops extends OperationMap = OperationMap> {
   readonly [kitKey]: KitHandle<S>;
   readonly name: S['name'];
+
+  // One line that says what the feature is, for a model's list of tool groups, or null.
+  readonly about: string | null;
   readonly subjects: SubjectDecls;
   readonly projections: readonly Projection<ScopeTables<S>>[];
   readonly inMemory: readonly MemoryProjection[];
@@ -539,10 +485,17 @@ type Brings =
   | { readonly features?: undefined; readonly usableBy?: undefined };
 
 export interface FeatureParts<S extends Scope, Ops> {
+  readonly about?: string;
   readonly operations: Ops;
   readonly projections?: readonly Projection<ScopeTables<S>>[];
   readonly inMemory?: readonly MemoryProjection[];
   readonly workers?: readonly Worker<S>[];
+}
+
+interface PortOptions<S extends Scope> {
+  // The kinds that an action may append through the port although its impact says that it changes
+  // nothing, such as the charge for a paid search. Each is one of the port's own feature.
+  readonly recordsUse: readonly `${S['name']}.${string}`[];
 }
 
 export interface FeatureKit<S extends Scope, Uses = unknown> {
@@ -565,6 +518,7 @@ export interface FeatureKit<S extends Scope, Uses = unknown> {
   ) => Feature<S, Ops>;
   readonly port: <Args extends readonly unknown[], R>(
     impl: (tx: WriteTx<S>, ...args: Args) => Promise<R | Declined<R>>,
+    options?: PortOptions<S>,
   ) => WiredPort<Args, R>;
   readonly readPort: <Args extends readonly unknown[], R>(
     impl: (tx: ReadTx<S>, ...args: Args) => Promise<R>,
@@ -582,6 +536,7 @@ export interface KitBinding<S extends Scope> {
   readonly runPort: <R>(
     wired: WiredTx,
     work: (tx: WriteTx<S>) => Promise<R | Declined<R>>,
+    recordsUse?: readonly string[],
   ) => Promise<R>;
   readonly enterRead: (wired: WiredRead) => ReadTx<S>;
   readonly enterPolicy: (wired: WiredRead) => PolicyTx<S>;

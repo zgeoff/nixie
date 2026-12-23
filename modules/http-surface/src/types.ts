@@ -58,7 +58,8 @@ export interface Diverged {
 
 // What the transport needs of a capability. The kernel's capability fits it as it is.
 export interface OperationCapability {
-  readonly list: () => readonly Listing[];
+  // One operation the session may ask for, by its name, or null.
+  readonly findListing: (name: string) => Listing | null;
   readonly actByName: (
     name: string,
     input: unknown,
@@ -313,6 +314,9 @@ export type AcceptSocket = (events: SocketEvents) => boolean;
 
 export interface HTTPTransportOptions {
   readonly openCapability: OpenCapability;
+
+  // The operations to show the caller's client now.
+  readonly listOffered: (caller: Caller) => Promise<readonly Listing[]>;
   readonly live: LiveFeeds;
   readonly signedIn: SessionPort;
   readonly readHeadSeq: () => Promise<number>;

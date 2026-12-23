@@ -277,6 +277,13 @@ function makeNamedSurface(options: ToolSurfaceOptions, ownerName: string): ToolS
   return (holder) => {
     const surface = makeSurface(holder);
 
-    return { specs: () => fillOwnerName(surface.specs(), ownerName), use: surface.use };
+    return {
+      specs: async (wired) => {
+        const specs = await surface.specs(wired);
+
+        return fillOwnerName(specs, ownerName);
+      },
+      use: surface.use,
+    };
   };
 }

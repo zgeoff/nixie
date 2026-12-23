@@ -1,8 +1,6 @@
 import { OutsideWaitError } from '@heynixie/storage';
-import type { UseLimit } from '../authoring/is-use-allowed.ts';
-import type { SubjectRef } from '../core-tier/types.ts';
 import type { InstalledOperation, KernelWriteTx, OutsideApply } from '../kernel-parts.ts';
-import type { ActionID, ActionResult, Actor, Presence } from '../types.ts';
+import type { ActionID, ActionResult, Presence } from '../types.ts';
 import { checkApplied } from './apply-action.ts';
 import { buildTextDigest } from './build-text-digest.ts';
 import { describeError } from './describe-error.ts';
@@ -10,7 +8,7 @@ import { POLICY_WAITED, judgeAction } from './judge-action.ts';
 import { OutsideDeniedError } from './outside-denied-error.ts';
 import { pickRefusalSentence } from './pick-refusal-sentence.ts';
 import { pickStoredForm } from './pick-stored-form.ts';
-import type { ActDeps, WaitMarks } from './types.ts';
+import type { ActDeps, ActionAsker, WaitMarks } from './types.ts';
 import { writeSettledAs } from './write-settled.ts';
 import type { SettledResult } from './write-settled.ts';
 
@@ -19,10 +17,8 @@ export interface OutsideRequest {
   readonly installed: InstalledOperation;
   readonly outside: OutsideApply;
   readonly value: unknown;
-  readonly onlyUses: readonly UseLimit[];
+  readonly asker: ActionAsker;
   readonly inputDigest: string;
-  readonly actor: Actor;
-  readonly cause: readonly SubjectRef[];
   readonly presence: Presence | null;
   readonly signal: AbortSignal;
 }
@@ -62,8 +58,8 @@ async function readOutsideResult(deps: ActDeps, request: OutsideRequest): Promis
   try {
     const returned = await request.outside(request.value, {
       id: actionID,
-      actor: request.actor,
-      cause: request.cause,
+      actor: request.asker.actor,
+      cause: request.asker.cause,
       presence: request.presence,
       signal: request.signal,
       checkAgain: (ktx) => {
@@ -122,9 +118,7 @@ async function checkAgain(
 ): Promise<void> {
   const judged = await judgeAction(deps, ktx, ktx.wired, {
     installed: request.installed,
-    actor: request.actor,
-    cause: request.cause,
-    onlyUses: request.onlyUses,
+    asker: request.asker,
     presence: request.presence,
     value: request.value,
     inputDigest: request.inputDigest,

@@ -10,11 +10,13 @@ import type { ToolSurfaceOptions, TriggerListing } from './types.ts';
 // does a trigger the thread may wait for.
 export function makeToolSurface(options: ToolSurfaceOptions): ToolSurfaceFor {
   return (thread) => ({
-    specs: () => {
+    specs: async (wired) => {
       const zone = options.zone();
       const triggers = options.triggers?.(thread.threadID) ?? [];
 
-      return thread.capability.list().map((listing) => buildToolSpec(listing, triggers, zone));
+      const offered = await thread.capability.listOffered(wired);
+
+      return offered.map((listing) => buildToolSpec(listing, triggers, zone));
     },
     use: makeToolUseRunner(options, thread.capability),
   });

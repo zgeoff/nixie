@@ -21,6 +21,9 @@ export interface RulingOutcome {
 
   // The stretch of work that asks, or null for work with no end.
   readonly run: SubjectRef | null;
+
+  // What the work may ask for, which a question keeps for the action that its answer runs.
+  readonly reach: readonly string[];
   readonly inputDigest: string;
 }
 
@@ -142,6 +145,7 @@ async function writeQuestion(
     reads: [],
     stored: { kind: 'whole' },
     sources: drawn.reads,
+    reach: outcome.reach,
   });
 }
 

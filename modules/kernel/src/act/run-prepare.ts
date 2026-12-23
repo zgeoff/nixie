@@ -2,9 +2,9 @@ import type { SubjectRef } from '../core-tier/types.ts';
 import type { InstalledOperation } from '../kernel-parts.ts';
 import { buildFeatureReadTx } from '../transactions/build-feature-read-tx.ts';
 import { buildTxScope } from '../transactions/build-tx-scope.ts';
-import type { Actor } from '../types.ts';
+import { buildActionOrigin } from './build-action-origin.ts';
 import { describeError } from './describe-error.ts';
-import type { ActDeps } from './types.ts';
+import type { ActDeps, ActionAsker } from './types.ts';
 
 export type Prepared =
   | { readonly kind: 'prepared'; readonly value: unknown; readonly reads: readonly SubjectRef[] }
@@ -16,8 +16,7 @@ export type Prepared =
 
 export interface PrepareRequest {
   readonly installed: InstalledOperation;
-  readonly actor: Actor;
-  readonly cause: readonly SubjectRef[];
+  readonly asker: ActionAsker;
   readonly value: unknown;
   readonly signal: AbortSignal;
 
@@ -53,7 +52,7 @@ export async function runPrepare(deps: ActDeps, request: PrepareRequest): Promis
   const running = (async (): Promise<Prepared> => {
     try {
       const value: unknown = await installed.operation.prepare?.(request.value, {
-        action: { actor: request.actor, cause: request.cause },
+        action: buildActionOrigin(deps.context.operations, request.asker),
         signal: request.signal,
         read: (work) => {
           if (ended) {
@@ -70,7 +69,7 @@ export async function runPrepare(deps: ActDeps, request: PrepareRequest): Promis
                   { env: deps.env, log: deps.context.log, ids: deps.context.ids },
                   {
                     feature: installed.feature,
-                    actorID: request.actor.id,
+                    actorID: request.asker.actor.id,
                     nowMs: ktx.nowMs,
                     reads,
                     writes: null,

@@ -55,14 +55,15 @@ function bindKit(feature: Feature, deps: KitBindingDeps): () => void {
 }
 
 function buildKitBinding(feature: string, deps: KitBindingDeps): KitBinding<AnyScope> {
-  const scopeOf = (wired: WiredRead): FeatureTxScope =>
-    buildPortScope(feature, deps, deps.env.wired.readFacts(wired));
+  const scopeOf = (wired: WiredRead, recordsUse: readonly string[] = []): FeatureTxScope =>
+    buildPortScope(feature, deps, deps.env.wired.readFacts(wired), recordsUse);
 
   const enterRead = (wired: WiredRead) =>
     buildFeatureReadTx(deps.env.wired.readRead(wired), scopeOf(wired));
 
   return {
-    runPort: (wired, work) => runPortWork(deps.env.wired.readWrite(wired), scopeOf(wired), work),
+    runPort: (wired, work, recordsUse) =>
+      runPortWork(deps.env.wired.readWrite(wired), scopeOf(wired, recordsUse), work),
     enterRead,
     enterPolicy: (wired) => ({
       ...enterRead(wired),
@@ -127,6 +128,7 @@ export function buildPortScope(
   feature: string,
   deps: KitBindingDeps,
   facts: WiredFacts | null = null,
+  recordsUse: readonly string[] = [],
 ): FeatureTxScope {
   return buildTxScope(deps, {
     feature,
@@ -134,6 +136,8 @@ export function buildPortScope(
     nowMs: facts?.nowMs ?? deps.clock.now(),
     reads: facts?.reads ?? null,
     writes: facts?.writes ?? null,
+    recorded: facts?.recorded ?? null,
+    recordsUse,
   });
 }
 

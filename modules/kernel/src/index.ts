@@ -24,8 +24,17 @@ export { declined, type Declined } from './feature-kit/declined.ts';
 export { defineFeature } from './feature-kit/define-feature.ts';
 export { useKey } from './feature-kit/use-key.ts';
 export { done } from './authoring/done.ts';
+
+export {
+  collectMarkedValues,
+  type FieldMark,
+  type MarkedValue,
+} from './authoring/collect-marked-values.ts';
+
 export { field, type SubjectID } from './authoring/field.ts';
+export { isMatchingNode } from './authoring/is-matching-node.ts';
 export { invalid } from './authoring/invalid.ts';
+export { pickTarget } from './authoring/pick-target.ts';
 export { refuse } from './authoring/refuse.ts';
 export { NeedsUserError } from './authoring/needs-user-error.ts';
 export { SendRefusedError } from './authoring/send-refused-error.ts';
@@ -82,6 +91,7 @@ export type {
   OutputOf,
   PartReport,
   PassNetwork,
+  Pin,
   Policy,
   PolicyInput,
   PrepareContext,

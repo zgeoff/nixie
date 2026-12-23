@@ -48,6 +48,11 @@ const owned = {
 
 const exceptions = [
   {
+    where: 'modules/kernel/src/authoring/collect-marked-values.ts',
+    names: ['time'],
+    reason: 'a time is one field mark an operation input can declare',
+  },
+  {
     where: 'modules/kernel/src/authoring/field.ts',
     names: ['time'],
     reason: 'a time is one field mark an operation input can declare',
@@ -63,9 +68,9 @@ const exceptions = [
     reason: 'a time is one kind of answer a question can ask for',
   },
   {
-    where: 'modules/kernel/src/types.ts',
+    where: 'modules/kernel/src/authoring/types.ts',
     names: ['time'],
-    reason: 'a time is one kind of answer a question can ask for',
+    reason: 'a time is one kind of edit a line of a description can take',
   },
   {
     where: 'modules/http-surface/src',

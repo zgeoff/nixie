@@ -1,5 +1,6 @@
 import { nameLog } from '@heynixie/logger';
 import { toTagged } from '@zgeoff/std';
+import { buildActionOrigin } from '../../act/build-action-origin.ts';
 import { withWriteSkippingWait } from '../../act/with-write-skipping-wait.ts';
 import { readHoldFacts } from '../../holds/read-holds.ts';
 import { readSendHolds } from '../../holds/read-send-holds.ts';
@@ -79,7 +80,7 @@ async function runProbe(
   }
 
   const intent = read.intent.value;
-  const action = { actor: read.action.actor, cause: read.action.cause };
+  const action = buildActionOrigin(deps.context.operations, read.action);
 
   const places = await writeAllowedPlaces(deps, due, read.kept);
 

@@ -1,6 +1,9 @@
 import { KERNEL_SHORT_ID_PREFIXES, NAMESPACE_NAME, WORD_NAME } from '../constants.ts';
+import { kitKey } from '../feature-kit/kit-key.ts';
 import type { InstalledOperation } from '../kernel-parts.ts';
 import type { AnyScope, Feature, Worker } from '../types.ts';
+import { findDeclaredIssue } from './find-declared-issue.ts';
+import { findRecordsUseIssue } from './find-records-use-issue.ts';
 import { hasSecretFields } from './has-secret-fields.ts';
 import { isOperation } from './is-operation.ts';
 
@@ -29,6 +32,7 @@ export function collectFeatures(features: readonly Feature[]): CollectedFeatures
       findSubjectIssue(feature, prefixes) ??
       findProjectionIssue(feature) ??
       findWorkerIssue(feature) ??
+      findRecordsUseIssue(feature.name, `a port of ${feature.name}`, feature[kitKey].recordsUse) ??
       findOperationIssue(feature, operations);
 
     if (issue !== null) {
@@ -210,9 +214,16 @@ function findOperationIssue(
       return `${name} keeps secret fields and declares a send; a send's later checks need its input and result whole, so move the secret to the send's own feature store`;
     }
 
+    const declaredIssue = findDeclaredIssue(feature.name, name, operation);
+
+    if (declaredIssue !== null) {
+      return declaredIssue;
+    }
+
     operations.set(name, {
       name,
       feature: feature.name,
+      about: feature.about,
       operation,
       effects: operation.effects ?? [name],
       outside: null,

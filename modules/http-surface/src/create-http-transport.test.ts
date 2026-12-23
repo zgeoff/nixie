@@ -129,6 +129,13 @@ function setupTest() {
         },
       };
     },
+    listOffered: (caller) => {
+      const name = caller.kind === 'session' ? caller.sessionID : caller.kind;
+
+      opened.push(name);
+
+      return Promise.resolve(you.listOffered());
+    },
     live,
     signedIn: {
       ...sessions,
