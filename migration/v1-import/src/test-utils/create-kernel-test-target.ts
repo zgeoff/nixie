@@ -67,6 +67,7 @@ export function createKernelTestTarget<const Features extends readonly Feature[]
       scrubText: (text) => text,
       scrubPayload: (event) => event.payload,
       outbox: () => Promise.resolve({ kind: 'delivered' }),
+      log: () => {},
     };
   };
 

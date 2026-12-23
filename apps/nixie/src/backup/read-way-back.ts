@@ -18,7 +18,7 @@ export async function readWayBack(
     return null;
   }
 
-  const opened = await openStore(refused.dataPath, { onCommitHookError: () => {} });
+  const opened = await openStore(refused.dataPath, { log: () => {} });
 
   if (opened.kind !== 'opened') {
     return null;

@@ -118,6 +118,7 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
           read: (work) => context.read((tx) => loop.readPort(tx.wired, work)),
           write: (work) => step.commit((tx) => loop.runPort(tx.wired, work)),
           signal: step.stopped,
+          log: context.log,
           get atMs() {
             return context.clock.now();
           },

@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { throwHookFailure } from '../test-utils/throw-hook-failure.ts';
 import { openNewStore } from './open-new-store.ts';
 
 function setupTest() {
@@ -20,9 +21,7 @@ function setupTest() {
     },
     open: async () => {
       const opened = await openNewStore(files, {
-        onCommitHookError: (error) => {
-          throw error;
-        },
+        log: throwHookFailure,
       });
 
       if (opened.kind === 'opened') {
@@ -91,7 +90,7 @@ test('it refuses a data path in a folder that does not exist', async () => {
 
   const dataPath = join(dirname(ctx.files.dataPath), 'missing', 'nixie.db');
 
-  const opened = await openNewStore({ ...ctx.files, dataPath }, { onCommitHookError: () => {} });
+  const opened = await openNewStore({ ...ctx.files, dataPath }, { log: () => {} });
 
   expect(opened).toStrictEqual({
     kind: 'refused',

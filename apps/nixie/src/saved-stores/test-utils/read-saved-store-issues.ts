@@ -39,8 +39,10 @@ export async function readSavedStoreIssues(
       dataPath,
       clock: manualClock(saved.atMs),
       purpose: 'check',
-      onCommitHookError: (error) => {
-        hookIssues.push(`a commit hook threw: ${String(error)}`);
+      log: (event, fields) => {
+        if (event === 'store.commit_hook_failed') {
+          hookIssues.push(`a commit hook threw: ${JSON.stringify(fields)}`);
+        }
       },
       ...(changeFeatures === undefined ? {} : { changeFeatures }),
     });

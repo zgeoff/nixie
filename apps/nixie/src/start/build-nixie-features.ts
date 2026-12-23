@@ -2,9 +2,10 @@ import type { Harness, SendOut } from '@heynixie/agent';
 import { devices } from '@heynixie/devices';
 import { toKeylessPayload } from '@heynixie/files';
 import type { FileStorage } from '@heynixie/files';
-import type { Feature, OperationsOf, WiredReadPort } from '@heynixie/kernel';
+import type { Feature, Log, OperationsOf, WiredReadPort } from '@heynixie/kernel';
 import { createLogExport } from '@heynixie/log-export';
 import type { LogExportPorts } from '@heynixie/log-export';
+import { scrubLog } from '@heynixie/logger';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import { createRules } from '@heynixie/rules';
 import type { PersistentKind } from '@heynixie/sandboxes';
@@ -25,7 +26,7 @@ import { buildNixieModels } from './build-nixie-models.ts';
 import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
 import { MAX_MANDATE_HOURS, TASKS_FEATURE } from './constants.ts';
-import { makeSandboxWarnings } from './make-sandbox-warnings.ts';
+import { makeSandboxLog } from './make-sandbox-log.ts';
 import type { Actors, UntypedFeature } from './types.ts';
 
 // The deployment's model: the profile of its one credential binding, which runs until the owner
@@ -69,6 +70,9 @@ export interface NixieFeatureOptions extends Omit<
   // The reader of the whole log, and what writes an export's file. null for install and a plan that
   // is only listed, which export nothing.
   readonly logExport: LogExportPorts | null;
+
+  // Where each line goes, before the vault cuts the secrets it knows.
+  readonly log: Log;
 }
 
 export type NixieFeatureParts = ReturnType<typeof buildNixieFeatureParts>;
@@ -125,6 +129,7 @@ const NO_MODEL: NixieFeatureOptions = {
   vaultSend: null,
   mountedSecrets: new Set(),
   logExport: null,
+  log: () => {},
 };
 
 // The features, services and capabilities table the standard distribution installs, built fresh
@@ -159,12 +164,12 @@ export function assembleNixieFeatures(
   options: NixieFeatureOptions,
 ) {
   const capabilities = tables.capabilities;
-  const searching = buildNixieSearch(options.encoder, options.ownerName);
+  const searching = buildNixieSearch(options.encoder, options.ownerName, parts.log);
 
   const own = buildNixieServices(
     options.zone(),
     pickSandboxRuntime(options),
-    parts.warnings.warnSandboxFailure,
+    parts.sandboxLog.logSandboxFailure,
   );
 
   const assistantOptions = {
@@ -209,6 +214,7 @@ export function assembleNixieFeatures(
     features,
     files: parts.files,
     vault: parts.vault,
+    log: parts.log,
     search: searching,
     services: [
       ...own.services,
@@ -261,13 +267,15 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
   });
 
   const files = buildNixieFiles(actors, options.fileStorage, vault.scrubBytes);
-  const warnings = makeSandboxWarnings(vault.scrubText);
+  const log = scrubLog(options.log, vault.scrubText);
+  const sandboxLog = makeSandboxLog(log);
 
   const assistant = buildNixieAssistantFeatures(actors, {
     ...options,
     files,
     readDeviceName: signIn.readDeviceName,
-    onCodeFailure: warnings.warnCodeFailure,
+    log,
+    onCodeFailure: sandboxLog.logCodeFailure,
   });
 
   const logExport = createLogExport({
@@ -283,7 +291,8 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
     modelChoice,
     files,
     vault,
-    warnings,
+    log,
+    sandboxLog,
     assistant,
 
     // What the rules read a task from, bound once the tasks feature is built.

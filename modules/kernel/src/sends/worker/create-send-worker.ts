@@ -1,3 +1,4 @@
+import { nameLog, toErrorFields } from '@heynixie/logger';
 import { toTagged } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import { describeError } from '../../act/describe-error.ts';
@@ -25,9 +26,11 @@ import { writeClaim } from '../steps/write-claim.ts';
 import { writeDestinationCheck } from '../steps/write-destination-check.ts';
 import { writeOperationGone } from '../steps/write-operation-gone.ts';
 import { writeProbeResult } from '../steps/write-probe-result.ts';
+import type { Probed } from '../steps/write-probe-result.ts';
 import { writeSendLost } from '../steps/write-send-lost.ts';
 import { writeTooLate } from '../steps/write-too-late.ts';
 import type { AttemptResult, SendRow, SendsDeps } from '../types.ts';
+import { readOpenRows } from './read-open-rows.ts';
 import { runSendAttempt } from './run-send-attempt.ts';
 import { runSendProbe } from './run-send-probe.ts';
 import { runWithinLimit } from './run-within-limit.ts';
@@ -103,6 +106,7 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
     await deps.context.failures.recordFailure({
       worker: SEND_WORKER,
       reason: describeError(error),
+      error: toErrorFields(error),
     });
   };
 
@@ -120,6 +124,7 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
     await deps.context.failures.recordFailure({
       worker: SEND_WORKER,
       reason: fault.message,
+      error: toErrorFields(fault),
       send: { actionID: toTagged<ActionID>(row.action_id), operation: row.operation },
     });
   };
@@ -170,6 +175,7 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
           times: claim.times,
           given: claim.given,
           signal: access.signal,
+          log: nameLog(deps.context.writeLine, claim.feature),
           read: access.read,
           write: access.write,
           checkDestination: (destination) =>
@@ -208,12 +214,16 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
       return;
     }
 
-    const writeFound = (result: ProbeResult<unknown> | null): Promise<void> =>
+    const writeFound = (
+      result: ProbeResult<unknown> | null,
+      landed: Pick<Probed, 'hasLanded'> = {},
+    ): Promise<void> =>
       deps.context.write((ktx) =>
         writeProbeResult(ktx, deps, {
           sendID: due.send_id,
           attempt: due.attempts,
           found: result,
+          ...landed,
         }),
       );
 
@@ -226,7 +236,9 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
       }
 
       // The probe found the send and nixie could not record it, so the outcome is unknown, not lost.
-      await writeFound({ kind: 'unknown' });
+      const landed: Pick<Probed, 'hasLanded'> = found.kind === 'landed' ? { hasLanded: true } : {};
+
+      await writeFound({ kind: 'unknown' }, landed);
     }
   };
 
@@ -288,6 +300,7 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
           },
           isRestored: due.is_restored === 1,
           signal: access.signal,
+          log: nameLog(deps.context.writeLine, installed.feature),
           read: access.read,
         }),
     );
@@ -354,20 +367,7 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
   // go, and the time after which it may not start.
   const readOpenSends = (): Promise<readonly OpenSend[]> =>
     deps.context.read(async (ktx) => {
-      const rows = await ktx.db
-        .selectFrom('kernel_sends')
-        .selectAll()
-        .where((eb) =>
-          eb.or([
-            eb('state', 'in', ['attempting', 'waiting-answer']),
-            eb('next_attempt_at_ms', 'is not', null),
-          ]),
-        )
-        .orderBy('next_attempt_at_ms')
-        .orderBy('queued_at_ms')
-        .orderBy('send_id')
-        .execute();
-
+      const rows = await readOpenRows(ktx);
       const facts = await readHoldFacts(ktx);
 
       const open: OpenSend[] = [];

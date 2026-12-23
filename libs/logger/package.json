@@ -1,0 +1,10 @@
+{
+  "name": "@heynixie/logger",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the one log: a JSON line for each event, with no message of an error, and known secrets cut",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}
