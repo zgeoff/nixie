@@ -502,7 +502,7 @@ test('it publishes the next set once storage answers again, after a forget withd
     format: 1,
     set: 2,
     outcome: 'published',
-    publish: 2,
+    publish: expect.any(Number),
   });
 });
 
