@@ -112,6 +112,28 @@ test('it closes the forward for a sleep and opens it again after the wake', asyn
   expect([opened, closed, reopened]).toStrictEqual([true, false, true]);
 });
 
+test('it wakes a sandbox whose imp is in error, by asking impd to restart it', async () => {
+  const ctx = await setupTest();
+  const sandbox = await ctx.adapter.create(buildMockSandboxSpec({ kind: 'conversation' }));
+
+  invariant(sandbox.suspension.kind === 'memory');
+
+  await sandbox.suspension.sleep();
+
+  // impd refuses to wake an imp in error unless the call asks for a restart
+  ctx.impd.fail(
+    'imps/wake',
+    { code: 'INVALID_STATE', status: 409, message: 'cannot wake an imp that is error' },
+    { when: (input) => !Bun.deepEquals(input, { name: sandbox.id, restartError: true }) },
+  );
+
+  await sandbox.suspension.wake();
+
+  const woken = await ctx.impd.client.imps.get({ name: sandbox.id });
+
+  expect(woken.state).toBe('running');
+});
+
 test('it calls impd to create, grant, sleep, wake and destroy, in that order', async () => {
   const ctx = await setupTest();
 
@@ -140,9 +162,9 @@ test('it calls impd to create, grant, sleep, wake and destroy, in that order', a
   ).toStrictEqual([
     ['imps/create', expect.objectContaining({ name: sandbox.id })],
     ['grants/add', { name: sandbox.id, secret: grant.secret }],
-    ['imps/wake', { name: sandbox.id, restartError: false }],
+    ['imps/wake', { name: sandbox.id, restartError: true }],
     ['imps/sleep', { name: sandbox.id }],
-    ['imps/wake', { name: sandbox.id, restartError: false }],
+    ['imps/wake', { name: sandbox.id, restartError: true }],
     ['imps/destroy', { name: sandbox.id }],
   ]);
 });

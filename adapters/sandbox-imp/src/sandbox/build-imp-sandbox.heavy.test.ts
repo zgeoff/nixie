@@ -74,7 +74,7 @@ test('it lets a turn that starts during an idle sleep reach the tool endpoint on
 
   expect(ctx.readCalls().map((call) => [call.procedure, call.input])).toIncludeAllMembers([
     ['imps/sleep', { name: sandbox.id }],
-    ['imps/wake', { name: sandbox.id, restartError: false }],
+    ['imps/wake', { name: sandbox.id, restartError: true }],
   ]);
 });
 
