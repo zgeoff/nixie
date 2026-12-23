@@ -60,7 +60,7 @@ interface HealthPort {
 ```ts
 // The distribution. Each check comes from the package that knows the answer.
 const health = createHealth({
-  clock, // the host's own, which tells how old an answer is
+  clock, // the host's own, which tells how old a check's answer is
   checks: [
     createStoreCheck(store), // required
     createDiskCheck({ paths: [dataPath, filesDir, backupDir], fullPercent: 90 }), // dependency
@@ -72,7 +72,7 @@ const health = createHealth({
   ],
 });
 // health.feature joins the features. health.status is the HealthPort that attach takes, and
-// health.readReport gives the host socket the parts
+// health.readReport gives the host socket the report, with its parts
 
 await act('health.read', {});
 // → { status: 'degraded', parts: [{ part: 'disk', isReady: false, reason: 'the data volume is 93% full' }] }

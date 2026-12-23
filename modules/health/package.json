@@ -2,7 +2,7 @@
   "name": "@heynixie/health",
   "version": "0.0.0",
   "private": true,
-  "description": "whether each part of nixie works: the checks that packages give, run in the background, and one report in memory",
+  "description": "whether each part of nixie works: one report in memory, built from the checks that packages give, which run in the background",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
