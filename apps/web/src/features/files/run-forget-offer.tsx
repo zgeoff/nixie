@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
-import { runAct } from '../../system/act/run-act.ts';
+import { runOperation } from '../../system/act/run-operation.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
 import {
   BACKUPS_KEEP_FORGOTTEN_TEXT,
@@ -32,7 +32,7 @@ export function RunForgetOffer(props: RunForgetOfferProps): ReactNode {
   const isCatchingUp = useCatchingUp('conversation.read');
 
   const forget = useMutation({
-    mutationFn: () => runAct(nixie, 'code.forget', { run: props.run }),
+    mutationFn: () => runOperation(nixie, 'code.forget', { run: props.run }),
   });
 
   if (forget.isSuccess) {

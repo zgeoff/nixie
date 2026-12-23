@@ -1,6 +1,6 @@
 import type { Outage, WriteUpdate } from '@heynixie/agent';
 import type { FileStorage } from '@heynixie/files';
-import type { Clock, HostPlan, IDSource } from '@heynixie/kernel';
+import type { Clock, HostPlan, IDSource, Log } from '@heynixie/kernel';
 import type { LogExportPorts } from '@heynixie/log-export';
 import type { WaysOut } from '@heynixie/network';
 import type { Encoder } from '@heynixie/search';
@@ -13,14 +13,12 @@ import type { Actors } from './types.ts';
 
 export type NixieFeatures = ReturnType<typeof buildNixieFeatures>;
 
-export interface NixieWorkerFailure {
-  readonly worker: string;
-  readonly reason: string;
-}
-
 export interface NixieHostDeps {
   readonly clock: Clock;
   readonly ids: IDSource;
+
+  // Where each line goes. The plan's own log cuts every secret the vault knows first.
+  readonly log: Log;
 
   // The deployment's model binding. Left out, each turn waits for one, as install and import need.
   readonly model?: NixieModelDeps;
@@ -41,10 +39,6 @@ export interface NixieHostDeps {
   // Gets each step of every thread's running turn, such as the previews the served live stream
   // carries. Left out, nobody watches.
   readonly onUpdate?: WriteUpdate;
-
-  // Gets each worker's failed work, and each service still not ready 10 s into the start. Left
-  // out, nobody hears of either.
-  readonly onWorkerFailure?: (failure: NixieWorkerFailure) => void;
 
   // Where the files' sealed bytes go. Left out, the plan keeps no file, as a plan built only to be
   // listed needs.
@@ -111,6 +105,7 @@ export function toFeatureOptions(parts: NixieParts): NixieFeatureOptions {
     vaultSend: parts.network?.fetch ?? null,
     mountedSecrets: parts.mountedSecrets ?? new Set(),
     logExport: parts.logExport ?? null,
+    log: parts.log,
   };
 }
 
@@ -132,5 +127,6 @@ export function assembleNixie(built: NixieFeatures): Nixie {
     scrubText: built.vault.scrubText,
     scrubPayload: built.vault.scrubPayload,
     outbox: built.assistant.outbox,
+    log: built.log,
   };
 }

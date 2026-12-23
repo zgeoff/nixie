@@ -10,6 +10,7 @@ import type {
   Feature,
   HostPlan,
   JsonValue,
+  Log,
   SubjectRef,
   UntypedCapability,
 } from '@heynixie/kernel';
@@ -34,8 +35,8 @@ interface StoredNixiePlan {
   readonly purpose: 'write' | 'check';
   readonly changeFeatures?: ChangeFeatures;
 
-  // Gets each error that a commit hook threw, such as one from an index in memory.
-  readonly onCommitHookError: (error: unknown) => void;
+  // Gets each line, such as one for a commit hook that threw in an index in memory.
+  readonly log: Log;
 }
 
 export type StoredNixie =
@@ -63,7 +64,7 @@ const expectedUpload = z.object({ file: z.string() });
 // only what is queued, no network and no worker running. The caller stops it.
 export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNixie> {
   const opened = await openSqliteStore(plan.dataPath, {
-    onCommitHookError: plan.onCommitHookError,
+    log: plan.log,
   });
 
   invariant(opened.kind === 'opened', () => `the store did not open: ${opened.kind}`);
@@ -95,6 +96,7 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
     zone: 'UTC',
     clock: plan.clock,
     ids: systemIDs,
+    log: plan.log,
     fileStorage: createStoreStorage(store),
     model: buildStoryModel(scripted.provider),
   });

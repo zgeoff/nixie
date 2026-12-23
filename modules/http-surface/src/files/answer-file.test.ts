@@ -113,7 +113,7 @@ async function setupTest() {
         return you.actByName(name, input);
       },
     }),
-    live: createLiveFeeds({ clock, ids: { uuid: () => 'feed-1' }, printFailure: () => {} }),
+    live: createLiveFeeds({ clock, ids: { uuid: () => 'feed-1' }, log: () => {} }),
     actor: { id: 'actor-you', label: 'you' },
     signedIn: sessions,
     readHeadSeq: you.readHeadSeq,
@@ -122,7 +122,7 @@ async function setupTest() {
     clock,
     sessionRecheckMs: 60_000,
     files: web,
-    printFailure: () => {},
+    log: () => {},
   });
 
   sessions.issueCode('code-1');
@@ -184,8 +184,13 @@ test('it gives the name of an upload to the files service with its bytes, and to
     name: opened.headers.get('content-disposition'),
   }).toStrictEqual({
     acts: [
-      { operation: 'files.upload', input: { mediaType: 'image/png', bytes: 4 }, presence: null },
-      { operation: 'files.open', input: { file: 'file-1' }, presence: null },
+      {
+        operation: 'files.upload',
+        input: { mediaType: 'image/png', bytes: 4 },
+        presence: null,
+        once: null,
+      },
+      { operation: 'files.open', input: { file: 'file-1' }, presence: null, once: null },
     ],
     name: `attachment; filename*=UTF-8''bed%20%22one%22.png`,
   });

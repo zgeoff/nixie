@@ -1,3 +1,5 @@
+import { toErrorFields } from '@heynixie/logger';
+import type { ErrorFields } from '@heynixie/logger';
 import { describeError } from '../act/describe-error.ts';
 import type { AnyScope, Clock, NextWake, Worker } from '../types.ts';
 import { createWaker } from '../wake/create-waker.ts';
@@ -31,6 +33,7 @@ export interface WorkerLoop {
 export interface WorkerFailure {
   readonly worker: string;
   readonly reason: string;
+  readonly error: ErrorFields;
 }
 
 interface StoppedLoops {
@@ -197,7 +200,13 @@ async function runWork(loop: WorkerLoop, deps: LoopDeps, atMs: number): Promise<
 
     return ended ?? { nextAtMs: null };
   } catch (error) {
-    await deps.onFailure({ worker: loop.name, reason: describeError(error) }).catch(() => {});
+    await deps
+      .onFailure({
+        worker: loop.name,
+        reason: describeError(error),
+        error: toErrorFields(error),
+      })
+      .catch(() => {});
 
     return null;
   }

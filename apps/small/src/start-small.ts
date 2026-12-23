@@ -1,5 +1,5 @@
 import { openInstallation, startHost } from '@heynixie/kernel';
-import type { Clock, IDSource } from '@heynixie/kernel';
+import type { Clock, IDSource, Log } from '@heynixie/kernel';
 import { openInstalledStore } from '@heynixie/store-sqlite';
 import type { StoreFiles } from '@heynixie/store-sqlite';
 import { buildSmall } from './build-small.ts';
@@ -9,13 +9,13 @@ export interface SmallParts {
   readonly files: StoreFiles;
   readonly clock: Clock;
   readonly ids: IDSource;
-  readonly onCommitHookError: (error: unknown) => void;
+  readonly log: Log;
 }
 
 // Starts the small distribution on an installed store. A refusal leaves the store closed.
 export async function startSmall(parts: SmallParts) {
   const opened = await openInstalledStore(parts.files, {
-    onCommitHookError: parts.onCommitHookError,
+    log: parts.log,
   });
 
   if (opened.kind === 'refused') {
@@ -39,7 +39,7 @@ export async function startSmall(parts: SmallParts) {
     return installation;
   }
 
-  const small = buildSmall(installation.actors);
+  const small = buildSmall(installation.actors, parts.log);
 
   const started = await startHost(installation, small.plan);
 

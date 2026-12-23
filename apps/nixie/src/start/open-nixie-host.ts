@@ -4,7 +4,14 @@ import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import { createStoreStorage } from '@heynixie/files';
 import type { FilesWeb } from '@heynixie/files';
 import type { SessionPort } from '@heynixie/http-surface';
-import type { Capability, Host, KeyRing, OpenedInstallation, SubjectRef } from '@heynixie/kernel';
+import type {
+  Capability,
+  Host,
+  KeyRing,
+  Log,
+  OpenedInstallation,
+  SubjectRef,
+} from '@heynixie/kernel';
 import { listOperations, openInstallation, startHost } from '@heynixie/kernel';
 import type { LogExportPorts } from '@heynixie/log-export';
 import { openNetwork, resolveHostAddresses } from '@heynixie/network';
@@ -59,6 +66,9 @@ export interface NixieHost {
   // The host commands', which issue a sign-in code while nobody is signed in, and export the log.
   readonly hostCommands: Capability<Pick<NixieOperations, HostCommandOperation>>;
   readonly stop: Host<NixieOperations>['stop'];
+
+  // Cuts every secret the vault knows from each line.
+  readonly log: Log;
 }
 
 export type OpenedHost =
@@ -199,7 +209,6 @@ async function startNixie(
   const started = await resolveHostStart(
     startHost(installation, nixie, {
       stopTimeoutMs: NIXIE_STOP_TIMEOUT_MS,
-      ...(deps.onWorkerFailure === undefined ? {} : { onWorkerFailure: deps.onWorkerFailure }),
     }),
     { search: nixie.built.search, stopNetwork: deps.stopNetwork },
   );
@@ -241,6 +250,7 @@ async function startNixie(
       installationID: installation.id,
       actors,
       host,
+      log: nixie.built.log,
       you: makeYours([]),
       youOn: (sessionID) => makeYours([{ type: SESSION_SUBJECT_TYPE, id: sessionID }]),
       sessions: buildSessionPort({

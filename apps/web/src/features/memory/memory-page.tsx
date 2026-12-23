@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { buildActQuery } from '../../system/act/build-act-query.ts';
+import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -98,7 +98,10 @@ interface MemoryResultsProps {
 
 function MemoryResults(props: MemoryResultsProps): ReactNode {
   const nixie = useNixieClient();
-  const found = useQuery(buildActQuery(nixie, 'memory.recall', { query: props.query, limit: 50 }));
+
+  const found = useQuery(
+    buildOperationQuery(nixie, 'memory.recall', { query: props.query, limit: 50 }),
+  );
 
   if (found.isPending) {
     return <p className={pageStyles.muted}>Searching…</p>;

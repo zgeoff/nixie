@@ -3,8 +3,10 @@ import { chmodSync, cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from '
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { KEY_TABLES } from '@heynixie/events';
+import type { LogFields } from '@heynixie/kernel';
 import type { OwnerSchema, Store } from '@heynixie/storage';
 import { COPY_FILES, openInstalledStore, restoreStoreCopy } from '@heynixie/store-sqlite';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
@@ -36,9 +38,7 @@ async function setupTest() {
   const deps = {
     clock: systemClock,
     ids: systemIDs,
-    onCommitHookError: (error: unknown) => {
-      throw error;
-    },
+    log: throwHookFailure,
   };
 
   const startNixie = async (folder: string, file?: string) => {
@@ -143,14 +143,14 @@ async function setupTest() {
       }
     },
 
-    // Starts nixie, and returns how the start ended with each worker failure it reported.
+    // Starts nixie, and returns how the start ended with each line of its log.
     startReporting: async (folder: string) => {
-      const failures: { readonly worker: string; readonly reason: string }[] = [];
+      const lines: LogFields[] = [];
 
       const started = await startNixieHost(buildConfig(folder), {
         ...deps,
-        onWorkerFailure: (failure) => {
-          failures.push(failure);
+        log: (event, fields) => {
+          lines.push({ event, ...fields });
         },
       });
 
@@ -160,7 +160,7 @@ async function setupTest() {
         });
       }
 
-      return { kind: started.kind, failures };
+      return { kind: started.kind, lines };
     },
 
     // Restores an upgrade copy with its own keys, and lists the rules it holds.
@@ -239,12 +239,7 @@ test('it starts and reports the upgrade when the keys cannot be taken out of the
   expect({ started, copies: ctx.readUpgradeCopies('live') }).toStrictEqual({
     started: {
       kind: 'started',
-      failures: [
-        {
-          worker: 'kernel.upgrade',
-          reason: expect.stringMatching(/^the upgrade did not end: .*keys\.db/u),
-        },
-      ],
+      lines: [{ event: 'kernel.upgrade_end_failed', error: 'Error', code: 'EACCES' }],
     },
     copies: [
       {
