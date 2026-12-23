@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test';
+import { EVENTS_OWNER } from '@heynixie/events';
+import { seedDamagedClear } from '@heynixie/events/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { done } from '../authoring/done.ts';
@@ -110,6 +112,38 @@ async function setupTest() {
       });
 
       return asked.actionID;
+    },
+
+    // Asks about a letter whose record is then damaged.
+    askDamaged: async () => {
+      const asked = await you.act('mail.post', { to: 'moss@example.test' });
+
+      invariant(asked.kind === 'asked', `the letter ended ${asked.kind}`);
+
+      const row = await testHost.store.withReadTransaction((tx) =>
+        KERNEL_OWNER.toTables(tx)
+          .selectFrom('kernel_actions')
+          .select('started_event_id')
+          .where('action_id', '=', asked.actionID)
+          .executeTakeFirstOrThrow(),
+      );
+
+      await seedDamagedClear(testHost.store, row.started_event_id);
+
+      return asked.actionID;
+    },
+
+    // Damages the record of the one answer given so far.
+    damageAnswer: async () => {
+      const row = await testHost.store.withReadTransaction((tx) =>
+        EVENTS_OWNER.toTables(tx)
+          .selectFrom('events_log')
+          .select('event_id')
+          .where('kind', '=', 'kernel.question-answered')
+          .executeTakeFirstOrThrow(),
+      );
+
+      await seedDamagedClear(testHost.store, row.event_id);
     },
 
     // Approves a parcel that the carrier has no room for yet, so its send waits.
@@ -227,6 +261,46 @@ test('it delivers the result as it stands at delivery, without what a forget era
 
   expect(ctx.notices.map((notice) => notice.result)).toStrictEqual([
     { kind: 'failed', actionID, reason: 'the record of this action was forgotten' },
+  ]);
+});
+
+test('it delivers the notice of a forgotten action whose record was damaged, and the notices beside it', async () => {
+  const ctx = await setupTest();
+  const damagedID = await ctx.askDamaged();
+
+  await ctx.forgetAction(damagedID);
+
+  const rejectedID = await ctx.rejectLetter();
+
+  await ctx.runWorker('kernel.due');
+
+  expect(
+    ctx.notices.map((notice) => ({ actionID: notice.actionID, result: notice.result?.kind })),
+  ).toIncludeSameMembers([
+    { actionID: damagedID, result: 'failed' },
+    { actionID: rejectedID, result: 'rejected' },
+  ]);
+});
+
+test('it delivers the notice of an approved action whose answer has a damaged record, and the notices beside it', async () => {
+  const ctx = await setupTest();
+  const approvedID = await ctx.approveParcel();
+
+  await ctx.damageAnswer();
+  await ctx.forgetAction(approvedID);
+
+  const rejectedID = await ctx.rejectLetter();
+
+  await ctx.runWorker('kernel.due');
+
+  expect(
+    ctx.notices.map((notice) => ({
+      actionID: notice.actionID,
+      approvedAtMs: notice.question?.approvedAtMs,
+    })),
+  ).toIncludeSameMembers([
+    { actionID: approvedID, approvedAtMs: undefined },
+    { actionID: rejectedID, approvedAtMs: undefined },
   ]);
 });
 

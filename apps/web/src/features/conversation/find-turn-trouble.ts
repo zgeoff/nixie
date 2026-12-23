@@ -18,7 +18,10 @@ export function findTurnTrouble(all: readonly TranscriptRecord[]): TurnTrouble {
   );
 
   return {
-    hasFailedTurn: lastTurn?.kind === 'turn-ended' && lastTurn.detail['outcome'] === 'failed',
+    failedTurnEventID:
+      lastTurn?.kind === 'turn-ended' && lastTurn.detail['outcome'] === 'failed'
+        ? lastTurn.eventID
+        : null,
     failedSummaries: records
       .slice(lastRebuilt + 1)
       .filter(

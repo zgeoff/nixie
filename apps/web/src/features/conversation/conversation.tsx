@@ -16,6 +16,7 @@ import { conversationThreadID } from './constants.ts';
 import { ConversationList } from './conversation-list.tsx';
 import { ConversationScroller } from './conversation-scroller.tsx';
 import { isWorking } from './is-working.ts';
+import { pickWaitIdentity } from './pick-wait-identity.ts';
 import { RetryWaitContext } from './retry-wait-context.ts';
 import { StartFreshControl } from './start-fresh-control.tsx';
 import { TurnTroubleNotice } from './turn-trouble-notice.tsx';
@@ -47,7 +48,6 @@ const notice = css({
 });
 
 export function Conversation(): ReactNode {
-  const stopPress = usePress('agent.interrupt');
   const queryClient = useQueryClient();
   const [isEarlierWanted, setEarlierWanted] = useState(false);
   const conversation = useConversation(isEarlierWanted);
@@ -58,16 +58,17 @@ export function Conversation(): ReactNode {
   const actors = useActors();
   const [sends, setSends] = useState(0);
 
-  const interrupt = useMutation({
-    mutationFn: () => runOperation(stopPress, { threadID: conversationThreadID }),
-  });
-
   // Without live updates, only the transcript tells that the turn on the page ended.
   const hasTurnEnded =
     conversation.turn !== null && records.endedTurnIDs.includes(conversation.turn.turnID);
 
   const turn = hasTurnEnded ? null : conversation.turn;
   const retryWait = hasTurnEnded ? null : shownWait;
+  const stopPress = usePress('agent.interrupt', turn?.turnID ?? pickWaitIdentity(retryWait));
+
+  const interrupt = useMutation({
+    mutationFn: () => runOperation(stopPress, { threadID: conversationThreadID }),
+  });
 
   const working = isWorking({
     messages: conversation.messages,
