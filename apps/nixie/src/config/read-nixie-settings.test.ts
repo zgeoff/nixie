@@ -28,6 +28,7 @@ test('it reads every setting, typed, and leaves other variables out', () => {
     NIXIE_CODE_IMAGE: 'code',
     NIXIE_HOST_ADDRESSES: '203.0.113.7/24',
     NIXIE_EGRESS_DENY: '198.51.100.0/24, 192.0.2.9',
+    NIXIE_LOCAL_ORIGINS: 'http://localhost:11434',
     PATH: '/usr/bin',
   });
 
@@ -59,6 +60,7 @@ test('it reads every setting, typed, and leaves other variables out', () => {
       NIXIE_CODE_IMAGE: 'code',
       NIXIE_HOST_ADDRESSES: ['203.0.113.7/24'],
       NIXIE_EGRESS_DENY: ['198.51.100.0/24', '192.0.2.9'],
+      NIXIE_LOCAL_ORIGINS: ['http://localhost:11434'],
     },
   });
 });
@@ -115,6 +117,11 @@ test.each([
     'NIXIE_EGRESS_DENY',
     '192.0.2.9 198.51.100.0/33',
     'must hold addresses or networks, such as 203.0.113.4 or 10.0.0.0/8, split on commas or spaces',
+  ],
+  [
+    'NIXIE_LOCAL_ORIGINS',
+    'http://localhost:11434/v1',
+    'must hold origins, such as http://localhost:11434, split on commas or spaces',
   ],
 ])('it refuses %s set to %p, and still reads the other settings', (name, value, message) => {
   expect(readNixieSettings({ NIXIE_DATA_PATH: '/data/nixie.db', [name]: value })).toStrictEqual({

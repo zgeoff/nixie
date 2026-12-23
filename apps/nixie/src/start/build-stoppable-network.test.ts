@@ -1,12 +1,14 @@
 import { expect, test } from 'bun:test';
-import type { WaysOut } from '@heynixie/network';
-import { buildStoppableWaysOut } from './build-stoppable-ways-out.ts';
+import { createNetworkPass } from '@heynixie/kernel/test-utils';
+import type { Network } from '@heynixie/network';
+import { buildStoppableNetwork } from './build-stoppable-network.ts';
 
-// Ways out whose requests and sockets wait until their signal ends them, as one to a site that
+// A network whose requests and sockets wait until their signal ends them, as one to a site that
 // never answers does.
 function setupTest() {
-  const given: WaysOut = {
-    fetch: (_url, init) =>
+  const given: Network = {
+    localOrigins: new Set(),
+    fetch: (_pass, _url, init) =>
       new Promise<never>((_resolve, reject) => {
         const signal = init?.signal ?? new AbortController().signal;
 
@@ -18,25 +20,28 @@ function setupTest() {
 
         signal.throwIfAborted();
       }),
-    connect: (_url, request) =>
+    connect: (_pass, _url, init) =>
       new Promise<never>((_resolve, reject) => {
-        request.signal.addEventListener('abort', () => {
-          const reason =
-            request.signal.reason instanceof Error ? request.signal.reason : new Error('ended');
+        const signal = init?.signal ?? new AbortController().signal;
+
+        signal.addEventListener('abort', () => {
+          const reason = signal.reason instanceof Error ? signal.reason : new Error('ended');
 
           reject(reason);
         });
 
-        request.signal.throwIfAborted();
+        signal.throwIfAborted();
       }),
   };
 
-  return buildStoppableWaysOut(given);
+  const pass = createNetworkPass([], new AbortController().signal).pass;
+
+  return { ...buildStoppableNetwork(given), pass };
 }
 
 test('it ends a request still waiting for its answer when it stops', async () => {
   const ctx = setupTest();
-  const sent = ctx.waysOut.fetch('https://shed.test/shed');
+  const sent = ctx.network.fetch(ctx.pass, 'https://shed.test/shed');
 
   ctx.stop();
 
@@ -45,11 +50,7 @@ test('it ends a request still waiting for its answer when it stops', async () =>
 
 test('it ends a socket still opening when it stops', async () => {
   const ctx = setupTest();
-
-  const opening = ctx.waysOut.connect('wss://shed.test/talk', {
-    headers: new Headers(),
-    signal: new AbortController().signal,
-  });
+  const opening = ctx.network.connect(ctx.pass, 'wss://shed.test/talk');
 
   ctx.stop();
 
@@ -61,7 +62,7 @@ test('it refuses a request sent after it stopped', async () => {
 
   ctx.stop();
 
-  await expect(ctx.waysOut.fetch('https://shed.test/shed')).rejects.toThrow(
+  await expect(ctx.network.fetch(ctx.pass, 'https://shed.test/shed')).rejects.toThrow(
     'nixie stopped, so the request ended',
   );
 });
@@ -71,7 +72,7 @@ test("it keeps the request's own signal, so the caller can still end it", async 
 
   const caller = new AbortController();
 
-  const sent = ctx.waysOut.fetch('https://shed.test/shed', { signal: caller.signal });
+  const sent = ctx.network.fetch(ctx.pass, 'https://shed.test/shed', { signal: caller.signal });
 
   caller.abort(new Error('the caller gave up'));
 

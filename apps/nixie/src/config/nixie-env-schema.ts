@@ -3,6 +3,7 @@ import { isOneOf } from '@zgeoff/std';
 import { z } from 'zod';
 import { isTimeZone } from '../start/is-time-zone.ts';
 import { parseIPRanges } from '../start/parse-ip-ranges.ts';
+import { parseLocalOrigins } from '../start/parse-local-origins.ts';
 import { parseDuration } from './parse-duration.ts';
 
 const text = z.string().optional();
@@ -29,6 +30,11 @@ const logLevel = buildSetting('must be debug, info, warn or error', (value) =>
 const ranges = buildSetting(
   'must hold addresses or networks, such as 203.0.113.4 or 10.0.0.0/8, split on commas or spaces',
   parseIPRanges,
+);
+
+const localOrigins = buildSetting(
+  'must hold origins, such as http://localhost:11434, split on commas or spaces',
+  parseLocalOrigins,
 );
 
 export const nixieEnvSchema = z.object({
@@ -59,6 +65,7 @@ export const nixieEnvSchema = z.object({
   NIXIE_CODE_IMAGE: text,
   NIXIE_HOST_ADDRESSES: ranges,
   NIXIE_EGRESS_DENY: ranges,
+  NIXIE_LOCAL_ORIGINS: localOrigins,
 });
 
 // A setting that parse turns into its value, or into null when it can't. The message follows the

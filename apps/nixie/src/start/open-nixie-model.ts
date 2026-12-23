@@ -1,6 +1,7 @@
 import { createSandboxHarness, makeBrokerSend } from '@heynixie/model-provider';
 import type { SendRequest } from '@heynixie/model-provider';
 import type { PinnedImage } from '@heynixie/sandbox-imp';
+import { scrubReply } from '@heynixie/secrets';
 import { systemClock } from '@zgeoff/std';
 import type { NixieModelSettings } from '../model-guest/pick-model-settings.ts';
 import type { NixieRuntime } from '../types.ts';
@@ -63,6 +64,7 @@ export async function openNixieModel(
         profile: settings.profile,
         readSecret: () => readMountedSecret(settings.keyPath, ports.mountedSecrets),
         send: ports.send,
+        scrubReply,
       }),
       harness: sending.harness,
       sandboxes: { kind: sending.kind, runtime },

@@ -47,8 +47,6 @@ export interface NixieModelDeps {
 
 type ReadTaskGrant = WiredReadPort<[taskID: string], TaskGrant | null>;
 
-type VaultSend = Parameters<typeof secrets.create>[0]['send'];
-
 export interface NixieFeatureOptions extends Omit<
   NixieAssistantOptions,
   'model' | 'prices' | 'readDeviceName'
@@ -62,10 +60,6 @@ export interface NixieFeatureOptions extends Omit<
 
   // Where the files' sealed bytes go. null for a plan that is only listed, which keeps none.
   readonly fileStorage: FileStorage | null;
-
-  // What the vault's renewals and revokes leave through: the network's fetch. null for install and
-  // a plan that is only listed, which fetch nothing, so each send there throws.
-  readonly vaultSend: VaultSend | null;
 
   // Each secret the start read from a mounted file, which grows when it reads another.
   readonly mountedSecrets: ReadonlySet<string>;
@@ -136,7 +130,6 @@ const NO_MODEL: NixieFeatureOptions = {
   clock: systemClock,
   outage: null,
   fileStorage: null,
-  vaultSend: null,
   mountedSecrets: new Set(),
   readerTokenDigests: [],
   logExport: null,
@@ -283,12 +276,7 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
   });
 
   const modelChoice = buildNixieModels(options.model?.bootstrap ?? null);
-
-  const vault = secrets.create({
-    send: options.vaultSend ?? sendNothing,
-    alsoKnown: options.mountedSecrets,
-  });
-
+  const vault = secrets.create({ alsoKnown: options.mountedSecrets });
   const files = buildNixieFiles(actors, options.fileStorage, vault.scrubBytes);
   const log = scrubLog(options.log, vault.scrubText);
   const sandboxLog = makeSandboxLog(log);
@@ -339,9 +327,4 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
       ...assistant.features,
     ] as const,
   };
-}
-
-// The vault's way out on install and on a plan only listed, where nothing renews or revokes.
-function sendNothing(url: string): Promise<Response> {
-  return Promise.reject(new Error(`this plan has no network, so nothing was sent to ${url}`));
 }

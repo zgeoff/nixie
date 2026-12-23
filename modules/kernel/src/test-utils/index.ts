@@ -20,6 +20,8 @@ export {
   type InstalledHostOptions,
 } from './start-installed-host.ts';
 
+// Only the kernel makes a pass that works, so a test of a network takes one here.
+export { createNetworkPass } from '../network/create-network-pass.ts';
 export { createTestPassNetwork, type TestPassNetwork } from './create-test-pass-network.ts';
 export { createProjectionStore } from './create-projection-store.ts';
 export { createTestIDs } from './create-test-ids.ts';

@@ -1,5 +1,19 @@
 import { expect, test } from 'bun:test';
-import { makeAddressCheck } from './make-address-check.ts';
+import invariant from 'tiny-invariant';
+import { isPublicAddress } from './is-public-address.ts';
+import { parseIPAddress } from './parse-ip-address.ts';
+
+function setupTest() {
+  return {
+    checkText: (text: string) => {
+      const address = parseIPAddress(text);
+
+      invariant(address !== null, `${text} is an address`);
+
+      return isPublicAddress(address);
+    },
+  };
+}
 
 test.each([
   ['a public IPv4 address', '93.184.215.14'],
@@ -9,7 +23,7 @@ test.each([
   ['a 6to4 public address', '2002:5db8:d70e::1'],
   ['a Teredo address whose server and client are public', '2001:0:5db8:d70e::a247:28f1'],
 ])('it allows %s', (_label, address) => {
-  expect(makeAddressCheck([])(address)).toBeTrue();
+  expect(setupTest().checkText(address)).toBeTrue();
 });
 
 test.each([
@@ -45,10 +59,8 @@ test.each([
   ['a 6to4 loopback address', '2002:7f00:1::1'],
   ['a Teredo address whose client is private', '2001:0:5db8:d70e::f5ff:fffe'],
   ['a Teredo address whose server is private', '2001:0:a00:1::a247:28f1'],
-  ['text that is not an address', 'example.com'],
-  ['an IPv6 address with a zone ID', 'fe80::1%eth0'],
 ])('it refuses %s', (_label, address) => {
-  expect(makeAddressCheck([])(address)).toBeFalse();
+  expect(setupTest().checkText(address)).toBeFalse();
 });
 
 test.each([
@@ -63,33 +75,5 @@ test.each([
   { range: 'NAT64 64:ff9b::/96, carrying a private address', address: '64:ff9b::192.168.0.1' },
   { range: 'NAT64 64:ff9b::/96, carrying loopback in hex', address: '64:ff9b::7f00:1' },
 ])('it refuses an address in the private IPv6 range $range', (row) => {
-  expect(makeAddressCheck([])(row.address)).toBeFalse();
+  expect(setupTest().checkText(row.address)).toBeFalse();
 });
-
-test.each([
-  ['a public IPv4 address in a listed network', ['93.184.0.0/16'], '93.184.215.14'],
-  ['a listed single IPv4 address', ['93.184.215.14'], '93.184.215.14'],
-  [
-    'a public IPv6 address in a listed network',
-    ['2606:2800::/32'],
-    '2606:2800:21f:cb07:6820:80da:af6b:8b2c',
-  ],
-  ['an IPv4-mapped address in a listed IPv4 network', ['93.184.0.0/16'], '::ffff:93.184.215.14'],
-  ['a 6to4 address in a listed IPv4 network', ['93.184.0.0/16'], '2002:5db8:d70e::1'],
-])('it refuses %s the deployment lists as internal', (_label, ranges, address) => {
-  expect(makeAddressCheck(ranges)(address)).toBeFalse();
-});
-
-test('it allows a public address outside the listed networks', () => {
-  expect(makeAddressCheck(['10.96.0.0/12', 'fd00::/8'])('93.184.215.14')).toBeTrue();
-});
-
-test.each([['10.0.0.0/33'], ['not-a-range'], ['10.0.0.0/x']])(
-  'it refuses to start with the listed range %s',
-  (range) => {
-    expect(() => makeAddressCheck([range])).toThrowWithMessage(
-      Error,
-      `${range} is not an address or a network`,
-    );
-  },
-);

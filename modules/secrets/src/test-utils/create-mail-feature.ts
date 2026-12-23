@@ -1,11 +1,8 @@
 import { defineFeature, done, refuse } from '@heynixie/kernel';
 import { z } from 'zod';
-import type { FetchWithSecret } from '../sealed/types.ts';
 import { secrets } from '../service/secrets.ts';
 
 export interface MailOptions {
-  readonly fetch: FetchWithSecret;
-
   // the accounts that the sweep disconnects with no user and no thread behind it
   readonly abandoned: string[];
 
@@ -63,7 +60,7 @@ export function createMailFeature(options: MailOptions) {
       retry: { kind: 'repeatable' },
       waitMs: 30_000,
       attempt: async (intent, context) => {
-        const reply = await options.fetch('https://mail.test/inbox', {
+        const reply = await context.network.fetch('https://mail.test/inbox', {
           secret: accounts.seal(intent.account),
           signal: context.signal,
         });
