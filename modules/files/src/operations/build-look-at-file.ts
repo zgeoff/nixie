@@ -1,0 +1,74 @@
+import { done, field, refuse } from '@heynixie/kernel';
+import type { Operation } from '@heynixie/kernel';
+import { z } from 'zod';
+import { FILE_SUBJECT_TYPE, READS_FILES } from '../constants.ts';
+import type { OpenRules } from '../state/probe-can-open.ts';
+import { readOpenFile } from '../state/read-open-file.ts';
+import type { FilesScope } from '../types.ts';
+import { describeFileRefusal, fileRefusal } from './file-refusal.ts';
+
+const edge = z.number().min(0).lt(1);
+const share = z.number().gt(0).max(1);
+
+const pictureRegion = z.object({
+  left: edge.describe("Where the part starts, as a share of the picture's width. 0.5 is halfway."),
+  top: edge.describe("Where the part starts, as a share of the picture's height."),
+  width: share.describe("The part's width, as a share of the picture's width."),
+  height: share.describe("The part's height, as a share of the picture's height."),
+});
+
+const lookInput = z.object({
+  file: field.file({ types: ['image/*'] }),
+  region: pictureRegion
+    .optional()
+    .describe('The part to look at. Leave it out to see the whole picture.'),
+});
+
+// A region beside a file that isShown is the part to show.
+const lookOutput = z.object({
+  picture: z.object({ file: field.file({ isShown: true }), region: pictureRegion.optional() }),
+});
+
+type LookOperation = Operation<
+  FilesScope,
+  z.infer<typeof lookInput>,
+  z.infer<typeof lookOutput>,
+  z.infer<typeof fileRefusal>
+>;
+
+// Names the picture and the part. Whoever shows the result makes the copy, so nothing here holds bytes.
+export function buildLookAtFile(openRules: OpenRules): LookOperation {
+  return {
+    description:
+      'Shows you a picture, or one part of it enlarged. Use it to read a small detail, or to see ' +
+      'again a picture that you no longer have in view. Give the file ID and, for one part, its ' +
+      'region. It works on any picture you may open, and keeps no copy.',
+    input: lookInput,
+    output: lookOutput,
+    refusal: fileRefusal,
+    describeRefusal: describeFileRefusal,
+    impact: () => READS_FILES,
+    describe: (input) => ({
+      sentence: input.region === undefined ? 'Look at a picture' : 'Look at part of a picture',
+      fields: [{ label: 'Picture', file: { type: FILE_SUBJECT_TYPE, id: input.file } }],
+    }),
+    apply: async (tx, input) => {
+      // Reading the record makes the file a source of the result, which a forget of the file then takes.
+      const saved = await readOpenFile(tx, openRules, input.file, {
+        kind: 'action',
+        action: tx.action,
+      });
+
+      if (saved?.kind !== 'saved') {
+        return refuse({ kind: saved === null ? ('no-file' as const) : ('damaged' as const) });
+      }
+
+      return done({
+        picture: {
+          file: input.file,
+          ...(input.region === undefined ? {} : { region: input.region }),
+        },
+      });
+    },
+  };
+}

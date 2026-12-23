@@ -264,7 +264,7 @@ function writeRunFailure(
   }
 }
 
-// Each file the program wrote, named by its path under out/, waits staged for the run step to save.
+// Each file the program wrote, by its bare name, waits staged for the run step to save.
 async function stageWritten(
   files: Pick<Files, 'stage'>,
   finished: FinishedRun,
@@ -278,14 +278,12 @@ async function stageWritten(
   const staged = [];
 
   for (const file of written) {
-    const name = file.path.replace(/^out\//u, '');
-
     const one = await files.stage(
-      { name, mediaType: file.mediaType, bytes: file.content },
+      { name: file.path, mediaType: file.mediaType, bytes: file.content },
       context,
     );
 
-    staged.push(one);
+    staged.push({ ...one, isStream: file.isStream === true });
   }
 
   return { ...ending, staged };

@@ -9,6 +9,8 @@ export interface Saving {
   readonly feature: string;
   readonly copies: readonly SubjectRef[];
   readonly threadIDs: readonly string[];
+  readonly isShared?: true | undefined;
+  readonly isListed?: false | undefined;
 }
 
 // Returns null when the staged file has gone meanwhile. Both writers of its row run one at a time, so
@@ -40,6 +42,8 @@ export async function writeSaved(
       ruleType: held.ruleType,
       bytes: held.bytes,
       threadIDs: [...new Set(saving.threadIDs)],
+      ...(saving.isShared === true ? { isShared: true } : {}),
+      ...(saving.isListed === false ? { isListed: false } : {}),
     },
     payload: { name: held.name, key: held.key.toBase64(), durationMs: held.durationMs },
   });

@@ -32,6 +32,7 @@ export async function startThreadFilesHost() {
     storage: createOutsideStorage().storage,
     userID: user.id,
     threadType: 'threads.thread',
+    scrubBytes: (bytes) => bytes,
     uploads: [{ types: ['image/png'], maxBytes: 1024 * 1024, maxPerMessage: 2 }],
   });
 
@@ -145,7 +146,6 @@ export async function startThreadFilesHost() {
       const bytes = await encodeTestPicture({ width: 4, height: 3 }, 'png');
 
       const made = await act(user, [], 'files.upload', {
-        name,
         mediaType: 'image/png',
         bytes: bytes.length,
       });
@@ -154,7 +154,7 @@ export async function startThreadFilesHost() {
 
       const fileID = z.object({ file: z.string() }).parse(made.value).file;
 
-      await filing.web.writeUpload(fileID, bytes);
+      await filing.web.writeUpload(fileID, { name, bytes });
 
       return fileID;
     },
@@ -219,7 +219,7 @@ export async function startThreadFilesHost() {
     readName: async (threadID: string, fileID: string) => {
       const info = await filing.readThreadFile.readInfo(threadID, fileID);
 
-      return info?.name ?? null;
+      return info !== null && 'name' in info ? info.name : null;
     },
 
     // Each message as the log keeps it, oldest first.
