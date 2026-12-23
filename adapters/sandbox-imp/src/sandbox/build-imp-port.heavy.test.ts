@@ -15,6 +15,7 @@ import invariant from 'tiny-invariant';
 import { attachTestGuests } from '../test-utils/attach-test-guests';
 import { setupIsolationAdapter } from '../test-utils/setup-isolation-adapter';
 import { seedImageOnce, startImpd, startSharedImpd } from '../test-utils/start-impd';
+import { startStubImpd } from '../test-utils/start-stub-impd';
 import type { ModelGateway } from '../types';
 import { buildImpPort } from './build-imp-port';
 import { buildImpSandboxAdapter } from './build-imp-sandbox-adapter';
@@ -570,3 +571,78 @@ test.each([
     expect(listed.map((held) => held.isRetired)).toStrictEqual([isRetired]);
   },
 );
+
+test("it fails a create that impd ends in the background with impd's code and message", async () => {
+  const impd = startStubImpd({
+    'imps/create': [
+      Response.json({
+        json: {
+          id: 'op-1',
+          kind: 'imp.create',
+          impId: 'imp-1',
+          state: 'queued',
+          revision: 0,
+          error: null,
+        },
+      }),
+    ],
+    'operations/wait': [
+      Response.json({
+        json: {
+          id: 'op-1',
+          kind: 'imp.create',
+          impId: 'imp-1',
+          state: 'failed',
+          revision: 4,
+          error: { code: 'RAM_BUDGET_EXCEEDED', message: 'not enough RAM' },
+        },
+      }),
+    ],
+  });
+
+  const port = buildImpPort({ url: impd.url, token: TEST_TOKEN });
+
+  await expect(
+    port.createImp({
+      name: 'nixie-a',
+      image: 'nixie-guest',
+      vcpus: 1,
+      memoryMib: 1024,
+      diskMib: 4096,
+      policy: { mode: 'none', allow: [] },
+      backup: false,
+    }),
+  ).rejects.toMatchObject({
+    name: 'SandboxHostError',
+    call: 'create',
+    code: 'RAM_BUDGET_EXCEEDED',
+    hostMessage: 'not enough RAM',
+  });
+});
+
+test('it refuses to follow a redirect of a renamed call', async () => {
+  const impd = startStubImpd({
+    'secrets/remove': [
+      new Response(null, { status: 307, headers: { location: '/rpc/secrets/list' } }),
+    ],
+    'secrets/list': [Response.json({ json: [] })],
+  });
+
+  const port = buildImpPort({ url: impd.url, token: TEST_TOKEN });
+
+  await expect(port.removeSecret('model-key')).rejects.toMatchObject({ code: 'UNEXPECTED_ANSWER' });
+
+  expect(impd.calls.map((call) => call.procedure)).toStrictEqual([
+    'secrets/delete',
+    'secrets/remove',
+  ]);
+});
+
+test('it fails a call that impd knows under neither name', async () => {
+  const impd = startStubImpd({});
+  const port = buildImpPort({ url: impd.url, token: TEST_TOKEN });
+
+  await expect(port.removeSecret('model-key')).rejects.toMatchObject({
+    message: expect.stringContaining('secrets.delete'),
+  });
+});

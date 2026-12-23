@@ -1,6 +1,7 @@
 import { SandboxHostError } from '@heynixie/sandbox';
 import type { ImpClient } from '@impz/client';
 import { ORPCError, createImpClient, openReverseForward } from '@impz/client';
+import { sendToEitherImpd } from '../either-impd/send-to-either-impd';
 import type { ImpPort } from '../types';
 
 export interface ImpConnection {
@@ -10,7 +11,15 @@ export interface ImpConnection {
 }
 
 export function buildImpPort(connection: ImpConnection): ImpPort {
-  const client = createImpClient({ url: connection.url, token: connection.token });
+  const client = createImpClient({
+    url: connection.url,
+    token: connection.token,
+    fetch: sendToEitherImpd,
+  });
+
+  // With a fetch of its own, the client keeps Bun's idle limit of 360 s, and an image can take
+  // longer to pull.
+  const imageClient = createImpClient({ url: connection.url, token: connection.token });
 
   return {
     ...buildLifecycleCalls(client),
@@ -72,7 +81,7 @@ export function buildImpPort(connection: ImpConnection): ImpPort {
       return images.map((image) => ({ name: image.name, digest: image.digest, ref: image.ref }));
     },
     addImage: async (image) => {
-      await client.images.add({ ref: image.ref, name: image.name });
+      await imageClient.images.add({ ref: image.ref, name: image.name });
     },
     openExec: makeExecOpener(client),
     openReverseForward: (name, guestPort, onConnection) =>
