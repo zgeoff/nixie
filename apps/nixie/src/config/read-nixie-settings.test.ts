@@ -1,0 +1,138 @@
+import { expect, test } from 'bun:test';
+import { readNixieSettings } from './read-nixie-settings.ts';
+
+test('it reads every setting, typed, and leaves other variables out', () => {
+  const read = readNixieSettings({
+    NIXIE_DATA_PATH: '/data/nixie.db',
+    NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+    NIXIE_OWNER_ZONE: 'Australia/Sydney',
+    NIXIE_OWNER_NAME: 'Robin Ashgrove',
+    NIXIE_WAKE_AFTER: '15m',
+    NIXIE_OWNER_TOKEN_PATH: '/keys/owner.token',
+    NIXIE_DEFINITIONS_DIR: '/definitions',
+    NIXIE_PORT: '8080',
+    NIXIE_WEB_DIR: '/web',
+    NIXIE_ENCODER_DIR: '/encoder',
+    NIXIE_FILES_DIR: '/files',
+    NIXIE_MODEL_API: 'anthropic-messages',
+    NIXIE_MODEL: 'garden-model-1',
+    NIXIE_MODEL_BASE_URL: 'https://models.example.test',
+    NIXIE_MODEL_EFFORT: 'medium',
+    NIXIE_MODEL_CREDENTIAL: 'api_key',
+    NIXIE_MODEL_KEY_PATH: '/keys/model.key',
+    NIXIE_MODEL_CONTEXT_WINDOW: '200000',
+    NIXIE_IMPD_URL: 'http://127.0.0.1:7070',
+    NIXIE_IMPD_TOKEN_PATH: '/keys/impd.token',
+    NIXIE_MODEL_IMAGE: 'guest',
+    NIXIE_CODE_IMAGE: 'code',
+    NIXIE_HOST_ADDRESSES: '203.0.113.7/24',
+    NIXIE_EGRESS_DENY: '198.51.100.0/24, 192.0.2.9',
+    PATH: '/usr/bin',
+  });
+
+  expect(read).toStrictEqual({
+    kind: 'read',
+    settings: {
+      NIXIE_DATA_PATH: '/data/nixie.db',
+      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+      NIXIE_OWNER_ZONE: 'Australia/Sydney',
+      NIXIE_OWNER_NAME: 'Robin Ashgrove',
+      NIXIE_WAKE_AFTER: 900_000,
+      NIXIE_OWNER_TOKEN_PATH: '/keys/owner.token',
+      NIXIE_DEFINITIONS_DIR: '/definitions',
+      NIXIE_PORT: 8080,
+      NIXIE_WEB_DIR: '/web',
+      NIXIE_ENCODER_DIR: '/encoder',
+      NIXIE_FILES_DIR: '/files',
+      NIXIE_MODEL_API: 'anthropic-messages',
+      NIXIE_MODEL: 'garden-model-1',
+      NIXIE_MODEL_BASE_URL: 'https://models.example.test',
+      NIXIE_MODEL_EFFORT: 'medium',
+      NIXIE_MODEL_CREDENTIAL: 'api_key',
+      NIXIE_MODEL_KEY_PATH: '/keys/model.key',
+      NIXIE_MODEL_CONTEXT_WINDOW: 200_000,
+      NIXIE_IMPD_URL: 'http://127.0.0.1:7070',
+      NIXIE_IMPD_TOKEN_PATH: '/keys/impd.token',
+      NIXIE_MODEL_IMAGE: 'guest',
+      NIXIE_CODE_IMAGE: 'code',
+      NIXIE_HOST_ADDRESSES: ['203.0.113.7/24'],
+      NIXIE_EGRESS_DENY: ['198.51.100.0/24', '192.0.2.9'],
+    },
+  });
+});
+
+test('it reads every section, with the default of each setting the deployment leaves out', () => {
+  expect(readNixieSettings({ NIXIE_DATA_PATH: '/data/nixie.db' })).toStrictEqual({
+    kind: 'read',
+    settings: { NIXIE_DATA_PATH: '/data/nixie.db', NIXIE_OWNER_ZONE: 'UTC' },
+  });
+});
+
+test.each([
+  [
+    'NIXIE_EGRES_DENY',
+    'refused unknown-setting: nixie reads no setting named NIXIE_EGRES_DENY. Did you mean NIXIE_EGRESS_DENY?',
+  ],
+  [
+    'NIXIE_BACKUP_DATA_PASSWORD',
+    'refused unknown-setting: nixie reads no setting named NIXIE_BACKUP_DATA_PASSWORD: it belongs to the backup job, and nixie must not hold it',
+  ],
+])('it refuses %s without its value', (name, line) => {
+  expect(readNixieSettings({ [name]: 'marker-larkspur' })).toStrictEqual({
+    kind: 'refused',
+    lines: [line],
+    settings: { NIXIE_OWNER_ZONE: 'UTC' },
+  });
+});
+
+test.each([
+  ['NIXIE_OWNER_ZONE', 'Garden/Shed', 'must be an IANA time zone, such as Australia/Sydney'],
+  ['NIXIE_WAKE_AFTER', '15', 'must be a duration such as 500ms, 5s, 10m or 24h'],
+  ['NIXIE_WAKE_AFTER', '0m', 'must be a duration such as 500ms, 5s, 10m or 24h'],
+  ['NIXIE_PORT', 'eighty', 'must be a port from 1 to 65535, or 0 for any free port'],
+  ['NIXIE_PORT', '-1', 'must be a port from 1 to 65535, or 0 for any free port'],
+  ['NIXIE_PORT', '65536', 'must be a port from 1 to 65535, or 0 for any free port'],
+  ['NIXIE_PORT', '8.5', 'must be a port from 1 to 65535, or 0 for any free port'],
+  [
+    'NIXIE_MODEL_CONTEXT_WINDOW',
+    '0',
+    "must be the model's context window in tokens, such as 200000",
+  ],
+  [
+    'NIXIE_MODEL_CONTEXT_WINDOW',
+    '200k',
+    "must be the model's context window in tokens, such as 200000",
+  ],
+  [
+    'NIXIE_HOST_ADDRESSES',
+    'shed.example',
+    'must hold addresses or networks, such as 203.0.113.4 or 10.0.0.0/8, split on commas or spaces',
+  ],
+  [
+    'NIXIE_EGRESS_DENY',
+    '192.0.2.9 198.51.100.0/33',
+    'must hold addresses or networks, such as 203.0.113.4 or 10.0.0.0/8, split on commas or spaces',
+  ],
+])('it refuses %s set to %p, and still reads the other settings', (name, value, message) => {
+  expect(readNixieSettings({ NIXIE_DATA_PATH: '/data/nixie.db', [name]: value })).toStrictEqual({
+    kind: 'refused',
+    lines: [`refused bad-setting: ${name} ${message}`],
+    settings: { NIXIE_DATA_PATH: '/data/nixie.db', NIXIE_OWNER_ZONE: 'UTC' },
+  });
+});
+
+test.each([
+  ['NIXIE_PORT', ' 80 ', 80],
+  ['NIXIE_PORT', '0x50', 80],
+  ['NIXIE_PORT', '8e1', 80],
+  ['NIXIE_PORT', '80.0', 80],
+  ['NIXIE_PORT', ' ', 0],
+  ['NIXIE_MODEL_CONTEXT_WINDOW', '2e5', 200_000],
+  ['NIXIE_MODEL_CONTEXT_WINDOW', ' 200000 ', 200_000],
+  ['NIXIE_MODEL_CONTEXT_WINDOW', '0x30d40', 200_000],
+])('it reads %s written %p as %p', (name, written, value) => {
+  expect(readNixieSettings({ [name]: written })).toStrictEqual({
+    kind: 'read',
+    settings: { [name]: value, NIXIE_OWNER_ZONE: 'UTC' },
+  });
+});

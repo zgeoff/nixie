@@ -8,7 +8,7 @@ import {
   restoreStoreCopy,
   writeStoreCopy,
 } from '@heynixie/store-sqlite';
-import { systemClock } from '@zgeoff/std';
+import { isOneOf, systemClock } from '@zgeoff/std';
 import type { Clock } from '@zgeoff/std';
 import { parseCopyArgs } from './backup/parse-copy-args.ts';
 import type { CopyArgs } from './backup/parse-copy-args.ts';
@@ -16,7 +16,7 @@ import { runBackup } from './backup/run-backup.ts';
 import { runRestore } from './backup/run-restore.ts';
 import { writeBackup } from './backup/write-backup.ts';
 import { writeMissingFiles } from './backup/write-missing-files.ts';
-import { parseNixieEnv } from './config/parse-nixie-env.ts';
+import { readNixieSettings } from './config/read-nixie-settings.ts';
 import { parseExportArgs } from './export/parse-export-args.ts';
 import { runExport } from './export/run-export.ts';
 import { openNodeFolder } from './files/open-node-folder.ts';
@@ -62,19 +62,44 @@ export interface CommandIO extends Pick<NixieModelPorts, 'openRuntime' | 'readGu
 const usage =
   'usage: nixie install | nixie start | nixie enrol-code | nixie backup --to <folder> | nixie restore --from <folder> --yes | nixie export --to <file>, with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set; to serve the API and web client on loopback, set NIXIE_PORT (in a container, reach it on the host network) and NIXIE_WEB_DIR as needed, then sign a browser in with a code from nixie enrol-code; NIXIE_OWNER_ZONE (default UTC) sets the zone your rules read the time in; NIXIE_OWNER_NAME is the name the model calls you, and NIXIE_WAKE_AFTER, a duration such as 15m, wakes the idle conversation; NIXIE_ENCODER_DIR names the folder of the search model, which nixie check-encoder checks; without it, start searches by keywords alone';
 
+const COMMANDS = [
+  'install',
+  'start',
+  'enrol-code',
+  'check-encoder',
+  'backup',
+  'restore',
+  'export',
+] as const;
+
+// These go on past a refused setting, because you may need them to get back in.
+const LENIENT_COMMANDS = ['enrol-code', 'check-encoder'] as const;
+
 // Returns the process exit code: 0 done, 1 refused, failed or stopped with an error, 2 a usage
 // mistake.
 export async function runNixieCommand(io: CommandIO): Promise<number> {
   const [command, ...args] = io.argv;
   const takesFlags = command === 'backup' || command === 'restore' || command === 'export';
 
-  if (command === undefined || (args.length > 0 && !takesFlags)) {
+  if (command === undefined || !isOneOf(command, COMMANDS) || (args.length > 0 && !takesFlags)) {
     io.print(usage);
 
     return 2;
   }
 
-  const settings = parseNixieEnv(io.env);
+  const read = readNixieSettings(io.env);
+
+  if (read.kind === 'refused') {
+    for (const line of read.lines) {
+      io.print(line);
+    }
+
+    if (!isOneOf(command, LENIENT_COMMANDS)) {
+      return 1;
+    }
+  }
+
+  const settings = read.settings;
 
   if (command === 'backup' || command === 'restore') {
     const parsed = parseCopyArgs(command, args);
@@ -134,12 +159,6 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
     }
 
     return printOperatorCode(io, readSocketPath(dataPath));
-  }
-
-  if (command !== 'install' && command !== 'start') {
-    io.print(usage);
-
-    return 2;
   }
 
   const picked = pickNixieSettings(settings, command);

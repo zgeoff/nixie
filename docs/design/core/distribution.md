@@ -271,7 +271,7 @@ and resume.
 | The contract of the host socket                                                                   | an entry of `libs/contract` of its own, so the web client's bundle leaves it out |
 | The model's tools, and how messages read                                                          | the `tool-surface` package                                                       |
 | The check of the encoder's folder                                                                 | the encoder's adapter                                                            |
-| Reading the environment                                                                           | `libs/settings`                                                                  |
+| Reading the environment                                                                           | `libs/environment`                                                               |
 | Printed failures                                                                                  | the log, in [health and logs](health-and-logs.md)                                |
 
 ### What fails, and when

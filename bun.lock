@@ -118,6 +118,7 @@
         "@heynixie/conversation": "workspace:*",
         "@heynixie/devices": "workspace:*",
         "@heynixie/encoder-onnx": "workspace:*",
+        "@heynixie/environment": "workspace:*",
         "@heynixie/events": "workspace:*",
         "@heynixie/files": "workspace:*",
         "@heynixie/instructions": "workspace:*",
@@ -195,6 +196,14 @@
       },
       "devDependencies": {
         "@zgeoff/std": "catalog:",
+      },
+    },
+    "libs/environment": {
+      "name": "@heynixie/environment",
+      "version": "0.0.0",
+      "dependencies": {
+        "tiny-invariant": "catalog:",
+        "zod": "catalog:",
       },
     },
     "libs/sandbox": {
@@ -1047,6 +1056,8 @@
     "@heynixie/devices": ["@heynixie/devices@workspace:modules/devices"],
 
     "@heynixie/encoder-onnx": ["@heynixie/encoder-onnx@workspace:adapters/encoder-onnx"],
+
+    "@heynixie/environment": ["@heynixie/environment@workspace:libs/environment"],
 
     "@heynixie/events": ["@heynixie/events@workspace:modules/events"],
 

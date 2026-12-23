@@ -15,7 +15,8 @@ import { buildFaultWorker } from './build-fault-worker.ts';
 import { formatKillLine } from './format-kill-line.ts';
 import { parseFaultPoint } from './parse-fault-point.ts';
 
-const faultPoint = process.env['NIXIE_FAULT_POINT'];
+// nixie refuses a setting it doesn't know, so the test build's own never reach it
+const { NIXIE_FAULT_POINT: faultPoint, NIXIE_TEST_SKIPPED_MS: skippedMs, ...env } = process.env;
 
 if (faultPoint !== undefined) {
   const point = parseFaultPoint(faultPoint);
@@ -29,7 +30,7 @@ if (faultPoint !== undefined) {
 
 // Runs at real speed, and moves forward by the milliseconds that a parent process sends. A restart
 // passes how far earlier processes moved it, so time never runs back.
-const clock = buildJourneyClock(Date.now() + Number(process.env['NIXIE_TEST_SKIPPED_MS'] ?? 0));
+const clock = buildJourneyClock(Date.now() + Number(skippedMs ?? 0));
 
 process.on('message', (skipMs: unknown) => {
   if (typeof skipMs === 'number') {
@@ -49,7 +50,7 @@ const stopRequested = new Promise<void>((resolve) => {
 
 process.exitCode = await runNixieCommand({
   argv: process.argv.slice(2),
-  env: process.env,
+  env,
   fetch,
   print: (line) => {
     console.log(line);
@@ -58,7 +59,7 @@ process.exitCode = await runNixieCommand({
   clock,
   openRuntime: async (_settings, images) => {
     // beside the store, so whoever removes the store removes them
-    const processes = startProcessSandboxes(dirname(process.env['NIXIE_DATA_PATH'] ?? tmpdir()));
+    const processes = startProcessSandboxes(dirname(env['NIXIE_DATA_PATH'] ?? tmpdir()));
 
     if (images.code === null) {
       return processes;

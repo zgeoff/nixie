@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { parseNixieEnv } from '../config/parse-nixie-env.ts';
+import { readNixieSettings } from '../config/read-nixie-settings.ts';
 import { pickModelSettings } from './pick-model-settings.ts';
 
 function setupTest() {
@@ -18,19 +18,17 @@ function setupTest() {
   };
 }
 
-test('it runs no model when NIXIE_MODEL_API is unset or empty', () => {
+test.each(['', undefined])('it runs no model when NIXIE_MODEL_API is %p', (api) => {
   const full = setupTest().full;
+  const settings = readNixieSettings({ ...full, NIXIE_MODEL_API: api }).settings;
 
-  expect([
-    pickModelSettings(parseNixieEnv({})),
-    pickModelSettings(parseNixieEnv({ ...full, NIXIE_MODEL_API: '' })),
-  ]).toStrictEqual([{ kind: 'none' }, { kind: 'none' }]);
+  expect(pickModelSettings(settings)).toStrictEqual({ kind: 'none' });
 });
 
 test('it reads every model setting, with the key and the token left in their files', () => {
   const full = setupTest().full;
 
-  expect(pickModelSettings(parseNixieEnv(full))).toStrictEqual({
+  expect(pickModelSettings(readNixieSettings(full).settings)).toStrictEqual({
     kind: 'set',
     settings: {
       profile: {
@@ -55,7 +53,7 @@ test('it reads the code image a model runs its code in', () => {
   const full = setupTest().full;
 
   const picked = pickModelSettings(
-    parseNixieEnv({ ...full, NIXIE_CODE_IMAGE: `code@sha256:${'b'.repeat(64)}` }),
+    readNixieSettings({ ...full, NIXIE_CODE_IMAGE: `code@sha256:${'b'.repeat(64)}` }).settings,
   );
 
   const codeImage = picked.kind === 'set' ? picked.settings.codeImage : null;
@@ -63,20 +61,22 @@ test('it reads the code image a model runs its code in', () => {
   expect(codeImage).toBe(`code@sha256:${'b'.repeat(64)}`);
 });
 
-test('it refuses a code image with no model, and runs none for an empty one', () => {
-  const codeImage = `code@sha256:${'b'.repeat(64)}`;
+test('it refuses a code image with no model', () => {
+  const settings = readNixieSettings({
+    NIXIE_CODE_IMAGE: `code@sha256:${'b'.repeat(64)}`,
+  }).settings;
 
-  expect([
-    pickModelSettings(parseNixieEnv({ NIXIE_CODE_IMAGE: codeImage })),
-    pickModelSettings(parseNixieEnv({ NIXIE_CODE_IMAGE: '' })),
-  ]).toStrictEqual([
-    {
-      kind: 'invalid',
-      issue:
-        "NIXIE_CODE_IMAGE runs the model's code, so set NIXIE_MODEL_API and the model's settings too, or unset NIXIE_CODE_IMAGE",
-    },
-    { kind: 'none' },
-  ]);
+  expect(pickModelSettings(settings)).toStrictEqual({
+    kind: 'invalid',
+    issue:
+      "NIXIE_CODE_IMAGE runs the model's code, so set NIXIE_MODEL_API and the model's settings too, or unset NIXIE_CODE_IMAGE",
+  });
+});
+
+test('it runs no model for an empty code image', () => {
+  const settings = readNixieSettings({ NIXIE_CODE_IMAGE: '' }).settings;
+
+  expect(pickModelSettings(settings)).toStrictEqual({ kind: 'none' });
 });
 
 test.each([
@@ -91,11 +91,6 @@ test.each([
     'NIXIE_MODEL_API is set, so set NIXIE_MODEL_IMAGE too',
   ],
   [
-    'refuses a context window that is not a whole number of tokens',
-    (full: Record<string, string>) => ({ ...full, NIXIE_MODEL_CONTEXT_WINDOW: '200k' }),
-    "set NIXIE_MODEL_CONTEXT_WINDOW to the model's context window in tokens",
-  ],
-  [
     "names the provider settings beside the provider's refusal, without the value",
     (full: Record<string, string>) => ({
       ...full,
@@ -106,61 +101,25 @@ test.each([
 ])('it %s', (_name, buildEnv, issue) => {
   const env = buildEnv(setupTest().full);
 
-  expect(pickModelSettings(parseNixieEnv(env))).toStrictEqual({ kind: 'invalid', issue });
-});
-
-test.each([
-  ['2e5', 200_000],
-  [' 200000 ', 200_000],
-  ['0x30d40', 200_000],
-])('it reads a context window written %p as %p tokens', (written, tokens) => {
-  const full = setupTest().full;
-
-  expect(
-    pickModelSettings(parseNixieEnv({ ...full, NIXIE_MODEL_CONTEXT_WINDOW: written })),
-  ).toMatchObject({
-    kind: 'set',
-    settings: { contextWindow: tokens },
+  expect(pickModelSettings(readNixieSettings(env).settings)).toStrictEqual({
+    kind: 'invalid',
+    issue,
   });
 });
-
-test.each(['0', '-5', '1.5', 'large', ' '])(
-  'it refuses a context window written %p, naming the setting',
-  (written) => {
-    const full = setupTest().full;
-
-    expect(
-      pickModelSettings(parseNixieEnv({ ...full, NIXIE_MODEL_CONTEXT_WINDOW: written })),
-    ).toStrictEqual({
-      kind: 'invalid',
-      issue: "set NIXIE_MODEL_CONTEXT_WINDOW to the model's context window in tokens",
-    });
-  },
-);
 
 test('it names every missing setting in a fixed order, reading empty and undefined as unset', () => {
   expect(
     pickModelSettings(
-      parseNixieEnv({
+      readNixieSettings({
         NIXIE_MODEL_API: 'anthropic-messages',
         NIXIE_MODEL_IMAGE: '',
         NIXIE_IMPD_URL: undefined,
         NIXIE_MODEL_EFFORT: 'medium',
-      }),
+      }).settings,
     ),
   ).toStrictEqual({
     kind: 'invalid',
     issue:
       'NIXIE_MODEL_API is set, so set NIXIE_MODEL, NIXIE_MODEL_BASE_URL, NIXIE_MODEL_KEY_PATH, NIXIE_MODEL_CONTEXT_WINDOW, NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH, NIXIE_MODEL_IMAGE too',
   });
-});
-
-test('it checks for missing settings before the context window', () => {
-  const full = setupTest().full;
-
-  expect(
-    pickModelSettings(
-      parseNixieEnv({ ...full, NIXIE_MODEL_CONTEXT_WINDOW: 'large', NIXIE_MODEL: '' }),
-    ),
-  ).toStrictEqual({ kind: 'invalid', issue: 'NIXIE_MODEL_API is set, so set NIXIE_MODEL too' });
 });

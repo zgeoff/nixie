@@ -573,11 +573,12 @@ test.each(['15', '0m', '1.5h', 'soon'])(
 
     const code = await ctx.run(['start'], { NIXIE_WAKE_AFTER: wakeAfter });
 
-    expect({ code, line: ctx.lines.at(-1) }).toStrictEqual({
-      code: 2,
-      line: expect.stringMatching(
-        /^usage: .*; NIXIE_WAKE_AFTER must be a duration such as 500ms, 5s, 10m or 24h$/u,
-      ),
+    expect({ code, lines: ctx.lines }).toStrictEqual({
+      code: 1,
+      lines: [
+        `installed ${ctx.dataPath}`,
+        'refused bad-setting: NIXIE_WAKE_AFTER must be a duration such as 500ms, 5s, 10m or 24h',
+      ],
     });
   },
 );
@@ -597,17 +598,15 @@ test('it names NIXIE_OWNER_NAME and NIXIE_WAKE_AFTER in the usage line', async (
   });
 });
 
-test('it refuses an owner zone that is not an IANA time zone with the usage line and exit code 2', async () => {
+test('it refuses an owner zone that is not an IANA time zone with exit code 1', async () => {
   const ctx = setupTest();
 
   const code = await ctx.run(['install'], { NIXIE_OWNER_ZONE: 'Garden/Shed' });
 
   expect({ code, lines: ctx.lines }).toStrictEqual({
-    code: 2,
+    code: 1,
     lines: [
-      expect.stringMatching(
-        /^usage: .*; NIXIE_OWNER_ZONE must be an IANA time zone, such as Australia\/Sydney$/u,
-      ),
+      'refused bad-setting: NIXIE_OWNER_ZONE must be an IANA time zone, such as Australia/Sydney',
     ],
   });
 });
@@ -1607,25 +1606,29 @@ test('it refuses to start a store nobody installed before it reads the model set
   });
 });
 
-test('it asks for an operator code whatever the zone, port and wake settings hold', async () => {
+test('it asks for an operator code past every setting it refuses, and names each', async () => {
   const ctx = setupTest();
 
   const code = await ctx.run(['enrol-code'], {
     NIXIE_OWNER_ZONE: 'Garden/Shed',
     NIXIE_PORT: 'eighty',
     NIXIE_WAKE_AFTER: 'soon',
-    NIXIE_MODEL_API: 'anthropic-messages',
+    NIXIE_EGRES_DENY: '10.0.0.0/8',
   });
 
   expect({ code, lines: ctx.lines }).toStrictEqual({
     code: 1,
     lines: [
+      'refused unknown-setting: nixie reads no setting named NIXIE_EGRES_DENY. Did you mean NIXIE_EGRESS_DENY?',
+      'refused bad-setting: NIXIE_OWNER_ZONE must be an IANA time zone, such as Australia/Sydney',
+      'refused bad-setting: NIXIE_WAKE_AFTER must be a duration such as 500ms, 5s, 10m or 24h',
+      'refused bad-setting: NIXIE_PORT must be a port from 1 to 65535, or 0 for any free port',
       `refused not-running: no nixie answers at ${ctx.dataPath}.host.sock; run nixie start first`,
     ],
   });
 });
 
-test('it answers check-encoder with an empty NIXIE_ENCODER_DIR with the usage line alone, whatever else is set', async () => {
+test('it answers check-encoder with an empty NIXIE_ENCODER_DIR with the usage line, past every setting it refuses', async () => {
   const ctx = setupTest();
 
   const code = await ctx.run(['check-encoder'], {
@@ -1637,6 +1640,8 @@ test('it answers check-encoder with an empty NIXIE_ENCODER_DIR with the usage li
   expect({ code, lines: ctx.lines }).toStrictEqual({
     code: 2,
     lines: [
+      'refused bad-setting: NIXIE_OWNER_ZONE must be an IANA time zone, such as Australia/Sydney',
+      'refused bad-setting: NIXIE_PORT must be a port from 1 to 65535, or 0 for any free port',
       expect.stringMatching(
         /^usage: nixie install \| nixie start \| nixie enrol-code.*by keywords alone$/u,
       ),
@@ -1663,20 +1668,26 @@ test.each([
   [
     'NIXIE_OWNER_ZONE',
     { NIXIE_OWNER_ZONE: 'Secret-Marker-91' },
-    2,
-    /^usage: nixie install .*; NIXIE_OWNER_ZONE must be an IANA time zone, such as Australia\/Sydney$/u,
+    1,
+    /^refused bad-setting: NIXIE_OWNER_ZONE must be an IANA time zone, such as Australia\/Sydney$/u,
   ],
   [
     'NIXIE_PORT',
     { NIXIE_PORT: 'Secret-Marker-91' },
-    2,
-    /^usage: nixie install .*; NIXIE_PORT must be a port number$/u,
+    1,
+    /^refused bad-setting: NIXIE_PORT must be a port from 1 to 65535, or 0 for any free port$/u,
   ],
   [
     'NIXIE_WAKE_AFTER',
     { NIXIE_WAKE_AFTER: 'Secret-Marker-91' },
-    2,
-    /^usage: nixie install .*; NIXIE_WAKE_AFTER must be a duration such as 500ms, 5s, 10m or 24h$/u,
+    1,
+    /^refused bad-setting: NIXIE_WAKE_AFTER must be a duration such as 500ms, 5s, 10m or 24h$/u,
+  ],
+  [
+    'NIXIE_EGRESS_DENY',
+    { NIXIE_EGRESS_DENY: '10.0.0.0/8 Secret-Marker-91' },
+    1,
+    /^refused bad-setting: NIXIE_EGRESS_DENY must hold addresses or networks, such as 203\.0\.113\.4 or 10\.0\.0\.0\/8, split on commas or spaces$/u,
   ],
   [
     'NIXIE_OWNER_TOKEN_PATH',
@@ -1704,7 +1715,7 @@ test.each([
       NIXIE_MODEL_IMAGE: 'Secret-Marker-91',
     },
     1,
-    /^refused model: set NIXIE_MODEL_CONTEXT_WINDOW to the model's context window in tokens$/u,
+    /^refused bad-setting: NIXIE_MODEL_CONTEXT_WINDOW must be the model's context window in tokens, such as 200000$/u,
   ],
   [
     'NIXIE_MODEL_EFFORT',
@@ -1737,6 +1748,44 @@ test.each([
     });
   },
 );
+
+test('it refuses a misspelt setting before it opens the store, and prints no value', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  const before = ctx.readFolder();
+
+  const code = await ctx.run(['start'], { NIXIE_EGRES_DENY: 'Secret-Marker-91' });
+
+  expect({ code, lines: ctx.lines, folder: ctx.readFolder() }).toStrictEqual({
+    code: 1,
+    lines: [
+      'refused unknown-setting: nixie reads no setting named NIXIE_EGRES_DENY. Did you mean NIXIE_EGRESS_DENY?',
+    ],
+    folder: before,
+  });
+});
+
+test.each([
+  ['install', ['install']],
+  ['backup', ['backup', '--to', 'saved']],
+  ['restore', ['restore', '--from', 'saved', '--yes']],
+  ['export', ['export', '--to', 'log.db']],
+])('it refuses a misspelt setting for nixie %s, and writes nothing', async (_name, argv) => {
+  const ctx = setupTest();
+  const before = ctx.readFolder();
+
+  const code = await ctx.run(argv, { NIXIE_EGRES_DENY: 'Secret-Marker-91' });
+
+  expect({ code, lines: ctx.lines, folder: ctx.readFolder() }).toStrictEqual({
+    code: 1,
+    lines: [
+      'refused unknown-setting: nixie reads no setting named NIXIE_EGRES_DENY. Did you mean NIXIE_EGRESS_DENY?',
+    ],
+    folder: before,
+  });
+});
 
 test('it signs a browser in with the code nixie enrol-code prints, lists your operations, and stops cleanly', async () => {
   const ctx = setupTest();
