@@ -167,16 +167,23 @@ export async function writeClaim(
   const actionID = toTagged<ActionID>(row.action_id);
   const attempt = row.attempts + 1;
 
-  const checked = await deps.parts().actions.checkPolicy(ktx, {
-    actionID,
-    marks,
-    check: {
-      kind: 'attempt',
-      sendID: toTagged<SendID>(sendID),
-      attempt,
-      answeredAtMs: row.answered_at_ms,
-    },
-  });
+  const runCheck = (answeredAtMs: number | null) =>
+    deps.parts().actions.checkPolicy(ktx, {
+      actionID,
+      marks,
+      check: { kind: 'attempt', sendID: toTagged<SendID>(sendID), attempt, answeredAtMs },
+    });
+
+  const approved = await readApprovedContacts(ktx, deps, row);
+  const covered = await runCheck(row.answered_at_ms);
+
+  const newPlaces =
+    covered.kind === 'ruled' && approved !== null
+      ? collectNewPlaces(covered.contacts, approved)
+      : [];
+
+  // The approval says nothing of a new place, so a rule that already denied it still does.
+  const checked = newPlaces.length === 0 ? covered : await runCheck(null);
 
   if (checked.kind === 'unusable-input') {
     await writeStuck(ktx, deps, row, { why: checked.reason, reason: 'intent-missing' });
@@ -193,10 +200,6 @@ export async function writeClaim(
   }
 
   const ruling = checked.ruling;
-
-  const approved = await readApprovedContacts(ktx, deps, row);
-
-  const newPlaces = approved === null ? [] : collectNewPlaces(checked.contacts, approved);
 
   const step = pickAttemptCheckStep(ruling.kind, {
     askedAtMs: row.asked_at_ms,

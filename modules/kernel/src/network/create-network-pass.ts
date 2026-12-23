@@ -6,7 +6,7 @@ import type { NetworkPass, PassState } from './types.ts';
 export interface OpenedPass {
   readonly pass: NetworkPass;
 
-  // Lets the work reach one more place. An origin already on the pass keeps the range it has.
+  // Lets the work reach one more place.
   readonly allow: (place: ContactPlace) => void;
 
   // Whether a request of the work left, or may have.

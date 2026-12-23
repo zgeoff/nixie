@@ -1,6 +1,8 @@
 import { readSubjectEvents } from '../../act/read-subject-events.ts';
+import type { EventEnvelope } from '../../core-tier/types.ts';
 import type { KernelReadTx, KernelWriteTx } from '../../kernel-parts.ts';
 import { parseStoredContacts } from '../../places/parse-stored-contacts.ts';
+import { isAsk } from '../../questions/claim-question.ts';
 import type { JudgedImpact } from '../../types.ts';
 import type { SendRow, SendsDeps } from '../types.ts';
 
@@ -17,35 +19,35 @@ export async function readApprovedContacts(
 
   const log = deps.context.log;
 
-  const events = await readSubjectEvents(log, ktx.tx, { type: 'kernel.send', id: row.send_id });
+  const questions = await ktx.db
+    .selectFrom('kernel_questions')
+    .selectAll()
+    .where('action_id', '=', row.action_id)
+    .where('state', '=', 'answered')
+    .where('choice', '=', 'approve')
+    .execute();
 
-  // The rules asked before an attempt, and the user approved that card.
-  for (const event of events.filter((sent) => sent.kind === 'kernel.send-answered').toReversed()) {
-    const read = await log.readPayload(ktx.tx, event.eventID);
+  let latest: EventEnvelope | null = null;
 
-    const contacts = parseStoredContacts(read);
+  // What an attempt asked names no place, so its answer approves none.
+  for (const question of questions.filter((asked) => !isAsk(asked))) {
+    const subject = { type: 'kernel.question', id: question.question_id } as const;
 
-    if (contacts !== null) {
-      return contacts;
+    const events = await readSubjectEvents(log, ktx.tx, subject);
+
+    const answered = events.find((event) => event.kind === 'kernel.question-answered');
+
+    if (answered !== undefined && answered.seq > (latest?.seq ?? 0)) {
+      latest = answered;
     }
   }
 
-  // The user approved the action itself, whose card was current when the answer was first judged.
-  const answered = await ktx.db
-    .selectFrom('kernel_rulings')
-    .select('event_id')
-    .where('action_id', '=', row.action_id)
-    .where('check', '=', 'answer')
-    .where('phase', '=', 'before-prepare')
-    .where('ruling', '!=', 'deny')
-    .orderBy('position', 'desc')
-    .executeTakeFirst();
-
-  if (answered === undefined) {
+  if (latest === null) {
     return null;
   }
 
-  const read = await log.readPayload(ktx.tx, answered.event_id);
+  const read = await log.readPayload(ktx.tx, latest.eventID);
 
-  return parseStoredContacts(read);
+  // Nobody can say any more what a forgotten list named, so it covers nothing.
+  return read.kind === 'present' ? parseStoredContacts(read) : [];
 }

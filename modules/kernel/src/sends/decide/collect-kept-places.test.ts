@@ -75,8 +75,35 @@ test('it keeps no place for an attempt that could contact any site', () => {
   expect(collectKeptPlaces([ctx.rule('any'), ctx.started], false)).toStrictEqual([]);
 });
 
-test('it returns null when no ruling kept its places', () => {
+test('it keeps no place of a ruling that an older nixie wrote with no list', () => {
   const ctx = setupTest();
 
-  expect(collectKeptPlaces([ctx.rule(null), ctx.started], false)).toBeNull();
+  expect(collectKeptPlaces([ctx.rule(null), ctx.started], false)).toStrictEqual([]);
+});
+
+test('it keeps no place that a restored send still waited for the user to approve', () => {
+  const ctx = setupTest();
+
+  const kept = collectKeptPlaces(
+    [
+      ctx.rule(['https://north.example']),
+      ctx.started,
+      ctx.rule(['https://south.example']),
+      { kind: 'held' },
+    ],
+    true,
+  );
+
+  expect(kept).toStrictEqual([ctx.contact('https://north.example')]);
+});
+
+test('it keeps a place the user approved for a restored send, which may have gone there since', () => {
+  const ctx = setupTest();
+
+  const kept = collectKeptPlaces(
+    [ctx.rule(['https://north.example']), { kind: 'held' }, { kind: 'approved' }],
+    true,
+  );
+
+  expect(kept).toStrictEqual([ctx.contact('https://north.example')]);
 });

@@ -25,9 +25,9 @@ export function checkNetworkPass(pass: NetworkPass, url: string): CheckedPass {
     throw new PlaceRefusedError(origin, 'the work that asked has ended');
   }
 
-  const place = state.places.find((named) => named.origin === origin);
+  const places = state.places.filter((named) => named.origin === origin);
 
-  if (place === undefined) {
+  if (places.length === 0) {
     throw new PlaceRefusedError(origin, 'the work never named it, so no rule allowed it');
   }
 
@@ -36,7 +36,7 @@ export function checkNetworkPass(pass: NetworkPass, url: string): CheckedPass {
   state.leftCount += 1;
 
   return {
-    within: place.within,
+    within: places.map((place) => place.within),
     signal: state.signal,
     takeBack: () => {
       state.leftCount -= isTakenBack ? 0 : 1;

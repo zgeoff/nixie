@@ -396,10 +396,15 @@ export type PolicyCheck =
   | { readonly kind: 'unusable-input'; readonly reason: string }
   | { readonly kind: 'bad-place'; readonly reason: string };
 
-// Where an action goes as the store stands now.
-interface ActionPlaces {
-  readonly destinations: readonly Destination[];
-  readonly contacts: JudgedImpact['contacts'];
+// An action's card, drawn from the store as it stands now.
+export interface DrawnCard {
+  readonly description: Question['description'];
+
+  // The places the card covers, or null when nothing works them out.
+  readonly contacts: JudgedImpact['contacts'] | null;
+
+  // Each subject the card drew on, so whatever copies it can link to them.
+  readonly reads: readonly SubjectRef[];
 }
 
 export interface TouchedSubjects {
@@ -410,13 +415,7 @@ export interface TouchedSubjects {
 export interface Actions {
   readonly resume: (request: ResumeRequest) => Promise<ResumeResult>;
 
-  // Adds each subject the card drew on to reads, when given.
-  readonly redraw: (
-    ktx: KernelReadTx,
-    actionID: ActionID,
-    input: unknown,
-    reads?: SubjectRef[],
-  ) => Promise<Question['description']>;
+  readonly redraw: (ktx: KernelReadTx, actionID: ActionID, input: unknown) => Promise<DrawnCard>;
 
   // The description a question was raised with, for one that nothing redraws, or null once it is
   // erased or unreadable.
@@ -435,17 +434,6 @@ export interface Actions {
   ) => Promise<ActionResult>;
   readonly checkPolicy: (ktx: KernelWriteTx, request: PolicyCheckRequest) => Promise<PolicyCheck>;
 
-  // Null when nothing can work the places out, such as once the input is gone.
-  readonly readPlaces: (
-    ktx: KernelReadTx | KernelWriteTx,
-    actionID: ActionID,
-  ) => Promise<ActionPlaces | null>;
-
-  // The sentence and the plain lines the action was described with, or null when none are kept.
-  readonly readKeptWords: (
-    ktx: KernelReadTx | KernelWriteTx,
-    actionID: ActionID,
-  ) => Promise<string | null>;
   readonly readAction: (
     ktx: KernelReadTx | KernelWriteTx,
     actionID: ActionID,
@@ -478,6 +466,9 @@ export interface QuestionDraft {
 
   // The subjects the held action uses, as its impact named them.
   readonly uses?: readonly SubjectRef[];
+
+  // The subjects the description was drawn from, so a forget of one erases it here too.
+  readonly copies?: readonly SubjectRef[];
 }
 
 interface ClaimRequest {

@@ -1,3 +1,4 @@
+import { match } from 'ts-pattern';
 import type { ContactPlace, JudgedImpact } from '../../types.ts';
 
 // What the log keeps of a send and its action, oldest first.
@@ -12,40 +13,56 @@ export type PlaceRecord =
       // Null for a ruling that kept none, such as one an older nixie wrote.
       readonly contacts: JudgedImpact['contacts'] | null;
     }
-  | { readonly kind: 'started' };
+  | { readonly kind: 'started' }
 
-// The places each attempt was allowed, which is as far as a probe goes, or null when nothing kept
-// them. A restored send may have gone after its copy was made, so its latest ruling counts too.
+  // The send waited for the user's answer, and got their approval.
+  | { readonly kind: 'held' }
+  | { readonly kind: 'approved' };
+
+// The places each attempt was allowed, which is as far as a probe goes. A restored send may have gone
+// after its copy was made, so its latest ruling counts too, unless it still waited for the user.
 export function collectKeptPlaces(
   records: readonly PlaceRecord[],
   isRestored: boolean,
-): readonly ContactPlace[] | null {
+): readonly ContactPlace[] {
   const kept = new Map<string, ContactPlace>();
 
-  let latest: JudgedImpact['contacts'] | null = null;
-  let isKnown = false;
+  const last: { contacts: JudgedImpact['contacts'] | null; isHeld: boolean } = {
+    contacts: null,
+    isHeld: false,
+  };
 
   const keep = (contacts: JudgedImpact['contacts'] | null): void => {
-    isKnown ||= contacts !== null;
-
     for (const place of contacts === 'any' || contacts === null ? [] : contacts) {
       kept.set(JSON.stringify([place.origin, place.within]), place);
     }
   };
 
   for (const record of records) {
-    if (record.kind === 'started') {
-      keep(latest);
-    } else if (!record.isFound) {
-      latest = record.contacts;
-    } else if (record.isAllowed) {
-      keep(record.contacts);
-    }
+    match(record)
+      .with({ kind: 'started' }, () => {
+        keep(last.contacts);
+      })
+      .with({ kind: 'ruled', isFound: false }, (ruled) => {
+        last.contacts = ruled.contacts;
+      })
+      .with({ kind: 'ruled', isFound: true }, (found) => {
+        if (found.isAllowed) {
+          keep(found.contacts);
+        }
+      })
+      .with({ kind: 'held' }, () => {
+        last.isHeld = true;
+      })
+      .with({ kind: 'approved' }, () => {
+        last.isHeld = false;
+      })
+      .exhaustive();
   }
 
-  if (isRestored) {
-    keep(latest);
+  if (isRestored && !last.isHeld) {
+    keep(last.contacts);
   }
 
-  return isKnown ? [...kept.values()] : null;
+  return [...kept.values()];
 }

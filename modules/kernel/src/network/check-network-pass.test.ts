@@ -20,7 +20,7 @@ test('it gives the range of the place a request goes to', () => {
   const ctx = setupTest();
 
   expect(checkNetworkPass(ctx.opened.pass, 'http://lamp.example/on')).toStrictEqual({
-    within: '192.168.1.0/24',
+    within: ['192.168.1.0/24'],
     signal: ctx.work.signal,
     takeBack: expect.any(Function),
   });
@@ -32,7 +32,11 @@ test.each([
 ])('it lets through %s', (_name, url) => {
   const ctx = setupTest();
 
-  expect(checkNetworkPass(ctx.opened.pass, url).within).toBeNull();
+  expect(checkNetworkPass(ctx.opened.pass, url)).toStrictEqual({
+    within: [null],
+    signal: ctx.work.signal,
+    takeBack: expect.any(Function),
+  });
 });
 
 test.each([
@@ -86,10 +90,14 @@ test('it counts a request as one that left until it is taken back', () => {
   });
 });
 
-test('it keeps the range of an origin that is allowed again with none', () => {
+test('it gives each range of a site that the work names more than once', () => {
   const ctx = setupTest();
 
-  ctx.opened.allow({ origin: 'http://lamp.example', within: null });
+  ctx.opened.allow({ origin: 'http://lamp.example', within: '10.0.0.0/8' });
 
-  expect(checkNetworkPass(ctx.opened.pass, 'http://lamp.example/').within).toBe('192.168.1.0/24');
+  expect(checkNetworkPass(ctx.opened.pass, 'http://lamp.example/')).toStrictEqual({
+    within: ['192.168.1.0/24', '10.0.0.0/8'],
+    signal: ctx.work.signal,
+    takeBack: expect.any(Function),
+  });
 });

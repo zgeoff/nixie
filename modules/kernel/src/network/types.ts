@@ -50,8 +50,9 @@ export interface PassNetwork {
 }
 
 export interface CheckedPass {
-  // The private range the address must be in, or null for a public one.
-  readonly within: string | null;
+  // Each private range the address may be in, with null for a public one. The work can name a site
+  // in more than one range.
+  readonly within: readonly (string | null)[];
 
   // Aborts when the work ends, which cuts off the request, its reply and its socket.
   readonly signal: AbortSignal;

@@ -21,19 +21,27 @@ export interface LimitedWork<T> {
   readonly late: T;
 }
 
-// Runs one attempt or probe within its time limit. At the limit, or once it is cut, the signal aborts, and every use of
-// the tables is refused from then on, a write that is about to commit too. A grace later the work
-// counts as late, whether or not it has returned.
+// Runs one attempt or probe within its time limit. At the limit, or once it is cut, its signal aborts
+// and every use of the tables is refused, a write about to commit too. A grace later the work counts
+// as late, whether or not it has returned. Work that is cut before it starts never runs.
 export async function runWithinLimit<T>(
   deps: SendsDeps,
   plan: LimitedWork<T>,
   work: (access: LimitedAccess) => Promise<T>,
 ): Promise<T> {
+  const cuts = plan.cut === undefined ? [] : [plan.cut];
+
+  if (cuts.some((cut) => cut.aborted)) {
+    return plan.late;
+  }
+
   const limit = new AbortController();
   const settled = new AbortController();
 
+  const late = AbortSignal.any([limit.signal, ...cuts]);
+
   // The work can keep what it was given past its end, so the end aborts too.
-  const over = AbortSignal.any([plan.signal, limit.signal, settled.signal]);
+  const over = AbortSignal.any([plan.signal, late, settled.signal]);
 
   const refuseIfOver = (): void => {
     if (over.aborted) {
@@ -53,7 +61,7 @@ export async function runWithinLimit<T>(
 
   const waitForLimit = async (): Promise<T> => {
     const ended = AbortSignal.any([settled.signal, plan.signal]);
-    const waited = AbortSignal.any([ended, ...(plan.cut === undefined ? [] : [plan.cut])]);
+    const waited = AbortSignal.any([ended, ...cuts]);
 
     await deps.context.clock.sleep(plan.limitMs ?? defaultTimeLimitMs, waited);
 
@@ -62,19 +70,14 @@ export async function runWithinLimit<T>(
       return new Promise<T>(() => {});
     }
 
-    const reason =
-      plan.cut?.aborted === true
-        ? 'the action was forgotten'
-        : 'it took longer than its time limit';
-
-    limit.abort(new Error(reason));
+    limit.abort(new Error('it took longer than its time limit'));
 
     await deps.context.clock.sleep(abortGraceMs, plan.signal);
 
     return plan.late;
   };
 
-  const late = waitForLimit();
+  const lateResult = waitForLimit();
 
   const runWork = async (): Promise<T> => {
     try {
@@ -95,10 +98,10 @@ export async function runWithinLimit<T>(
         refuseLate,
       });
 
-      return limit.signal.aborted ? await late : result;
+      return late.aborted ? await lateResult : result;
     } catch (error) {
-      if (limit.signal.aborted) {
-        return late;
+      if (late.aborted) {
+        return lateResult;
       }
 
       throw error;
@@ -106,7 +109,7 @@ export async function runWithinLimit<T>(
   };
 
   try {
-    return await Promise.race([runWork(), late]);
+    return await Promise.race([runWork(), lateResult]);
   } finally {
     settled.abort(new Error('the attempt has ended'));
   }

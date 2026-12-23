@@ -26,6 +26,10 @@ export function parseFoundPlace(written: string | Destination): ParsedFoundPlace
     return { kind: 'invalid', reason: 'the place it found is not a whole URL' };
   }
 
+  if (url.username !== '' || url.password !== '') {
+    return { kind: 'invalid', reason: 'the place it found has a sign-in in its URL' };
+  }
+
   const contact = parseContact(`${url.protocol}//${url.host}`);
 
   return contact.kind === 'invalid'

@@ -160,18 +160,10 @@ test('it cuts off a probe that is out when its action is forgotten', async () =>
   });
 });
 
-test('it lets the probe of a send from an older store look at the site its card named alone', async () => {
+test('it lets the probe of a send from an older store, which kept no list, look at no place', async () => {
   const ctx = await setupTest();
 
   ctx.older.isOlder = true;
-
-  ctx.harbour.places.set('tide.example', {
-    destinations: [
-      { kind: 'host', id: 'tide.example' },
-      { kind: 'host', id: 'example' },
-      { kind: 'host', id: 'other.example' },
-    ],
-  });
 
   await ctx.cross();
 
@@ -180,7 +172,7 @@ test('it lets the probe of a send from an older store look at the site its card 
   await waitForQuiet();
 
   expect(ctx.reached).toStrictEqual([
-    'reached https://tide.example/tickets',
+    'PlaceRefusedError https://tide.example/tickets',
     'PlaceRefusedError https://moved.example/tickets',
     'PlaceRefusedError https://other.example/tickets',
   ]);

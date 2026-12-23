@@ -10,7 +10,7 @@ import type { Harbour } from '../../test-utils/build-test-ferry.ts';
 import { createTestPassNetwork } from '../../test-utils/create-test-pass-network.ts';
 import { startTestHost } from '../../test-utils/start-test-host.ts';
 import { waitForQuiet } from '../../test-utils/wait-for-quiet.ts';
-import type { DestinationRuling, FeatureNetwork } from '../../types.ts';
+import type { Answer, DestinationRuling, FeatureNetwork } from '../../types.ts';
 
 async function setupTest() {
   const harbour: Harbour = {
@@ -32,12 +32,16 @@ async function setupTest() {
 
   const asks = { isAsking: false };
 
+  // As the rules' consent does, an approval stands against each deny that was there before it.
   const testHost = await startTestHost({
     features: [buildTestFerry(harbour), trips],
     network: net.network,
     workers: 'running',
     policy: (_wired, input) => {
-      const isDenied = input.impact.destinations.some((place) => denied.has(place.id));
+      const isApproved = input.check.kind === 'attempt' && input.check.answeredAtMs !== null;
+
+      const isDenied =
+        !isApproved && input.impact.destinations.some((place) => denied.has(place.id));
 
       const isAsked =
         asks.isAsking && input.operation === 'ferry.cross' && input.check.kind === 'new';
@@ -81,7 +85,7 @@ async function setupTest() {
 
       return crossed.actionID;
     },
-    approve: async () => {
+    approve: async (edits: Answer['edits'] = []) => {
       const [question] = await readQuestions();
 
       invariant(question?.description.kind === 'drawn', 'one card is open and drawn');
@@ -89,6 +93,7 @@ async function setupTest() {
       return you.act('kernel.answer', {
         questionID: question.id,
         choice: 'approve',
+        edits,
         seenDescriptionVersion: question.description.version,
       });
     },
@@ -257,6 +262,11 @@ test('it reaches a place that a redirect named only once the rules allowed it', 
 test.each([
   ['a site that a rule denies', 'https://south.example/tickets', 'as the test says'],
   ['a relative URL', '/tickets', 'the place it found is not a whole URL'],
+  [
+    'a URL with a sign-in in it',
+    'https://robin:pw@north.example/',
+    'the place it found has a sign-in in its URL',
+  ],
   [
     'an address of another kind',
     'mailto:robin@post.example',
@@ -436,6 +446,39 @@ test('it gives up an approved send whose new place a rule denies, with no questi
   expect({ tries: ctx.harbour.crossings, open: await ctx.readQuestions() }).toStrictEqual({
     tries: ['north'],
     open: [],
+  });
+});
+
+test('it approves the places of the action as the user edited it', async () => {
+  const ctx = await setupTest();
+
+  ctx.asks.isAsking = true;
+
+  ctx.harbour.places.set('south', { contacts: ['https://south.example'] });
+
+  await ctx.cross();
+  await ctx.approve([{ path: ['route'], value: 'south' }]);
+
+  await waitForQuiet();
+
+  const answers = await ctx.readKindPayloads('kernel.question-answered');
+
+  expect({
+    crossings: ctx.harbour.crossings,
+    open: await ctx.readQuestions(),
+    answers,
+  }).toStrictEqual({
+    crossings: ['south'],
+    open: [],
+    answers: [
+      {
+        kind: 'present',
+        payload: {
+          contacts: [{ origin: 'https://south.example', within: null }],
+          inputJSON: '{"route":"south"}',
+        },
+      },
+    ],
   });
 });
 
