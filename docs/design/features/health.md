@@ -77,7 +77,7 @@ answers again, and one line says so.
 
 - [Health and logs](../core/health-and-logs.md): the report, the two addresses, the log and its
   rules. This feature adds a page.
-- [Built services](../core/built-services.md): the check of the sandbox host, its images and the
+- [Sandboxes](../../architecture/sandboxes.md): the check of the sandbox host, its images and the
   sandboxes that nixie keeps.
 - [Agent](../core/agent.md): the check of failed turns.
 - [Backup and restore](../core/backup-and-health.md): the check of late and failed backups.

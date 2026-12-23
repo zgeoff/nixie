@@ -314,7 +314,7 @@ approve the third. The program returns, and the conversation gets one message.
 | `groups`, and the line that says what came and went                             | the regular tools                                   | the opening block shows the script's areas |
 | `findAction` for an operation that has gone                                     | [kernel](./kernel-actions.md)                       | a script that waits across an upgrade      |
 | `followsStarter` and `maxActions`                                               | [threads](./threads-and-triggers.md)                | the script's thread                        |
-| A persistent sandbox with `answer`, and `HostSilentError`                       | [sandboxes](./built-services.md#sandboxes)          | the scripts feature                        |
+| A persistent sandbox with `answer`, and `HostSilentError`                       | [sandboxes](../../architecture/sandboxes.md)        | the scripts feature                        |
 | The roles `copies` and `quotes`                                                 | [events and forgetting](./events-and-forgetting.md) | the script and its outcome                 |
 
 ## Decisions
