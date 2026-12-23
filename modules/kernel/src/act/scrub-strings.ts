@@ -1,11 +1,16 @@
 import { collectScrubbedKeys } from './collect-scrubbed-keys.ts';
+import { scrubNumber } from './scrub-number.ts';
 
-// The same value with every string in it put through the scrub, the keys too, because a service can
-// answer with a secret as a key. Any object that is no plain one, such as a Date, passes through as
-// it is, so the plain-data check still refuses it and never sees it emptied.
+// The same value with every string, key and long number put through the scrub. A number that the scrub
+// changes becomes text, whatever the output schema says. An object that is no plain one, such as a
+// Date, passes through as it is, so the plain-data check still refuses it and never sees it emptied.
 export function scrubStrings(value: unknown, scrubText: (text: string) => string): unknown {
   if (typeof value === 'string') {
     return scrubText(value);
+  }
+
+  if (typeof value === 'number') {
+    return scrubNumber(value, scrubText);
   }
 
   if (Array.isArray(value)) {

@@ -274,6 +274,7 @@ async function runStart<
     policyTimeoutMs: plan.policyTimeoutMs,
     resultsKeptMs: plan.resultsKeptMs ?? null,
     scrubText: plan.scrubText,
+    scrubPayload: plan.scrubPayload,
     failures: start.failures,
     outbox: plan.outbox,
     readFileFacts: plan.readFileFacts ?? null,

@@ -8,7 +8,7 @@ export {
 } from './installation/create-installation.ts';
 
 export { openInstallation, type OpenedInstallation } from './installation/open-installation.ts';
-export { scrubJSON } from './act/scrub-json.ts';
+export { scrubJSON, scrubJSONObject } from './act/scrub-json.ts';
 export { allowAll } from './authoring/allow-all.ts';
 export { defineCapabilities } from './authoring/define-capabilities.ts';
 export { listOperations } from './authoring/list-operations.ts';
@@ -77,6 +77,7 @@ export type {
   RunningService,
   Scope,
   SendID,
+  ScrubPayload,
   Service,
   ServiceAccess,
   ServiceContext,

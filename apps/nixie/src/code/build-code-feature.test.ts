@@ -53,6 +53,7 @@ async function setupTest(options: SetupOptions) {
       sandboxes.create({ runtime: fake.runtime, onFailure: () => {} }),
     ],
     scrubText: vault.scrubText,
+    scrubPayload: vault.scrubPayload,
     features: [feature],
     actors: [{ id: 'assistant', label: 'Assistant' }],
   });

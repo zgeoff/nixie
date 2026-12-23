@@ -28,11 +28,15 @@ export function buildValueForms(
   if (/^\d{12,19}$/u.test(digits)) {
     const spellings = [...new Set([digits, value])];
 
+    // a JSON number holds about 16 digits, so a longer card number comes back rounded
+    const rounded = String(Number(digits));
+
     return [
       toForm(buildNumberParts(digits), mark),
       ...spellings.flatMap((spelling) => buildEscapedForms(spelling, mark)),
       ...spellings.flatMap((spelling) => buildBase64Forms(spelling, mark)),
       ...(value === digits ? [] : [toForm(buildBareParts(value), mark)]),
+      ...(digits.endsWith(rounded) ? [] : [toForm(buildBareParts(rounded), mark)]),
     ];
   }
 
@@ -40,6 +44,7 @@ export function buildValueForms(
     toForm(buildBareParts(value), mark),
     ...buildEscapedForms(value, mark),
     ...buildBase64Forms(value, mark),
+    ...buildHeaderForms(value, mark),
   ];
 }
 
@@ -141,4 +146,13 @@ function buildBase64Choice(bits: string, start: number, index: number): string {
 
 function buildBareParts(value: string): readonly FormPart[] {
   return Array.from(toLatin1(value), (byte) => ({ ways: [[byte]] }));
+}
+
+// A header gives each byte as one character, so a letter of 2 bytes reads as 2 letters there.
+function buildHeaderForms(value: string, mark: Mark): readonly ValueForm[] {
+  const inHeader = toLatin1(value);
+
+  return inHeader === value
+    ? []
+    : [toForm(buildBareParts(inHeader), mark), ...buildEscapedForms(inHeader, mark)];
 }

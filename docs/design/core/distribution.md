@@ -130,6 +130,7 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
     network: withSecrets(parts.network, vault.unsealing),
     log,
     scrubText: vault.scrubText,
+    scrubPayload: vault.scrubPayload,
     ...LIMITS,
   };
   type Operations = OperationsOf<typeof features, typeof services>;

@@ -10,6 +10,7 @@ import type { ImportRecord } from '@heynixie/events/import';
 import { createStoreStorage, files } from '@heynixie/files';
 import { writeImportedBytes } from '@heynixie/files/import';
 import { allowAll, field, listOwnerSchemas, openInstallation, startHost } from '@heynixie/kernel';
+import type { ScrubPayload } from '@heynixie/kernel';
 import {
   activateImport,
   buildTestCapabilities,
@@ -140,6 +141,7 @@ async function setupTest(contents: V1Contents) {
     policy: allowAll,
     policyTimeoutMs: 5000,
     scrubText: (text: string) => text,
+    scrubPayload: (event: Parameters<ScrubPayload>[0]) => event.payload,
     outbox: { get: () => () => Promise.resolve({ kind: 'delivered' as const }) },
   };
 

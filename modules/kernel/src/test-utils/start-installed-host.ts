@@ -75,6 +75,7 @@ export function buildTestPlan<
     policyTimeoutMs: options.policyTimeoutMs ?? 5000,
     ...(options.resultsKeptMs === undefined ? {} : { resultsKeptMs: options.resultsKeptMs }),
     scrubText: options.scrubText ?? keepText,
+    scrubPayload: options.scrubPayload ?? ((event) => event.payload),
     outbox: options.outbox ?? { get: () => () => Promise.resolve({ kind: 'delivered' }) },
     ...(options.readFileFacts === undefined ? {} : { readFileFacts: options.readFileFacts }),
     ...(options.ports === undefined ? {} : { ports: options.ports }),

@@ -225,6 +225,26 @@ test('it scrubs a secret with a letter outside ASCII from a reply header', async
   expect(reply.headers.get('x-echo')).toBe('[secret removed]');
 });
 
+test.each([
+  { name: 'as text', echoed: 'grün-garden-key' },
+  {
+    name: 'with each byte as one character',
+    echoed: Buffer.from('grün-garden-key').toString('latin1'),
+  },
+])('it scrubs a secret with a letter outside ASCII from the reply status, $name', async (row) => {
+  const ctx = setupTest([new Response('ok', { statusText: row.echoed })], {
+    origins: ['https://seeds.test'],
+    methods: ['GET'],
+    placement: { kind: 'basic', user: 'mia' },
+  });
+
+  ctx.held.read = { kind: 'present', value: 'grün-garden-key' };
+
+  const reply = await ctx.boundFetch('https://seeds.test/packets');
+
+  expect(reply.statusText).toBe('[secret removed]');
+});
+
 test('it scrubs the secret from each event of a stream', async () => {
   const ctx = setupTest([
     new Response('event: a\ndata: garden-secret-value\n\nevent: b\ndata: plain\n\n', {

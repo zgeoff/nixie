@@ -35,6 +35,7 @@ import type {
   ReadFileFacts,
   ReadTx,
   Scope,
+  ScrubPayload,
   Service,
   TableFacts,
   WriteTx,
@@ -72,6 +73,9 @@ export interface TestHostOptions<
 
   // Cuts known secrets from each result, outcome and failure reason; nothing by default.
   readonly scrubText?: (text: string) => string;
+
+  // Cuts the host's own secrets from each payload the log keeps; nothing by default.
+  readonly scrubPayload?: ScrubPayload;
   readonly actors?: readonly TestActor[];
   readonly startMs?: number;
 
@@ -246,6 +250,7 @@ async function startOnStore<
     policyTimeoutMs: 5000,
     ...(options.resultsKeptMs === undefined ? {} : { resultsKeptMs: options.resultsKeptMs }),
     scrubText: options.scrubText ?? keepText,
+    scrubPayload: options.scrubPayload ?? ((event) => event.payload),
     outbox: {
       get: () => (wired, notice) => {
         shared.notices.push(notice);

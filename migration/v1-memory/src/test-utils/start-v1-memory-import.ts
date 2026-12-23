@@ -5,7 +5,7 @@ import { openEventLog, openLocalKeyRing } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
 import { seedStaleProjections } from '@heynixie/events/test-utils';
 import { allowAll, listOwnerSchemas, openInstallation, startHost } from '@heynixie/kernel';
-import type { SubjectID } from '@heynixie/kernel';
+import type { ScrubPayload, SubjectID } from '@heynixie/kernel';
 import {
   activateImport,
   buildTestCapabilities,
@@ -130,6 +130,7 @@ export async function startV1MemoryImport() {
       policy: allowAll,
       policyTimeoutMs: 5000,
       scrubText: (text: string) => text,
+      scrubPayload: (event: Parameters<ScrubPayload>[0]) => event.payload,
       outbox: { get: () => () => Promise.resolve({ kind: 'delivered' as const }) },
     };
   };

@@ -103,6 +103,21 @@ test.each([
   expect(scrubbed).toContain('[secret removed]');
 });
 
+test('it finds a card number of 19 digits that a JSON number rounded', () => {
+  const text = String(JSON.parse('6200001234567890123'));
+
+  expect(scrubText(text, buildValueForms('6200001234567890123'))).toBe('[secret removed]');
+});
+
+test.each([
+  { name: 'as it is', text: 'grün-"key"' },
+  { name: 'escaped for JSON', text: String.raw`grün-\"key\"` },
+])('it finds a value whose bytes a header gives as one character each, $name', (row) => {
+  const text = Buffer.from(row.text).toString('latin1');
+
+  expect(scrubText(text, buildValueForms('grün-"key"'))).toBe('[secret removed]');
+});
+
 test.each([
   { text: 'code 123.', scrubbed: 'code [secret removed].' },
   { text: 'c=%3123', scrubbed: 'c=[secret removed]' },

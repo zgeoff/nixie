@@ -27,6 +27,7 @@ import { buildFeatureReadTx } from '../transactions/build-feature-read-tx.ts';
 import { buildKernelReadTx, buildKernelWriteTx } from '../transactions/build-kernel-write-tx.ts';
 import { buildTxScope } from '../transactions/build-tx-scope.ts';
 import type { WiredRegistry } from '../transactions/create-wired-registry.ts';
+import { makeScrubbedLog } from '../transactions/make-scrubbed-log.ts';
 import type {
   Clock,
   Deferred,
@@ -35,6 +36,7 @@ import type {
   Outbox,
   Policy,
   ReadFileFacts,
+  ScrubPayload,
 } from '../types.ts';
 import { createCommitWakes } from '../wake/create-commit-wakes.ts';
 import type { CommitWakes } from '../wake/types.ts';
@@ -50,6 +52,7 @@ export interface KernelOpening {
   readonly policyTimeoutMs: number;
   readonly resultsKeptMs: number | null;
   readonly scrubText: (text: string) => string;
+  readonly scrubPayload: ScrubPayload;
   readonly failures: FailureRecorder;
   readonly outbox: Deferred<Outbox>;
   readonly readFileFacts: ReadFileFacts | null;
@@ -93,8 +96,8 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
   const wakes = createCommitWakes();
 
   // Features, the kernel and ports all append through this one log, so each of their commits wakes
-  // the workers that opted in.
-  const log = wakes.watchLog(opening.log);
+  // the workers that opted in, and each payload is scrubbed.
+  const log = wakes.watchLog(makeScrubbedLog(opening.log, opening.scrubPayload));
 
   const enterWrite = (tx: WriteTransaction, actorID: string, nowMs: number): KernelWriteTx =>
     buildKernelWriteTx(tx, {
