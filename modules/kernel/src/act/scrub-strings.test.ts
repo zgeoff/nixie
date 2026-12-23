@@ -38,6 +38,7 @@ test.each([
     value: 1_767_225_600_000,
     scrubbed: 1_767_225_600_000,
   },
+  { name: 'cuts a negative number that is one', value: -44_715_512, scrubbed: '-[cut]' },
   { name: 'keeps a count that reads like a short code', value: 123, scrubbed: 123 },
   { name: 'keeps a fraction that ends in one', value: 44_715.123, scrubbed: 44_715.123 },
 ])('it $name', (row) => {
