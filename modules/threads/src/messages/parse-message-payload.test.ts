@@ -21,6 +21,7 @@ test('it reads a typed message with every field, and leaves its value to its typ
     hasWords: true,
     dueAtMs: 1000,
     isPastLimit: true,
+    isCutShort: false,
   });
 });
 
@@ -36,6 +37,7 @@ test('it reads an older delivery of words, whose payload names no type', () => {
     hasWords: false,
     dueAtMs: null,
     isPastLimit: false,
+    isCutShort: false,
   });
 });
 
@@ -51,6 +53,7 @@ test('it reads what a thread said, and drops a field it does not know', () => {
     hasWords: false,
     dueAtMs: null,
     isPastLimit: false,
+    isCutShort: false,
   });
 });
 

@@ -39,8 +39,9 @@ export function createConversation(options: CreateConversationOptions) {
   const chat = agent.modelThreads.use<ChatScope>({
     slots: 1,
 
-    // The user goes on talking through a pause, and what the assistant sends waits for its end.
-    runsWhileHeld: true,
+    // The user goes on talking through a pause. Every other message, and what the assistant sends,
+    // waits for its end.
+    runsWhileHeld: 'user',
     renderSystem: (tx) => options.renderSystem(tx.wired),
     ...(options.idleWake === undefined ? {} : { idleWake: options.idleWake }),
     onTurnEnded: (tx, end) => writeFailure(tx, end),

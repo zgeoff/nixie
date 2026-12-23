@@ -2,13 +2,10 @@ import type { ReadTx } from '@heynixie/kernel';
 import { THREADS_SERVICE } from '../constants.ts';
 import { pickTypedPayload } from '../messages/pick-typed-payload.ts';
 import { toMessage } from '../messages/to-message.ts';
-import { readOwnThread } from '../thread/read-own-thread.ts';
 import type { AnyMessageType, ThreadsScope } from '../types.ts';
 import type { RecordQuery, RecordedMessage } from './types.ts';
 
 export interface RecordRead {
-  // The feature that asks, which reads only the threads it opened.
-  readonly feature: string;
   readonly threadID: string;
   readonly query: RecordQuery;
 }
@@ -23,9 +20,6 @@ export async function readRecordMessages(
 ): Promise<readonly RecordedMessage[]> {
   const threadID = read.threadID;
   const query = read.query;
-
-  await readOwnThread(tx, read.feature, threadID);
-
   const cursor = query.after ?? query.before;
   const from = cursor === undefined ? null : await readPlace(tx, threadID, cursor);
 
@@ -61,11 +55,19 @@ export async function readRecordMessages(
   }
 
   if (query.isFromUser === true) {
-    select = select.where('from_kind', '=', 'user');
+    select = select.where('from_kind', 'in', ['user', 'heard']);
   }
 
   if (query.messageID !== undefined) {
     select = select.where('message_id', '=', query.messageID);
+  }
+
+  if (query.fromSeq !== undefined) {
+    select = select.where('seq', '>=', query.fromSeq);
+  }
+
+  if (query.toSeq !== undefined) {
+    select = select.where('seq', '<=', query.toSeq);
   }
 
   if (from !== null) {
@@ -82,6 +84,7 @@ export async function readRecordMessages(
 
     return Object.assign(toMessage(row, said, types), {
       threadID: row.thread_id,
+      seq: row.seq,
       sender: row.sender,
       state: isUnreadable ? 'damaged' : pickState(payload?.kind),
     });

@@ -15,7 +15,7 @@ export function pickRowPayload(
     return null;
   }
 
-  const kind = row.from_kind === 'self' ? THREAD_KINDS.said : THREAD_KINDS.delivered;
+  const kind = pickMessageKind(row.from_kind);
 
   try {
     return parseMessagePayload({ kind, type: row.type }, opened.payload);
@@ -26,4 +26,12 @@ export function pickRowPayload(
 
     throw error;
   }
+}
+
+function pickMessageKind(from: MessageRow['from_kind']) {
+  if (from === 'self') {
+    return THREAD_KINDS.said;
+  }
+
+  return from === 'heard' ? THREAD_KINDS.heard : THREAD_KINDS.delivered;
 }

@@ -30,7 +30,7 @@ export function toRecordEntry(row: MessageRow, shown: ShownText): RecordEntry {
 }
 
 function pickSpeaker(kind: MessageRow['from_kind']): Speaker {
-  if (kind === 'user') {
+  if (kind === 'user' || kind === 'heard') {
     return 'user';
   }
 

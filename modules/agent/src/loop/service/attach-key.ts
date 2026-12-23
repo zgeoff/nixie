@@ -1,5 +1,5 @@
 import type { ForgetResult, Scope, UseBinding, WiredRead, WiredTx } from '@heynixie/kernel';
-import type { Step } from '@heynixie/threads';
+import type { Step, StepEnd } from '@heynixie/threads';
 import type { ModelThreadsOptions } from './types.ts';
 
 // Joins a use to the running service. Only this package holds the symbol.
@@ -15,7 +15,7 @@ export interface AgentPorts {
   readonly runTurns: <S extends Scope>(
     step: Step<S>,
     running: RunningThreads<S>,
-  ) => Promise<{ readonly nextAtMs: number } | void>;
+  ) => Promise<StepEnd | void>;
   readonly eraseTranscript: (wired: WiredTx, threadID: string) => Promise<ForgetResult>;
 
   // For a thread that ended, whose requests need no sandbox again.

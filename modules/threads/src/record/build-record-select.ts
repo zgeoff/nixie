@@ -25,7 +25,7 @@ export function buildRecordSelect(tx: ReadTx<ThreadsScope>, filter: RecordFilter
       eb.or(
         filter.include.map((who) => {
           if (who === 'user') {
-            return eb('from_kind', '=', 'user');
+            return eb('from_kind', 'in', ['user', 'heard']);
           }
 
           return who === 'assistant'

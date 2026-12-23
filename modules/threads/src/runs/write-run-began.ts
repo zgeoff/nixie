@@ -2,6 +2,8 @@ import type { WriteTx } from '@heynixie/kernel';
 import { THREAD_KINDS, THREAD_SUBJECT_TYPE } from '../constants.ts';
 import { readOwnThread } from '../thread/read-own-thread.ts';
 import type { NewRun, ThreadsScope } from '../types.ts';
+import { canUseOperation } from './can-use-operation.ts';
+import { findMaxActionsIssue } from './find-max-actions-issue.ts';
 import { pickAllowed } from './pick-allowed.ts';
 import type { OperationsFor } from './pick-allowed.ts';
 
@@ -51,6 +53,26 @@ export async function writeRunBegan(
     throw new Error(`the thread ${threadID} may not do ${wider.join(', ')}`);
   }
 
+  const maxActions = run.maxActions ?? {};
+  const isLimited = Object.keys(maxActions).length > 0;
+
+  if (isLimited) {
+    const installed = tx.wired.readInstalled().operations;
+
+    const allowed = {
+      operations: run.operations ?? most.operations,
+      onlyUses: [...most.onlyUses, ...(run.onlyUses ?? [])],
+    };
+
+    const issue = findMaxActionsIssue(maxActions, (operation) =>
+      installed.some((entry) => entry.operation === operation && canUseOperation(allowed, entry)),
+    );
+
+    if (issue !== null) {
+      throw new Error(`the run on ${threadID} can't begin: ${issue}`);
+    }
+  }
+
   await tx.append({
     kind: THREAD_KINDS.runBegan,
     subject: { type: THREAD_SUBJECT_TYPE, id: threadID },
@@ -58,6 +80,7 @@ export async function writeRunBegan(
       run: { type: run.run.type, id: run.run.id },
       operations: run.operations === undefined ? null : [...run.operations],
       onlyUses: (run.onlyUses ?? []).map((limit) => ({ type: limit.type, in: [...limit.in] })),
+      ...(isLimited ? { maxActions: { ...maxActions } } : {}),
     },
   });
 }

@@ -60,6 +60,9 @@ const JOINED_STEPS: ReadonlySet<Step['kind']> = new Set([
 export interface ThreadWorkEnd {
   // When the thread may next go on with no commit, or null when only a commit lets it.
   readonly nextAtMs: number | null;
+
+  // The time belongs to a turn that isn't finished, and not to an idle wake.
+  readonly isTurnOpen: boolean;
 }
 
 // Runs one thread until it waits: for a new message, for a retry, or for the host to stop.
@@ -163,18 +166,17 @@ export async function runThreadWork(
     if (moved === 'wait') {
       // An interrupted step opens no turn, so the next one looks at once at what came since.
       if (step.kind !== 'wait' && threadStep.isInterrupted()) {
-        return { nextAtMs: read.nowMs };
+        return { nextAtMs: read.nowMs, isTurnOpen: false };
       }
 
-      const nextAtMs =
-        step.kind === 'wait' ? step.untilMs : pickIdleWakeAtMs(read.records, thread.idleWake);
-
-      return { nextAtMs };
+      return step.kind === 'wait'
+        ? { nextAtMs: step.untilMs, isTurnOpen: true }
+        : { nextAtMs: pickIdleWakeAtMs(read.records, thread.idleWake), isTurnOpen: false };
     }
   }
 
   // The work was cut short, so the thread is due now.
-  return { nextAtMs: ctx.atMs };
+  return { nextAtMs: ctx.atMs, isTurnOpen: true };
 }
 
 function buildStepRuntime(runtime: LoopRuntime, model: LoopModel | null): StepRuntime {
@@ -279,7 +281,7 @@ function pickRecheckMs(
 async function endForRecheck(ctx: WorkContext, recheckMs: number): Promise<ThreadWorkEnd> {
   const nextAtMs = await readRecheckAtMs(ctx, recheckMs);
 
-  return { nextAtMs };
+  return { nextAtMs, isTurnOpen: true };
 }
 
 function runStep(run: StepRun, step: Step): Promise<Moved> {

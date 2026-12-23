@@ -1,17 +1,19 @@
 import type { InstalledUse, SubjectRef, WiredRead, WiredTx } from '@heynixie/kernel';
+import type { DeliveredQuery } from '../messages/read-delivered.ts';
 import type { DeliveryRequest } from '../messages/write-delivery.ts';
 import type { RecordRead } from '../record/read-record-messages.ts';
 import type { ForgottenMessage, RecordedMessage } from '../record/types.ts';
 import type { MessageForgetting } from '../record/write-message-forgotten.ts';
 import type { Beginning } from '../runs/write-run-began.ts';
 import type { Finishing } from '../thread/write-thread-finished.ts';
+import type { Opening } from '../thread/write-thread-opened.ts';
 import type { StopQuery } from '../triggers/read-may-stop.ts';
 import type { FiringRequest } from '../triggers/write-firing.ts';
 import type {
   Allowed,
   Delivered,
+  DeliveredState,
   MessageTypes,
-  NewThread,
   NewWait,
   SetWait,
   ThreadView,
@@ -26,7 +28,15 @@ export const attachKey: unique symbol = Symbol('nixie.threads.attach');
 export interface ThreadsPorts {
   readonly deliver: (wired: WiredTx, request: DeliveryRequest) => Promise<Delivered>;
   readonly readThread: (wired: WiredRead, threadID: string) => Promise<ThreadView | null>;
-  readonly open: (wired: WiredTx, feature: string, thread: NewThread) => Promise<void>;
+  readonly readDelivered: (
+    wired: WiredRead,
+    query: DeliveredQuery,
+  ) => Promise<Readonly<Record<string, DeliveredState>>>;
+  readonly readThreadsThatMay: (
+    wired: WiredRead,
+    operations: readonly string[],
+  ) => Promise<readonly string[]>;
+  readonly open: (wired: WiredTx, opening: Opening) => Promise<void>;
   readonly begin: (wired: WiredTx, beginning: Beginning) => Promise<void>;
   readonly finish: (wired: WiredTx, finishing: Finishing) => Promise<void>;
 
@@ -37,7 +47,13 @@ export interface ThreadsPorts {
   readonly interrupt: (wired: WiredTx, feature: string, threadID: string) => Promise<boolean>;
   readonly readWaiting: (wired: WiredRead, threadID: string) => Promise<number>;
   readonly readAllowed: (wired: WiredRead, threadID: string) => Promise<Allowed | null>;
-  readonly readRecord: (wired: WiredRead, read: RecordRead) => Promise<readonly RecordedMessage[]>;
+
+  // Refuses a thread that the feature didn't open.
+  readonly readRecord: (
+    wired: WiredRead,
+    feature: string,
+    read: RecordRead,
+  ) => Promise<readonly RecordedMessage[]>;
   readonly forgetMessage: (
     wired: WiredTx,
     forgetting: MessageForgetting,

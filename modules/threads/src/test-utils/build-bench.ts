@@ -3,7 +3,7 @@ import type { Reach, Scope, WriteTx } from '@heynixie/kernel';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import { threads } from '../threads.ts';
-import type { Step } from '../types.ts';
+import type { RunnerOptions, Step, StepEnd } from '../types.ts';
 
 export interface BenchTables {
   bench_results: {
@@ -24,7 +24,7 @@ export interface BenchOptions {
   readonly at?: (moment: string) => Promise<void>;
 
   // Replaces the planting step, for a test that drives the step itself.
-  readonly runStep?: (step: Step<BenchScope>) => Promise<{ readonly nextAtMs: number } | void>;
+  readonly runStep?: (step: Step<BenchScope>) => Promise<StepEnd | void>;
 
   // What the bench does for a thread about to step between runs.
   readonly onWoken?: (tx: WriteTx<BenchScope>, threadID: string) => Promise<void>;
@@ -32,8 +32,8 @@ export interface BenchOptions {
   // The places a step's network goes to.
   readonly reaches?: () => readonly Reach[];
 
-  // Steps the bench's threads through a pause of all of nixie, as a conversation does.
-  readonly runsWhileHeld?: true;
+  // What goes on of the bench's threads in a pause of all of nixie, as for a conversation.
+  readonly runsWhileHeld?: RunnerOptions<BenchScope>['runsWhileHeld'];
 }
 
 export type Bench = ReturnType<typeof buildBench>;

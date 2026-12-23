@@ -214,6 +214,10 @@ export interface ReadTx<S extends Scope> {
   readonly readLastCredited: (
     subjects: readonly SubjectRef[],
   ) => Promise<ReadonlyMap<string, number>>;
+
+  // How many actions that haven't ended each subject of one of this feature's own types caused, by
+  // its ID, with no entry for one with none. Another owner's type throws.
+  readonly readOpenActionCounts: (subjectType: string) => Promise<ReadonlyMap<string, number>>;
 }
 
 export interface CauseState {

@@ -8,6 +8,7 @@ export const MESSAGE_SUBJECT_TYPE = 'threads.message';
 // The first letters of each message's short ID, which an import gives the messages it writes.
 export const MESSAGE_SHORT_ID_PREFIX = 'msg';
 export const WAIT_SUBJECT_TYPE = 'threads.wait';
+export const RESTORE_SUBJECT_TYPE = 'threads.restore';
 
 // The type of words, which every feature may deliver and every thread says.
 export const TEXT_TYPE = 'threads.text';
@@ -37,10 +38,14 @@ export const THREAD_KINDS = {
   finished: 'threads.finished',
   delivered: 'threads.delivered',
   said: 'threads.said',
+  heard: 'threads.heard',
   awaited: 'threads.awaited',
   stepWoken: 'threads.step-woken',
   taken: 'threads.taken',
   dropped: 'threads.dropped',
   stepEnded: 'threads.step-ended',
   interrupted: 'threads.interrupted',
+  actionCounted: 'threads.action-counted',
+  actionSettled: 'threads.action-settled',
+  restored: 'threads.restored',
 } as const;

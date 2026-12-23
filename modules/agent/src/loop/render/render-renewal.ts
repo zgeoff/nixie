@@ -46,6 +46,7 @@ function renderHistoryLine(message: HistoryMessage, frame: InputFrame, record: L
       from: frame.ownerName,
       sent: formatMessageWhen({ ...device, atMs }, frame.timeZone, record.atMs),
       ...(device.session === undefined ? {} : { session: device.session }),
+      isSpoken: message['isSpoken'] === true,
       text,
     });
   }

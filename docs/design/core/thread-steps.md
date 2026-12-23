@@ -109,7 +109,7 @@ interface MessageType {
 
 ```ts
 // On threads.messages.use, about the feature's own messages.
-await kit.uses.threads.findDelivered(wired, threadID, ['draft-7', 'draft-8']);
+await kit.uses.threads.readDelivered(wired, threadID, ['draft-7', 'draft-8']);
 // → { 'draft-7': 'present', 'draft-8': 'forgotten' }, and no entry for a key never delivered
 
 // Each open thread that may use at least one of them, by its column and its open task run.

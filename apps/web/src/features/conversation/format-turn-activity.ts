@@ -36,6 +36,7 @@ export function formatCall(call: EndedCall): string {
     .with('diverged', () => 'did not match its earlier run')
     .with('interrupted', () => 'stopped')
     .with('gated', () => 'did not run')
+    .with('over-limit', () => 'over its limit, so it did not run')
     .with('unknown', () => 'may or may not have run')
     .with('unseen', () => 'ended while this page was away, see Activity')
     .exhaustive();

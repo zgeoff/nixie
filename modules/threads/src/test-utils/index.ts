@@ -11,5 +11,6 @@ export {
 } from './build-desk.ts';
 
 export { buildScript } from './build-script.ts';
+export { buildScripts, type ScriptsScope } from './build-scripts.ts';
 export { buildYard, type YardOutside } from './build-yard.ts';
 export { waitForAbort } from './wait-for-abort.ts';
