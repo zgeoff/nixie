@@ -109,8 +109,8 @@ These settings join the ones built. A deployment changes nothing else from outsi
 
 - A command refuses before it opens the store when any non-empty `NIXIE_*` name is unknown. It
   prints every such name, sorted, and never a value.
-- A value nixie can't read refuses the same way, after the unknown names. The schema gives the words
-  for each setting, and none of them repeats the value.
+- A command refuses a value nixie can't read the same way. It prints those lines after the unknown
+  names, and never the value.
 - The schema requires no setting, so a command can go on with what was read. Each command checks for
   the settings it needs, and `start` alone checks that the model's settings fit together.
 - `install`, `start`, `backup`, `stage-backup`, `restore` and `export` refuse. `enrol-code`,
