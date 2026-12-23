@@ -22,12 +22,10 @@ export function openDecodedBody(source: Readable, encoding: string): Readable {
     throw new Error(`the reply is packed as ${encoding}, which nixie can't open`);
   }
 
+  const decoder = Duplex.from((chunks: AsyncIterable<Uint8Array>) => decodeChunks(chunks, format));
+
   // A failure of either end reaches whoever reads the decoder.
-  return pipeline(
-    source,
-    (chunks: AsyncIterable<Uint8Array>) => decodeChunks(chunks, format),
-    () => {},
-  );
+  return pipeline(source, decoder, () => {});
 }
 
 // An empty body can still name an encoding, and is no packed one, so the first chunk opens the

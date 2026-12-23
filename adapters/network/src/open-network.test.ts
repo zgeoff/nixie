@@ -613,7 +613,7 @@ test('it hands on what a packed reply holds so far, and cuts it off once the wor
 
   await expect(reader?.read()).rejects.toThrow('the work ended');
 
-  expect(new TextDecoder().decode(first?.value)).toBe('half');
+  expect(first).toStrictEqual({ done: false, value: Buffer.from('half') });
 });
 
 test('it fails a plain reply whose connection ends before the reply does', async () => {
