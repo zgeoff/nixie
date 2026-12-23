@@ -1,15 +1,8 @@
 import { match } from 'ts-pattern';
-import { PLACE_LIST_NAME } from '../constants.ts';
-import type {
-  MatchFields,
-  RuleBody,
-  RuleCheck,
-  RuledAction,
-  RuledPlace,
-  RuledUse,
-} from '../types.ts';
+import type { MatchFields, RuleBody, RuleCheck, RuledAction, RuledUse } from '../types.ts';
 import { findArgument } from './find-argument.ts';
 import { isPatternMatch } from './is-pattern-match.ts';
+import { isPlacesMatch } from './is-places-match.ts';
 
 // A block reads the lists the other way to its rule, so an action that a block covers only in part
 // gets the stricter outcome. Effects match by name alone, so a name no installed feature has matches
@@ -69,8 +62,7 @@ function isImpactMatch(
     (impact.undoable === undefined || impact.undoable === held.undoable) &&
     (impact.widensAccess === undefined || impact.widensAccess === held.widensAccess) &&
     (impact.price === undefined || isPriceMatch(impact.price, held.price)) &&
-    (impact.destinations === undefined ||
-      isDestinationsMatch(impact.destinations, held.destinations, isCovering))
+    (impact.destinations === undefined || isPlacesMatch(impact.destinations, held, isCovering))
   );
 }
 
@@ -83,36 +75,6 @@ function isPriceMatch(
     (limit.atMost === undefined || held <= limit.atMost) &&
     (limit.over === undefined || held > limit.over)
   );
-}
-
-type DestinationList = NonNullable<NonNullable<MatchFields['impact']>['destinations']>;
-
-// An allow rule's list covers an action that reaches no place.
-function isDestinationsMatch(
-  listed: DestinationList,
-  held: RuledAction['impact']['destinations'],
-  isCovering: boolean,
-): boolean {
-  if (listed === 'none') {
-    return held.length === 0;
-  }
-
-  const isFit = (place: RuledPlace) =>
-    listed.some(
-      (entry) =>
-        entry.kind === place.kind &&
-        (entry.in === undefined || entry.in.some((pattern) => isPlaceListed(pattern, place))),
-    );
-
-  return isCovering ? held.every((place) => isFit(place)) : held.some((place) => isFit(place));
-}
-
-// A name such as @known stands for a list that another feature keeps. A name that nothing keeps
-// holds no place, and the editor flags it.
-function isPlaceListed(pattern: string, place: RuledPlace): boolean {
-  return PLACE_LIST_NAME.test(pattern)
-    ? place.lists?.includes(pattern) === true
-    : isPatternMatch(pattern, place.id);
 }
 
 // A list speaks only for the types it names, so an allow for one skill doesn't have to name every

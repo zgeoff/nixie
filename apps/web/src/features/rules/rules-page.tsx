@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { buildActQuery } from '../../system/act/build-act-query.ts';
+import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
@@ -13,7 +13,7 @@ export function RulesPage(): ReactNode {
   const nixie = useNixieClient();
   const [isAll, setAll] = useState(false);
   const state = isAll ? 'any' : 'active';
-  const listed = useQuery(buildActQuery(nixie, 'rules.list', { state }));
+  const listed = useQuery(buildOperationQuery(nixie, 'rules.list', { state }));
   const rules = listed.data ?? [];
 
   return (

@@ -147,7 +147,8 @@ export interface Send<S extends Scope, Intent, Sent, Output = unknown, Refusal =
   // that it may have gone. Left out, the distribution's plan decides.
   readonly whenUnknown?: WhenUnknown;
 
-  // The lane it goes out in. Left out, the feature's own, 4 at once.
+  // The lane it goes out in. Left out, one for the feature's sends to the same first contact, 4 at
+  // once, so a silent service holds up no other.
   readonly lane?: (intent: Intent) => Lane;
 
   // How many attempts it gets in all, after a refusal or an unknown outcome. Five when left out.
