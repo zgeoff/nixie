@@ -2,12 +2,14 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { z } from 'zod';
 import { collectDataKeys } from './collect-data-keys.ts';
 import { collectShapeIssues } from './collect-shape-issues.ts';
-import { SAVED_FILES, SAVED_STORES_FOLDER } from './constants.ts';
+import { SAVED_FILES, SAVED_STORES_FOLDER, STORY_START_MS } from './constants.ts';
 import { readSavedStoreIssues } from './read-saved-store-issues.ts';
 import { REMINDERS_STORY } from './reminders-story.ts';
 import { STORY_PARTS } from './story-parts.ts';
+import type { StoryPart } from './types.ts';
 import { writeSavedStore } from './write-saved-store.ts';
 import { writeStory } from './write-story.ts';
 
@@ -37,6 +39,53 @@ test.each(STORY_PARTS)(
     }).toStrictEqual({ shapes: [], store: [] });
   },
 );
+
+test('it acts a read that a part added with an ID the store gave', async () => {
+  const ctx = await setupTest();
+
+  const part: StoryPart = {
+    feature: 'notebook',
+    write: async (nixie) => {
+      const written = await nixie.act('notebook.write', {
+        title: 'Seed swap',
+        body: 'Bring peas.',
+      });
+
+      nixie.addRead({
+        operation: 'notebook.read',
+        input: { noteID: z.object({ noteID: z.string() }).parse(written).noteID },
+      });
+    },
+    reads: [],
+  };
+
+  const story = await writeStory(ctx.story, part, new Map());
+
+  expect(story.saved.reads).toStrictEqual([
+    {
+      operation: 'notebook.read',
+      input: { noteID: expect.any(String) },
+      output: {
+        kind: 'found',
+        note: {
+          noteID: expect.any(String),
+          shortID: expect.any(String),
+          version: 1,
+          state: 'active',
+          title: 'Seed swap',
+          body: 'Bring peas.',
+          tags: [],
+          isPrivate: false,
+          createdAtMs: STORY_START_MS,
+          editedAtMs: STORY_START_MS,
+          retiredAtMs: null,
+          links: [],
+          linkedFrom: [],
+        },
+      },
+    },
+  ]);
+});
 
 test('it fails when a part queues an answer that the model is never asked for', async () => {
   const ctx = await setupTest();

@@ -9,8 +9,9 @@ export interface StoryPart {
   readonly write: (nixie: StoryNixie) => Promise<void>;
   readonly reads: readonly StoryRead[];
 
-  // Paths in the feature's own events whose keys are data, such as 'payload.byFile'. End a path in
-  // .** when the whole value is data, such as the JSON Schema of a tool.
+  // Paths in the feature's own events whose keys are data, such as 'payload.byFile'. A path in the
+  // input of one of its operations starts with input, such as 'input.byFile'. End a path in .** when
+  // the whole value is data, such as the JSON Schema of a tool.
   readonly dataKeys?: readonly string[];
 }
 
@@ -33,6 +34,9 @@ export interface StoryNixie {
 
   // Does one round of a worker's work, such as timers.due-timers.
   readonly runWorker: (name: string) => Promise<void>;
+
+  // Adds a read to the part's reads, for one whose input holds an ID that the store gave.
+  readonly addRead: (read: StoryRead) => void;
   readonly advance: (durationMs: number) => void;
 
   // Gives the model its next answers, tool uses included, in the order it asks. A worker of the
@@ -41,7 +45,7 @@ export interface StoryNixie {
   readonly queueAnswers: (...answers: readonly ScriptedReply[]) => void;
 }
 
-interface StoryRead {
+export interface StoryRead {
   readonly operation: string;
   readonly input: JsonValue;
 }

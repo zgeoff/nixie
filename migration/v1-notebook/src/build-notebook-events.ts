@@ -134,10 +134,9 @@ function buildLinkRecord(link: ImportedLink, identity: EventIdentity): OrderedRe
 
   const payload = { to, type: link.type, reason: link.reason };
 
-  if (!link.isForgotten && parseLinkedPayload(payload) === null) {
-    throw new Error(
-      `the notebook importer built a link the notebook refuses, from note ${link.fromNoteID}`,
-    );
+  // Throws for a link that the notebook's own reader would refuse.
+  if (!link.isForgotten) {
+    parseLinkedPayload(payload);
   }
 
   const sequence = link.sequence;

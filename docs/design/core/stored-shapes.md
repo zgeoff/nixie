@@ -114,7 +114,7 @@ interface StoryPart {
   feature: string;
   write: (nixie: StoryNixie) => Promise<void>; // runs each operation and worker that appends
   reads: readonly { operation: string; input: JsonValue }[];
-  dataKeys?: readonly string[]; // paths whose keys are data, such as 'payload.byFile'
+  dataKeys?: readonly string[]; // paths whose keys are data, such as 'payload.byFile' or 'input.byFile'
 }
 
 interface StoryNixie {
@@ -123,6 +123,7 @@ interface StoryNixie {
   actOn: (sessionID: string, operation: string, input: JsonValue) => Promise<JsonValue>; // as the user on a device
   recordUse: (sessionID: string) => Promise<void>; // as each request of a signed-in device does
   runWorker: (name: string) => Promise<void>;
+  addRead: (read: { operation: string; input: JsonValue }) => void; // names an ID the store gave
   advance: (ms: number) => void;
   queueAnswers: (...answers: ScriptedReply[]) => void; // what the model says next, tool uses included
 }
@@ -146,9 +147,15 @@ type UnwrittenKinds = Readonly<Record<string, string>>;
 - A field whose meaning changes takes a new name or a new event kind.
 - A value is never removed from a stored enum.
 - A kind's reader, and its place in `kinds`, stay after the last writer of the kind goes.
-- A parser ignores a field it doesn't know. A profile's prices are the exception. The provider's
-  parser refuses a rate it doesn't know, and the profile shows as invalid until you set it again,
-  because a request would otherwise be priced wrong and nobody would notice.
+- A parser ignores a field it doesn't know, with two exceptions, because nobody would notice what
+  went wrong:
+  - **A profile's prices.** The provider's parser refuses a rate it doesn't know, and the profile
+    shows as invalid until you set it again. A request would otherwise be priced wrong.
+  - **The body of a rule.** An active rule with a field that nixie doesn't know can't be read, and
+    nixie treats it as a rule that asks about every action, so no `allow` gets past it. Your own
+    actions, the ones you approved and a matching `deny` stay as they were. That ends when you
+    forget the rule, or start a release that knows the field. The field may have narrowed an
+    `allow`, and without it the rule would let more through.
 - The same rules hold for `clear`, for references, and for any JSON kept in an attachment.
 - A change to a stored shape raises the version of each projection that reads the kind. A version is
   a whole number, and only goes up.
@@ -194,6 +201,8 @@ Give each one its reader's default, its projection's new version and its line in
   `{key:shape,…}` with sorted keys. An absent field isn't written. A key under `dataKeys` is `*`. So
   is the whole value at a path that ends in `.**`, such as the JSON Schema of each tool a model was
   given, because no reader of the event depends on its keys.
+- A path under `dataKeys` holds in the feature's own events. One that starts with `input` holds in
+  the `kernel.action-started` of a call to one of the feature's operations.
 - Each part of the story runs on a store of its own, from the same start time. A part's time then
   stays inside the limit of one test, and no part depends on what another wrote.
 - The story, `shapes.txt` and its checks run from the first pull request. Until store 0001 exists, a
