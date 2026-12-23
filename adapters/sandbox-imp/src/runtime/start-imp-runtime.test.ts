@@ -11,10 +11,9 @@ import { createImpClient } from '@impz/client';
 import type { TestExecHandler } from '@impz/testing';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
-import type { PinnedImage } from '../sandbox/add-pinned-image.ts';
 import { readForwardedBody } from '../test-utils/read-forwarded-body.ts';
 import { startHostImpd } from '../test-utils/start-host-impd.ts';
-import type { ImpForward, ImpPort } from '../types.ts';
+import type { ImpForward, ImpPort, PinnedImage } from '../types.ts';
 import { startImpRuntime } from './start-imp-runtime.ts';
 
 async function setupTest() {
@@ -743,7 +742,10 @@ test('it never says the host is silent for a create that impd refuses', async ()
     runtime.create('thread-1', ctx.specOf('none'), null),
   ]);
 
-  expect(refused).toMatchObject({ status: 'rejected', reason: { name: 'Error' } });
+  expect({
+    status: refused.status,
+    isSilent: refused.status === 'rejected' && refused.reason instanceof HostSilentError,
+  }).toStrictEqual({ status: 'rejected', isSilent: false });
 });
 
 test('it refuses to start on an impd that does not enforce egress, naming the feature', async () => {
@@ -958,4 +960,25 @@ test.each<{
   const read = await guest.readMemoryKills();
 
   expect(read).toStrictEqual(row.read);
+});
+
+test('it says the host is silent, and not that it refused, when impd goes away during an add', async () => {
+  const ctx = await setupTest();
+
+  const runtime = await startImpRuntime({
+    port: {
+      ...ctx.imp.port,
+      addImage: async (image, signal) => {
+        await ctx.imp.impd.stop();
+        await ctx.imp.port.addImage(image, signal);
+      },
+    },
+    images: [{ name: 'nixie-guest', ref: `example.test/guest@sha256:${'a'.repeat(64)}` }],
+  });
+
+  const [taken] = await Promise.allSettled([
+    runtime.takeImage('nixie-guest', new AbortController().signal),
+  ]);
+
+  expect(taken).toStrictEqual({ status: 'rejected', reason: expect.any(HostSilentError) });
 });

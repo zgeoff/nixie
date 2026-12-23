@@ -32,7 +32,13 @@ export async function createSandbox(
   const id = await life.notes.began(sandbox);
 
   const limitEndsAtMs = life.clock.now() + RUNTIME_WAIT_MS;
-  const creating = life.runtime.create(id, sandbox.spec, answer);
+
+  // The caller may give up while the note is written, and then the runtime makes nothing.
+  const creating =
+    request.signal?.aborted === true
+      ? Promise.reject<Guest>(request.signal.reason)
+      : life.runtime.create(id, sandbox.spec, answer);
+
   const outcome: CreateOutcome = { isPending: true };
 
   // Started before any wait on the create, so a create that settled is never read as pending.

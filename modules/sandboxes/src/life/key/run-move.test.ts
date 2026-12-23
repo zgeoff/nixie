@@ -482,3 +482,196 @@ test('it starts no move while all of nixie is paused', async () => {
     resumed: ['desk:2 asleep'],
   });
 });
+
+test('it ends the copy of a key given up during a pause at once', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeNotes('water the ferns');
+
+  const running: { stop: AbortSignal | undefined } = { stop: undefined };
+
+  ctx.fake.exec = (_command, _files, signal) => {
+    running.stop = signal;
+
+    return new Promise(() => {});
+  };
+
+  ctx.plan.carryOver = async (from) => {
+    await from.exec({ argv: ['tar'] });
+  };
+
+  await ctx.restartOn('desk:2');
+  await ctx.pause();
+  await ctx.remove();
+
+  await waitForQuiet();
+
+  expect(running.stop?.aborted).toBeTrue();
+});
+
+test('it leaves no sandbox of a key given up when the runtime makes the new one long after', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeNotes('water the ferns');
+
+  const create = ctx.holdRuntimeAt('create');
+
+  await ctx.restartOn('desk:2');
+  await ctx.remove();
+
+  await waitForQuiet();
+
+  const atOnce = ctx.listHeld();
+
+  ctx.clock.advance(120_000);
+
+  await waitForQuiet();
+
+  create.release();
+
+  await waitForQuiet();
+
+  expect({ atOnce, later: ctx.listHeld() }).toStrictEqual({ atOnce: [], later: [] });
+});
+
+test('it asks the runtime for no new sandbox when the key is given up just before', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeNotes('water the ferns');
+
+  const asked: RuntimeMoment[] = [];
+
+  ctx.fake.at = async (moment) => {
+    asked.push(moment);
+
+    // Commits while the move notes the sandbox it is about to ask for.
+    if (moment === 'open') {
+      void ctx.remove();
+    }
+
+    await (moment === 'create' ? new Promise(() => {}) : Promise.resolve());
+  };
+
+  await ctx.restartOn('desk:2');
+
+  const creates = asked.filter((moment) => moment === 'create');
+
+  expect({ creates, held: ctx.listHeld() }).toStrictEqual({ creates: [], held: [] });
+});
+
+test('it never waits for a sleep before it destroys the old sandbox of a key given up', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeNotes('water the ferns');
+
+  ctx.plan.carryOver = () => new Promise(() => {});
+
+  await ctx.restartOn('desk:2');
+
+  ctx.holdRuntimeAt('sleep');
+
+  await ctx.remove();
+
+  await waitForQuiet();
+
+  ctx.clock.advance(120_000);
+
+  await waitForQuiet();
+
+  expect(ctx.listHeld()).toStrictEqual([]);
+});
+
+test('it gives the new sandbox to an open that waited, while the old one is still being destroyed', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeNotes('water the ferns');
+
+  const copy = Promise.withResolvers<void>();
+
+  ctx.plan.carryOver = async (from, to) => {
+    const files = await from.copyOut(['notes']);
+
+    await copy.promise;
+
+    await to.copyIn(files);
+  };
+
+  await ctx.restartOn('desk:2');
+
+  const waiting = ctx.getDesk().open('main');
+  const destroy = ctx.holdRuntimeAt('destroy');
+
+  copy.resolve();
+
+  const box = await waiting;
+  const text = await ctx.readText(box);
+
+  const held = ctx.listHeld();
+
+  destroy.release();
+
+  expect({ text, held }).toStrictEqual({
+    text: 'water the ferns',
+    held: ['desk:1 awake', 'desk:2 awake'],
+  });
+});
+
+test('it moves the files of a sandbox that the first clean-up could not put to sleep', async () => {
+  const ctx = await setupTest();
+  const box = await ctx.getDesk().open('main');
+
+  await box.copyIn([{ path: 'notes', content: new TextEncoder().encode('water the ferns') }]);
+
+  const failing = { isOn: true };
+
+  ctx.fake.at = (moment) =>
+    moment === 'sleep' && failing.isOn
+      ? Promise.reject(new Error('the runtime is busy'))
+      : Promise.resolve();
+
+  await ctx.restartOn('desk:2');
+
+  const refused = ctx.listHeld();
+
+  failing.isOn = false;
+
+  ctx.clock.advance(10_000);
+
+  await waitForQuiet();
+
+  expect({ refused, later: ctx.listHeld() }).toStrictEqual({
+    refused: ['desk:1 awake'],
+    later: ['desk:2 asleep'],
+  });
+});
+
+test('it keeps the files in one sandbox when nixie begins to stop as the copy ends', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeNotes('water the ferns');
+
+  const copy = ctx.plan.carryOver;
+  const stopping: { done: Promise<unknown> | null } = { done: null };
+
+  ctx.plan.carryOver = async (from, to) => {
+    await copy(from, to);
+
+    stopping.done ??= ctx.stop();
+  };
+
+  await ctx.restartOn('desk:2');
+
+  await stopping.done;
+
+  ctx.plan.carryOver = copy;
+
+  await ctx.restartOn('desk:2');
+
+  const box = await ctx.getDesk().open('main');
+  const text = await ctx.readText(box);
+
+  expect({ text, held: ctx.listHeld() }).toStrictEqual({
+    text: 'water the ferns',
+    held: ['desk:2 awake'],
+  });
+});

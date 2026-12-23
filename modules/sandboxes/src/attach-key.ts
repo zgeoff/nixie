@@ -12,7 +12,14 @@ export interface KindHost {
 
   // <owner>.<name>, as the notes hold it.
   readonly name: string;
-  readonly removeKey: (wired: WiredTx, kind: string, key: string) => Promise<void>;
+
+  // onGone runs once the removal commits.
+  readonly removeKey: (
+    wired: WiredTx,
+    kind: string,
+    key: string,
+    onGone: () => void,
+  ) => Promise<void>;
 }
 
 export interface Attachable {

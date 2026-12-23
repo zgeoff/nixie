@@ -30,7 +30,7 @@ export async function runDocker(
 }
 
 // What the CLI says when no daemon answers it.
-const NO_DAEMON =
+export const NO_DAEMON =
   /(?:cannot|failed to) connect to the docker|error during connect|docker daemon is not running/iu;
 
 // Runs one docker command that needs the daemon. It throws when no daemon answers, or the signal

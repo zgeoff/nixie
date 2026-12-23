@@ -485,6 +485,27 @@ test('it keeps a kind closed on a host that comes back without the network acces
   });
 });
 
+test('it moves no files of a kind whose network access a host that comes back lacks', async () => {
+  const ctx = setupTest();
+
+  const first = await ctx.startPersistent({ network: 'public', carriesOver: true });
+  const box = await first.open('k');
+
+  await box.close();
+
+  ctx.settings.image = 'kind:2';
+  ctx.late.isOn = true;
+  ctx.late.connect = () => Promise.resolve({ ...ctx.fake.runtime, networks: ['none'] });
+
+  await ctx.startPersistent({ network: 'public', carriesOver: true });
+  await ctx.askHost();
+  await ctx.moveFiles();
+
+  await waitForQuiet();
+
+  expect(ctx.listHeld()).toStrictEqual(['kind:1 asleep']);
+});
+
 test('it wakes a kept sandbox once the host is back, and notes no sleep for a wake it never asked for', async () => {
   const ctx = setupTest();
 
@@ -704,9 +725,13 @@ test('it counts a ping with no answer in 5 s as a silent host', async () => {
 
   const [asked] = await asking;
 
-  expect({ asked: asked.status, host: ctx.readHost() }).toMatchObject({
+  expect({ asked: asked.status, host: ctx.readHost() }).toStrictEqual({
     asked: 'rejected',
-    host: { isReady: false, reason: 'the sandbox host did not answer within 5 seconds' },
+    host: {
+      isReady: false,
+      lastAnswerAtMs: expect.any(Number),
+      reason: 'the sandbox host did not answer within 5 seconds',
+    },
   });
 });
 
@@ -908,4 +933,102 @@ test('it puts a sandbox to sleep after 2 s when its guest never gives the count 
     before: ['kind:1 awake'],
     after: ['kind:1 asleep'],
   });
+});
+
+test('it notices within a minute that a host no longer answers at all', async () => {
+  const ctx = setupTest();
+
+  ctx.settings.workers = 'running';
+
+  await ctx.startDisposable({ network: 'none' });
+
+  await waitForQuiet();
+
+  ctx.fake.hangsOnPing = true;
+
+  await ctx.passTime(60_000);
+
+  expect(ctx.readHost().isReady).toBeFalse();
+});
+
+test('it reads a silent host as ready again once the host refuses a create', async () => {
+  const ctx = setupTest();
+
+  const runs = await ctx.startDisposable({ network: 'none' });
+
+  ctx.fake.silence = 'connection refused';
+
+  await Promise.allSettled([ctx.askHost()]);
+
+  const silent = ctx.readHost().isReady;
+
+  ctx.fake.silence = null;
+  ctx.fake.at = () => Promise.reject(new Error('no memory is left'));
+
+  await Promise.allSettled([runs.open()]);
+
+  await waitForQuiet();
+
+  expect({ silent, refused: ctx.readHost().isReady }).toStrictEqual({
+    silent: false,
+    refused: true,
+  });
+});
+
+test('it gives a host an hour to take an image, and tries again a minute later', async () => {
+  const ctx = setupTest();
+
+  ctx.fake.hangsOnImages = true;
+
+  await ctx.startDisposable({ network: 'none' });
+
+  await waitForQuiet();
+
+  ctx.getClock().advance(60 * 60_000 - 1);
+
+  await waitForQuiet();
+
+  const within = await ctx.readHealth();
+
+  ctx.getClock().advance(1);
+
+  await waitForQuiet();
+
+  const over = await ctx.readHealth();
+
+  ctx.fake.hangsOnImages = false;
+
+  ctx.getClock().advance(60_000);
+
+  await waitForQuiet();
+
+  const taken = await ctx.readHealth();
+
+  expect({ within, over, taken }).toStrictEqual({
+    within: { isReady: true },
+    over: { isReady: false, reason: 'The sandbox host refused the image kind:1.' },
+    taken: { isReady: true },
+  });
+});
+
+test('it tells of a memory kill that came after a sleep that failed', async () => {
+  const ctx = setupTest();
+
+  const desk = await ctx.startPersistent({ network: 'none' });
+  const box = await desk.open('k');
+
+  ctx.fake.at = (moment) =>
+    moment === 'sleep' ? Promise.reject(new Error('the runtime is busy')) : Promise.resolve();
+
+  await box.close();
+
+  ctx.fake.at = () => Promise.resolve();
+  ctx.fake.memoryKills = 1;
+
+  await ctx.remove(desk, 'k');
+  await ctx.cleanUp();
+
+  expect(ctx.lines.map((line) => [line['event'], line['kills']])).toStrictEqual([
+    ['sandboxes.memory_kill', 1],
+  ]);
 });

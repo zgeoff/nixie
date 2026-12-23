@@ -8,8 +8,9 @@ import type { RootProfile } from './build-create-argv.ts';
 import { buildDockerGuest } from './build-docker-guest.ts';
 import { makeTurns } from './make-turns.ts';
 import { removeContainer } from './remove-container.ts';
-import { requireImage, takeImage } from './require-image.ts';
+import { requireImage } from './require-image.ts';
 import { askDocker, requireDocker } from './run-docker.ts';
+import { takeImage } from './take-image.ts';
 
 // Opens the server on this host that runs one sandbox's answer.
 export type ServeAnswer = (options: Bun.Serve.Options<undefined>) => Bun.Server<undefined>;
@@ -38,6 +39,8 @@ interface Listener {
   readonly server: Bun.Server<undefined>;
   readonly relay: StartedRelay;
 }
+
+const HUSH_WAIT_MS = 5000;
 
 // Docker containers as a sandbox runtime, for tests on a host with no impd. It enforces no network
 // but none. A sleep pauses the container, which keeps its tmpfs, so a sandbox's files outlive a
@@ -109,6 +112,13 @@ export function startDockerRuntime(options: DockerRuntimeOptions): SandboxRuntim
           ),
         );
 
+        // A destroy may have looked for the container before Docker made it.
+        if (signal.aborted) {
+          await removeContainer(options.dockerPath, toName(id));
+
+          throw signal.reason;
+        }
+
         await requireDocker(options.dockerPath, 'start', ['start', toName(id)], signal);
 
         const guest = buildDockerGuest({ dockerPath: options.dockerPath, container: toName(id) });
@@ -145,9 +155,11 @@ export function startDockerRuntime(options: DockerRuntimeOptions): SandboxRuntim
       }),
     destroy: (id) =>
       turns.cutIn(id, async () => {
-        // The container goes first, because its relay may hang, and ends with it.
+        // The container goes first, because its relay ends with it. A relay that hangs all the same
+        // closes in its own time.
         await removeContainer(options.dockerPath, toName(id));
-        await hush(id);
+
+        await Promise.race([hush(id), Bun.sleep(HUSH_WAIT_MS)]);
       }),
     ping: async (signal) => {
       await requireDocker(
@@ -157,7 +169,7 @@ export function startDockerRuntime(options: DockerRuntimeOptions): SandboxRuntim
         signal,
       );
     },
-    takeImage: (image) => takeImage(options.dockerPath, image),
+    takeImage: (image, signal) => takeImage(options.dockerPath, image, signal),
   };
 }
 

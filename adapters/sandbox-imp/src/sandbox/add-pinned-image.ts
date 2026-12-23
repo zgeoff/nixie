@@ -1,10 +1,7 @@
-import type { ImpPort } from '../types.ts';
-
-// An image as impd holds it: under a name, at the digest that its reference is pinned by.
-export interface PinnedImage {
-  readonly name: string;
-  readonly ref: string;
-}
+import { HostSilentError } from '@heynixie/sandbox';
+import type { ImpPort, PinnedImage } from '../types.ts';
+import { findPinnedDigest } from './find-pinned-digest.ts';
+import { requirePinnedDigest } from './require-pinned-digest.ts';
 
 // Makes impd hold the image under its name, at the reference's digest. impd may pull it first.
 export async function addPinnedImage(
@@ -41,38 +38,14 @@ async function createImpImage(
   try {
     await port.addImage(image, signal);
   } catch (error) {
+    if (error instanceof HostSilentError) {
+      throw error;
+    }
+
     const reason = error instanceof Error ? error.message : String(error);
 
     throw new Error(`impd did not add the image ${image.name} from ${image.ref}: ${reason}`, {
       cause: error,
     });
   }
-}
-
-// Settles when impd holds an image that nixie has no reference for, and so can't add.
-export async function requireHeldImage(
-  port: ImpPort,
-  name: string,
-  signal: AbortSignal,
-): Promise<void> {
-  const images = await port.listImages(signal);
-
-  if (!images.some((row) => row.name === name)) {
-    throw new Error(`impd holds no image named ${name}, and nixie has no reference to add it from`);
-  }
-}
-
-// A reference with no digest can come to name another image, so no wait puts it right.
-export function requirePinnedDigest(image: PinnedImage): string {
-  const digest = findPinnedDigest(image.ref);
-
-  if (digest === undefined) {
-    throw new Error(`the image ${image.name} is not pinned by digest: ${image.ref}`);
-  }
-
-  return digest;
-}
-
-function findPinnedDigest(ref: string): string | undefined {
-  return /@(?<digest>sha256:[\da-f]{64})$/u.exec(ref)?.groups?.['digest'];
 }

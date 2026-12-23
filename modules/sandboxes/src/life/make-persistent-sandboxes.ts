@@ -31,6 +31,9 @@ export interface PersistentLife {
   // and the host holds the new image. It returns once the move ended, however it ended.
   readonly runCarryOver: (key: string, closing: AbortSignal) => Promise<CarryOverRound>;
 
+  // Ends the move of the key's files, if one is under way, without waiting for it.
+  readonly giveUpMove: (key: string) => void;
+
   // Ends the move away from the sandbox, if one is under way, and returns once it let go of both.
   readonly endCarryOver: (key: string, sandboxID: string) => Promise<void>;
 }
@@ -166,7 +169,7 @@ export function makePersistentSandboxes(
     let opened = await openOnce(key, hold, options);
 
     while (opened === null && options.whenMoving !== 'refuse') {
-      await waitForTurn(hold.move?.done ?? Promise.resolve(), options.signal);
+      await waitForTurn(hold.move?.decided ?? Promise.resolve(), options.signal);
 
       opened = await openOnce(key, hold, options);
     }
@@ -185,6 +188,9 @@ export function makePersistentSandboxes(
         }
       });
     },
+    giveUpMove: (key) => {
+      keys.get(key)?.move?.end();
+    },
     endCarryOver: async (key, sandboxID) => {
       const move = keys.get(key)?.move ?? null;
 
@@ -198,7 +204,7 @@ export function makePersistentSandboxes(
       const hold = getKey(key);
       const carryOver = kind.carryOver;
 
-      if (carryOver === null) {
+      if (carryOver === null || life.findKindIssue(name) !== null) {
         return 'settled';
       }
 
@@ -224,6 +230,7 @@ export function makePersistentSandboxes(
 
         const givenUp = new AbortController();
 
+        const decided = Promise.withResolvers<void>();
         const stop = AbortSignal.any([closing, life.stopping]);
         const signal = AbortSignal.any([givenUp.signal, stop]);
 
@@ -232,6 +239,7 @@ export function makePersistentSandboxes(
           end: () => {
             givenUp.abort(new Error('the sandbox was given up while its files moved'));
           },
+          decided: decided.promise,
           done: runMove(life, hold, {
             ...buildRequest(key, hold, signal),
             carryOver,
@@ -239,6 +247,7 @@ export function makePersistentSandboxes(
             signal,
             givenUp: givenUp.signal,
             stop,
+            decide: decided.resolve,
           }),
         };
 

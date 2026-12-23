@@ -15,6 +15,11 @@ export interface Move {
   // The sandbox whose files move.
   readonly id: string;
   readonly end: () => void;
+
+  // Settles once the key's own sandbox is known again, new or old.
+  readonly decided: Promise<void>;
+
+  // Settles once nothing of the move uses either sandbox.
   readonly done: Promise<void>;
 }
 

@@ -37,7 +37,8 @@ export function createImageTakes(plan: ImageTakesPlan): ImageTakes {
   // Each refused image, with the reason it was last refused for.
   const refused = new Map<string, string>();
 
-  const next = { taken: Promise.withResolvers<void>() };
+  // Those who wait for the next image.
+  const waiting = new Set<() => void>();
 
   const take = async (image: string): Promise<void> => {
     while (!taken.has(image) && !plan.stopping.aborted) {
@@ -88,9 +89,10 @@ export function createImageTakes(plan: ImageTakesPlan): ImageTakes {
 
     taken.add(image);
     refused.delete(image);
-    next.taken.resolve();
 
-    next.taken = Promise.withResolvers();
+    for (const wake of waiting) {
+      wake();
+    }
 
     return null;
   };
@@ -103,13 +105,17 @@ export function createImageTakes(plan: ImageTakesPlan): ImageTakes {
     },
     hasTaken: (image) => taken.has(image),
     waitForNext: async (limitMs, signal) => {
-      const ended = new AbortController();
+      const woken = new AbortController();
 
-      const ending = AbortSignal.any([ended.signal, signal, plan.stopping]);
+      const wake = (): void => {
+        woken.abort();
+      };
 
-      await Promise.race([next.taken.promise, plan.clock.sleep(limitMs, ending)]);
+      waiting.add(wake);
 
-      ended.abort();
+      await plan.clock.sleep(limitMs, AbortSignal.any([woken.signal, signal, plan.stopping]));
+
+      waiting.delete(wake);
     },
     listRefused: () => [...refused.keys()],
   };

@@ -1,3 +1,4 @@
+import { probeImage } from './probe-image.ts';
 import { askDocker } from './run-docker.ts';
 
 const pulls = new Map<string, Promise<void>>();
@@ -34,23 +35,4 @@ async function pullMissingImage(dockerPath: string, image: string): Promise<void
       `the test image ${image} is not on this host, and docker pull failed: ${pulled.stderr.trim()}. Pull it once with docker pull ${image}, or wait until the registry allows pulls again, then rerun the tests`,
     );
   }
-}
-
-// Settles once the host holds the image, also one that a person pulled after a pull here failed.
-export async function takeImage(dockerPath: string, image: string): Promise<void> {
-  const isHeld = await probeImage(dockerPath, image);
-
-  if (isHeld) {
-    pulls.set(`${dockerPath}\n${image}`, Promise.resolve());
-
-    return;
-  }
-
-  await requireImage(dockerPath, image);
-}
-
-async function probeImage(dockerPath: string, image: string): Promise<boolean> {
-  const inspected = await askDocker(dockerPath, ['image', 'inspect', '--format', '{{.Id}}', image]);
-
-  return inspected.code === 0;
 }

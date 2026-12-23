@@ -34,4 +34,5 @@ A feature can check each change and refuse it with a code and a message.
 ## Old shapes
 
 A stored value keeps the shape it had when it was written, because its event never changes. So a
-schema that changes must go on accepting every shape it ever stored.
+schema that changes must go on accepting every shape it ever stored, or a setting falls back to its
+default and a version reads as damaged.

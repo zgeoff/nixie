@@ -26,6 +26,9 @@ export interface MoveRequest extends WakeRequest {
   readonly signal: AbortSignal;
   readonly givenUp: AbortSignal;
   readonly stop: AbortSignal;
+
+  // Lets go of those who wait to learn which sandbox is the key's own.
+  readonly decide: () => void;
 }
 
 // Carries the old sandbox's files to a new one, which then takes its place asleep. It holds no turn
@@ -67,6 +70,8 @@ export async function runMove(
     await runCopy(life, request, held.from, held.created.guest);
     await switchInTurn(life, hold, held.created.id, old.id);
 
+    request.decide();
+
     life.log('sandboxes.carry_over_finished', {
       ...about,
       durationMs: life.clock.now() - startedAtMs,
@@ -81,9 +86,18 @@ export async function runMove(
       return;
     }
 
-    if (!request.givenUp.aborted) {
-      writeFailure(life, { ...about, doing: 'carry-over', error });
+    // The clean-up destroys the old one, and waits for this move before it does.
+    if (request.givenUp.aborted) {
+      life.live.delete(old.id);
+
+      if (held.created !== null) {
+        void removeSandbox(life, held.created.id);
+      }
+
+      return;
     }
+
+    writeFailure(life, { ...about, doing: 'carry-over', error });
 
     if (held.created !== null) {
       await removeSandbox(life, held.created.id);
@@ -96,6 +110,8 @@ export async function runMove(
     if (hold.move?.id === old.id) {
       hold.move = null;
     }
+
+    request.decide();
   }
 }
 

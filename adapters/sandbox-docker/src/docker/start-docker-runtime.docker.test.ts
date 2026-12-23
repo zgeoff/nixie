@@ -89,6 +89,9 @@ async function setupTest(serve?: ServeAnswer) {
     // whether a live process runs sleep 301, the child that a stop must reach
     findChildScript: String.raw`for p in /proc/[0-9]*; do [ "$(tr "\0" " " < $p/cmdline 2>/dev/null)" = "sleep 301 " ] && [ "$(cut -d" " -f3 $p/stat)" != Z ] && exit 0; done; exit 1`,
 
+    listProcesses: (id: string) =>
+      Bun.spawnSync(['docker', 'top', `nixie-sandboxes-${id}`]).stdout.toString(),
+
     // The container's own state, or null once Docker holds none.
     readContainerState: (id: string) => {
       const asked = Bun.spawnSync([
@@ -464,18 +467,16 @@ test('it destroys a sandbox whose open never settles, and ends that open', async
 
   const opening = Promise.allSettled([runtime.open(id, ctx.spec, () => new Promise(() => {}))]);
 
+  // The relay runs, so the open waits for it to listen.
   await waitFor(() => {
-    expect(ctx.readContainerState(id)).toBe('running');
+    expect(ctx.listProcesses(id)).toContain('.nixie-relay.js');
   });
-
-  const wasOpen = await Promise.race([opening, systemClock.sleep(200)]);
 
   await runtime.destroy(id);
 
   const [opened] = await opening;
 
-  expect({ wasOpen, opened: opened.status, state: ctx.readContainerState(id) }).toStrictEqual({
-    wasOpen: undefined,
+  expect({ opened: opened.status, state: ctx.readContainerState(id) }).toStrictEqual({
     opened: 'rejected',
     state: null,
   });
@@ -514,4 +515,20 @@ test('it answers a ping, and says the host is silent when no daemon listens', as
       call.status === 'rejected' ? call.reason instanceof HostSilentError : 'answered',
     ),
   ).toStrictEqual(['answered', true, true, true, true]);
+});
+
+test('it leaves no container for a create that a destroy cut in on', async () => {
+  const ctx = await setupTest();
+
+  const id = crypto.randomUUID();
+  const creating = Promise.allSettled([ctx.runtime.create(id, ctx.spec, null)]);
+
+  await ctx.runtime.destroy(id);
+
+  const [created] = await creating;
+
+  expect({ created: created.status, state: ctx.readContainerState(id) }).toStrictEqual({
+    created: 'rejected',
+    state: null,
+  });
 });

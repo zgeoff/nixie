@@ -58,6 +58,9 @@ export function makeWatchedRuntime(state: HostState, clock: Clock): LifeRuntime 
     } catch (error) {
       if (error instanceof HostSilentError) {
         state.recordSilence(error.message);
+      } else if (!state.readHost().isReady && state.getRuntime() !== null) {
+        // The host may have refused, which shows it is back, or the call never reached it.
+        void Promise.allSettled([pingHost(state, requireRuntime(), clock)]);
       }
 
       throw error;
@@ -80,12 +83,12 @@ export function makeWatchedRuntime(state: HostState, clock: Clock): LifeRuntime 
 
       const guest = await call((runtime) => runtime.create(id, spec, answer));
 
-      return toWatchedGuest(guest, watch);
+      return toWatchedGuest(guest, state);
     },
     open: async (id, spec, answer) => {
       const guest = await call((runtime) => runtime.open(id, spec, answer));
 
-      return guest === null ? null : toWatchedGuest(guest, watch);
+      return guest === null ? null : toWatchedGuest(guest, state);
     },
     sleep: (id) => call((runtime) => runtime.sleep(id)),
     destroy: async (id) => {
@@ -99,8 +102,21 @@ export function makeWatchedRuntime(state: HostState, clock: Clock): LifeRuntime 
   };
 }
 
-// A command that runs for hours is no slow host, so a guest's calls have no limit here.
-function toWatchedGuest(guest: Guest, watch: <T>(work: Promise<T>) => Promise<T>): Guest {
+// A command that runs for hours is no slow host, so a guest's calls have no limit here. One that
+// ends says nothing of the host either, because a runtime's own client can end it.
+function toWatchedGuest(guest: Guest, state: HostState): Guest {
+  const watch = async <T>(work: Promise<T>): Promise<T> => {
+    try {
+      return await work;
+    } catch (error) {
+      if (error instanceof HostSilentError) {
+        state.recordSilence(error.message);
+      }
+
+      throw error;
+    }
+  };
+
   return {
     exec: (command, signal) => watch(guest.exec(command, signal)),
     spawn: (command) => watch(guest.spawn(command)),

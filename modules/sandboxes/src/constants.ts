@@ -31,8 +31,8 @@ export const HOST_FIRST_WAIT_MS = 1000;
 export const HOST_LONGEST_WAIT_MS = 30_000;
 
 // How often nixie asks a sandbox host that answers whether it still does, and how long it waits for
-// that answer.
-export const PING_EVERY_MS = 60_000;
+// that answer. Together they show a host that went away within a minute.
+export const PING_EVERY_MS = 55_000;
 export const PING_LIMIT_MS = 5000;
 
 // How long nixie waits before it asks the host again to take an image that the host refused, and the

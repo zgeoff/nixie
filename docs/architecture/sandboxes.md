@@ -10,7 +10,7 @@ to make it, so a crash at any moment leaves no sandbox that nixie doesn't know o
 stateDiagram-v2
   [*] --> noted: an open finds none
   noted --> awake: the host made it
-  awake --> asleep: nobody has it open
+  awake --> asleep: the last one closed it
   asleep --> awake: an open
   asleep --> moving: a new image
   moving --> asleep: its files are in a new sandbox
@@ -27,10 +27,10 @@ files that matter from an old sandbox to a new one.
 
 ## One sandbox for a key
 
-Everyone who opens a key shares its one sandbox. It sleeps when the last of them closes it, or after
-the idle time that its kind names, so a page opened by one action is still there for the next. A
-feature that keeps something in a sandbox which must go with a forget removes the key in the write
-that handles the forget.
+Everyone who opens a key shares its one sandbox. It sleeps once the last of them has closed it. A
+kind can name an idle time, which delays that sleep, so a page opened by one action is still there
+for the next. A feature that keeps something in a sandbox which must go with a forget removes the
+key in the write that handles the forget.
 
 After a restart, the clean-up destroys each disposable sandbox that the last nixie left and puts
 each persistent one to sleep. A persistent sandbox of a kind with no carry-over holds nothing that
@@ -63,8 +63,8 @@ Each call to the host has a time limit, and so does each command of a carry-over
 taking an image is far longer, because the host may have to pull it. A carry-over as a whole has no
 limit, because a large disk takes minutes.
 
-A destroy never waits behind another call for the same sandbox. It ends that call, or a wake that
-hangs would keep its sandbox alive for good.
+A destroy that has begun never waits behind another call for the same sandbox. The runtime ends that
+call, or a wake that hangs would keep its sandbox alive for good.
 
 ## Images
 

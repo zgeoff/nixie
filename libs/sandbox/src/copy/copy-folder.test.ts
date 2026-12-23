@@ -23,8 +23,8 @@ async function setupTest() {
   const root = await mkdtemp(join(tmpdir(), 'copy-folder-'));
 
   onTestFinished(async () => {
-    // a test may leave a folder that forbids writing, which rm cannot empty
-    await $`chmod -R u+w ${root}`.quiet();
+    // a test may leave a folder that forbids writing or reading, which rm cannot empty
+    await $`chmod -R u+rwX ${root}`.quiet();
 
     await rm(root, { recursive: true, force: true });
   });
@@ -116,16 +116,20 @@ test('it copies the bytes and modes of the files, the modes of the folders and t
   const copied = await copyFolder(ctx.ends);
   const files = await ctx.listFiles(ctx.newFolder);
   const beds = await readFile(join(ctx.newFolder, 'plans/beds'), 'utf8');
+  const script = await readFile(join(ctx.newFolder, 'bin/water.sh'), 'utf8');
+  const empty = await readFile(join(ctx.newFolder, 'empty'), 'utf8');
   const link = await readlink(join(ctx.newFolder, 'latest'));
 
   const modes = await Promise.all(
     ['plans', 'bin/water.sh', 'secret'].map((name) => ctx.readMode(join(ctx.newFolder, name))),
   );
 
-  expect({ copied, files, beds, link, modes }).toStrictEqual({
+  expect({ copied, files, beds, script, empty, link, modes }).toStrictEqual({
     copied: { files: 4, bytes: 41 },
     files: ['bin/water.sh', 'empty', 'plans/beds', 'secret'],
     beds: 'four raised beds',
+    script: '#!/bin/sh\necho drip\n',
+    empty: '',
     link: 'plans/beds',
     modes: ['700', '755', '600'],
   });
@@ -265,15 +269,19 @@ test('it leaves the skipped paths behind, and copies those that only share a nam
     'main/Code Cache/js/b': 'cache',
     'main/[x]*/c': 'cache',
     'main/x1/d': 'kept',
+    'main/notes\n/g': 'cache',
+    'main/notes/h': 'kept',
     'main/work/e': 'kept',
     'other/Cache/f': 'kept',
   });
 
-  await copyFolder(ctx.ends, { skipped: ['main/Cache', 'main/Code Cache', 'main/[x]*'] });
+  await copyFolder(ctx.ends, {
+    skipped: ['main/Cache', 'main/Code Cache', 'main/[x]*', 'main/notes\n'],
+  });
 
   const files = await ctx.listFiles(ctx.newFolder);
 
-  expect(files).toStrictEqual(['main/work/e', 'main/x1/d', 'other/Cache/f']);
+  expect(files).toStrictEqual(['main/notes/h', 'main/work/e', 'main/x1/d', 'other/Cache/f']);
 });
 
 test('it runs no command once its signal has aborted', async () => {
@@ -294,8 +302,12 @@ test('it copies a folder of more files than one listing holds', async () => {
   await copyFolder(ctx.ends, { pageEntries: 2 });
 
   const files = await ctx.listFiles(ctx.newFolder);
+  const last = await readFile(join(ctx.newFolder, 'rye'), 'utf8');
 
-  expect(files).toStrictEqual(['bean', 'beet', 'leek', 'pea', 'rye']);
+  expect({ files, last }).toStrictEqual({
+    files: ['bean', 'beet', 'leek', 'pea', 'rye'],
+    last: '5',
+  });
 });
 
 test('it throws and keeps the old disk when a file did not reach the new disk', async () => {
@@ -309,9 +321,10 @@ test('it throws and keeps the old disk when a file did not reach the new disk', 
     'the new disk differs from the old one in /home/new/desk: seed list is missing',
   );
 
-  const kept = await ctx.listFiles(ctx.oldFolder);
+  const beds = await readFile(join(ctx.oldFolder, 'plans/beds'), 'utf8');
+  const seeds = await readFile(join(ctx.oldFolder, 'seed list'), 'utf8');
 
-  expect(kept).toStrictEqual(['plans/beds', 'seed list']);
+  expect({ beds, seeds }).toStrictEqual({ beds: 'four raised beds', seeds: 'peas' });
 });
 
 test('it clears what an earlier failed copy left in the new folder', async () => {
@@ -337,3 +350,31 @@ test('it makes an empty folder for one the old disk lacks, and clears nothing', 
 
   expect({ copied, files }).toStrictEqual({ copied: { files: 0, bytes: 0 }, files: ['beds'] });
 });
+
+test('it throws and writes nothing when it can read only a part of the old folder', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeFiles(ctx.oldFolder, { beds: 'four raised beds', 'locked/seeds': 'peas' });
+  await ctx.writeFiles(ctx.newFolder, { kept: 'as it was' });
+
+  await chmod(join(ctx.oldFolder, 'locked'), 0o000);
+
+  await expect(copyFolder(ctx.ends)).rejects.toThrow('a step of the folder copy failed');
+
+  const files = await ctx.listFiles(ctx.newFolder);
+
+  expect(files).toStrictEqual(['kept']);
+});
+
+test.each([{ path: '/' }, { path: 'home/desk' }, { path: '/home/../etc' }])(
+  'it refuses to copy into $path, and runs no command',
+  async (row) => {
+    const ctx = await setupTest();
+
+    await expect(copyFolder({ ...ctx.ends, target: row.path })).rejects.toThrow(
+      'needs an absolute path below the root',
+    );
+
+    expect(ctx.commands).toStrictEqual([]);
+  },
+);

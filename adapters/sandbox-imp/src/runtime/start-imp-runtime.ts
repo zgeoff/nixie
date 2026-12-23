@@ -2,14 +2,11 @@ import type { RuntimeSpec, SandboxRuntime } from '@heynixie/sandbox';
 import { GUEST_TOOL_PORT, requireSandboxSpec } from '@heynixie/sandbox';
 import { P, match } from 'ts-pattern';
 import { BACKUP_OPT_OUT_REFUSAL, SANDBOX_ID_LABEL, START_CALL_LIMIT_MS } from '../constants.ts';
-import {
-  addPinnedImage,
-  requireHeldImage,
-  requirePinnedDigest,
-} from '../sandbox/add-pinned-image.ts';
-import type { PinnedImage } from '../sandbox/add-pinned-image.ts';
+import { addPinnedImage } from '../sandbox/add-pinned-image.ts';
 import { buildImpGuest } from '../sandbox/build-imp-guest.ts';
-import type { ImpPolicyMode, ImpPort } from '../types.ts';
+import { requireHeldImage } from '../sandbox/require-held-image.ts';
+import { requirePinnedDigest } from '../sandbox/require-pinned-digest.ts';
+import type { ImpPolicyMode, ImpPort, PinnedImage } from '../types.ts';
 import { buildAnswerRegistry } from './build-answer-registry.ts';
 import { pickNetworks } from './pick-networks.ts';
 import { toImpName } from './to-imp-name.ts';

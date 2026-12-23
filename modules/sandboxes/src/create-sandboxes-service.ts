@@ -214,7 +214,7 @@ export function createSandboxesService(options: SandboxesOptions): SandboxesServ
 
           await runCleanUp(life, {
             isUnused: readIsUnused,
-            putsToSleep: round.isFirst,
+            isFirst: round.isFirst,
             closing: ctx.closing,
             whileClosed: (row, work) =>
               persistent.get(row.kind)?.whileClosed(row.key ?? '', work) ?? work(),

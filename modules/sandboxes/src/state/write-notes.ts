@@ -119,8 +119,11 @@ async function writeKeyRemoved(
   tx: WriteTx<SandboxesScope>,
   kind: string,
   key: string,
+  onGone: () => void,
 ): Promise<void> {
   const rows = await readKeyRows(tx, kind, key);
+
+  tx.afterCommit(onGone);
 
   await writeLeaving(
     tx,

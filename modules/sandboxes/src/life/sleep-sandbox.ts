@@ -16,6 +16,8 @@ export async function sleepSandbox(life: SandboxLife, id: string): Promise<void>
     throw error;
   }
 
+  life.memory.rest(id);
+
   await life.notes.slept(id);
 }
 

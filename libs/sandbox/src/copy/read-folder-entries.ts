@@ -12,15 +12,19 @@ interface FolderListing {
   readonly signal: AbortSignal | undefined;
 }
 
-// The listing keeps files, folders and symlinks: a socket or a pipe holds no data. It turns each
-// skipped path into a find test, with its pattern characters escaped.
+// A shell drops a newline at the end of a substitution, so each skipped path gets an x that comes
+// off again. It gives the status of a pipe's last command, so find's own goes round on descriptor 3,
+// and the drain after head keeps find from ending on a closed pipe.
 const LIST_SCRIPT = [
-  String.raw`[ -d "$1" ] || exit 0; cd -- "$1" || exit 1; first=$2; count=$3; shift 3; `,
+  String.raw`if [ ! -d "$1" ]; then [ ! -e "$1" ] && exit 0; echo 'it is no folder' >&2; exit 1; fi; `,
+  String.raw`cd -- "$1" || exit 1; first=$2; count=$3; shift 3; `,
   String.raw`n=$#; while [ "$n" -gt 0 ]; do `,
-  String.raw`pattern=$(printf %s "$1" | sed 's/[][*?\\]/\\&/g'); shift; `,
-  String.raw`set -- "$@" -path "./$pattern" -prune -o; n=$((n - 1)); done; `,
-  String.raw`find . -mindepth 1 "$@" \( -type f -o -type d -o -type l \) `,
-  String.raw`-printf '%y\0%m\0%s\0%l\0%P\0' | tail -z -n +"$first" | head -z -n "$count"`,
+  String.raw`pattern=$(printf %sx "$1" | sed 's/[][*?\\]/\\&/g'); shift; `,
+  String.raw`set -- "$@" -path "./$`,
+  String.raw`{pattern%x}" -prune -o; n=$((n - 1)); done; `,
+  String.raw`exec 4>&1; code=$( { { find . -mindepth 1 "$@" \( -type f -o -type d -o -type l \) `,
+  String.raw`-printf '%y\0%m\0%s\0%l\0%P\0'; echo "$?" >&3; } | tail -z -n +"$first" | `,
+  String.raw`{ head -z -n "$count"; cat > /dev/null; } >&4; } 3>&1 ); exit "$code"`,
 ].join('');
 
 // Reads a page of entries at a time, because one exec's output has a limit. A folder that is

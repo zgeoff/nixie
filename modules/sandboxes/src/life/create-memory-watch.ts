@@ -27,13 +27,16 @@ export interface MemoryWatch {
   // Reads the count a last time before the sandbox sleeps or goes, and reports a rise. It waits at
   // most 2 seconds, and never throws.
   readonly readRise: (sandboxID: string) => Promise<void>;
+
+  // Stops asking a sandbox that sleeps, because a read could wake it.
+  readonly rest: (sandboxID: string) => void;
   readonly drop: (sandboxID: string) => void;
 }
 
 interface Watched {
   readonly kind: string;
 
-  // Null once the sandbox is about to sleep or go, because a read could wake it.
+  // Null while the sandbox sleeps.
   guest: WatchedSandbox['guest'] | null;
 
   // Null while no count is known, so no rise can be told.
@@ -61,8 +64,6 @@ export function createMemoryWatch(clock: Clock, onKill: (kill: MemoryKill) => vo
         return;
       }
 
-      sandbox.guest = null;
-
       const [before, now] = await Promise.all([sandbox.last, readKills(clock, guest)]);
 
       if (now === null) {
@@ -73,6 +74,13 @@ export function createMemoryWatch(clock: Clock, onKill: (kill: MemoryKill) => vo
 
       if (before !== null && now > before) {
         onKill({ sandboxID, kind: sandbox.kind, kills: now - before });
+      }
+    },
+    rest: (sandboxID) => {
+      const sandbox = watched.get(sandboxID);
+
+      if (sandbox !== undefined) {
+        sandbox.guest = null;
       }
     },
     drop: (sandboxID) => {

@@ -50,8 +50,9 @@ export interface FakeRuntime {
   // Set, nothing answers at the host, and every call fails with this message.
   silence: string | null;
 
-  // Whether a ping, or a read of a guest's memory kills, never answers.
+  // Whether a ping, a take of an image, or a read of a guest's memory kills, never answers.
   hangsOnPing: boolean;
+  hangsOnImages: boolean;
   hangsOnMemoryRead: boolean;
 
   // The images the host refuses to take.
@@ -84,6 +85,7 @@ export function createFakeRuntime(
     held,
     silence: null,
     hangsOnPing: false,
+    hangsOnImages: false,
     hangsOnMemoryRead: false,
     refusedImages: new Set(),
     memoryKills: null,
@@ -143,8 +145,12 @@ export function createFakeRuntime(
       },
       ping: () => (fake.hangsOnPing ? new Promise(() => {}) : Promise.try(throwIfSilent)),
       takeImage: (image) =>
-        Promise.try(() => {
+        Promise.try(async () => {
           throwIfSilent();
+
+          if (fake.hangsOnImages) {
+            await new Promise(() => {});
+          }
 
           if (fake.refusedImages.has(image)) {
             throw new Error(`the host refused ${image}`);

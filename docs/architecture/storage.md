@@ -30,9 +30,9 @@ measurement shows that reads wait long enough behind writes for anyone to notice
 ## Migrations
 
 The start runs the missing migrations of every feature in one transaction, so a failure leaves the
-store as it was. The store records a checksum of each migration it ran. It refuses to open when one
-was edited, is unknown or is missing, because the tables it holds may then differ from what the code
-expects.
+store as it was. The store records a checksum of each migration it ran. It refuses to open when this
+nixie holds another text of a migration that ran, or doesn't know it, because the tables may then
+differ from what the code expects.
 
 ## Scrubbing
 

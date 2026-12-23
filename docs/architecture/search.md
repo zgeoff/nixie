@@ -19,9 +19,9 @@ applies before the limit, so a hidden subject never takes the place of one the c
 ## When an item can be found
 
 An event can be found by its words once its transaction commits, and never when it rolls back. Its
-vector comes a moment later, from a worker that goes on in a pause. A forget takes the words and the
-vector in the commit that erases them. A vector that was still being made for a forgotten subject is
-thrown away.
+vector comes a moment later, from a worker that also runs while nixie is paused. A forget takes the
+words and the vector in the commit that erases them. A vector that was still being made for a
+forgotten subject is thrown away.
 
 ## Starting
 

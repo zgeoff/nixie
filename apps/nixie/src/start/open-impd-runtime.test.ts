@@ -111,9 +111,9 @@ test('it stops waiting for an image once nixie stops', async () => {
 
   const [taken] = await taking;
 
-  expect(taken).toMatchObject({
+  expect(taken).toStrictEqual({
     status: 'rejected',
-    reason: { message: expect.stringContaining('nixie stopped') },
+    reason: expect.objectContaining({ message: expect.stringContaining('nixie stopped') }),
   });
 });
 

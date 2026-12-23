@@ -40,7 +40,10 @@ export function createPersistentUse(kind: PersistentKind): PersistentSandboxes &
     remove: (wired, key) => {
       const host = requireAttached(held.host);
 
-      return host.removeKey(wired, host.name, key);
+      // At once, because the clean-up waits through a pause.
+      return host.removeKey(wired, host.name, key, () => {
+        held.life?.giveUpMove(key);
+      });
     },
     [useKey]: { bind: () => () => {} },
     [attachKey]: {
