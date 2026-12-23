@@ -316,7 +316,11 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       reason: { text: 'The rules say so.', credits: [] },
     });
 
-  const policy: Policy = options.isRuled === true ? parts.rules.policy : stubPolicy;
+  // The rules under test decide actions. The scripted model's place is always allowed.
+  const ownPolicy: Policy = (wired, input) =>
+    input.check.kind === 'reach' ? stubPolicy(wired, input) : parts.rules.policy(wired, input);
+
+  const policy = options.isRuled === true ? ownPolicy : stubPolicy;
 
   let testHost = await startTestHost({
     features: parts.features,
