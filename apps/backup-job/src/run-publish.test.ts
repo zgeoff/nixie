@@ -476,6 +476,36 @@ test('it removes the data of a set nixie took back, also when it fails to remove
   expect(ctx.data.readIDs()).toStrictEqual(['data-1']);
 });
 
+test('it publishes the next set once storage answers again, after a forget withdrew the first set and its data could not be removed', async () => {
+  const ctx = setupTest();
+
+  ctx.stage(1, 100);
+
+  ctx.data.setHook((call) => {
+    if (call === 'writePaths') {
+      ctx.writeFloor(1);
+    }
+
+    if (call === 'removeSnapshots') {
+      throw new RepositoryError('no answer');
+    }
+  });
+
+  await expect(ctx.run()).rejects.toThrow('no answer');
+
+  ctx.data.setHook(() => {});
+  ctx.stage(2, 200);
+
+  await ctx.run();
+
+  expect(ctx.readReceipt(2)).toStrictEqual({
+    format: 1,
+    set: 2,
+    outcome: 'published',
+    publish: 2,
+  });
+});
+
 test("it removes its own snapshots when it can't read the floor after them, and throws", async () => {
   const ctx = setupTest();
 
