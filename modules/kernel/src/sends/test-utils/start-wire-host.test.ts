@@ -1428,6 +1428,38 @@ test('it records a late answer of a forgotten wire, without its words', async ()
   });
 });
 
+test.each([
+  ['an attempt', { outcome: 'done' }, 2, []],
+  ['a probe', { outcome: 'unknown' }, 1, ['unknown-send']],
+  ['the end of an attempt that is out', { outcome: 'unknown' }, 1, ['unknown-send']],
+  ['your answer whether it went', { outcome: 'unknown' }, 1, ['unknown-send']],
+] as const)(
+  'it goes on with a wire whose next step was %s after a start that rebuilds the sends, and asks when nobody can tell',
+  async (state, end, attempts, questions) => {
+    const ctx = setupTest();
+    const line = ctx.buildLine();
+
+    const begun = await ctx.seed[state](line);
+
+    line.attempt = () => Promise.resolve('receipt-2');
+
+    await begun.host.restartRebuilt();
+    await ctx.passThrough(begun.host);
+
+    const ended = await ctx.readEnd(begun.host, line);
+
+    expect({
+      sends: ended.sends,
+      attempts: ended.attempts,
+      questions: ended.questions,
+    }).toStrictEqual({
+      sends: [end],
+      attempts,
+      questions: [...questions],
+    });
+  },
+);
+
 test('it ends a wire that a rule refuses before an attempt, and says whether it may have gone', async () => {
   const ctx = setupTest();
   const line = ctx.buildLine({ retry: { kind: 'repeatable' } });

@@ -1,3 +1,4 @@
+import { seedStaleProjections } from '@heynixie/events/test-utils';
 import { pick } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { defineFeature } from '../../feature-kit/define-feature.ts';
@@ -157,6 +158,15 @@ export async function startWireHost(line: Line, options: WireHostOptions = {}) {
       await running.host.writeRestored({ copyID: 'copy-1', takenAtMs: 0 });
 
       running.host = await running.host.crash([buildTestWire(line)]);
+
+      await waitForQuiet();
+    },
+
+    // Starts with every projection to build again from its events, as after a new version of one.
+    restartRebuilt: async () => {
+      await seedStaleProjections(running.host.store);
+
+      running.host = await running.host.restart([buildTestWire(line)]);
 
       await waitForQuiet();
     },

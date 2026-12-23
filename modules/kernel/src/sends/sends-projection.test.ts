@@ -448,6 +448,96 @@ test('it keeps a send as it was when its intent is erased', async () => {
   expect(send).toMatchObject({ state: 'queued', next_attempt_at_ms: 1000 });
 });
 
+test('it looks first at a send you answered midway, also when the record of when to look is lost', async () => {
+  const ctx = await setupTest();
+
+  await ctx.appendSendEvent('s-1', {
+    kind: 'kernel.send-queued',
+    atMs: 1000,
+    clear: {
+      actionID: 'a-1',
+      operation: 'garden.water',
+      askedAtMs: null,
+      approvedAtMs: null,
+      retry: { kind: 'never' },
+      whenUnknown: 'ask',
+    },
+    payload: { intent: { bed: 'north' } },
+  });
+
+  await ctx.appendSendEvent('s-1', {
+    kind: 'kernel.send-attempt-started',
+    atMs: 1000,
+    clear: { attempt: 1, key: 'a-1.0' },
+  });
+
+  await ctx.appendSendEvent('s-1', {
+    kind: 'kernel.send-held',
+    atMs: 2000,
+    clear: { attempt: 1, isRefusal: true, mayHaveChanged: true },
+  });
+
+  await ctx.appendSendEvent('s-1', {
+    kind: 'kernel.send-answered',
+    atMs: 5000,
+    clear: { choice: 'approve', hasGiven: false },
+  });
+
+  const send = await ctx.readSend('s-1');
+
+  expect(send).toMatchObject({
+    state: 'unknown',
+    next_attempt_at_ms: 62_000,
+    asked_midway_at_ms: 2000,
+    may_have_gone: 1,
+  });
+});
+
+test('it looks first at a send you answered midway when the clock moved back during its attempt', async () => {
+  const ctx = await setupTest();
+
+  await ctx.appendSendEvent('s-1', {
+    kind: 'kernel.send-queued',
+    atMs: 1000,
+    clear: {
+      actionID: 'a-1',
+      operation: 'garden.water',
+      askedAtMs: null,
+      approvedAtMs: null,
+      retry: { kind: 'never' },
+      whenUnknown: 'ask',
+    },
+    payload: { intent: { bed: 'north' } },
+  });
+
+  await ctx.appendSendEvent('s-1', {
+    kind: 'kernel.send-attempt-started',
+    atMs: 1000,
+    clear: { attempt: 1, key: 'a-1.0' },
+  });
+
+  await ctx.appendSendEvent('s-1', {
+    kind: 'kernel.send-held',
+    atMs: 900,
+    clear: { attempt: 1, isRefusal: true, mayHaveChanged: true },
+  });
+
+  await ctx.appendSendEvent('s-1', {
+    kind: 'kernel.send-answered',
+    atMs: 5000,
+    clear: { choice: 'approve', hasGiven: false },
+  });
+
+  const send = await ctx.readSend('s-1');
+
+  expect(send).toMatchObject({
+    state: 'unknown',
+    next_attempt_at_ms: 61_000,
+    asked_midway_at_ms: 1000,
+    may_have_gone: 1,
+  });
+});
+
 test('it rebuilds the same send row after a queued send is forgotten', async () => {
   const kernelOwner = buildOwner<KernelTables>('kernel', KERNEL_MIGRATIONS);
 

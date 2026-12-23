@@ -280,8 +280,8 @@ impact: async (input, tx) => ({
 - Only contacts are compared. A feature checks in its attempt whether whom it reaches has changed.
 - An edit on the card approves the places of the edited action.
 - The allowed places are kept, sealed, with each ruling. A probe reaches only those, after a restart
-  too, and the rules judge each again first: a deny wins, and an ask doesn't stop it. A list that is
-  missing or damaged covers no place, so the send's outcome stays unknown.
+  too, and the rules judge each again first: a deny wins, and an ask doesn't stop it. A list that
+  can't be read adds no place.
 
 ### Redirects and places found on the way
 
