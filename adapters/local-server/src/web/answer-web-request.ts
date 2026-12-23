@@ -1,3 +1,4 @@
+import type { AcceptSocket } from '@heynixie/http-surface';
 import { guardBody } from '@heynixie/logger';
 import { PAGE_HEADERS } from '../constants.ts';
 import type { AttachedParts } from '../types.ts';
@@ -13,8 +14,12 @@ interface WebParts {
 }
 
 // Answers the API at /rpc and the web client's build on the same origin, and health to anybody in one
-// status word.
-export async function answerWebRequest(web: WebParts, request: Request): Promise<Response> {
+// status word. Null once accept has turned a request into a socket.
+export async function answerWebRequest(
+  web: WebParts,
+  request: Request,
+  accept: AcceptSocket,
+): Promise<Response | null> {
   const url = URL.parse(request.url);
 
   // Bun builds the address from the Host header, which a client can fill with anything.
@@ -39,6 +44,12 @@ export async function answerWebRequest(web: WebParts, request: Request): Promise
 
     if (transport === null) {
       return Response.json({ status: 'unready' }, { status: 503 });
+    }
+
+    if (request.headers.get('upgrade')?.toLowerCase() === 'websocket') {
+      const refusal = await transport.answerConnection(request, accept);
+
+      return refusal === null ? null : guardBody(refusal, web.onFault);
     }
 
     const answer = await transport.answerRequest(request);

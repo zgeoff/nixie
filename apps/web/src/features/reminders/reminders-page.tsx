@@ -70,7 +70,7 @@ interface ReminderRowProps {
 
 function ReminderRow(props: ReminderRowProps): ReactNode {
   const reminder = props.reminder;
-  const press = usePress('reminders.cancel');
+  const press = usePress('reminders.cancel', reminder);
   const queryClient = useQueryClient();
   const [isOpen, setOpen] = useState(false);
 

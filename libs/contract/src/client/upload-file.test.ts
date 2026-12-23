@@ -91,3 +91,24 @@ test('it refuses an empty file, and sends nothing for it', async () => {
     asked: [],
   });
 });
+
+test('it hands the signal that stops the upload to the request', async () => {
+  const link = new AbortController();
+
+  const signals: unknown[] = [];
+
+  await uploadFile(
+    {
+      baseURL: 'https://nixie.test/',
+      fetch: (_url, init) => {
+        signals.push(init.signal);
+
+        return Promise.resolve(Response.json({ file: 'file-1' }));
+      },
+    },
+    new File(['la'], 'song.mp3'),
+    { signal: link.signal },
+  );
+
+  expect(signals).toStrictEqual([link.signal]);
+});

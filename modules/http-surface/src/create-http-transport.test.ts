@@ -149,6 +149,17 @@ function setupTest() {
     clock,
     sessionRecheckMs: 60_000,
     files: null,
+    connections: [],
+    framePages: [
+      {
+        name: 'beds',
+        answer: (path) =>
+          path === 'ticket-1'
+            ? Promise.resolve({ body: '<p>north bed</p>', mediaType: 'text/html' })
+            : Promise.resolve(null),
+      },
+    ],
+    origin: null,
     log: (event, fields) => {
       lines.push({ event, ...fields });
     },
@@ -1409,4 +1420,28 @@ test('it refuses a token with 401 when the refusal can not be noted, and logs th
     status: 401,
     lines: [{ event: 'web.refusal_not_recorded', error: 'Error' }],
   });
+});
+
+test('it serves a page by its frame ticket with no session and no client header', async () => {
+  const ctx = setupTest();
+
+  const response = await ctx.transport.answerRequest(
+    new Request('http://nixie.test/rpc/pages/beds/ticket-1'),
+  );
+
+  const body = await response.text();
+
+  expect([response.status, body]).toStrictEqual([200, '<p>north bed</p>']);
+});
+
+test('it answers 404 for a frame ticket that nobody issued', async () => {
+  const ctx = setupTest();
+
+  const response = await ctx.transport.answerRequest(
+    new Request('http://nixie.test/rpc/pages/beds/ticket-2'),
+  );
+
+  const body = await response.text();
+
+  expect([response.status, body]).toStrictEqual([404, 'not found']);
 });

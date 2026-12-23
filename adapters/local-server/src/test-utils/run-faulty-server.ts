@@ -27,7 +27,26 @@ if (served.kind === 'refused') {
 }
 
 served.listening.attach({
-  web: { answerRequest: answerFaulty, stop: () => {} },
+  web: {
+    answerRequest: answerFaulty,
+
+    // Opens, then fails on the first message.
+    answerConnection: (_request, accept) => {
+      accept({
+        opened: (socket) => {
+          socket.send('open');
+        },
+        received: () => {
+          throw new RangeError('marrowfat');
+        },
+        answered: () => {},
+        closed: () => {},
+      });
+
+      return Promise.resolve(null);
+    },
+    stop: () => {},
+  },
   health: {
     readStatus: () => {
       throw new RangeError('marrowfat');
