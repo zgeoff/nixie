@@ -1,4 +1,5 @@
 import type { BackupAnswer } from '@heynixie/contract/host';
+import { match } from 'ts-pattern';
 import { requestLongHost } from './request-long-host.ts';
 import type { LongHostAnswer } from './request-long-host.ts';
 
@@ -22,11 +23,10 @@ export async function requestBackup(
     call: (client, signal) => client.backup({ folder }, { signal }),
   });
 
-  if (requested.kind === 'answered') {
-    return requested.answer;
-  }
-
-  return requested.kind === 'cut-off'
-    ? { kind: 'not-running', detail: requested.detail }
-    : requested;
+  return match(requested)
+    .returnType<RequestedBackup>()
+    .with({ kind: 'answered' }, (answered) => answered.answer)
+    .with({ kind: 'cut-off' }, (cutOff) => ({ kind: 'not-running', detail: cutOff.detail }))
+    .with({ kind: 'not-running' }, { kind: 'failed' }, { kind: 'unfinished' }, (other) => other)
+    .exhaustive();
 }

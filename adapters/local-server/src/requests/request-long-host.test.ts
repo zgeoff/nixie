@@ -11,7 +11,6 @@ function setupTest() {
   const socketPath = join(createTempDir('long-host').path, 'orchard.sock');
 
   return {
-    // A host that answers its ping, and an export with what the test gives.
     serveHost: (answerExport: () => Promise<ExportAnswer>) => {
       const implementer = implement(hostContract);
 

@@ -4,8 +4,6 @@ import { match } from 'ts-pattern';
 
 export interface StageBackupCommand {
   readonly socketPath: string;
-
-  // Asks the nixie that runs beside the socket.
   readonly requestStagedBackup: () => Promise<LongHostAnswer<StageBackupAnswer>>;
   readonly print: (line: string) => void;
 }
