@@ -10,7 +10,7 @@ export function buildMockMemory(overrides: Partial<RememberedMemory> = {}): Reme
     isKept: false,
     isPutAway: false,
     learnedAt: '2026-06-01',
-    source: 'told',
+    origin: 'told',
     text: 'The fern likes shade.',
     topic: 'Garden',
     usedAt: '2026-11-08',

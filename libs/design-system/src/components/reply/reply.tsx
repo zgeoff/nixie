@@ -12,17 +12,17 @@ const replyStyles = css({
 });
 
 export interface ReplyProps extends Omit<ComponentProps<'div'>, 'className' | 'style'> {
-  readonly trace?: ReactNode;
+  readonly summary?: ReactNode;
 }
 
 // nixie's words, with no box around them
 export function Reply(props: ReplyProps) {
-  const { children, trace, ...divProps } = props;
+  const { children, summary, ...divProps } = props;
 
   return (
     <div {...divProps} className={replyStyles}>
       {children}
-      {trace}
+      {summary}
     </div>
   );
 }

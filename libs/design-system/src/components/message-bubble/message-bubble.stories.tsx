@@ -1,7 +1,7 @@
 import { css } from '@heynixie/styled-system';
-import { Message } from './message.tsx';
+import { MessageBubble } from './message-bubble.tsx';
 
-const meta = { title: 'Parts / Message' };
+const meta = { title: 'Parts / Message bubble' };
 
 export default meta;
 const widthStyles = css({ width: '[664px]' });
@@ -9,7 +9,7 @@ const widthStyles = css({ width: '[664px]' });
 export function Turn() {
   return (
     <div className={widthStyles}>
-      <Message>ha, yes. and remind me to pack a towel</Message>
+      <MessageBubble>ha, yes. and remind me to pack a towel</MessageBubble>
     </div>
   );
 }
@@ -17,10 +17,10 @@ export function Turn() {
 export function LongWords() {
   return (
     <div className={widthStyles}>
-      <Message>
+      <MessageBubble>
         can you look at what's on this week and move anything that clashes with the tiler, then tell
         me what you moved
-      </Message>
+      </MessageBubble>
     </div>
   );
 }
@@ -28,7 +28,7 @@ export function LongWords() {
 export function Quote() {
   return (
     <div className={widthStyles}>
-      <Message variant="quote">tiler's here all day thursday, so no bathroom</Message>
+      <MessageBubble variant="quote">tiler's here all day thursday, so no bathroom</MessageBubble>
     </div>
   );
 }

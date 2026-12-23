@@ -1,10 +1,13 @@
-import type { Topic } from '../../components/types.ts';
+import type { TopicCount } from '../../components/types.ts';
 import { isInTopic } from './is-in-topic.ts';
 import type { RememberedMemory } from './types.ts';
 
 // The topic at the start of the path, then the ones inside it, the fullest first. Each count takes in
 // the topics inside that one, as its list does.
-export function collectTopicsInside(memories: readonly RememberedMemory[], topic: string): Topic[] {
+export function collectTopicsInside(
+  memories: readonly RememberedMemory[],
+  topic: string,
+): TopicCount[] {
   const [parent = ''] = topic.split('/');
   const paths = memories.map((memory) => memory.topic).filter((path) => isInTopic(path, parent));
 

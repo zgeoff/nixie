@@ -13,7 +13,7 @@ function setupTest() {
     written: [
       {
         learnedAt: '2026-11-09',
-        source: 'guess',
+        origin: 'guess',
         text: 'The kettle whistles in C.',
         topic: 'Home',
       },

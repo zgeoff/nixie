@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import { ListHeading } from '../../components/list-heading/list-heading.tsx';
 import { TextAction } from '../../components/text-action/text-action.tsx';
 import { TopicList } from '../../components/topic-list/topic-list.tsx';
-import type { Memory } from '../../components/types.ts';
+import type { MemoryItem } from '../../components/types.ts';
 import { ScrollArea } from '../scroll-area.tsx';
 import { BackToTopics } from './back-to-topics.tsx';
 import { MemoryList } from './memory-list.tsx';
@@ -89,7 +89,7 @@ interface MemoryResultsProps {
   readonly onShowMore: () => void;
   readonly openID: string | null;
   readonly pickedIDs: ReadonlySet<string>;
-  readonly renderOpened: (memory: Memory, remembered: RememberedMemory) => ReactNode;
+  readonly renderOpened: (memory: MemoryItem, remembered: RememberedMemory) => ReactNode;
   readonly shownCount: number;
   readonly startTop: number;
   readonly today: Day;

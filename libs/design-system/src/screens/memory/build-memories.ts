@@ -17,7 +17,7 @@ interface MemoryPlan {
 export function buildMemories(plan: MemoryPlan): readonly RememberedMemory[] {
   const known = plan.written.filter((memory) => memory.isPutAway !== true);
   const putAwayCount = plan.putAwayCount - (plan.written.length - known.length);
-  const guessCount = plan.guessCount - known.filter((memory) => memory.source === 'guess').length;
+  const guessCount = plan.guessCount - known.filter((memory) => memory.origin === 'guess').length;
 
   const endingCount =
     plan.endingCount - known.filter((memory) => memory.endsAt !== undefined).length;
@@ -86,7 +86,7 @@ function buildMade(draft: MemoryDraft, index: number, marks: MadeMarks): Remembe
     isKept: false,
     isPutAway: false,
     learnedAt: formatDayOfYear((index * 37) % 300),
-    source: marks.isGuess ? 'guess' : pickSource(index),
+    origin: marks.isGuess ? 'guess' : pickOrigin(index),
     usedAt: formatDayOfYear(usedOnDay),
     ...(marks.isEnding && { endsAt: MONTH_END }),
   };
@@ -99,7 +99,7 @@ function formatDayOfYear(day: number): Day {
   return new Date(YEAR_START_MS + day * DAY_MS).toISOString().slice(0, 10);
 }
 
-function pickSource(index: number) {
+function pickOrigin(index: number) {
   return (['told', 'email', 'told', 'web'] as const)[index % 4] ?? 'told';
 }
 
@@ -115,7 +115,7 @@ function buildPutAway(draft: MemoryDraft, index: number): RememberedMemory {
     isKept: false,
     isPutAway: true,
     learnedAt: formatDayOfYear(index * 5),
-    source: pickSource(index),
+    origin: pickOrigin(index),
     usedAt: formatDayOfYear(200),
   };
 }

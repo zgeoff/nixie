@@ -4,13 +4,13 @@ import { ApprovalBar } from '../components/approval-bar/approval-bar.tsx';
 import { ApprovalCard } from '../components/approval-card/approval-card.tsx';
 import { Ground } from '../components/ground/ground.tsx';
 import { MessageBox } from '../components/message-box/message-box.tsx';
-import { Message } from '../components/message/message.tsx';
-import { NixieCard } from '../components/nixie-card/nixie-card.tsx';
-import { NixieChip } from '../components/nixie-chip/nixie-chip.tsx';
+import { MessageBubble } from '../components/message-bubble/message-bubble.tsx';
 import { Pressable } from '../components/pressable/pressable.tsx';
 import { QueueLine } from '../components/queue-line/queue-line.tsx';
+import { ReplySummary } from '../components/reply-summary/reply-summary.tsx';
 import { Reply } from '../components/reply/reply.tsx';
-import { Trace } from '../components/trace/trace.tsx';
+import { StatusCard } from '../components/status-card/status-card.tsx';
+import { StatusChip } from '../components/status-chip/status-chip.tsx';
 import { Wordmark } from '../components/wordmark/wordmark.tsx';
 import { Screen } from './screen.tsx';
 import { ScrollArea } from './scroll-area.tsx';
@@ -91,10 +91,12 @@ function DesktopConversation(props: ConversationProps) {
         <ScrollArea areaRef={areaRef} label="Conversation" startTop={NEWEST}>
           <div className={desktop.turns}>
             <div className={desktop.turn}>
-              <Message>morning! did the tiler ever get back to us</Message>
+              <MessageBubble>morning! did the tiler ever get back to us</MessageBubble>
             </div>
             <Reply
-              trace={<Trace items={['action', 'action']} words="Moved 1 parcel, added 1 event" />}
+              summary={
+                <ReplySummary items={['action', 'action']} words="Moved 1 parcel, added 1 event" />
+              }
             >
               <p>
                 Morning. The tiler can do Thursday at 8, so the bathroom is out of use until the
@@ -103,11 +105,13 @@ function DesktopConversation(props: ConversationProps) {
               </p>
             </Reply>
             <div className={desktop.turn}>
-              <Message>perfect. can you find me somewhere to shower on thursday after work</Message>
+              <MessageBubble>
+                perfect. can you find me somewhere to shower on thursday after work
+              </MessageBubble>
             </div>
             <Reply
-              trace={
-                <Trace
+              summary={
+                <ReplySummary
                   items={['memory', 'memory', 'action']}
                   words="2 memories, 1 search, 9 seconds"
                 />
@@ -120,7 +124,7 @@ function DesktopConversation(props: ConversationProps) {
               <p>I can hold a locker for you. It's free to cancel until noon on the day.</p>
             </Reply>
             <div className={desktop.turn}>
-              <Message>ha, yes. and remind me to pack a towel</Message>
+              <MessageBubble>ha, yes. and remind me to pack a towel</MessageBubble>
             </div>
             <Reply>
               <p>Towel's set for Wednesday at 9 pm, when you pack your bag anyway.</p>
@@ -129,7 +133,7 @@ function DesktopConversation(props: ConversationProps) {
         </ScrollArea>
       </div>
       <div className={cx(atStyles, desktop.card)}>
-        <NixieCard
+        <StatusCard
           onCall={() => {}}
           onFullView={() => {}}
           state="Comparing three grout colours"
@@ -201,17 +205,19 @@ function PhoneConversation(props: ConversationProps) {
         <Wordmark size="small" />
       </div>
       <div className={cx(atStyles, phone.chip)}>
-        <NixieChip isWaiting state="Waiting on you" />
+        <StatusChip isWaiting state="Waiting on you" />
       </div>
       <div className={cx(atStyles, phone.column)}>
         <ScrollArea areaRef={areaRef} label="Conversation" startTop={NEWEST}>
           <div className={phone.turns}>
             <div className={phone.words}>
               <div className={phone.turn}>
-                <Message>how's thursday looking</Message>
+                <MessageBubble>how's thursday looking</MessageBubble>
               </div>
               <Reply
-                trace={<Trace items={['memory', 'file']} words="1 memory, 1 file, 6 seconds" />}
+                summary={
+                  <ReplySummary items={['memory', 'file']} words="1 memory, 1 file, 6 seconds" />
+                }
               >
                 <p>
                   The tiler wants $180 to hold it. I checked that against the quote and it's the

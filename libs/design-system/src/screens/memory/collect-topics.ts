@@ -1,8 +1,8 @@
-import type { Topic } from '../../components/types.ts';
+import type { TopicCount } from '../../components/types.ts';
 import type { RememberedMemory } from './types.ts';
 
 // the topics by the first part of their path, the fullest first
-export function collectTopics(memories: readonly RememberedMemory[]): Topic[] {
+export function collectTopics(memories: readonly RememberedMemory[]): TopicCount[] {
   const counts = new Map<string, number>();
 
   for (const memory of memories) {

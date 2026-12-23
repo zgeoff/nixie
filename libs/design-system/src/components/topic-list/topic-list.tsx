@@ -3,7 +3,7 @@ import type { ComponentProps } from 'react';
 import { focusRingStyles } from '../focus-ring/focus-ring-styles.ts';
 import { Icon } from '../icon/icon.tsx';
 import { SlippedName } from '../slipped-name/slipped-name.tsx';
-import type { Topic } from '../types.ts';
+import type { TopicCount } from '../types.ts';
 
 // the margin is the room the selected topic's outline needs beside the names
 const listStyles = css({ marginLeft: '[-14px]' });
@@ -50,7 +50,7 @@ export interface TopicListProps extends Omit<
   readonly onBack?: () => void;
   readonly onSelect: (id: string) => void;
   readonly selectedID: string;
-  readonly topics: readonly Topic[];
+  readonly topics: readonly TopicCount[];
 }
 
 // The topics that narrow a list. The way back to all of them shows when the caller handles it.

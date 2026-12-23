@@ -29,7 +29,7 @@ const actionsStyles = css({
   gap: '[26px]',
 });
 
-export interface ActionBarProps extends Omit<
+export interface SelectionBarProps extends Omit<
   ComponentProps<'section'>,
   'aria-label' | 'className' | 'style' | 'title'
 > {
@@ -39,7 +39,7 @@ export interface ActionBarProps extends Omit<
 
 // A bar that floats over a list, such as while the user has picked some of it. It says what it is
 // about, and its children are what the user can do.
-export function ActionBar(props: ActionBarProps) {
+export function SelectionBar(props: SelectionBarProps) {
   const { children, note, title, ...sectionProps } = props;
 
   return (

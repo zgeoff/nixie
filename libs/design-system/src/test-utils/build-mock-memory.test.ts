@@ -11,7 +11,7 @@ test('it takes the fields a test sets', () => {
     isKept: true,
     isPutAway: false,
     learnedAt: '2026-06-01',
-    source: 'told',
+    origin: 'told',
     text: 'The fern likes shade.',
     topic: 'Garden',
     usedAt: '2026-11-08',

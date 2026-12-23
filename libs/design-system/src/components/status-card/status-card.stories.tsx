@@ -1,7 +1,7 @@
 import { css } from '@heynixie/styled-system';
-import { NixieCard } from './nixie-card.tsx';
+import { StatusCard } from './status-card.tsx';
 
-const meta = { title: 'Parts / Nixie card' };
+const meta = { title: 'Parts / Status card' };
 
 export default meta;
 const roomStyles = css({ paddingTop: '[46px]' });
@@ -9,7 +9,7 @@ const roomStyles = css({ paddingTop: '[46px]' });
 export function TasksUnderWay() {
   return (
     <div className={roomStyles}>
-      <NixieCard
+      <StatusCard
         onCall={() => {}}
         onFullView={() => {}}
         state="Comparing three grout colours"
@@ -22,7 +22,7 @@ export function TasksUnderWay() {
 export function Idle() {
   return (
     <div className={roomStyles}>
-      <NixieCard onCall={() => {}} onFullView={() => {}} state="Nothing to do" tasks={0} />
+      <StatusCard onCall={() => {}} onFullView={() => {}} state="Nothing to do" tasks={0} />
     </div>
   );
 }
@@ -30,7 +30,7 @@ export function Idle() {
 export function LongWords() {
   return (
     <div className={roomStyles}>
-      <NixieCard
+      <StatusCard
         onCall={() => {}}
         onFullView={() => {}}
         state="Comparing grout colours against the old tiles in the hall"

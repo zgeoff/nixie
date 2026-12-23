@@ -1,4 +1,4 @@
-import type { MemorySource, Topic } from '../../components/types.ts';
+import type { MemoryOrigin, TopicCount } from '../../components/types.ts';
 
 // a day as `2026-11-10`, which sorts as text
 export type Day = string;
@@ -16,8 +16,8 @@ export interface RememberedMemory {
 
   // the short name a block shows
   readonly name?: string;
+  readonly origin: MemoryOrigin;
   readonly quote?: string;
-  readonly source: MemorySource;
   readonly text: string;
 
   // a path, such as `Travel/Lisbon`
@@ -32,7 +32,7 @@ export interface Listed {
   readonly putAwayCount: number;
   readonly selectedID: string;
   readonly title: string;
-  readonly topics: readonly Topic[];
+  readonly topics: readonly TopicCount[];
 }
 
 // what an invented memory says of itself. The rest is filled in when the page's list is made.

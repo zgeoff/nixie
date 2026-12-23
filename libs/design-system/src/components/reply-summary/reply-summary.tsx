@@ -3,11 +3,11 @@ import type { ComponentProps } from 'react';
 import { match } from 'ts-pattern';
 import { PictureBlock } from '../picture-block/picture-block.tsx';
 
-const traceStyles = css({ alignItems: 'flex-end', display: 'flex', gap: '10', paddingTop: '2' });
+const summaryStyles = css({ alignItems: 'flex-end', display: 'flex', gap: '10', paddingTop: '2' });
 const pictureStyles = css({ flexShrink: 0, height: '16', overflow: 'visible' });
-const wordsStyles = css({ color: 'text.muted', textStyle: 'trace' });
+const wordsStyles = css({ color: 'text.muted', textStyle: 'replySummary' });
 
-export type TraceItem = 'action' | 'file' | 'memory';
+export type ReplySummaryItem = 'action' | 'file' | 'memory';
 
 const slots = [
   { height: 13, radius: 4.16, width: 15, x: 3, y: 2 },
@@ -17,16 +17,16 @@ const slots = [
 
 const groundWidths = [0, 21, 36, 51];
 
-export interface TraceProps extends Omit<
+export interface ReplySummaryProps extends Omit<
   ComponentProps<'div'>,
   'children' | 'className' | 'style'
 > {
-  readonly items: readonly TraceItem[];
+  readonly items: readonly ReplySummaryItem[];
   readonly words: string;
 }
 
 // what went into a reply: a picture of up to three things, and the words that count them
-export function Trace(props: TraceProps) {
+export function ReplySummary(props: ReplySummaryProps) {
   const { items, words, ...divProps } = props;
 
   const shown = slots.flatMap((slot, index) => {
@@ -38,7 +38,7 @@ export function Trace(props: TraceProps) {
   const groundWidth = groundWidths[shown.length] ?? 0;
 
   return (
-    <div {...divProps} className={traceStyles}>
+    <div {...divProps} className={summaryStyles}>
       <svg
         aria-hidden="true"
         className={pictureStyles}
@@ -65,7 +65,7 @@ export function Trace(props: TraceProps) {
   );
 }
 
-function pickTone(item: TraceItem) {
+function pickTone(item: ReplySummaryItem) {
   return match(item)
     .with('action', () => 'sky' as const)
     .with('file', () => 'blank' as const)

@@ -13,7 +13,7 @@ export function collectGroup(
 
   return match(group)
     .with('ending', () => known.filter((memory) => memory.endsAt?.startsWith(month) === true))
-    .with('guesses', () => known.filter((memory) => memory.source === 'guess'))
+    .with('guesses', () => known.filter((memory) => memory.origin === 'guess'))
     .with('kept', () => known.filter((memory) => memory.isKept))
     .with('new', () =>
       known.filter((memory) => Date.parse(today) - Date.parse(memory.learnedAt) < WEEK_MS),

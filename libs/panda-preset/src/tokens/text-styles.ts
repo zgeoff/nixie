@@ -311,7 +311,7 @@ export const textStyles = {
       lineHeight: 'normal',
     },
   },
-  trace: {
+  replySummary: {
     value: {
       fontKerning: 'none',
       fontFamily: '{fonts.words}',

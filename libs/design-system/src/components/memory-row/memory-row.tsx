@@ -3,7 +3,7 @@ import type { ComponentProps } from 'react';
 import { match } from 'ts-pattern';
 import { PictureBlock } from '../picture-block/picture-block.tsx';
 import { TickBox } from '../tick-box/tick-box.tsx';
-import type { Memory } from '../types.ts';
+import type { MemoryItem } from '../types.ts';
 
 const rowStyles = css({
   _phone: { alignItems: 'flex-start', gap: '14', minHeight: '[0]', paddingBlock: '10' },
@@ -72,7 +72,7 @@ const detailStyles = css({
   textStyle: 'listDetail',
 });
 
-const sourceStyles = css({ _phone: { width: '[auto]' }, width: '[100px]' });
+const originStyles = css({ _phone: { width: '[auto]' }, width: '[100px]' });
 const monthStyles = css({ _phone: { width: '[auto]' }, width: '[80px]' });
 const commaStyles = css({ _phone: { display: 'inline' }, display: 'none' });
 
@@ -81,7 +81,7 @@ export interface MemoryRowProps extends Omit<
   'children' | 'className' | 'style'
 > {
   readonly isPicked?: boolean;
-  readonly memory: Memory;
+  readonly memory: MemoryItem;
   readonly onOpen: () => void;
 
   // shows the tick box
@@ -93,14 +93,14 @@ export interface MemoryRowProps extends Omit<
 export function MemoryRow(props: MemoryRowProps) {
   const { isPicked = false, memory, onOpen, onPick, ...divProps } = props;
 
-  const source = match(memory.source)
+  const origin = match(memory.origin)
     .with('email', () => 'from an email')
     .with('guess', () => 'my guess')
     .with('told', () => 'you told me')
     .with('web', () => 'from the web')
     .exhaustive();
 
-  const guessTone = memory.source === 'guess' ? 'sky' : null;
+  const guessTone = memory.origin === 'guess' ? 'sky' : null;
   const tone = memory.isKept ? 'yellow' : guessTone;
 
   return (
@@ -120,7 +120,7 @@ export function MemoryRow(props: MemoryRowProps) {
           )}
         </svg>
         <p className={detailStyles}>
-          <span className={sourceStyles}>{source}</span>
+          <span className={originStyles}>{origin}</span>
           <span className={commaStyles}>, </span>
           <span className={monthStyles}>{memory.learnedIn}</span>
         </p>

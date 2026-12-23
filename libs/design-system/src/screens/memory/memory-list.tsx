@@ -3,7 +3,7 @@ import type { ReactNode, RefObject } from 'react';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { MemoryRow } from '../../components/memory-row/memory-row.tsx';
 import { Pressable } from '../../components/pressable/pressable.tsx';
-import type { Memory } from '../../components/types.ts';
+import type { MemoryItem } from '../../components/types.ts';
 import { ScrollArea } from '../scroll-area.tsx';
 import { formatDate } from './format-date.ts';
 import { formatMonthHeading } from './format-month-heading.ts';
@@ -76,7 +76,7 @@ interface MemoryListProps {
   readonly onShowMore: () => void;
   readonly openID: string | null;
   readonly pickedIDs: ReadonlySet<string>;
-  readonly renderOpened: (memory: Memory, remembered: RememberedMemory) => ReactNode;
+  readonly renderOpened: (memory: MemoryItem, remembered: RememberedMemory) => ReactNode;
   readonly shownCount: number;
   readonly startTop: number;
   readonly title: string;
@@ -275,14 +275,14 @@ function pickBlock(area: HTMLElement, row: HTMLElement): ScrollLogicalPosition {
   return row.offsetHeight > area.clientHeight - 84 ? 'start' : 'nearest';
 }
 
-function buildShownMemory(remembered: RememberedMemory): Memory {
+function buildShownMemory(remembered: RememberedMemory): MemoryItem {
   return {
     id: remembered.id,
     isKept: remembered.isKept,
     isPutAway: remembered.isPutAway,
     learnedIn: formatMonth(remembered.learnedAt),
     learnedOn: formatDate(remembered.learnedAt),
-    source: remembered.source,
+    origin: remembered.origin,
     text: remembered.text,
     ...(remembered.changedAt !== undefined && { changedOn: formatDate(remembered.changedAt) }),
     ...(remembered.quote !== undefined && { quote: remembered.quote }),

@@ -72,7 +72,7 @@ const sheenStyles = css({
   width: '24',
 });
 
-export interface NixieChipProps extends Omit<
+export interface StatusChipProps extends Omit<
   ComponentProps<'section'>,
   'children' | 'className' | 'style'
 > {
@@ -81,7 +81,7 @@ export interface NixieChipProps extends Omit<
 }
 
 // nixie's card on a phone
-export function NixieChip(props: NixieChipProps) {
+export function StatusChip(props: StatusChipProps) {
   const { isWaiting, state, ...sectionProps } = props;
 
   return (

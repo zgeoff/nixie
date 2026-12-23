@@ -13,7 +13,7 @@ export type MenuPlace =
   | 'spending'
   | 'tasks';
 
-export interface Topic {
+export interface TopicCount {
   readonly count: number;
   readonly id: string;
 
@@ -22,10 +22,10 @@ export interface Topic {
   readonly name: string;
 }
 
-export type MemorySource = 'email' | 'guess' | 'told' | 'web';
+export type MemoryOrigin = 'email' | 'guess' | 'told' | 'web';
 
 // One thing nixie remembers
-export interface Memory {
+export interface MemoryItem {
   // only when the words changed after nixie learned them, such as `9 November`
   readonly changedOn?: string;
   readonly id: string;
@@ -41,9 +41,9 @@ export interface Memory {
 
   // the day, such as `6 October`
   readonly learnedOn: string;
+  readonly origin: MemoryOrigin;
 
   // what nixie read or heard, in its own words
   readonly quote?: string;
-  readonly source: MemorySource;
   readonly text: string;
 }

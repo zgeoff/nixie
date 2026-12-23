@@ -62,7 +62,7 @@ const taskBlocks = [
   },
 ];
 
-export interface NixieCardProps extends Omit<
+export interface StatusCardProps extends Omit<
   ComponentProps<'section'>,
   'children' | 'className' | 'style'
 > {
@@ -72,7 +72,7 @@ export interface NixieCardProps extends Omit<
   readonly tasks: number;
 }
 
-export function NixieCard(props: NixieCardProps) {
+export function StatusCard(props: StatusCardProps) {
   const { onCall, onFullView, state, tasks, ...sectionProps } = props;
 
   return (

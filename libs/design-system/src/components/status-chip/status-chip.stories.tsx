@@ -1,7 +1,7 @@
 import { css } from '@heynixie/styled-system';
-import { NixieChip } from './nixie-chip.tsx';
+import { StatusChip } from './status-chip.tsx';
 
-const meta = { title: 'Parts / Nixie chip' };
+const meta = { title: 'Parts / Status chip' };
 
 export default meta;
 const roomStyles = css({ paddingTop: '[32px]' });
@@ -9,7 +9,7 @@ const roomStyles = css({ paddingTop: '[32px]' });
 export function WaitingOnYou() {
   return (
     <div className={roomStyles}>
-      <NixieChip isWaiting state="Waiting on you" />
+      <StatusChip isWaiting state="Waiting on you" />
     </div>
   );
 }
@@ -17,7 +17,7 @@ export function WaitingOnYou() {
 export function Working() {
   return (
     <div className={roomStyles}>
-      <NixieChip isWaiting={false} state="Working" />
+      <StatusChip isWaiting={false} state="Working" />
     </div>
   );
 }

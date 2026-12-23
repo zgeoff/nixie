@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { ActionBar } from '../../components/action-bar/action-bar.tsx';
 import { ConfirmButtons } from '../../components/confirm-buttons/confirm-buttons.tsx';
 import { Pressable } from '../../components/pressable/pressable.tsx';
+import { SelectionBar } from '../../components/selection-bar/selection-bar.tsx';
 import { TextAction } from '../../components/text-action/text-action.tsx';
 
 interface MemoryBarProps {
@@ -26,7 +26,7 @@ export function MemoryBar(props: MemoryBarProps) {
     const undoCount = props.undoIDs.length;
 
     return (
-      <ActionBar
+      <SelectionBar
         note="I've stopped using what's put away."
         title={`${undoCount.toLocaleString('en-GB')} put away`}
       >
@@ -38,7 +38,7 @@ export function MemoryBar(props: MemoryBarProps) {
           }}
           size="medium"
         />
-      </ActionBar>
+      </SelectionBar>
     );
   }
 
@@ -51,7 +51,7 @@ export function MemoryBar(props: MemoryBarProps) {
         : `Forget these ${count.toLocaleString('en-GB')} for good?`;
 
     return (
-      <ActionBar note={`I can't bring ${them} back after that.`} title={question}>
+      <SelectionBar note={`I can't bring ${them} back after that.`} title={question}>
         <ConfirmButtons
           cancelLabel={`Keep ${them}`}
           confirmLabel={`Forget ${them}`}
@@ -63,7 +63,7 @@ export function MemoryBar(props: MemoryBarProps) {
           }}
           question={question}
         />
-      </ActionBar>
+      </SelectionBar>
     );
   }
 
@@ -72,7 +72,7 @@ export function MemoryBar(props: MemoryBarProps) {
     : "I stop using what's put away. You can bring it back.";
 
   return (
-    <ActionBar note={note} title={`${count.toLocaleString('en-GB')} picked`}>
+    <SelectionBar note={note} title={`${count.toLocaleString('en-GB')} picked`}>
       <TextAction
         autoFocus={step === 'kept'}
         onClick={() => {
@@ -95,6 +95,6 @@ export function MemoryBar(props: MemoryBarProps) {
         }}
         size="medium"
       />
-    </ActionBar>
+    </SelectionBar>
   );
 }

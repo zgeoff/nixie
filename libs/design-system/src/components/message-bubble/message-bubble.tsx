@@ -34,12 +34,12 @@ const wordsStyles = cva({
   },
 });
 
-export interface MessageProps extends Omit<ComponentProps<'div'>, 'className' | 'style'> {
+export interface MessageBubbleProps extends Omit<ComponentProps<'div'>, 'className' | 'style'> {
   readonly variant?: 'quote' | 'turn';
 }
 
 // the user's own words
-export function Message(props: MessageProps) {
+export function MessageBubble(props: MessageBubbleProps) {
   const { children, variant = 'turn', ...divProps } = props;
 
   return (

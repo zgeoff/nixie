@@ -14,7 +14,7 @@ function setupTest() {
     isKept: false,
     isPutAway: false,
     learnedAt: '2026-05-01',
-    source: 'told',
+    origin: 'told',
     text: 'Anything',
     topic,
     usedAt: '2026-05-01',

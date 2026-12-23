@@ -4,11 +4,11 @@ import { useEffect, useRef, useState } from 'react';
 import { match } from 'ts-pattern';
 import { ConfirmButtons } from '../confirm-buttons/confirm-buttons.tsx';
 import { focusRingStyles } from '../focus-ring/focus-ring-styles.ts';
-import { Message } from '../message/message.tsx';
+import { MessageBubble } from '../message-bubble/message-bubble.tsx';
 import { Pressable } from '../pressable/pressable.tsx';
 import { SlippedCard } from '../slipped-card/slipped-card.tsx';
 import { TextAction } from '../text-action/text-action.tsx';
-import type { Memory } from '../types.ts';
+import type { MemoryItem } from '../types.ts';
 
 // inside the card's border, which the browser draws 1 wide
 const insideStyles = css({
@@ -147,7 +147,7 @@ export interface MemoryCardProps extends Omit<
   ComponentProps<'article'>,
   'aria-label' | 'children' | 'className' | 'style'
 > {
-  readonly memory: Memory;
+  readonly memory: MemoryItem;
   readonly onClose: () => void;
   readonly onForget: () => void;
   readonly onKeep: (isKept: boolean) => void;
@@ -212,7 +212,7 @@ export function MemoryCard(props: MemoryCardProps) {
     }
   };
 
-  const origin = match(memory.source)
+  const origin = match(memory.origin)
     .with('email', () => ({ long: 'An email', short: 'From an email' }))
     .with('guess', () => ({ long: 'My own guess', short: 'My guess' }))
     .with('told', () => ({ long: 'You', short: 'You told me' }))
@@ -261,7 +261,7 @@ export function MemoryCard(props: MemoryCardProps) {
               <h3 className={originTitleStyles}>Where I got it</h3>
               {memory.quote !== undefined && (
                 <div className={quoteStyles}>
-                  <Message variant="quote">{memory.quote}</Message>
+                  <MessageBubble variant="quote">{memory.quote}</MessageBubble>
                 </div>
               )}
               <div className={cx(lineStyles, whenStyles)}>

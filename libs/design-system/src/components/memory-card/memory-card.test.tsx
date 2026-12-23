@@ -1,10 +1,10 @@
 import { expect, mock, test } from 'bun:test';
 import { render } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
-import type { Memory } from '../types.ts';
+import type { MemoryItem } from '../types.ts';
 import { MemoryCard } from './memory-card.tsx';
 
-function setupTest(changes: Partial<Memory> = {}) {
+function setupTest(changes: Partial<MemoryItem> = {}) {
   const handlers = {
     onClose: mock(() => {}),
     onForget: mock(() => {}),
@@ -16,13 +16,13 @@ function setupTest(changes: Partial<Memory> = {}) {
     onShowRelated: mock(() => {}),
   };
 
-  const memory: Memory = {
+  const memory: MemoryItem = {
     id: 'fern',
     isKept: false,
     isPutAway: false,
     learnedIn: 'May',
     learnedOn: '3 May',
-    source: 'told',
+    origin: 'told',
     text: 'The fern likes shade.',
     ...changes,
   };

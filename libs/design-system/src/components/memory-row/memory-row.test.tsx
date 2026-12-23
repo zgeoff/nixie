@@ -14,7 +14,7 @@ function setupTest(hasTicks: boolean) {
         isPutAway: false,
         learnedIn: 'May',
         learnedOn: '3 May',
-        source: 'told',
+        origin: 'told',
         text: 'The fern likes shade.',
       }}
       onOpen={handlers.onOpen}

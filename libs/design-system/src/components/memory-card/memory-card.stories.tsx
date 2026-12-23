@@ -1,5 +1,5 @@
 import { css } from '@heynixie/styled-system';
-import type { Memory } from '../types.ts';
+import type { MemoryItem } from '../types.ts';
 import { MemoryCard } from './memory-card.tsx';
 
 const meta = { title: 'Parts / Memory card' };
@@ -7,14 +7,14 @@ const meta = { title: 'Parts / Memory card' };
 export default meta;
 const widthStyles = css({ width: '[868px]' });
 
-const memory: Memory = {
+const memory: MemoryItem = {
   id: 'hedge',
   isKept: false,
   isPutAway: false,
   learnedIn: 'March',
   learnedOn: '4 March',
+  origin: 'told',
   quote: 'cut the hedge in march, not after',
-  source: 'told',
   text: 'The hedge gets cut in March, before the birds come back.',
 };
 
@@ -27,7 +27,7 @@ export function PutAway() {
 }
 
 interface ExampleProps {
-  readonly memory: Memory;
+  readonly memory: MemoryItem;
 }
 
 function Example(props: ExampleProps) {
