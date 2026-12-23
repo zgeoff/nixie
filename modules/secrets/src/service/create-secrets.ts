@@ -3,6 +3,7 @@ import type {
   EventEnvelope,
   ReadTx,
   ScrubPayload,
+  SealedSecret,
   Service,
   ServiceContext,
   WorkerContext,
@@ -12,7 +13,6 @@ import { makeTextScanner } from '../scan/make-text-scanner.ts';
 import type { ScanOptions, SecretMatch } from '../scan/types.ts';
 import { createSecretScrub } from '../scrub/create-secret-scrub.ts';
 import { createSealedSecret } from '../sealed/create-sealed-secret.ts';
-import type { SealedSecret } from '../sealed/create-sealed-secret.ts';
 import type { Unsealing } from '../sealed/types.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
 import { parseSecretRef, secretsFor } from '../stored/secrets-for.ts';

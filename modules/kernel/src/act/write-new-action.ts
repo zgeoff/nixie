@@ -269,7 +269,7 @@ async function writeAtCommit(
     );
   }
 
-  const judged = await judgeAction(deps, ktx.tx, ktx.wired, {
+  const judged = await judgeAction(deps, ktx, ktx.wired, {
     installed: action.installed,
     actor: action.request.actor,
     cause: action.request.cause,

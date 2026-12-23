@@ -1,11 +1,10 @@
 import { expect, test } from 'bun:test';
 import { EVENTS_OWNER } from '@heynixie/events';
 import { seedDamagedPayload } from '@heynixie/events/test-utils';
-import type { Ruling } from '@heynixie/kernel';
+import type { Ruling, SealedSecret } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { createSealedSecret } from '../sealed/create-sealed-secret.ts';
-import type { SealedSecret } from '../sealed/create-sealed-secret.ts';
 import type { FetchInitWithSecret } from '../sealed/types.ts';
 import { withSecrets } from '../sealed/with-secrets.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
