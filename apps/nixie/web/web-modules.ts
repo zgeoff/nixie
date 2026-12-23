@@ -1,3 +1,4 @@
+import type { WebModule } from '@heynixie/web';
 import {
   conversationModule,
   filesModule,
@@ -6,8 +7,7 @@ import {
   remindersModule,
   rulesModule,
   tasksModule,
-} from '@heynixie/web';
-import type { WebModule } from '@heynixie/web';
+} from '@heynixie/web/modules';
 
 // The pages of the standard distribution, in the order the bar lists them.
 export const webModules: readonly WebModule[] = [

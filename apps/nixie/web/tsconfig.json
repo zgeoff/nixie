@@ -9,5 +9,5 @@
       "../../web/node_modules/@zgeoff/bun-test-react/dist/index.d.ts"
     ]
   },
-  "include": ["*.ts"]
+  "include": ["**/*"]
 }

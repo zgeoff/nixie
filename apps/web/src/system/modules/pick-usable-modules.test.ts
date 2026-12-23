@@ -7,9 +7,10 @@ test('it leaves out a module only when the session holds none of the operations 
       { name: 'garden', needs: ['garden.list-beds', 'garden.water'] },
       { name: 'shed', needs: ['shed.list-tools'] },
       { name: 'weather' },
+      { name: 'about', needs: [] },
     ],
     new Set(['garden.water']),
   );
 
-  expect(usable.map((module) => module.name)).toStrictEqual(['garden', 'weather']);
+  expect(usable.map((module) => module.name)).toStrictEqual(['garden', 'weather', 'about']);
 });

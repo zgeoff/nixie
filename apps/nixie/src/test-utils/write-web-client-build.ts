@@ -5,15 +5,20 @@ import { dirname, join } from 'node:path';
 // Each built file's bytes by its path under the build folder.
 type ClientBuild = ReadonlyMap<string, Uint8Array>;
 
-const built: { client: Promise<ClientBuild> | null } = { client: null };
+const builds = new Map<string, Promise<ClientBuild>>();
 
 // Writes the web client's build into a folder of its own in folder, and returns that folder. The
-// client is built once per test process and kept as bytes, because a build per test would spend the
+// client is built once per web entry and test process and kept as bytes, because a build per test would spend the
 // test's time on Vite. Concurrent callers share one build.
-export async function writeWebClientBuild(folder: string): Promise<string> {
-  built.client ??= createClientBuild();
+export async function writeWebClientBuild(
+  folder: string,
+  entry: 'main.ts' | 'test-utils/start-garden-web.tsx' = 'main.ts',
+): Promise<string> {
+  const build = builds.get(entry) ?? createClientBuild(entry);
 
-  const files = await built.client;
+  builds.set(entry, build);
+
+  const files = await build;
 
   const webDir = join(folder, 'web');
 
@@ -26,11 +31,11 @@ export async function writeWebClientBuild(folder: string): Promise<string> {
 }
 
 // The distribution serves the client's build, so the tests build it from the client's folder by path,
-// with the distribution's own web entry.
+// with a web entry of the distribution's.
 const clientFolder = join(import.meta.dir, '..', '..', '..', '..', 'apps', 'web');
-const webEntry = join(import.meta.dir, '..', '..', 'web', 'main.ts');
+const entryFolder = join(import.meta.dir, '..', '..', 'web');
 
-async function createClientBuild(): Promise<ClientBuild> {
+async function createClientBuild(entry: string): Promise<ClientBuild> {
   const outFolder = await mkdtemp(join(tmpdir(), 'web-client-build-'));
 
   try {
@@ -38,7 +43,7 @@ async function createClientBuild(): Promise<ClientBuild> {
       ['bun', 'x', 'vite', 'build', '--outDir', outFolder, '--emptyOutDir', '--logLevel', 'error'],
       {
         cwd: clientFolder,
-        env: { ...process.env, WEB_ENTRY: webEntry },
+        env: { ...process.env, WEB_ENTRY: join(entryFolder, entry) },
         stdout: 'ignore',
         stderr: 'pipe',
       },

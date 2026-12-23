@@ -467,3 +467,40 @@ test('it keeps the bar working when a module throws while it draws its page', as
 
   await expect(rendered.findByRole('heading', { name: 'Approvals' })).resolves.toBeInTheDocument();
 });
+
+test('it keeps every other page working when the provider of a module throws', async () => {
+  const user = userEvent.setup();
+  const logged = spyOn(console, 'error').mockImplementation(() => {});
+
+  onTestFinished(() => {
+    logged.mockRestore();
+  });
+
+  const stub = buildStubNixie({
+    'kernel.questions': [],
+    'kernel.status': { holds: [], failing: [], leftOut: [] },
+  });
+
+  const garden: WebModule = {
+    name: 'garden',
+    Provider: () => {
+      throw new Error('the hose came off');
+    },
+  };
+
+  const rendered = render(
+    <SignedInApp
+      client={{ ...stub.nixie.client, follow: buildLiveStreams().clientFollow }}
+      modules={[garden]}
+      now={() => 600_000}
+      onSignedOut={() => {}}
+      you={{ id: 'actor-you', label: 'You' }}
+    />,
+  );
+
+  const link = await rendered.findByRole('link', { name: 'Approvals' });
+
+  await user.click(link);
+
+  await expect(rendered.findByRole('heading', { name: 'Approvals' })).resolves.toBeInTheDocument();
+});

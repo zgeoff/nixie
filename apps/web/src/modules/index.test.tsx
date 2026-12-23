@@ -1,16 +1,16 @@
 import { expect, test } from 'bun:test';
 import { userEvent } from '@testing-library/user-event';
+import { BACKUPS_KEEP_FORGOTTEN_TEXT } from '../system/forget/constants.ts';
+import { LiveProvider } from '../system/live/live-provider.tsx';
+import type { CardOutcome } from '../system/questions/pick-question-cards.ts';
+import { QuestionCard } from '../system/questions/question-card.tsx';
+import { buildLiveStreams } from '../system/test-utils/build-live-streams.ts';
+import { buildMockQuestion } from '../system/test-utils/build-mock-question.ts';
+import { buildMockWireEvent } from '../system/test-utils/build-mock-wire-event.ts';
+import { buildStubNixie } from '../system/test-utils/build-stub-nixie.ts';
+import { renderWithRouter } from '../system/test-utils/render-with-router.tsx';
+import { render } from '../system/test-utils/render.tsx';
 import { conversationModule, filesModule, notebookModule } from './index.ts';
-import { BACKUPS_KEEP_FORGOTTEN_TEXT } from './system/forget/constants.ts';
-import { LiveProvider } from './system/live/live-provider.tsx';
-import type { CardOutcome } from './system/questions/pick-question-cards.ts';
-import { QuestionCard } from './system/questions/question-card.tsx';
-import { buildLiveStreams } from './system/test-utils/build-live-streams.ts';
-import { buildMockQuestion } from './system/test-utils/build-mock-question.ts';
-import { buildMockWireEvent } from './system/test-utils/build-mock-wire-event.ts';
-import { buildStubNixie } from './system/test-utils/build-stub-nixie.ts';
-import { renderWithRouter } from './system/test-utils/render-with-router.tsx';
-import { render } from './system/test-utils/render.tsx';
 
 test('it says older backups keep a note on the card that forgets it', () => {
   const rendered = render(

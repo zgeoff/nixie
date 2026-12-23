@@ -10,7 +10,7 @@ import { readNotebookSearch } from './read-notebook-search.ts';
 export const notebookModule: WebModule = {
   name: 'notebook',
   nav: [{ label: 'Notebook', to: '/notebook' }],
-  needs: ['notebook.list'],
+  needs: ['notebook.list', 'notebook.read'],
   routes: buildNotebookRoutes,
   watches: [
     {

@@ -55,7 +55,10 @@
   "devDependencies": {
     "@heynixie/sandbox-docker": "workspace:*",
     "@heynixie/web": "workspace:*",
+    "@tanstack/react-router": "catalog:",
+    "@types/react": "catalog:",
     "@zgeoff/rig": "catalog:",
-    "@zgeoff/testing": "catalog:"
+    "@zgeoff/testing": "catalog:",
+    "react": "catalog:"
   }
 }

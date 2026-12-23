@@ -6,7 +6,9 @@ export function pickUsableModules(
   modules: readonly WebModule[],
   heldOperations: ReadonlySet<string>,
 ): readonly WebModule[] {
-  return modules.filter(
-    (module) => module.needs === undefined || module.needs.some((name) => heldOperations.has(name)),
-  );
+  return modules.filter((module) => {
+    const needs = module.needs ?? [];
+
+    return needs.length === 0 || needs.some((name) => heldOperations.has(name));
+  });
 }

@@ -26,6 +26,7 @@
         "src/release/run-release-build.ts",
         // the web client's build starts from this entry, by its path
         "web/main.ts",
+        "web/test-utils/start-garden-web.tsx",
         // run by hand to measure what a kept reminder costs
         "src/reminders/test-utils/measure-write-cost.ts",
         "src/sandboxes/test-utils/run-sandboxes-child.ts",

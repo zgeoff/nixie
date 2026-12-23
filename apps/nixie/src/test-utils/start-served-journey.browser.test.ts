@@ -114,8 +114,12 @@ async function setupTest() {
 
     // Serves the web client's build beside the API, on the installed store unless the test names
     // another.
-    start: async (model: JourneyModel, served: InstalledStore = store) => {
-      const webDir = await writeWebClientBuild(folder);
+    start: async (
+      model: JourneyModel,
+      served: InstalledStore = store,
+      webEntry?: Parameters<typeof writeWebClientBuild>[1],
+    ) => {
+      const webDir = await writeWebClientBuild(folder, webEntry);
 
       const started = await startServedJourney(served, 0, {
         clock,
@@ -1004,4 +1008,33 @@ test('it lets no page of another site draw nixie in a frame', async () => {
   await waitFor(() => {
     expect(asked).toContainEqual(expect.stringMatching(/^200 \/assets\/.*\.js$/u));
   });
+});
+
+test('it shows the pages a second distribution lists, and none that the session cannot use', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model, undefined, 'test-utils/start-garden-web.tsx');
+  const page = await openBrowserPage(served.url, served.issueCode);
+  const code = await served.issueCode();
+
+  await page.view.navigate(new URL('/garden', served.url).href);
+  await page.waitForSelector('input[autocomplete=one-time-code]');
+  await page.enrol(code);
+
+  const garden = await page.waitForText('What grows now');
+
+  await page.view.navigate(new URL('/shed', served.url).href);
+  await page.waitForText('Every tool you own');
+  await page.view.navigate(new URL('/weather', served.url).href);
+  await page.waitForText('Rain this week');
+  await page.view.navigate(new URL('/orchard', served.url).href);
+
+  const orchard = await page.waitForText('This browser has no page at this address.');
+
+  expect({
+    bar: ['Garden', 'Shed', 'Weather', 'Orchard', 'Notebook'].filter((label) =>
+      garden.includes(label),
+    ),
+    isOrchardShown: orchard.includes('Every tree'),
+  }).toStrictEqual({ bar: ['Garden', 'Shed', 'Weather'], isOrchardShown: false });
 });

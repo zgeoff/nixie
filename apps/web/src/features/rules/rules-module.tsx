@@ -10,7 +10,7 @@ import { RulesPage } from './rules-page.tsx';
 export const rulesModule: WebModule = {
   name: 'rules',
   nav: [{ label: 'Rules', to: '/rules' }],
-  needs: ['rules.list'],
+  needs: ['rules.list', 'rules.history'],
   routes: (root: AnyRoute) => [
     createRoute({ getParentRoute: () => root, path: '/rules', component: RulesPage }),
     createRoute({ getParentRoute: () => root, path: '/rules/$rule', component: RuleRoute }),
