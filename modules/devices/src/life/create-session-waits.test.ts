@@ -22,9 +22,12 @@ test('#findClose finds the idle lock of a session whose last wait has read nothi
     last_input_at_ms: 1000,
   };
 
-  const first = waits.start('session-1', 'locked', new AbortController().signal);
+  const gone = new AbortController();
+
+  const first = waits.start('session-1', 'locked', gone.signal);
 
   first.keep(session);
+  gone.abort();
   waits.start('session-1', 'locked', new AbortController().signal);
   first.leave();
 

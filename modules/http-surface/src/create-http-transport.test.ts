@@ -1297,9 +1297,16 @@ test('#live.show counts a browser as gone after it is unlocked too, until its pa
     expect(ctx.sessions.countWaits()).toBe(0);
   });
 
-  await ctx.sessions.unlock({ sessionID: phone.sessionID, lockNumber: 1, evidence: null });
+  const unlocked = await ctx.sessions.unlock({
+    sessionID: phone.sessionID,
+    lockNumber: 1,
+    evidence: null,
+  });
 
-  expect(ctx.live.readLastShownAtMs()).toBeNull();
+  expect({
+    unlocked: unlocked.kind,
+    lastShownAtMs: ctx.live.readLastShownAtMs(),
+  }).toStrictEqual({ unlocked: 'open', lastShownAtMs: null });
 });
 
 test('#createHTTPTransport gives up its wait for the lock of a shown page when it stops, and logs nothing', async () => {
