@@ -25,6 +25,12 @@ const itemStyles = css({
   minWidth: '[0]',
 });
 
+// While searching, an unseen copy of the whole shelf holds its height, and the stubs and finds stand
+// at the foot of it, on the ground. So no shelf moves as the user types.
+const standStyles = css({ alignItems: 'end', display: 'grid' });
+const layerStyles = css({ gridArea: '[1 / 1]' });
+const roomStyles = css({ visibility: 'hidden' });
+
 // room for the open block's slip, so it does not touch the next one
 const openStyles = css({ marginRight: '6' });
 
@@ -56,42 +62,53 @@ export function Shelf(props: ShelfProps) {
 
   return (
     <section aria-labelledby={nameID} {...sectionProps} className={shelfStyles}>
-      <ul className={listStyles}>
-        {ordered.map((memory) =>
-          matchingIDs !== null && !matchingIDs.includes(memory.id) ? (
-            <li aria-hidden="true" className={itemStyles} key={memory.id}>
-              <svg className={stubStyles} viewBox="0 0 22 12">
-                <PictureBlock
-                  border={2}
-                  height={12}
-                  radius={4}
-                  tone="blank"
-                  width={22}
-                  x={0}
-                  y={0}
-                />
-              </svg>
-            </li>
-          ) : (
-            <li
-              className={cx(
-                itemStyles,
-                memory.id === openID && openStyles,
-                matchingIDs !== null && foundStyles,
-              )}
-              key={memory.id}
-            >
-              <Block
-                isKept={memory.isPinned}
-                isOpen={memory.id === openID}
-                label={memory.title}
-                onPress={() => onOpen(memory.id)}
-                owner={memory.owner}
-              />
-            </li>
-          ),
+      <div className={standStyles}>
+        {matchingIDs !== null && (
+          <ul aria-hidden="true" className={cx(listStyles, layerStyles, roomStyles)}>
+            {ordered.map((memory) => (
+              <li className={cx(itemStyles, memory.id === openID && openStyles)} key={memory.id}>
+                <Block isKept={memory.isPinned} label={memory.title} owner={memory.owner} />
+              </li>
+            ))}
+          </ul>
         )}
-      </ul>
+        <ul className={cx(listStyles, layerStyles)}>
+          {ordered.map((memory) =>
+            matchingIDs !== null && !matchingIDs.includes(memory.id) ? (
+              <li aria-hidden="true" className={itemStyles} key={memory.id}>
+                <svg className={stubStyles} viewBox="0 0 22 12">
+                  <PictureBlock
+                    border={2}
+                    height={12}
+                    radius={4}
+                    tone="blank"
+                    width={22}
+                    x={0}
+                    y={0}
+                  />
+                </svg>
+              </li>
+            ) : (
+              <li
+                className={cx(
+                  itemStyles,
+                  memory.id === openID && openStyles,
+                  matchingIDs !== null && foundStyles,
+                )}
+                key={memory.id}
+              >
+                <Block
+                  isKept={memory.isPinned}
+                  isOpen={memory.id === openID}
+                  label={memory.title}
+                  onPress={() => onOpen(memory.id)}
+                  owner={memory.owner}
+                />
+              </li>
+            ),
+          )}
+        </ul>
+      </div>
       <Ground />
       <h2 className={nameStyles} id={nameID}>
         {name}

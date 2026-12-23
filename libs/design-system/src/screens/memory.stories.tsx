@@ -232,7 +232,8 @@ const phone = {
 const titleStyles = css({ _phone: { textStyle: 'pageTitlePhone' }, textStyle: 'pageTitle' });
 
 const leadStyles = css({
-  _phone: { marginTop: '6', textStyle: 'leadPhone', width: '[350px]' },
+  // two lines high, as the resting line is, so a shorter search result moves nothing below it
+  _phone: { marginTop: '6', minHeight: '[2lh]', textStyle: 'leadPhone', width: '[350px]' },
   textStyle: 'lead',
 });
 
