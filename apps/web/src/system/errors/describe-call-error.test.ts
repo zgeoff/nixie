@@ -179,6 +179,6 @@ test('it says no reason was given when a refusal carries no sentence and no mess
 
 test('it says that nixie may have done what it never answered, and that a second press is safe', () => {
   expect(describeCallError(new NoAnswerError('kernel.pause'))).toBe(
-    'nixie did not answer, and may have done it. Press again, and it still happens only once.',
+    'nixie did not answer, and may have done it. Press again within 2 minutes, and it still happens only once.',
   );
 });

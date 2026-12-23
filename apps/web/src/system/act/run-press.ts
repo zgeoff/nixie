@@ -21,18 +21,20 @@ export async function runPress<Name extends OperationName>(
   input: InputOf<Name>,
   options: PressOptions,
 ): Promise<PressEnd<Name>> {
-  const givesUpAtMs = nixie.now() + longestTryMs;
+  const limit = { atMs: nixie.now() + longestTryMs, hasPassed: false };
   const lapsed = Promise.withResolvers<PressEnd<Name>>();
 
   // A request can stay open with no answer, so the minute runs beside the tries.
   const stopTimer = nixie.startTimer(() => {
+    limit.hasPassed = true;
+
     lapsed.resolve({ kind: 'no-answer' });
   }, longestTryMs);
 
   try {
     return await Promise.race([
       lapsed.promise,
-      sendUntilAnswered(nixie, givesUpAtMs, options.onRetry, () =>
+      sendUntilAnswered(nixie, limit, options.onRetry, () =>
         nixie.client.act(name, input, { clientActionID: options.clientActionID }),
       ),
     ]);
@@ -41,9 +43,16 @@ export async function runPress<Name extends OperationName>(
   }
 }
 
+interface TryLimit {
+  readonly atMs: number;
+
+  // the device's clock can move back, so the timer's word counts too
+  readonly hasPassed: boolean;
+}
+
 async function sendUntilAnswered<Name extends OperationName>(
   nixie: NixieClient,
-  givesUpAtMs: number,
+  limit: TryLimit,
   onRetry: () => void,
   send: () => Promise<ResultOf<Name>>,
 ): Promise<PressEnd<Name>> {
@@ -60,7 +69,7 @@ async function sendUntilAnswered<Name extends OperationName>(
 
     const delayMs = 1000 * 2 ** (failures - 1);
 
-    if (nixie.now() + delayMs >= givesUpAtMs) {
+    if (limit.hasPassed || nixie.now() + delayMs >= limit.atMs) {
       return { kind: 'no-answer' };
     }
 
@@ -69,7 +78,7 @@ async function sendUntilAnswered<Name extends OperationName>(
     await waitForTimer(nixie, delayMs);
 
     // a page in the background wakes late
-    if (nixie.now() >= givesUpAtMs) {
+    if (limit.hasPassed || nixie.now() >= limit.atMs) {
       return { kind: 'no-answer' };
     }
   }

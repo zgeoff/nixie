@@ -215,3 +215,34 @@ test('it takes a new ID 2 minutes after a press got no answer', async () => {
 
   expect(new Set(ctx.readIDs())).toHaveProperty('size', 2);
 });
+
+test('it takes a new ID once another screen had the answer to the same press', async () => {
+  const ctx = setupTest({ 'reminders.cancel': { kind: 'stopped', hasBegun: false } });
+  const gate = ctx.stub.hold('reminders.cancel');
+  const other = ctx.openScreen();
+
+  const lost = await act(() => Promise.resolve({ pressed: ctx.press() }));
+
+  await waitFor(() => {
+    expect(ctx.stub.calls).toHaveLength(1);
+  });
+
+  ctx.stub.release('reminders.cancel');
+  ctx.stub.updateValue('reminders.cancel', { kind: 'cancelled' });
+
+  await act(() => other.result.current.run({ reminderID: 'reminder-1' }));
+
+  act(() => {
+    ctx.timer.advance(60_000);
+  });
+
+  await act(() => lost.pressed);
+  await act(() => ctx.press());
+
+  gate.resolve();
+
+  expect({ calls: ctx.stub.calls.length, names: new Set(ctx.readIDs()).size }).toStrictEqual({
+    calls: 3,
+    names: 2,
+  });
+});

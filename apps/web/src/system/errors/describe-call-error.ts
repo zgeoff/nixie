@@ -18,7 +18,7 @@ export function describeCallError(error: unknown): string {
   }
 
   if (error instanceof NoAnswerError) {
-    return 'nixie did not answer, and may have done it. Press again, and it still happens only once.';
+    return 'nixie did not answer, and may have done it. Press again within 2 minutes, and it still happens only once.';
   }
 
   if (!(error instanceof ORPCError)) {

@@ -10,6 +10,6 @@ test('it says what did not happen, then why', () => {
 
 test('it never says that a press with no answer did not happen', () => {
   expect(describePressError('The pause did not finish.', new NoAnswerError('kernel.pause'))).toBe(
-    'nixie did not answer, and may have done it. Press again, and it still happens only once.',
+    'nixie did not answer, and may have done it. Press again within 2 minutes, and it still happens only once.',
   );
 });

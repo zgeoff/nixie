@@ -19,14 +19,12 @@ export function usePress<Name extends OperationName>(name: Name, seen = ''): Pre
     const open = openPresses.get(nixie) ?? new Map<string, OpenPress>();
     const key = JSON.stringify([name, seen, input]);
     const kept = open.get(key);
-
-    const isKept =
-      kept !== undefined && (kept.keptUntilMs === null || nixie.now() < kept.keptUntilMs);
-
+    const sinceEndMs = nixie.now() - (kept?.endedAtMs ?? nixie.now());
+    const isKept = kept !== undefined && sinceEndMs >= 0 && sinceEndMs < keptMs;
     const clientActionID = isKept ? kept.clientActionID : crypto.randomUUID();
 
     openPresses.set(nixie, open);
-    open.set(key, { clientActionID, keptUntilMs: null });
+    open.set(key, { clientActionID, endedAtMs: null });
 
     setState('sending');
 
@@ -45,10 +43,11 @@ export function usePress<Name extends OperationName>(name: Name, seen = ''): Pre
         },
       });
 
-      if (isStillOpen(ended)) {
-        open.set(key, { clientActionID, keptUntilMs: nixie.now() + keptMs });
-      } else {
+      if (!isStillOpen(ended)) {
         end();
+      } else if (open.get(key)?.clientActionID === clientActionID) {
+        // another screen may have had the answer to the same press
+        open.set(key, { clientActionID, endedAtMs: nixie.now() });
       }
 
       return ended;
