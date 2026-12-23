@@ -207,8 +207,8 @@ class HostSilentError extends Error {} // thrown by any call that can't reach th
 - One key has one sandbox, shared by whoever has it open. It sleeps `idleMs` after the last one
   closes it, and at once when the kind names none. Opening it again in that time finds it as it was.
 - The service calls `takeImage` for each kind's image at the start, and again after a refusal. Once
-  it settles, the service carries over each key that has a sandbox on an older image, with nobody
-  waiting. A key with no sandbox gets none.
+  it settles, the service carries over each key that has a sandbox on an older image, when its kind
+  has a `carryOver`, with nobody waiting. A key with no sandbox gets none.
 - A carry-over waits until every handle on the old sandbox is closed, or a late write would be lost.
   The new sandbox takes over only after the whole copy, and sleeps when nobody has it open.
 - An open waits for a carry-over that is under way. One with `whenMoving: 'refuse'` gets `null` at
