@@ -3,7 +3,6 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
-import type { SendRequest } from '@heynixie/model-provider';
 import type { SandboxRuntime } from '@heynixie/sandbox';
 import { TEST_IMAGE } from '@heynixie/sandbox-docker/test-utils';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
@@ -22,8 +21,8 @@ export interface ModelHostPlan {
   readonly store?: InstalledStore;
   readonly runtime: SandboxRuntime;
 
-  // What stands in for the provider, past the host's own key.
-  readonly send: SendRequest;
+  // Where the provider answers, such as a scripted model API on a local port.
+  readonly baseURL: string;
 
   // Left out, the guest the release build writes.
   readonly readGuestScript?: NixieModelPorts['readGuestScript'];
@@ -54,7 +53,7 @@ export async function startModelHost(plan: ModelHostPlan) {
       profile: {
         api: 'anthropic-messages',
         model: 'claude-haiku-5-5',
-        baseURL: 'https://models.example.test/anthropic',
+        baseURL: plan.baseURL,
         credential: { kind: 'api_key' },
         effort: 'medium',
         cacheLifetime: 'short',
@@ -75,7 +74,7 @@ export async function startModelHost(plan: ModelHostPlan) {
             plan.runtime.create(id, { ...spec, image: images.model.ref }, answer),
         }),
       readGuestScript: plan.readGuestScript ?? readModelGuest,
-      send: plan.send,
+      send: fetch,
       mountedSecrets,
     },
   );
