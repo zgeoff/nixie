@@ -48,9 +48,11 @@ function toOrigin(written: string): string | null {
   const scheme = parsed === null ? undefined : SCHEMES.get(parsed.protocol);
 
   // A host with a dot at its end is the same machine under another name, which no rule would match.
+  // A client that dials port 0 takes the scheme's usual port, which nobody judged.
   if (
     parsed === null ||
     scheme === undefined ||
+    parsed.port === '0' ||
     parsed.hostname.includes('*') ||
     parsed.hostname.endsWith('.')
   ) {

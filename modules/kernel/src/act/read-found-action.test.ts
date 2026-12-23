@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { defineFeature } from '../feature-kit/define-feature.ts';
 import { buildTestTower } from '../sends/test-utils/build-test-tower.ts';
 import type { Belfry } from '../sends/test-utils/build-test-tower.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
@@ -22,6 +23,10 @@ async function setupTest() {
 
   const testHost = await startTestHost({
     features: [buildTestShed(outside), buildTestTower(belfry)],
+    actors: [
+      { id: 'owner', label: 'you' },
+      { id: 'helper', label: 'the helper' },
+    ],
   });
 
   const record = z.object({ operation: z.string() });
@@ -111,7 +116,7 @@ test.each([
 ])('it lists whether nixie keeps the result of %s as %p', async (operation, keepsResult) => {
   const ctx = await setupTest();
 
-  const listing = ctx.you.list().find((entry) => entry.operation === operation);
+  const listing = ctx.you.findListing(operation);
 
   expect(listing?.keepsResult).toBe(keepsResult);
 });
@@ -175,5 +180,98 @@ test('it answers failed at once to a find of the key from inside the action that
       reason:
         'this action repeats a key that is still running in the same call, and an action cannot wait on itself',
     },
+  });
+});
+
+test('it finds an action whose operation a release removed, where nothing brings operations', async () => {
+  const ctx = await setupTest();
+
+  const kit = defineFeature<object>()({ name: 'shed', subjects: {}, migrations: [] });
+
+  const acted = await ctx.you.act('shed.dig', { bed: 'north' }, { once: 'thread-1/call-1' });
+  const restarted = await ctx.restart([kit.feature({ operations: {} })]);
+
+  const you = restarted.capability();
+
+  const found = await you.findAction('shed.dig', 'thread-1/call-1');
+  const unknown = await you.findAction('shed.dig', 'thread-1/call-2');
+  const repeat = await you.actByName('shed.dig', { bed: 'north' }, { once: 'thread-1/call-1' });
+
+  expect({ found, unknown, repeat }).toStrictEqual({
+    found: acted,
+    unknown: null,
+    repeat: acted,
+  });
+});
+
+test('it gives another actor nothing of an action whose operation has gone', async () => {
+  const ctx = await setupTest();
+
+  const kit = defineFeature<object>()({ name: 'shed', subjects: {}, migrations: [] });
+
+  await ctx.you.act('shed.dig', { bed: 'north' }, { once: 'thread-1/call-1' });
+
+  const restarted = await ctx.restart([kit.feature({ operations: {} })]);
+
+  const helper = restarted.host.capability({ id: 'helper', label: 'the helper' }, [], {
+    cause: [],
+  });
+
+  const found = await helper.findAction('shed.dig', 'thread-1/call-1');
+
+  expect(found).toBeNull();
+});
+
+test('it gives another actor nothing when the operation comes back while the look waits', async () => {
+  const ctx = await setupTest();
+
+  const started = Promise.withResolvers<undefined>();
+  const rung = Promise.withResolvers<string>();
+
+  ctx.belfry.ring = () => {
+    started.resolve(undefined);
+
+    return rung.promise;
+  };
+
+  const helper = ctx.host.capability({ id: 'helper', label: 'the helper' }, [], { cause: [] });
+
+  const ringing = ctx.you.actByName(
+    'bell.ring',
+    { tune: 'evensong' },
+    { once: 'thread-1/call-1', waitForOutcomeMs: 5000 },
+  );
+
+  await started.promise;
+
+  ctx.belfry.isBellUp = false;
+
+  const finding = helper.findAction('bell.ring', 'thread-1/call-1');
+
+  ctx.belfry.isBellUp = true;
+
+  rung.resolve('dong');
+
+  await ringing;
+
+  const found = await finding;
+
+  expect(found).toBeNull();
+});
+
+test('it gives no digest of a secret result as the result once its operation has gone', async () => {
+  const ctx = await setupTest();
+
+  const kit = defineFeature<object>()({ name: 'shed', subjects: {}, migrations: [] });
+
+  await ctx.you.actByName('shed.unlock', {}, { once: 'thread-1/call-1' });
+
+  const restarted = await ctx.restart([kit.feature({ operations: {} })]);
+  const found = await restarted.capability().findAction('shed.unlock', 'thread-1/call-1');
+
+  expect(found).toStrictEqual({
+    kind: 'failed',
+    actionID: expect.any(String),
+    reason: 'this ran, and nixie keeps no copy of its secret result',
   });
 });

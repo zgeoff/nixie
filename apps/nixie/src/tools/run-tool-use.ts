@@ -12,9 +12,9 @@ export async function runToolUse(
   capability: ToolHolder['capability'],
   use: ToolUse,
 ): Promise<ToolOutcome> {
-  const found = capability.list().find((candidate) => candidate.toolName === use.name);
+  const found = capability.findListing(use.name);
 
-  if (found === undefined) {
+  if (found === null) {
     return {
       kind: 'invalid',
       text: `You have no tool named ${use.name}.`,

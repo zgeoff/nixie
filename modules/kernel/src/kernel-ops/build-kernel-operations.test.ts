@@ -11,9 +11,11 @@ async function setupTest() {
 test('it lists the kernel operations with their tool names and input schemas', async () => {
   const ctx = await setupTest();
 
-  const listed = ctx.host
-    .capability()
-    .list()
+  const offered = await ctx.host.host.readPorts((wired) =>
+    ctx.host.capability().listOffered(wired),
+  );
+
+  const listed = offered
     .filter((listing) => listing.operation.startsWith('kernel.'))
     .map((listing) => [listing.operation, listing.toolName, listing.input['type']]);
 

@@ -2,7 +2,6 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { GUEST_TOOL_PORT, STOP_GRACE_MS, runCommand } from '@heynixie/sandbox';
 import { startToolRelay } from '../routing/start-tool-relay.ts';
 import { toProcessIO } from '../sandbox/to-process-io.ts';
-import type { ImpPolicyMode } from '../types.ts';
 import { buildImpPort } from './build-imp-port.ts';
 
 // These tests need a real impd, which docs/runbooks/imp-isolation-tests.md sets up, and an image
@@ -13,7 +12,7 @@ function setupTest() {
 
   const decoder = new TextDecoder();
 
-  const createImp = async (policy: ImpPolicyMode) => {
+  const createImp = async () => {
     const name = `nixie-test-${crypto.randomUUID().replaceAll('-', '').slice(0, 16)}`;
 
     onTestFinished(() => port.removeImp(name));
@@ -25,7 +24,6 @@ function setupTest() {
       memoryMib: 512,
       diskMib: 4096,
       labels: { 'nixie-sandbox': 'port-test' },
-      policy,
     });
 
     return name;
@@ -43,10 +41,6 @@ function setupTest() {
 
     return decoder.decode(result.stdout.bytes).trim();
   };
-
-  // The HTTP status a GET from the guest gets, or 000 when it never connects.
-  const readStatus = (name: string, target: string) =>
-    run(name, `curl -sk -m 4 -o /dev/null -w '%{http_code}' '${target}' || true`);
 
   // How many connections a GET from the guest opened: 0 when the guest was kept from the target, and
   // 1 when it connected, even if the target then hung up without an HTTP answer.
@@ -67,7 +61,6 @@ function setupTest() {
     port,
     createImp,
     run,
-    readStatus,
     countConnections,
 
     // A listener on every address of this machine, which a reverse forward from the guest reaches.
@@ -117,7 +110,7 @@ function setupTest() {
 test('it sleeps an imp and wakes it with its files', async () => {
   const ctx = setupTest();
 
-  const name = await ctx.createImp('none');
+  const name = await ctx.createImp();
 
   await ctx.run(name, 'echo signed-in > /root/profile');
   await ctx.port.sleepImp(name);
@@ -136,28 +129,31 @@ test('it sleeps an imp and wakes it with its files', async () => {
   });
 });
 
-test('it gives an imp with public policy the internet', async () => {
+test('it gives an imp nothing outside, by name or by address, this machine and impd included', async () => {
   const ctx = setupTest();
+  const near = [...ctx.listHostTargets(ctx.serveAnswer()), ...(await ctx.readImpdTargets())];
 
-  const name = await ctx.createImp('public');
-  const status = await ctx.readStatus(name, 'https://example.com/');
+  const targets = [
+    'https://example.com/',
+    'https://1.1.1.1/',
+    'https://[2606:4700:4700::1111]/',
+    ...near,
+  ];
 
-  expect(status).toBe('200');
-});
+  const name = await ctx.createImp();
+  const here = await Promise.all(near.map((target) => ctx.readStatusHere(target)));
+  const fromGuest = await Promise.all(targets.map((target) => ctx.countConnections(name, target)));
 
-test('it gives an imp with no network nothing outside', async () => {
-  const ctx = setupTest();
-
-  const name = await ctx.createImp('none');
-  const status = await ctx.readStatus(name, 'https://example.com/');
-
-  expect(status).toBe('000');
+  expect({ here, fromGuest }).toStrictEqual({
+    here: near.map(() => expect.stringMatching(/^[1-5]\d\d$/u)),
+    fromGuest: targets.map(() => '0'),
+  });
 });
 
 test('it carries what the guest sends to its port to a listener on this machine', async () => {
   const ctx = setupTest();
 
-  const name = await ctx.createImp('none');
+  const name = await ctx.createImp();
 
   const forward = ctx.openForward(name, ctx.serveAnswer());
 
@@ -168,27 +164,10 @@ test('it carries what the guest sends to its port to a listener on this machine'
   expect(answer).toBe('nixie');
 });
 
-test('it keeps an imp with public policy from this machine and from impd while the internet answers', async () => {
-  const ctx = setupTest();
-  const listenerPort = ctx.serveAnswer();
-  const targets = [...ctx.listHostTargets(listenerPort), ...(await ctx.readImpdTargets())];
-
-  const name = await ctx.createImp('public');
-  const here = await Promise.all(targets.map((target) => ctx.readStatusHere(target)));
-  const fromGuest = await Promise.all(targets.map((target) => ctx.countConnections(name, target)));
-  const internet = await ctx.readStatus(name, 'https://example.com/');
-
-  expect({ here, fromGuest, internet }).toStrictEqual({
-    here: targets.map(() => expect.stringMatching(/^[1-5]\d\d$/u)),
-    fromGuest: targets.map(() => '0'),
-    internet: '200',
-  });
-});
-
 test('it ends a reverse forward when impd sleeps the imp, and carries the guest again once reopened', async () => {
   const ctx = setupTest();
 
-  const name = await ctx.createImp('none');
+  const name = await ctx.createImp();
 
   const listenerPort = ctx.serveAnswer();
   const forward = ctx.openForward(name, listenerPort);
@@ -218,7 +197,7 @@ test('it ends a reverse forward when impd sleeps the imp, and carries the guest 
 test('it takes a sleep of an imp that already sleeps as no error', async () => {
   const ctx = setupTest();
 
-  const name = await ctx.createImp('none');
+  const name = await ctx.createImp();
 
   await ctx.port.sleepImp(name);
 

@@ -45,7 +45,7 @@ test('it gives none of the bytes that are left once it closes', async () => {
     firstBytes: 65_536,
     second: {
       status: 'rejected',
-      reason: new Error('the session closed while its file was being sent'),
+      reason: expect.objectContaining({ name: 'AbortError' }),
     },
     done: ['done'],
   });

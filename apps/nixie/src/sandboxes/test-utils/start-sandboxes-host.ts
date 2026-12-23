@@ -14,6 +14,7 @@ import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
+import { z } from 'zod';
 import { systemIDs } from '../../start/system-ids.ts';
 
 // The points of an image change at which a test kills the process: before the old sandbox wakes,
@@ -141,16 +142,16 @@ function startRuntime(runtimeName: RuntimeName): Promise<SandboxRuntime> {
 function cutRuntime(runtime: SandboxRuntime, reach: (point: CutPoint) => void): SandboxRuntime {
   return {
     ...runtime,
-    open: (id, spec, answer) => {
+    open: (id, spec, answer, forwards) => {
       reach('open');
 
-      return runtime.open(id, spec, answer);
+      return runtime.open(id, spec, answer, forwards);
     },
-    create: async (id, spec, answer) => {
+    create: async (id, spec, answer, forwards) => {
       writeSync(1, `${JSON.stringify({ made: id })}\n`);
       reach('create');
 
-      const guest = await runtime.create(id, spec, answer);
+      const guest = await runtime.create(id, spec, answer, forwards);
 
       reach('created');
 
@@ -170,6 +171,9 @@ interface SandboxTables {
   readonly sandboxes_sandboxes: {
     readonly kind: string;
     readonly state: string;
+
+    // JSON
+    readonly spec: string;
   };
 }
 
@@ -180,10 +184,14 @@ async function readNotes(store: Store): Promise<readonly string[]> {
   const rows = await store.withReadTransaction((tx) =>
     SANDBOXES_VIEW.toTables(tx)
       .selectFrom('sandboxes_sandboxes')
-      .select(['kind', 'state'])
+      .select(['kind', 'state', 'spec'])
       .orderBy('kind')
       .execute(),
   );
 
-  return rows.map((row) => `${row.kind} ${row.state}`);
+  return rows.map((row) => {
+    const spec = z.object({ image: z.string() }).parse(JSON.parse(row.spec));
+
+    return `${row.kind} ${row.state} ${spec.image}`;
+  });
 }

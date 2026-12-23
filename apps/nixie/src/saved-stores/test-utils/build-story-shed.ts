@@ -7,7 +7,7 @@ import { z } from 'zod';
 import type { AddToNixie } from '../../start/test-utils/start-test-nixie.ts';
 import { STORY_MARK } from './constants.ts';
 import { STORY_FILES } from './story-files.ts';
-import { STORY_SECRETS } from './story-secrets.ts';
+import { STORY_ACCOUNTS, STORY_SECRETS } from './story-secrets.ts';
 
 const NAMED = z.object({ name: z.string() });
 const REF = z.object({ ref: z.string() });
@@ -51,7 +51,9 @@ export function buildStoryShed(): ReturnType<AddToNixie> {
         description: "Keeps one of the story's secrets.",
         input: NAMED,
         output: REF,
-        impact: () => CHANGES,
+
+        // A sign-in is renewed and ended at its service under the action that kept it.
+        impact: () => ({ ...CHANGES, contacts: [STORY_ACCOUNTS] }),
         describe: (input) => ({ sentence: `Keep the key of the ${input.name}.`, fields: [] }),
         apply: async (tx, input) => {
           const secret = STORY_SECRETS.get(input.name);

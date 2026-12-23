@@ -17,7 +17,7 @@ import { memory } from '@heynixie/memory';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { ModelRole, RoleProfile } from '@heynixie/models';
 import { createReminders } from '@heynixie/reminders';
-import type { PersistentKind } from '@heynixie/sandboxes';
+import type { PersistentKind, SandboxHost } from '@heynixie/sandboxes';
 import { skills } from '@heynixie/skills';
 import { createTime } from '@heynixie/time';
 import invariant from 'tiny-invariant';
@@ -45,8 +45,8 @@ interface NixieModelSource {
   // The kind of sandbox the harness sends from, or null for a harness that opens none.
   readonly guest: PersistentKind | null;
 
-  // Whether the sandbox host can hold that sandbox. While it can't, each turn waits for it.
-  readonly readIsHostReady: () => boolean;
+  // How the host of that sandbox is. While it isn't ready, each turn waits for it.
+  readonly readHost: () => SandboxHost;
 }
 
 // What a one-time import carries over into the task it creates next.
@@ -277,6 +277,13 @@ function makeNamedSurface(options: ToolSurfaceOptions, ownerName: string): ToolS
   return (holder) => {
     const surface = makeSurface(holder);
 
-    return { specs: () => fillOwnerName(surface.specs(), ownerName), use: surface.use };
+    return {
+      specs: async (wired) => {
+        const specs = await surface.specs(wired);
+
+        return fillOwnerName(specs, ownerName);
+      },
+      use: surface.use,
+    };
   };
 }

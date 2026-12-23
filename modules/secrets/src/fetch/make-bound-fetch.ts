@@ -1,5 +1,4 @@
-import { scrubText } from '../scrub/scrub-text.ts';
-import { toCaseInsensitiveForms } from '../scrub/to-case-insensitive-forms.ts';
+import { readRequestBody } from '@heynixie/kernel';
 import type { ValueForm } from '../scrub/types.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
 import type {
@@ -11,18 +10,21 @@ import type {
   SecretSource,
 } from '../types.ts';
 import { buildPlacedRequest } from './build-placed-request.ts';
-import { findBindingRefusal } from './find-binding-refusal.ts';
-import { scrubStream } from './scrub-stream.ts';
+import { buildScrubbedReply } from './build-scrubbed-reply.ts';
+import type { OutgoingRequest } from './find-binding-refusal.ts';
 import { toCleanError } from './to-clean-error.ts';
 
 export interface BoundFetchPlan {
   readonly binding: Binding;
+
+  // Why the request may not carry the secret, or null.
+  readonly findRefusal: (request: OutgoingRequest) => string | null;
   readonly source: SecretSource;
   readonly send: HttpSend;
   readonly scrub: SecretScrub;
 }
 
-// The one sender of a secret. It checks the request against the binding before it reads the secret,
+// The one sender of a secret. It checks the request before it reads the secret,
 // follows no redirect, and scrubs the value from the reply and from any error. A 401 to a value that
 // can be renewed is tried once more, with the same body.
 export function makeBoundFetch(plan: BoundFetchPlan): BoundFetch {
@@ -38,7 +40,7 @@ export function makeBoundFetch(plan: BoundFetchPlan): BoundFetch {
         headers: request.headers,
       };
 
-      const refusal = findBindingRefusal(plan.binding, outgoing);
+      const refusal = plan.findRefusal(outgoing);
 
       if (refusal !== null) {
         throw new SecretRefusedError(refusal);
@@ -47,7 +49,8 @@ export function makeBoundFetch(plan: BoundFetchPlan): BoundFetch {
       const read = await plan.source.read(request.signal);
 
       const value = requireValue(read);
-      const body = request.body === null ? null : await request.arrayBuffer();
+
+      const body = await readRequestBody(request, request.signal);
 
       const sendWith = (secret: string): Promise<Response> => {
         plan.scrub.add(secret);
@@ -56,6 +59,9 @@ export function makeBoundFetch(plan: BoundFetchPlan): BoundFetch {
         forms.push(...plan.scrub.buildForms(secret));
 
         const placed = buildPlacedRequest(plan.binding.placement, secret, outgoing);
+
+        // the secret may have been removed, or a site of it, while its value was read
+        request.signal.throwIfAborted();
 
         return plan.send(placed.url.href, {
           method: request.method,
@@ -94,38 +100,6 @@ function requireValue(read: SecretRead): string {
   }
 
   return read.value;
-}
-
-const EMPTY_STATUSES: ReadonlySet<number> = new Set([101, 204, 205, 304]);
-
-function buildScrubbedReply(
-  reply: Response,
-  forms: readonly ValueForm[],
-  method: string,
-): Response {
-  const nameForms = toCaseInsensitiveForms(forms);
-
-  const headers = new Headers();
-
-  for (const [name, entry] of reply.headers) {
-    // A header name that holds the value can't carry the marker, so the header goes whole.
-    const isDropped =
-      name === 'content-encoding' ||
-      name === 'content-length' ||
-      scrubText(name, nameForms) !== name;
-
-    if (!isDropped) {
-      headers.append(name, scrubText(entry, forms));
-    }
-  }
-
-  const init = { status: reply.status, statusText: scrubText(reply.statusText, forms), headers };
-
-  if (reply.body === null || method === 'HEAD' || EMPTY_STATUSES.has(reply.status)) {
-    return new Response(null, init);
-  }
-
-  return new Response(scrubStream(reply.body, forms), init);
 }
 
 // Frees the connection of a reply that nobody reads. One that failed already is as good as read.

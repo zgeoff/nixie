@@ -35,21 +35,23 @@ async function setupTest() {
 
   onTestFinished(() => site.stop(true));
 
+  const origin = `https://shed.test:${String(site.port)}`;
+
   const network = openTestNetwork(
-    { resolveHost: () => Promise.resolve(['127.0.0.1']), deniedRanges: [] },
+    {
+      resolveHost: () => Promise.resolve(['127.0.0.1']),
+      hostAddresses: [],
+      deniedRanges: [],
+      localOrigins: [origin],
+    },
     certificate.cert,
-  ).allowing(() => Promise.resolve('127.0.0.1/32'));
+  );
 
   const store = await writeInstalledStore(folder);
 
   const mountedSecrets = new Set<string>();
 
-  const started = await startSecretProbeHost({
-    store,
-    mountedSecrets,
-    origin: `https://shed.test:${String(site.port)}`,
-    network,
-  });
+  const started = await startSecretProbeHost({ store, mountedSecrets, origin, network });
 
   return { ...started, store, mountedSecrets, reply, requests };
 }

@@ -109,7 +109,6 @@ test("it logs the kind, the sandbox and the class of a create that failed, and n
       memoryMib: 256,
       diskMib: 1024,
       labels: {},
-      policy: 'none',
     });
   };
 

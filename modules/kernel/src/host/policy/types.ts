@@ -32,7 +32,13 @@ export type Check =
       readonly sendID: SendID;
       readonly attempt: number;
       readonly answeredAtMs: number | null;
-    };
+    }
+
+  // Work with no action, such as a poll, before it goes to a place. Its ask raises no question.
+  | { readonly kind: 'reach'; readonly work: string };
+
+// A check of an action, which its record keeps.
+export type ActionCheck = Exclude<Check, { readonly kind: 'reach' }>;
 
 export interface PolicyInput {
   readonly check: Check;

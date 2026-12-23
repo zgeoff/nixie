@@ -7,6 +7,7 @@ import { buildLazyListing } from './build-listing.ts';
 export function buildInstalled(
   operations: readonly InstalledOperation[],
   subjectTypes: ReadonlySet<string>,
+  works: ReadonlySet<string>,
 ): Installed {
   return {
     operations: operations.map((entry) => {
@@ -15,8 +16,6 @@ export function buildInstalled(
       return buildLazyListing(entry, brought);
     }),
     subjectTypes,
-
-    // No worker, runner or service declares yet that it goes outside.
-    works: new Set(),
+    works,
   };
 }

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { freezeDeep } from '../act/freeze-deep.ts';
 import type { InstalledOperation } from '../kernel-parts.ts';
 import type { Listing } from '../types.ts';
 import { buildToolName } from './build-tool-name.ts';
@@ -7,7 +8,7 @@ export function buildListing(entry: InstalledOperation): Listing {
   return { ...buildLazyListing(entry, {}) };
 }
 
-// A listing whose schemas are worked out each time they are read.
+// A listing whose schemas are worked out when they are first read.
 export function buildLazyListing<Extra extends object>(
   entry: InstalledOperation,
   extra: Extra,
@@ -17,21 +18,51 @@ export function buildLazyListing<Extra extends object>(
   return {
     ...extra,
     operation: entry.name,
+    group: { name: entry.feature, about: entry.about },
     toolName: buildToolName(entry.name, operation.toolName),
     description: operation.description,
     get input() {
-      return z.toJSONSchema(operation.input, { io: 'input' });
+      return resolveSchema(inputSchemas, operation.input, 'input');
     },
     get output() {
-      return z.toJSONSchema(operation.output, { io: 'output' });
+      return resolveSchema(outputSchemas, operation.output, 'output');
     },
     get refusal() {
-      return operation.refusal === undefined ? null : z.toJSONSchema(operation.refusal);
+      return operation.refusal === undefined
+        ? null
+        : resolveSchema(outputSchemas, operation.refusal, 'output');
     },
     effects: entry.effects,
     content: operation.content ?? null,
+    pins: operation.pins ?? {},
     keepsResult: isEntryResultKept(entry),
   };
+}
+
+// The JSON schema of each type an operation declares, which never changes. Every step of a turn lists
+// every tool, so each is worked out once.
+const inputSchemas = new WeakMap<z.ZodType, JSONSchema>();
+const outputSchemas = new WeakMap<z.ZodType, JSONSchema>();
+
+type JSONSchema = Listing['input'];
+
+function resolveSchema(
+  known: WeakMap<z.ZodType, JSONSchema>,
+  type: z.ZodType,
+  io: 'input' | 'output',
+): JSONSchema {
+  const found = known.get(type);
+
+  if (found !== undefined) {
+    return found;
+  }
+
+  // Every caller shares it, so one that changes it fails.
+  const schema = freezeDeep(z.toJSONSchema(type, { io }));
+
+  known.set(type, schema);
+
+  return schema;
 }
 
 // Whether a repeat under the same key gives a result again: what the first became, or a new read of a

@@ -366,6 +366,10 @@ async function setupTest() {
   return {
     openThread,
     makeSurface,
+
+    // The tools a thread with this reach is given, as the model reads them.
+    readSpecs: (reach: Parameters<typeof openThread>[0]) =>
+      testHost.host.readPorts((wired) => makeSurface(null)(openThread(reach)).specs(wired)),
     buildUse,
     queries,
     watered,
@@ -403,9 +407,9 @@ async function setupTest() {
         return first;
       });
 
-      const [listing] = testHost.capability([operation]).list();
+      const listing = testHost.capability([operation]).findListing(operation);
 
-      invariant(listing !== undefined);
+      invariant(listing !== null);
 
       return resolveToolOutcome(listing, notice.result, outcomeOptions, { threadID: null });
     },
@@ -430,9 +434,9 @@ async function setupTest() {
     // The status as the model reads it, once something in it keeps failing.
     readFailingStatus: async () => {
       const capability = testHost.capability(['kernel.status']);
-      const [listing] = capability.list();
+      const listing = capability.findListing('kernel.status');
 
-      invariant(listing !== undefined);
+      invariant(listing !== null);
 
       const status = await waitFor(async () => {
         testHost.clock.advance(30_000);
@@ -469,10 +473,7 @@ async function setupTest() {
 
 test('it lists each reached operation under its tool name, with its description and schema as the model reads them', async () => {
   const ctx = await setupTest();
-
-  const specs = ctx
-    .makeSurface(null)(ctx.openThread(['garden.plant', 'garden.read-label']))
-    .specs();
+  const specs = await ctx.readSpecs(['garden.plant', 'garden.read-label']);
 
   expect(specs).toStrictEqual([
     {
@@ -502,17 +503,10 @@ test('it lists each reached operation under its tool name, with its description 
 
 test('it offers an operation as soon as the reach adds it, with no change to the surface', async () => {
   const ctx = await setupTest();
+  const planted = await ctx.readSpecs(['garden.plant']);
+  const watered = await ctx.readSpecs(['garden.plant', 'garden.water']);
 
-  const surfaceFor = ctx.makeSurface(null);
-
-  const names = [
-    surfaceFor(ctx.openThread(['garden.plant']))
-      .specs()
-      .map((spec) => spec.name),
-    surfaceFor(ctx.openThread(['garden.plant', 'garden.water']))
-      .specs()
-      .map((spec) => spec.name),
-  ];
+  const names = [planted, watered].map((specs) => specs.map((spec) => spec.name));
 
   expect(names).toStrictEqual([['garden_plant'], ['garden_plant', 'garden_water']]);
 });
@@ -693,10 +687,7 @@ test('it reads a time in the zone, and shows the result with its short ID, its t
 
 test('it shows a subject field to the model as text that takes a short ID', async () => {
   const ctx = await setupTest();
-
-  const specs = ctx
-    .makeSurface(null)(ctx.openThread(['garden.cite']))
-    .specs();
+  const specs = await ctx.readSpecs(['garden.cite']);
 
   expect(specs.map((spec) => spec.inputSchema)).toStrictEqual([
     {

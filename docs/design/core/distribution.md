@@ -292,17 +292,17 @@ and resume.
 
 ## Contracts shared with other pieces
 
-| Contract                                                                    | Owner                                   | Who relies on it                                           |
-| --------------------------------------------------------------------------- | --------------------------------------- | ---------------------------------------------------------- |
-| `HostPlan`, `createKernelPorts`, `defineCapabilities`, `createInstallation` | the kernel                              | every distribution                                         |
-| A create function calls no port while it is made                            | this design                             | every package                                              |
-| `rules.policy`, `rules.recordAnswer`, `tapLevels` and the consent options   | [rules](rules.md)                       | the distribution, which sets every option                  |
-| `signedIn.guard`, `isPresent` and the kinds of session                      | [devices and taps](devices-and-taps.md) | the plan's policy, and a column of the table for each kind |
-| `withSecrets`, `openNetwork` and the denied ranges                          | [outside access](outside-access.md)     | the plan's network                                         |
-| `GuestProxies`                                                              | [sandbox network](sandbox-network.md)   | the `scan` line of `sandboxes.create`                      |
-| `AgentSurface` and `wordMessage`                                            | the [agent](agent.md)                   | the distribution, and threads for recent messages          |
-| `createLiveFeeds`, `createHTTPTransport`                                    | [web server](web-server.md)             | the last lines of the function                             |
-| Saved stores and the story                                                  | [stored shapes](stored-shapes.md)       | the standard distribution's tests                          |
+| Contract                                                                    | Owner                                                    | Who relies on it                                           |
+| --------------------------------------------------------------------------- | -------------------------------------------------------- | ---------------------------------------------------------- |
+| `HostPlan`, `createKernelPorts`, `defineCapabilities`, `createInstallation` | the kernel                                               | every distribution                                         |
+| A create function calls no port while it is made                            | this design                                              | every package                                              |
+| `rules.policy`, `rules.recordAnswer`, `tapLevels` and the consent options   | [rules](rules.md)                                        | the distribution, which sets every option                  |
+| `signedIn.guard`, `isPresent` and the kinds of session                      | [devices and taps](devices-and-taps.md)                  | the plan's policy, and a column of the table for each kind |
+| `withSecrets`, `openNetwork` and the denied ranges                          | [outside access](outside-access.md)                      | the plan's network                                         |
+| `GuestProxies`                                                              | [sandbox network](../../architecture/sandbox-network.md) | the `scan` line of `sandboxes.create`                      |
+| `AgentSurface` and `wordMessage`                                            | the [agent](agent.md)                                    | the distribution, and threads for recent messages          |
+| `createLiveFeeds`, `createHTTPTransport`                                    | [web server](web-server.md)                              | the last lines of the function                             |
+| Saved stores and the story                                                  | [stored shapes](stored-shapes.md)                        | the standard distribution's tests                          |
 
 ## Decisions
 

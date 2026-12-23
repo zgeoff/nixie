@@ -515,6 +515,10 @@ declare module '@heynixie/contract' {
 
         // field: time
         readonly toMs?: number;
+        readonly state?: 'open';
+
+        // field: id of kernel.action
+        readonly actionID?: string;
 
         // field: subject
         readonly about?: {
@@ -622,11 +626,13 @@ declare module '@heynixie/contract' {
             | 'revoked'
             | 'failed'
             | 'stopped'
-            | 'diverged';
+            | 'diverged'
+            | 'preparing';
           readonly earlierShortID?: string;
           readonly sends: readonly {
             readonly sendID: string;
             readonly outcome: 'done' | 'failed' | 'unknown' | 'abandoned' | 'pending';
+            readonly state?: 'queued' | 'waiting-answer' | 'attempting' | 'working';
             readonly mayHaveGone?: true;
             readonly tooLate?: true;
             readonly sources: readonly {
@@ -1844,6 +1850,12 @@ declare module '@heynixie/contract' {
         readonly leftOut: readonly {
           readonly name: string;
           readonly reason: string;
+        }[];
+        readonly refusedPlaces: readonly {
+          readonly work: string;
+          readonly origin: string;
+          readonly reason: string;
+          readonly sinceMs: number;
         }[];
       };
       readonly refusal: never;

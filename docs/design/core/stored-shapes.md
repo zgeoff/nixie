@@ -172,13 +172,17 @@ type UnwrittenKinds = Readonly<Record<string, string>>;
 
 Give each one its reader's default, its projection's new version and its line in `shapes.txt`.
 
-| What is stored                                      | New field                                      | What a reader takes when it is absent |
-| --------------------------------------------------- | ---------------------------------------------- | ------------------------------------- |
-| a denied action, in [actions](kernel-actions.md)    | `canRetry`                                     | the denial used up the call's key     |
-| `agent.request-ended`, in [the agent](agent.md)     | `cutBy`                                        | a restart cut the request             |
-| the agent's records that hold a time                | the zone each was written in                   | the zone of the read                  |
-| a time that passed, in [timers](timers-and-zone.md) | why it passed                                  | no reason                             |
-| a saved file, in [files](files.md)                  | what made it, its thread, and if it was shared | unknown, and not shared               |
+| What is stored                                                                | New field                                      | What a reader takes when it is absent        |
+| ----------------------------------------------------------------------------- | ---------------------------------------------- | -------------------------------------------- |
+| a denied action, in [actions](kernel-actions.md)                              | `canRetry`                                     | the denial used up the call's key            |
+| an action asked or sending, in [actions](kernel-actions.md)                   | `reach`                                        | the caller holds nothing                     |
+| a ruling, in [actions](kernel-actions.md)                                     | `credits`, in clear                            | it counts for no item                        |
+| a judged place, in [the background network](background-network.md)            | `credits`, in clear                            | it counts for no item                        |
+| the result of an action with a secret output, in [actions](kernel-actions.md) | `isDigested`                                   | the operation says so, while it is installed |
+| `agent.request-ended`, in [the agent](agent.md)                               | `cutBy`                                        | a restart cut the request                    |
+| the agent's records that hold a time                                          | the zone each was written in                   | the zone of the read                         |
+| a time that passed, in [timers](timers-and-zone.md)                           | why it passed                                  | no reason                                    |
+| a saved file, in [files](files.md)                                            | what made it, its thread, and if it was shared | unknown, and not shared                      |
 
 ### Opening a store
 
@@ -189,6 +193,8 @@ Give each one its reader's default, its projection's new version and its line in
 - The message names a copy only when the store holds a migration that the copy lacks. The start
   command in the distribution words this part, and the kernel says nothing about copies.
 - An upgrade copy keeps its keys in a file apart, only until the first good start.
+- That start also removes the whole of each upgrade copy that was cut short. Its data file can still
+  hold the keys, and a restore refuses such a copy.
 - A restore of the copy that a failed upgrade took puts the store back as it was. It isn't held,
   ends no session, and counts no send as possibly gone, because no work has run since the copy.
 - That holds only while the store is still the one that the copy was taken from, with no other

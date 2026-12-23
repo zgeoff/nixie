@@ -5,6 +5,7 @@ import { addPastHolds, addRestoredFrom, createHoldTables } from '../holds/create
 import { createInstallationTables } from '../installation/create-installation-tables.ts';
 import { createNoticeTables } from '../notices/create-notice-tables.ts';
 import { createQuestionTables } from '../questions/create-question-tables.ts';
+import { createReachTables } from '../reach/create-reach-tables.ts';
 import { createSendTables } from '../sends/create-send-tables.ts';
 
 export const KERNEL_MIGRATIONS: readonly Migration[] = [
@@ -25,6 +26,8 @@ export const KERNEL_MIGRATIONS: readonly Migration[] = [
   { name: 'add-send-ends', up: addSendEnds },
   { name: 'add-send-asked-midway', up: addSendAskedMidway },
   { name: 'add-send-last-seq', up: addSendLastSeq },
+  { name: 'create-reach-rulings', up: createReachTables },
+  { name: 'add-action-reach-and-credits', up: addActionReachAndCredits },
 ];
 
 async function createActionTables(db: Kysely<unknown>): Promise<void> {
@@ -226,5 +229,26 @@ async function addSendLastSeq(db: Kysely<unknown>): Promise<void> {
   await db.schema
     .alterTable('kernel_sends')
     .addColumn('last_seq', 'integer', (column) => column.notNull().defaultTo(0))
+    .execute();
+}
+
+// The projection's new version fills each for every action at the next start.
+async function addActionReachAndCredits(db: Kysely<unknown>): Promise<void> {
+  await db.schema.alterTable('kernel_actions').addColumn('reach_event_id', 'text').execute();
+
+  await db.schema
+    .alterTable('kernel_actions')
+    .addColumn('started_seq', 'integer', (column) => column.notNull().defaultTo(0))
+    .execute();
+
+  // Finds what hasn't ended without reading every action.
+  await db.schema.createIndex('kernel_actions_open').on('kernel_actions').column('state').execute();
+
+  await db.schema
+    .createTable('kernel_credits')
+    .addColumn('subject_type', 'text', (column) => column.notNull())
+    .addColumn('subject_id', 'text', (column) => column.notNull())
+    .addColumn('last_at_ms', 'integer', (column) => column.notNull())
+    .addPrimaryKeyConstraint('kernel_credits_key', ['subject_type', 'subject_id'])
     .execute();
 }

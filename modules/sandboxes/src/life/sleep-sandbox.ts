@@ -5,6 +5,8 @@ import { waitWithin } from './wait-within.ts';
 // Puts the sandbox to sleep, then records it. A crash between the two leaves it noted awake, and
 // the next start's clean-up puts it to sleep and records it then.
 export async function sleepSandbox(life: SandboxLife, id: string): Promise<void> {
+  await life.memory.readRise(id);
+
   const sleeping = life.runtime.sleep(id);
 
   try {
@@ -13,6 +15,8 @@ export async function sleepSandbox(life: SandboxLife, id: string): Promise<void>
     life.lateSleeps.set(id, forgetSettled(life, id, sleeping));
     throw error;
   }
+
+  life.memory.rest(id);
 
   await life.notes.slept(id);
 }

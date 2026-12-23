@@ -45,8 +45,8 @@ test('it drops a field beside the sites that it does not know', () => {
 
 test.each([
   [
-    'a site over plain http',
-    { origins: ['http://shed.test'], methods: ['GET'], placement: { kind: 'query', name: 'key' } },
+    'a site that is no web address',
+    { origins: ['ftp://shed.test'], methods: ['GET'], placement: { kind: 'query', name: 'key' } },
     'sites.origins.0',
   ],
   [

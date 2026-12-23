@@ -11,19 +11,9 @@ test.each([['code.ran'], ['code.run-imported']])(
   },
 );
 
-test('it reads no files from an older run that lists none', () => {
-  expect(parseRunClear('code.ran', { scope: 'conversation' })).toStrictEqual({ files: [] });
-});
-
-test('it reads the files of a run whatever its scope holds', () => {
-  expect(parseRunClear('code.ran', { files: ['file-1'], scope: 42 })).toStrictEqual({
-    files: ['file-1'],
-  });
-});
-
 test.each([
   ['code.ran', {}, 'files'],
-  ['code.ran', { scope: 42 }, 'files'],
+  ['code.ran', { scope: 'conversation' }, 'files'],
   ['code.ran', { files: null }, 'files'],
   ['code.ran', { files: ['file-1', 4] }, 'files.1'],
   ['code.run-imported', { files: 'file-1' }, 'files'],

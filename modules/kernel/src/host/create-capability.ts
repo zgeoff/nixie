@@ -1,3 +1,4 @@
+import { buildActionOrigin } from '../act/build-action-origin.ts';
 import { buildInputDigest } from '../act/build-input-digest.ts';
 import type { KernelActions } from '../act/create-actions.ts';
 import { parseActInput } from '../act/parse-act-input.ts';
@@ -7,9 +8,12 @@ import { isBroughtAllowed } from '../authoring/is-brought-allowed.ts';
 import type { UseLimit } from '../authoring/is-use-allowed.ts';
 import type { EventEnvelope, SubjectRef } from '../core-tier/types.ts';
 import type { InstalledOperation, KernelContext } from '../kernel-parts.ts';
-import type { ActOptions, Actor, UntypedCapability } from '../types.ts';
+import type { ActOptions, Actor, Listing, UntypedCapability } from '../types.ts';
 import { buildListing, isEntryResultKept } from './build-listing.ts';
+import { buildToolName } from './build-tool-name.ts';
+import { buildUnknownCauseIssue } from './build-unknown-cause-issue.ts';
 import { collectToolNameIssues } from './collect-tool-name-issues.ts';
+import { readIsOffered } from './read-is-offered.ts';
 
 export interface CapabilityDeps {
   readonly actions: KernelActions;
@@ -57,9 +61,7 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
   const unknownCause = grant.cause.find((subject) => !deps.causeTypes.has(subject.type));
 
   if (unknownCause !== undefined) {
-    throw new Error(
-      `the cause type ${unknownCause.type} is not declared: the kernel, a feature or a service's owner declares each cause type`,
-    );
+    throw new Error(buildUnknownCauseIssue(unknownCause.type));
   }
 
   const run = grant.run;
@@ -79,14 +81,14 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
       .listBrought(by)
       .filter((entry) => isBroughtAllowed(grant.onlyUses, { ...entry, broughtBy: by }));
 
-  const listOffered = (): readonly InstalledOperation[] =>
+  const listReached = (): readonly InstalledOperation[] =>
     grant.reach.flatMap((name) => {
       const bringer = operations.findBringer(name);
 
       return bringer === null ? readInstalled(deps, name) : listBrought(bringer);
     });
 
-  const findOffered = (name: string): InstalledOperation | undefined => {
+  const findReached = (name: string): InstalledOperation | undefined => {
     const entry = operations.get(name);
     const by = entry?.broughtBy ?? null;
 
@@ -97,25 +99,27 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
     return bringers.has(by) ? listBrought(by).find((brought) => brought.name === name) : undefined;
   };
 
-  // One that a bringer brought and has taken away since can still be asked what an earlier action
-  // under a key became.
-  const hasGone = (name: string): boolean =>
-    bringers.size > 0 && operations.get(name) === undefined;
-
+  // One that a release removed, or that a bringer has taken away since, can still be asked what an
+  // earlier action under a key became.
+  const hasGone = (name: string): boolean => operations.get(name) === undefined;
   const stopped = deps.context.grants.signalFor(grant.cause);
 
-  const readFoundAction = (name: string, once: string) =>
-    findOffered(name) !== undefined || hasGone(name)
+  const readFoundAction = (name: string, once: string) => {
+    const isReached = findReached(name) !== undefined;
+    const askerID = isReached ? null : grant.actor.id;
+
+    return isReached || hasGone(name)
       ? deps.actions.findAction(
-          { operation: name, once },
+          { key: { operation: name, once }, askerID },
           AbortSignal.any([deps.context.signal, stopped]),
         )
       : Promise.resolve(null);
+  };
 
   const actByName = (name: string, input: unknown, options: ActOptions = {}) => {
-    const offered = findOffered(name);
+    const reached = findReached(name);
 
-    if (offered === undefined && !hasGone(name)) {
+    if (reached === undefined && !hasGone(name)) {
       return Promise.resolve({ kind: 'unreachable', operation: name } as const);
     }
 
@@ -137,6 +141,7 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
       actor: grant.actor,
       cause: grant.cause,
       onlyUses: grant.onlyUses,
+      reach: grant.reach,
       run: grant.run,
       operation: name,
       input,
@@ -144,7 +149,7 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
       presence,
 
       // The log keeps no page of a live view, and a repeat of one does no harm, so it runs again.
-      once: offered?.storesResult === false ? null : (options.once ?? null),
+      once: reached?.storesResult === false ? null : (options.once ?? null),
       waitForOutcomeMs: options.waitForOutcomeMs ?? null,
       signal: options.signal ?? null,
     });
@@ -155,9 +160,10 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
     cause: grant.cause,
     reach: grant.reach,
     onlyUses: grant.onlyUses,
+    origin: buildActionOrigin(operations, grant),
     actByName,
     digest: (name, input) => {
-      const entry = findOffered(name);
+      const entry = findReached(name);
 
       if (entry === undefined) {
         return {
@@ -177,9 +183,28 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
         inputDigest: buildInputDigest(entry.name, parsed.plain, deps.env.fingerprint),
       };
     },
-    list: () => listOffered().map((entry) => buildListing(entry)),
+    listOffered: async (wired) => {
+      const offered: Listing[] = [];
+
+      for (const entry of listReached()) {
+        const isOffered = await readIsOffered(deps, wired, entry);
+
+        if (isOffered) {
+          offered.push(buildListing(entry));
+        }
+      }
+
+      return offered;
+    },
+    findListing: (name) => {
+      const found =
+        findReached(name) ??
+        listReached().find((entry) => buildToolName(entry.name, entry.operation.toolName) === name);
+
+      return found === undefined ? null : buildListing(found);
+    },
     isResultKept: (name) => {
-      const entry = findOffered(name);
+      const entry = findReached(name);
 
       return entry === undefined || isEntryResultKept(entry);
     },

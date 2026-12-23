@@ -3,6 +3,7 @@ import invariant from 'tiny-invariant';
 import { buildTextDigest } from '../act/build-text-digest.ts';
 import { freezeDeep } from '../act/freeze-deep.ts';
 import { readIntactEnvelopes } from '../act/read-intact-envelopes.ts';
+import { readLastCredited } from '../act/read-last-credited.ts';
 import type { OwnAction } from '../act/types.ts';
 import type {
   AttachmentOpened,
@@ -58,6 +59,20 @@ export function buildFeatureReadTx(tx: ReadTransaction, scope: FeatureTxScope): 
         cause,
         afterMs,
       ),
+    readLastCredited: (subjects) => {
+      const foreign = subjects.find((subject) => !subject.type.startsWith(`${scope.feature}.`));
+
+      if (foreign !== undefined) {
+        throw new Error(
+          `${scope.feature} may not read when a ${foreign.type} last decided, which another owner holds`,
+        );
+      }
+
+      return readLastCredited(
+        buildKernelReadTx(tx, { owner: KERNEL_OWNER, nowMs: scope.nowMs }),
+        subjects,
+      );
+    },
     wired: scope.wireRead(tx),
   };
 }

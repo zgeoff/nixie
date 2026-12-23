@@ -6,6 +6,10 @@ export interface MovePorts {
   readonly due: Pick<FeatureTimers, 'skip' | 'postpone' | 'checkPostpone' | 'readNext'>;
 
   // Whether whoever acts may stop the wait.
-  readonly mayStop: (wired: WiredRead, waitID: string, by: ActionOrigin) => Promise<boolean>;
+  readonly mayStop: (
+    wired: WiredRead,
+    waitID: string,
+    by: Pick<ActionOrigin, 'actor' | 'cause'>,
+  ) => Promise<boolean>;
   readonly readZone: ReadZone;
 }

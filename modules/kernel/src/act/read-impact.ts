@@ -6,13 +6,14 @@ import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import { buildFeatureReadTx } from '../transactions/build-feature-read-tx.ts';
 import { buildKernelReadTx } from '../transactions/build-kernel-write-tx.ts';
 import { buildTxScope } from '../transactions/build-tx-scope.ts';
-import type { ActionOrigin, AnsweredAction, Impact, JudgedImpact } from '../types.ts';
+import type { AnsweredAction, Impact, JudgedImpact } from '../types.ts';
+import { buildActionOrigin } from './build-action-origin.ts';
 import { describeError } from './describe-error.ts';
-import type { ActDeps, CardContacts } from './types.ts';
+import type { ActDeps, ActionAsker, CardContacts } from './types.ts';
 
 export interface ImpactRequest {
   readonly installed: InstalledOperation;
-  readonly origin: ActionOrigin;
+  readonly asker: ActionAsker;
   readonly value: unknown;
 }
 
@@ -63,7 +64,7 @@ export async function readImpact(
           { env: deps.env, log: deps.context.log, ids: deps.context.ids },
           {
             feature: installed.feature,
-            actorID: request.origin.actor.id,
+            actorID: request.asker.actor.id,
             nowMs,
             reads,
             writes: null,
@@ -71,7 +72,10 @@ export async function readImpact(
         ),
       );
 
-      impact = await installed.operation.impact(request.value, { ...ftx, action: request.origin });
+      impact = await installed.operation.impact(request.value, {
+        ...ftx,
+        action: buildActionOrigin(deps.context.operations, request.asker),
+      });
     } else {
       const borrowed = await installed.kernelImpact(
         buildKernelReadTx(tx, { owner: KERNEL_OWNER, nowMs }),

@@ -54,15 +54,17 @@ async function setupTest() {
     shed,
     openStall: (name: string, words: readonly string[]) =>
       testHost.capability().actByName('market.open', { name, words }),
-    readListed: () =>
-      testHost
-        .capability()
-        .list()
-        .map((listing) => ({
-          operation: listing.operation,
-          effects: listing.effects,
-          content: listing.content,
-        })),
+    readListed: async () => {
+      const offered = await testHost.host.readPorts((wired) =>
+        testHost.capability().listOffered(wired),
+      );
+
+      return offered.map((listing) => ({
+        operation: listing.operation,
+        effects: listing.effects,
+        content: listing.content,
+      }));
+    },
   };
 }
 
@@ -93,5 +95,7 @@ test("#listOperations lists what a started host lists for every operation, the k
 
   const listed = listOperations([ctx.garden, ctx.market], [ctx.shed]);
 
-  expect(listed).toIncludeSameMembers(ctx.readListed());
+  const offered = await ctx.readListed();
+
+  expect(listed).toIncludeSameMembers(offered);
 });

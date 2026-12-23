@@ -4,6 +4,7 @@ import type { ActionState } from '../act/types.ts';
 import type { HoldsTables } from '../holds/types.ts';
 import type { NoticesTables } from '../notices/types.ts';
 import type { QuestionsTables } from '../questions/types.ts';
+import type { ReachTables } from '../reach/types.ts';
 import type { SendsTables } from '../sends/types.ts';
 
 export type KernelSubjectType =
@@ -16,7 +17,8 @@ export type KernelSubjectType =
   | 'kernel.tool-use'
   | 'kernel.worker';
 
-export interface KernelTables extends QuestionsTables, NoticesTables, SendsTables, HoldsTables {
+export interface KernelTables
+  extends QuestionsTables, NoticesTables, SendsTables, HoldsTables, ReachTables {
   readonly kernel_actions: {
     action_id: string;
     short_id: string;
@@ -30,6 +32,13 @@ export interface KernelTables extends QuestionsTables, NoticesTables, SendsTable
     // The caller's key, unique for each operation, under which the action acts at most once.
     once_key: string | null;
     started_event_id: string;
+
+    // The seq of the start, which orders an action that nothing settled yet.
+    started_seq: number;
+
+    // The settle that keeps what the caller could ask for, while a card or a send leaves the action
+    // unfinished, or null.
+    reach_event_id: string | null;
     settled_event_id: string | null;
     settled_at_ms: number | null;
 
@@ -64,6 +73,9 @@ export interface KernelTables extends QuestionsTables, NoticesTables, SendsTable
   };
   readonly kernel_action_reads: { action_id: string; subject_type: string; subject_id: string };
   readonly kernel_action_sources: { action_id: string; subject_type: string; subject_id: string };
+
+  // The newest time each item decided a ruling, such as a rule.
+  readonly kernel_credits: { subject_type: string; subject_id: string; last_at_ms: number };
   readonly kernel_stopped_causes: {
     cause_type: string;
     cause_id: string;

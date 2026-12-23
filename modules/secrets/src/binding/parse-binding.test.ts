@@ -46,19 +46,28 @@ test.each([
   expect(() => parseBinding({ ...ctx.given, ...change })).toThrow();
 });
 
-test.each(['http://mail.test', 'ws://mail.test'])(
-  'it refuses the site %s, because a secret goes only over https or wss',
+test('it refuses a plain http site for a secret that is typed into a page', () => {
+  const ctx = setupTest();
+  const change = { origins: ['http://192.168.1.20'], placement: { kind: 'typed' } };
+
+  expect(() => parseBinding({ ...ctx.given, ...change })).toThrow('only to a page at https://host');
+});
+
+test('it keeps a site for sockets beside the page of a secret that is typed', () => {
+  const ctx = setupTest();
+  const origins = ['https://mail.test', 'wss://mail.test'];
+
+  expect(
+    parseBinding({ ...ctx.given, origins, placement: { kind: 'typed' } }).origins,
+  ).toStrictEqual(origins);
+});
+
+// The network says at each request whether a secret may go to a plain one.
+test.each(['wss://mail.test', 'http://192.168.1.20:8080', 'ws://localhost:9000'])(
+  'it keeps the site %s',
   (site) => {
     const ctx = setupTest();
 
-    expect(() => parseBinding({ ...ctx.given, origins: [site] })).toThrow('https://host');
+    expect(parseBinding({ ...ctx.given, origins: [site] }).origins).toStrictEqual([site]);
   },
 );
-
-test('it keeps a wss site', () => {
-  const ctx = setupTest();
-
-  expect(parseBinding({ ...ctx.given, origins: ['wss://mail.test'] }).origins).toStrictEqual([
-    'wss://mail.test',
-  ]);
-});

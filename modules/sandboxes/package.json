@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@heynixie/kernel": "workspace:*",
+    "@heynixie/logger": "workspace:*",
     "@heynixie/sandbox": "workspace:*",
     "kysely": "catalog:",
     "ts-pattern": "catalog:",

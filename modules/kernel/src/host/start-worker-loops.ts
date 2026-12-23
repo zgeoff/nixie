@@ -4,7 +4,9 @@ import { describeError } from '../act/describe-error.ts';
 import type { AnyScope, Clock, NextWake, Worker } from '../types.ts';
 import { createWaker } from '../wake/create-waker.ts';
 import type { Commit, CommitWakes } from '../wake/types.ts';
+import { pickFailureWaitMs } from './workers/pick-failure-wait-ms.ts';
 import { pickSleepMs } from './workers/pick-sleep-ms.ts';
+import type { BackOff } from './workers/types.ts';
 
 // isWaiting: a hold on everything kept the work from running, so the next commit may lift it.
 interface LoopWake extends NextWake {
@@ -24,7 +26,7 @@ export interface WorkerLoop {
   readonly everyMs: number;
 
   // everyMs by default.
-  readonly backOffMs?: number;
+  readonly backOffMs?: Worker<AnyScope>['backOffMs'];
   readonly wakesOn?: Worker<AnyScope>['wakesOn'];
   readonly batchesWakes?: boolean;
   readonly work: (atMs: number, signals: LoopSignals) => Promise<LoopWake | void>;
@@ -117,7 +119,8 @@ interface LoopDeps extends WorkerLoopsDeps, LoopSignals {
 
 async function runLoop(loop: WorkerLoop, deps: LoopDeps): Promise<void> {
   const waker = createWaker();
-  const backOffMs = loop.backOffMs ?? loop.everyMs;
+  const backOff = toBackOff(loop);
+  let failures = 0;
   const round = { hasAppended: false, hasSeenCommit: false, isWaiting: false };
 
   const endListening = deps.wakes.listen((commit) => {
@@ -145,7 +148,7 @@ async function runLoop(loop: WorkerLoop, deps: LoopDeps): Promise<void> {
 
     const ended = await runWork(loop, deps, atMs);
 
-    round.isWaiting = ended?.isWaiting === true;
+    round.isWaiting = ended.kind === 'ended' && ended.wake.isWaiting === true;
 
     // The hold may have been lifted while this round read it.
     if (round.isWaiting && round.hasSeenCommit) {
@@ -155,18 +158,25 @@ async function runLoop(loop: WorkerLoop, deps: LoopDeps): Promise<void> {
     release?.();
     deps.running.delete(loop.name);
 
-    if (ended === null) {
-      await deps.clock.sleep(backOffMs, deps.closing);
+    if (ended.kind === 'failed') {
+      failures += 1;
+
+      await deps.clock.sleep(pickFailureWaitMs(backOff, failures, ended.error), deps.closing);
 
       continue;
     }
 
+    const wake = ended.wake;
+
+    // A round that a hold kept from running says nothing of the service.
+    failures = wake.isWaiting === true ? failures : 0;
+
     const sleepMs = pickSleepMs({
       everyMs: loop.everyMs,
-      backOffMs,
+      backOffMs: backOff.first,
       atMs,
       nowMs: deps.clock.now(),
-      nextAtMs: ended.nextAtMs,
+      nextAtMs: wake.nextAtMs,
       hasAppended: round.hasAppended,
     });
 
@@ -176,6 +186,12 @@ async function runLoop(loop: WorkerLoop, deps: LoopDeps): Promise<void> {
   }
 
   endListening();
+}
+
+function toBackOff(loop: WorkerLoop): BackOff {
+  const backOffMs = loop.backOffMs ?? loop.everyMs;
+
+  return typeof backOffMs === 'number' ? { first: backOffMs, longest: backOffMs } : backOffMs;
 }
 
 function isWokenBy(loop: WorkerLoop, commit: Commit): boolean {
@@ -189,8 +205,12 @@ function isWokenBy(loop: WorkerLoop, commit: Commit): boolean {
   );
 }
 
-// Returns null for work that failed, once the failure is reported.
-async function runWork(loop: WorkerLoop, deps: LoopDeps, atMs: number): Promise<LoopWake | null> {
+type RoundEnd =
+  | { readonly kind: 'ended'; readonly wake: LoopWake }
+  | { readonly kind: 'failed'; readonly error: unknown };
+
+// Returns the error of work that failed, once the failure is reported.
+async function runWork(loop: WorkerLoop, deps: LoopDeps, atMs: number): Promise<RoundEnd> {
   try {
     const ended = await loop.work(atMs, { closing: deps.closing, signal: deps.signal });
 
@@ -199,7 +219,7 @@ async function runWork(loop: WorkerLoop, deps: LoopDeps, atMs: number): Promise<
       deps.onSuccess(loop.name);
     }
 
-    return ended ?? { nextAtMs: null };
+    return { kind: 'ended', wake: ended ?? { nextAtMs: null } };
   } catch (error) {
     await deps
       .onFailure({
@@ -209,7 +229,7 @@ async function runWork(loop: WorkerLoop, deps: LoopDeps, atMs: number): Promise<
       })
       .catch(() => {});
 
-    return null;
+    return { kind: 'failed', error };
   }
 }
 

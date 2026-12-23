@@ -88,7 +88,7 @@ async function readPostponedTimer(
   tx: ReadTx<TimeScope>,
   ports: MovePorts,
   input: PostponeInput,
-  by: ActionOrigin,
+  by: Pick<ActionOrigin, 'actor' | 'cause'>,
 ): Promise<PostponedTimer> {
   const found = await readMovedTimer(tx, ports, input.waitID, by);
 

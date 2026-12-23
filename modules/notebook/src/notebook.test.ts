@@ -97,10 +97,11 @@ test('it keeps no note text, tag or link reason in the store files while every n
 test('it lists each notebook tool with its tool name, description and input schema', async () => {
   const ctx = await setupTest();
 
-  const listings = ctx
-    .assistant()
-    .list()
-    .filter((listing) => listing.operation.startsWith('notebook.'))
+  const assistant = ctx.assistant();
+
+  const listings = assistant.reach
+    .filter((name) => name.startsWith('notebook.'))
+    .flatMap((name) => assistant.findListing(name) ?? [])
     .map((listing) => ({
       operation: listing.operation,
       toolName: listing.toolName,

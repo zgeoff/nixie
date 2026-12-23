@@ -1,10 +1,15 @@
 import { RUNTIME_WAIT_MS } from '../constants.ts';
-import type { SandboxFailure } from '../types.ts';
 import type { SandboxLife } from './types.ts';
 import { waitWithin } from './wait-within.ts';
 import { writeFailure } from './write-failure.ts';
 
-type WatchedStep = Omit<Extract<SandboxFailure, { readonly doing: 'create' | 'wake' }>, 'error'>;
+interface WatchedStep {
+  readonly sandboxID: string;
+  readonly doing: 'create' | 'wake';
+
+  // <owner>.<name>, such as press.run.
+  readonly kind: string;
+}
 
 // Reports a create or a wake that the runtime refused, or did not answer within its time limit. It
 // watches the runtime and no caller, because a caller's own limit can end just before this one, and
