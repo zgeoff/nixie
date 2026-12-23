@@ -4,7 +4,7 @@ import { TASK_KINDS } from '../constants.ts';
 import { parseWorkClear } from './parse-work-clear.ts';
 import type { WorkClear } from './parse-work-clear.ts';
 
-test.each<WorkClear>([
+test.each<Extract<WorkClear, { readonly clear: unknown }>>([
   {
     kind: TASK_KINDS.created,
     clear: {
@@ -42,9 +42,7 @@ test.each<WorkClear>([
   },
   { kind: TASK_KINDS.transcriptErased, clear: { threadID: 'thread-1' } },
 ])('it reads a well-formed $kind', (event) => {
-  const clear = 'clear' in event ? event.clear : {};
-
-  expect(parseWorkClear(event.kind, clear)).toStrictEqual(event);
+  expect(parseWorkClear(event.kind, event.clear)).toStrictEqual(event);
 });
 
 test.each([[TASK_KINDS.ending], [TASK_KINDS.waitSet], [TASK_KINDS.woken]])(
