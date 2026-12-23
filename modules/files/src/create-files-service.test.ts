@@ -61,6 +61,24 @@ async function setupTest() {
         }
       });
     },
+
+    // Keeps each remove waiting until released.
+    holdRemoves: () => {
+      const reached = Promise.withResolvers<void>();
+      const gate = Promise.withResolvers<void>();
+
+      outside.at = (moment) => {
+        if (moment !== 'remove') {
+          return Promise.resolve();
+        }
+
+        reached.resolve();
+
+        return gate.promise;
+      };
+
+      return { reached: reached.promise, release: gate.resolve };
+    },
     stop: () => testHost.host.stop({ graceMs: 30_000 }),
     startAgain: async () => {
       const next = createParts();
@@ -87,26 +105,15 @@ test('it removes the bytes of no other file once nixie begins to stop, and remov
   await ctx.paint();
   await ctx.paint();
 
-  const reached = Promise.withResolvers<void>();
-  const removing = Promise.withResolvers<void>();
-
-  ctx.outside.at = (moment) => {
-    if (moment !== 'remove') {
-      return Promise.resolve();
-    }
-
-    reached.resolve();
-
-    return removing.promise;
-  };
+  const removing = ctx.holdRemoves();
 
   await ctx.forgetPainted();
 
-  await reached.promise;
+  await removing.reached;
 
   const stopping = ctx.stop();
 
-  removing.resolve();
+  removing.release();
 
   await stopping;
 

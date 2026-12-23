@@ -1128,8 +1128,8 @@ test('it tells a provider of no other removal once nixie begins to stop, and tel
 
   await waitForQuiet();
 
-  expect({ atStop: toldAtStop.length, afterStart: ctx.provider.told.length }).toStrictEqual({
-    atStop: 1,
-    afterStart: 2,
+  expect({ atStop: toldAtStop, afterStart: ctx.provider.told }).toStrictEqual({
+    atStop: ['refresh-parsnip-1'],
+    afterStart: ['refresh-parsnip-1', 'refresh-parsnip-2'],
   });
 });

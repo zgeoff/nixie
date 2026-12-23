@@ -93,20 +93,41 @@ async function writeLeftToOriginal(deps: CleanUpDeps): Promise<void> {
     return;
   }
 
-  if (deps.storage.isInStore) {
-    for (const row of left) {
-      await deps.storage.remove(row.file_id);
-    }
-  }
+  // One left out once nixie begins to stop keeps its note, so the next start finds it.
+  const ended = deps.storage.isInStore ? await removeInStore(deps, left) : left;
 
   await deps.write(async (tx) => {
-    for (const row of left) {
+    for (const row of ended) {
       await tx.append({
         kind: FILE_KINDS.removed,
         subject: { type: BYTES_SUBJECT_TYPE, id: row.file_id },
       });
     }
   });
+}
+
+interface NotedFile {
+  readonly file_id: string;
+}
+
+// Returns the files whose bytes it removed.
+async function removeInStore(
+  deps: CleanUpDeps,
+  rows: readonly NotedFile[],
+): Promise<readonly NotedFile[]> {
+  const removed: NotedFile[] = [];
+
+  for (const row of rows) {
+    if (deps.closing.aborted) {
+      break;
+    }
+
+    await deps.storage.remove(row.file_id);
+
+    removed.push(row);
+  }
+
+  return removed;
 }
 
 async function writeDropped(deps: CleanUpDeps, fileID: string): Promise<boolean> {

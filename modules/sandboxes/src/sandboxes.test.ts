@@ -109,6 +109,24 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
     getParts: () => current.parts,
     getHost: () => running.host,
     stop: () => running.host.host.stop({ graceMs: 30_000 }),
+
+    // Keeps the runtime from answering at that moment until released.
+    holdRuntimeAt: (held: RuntimeMoment) => {
+      const reached = Promise.withResolvers<void>();
+      const gate = Promise.withResolvers<void>();
+
+      fake.at = (moment) => {
+        if (moment !== held) {
+          return Promise.resolve();
+        }
+
+        reached.resolve();
+
+        return gate.promise;
+      };
+
+      return { reached: reached.promise, release: gate.resolve };
+    },
     cleanUp: () => running.host.runWorker('sandboxes.clean-up'),
     restart: async () => {
       cut.at = null;
@@ -871,26 +889,15 @@ test.each([
 
   await row.leave(ctx.getParts());
 
-  const reached = Promise.withResolvers<void>();
-  const answer = Promise.withResolvers<void>();
-
-  ctx.fake.at = (moment) => {
-    if (moment !== row.moment) {
-      return Promise.resolve();
-    }
-
-    reached.resolve();
-
-    return answer.promise;
-  };
+  const held = ctx.holdRuntimeAt(row.moment);
 
   await ctx.restart();
 
-  await reached.promise;
+  await held.reached;
 
   const stopping = ctx.stop();
 
-  answer.resolve();
+  held.release();
 
   await stopping;
 
