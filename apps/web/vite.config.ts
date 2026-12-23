@@ -3,15 +3,13 @@ import viteReact from '@vitejs/plugin-react';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vite';
 
-const entryMark = '%WEB_ENTRY%';
-
 // Puts the distribution's web entry in the page. WEB_ENTRY names it, relative to this folder, because
 // the client belongs to no distribution.
 const webEntry: Plugin = {
   name: 'web-entry',
   transformIndexHtml: {
     order: 'pre',
-    handler: (html, context) => {
+    handler: (_html, context) => {
       const named = process.env['WEB_ENTRY'];
 
       if (named === undefined || named === '') {
@@ -21,8 +19,16 @@ const webEntry: Plugin = {
       }
 
       const entry = resolve(import.meta.dirname, named);
+      const path = context.server === undefined ? entry : `/@fs${entry}`;
 
-      return html.replace(entryMark, () => (context.server === undefined ? entry : `/@fs${entry}`));
+      return [
+        {
+          tag: 'script',
+          attrs: { type: 'module' },
+          children: `import ${JSON.stringify(path)};`,
+          injectTo: 'body',
+        },
+      ];
     },
   },
 };
