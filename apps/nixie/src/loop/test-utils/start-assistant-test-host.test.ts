@@ -83,6 +83,10 @@ test('it answers a message on a store in memory, and writes no file', async () =
 
   await testHost.nixie.you.act('conversation.post', { text: 'Sow the peas.' });
 
+  await waitFor(() => {
+    expect(testHost.scripted.requests).toHaveLength(1);
+  });
+
   await waitFor(async () => {
     const read = await testHost.nixie.you.act('conversation.read', {});
 
@@ -94,6 +98,13 @@ test('it answers a message on a store in memory, and writes no file', async () =
   });
 
   expect(readdirSync(testHost.folder)).toStrictEqual([]);
+});
+
+test('it stops a host on a store in memory with nothing left undone', async () => {
+  const testHost = await startAssistantTestHost([], { isStoreInMemory: true });
+  const report = await testHost.nixie.stop({ graceMs: 0 });
+
+  expect(report).toStrictEqual({ abandoned: [], errors: [] });
 });
 
 test('it shows the model the same short IDs on each run with the same ID source', async () => {

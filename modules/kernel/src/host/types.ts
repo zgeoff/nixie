@@ -307,7 +307,7 @@ export interface Listing {
   readonly toolName: string;
   readonly description: string;
 
-  // Every listing of the operation shares these.
+  // Every listing of the operation shares these, frozen.
   readonly input: Readonly<Record<string, unknown>>;
   readonly output: Readonly<Record<string, unknown>>;
   readonly refusal: Readonly<Record<string, unknown>> | null;

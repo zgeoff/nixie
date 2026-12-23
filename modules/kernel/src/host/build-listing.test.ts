@@ -21,3 +21,13 @@ test('it gives every listing of an operation the same schemas, worked out once',
     true,
   ]);
 });
+
+test('it refuses a change to a schema that every listing shares', async () => {
+  const testHost = await startTestHost({ features: [] });
+
+  const [listing] = testHost.capability().list();
+
+  invariant(listing !== undefined, 'the host lists an operation');
+
+  expect(() => Object.assign(listing.input, { description: 'A local label.' })).toThrow(TypeError);
+});

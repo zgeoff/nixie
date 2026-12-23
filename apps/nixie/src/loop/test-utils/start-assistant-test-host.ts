@@ -78,12 +78,20 @@ export async function startAssistantTestHost(
   options: AssistantTestHostOptions = {},
 ): Promise<AssistantTestHost> {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-assistant-'));
+  const held: { nixie: NixieHost | null } = { nixie: null };
+
+  // Cleanups run in the order they were registered, and the host needs its store and its folder to
+  // stop.
+  onTestFinished(async () => {
+    await held.nixie?.stop({ graceMs: 0 });
+  });
 
   onTestFinished(() => {
     rmSync(folder, { recursive: true, force: true });
   });
 
-  const zone = options.zone ?? 'UTC';
+  // Before the clock starts, so a slow install moves no time the test asked for.
+  const files = options.isStoreInMemory === true ? null : await writeInstalledStore(folder);
   const scripted = buildScriptedProvider(replies);
   const usedModels: string[] = [];
   const startedAtMs = systemClock.now();
@@ -140,7 +148,7 @@ export async function startAssistantTestHost(
   };
 
   const planOptions = {
-    zone,
+    zone: options.zone ?? 'UTC',
     ...(options.wakeAfterMs === undefined ? {} : { wakeAfterMs: options.wakeAfterMs }),
   };
 
@@ -151,12 +159,13 @@ export async function startAssistantTestHost(
   };
 
   const started =
-    options.isStoreInMemory === true
+    files === null
       ? await startInMemory(planOptions, hostDeps)
-      : await startNixieHost({ ...(await writeInstalledStore(folder)), ...planOptions }, hostDeps);
+      : await startNixieHost({ ...files, ...planOptions }, hostDeps);
 
   invariant(started.kind === 'started', `start refused: ${JSON.stringify(started)}`);
-  onTestFinished(() => started.nixie.stop({ graceMs: 0 }));
+
+  held.nixie = started.nixie;
 
   return {
     nixie: started.nixie,
@@ -177,7 +186,6 @@ export async function startAssistantTestHost(
   };
 }
 
-// Installs the standard distribution in memory and starts it there.
 async function startInMemory(options: NixiePlanOptions, deps: NixieHostDeps): Promise<OpenedHost> {
   const store = await createTestStore([]);
 

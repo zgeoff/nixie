@@ -263,16 +263,13 @@ export async function runV2Conversation(): Promise<Transcript> {
 
   startStep('a task, whose report wakes the conversation');
 
+  const seqBeforePutOff = await testHost.nixie.host.readHeadSeq();
+
   await putOffQuestion('shed key', Date.parse('2027-05-08T21:00:00Z'));
 
-  const seqAfterPutOff = await testHost.nixie.host.readHeadSeq();
-
-  // The notice reaches the conversation in a commit after the put-off's own.
-  await waitFor(async () => {
-    const headSeq = await testHost.nixie.host.readHeadSeq();
-
-    expect(headSeq).toBeGreaterThan(seqAfterPutOff);
-  });
+  // The notice reaches the conversation in a commit after the put-off's own, which may land before
+  // the answer to the put-off does.
+  await waitForNotice(you, seqBeforePutOff);
 
   addConversationReplies(
     {
@@ -362,4 +359,17 @@ async function readOwnerOnLaptop(nixie: Nixie): Promise<Nixie['you']> {
   const laptop = await signInDevice(nixie, 'laptop');
 
   return nixie.youOn(laptop.sessionID);
+}
+
+// Waits until the first notice after the seq has reached the thread it is for.
+async function waitForNotice(you: Nixie['you'], afterSeq: number): Promise<void> {
+  const found = new AbortController();
+
+  for await (const event of you.follow(afterSeq, found.signal)) {
+    if (event.kind === 'kernel.notice-delivered') {
+      found.abort();
+
+      return;
+    }
+  }
 }
