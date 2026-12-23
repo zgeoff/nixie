@@ -43,6 +43,8 @@ export function openCrashableStore(
       },
     }),
     onCommitHookError: options.onCommitHookError,
+    openReader: refuseCopy,
+    openScratch: refuseCopy,
   });
 
   const answer = async <T>(run: () => Promise<T>): Promise<T> => {
@@ -144,6 +146,10 @@ function buildCrashableConnection(
 
 function waitForever<T>(): Promise<T> {
   return new Promise<T>(() => {});
+}
+
+function refuseCopy(): never {
+  throw new Error('a store in memory has no file to copy');
 }
 
 // Drops the hooks still to run, and leaves one statement in flight for good, so the store never

@@ -322,7 +322,7 @@ async function runUntilStopped(
   const listening = running.listening;
   const deps = running.deps;
 
-  // A backup copies the store this start holds, and holds its writes while it copies.
+  // A backup copies the store this start holds, which reads and writes meanwhile.
   const backup = async (folder: string) => {
     const written = await writeBackup(running.store, {
       folder,

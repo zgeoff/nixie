@@ -59,7 +59,7 @@ export async function runBackup(command: BackupCommand): Promise<number> {
   }
 
   command.print(
-    `backed up ${command.dataPath} into ${folder}; the copy held writes for ${String(written.copyMs)} ms`,
+    `backed up ${command.dataPath} into ${folder}; the copy took ${String(written.copyMs)} ms`,
   );
 
   command.print(

@@ -754,7 +754,7 @@ test('it names backup, restore, export and health with their flags in the usage 
   ]);
 });
 
-test('it backs up a running nixie through its host, which says how long it held writes', async () => {
+test('it backs up a running nixie through its host, which says how long the copy took', async () => {
   const ctx = setupTest();
 
   await ctx.writeInstalledStore();
@@ -768,9 +768,7 @@ test('it backs up a running nixie through its host, which says how long it held 
     code: 0,
     lines: [
       expect.stringMatching(/"event":"nixie\.backed_up","copyID":"[^"]+","copyMs":\d+\}$/u),
-      expect.stringMatching(
-        /^backed up .*nixie\.db into .*saved; the copy held writes for \d+ ms$/u,
-      ),
+      expect.stringMatching(/^backed up .*nixie\.db into .*saved; the copy took \d+ ms$/u),
       expect.stringMatching(/^the backup holds no root key/u),
     ],
     files: ['keys.db', 'nixie.db'],
@@ -899,9 +897,7 @@ test('it backs up a stopped nixie by opening the store, and records the backup b
   }).toStrictEqual({
     code: 0,
     lines: [
-      expect.stringMatching(
-        /^backed up .*nixie\.db into .*saved; the copy held writes for \d+ ms$/u,
-      ),
+      expect.stringMatching(/^backed up .*nixie\.db into .*saved; the copy took \d+ ms$/u),
       'the backup holds no root key, and opens only with the one nixie reads now: keep a copy of the root key file somewhere safe, apart from the backup',
     ],
     files: ['keys.db', 'nixie.db'],
@@ -2079,7 +2075,7 @@ test('it backs up the store itself when the socket never answers, once a short w
   expect({ code, lines: ctx.lines, waits: waits.mock.calls }).toStrictEqual({
     code: 0,
     lines: [
-      expect.stringMatching(/^backed up .* into .*saved; the copy held writes for \d+ ms$/u),
+      expect.stringMatching(/^backed up .* into .*saved; the copy took \d+ ms$/u),
       expect.stringMatching(/^the backup holds no root key/u),
     ],
     waits: [[expect.toBeWithin(1, 10_000)]],
