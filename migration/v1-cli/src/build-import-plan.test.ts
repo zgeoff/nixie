@@ -1056,7 +1056,7 @@ test("it runs the held task metered, after a restart, once prices are set, and s
   // One answer of 3,000,000 input tokens at $1 a million costs $3, past the $2 v1 limit.
   ctx.scripted.push({
     when: (request) => JSON.stringify(request.messages).includes('Read the water meter.'),
-    calls: [{ name: 'time_now', input: {} }],
+    toolUses: [{ name: 'time_now', input: {} }],
     usage: { inputTokens: 3_000_000, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 },
   });
 
@@ -1686,7 +1686,7 @@ test("it lets each run of a converted task open the files of the task's v1 runs"
 
   ctx.scripted.push(
     {
-      calls: [{ name: 'time_now', input: {} }],
+      toolUses: [{ name: 'time_now', input: {} }],
       usage: { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 },
       when: (request) => JSON.stringify(request.messages).includes('Read the water meter.'),
     },
@@ -1731,7 +1731,7 @@ test('it still refuses an imported task the tool that a v1 deny naming its defin
   ctx.scripted.push(
     {
       when: (request) => JSON.stringify(request.messages).includes('Read the water meter.'),
-      calls: [{ name: 'time_now', input: {} }],
+      toolUses: [{ name: 'time_now', input: {} }],
       usage: { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 },
     },
     {

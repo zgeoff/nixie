@@ -8,8 +8,8 @@ export interface SeenResults {
 }
 
 // The sources and marks the next request still carries, after the last summary or renewal, outside
-// a quiet wake's turn and not erased: of a call that ran or a gate stopped, and of each message. An
-// asked, denied or failed call delivered nothing.
+// a quiet wake's turn and not erased: of a tool use that ran or a gate stopped, and of each message.
+// An asked, denied or failed tool use delivered nothing.
 export function collectSeenResults(records: readonly LoopRecord[]): SeenResults {
   const kept = dropOmittedTurns(records);
 
@@ -21,10 +21,10 @@ export function collectSeenResults(records: readonly LoopRecord[]): SeenResults 
   const held = window
     .filter(
       (record) =>
-        record.kind === 'call-ended' &&
+        record.kind === 'tool-use-ended' &&
         (record.outcome === 'done' || record.outcome === 'sent' || record.outcome === 'gated'),
     )
-    .flatMap((record) => (record.kind === 'call-ended' ? [record] : []));
+    .flatMap((record) => (record.kind === 'tool-use-ended' ? [record] : []));
 
   const messageMarks = window.flatMap((record) =>
     record.kind === 'input' && !record.wake ? (record.marks ?? []) : [],

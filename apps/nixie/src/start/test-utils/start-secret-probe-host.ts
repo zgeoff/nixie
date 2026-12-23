@@ -104,7 +104,7 @@ export async function startSecretProbeHost(plan: SecretProbePlan) {
     // Has the conversation read the site with the secret, and returns what the action kept of the
     // reply.
     read: async (ref: string) => {
-      scripted.push({ calls: [{ name: 'probe_read', input: { ref } }] }, { text: 'I read it.' });
+      scripted.push({ toolUses: [{ name: 'probe_read', input: { ref } }] }, { text: 'I read it.' });
 
       const endedBefore = await readTurnsEnded();
       const posted = await you.act('conversation.post', { text: 'Read the shed for me.' });

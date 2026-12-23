@@ -49,7 +49,7 @@ function setupTest() {
       turnID,
       requestID: 'r-1',
       stop: 'end',
-      calls: [],
+      toolUses: [],
       contextTokens: null,
       reply: null,
       atMs: 0,

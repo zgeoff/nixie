@@ -72,12 +72,12 @@ function parseBlock(value: unknown): AnswerBlock | null {
   const input = value['input'];
 
   if (
-    value['type'] === 'call' &&
+    value['type'] === 'tool-use' &&
     typeof value['id'] === 'string' &&
     typeof value['name'] === 'string' &&
     isJsonObject(input)
   ) {
-    return { type: 'call', id: value['id'], name: value['name'], input, ...signed };
+    return { type: 'tool-use', id: value['id'], name: value['name'], input, ...signed };
   }
 
   return null;

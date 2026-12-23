@@ -93,7 +93,7 @@ test('#startFresh brings nothing back from before an earlier fresh start while a
 
   ctx.script(
     { text: 'Beans, noted.' },
-    { calls: [{ name: 'garden_dig', input: { bed: 'north' } }], gate: gate.promise },
+    { toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }], gate: gate.promise },
     { text: 'Dug.' },
   );
 
@@ -120,10 +120,10 @@ test('#startFresh keeps a late result that comes while a turn is open for the ne
   const gate = Promise.withResolvers<void>();
 
   ctx.script(
-    { calls: [{ name: 'garden_dig', input: { bed: 'north' } }] },
+    { toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] },
     {
       text: 'Looking.',
-      calls: [{ name: 'garden_plant', input: { bed: 'south' } }],
+      toolUses: [{ name: 'garden_plant', input: { bed: 'south' } }],
       gate: gate.promise,
     },
     { text: 'Asked about the shed.' },
@@ -159,7 +159,7 @@ test('#startFresh keeps a message for the new transcript when both come as an op
   const ctx = await setupTest();
 
   ctx.script(
-    { calls: [{ name: 'garden_dig', input: { bed: 'north' } }] },
+    { toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] },
     { text: 'Dug.' },
     { text: 'Hello.' },
   );
@@ -272,7 +272,7 @@ test('#startFresh gives the new transcript a late result of the work before with
   const ctx = await setupTest({ asks: ['garden.dig'] });
 
   ctx.script(
-    { calls: [{ name: 'garden_dig', input: { bed: 'north' } }] },
+    { toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] },
     { text: 'Asked about the shed.' },
     { text: 'Good.' },
   );

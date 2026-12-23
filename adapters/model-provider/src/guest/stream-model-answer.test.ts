@@ -136,7 +136,7 @@ test('it sends a Claude plan login as a bearer stand-in in the plan request shap
   });
 });
 
-test('it returns a call with its JSON input when the model stops for tools', async () => {
+test('it returns a tool use with its JSON input when the model stops for tools', async () => {
   const ctx = setupTest([
     buildMessagesStream({
       blocks: [
@@ -148,12 +148,17 @@ test('it returns a call with its JSON input when the model stops for tools', asy
 
   const events = await ctx.readEvents(ctx.messagesProfile({ kind: 'api_key' }));
 
-  expect(events.at(-1)).toMatchObject({
+  expect(events.at(-1)).toStrictEqual({
     kind: 'answer',
-    stop: 'calls',
+    stop: 'tool_uses',
     message: {
-      content: [{ type: 'call', id: 'toolu_1', name: 'notes_write', input: { text: 'sow peas' } }],
+      role: 'assistant',
+      content: [
+        { type: 'tool-use', id: 'toolu_1', name: 'notes_write', input: { text: 'sow peas' } },
+      ],
+      source: expect.any(Object),
     },
+    usage: expect.any(Object),
   });
 });
 
@@ -436,26 +441,31 @@ test.each([
     credential: { kind: 'api_key' as const },
     stopReason: 'max_tokens',
     stop: 'output_cap',
-    calls: [],
+    toolUses: [],
   },
-  { credential: { kind: 'api_key' as const }, stopReason: 'refusal', stop: 'refusal', calls: [] },
+  {
+    credential: { kind: 'api_key' as const },
+    stopReason: 'refusal',
+    stop: 'refusal',
+    toolUses: [],
+  },
   {
     credential: { kind: 'claude_plan' as const },
     stopReason: 'tool_use',
-    stop: 'calls',
-    calls: [{ type: 'call', id: 'toolu_1', name: 'beds_list', input: { row: 2 } }],
+    stop: 'tool_uses',
+    toolUses: [{ type: 'tool-use', id: 'toolu_1', name: 'beds_list', input: { row: 2 } }],
   },
   {
     credential: { kind: 'claude_plan' as const },
     stopReason: 'max_tokens',
     stop: 'output_cap',
-    calls: [],
+    toolUses: [],
   },
   {
     credential: { kind: 'claude_plan' as const },
     stopReason: 'refusal',
     stop: 'refusal',
-    calls: [],
+    toolUses: [],
   },
 ])('it answers a Messages stop of $stopReason as $stop, on $credential.kind', async (row) => {
   const ctx = setupTest([
@@ -474,7 +484,7 @@ test.each([
     kind: 'answer',
     message: {
       role: 'assistant',
-      content: [{ type: 'text', text: 'Checking the beds.' }, ...row.calls],
+      content: [{ type: 'text', text: 'Checking the beds.' }, ...row.toolUses],
       source: { provider: 'anthropic', api: 'anthropic-messages', model: 'claude-haiku-5-5' },
     },
     stop: row.stop,
@@ -740,43 +750,43 @@ test.each([
     credential: { kind: 'api_key' as const },
     status: 'completed' as const,
     reason: undefined,
-    stop: 'calls',
-    calls: [{ type: 'call', id: 'call_1|fc_1', name: 'beds_list', input: { row: 2 } }],
+    stop: 'tool_uses',
+    toolUses: [{ type: 'tool-use', id: 'call_1|fc_1', name: 'beds_list', input: { row: 2 } }],
   },
   {
     credential: { kind: 'api_key' as const },
     status: 'incomplete' as const,
     reason: 'max_output_tokens',
     stop: 'output_cap',
-    calls: [],
+    toolUses: [],
   },
   {
     credential: { kind: 'api_key' as const },
     status: 'incomplete' as const,
     reason: 'content_filter',
     stop: 'refusal',
-    calls: [],
+    toolUses: [],
   },
   {
     credential: { kind: 'chatgpt_plan' as const, accountID: 'acct-garden-1', planType: 'plus' },
     status: 'completed' as const,
     reason: undefined,
-    stop: 'calls',
-    calls: [{ type: 'call', id: 'call_1|fc_1', name: 'beds_list', input: { row: 2 } }],
+    stop: 'tool_uses',
+    toolUses: [{ type: 'tool-use', id: 'call_1|fc_1', name: 'beds_list', input: { row: 2 } }],
   },
   {
     credential: { kind: 'chatgpt_plan' as const, accountID: 'acct-garden-1', planType: 'plus' },
     status: 'incomplete' as const,
     reason: 'max_output_tokens',
     stop: 'output_cap',
-    calls: [],
+    toolUses: [],
   },
   {
     credential: { kind: 'chatgpt_plan' as const, accountID: 'acct-garden-1', planType: 'plus' },
     status: 'incomplete' as const,
     reason: 'content_filter',
     stop: 'refusal',
-    calls: [],
+    toolUses: [],
   },
 ])('it answers a Responses $status of $reason as $stop, on $credential.kind', async (row) => {
   const ctx = setupTest([
@@ -804,7 +814,7 @@ test.each([
   expect(events.at(-1)).toMatchObject({
     kind: 'answer',
     message: {
-      content: [{ type: 'text', text: 'Checking the beds.' }, ...row.calls],
+      content: [{ type: 'text', text: 'Checking the beds.' }, ...row.toolUses],
     },
     stop: row.stop,
     usage: { inputTokens: 40, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 9 },
@@ -821,7 +831,7 @@ test.each(
     { credential, lineName: 'CRLF', lineEnd: '\r\n' as const },
   ]),
 )(
-  'it answers a completed Responses refusal as refusal and drops its calls, on $credential.kind with $lineName',
+  'it answers a completed Responses refusal as refusal and drops its tool uses, on $credential.kind with $lineName',
   async (row) => {
     const ctx = setupTest([
       {
@@ -1120,7 +1130,7 @@ test.each([
     terminal: 'response.done',
   },
 ])(
-  'it answers a refusal that only the terminal output holds as refusal and drops its calls, on $credential.kind',
+  'it answers a refusal that only the terminal output holds as refusal and drops its tool uses, on $credential.kind',
   async (row) => {
     const call = {
       type: 'function_call',
@@ -1266,13 +1276,13 @@ test('it sends a stored Messages answer back with its reasoning, its call and th
         role: 'assistant',
         content: [
           { type: 'reasoning', text: 'Bed 3 needs water.', signature: 'sig-water' },
-          { type: 'call', id: 'toolu_9', name: 'beds_water', input: { bed: 3 } },
+          { type: 'tool-use', id: 'toolu_9', name: 'beds_water', input: { bed: 3 } },
         ],
         source: { provider: 'anthropic', api: 'anthropic-messages', model: 'claude-haiku-5-5' },
       },
       {
         role: 'result',
-        callID: 'toolu_9',
+        toolUseID: 'toolu_9',
         name: 'beds_water',
         isError: false,
         text: 'Bed 3 is watered.',
@@ -1330,13 +1340,13 @@ test('it sends a stored Responses answer back with its reasoning item, its call 
           role: 'assistant',
           content: [
             { type: 'reasoning', text: 'Bed 3 needs water.', signature: reasoningItem },
-            { type: 'call', id: 'call_1|fc_1', name: 'beds_water', input: { bed: 3 } },
+            { type: 'tool-use', id: 'call_1|fc_1', name: 'beds_water', input: { bed: 3 } },
           ],
           source: { provider: 'openai', api: 'openai-responses', model: 'gpt-6.2-sol' },
         },
         {
           role: 'result',
-          callID: 'call_1|fc_1',
+          toolUseID: 'call_1|fc_1',
           name: 'beds_water',
           isError: false,
           text: 'Bed 3 is watered.',
@@ -1441,8 +1451,8 @@ test('it answers a Claude plan call by the name of the tool the request gave, wh
 
   expect(events.at(-1)).toMatchObject({
     kind: 'answer',
-    message: { content: [{ type: 'call', id: 'toolu_1', name: 'read', input: { bed: 3 } }] },
-    stop: 'calls',
+    message: { content: [{ type: 'tool-use', id: 'toolu_1', name: 'read', input: { bed: 3 } }] },
+    stop: 'tool_uses',
   });
 });
 

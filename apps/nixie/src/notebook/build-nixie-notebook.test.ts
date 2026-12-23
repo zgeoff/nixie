@@ -292,18 +292,18 @@ test("it answers not found to the owner's read, edit, retire and forget of the a
 test("it hides a private note's words from the owner's transcript and shows a public note's", async () => {
   const ctx = await setupTest([
     {
-      calls: [{ name: 'notebook_write', input: { title: 'Shop', body: 'Buy oats and honey.' } }],
-      stop: 'calls',
+      toolUses: [{ name: 'notebook_write', input: { title: 'Shop', body: 'Buy oats and honey.' } }],
+      stop: 'tool_uses',
     },
     { text: 'Noted.' },
     {
-      calls: [
+      toolUses: [
         {
           name: 'notebook_write',
           input: { title: 'Diary', body: 'The spare key is under the boot.', isPrivate: true },
         },
       ],
-      stop: 'calls',
+      stop: 'tool_uses',
     },
     { text: 'Kept.' },
   ]);
@@ -340,7 +340,10 @@ test("it lets the conversation's model list a note's versions and read an older 
   invariant(edited.kind === 'done', `your edit ended ${edited.kind}`);
 
   ctx.reply(
-    { calls: [{ name: 'notebook_versions', input: { noteID: written.noteID } }], stop: 'calls' },
+    {
+      toolUses: [{ name: 'notebook_versions', input: { noteID: written.noteID } }],
+      stop: 'tool_uses',
+    },
     { text: 'The first version said March.' },
   );
 
@@ -360,7 +363,7 @@ test("it erases a note's words from the owner's transcript once the owner forget
   const written = await ctx.writeAsYou({ title: 'Locker', body: 'Combination plum.' });
 
   ctx.reply(
-    { calls: [{ name: 'notebook_read', input: { noteID: written.noteID } }], stop: 'calls' },
+    { toolUses: [{ name: 'notebook_read', input: { noteID: written.noteID } }], stop: 'tool_uses' },
     { text: 'Your locker note has the combination.' },
   );
 

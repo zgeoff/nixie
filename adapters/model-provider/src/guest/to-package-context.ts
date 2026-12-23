@@ -26,7 +26,7 @@ function toPackageMessage(message: ModelMessage): Message {
     }))
     .with({ role: 'result' }, (result) => ({
       role: 'toolResult',
-      toolCallId: result.callID,
+      toolCallId: result.toolUseID,
       toolName: result.name,
       content: [{ type: 'text', text: result.text }],
       isError: result.isError,
@@ -46,7 +46,7 @@ const UNREAD_USAGE: AssistantMessage['usage'] = {
 };
 
 function toAssistantMessage(message: AnswerMessage): AssistantMessage {
-  const hasCalls = message.content.some((block) => block.type === 'call');
+  const hasToolUses = message.content.some((block) => block.type === 'tool-use');
 
   return {
     role: 'assistant',
@@ -55,7 +55,7 @@ function toAssistantMessage(message: AnswerMessage): AssistantMessage {
     provider: message.source.provider,
     model: message.source.model,
     usage: UNREAD_USAGE,
-    stopReason: hasCalls ? 'toolUse' : 'stop',
+    stopReason: hasToolUses ? 'toolUse' : 'stop',
     timestamp: 0,
   };
 }
@@ -73,12 +73,12 @@ function toAssistantBlock(block: AnswerBlock): AssistantMessage['content'][numbe
       ...(reasoning.signature === undefined ? {} : { thinkingSignature: reasoning.signature }),
       ...(reasoning.isRedacted === true ? { redacted: true } : {}),
     }))
-    .with({ type: 'call' }, (call) => ({
+    .with({ type: 'tool-use' }, (toolUse) => ({
       type: 'toolCall' as const,
-      id: call.id,
-      name: call.name,
-      arguments: { ...call.input },
-      ...(call.signature === undefined ? {} : { thoughtSignature: call.signature }),
+      id: toolUse.id,
+      name: toolUse.name,
+      arguments: { ...toolUse.input },
+      ...(toolUse.signature === undefined ? {} : { thoughtSignature: toolUse.signature }),
     }))
     .exhaustive();
 }

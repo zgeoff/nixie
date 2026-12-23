@@ -17,10 +17,16 @@ test('it reads each step and request, and names a request from a task as the tas
             content: [
               { type: 'reasoning', text: 'A count.' },
               { type: 'text', text: 'Starting.' },
-              { type: 'call', id: 'call-1', name: 'tasks_start', input: { name: 'Seeds' } },
+              { type: 'tool-use', id: 'call-1', name: 'tasks_start', input: { name: 'Seeds' } },
             ],
           },
-          { role: 'result', callID: 'call-1', name: 'tasks_start', isError: true, text: 'Asked.' },
+          {
+            role: 'result',
+            toolUseID: 'call-1',
+            name: 'tasks_start',
+            isError: true,
+            text: 'Asked.',
+          },
         ],
       },
       {
@@ -83,7 +89,7 @@ test('it refuses a request with a field it neither reads nor ignores', () => {
   expect(() => parseV2Recording(recording)).toThrow();
 });
 
-test('it refuses a result that answers no earlier call of its name', () => {
+test('it refuses a result that answers no earlier tool use of its name', () => {
   const recording = {
     steps: [{ name: 'a search', firstRequest: 0 }],
     requests: [
@@ -95,11 +101,11 @@ test('it refuses a result that answers no earlier call of its name', () => {
           {
             role: 'assistant',
             source: { provider: 'scripted', api: 'anthropic-messages', model: 'orchard-large' },
-            content: [{ type: 'call', id: 'call-1', name: 'memory_recall', input: {} }],
+            content: [{ type: 'tool-use', id: 'call-1', name: 'memory_recall', input: {} }],
           },
           {
             role: 'result',
-            callID: 'call-1',
+            toolUseID: 'call-1',
             name: 'notebook_find',
             isError: false,
             text: 'None.',

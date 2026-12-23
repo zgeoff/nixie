@@ -10,14 +10,14 @@ import type {
 
 // Each schema names every field of v2's model requests, so a field that v2 adds fails the parse
 // until the comparison reads it or ignores it here. The model never reads the ignored ones: the
-// cache key, a block's signature, a call's ID and the model an answer came from.
+// cache key, a block's signature, a tool use's ID and the model an answer came from.
 const signatureSchema = z.string().optional();
 
 const answerBlockSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('text'), text: z.string(), signature: signatureSchema }),
   z.strictObject({ type: z.literal('reasoning'), text: z.string(), signature: signatureSchema }),
   z.strictObject({
-    type: z.literal('call'),
+    type: z.literal('tool-use'),
     id: z.string(),
     name: z.string(),
     input: z.unknown(),
@@ -36,7 +36,7 @@ const messageSchema = z.discriminatedUnion('role', [
   }),
   z.strictObject({
     role: z.literal('result'),
-    callID: z.string(),
+    toolUseID: z.string(),
     name: z.string(),
     isError: z.boolean(),
     text: z.string(),
@@ -70,29 +70,29 @@ export function parseV2Recording(recording: unknown): Transcript {
 
   invariant(
     parsed.requests.every(isEachResultPaired),
-    'each result answers an earlier call of the same name',
+    'each result answers an earlier tool use of the same name',
   );
 
   return { steps: parsed.steps, requests: parsed.requests.map(buildRequest) };
 }
 
-// The comparison shows a result with the name of its call and drops the call's ID, so the ID must
-// pair each result with an earlier call of that name.
+// The comparison shows a result with the name of its tool use and drops the tool use's ID, so the ID
+// must pair each result with an earlier tool use of that name.
 function isEachResultPaired(request: z.output<typeof requestSchema>): boolean {
-  const calls = new Map<string, string>();
+  const toolUses = new Map<string, string>();
 
   return request.messages.every((message) =>
     match(message)
       .with({ role: 'assistant' }, (answer) => {
         for (const block of answer.content) {
-          if (block.type === 'call') {
-            calls.set(block.id, block.name);
+          if (block.type === 'tool-use') {
+            toolUses.set(block.id, block.name);
           }
         }
 
         return true;
       })
-      .with({ role: 'result' }, (result) => calls.get(result.callID) === result.name)
+      .with({ role: 'result' }, (result) => toolUses.get(result.toolUseID) === result.name)
       .with({ role: 'user' }, () => true)
       .exhaustive(),
   );
@@ -136,10 +136,10 @@ function buildAnswerBlock(block: z.output<typeof answerBlockSchema>): Transcript
       kind: 'reasoning',
       text: reasoning.text,
     }))
-    .with({ type: 'call' }, (call): TranscriptBlock => ({
+    .with({ type: 'tool-use' }, (toolUse): TranscriptBlock => ({
       kind: 'call',
-      name: call.name,
-      input: call.input,
+      name: toolUse.name,
+      input: toolUse.input,
     }))
     .exhaustive();
 }

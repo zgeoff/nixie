@@ -98,7 +98,7 @@ export interface RequestEnded {
 }
 
 // limit ends the turn with outcome limit before any further request. The answer already returned
-// is kept and delivered; the calls it asked for do not run.
+// is kept and delivered; the tool uses it asked for do not run.
 export type RequestVerdict = 'go-on' | 'limit';
 
 export interface IdleWake {
@@ -265,7 +265,7 @@ export type AnswerBlock =
       readonly isRedacted?: true;
     }
   | {
-      readonly type: 'call';
+      readonly type: 'tool-use';
       readonly id: string;
       readonly name: string;
       readonly input: JsonObject;
@@ -284,7 +284,7 @@ export type ModelMessage =
   | AnswerMessage
   | {
       readonly role: 'result';
-      readonly callID: string;
+      readonly toolUseID: string;
       readonly name: string;
       readonly isError: boolean;
       readonly text: string;
@@ -299,7 +299,7 @@ export interface ModelRequest {
   readonly messages: readonly ModelMessage[];
 }
 
-export type Stop = 'end' | 'calls' | 'output_cap' | 'refusal';
+export type Stop = 'end' | 'tool_uses' | 'output_cap' | 'refusal';
 
 export interface ModelUsage {
   readonly inputTokens: number;

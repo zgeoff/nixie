@@ -2,18 +2,18 @@ import type { SubjectRef } from '@heynixie/kernel';
 import { isOneOf, isRecord } from '@zgeoff/std';
 import type { FailureKind, Stop, TurnOutcome } from '../../types.ts';
 import { LOOP_KINDS } from '../constants.ts';
-import type { CallOutcome } from '../types.ts';
+import type { ToolUseOutcome } from '../types.ts';
 import type {
-  CallRef,
   ClearReason,
   LoopRecord,
   LoopTables,
   OpeningReason,
   RenewalReason,
   RequestPurpose,
+  ToolUseRef,
 } from './types.ts';
 
-const STOPS = ['end', 'calls', 'output_cap', 'refusal'] as const satisfies readonly Stop[];
+const STOPS = ['end', 'tool_uses', 'output_cap', 'refusal'] as const satisfies readonly Stop[];
 const PURPOSES = ['turn', 'compaction'] as const satisfies readonly RequestPurpose[];
 
 const RENEWAL_REASONS = [
@@ -40,7 +40,7 @@ const TURN_OUTCOMES = [
   'limit',
 ] as const satisfies readonly TurnOutcome[];
 
-const CALL_OUTCOMES = [
+const TOOL_USE_OUTCOMES = [
   'done',
   'refused',
   'denied',
@@ -59,7 +59,7 @@ const CALL_OUTCOMES = [
   'gated',
   'interrupted',
   'unknown',
-] as const satisfies readonly CallOutcome[];
+] as const satisfies readonly ToolUseOutcome[];
 
 const FAILURE_KINDS = [
   'overflow',
@@ -193,33 +193,38 @@ export function parseLoopRecord(row: LoopRow): LoopRecord {
       turnID: field('turnID'),
       requestID: field('requestID'),
       stop: pickLiteral(field('stop'), STOPS, eventID),
-      calls: parseCalls(open['calls'], eventID),
+      toolUses: parseToolUses(open['toolUses'], eventID),
       contextTokens: typeof tokens === 'number' ? tokens : null,
       reply: open['reply'] === undefined ? null : (parseRefs([open['reply']], eventID)[0] ?? null),
     };
   }
 
-  if (kind === LOOP_KINDS.callInput) {
-    return { ...base, kind: 'call-input', turnID: field('turnID'), callID: field('callID') };
-  }
-
-  if (kind === LOOP_KINDS.callStarted) {
+  if (kind === LOOP_KINDS.toolUseInput) {
     return {
       ...base,
-      kind: 'call-started',
+      kind: 'tool-use-input',
       turnID: field('turnID'),
-      callID: field('callID'),
+      toolUseID: field('toolUseID'),
+    };
+  }
+
+  if (kind === LOOP_KINDS.toolUseStarted) {
+    return {
+      ...base,
+      kind: 'tool-use-started',
+      turnID: field('turnID'),
+      toolUseID: field('toolUseID'),
       name: field('name'),
     };
   }
 
-  if (kind === LOOP_KINDS.callEnded) {
+  if (kind === LOOP_KINDS.toolUseEnded) {
     return {
       ...base,
-      kind: 'call-ended',
+      kind: 'tool-use-ended',
       turnID: field('turnID'),
-      callID: field('callID'),
-      outcome: pickLiteral(field('outcome'), CALL_OUTCOMES, eventID),
+      toolUseID: field('toolUseID'),
+      outcome: pickLiteral(field('outcome'), TOOL_USE_OUTCOMES, eventID),
       sources: open['sources'] === undefined ? [] : parseRefs(open['sources'], eventID),
       marks: parseMarks(open['marks'] ?? [], eventID),
       isPrivate: open['private'] === true,
@@ -346,16 +351,16 @@ function pickLiteral<T extends string>(value: string, allowed: readonly T[], eve
   return value;
 }
 
-function parseCalls(value: unknown, eventID: string): CallRef[] {
+function parseToolUses(value: unknown, eventID: string): ToolUseRef[] {
   if (!Array.isArray(value)) {
-    throw new TypeError(`loop record ${eventID} has no calls`);
+    throw new TypeError(`loop record ${eventID} has no tool uses`);
   }
 
-  return value.map((call: unknown) => {
-    if (!isRecord(call) || typeof call['id'] !== 'string' || typeof call['name'] !== 'string') {
-      throw new TypeError(`loop record ${eventID} has a malformed call`);
+  return value.map((ref: unknown) => {
+    if (!isRecord(ref) || typeof ref['id'] !== 'string' || typeof ref['name'] !== 'string') {
+      throw new TypeError(`loop record ${eventID} has a malformed tool use`);
     }
 
-    return { id: call['id'], name: call['name'] };
+    return { id: ref['id'], name: ref['name'] };
   });
 }

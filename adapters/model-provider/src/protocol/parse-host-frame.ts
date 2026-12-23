@@ -150,16 +150,16 @@ function parseMessage(value: unknown): ModelMessage | null {
     return parseAnswerMessage(value);
   }
 
-  const callID = value['callID'];
+  const toolUseID = value['toolUseID'];
   const name = value['name'];
   const isError = value['isError'];
   const text = value['text'];
 
   return value['role'] === 'result' &&
-    typeof callID === 'string' &&
+    typeof toolUseID === 'string' &&
     typeof name === 'string' &&
     typeof isError === 'boolean' &&
     typeof text === 'string'
-    ? { role: 'result', callID, name, isError, text }
+    ? { role: 'result', toolUseID, name, isError, text }
     : null;
 }

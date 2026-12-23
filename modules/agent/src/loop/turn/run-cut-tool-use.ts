@@ -1,0 +1,38 @@
+import { UNKNOWN_RESULT_TEXT } from '../constants.ts';
+import { buildToolUse } from './build-tool-use.ts';
+import { getUseKey } from './get-use-key.ts';
+import type { Step } from './pick-step.ts';
+import { readToolUseInput } from './read-tool-use-input.ts';
+import { runKeyedToolUse } from './run-keyed-tool-use.ts';
+import { runSkippedToolUse } from './run-skipped-tool-use.ts';
+import type { Moved, StepRun } from './types.ts';
+import { writeKeyedEnd } from './write-keyed-end.ts';
+import { writeToolUseText } from './write-tool-use-text.ts';
+
+type CutToolUse = Extract<Step, { readonly kind: 'end-tool-use' }>;
+
+// Ends a use that a crash left with a start and no result. It is asked for again under its key, which
+// acts once, or only looked up when the turn is over.
+export async function runCutToolUse(run: StepRun, cut: CutToolUse): Promise<Moved> {
+  const turnID = cut.turnID;
+  const ref = cut.ref;
+
+  const input = await run.ctx.read((tx) => readToolUseInput(tx, run.records, ref.id));
+
+  if (input === null) {
+    return writeToolUseText(run, turnID, ref, { outcome: 'unknown', text: UNKNOWN_RESULT_TEXT });
+  }
+
+  const use = buildToolUse(run, ref, input);
+
+  if (cut.stop === undefined) {
+    return runKeyedToolUse(run, { turnID, ref, use });
+  }
+
+  const startSeq = await run.ctx.read((tx) => tx.readHeadSeq());
+  const found = await run.thread.step.readKeyed(getUseKey(run.records, ref.id), use);
+
+  return found === null
+    ? runSkippedToolUse(run, turnID, ref, cut.stop)
+    : writeKeyedEnd(run, { turnID, ref, used: found, startSeq });
+}

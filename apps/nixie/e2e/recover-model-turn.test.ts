@@ -77,7 +77,7 @@ test.each([
   expect({ ...turn, notes }).toStrictEqual({
     texts: ['Note the ferns.', 'The note is written.'],
     notes: 1,
-    calls: ['done'],
+    toolUses: ['done'],
   });
 
   expect(ctx.model.requests).toHaveLength(row.requests.after);
@@ -111,7 +111,7 @@ test('it asks for the last answer again after a kill while the model holds it', 
   expect({ ...turn, notes }).toStrictEqual({
     texts: ['Note the ferns.', 'The note is written.'],
     notes: 1,
-    calls: ['done'],
+    toolUses: ['done'],
   });
 
   expect(ctx.model.requests).toHaveLength(3);

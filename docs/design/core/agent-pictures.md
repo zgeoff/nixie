@@ -119,7 +119,7 @@ interface ChosenModel<Profile> {
 ```
 
 ```text
-clear part of agent.input and agent.call-ended, each field optional
+clear part of agent.input and agent.tool-use-ended, each field optional
   files     [{ fileID, mediaType, bytes, durationMs }]  what came with a message
   pictures  [{ fileID, region, mediaType, bytes }]      what a feature or a tool showed
 ```

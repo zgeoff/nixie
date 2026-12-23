@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ModelRequest } from '@heynixie/agent';
-import type { ScriptedCall, ScriptedReply } from '@heynixie/agent/test-utils';
+import type { ScriptedReply, ScriptedToolUse } from '@heynixie/agent/test-utils';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { InputOf } from '@heynixie/kernel';
@@ -111,12 +111,12 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
 
     // Starts a task whose model makes the calls in its first turn, and hands back what each call
     // answered once the task's second turn has read them.
-    runTaskCalls: async (calls: readonly ScriptedCall[]) => {
+    runTaskCalls: async (toolUses: readonly ScriptedToolUse[]) => {
       const taskName = 'Tidy the garden notes';
       const isTaskRequest = (request: ModelRequest) => request.system.includes(taskName);
 
       testHost.scripted.push(
-        { calls, when: isTaskRequest },
+        { toolUses, when: isTaskRequest },
         { text: 'The notes are tidy.', when: isTaskRequest },
         { text: 'Noted.', when: (request) => !isTaskRequest(request) },
       );
@@ -248,7 +248,7 @@ test.each([
 test('it holds a skill the model writes under your ask rule, and runs its read in the same turn', async () => {
   const ctx = await setupTest([
     {
-      calls: [
+      toolUses: [
         {
           name: 'skills_write',
           input: {
@@ -263,7 +263,7 @@ test('it holds a skill the model writes under your ask rule, and runs its read i
         },
         { name: 'skills_read', input: { name: 'garden' } },
       ],
-      stop: 'calls',
+      stop: 'tool_uses',
     },
     { text: 'I asked you about the new version.' },
   ]);

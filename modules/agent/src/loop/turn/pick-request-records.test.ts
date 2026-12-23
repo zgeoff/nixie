@@ -32,20 +32,20 @@ function setupTest() {
       sentAtMs: 1,
       erased,
     }),
-    answer: (turnID: string, callIDs: readonly string[] = []): RecordSpec => ({
+    answer: (turnID: string, toolUseIDs: readonly string[] = []): RecordSpec => ({
       kind: 'message',
       turnID,
       requestID: `r-${turnID}`,
-      stop: callIDs.length === 0 ? 'end' : 'calls',
-      calls: callIDs.map((id) => ({ id, name: 'shelf_list' })),
+      stop: toolUseIDs.length === 0 ? 'end' : 'tool_uses',
+      toolUses: toolUseIDs.map((id) => ({ id, name: 'shelf_list' })),
       contextTokens: null,
       reply: null,
     }),
     context: (turnID: string): RecordSpec => ({ kind: 'context', turnID, sources: [], marks: [] }),
-    result: (turnID: string, callID: string): RecordSpec => ({
-      kind: 'call-ended',
+    result: (turnID: string, toolUseID: string): RecordSpec => ({
+      kind: 'tool-use-ended',
       turnID,
-      callID,
+      toolUseID,
       outcome: 'done',
       sources: [],
       marks: [],
@@ -69,7 +69,7 @@ test('it picks every record of a transcript that never reopened', () => {
   const picked = ctx.pick({
     'input-1': ctx.input('t-1'),
     'answer-1': ctx.answer('t-1', ['c-1']),
-    'call-1': { kind: 'call-input', turnID: 't-1', callID: 'c-1' },
+    'call-1': { kind: 'tool-use-input', turnID: 't-1', toolUseID: 'c-1' },
     'result-1': ctx.result('t-1', 'c-1'),
   });
 
@@ -105,7 +105,7 @@ test("it picks the newest summary, its turn's own messages and context, and what
     'context-2': ctx.context('t-2'),
     'heads-up-2': { kind: 'heads-up', turnID: 't-2' },
     'answer-2': ctx.answer('t-2', ['c-2']),
-    'call-2': { kind: 'call-input', turnID: 't-2', callID: 'c-2' },
+    'call-2': { kind: 'tool-use-input', turnID: 't-2', toolUseID: 'c-2' },
     'result-2': ctx.result('t-2', 'c-2'),
     'summary-2': { kind: 'compacted', turnID: 't-2', requestID: 'r-2' },
     'answer-3': ctx.answer('t-2'),
@@ -117,13 +117,13 @@ test("it picks the newest summary, its turn's own messages and context, and what
   });
 });
 
-test('it leaves calls, results and forgotten messages out of the recent messages', () => {
+test('it leaves tool uses, results and forgotten messages out of the recent messages', () => {
   const ctx = setupTest();
 
   const picked = ctx.pick({
     'input-1': ctx.input('t-1', true),
     'answer-1': ctx.answer('t-1', ['c-1']),
-    'call-1': { kind: 'call-input', turnID: 't-1', callID: 'c-1' },
+    'call-1': { kind: 'tool-use-input', turnID: 't-1', toolUseID: 'c-1' },
     'result-1': ctx.result('t-1', 'c-1'),
     'answer-2': ctx.answer('t-1'),
     summary: { kind: 'compacted', turnID: null, requestID: null },
@@ -154,15 +154,15 @@ test("it picks a renewal, the newest summary before it, the open turn's messages
   });
 });
 
-test('it picks an input recorded before the opening for a call answered after it', () => {
+test('it picks an input recorded before the opening for a tool use answered after it', () => {
   const ctx = setupTest();
 
   const picked = ctx.pick({
-    'call-1': { kind: 'call-input', turnID: 't-1', callID: 'c-1' },
-    'call-2': { kind: 'call-input', turnID: 't-1', callID: 'c-2' },
+    'call-1': { kind: 'tool-use-input', turnID: 't-1', toolUseID: 'c-1' },
+    'call-2': { kind: 'tool-use-input', turnID: 't-1', toolUseID: 'c-2' },
     summary: { kind: 'compacted', turnID: null, requestID: null },
     'answer-1': ctx.answer('t-1', ['c-1', 'c-2']),
-    'call-2-again': { kind: 'call-input', turnID: 't-1', callID: 'c-2' },
+    'call-2-again': { kind: 'tool-use-input', turnID: 't-1', toolUseID: 'c-2' },
   });
 
   expect(picked).toStrictEqual({

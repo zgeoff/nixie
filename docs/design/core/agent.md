@@ -85,12 +85,12 @@ clear part of each event, each field optional
   agent.input            zone, and the fields in agent-pictures.md
   agent.opened           zone, provider, carried (the names of the tools carried in)
   agent.turn-started     choice, the whole ModelChoice
-  agent.call-ended       zone, actionID, loads (the names of the tools it loaded)
+  agent.tool-use-ended   zone, actionID, loads (the names of the tools it loaded)
   agent.request-ended    cutBy 'restart' | 'forget' | 'user', retryAtMs
   agent.compacted        cause 'threshold' | 'overflow', tokensBefore, tokensAfter
 sealed part
   agent.opened           tools, as built: the whole form of each tool that started loaded or was carried in
-  agent.call-ended       changed
+  agent.tool-use-ended   changed
 ```
 
 ### What a tool's result brings
@@ -101,7 +101,7 @@ const outcome = await surface.use(use);
 //     actionID: '71aa…', changed: { operation: 'reminders.set', text: 'Return the library books' } }
 
 interface ToolOutcome {
-  // …existing fields. kind gains 'over-limit', as does the outcome in agent.call-ended
+  // …existing fields. kind gains 'over-limit', as does the outcome in agent.tool-use-ended
   pictures?: readonly FileRef[]; // the model sees them with the words
   loads?: readonly ToolSpec[]; // whole forms, kept with the result
   changed?: Changed;

@@ -140,7 +140,7 @@ interface ThreadCall {
   atMs: number;
   name: string; // the tool's name, which a forget keeps
   actionID: string | null; // null for a call that began no action
-  outcome: CallOutcome | null; // null while it runs
+  outcome: ToolUseOutcome | null; // null while it runs
   isPrivate: boolean;
   input: string | null; // JSON text. null when private, forgotten, expired or damaged
   result: string | null; // the words the model read. Both are whole, with known secrets scrubbed

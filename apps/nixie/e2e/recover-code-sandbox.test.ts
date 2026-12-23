@@ -102,7 +102,7 @@ test('it removes the sandbox that a kill left running, and never runs the progra
 
   expect(turn).toStrictEqual({
     texts: ['Water the beds.', 'The beds are watered.'],
-    calls: ['unknown'],
+    toolUses: ['unknown'],
   });
 
   await waitFor(async () => {
@@ -142,7 +142,7 @@ test.each([
 
   expect({ ...turn, results }).toStrictEqual({
     texts: ['Water the beds.', 'The beds are watered.'],
-    calls: [row.call],
+    toolUses: [row.call],
     results: [row.result],
   });
 

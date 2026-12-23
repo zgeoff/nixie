@@ -126,7 +126,7 @@ test('it hands the model a message sent during a turn in the same turn', async (
   const gate = Promise.withResolvers<void>();
 
   ctx.script(
-    { calls: [{ name: 'yard_plant', input: { seed: 'beans' } }], gate: gate.promise },
+    { toolUses: [{ name: 'yard_plant', input: { seed: 'beans' } }], gate: gate.promise },
     { text: 'Beans and peas, then.' },
   );
 
@@ -301,7 +301,7 @@ test('it sends the model nothing from before a fresh start, and keeps every old 
 
   ctx.script(
     { text: 'Beans, noted.' },
-    { calls: [{ name: 'log_read', input: { query: 'shed' } }] },
+    { toolUses: [{ name: 'log_read', input: { query: 'shed' } }] },
     { text: 'They are in the shed.' },
   );
 
@@ -422,7 +422,7 @@ test('it shows a file of a message to the user, the model and a read of the reco
   const ctx = await setupTest();
   const file = await ctx.upload('beans.png');
 
-  ctx.script({ calls: [{ name: 'log_read', input: {} }] }, { text: 'Nice beans.' });
+  ctx.script({ toolUses: [{ name: 'log_read', input: {} }] }, { text: 'Nice beans.' });
 
   await ctx.post({ text: 'Look.', files: [file] });
 
@@ -451,7 +451,7 @@ test('it brings the conversation a result that waited for the user, with a file 
   const ctx = await setupTest({ asks: ['shed.order'] });
 
   ctx.script(
-    { calls: [{ name: 'shed_order', input: { subject: 'beans' } }] },
+    { toolUses: [{ name: 'shed_order', input: { subject: 'beans' } }] },
     { text: 'I asked you.' },
     { text: 'Here it is.' },
   );
@@ -582,7 +582,7 @@ test('it takes the result of a tool out of the transcript a year on', async () =
   const ctx = await setupTest();
 
   ctx.script(
-    { calls: [{ name: 'time_now', input: {} }] },
+    { toolUses: [{ name: 'time_now', input: {} }] },
     { text: 'It is six.' },
     { text: 'Still here.' },
   );
@@ -624,7 +624,7 @@ test.each([
     ctx.columns.set('conversation', ['yard.fetch']);
 
     ctx.script(
-      { calls: [{ name: 'yard_fetch', input: { page: 'ferns' } }] },
+      { toolUses: [{ name: 'yard_fetch', input: { page: 'ferns' } }] },
       { text: 'Asked.' },
       { text: 'Fetched.' },
       { text: 'Noted.' },

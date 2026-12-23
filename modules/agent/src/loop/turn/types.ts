@@ -198,7 +198,7 @@ interface LoopReply {
   readonly key: string;
   readonly text: string;
 
-  // true for the text that ends the turn, false for progress text beside a call.
+  // true for the text that ends the turn, false for progress text beside a tool use.
   readonly isFinal: boolean;
 }
 

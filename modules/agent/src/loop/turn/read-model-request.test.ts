@@ -37,9 +37,9 @@ async function setupTest() {
     turnID: string,
     stop: string,
     text: string,
-    callIDs: readonly string[] = [],
+    toolUseIDs: readonly string[] = [],
   ) => {
-    const calls = callIDs.map((id) => ({ id, name: 'shelf_list' }));
+    const toolUses = toolUseIDs.map((id) => ({ id, name: 'shelf_list' }));
 
     await append(
       LOOP_KINDS.message,
@@ -48,23 +48,23 @@ async function setupTest() {
         requestID: `request-${turnID}`,
         stop,
 
-        // As the loop writes it: only an answer that stopped to call lists its calls.
-        calls: stop === 'calls' ? calls : [],
+        // As the loop writes it: only an answer that stopped to use tools lists its tool uses.
+        toolUses: stop === 'tool_uses' ? toolUses : [],
       },
       {
         message: {
           role: 'assistant',
           content: [
             { type: 'text', text },
-            ...callIDs.map((id) => ({ type: 'call', id, name: 'shelf_list', input: {} })),
+            ...toolUseIDs.map((id) => ({ type: 'tool-use', id, name: 'shelf_list', input: {} })),
           ],
           source: { provider: 'scripted', api: 'scripted', model: 'scripted' },
         },
       },
     );
 
-    for (const callID of callIDs) {
-      await append(LOOP_KINDS.callInput, { turnID, callID }, { input: { shelf: callID } });
+    for (const toolUseID of toolUseIDs) {
+      await append(LOOP_KINDS.toolUseInput, { turnID, toolUseID }, { input: { shelf: toolUseID } });
     }
   };
 
@@ -97,20 +97,20 @@ async function setupTest() {
       await append(LOOP_KINDS.headsUp, { turnID, tokensLeft: 10 }, { text: 'Space runs low.' });
     },
 
-    // An answer that stopped for one call, with the call's input and result.
-    callRound: async (turnID: string, callID: string) => {
-      await appendAnswer(turnID, 'calls', 'Let me look.', [callID]);
+    // An answer that stopped for one tool use, with its input and result.
+    toolUseRound: async (turnID: string, toolUseID: string) => {
+      await appendAnswer(turnID, 'tool_uses', 'Let me look.', [toolUseID]);
 
       await append(
-        LOOP_KINDS.callEnded,
-        { turnID, callID, outcome: 'done' },
-        { text: `Shelf ${callID} holds jam.`, isError: false },
+        LOOP_KINDS.toolUseEnded,
+        { turnID, toolUseID, outcome: 'done' },
+        { text: `Shelf ${toolUseID} holds jam.`, isError: false },
       );
     },
 
-    // An answer that the output cap cut while it wrote a call.
-    cappedAnswer: (turnID: string, callID: string) =>
-      appendAnswer(turnID, 'output_cap', 'Let me look', [callID]),
+    // An answer that the output cap cut while it wrote a tool use.
+    cappedAnswer: (turnID: string, toolUseID: string) =>
+      appendAnswer(turnID, 'output_cap', 'Let me look', [toolUseID]),
     turnEnd: (turnID: string) => append(LOOP_KINDS.turnEnded, { turnID, outcome: 'finished' }),
     summary: (turnID: string | null, summary: string) =>
       append(LOOP_KINDS.compacted, { turnID, requestID: null }, { summary }),
@@ -124,7 +124,7 @@ async function setupTest() {
     // A woken turn that ended silently, which the model never sees again.
     quietTurn: async (turnID: string) => {
       await append(LOOP_KINDS.input, { turnID, wake: true, key: turnID }, { text: 'The clock.' });
-      await appendAnswer(turnID, 'calls', '', [`call-${turnID}`]);
+      await appendAnswer(turnID, 'tool_uses', '', [`call-${turnID}`]);
 
       await append(LOOP_KINDS.turnEnded, {
         turnID,
@@ -246,7 +246,7 @@ test.each([
     writeHistory: async (seed: Seeder) => {
       await seed.turns(1, 2);
       await seed.openTurn('t-a');
-      await seed.callRound('t-a', 'c-1');
+      await seed.toolUseRound('t-a', 'c-1');
       await seed.cappedAnswer('t-a', 'c-2');
       await seed.turnEnd('t-a');
       await seed.openTurn('t-b');
@@ -259,9 +259,9 @@ test.each([
     writeHistory: async (seed: Seeder) => {
       await seed.turns(1, 2);
       await seed.openTurn('t-a');
-      await seed.callRound('t-a', 'c-1');
+      await seed.toolUseRound('t-a', 'c-1');
       await seed.summary('t-a', 'Robin asked about rows.');
-      await seed.callRound('t-a', 'c-2');
+      await seed.toolUseRound('t-a', 'c-2');
       await seed.cappedAnswer('t-a', 'c-3');
     },
   },
@@ -274,7 +274,7 @@ test.each([
       await seed.summary(null, 'Robin asked about rows.');
       await seed.turns(3, 3);
       await seed.openTurn('t-a');
-      await seed.callRound('t-a', 'c-1');
+      await seed.toolUseRound('t-a', 'c-1');
       await seed.summary('t-a', 'Robin asked about rows and shelves.');
     },
   },
@@ -288,7 +288,7 @@ test.each([
       await seed.turns(3, 4);
       await seed.openTurn('t-a');
       await seed.renewal();
-      await seed.callRound('t-a', 'c-1');
+      await seed.toolUseRound('t-a', 'c-1');
     },
   },
   {

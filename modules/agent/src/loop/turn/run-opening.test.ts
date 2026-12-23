@@ -81,7 +81,7 @@ test('it opens a new transcript for a changed prompt at the start of the next tu
   };
 
   ctx.script(
-    { calls: [{ name: 'garden_dig', input: { bed: 'north' } }] },
+    { toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] },
     { text: 'Dug.' },
     { text: 'Plums.' },
   );
@@ -198,7 +198,7 @@ test('it keeps the opening of a transcript that a quiet wake opened, and gives t
 
   ctx.script(
     { text: 'Hello.' },
-    { calls: [{ name: 'turn_end_silently', input: {} }] },
+    { toolUses: [{ name: 'turn_end_silently', input: {} }] },
     { text: 'Still here.' },
   );
 
@@ -293,10 +293,10 @@ test('it offers a tool that a restart added in the next transcript', async () =>
   ]);
 });
 
-test('it refuses a call of a tool that has gone, though the transcript still lists it', async () => {
+test('it refuses a use of a tool that has gone, though the transcript still lists it', async () => {
   const ctx = await setupTest({ hasPlanting: true });
 
-  const asked = ctx.scriptHeld({ calls: [{ name: 'garden_plant', input: { bed: 'north' } }] });
+  const asked = ctx.scriptHeld({ toolUses: [{ name: 'garden_plant', input: { bed: 'north' } }] });
 
   ctx.script({ text: "I can't plant any more." });
 
@@ -304,7 +304,7 @@ test('it refuses a call of a tool that has gone, though the transcript still lis
 
   await asked.entered;
 
-  // The step reads the model again once the answer is kept, before it runs the call.
+  // The step reads the model again once the answer is kept, before it runs the tool use.
   ctx.hooks.choosing = () => {
     delete ctx.hooks.choosing;
 
@@ -326,7 +326,7 @@ test('it refuses a call of a tool that has gone, though the transcript still lis
     plants: [true, true],
     result: {
       role: 'result',
-      callID: 'call-1',
+      toolUseID: 'call-1',
       name: 'garden_plant',
       isError: true,
       text: 'You have no tool named garden_plant.',

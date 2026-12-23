@@ -3,7 +3,7 @@ import { StepOverError } from '@heynixie/threads';
 import type { AnswerMessage, ModelUsage } from '../../types.ts';
 import { LOOP_KINDS } from '../constants.ts';
 import { readThreadRecords } from '../state/read-thread-records.ts';
-import type { CallRef } from '../state/types.ts';
+import type { ToolUseRef } from '../state/types.ts';
 import type { LoopScope } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { collectAnswerText } from './build-model-request.ts';
@@ -28,10 +28,10 @@ export async function writeAnswer(
   const requestID = answer.requestID;
   const event = answer.event;
   const threadID = run.thread.threadID;
-  const calls = event.stop === 'calls' ? collectCalls(event) : [];
-  const inputs = collectCallInputs(event);
+  const toolUses = event.stop === 'tool_uses' ? collectToolUses(event) : [];
+  const inputs = collectToolUseInputs(event);
   const text = collectAnswerText(event.message);
-  const isFinal = event.stop !== 'calls';
+  const isFinal = event.stop !== 'tool_uses';
 
   const keeping = run.ctx.write(async (tx) => {
     if (isRepeat) {
@@ -52,7 +52,7 @@ export async function writeAnswer(
         turnID,
         requestID,
         stop: event.stop,
-        calls: calls.map((call) => ({ id: call.id, name: call.name })),
+        toolUses: toolUses.map((ref) => ({ id: ref.id, name: ref.name })),
         ...(reply === null ? {} : { reply }),
         ...(event.usage === undefined
           ? {}
@@ -65,9 +65,9 @@ export async function writeAnswer(
       references: reply === null ? [] : [{ role: 'copies', target: reply }],
     });
 
-    for (const [callID, input] of inputs) {
-      await appendLoopEvent(tx, threadID, LOOP_KINDS.callInput, {
-        clear: { turnID, callID },
+    for (const [toolUseID, input] of inputs) {
+      await appendLoopEvent(tx, threadID, LOOP_KINDS.toolUseInput, {
+        clear: { turnID, toolUseID },
         payload: { input },
       });
     }
@@ -126,17 +126,17 @@ export async function writeAnswer(
   }
 }
 
-function collectCalls(event: AnswerEvent): CallRef[] {
+function collectToolUses(event: AnswerEvent): ToolUseRef[] {
   return event.message.content.flatMap((block) =>
-    block.type === 'call' ? [{ id: block.id, name: block.name }] : [],
+    block.type === 'tool-use' ? [{ id: block.id, name: block.name }] : [],
   );
 }
 
-// Each call's input is its own record, so the owner's transcript shows it beside the call.
-function collectCallInputs(event: AnswerEvent): Map<string, JsonObject> {
+// Each tool use's input is its own record, so the owner's transcript shows it beside the use.
+function collectToolUseInputs(event: AnswerEvent): Map<string, JsonObject> {
   return new Map(
     event.message.content.flatMap((block) =>
-      block.type === 'call' ? [[block.id, block.input] as const] : [],
+      block.type === 'tool-use' ? [[block.id, block.input] as const] : [],
     ),
   );
 }
@@ -170,7 +170,7 @@ function buildMessageWithoutInputs(event: AnswerEvent): AnswerMessage {
   return {
     ...event.message,
     content: event.message.content.map((block) =>
-      block.type === 'call' ? { ...block, input: {} } : block,
+      block.type === 'tool-use' ? { ...block, input: {} } : block,
     ),
   };
 }

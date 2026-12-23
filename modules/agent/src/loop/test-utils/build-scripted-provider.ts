@@ -10,12 +10,12 @@ import type {
   Stop,
 } from '../../types.ts';
 
-export interface ScriptedCall {
+export interface ScriptedToolUse {
   readonly name: string;
   readonly input: JsonObject;
 
-  // The call's ID, for a provider that numbers its calls afresh in each answer. Left out, each call
-  // of the script gets one of its own.
+  // The tool use's ID, for a provider that numbers its tool uses afresh in each answer. Left out,
+  // each tool use of the script gets one of its own.
   readonly id?: string;
 }
 
@@ -23,7 +23,7 @@ export interface ScriptedCall {
 // so a test can interrupt or stop a request mid-stream.
 export interface ScriptedReply {
   readonly text?: string;
-  readonly calls?: readonly ScriptedCall[];
+  readonly toolUses?: readonly ScriptedToolUse[];
   readonly stop?: Stop;
   readonly usage?: ModelUsage;
   readonly fail?: {
@@ -48,14 +48,14 @@ export interface ScriptedProvider {
 interface Script {
   readonly queue: ScriptedReply[];
   readonly requests: ModelRequest[];
-  callCount: number;
+  toolUseCount: number;
 }
 
 // A model that answers from a script, for tests only. It streams each answer's text word by word,
 // and answers a request past the end of the script as a failure, so a test that sends one request
 // too many sees it.
 export function buildScriptedProvider(replies: readonly ScriptedReply[] = []): ScriptedProvider {
-  const script: Script = { queue: [...replies], requests: [], callCount: 0 };
+  const script: Script = { queue: [...replies], requests: [], toolUseCount: 0 };
 
   return {
     provider: { stream: (request, signal) => streamScriptedReply(script, request, signal) },
@@ -117,14 +117,14 @@ async function* streamScriptedReply(
     content.push({ type: 'text', text: reply.text });
   }
 
-  for (const call of reply.calls ?? []) {
-    script.callCount += 1;
+  for (const toolUse of reply.toolUses ?? []) {
+    script.toolUseCount += 1;
 
     content.push({
-      type: 'call',
-      id: call.id ?? `call-${script.callCount}`,
-      name: call.name,
-      input: { ...call.input },
+      type: 'tool-use',
+      id: toolUse.id ?? `call-${script.toolUseCount}`,
+      name: toolUse.name,
+      input: { ...toolUse.input },
     });
   }
 
@@ -135,7 +135,7 @@ async function* streamScriptedReply(
       content,
       source: { provider: 'scripted', api: 'scripted', model: 'scripted' },
     },
-    stop: reply.stop ?? ((reply.calls ?? []).length > 0 ? 'calls' : 'end'),
+    stop: reply.stop ?? ((reply.toolUses ?? []).length > 0 ? 'tool_uses' : 'end'),
     ...(reply.usage === undefined ? {} : { usage: reply.usage }),
   };
 }
