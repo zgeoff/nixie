@@ -157,8 +157,9 @@ adds the session.
 - When `waitForClose` fails, the server closes the connection as if the browser had locked, a
   staying one excepted, and signs nobody out.
 - The server pings every 30 seconds, and ends a connection that answers none for 80.
-- One message holds at most 1 MiB, either way. A client that leaves more than `maxWaitingBytes`
-  unread is cut off with 4408.
+- One message holds at most 1 MiB, either way, and a longer one closes the connection with 1009, the
+  operation's result too. A client that leaves more than `maxWaitingBytes` unread is cut off
+  with 4408.
 - A connection carries no action. A client that wants one calls `operations.act`.
 
 ### Frames
@@ -175,6 +176,9 @@ adds the session.
   `access-control-allow-origin: *`, because the frame's own origin is opaque. It is served with no
   credentials.
 - The server refuses anything but a whole origin in a policy, so a page can't add a directive.
+- The operation that makes a ticket marks it as secret output, so the log keeps no copy.
+- Each of nixie's own pages lets its frames show nixie alone, so a script in a frame can't move it
+  on to another site's page, which the sandbox of its answer wouldn't hold.
 - With no `origin` set, `asked.origin` is the scheme and host of the request.
 
 ### Sign-in returns
@@ -225,6 +229,8 @@ sign-in as the session that started it. No server log held the code.
 
 - **A call drops when a phone reads nothing for about 80 seconds.** You hear it stop, and the page
   joins the call again.
+- **A client that was behind when its session ended still reads what was sent before the end.** That
+  is `maxWaitingBytes` at most, and the connection then closes.
 - **A sign-in started in one browser can't finish in another.** The page says which device to use,
   and you start again there.
 

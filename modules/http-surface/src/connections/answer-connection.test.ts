@@ -12,9 +12,7 @@ import type {
   SocketEvents,
 } from '../types.ts';
 
-function setupTest(
-  options: Partial<Pick<HTTPTransportOptions, 'origin'> & Pick<LiveConnection, 'open'>> = {},
-) {
+function setupTest(options: Partial<Pick<HTTPTransportOptions, 'origin'>> = {}) {
   const clock = createFakeClock({ startMs: 1000 });
   const sessions = createSessionStandIn();
   const lines: Readonly<Record<string, unknown>>[] = [];
@@ -61,6 +59,9 @@ function setupTest(
     };
   };
 
+  // What the feature runs as a bed's connection opens.
+  const watch: { open: LiveConnection['open'] } = { open: openWatch };
+
   const transport = createHTTPTransport({
     openCapability: sessions.openOver(you),
     live: createLiveFeeds({ clock, ids: { uuid: () => 'feed-1' }, log: () => {} }),
@@ -72,7 +73,11 @@ function setupTest(
     sessionRecheckMs: 45_000,
     files: null,
     connections: [
-      { operation: 'beds.watch', maxWaitingBytes: 200, open: options.open ?? openWatch },
+      {
+        operation: 'beds.watch',
+        maxWaitingBytes: 200,
+        open: (value, socket) => watch.open(value, socket),
+      },
       { operation: 'beds.dig', open: openWatch },
     ],
     framePages: [],
@@ -128,6 +133,7 @@ function setupTest(
     sessions,
     signedIn,
     running,
+    watch,
     feature,
     held,
     lines,
@@ -456,19 +462,18 @@ test('it pings every 30 seconds, and ends a client that has answered none for 80
 
 test('it closes with 1000 when the feature closes it as it opens, and still tells the feature', async () => {
   let closedCount = 0;
+  const ctx = setupTest();
 
-  const ctx = setupTest({
-    open: (_value, socket) => {
-      socket.close();
+  ctx.watch.open = (_value, socket) => {
+    socket.close();
 
-      return {
-        receive: () => {},
-        closed: () => {
-          closedCount += 1;
-        },
-      };
-    },
-  });
+    return {
+      receive: () => {},
+      closed: () => {
+        closedCount += 1;
+      },
+    };
+  };
 
   const connection = await ctx.open();
 
@@ -479,13 +484,13 @@ test('it closes with 1000 when the feature closes it as it opens, and still tell
 });
 
 test('it closes with 1011 and logs it when the feature throws', async () => {
-  const ctx = setupTest({
-    open: () => ({
-      receive: () => {
-        throw new Error('the hose burst');
-      },
-      closed: () => {},
-    }),
+  const ctx = setupTest();
+
+  ctx.watch.open = () => ({
+    receive: () => {
+      throw new TypeError('the hose burst');
+    },
+    closed: () => {},
   });
 
   const connection = await ctx.open();
@@ -494,7 +499,39 @@ test('it closes with 1011 and logs it when the feature throws', async () => {
 
   expect({ codes: connection.client.codes, lines: ctx.lines }).toStrictEqual({
     codes: [1011],
-    lines: [expect.objectContaining({ event: 'web.connection_failed', operation: 'beds.watch' })],
+    lines: [{ event: 'web.connection_failed', operation: 'beds.watch', error: 'TypeError' }],
+  });
+});
+
+test('it closes with 4401 when the session ends while the operation runs, though the next check fails', async () => {
+  const ctx = setupTest();
+
+  ctx.running.onRun = () => {
+    ctx.sessions.revoke(ctx.signedIn.sessionID);
+    ctx.sessions.fail(new Error('the disk is wet'));
+  };
+
+  const connection = await ctx.open();
+
+  expect({ status: connection.status, codes: connection.client.codes }).toStrictEqual({
+    status: null,
+    codes: [4401],
+  });
+});
+
+test('it goes on pinging while a check of the session waits', async () => {
+  const ctx = setupTest();
+
+  const connection = await ctx.open();
+
+  ctx.sessions.holdChecks();
+
+  await ctx.advance(30_000);
+  await ctx.advance(15_000);
+  await ctx.advance(15_000);
+
+  await waitFor(() => {
+    expect(connection.client.pings).toBe(2);
   });
 });
 

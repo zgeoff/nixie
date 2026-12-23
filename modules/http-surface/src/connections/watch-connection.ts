@@ -1,3 +1,4 @@
+import type { Clock } from '@heynixie/kernel';
 import type { HTTPTransportOptions, RequestSession } from '../types.ts';
 import type { ConnectionLife } from './create-connection-lives.ts';
 import { endWithSession } from './end-with-session.ts';
@@ -10,9 +11,6 @@ interface Watched {
   readonly readAnsweredAtMs: () => number;
 }
 
-const PING_EVERY_MS = 30_000;
-const SILENT_FOR_MS = 80_000;
-
 // Ends a connection whose client went silent, or whose session went unused for too long, which
 // nothing tells of as it happens. Returns once the connection has ended.
 export async function watchConnection(
@@ -20,15 +18,27 @@ export async function watchConnection(
   life: ConnectionLife,
   watched: Watched,
 ): Promise<void> {
-  const clock = ports.clock;
+  // Apart, so a check that waits on the store holds up no ping.
+  await Promise.all([
+    pingUntilSilent(ports.clock, life, watched),
+    recheckUntilEnded(ports, life, watched.session),
+  ]);
+}
+
+const PING_EVERY_MS = 30_000;
+const SILENT_FOR_MS = 80_000;
+
+async function pingUntilSilent(
+  clock: Clock,
+  life: ConnectionLife,
+  watched: Watched,
+): Promise<void> {
   let pingAtMs = clock.now() + PING_EVERY_MS;
-  let checkAtMs = clock.now() + ports.sessionRecheckMs;
 
   while (life.readEnd() === null) {
     const silentAtMs = watched.readAnsweredAtMs() + SILENT_FOR_MS;
-    const nextAtMs = Math.min(pingAtMs, checkAtMs, silentAtMs);
 
-    await clock.sleep(Math.max(nextAtMs - clock.now(), 0), life.signal);
+    await clock.sleep(Math.max(Math.min(pingAtMs, silentAtMs) - clock.now(), 0), life.signal);
 
     if (life.readEnd() !== null) {
       return;
@@ -45,11 +55,19 @@ export async function watchConnection(
 
       watched.ping();
     }
+  }
+}
 
-    if (clock.now() >= checkAtMs) {
-      checkAtMs = clock.now() + ports.sessionRecheckMs;
+async function recheckUntilEnded(
+  ports: Pick<HTTPTransportOptions, 'clock' | 'log' | 'sessionRecheckMs' | 'signedIn'>,
+  life: ConnectionLife,
+  session: RequestSession,
+): Promise<void> {
+  while (life.readEnd() === null) {
+    await ports.clock.sleep(ports.sessionRecheckMs, life.signal);
 
-      await endWithSession(ports, life, watched.session);
+    if (life.readEnd() === null) {
+      await endWithSession(ports, life, session);
     }
   }
 }

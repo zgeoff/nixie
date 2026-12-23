@@ -29,7 +29,7 @@ async function setupTest() {
 }`;
 
   const garden = await startGardenSmall((origin) => ({
-    body: `<script>parent.postMessage('ran', '*'); (${tryScript})('${origin}').then((tried) => { parent.postMessage(tried, '*'); });</script>`,
+    body: `<script>onmessage = (event) => { location = event.data; }; parent.postMessage('ran', '*'); (${tryScript})('${origin}').then((tried) => { parent.postMessage(tried, '*'); });</script>`,
     mediaType: 'text/html',
 
     // The policy lets it reach nixie, so what stops it is not the policy.
@@ -39,13 +39,18 @@ async function setupTest() {
   onTestFinished(() => garden.dispose());
 
   // A page of another site, on the same machine, so the browser puts nixie's cookie on its requests.
+  const paths: string[] = [];
+
   const weeds = Bun.serve({
     hostname: '127.0.0.1',
     port: 0,
-    fetch: () =>
-      new Response('<!doctype html><title>weeds</title>', {
+    fetch: (request) => {
+      paths.push(new URL(request.url).pathname);
+
+      return new Response('<!doctype html><title>weeds</title>', {
         headers: { 'content-type': 'text/html' },
-      }),
+      });
+    },
   });
 
   onTestFinished(() => weeds.stop(true));
@@ -77,6 +82,7 @@ async function setupTest() {
     garden,
     view,
     weedsURL: weeds.url.href,
+    weedsPaths: paths,
     openPage: device.openPage,
     tryAPI: (): Promise<unknown> => view.evaluate(`(${tryScript})('${garden.origin}')`),
 
@@ -84,18 +90,31 @@ async function setupTest() {
     showFrame: async (url: string): Promise<void> => {
       await view.evaluate(`(() => {
         window.said = [];
-        window.isLoaded = false;
+        window.loads = 0;
         window.addEventListener('message', (event) => { window.said.push(event.data); });
         const frame = document.createElement('iframe');
-        frame.onload = () => { window.isLoaded = true; };
+        frame.onload = () => { window.loads += 1; };
         frame.src = '${url}';
         document.body.append(frame);
       })()`);
 
       await waitFor(async () => {
-        const isLoaded: unknown = await view.evaluate('window.isLoaded');
+        const loads: unknown = await view.evaluate('window.loads');
 
-        expect(isLoaded).toBe(true);
+        expect(loads).toBe(1);
+      });
+    },
+
+    // Has the script in the frame move it on to the address, and waits until the frame has loaded again.
+    moveFrame: async (url: string): Promise<void> => {
+      await view.evaluate(
+        `document.querySelector('iframe').contentWindow.postMessage('${url}', '*')`,
+      );
+
+      await waitFor(async () => {
+        const loads: unknown = await view.evaluate('window.loads');
+
+        expect(loads).toBe(2);
       });
     },
     readSaid: (): Promise<unknown> => view.evaluate('window.said'),
@@ -147,4 +166,14 @@ test('it runs no page in a frame of another site', async () => {
 
   // The browser fetched the page, which used its ticket up, and then refused to show it.
   expect({ said, again: again.status }).toStrictEqual({ said: [], again: 404 });
+});
+
+test('it lets a script move its frame on to no page of another site', async () => {
+  const ctx = await setupTest();
+  const ticket = await ctx.openPage();
+
+  await ctx.showFrame(`${ctx.garden.origin}/rpc/pages/garden/${ticket}`);
+  await ctx.moveFrame(`${ctx.weedsURL}lure`);
+
+  expect(ctx.weedsPaths).toStrictEqual([]);
 });

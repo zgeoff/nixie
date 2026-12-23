@@ -42,6 +42,9 @@ export function createGardenFeature(signedIn: Pick<DevicesService, 'isSessionLiv
     description: 'Opens the page of the garden.',
     input: z.object({}),
     output: z.object({ ticket: z.string() }),
+
+    // Whoever holds the ticket reads the page, so the log keeps no copy.
+    secret: { output: ['ticket'] },
     impact: () => LOOKS,
     describe: () => ({ sentence: 'Open the page of the garden.', fields: [] }),
     apply: (tx) => {
@@ -62,14 +65,20 @@ export function createGardenFeature(signedIn: Pick<DevicesService, 'isSessionLiv
   });
 
   // Uses a ticket up, and says whether it opens the page. Its session must still be signed in.
-  const takeTicket = kit.port((tx, ticket: string) => {
+  const takeTicket = kit.port(async (tx, ticket: string) => {
     const found = tickets.get(ticket);
 
-    tickets.delete(ticket);
+    if (found === undefined) {
+      return false;
+    }
 
-    return found !== undefined && tx.nowMs < found.untilMs
-      ? signedIn.isSessionLive(tx.wired, found.sessionID)
-      : Promise.resolve(false);
+    const isLive = await signedIn.isSessionLive(tx.wired, found.sessionID);
+
+    tx.afterCommit(() => {
+      tickets.delete(ticket);
+    });
+
+    return isLive && tx.nowMs < found.untilMs;
   });
 
   const live: LiveConnection = {

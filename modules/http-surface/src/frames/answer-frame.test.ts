@@ -154,12 +154,12 @@ test('it serves nothing of a page whose policy holds more than an origin, and lo
 test('it answers 500 and logs it when the feature fails', async () => {
   const ctx = setupTest();
 
-  ctx.pages.set('t1', new Error('the pond froze'));
+  ctx.pages.set('t1', new TypeError('the pond froze'));
 
   const answer = await ctx.read('beds/t1');
 
   expect({ status: answer.status, lines: ctx.lines }).toStrictEqual({
     status: 500,
-    lines: [expect.objectContaining({ event: 'web.page_failed', page: 'beds' })],
+    lines: [{ event: 'web.page_failed', page: 'beds', error: 'TypeError' }],
   });
 });

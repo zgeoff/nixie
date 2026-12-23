@@ -1,3 +1,4 @@
+import { match } from 'ts-pattern';
 import { writeCheckFailure } from '../sessions/write-check-failure.ts';
 import type { HTTPTransportOptions, RequestSession } from '../types.ts';
 import type { ConnectionLife } from './create-connection-lives.ts';
@@ -11,17 +12,23 @@ export async function endWithSession(
 ): Promise<'checked' | 'failed'> {
   const checked = await ports.signedIn.sessions.check(session.token, { for: 'open' });
 
-  if (checked.kind === 'failed') {
-    writeCheckFailure(ports.log, checked);
+  return match(checked)
+    .returnType<'checked' | 'failed'>()
+    .with({ kind: 'live' }, () => 'checked')
+    .with({ kind: 'refused' }, () => {
+      life.end('session-ended');
 
-    return 'failed';
-  }
+      return 'checked';
+    })
+    .with({ kind: 'stopped' }, () => {
+      life.end('stopped');
 
-  if (checked.kind !== 'live') {
-    const end = checked.kind === 'refused' ? 'session-ended' : 'stopped';
+      return 'checked';
+    })
+    .with({ kind: 'failed' }, (failure) => {
+      writeCheckFailure(ports.log, failure);
 
-    life.end(end);
-  }
-
-  return 'checked';
+      return 'failed';
+    })
+    .exhaustive();
 }

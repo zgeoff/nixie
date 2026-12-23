@@ -30,6 +30,9 @@ export interface SessionStandIn extends SessionPort {
   // Makes every later check fail with the error, as one of a store that can't be read does.
   readonly fail: (error: Error) => void;
 
+  // Makes every later check wait for good, as one of a store that is busy does.
+  readonly holdChecks: () => void;
+
   // Makes every wait for the end of a session fail.
   readonly failWaits: (reason: string) => void;
 
@@ -68,8 +71,14 @@ export function createSessionStandIn(): SessionStandIn {
   // The sessions that a check still finds live, and the next one doesn't.
   const leaving = new Set<string>();
 
-  const state: { isStopped: boolean; failure: Error | null; waitFailure: string | null } = {
+  const state: {
+    isStopped: boolean;
+    isHeld: boolean;
+    failure: Error | null;
+    waitFailure: string | null;
+  } = {
     isStopped: false,
+    isHeld: false,
     failure: null,
     waitFailure: null,
   };
@@ -192,6 +201,9 @@ export function createSessionStandIn(): SessionStandIn {
     fail: (error) => {
       state.failure = error;
     },
+    holdChecks: () => {
+      state.isHeld = true;
+    },
     failWaits: (reason) => {
       state.waitFailure = reason;
 
@@ -211,6 +223,10 @@ export function createSessionStandIn(): SessionStandIn {
     }),
     sessions: {
       check: (token) => {
+        if (state.isHeld) {
+          return new Promise(() => {});
+        }
+
         if (state.isStopped) {
           return Promise.resolve({ kind: 'stopped' });
         }

@@ -138,12 +138,12 @@ async function readOpening(
 
   const before = await endWithSession(ports, life, session);
 
-  if (before === 'failed') {
-    return { kind: 'unchecked' };
-  }
-
   if (life.readEnd() !== null) {
     return { kind: 'closed' };
+  }
+
+  if (before === 'failed') {
+    return { kind: 'unchecked' };
   }
 
   const result = await ports
@@ -153,5 +153,8 @@ async function readOpening(
   // The session can have ended while the operation ran, and then its page gets no result.
   const after = await endWithSession(ports, life, session);
 
-  return after === 'failed' ? { kind: 'unchecked' } : { kind: 'ran', result };
+  // An end that was heard says more than a check that failed.
+  return after === 'failed' && life.readEnd() === null
+    ? { kind: 'unchecked' }
+    : { kind: 'ran', result };
 }

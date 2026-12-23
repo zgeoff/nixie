@@ -181,7 +181,7 @@ test('it answers liveness as ready, and all else as unready or starting, until a
       status: 503,
       body: 'nixie is starting or stopping; try again in a moment',
       cache: 'private, no-store',
-      policy: "frame-ancestors 'none'",
+      policy: "frame-ancestors 'none'; frame-src about: 'self'",
       frame: 'DENY',
     },
   ]);
@@ -312,7 +312,7 @@ test.each([
     {
       body: '<p>client page</p>',
       cache: 'private, no-store',
-      policy: "frame-ancestors 'none'",
+      policy: "frame-ancestors 'none'; frame-src about: 'self'",
       frame: 'DENY',
     },
   ],
@@ -322,7 +322,7 @@ test.each([
     {
       body: '<p>client page</p>',
       cache: 'private, no-store',
-      policy: "frame-ancestors 'none'",
+      policy: "frame-ancestors 'none'; frame-src about: 'self'",
       frame: 'DENY',
     },
   ],
@@ -332,7 +332,7 @@ test.each([
     {
       body: '<p>client page</p>',
       cache: 'private, no-store',
-      policy: "frame-ancestors 'none'",
+      policy: "frame-ancestors 'none'; frame-src about: 'self'",
       frame: 'DENY',
     },
   ],
@@ -342,7 +342,7 @@ test.each([
     {
       body: '<p>client page</p>',
       cache: 'private, no-store',
-      policy: "frame-ancestors 'none'",
+      policy: "frame-ancestors 'none'; frame-src about: 'self'",
       frame: 'DENY',
     },
   ],
@@ -391,7 +391,7 @@ test.each(['GET', 'HEAD'])(
     expect(answer).toMatchObject({
       status: 500,
       cache: 'private, no-store',
-      policy: "frame-ancestors 'none'",
+      policy: "frame-ancestors 'none'; frame-src about: 'self'",
       frame: 'DENY',
     });
   },
