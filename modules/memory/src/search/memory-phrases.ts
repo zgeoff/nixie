@@ -8,8 +8,7 @@ export const MEMORY_PHRASES: SearchUseOptions = {
   name: 'phrases',
   declarations: [WRITTEN_KIND, EDITED_KIND].map((kind) => {
     // An item with no phrases gives an empty list, so an edit that drops them empties its entry too.
-    const collectPhrases = (payload: JsonObject) =>
-      pickReadableBody(kind, payload)?.triggers ?? null;
+    const collectPhrases = (payload: JsonObject) => pickReadableBody(kind, payload)?.triggers ?? [];
 
     return { kind, keywords: collectPhrases, vectors: collectPhrases };
   }),

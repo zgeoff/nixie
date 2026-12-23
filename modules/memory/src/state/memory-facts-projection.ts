@@ -1,4 +1,5 @@
 import type { EventEnvelope, Projection } from '@heynixie/kernel';
+import { parseVersionsClear } from '@heynixie/versions';
 import type { Transaction } from 'kysely';
 import { EDITED_KIND, WRITTEN_KIND } from '../constants.ts';
 import type { MemoryOwnTables, MemoryTables } from '../types.ts';
@@ -56,15 +57,16 @@ function toOwnTables(db: Transaction<MemoryTables>): Transaction<MemoryOwnTables
 }
 
 // An erased change leaves no notice. An erased version leaves no facts, so nothing about it shows.
+// It reads no more than the version number, so another field that doesn't fit never stops a forget.
 async function forgetMemoryEvent(
   db: Transaction<MemoryOwnTables>,
   envelope: EventEnvelope,
 ): Promise<void> {
   await db.deleteFrom('memory_notices').where('change_id', '=', envelope.eventID).execute();
 
-  const clear = parseMemoryClear(envelope.kind, envelope.clear);
+  if (envelope.kind === WRITTEN_KIND || envelope.kind === EDITED_KIND) {
+    const clear = parseVersionsClear(envelope.kind, envelope.clear);
 
-  if (clear.kind === 'version') {
     await db
       .deleteFrom('memory_facts')
       .where('item_id', '=', envelope.subject.id)

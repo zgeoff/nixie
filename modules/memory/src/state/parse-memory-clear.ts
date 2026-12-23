@@ -1,4 +1,5 @@
 import { parseStored } from '@heynixie/kernel';
+import { parseVersionsClear } from '@heynixie/versions';
 import { z } from 'zod';
 import { EDITED_KIND, MEMORY_CLEAR_KEY, MEMORY_SUBJECTS, WRITTEN_KIND } from '../constants.ts';
 import type { MemorySubject, Provenance } from '../types.ts';
@@ -6,7 +7,6 @@ import type { MemorySubject, Provenance } from '../types.ts';
 const storedByOwner = z.boolean().optional();
 
 const storedVersion = z.object({
-  versions: z.object({ version: z.int().positive() }),
   [MEMORY_CLEAR_KEY]: z.object({
     subject: z.enum(MEMORY_SUBJECTS),
     provenance: z.enum(['owner', 'untrusted']),
@@ -32,8 +32,6 @@ export type ParsedClear =
     }
   | { readonly kind: 'state-change'; readonly byOwner: boolean | null };
 
-// The one reader of the clear fields of each memory event. It throws UnreadableEventError for a
-// version that doesn't say whose fact it is or who wrote it.
 export function parseMemoryClear(eventKind: string, clear: unknown): ParsedClear {
   if (eventKind !== WRITTEN_KIND && eventKind !== EDITED_KIND) {
     const stored = parseStored(eventKind, storedStateChange, clear);
@@ -46,7 +44,7 @@ export function parseMemoryClear(eventKind: string, clear: unknown): ParsedClear
 
   return {
     kind: 'version',
-    version: stored.versions.version,
+    version: parseVersionsClear(eventKind, clear).version,
     subject: memory.subject,
     provenance: memory.provenance,
     untilMs: memory.untilMs ?? null,

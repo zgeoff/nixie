@@ -3,15 +3,12 @@ import { z } from 'zod';
 import { HOUR_MS } from './constants.ts';
 import type { StoryNixie, StoryPart } from './types.ts';
 
-// An item with every label, one edited twice, one retired and restored, one pinned and unpinned, one
-// that lapsed and one forgotten.
 export const MEMORY_STORY: StoryPart = {
   feature: 'memory',
   write: async (nixie) => {
     const well = await writeItem(nixie, { text: 'The well freezes in January', subject: 'owner' });
-    const item = await readFirstItem(nixie);
 
-    const later = item.createdAtMs + HOUR_MS;
+    const later = (await readCreatedAtMs(nixie, well)) + HOUR_MS;
 
     const pump = await writeItem(nixie, {
       text: 'Wrap the pump before the first frost',
@@ -44,6 +41,8 @@ export const MEMORY_STORY: StoryPart = {
     await nixie.act('memory.restore', { item: shed, version: 1 });
     await nixie.act('memory.pin', { item: shed, version: 1, isPinned: true });
     await nixie.act('memory.pin', { item: shed, version: 1, isPinned: false });
+
+    await writeItem(nixie, { text: 'The kettle whistles', subject: 'shared', isPinned: true });
 
     const forgotten = await writeItem(nixie, {
       text: 'The party is in the orchard',
@@ -82,8 +81,8 @@ const recalledItems = z.object({ items: z.tuple([recalledItem]) });
 
 // The part reads the story's clock from the item it just wrote, because another part may have moved
 // the clock.
-async function readFirstItem(nixie: StoryNixie): Promise<z.infer<typeof recalledItem>> {
-  const recalled = await nixie.act('memory.recall', {});
+async function readCreatedAtMs(nixie: StoryNixie, itemID: string): Promise<number> {
+  const recalled = await nixie.act('memory.recall', { items: [itemID] });
 
-  return recalledItems.parse(recalled).items[0];
+  return recalledItems.parse(recalled).items[0].createdAtMs;
 }

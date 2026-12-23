@@ -16,5 +16,5 @@ test('it gives the body of a version that reads', () => {
 });
 
 test('it gives null for a version that does not read', () => {
-  expect(pickReadableBody('memory.item-written', { body: { text: 4 } })).toBeNull();
+  expect(pickReadableBody('memory.item-written', { body: { text: 4 } })).toStrictEqual(null);
 });

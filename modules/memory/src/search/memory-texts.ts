@@ -11,8 +11,8 @@ export const MEMORY_TEXTS: SearchUseOptions = {
     keywords: (payload: JsonObject) => {
       const body = pickReadableBody(kind, payload);
 
-      return body === null ? null : [body.text, body.gist, body.topic, ...body.triggers].join('\n');
+      return body === null ? [] : [body.text, body.gist, body.topic, ...body.triggers].join('\n');
     },
-    vectors: (payload: JsonObject) => pickReadableBody(kind, payload)?.text ?? null,
+    vectors: (payload: JsonObject) => pickReadableBody(kind, payload)?.text ?? [],
   })),
 };

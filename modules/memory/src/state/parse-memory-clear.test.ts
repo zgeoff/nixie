@@ -30,7 +30,7 @@ test.each(['memory.item-written', 'memory.item-edited'])(
 
 test('it reads a version with no end time and no word on who chose it', () => {
   const clear = parseMemoryClear('memory.item-written', {
-    versions: { version: 1 },
+    versions: { change: 'write', version: 1 },
     memory: { subject: 'owner', provenance: 'owner' },
   });
 
@@ -55,25 +55,28 @@ test.each([
 
 test.each([
   ['memory.item-written', null, 'content'],
-  ['memory.item-written', { versions: { version: 1 } }, 'memory'],
+  ['memory.item-written', { versions: { change: 'write', version: 1 } }, 'memory'],
   [
     'memory.item-written',
-    { versions: { version: 1 }, memory: { provenance: 'owner' } },
+    { versions: { change: 'write', version: 1 }, memory: { provenance: 'owner' } },
     'memory.subject',
   ],
   [
     'memory.item-edited',
-    { versions: { version: 1 }, memory: { subject: 'owner' } },
+    { versions: { change: 'write', version: 1 }, memory: { subject: 'owner' } },
     'memory.provenance',
   ],
   [
     'memory.item-edited',
-    { versions: { version: 1 }, memory: { subject: 'owner', provenance: 'owner', untilMs: 'May' } },
+    {
+      versions: { change: 'write', version: 1 },
+      memory: { subject: 'owner', provenance: 'owner', untilMs: 'May' },
+    },
     'memory.untilMs',
   ],
   [
     'memory.item-edited',
-    { versions: { version: 0 }, memory: { subject: 'owner', provenance: 'owner' } },
+    { versions: { change: 'edit', version: 0 }, memory: { subject: 'owner', provenance: 'owner' } },
     'versions.version',
   ],
   ['memory.item-flagged', { memory: { byOwner: 'yes' } }, 'memory.byOwner'],
