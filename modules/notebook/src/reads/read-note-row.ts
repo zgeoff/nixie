@@ -1,5 +1,6 @@
 import type { ReadTx } from '@heynixie/kernel';
 import type { NoteRow, NotebookScope } from '../types.ts';
+import { pickVersionKind } from './pick-version-kind.ts';
 
 // A note by its ID, from the notebook's table and its versions item; undefined for no such note.
 export async function readNoteRow(
@@ -27,6 +28,7 @@ export function selectNoteRows(tx: ReadTx<NotebookScope>) {
       'notes.forgotten_at_ms',
       'items.short_id',
       'items.version',
+      'items.first_version',
       'items.event_id',
     ]);
 }
@@ -41,6 +43,7 @@ export interface JoinedNoteRow {
   readonly forgotten_at_ms: number | null;
   readonly short_id: string;
   readonly version: number;
+  readonly first_version: number;
   readonly event_id: string;
 }
 
@@ -50,7 +53,10 @@ export function toNoteRow(row: JoinedNoteRow): NoteRow {
     shortID: row.short_id,
     state: row.state,
     version: row.version,
-    contentEventID: row.state === 'forgotten' ? null : row.event_id,
+    contentEvent:
+      row.state === 'forgotten'
+        ? null
+        : { eventID: row.event_id, kind: pickVersionKind(row.version, row.first_version) },
     isPrivate: row.is_private === 1,
     createdAtMs: row.created_at_ms,
     editedAtMs: row.edited_at_ms,

@@ -1,4 +1,6 @@
 export { buildTimerSetDraft } from './timers/build-timer-set-draft.ts';
+export { parseTimerEvent } from './timers/parse-timer-event.ts';
+export { parseRepeatClear } from './repeats/parse-repeat-clear.ts';
 export { timerSubjectType } from './constants.ts';
 export type { DueResult, PostponeRefusal } from './types.ts';
 export { checkSchedule } from './schedule/check-schedule.ts';

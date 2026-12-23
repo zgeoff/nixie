@@ -37,6 +37,7 @@ import { writeRunStopped } from '../runs/write-run-stopped.ts';
 import { THREADS_MIGRATIONS } from '../schema/threads-migrations.ts';
 import { readThreadRow } from '../state/read-thread-row.ts';
 import { THREADS_PROJECTION } from '../state/threads-projection.ts';
+import { createForgetWatch } from '../steps/create-forget-watch.ts';
 import { readNextThread } from '../steps/read-next-thread.ts';
 import { runStep } from '../steps/run-step.ts';
 import type { RunningStep, StepDeps } from '../steps/run-step.ts';
@@ -130,6 +131,7 @@ const HOLD_SUBJECT_TYPE = 'kernel.hold';
 const STEP_EVERY_MS = 60_000;
 const STEP_BACK_OFF_MS = 1000;
 const WAITS_EVERY_MS = 15 * 60_000;
+const FORGETS_EVERY_MS = 60_000;
 const SOURCE_GONE_MS = 24 * 60 * 60_000;
 
 // The threads service. Each call builds its own kit, so every host turns on a fresh one.
@@ -322,6 +324,22 @@ export function createThreadsService(
     work: (ctx) => ctx.write((tx) => writeWaitsChecked(tx, triggerDeps, sourceGoneMs)),
   });
 
+  const forgets = createForgetWatch();
+
+  const forgetsWorker = kit.worker({
+    name: 'forgets',
+    everyMs: FORGETS_EVERY_MS,
+
+    // A step can run while nixie is paused, and a forget goes on too.
+    runsWhileHeld: true,
+    wakesOn: { forgets: true },
+    work: async (ctx) => {
+      const lastForgetSeq = await ctx.read((tx) => tx.readLastForgetSeq());
+
+      forgets.tell(lastForgetSeq);
+    },
+  });
+
   const parts: Omit<ThreadsService, 'owner'> = {
     key: THREADS_SERVICE,
     outbox: kit.port((tx, notice) => writeLateResult(tx, facts, notice)),
@@ -373,6 +391,7 @@ export function createThreadsService(
           wakeLimit: options.wakeLimit.times,
           take,
           say,
+          forgets,
           operationsFor: options.operationsFor,
           isTrigger,
           makeCapability: (reach, cause, grantOptions) =>
@@ -445,7 +464,7 @@ export function createThreadsService(
       });
 
       return {
-        workers: [...workers, waitsWorker],
+        workers: [...workers, waitsWorker, forgetsWorker],
         stop: () => {
           for (const release of releases) {
             release();

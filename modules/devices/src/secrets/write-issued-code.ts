@@ -7,6 +7,10 @@ import { digestCode } from './digest-code.ts';
 interface CodeDraft {
   readonly issuedBy: string | null;
   readonly actionDigest: string | null;
+  readonly sessionKind: string;
+
+  // The session that asked for the code, or null for a code from the host.
+  readonly issuedOn: string | null;
 }
 
 // Issues a code that works once, for 15 minutes. Only its fingerprint is stored.
@@ -22,6 +26,8 @@ export async function writeIssuedCode(tx: WriteTx<DeviceScope>, draft: CodeDraft
       expiresAtMs,
       issuedBy: draft.issuedBy,
       actionDigest: draft.actionDigest,
+      sessionKind: draft.sessionKind,
+      ...(draft.issuedOn === null ? {} : { issuedOn: draft.issuedOn }),
     },
   });
 

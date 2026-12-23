@@ -1,6 +1,5 @@
 import type { EventEnvelope, Projection } from '@heynixie/kernel';
 import type { Transaction } from 'kysely';
-import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { CODE_SUBJECT_TYPE, DEVICE_EVENT_KINDS, SESSION_SUBJECT_TYPE } from '../constants.ts';
 import type { ActionProcedure, DeviceKit, DeviceTables } from '../types.ts';
@@ -10,12 +9,13 @@ import { parseDeviceEvent } from './parse-device-event.ts';
 export function buildDeviceProjection(kit: DeviceKit): Projection<DeviceTables> {
   return kit.projection({
     name: 'sessions',
-    version: 2,
+    version: 4,
     kinds: DEVICE_EVENT_KINDS,
     reset: async (db) => {
       await db.deleteFrom('devices_sessions').execute();
       await db.deleteFrom('devices_codes').execute();
       await db.deleteFrom('devices_actions').execute();
+      await db.deleteFrom('devices_refusals').execute();
     },
     apply: (db, event) => applyDeviceEvent(db, event),
     forget: (db, event) => forgetDeviceEvent(db, event),
@@ -27,13 +27,9 @@ type Db = Transaction<DeviceTables>;
 type ProjectedEvent = Parameters<Projection<DeviceTables>['apply']>[1];
 
 async function applyDeviceEvent(db: Db, event: ProjectedEvent): Promise<void> {
-  const parsed = parseDeviceEvent(event.kind, event.data);
-
-  invariant(parsed.success, () => `devices projection got a bad event ${event.eventID}`);
-
   const subjectID = event.subject.id;
 
-  await match(parsed.data)
+  await match(parseDeviceEvent(event.kind, event.data))
     .with({ kind: 'devices.code-issued' }, async (deviceEvent) => {
       const payload = deviceEvent.payload;
 
@@ -45,6 +41,9 @@ async function applyDeviceEvent(db: Db, event: ProjectedEvent): Promise<void> {
           issued_by: payload.issuedBy,
           expires_at_ms: payload.expiresAtMs,
           used_by: null,
+          session_kind: payload.sessionKind ?? null,
+          issued_on: payload.issuedOn ?? null,
+          ended_at_ms: null,
         })
         .execute();
 
@@ -66,6 +65,13 @@ async function applyDeviceEvent(db: Db, event: ProjectedEvent): Promise<void> {
         .where('code_id', '=', subjectID)
         .execute();
     })
+    .with({ kind: 'devices.code-ended' }, async () => {
+      await db
+        .updateTable('devices_codes')
+        .set({ ended_at_ms: event.atMs })
+        .where('code_id', '=', subjectID)
+        .execute();
+    })
     .with({ kind: 'devices.enrolled' }, async (deviceEvent) => {
       const payload = deviceEvent.payload;
 
@@ -79,6 +85,9 @@ async function applyDeviceEvent(db: Db, event: ProjectedEvent): Promise<void> {
           created_at_ms: event.atMs,
           last_used_at_ms: event.atMs,
           revoked_at_ms: null,
+          session_kind: payload.sessionKind ?? null,
+          issued_on: payload.issuedOn ?? null,
+          renamed_event_id: null,
         })
         .execute();
 
@@ -102,6 +111,22 @@ async function applyDeviceEvent(db: Db, event: ProjectedEvent): Promise<void> {
         .updateTable('devices_sessions')
         .set({ token_digest: payload.tokenDigest })
         .where('session_id', '=', subjectID)
+        .execute();
+    })
+    .with({ kind: 'devices.renamed' }, async () => {
+      await db
+        .updateTable('devices_sessions')
+        .set({ renamed_event_id: event.eventID })
+        .where('session_id', '=', subjectID)
+        .execute();
+    })
+    .with({ kind: 'devices.token-refused' }, async () => {
+      await db
+        .insertInto('devices_refusals')
+        .values({ subject_id: subjectID, refused_at_ms: event.atMs })
+        .onConflict((conflict) =>
+          conflict.column('subject_id').doUpdateSet({ refused_at_ms: event.atMs }),
+        )
         .execute();
     })
     .with({ kind: 'devices.used' }, async () => {
@@ -166,5 +191,6 @@ async function forgetDeviceEvent(db: Db, event: EventEnvelope): Promise<void> {
     await db.deleteFrom('devices_codes').where('code_id', '=', subjectID).execute();
   }
 
+  await db.deleteFrom('devices_refusals').where('subject_id', '=', subjectID).execute();
   await db.deleteFrom('devices_actions').where('subject_id', '=', subjectID).execute();
 }

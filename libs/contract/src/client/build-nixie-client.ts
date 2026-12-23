@@ -11,6 +11,8 @@ import type {
 } from '../types.ts';
 import { openFile } from './open-file.ts';
 import type { OpenedFile } from './open-file.ts';
+import { uploadFile } from './upload-file.ts';
+import type { UploadedFile } from './upload-file.ts';
 
 export interface ActRequestOptions {
   // Names this press, so a repeat acts no second time. Leave it out of a read.
@@ -43,6 +45,9 @@ export interface NixieClient {
 
   // A file's bytes, through the file route rather than an operation.
   readonly openFile: (fileID: string) => Promise<OpenedFile>;
+
+  // Gives nixie a file's bytes the same way. A message names the file by the ID it comes back with.
+  readonly uploadFile: (file: File) => Promise<UploadedFile>;
   readonly list: ContractClient['operations']['list'];
   readonly digest: ContractClient['operations']['digest'];
   readonly follow: ContractClient['live']['follow'];
@@ -57,6 +62,7 @@ export function buildNixieClient(options: NixieLinkOptions): NixieClient {
     find: (name, clientActionID) => findAct(client, name, clientActionID),
     download: (name, input) => client.operations.download({ operation: name, input }),
     openFile: (fileID) => openFile(options, fileID),
+    uploadFile: (file) => uploadFile(options, file),
     list: client.operations.list,
     digest: client.operations.digest,
     follow: client.live.follow,

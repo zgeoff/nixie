@@ -14,7 +14,8 @@ type Started<Features extends readonly Feature[], Services extends readonly Serv
 export type ManualStart<Features extends readonly Feature[], Services extends readonly Service[]> =
   | (Started<Features, Services> & {
       // Does one round of a worker's work, such as kernel.due or garden.water, at the clock's time.
-      readonly runWorker: (name: string) => Promise<number | null>;
+      // stopping ends the round early, as a stop of the host does.
+      readonly runWorker: (name: string, stopping?: AbortSignal) => Promise<number | null>;
     })
   | Extract<StartResult<never>, { kind: 'refused' }>;
 

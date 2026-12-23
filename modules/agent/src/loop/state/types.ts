@@ -30,7 +30,7 @@ export interface LoopTables {
   };
 }
 
-interface RecordBase {
+export interface RecordBase {
   readonly seq: number;
   readonly eventID: string;
   readonly atMs: number;

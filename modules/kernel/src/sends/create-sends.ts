@@ -39,7 +39,7 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
 
   const waiters = createOutcomeWaiters();
   const waker = createWaker();
-  const deps: SendsDeps = { context, parts, waiters, wake: waker.wake };
+  const deps: SendsDeps = { context, parts, waiters, probes: new Map(), wake: waker.wake };
   const worker = createSendWorker(deps, waker);
 
   // Each wait for an outcome looks again when a hold may have begun.
@@ -289,14 +289,17 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
 
       // An action that only read what is forgotten keeps its record, so what may have gone is still
       // settled.
-      return writeAbandoned(
-        ktx,
-        rows.filter(
-          (row) =>
-            named.has(row.action_id) || (row.state === 'queued' && reading.has(row.action_id)),
-        ),
-        'forget',
+      const ended = rows.filter(
+        (row) => named.has(row.action_id) || (row.state === 'queued' && reading.has(row.action_id)),
       );
+
+      ktx.afterCommit(() => {
+        for (const row of ended) {
+          deps.probes.get(row.send_id)?.abort(new Error('the action was forgotten'));
+        }
+      });
+
+      return writeAbandoned(ktx, ended, 'forget');
     },
 
     onUnknownAnswered: async (ktx, sendID, answer) => {
@@ -338,7 +341,8 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
         return;
       }
 
-      // What the user filled in is sealed, and copies the action, so a forget of the action erases it.
+      // What the user filled in is sealed, and copies the action, so a forget of the
+      // action erases it.
       await ktx.append({
         kind: 'kernel.send-answered',
         subject: { type: 'kernel.send', id: sendID },

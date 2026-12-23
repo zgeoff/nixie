@@ -13,10 +13,10 @@ import { pickDeviceFacts } from './pick-device-facts.ts';
 import { pickHistoryAnchor } from './pick-history-anchor.ts';
 import { pickHistoryEnd } from './pick-history-end.ts';
 import { pickMessageTags } from './pick-message-tags.ts';
-import { pickNewsItems } from './pick-news-items.ts';
 import { pickRecentMessages } from './pick-recent-messages.ts';
 import type { HistoryEnd } from './pick-recent-messages.ts';
 import { collectLostRecords, collectOpenTurn } from './pick-step.ts';
+import { pickWords } from './pick-words.ts';
 import { readCurrentWords } from './read-current-words.ts';
 import { toNewsWords } from './to-news-words.ts';
 import type { Moved, StepRun } from './types.ts';
@@ -124,7 +124,7 @@ async function readReplayedNews(
   const opened = await run.ctx.read((tx) => tx.readPayloads(told.map((record) => record.eventID)));
 
   return told
-    .flatMap((record) => pickNewsItems(opened.get(record.eventID), 'items'))
+    .flatMap((record) => pickWords(LOOP_KINDS.news, opened.get(record.eventID))?.items ?? [])
     .filter((item) => !item.isLiveOnly);
 }
 

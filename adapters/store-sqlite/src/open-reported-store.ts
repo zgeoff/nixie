@@ -7,8 +7,17 @@ import { openWriterLock } from './open-writer-lock.ts';
 import type { HeldWriterLock } from './open-writer-lock.ts';
 import { buildSqliteWorkerDialect } from './sqlite/build-sqlite-worker-dialect.ts';
 
+export interface SqliteStore extends Store {
+  // True from the call that starts a copy until the copy ends. Every read waits for it.
+  readonly isCopying: () => boolean;
+
+  // Resolves once the thread that runs the queries has ended and nobody closed the store. Every call
+  // to the store fails from then on.
+  readonly ended: Promise<void>;
+}
+
 export type OpenStore =
-  | { readonly kind: 'opened'; readonly store: Store }
+  | { readonly kind: 'opened'; readonly store: SqliteStore }
   | { readonly kind: 'locked'; readonly path: string }
   | { readonly kind: 'hard-linked'; readonly path: string }
   | { readonly kind: 'unreadable'; readonly path: string; readonly reason: string };
@@ -48,7 +57,9 @@ export async function openReportedStore(
     return { kind: 'hard-linked', path };
   }
 
-  const opened = await openDatabase(path, lock.realPath);
+  const ended = Promise.withResolvers<void>();
+
+  const opened = await openDatabase(path, lock.realPath, ended.resolve);
 
   if (opened.kind === 'unreadable') {
     release();
@@ -57,12 +68,27 @@ export async function openReportedStore(
   }
 
   const store = createStore({ db: opened.db, onCommitHookError: options.onCommitHookError });
-  const life: { closing: Promise<void> | undefined } = { closing: undefined };
+
+  const life: { closing: Promise<void> | undefined; copies: number } = {
+    closing: undefined,
+    copies: 0,
+  };
 
   return {
     kind: 'opened',
     store: {
       ...store,
+      isCopying: () => life.copies > 0,
+      ended: ended.promise,
+      writeCopy: async (request) => {
+        life.copies += 1;
+
+        try {
+          await store.writeCopy(request);
+        } finally {
+          life.copies -= 1;
+        }
+      },
 
       // The first call closes the store and then releases the lock; every later call shares it.
       close: () => {
@@ -86,9 +112,10 @@ function readLinkCount(realPath: string): number {
 async function openDatabase(
   path: string,
   realPath: string,
+  onEnded: () => void,
 ): Promise<{ kind: 'opened'; db: Kysely<unknown> } | Extract<OpenStore, { kind: 'unreadable' }>> {
   const db = new Kysely<unknown>({
-    dialect: buildSqliteWorkerDialect(realPath, { secureDelete: true }),
+    dialect: buildSqliteWorkerDialect(realPath, { secureDelete: true }, onEnded),
   });
 
   try {

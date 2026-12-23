@@ -187,16 +187,21 @@ test('it starts an imported v1 install as imported, and signs you in as the owne
     origin: 'imported',
     before: {
       sessionID: laptop.sessionID,
+      sessionKind: 'app',
+      deviceName: 'Laptop',
       actor: { id: ctx.readOwnerID(imported.report), label: 'you' },
     },
     after: {
       sessionID: laptop.sessionID,
+      sessionKind: 'app',
+      deviceName: 'Laptop',
       actor: { id: ctx.readOwnerID(imported.report), label: 'you' },
     },
   });
 
   expect(names.toSorted((left, right) => (String(left) < String(right) ? -1 : 1))).toStrictEqual([
     'allow-host-codes',
+    'allow-host-sign-out',
     'allow-log-export',
     'allow-reads',
     'allow-reminder-cancel',

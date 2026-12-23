@@ -1,10 +1,12 @@
-export {
-  CODE_LIFETIME_MS,
-  SESSION_IDLE_MS,
-  SESSION_SUBJECT_TYPE,
-  USED_INTERVAL_MS,
-} from './constants.ts';
+export { SESSION_SUBJECT_TYPE } from './constants.ts';
+export { createDevices } from './create-devices.ts';
+export { digestFixedToken } from './secrets/digest-fixed-token.ts';
 
-export { devices } from './devices.ts';
-export { isPossibleToken } from './secrets/is-possible-token.ts';
-export type { DeviceOperations, Devices, DeviceScope, TokenSession } from './types.ts';
+export type {
+  DeviceOperations,
+  DevicesOptions,
+  DevicesService,
+  FixedToken,
+  SessionEnd,
+  SessionKind,
+} from './types.ts';

@@ -2,7 +2,7 @@ import { parseStored } from '@heynixie/events';
 import type { Transaction } from 'kysely';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
-import type { JsonObject, ProjectedEvent, Projection } from '../core-tier/types.ts';
+import type { EventEnvelope, JsonObject, Projection } from '../core-tier/types.ts';
 import type { KernelTables } from '../schema/kernel-tables.ts';
 import { defaultSettlesWithinMs } from './constants.ts';
 import { isAskedMidway } from './decide/is-asked-midway.ts';
@@ -74,19 +74,45 @@ const sendEventKinds = Object.keys(sendClearSchemas).filter(
   (kind): kind is SendEventKind => kind in sendClearSchemas,
 );
 
-// Reads only clear fields, which an erase keeps, so a forget leaves every row as it was.
+// Each row comes from clear fields, which an erase keeps. So a rebuild takes an erased event as apply
+// took it live, and a forget of an event the row already holds changes nothing.
 export const sendsProjection: Projection<KernelTables> = {
   name: 'kernel-sends',
-  version: 5,
+  version: 6,
   kinds: sendEventKinds,
   reset: async (db) => {
     await db.deleteFrom('kernel_sends').execute();
   },
   apply: (db, event) => writeSendEvent(db, event),
-  forget: async () => {},
+  forget: (db, envelope) => writeSendEvent(db, envelope),
 };
 
-async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEvent): Promise<void> {
+async function writeSendEvent(db: Transaction<KernelTables>, event: EventEnvelope): Promise<void> {
+  const sendID = event.subject.id;
+
+  const held = await db
+    .selectFrom('kernel_sends')
+    .select('last_seq')
+    .where('send_id', '=', sendID)
+    .executeTakeFirst();
+
+  if (held !== undefined && held.last_seq >= event.seq) {
+    return;
+  }
+
+  await writeNewSendEvent(db, event);
+
+  await db
+    .updateTable('kernel_sends')
+    .set({ last_seq: event.seq })
+    .where('send_id', '=', sendID)
+    .execute();
+}
+
+async function writeNewSendEvent(
+  db: Transaction<KernelTables>,
+  event: EventEnvelope,
+): Promise<void> {
   const sendID = event.subject.id;
   const clear: JsonObject = event.clear ?? {};
 
@@ -138,6 +164,7 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
           failed_looks: 0,
           unknown_reason: null,
           found_digest: null,
+          last_seq: event.seq,
         })
         .execute();
     })

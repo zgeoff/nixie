@@ -1,6 +1,7 @@
 import type { UseLimit } from '../authoring/is-use-allowed.ts';
 import type { BroughtReach } from '../authoring/to-brought-reach.ts';
-import type { EventEnvelope, JsonObject, KeyRing, Store, SubjectRef } from '../core-tier/types.ts';
+import type { EventEnvelope, KeyRing, Store, SubjectRef } from '../core-tier/types.ts';
+import type { PassNetwork } from '../network/types.ts';
 import type { KernelSubjectType, KernelTables } from '../schema/kernel-tables.ts';
 import type {
   ActionID,
@@ -10,6 +11,7 @@ import type {
   Description,
   Effect,
   Feature,
+  ForgetRefusal,
   ForgetResult,
   Hold,
   IDSource,
@@ -32,12 +34,15 @@ import type {
   WiredTx,
 } from '../types.ts';
 import type { Answer, Question, QuestionState, WithdrawnBy } from './asks/types.ts';
+import type { Status } from './health/types.ts';
 import type { Outbox } from './outbox/types.ts';
+import type { ScrubPayload, TableFacts } from './plan/types.ts';
 import type { Check, Policy, Ruling, RulingReason } from './policy/types.ts';
 import type { KernelPorts } from './ports/types.ts';
 
 export type * from './asks/types.ts';
 export type * from './outbox/types.ts';
+export type * from './plan/types.ts';
 export type * from './policy/types.ts';
 export type * from './ports/types.ts';
 
@@ -176,7 +181,12 @@ export type KernelOperations = {
     },
     { readonly code: 'unknown-action' }
   >;
-  readonly 'kernel.forget': Operation<KernelScope, { readonly subject: SubjectRef }, ForgetResult>;
+  readonly 'kernel.forget': Operation<
+    KernelScope,
+    { readonly subject: SubjectRef },
+    ForgetResult,
+    ForgetRefusal
+  >;
   readonly 'kernel.pause': HoldOperation;
   readonly 'kernel.resume': HoldOperation;
   readonly 'kernel.status': Operation<KernelScope, Readonly<Record<string, never>>, Status>;
@@ -194,36 +204,6 @@ type HoldOperation = Operation<
   null,
   { readonly code: 'unknown-subject'; readonly subject: SubjectRef }
 >;
-
-// What stands in the way of work: what is held, the background work that keeps failing, and what a
-// feature brought that nixie left out.
-export interface Status {
-  readonly holds: readonly Hold[];
-  readonly failing: readonly FailingWorker[];
-  readonly leftOut: readonly LeftOut[];
-}
-
-// Background work that failed since its last success in this run of the host: how many times in a
-// row, since when, and the latest reason. Work that succeeds goes off the list.
-export interface FailingWorker {
-  // The worker's name, or the name of an index in memory.
-  readonly worker: string;
-  readonly times: number;
-  readonly sinceMs: number;
-  readonly reason: string;
-
-  // The send that waits because the rules could not be checked, when it is one send that fails.
-  readonly send?: { readonly actionID: ActionID; readonly operation: string };
-
-  // Set for an index in memory that stopped, which nothing tries again before a restart.
-  readonly untilRestart?: true;
-}
-
-export interface LeftOut {
-  // The brought feature's name, or the brought operation's.
-  readonly name: string;
-  readonly reason: string;
-}
 
 export interface InstalledActor {
   readonly id: string;
@@ -403,19 +383,6 @@ export type OperationsOf<
   UnionToIntersection<OwnOperationsOf<Services[number]>> &
   KernelOperations;
 
-// What start checks of the capabilities table: its rows, its callers, and each bringer's usableBy.
-export interface TableFacts {
-  readonly rows: readonly string[];
-  readonly callers: readonly string[];
-  readonly bringers: readonly Pick<Feature, 'name' | 'usableBy'>[];
-}
-
-// An event's payload as the log keeps it. The kind and the clear part tell an event that holds a
-// secret on purpose from the rest.
-export type ScrubPayload = (
-  event: Pick<EventEnvelope, 'clear' | 'kind'> & { readonly payload: JsonObject },
-) => JsonObject;
-
 // What a distribution starts on an opened installation, which already holds the store, the clock,
 // the ID source, the key ring and the actors.
 export interface HostPlan<
@@ -431,6 +398,9 @@ export interface HostPlan<
   readonly capabilities: TableFacts;
   readonly policy: Policy;
   readonly policyTimeoutMs: number;
+
+  // The way out of nixie. Left out, no work reaches anything.
+  readonly network?: PassNetwork;
 
   // What becomes of a send when nothing can tell whether it went: ask the user, or fail it and say
   // that it may have gone. By whether its action changes data.

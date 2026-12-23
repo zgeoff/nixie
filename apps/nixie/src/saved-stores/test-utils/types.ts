@@ -9,8 +9,9 @@ export interface StoryPart {
   readonly write: (nixie: StoryNixie) => Promise<void>;
   readonly reads: readonly StoryRead[];
 
-  // Paths in the feature's own events whose keys are data, such as 'payload.byFile'. End a path in
-  // .** when the whole value is data, such as the JSON Schema of a tool.
+  // Paths in the feature's own events whose keys are data, such as 'payload.byFile'. A path in the
+  // input of one of its operations starts with input, such as 'input.byFile'. End a path in .** when
+  // the whole value is data, such as the JSON Schema of a tool.
   readonly dataKeys?: readonly string[];
 }
 
@@ -34,8 +35,18 @@ export interface StoryNixie {
   // Acts as the user on a signed-in device, whose session causes the action.
   readonly actOn: (sessionID: string, operation: string, input: JsonValue) => Promise<JsonValue>;
 
+  // Checks the token that a device holds, as each request it sends does, and records the use or the
+  // refusal.
+  readonly checkToken: (token: string) => Promise<void>;
+
+  // Uploads a file as the user's client does, and returns its ID for a message to name.
+  readonly upload: (file: StoryUpload) => Promise<string>;
+
   // Does one round of a worker's work, such as timers.due-timers.
   readonly runWorker: (name: string) => Promise<void>;
+
+  // Adds a read to the part's reads, for one whose input holds an ID that the store gave.
+  readonly addRead: (read: StoryRead) => void;
   readonly advance: (durationMs: number) => void;
 
   // Gives the model its next answers, tool uses included, in the order it asks. A worker of the
@@ -43,11 +54,11 @@ export interface StoryNixie {
   // no answer, and when a part ends with an answer that nothing asked for.
   readonly queueAnswers: (...answers: readonly ScriptedReply[]) => void;
 
-  // Uploads a file as the user's client does, and returns its ID for a message to name.
-  readonly upload: (file: StoryUpload) => Promise<string>;
+  // Stops nixie, which cuts a model request still open, and starts it again on the same store.
+  readonly restart: () => Promise<void>;
 }
 
-interface StoryRead {
+export interface StoryRead {
   readonly operation: string;
   readonly input: JsonValue;
 }
