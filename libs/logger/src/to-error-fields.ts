@@ -11,12 +11,17 @@ export function toErrorFields(error: unknown): ErrorFields {
     return { error: typeof error };
   }
 
-  const code: unknown = 'code' in error ? error.code : undefined;
+  // A thrown value may answer a read with a throw, which must not replace the failure in hand.
+  try {
+    const code: unknown = 'code' in error ? error.code : undefined;
 
-  return {
-    error: pickClass(error),
-    ...(isName(code) ? { code: String(code) } : {}),
-  };
+    return {
+      error: pickClass(error),
+      ...(isName(code) ? { code: String(code) } : {}),
+    };
+  } catch {
+    return { error: 'Error' };
+  }
 }
 
 // A subclass that sets no name still answers Error to it.

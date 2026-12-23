@@ -34,6 +34,16 @@ test('it leaves out a code that is a word in lower case, which another machine m
   expect(toErrorFields(error)).toStrictEqual({ error: 'Error' });
 });
 
+test('it gives Error for an error whose own fields throw', () => {
+  const error = Object.defineProperty(new TypeError('x'), 'code', {
+    get: () => {
+      throw new Error('the code is gone');
+    },
+  });
+
+  expect(toErrorFields(error)).toStrictEqual({ error: 'Error' });
+});
+
 test('it gives only the type of a thrown value that is no error', () => {
   expect(toErrorFields('a thrown sentence')).toStrictEqual({ error: 'string' });
 });

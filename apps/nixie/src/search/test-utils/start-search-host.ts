@@ -37,6 +37,7 @@ export async function startSearchHost(plan: SearchHostPlan) {
 
   const notebook = buildSearchNotebook('notes');
   const quick = buildQuickClock();
+  const logged: Readonly<Record<string, unknown>>[] = [];
 
   const started = await startInstalledHost(opened.store, {
     isNew,
@@ -50,6 +51,9 @@ export async function startSearchHost(plan: SearchHostPlan) {
     features: [notebook.feature],
     services: [buildNixieSearch(plan.encoder, null, throwHookFailure)],
     stopTimeoutMs: plan.stopTimeoutMs ?? DEFAULT_STOP_TIMEOUT_MS,
+    log: (event, fields) => {
+      logged.push({ event, ...fields });
+    },
   });
 
   invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
@@ -62,6 +66,7 @@ export async function startSearchHost(plan: SearchHostPlan) {
 
   return {
     host: started.host,
+    logged,
 
     // The host's stop stops search too, within the stop timeout, in real time.
     stop: () => {

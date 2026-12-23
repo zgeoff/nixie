@@ -68,9 +68,10 @@ export function collectImageFailures(seen: ImageObservations): string[] {
 
 // Whether the run printed these lines of the log and nothing else.
 function isWhole(output: string, lines: readonly LogLine[]): boolean {
-  const printed = output.trim().split('\n');
+  // The last line ends in a newline too.
+  const printed = output.split('\n').length - 1;
 
-  return printed.length === lines.length && Bun.deepEquals(parseLogLines(output), lines);
+  return printed === lines.length && Bun.deepEquals(parseLogLines(output), lines);
 }
 
 function collectServedFailures(seen: ImageObservations): string[] {

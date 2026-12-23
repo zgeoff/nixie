@@ -99,7 +99,7 @@ type LogFields = Readonly<Record<string, string | number | boolean | null>>;
 
 // libs/logger
 const log = createLog({ write: writeStdout, clock, level: 'info' });
-scrubLog(log, vault.scrubText); // scrubs known secrets from every string
+scrubLog(log, vault.scrubText); // scrubs known secrets from every field
 toErrorFields(error); // → { error: 'TypeError', code: 'ECONNRESET' }, with no message
 ```
 
@@ -172,8 +172,10 @@ toErrorFields(error); // → { error: 'TypeError', code: 'ECONNRESET' }, with no
 
 - **Health is a feature, and its checks run in its worker.** It gets the clock, the time limit and
   the back-off that every worker has. The answer is kept in memory, and its age shows a dead loop.
-- **An error's message never reaches the log.** It can quote a page or an address. The class and the
-  code go in the line, and `kernel.status` keeps the reason for you.
+- **An error's message never reaches the log, except in a refused start.** It can quote a page or an
+  address. The class and the code go in the line, and `kernel.status` keeps the reason for you. A
+  refused start has no `kernel.status`, so its line may hold what the system said about a file or a
+  port in your settings.
 
 ## Accepted risks
 

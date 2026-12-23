@@ -18,7 +18,7 @@ export function markTexts(nixie: StoryNixie): StoryNixie {
 // An ID, a zone or a time holds no space, and stays whole.
 function markValue(value: JsonValue): JsonValue {
   if (typeof value === 'string') {
-    return markText(value);
+    return /\s/u.test(value) ? markText(value) : value;
   }
 
   if (value === null || typeof value !== 'object') {
@@ -29,7 +29,7 @@ function markValue(value: JsonValue): JsonValue {
 }
 
 function markText(text: string): string {
-  return /\s/u.test(text) ? `${STORY_MARK} ${text} ${STORY_MARK}` : text;
+  return `${STORY_MARK} ${text} ${STORY_MARK}`;
 }
 
 function isList(value: JsonValue): value is readonly JsonValue[] {

@@ -46,13 +46,13 @@ test("it marks a model answer's text, its failure and what it gives a tool", () 
   const ctx = setupTest();
 
   ctx.nixie.queueAnswers(
-    { text: 'Sow the kale.', toolUses: [{ name: 'time_now', input: { why: 'to be sure' } }] },
+    { text: 'Kale.', toolUses: [{ name: 'time_now', input: { why: 'to be sure' } }] },
     { fail: { error: 'overloaded', detail: 'the shed is full' } },
   );
 
   expect(ctx.answers).toStrictEqual([
     {
-      text: `${STORY_MARK} Sow the kale. ${STORY_MARK}`,
+      text: `${STORY_MARK} Kale. ${STORY_MARK}`,
       toolUses: [{ name: 'time_now', input: { why: `${STORY_MARK} to be sure ${STORY_MARK}` } }],
     },
     { fail: { error: 'overloaded', detail: `${STORY_MARK} the shed is full ${STORY_MARK}` } },
