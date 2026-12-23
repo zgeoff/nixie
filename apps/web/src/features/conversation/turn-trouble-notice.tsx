@@ -6,6 +6,7 @@ import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { formatRetryWait } from './format-retry-wait.ts';
+import { pickWaitIdentity } from './pick-wait-identity.ts';
 import type { RetryWait, TurnTrouble } from './types.ts';
 import { useConversationCatchingUp } from './use-conversation-catching-up.ts';
 
@@ -42,7 +43,9 @@ export function TurnTroubleNotice(props: TurnTroubleNoticeProps): ReactNode {
         <div className={notice}>
           <p role="alert">{failure}</p>
           {isRetryOffered(props.retryWait) ? (
-            <RetryControl shown={props.retryWait ?? props.trouble.failedTurnEventID} />
+            <RetryControl
+              shown={pickWaitIdentity(props.retryWait) ?? props.trouble.failedTurnEventID}
+            />
           ) : null}
         </div>
       )}
@@ -75,7 +78,7 @@ const button = css({
 
 interface RetryControlProps {
   // the wait or the failed turn that the page shows
-  readonly shown: RetryWait | string | null;
+  readonly shown: unknown;
 }
 
 function RetryControl(props: RetryControlProps): ReactNode {

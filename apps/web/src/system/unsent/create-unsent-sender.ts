@@ -1,12 +1,13 @@
 import { match } from 'ts-pattern';
+import { ActionFailureError } from '../act/action-failure-error.ts';
 import { runWithinLimit } from '../act/run-within-limit.ts';
 import type { SubjectRef } from '../modules/types.ts';
 import type { NixieClient } from '../types.ts';
+import { pickField } from '../utils/pick-field.ts';
 import type { MessageSend } from './build-message-send.ts';
 import { SIGNED_OUT_KEY } from './constants.ts';
 import { createUnsentStore } from './create-unsent-store.ts';
 import { describeUploadRefusal } from './describe-upload-refusal.ts';
-import { isFileGone } from './is-file-gone.ts';
 import { pickNextStep } from './pick-next-step.ts';
 import type { NextStep } from './pick-next-step.ts';
 import { pickRetryDelay } from './pick-retry-delay.ts';
@@ -612,6 +613,15 @@ function pickNextID(message: UnsentMessage): string {
   const count = Number(message.clientActionID.slice(message.filesID.length + 1));
 
   return `${message.filesID}.${String(count + 1)}`;
+}
+
+// Whether nixie posted nothing because it no longer has a file that the message names.
+function isFileGone(error: unknown): boolean {
+  return (
+    error instanceof ActionFailureError &&
+    error.result.kind === 'refused' &&
+    pickField(error.result.refusal, 'kind') === 'no-file'
+  );
 }
 
 // What a message is about, as the text that groups the messages sent in one order.

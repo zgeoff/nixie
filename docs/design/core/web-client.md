@@ -97,8 +97,8 @@ declare module '@heynixie/contract' {
   }
 }
 
-// One button. Give usePress the bed that a query answered.
-// When the bed changes, the next press is a new one.
+// One button. bed is the value that a query answered.
+// When it changes, the next press is a new one.
 const press = usePress('garden.water', bed);
 const end = await press.run({ bed: bed.id });
 // → { kind: 'done', value: null }
@@ -236,9 +236,9 @@ type UnsentState =
 - Only one tab of a session at a time sends the messages about one thing. A lock of the browser's
   own, named for the session and the thing, decides which.
 - A message that you chose to send keeps trying by itself.
-- A request that stays open for a minute counts as unanswered, so it holds up no later message. An
-  upload gets a minute, plus a second for each 64 KB. Each try that got no answer doubles that time,
-  to at most 8 times as long.
+- A request that stays open for a minute counts as unanswered, so the client tries again. An upload
+  gets a minute, plus a second for each 64 KB. Each try that got no answer doubles the time for its
+  bytes, until it allows for 2 KB a second.
 - At its limit, the client stops an upload. It never stops a post, because nixie may be posting it.
   An answer that comes after the limit changes nothing.
 - Messages about one thing go one after another, in the order you wrote them, and show on its page.

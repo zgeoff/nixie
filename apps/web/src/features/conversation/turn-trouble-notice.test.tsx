@@ -129,3 +129,27 @@ test.each([
     names: row.names,
   });
 });
+
+test('it retries again under the same ID when a reconnect tells of the same wait', async () => {
+  const user = userEvent.setup();
+  const stub = buildStubNixie({}, { 'conversation.retry': { kind: 'stopped', hasBegun: false } });
+
+  for (const nextAtMs of [1_800_000_000_000, 1_800_000_000_000]) {
+    const rendered = render(
+      <TurnTroubleNotice
+        retryWait={{ reason: 'overloaded', nextAtMs }}
+        trouble={{ failedTurnEventID: null, failedSummaries: 0 }}
+      />,
+      { nixie: stub.nixie },
+    );
+
+    await user.click(rendered.getByRole('button', { name: 'Retry' }));
+    await rendered.findByRole('status');
+
+    rendered.unmount();
+  }
+
+  const ids = stub.calls.map((call) => call.clientActionID);
+
+  expect({ presses: ids.length, names: new Set(ids).size }).toStrictEqual({ presses: 2, names: 1 });
+});

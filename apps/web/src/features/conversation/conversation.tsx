@@ -16,6 +16,7 @@ import { conversationThreadID } from './constants.ts';
 import { ConversationList } from './conversation-list.tsx';
 import { ConversationScroller } from './conversation-scroller.tsx';
 import { isWorking } from './is-working.ts';
+import { pickWaitIdentity } from './pick-wait-identity.ts';
 import { RetryWaitContext } from './retry-wait-context.ts';
 import { StartFreshControl } from './start-fresh-control.tsx';
 import { TurnTroubleNotice } from './turn-trouble-notice.tsx';
@@ -63,7 +64,7 @@ export function Conversation(): ReactNode {
 
   const turn = hasTurnEnded ? null : conversation.turn;
   const retryWait = hasTurnEnded ? null : shownWait;
-  const stopPress = usePress('agent.interrupt', turn?.turnID ?? retryWait);
+  const stopPress = usePress('agent.interrupt', turn?.turnID ?? pickWaitIdentity(retryWait));
 
   const interrupt = useMutation({
     mutationFn: () => runOperation(stopPress, { threadID: conversationThreadID }),
