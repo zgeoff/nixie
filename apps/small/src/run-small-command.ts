@@ -14,8 +14,6 @@ import type { Refusal } from './types.ts';
 export interface SmallCommandIO extends Pick<SmallParts, 'clock' | 'ids'> {
   readonly argv: readonly string[];
   readonly env: Readonly<Record<string, string | undefined>>;
-
-  // The platform's fetch, which asks a nixie that runs for a sign-in code.
   readonly fetch: typeof fetch;
   readonly print: (line: string) => void;
 
@@ -146,41 +144,57 @@ async function runServed(
     return printRefusal(started, io.print);
   }
 
-  listening.attach({
-    web: null,
-    health: { readStatus: () => 'ready' },
-    commands: { issueCode: () => createSignInCode(started) },
+  const report = await stopAfter(started, async () => {
+    listening.attach({
+      web: null,
+      health: { readStatus: () => 'ready' },
+      commands: {
+        issueCode: async () => {
+          const issued = await runCodeOperation(started);
+
+          if (issued.kind !== 'done') {
+            throw new Error(`the code ended ${issued.kind}`);
+          }
+
+          return issued.value;
+        },
+      },
+    });
+
+    io.print(`running ${parts.files.dataPath}`);
+
+    await io.stopRequested;
+
+    listening.endRequests();
   });
-
-  io.print(`running ${parts.files.dataPath}`);
-
-  await io.stopRequested;
-
-  listening.endRequests();
-
-  const report = await started.host.stop({ graceMs: STOP_GRACE_MS });
 
   return printStop(report, io.print);
 }
 
 type StartedSmall = Extract<Awaited<ReturnType<typeof startSmall>>, { readonly kind: 'started' }>;
 
-// Issues a sign-in code as the host.
-async function createSignInCode(started: StartedSmall) {
-  const host = started.host.capability(started.actors.host, started.capabilities.for('host'));
-
-  const issued = await host.act('devices.issue-operator-code', {});
-
-  if (issued.kind !== 'done') {
-    throw new Error(`the code ended ${issued.kind}`);
-  }
-
-  return { code: issued.value.code, expiresAtMs: issued.value.expiresAtMs };
-}
-
 interface StopReport {
   readonly errors: readonly string[];
   readonly abandoned: readonly string[];
+}
+
+// Stops the host once the work ends, with its grace. Work that throws frees the store at once.
+async function stopAfter(started: StartedSmall, work: () => Promise<void>): Promise<StopReport> {
+  try {
+    await work();
+  } catch (error) {
+    await toSettledResult(started.host.stop({ graceMs: 0 }));
+
+    throw error;
+  }
+
+  return started.host.stop({ graceMs: STOP_GRACE_MS });
+}
+
+function runCodeOperation(started: StartedSmall) {
+  const host = started.host.capability(started.actors.host, started.capabilities.for('host'));
+
+  return host.act('devices.issue-operator-code', {});
 }
 
 function printStop(report: StopReport, print: SmallCommandIO['print']): number {
@@ -215,14 +229,23 @@ async function runEnrolCode(
     return printRefusal(started, io.print);
   }
 
-  const settled = await toSettledResult(createSignInCode(started));
+  const settled = await toSettledResult(runCodeOperation(started));
   const report = await started.host.stop({ graceMs: 0 });
 
   if (settled.status === 'rejected') {
     throw settled.reason;
   }
 
-  printCode(settled.value, io.print);
+  const issued = settled.value;
+
+  if (issued.kind !== 'done') {
+    printRefusal({ reason: 'failed', detail: `the code ended ${issued.kind}` }, io.print);
+    printStop(report, io.print);
+
+    return 1;
+  }
+
+  printCode(issued.value, io.print);
 
   return printStop(report, io.print);
 }
