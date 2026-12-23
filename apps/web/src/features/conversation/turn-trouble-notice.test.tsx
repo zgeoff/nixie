@@ -6,7 +6,10 @@ import { TurnTroubleNotice } from './turn-trouble-notice.tsx';
 
 test('it shows nothing while the turns go well', () => {
   const rendered = render(
-    <TurnTroubleNotice retryWait={null} trouble={{ hasFailedTurn: false, failedSummaries: 0 }} />,
+    <TurnTroubleNotice
+      retryWait={null}
+      trouble={{ failedTurnEventID: null, failedSummaries: 0 }}
+    />,
     { nixie: buildStubNixie({}).nixie },
   );
 
@@ -18,7 +21,10 @@ test('it says that a failed turn waits for you, and tries again when you press R
   const stub = buildStubNixie({ 'conversation.retry': { kind: 'retrying' } });
 
   const rendered = render(
-    <TurnTroubleNotice retryWait={null} trouble={{ hasFailedTurn: true, failedSummaries: 0 }} />,
+    <TurnTroubleNotice
+      retryWait={null}
+      trouble={{ failedTurnEventID: 'event-1', failedSummaries: 0 }}
+    />,
     { nixie: stub.nixie },
   );
 
@@ -36,7 +42,7 @@ test('it offers Retry while a turn waits for its model', () => {
   const rendered = render(
     <TurnTroubleNotice
       retryWait={{ reason: 'overloaded', nextAtMs: 1_800_000_000_000 }}
-      trouble={{ hasFailedTurn: false, failedSummaries: 0 }}
+      trouble={{ failedTurnEventID: null, failedSummaries: 0 }}
     />,
     { nixie: buildStubNixie({}).nixie },
   );
@@ -52,7 +58,7 @@ test('it says what a turn waits for, and offers no Retry, while the sandbox host
   const rendered = render(
     <TurnTroubleNotice
       retryWait={{ waitsFor: { kind: 'sandbox-host' } }}
-      trouble={{ hasFailedTurn: false, failedSummaries: 0 }}
+      trouble={{ failedTurnEventID: null, failedSummaries: 0 }}
     />,
     { nixie: buildStubNixie({}).nixie },
   );
@@ -68,7 +74,10 @@ test('it says so when the retry does not go through', async () => {
   const user = userEvent.setup();
 
   const rendered = render(
-    <TurnTroubleNotice retryWait={null} trouble={{ hasFailedTurn: true, failedSummaries: 0 }} />,
+    <TurnTroubleNotice
+      retryWait={null}
+      trouble={{ failedTurnEventID: 'event-1', failedSummaries: 0 }}
+    />,
     { nixie: buildStubNixie({}).nixie },
   );
 
@@ -87,9 +96,36 @@ test.each([
   ],
 ])('it says that the last %p summaries failed', (failedSummaries, text) => {
   const rendered = render(
-    <TurnTroubleNotice retryWait={null} trouble={{ hasFailedTurn: false, failedSummaries }} />,
+    <TurnTroubleNotice retryWait={null} trouble={{ failedTurnEventID: null, failedSummaries }} />,
     { nixie: buildStubNixie({}).nixie },
   );
 
   expect(rendered.getByRole('alert')).toHaveTextContent(text);
+});
+
+test.each([
+  { name: 'the same ID while the same failed turn shows', next: 'event-1', names: 1 },
+  { name: 'a new ID once another turn failed', next: 'event-2', names: 2 },
+])('it retries again after no answer under $name', async (row) => {
+  const user = userEvent.setup();
+  const stub = buildStubNixie({}, { 'conversation.retry': { kind: 'stopped', hasBegun: false } });
+
+  for (const failedTurnEventID of ['event-1', row.next]) {
+    const rendered = render(
+      <TurnTroubleNotice retryWait={null} trouble={{ failedTurnEventID, failedSummaries: 0 }} />,
+      { nixie: stub.nixie },
+    );
+
+    await user.click(rendered.getByRole('button', { name: 'Retry' }));
+    await rendered.findByRole('status');
+
+    rendered.unmount();
+  }
+
+  const ids = stub.calls.map((call) => call.clientActionID);
+
+  expect({ presses: ids.length, names: new Set(ids).size }).toStrictEqual({
+    presses: 2,
+    names: row.names,
+  });
 });

@@ -227,7 +227,17 @@ test('it retries a send nixie did not answer after growing pauses, and sends it 
   ctx.stub.hold('conversation.post').reject(new TypeError('Failed to fetch'));
   page.add({ operation: 'conversation.post', about: null, text: 'Water the ferns.' });
 
+  // the timer that ends a request runs until its answer comes, so wait for each failure
+  await waitFor(() => {
+    expect(page.list()[0]?.message.failures).toBe(1);
+  });
+
   const first = await ctx.timer.advanceToNext();
+
+  await waitFor(() => {
+    expect(page.list()[0]?.message.failures).toBe(2);
+  });
+
   const second = await ctx.timer.advanceToNext();
 
   await waitFor(() => {
@@ -1134,4 +1144,231 @@ test('it tries again when a post stays open with no answer', async () => {
     },
     { timeoutMs: 2000 },
   );
+});
+
+test('it posts once when the first post arrives before the retry looks, and its late answer changes nothing', async () => {
+  const ctx = setupTest();
+  const page = ctx.openPage();
+  const gate = ctx.stub.hold('conversation.post');
+
+  page.add({ operation: 'conversation.post', about: null, text: 'Water the ferns.' });
+
+  await waitFor(() => {
+    expect(ctx.stub.calls).toHaveLength(1);
+  });
+
+  ctx.timer.advance(60_000);
+
+  await waitFor(() => {
+    expect(page.readStates()).toStrictEqual([['Water the ferns.', 'waiting']]);
+  });
+
+  // nixie posted it meanwhile, and the page hears of it from the look alone
+  ctx.stub.settlePress(page.findID('Water the ferns.'), {
+    kind: 'done',
+    actionID: 'action-1',
+    value: { messageID: 'message-1' },
+  });
+
+  ctx.timer.advance(2000);
+
+  await waitFor(() => {
+    expect(page.readStates()).toStrictEqual([]);
+  });
+
+  ctx.stub.release('conversation.post');
+  gate.resolve();
+
+  // sent after the late answer, so the page heard that one first
+  page.add({ operation: 'conversation.post', about: null, text: 'And the moss.' });
+
+  await waitFor(() => {
+    expect(page.readStates()).toStrictEqual([['And the moss.', 'sent']]);
+  });
+
+  expect({ posts: ctx.stub.calls.length, finds: ctx.stub.finds.length }).toStrictEqual({
+    posts: 2,
+    finds: 1,
+  });
+});
+
+test('it posts again under the same ID when the first post arrives after the retry looked', async () => {
+  const ctx = setupTest();
+  const page = ctx.openPage();
+  const gate = ctx.stub.hold('conversation.post');
+
+  page.add({ operation: 'conversation.post', about: null, text: 'Water the ferns.' });
+
+  await waitFor(() => {
+    expect(ctx.stub.calls).toHaveLength(1);
+  });
+
+  ctx.stub.release('conversation.post');
+  ctx.timer.advance(60_000);
+
+  await waitFor(() => {
+    expect(page.readStates()).toStrictEqual([['Water the ferns.', 'waiting']]);
+  });
+
+  ctx.timer.advance(2000);
+
+  await waitFor(() => {
+    expect(page.readStates()).toStrictEqual([['Water the ferns.', 'sent']]);
+  });
+
+  const names = ctx.readIDs().size;
+
+  gate.resolve();
+
+  // sent after the late answer, so the page heard that one first
+  page.add({ operation: 'conversation.post', about: null, text: 'And the moss.' });
+
+  await waitFor(() => {
+    expect(page.readStates()).toStrictEqual([
+      ['Water the ferns.', 'sent'],
+      ['And the moss.', 'sent'],
+    ]);
+  });
+
+  expect({ names, posts: ctx.stub.calls.length, finds: ctx.stub.finds.length }).toStrictEqual({
+    names: 1,
+    posts: 3,
+    finds: 1,
+  });
+});
+
+test('it still waits for the answer to a post just before a minute', async () => {
+  const ctx = setupTest();
+  const page = ctx.openPage();
+  const gate = ctx.stub.hold('conversation.post');
+
+  page.add({ operation: 'conversation.post', about: null, text: 'Water the ferns.' });
+
+  await waitFor(() => {
+    expect(ctx.stub.calls).toHaveLength(1);
+  });
+
+  ctx.timer.advance(59_999);
+  gate.resolve();
+
+  await waitFor(() => {
+    expect(page.readStates()).toStrictEqual([['Water the ferns.', 'sent']]);
+  });
+
+  expect(ctx.stub.calls).toHaveLength(1);
+});
+
+test.each(['operations.find', 'session.current'] as const)(
+  'it asks again when %s stays open with no answer',
+  async (request) => {
+    const ctx = setupTest();
+    const page = ctx.openPage();
+
+    ctx.stub.hold('conversation.post').reject(new TypeError('Failed to fetch'));
+    ctx.stub.hold(request);
+    page.add({ operation: 'conversation.post', about: null, text: 'Water the ferns.' });
+
+    await waitFor(() => {
+      expect(page.list()[0]?.message.failures).toBe(1);
+    });
+
+    ctx.stub.release('conversation.post');
+    ctx.timer.advance(2000);
+
+    await waitFor(() => {
+      expect(ctx.stub.finds).toHaveLength(1);
+    });
+
+    ctx.stub.release(request);
+
+    // the look has a request or two, and each has its own minute
+    await waitFor(() => {
+      expect(ctx.timer.countPending()).toBe(1);
+    });
+
+    ctx.timer.advance(60_000);
+
+    await waitFor(() => {
+      expect(page.list()[0]?.message.failures).toBe(2);
+    });
+
+    ctx.timer.advance(4000);
+
+    await waitFor(() => {
+      expect(page.readStates()).toStrictEqual([['Water the ferns.', 'sent']]);
+    });
+
+    expect(ctx.readIDs()).toHaveProperty('size', 1);
+  },
+);
+
+test('it gives a big upload longer than a minute, then uploads again, and ignores the late answer', async () => {
+  const ctx = setupTest();
+  const page = ctx.openPage();
+  const gate = ctx.stub.hold('files.upload');
+
+  // 6.4 MB, which gets 160 seconds
+  page.add({
+    operation: 'conversation.post',
+    about: null,
+    text: 'What is this?',
+    files: [new File([new Uint8Array(6_400_000)], 'leaf.png', { type: 'image/png' })],
+  });
+
+  await waitFor(() => {
+    expect(ctx.timer.countPending()).toBe(1);
+  });
+
+  // chosen, so it goes on by itself once it is over 2 minutes old
+  page.send(page.findID('What is this?'));
+  ctx.timer.advance(159_999);
+
+  const pendingBefore = ctx.timer.countPending();
+
+  ctx.stub.release('files.upload');
+  ctx.timer.advance(1);
+
+  await waitFor(() => {
+    expect(page.list()[0]?.message.failures).toBe(1);
+  });
+
+  ctx.timer.advance(2000);
+
+  await waitFor(() => {
+    expect(page.readStates()).toStrictEqual([['What is this?', 'sent']]);
+  });
+
+  gate.resolve();
+
+  await waitFor(() => {
+    expect(ctx.stub.uploads).toHaveLength(2);
+  });
+
+  expect({ pendingBefore, states: page.readStates(), posted: ctx.readPosted() }).toStrictEqual({
+    pendingBefore: 1,
+    states: [['What is this?', 'sent']],
+    posted: [{ text: 'What is this?', files: ['file-1'], writtenAtMs: 1_800_000_000_000 }],
+  });
+});
+
+test('it lets another tab send a later message once a post of this one stayed open for a minute', async () => {
+  const ctx = setupTest();
+  const first = ctx.openPage();
+  const second = ctx.openPage();
+
+  ctx.stub.hold('conversation.post');
+  first.add({ operation: 'conversation.post', about: null, text: 'Water the ferns.' });
+
+  await waitFor(() => {
+    expect(ctx.stub.calls).toHaveLength(1);
+  });
+
+  second.add({ operation: 'conversation.post', about: null, text: 'And the moss.' });
+  first.discard(first.findID('Water the ferns.'));
+  ctx.stub.release('conversation.post');
+  ctx.timer.advance(60_000);
+
+  await waitFor(() => {
+    expect(ctx.readPosted().at(-1)).toMatchObject({ text: 'And the moss.' });
+  });
 });

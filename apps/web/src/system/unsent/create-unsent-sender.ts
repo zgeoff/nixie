@@ -1,17 +1,18 @@
 import { match } from 'ts-pattern';
-import { ActionFailureError } from '../act/action-failure-error.ts';
+import { runWithinLimit } from '../act/run-within-limit.ts';
 import type { SubjectRef } from '../modules/types.ts';
 import type { NixieClient } from '../types.ts';
-import { pickField } from '../utils/pick-field.ts';
 import type { MessageSend } from './build-message-send.ts';
 import { SIGNED_OUT_KEY } from './constants.ts';
 import { createUnsentStore } from './create-unsent-store.ts';
 import { describeUploadRefusal } from './describe-upload-refusal.ts';
+import { isFileGone } from './is-file-gone.ts';
 import { pickNextStep } from './pick-next-step.ts';
 import type { NextStep } from './pick-next-step.ts';
 import { pickRetryDelay } from './pick-retry-delay.ts';
 import { pickSendOutcome } from './pick-send-outcome.ts';
 import { pickUnsentState } from './pick-unsent-state.ts';
+import { pickUploadLimit } from './pick-upload-limit.ts';
 import type { UnsentDraft, UnsentEntry, UnsentMessage, UnsentRefusal } from './types.ts';
 
 export interface UnsentSenderOptions {
@@ -138,11 +139,15 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
   };
 
   const lookUp = async (message: UnsentMessage, send: MessageSend): Promise<void> => {
-    const isPosted = await send.readPosted(nixie.client, message.clientActionID);
+    const isPosted = await runWithinLimit(nixie, message, () =>
+      send.readPosted(nixie.client, message.clientActionID),
+    );
 
     // Another tab may have signed in anew, and that session knows nothing of the ID. Asked last, so
     // the answer above came from this session.
-    const current = await nixie.client.session.current({});
+    const current = await runWithinLimit(nixie, { operation: 'session.current' }, () =>
+      nixie.client.session.current({}),
+    );
 
     if (current.sessionID !== options.sessionID) {
       endSession();
@@ -174,7 +179,11 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
       return;
     }
 
-    const answer = await nixie.client.uploadFile(next);
+    const answer = await runWithinLimit(
+      nixie,
+      { operation: 'files.upload', limitMs: pickUploadLimit(next.size, message.failures) },
+      (signal) => nixie.client.uploadFile(next, { signal }),
+    );
 
     if (answer.kind === 'refused') {
       refuse(message, { kind: 'refused', reason: describeUploadRefusal(answer.result) });
@@ -204,16 +213,19 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
   };
 
   const post = async (message: UnsentMessage, send: MessageSend): Promise<void> => {
-    const value = await send.post(
-      nixie.client,
-      {
-        about: message.about,
-        text: message.text,
-        files: message.files.map((file) => file.uploadedAs).filter((id) => id !== null),
-        zone: message.zone,
-        writtenAtMs: message.writtenAtMs,
-      },
-      message.clientActionID,
+    // A post given up at its limit is never aborted, because nixie may be posting it.
+    const value = await runWithinLimit(nixie, message, () =>
+      send.post(
+        nixie.client,
+        {
+          about: message.about,
+          text: message.text,
+          files: message.files.map((file) => file.uploadedAs).filter((id) => id !== null),
+          zone: message.zone,
+          writtenAtMs: message.writtenAtMs,
+        },
+        message.clientActionID,
+      ),
     );
 
     removeMessage(message);
@@ -600,15 +612,6 @@ function pickNextID(message: UnsentMessage): string {
   const count = Number(message.clientActionID.slice(message.filesID.length + 1));
 
   return `${message.filesID}.${String(count + 1)}`;
-}
-
-// Whether nixie posted nothing because it no longer has a file that the message names.
-function isFileGone(error: unknown): boolean {
-  return (
-    error instanceof ActionFailureError &&
-    error.result.kind === 'refused' &&
-    pickField(error.result.refusal, 'kind') === 'no-file'
-  );
 }
 
 // What a message is about, as the text that groups the messages sent in one order.

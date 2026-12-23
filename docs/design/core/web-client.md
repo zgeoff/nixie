@@ -97,8 +97,9 @@ declare module '@heynixie/contract' {
   }
 }
 
-const press = usePress('garden.water'); // one button
-const end = await press.run({ bed: 'b3' });
+// One button. bed is the value that a query answered, so a press after it changed is a new one.
+const press = usePress('garden.water', bed);
+const end = await press.run({ bed: bed.id });
 // → { kind: 'done', value: null }
 
 interface Press<Name extends OperationName> {
@@ -192,7 +193,9 @@ type UnsentState =
 - After no answer, or a 408, 429 or 5xx, the client tries again with the same ID for up to a minute.
   Then it says that nixie may have done it, and keeps the ID for the same press in the next 2
   minutes, from any page. Once the page shows something newer, the same press takes a new ID, so
-  nixie never gives it an old answer.
+  nixie never gives it an old answer. A change back counts as newer: after a pause and a resume, the
+  next pause is a new press. So each button gives `usePress` what the page shows of the thing it
+  changes.
 - When the browser refuses to open the passkey sheet without a new press, the button stays at
   `waiting-for-tap` and keeps its options. The next press opens the sheet at once, under the same
   ID. Options that have lapsed are asked for again.
@@ -232,6 +235,11 @@ type UnsentState =
 - Only one tab of a session at a time sends the messages about one thing. A lock of the browser's
   own, named for the session and the thing, decides which.
 - A message that you chose to send keeps trying by itself.
+- A request that stays open for a minute counts as unanswered, so it holds up no later message. An
+  upload gets longer: a minute, and a second more for each 64 KB. Each try that got no answer
+  doubles that time, up to 8 times.
+- The client stops an upload at its limit, and never a post, because nixie may be posting it. An
+  answer that comes after the limit changes nothing.
 - Messages about one thing go one after another, in the order you wrote them, and show on its page.
   A held or refused one stops no other.
 - A file is uploaded before its message, and a retry reuses the upload. When a post is refused with
