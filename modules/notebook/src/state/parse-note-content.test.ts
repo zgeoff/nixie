@@ -2,19 +2,28 @@ import { expect, test } from 'bun:test';
 import { UnreadableEventError } from '@heynixie/kernel';
 import { parseNoteContent } from './parse-note-content.ts';
 
-test('it reads the content of a version, and drops a field it does not know', () => {
-  const content = parseNoteContent('notebook.note-written', {
-    body: { title: 'Seed swap', body: 'Bring the peas.', tags: ['seeds'], isPrivate: true, hue: 1 },
-    stale: true,
-  });
+test.each([['notebook.note-written' as const], ['notebook.note-edited' as const]])(
+  'it reads the content of %s, and drops a field it does not know',
+  (kind) => {
+    const content = parseNoteContent(kind, {
+      body: {
+        title: 'Seed swap',
+        body: 'Bring the peas.',
+        tags: ['seeds'],
+        isPrivate: true,
+        hue: 1,
+      },
+      stale: true,
+    });
 
-  expect(content).toStrictEqual({
-    title: 'Seed swap',
-    body: 'Bring the peas.',
-    tags: ['seeds'],
-    isPrivate: true,
-  });
-});
+    expect(content).toStrictEqual({
+      title: 'Seed swap',
+      body: 'Bring the peas.',
+      tags: ['seeds'],
+      isPrivate: true,
+    });
+  },
+);
 
 test.each([
   ['notebook.note-written' as const, {}, 'body'],

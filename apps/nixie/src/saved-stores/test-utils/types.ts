@@ -18,10 +18,13 @@ export interface StoryNixie {
 
   // Does one round of a worker's work, such as timers.due-timers.
   readonly runWorker: (name: string) => Promise<void>;
+
+  // Adds a read to the part's reads, for one whose input holds an ID that the store gave.
+  readonly addRead: (read: StoryRead) => void;
   readonly advance: (durationMs: number) => void;
 }
 
-interface StoryRead {
+export interface StoryRead {
   readonly operation: string;
   readonly input: JsonValue;
 }

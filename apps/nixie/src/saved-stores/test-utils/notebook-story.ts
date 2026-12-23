@@ -75,13 +75,32 @@ export const NOTEBOOK_STORY: StoryPart = {
 
     await writeLink(nixie, {
       fromNoteID: soil,
+      to: { kind: 'event', eventID: frostVersion.eventID },
+      type: 'cites',
+      reason: 'Lime it after the frost.',
+    });
+
+    await writeLink(nixie, {
+      fromNoteID: soil,
       to: { kind: 'event', eventID: 'b5f3c1de-0000-4000-8000-000000000001' },
       type: 'cites',
       reason: 'The lab sent it.',
     });
 
+    await writeLink(nixie, {
+      fromNoteID: soil,
+      to: { kind: 'event', eventID: 'b5f3c1de-0000-4000-8000-000000000002' },
+      type: 'related',
+    });
+
     await writeStoryStep(nixie, 'retired', 'notebook.retire', { noteID: frost });
     await writeStoryStep(nixie, 'forgotten', 'notebook.forget', { noteID: gift, version: 1 });
+
+    for (const noteID of [beds, soil]) {
+      nixie.addRead({ operation: 'notebook.read', input: { noteID } });
+    }
+
+    nixie.addRead({ operation: 'notebook.versions', input: { noteID: beds } });
   },
   reads: [
     { operation: 'notebook.list', input: { include: 'all' } },
