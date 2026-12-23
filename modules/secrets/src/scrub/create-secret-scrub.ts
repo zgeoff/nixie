@@ -47,7 +47,7 @@ export function createSecretScrub(alsoKnown: ReadonlySet<string> = NONE): Secret
     }
 
     const owner = known.sameAs === undefined ? undefined : values.get(known.sameAs);
-    const added = owner ?? { text: known.mark ?? PLAIN_MARK.text };
+    const added = { text: known.mark ?? owner?.text ?? PLAIN_MARK.text };
 
     listed.set(value, added);
 
