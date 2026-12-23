@@ -4,6 +4,7 @@ import { MEMORY_STORY } from './memory-story.ts';
 import { MODELS_STORY } from './models-story.ts';
 import { NOTEBOOK_STORY } from './notebook-story.ts';
 import { REMINDERS_STORY } from './reminders-story.ts';
+import { RULES_STORY } from './rules-story.ts';
 import { SKILLS_STORY } from './skills-story.ts';
 import { THREADS_STORY } from './threads-story.ts';
 import type { StoryPart } from './types.ts';
@@ -18,4 +19,5 @@ export const STORY_PARTS: readonly StoryPart[] = [
   SKILLS_STORY,
   INSTRUCTIONS_STORY,
   MEMORY_STORY,
+  RULES_STORY,
 ];

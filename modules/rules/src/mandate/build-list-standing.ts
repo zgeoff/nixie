@@ -8,8 +8,8 @@ import {
   MANDATE_READ_LIMIT,
   PROPOSE_MANDATE_OPERATION,
   listStandingOutputSchema,
-  mandateInputSchema,
 } from './constants.ts';
+import { parseMandateInput } from './parse-mandate-input.ts';
 import { pickMandateEnd } from './pick-mandate-end.ts';
 import { pickMandateState } from './pick-mandate-state.ts';
 import { toRuleWords } from './to-rule-words.ts';
@@ -59,11 +59,11 @@ export function buildListStanding(
       const own = proposals.filter((action) => action.actorID === caller);
 
       const keptIDs = new Set<string>(
-        own.filter((action) => parseMandateInput(action) !== null).map((action) => action.id),
+        own.filter((action) => parseMandateInput(action.input) !== null).map((action) => action.id),
       );
 
       const erasedIDs = new Set<string>(
-        own.filter((action) => parseMandateInput(action) === null).map((action) => action.id),
+        own.filter((action) => parseMandateInput(action.input) === null).map((action) => action.id),
       );
 
       const erasedVersions = new Map(
@@ -128,17 +128,6 @@ export function buildListStanding(
   };
 }
 
-// What the proposal asked for, or null once a forget erased it.
-function parseMandateInput(action: OwnAction): z.output<typeof mandateInputSchema> | null {
-  if (action.input.kind !== 'present') {
-    return null;
-  }
-
-  const parsed = mandateInputSchema.safeParse(action.input.value);
-
-  return parsed.success ? parsed.data : null;
-}
-
 interface MandateRuleRow {
   readonly item_id: string;
   readonly action_id: string;
@@ -159,7 +148,7 @@ function collectMandate(
   rows: readonly MandateRuleRow[],
   context: MandateContext,
 ): ListStandingOutput['mandates'] {
-  const input = parseMandateInput(action);
+  const input = parseMandateInput(action.input);
   const expiresAtMs = rows[0]?.expires_at_ms ?? pickProposedEnd(input, action.askedAtMs, context);
 
   const state = pickMandateState({
@@ -187,7 +176,7 @@ function collectMandate(
 }
 
 function pickProposedEnd(
-  input: z.output<typeof mandateInputSchema> | null,
+  input: ReturnType<typeof parseMandateInput>,
   askedAtMs: number,
   context: MandateContext,
 ): number | null {
