@@ -637,6 +637,30 @@ test('it tries a busy model again for the user while a restored store is held', 
   });
 });
 
+test('it compacts a full transcript and answers the user while a restored store is held', async () => {
+  const ctx = await setupTest({ runsWhileHeld: 'user', contextWindow: 1000 });
+
+  ctx.script(
+    {
+      text: 'Hello.',
+      usage: { inputTokens: 900, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 },
+    },
+    { text: 'We said hello.' },
+    { text: 'Here again.' },
+  );
+
+  await ctx.writeRestored();
+  await ctx.say('Hi.');
+  await ctx.settle();
+  await ctx.say('Still there?');
+  await ctx.settle();
+
+  expect({ asked: ctx.requests.length, log: await ctx.readLog() }).toStrictEqual({
+    asked: 3,
+    log: ['said: Hello.', 'turn finished', 'said: Here again.', 'turn finished'],
+  });
+});
+
 test('it answers the user while a restored store is held, and sends nothing else outside until they resume', async () => {
   const ctx = await setupTest({ runsWhileHeld: 'user', hasOrdering: true });
 

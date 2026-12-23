@@ -181,9 +181,18 @@ async function setupTest() {
 
       invariant(opened.kind === 'opened', `the store did not open: ${opened.kind}`);
 
-      await writeBackup(opened.store, { ...paths, clock, ids: systemIDs, folder: saved });
+      try {
+        const written = await writeBackup(opened.store, {
+          ...paths,
+          clock,
+          ids: systemIDs,
+          folder: saved,
+        });
 
-      await opened.store.close();
+        invariant(written.kind === 'written', `the backup ended ${written.kind}`);
+      } finally {
+        await opened.store.close();
+      }
 
       const restored = await restoreBackup({
         ...paths,
@@ -1005,5 +1014,14 @@ test('it answers you in the conversation while a restored store waits for you to
     return messages.map((message) => (message.state === 'present' ? message.text : null));
   });
 
-  expect(texts).toStrictEqual(['When do I sow the peas?', 'Sow them in April.']);
+  const status = await you.act('kernel.status', {});
+
+  invariant(status.kind === 'done', `the status read ended ${status.kind}`);
+
+  const holds = status.value.holds.map((hold) => hold.reason);
+
+  expect({ texts, holds }).toStrictEqual({
+    texts: ['When do I sow the peas?', 'Sow them in April.'],
+    holds: ['kernel.restored'],
+  });
 });
