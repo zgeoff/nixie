@@ -100,6 +100,10 @@ test.skipIf(isResticMissing)(
     const token = await ctx.nixie.enrol(first);
 
     const client = ctx.nixie.connect(first, token);
+
+    // The set that the start stages, so that the forget replaces it.
+    await ctx.waitForSet('000000000001');
+
     const rain = buildWAVBytes(1);
 
     const uploaded = await client.uploadFile(new File([rain], 'rain.wav', { type: 'audio/wav' }));
@@ -160,6 +164,9 @@ test.skipIf(isResticMissing)(
 
     const client = ctx.nixie.connect(first, token);
 
+    // The set that the start stages, so that the forget replaces it.
+    await ctx.waitForSet('000000000001');
+
     const posted = await client.act('conversation.post', { text: 'Hide the trowel.' });
 
     invariant(posted.kind === 'done', 'nixie took the message');
@@ -199,6 +206,9 @@ test('it opens no message you forgot from older data, because the newest keys la
   const token = await ctx.nixie.enrol(first);
 
   const client = ctx.nixie.connect(first, token);
+
+  // The set that the start stages, so that the forget replaces it.
+  await ctx.waitForSet('000000000001');
 
   const kept = await client.act('conversation.post', { text: 'Water the ferns.' });
   const hidden = await client.act('conversation.post', { text: 'Hide the trowel.' });
