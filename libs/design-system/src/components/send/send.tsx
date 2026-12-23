@@ -1,7 +1,8 @@
 import { css, cx } from '@heynixie/styled-system';
 import type { ComponentProps } from 'react';
 import { focusRingStyles } from '../focus-ring/focus-ring-styles.ts';
-import { pressShellStyles, pressTravelStyles } from '../press-travel/press-travel-styles.ts';
+import { pressShellStyles } from '../press-travel/press-shell-styles.ts';
+import { pressTravelStyles } from '../press-travel/press-travel-styles.ts';
 import { Sheen } from '../sheen/sheen.tsx';
 
 const buttonStyles = css({ _phone: { height: '38', width: '38' }, height: '44', width: '44' });

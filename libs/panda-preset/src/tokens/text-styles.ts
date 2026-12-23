@@ -1,11 +1,5 @@
-export const fonts = {
-  name: { value: 'Gabarito, sans-serif' },
-  words: { value: "'DM Sans', sans-serif" },
-};
-
 // The name face names a thing, and the words face explains it. The words face is set without kerning,
-// which keeps its lines breaking where nixie's screens were drawn to break. A line height in pixels
-// is the style's ratio rounded to whole pixels.
+// which keeps its lines breaking where nixie's screens were drawn to break.
 export const textStyles = {
   pageTitle: {
     value: {

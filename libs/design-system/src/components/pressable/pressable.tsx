@@ -4,7 +4,8 @@ import { match } from 'ts-pattern';
 import { focusRingStyles } from '../focus-ring/focus-ring-styles.ts';
 import type { IconName } from '../icon/icon.tsx';
 import { Icon } from '../icon/icon.tsx';
-import { pressShellStyles, pressTravelStyles } from '../press-travel/press-travel-styles.ts';
+import { pressShellStyles } from '../press-travel/press-shell-styles.ts';
+import { pressTravelStyles } from '../press-travel/press-travel-styles.ts';
 import { Sheen } from '../sheen/sheen.tsx';
 
 const buttonStyles = cva({

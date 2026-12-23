@@ -1,9 +1,13 @@
 import { definePreset } from '@pandacss/dev';
 import presetBase from '@pandacss/preset-base';
+import { borderWidths } from './tokens/border-widths.ts';
 import { colors } from './tokens/colors.ts';
+import { fonts } from './tokens/fonts.ts';
 import { motion } from './tokens/motion.ts';
-import { borderWidths, radii, sizes, spacing } from './tokens/sizes.ts';
-import { fonts, textStyles } from './tokens/text-styles.ts';
+import { radii } from './tokens/radii.ts';
+import { sizes } from './tokens/sizes.ts';
+import { spacing } from './tokens/spacing.ts';
+import { textStyles } from './tokens/text-styles.ts';
 
 export const preset = definePreset({
   conditions: {

@@ -26,23 +26,3 @@ export const pressTravelStyles = css({
   position: 'relative',
   verticalAlign: 'top',
 });
-
-export const pressShellStyles = css({
-  _calm: { translate: '[none]' },
-  borderColor: 'border.press',
-  borderRadius: 'round',
-  borderStyle: 'solid',
-  borderWidth: 'press',
-  boxShadow: '[0 0 0 0.5px {colors.border.press}]',
-  display: 'flex',
-  flex: '[1]',
-  flexDirection: 'column',
-  height: '[calc(100% - var(--press))]',
-  marginTop: '[var(--press)]',
-  overflow: 'hidden',
-  position: 'relative',
-  transitionDuration: '[var(--travel)]',
-  transitionProperty: '[height, margin-top, translate]',
-  transitionTimingFunction: '[var(--travel-easing)]',
-  translate: '[0 var(--lift)]',
-});
