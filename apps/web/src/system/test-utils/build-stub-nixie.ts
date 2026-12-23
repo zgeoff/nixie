@@ -6,6 +6,9 @@ import { pickField } from '../utils/pick-field.ts';
 interface StubCall {
   readonly operation: unknown;
   readonly input: unknown;
+
+  // The name of the press, or left out of a read.
+  readonly clientActionID?: unknown;
 }
 
 export interface StubNixie {
@@ -50,8 +53,13 @@ export function buildStubNixie(
 
       const body = pickField(sent, 'json');
       const operation = pickField(body, 'operation');
+      const clientActionID = pickField(body, 'clientActionID');
 
-      calls.push({ operation, input: pickField(body, 'input') });
+      calls.push({
+        operation,
+        input: pickField(body, 'input'),
+        ...(clientActionID === undefined ? {} : { clientActionID }),
+      });
 
       await gates.get(operation);
 
