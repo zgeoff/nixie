@@ -1,9 +1,9 @@
 import { openInstallation, startHost } from '@heynixie/kernel';
 import type { Clock, IDSource, Log } from '@heynixie/kernel';
-import { openInstalledStore } from '@heynixie/store-sqlite';
+import { createDiskCheck, createStoreCheck, openInstalledStore } from '@heynixie/store-sqlite';
 import type { StoreFiles } from '@heynixie/store-sqlite';
 import { buildSmall } from './build-small.ts';
-import { ROLES } from './constants.ts';
+import { DISK_FULL_PERCENT, ROLES } from './constants.ts';
 
 export interface SmallParts {
   readonly files: StoreFiles;
@@ -39,7 +39,14 @@ export async function startSmall(parts: SmallParts) {
     return installation;
   }
 
-  const small = buildSmall(installation.actors, parts.log);
+  const small = buildSmall(installation.actors, {
+    log: parts.log,
+    clock: parts.clock,
+    checks: [
+      createStoreCheck(opened.store),
+      createDiskCheck({ paths: [parts.files.dataPath], fullPercent: DISK_FULL_PERCENT }),
+    ],
+  });
 
   const started = await startHost(installation, small.plan);
 
@@ -53,5 +60,9 @@ export async function startSmall(parts: SmallParts) {
     actors: installation.actors,
     capabilities: small.capabilities,
     signedIn: small.signedIn,
+    health: small.health,
+
+    // Nothing works once the store's thread has ended.
+    storeEnded: opened.store.ended,
   };
 }

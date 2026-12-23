@@ -17,6 +17,7 @@ import type { NixieModelDeps } from '../start/build-nixie-features.ts';
 import { startNixieHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
 import { buildMockActors } from '../start/test-utils/build-mock-actors.ts';
+import { signInDevice } from '../start/test-utils/sign-in-device.ts';
 import { startAssistantTestHost } from './test-utils/start-assistant-test-host.ts';
 
 interface HeldCall {
@@ -197,23 +198,19 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       return posted.value.messageID;
     },
     postFromDevice: async (deviceName: string, text: string) => {
-      const issued = await nixie.hostCommands.act('devices.issue-operator-code', {});
-
-      invariant(issued.kind === 'done' && issued.value.kind === 'issued', 'no code');
-
-      const enrolled = await nixie.sessions.enrol({
-        clientActionID: 'c3d4e5f6-0718-4a29-8b3c-4d5e6f708192',
-        code: issued.value.code,
-        deviceName,
-      });
-
-      invariant(enrolled.kind === 'enrolled', 'the browser did not enrol');
+      const device = await signInDevice(nixie, deviceName);
 
       const writer = nixie.host.capability(nixie.actors.owner, ['conversation.post'], {
-        cause: [{ type: 'devices.session', id: enrolled.sessionID }],
+        cause: [{ type: 'devices.session', id: device.sessionID }],
       });
 
       await writer.act('conversation.post', { text });
+
+      return {
+        rename: (name: string) =>
+          readYou().act('devices.rename', { sessionID: device.sessionID, deviceName: name }),
+        post: (next: string) => writer.act('conversation.post', { text: next }),
+      };
     },
     startFresh: async () => {
       const started = await readYou().act('conversation.start-fresh', {});
@@ -636,6 +633,33 @@ test('it shows the model the device you wrote from', async () => {
       /^<owner-message [^>]*session="Hallway tablet"[^>]*>\nPlant the garlic in March\./u,
     ),
   });
+});
+
+test('it puts a renamed device on the next message, and leaves the message before it as it was', async () => {
+  const ctx = await setupTest([{ text: 'Noted.' }, { text: 'Noted too.' }]);
+  const tablet = await ctx.postFromDevice('Hallway tablet', 'Plant the garlic in March.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
+  });
+
+  await tablet.rename('Kitchen tablet');
+  await tablet.post('Water it in April.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(2);
+  });
+
+  const texts = ctx.requests[1]?.messages.map((message) =>
+    message.role === 'user' ? message.text : '',
+  );
+
+  const names = (texts ?? []).join('\n').matchAll(/ session="(?<name>[^"]*)"/gu);
+
+  expect(Array.from(names, (match) => match.groups?.['name'])).toStrictEqual([
+    'Hallway tablet',
+    'Kitchen tablet',
+  ]);
 });
 
 test('it gives the model the whole session prompt, for every feature the conversation reaches', async () => {
