@@ -55,9 +55,9 @@ With tool search off, the assistant receives every available schema at the start
 groups. With search on, the endpoint marks each tool outside nixie's preloaded set as deferred in
 the transcript's opening list. That includes every tool from a connected MCP server.
 
-Build the conversation prompt's descriptions of features and servers from the deferred tools in that
-list. If you read the registry again after a server adds or removes a tool, the assistant can see a
-count that disagrees with the list.
+The endpoint builds the conversation prompt's descriptions of features and servers from the deferred
+tools in that list, so each count in the prompt matches the list even when a server adds or removes
+a tool while the conversation opens.
 
 The assistant calls `tool.search` to load a deferred tool's schema. The host records the load in the
 transcript so a later request can use the same schema. The host checks each call against the current

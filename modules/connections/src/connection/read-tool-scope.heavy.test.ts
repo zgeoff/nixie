@@ -92,37 +92,36 @@ test('it holds nothing back before any connection exists', async () => {
   expect(scope).toStrictEqual({ heldBack: [], connections: [] });
 });
 
-test('it holds back the same tools and keeps the same connections listed when a status changes', async () => {
-  const ctx = await setupTest();
-  const connected = await ctx.connect('code-work');
+test.each([{ status: 'needs_consent' }, { status: 'failing', reason: 'no_answer' }] as const)(
+  'it holds back the same tools and keeps the same connections listed when a status changes to $status',
+  async (change) => {
+    const ctx = await setupTest();
+    const connected = await ctx.connect('code-work');
 
-  invariant(connected.kind === 'finished', 'the consent finishes');
+    invariant(connected.kind === 'finished', 'the consent finishes');
 
-  const [row] = await ctx.readRows();
+    const [row] = await ctx.readRows();
 
-  invariant(row, 'the connection is stored');
+    invariant(row, 'the connection is stored');
 
-  const readList = async () => {
-    const scope = await ctx.connections.readToolScope();
-    const states = await ctx.connections.readStates();
-    const live = await ctx.connections.readLiveContexts();
+    const readList = async () => {
+      const scope = await ctx.connections.readToolScope();
+      const states = await ctx.connections.readStates();
+      const live = await ctx.connections.readLiveContexts();
 
-    return {
-      held: scope.heldBack,
-      states: states.map((state) => state.connection),
-      live: live.map((entry) => entry.connection),
+      return {
+        scope,
+        states: states.map((state) => state.connection),
+        live: live.map((entry) => entry.connection),
+      };
     };
-  };
 
-  const before = await readList();
+    const before = await readList();
 
-  await seedConnectionStatus(ctx, row.connection_id, { status: 'needs_consent' });
+    await seedConnectionStatus(ctx, row.connection_id, change);
 
-  const during = await readList();
+    const after = await readList();
 
-  await seedConnectionStatus(ctx, row.connection_id, { status: 'failing', reason: 'no_answer' });
-
-  const failing = await readList();
-
-  expect([during, failing]).toStrictEqual([before, before]);
-});
+    expect(after).toStrictEqual(before);
+  },
+);

@@ -56,18 +56,49 @@ test('it flags each deferred tool and ends with the search tool when tool search
     true,
   );
 
-  expect(
-    listing.tools.map((declaration) => ({
-      name: declaration.name,
-      isDeferred: declaration.isDeferred ?? false,
-    })),
-  ).toStrictEqual([
-    { name: 'mcp__nixie__beds_read', isDeferred: false },
-    { name: 'mcp__nixie__seeds_order', isDeferred: true },
-    { name: 'mcp__nixie__tool_search', isDeferred: false },
-  ]);
-
-  expect(listing.groups).toBeUndefined();
+  expect(listing).toStrictEqual({
+    tools: [
+      {
+        name: 'mcp__nixie__beds_read',
+        description: 'Reads one bed.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            bed: {
+              type: 'integer',
+              minimum: -9_007_199_254_740_991,
+              maximum: 9_007_199_254_740_991,
+            },
+          },
+          required: ['bed'],
+          additionalProperties: false,
+        },
+      },
+      {
+        name: 'mcp__nixie__seeds_order',
+        description: 'Orders seeds.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            packets: {
+              type: 'integer',
+              minimum: -9_007_199_254_740_991,
+              maximum: 9_007_199_254_740_991,
+            },
+          },
+          required: ['packets'],
+          additionalProperties: false,
+        },
+        isDeferred: true,
+      },
+      {
+        name: 'mcp__nixie__tool_search',
+        description: expect.any(String),
+        inputSchema: expect.any(Object),
+      },
+    ],
+    groups: undefined,
+  });
 });
 
 test('it flags no tool and offers no search tool when tool search is off', async () => {
@@ -79,17 +110,43 @@ test('it flags no tool and offers no search tool when tool search is off', async
     false,
   );
 
-  expect(
-    listing.tools.map((declaration) => ({
-      name: declaration.name,
-      isDeferred: declaration.isDeferred ?? false,
-    })),
-  ).toStrictEqual([
-    { name: 'mcp__nixie__beds_read', isDeferred: false },
-    { name: 'mcp__nixie__seeds_order', isDeferred: false },
-  ]);
-
-  expect(listing.groups).toBeUndefined();
+  expect(listing).toStrictEqual({
+    tools: [
+      {
+        name: 'mcp__nixie__beds_read',
+        description: 'Reads one bed.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            bed: {
+              type: 'integer',
+              minimum: -9_007_199_254_740_991,
+              maximum: 9_007_199_254_740_991,
+            },
+          },
+          required: ['bed'],
+          additionalProperties: false,
+        },
+      },
+      {
+        name: 'mcp__nixie__seeds_order',
+        description: 'Orders seeds.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            packets: {
+              type: 'integer',
+              minimum: -9_007_199_254_740_991,
+              maximum: 9_007_199_254_740_991,
+            },
+          },
+          required: ['packets'],
+          additionalProperties: false,
+        },
+      },
+    ],
+    groups: undefined,
+  });
 });
 
 test('it groups only the deferred declarations that survive scope, pin and case checks', async () => {
@@ -114,15 +171,42 @@ test('it groups only the deferred declarations that survive scope, pin and case 
     true,
   );
 
-  expect({
-    names: listing.tools.filter((tool) => tool.isDeferred).map((tool) => tool.name),
-    groups: listing.groups,
-  }).toStrictEqual({
-    names: [
-      'mcp__nixie__phone_send',
-      'mcp__nixie__phone_read',
-      'mcp__nixie__boxxy_Open',
-      'mcp__nixie__boxxy_close',
+  expect(listing).toStrictEqual({
+    tools: [
+      {
+        name: 'mcp__nixie__memory_recall',
+        description: expect.any(String),
+        inputSchema: expect.any(Object),
+      },
+      {
+        name: 'mcp__nixie__phone_send',
+        description: expect.any(String),
+        inputSchema: expect.any(Object),
+        isDeferred: true,
+      },
+      {
+        name: 'mcp__nixie__phone_read',
+        description: expect.any(String),
+        inputSchema: expect.any(Object),
+        isDeferred: true,
+      },
+      {
+        name: 'mcp__nixie__boxxy_Open',
+        description: expect.any(String),
+        inputSchema: expect.any(Object),
+        isDeferred: true,
+      },
+      {
+        name: 'mcp__nixie__boxxy_close',
+        description: expect.any(String),
+        inputSchema: expect.any(Object),
+        isDeferred: true,
+      },
+      {
+        name: 'mcp__nixie__tool_search',
+        description: expect.any(String),
+        inputSchema: expect.any(Object),
+      },
     ],
     groups: [
       { id: 'phone', text: 'your own number, to read and send texts.' },
@@ -145,10 +229,31 @@ test('it keeps owner text and server descriptions and defers even a served tool 
     true,
   );
 
-  expect(listing.groups).toStrictEqual([
-    { id: 'google', text: "Robin's Gmail, Calendar and Drive." },
-    { id: 'tracker', text: 'issues and releases' },
-  ]);
+  expect(listing).toStrictEqual({
+    tools: [
+      {
+        name: 'mcp__nixie__gmail_read',
+        description: expect.any(String),
+        inputSchema: expect.any(Object),
+        isDeferred: true,
+      },
+      {
+        name: 'mcp__nixie__tracker_open',
+        description: expect.any(String),
+        inputSchema: expect.any(Object),
+        isDeferred: true,
+      },
+      {
+        name: 'mcp__nixie__tool_search',
+        description: expect.any(String),
+        inputSchema: expect.any(Object),
+      },
+    ],
+    groups: [
+      { id: 'google', text: "Robin's Gmail, Calendar and Drive." },
+      { id: 'tracker', text: 'issues and releases' },
+    ],
+  });
 });
 
 test('it lists no search tool to an older guest, even from a run that lists it', async () => {
@@ -159,5 +264,18 @@ test('it lists no search tool to an older guest, even from a run that lists it',
     { registry: ctx.registry },
   );
 
-  expect(listing.declarations.map((declaration) => declaration.name)).toStrictEqual(['beds.read']);
+  expect(listing.declarations).toStrictEqual([
+    {
+      name: 'beds.read',
+      description: 'Reads one bed.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          bed: { type: 'integer', minimum: -9_007_199_254_740_991, maximum: 9_007_199_254_740_991 },
+        },
+        required: ['bed'],
+        additionalProperties: false,
+      },
+    },
+  ]);
 });

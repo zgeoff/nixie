@@ -23,8 +23,11 @@ test('it lists one of 2 tools whose names are equal apart from case, whatever or
     { registry: ctx.registry },
   );
 
-  expect(listing.declarations.map((declaration) => declaration.name)).toStrictEqual([
-    'boxxy.item_list',
-    'boxxy.Item_Get',
-  ]);
+  expect(listing).toStrictEqual({
+    declarations: [
+      { name: 'boxxy.item_list', description: expect.any(String), inputSchema: expect.any(Object) },
+      { name: 'boxxy.Item_Get', description: expect.any(String), inputSchema: expect.any(Object) },
+    ],
+    serverIDs: ['boxxy', 'boxxy2', 'call'],
+  });
 });
