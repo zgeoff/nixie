@@ -15,7 +15,7 @@ test('it reads the sites that a payload seals', () => {
 });
 
 test.each([
-  ['an erased payload', { kind: 'erased' }],
+  ['an erased payload', { kind: 'erased', why: null }],
   ['a damaged payload', { kind: 'damaged', detail: 'the seal is broken' }],
   [
     'sites with a field it does not know',

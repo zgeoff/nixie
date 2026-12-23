@@ -110,7 +110,7 @@ test("it sends a wake's text as it is", () => {
 test.each([
   {
     title: 'an erased message',
-    opened: { kind: 'erased' } as const,
+    opened: { kind: 'erased', why: 'forget' } as const,
     text: '(This message was forgotten.)',
   },
   {

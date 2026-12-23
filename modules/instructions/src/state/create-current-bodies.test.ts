@@ -253,3 +253,20 @@ test('it keeps an item retired when the replay erases its first version', () => 
     { itemID: 'bed-1', version: 2, state: 'retired', body: { text: 'Beans.' } },
   ]);
 });
+
+test('it holds no item once cleared', () => {
+  const ctx = setupTest();
+
+  ctx.projection.apply(
+    buildMockVersionEvent({
+      seq: 1,
+      kind: 'garden.bed-written',
+      version: 1,
+      body: { text: 'Tomatoes.' },
+    }),
+  );
+
+  ctx.projection.clear();
+
+  expect(ctx.list()).toStrictEqual([]);
+});

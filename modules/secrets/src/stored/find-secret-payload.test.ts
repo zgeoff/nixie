@@ -16,7 +16,7 @@ test('it returns what a version seals', () => {
 
 test.each([
   ['nothing', undefined],
-  ['an erased version', { kind: 'erased' }],
+  ['an erased version', { kind: 'erased', why: null }],
   ['a damaged version', { kind: 'damaged', detail: 'the seal is broken' }],
 ] as const)('it returns null for %s', (_name, opened) => {
   expect(findSecretPayload('locker.secret-stored', opened)).toBeNull();

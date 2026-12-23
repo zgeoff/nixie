@@ -28,6 +28,15 @@ export function FailureSentence(props: FailureSentenceProps): ReactNode {
     );
   }
 
+  if (entry.needsRebuild === true) {
+    return (
+      <p>
+        {entry.worker} lacks something nixie could not read at {since}: {entry.reason}. nixie builds
+        it again each time it starts.
+      </p>
+    );
+  }
+
   return (
     <p>
       {entry.worker} keeps failing since {since}: {entry.reason}. nixie keeps trying.

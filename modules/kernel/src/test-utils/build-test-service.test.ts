@@ -305,7 +305,15 @@ test("it runs a service that another service's owner uses in that owner's transa
         },
       }),
     },
-    inMemory: [{ name: 'post.stamps', kinds: ['post.stamped'], apply: () => {}, forget: () => {} }],
+    inMemory: [
+      {
+        name: 'post.stamps',
+        kinds: ['post.stamped'],
+        apply: () => {},
+        forget: () => {},
+        clear: () => {},
+      },
+    ],
   });
 
   const post = buildTestService({ key: 'post', owner });

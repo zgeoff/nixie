@@ -33,7 +33,15 @@ async function setupTest() {
       keyRing,
       ids,
       projections: [keyed],
-      inMemory: [{ name: 'listener', kinds: ['notes.written'], apply: () => {}, forget: () => {} }],
+      inMemory: [
+        {
+          name: 'listener',
+          kinds: ['notes.written'],
+          apply: () => {},
+          forget: () => {},
+          clear: () => {},
+        },
+      ],
     }),
     write: <T>(work: (tx: WriteTransaction) => Promise<T>) => store.withWriteTransaction(work),
     append: (log: EventLog, tx: WriteTransaction, eventID: string) =>

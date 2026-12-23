@@ -54,16 +54,20 @@ test('it marks both ends of each text of an input, however deep, and leaves a va
   ]);
 });
 
-test('it marks a text that a device or the sign-in page writes', async () => {
+test('it marks a text that the sign-in page writes', async () => {
   const ctx = setupTest();
 
   await ctx.nixie.actAs('sign-in', 'devices.enrol', { deviceName: 'Shed phone' });
+
+  expect(ctx.acted).toStrictEqual([{ deviceName: `${STORY_MARK} Shed phone ${STORY_MARK}` }]);
+});
+
+test('it marks a text that a signed-in device writes', async () => {
+  const ctx = setupTest();
+
   await ctx.nixie.actOn('laptop', 'devices.sign-out', { why: 'to be sure' });
 
-  expect(ctx.acted).toStrictEqual([
-    { deviceName: `${STORY_MARK} Shed phone ${STORY_MARK}` },
-    { why: `${STORY_MARK} to be sure ${STORY_MARK}` },
-  ]);
+  expect(ctx.acted).toStrictEqual([{ why: `${STORY_MARK} to be sure ${STORY_MARK}` }]);
 });
 
 test('it marks the name of an upload', async () => {
@@ -81,6 +85,19 @@ test('it leaves a text that holds the mark already', async () => {
   await ctx.nixie.act('skills.write', { text });
 
   expect(ctx.acted).toStrictEqual([{ text }]);
+});
+
+test('it leaves a model answer that holds the mark already', () => {
+  const ctx = setupTest();
+
+  const answer = {
+    text: `${STORY_MARK} Kale.`,
+    fail: { error: 'overloaded', detail: STORY_MARK },
+  } as const;
+
+  ctx.nixie.queueAnswers(answer);
+
+  expect(ctx.answers).toStrictEqual([answer]);
 });
 
 test("it marks a model answer's text, its failure and what it gives a tool", () => {
