@@ -11,10 +11,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildRPCLink } from '@heynixie/contract';
-import type { hostContract } from '@heynixie/contract/host';
-import { createORPCClient } from '@orpc/client';
-import type { ContractRouterClient } from '@orpc/contract';
+import { buildHostClient } from '@heynixie/contract/host';
 import { toSettledResult } from '@zgeoff/std';
 import { withFileLock } from '@zgeoff/std/with-file-lock';
 import { createFakeClock } from '@zgeoff/testing/clock';
@@ -50,7 +47,7 @@ function setupTest() {
   const health: { status: 'ready' | 'degraded' | 'unready' } = { status: 'ready' };
   const ends = { count: 0 };
 
-  const parts: AttachedParts = {
+  const parts = {
     web: {
       answerRequest: (request) =>
         Promise.resolve(new Response(`api ${new URL(request.url).pathname}`)),
@@ -64,14 +61,9 @@ function setupTest() {
       backup: (to) => Promise.resolve({ kind: 'written', copyID: to, copyMs: 4 }),
       exportLog: () => Promise.resolve({ kind: 'asked' }),
     },
-  };
+  } satisfies AttachedParts;
 
-  const link = buildRPCLink({
-    baseURL: 'http://nixie-host',
-    fetch: (url, init) => fetch(url, { ...init, unix: socketPath }),
-  });
-
-  const host: ContractRouterClient<typeof hostContract> = createORPCClient(link);
+  const host = buildHostClient(socketPath, fetch);
 
   return {
     folder,
@@ -179,6 +171,28 @@ test('it answers health on the host socket, and every other command as starting,
   expect({ health, refused }).toStrictEqual({
     health: { status: 'unready' },
     refused: Array.from({ length: 4 }, () => expect.objectContaining({ code: 'STARTING' })),
+  });
+});
+
+test('it refuses each command that the attached host does not have', async () => {
+  const ctx = setupTest();
+
+  const open = await ctx.open({ listen: null });
+
+  open.listening.attach({
+    web: null,
+    health: ctx.parts.health,
+    commands: { issueCode: ctx.parts.commands.issueCode },
+  });
+
+  const issued = await ctx.host.issueCode({});
+  const backup = await toSettledResult(ctx.host.backup({ folder: '/garden' }));
+  const exported = await toSettledResult(ctx.host.exportLog({ path: '/garden.ndjson' }));
+
+  expect({ issued, backup, exported }).toStrictEqual({
+    issued: { code: 'BEANS-PEAS1', expiresAtMs: 9000 },
+    backup: { status: 'rejected', reason: expect.objectContaining({ code: 'UNSUPPORTED' }) },
+    exported: { status: 'rejected', reason: expect.objectContaining({ code: 'UNSUPPORTED' }) },
   });
 });
 

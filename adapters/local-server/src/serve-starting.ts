@@ -1,7 +1,6 @@
 import type { Clock } from '@heynixie/kernel';
-import { answerWebRequest } from './answer-web-request.ts';
-import { makeHostAnswer } from './make-host-answer.ts';
-import { openHostSocket } from './open-host-socket.ts';
+import { makeHostAnswer } from './host/make-host-answer.ts';
+import { openHostSocket } from './host/open-host-socket.ts';
 import type {
   AttachedParts,
   ListenAddress,
@@ -9,6 +8,7 @@ import type {
   ServeStartingOptions,
   ServedStart,
 } from './types.ts';
+import { answerWebRequest } from './web/answer-web-request.ts';
 
 // Opens the host socket, then the port, before anything else of nixie. So health answers through a
 // long start, and a second nixie on the same data refuses here and leaves the first one alone.
@@ -46,7 +46,7 @@ export async function serveStarting(options: ServeStartingOptions): Promise<Serv
       },
       endRequests: () => {
         held.isEnding = true;
-        held.parts?.web.stop();
+        held.parts?.web?.stop();
       },
       stop: async () => {
         if (server !== null) {

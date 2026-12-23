@@ -1,4 +1,7 @@
 import { readSettings } from '@heynixie/environment';
+import { readSocketPath, requestOperatorCode, serveStarting } from '@heynixie/local-server';
+import type { Listening } from '@heynixie/local-server';
+import { checkDataFile } from '@heynixie/store-sqlite';
 import { isOneOf, toSettledResult } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
@@ -11,6 +14,9 @@ import type { Refusal } from './types.ts';
 export interface SmallCommandIO extends Pick<SmallParts, 'clock' | 'ids'> {
   readonly argv: readonly string[];
   readonly env: Readonly<Record<string, string | undefined>>;
+
+  // The platform's fetch, which asks a nixie that runs for a sign-in code.
+  readonly fetch: typeof fetch;
   readonly print: (line: string) => void;
 
   // Resolves when the operator asks the running host to stop, such as on SIGTERM.
@@ -76,7 +82,7 @@ export async function runSmallCommand(io: SmallCommandIO): Promise<number> {
   const code = await match(command)
     .with('install', () => runInstall(parts, io.print))
     .with('start', () => runStart(parts, io))
-    .with('enrol-code', () => runEnrolCode(parts, io.print))
+    .with('enrol-code', () => runEnrolCode(parts, io))
     .exhaustive();
 
   return code;
@@ -94,7 +100,7 @@ async function runInstall(parts: SmallParts, print: SmallCommandIO['print']): Pr
   return 0;
 }
 
-function printRefusal(refusal: Refusal, print: SmallCommandIO['print']): number {
+function printRefusal(refusal: Omit<Refusal, 'kind'>, print: SmallCommandIO['print']): number {
   print(`refused ${refusal.reason}: ${refusal.detail}`);
 
   return 1;
@@ -104,19 +110,72 @@ async function runStart(
   parts: SmallParts,
   io: Pick<SmallCommandIO, 'print' | 'stopRequested'>,
 ): Promise<number> {
+  const issue = checkDataFile(parts.files.dataPath);
+
+  if (issue !== null) {
+    return printRefusal(issue, io.print);
+  }
+
+  // No address to listen on: this distribution opens the socket for host commands alone.
+  const served = await serveStarting({
+    listen: null,
+    webDir: null,
+    socketPath: readSocketPath(parts.files.dataPath),
+    clock: parts.clock,
+  });
+
+  if (served.kind === 'refused') {
+    return printRefusal(served, io.print);
+  }
+
+  try {
+    return await runServed(parts, io, served.listening);
+  } finally {
+    await served.listening.stop();
+  }
+}
+
+async function runServed(
+  parts: SmallParts,
+  io: Pick<SmallCommandIO, 'print' | 'stopRequested'>,
+  listening: Listening,
+): Promise<number> {
   const started = await startSmall(parts);
 
   if (started.kind === 'refused') {
     return printRefusal(started, io.print);
   }
 
+  listening.attach({
+    web: null,
+    health: { readStatus: () => 'ready' },
+    commands: { issueCode: () => createSignInCode(started) },
+  });
+
   io.print(`running ${parts.files.dataPath}`);
 
   await io.stopRequested;
 
+  listening.endRequests();
+
   const report = await started.host.stop({ graceMs: STOP_GRACE_MS });
 
   return printStop(report, io.print);
+}
+
+type StartedSmall = Extract<Awaited<ReturnType<typeof startSmall>>, { readonly kind: 'started' }>;
+
+// Issues a sign-in code as the host.
+async function createSignInCode(started: StartedSmall) {
+  const host = started.host.capability(started.actors.host, started.capabilities.for('host'));
+
+  const issued = await host.act('devices.issue-operator-code', {});
+
+  if (issued.kind !== 'done') {
+    throw new Error(`the code ended ${issued.kind}`);
+  }
+
+  return { code: issued.value.code, expiresAtMs: issued.value.expiresAtMs };
 }
 
 interface StopReport {
@@ -132,35 +191,49 @@ function printStop(report: StopReport, print: SmallCommandIO['print']): number {
   return report.errors.length + report.abandoned.length === 0 ? 0 : 1;
 }
 
-// Issues a sign-in code as the host. It opens the store itself, so it refuses while a start holds it.
-async function runEnrolCode(parts: SmallParts, print: SmallCommandIO['print']): Promise<number> {
+// Asks a nixie that runs for a sign-in code. When none runs, it opens the store and issues the code
+// itself.
+async function runEnrolCode(
+  parts: SmallParts,
+  io: Pick<SmallCommandIO, 'fetch' | 'print'>,
+): Promise<number> {
+  const requested = await requestOperatorCode(readSocketPath(parts.files.dataPath), io.fetch);
+
+  if (requested.kind === 'issued') {
+    printCode(requested, io.print);
+
+    return 0;
+  }
+
+  if (requested.kind === 'failed') {
+    return printRefusal({ reason: 'failed', detail: requested.detail }, io.print);
+  }
+
   const started = await startSmall(parts);
 
   if (started.kind === 'refused') {
-    return printRefusal(started, print);
+    return printRefusal(started, io.print);
   }
 
-  const host = started.host.capability(started.actors.host, started.capabilities.for('host'));
-
-  const settled = await toSettledResult(host.act('devices.issue-operator-code', {}));
+  const settled = await toSettledResult(createSignInCode(started));
   const report = await started.host.stop({ graceMs: 0 });
 
   if (settled.status === 'rejected') {
     throw settled.reason;
   }
 
-  const issued = settled.value;
+  printCode(settled.value, io.print);
 
-  if (issued.kind !== 'done') {
-    print(`refused failed: the code ended ${issued.kind}`);
-    printStop(report, print);
+  return printStop(report, io.print);
+}
 
-    return 1;
-  }
+interface SignInCode {
+  readonly code: string;
+  readonly expiresAtMs: number;
+}
 
-  const until = new Date(issued.value.expiresAtMs).toISOString();
+function printCode(issued: SignInCode, print: SmallCommandIO['print']): void {
+  const until = new Date(issued.expiresAtMs).toISOString();
 
-  print(`enrolment code ${issued.value.code}, works once until ${until}`);
-
-  return printStop(report, print);
+  print(`enrolment code ${issued.code}, works once until ${until}`);
 }

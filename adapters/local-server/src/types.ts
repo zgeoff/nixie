@@ -24,13 +24,16 @@ export interface ServeStartingOptions {
 // What the operator's commands run on the host.
 export interface HostCommands {
   readonly issueCode: () => Promise<OperatorCode>;
-  readonly backup: (folder: string) => Promise<BackupAnswer>;
-  readonly exportLog: (path: string) => Promise<ExportAnswer>;
+
+  // Left out where a distribution has no such command, and the call answers UNSUPPORTED.
+  readonly backup?: (folder: string) => Promise<BackupAnswer>;
+  readonly exportLog?: (path: string) => Promise<ExportAnswer>;
 }
 
 // The parts of a host that runs.
 export interface AttachedParts {
-  readonly web: HTTPTransport;
+  // Null for a distribution that serves no network, which gives no address to listen on.
+  readonly web: HTTPTransport | null;
   readonly health: HealthPort;
   readonly commands: HostCommands;
 }

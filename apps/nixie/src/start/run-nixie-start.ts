@@ -1,7 +1,7 @@
 import { createFolderStorage } from '@heynixie/files';
 import { createLiveFeeds } from '@heynixie/http-surface';
 import type { LiveFeeds } from '@heynixie/http-surface';
-import { serveStarting } from '@heynixie/local-server';
+import { readSocketPath, serveStarting } from '@heynixie/local-server';
 import type { Listening } from '@heynixie/local-server';
 import { SANDBOX_HOST_WORKER } from '@heynixie/sandboxes';
 import type { Store } from '@heynixie/storage';
@@ -16,7 +16,6 @@ import { readWayBack } from '../backup/read-way-back.ts';
 import { writeBackup } from '../backup/write-backup.ts';
 import { openNodeFolder } from '../files/open-node-folder.ts';
 import { openHostCommands } from '../host/open-host-commands.ts';
-import { readSocketPath } from '../host/read-socket-path.ts';
 import { makePreviewWriter } from '../loop/make-preview-writer.ts';
 import { readOutage } from '../outage/read-outage.ts';
 import { startHeartbeat } from '../outage/start-heartbeat.ts';

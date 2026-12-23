@@ -11,12 +11,11 @@
     "@heynixie/contract": "workspace:*",
     "@heynixie/http-surface": "workspace:*",
     "@heynixie/kernel": "workspace:*",
+    "@orpc/client": "catalog:",
     "@orpc/server": "catalog:",
     "@zgeoff/std": "catalog:"
   },
   "devDependencies": {
-    "@orpc/client": "catalog:",
-    "@orpc/contract": "catalog:",
     "@zgeoff/testing": "catalog:",
     "tiny-invariant": "catalog:"
   }

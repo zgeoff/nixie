@@ -1,7 +1,7 @@
 import { rmSync } from 'node:fs';
 import { withFileLock } from '@zgeoff/std/with-file-lock';
+import type { ServeRefusal } from '../types.ts';
 import { readSocketUse } from './read-socket-use.ts';
-import type { ServeRefusal } from './types.ts';
 
 export type OpenedSocket =
   | { readonly kind: 'open'; readonly close: () => Promise<void> }

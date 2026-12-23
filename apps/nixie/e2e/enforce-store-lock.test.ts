@@ -1,10 +1,10 @@
 import { expect, test } from 'bun:test';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { requestOperatorCode } from '@heynixie/local-server';
 import { resolveProgram } from '@zgeoff/rig/e2e';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { claimFreePorts, run, start } from '@zgeoff/testing/process';
-import { requestOperatorCode } from '../src/host/request-operator-code.ts';
 import { buildFaultEnv } from '../src/test-utils/recover/build-fault-env.ts';
 import { writeInstalledStore } from '../src/test-utils/write-installed-store.ts';
 

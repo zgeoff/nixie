@@ -1,4 +1,5 @@
 import { renameSync } from 'node:fs';
+import { readSocketPath, requestOperatorCode } from '@heynixie/local-server';
 import {
   COPY_FILES,
   checkDataFile,
@@ -18,8 +19,6 @@ import { readNixieSettings } from './config/read-nixie-settings.ts';
 import { parseExportArgs } from './export/parse-export-args.ts';
 import { runExport } from './export/run-export.ts';
 import { HOST_BACKUP_TIMEOUT_MS, HOST_EXPORT_TIMEOUT_MS } from './host/constants.ts';
-import { readSocketPath } from './host/read-socket-path.ts';
-import { requestOperatorCode } from './host/request-operator-code.ts';
 import { checkNixieEncoder } from './start/check-nixie-encoder.ts';
 import { installNixieHost } from './start/install-nixie-host.ts';
 import type { NixieModelPorts } from './start/open-nixie-model.ts';

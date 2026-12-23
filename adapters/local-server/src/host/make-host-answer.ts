@@ -2,7 +2,7 @@
 import { hostContract } from '@heynixie/contract/host';
 import { implement } from '@orpc/server';
 import { RPCHandler } from '@orpc/server/fetch';
-import type { AttachedParts, HostCommands } from './types.ts';
+import type { AttachedParts, HostCommands } from '../types.ts';
 
 interface StartingErrors {
   readonly STARTING: () => Error;
@@ -35,12 +35,24 @@ export function makeHostAnswer(
 
         return {};
       }),
-      backup: implementer.backup.handler((call) =>
-        requireCommands(call.errors).backup(call.input.folder),
-      ),
-      exportLog: implementer.exportLog.handler((call) =>
-        requireCommands(call.errors).exportLog(call.input.path),
-      ),
+      backup: implementer.backup.handler((call) => {
+        const backup = requireCommands(call.errors).backup;
+
+        if (backup === undefined) {
+          throw call.errors.UNSUPPORTED();
+        }
+
+        return backup(call.input.folder);
+      }),
+      exportLog: implementer.exportLog.handler((call) => {
+        const exportLog = requireCommands(call.errors).exportLog;
+
+        if (exportLog === undefined) {
+          throw call.errors.UNSUPPORTED();
+        }
+
+        return exportLog(call.input.path);
+      }),
     }),
   );
 

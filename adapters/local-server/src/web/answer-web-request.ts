@@ -1,5 +1,5 @@
+import type { AttachedParts } from '../types.ts';
 import { readClientFile } from './read-client-file.ts';
-import type { AttachedParts } from './types.ts';
 
 interface WebParts {
   // Null while the host starts, and once it stops.
@@ -31,9 +31,11 @@ export async function answerWebRequest(web: WebParts, request: Request): Promise
   }
 
   if (pathname === '/rpc' || pathname.startsWith('/rpc/')) {
-    return web.parts === null
+    const transport = web.parts?.web ?? null;
+
+    return transport === null
       ? Response.json({ status: 'unready' }, { status: 503 })
-      : web.parts.web.answerRequest(request);
+      : transport.answerRequest(request);
   }
 
   if (web.parts === null) {

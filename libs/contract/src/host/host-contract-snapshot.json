@@ -64,6 +64,10 @@
       "STARTING": {
         "status": null,
         "data": null
+      },
+      "UNSUPPORTED": {
+        "status": null,
+        "data": null
       }
     }
   },
@@ -152,6 +156,10 @@
     ],
     "errors": {
       "STARTING": {
+        "status": null,
+        "data": null
+      },
+      "UNSUPPORTED": {
         "status": null,
         "data": null
       }

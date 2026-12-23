@@ -32,6 +32,7 @@ function setupTest() {
       runSmallCommand({
         ...io,
         ids,
+        fetch,
         argv: [command],
         env: { SMALL_DATA_PATH: dataPath, SMALL_ROOT_KEY_PATH: rootKeyPath, ...env },
         print: (line) => {
@@ -78,7 +79,7 @@ test('it prints a sign-in code that lasts 15 minutes', async () => {
   });
 });
 
-test('it refuses a sign-in code while a start holds the store', async () => {
+test('it prints a sign-in code while a start runs', async () => {
   const ctx = setupTest();
 
   await ctx.run('install');
@@ -98,8 +99,10 @@ test('it refuses a sign-in code while a start holds the store', async () => {
   await running;
 
   expect({ code, line }).toStrictEqual({
-    code: 1,
-    line: `refused store-locked: ${ctx.dataPath}`,
+    code: 0,
+    line: expect.stringMatching(
+      /^enrolment code \S+, works once until 2031-03-03T09:15:00\.000Z$/u,
+    ),
   });
 });
 
