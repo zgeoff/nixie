@@ -362,7 +362,7 @@ stolen session can read, but it can't widen a rule, add a passkey or open a lock
 
 1. Make devices a core service, first in `services`, with kinds, names, hooks,
    `devices.sign-out-all` and `neverForgotten`. Add it to the core kinds, its zone and its edge.
-2. Add fixed tokens and `staysWhileOpen`.
+2. Add fixed tokens, `staysWhileOpen`, and `waitForClose` for the end of a session.
 3. Add passkeys, taps and the window, and then turn `tapLevels` on.
 4. Build [the lock](browser-lock.md).
 5. Add `salt`, `lockCopy` and `readPasskeyNeeds`, once secrets has locks.

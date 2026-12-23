@@ -261,7 +261,7 @@ type NewSignInEvents = {
 4. Shared grants, the wait for a removal, and `onChanged`.
 
 First tests: a return from another session changes nothing and the right one still finishes. A
-return with no issuer is refused.
+return with no issuer is refused, and passes from a provider that says `namesNoIssuer`.
 
 ## Done when
 
@@ -269,7 +269,8 @@ return with no issuer is refused.
 - A sign-in finishes after a restart, once, and only for its own session.
 - A crash after the code went out never sends it again.
 - A session that was locked or ended before the return gets nothing kept, and the token is revoked.
-- A return with another issuer is refused, also from a provider that says it names none.
+- A return with another issuer is refused, also from a provider that says it names none. A return
+  with none finishes from that provider alone.
 - A renewal that ends after its sign-in was removed leaves another sign-in to the same account
   working.
 - Removing one of two sign-ins of an account leaves the other working.

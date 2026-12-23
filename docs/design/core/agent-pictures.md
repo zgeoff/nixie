@@ -162,7 +162,7 @@ still name the file to look at it again.
 - A picture counts by its recorded size, in base64. Which ones go follows from the records and the
   limit alone, so a later request leaves out the same ones as the request before it.
 - Past the limit, the newest records that fit half of it stay, whole. A record is never split. The
-  newest record with a picture stays even when it alone passes half.
+  newest record with a picture stays when it alone passes half and fits the whole limit.
 - A message of the current turn that passes the limit alone ends the turn as failed, with a sentence
   that says so. From the next turn on it is markers and a notice.
 - A tool's result that passes the limit alone shows markers and a notice, and the turn goes on.

@@ -287,8 +287,9 @@ for `renewal-failed`. So each adapter reports `auth` with no knowledge of secret
 
 - An `auth` with a key, or with a sign-in that still renews, is `key-refused`. The work waits for an
   hour, or until you connect.
-- A refusal counts only when you haven't connected the provider since the request's `startedAtMs`.
-  Otherwise it marks nothing, and the step tries again at once with the credential of now.
+- A refusal counts only when you last connected the provider before the request's `startedAtMs`.
+  After a connect at that moment or later, it marks nothing, and the step tries again at once with
+  the credential of now. A bad new key can so cost one request more before the turn waits.
 
 ### Money
 

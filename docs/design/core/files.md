@@ -381,7 +381,8 @@ No part of this service calls an outside service.
 
 The builder writes these tests first:
 
-- A cut-off JPEG from a code run reaches the model whole, and a PNG with no pixels is `unreadable`.
+- `readPicture` gives a cut-off JPEG from a code run as a whole picture, and a PNG with no pixels is
+  `unreadable`.
 - A store saved by the release before opens and lists each file with its time and what made it.
 - A task that wasn't given your photo gets `missing` for a look, a send and a request's picture.
 - A command writes a password that nixie knows to a file, and the saved file doesn't hold it.

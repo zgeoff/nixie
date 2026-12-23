@@ -130,7 +130,7 @@ type LockEvents = {
 
 ## Build order
 
-1. Build the lock, its deadline and `waitForClose` in devices, after passkeys.
+1. Build the lock, its deadline and `until: 'locked'` of `waitForClose` in devices, after passkeys.
 2. Close feeds, connections and private calls in the web server.
 3. Build the cover and the shared deadline in the page.
 

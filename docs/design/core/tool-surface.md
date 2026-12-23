@@ -223,7 +223,7 @@ already began with input that reads differently, it answers what became of the f
   may name it.
 - A tool with a trigger field never starts loaded, and the start refuses a `startsLoaded` that names
   one. A trigger that comes or goes then opens no transcript. With `canLoadTools: false`, every tool
-  starts loaded, these too.
+  starts loaded, these too, and a trigger that comes or goes opens a transcript at the next turn.
 - Two tools with one name stop the start when both come from features, and leave the later one out
   when either is brought. The report names both operations.
 
