@@ -15,6 +15,7 @@ function setupTest() {
       return Promise.resolve(null);
     },
     runWorker: () => Promise.resolve(),
+    addRead: () => {},
     advance: () => {},
     queueAnswers: (...queued) => {
       answers.push(...queued);
