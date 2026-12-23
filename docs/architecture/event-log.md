@@ -95,6 +95,13 @@ A projection lists the kinds it reads, and the log calls its `apply` for each ne
 kinds in the same transaction. Make a projection give the same rows for the same events: read only
 the event and the projection's own tables, never the clock or randomness.
 
+The log keeps events for good, so a release reads events that much older releases wrote. Give each
+kind one parser that takes every shape the kind ever had, and call it from the projection and from
+every other read of the kind. Build it on `parseStored`, whose error names the kind and the field
+that doesn't fit, so a refused start can say which event it can't read. Before you change what a
+kind stores, read
+[the rules for changing a shape](../design/core/stored-shapes.md#changing-a-shape).
+
 `forget` runs when an event is erased, when an erased record is imported, and during a rebuild for
 each erased event, in `seq` order. Live and rebuilt rows must match. Write `forget` to leave the
 rows that `apply` followed by `forget` would leave at the erased event's place in `seq` order, using

@@ -103,7 +103,7 @@ records a checksum of each one and refuses an edited migration.
 This invented feature logs glasses of water.
 
 ```ts
-import { defineFeature, done } from '@heynixie/kernel';
+import { defineFeature, done, parseStored } from '@heynixie/kernel';
 import { z } from 'zod';
 
 interface WaterTables {
@@ -135,7 +135,7 @@ export function water() {
       await db.deleteFrom('water_glasses').execute();
     },
     apply: async (db, event) => {
-      const data = z.object({ glasses: z.number() }).parse(event.data);
+      const data = parseStored('water.drank', z.object({ glasses: z.number() }), event.data);
 
       await db
         .insertInto('water_glasses')
@@ -209,6 +209,12 @@ To install the feature:
    tool goes in the model's tool list, because the rows' order is the tools' order. Prove the model
    gets the tool with `startAssistantTestHost` from `apps/nixie/src/loop/test-utils/`: post a
    message, and check that the scripted model's first request lists the tool.
+5. Add the feature's part of the story to `STORY_PARTS` in
+   `apps/nixie/src/saved-stores/test-utils/`. The part runs each operation and worker that writes an
+   event, and names the operations that read them. For a kind that no story can write, give the
+   reason in `UNWRITTEN_KINDS`. Then run `bun run stores:save`, and commit
+   `apps/nixie/saved-stores/`. CI opens each saved store with the code of every later change, so a
+   change that can't read an older event fails there.
 
 ## Wiring between features
 

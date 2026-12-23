@@ -1,0 +1,125 @@
+import { openEventLog, openLocalKeyRing } from '@heynixie/events';
+import type { EventLog } from '@heynixie/events';
+import { seedStaleProjections } from '@heynixie/events/test-utils';
+import { createStoreStorage } from '@heynixie/files';
+import { openInstallation } from '@heynixie/kernel';
+import type { Clock, Feature, HostPlan } from '@heynixie/kernel';
+import { startManualHost } from '@heynixie/kernel/test-utils';
+import type { Store } from '@heynixie/storage';
+import { openSqliteStore } from '@heynixie/store-sqlite';
+import invariant from 'tiny-invariant';
+import { closeUnstartedSearch } from '../../start/close-unstarted-search.ts';
+import { NIXIE_ROLES } from '../../start/constants.ts';
+import { systemIDs } from '../../start/system-ids.ts';
+import { buildTestNixie } from '../../start/test-utils/start-test-nixie.ts';
+import { JSON_VALUE, STORY_ROOT_KEY } from './constants.ts';
+import type { ChangeFeatures, StoryNixie } from './types.ts';
+
+interface StoredNixiePlan {
+  readonly dataPath: string;
+  readonly clock: Clock;
+
+  // Rebuilds every projection from the log.
+  readonly isRebuilt: boolean;
+  readonly changeFeatures?: ChangeFeatures;
+
+  // Gets each error that a commit hook threw, such as one from an index in memory.
+  readonly onCommitHookError: (error: unknown) => void;
+}
+
+export type StoredNixie =
+  | {
+      readonly kind: 'started';
+      readonly act: StoryNixie['act'];
+      readonly runWorker: StoryNixie['runWorker'];
+
+      // A second log on the same store, which opens every event.
+      readonly source: { readonly store: Store; readonly log: EventLog };
+      readonly stop: () => Promise<void>;
+    }
+  | { readonly kind: 'refused'; readonly reason: string; readonly detail: string };
+
+// Starts the standard distribution on a store with the story's key, with no model, no network and no
+// worker running. The caller stops it.
+export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNixie> {
+  const opened = await openSqliteStore(plan.dataPath, {
+    onCommitHookError: plan.onCommitHookError,
+  });
+
+  invariant(opened.kind === 'opened', () => `the store did not open: ${opened.kind}`);
+
+  const store = opened.store;
+  const keyRing = openLocalKeyRing(STORY_ROOT_KEY);
+
+  if (plan.isRebuilt) {
+    await seedStaleProjections(store);
+  }
+
+  const installation = await openInstallation(store, {
+    keyRing,
+    clock: plan.clock,
+    ids: systemIDs,
+    roles: NIXIE_ROLES,
+  });
+
+  if (installation.kind === 'refused') {
+    await store.close();
+
+    return installation;
+  }
+
+  const nixie = buildTestNixie(installation.actors, {
+    zone: 'UTC',
+    clock: plan.clock,
+    ids: systemIDs,
+    fileStorage: createStoreStorage(store),
+  });
+
+  const hostPlan: HostPlan<readonly Feature[]> = {
+    ...nixie,
+    features: plan.changeFeatures?.(nixie.features) ?? nixie.features,
+  };
+
+  const started = await startManualHost(installation, hostPlan);
+
+  if (started.kind === 'refused') {
+    await closeUnstartedSearch(nixie.built.search);
+
+    return started;
+  }
+
+  const host = started.host;
+
+  await host.writePorts((wired) => nixie.built.assistant.openConversation(wired));
+
+  const you = host.capability(installation.actors.owner, nixie.capabilities.for('you'), {
+    transport: 'http',
+    inspection: true,
+    cause: [],
+  });
+
+  return {
+    kind: 'started',
+    act: async (operation, input) => {
+      const result = await you.actByName(operation, input);
+
+      if (result.kind !== 'done') {
+        throw new Error(`${operation} was not done: ${JSON.stringify(result)}`);
+      }
+
+      return JSON_VALUE.parse(result.value);
+    },
+    runWorker: async (name) => {
+      await started.runWorker(name);
+    },
+    source: {
+      store,
+      log: openEventLog({ keyRing, ids: systemIDs, projections: [], inMemory: [] }),
+    },
+    stop: async () => {
+      const report = await host.stop();
+
+      invariant(report.errors.length === 0, () => `a stop failed: ${JSON.stringify(report)}`);
+    },
+  };
+}

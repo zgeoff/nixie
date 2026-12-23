@@ -1,0 +1,88 @@
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { manualClock } from '@heynixie/kernel/test-utils';
+import { z } from 'zod';
+import { JSON_VALUE, SAVED_FILES } from './constants.ts';
+import { findAnswerIssue } from './find-answer-issue.ts';
+import { startStoredNixie } from './start-stored-nixie.ts';
+import type { StoredNixie } from './start-stored-nixie.ts';
+import type { ChangeFeatures, SavedReads } from './types.ts';
+
+const savedRead = z.strictObject({ operation: z.string(), input: JSON_VALUE, output: JSON_VALUE });
+
+const savedReads: z.ZodType<SavedReads> = z.strictObject({
+  atMs: z.int(),
+  reads: z.array(savedRead),
+});
+
+// Opens a copy of a saved store with today's code, rebuilds every projection, and acts each saved
+// read. Returns what went wrong, or nothing when the store still opens and answers as it did.
+export async function readSavedStoreIssues(
+  folder: string,
+  changeFeatures?: ChangeFeatures,
+): Promise<readonly string[]> {
+  const copy = await mkdtemp(join(tmpdir(), 'nixie-saved-store-'));
+
+  const hookIssues: string[] = [];
+
+  try {
+    const packed = await readFile(join(folder, SAVED_FILES.store));
+    const text = await readFile(join(folder, SAVED_FILES.reads), 'utf8');
+
+    const saved = savedReads.parse(JSON.parse(text));
+    const dataPath = join(copy, 'nixie.db');
+
+    await writeFile(dataPath, Bun.gunzipSync(packed), { mode: 0o600 });
+
+    const nixie = await startStoredNixie({
+      dataPath,
+      clock: manualClock(saved.atMs),
+      isRebuilt: true,
+      onCommitHookError: (error) => {
+        hookIssues.push(`a commit hook threw: ${String(error)}`);
+      },
+      ...(changeFeatures === undefined ? {} : { changeFeatures }),
+    });
+
+    if (nixie.kind === 'refused') {
+      return [`refused ${nixie.reason}: ${nixie.detail}`];
+    }
+
+    try {
+      const issues = await readAnswerIssues(nixie, saved);
+
+      return [...hookIssues, ...issues];
+    } finally {
+      await nixie.stop();
+    }
+  } finally {
+    await rm(copy, { recursive: true, force: true });
+  }
+}
+
+const failingWorker = z.object({ worker: z.string(), reason: z.string() });
+const status = z.object({ failing: z.array(failingWorker) });
+
+async function readAnswerIssues(
+  nixie: Extract<StoredNixie, { kind: 'started' }>,
+  saved: SavedReads,
+): Promise<readonly string[]> {
+  const issues: string[] = [];
+
+  for (const read of saved.reads) {
+    const answer = await nixie.act(read.operation, read.input);
+
+    const issue = findAnswerIssue(read.output, answer, 'the answer');
+
+    if (issue !== null) {
+      issues.push(`${read.operation} ${JSON.stringify(read.input)}: ${issue}`);
+    }
+  }
+
+  const answer = await nixie.act('kernel.status', {});
+
+  const failing = status.parse(answer).failing;
+
+  return [...issues, ...failing.map((worker) => `${worker.worker} is failing: ${worker.reason}`)];
+}
