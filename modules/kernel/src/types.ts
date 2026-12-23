@@ -33,7 +33,7 @@ import type { ForgetResult } from './kernel-ops/forget/types.ts';
 import type { Contact, Destination } from './places/types.ts';
 import type { Send } from './sends/types.ts';
 import type { ServiceUse } from './service/types.ts';
-import type { WiredRead, WiredTx } from './transactions/types.ts';
+import type { NoIntent, WiredRead, WiredTx } from './transactions/types.ts';
 
 export type { Log, LogFields } from '@heynixie/logger';
 export type * from './host/health/types.ts';
@@ -195,10 +195,6 @@ export type ActionID = string & { readonly __action: true };
 export type SendID = string & { readonly __send: true };
 
 export type QuestionID = string & { readonly __question: true };
-
-export interface NoIntent {
-  readonly kind: 'no-intent';
-}
 
 export interface Hold {
   readonly subject: SubjectRef;

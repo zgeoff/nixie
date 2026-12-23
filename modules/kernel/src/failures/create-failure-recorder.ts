@@ -51,8 +51,8 @@ const RETRY_WRITE_MS = 30_000;
 const IDLE_MS = 60_000;
 
 // Holds what keeps failing in the background: the workers' rounds, the sends the rules can't be
-// checked for, and the projections that stopped or need a rebuild. Only this process runs them, so memory is
-// enough, and a restart forgets it.
+// checked for, and the projections that stopped or need a rebuild. Only this process runs them, so
+// memory is enough, and a restart forgets it.
 export function createFailureRecorder(options: FailureRecorderOptions): FailureRecorder {
   const failures = new Map<string, FailingWorker>();
 
@@ -223,6 +223,8 @@ export function createFailureRecorder(options: FailureRecorderOptions): FailureR
       });
     },
     recordMarked: (marked) => {
+      options.log('kernel.projection_marked', { projection: marked.name }, 'warn');
+
       update(`projection ${marked.name}`, {
         worker: marked.name,
         times: 1,
