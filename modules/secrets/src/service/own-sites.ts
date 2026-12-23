@@ -1,7 +1,7 @@
 import type { JsonObject, ReadTx, WriteTx } from '@heynixie/kernel';
 import { z } from 'zod';
 import type { SecretRef, SecretsScope } from '../stored/types.ts';
-import type { SignIn, Sites } from './attach-use.ts';
+import type { KeptSignIn, Sites } from './attach-use.ts';
 import { SITES_KINDS } from './sites-projection.ts';
 import type { ServiceTables } from './sites-projection.ts';
 import { toSitesRead } from './to-sites-read.ts';
@@ -11,7 +11,7 @@ type ServiceScope = SecretsScope<'secrets', 'secret', ServiceTables>;
 // What one secret has of its own, in place of its feature's defaults.
 export interface OwnSites {
   readonly sites?: Sites;
-  readonly signIn?: SignIn;
+  readonly signIn?: KeptSignIn;
 }
 
 // lost: it had some of its own, which nixie can no longer read.

@@ -24,6 +24,9 @@ export type Placement =
 
   // Typed into a page in nixie's own browser. No request of nixie's own carries it.
   | { readonly kind: 'typed'; readonly cardPart?: CardPart }
+
+  // An OAuth client's own secret. Only nixie's sign-ins send it, to the token site that it names.
+  | { readonly kind: 'client' }
   | {
       readonly kind: 'stand-in';
       readonly header: string;

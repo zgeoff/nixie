@@ -1,4 +1,5 @@
 import type { ActionID, Migration, Projection } from '@heynixie/kernel';
+import type { PendingSignInsTables } from '../sign-in/pending-sign-ins-projection.ts';
 import type { SecretsTables } from '../stored/types.ts';
 import { parseChangedClear } from './parse-changed-clear.ts';
 import { parseRemovedClear } from './parse-removed-clear.ts';
@@ -18,7 +19,7 @@ interface SitesTables {
   readonly secrets_sign_ins: { ref: string; action_id: ActionID };
 }
 
-export type ServiceTables = SecretsTables<'secrets', 'secret'> & SitesTables;
+export type ServiceTables = SecretsTables<'secrets', 'secret'> & SitesTables & PendingSignInsTables;
 
 export const SITES_KINDS = {
   changed: 'secrets.sites-changed',

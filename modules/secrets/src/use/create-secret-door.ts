@@ -46,8 +46,12 @@ export interface SecretDoor {
   readonly fillPage: (fill: HeldFill, browser: Browser) => Promise<string>;
   readonly pageChecks: PageChecks;
 
-  // Ends every use of a secret that was removed, or given a new value or a new sign-in.
+  // Ends every use of a secret that was given a new value or a new sign-in.
   readonly cut: (ref: string) => void;
+
+  // Ends every use of a removed secret. A renewal under way goes on alone, because the provider may be
+  // about to answer with a token that only it can end.
+  readonly cutRemoved: (ref: string) => void;
 
   // Ends each request and socket that the secret's new sites leave out, and each page fill. A renewal
   // goes on, because the provider may have replaced the token already.
@@ -179,6 +183,11 @@ export function createSecretDoor(plan: SecretDoorPlan): SecretDoor {
     cut: (ref) => {
       requests.cut(ref);
       renewing.cut(ref);
+      renewals.leave(ref);
+    },
+
+    cutRemoved: (ref) => {
+      requests.cut(ref);
       renewals.leave(ref);
     },
 

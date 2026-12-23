@@ -1,6 +1,13 @@
 import type { ActionID, InstalledUse, SealedSecret, WiredRead, WiredTx } from '@heynixie/kernel';
+import type {
+  BeginSignIn,
+  BeginTx,
+  BegunSignIn,
+  SignInAccount,
+  SignInHooks,
+} from '../sign-in/types.ts';
 import type { Binding } from '../types.ts';
-import type { OAuthGrant, SignInTrouble } from '../use/types.ts';
+import type { GrantSite, SignInTrouble } from '../use/types.ts';
 import type { RemovalOutcome } from './sites-projection.ts';
 
 // The service key, which is also the owner of the stored secrets.
@@ -13,10 +20,22 @@ export const attachUse: unique symbol = Symbol('nixie.secrets.attach');
 export type Sites = Binding;
 
 // What the provider of a renewing sign-in needs. The stored value is the refresh token.
-export type DefaultSignIn = Omit<OAuthGrant, 'openNetwork' | 'slot'>;
+export type DefaultSignIn = Omit<GrantSite, 'clientOrigins' | 'openNetwork'>;
 
 // A sign-in of one secret's own, such as one MCP server's. A client secret is sealed with it.
-export type SignIn = Omit<DefaultSignIn, 'clientSecret'> & { readonly clientSecret?: string };
+export type SignIn = Omit<DefaultSignIn, 'clientSecret'> & {
+  readonly clientSecret?: string;
+
+  // The private range that the server's own host may be in, such as 192.168.1.0/24. It counts only
+  // for a provider's address on a host that the secret's sites name.
+  readonly within?: string;
+
+  // Whose sign-in it is, for one that shares its grant with another.
+  readonly account?: SignInAccount;
+};
+
+// A sign-in as nixie keeps it. One made in the browser names its client's secret, read each time.
+export type KeptSignIn = SignIn & { readonly clientRef?: string };
 
 export interface SecretOptions {
   // What this secret is to the feature, such as card. Each type of one feature is its own.
@@ -110,10 +129,20 @@ export interface SecretHandle {
   readonly seal: (ref: string) => SealedSecret;
 }
 
+// Starts a sign-in in the browser of whoever acts. It throws for one that nixie can't keep safe.
+export type BeginFor = (tx: BeginTx, asked: BeginSignIn) => Promise<BegunSignIn>;
+
+export interface AttachedHandle extends SecretHandle {
+  readonly begin: BeginFor;
+}
+
 export interface Attachable {
   readonly [attachUse]: {
     readonly options: SecretOptions;
-    readonly attach: (handle: SecretHandle) => () => void;
+
+    // Left out by a use whose secrets no browser signs in to.
+    readonly hooks?: SignInHooks;
+    readonly attach: (handle: AttachedHandle) => () => void;
   };
 }
 

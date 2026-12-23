@@ -40,6 +40,8 @@ function setupTest(answer: (signal: AbortSignal | null | undefined) => Promise<R
             refused: [],
             close: () => {},
           }),
+        readIsShared: () => Promise.resolve(false),
+        noteFailing: () => Promise.resolve(),
         slot: {
           read: () =>
             Promise.resolve({

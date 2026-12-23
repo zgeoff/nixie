@@ -114,7 +114,7 @@ export interface GrantAsked {
   readonly signal: AbortSignal;
 }
 
-export type GrantWork = 'secrets.renew' | 'secrets.revoke';
+export type GrantWork = 'secrets.renew' | 'secrets.revoke' | 'secrets.sign-in';
 
 type LastRead =
   | { readonly kind: 'present'; readonly value: string; readonly isUnsure: boolean }
@@ -135,8 +135,18 @@ export interface SignInTrouble {
 }
 
 // An OAuth grant: the stored secret is the refresh token, and requests carry a short-lived one.
-export interface OAuthGrant {
+export interface OAuthGrant extends GrantSite {
   readonly slot: SecretSlot;
+
+  // Whether another kept sign-in uses the same grant, which telling the provider would end too.
+  readonly readIsShared: () => Promise<boolean>;
+
+  // Records that renewals keep failing. It changes nothing for one that is known to.
+  readonly noteFailing: (reason: SignInTrouble['reason']) => Promise<void>;
+}
+
+// A provider's token site, as a request to it needs.
+export interface GrantSite {
   readonly openNetwork: (asked: GrantAsked) => Promise<AskedNetwork>;
   readonly tokenURL: string;
 
@@ -152,6 +162,13 @@ export interface OAuthGrant {
 
   // Left out for a public client, such as an app that signs in with a device code.
   readonly clientSecret?: SecretSource;
+
+  // The sites that may read the client's secret, when they are fewer than origins. Another of the
+  // provider's sites gets the client's ID alone.
+  readonly clientOrigins?: readonly string[];
+
+  // The server that the token is for, which goes with each request.
+  readonly resource?: string;
 
   // How the provider reads the request. form, as OAuth asks, when left out.
   readonly format?: 'form' | 'json';

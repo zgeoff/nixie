@@ -68,6 +68,10 @@ function findPlacementRefusal(placement: Placement, request: OutgoingRequest): s
       { kind: 'typed' },
       () => 'the bound fetch refused a secret that is only ever typed into a page',
     )
+    .with(
+      { kind: 'client' },
+      () => 'the bound fetch refused a client secret, which only a sign-in sends',
+    )
     .with({ kind: 'query' }, (query) =>
       request.url.searchParams.has(query.name)
         ? `the bound fetch refused a request that sets the ${query.name} query parameter, which only nixie sets`

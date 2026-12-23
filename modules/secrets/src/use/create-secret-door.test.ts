@@ -85,6 +85,8 @@ function setupTest() {
                 refused: [],
                 close: () => {},
               }),
+            readIsShared: () => Promise.resolve(false),
+            noteFailing: () => Promise.resolve(),
             slot: {
               read: () => Promise.resolve({ kind: 'missing' }),
               write: () => Promise.resolve('saved'),

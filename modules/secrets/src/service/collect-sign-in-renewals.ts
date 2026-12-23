@@ -16,6 +16,9 @@ export interface RenewalFacts {
   // each feature's options, by the start of the refs it holds
   readonly holders: ReadonlyMap<string, SecretOptions>;
   readonly retries: ReadonlyMap<string, RenewalRetry>;
+
+  // Those that keep failing. Each is tried again after its pause, so nixie learns when it works.
+  readonly failing: ReadonlySet<string>;
   readonly nowMs: number;
 }
 
@@ -44,10 +47,12 @@ export function collectSignInRenewals(facts: RenewalFacts): SignInRenewals {
       continue;
     }
 
-    const renewalAtMs = buildRenewalDueAtMs({
-      gotAtMs: kept.renewedAtMs,
-      endsAtMs: Number.POSITIVE_INFINITY,
-    });
+    const renewalAtMs = facts.failing.has(kept.ref)
+      ? 0
+      : buildRenewalDueAtMs({
+          gotAtMs: kept.renewedAtMs,
+          endsAtMs: Number.POSITIVE_INFINITY,
+        });
 
     const dueAtMs = Math.max(renewalAtMs, facts.retries.get(kept.ref)?.retryAtMs ?? renewalAtMs);
 

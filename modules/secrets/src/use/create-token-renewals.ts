@@ -46,6 +46,14 @@ interface LiveToken {
   readonly endsAtMs: number;
 }
 
+interface CountedTrouble extends SignInTrouble {
+  readonly countedAtMs: number;
+  readonly failures: number;
+}
+
+// The failures in a row, and the time between two that count, after which a sign-in is failing.
+const FAILURES_TO_SAY = 3;
+const FAILURE_GAP_MS = 30_000;
 const ENDED_TEXT = 'the account must be signed in again';
 
 const tokenReplySchema = z.object({
@@ -62,7 +70,7 @@ export function createTokenRenewals(plan: TokenRenewalPlan): TokenRenewals {
 
   // Which renewal is a sign-in's present one, because one that was left may still be ending.
   const runs = new Map<string, symbol>();
-  const troubles = new Map<string, SignInTrouble>();
+  const troubles = new Map<string, CountedTrouble>();
 
   // It has a use of its own, so a request that gives up never cuts the renewal others wait for.
   const runRenewal = async (
@@ -121,11 +129,20 @@ export function createTokenRenewals(plan: TokenRenewalPlan): TokenRenewals {
       const next = tokens.data.refresh_token;
 
       if (next === undefined || next === stored.value) {
-        await grant.slot.mark(stored.version, { isUnsure: false, isEnded: false });
+        const isMarked = await grant.slot.mark(stored.version, { isUnsure: false, isEnded: false });
+
+        if (!isMarked) {
+          return null;
+        }
       } else {
         plan.scrub.add(next, { sameAs: stored.value });
 
         const written = await grant.slot.write(next, stored.version);
+
+        // Nothing will ever send it, so the provider is told that it can go.
+        if (written === 'missing') {
+          await revokeLost(grant, next, use.signal);
+        }
 
         if (written !== 'saved') {
           return null;
@@ -151,6 +168,51 @@ export function createTokenRenewals(plan: TokenRenewalPlan): TokenRenewals {
     }
   };
 
+  // A removal took the sign-in while the provider answered with its next token.
+  const revokeLost = async (
+    grant: OAuthGrant,
+    token: string,
+    signal: AbortSignal,
+  ): Promise<void> => {
+    const isShared = await grant.readIsShared();
+
+    if (grant.revokeURL !== undefined && !isShared) {
+      await sendGrant(plan, grant, {
+        work: 'secrets.revoke',
+        url: grant.revokeURL,
+        runsWhileHeld: false,
+        token: { token },
+        signal,
+      }).catch(() => null);
+    }
+  };
+
+  // Counts a failure that came a while after the last one counted, so requests that fail together
+  // count once. The third says that the sign-in is failing, and so does each later one, in case the
+  // store couldn't take it.
+  const noteTrouble = async (
+    ref: string,
+    grant: OAuthGrant,
+    reason: SignInTrouble['reason'],
+  ): Promise<void> => {
+    const nowMs = plan.clock.now();
+    const before = troubles.get(ref);
+    const isCounted = before === undefined || nowMs - before.countedAtMs >= FAILURE_GAP_MS;
+
+    const trouble = {
+      sinceMs: before?.sinceMs ?? nowMs,
+      reason,
+      countedAtMs: isCounted ? nowMs : before.countedAtMs,
+      failures: (before?.failures ?? 0) + (isCounted ? 1 : 0),
+    };
+
+    troubles.set(ref, trouble);
+
+    if (trouble.failures >= FAILURES_TO_SAY) {
+      await grant.noteFailing(reason).catch(() => null);
+    }
+  };
+
   const runAlone = async (
     ref: string,
     grant: OAuthGrant,
@@ -165,9 +227,7 @@ export function createTokenRenewals(plan: TokenRenewalPlan): TokenRenewals {
       return renewed;
     } catch (error) {
       if (error instanceof GrantFailureError) {
-        const sinceMs = troubles.get(ref)?.sinceMs ?? plan.clock.now();
-
-        troubles.set(ref, { sinceMs, reason: error.trouble });
+        await noteTrouble(ref, grant, error.trouble);
       } else if (error instanceof SecretRefusedError && error.why === 'ended') {
         troubles.delete(ref);
       }
@@ -247,7 +307,11 @@ export function createTokenRenewals(plan: TokenRenewalPlan): TokenRenewals {
       renewing.delete(ref);
       troubles.delete(ref);
     },
-    getTrouble: (ref) => troubles.get(ref) ?? null,
+    getTrouble: (ref) => {
+      const trouble = troubles.get(ref);
+
+      return trouble === undefined ? null : { sinceMs: trouble.sinceMs, reason: trouble.reason };
+    },
   };
 }
 
@@ -266,11 +330,10 @@ const errorReplySchema = z.object({
   error: z.string().or(errorObjectSchema),
 });
 
-// The provider's words for a grant, or a client, that it will never accept again.
+// The provider's words for a grant that it will never accept again. What it says of the client may
+// pass with a new client secret, so that ends no sign-in.
 const ENDED: ReadonlySet<string> = new Set([
   'invalid_grant',
-  'invalid_client',
-  'unauthorized_client',
   'refresh_token_expired',
   'refresh_token_reused',
   'refresh_token_invalidated',
