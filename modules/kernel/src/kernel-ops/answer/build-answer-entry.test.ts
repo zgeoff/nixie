@@ -165,7 +165,7 @@ test("#kernel.answer gives the held action's impact the actor that asked, at its
     seenDescriptionVersion: held.version,
   });
 
-  expect(ctx.view.impactActors).toStrictEqual(['helper', 'helper', 'helper', 'helper', 'helper']);
+  expect(ctx.view.impactActors).toStrictEqual(Array.from({ length: 8 }, () => 'helper'));
 });
 
 test('#kernel.answer judges the answer as new, then the answered action twice at its answer check', async () => {
@@ -277,11 +277,11 @@ test('#kernel.answer rejects without asking the policy about the held action', a
     judged: [
       [
         'kernel.answer',
-        { changesData: true, undoable: false, destinations: [], widensAccess: false },
+        { changesData: true, undoable: false, destinations: [], contacts: [], widensAccess: false },
       ],
       [
         'kernel.answer',
-        { changesData: true, undoable: false, destinations: [], widensAccess: false },
+        { changesData: true, undoable: false, destinations: [], contacts: [], widensAccess: false },
       ],
     ],
   });

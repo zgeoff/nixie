@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
-import { buildActQuery } from '../act/build-act-query.ts';
+import { buildOperationQuery } from '../act/build-operation-query.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { shouldShowFailureNotice } from './should-show-failure-notice.ts';
 import { useEachMinute } from './use-each-minute.ts';
@@ -23,7 +23,7 @@ const link = css({ color: 'link', textDecoration: 'underline' });
 // Says on every page that something in the background has failed for a while, and opens the list.
 export function FailureNotice(): ReactNode {
   const nixie = useNixieClient();
-  const status = useQuery(buildActQuery(nixie, 'kernel.status', {}));
+  const status = useQuery(buildOperationQuery(nixie, 'kernel.status', {}));
   const [nowMs, setNowMs] = useState(() => nixie.now());
 
   // A failure grows old with no event, so the page looks at the list it holds again each minute.

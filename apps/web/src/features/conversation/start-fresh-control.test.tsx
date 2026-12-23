@@ -62,7 +62,10 @@ test('it starts fresh once, and stays off while the page still lacks the line af
   await user.click(button);
 
   expect(button).toBeDisabled();
-  expect(stub.calls).toStrictEqual([{ operation: 'conversation.start-fresh', input: {} }]);
+
+  expect(stub.calls).toStrictEqual([
+    { operation: 'conversation.start-fresh', clientActionID: expect.any(String), input: {} },
+  ]);
 });
 
 test('it says so when the fresh start does not go through, and can be pressed again', async () => {

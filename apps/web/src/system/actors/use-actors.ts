@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { use } from 'react';
 import invariant from 'tiny-invariant';
-import { buildActQuery } from '../act/build-act-query.ts';
+import { buildOperationQuery } from '../act/build-operation-query.ts';
 import { hasFirstTryEnded } from '../act/has-first-try-ended.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { YouContext } from './you-context.ts';
@@ -27,7 +27,7 @@ export function useActors(): ReadActors {
   invariant(you, 'render inside the signed-in app, which knows who you are');
 
   const actors = useQuery({
-    ...buildActQuery(nixie, 'kernel.actors', {}),
+    ...buildOperationQuery(nixie, 'kernel.actors', {}),
     staleTime: Number.POSITIVE_INFINITY,
   });
 

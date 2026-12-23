@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
-import { buildActQuery } from '../../system/act/build-act-query.ts';
+import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { formatActor } from '../../system/actors/format-actor.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
@@ -30,7 +30,7 @@ export function MemoryItemView(props: MemoryItemViewProps): ReactNode {
   const isForgotten = forgotten !== null;
 
   const read = useQuery({
-    ...buildActQuery(nixie, 'memory.recall', {
+    ...buildOperationQuery(nixie, 'memory.recall', {
       items: [props.itemID],
       includeRetired: true,
       includeHistory: true,

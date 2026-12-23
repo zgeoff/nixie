@@ -46,6 +46,7 @@ test('it sends the edited rule against the version you opened when you press Sav
     changes: [
       {
         operation: 'rules.change',
+        clientActionID: expect.any(String),
         input: {
           kind: 'edit',
           rule: 'rul_4k2p',
