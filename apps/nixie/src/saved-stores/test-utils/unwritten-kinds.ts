@@ -47,7 +47,6 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'threads.dropped':
     'only a step that repeats an action after nixie was killed drops the late message of its result, and the story never kills nixie',
   'threads.heard': 'only a call hears the user speak, and the standard distribution has no calls',
-  'threads.restored': 'the story restores no store from a copy',
   'threads.wait-broken':
     'only a release with other triggers, capabilities or match rules marks it, because the standard distribution changes none of them while it runs, and a task ends its wait before its thread ends',
   'threads.wait-gone':
