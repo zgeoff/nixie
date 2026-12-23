@@ -82,7 +82,7 @@ test.skipIf(isModelMissing)(
 );
 
 test.skipIf(isModelMissing || process.platform !== 'linux')(
-  'it adds at most 2 threads to the process, however many cores the host has',
+  'it encodes on 2 threads, the calling one and 1 more, however many cores the host has',
   async () => {
     // the first encoder of a process also starts the runtime's own threads
     await setupTest();
@@ -93,7 +93,7 @@ test.skipIf(isModelMissing || process.platform !== 'linux')(
 
     const after = await readdir('/proc/self/task');
 
-    expect(after.length - before.length).toBeLessThanOrEqual(2);
+    expect(after.length - before.length).toBe(1);
   },
 );
 
