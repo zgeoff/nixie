@@ -1,37 +1,27 @@
 import type { Projection } from '@heynixie/kernel';
-import { z } from 'zod';
 import { repeatEventKinds } from '../constants.ts';
 import type { TimersTables } from '../types.ts';
-
-const setSchema = z.object({ topic: z.string(), afterMs: z.int() });
-
-const armedSchema = z.object({
-  afterMs: z.int(),
-  handledKey: z.string().nullable(),
-  slotMs: z.int().nullable(),
-  timerKey: z.string().nullable(),
-  zone: z.string().nullable(),
-  isPostponed: z.boolean(),
-});
+import { parseRepeatClear } from './parse-repeat-clear.ts';
 
 export const repeatProjection: Projection<TimersTables> = {
   name: 'repeats',
-  version: 1,
+  version: 2,
   kinds: Object.values(repeatEventKinds),
   reset: async (db) => {
     await db.deleteFrom('timers_repeats').execute();
   },
   apply: async (db, event) => {
     const key = event.subject.id;
+    const parsed = parseRepeatClear(event.kind, event.clear);
 
-    if (event.kind === repeatEventKinds.ended) {
+    if (parsed.kind === repeatEventKinds.ended) {
       await db.deleteFrom('timers_repeats').where('key', '=', key).execute();
 
       return;
     }
 
-    if (event.kind === repeatEventKinds.armed) {
-      const armed = armedSchema.parse(event.clear);
+    if (parsed.kind === repeatEventKinds.armed) {
+      const armed = parsed.clear;
 
       await db
         .updateTable('timers_repeats')
@@ -49,7 +39,7 @@ export const repeatProjection: Projection<TimersTables> = {
       return;
     }
 
-    const set = setSchema.parse(event.clear);
+    const set = parsed.clear;
     const copies = event.references.find((reference) => reference.role === 'copies')?.target;
 
     const row = {

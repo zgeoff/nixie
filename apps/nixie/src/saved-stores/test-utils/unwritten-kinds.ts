@@ -97,6 +97,8 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
     'only a release with other triggers, capabilities or match rules marks it, because the standard distribution changes none of them while it runs, and a task ends its wait before its thread ends',
   'threads.wait-gone':
     'only a release that no longer offers the trigger of a wait marks it, and the story runs one release',
-  'timers.deferred': NO_PART,
-  'timers.failed': NO_PART,
+  'timers.deferred':
+    'only a feature that asks for another try as its time comes defers it, and no feature of the standard distribution asks',
+  'timers.failed':
+    'only a time whose feature throws, or whose commit fails, writes it, and nothing a user or the model does makes one of the standard distribution do so',
 };
