@@ -1169,3 +1169,114 @@ test('it keeps no copy of what another tab posted on a page off screen', async (
     ]);
   });
 });
+
+test('it leaves nothing in the browser when the answer to a post comes after a sign-out', async () => {
+  const ctx = setupTest();
+  const page = ctx.openPage();
+  const gate = ctx.stub.hold('conversation.post');
+
+  page.add({ operation: 'conversation.post', about: null, text: 'Water the ferns.' });
+
+  await waitFor(() => {
+    expect(ctx.stub.calls).toHaveLength(1);
+  });
+
+  await removeUnsentMessages(ctx.device.buildTab(), 'session-1');
+
+  gate.resolve();
+
+  await waitFor(() => {
+    expect(page.readStates()).toStrictEqual([]);
+  });
+
+  expect([...ctx.device.texts.keys()]).toStrictEqual(['nixie.unsent.signed-out']);
+});
+
+test('it never shows a message again that you discarded in another tab while it was posted', async () => {
+  const ctx = setupTest();
+  const first = ctx.openPage();
+  const second = ctx.openPage();
+  const gate = ctx.stub.hold('conversation.post');
+
+  first.add({ operation: 'conversation.post', about: null, text: 'Water the ferns.' });
+
+  await waitFor(() => {
+    expect(ctx.stub.calls).toHaveLength(1);
+    expect(second.readStates()).toHaveLength(1);
+  });
+
+  second.discard(second.findID('Water the ferns.'));
+  gate.resolve();
+
+  // the next message goes out only once the first one's answer is in
+  first.add({ operation: 'conversation.post', about: null, text: 'And the moss.' });
+
+  await waitFor(() => {
+    expect([first.readStates(), second.readStates()]).toStrictEqual([
+      [['And the moss.', 'sent']],
+      [['And the moss.', 'sent']],
+    ]);
+  });
+});
+
+test('it drops a message you had nixie forget while an older answer about it was on its way', async () => {
+  const ctx = setupTest();
+  const page = ctx.openPage();
+
+  ctx.stub.loseAnswer('conversation.post');
+  page.add({ operation: 'conversation.post', about: null, text: 'Water the ferns.' });
+
+  await waitFor(() => {
+    expect(page.list()[0]?.message.failures).toBe(1);
+  });
+
+  const gate = ctx.stub.hold('operations.find');
+
+  page.wake();
+
+  await waitFor(() => {
+    expect(ctx.stub.finds).toHaveLength(1);
+  });
+
+  ctx.stub.settlePress(page.findID('Water the ferns.'), {
+    kind: 'failed',
+    actionID: 'action-1',
+    reason: 'the record of this action was forgotten',
+  });
+
+  page.lookAgain();
+  gate.resolve();
+
+  await waitFor(() => {
+    expect({ shown: page.readStates(), stored: ctx.device.texts.size }).toStrictEqual({
+      shown: [],
+      stored: 0,
+    });
+  });
+});
+
+test('it stores no answer after a sign-out for a message the browser would not store', async () => {
+  const ctx = setupTest();
+  const page = ctx.openPage();
+  const gate = ctx.stub.hold('conversation.post');
+
+  ctx.device.refuses.texts = true;
+
+  page.add({ operation: 'conversation.post', about: null, text: 'Water the ferns.' });
+
+  await waitFor(() => {
+    expect(ctx.stub.calls).toHaveLength(1);
+  });
+
+  ctx.device.refuses.texts = false;
+
+  // this tab hears nothing of its own sign-out
+  ctx.device.texts.set('nixie.unsent.signed-out', 'session-1');
+  gate.resolve();
+
+  await waitFor(() => {
+    expect(page.readStates()).toStrictEqual([]);
+  });
+
+  expect([...ctx.device.texts.keys()]).toStrictEqual(['nixie.unsent.signed-out']);
+});

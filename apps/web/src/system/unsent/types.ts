@@ -117,3 +117,26 @@ interface TabFiles {
   readonly remove: (id: string) => Promise<void>;
   readonly clear: () => Promise<void>;
 }
+
+export interface UnsentSender {
+  // Every message that waits, then each one this page posted. The same array until one changes.
+  readonly list: () => readonly UnsentEntry[];
+  readonly subscribe: (onChange: () => void) => () => void;
+  readonly add: (draft: UnsentDraft) => void;
+
+  // Sends a message that waits for you, or one that waits to try again, now.
+  readonly send: (clientActionID: string) => void;
+  readonly discard: (clientActionID: string) => void;
+
+  // Tries every message that waits to try again, now.
+  readonly wake: () => void;
+
+  // Asks nixie again about each message, after something was forgotten.
+  readonly lookAgain: () => void;
+
+  // Asks nixie again about each message that waits for your approval, after an action ended.
+  readonly lookAtAsked: () => void;
+
+  // Sends what waits until the returned function runs.
+  readonly start: () => () => void;
+}
