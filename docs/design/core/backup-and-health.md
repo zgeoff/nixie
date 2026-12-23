@@ -183,7 +183,9 @@ restoreBackup({ from, dataPath, filesDir, backupDir, rootKeyPath, isConfirmed, w
 
 const upgrade = createUpgradeCopy(store, { dataPath, clock, ids });
 upgrade.before; // for beforeUpgrade: copies the store beside itself
-upgrade.end; // for endUpgrade, at every good start: takes the keys out of each upgrade copy
+// Pass this as endUpgrade. At every good start it takes the keys out of each upgrade copy, and
+// removes one that was cut short
+upgrade.end;
 
 startHeartbeat({ dataPath, clock, onError }); // → a stop that waits for its last write
 readOutage(dataPath, nowMs);

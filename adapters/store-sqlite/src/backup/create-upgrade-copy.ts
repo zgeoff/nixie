@@ -1,4 +1,5 @@
 import type { Store } from '@heynixie/storage';
+import { readStoreNames } from './read-store-names.ts';
 import { removeUpgradeKeys } from './remove-upgrade-keys.ts';
 import { writeUpgradeCopy } from './write-upgrade-copy.ts';
 import type { UpgradeCopyRequest } from './write-upgrade-copy.ts';
@@ -13,10 +14,14 @@ export interface UpgradeCopy {
 }
 
 export function createUpgradeCopy(store: Store, request: UpgradeCopyRequest): UpgradeCopy {
+  // Read once, while the store is newly opened: a symlink moved to another store during the start
+  // would lead the clean-up to that store's copies.
+  const storeNames = readStoreNames(request.dataPath);
+
   return {
     before: () => writeUpgradeCopy(store, request),
     end: () => {
-      removeUpgradeKeys(request.dataPath);
+      removeUpgradeKeys(storeNames);
 
       return Promise.resolve();
     },
