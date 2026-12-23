@@ -4,8 +4,12 @@ export type { SandboxesOptions } from './create-sandboxes-service.ts';
 
 export type {
   CarryOver,
+  GuestProxies,
+  GuestScan,
   LateRuntime,
   OpenSandbox,
+  OpenedFor,
+  OpenedNetwork,
   PersistentKind,
   RefusingSandboxes,
   SandboxFailure,

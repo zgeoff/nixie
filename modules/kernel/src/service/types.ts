@@ -2,6 +2,8 @@ import type { z } from 'zod';
 import type { UseLimit } from '../authoring/is-use-allowed.ts';
 import type { MemoryProjection, SubjectRef } from '../core-tier/types.ts';
 import type { useKey } from '../feature-kit/use-key.ts';
+import type { ContactPlace } from '../places/types.ts';
+import type { AskedAction } from '../reach/read-done-action.ts';
 import type {
   ActionOrigin,
   AnyScope,
@@ -100,6 +102,13 @@ export interface ServiceContext {
   // Opens a network for work with no action, in the name of the feature it is for. The rules judge
   // each place alone. Call it from work, and never in start.
   readonly openNetwork: (asked: NetworkAsked) => Promise<AskedNetwork>;
+
+  // The places that a finished action of the feature could contact, for work that goes on from it,
+  // such as a view of what it opened. Null for an action of another feature, one that didn't end as
+  // done and one that was forgotten.
+  readonly readDoneContacts: (
+    asked: AskedAction,
+  ) => Promise<readonly ContactPlace[] | 'any' | null>;
 
   // The short ID a model reads for a subject, and back.
   readonly shortIDs: ShortIDs;

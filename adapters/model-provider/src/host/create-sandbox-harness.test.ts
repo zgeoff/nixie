@@ -36,7 +36,7 @@ function setupTest() {
   const answerGuest = (key: string | null, request: Request) => {
     asked.push(new URL(request.url).pathname);
 
-    return built.kind.answer?.(key, request) ?? Promise.resolve(Response.error());
+    return built.kind.answer?.(key, request, null) ?? Promise.resolve(Response.error());
   };
 
   // Runs the real guest's code in this process, whose way out is the kind's answer.

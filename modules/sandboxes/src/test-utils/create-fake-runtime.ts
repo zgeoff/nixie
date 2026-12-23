@@ -3,6 +3,7 @@ import type {
   AnswerGuest,
   ExecResult,
   Guest,
+  HostForward,
   MemoryKillRead,
   RunSpec,
   RuntimeSpec,
@@ -16,6 +17,9 @@ interface FakeSandbox {
 
   // What the guest's port reaches while the sandbox is awake, and null while nothing listens.
   answer: AnswerGuest | null;
+
+  // The other ports of the guest, and what each reaches on the host, while it is awake.
+  forwards: readonly HostForward[];
 }
 
 export type RuntimeMoment =
@@ -103,16 +107,16 @@ export function createFakeRuntime(
     },
     runtime: {
       networks,
-      create: async (id, spec, answer) => {
+      create: async (id, spec, answer, forwards = []) => {
         await reach('create', id);
 
-        held.set(id, { spec, files: new Map(), isAwake: true, answer });
+        held.set(id, { spec, files: new Map(), isAwake: true, answer, forwards });
 
         await fake.at('created', id);
 
         return buildGuest(fake, id);
       },
-      open: async (id, _spec, answer) => {
+      open: async (id, _spec, answer, forwards = []) => {
         await reach('open', id);
 
         const sandbox = held.get(id);
@@ -123,6 +127,7 @@ export function createFakeRuntime(
 
         sandbox.isAwake = true;
         sandbox.answer = answer;
+        sandbox.forwards = forwards;
 
         return buildGuest(fake, id);
       },
@@ -134,6 +139,7 @@ export function createFakeRuntime(
         if (sandbox !== undefined) {
           sandbox.isAwake = false;
           sandbox.answer = null;
+          sandbox.forwards = [];
         }
       },
       destroy: async (id) => {

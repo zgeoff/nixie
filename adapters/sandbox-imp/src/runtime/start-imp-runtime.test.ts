@@ -2,8 +2,6 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { defineFeature } from '@heynixie/kernel';
-import { startTestHost } from '@heynixie/kernel/test-utils';
 import type { Guest, NetworkAccess, RuntimeSpec } from '@heynixie/sandbox';
 import {
   GUEST_PROXY_PORT,
@@ -11,14 +9,13 @@ import {
   GUEST_TUNNEL_PORT,
   HostSilentError,
 } from '@heynixie/sandbox';
-import { sandboxes } from '@heynixie/sandboxes';
 import { createImpClient } from '@impz/client';
 import type { TestExecHandler } from '@impz/testing';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { readForwardedBody } from '../test-utils/read-forwarded-body.ts';
 import { startHostImpd } from '../test-utils/start-host-impd.ts';
-import type { ImpForward, ImpPort, PinnedImage } from '../types.ts';
+import type { ImpForward, PinnedImage } from '../types.ts';
 import { startImpRuntime } from './start-imp-runtime.ts';
 
 async function setupTest() {
@@ -102,25 +99,6 @@ async function setupTest() {
       const guest = await imp.impd.startGuest(name);
 
       return readForwardedBody(guest, guestPort);
-    },
-
-    // Starts a host whose one feature has a sandbox kind with this network, on the runtime.
-    startHostWith: async (port: ImpPort, network: NetworkAccess) => {
-      const kit = defineFeature<object>()({
-        name: 'bench',
-        subjects: {},
-        migrations: [],
-        uses: {
-          desk: sandboxes.persistent({ name: 'desk', ...specOf(network), carryOver: null }),
-        },
-      });
-
-      const runtime = await startImpRuntime({ port, images: [] });
-
-      return startTestHost({
-        features: [kit.feature({ operations: {} })],
-        services: [sandboxes.create({ runtime, onFailure: () => {} })],
-      });
     },
   };
 }

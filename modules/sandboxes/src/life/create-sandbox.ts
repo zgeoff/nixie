@@ -39,7 +39,7 @@ export async function createSandbox(
   const creating = Promise.try(() => {
     request.signal?.throwIfAborted();
 
-    return life.runtime.create(id, sandbox.spec, watched);
+    return life.runtime.create(id, sandbox.spec, watched, sandbox.kind);
   });
 
   const outcome: CreateOutcome = { isPending: true };

@@ -4,6 +4,7 @@ import { startTestHost } from '@heynixie/kernel/test-utils';
 import type { Guest, NetworkAccess, RuntimeSpec } from '@heynixie/sandbox';
 import { GUEST_PROXY_PORT, GUEST_TOOL_PORT, GUEST_TUNNEL_PORT } from '@heynixie/sandbox';
 import { sandboxes } from '@heynixie/sandboxes';
+import { buildVisitFeature, createFakeProxies } from '@heynixie/sandboxes/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { setupTestRuntime } from '../test-utils/setup-test-runtime.ts';
@@ -42,15 +43,28 @@ async function setupTest() {
     await to.copyIn(files);
   };
 
-  const running: { host: Awaited<ReturnType<typeof startTestHost>> | null } = { host: null };
+  const buildService = () =>
+    sandboxes.create({
+      runtime: imp.runtime,
+      guestProxies: createFakeProxies().guestProxies,
+      scan: () => null,
+      onFailure: () => {},
+    });
+
+  type KindsFeature = ReturnType<typeof buildVisitFeature>;
+
+  const startFirst = (feature: KindsFeature, service: ReturnType<typeof buildService>) =>
+    startTestHost({ features: [feature], services: [service] });
+
+  const running: { host: Awaited<ReturnType<typeof startFirst>> | null } = { host: null };
 
   // Starts a host on the feature, or restarts the one running on it, with the service on imp.
-  const startOn = async (feature: ReturnType<typeof buildKinds>['feature']) => {
-    const service = sandboxes.create({ runtime: imp.runtime, onFailure: () => {} });
+  const startOn = async (feature: KindsFeature) => {
+    const service = buildService();
 
     running.host =
       running.host === null
-        ? await startTestHost({ features: [feature], services: [service] })
+        ? await startFirst(feature, service)
         : await running.host.restart([feature], [service]);
 
     return running.host;
@@ -63,25 +77,20 @@ async function setupTest() {
       ...(row.hasAnswer === true ? { answer: () => Promise.resolve(new Response('ok')) } : {}),
     };
 
-    const kit = defineFeature<object>()({
-      name: 'kinds',
-      subjects: {},
-      migrations: [],
-      uses: {
-        runs: sandboxes.disposable({
-          name: 'run',
-          ...kind,
-          ...(row.slots === undefined ? {} : { slots: row.slots }),
-        }),
-        desk: sandboxes.persistent({
-          name: 'desk',
-          ...kind,
-          carryOver: row.carriesOver === true ? carryOver : null,
-        }),
-      },
-    });
+    const uses = {
+      runs: sandboxes.disposable({
+        name: 'run',
+        ...kind,
+        ...(row.slots === undefined ? {} : { slots: row.slots }),
+      }),
+      desk: sandboxes.persistent({
+        name: 'desk',
+        ...kind,
+        carryOver: row.carriesOver === true ? carryOver : null,
+      }),
+    };
 
-    return { uses: kit.uses, feature: kit.feature({ operations: {} }) };
+    return { uses, feature: buildVisitFeature(uses) };
   };
 
   const run = async (guest: Guest, script: string) => {
@@ -130,9 +139,15 @@ async function setupTest() {
       const built = buildKinds(row);
 
       const host = await startOn(built.feature);
+      const visited = await host.capability().act('kinds.visit', {});
+
+      invariant(visited.kind === 'done', visited.kind);
+
+      const action = visited.actionID;
 
       return {
-        ...built.uses,
+        runs: { open: () => built.uses.runs.open({ action }) },
+        desk: { open: (key: string) => built.uses.desk.open(key, { action }) },
         remove: (key: string) =>
           host.write(built.feature, (tx) => built.uses.desk.remove(tx.wired, key)),
         cleanUp: () => host.runWorker('sandboxes.clean-up'),
@@ -203,7 +218,7 @@ async function setupTest() {
 
       await startTestHost({
         features: [kit.feature({ operations: {} })],
-        services: [sandboxes.create({ runtime: imp.runtime, onFailure: () => {} })],
+        services: [buildService()],
       });
 
       return kit.uses;

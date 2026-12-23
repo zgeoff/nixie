@@ -9,6 +9,10 @@
     "./test-utils": "./src/test-utils/index.ts"
   },
   "dependencies": {
-    "@heynixie/kernel": "workspace:*"
+    "@heynixie/kernel": "workspace:*",
+    "@zgeoff/std": "catalog:"
+  },
+  "devDependencies": {
+    "@zgeoff/testing": "catalog:"
   }
 }

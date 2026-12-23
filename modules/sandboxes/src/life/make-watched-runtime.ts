@@ -4,7 +4,6 @@ import type { Guest, SandboxRuntime } from '@heynixie/sandbox';
 import { RUNTIME_WAIT_MS } from '../constants.ts';
 import type { HostState } from './create-host-state.ts';
 import { pingHost } from './ping-host.ts';
-import type { LifeRuntime } from './types.ts';
 import { waitWithin } from './wait-within.ts';
 
 // The runtime was not asked, so nothing was made or changed.
@@ -18,7 +17,10 @@ export class RuntimeClosedError extends Error {
 
 // The runtime as the service calls it. Each call tells the host's state what came of it, and before
 // the host has ever answered, each fails at once with the reason.
-export function makeWatchedRuntime(state: HostState, clock: Clock): LifeRuntime {
+export function makeWatchedRuntime(
+  state: HostState,
+  clock: Clock,
+): Omit<SandboxRuntime, 'networks'> {
   // The creates refused before the host ever answered. It never made these, so their destroy is done.
   const refusedIDs = new Set<string>();
 
@@ -76,17 +78,17 @@ export function makeWatchedRuntime(state: HostState, clock: Clock): LifeRuntime 
   };
 
   return {
-    create: async (id, spec, answer) => {
+    create: async (id, spec, answer, forwards) => {
       if (state.getRuntime() === null) {
         refusedIDs.add(id);
       }
 
-      const guest = await call((runtime) => runtime.create(id, spec, answer));
+      const guest = await call((runtime) => runtime.create(id, spec, answer, forwards));
 
       return toWatchedGuest(guest, state);
     },
-    open: async (id, spec, answer) => {
-      const guest = await call((runtime) => runtime.open(id, spec, answer));
+    open: async (id, spec, answer, forwards) => {
+      const guest = await call((runtime) => runtime.open(id, spec, answer, forwards));
 
       return guest === null ? null : toWatchedGuest(guest, state);
     },

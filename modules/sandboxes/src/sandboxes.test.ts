@@ -1936,6 +1936,7 @@ test('it never touches a sandbox that it has no note of', async () => {
     files: new Map(),
     isAwake: true,
     answer: null,
+    forwards: [],
   });
 
   await ctx.cleanUp();

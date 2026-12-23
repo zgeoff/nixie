@@ -26,7 +26,7 @@ export async function wakeSandbox(
 ): Promise<Guest | null> {
   const kind = request.fresh.kind;
   const answer = watchAnswer(life, { sandboxID: current.id, kind }, request.answer);
-  const waking = life.runtime.open(current.id, current.spec, answer);
+  const waking = life.runtime.open(current.id, current.spec, answer, kind);
 
   void watchRuntime(life, { sandboxID: current.id, doing: 'wake', kind }, waking);
 

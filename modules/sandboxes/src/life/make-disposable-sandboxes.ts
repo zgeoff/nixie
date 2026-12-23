@@ -1,6 +1,7 @@
 import type { AnswerGuest, RuntimeSpec } from '@heynixie/sandbox';
 import { DESTROY_RETRY_MS } from '../constants.ts';
-import type { DisposableKind, OpenOptions, OpenSandbox } from '../types.ts';
+import type { Opening } from '../opening/resolve-opening.ts';
+import type { DisposableKind, OpenSandbox, OpenedNetwork } from '../types.ts';
 import { createSandbox } from './create-sandbox.ts';
 import { createSlots } from './create-slots.ts';
 import { removeOnce } from './remove-once.ts';
@@ -10,7 +11,7 @@ import { waitWithin } from './wait-within.ts';
 
 export interface DisposableLife {
   // Null only when every slot is taken and the kind refuses when full.
-  readonly open: (options: OpenOptions) => Promise<OpenSandbox | null>;
+  readonly open: (opening: Opening) => Promise<OpenSandbox | null>;
 }
 
 interface LateState {
@@ -31,14 +32,8 @@ export function makeDisposableSandboxes(
   const slots = createSlots(kind.slots ?? Number.POSITIVE_INFINITY, life.stopping);
 
   return {
-    open: async (options) => {
-      const issue = life.findKindIssue(name);
-
-      if (issue !== null) {
-        throw new Error(issue);
-      }
-
-      const signal = options.signal;
+    open: async (opening) => {
+      const signal = opening.signal;
       const release = kind.whenFull === 'refuse' ? slots.takeFree() : await slots.take(signal);
 
       if (release === null) {
@@ -50,7 +45,7 @@ export function makeDisposableSandboxes(
       const created = await createSandbox(
         life,
         { kind: name, key: null, spec, matters: false },
-        toAnswer(kind),
+        toAnswer(kind, opening.opened),
         {
           signal,
           giveUp: (id, create) => {
@@ -112,10 +107,10 @@ export function makeDisposableSandboxes(
   };
 }
 
-function toAnswer(kind: DisposableKind): AnswerGuest | null {
+function toAnswer(kind: DisposableKind, opened: OpenedNetwork | null): AnswerGuest | null {
   const answer = kind.answer;
 
-  return answer === undefined ? null : (request) => answer(null, request);
+  return answer === undefined ? null : (request) => answer(null, request, opened);
 }
 
 // A create that failed or was given up may have made a sandbox, so it holds the slot until the

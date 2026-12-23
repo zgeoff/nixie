@@ -142,16 +142,16 @@ function startRuntime(runtimeName: RuntimeName): Promise<SandboxRuntime> {
 function cutRuntime(runtime: SandboxRuntime, reach: (point: CutPoint) => void): SandboxRuntime {
   return {
     ...runtime,
-    open: (id, spec, answer) => {
+    open: (id, spec, answer, forwards) => {
       reach('open');
 
-      return runtime.open(id, spec, answer);
+      return runtime.open(id, spec, answer, forwards);
     },
-    create: async (id, spec, answer) => {
+    create: async (id, spec, answer, forwards) => {
       writeSync(1, `${JSON.stringify({ made: id })}\n`);
       reach('create');
 
-      const guest = await runtime.create(id, spec, answer);
+      const guest = await runtime.create(id, spec, answer, forwards);
 
       reach('created');
 
