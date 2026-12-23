@@ -553,14 +553,14 @@ test.each([
 });
 
 test.each([
-  { tool: 'widget.publish', recorded: { pinHash: 'pin-1' }, inStep: false },
-  { tool: 'widget.publish', recorded: {}, inStep: true },
-])('it routes $tool recorded with $recorded after approval', async (row) => {
+  { name: 'a pinned tool to the queue runner', recorded: { pinHash: 'pin-1' }, inStep: false },
+  { name: 'the built-in to the task step', recorded: {}, inStep: true },
+])('it hands an approved widget.publish of $name', async (row) => {
   const ctx = await setupTest();
 
-  await ctx.approveCall(row.tool, { widget: 'card' }, 'write', row.recorded);
+  await ctx.approveCall('widget.publish', { widget: 'card' }, 'write', row.recorded);
 
-  expect(ctx.queued).toMatchObject([{ tool: row.tool, runsInStep: row.inStep }]);
+  expect(ctx.queued).toMatchObject([{ tool: 'widget.publish', runsInStep: row.inStep }]);
 });
 
 test.each([
