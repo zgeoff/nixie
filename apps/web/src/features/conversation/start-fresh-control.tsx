@@ -2,9 +2,10 @@ import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
+import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
+import { usePress } from '../../system/act/use-press.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
-import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import type { Message } from './types.ts';
 import { useConversationCatchingUp } from './use-conversation-catching-up.ts';
 
@@ -52,12 +53,12 @@ const button = css({
 // through, the button stays off until the page shows a newer message, even when the read that should
 // bring the line fails, so a second press can't leave another line.
 export function StartFreshControl(props: StartFreshControlProps): ReactNode {
-  const nixie = useNixieClient();
+  const press = usePress('conversation.start-fresh');
   const isCatchingUp = useConversationCatchingUp();
   const [pressedBelowID, setPressedBelowID] = useState<string>();
 
   const start = useMutation({
-    mutationFn: () => runOperation(nixie, 'conversation.start-fresh', {}),
+    mutationFn: () => runOperation(press, {}),
     onSuccess: props.onStarted,
 
     // By default a press made offline waits, and would start fresh below messages written since.
@@ -89,6 +90,7 @@ export function StartFreshControl(props: StartFreshControlProps): ReactNode {
           </span>
         ) : null}
       </p>
+      <PressWait state={press.state} />
     </div>
   );
 }

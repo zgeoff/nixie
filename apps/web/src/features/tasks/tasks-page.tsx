@@ -3,7 +3,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationKey, buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
+import { usePress } from '../../system/act/use-press.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -70,13 +72,13 @@ interface TaskRowProps {
 function TaskRow(props: TaskRowProps): ReactNode {
   const task = props.task;
   const name = task.name ?? 'A forgotten task';
-  const nixie = useNixieClient();
+  const press = usePress('tasks.stop');
   const queryClient = useQueryClient();
   const isCatchingUp = useCatchingUp('tasks.list');
   const [isOpen, setOpen] = useState(false);
 
   const stop = useMutation({
-    mutationFn: () => runOperation(nixie, 'tasks.stop', { taskID: task.taskID }),
+    mutationFn: () => runOperation(press, { taskID: task.taskID }),
     onSuccess: () => {
       setOpen(false);
     },
@@ -140,6 +142,7 @@ function TaskRow(props: TaskRowProps): ReactNode {
           </button>
         </div>
       ) : null}
+      <PressWait state={press.state} />
       {stop.isError ? (
         <p role="alert">The task did not stop. {describeCallError(stop.error)}</p>
       ) : null}
