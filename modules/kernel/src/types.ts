@@ -369,7 +369,6 @@ export type {
   AttemptContext,
   DestinationRuling,
   FinalOutcome,
-  Lane,
   Outcome,
   ProbeContext,
   ProbeResult,

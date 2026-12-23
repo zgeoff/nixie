@@ -40,7 +40,7 @@ export interface SendTimes {
 
 // The sends that go out a few at a time together. A string names a lane of the feature's own, and a
 // subject one that every feature using it shares.
-export interface Lane {
+interface Lane {
   readonly name: string | SubjectRef;
   readonly atOnce: number;
 }
