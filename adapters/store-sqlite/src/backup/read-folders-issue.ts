@@ -12,6 +12,7 @@ export interface GuardedFolders {
   // Each folder that a backup carries off this machine, or null when it isn't set.
   readonly filesDir: string | null;
   readonly backupDir: string | null;
+  readonly dataPath: string;
   readonly rootKeyPath: string | null;
 
   // More folders whose files go into those.
@@ -25,7 +26,7 @@ export interface FoldersIssue {
 
 // Why the files folder and the backup folder can't be used as they are set, or null. One inside the
 // other would carry each set into the next, and a root key in either would leave this machine beside
-// the data it opens.
+// the data it opens. A store in the backup folder would go when a restore clears the sets there.
 export function readFoldersIssue(guarded: GuardedFolders): FoldersIssue | null {
   const filesDir = guarded.filesDir;
   const backupDir = guarded.backupDir;
@@ -35,6 +36,16 @@ export function readFoldersIssue(guarded: GuardedFolders): FoldersIssue | null {
     return {
       reason: 'folders-overlap',
       detail: `NIXIE_FILES_DIR names ${filesDir} and NIXIE_BACKUP_DIR names ${backupDir}, and one is inside the other; give each a folder of its own`,
+    };
+  }
+
+  if (
+    backupDir !== null &&
+    isInside(resolveRealPath(guarded.dataPath), resolveRealPath(backupDir))
+  ) {
+    return {
+      reason: 'store-in-backup-folder',
+      detail: `NIXIE_BACKUP_DIR names ${backupDir}, which holds the store at ${guarded.dataPath}, and nixie removes old sets from that folder; give the sets a folder of their own`,
     };
   }
 

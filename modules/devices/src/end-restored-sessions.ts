@@ -27,6 +27,6 @@ export async function endRestoredSessions(host: RestoredHost): Promise<EndedSess
     : {
         kind: 'refused',
         reason: 'sessions',
-        detail: `the store was restored from a backup, and signing every device out ended ${signedOut.kind}, so a device you signed out since could still get in; start nixie again, or restore another backup`,
+        detail: `the store was restored from a backup, and signing every device out ended ${signedOut.kind}, so a device you signed out since could still get in; start nixie again. If it refuses again, back the store up with nixie backup and restore that backup, which signs every device out afresh`,
       };
 }

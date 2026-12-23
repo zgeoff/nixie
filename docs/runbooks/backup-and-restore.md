@@ -40,7 +40,8 @@ when it ran and into which folder.
 A restore replaces the store and loses what nixie wrote since the backup. When the backup holds
 `files`, the restore adds each file that the files folder lacks, and never replaces or removes a
 file there. When `NIXIE_BACKUP_DIR` names the folder that nixie shares with a backup job, the
-restore also removes the sets that wait there, because they hold the store that goes.
+restore also removes the sets that wait there, because they hold the store that goes. The warning
+names each one. Copy out any that you want to keep before you confirm.
 
 1. Stop nixie.
 2. Run the restore without `--yes`, and read the warning it prints:
@@ -62,10 +63,11 @@ restore also removes the sets that wait there, because they hold the store that 
    Expect: `restored <data_path> from <backup_folder>`.
 
 4. Start nixie. It starts held: the conversation answers you, but no task, timer, approval or send
-   runs. To run them again, press **Resume nixie** in the banner the web client shows on every page.
-   For the reason, read [decision 0079](../decisions/0079-a-restored-store-starts-held.md).
+   runs. For the reason, read [decision 0079](../decisions/0079-a-restored-store-starts-held.md).
 5. Sign each device in again with a code from `nixie enrol-code`. The first start signed every
    device out, so a device that you signed out after the backup can't get back in.
+6. To run the held work again, press **Resume nixie** in the banner the web client shows on every
+   page.
 
 With a store at the data path, the restore keeps that store's newer keys, so what you forgot since
 the backup stays forgotten. Without one, it uses the keys in the backup, and anything you forgot

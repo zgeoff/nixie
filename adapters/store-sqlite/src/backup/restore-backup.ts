@@ -17,6 +17,7 @@ import { formatShellWord } from './format-shell-word.ts';
 import { isInside } from './is-inside.ts';
 import { readFoldersIssue } from './read-folders-issue.ts';
 import { readMarkedCopy } from './read-marked-copy.ts';
+import { readStagedSets } from './read-staged-sets.ts';
 import { removeStagedSets } from './remove-staged-sets.ts';
 import { writeMissingFiles } from './write-missing-files.ts';
 
@@ -141,6 +142,7 @@ export async function restoreBackup(
   const foldersIssue = readFoldersIssue({
     filesDir: request.filesDir,
     backupDir,
+    dataPath: request.dataPath,
     rootKeyPath: request.rootKeyPath,
     sources: hasFiles ? [{ name: "the backup's files folder", path: backupFiles }] : [],
   });
@@ -173,6 +175,14 @@ export async function restoreBackup(
   if (filesCopy !== null) {
     request.warn(
       `the restore adds each file in ${filesCopy.from} that ${filesCopy.to} lacks, and replaces or removes none there`,
+    );
+  }
+
+  const stagedSets = backupDir === null ? [] : readStagedSets(backupDir);
+
+  if (stagedSets.length > 0) {
+    request.warn(
+      `warning: the restore removes ${stagedSets.join(', ')} from ${backupDir}, with all that is in them; move out any that you want to keep`,
     );
   }
 
@@ -420,11 +430,12 @@ async function writeUnderJobLock(
 
   const locked = await withFileLock(join(backupDir, SHARED_FILES.lock), write);
 
-  return locked.kind === 'ran'
-    ? locked.value
-    : {
-        kind: 'refused',
-        reason: 'job-running',
-        detail: `the backup job works in ${backupDir}; wait until it ends or stop it, then run the restore again`,
-      };
+  return match(locked)
+    .with({ kind: 'ran' }, (ran) => ran.value)
+    .with({ kind: 'busy' }, () => ({
+      kind: 'refused' as const,
+      reason: 'job-running',
+      detail: `the backup job works in ${backupDir}; wait until it ends or stop it, then run the restore again`,
+    }))
+    .exhaustive();
 }

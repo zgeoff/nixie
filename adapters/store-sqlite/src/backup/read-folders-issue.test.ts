@@ -18,6 +18,7 @@ function setupTest() {
       readFoldersIssue({
         filesDir: join(folder, 'files'),
         backupDir: join(folder, 'backups'),
+        dataPath: join(folder, 'nixie.db'),
         rootKeyPath: join(folder, 'root.key'),
         sources: [],
         ...more,
@@ -65,6 +66,19 @@ test('it refuses a backup folder that reaches the files folder through a symlink
 
   expect(issue?.reason).toBe('folders-overlap');
 });
+
+test.each(['backups/nixie.db', 'backups/000000000041/nixie.db', 'linked/nixie.db'])(
+  'it refuses a store at %s, which clearing the sets could remove',
+  (name) => {
+    const ctx = setupTest();
+
+    symlinkSync(join(ctx.folder, 'backups', '000000000041'), join(ctx.folder, 'linked'));
+
+    const issue = ctx.readIssue({ dataPath: join(ctx.folder, name) });
+
+    expect(issue?.reason).toBe('store-in-backup-folder');
+  },
+);
 
 test.each(['files', 'backups'])('it refuses when the root key file sits in %s', (name) => {
   const ctx = setupTest();

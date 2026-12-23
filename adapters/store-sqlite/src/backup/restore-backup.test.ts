@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import {
   cpSync,
   existsSync,
+  linkSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -1324,6 +1325,18 @@ test('it clears the sets that wait for the backup job, and keeps the floor', asy
   });
 });
 
+test('it names each set it will clear before it changes anything', async () => {
+  const ctx = setupTest();
+  const shared = ctx.writeSharedFolder();
+
+  await ctx.writeBackupThenForget();
+  await ctx.restoreShared('saved', shared);
+
+  expect(ctx.lines).toContain(
+    `warning: the restore removes 000000000041, 000000000042 from ${shared}, with all that is in them; move out any that you want to keep`,
+  );
+});
+
 test('it makes a backup folder that is missing, and restores', async () => {
   const ctx = setupTest();
 
@@ -1470,10 +1483,13 @@ test('it refuses a backup folder that is a file', async () => {
 
 test('it refuses when the backup folder holds the root key, before it warns or changes anything', async () => {
   const ctx = setupTest();
+  const shared = ctx.writeSharedFolder();
+
+  linkSync(join(ctx.dataPath, '..', 'root.key'), join(shared, 'spare.key'));
 
   await ctx.writeBackupThenForget();
 
-  const ended = await ctx.restoreShared('saved', join(ctx.dataPath, '..'));
+  const ended = await ctx.restoreShared('saved', shared);
 
   expect({ ended, lines: ctx.lines, leftovers: ctx.readLeftovers() }).toStrictEqual({
     ended: 'refused',

@@ -9,7 +9,7 @@ const lineSchema = z.strictObject({ lineID: z.string(), fromSeq: wholeNumber });
 const copySchema = z.strictObject({
   name: z.enum([SET_FILES.data, SET_FILES.keys]),
   bytes: wholeNumber,
-  sha256: z.string(),
+  sha256: z.hex().length(64),
 });
 
 const manifestSchema: z.ZodType<Manifest> = z.strictObject({
@@ -20,7 +20,10 @@ const manifestSchema: z.ZodType<Manifest> = z.strictObject({
   copyID: z.string(),
   logSeq: wholeNumber,
   lines: z.array(lineSchema),
-  copies: z.array(copySchema),
+  copies: z
+    .array(copySchema)
+    .length(2)
+    .refine((copies) => copies[0]?.name !== copies[1]?.name),
 });
 
 // What a set holds, or null for a manifest in no shape that this release knows.

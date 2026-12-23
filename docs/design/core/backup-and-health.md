@@ -260,10 +260,13 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
 - A restore adds the files that are missing, and never removes or replaces one.
 - It takes the job's lock before it changes anything, and refuses with `job-running` when the job
   holds it. It clears the staged sets before the rename that puts the store in place, and keeps the
-  floor.
-- It refuses a backup inside the shared folder, because it would clear the only copy.
-- It refuses the same folders and root key that the start refuses. When either folder is set, it
-  also refuses while it can't find the root key, because it couldn't tell the key from a file.
+  floor. The warning names each set, because the shared folder may hold a copy of yours whose name
+  has 12 digits, such as a date.
+- It refuses a backup or a store inside the shared folder, because clearing the sets could remove
+  it.
+- It refuses the folders that the start refuses. When either folder is set, it also refuses while it
+  can't find the root key, because it couldn't tell the key from a file. It doesn't open the key, so
+  the start is what refuses a wrong one.
 - The first start after a restore runs `devices.sign-out-all` as the host, with
   `once: 'restored/<copy ID>'`, before the server answers an action. When it isn't done, the start
   stops. `endRestoredSessions` in [devices](devices-and-taps.md) holds this for every distribution.
@@ -347,6 +350,9 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
 - **nixie writes nothing while it copies its store.** You may see it pause for that long.
 - **A forget isn't in the backups until the job runs.** The page says `pending`, and health turns
   `degraded` after two intervals.
+- **A restored nixie left held for a year may refuse to start.** The result of its sign-out has
+  expired by then. The refusal says to back the store up and restore that backup, which loses
+  nothing.
 - **A backup folder on the same disk is lost with the disk.** Only the job's repositories survive
   it.
 
