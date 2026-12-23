@@ -1,15 +1,10 @@
-import { parseStored } from '@heynixie/events';
 import { toTagged } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import type { KernelReadTx, KernelWriteTx } from '../kernel-parts.ts';
 import type { ActionID } from '../types.ts';
-import {
-  ACTION_SETTLED,
-  ACTION_SETTLED_CLEAR,
-  ACTION_STARTED,
-  ACTION_STARTED_CLEAR,
-} from './constants.ts';
+import { ACTION_SETTLED, ACTION_STARTED } from './constants.ts';
+import { parseActionClear } from './parse-action-clear.ts';
 import { readActionInput } from './read-action-input.ts';
 import { readActionResult } from './read-action-result.ts';
 import type { ActDeps, ActionView } from './types.ts';
@@ -58,11 +53,8 @@ export async function readActionView(
     actor: read.actor ?? { id: row.actor_id, label: row.actor_id },
     cause: SUBJECTS.parse(JSON.parse(row.cause)),
     once: row.once_key,
-    onlyUses: parseStored(ACTION_STARTED, ACTION_STARTED_CLEAR, envelope.clear).onlyUses ?? [],
-    reach:
-      settled === null
-        ? []
-        : (parseStored(ACTION_SETTLED, ACTION_SETTLED_CLEAR, settled.clear).reach ?? []),
+    onlyUses: parseActionClear(ACTION_STARTED, envelope.clear).onlyUses ?? [],
+    reach: settled === null ? [] : (parseActionClear(ACTION_SETTLED, settled.clear).reach ?? []),
     askedAtMs: row.asked_at_ms,
     startedSeq: envelope.seq,
     input: read.input,

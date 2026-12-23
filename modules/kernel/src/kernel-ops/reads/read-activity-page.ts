@@ -1,15 +1,17 @@
-import { parseStored } from '@heynixie/events';
 import { toTagged } from '@zgeoff/std';
 import { expressionBuilder, sql } from 'kysely';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
-import { ACTION_SETTLED, ACTION_SETTLED_CLEAR } from '../../act/constants.ts';
+import { ACTION_SETTLED } from '../../act/constants.ts';
+import { parseActionClear } from '../../act/parse-action-clear.ts';
+import type { ActionClears } from '../../act/parse-action-clear.ts';
+import { parseStoredRuling } from '../../act/parse-stored-ruling.ts';
 import { parseSummary } from '../../act/parse-summary.ts';
 import { selectWaitingIDs } from '../../act/select-waiting-ids.ts';
 import type { EventEnvelope, PayloadRead } from '../../core-tier/types.ts';
 import type { KernelContext, KernelReadTx } from '../../kernel-parts.ts';
 import type { KernelTables } from '../../schema/kernel-tables.ts';
-import { sendClearSchemas } from '../../sends/sends-projection.ts';
+import { parseSendClear } from '../../sends/parse-send-clear.ts';
 import type { ActionID, ActivityPage, ActivityRequest, SendID } from '../../types.ts';
 import type { ActionRecordFacts, StoredReason } from '../decisions/build-action-record.ts';
 import { buildActionRecord } from '../decisions/build-action-record.ts';
@@ -452,27 +454,18 @@ function toRecordFacts(row: ActionRow, parts: PageParts): ActionRecordFacts {
 
 function parseSettledClear(
   envelope: EventEnvelope | undefined,
-): Pick<z.infer<typeof ACTION_SETTLED_CLEAR>, 'sources' | 'earlierShortID'> {
-  return envelope === undefined
-    ? {}
-    : parseStored(ACTION_SETTLED, ACTION_SETTLED_CLEAR, envelope.clear);
+): Pick<ActionClears[typeof ACTION_SETTLED], 'sources' | 'earlierShortID'> {
+  return envelope === undefined ? {} : parseActionClear(ACTION_SETTLED, envelope.clear);
 }
-
-const CREDIT = z.object({
-  item: z.object({ type: z.string(), id: z.string() }),
-  version: z.number(),
-});
-
-const STORED_REASON = z.object({ text: z.string(), credits: z.array(CREDIT) });
 
 function parseRulingReason(read: PayloadRead | undefined): StoredReason {
   return match(read)
     .with({ kind: 'present' }, (present) => {
-      const parsed = STORED_REASON.safeParse(present.payload);
+      const reason = parseStoredRuling(present);
 
-      return parsed.success
-        ? { kind: 'present' as const, reason: parsed.data }
-        : { kind: 'unreadable' as const };
+      return reason === null
+        ? { kind: 'unreadable' as const }
+        : { kind: 'present' as const, reason };
     })
     .with({ kind: 'erased' }, () => ({ kind: 'erased' as const }))
     .otherwise(() => ({ kind: 'unreadable' as const }));
@@ -485,11 +478,7 @@ function parseOutcomeMarks(
     return { mayHaveGone: false, tooLate: false };
   }
 
-  const clear = parseStored(
-    'kernel.send-outcome',
-    sendClearSchemas['kernel.send-outcome'],
-    outcome.clear,
-  );
+  const clear = parseSendClear('kernel.send-outcome', outcome.clear);
 
   return { mayHaveGone: clear.mayHaveGone === true, tooLate: clear.tooLate === true };
 }

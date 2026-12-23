@@ -9,9 +9,7 @@ export type TokenSession =
   | {
       readonly kind: 'live';
       readonly sessionID: string;
-
-      // Null for a session of the first kind from before nixie had kinds.
-      readonly sessionKind: string | null;
+      readonly sessionKind: string;
 
       // An hour has passed since the session's recorded use.
       readonly isUseDue: boolean;

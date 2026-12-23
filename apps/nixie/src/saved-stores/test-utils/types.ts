@@ -1,4 +1,5 @@
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
+import type { TestStaging } from '@heynixie/backups/test-utils';
 import type { DevicesService } from '@heynixie/devices';
 import type { Feature, JsonValue } from '@heynixie/kernel';
 
@@ -57,6 +58,10 @@ export interface StoryNixie {
   // Does one round of a worker's work, such as timers.due-timers.
   readonly runWorker: (name: string) => Promise<void>;
 
+  // Reports a round of a worker that failed for the reason. Two in a row show in nixie's status until
+  // runWorker does a good one.
+  readonly failWorker: (name: string, reason: string) => Promise<void>;
+
   // Adds a read to the part's reads, for one whose input holds an ID that the store gave.
   readonly addRead: (read: StoryRead) => void;
   readonly advance: (durationMs: number) => void;
@@ -68,6 +73,16 @@ export interface StoryNixie {
 
   // Stops nixie, which cuts a model request still open, and starts it again on the same store.
   readonly restart: () => Promise<void>;
+
+  // Takes away every sandbox that the host holds, as after its disk is lost.
+  readonly loseSandboxes: () => void;
+
+  // Answers for the backup sets that nixie staged, and for the stored one it asked to have back, as
+  // the backup job does.
+  readonly backupJob: Pick<TestStaging, 'answer' | 'answerFetch'>;
+
+  // Backs nixie up, stops it, restores that backup and starts nixie on it, which holds all its work.
+  readonly restoreBackup: () => Promise<void>;
 }
 
 export interface StoryRead {

@@ -173,32 +173,6 @@ async function setupTest() {
       await seedDamagedPayload(testHost.store, row.event_id);
     },
 
-    // Appends a code and a session as a store from before session kinds holds them.
-    writeOldSession: (sessionID: string, deviceName: string) =>
-      testHost.write(device.owner, async (tx) => {
-        await tx.append({
-          kind: 'devices.code-issued',
-          subject: { type: 'devices.code', id: `code-of-${sessionID}` },
-          payload: {
-            codeDigest: `digest-of-${sessionID}`,
-            expiresAtMs: tx.nowMs + CODE_LIFETIME_MS,
-            issuedBy: null,
-            actionDigest: null,
-          },
-        });
-
-        await tx.append({
-          kind: 'devices.enrolled',
-          subject: { type: 'devices.session', id: sessionID },
-          payload: {
-            codeID: `code-of-${sessionID}`,
-            deviceName,
-            tokenDigest: tx.fingerprint(`token:token-of-${sessionID}`),
-            actionDigest: `action-of-${sessionID}`,
-            inputDigest: 'input',
-          },
-        });
-      }),
     failSessionReads: () =>
       testHost.store.withWriteTransaction(async (tx) => {
         await sql`drop table devices_sessions`.execute(EVENTS_OWNER.toTables(tx));
@@ -1198,31 +1172,6 @@ test('it refuses to forget a session, and names devices as what ends it', async 
     actionID: expect.any(String),
     refusal: { code: 'never-forgotten', subject, endedBy: 'devices' },
     sentence: `nixie can't forget devices.session ${tablet.sessionID}, because it must be ended. The devices feature ends it.`,
-  });
-});
-
-test('it reads a session from before nixie had kinds as a live one of the first kind', async () => {
-  const ctx = await setupTest();
-
-  await ctx.writeOldSession('ses-old', 'Attic laptop');
-  await ctx.rebuild();
-
-  const checked = await ctx.check('token-of-ses-old');
-  const listed = await ctx.call('devices.list', {});
-
-  expect({ checked, listed }).toStrictEqual({
-    checked: { kind: 'live', sessionID: 'ses-old', sessionKind: 'app' },
-    listed: [
-      {
-        sessionID: 'ses-old',
-        sessionKind: 'app',
-        deviceName: 'Attic laptop',
-        createdAtMs: ctx.clock.now(),
-        lastUsedAtMs: ctx.clock.now(),
-        isThisOne: false,
-        issuedOn: null,
-      },
-    ],
   });
 });
 

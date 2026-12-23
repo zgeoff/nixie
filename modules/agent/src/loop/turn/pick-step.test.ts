@@ -60,6 +60,7 @@ function setupTest(hasContext = false) {
       turnID,
       requestID,
       purpose: 'turn',
+      contextWindow: 1000,
     }),
     answer: (requestID: string, contextTokens: number | null, turnID = 't-1'): RecordSpec => ({
       kind: 'message',
@@ -106,6 +107,7 @@ function setupTest(hasContext = false) {
       turnID: 't-1',
       requestID,
       purpose: 'compaction',
+      contextWindow: 1000,
     }),
     renewed: (reason: RenewalReason): RecordSpec => ({
       kind: 'renewed',
@@ -1411,7 +1413,14 @@ test.each([
       ctx.input(),
       ctx.started(),
       ctx.failed('r-1', 'rate_limit'),
-      { kind: 'request-started', turnID: 't-1', requestID: 'r-2', purpose: 'turn', cutBy: 'm-2' },
+      {
+        kind: 'request-started',
+        turnID: 't-1',
+        requestID: 'r-2',
+        purpose: 'turn',
+        contextWindow: 1000,
+        cutBy: 'm-2',
+      },
       ctx.failed('r-2', 'rate_limit'),
     );
 

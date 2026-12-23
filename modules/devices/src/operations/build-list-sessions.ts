@@ -3,7 +3,6 @@ import { z } from 'zod';
 import { READ_IMPACT, SESSION_IDLE_MS } from '../constants.ts';
 import { deviceInputs } from '../inputs/device-inputs.ts';
 import { findCauseSession } from '../life/find-cause-session.ts';
-import type { SessionKinds } from '../session-kinds/resolve-session-kinds.ts';
 import { readSessionNames } from '../state/read-session-names.ts';
 import type { DeviceKit } from '../types.ts';
 
@@ -19,13 +18,12 @@ const sessionView = z.object({
   // The session that asks for the list.
   isThisOne: z.boolean(),
 
-  // The session whose code signed this one in, or null for a code from the host and for a session
-  // from before nixie kept it.
+  // The session whose code signed this one in, or null for a code from the host.
   issuedOn: z.string().nullable(),
 });
 
 // The live sessions, oldest first. A revoked or lapsed session is gone from the list.
-export function buildListSessions(kit: DeviceKit, kinds: SessionKinds) {
+export function buildListSessions(kit: DeviceKit) {
   return kit.operation({
     description:
       'Lists the signed-in devices, oldest first. A revoked or lapsed session is left out.',
@@ -50,7 +48,7 @@ export function buildListSessions(kit: DeviceKit, kinds: SessionKinds) {
       return done(
         rows.map((row, index) => ({
           sessionID: row.session_id,
-          sessionKind: row.session_kind ?? kinds.first.name,
+          sessionKind: row.session_kind,
           deviceName: names[index] ?? null,
           createdAtMs: row.created_at_ms,
           lastUsedAtMs: row.last_used_at_ms,

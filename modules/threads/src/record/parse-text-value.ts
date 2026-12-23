@@ -9,7 +9,7 @@ import type { Text } from '../messages/types.ts';
 // that can't be placed drop here as a delivery drops them, whatever wrote the event, so one character
 // never carries more spans than a page holds.
 export function parseTextValue(
-  row: Pick<MessageRow, 'from_kind' | 'type'>,
+  row: Pick<MessageRow, 'from_kind'>,
   opened: PayloadOpened | undefined,
 ): Text | null {
   const value = text.value.safeParse(pickRowPayload(row, opened)?.value).data;

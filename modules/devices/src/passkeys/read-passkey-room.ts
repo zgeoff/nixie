@@ -25,7 +25,7 @@ export async function readPasskeyRoom(
   if (
     session === undefined ||
     !isSessionLive(session, tx.nowMs) ||
-    (session.session_kind ?? setUp.firstKind) !== setUp.firstKind
+    session.session_kind !== setUp.firstKind
   ) {
     return { kind: 'refused', why: 'session-changed' };
   }

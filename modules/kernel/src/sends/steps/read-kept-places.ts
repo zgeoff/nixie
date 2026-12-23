@@ -1,16 +1,16 @@
-import { parseStored } from '@heynixie/events';
-import { ACTION_RULED, ACTION_RULED_CLEAR } from '../../act/constants.ts';
+import { ACTION_RULED } from '../../act/constants.ts';
+import { parseActionClear } from '../../act/parse-action-clear.ts';
+import { parseStoredRuling } from '../../act/parse-stored-ruling.ts';
 import { readSubjectEvents } from '../../act/read-subject-events.ts';
 import type { KernelReadTx } from '../../kernel-parts.ts';
-import { parseStoredContacts } from '../../places/parse-stored-contacts.ts';
 import type { ContactPlace } from '../../types.ts';
 import { collectKeptPlaces } from '../decide/collect-kept-places.ts';
 import type { PlaceRecord } from '../decide/collect-kept-places.ts';
 import type { SendRow, SendsDeps } from '../types.ts';
 import { readApprovedContacts } from './read-approved-contacts.ts';
 
-// The places a probe of the send may look at: those its attempts were allowed. An older nixie kept
-// none, so a probe of its send looks at none.
+// The places a probe of the send may look at: those its attempts were allowed. A ruling that
+// can't be read allows none.
 export async function readKeptPlaces(
   ktx: KernelReadTx,
   deps: SendsDeps,
@@ -50,15 +50,17 @@ async function readPlaceRecords(
     }
 
     if (event.kind === ACTION_RULED) {
-      const clear = parseStored(event.kind, ACTION_RULED_CLEAR, event.clear);
+      const clear = parseActionClear(ACTION_RULED, event.clear);
 
       const read = await log.readPayload(ktx.tx, event.eventID);
+
+      const ruling = parseStoredRuling(read);
 
       records.push({
         kind: 'ruled',
         isAllowed: clear.ruling === 'allow',
-        isFound: read.kind === 'present' && read.payload['destination'] !== undefined,
-        contacts: parseStoredContacts(read),
+        isFound: ruling?.destination !== undefined,
+        contacts: ruling?.contacts ?? null,
       });
     }
   }

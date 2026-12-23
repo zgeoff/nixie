@@ -6,11 +6,14 @@ import type { DeviceEvent } from './parse-device-event.ts';
 test.each<DeviceEvent>([
   {
     kind: 'devices.code-issued',
-    payload: { codeDigest: 'c-1', expiresAtMs: 9, issuedBy: 'a-1', actionDigest: 'd-1' },
-  },
-  {
-    kind: 'devices.code-issued',
-    payload: { codeDigest: 'c-1', expiresAtMs: 9, issuedBy: null, actionDigest: null },
+    payload: {
+      codeDigest: 'c-1',
+      expiresAtMs: 9,
+      issuedBy: null,
+      actionDigest: null,
+      sessionKind: 'app',
+      issuedOn: null,
+    },
   },
   {
     kind: 'devices.code-issued',
@@ -33,6 +36,8 @@ test.each<DeviceEvent>([
       tokenDigest: 't-1',
       actionDigest: 'd-1',
       inputDigest: 'i-1',
+      sessionKind: 'app',
+      issuedOn: null,
     },
   },
   {
@@ -51,8 +56,10 @@ test.each<DeviceEvent>([
   { kind: 'devices.renamed', payload: { deviceName: 'Porch' } },
   { kind: 'devices.token-refused', payload: {} },
   { kind: 'devices.used', payload: {} },
-  { kind: 'devices.revoked', payload: { revokedBy: 'a-1', actionDigest: 'd-1' } },
-  { kind: 'devices.revoked', payload: { revokedBy: 'a-1', actionDigest: null } },
+  {
+    kind: 'devices.revoked',
+    payload: { revokedBy: 'a-1', actionDigest: 'd-1', how: 'signed-out' },
+  },
   { kind: 'devices.revoked', payload: { revokedBy: 'a-1', actionDigest: null, how: 'lapsed' } },
   {
     kind: 'devices.passkey-added',
@@ -84,7 +91,8 @@ test.each([
     'deviceName',
   ],
   ['devices.token-replaced', {}, 'tokenDigest'],
-  ['devices.revoked', { actionDigest: null }, 'revokedBy'],
+  ['devices.revoked', { actionDigest: null, how: 'lapsed' }, 'revokedBy'],
+  ['devices.revoked', { revokedBy: 'a-1', actionDigest: null }, 'how'],
   ['devices.passkey-used', {}, 'counter'],
   ['devices.passkey-ended', { how: 'lost', by: 'p-2' }, 'how'],
 ])('it refuses %s with %o, and names the field', (kind, payload, field) => {

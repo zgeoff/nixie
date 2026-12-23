@@ -1,15 +1,14 @@
-import { parseStored } from '@heynixie/events';
 import type { Transaction } from 'kysely';
 import { match } from 'ts-pattern';
 import type { EventEnvelope, Projection } from '../core-tier/types.ts';
 import type { KernelTables } from '../schema/kernel-tables.ts';
-import { NOTICE_SCHEMAS } from './notice-schemas.ts';
+import { parseNoticeClear } from './parse-notice-clear.ts';
 
 // Each row comes from clear fields, which an erase keeps, so a rebuild takes an erased wait as apply
 // took it live. A wait the row already counts changes nothing.
 export const NOTICES_PROJECTION: Projection<KernelTables> = {
   name: 'kernel-notices',
-  version: 4,
+  version: 5,
   kinds: [
     'kernel.notice-queued',
     'kernel.notice-waiting',
@@ -30,8 +29,8 @@ async function writeNoticeEvent(
   const noticeID = event.subject.id;
 
   await match(event.kind)
-    .with('kernel.notice-queued', async () => {
-      const clear = parseStored(event.kind, NOTICE_SCHEMAS.queuedClear, event.clear);
+    .with('kernel.notice-queued', async (kind) => {
+      const clear = parseNoticeClear(kind, event.clear);
 
       await db
         .insertInto('kernel_notices')
@@ -47,8 +46,8 @@ async function writeNoticeEvent(
         .onConflict((conflict) => conflict.column('notice_id').doNothing())
         .execute();
     })
-    .with('kernel.notice-waiting', async () => {
-      const clear = parseStored(event.kind, NOTICE_SCHEMAS.waitingClear, event.clear);
+    .with('kernel.notice-waiting', async (kind) => {
+      const clear = parseNoticeClear(kind, event.clear);
 
       await db
         .updateTable('kernel_notices')
@@ -61,8 +60,8 @@ async function writeNoticeEvent(
         .where('attempts', '<', clear.attempts)
         .execute();
     })
-    .with('kernel.notice-delivered', async () => {
-      const clear = parseStored(event.kind, NOTICE_SCHEMAS.deliveredClear, event.clear);
+    .with('kernel.notice-delivered', async (kind) => {
+      const clear = parseNoticeClear(kind, event.clear);
 
       await db
         .updateTable('kernel_notices')
@@ -70,8 +69,8 @@ async function writeNoticeEvent(
         .where('notice_id', '=', noticeID)
         .execute();
     })
-    .with('kernel.notice-dropped', async () => {
-      const clear = parseStored(event.kind, NOTICE_SCHEMAS.droppedClear, event.clear);
+    .with('kernel.notice-dropped', async (kind) => {
+      const clear = parseNoticeClear(kind, event.clear);
 
       await db
         .updateTable('kernel_notices')

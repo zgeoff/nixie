@@ -330,6 +330,7 @@ const refusedPlace = z.object({
 });
 
 export const KERNEL_OP_SCHEMAS = {
+  actionResult,
   nothing: z.null(),
   onlyRequest: z.strictObject({ only: subjectRef.exactOptional() }),
   unknownSubject: z.object({ code: z.literal('unknown-subject'), subject: subjectRef }),

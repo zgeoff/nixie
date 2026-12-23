@@ -75,7 +75,7 @@ test('it keeps no place for an attempt that could contact any site', () => {
   expect(collectKeptPlaces([ctx.rule('any'), ctx.started], false)).toStrictEqual([]);
 });
 
-test('it keeps no place of a ruling that an older nixie wrote with no list', () => {
+test('it keeps no place of a ruling that cannot be read', () => {
   const ctx = setupTest();
 
   expect(collectKeptPlaces([ctx.rule(null), ctx.started], false)).toStrictEqual([]);
