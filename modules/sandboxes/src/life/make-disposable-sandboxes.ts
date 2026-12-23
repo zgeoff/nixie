@@ -4,6 +4,7 @@ import type { DisposableKind, OpenOptions, OpenSandbox } from '../types.ts';
 import { createSandbox } from './create-sandbox.ts';
 import { createSlots } from './create-slots.ts';
 import { removeOnce } from './remove-once.ts';
+import { toEndableGuest } from './to-endable-guest.ts';
 import type { LateCreate, SandboxLife } from './types.ts';
 import { waitWithin } from './wait-within.ts';
 
@@ -95,7 +96,7 @@ export function makeDisposableSandboxes(
       }
 
       return {
-        ...created.guest,
+        ...toEndableGuest(created.guest, signal),
         sandboxID: created.id,
         isNew: true,
         close,

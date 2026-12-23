@@ -2,15 +2,17 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { systemClock } from '@zgeoff/std';
+import { systemClock, toSettledResult } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { buildScriptedEncoder } from '../search/test-utils/build-scripted-encoder.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { buildNixieFeatures } from './build-nixie-features.ts';
+import { buildNixie } from './build-nixie.ts';
 import { LISTED_ACTORS } from './constants.ts';
 import { installNixieHost } from './install-nixie-host.ts';
-import { startNixieHost } from './start-nixie-host.ts';
+import { openPublicNetwork } from './open-nixie-host.ts';
+import { startNixieHost, startWiredHost } from './start-nixie-host.ts';
 import { systemIDs } from './system-ids.ts';
 import { startTestNixie } from './test-utils/start-test-nixie.ts';
 import type { AddToNixie } from './test-utils/start-test-nixie.ts';
@@ -81,6 +83,26 @@ function setupTest() {
     start,
     startAdding: (add: AddToNixie) => startTestNixie({ config, deps, add }),
     startInstalled,
+
+    // Starts on a conversation that fails to open, which is the last step of a start.
+    startFailingLast: () =>
+      startWiredHost(config, deps, {
+        openNetwork: openPublicNetwork,
+        buildNixie: (actors, parts) => {
+          const nixie = buildNixie(actors, parts);
+
+          return {
+            ...nixie,
+            built: {
+              ...nixie.built,
+              assistant: {
+                ...nixie.built.assistant,
+                openConversation: () => Promise.reject(new Error('the conversation is damaged')),
+              },
+            },
+          };
+        },
+      }),
   };
 }
 
@@ -150,6 +172,24 @@ test('it frees the store for the next start when building an added feature throw
   const result = await ctx.start();
 
   expect(result).toMatchObject({ kind: 'started' });
+});
+
+test('it stops the host and frees the store when the conversation fails to open', async () => {
+  const ctx = setupTest();
+
+  await ctx.install();
+
+  const failed = await toSettledResult(ctx.startFailingLast());
+
+  const encoder = [...ctx.encoderSessions];
+
+  const next = await ctx.start();
+
+  expect({ failed, encoder, next: next.kind }).toStrictEqual({
+    failed: { status: 'rejected', reason: new Error('the conversation is damaged') },
+    encoder: ['open', 'close'],
+    next: 'started',
+  });
 });
 
 test('it opens the search encoder in a start and closes it once the host stops', async () => {

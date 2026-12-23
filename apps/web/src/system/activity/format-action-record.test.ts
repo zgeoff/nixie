@@ -95,16 +95,30 @@ test.each([
   );
 });
 
-test('it reads an abandoned send that may have gone as maybe sent', () => {
+test('it reads a send that was too late to start as not sent', () => {
   const record = buildMockActionRecord({
     result: 'sent',
-    sends: [{ sendID: 'send-1', outcome: 'abandoned', mayHaveGone: true, sources: [] }],
+    sends: [{ sendID: 'send-1', outcome: 'failed', tooLate: true, sources: [] }],
   });
 
   expect(formatActionRecord(record, 'actor-owner', new Map()).what).toBe(
-    'garden.water → may have been sent, and no more tries',
+    'garden.water → not sent, as the time for it had passed',
   );
 });
+
+test.each(['abandoned', 'failed'] as const)(
+  'it reads a send that ended %s and may have gone as maybe sent',
+  (outcome) => {
+    const record = buildMockActionRecord({
+      result: 'sent',
+      sends: [{ sendID: 'send-1', outcome, mayHaveGone: true, sources: [] }],
+    });
+
+    expect(formatActionRecord(record, 'actor-owner', new Map()).what).toBe(
+      'garden.water → may have been sent, and no more tries',
+    );
+  },
+);
 
 test('it marks an action whose sources nixie could not trace', () => {
   const record = buildMockActionRecord({ sources: 'untraced' });

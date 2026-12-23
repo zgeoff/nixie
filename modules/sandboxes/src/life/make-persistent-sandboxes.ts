@@ -6,6 +6,7 @@ import { createSandbox } from './create-sandbox.ts';
 import type { CreatedSandbox } from './create-sandbox.ts';
 import { removeSandbox } from './remove-sandbox.ts';
 import { sleepSandbox } from './sleep-sandbox.ts';
+import { toEndableGuest } from './to-endable-guest.ts';
 import type { SandboxLife } from './types.ts';
 import { waitWithin } from './wait-within.ts';
 import { watchRuntime } from './watch-runtime.ts';
@@ -178,7 +179,7 @@ export function makePersistentSandboxes(
       }
 
       return {
-        ...opened.guest,
+        ...toEndableGuest(opened.guest, options.signal),
         sandboxID: opened.id,
         isNew: opened.isNew,
         close,
