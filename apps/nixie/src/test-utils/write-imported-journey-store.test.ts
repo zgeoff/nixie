@@ -14,12 +14,14 @@ import { readJourneyStoreOrigin } from './read-journey-store-origin.ts';
 import { readModelRequestTexts } from './read-model-request-texts.ts';
 import { readModelToolResult } from './read-model-tool-result.ts';
 import { readV1JourneyReachable } from './read-v1-journey-reachable.ts';
+import { startMemoryJourney } from './start-memory-journey.ts';
+import type { MemoryJourney } from './start-memory-journey.ts';
 import { startServedJourney } from './start-served-journey.ts';
 import type { ServedJourney, ServedJourneyOptions } from './start-served-journey.ts';
 import { writeImportedJourneyStore } from './write-imported-journey-store.ts';
 import type { InstalledStore } from './write-installed-store.ts';
 import { writeJourneyModel } from './write-journey-model.ts';
-import type { JourneyTurn } from './write-journey-model.ts';
+import type { JourneyModel, JourneyTurn } from './write-journey-model.ts';
 import { writeV1JourneySource } from './write-v1-journey-source.ts';
 import type { V1JourneyVariant } from './write-v1-journey-source.ts';
 
@@ -77,6 +79,15 @@ async function setupTest() {
     },
     writeModel: (turns: readonly JourneyTurn[]) => writeJourneyModel(folder, turns),
     readTexts: readModelRequestTexts,
+    readConversation: async (you: MemoryJourney['you']) => {
+      const read = await you.act('conversation.read', {});
+
+      return read.kind === 'done'
+        ? read.value.map((message) => (message.state === 'present' ? message.text : null))
+        : [];
+    },
+    startInMemory: (store: InstalledStore, model: JourneyModel) =>
+      startMemoryJourney(store, { clock, model }),
     start: async (store: InstalledStore, port: number, options: ServedJourneyOptions = {}) => {
       const served = await startServedJourney(store, port, { clock, ...options });
 
@@ -262,20 +273,11 @@ test("it gives the model v1's pinned memory and every v1 item through recall on 
   };
 
   const model = await ctx.writeModel(Array.from({ length: 12 }, () => answer));
-  const first = await ctx.start(imported.store, 0, { model });
-  const laptop = await first.enrol('Laptop');
-
-  const readTexts = async (served: ServedJourney) => {
-    const read = await served.client(laptop.token).act('conversation.read', {});
-
-    return read.kind === 'done'
-      ? read.value.map((message) => (message.state === 'present' ? message.text : null))
-      : [];
-  };
+  const first = await ctx.startInMemory(imported.store, model);
 
   // the model's answer to the reminders the start delivers, before you ask anything
   await waitFor(async () => {
-    const texts = await readTexts(first);
+    const texts = await ctx.readConversation(first.you);
 
     expect(texts.slice(-2)).toStrictEqual([
       'Plumber\n\nCall the plumber about the boiler.\n\nIt was set for Wed 16 Dec, 02:00, UTC, and fired 10 h late.',
@@ -283,33 +285,31 @@ test("it gives the model v1's pinned memory and every v1 item through recall on 
     ]);
   });
 
-  await first.client(laptop.token).act('conversation.post', { text: question });
+  await first.you.act('conversation.post', { text: question });
 
   await waitFor(async () => {
-    const texts = await readTexts(first);
+    const texts = await ctx.readConversation(first.you);
 
     expect(texts.at(-1)).toBe('The fern is retired.');
   });
 
-  const beforeRestart = await readTexts(first);
+  const beforeRestart = await ctx.readConversation(first.you);
 
   const requestsBeforeRestart = model.requests.length;
 
-  await first.stop();
+  const second = await first.restart();
 
-  const second = await ctx.start(imported.store, first.port, { model });
-
-  await second.client(laptop.token).act('conversation.post', { text: 'Thanks.' });
+  await second.you.act('conversation.post', { text: 'Thanks.' });
 
   const afterRestart = await waitFor(async () => {
-    const texts = await readTexts(second);
+    const texts = await ctx.readConversation(second.you);
 
     expect(texts.at(-1)).toBe('Noted.');
 
     return texts;
   });
 
-  const recalled = await second.client(laptop.token).act('memory.recall', { includeRetired: true });
+  const recalled = await second.you.act('memory.recall', { includeRetired: true });
 
   const every = model.requests
     .map((body) => readModelToolResult(body, 'toolu_every'))
@@ -445,10 +445,9 @@ test("it gives the model v1's public note, its own v1 reminders and, once you ap
   };
 
   const model = await ctx.writeModel(Array.from({ length: 16 }, () => answer));
-  const served = await ctx.start(imported.store, 0, { model });
-  const laptop = await served.enrol('Laptop');
+  const journey = await ctx.startInMemory(imported.store, model);
 
-  const you = served.client(laptop.token);
+  const you = journey.you;
 
   const readTexts = async () => {
     const read = await you.act('conversation.read', {});
@@ -760,10 +759,9 @@ test("it keeps the memory the model cites your message and v1's imported note fo
   };
 
   const model = await ctx.writeModel(Array.from({ length: 12 }, () => answer));
-  const served = await ctx.start(imported.store, 0, { model });
-  const laptop = await served.enrol('Laptop');
+  const journey = await ctx.startInMemory(imported.store, model);
 
-  const you = served.client(laptop.token);
+  const you = journey.you;
 
   await you.act('conversation.post', { text: question });
 

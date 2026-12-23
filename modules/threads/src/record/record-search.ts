@@ -23,12 +23,7 @@ function pickSentWords(payload: JsonObject, clear: JsonObject): string | null {
   const event = parseThreadClear(THREAD_KINDS.delivered, clear);
 
   return event.kind === THREAD_KINDS.delivered
-    ? pickWords(
-        pickRowPayload(
-          { from_kind: event.clear.from.kind, type: event.clear.type },
-          { kind: 'present', payload },
-        ),
-      )
+    ? pickWords(pickRowPayload({ from_kind: event.clear.from.kind }, { kind: 'present', payload }))
     : null;
 }
 
@@ -41,13 +36,9 @@ function pickWords(message: MessagePayload | null): string | null {
 }
 
 function pickSaidWords(payload: JsonObject): string | null {
-  return pickWords(
-    pickRowPayload({ from_kind: 'self', type: TEXT_TYPE }, { kind: 'present', payload }),
-  );
+  return pickWords(pickRowPayload({ from_kind: 'self' }, { kind: 'present', payload }));
 }
 
 function pickHeardWords(payload: JsonObject): string | null {
-  return pickWords(
-    pickRowPayload({ from_kind: 'heard', type: TEXT_TYPE }, { kind: 'present', payload }),
-  );
+  return pickWords(pickRowPayload({ from_kind: 'heard' }, { kind: 'present', payload }));
 }

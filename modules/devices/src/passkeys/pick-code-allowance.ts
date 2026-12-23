@@ -30,7 +30,7 @@ export function pickCodeAllowance(
     code === undefined ||
     code.issued_by !== null ||
     code.issued_on !== null ||
-    (code.session_kind ?? asking.firstKind) !== asking.firstKind ||
+    code.session_kind !== asking.firstKind ||
     code.ended_at_ms !== null ||
     code.expires_at_ms <= asking.nowMs
   ) {

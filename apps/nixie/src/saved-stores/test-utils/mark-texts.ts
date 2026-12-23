@@ -4,7 +4,7 @@ import { STORY_MARK } from './constants.ts';
 import type { StoryNixie } from './types.ts';
 
 // The same nixie, with the story's own word at both ends of each text that the user or the model
-// writes, so even a text cut short is found in a line of the log.
+// writes or a failure gives, so even a text cut short is found in a line of the log.
 export function markTexts(nixie: StoryNixie): StoryNixie {
   return {
     ...nixie,
@@ -12,6 +12,7 @@ export function markTexts(nixie: StoryNixie): StoryNixie {
     actAs: (caller, operation, input) => nixie.actAs(caller, operation, markValue(input)),
     actOn: (sessionID, operation, input) => nixie.actOn(sessionID, operation, markValue(input)),
     upload: (file) => nixie.upload({ ...file, name: markFileName(file.name) }),
+    failWorker: (name, reason) => nixie.failWorker(name, markText(reason)),
     queueAnswers: (...answers) => {
       nixie.queueAnswers(...answers.map((answer) => markAnswer(answer)));
     },

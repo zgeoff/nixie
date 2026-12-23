@@ -10,7 +10,7 @@ const storedVersion = z.object({
   [MEMORY_CLEAR_KEY]: z.object({
     subject: z.enum(MEMORY_SUBJECTS),
     provenance: z.enum(['owner', 'untrusted']),
-    untilMs: z.int().nullable().optional(),
+    untilMs: z.int().nullable(),
     byOwner: storedByOwner,
   }),
 });
@@ -47,7 +47,7 @@ export function parseMemoryClear(eventKind: string, clear: unknown): ParsedClear
     version: parseVersionsClear(eventKind, clear).version,
     subject: memory.subject,
     provenance: memory.provenance,
-    untilMs: memory.untilMs ?? null,
+    untilMs: memory.untilMs,
     byOwner: memory.byOwner ?? null,
   };
 }

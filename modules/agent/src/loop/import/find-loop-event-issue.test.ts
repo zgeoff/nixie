@@ -11,9 +11,13 @@ test.each([
     },
     null,
   ],
-  [{ kind: 'agent.compacted', clear: {}, payload: null }, null],
+  [{ kind: 'agent.compacted', clear: { turnID: null, requestID: null }, payload: null }, null],
+  [{ kind: 'agent.compacted', clear: {}, payload: null }, 'agent.compacted has no usable turnID'],
   [{ kind: 'agent.cursor', clear: {}, payload: {} }, 'agent.cursor has no usable messageID'],
-  [{ kind: 'agent.compacted', clear: {}, payload: {} }, 'agent.compacted has no usable summary'],
+  [
+    { kind: 'agent.compacted', clear: { turnID: null, requestID: null }, payload: {} },
+    'agent.compacted has no usable summary',
+  ],
 ])('it finds in %o the issue %p', (event, issue) => {
-  expect(findLoopEventIssue({ ...event, atMs: 1000 })).toBe(issue);
+  expect(findLoopEventIssue(event)).toBe(issue);
 });

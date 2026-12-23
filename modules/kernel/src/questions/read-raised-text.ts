@@ -1,6 +1,7 @@
 import { match } from 'ts-pattern';
+import { parseOrNull } from '../act/parse-or-null.ts';
 import type { KernelContext, KernelReadTx } from '../kernel-parts.ts';
-import { QUESTION_SCHEMAS } from './question-schemas.ts';
+import { parseQuestionPayload } from './parse-question-payload.ts';
 import type { QuestionRow, RaisedText } from './types.ts';
 
 export async function readRaisedText(
@@ -13,15 +14,17 @@ export async function readRaisedText(
   return match(read)
     .returnType<RaisedText>()
     .with({ kind: 'present' }, (present) => {
-      const payload = QUESTION_SCHEMAS.raisedPayload.safeParse(present.payload);
+      const payload = parseOrNull(() =>
+        parseQuestionPayload('kernel.question-raised', present.payload),
+      );
 
-      return payload.success
-        ? {
+      return payload === null
+        ? { kind: 'unreadable' }
+        : {
             kind: 'present',
-            reasonJSON: payload.data.reasonJSON,
-            descriptionJSON: payload.data.descriptionJSON,
-          }
-        : { kind: 'unreadable' };
+            reasonJSON: payload.reasonJSON,
+            descriptionJSON: payload.descriptionJSON,
+          };
     })
     .with({ kind: 'erased' }, () => ({ kind: 'erased' }))
     .with({ kind: 'missing' }, { kind: 'damaged' }, () => ({ kind: 'unreadable' }))

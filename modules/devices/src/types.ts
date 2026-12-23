@@ -32,8 +32,7 @@ export interface DeviceTables {
     last_used_at_ms: number;
     revoked_at_ms: number | null;
 
-    // Null for one from before nixie had kinds of session, which is of the first kind.
-    session_kind: string | null;
+    session_kind: string;
 
     // The session whose code signed this one in, or null for a code from the host.
     issued_on: string | null;
@@ -47,7 +46,7 @@ export interface DeviceTables {
     issued_by: string | null;
     expires_at_ms: number;
     used_by: string | null;
-    session_kind: string | null;
+    session_kind: string;
     issued_on: string | null;
     ended_at_ms: number | null;
 

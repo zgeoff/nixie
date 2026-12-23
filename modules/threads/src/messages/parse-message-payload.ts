@@ -10,20 +10,14 @@ const storedText = z.object({ value: text.value });
 const storedSaid = storedText.extend({ isCutShort: z.boolean().optional() });
 
 const storedDelivered = z.object({
-  // Older deliveries name their type in the clear alone.
-  type: z.string().optional(),
+  type: z.string(),
   value: jsonValue,
   hasWords: z.boolean().optional(),
   dueAtMs: z.number().optional(),
   isPastLimit: z.boolean().optional(),
 });
 
-interface MessageEvent {
-  readonly kind: (typeof THREAD_KINDS)['delivered' | 'said' | 'heard'];
-
-  // The type that the event names in the clear.
-  readonly type: string;
-}
+type MessageKind = (typeof THREAD_KINDS)['delivered' | 'said' | 'heard'];
 
 export interface MessagePayload {
   readonly type: string;
@@ -38,12 +32,11 @@ export interface MessagePayload {
   readonly isCutShort: boolean;
 }
 
-// The one reader of what a message says. It takes every shape a kept store holds and gives today's,
-// and throws UnreadableEventError for one that doesn't fit. Words are checked here, and any other
-// value belongs to the feature that declared its type.
-export function parseMessagePayload(event: MessageEvent, payload: unknown): MessagePayload {
-  if (event.kind !== THREAD_KINDS.delivered) {
-    const words = parseStored(event.kind, storedSaid, payload);
+// The one reader of what a message says. It throws UnreadableEventError for one that doesn't fit.
+// Words are checked here, and any other value belongs to the feature that declared its type.
+export function parseMessagePayload(kind: MessageKind, payload: unknown): MessagePayload {
+  if (kind !== THREAD_KINDS.delivered) {
+    const words = parseStored(kind, storedSaid, payload);
 
     return {
       type: TEXT_TYPE,
@@ -55,12 +48,12 @@ export function parseMessagePayload(event: MessageEvent, payload: unknown): Mess
     };
   }
 
-  const stored = parseStored(event.kind, storedDelivered, payload);
-  const type = stored.type ?? event.type;
+  const stored = parseStored(kind, storedDelivered, payload);
+  const type = stored.type;
 
   return {
     type,
-    value: type === TEXT_TYPE ? parseStored(event.kind, storedText, payload).value : stored.value,
+    value: type === TEXT_TYPE ? parseStored(kind, storedText, payload).value : stored.value,
     hasWords: stored.hasWords === true,
     dueAtMs: stored.dueAtMs ?? null,
     isPastLimit: stored.isPastLimit === true,

@@ -28,10 +28,10 @@ test.each(['memory.item-written', 'memory.item-edited'])(
   },
 );
 
-test('it reads a version with no end time and no word on who chose it', () => {
+test('it reads a version that has no end, from an import that names nobody who chose it', () => {
   const clear = parseMemoryClear('memory.item-written', {
     versions: { change: 'write', version: 1 },
-    memory: { subject: 'owner', provenance: 'owner' },
+    memory: { subject: 'owner', provenance: 'owner', untilMs: null },
   });
 
   expect(clear).toStrictEqual({
@@ -70,13 +70,24 @@ test.each([
     'memory.item-edited',
     {
       versions: { change: 'write', version: 1 },
+      memory: { subject: 'owner', provenance: 'owner' },
+    },
+    'memory.untilMs',
+  ],
+  [
+    'memory.item-edited',
+    {
+      versions: { change: 'write', version: 1 },
       memory: { subject: 'owner', provenance: 'owner', untilMs: 'May' },
     },
     'memory.untilMs',
   ],
   [
     'memory.item-edited',
-    { versions: { change: 'edit', version: 0 }, memory: { subject: 'owner', provenance: 'owner' } },
+    {
+      versions: { change: 'edit', version: 0 },
+      memory: { subject: 'owner', provenance: 'owner', untilMs: null },
+    },
     'versions.version',
   ],
   ['memory.item-flagged', { memory: { byOwner: 'yes' } }, 'memory.byOwner'],

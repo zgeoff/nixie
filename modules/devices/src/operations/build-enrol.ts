@@ -74,7 +74,7 @@ export function buildEnrol(kit: DeviceKit, kinds: SessionKinds) {
           actionDigest,
           inputDigest,
           sessionKind,
-          ...(code.issued_on === null ? {} : { issuedOn: code.issued_on }),
+          issuedOn: code.issued_on,
         },
       });
 

@@ -9,11 +9,6 @@ test.each([
     allowance: 'allowed',
   },
   {
-    title: 'a code from before nixie had kinds',
-    code: { session_kind: null },
-    allowance: 'allowed',
-  },
-  {
     title: 'a code that signed another browser in',
     code: { used_by: 'phone' },
     allowance: 'code-used',

@@ -13,6 +13,6 @@ export function parseLoopRecord(row: LoopRow): LoopRecord {
     eventID: row.event_id,
     atMs: row.at_ms,
     erased: row.erased === 1,
-    ...parseLoopClear({ kind: row.kind, atMs: row.at_ms, clear }),
+    ...parseLoopClear({ kind: row.kind, clear }),
   };
 }

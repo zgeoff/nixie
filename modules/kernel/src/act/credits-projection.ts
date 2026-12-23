@@ -1,14 +1,15 @@
-import { parseStored } from '@heynixie/events';
 import type { Projection } from '../core-tier/types.ts';
-import { REACH_RULED, REACH_RULED_CLEAR } from '../reach/constants.ts';
+import { REACH_RULED } from '../reach/constants.ts';
+import { parseReachRuledClear } from '../reach/parse-reach-ruled-clear.ts';
 import type { KernelTables } from '../schema/kernel-tables.ts';
-import { ACTION_RULED, ACTION_RULED_CLEAR } from './constants.ts';
+import { ACTION_RULED } from './constants.ts';
+import { parseActionClear } from './parse-action-clear.ts';
 
 // When each item last decided a ruling, on an action or on a place that background work names. A
 // ruling names an item by its ID and version, so a forget leaves its time.
 export const CREDITS_PROJECTION: Projection<KernelTables> = {
   name: 'kernel-credits',
-  version: 1,
+  version: 2,
   kinds: [ACTION_RULED, REACH_RULED],
   reset: async (db) => {
     await db.deleteFrom('kernel_credits').execute();
@@ -16,8 +17,8 @@ export const CREDITS_PROJECTION: Projection<KernelTables> = {
   apply: async (db, event) => {
     const clear =
       event.kind === ACTION_RULED
-        ? parseStored(event.kind, ACTION_RULED_CLEAR, event.clear)
-        : parseStored(event.kind, REACH_RULED_CLEAR, event.clear);
+        ? parseActionClear(ACTION_RULED, event.clear)
+        : parseReachRuledClear(event.clear);
 
     const credits = clear.credits ?? [];
 

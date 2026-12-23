@@ -1,6 +1,8 @@
 import type { KernelReadTx, KernelWriteTx } from '../kernel-parts.ts';
 import type { ActionID, ActionResult } from '../types.ts';
-import { SETTLED_PAYLOAD_SCHEMA } from './settled-payload-schema.ts';
+import { ACTION_SETTLED } from './constants.ts';
+import { parseActionPayload } from './parse-action-payload.ts';
+import { parseOrNull } from './parse-or-null.ts';
 import type { ActDeps } from './types.ts';
 
 // v1's log says an entry's text went because it grew old, and that this is no error, apart from one
@@ -30,13 +32,11 @@ export async function readActionResult(
   const read = await deps.context.log.readPayload(ktx.tx, row.settled_event_id);
 
   if (read.kind === 'present') {
-    const parsed = SETTLED_PAYLOAD_SCHEMA.safeParse(read.payload);
+    const stored = parseOrNull(() => parseActionPayload(ACTION_SETTLED, read.payload));
 
-    if (!parsed.success) {
+    if (stored === null) {
       return { kind: 'failed', actionID, reason: 'the record of this action is unreadable' };
     }
-
-    const stored = parsed.data;
 
     if ('routine' in stored) {
       return { kind: 'failed', actionID, reason: 'nixie keeps no result of a routine read' };
