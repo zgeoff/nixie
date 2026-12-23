@@ -2,6 +2,7 @@ import { nameLog } from '@heynixie/logger';
 import { attemptsOut } from '../../network/attempts-out.ts';
 import { buildFeatureNetwork } from '../../network/build-feature-network.ts';
 import { createNetworkPass } from '../../network/create-network-pass.ts';
+import { withHeardReplies } from '../../network/with-heard-replies.ts';
 import type { AttemptContext, ContactPlace } from '../../types.ts';
 import type { ClaimedAttempt } from '../steps/write-claim.ts';
 import { writeDestinationCheck } from '../steps/write-destination-check.ts';
@@ -40,7 +41,7 @@ export function runClaimedAttempt(
         signal: access.signal,
         log: nameLog(deps.context.writeLine, claim.feature),
         destinations: claim.destinations,
-        network: work.network,
+        network: withHeardReplies(work.network, access.noteHeard),
         read: access.read,
         write: access.write,
         checkDestination: (place) =>

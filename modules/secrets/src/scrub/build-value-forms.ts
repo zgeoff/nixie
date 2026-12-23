@@ -53,12 +53,39 @@ export function buildValueForms(
   ];
 }
 
-// Each digit plain or percent-encoded, with no digit of either kind on either side.
+// Each ID shape that no word can fill, so a code written beside a word or a mark is still found. A
+// short ID counts only with a letter after its prefix, because cvc_4821 can be a label and its code.
+const ID_SHAPES = [
+  {
+    whole: String.raw`[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}`,
+    start: String.raw`[\da-f-]{0,35}`,
+  },
+  { whole: String.raw`[\da-f]{12,64}`, start: String.raw`[\da-f]{0,63}` },
+  {
+    whole: String.raw`[a-z]{3}_(?=\d{0,3}[a-z])[\da-z]{4}`,
+    start: String.raw`[a-z]{3}_[\da-z]{0,3}`,
+  },
+] as const;
+
+// No letter or digit stands beside an ID, but an escape such as %2F may.
+const ID_START = String.raw`(?:(?<![\dA-Za-z])|(?<=%[\dA-Fa-f]{2}))`;
+const ID_END = String.raw`(?![\dA-Za-z]|%3\d)`;
+
+// Looks back from the code for the start of an ID that reaches past it.
+const NOT_IN_ID = ID_SHAPES.map(
+  (shape) => `(?<!${ID_START}(?=${shape.whole}${ID_END})${shape.start})`,
+).join('');
+
+// Each digit plain or percent-encoded, with no digit of either kind on either side, and never inside
+// a whole random ID, which a cut would leave naming nothing.
 function buildCodePattern(code: string): RegExp {
   const digits = Array.from(code, (digit) => `(?:%3${digit}|${digit})`).join('');
   const plain = String.raw`(?<!%)(?<!%[\dA-Fa-f])\d`;
 
-  return new RegExp(String.raw`(?<!${plain}|%3\d)${digits}(?!\d|%3\d)`, 'gu');
+  return new RegExp(
+    String.raw`(?=${digits})(?<!${plain}|%3\d)${NOT_IN_ID}${digits}(?!\d|%3\d)`,
+    'gu',
+  );
 }
 
 function toForm(parts: readonly FormPart[], mark: Mark, isEncoded = false): ValueForm {

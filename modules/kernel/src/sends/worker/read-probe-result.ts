@@ -6,6 +6,7 @@ import { readHoldFacts } from '../../holds/read-holds.ts';
 import { readSendHolds } from '../../holds/read-send-holds.ts';
 import { buildFeatureNetwork } from '../../network/build-feature-network.ts';
 import { createNetworkPass } from '../../network/create-network-pass.ts';
+import { withHeardReplies } from '../../network/with-heard-replies.ts';
 import { toSiteHost } from '../../places/to-site-host.ts';
 import type { ActionID, ContactPlace, ProbeResult, SendID } from '../../types.ts';
 import { buildSendKey } from '../build-send-key.ts';
@@ -109,7 +110,7 @@ async function runProbe(
         isRestored: due.is_restored === 1,
         signal: access.signal,
         log: nameLog(deps.context.writeLine, installed.feature),
-        network: work.network,
+        network: withHeardReplies(work.network, access.noteHeard),
         read: access.read,
       });
     },

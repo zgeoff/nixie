@@ -236,6 +236,9 @@ send: {
 
 ### Ending an attempt
 
+- The time limit counts from the start of the attempt, and again from each request, the first byte
+  of its reply and each byte after that. A long reply can go on while its bytes come. An attempt
+  that makes no request still ends at the limit, and a socket's messages don't start it again.
 - At `timeLimitMs` the kernel aborts the attempt's signal and ends its network. Five seconds later
   it records the attempt as unknown and frees the lane, whether or not the code has returned. When
   nixie itself stops, it starts nothing and gives an attempt 30 seconds. The next start finds what

@@ -145,7 +145,8 @@ export interface Send<S extends Scope, Intent, Sent, Output = unknown, Refusal =
   readonly probe?: (intent: Intent, context: ProbeContext<S>) => Promise<ProbeResult<Sent>>;
   readonly retry: RetryRule;
 
-  // How long an attempt or a probe may take before its signal aborts. A minute when left out.
+  // How long an attempt or a probe may go before its signal aborts, counted again from each request,
+  // the first byte of its reply and each byte after that. A minute when left out.
   readonly timeLimitMs?: number;
 
   // How long after an attempt ended the service may take to show what it did, which the probe waits

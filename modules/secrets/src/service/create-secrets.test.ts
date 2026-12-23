@@ -482,6 +482,31 @@ test('it scrubs a card code from a result as soon as it is put', async () => {
   });
 });
 
+test('it leaves the IDs in a result whole when they hold the digits of a kept card code', async () => {
+  const ctx = await setupTest();
+
+  const text = 'Opened nte_581k, 7c1e581a-90bd-4f16-8a2c-d35be0f6a1bc.';
+
+  await ctx.host.host.writePorts((wired) =>
+    ctx.purse.cards.put(
+      { wired },
+      {
+        value: '581',
+        label: 'code',
+        sites: {
+          origins: ['https://shop.test'],
+          methods: [],
+          placement: { kind: 'typed', cardPart: 'security-code' },
+        },
+      },
+    ),
+  );
+
+  const noted = await ctx.host.capability().actByName('post.note', { text }, {});
+
+  expect(noted).toMatchObject({ kind: 'done', value: { text } });
+});
+
 test("it scrubs a card code's new value from a result as soon as it replaces the old", async () => {
   const ctx = await setupTest();
 
