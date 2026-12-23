@@ -24,10 +24,5 @@ function parseHeader(line: string): ProxyHeader | null {
 
   return parts === undefined
     ? null
-    : { name: (parts['name'] ?? '').toLowerCase(), value: trimBlanks(parts['value'] ?? ''), line };
-}
-
-// HTTP allows only spaces and tabs around a value, and any other blank is part of it.
-function trimBlanks(value: string): string {
-  return value.replaceAll(/^[\t ]+|[\t ]+$/gu, '');
+    : { name: (parts['name'] ?? '').toLowerCase(), value: (parts['value'] ?? '').trim(), line };
 }
