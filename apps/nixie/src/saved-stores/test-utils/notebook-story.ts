@@ -38,6 +38,12 @@ export const NOTEBOOK_STORY: StoryPart = {
       title: 'Soil test in spring',
     });
 
+    await writeStoryStep(nixie, 'edited', 'notebook.edit', {
+      noteID: soil,
+      tags: ['soil'],
+      isPrivate: false,
+    });
+
     await writeLink(nixie, {
       fromNoteID: beds,
       to: { kind: 'note', noteID: soil },
