@@ -6,6 +6,7 @@ import {
   createInflate,
   createZstdDecompress,
 } from 'node:zlib';
+import type { ReplyLimits } from './types.ts';
 
 const DECODERS: ReadonlyMap<string, () => Transform> = new Map<string, () => Transform>([
   ['gzip', createGunzip],
@@ -21,11 +22,19 @@ const DECODERS: ReadonlyMap<string, () => Transform> = new Map<string, () => Tra
 export function openDecodedBody(
   source: Readable,
   encoding: string,
-  noteHeard: () => void,
+  limits: Pick<ReplyLimits, 'maxBytes' | 'noteHeard'>,
 ): Readable {
+  const sent = { bytes: 0 };
+
   const noter = new Transform({
     transform: (chunk: Uint8Array, _encoding, passOn) => {
-      noteHeard();
+      sent.bytes += chunk.byteLength;
+
+      // Packed bytes can go on for good and unpack to nothing.
+      if (sent.bytes <= limits.maxBytes) {
+        limits.noteHeard();
+      }
+
       passOn(null, chunk);
     },
   });

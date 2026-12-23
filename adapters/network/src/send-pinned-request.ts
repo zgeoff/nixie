@@ -20,7 +20,7 @@ export interface PinnedRequest {
   readonly signal: AbortSignal;
   readonly maxBytes: number;
 
-  // called as the reply begins, and at each part of its body
+  // called once the connection opens, as the reply begins, and at each part of its body
   readonly noteHeard: () => void;
   readonly trust: Trust;
 }
@@ -72,6 +72,8 @@ function sendRequest(pinned: PinnedRequest): Promise<IncomingMessage> {
   outgoing.on('socket', (socket) => {
     socket.once(openedEvent, () => {
       connection.opened = true;
+
+      pinned.noteHeard();
     });
   });
 

@@ -236,11 +236,11 @@ send: {
 
 ### Ending an attempt
 
-- The time limit counts from the start of the attempt, and starts again at each request that leaves,
-  at the first byte of its reply and at each byte after that. A byte counts as it reaches the
+- The time limit counts from the start of the attempt, and starts again as each request's connection
+  opens, at the first byte of its reply and at each byte after that. A byte counts as it reaches the
   network, also when the scrub still holds it back. A long reply can go on while its bytes keep
-  coming. A request that is refused doesn't start the limit again, and neither do a socket's
-  messages.
+  coming, but the bytes of a packed reply stop counting past its `maxBytes`. A request that is
+  refused doesn't start the limit again, and neither do a socket's messages.
 - At `timeLimitMs` the kernel aborts the attempt's signal and ends its network. Five seconds later
   it records the attempt as unknown and frees the lane, whether or not the code has returned. When
   nixie itself stops, it starts nothing and gives an attempt 30 seconds. The next start finds what

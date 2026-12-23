@@ -553,6 +553,33 @@ test('it notes a request as it leaves, its reply, and the bytes that a decoder s
   await expect(reading).rejects.toThrow('the work ended');
 });
 
+test('it stops noting the bytes of a packed reply once as many came as the reply may unpack to', async () => {
+  const ctx = setupTest();
+
+  ctx.answer('shed.test', ['127.0.0.1']);
+
+  const work = ctx.reach(`http://shed.test:${String(ctx.sitePort)}/gzip`, { isLocal: true });
+
+  const reply = await work.fetch({ maxBytes: 15 });
+  const text = await reply.text();
+
+  // the connection and the reply count, and the 30 packed bytes or more don't
+  expect({ text, heard: work.heard.count }).toStrictEqual({ text: 'the packed shed', heard: 2 });
+});
+
+test('it notes nothing for a connection that never opens', async () => {
+  const ctx = setupTest();
+
+  ctx.answer('shed.test', ['127.0.0.1']);
+
+  // no one listens on port 1
+  const work = ctx.reach('http://shed.test:1/', { isLocal: true });
+
+  await expect(work.fetch()).rejects.toMatchObject({ name: 'PlaceRefusedError' });
+
+  expect(work.heard.count).toBe(0);
+});
+
 test('it notes nothing for a request that is refused', async () => {
   const ctx = setupTest();
   const work = ctx.reach('https://shed.test/');

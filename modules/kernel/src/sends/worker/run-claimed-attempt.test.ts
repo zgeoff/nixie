@@ -195,9 +195,13 @@ test('it lets a reply go on past the time limit while its bytes keep coming', as
 
   const read = await ctx.you.act('kernel.result', { actionID });
 
-  expect(read).toMatchObject({
+  invariant(read.kind === 'done', read.kind);
+
+  expect(read.value.result).toStrictEqual({
     kind: 'done',
-    value: { result: { kind: 'done', value: { log: 'rowrowrowrowrowrow' } } },
+    actionID,
+    sources: [],
+    value: { log: 'rowrowrowrowrowrow' },
   });
 });
 

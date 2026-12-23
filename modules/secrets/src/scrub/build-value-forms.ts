@@ -78,11 +78,15 @@ const ID_SHAPES = [
 // escape too, once the text is decoded.
 const ESCAPED_MARK = String.raw`%(?:[01][\dA-Fa-f]|2[0-46-9A-Fa-f]|3[A-Fa-f]|40|5[B-Fb-f]|60|7[B-Fb-f])`;
 
-// What stands beside an ID is an ASCII mark or the end of the text. A letter outside ASCII takes bytes
-// from 80 up.
+// The UTF-8 bytes of a dash, a curly quote, a no-break space or a like mark, which people write beside
+// an ID. Any other byte from 80 up may belong to a letter.
+const WIDE_MARK = String.raw`(?:\xc2[\xa0\xa1\xa7\xab\xb7\xbb\xbf]|\xe2\x80[\x80-\xbf]|\xe3\x80[\x80-\x83\x88-\x91])`;
+
+// What stands beside an ID is a mark or the end of the text.
+const MARK = `(?:${ESCAPED_MARK}|${WIDE_MARK})`;
 const BESIDE = String.raw`\dA-Za-z\x80-\xff%`;
-const ID_START = `(?:(?<![${BESIDE}])|(?<=${ESCAPED_MARK}))`;
-const ID_END = `(?:(?![${BESIDE}])|(?=${ESCAPED_MARK}))`;
+const ID_START = `(?:(?<![${BESIDE}])|(?<=${MARK}))`;
+const ID_END = `(?:(?![${BESIDE}])|(?=${MARK}))`;
 
 // Looks back from the code for the start of an ID that reaches past it.
 const NOT_IN_ID = ID_SHAPES.map(

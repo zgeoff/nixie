@@ -1,17 +1,7 @@
 import type { IncomingMessage } from 'node:http';
 import { openDecodedBody } from './open-decoded-body.ts';
 import { toLimitedStream } from './to-limited-stream.ts';
-
-export interface ReplyLimits {
-  readonly isHead: boolean;
-
-  // counted after decompression
-  readonly maxBytes: number;
-  readonly signal: AbortSignal;
-
-  // called as the reply begins, and at each part of its body as it was sent
-  readonly noteHeard: () => void;
-}
+import type { ReplyLimits } from './types.ts';
 
 const EMPTY_STATUSES: ReadonlySet<number> = new Set([204, 205, 304]);
 
@@ -31,7 +21,7 @@ export function openReply(answer: IncomingMessage, limits: ReplyLimits): Respons
   }
 
   const encoding = headers.get('content-encoding')?.trim().toLowerCase() ?? 'identity';
-  const body = openDecodedBody(answer, encoding, limits.noteHeard);
+  const body = openDecodedBody(answer, encoding, limits);
 
   // They describe the body as it was sent.
   if (encoding !== 'identity') {

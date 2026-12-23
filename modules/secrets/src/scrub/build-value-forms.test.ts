@@ -175,6 +175,7 @@ test.each([
     `https://orchard.test/beds/${row.id}/rows`,
     `next=%2Fbeds%2F${row.id}%2Frows`,
     `{"id":"${row.id}"}`,
+    `Opened “${row.id}”—see «${row.id}»…`,
   ];
 
   expect(texts.map((text) => scrubText(text, forms))).toStrictEqual(texts);

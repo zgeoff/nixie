@@ -126,8 +126,6 @@ async function sendRequest(
 
   requireRunning(signal);
 
-  checked.noteHeard();
-
   return sendPinnedRequest({
     target,
     host: toBareHost(target.hostname),
