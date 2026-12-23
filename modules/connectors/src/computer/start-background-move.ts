@@ -31,8 +31,12 @@ async function runBackgroundMove(
   state.moves.count += 1;
 
   try {
-    await moveInTurn(context, probe);
+    const isDone = await moveInTurn(context, probe);
+
+    state.moveFailedAtMs = isDone ? null : context.clock.now();
   } catch (error) {
+    state.moveFailedAtMs = context.clock.now();
+
     context.options.logger('computer.move_failed', { reason: String(error) }, 'warn');
   } finally {
     state.moves.count -= 1;
@@ -40,7 +44,11 @@ async function runBackgroundMove(
   }
 }
 
-async function moveInTurn(context: ComputerContext, probe: () => Promise<boolean>): Promise<void> {
+// False when a move was needed and did not finish.
+async function moveInTurn(
+  context: ComputerContext,
+  probe: () => Promise<boolean>,
+): Promise<boolean> {
   const state = context.state;
 
   const release = await takeTurn(state, Number.POSITIVE_INFINITY, context.clock);
@@ -50,20 +58,24 @@ async function moveInTurn(context: ComputerContext, probe: () => Promise<boolean
   try {
     // a call ahead of this one may have moved the disk, or a reset may have removed it
     if (state.stopped.signal.aborted) {
-      return;
+      return true;
     }
 
     const isStillNeeded = await probe();
 
     if (!isStillNeeded) {
-      return;
+      return true;
     }
 
     const sandbox = await readySandbox(context);
 
-    if (sandbox !== null) {
-      await moveOldSandboxes(context, sandbox);
+    if (sandbox === null) {
+      return false;
     }
+
+    const isMoved = await moveOldSandboxes(context, sandbox);
+
+    return isMoved;
   } finally {
     release?.();
     scheduleSleep(context);

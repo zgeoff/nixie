@@ -13,7 +13,7 @@ import { defaultIdleMs, holdAwake, scheduleSleep, stopGuest } from './hold-awake
 import type { GuestSession, OutOfCallScans } from './make-guest-session';
 import { makeGuestSession } from './make-guest-session';
 import { moveOldSandboxes } from './move-old-sandboxes';
-import { probeMoveNeeded, probeSandboxReplaced } from './probe-move-needed';
+import { probeMoveListed, probeMoveNeeded, probeSandboxReplaced } from './probe-move-needed';
 import { readySandbox } from './ready-sandbox';
 import { startBackgroundMove } from './start-background-move';
 import { takeTurn } from './take-turn';
@@ -155,6 +155,7 @@ export function startComputer(options: ComputerOptions): Computer {
     isAsleep: false,
     isMoved: false,
     moves: { count: 0 },
+    moveFailedAtMs: null,
     backgroundMove: null,
     marking: Promise.resolve(),
     stopped: new AbortController(),
@@ -276,15 +277,10 @@ async function readWatchGuest(
     return 'moving';
   }
 
-  const isMoveNeeded = await probeMoveNeeded(context);
+  const isMoveListed = await probeMoveListed(context);
 
-  if (isMoveNeeded) {
-    ignoreRejection(
-      startBackgroundMove(context, () => probeMoveNeeded(context)),
-      'a move that fails is logged where it runs',
-    );
-
-    return 'moving';
+  if (isMoveListed) {
+    return startWatchMove(context);
   }
 
   const release = await takeTurn(
@@ -304,6 +300,14 @@ async function readWatchGuest(
       return null;
     }
 
+    // This can wake the disk, so it runs only for a watch that is still open. The disk is then
+    // readied even if the watch ends meanwhile, which lets it sleep after its idle time.
+    const isMoveNeeded = await probeMoveNeeded(context);
+
+    if (isMoveNeeded) {
+      return startWatchMove(context);
+    }
+
     const sandbox = await readySandbox(context);
 
     if (sandbox === null) {
@@ -317,6 +321,27 @@ async function readWatchGuest(
     release();
     scheduleSleep(context);
   }
+}
+
+// how long after a failed move a watch leaves the disk alone, so an open page neither copies it over
+// and over nor says that it moves when it can't
+const failedMoveWaitMs = 60_000;
+
+// Starts the move a watch found, which waits for its turn. Null means that a move failed too recently
+// to try another for a watch.
+function startWatchMove(context: ComputerContext): 'moving' | null {
+  const failedAtMs = context.state.moveFailedAtMs;
+
+  if (failedAtMs !== null && context.clock.now() - failedAtMs < failedMoveWaitMs) {
+    return null;
+  }
+
+  ignoreRejection(
+    startBackgroundMove(context, () => probeMoveNeeded(context)),
+    'a move that fails is logged where it runs',
+  );
+
+  return 'moving';
 }
 
 const defaultMaxMessageBytes = 48 * 1024 * 1024;

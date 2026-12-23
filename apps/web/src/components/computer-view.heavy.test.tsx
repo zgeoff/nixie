@@ -817,3 +817,41 @@ test('it shows a failed connection when a later one fails during a move', async 
 
   expect(status).toBeVisible();
 });
+
+test('it asks again after an attempt fails during a move', async () => {
+  const ctx = setupTest();
+
+  ctx.computer.isMoving = true;
+
+  await createDeviceSession();
+
+  const rendered = render(<ComputerView loadViewer={ctx.loadViewer} />);
+
+  await rendered.findByText('Your computer is moving to a new version.');
+
+  ctx.computer.isMoving = false;
+
+  await waitFor(
+    () => {
+      expect(ctx.started).toHaveLength(2);
+    },
+    { timeout: 4000 },
+  );
+
+  ctx.started[1]?.events.onDisconnect();
+
+  await waitFor(
+    () => {
+      expect(ctx.started).toHaveLength(3);
+    },
+    { timeout: 4000 },
+  );
+
+  ctx.started[2]?.events.onConnect();
+
+  const status = await rendered.findByText(
+    "Your input won't reach the computer until you take over.",
+  );
+
+  expect(status).toBeVisible();
+});

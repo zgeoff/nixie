@@ -135,7 +135,9 @@ from the start of the watch and closes the socket when the session is revoked or
 
 A watch never waits for a disk to move. The server closes its socket with a close code that means
 moving, and the web client says so and asks for a new ticket until the desktop shows. When an
-attempt ends any other way, the client shows that state and stops asking.
+attempt fails before then, the client shows the failure and keeps asking, unless the server says
+there is no computer. For a while after a failed move, a watch closes as failed and starts no move,
+so an open page can't copy the disk over and over.
 
 The web client uses noVNC to view the stream relayed from the guest's private Unix socket. Keep both
 directions of the stream filtered on the server. The relay passes key and pointer input for the

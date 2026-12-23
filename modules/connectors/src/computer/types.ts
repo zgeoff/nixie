@@ -19,6 +19,9 @@ export interface DesktopState {
   // the moves of a disk that run or wait for their turn now
   readonly moves: { count: number };
 
+  // when the latest background move failed, or null when it did not
+  moveFailedAtMs: number | null;
+
   // the move that started with no caller to wait for it
   backgroundMove: Promise<void> | null;
 

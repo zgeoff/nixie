@@ -72,6 +72,10 @@ export function ComputerView(props: ComputerViewProps): ReactNode {
 
   // true from the close that says the computer is moving until an attempt ends another way
   const [isMoving, setIsMoving] = useState(false);
+
+  // true from that close until the desktop shows or the server says there is no computer, so one
+  // failed attempt does not stop the page from asking again
+  const [isAwaitingMove, setIsAwaitingMove] = useState(false);
   const [takeover, setTakeover] = useState<TakeoverState>({ kind: 'watching' });
   const [viewer, setViewer] = useState<Viewer | null>(null);
   const isHoldingNow = useRef(false);
@@ -101,6 +105,12 @@ export function ComputerView(props: ComputerViewProps): ReactNode {
             if (next.kind !== 'connecting' && next.kind !== 'waking') {
               setIsMoving(next.kind === 'moving');
             }
+
+            if (next.kind === 'moving') {
+              setIsAwaitingMove(true);
+            } else if (next.kind === 'watching' || next.kind === 'unavailable') {
+              setIsAwaitingMove(false);
+            }
           },
           onViewer: setViewer,
           onCopy: (text) => {
@@ -121,9 +131,9 @@ export function ComputerView(props: ComputerViewProps): ReactNode {
     };
   }, [attempt, nixie.client, props.loadViewer]);
 
-  // Each attempt that ends before the desktop shows leads to the next one while the computer moves.
+  // Each attempt that ends before the desktop shows leads to the next one while the page waits for a move.
   useEffect(() => {
-    if (!isMoving || state.kind === 'connecting' || state.kind === 'waking') {
+    if (!isAwaitingMove || state.kind === 'connecting' || state.kind === 'waking') {
       return () => {};
     }
 
@@ -134,7 +144,7 @@ export function ComputerView(props: ComputerViewProps): ReactNode {
     return () => {
       clearTimeout(retry);
     };
-  }, [isMoving, state]);
+  }, [isAwaitingMove, state]);
 
   const isHolding = takeover.kind === 'holding';
 

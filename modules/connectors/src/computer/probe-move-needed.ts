@@ -13,9 +13,16 @@ export async function probeSandboxReplaced(context: ComputerContext): Promise<bo
   return isReplaced(context, existing);
 }
 
-// True when the next use would move a disk: to a new sandbox, or from the sandboxes of an earlier
-// release. It wakes a lone sandbox of today's spec, whose copy state also decides whether it is
-// replaced, so only a caller about to use the disk asks.
+// True when the next use would move a disk, by what the lists alone show: to a new sandbox, or from
+// the sandboxes of an earlier release. It wakes no sandbox, so a caller needs no turn to ask.
+export async function probeMoveListed(context: ComputerContext): Promise<boolean> {
+  const isListed = await probeSandboxReplaced(context);
+
+  return isListed || probeOldHeld(context);
+}
+
+// True when the next use would move a disk, by the lists and the copy state. It wakes a lone sandbox of today's spec, whose copy state also decides whether it is
+// replaced, so only a caller that holds the turn and is about to use the disk asks.
 export async function probeMoveNeeded(context: ComputerContext): Promise<boolean> {
   const existing = await readUnheldSandboxes(context);
 
@@ -33,13 +40,7 @@ export async function probeMoveNeeded(context: ComputerContext): Promise<boolean
     }
   }
 
-  if (context.state.isMoved) {
-    return false;
-  }
-
-  const old = await readOldSandboxes(context);
-
-  return old.length > 0;
+  return probeOldHeld(context);
 }
 
 // the computer's sandboxes, or none while a live one is held, which needs no other
@@ -61,4 +62,14 @@ function isReplaced(context: ComputerContext, existing: readonly Sandbox[]): boo
   }
 
   return existing.length > 1 || findKeptSandbox(existing, buildComputerSpec(context)) === undefined;
+}
+
+async function probeOldHeld(context: ComputerContext): Promise<boolean> {
+  if (context.state.isMoved) {
+    return false;
+  }
+
+  const old = await readOldSandboxes(context);
+
+  return old.length > 0;
 }

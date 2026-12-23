@@ -59,6 +59,16 @@ async function setupTest() {
   });
 
   const woken: string[] = [];
+  const slept: string[] = [];
+
+  // while held, a wake or a list waits until the test resolves it
+  const waking = {
+    isHeld: false,
+    reached: Promise.withResolvers<void>(),
+    released: Promise.withResolvers<void>(),
+  };
+
+  const listing = { isHeld: false, released: Promise.withResolvers<void>() };
 
   // while held, a create waits until the test resolves it
   const creating = {
@@ -71,11 +81,19 @@ async function setupTest() {
     ...sandbox,
     suspension: {
       kind: 'memory',
-      sleep: () => Promise.resolve(),
-      wake: () => {
-        woken.push(sandbox.id);
+      sleep: () => {
+        slept.push(sandbox.id);
 
         return Promise.resolve();
+      },
+      wake: async () => {
+        woken.push(sandbox.id);
+
+        if (waking.isHeld) {
+          waking.reached.resolve();
+
+          await waking.released.promise;
+        }
       },
     },
     copyIn: async (files) => {
@@ -105,6 +123,10 @@ async function setupTest() {
       return toTracked(sandbox);
     },
     list: async (owner) => {
+      if (listing.isHeld) {
+        await listing.released.promise;
+      }
+
       const sandboxes = await stub.list(owner);
 
       return sandboxes.map((sandbox) => toTracked(sandbox));
@@ -143,6 +165,9 @@ async function setupTest() {
     hold,
     marker,
     woken,
+    slept,
+    waking,
+    listing,
     creating,
     heldExecReached: reached.promise,
     events,
@@ -848,4 +873,85 @@ test('it ends a move only once a sandbox it is creating exists, so a sweep after
   const left = await ctx.adapter.list(computerOwner);
 
   expect(left).toStrictEqual([]);
+});
+
+test('it wakes no disk for a watch that ended before its turn', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.desktopDisk({ image: 'computer-new', files: {} });
+
+  ctx.listing.isHeld = true;
+
+  const watch = ctx.computer.watch({ send: () => {}, close: () => {} }, 'laptop');
+
+  watch.end();
+  ctx.listing.released.resolve();
+
+  await ctx.computer.reset();
+
+  expect(ctx.woken).toStrictEqual([]);
+});
+
+test('it puts the disk back to sleep when the watch that woke it ends during the wake', async () => {
+  const ctx = await setupTest();
+  const disk = await ctx.seed.desktopDisk({ image: 'computer-new', files: {} });
+
+  ctx.waking.isHeld = true;
+
+  const watch = ctx.computer.watch({ send: () => {}, close: () => {} }, 'laptop');
+
+  await ctx.waking.reached.promise;
+
+  watch.end();
+  ctx.waking.released.resolve();
+
+  await waitFor(() => {
+    ctx.clock.advance(30 * 60 * 1000);
+
+    expect(ctx.slept).toStrictEqual([disk.id]);
+  });
+});
+
+test('it closes a watch as failed, not as moving, just after a move failed', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.desktopDisk({
+    image: 'computer-old',
+    files: { '/home/stub/files/note.txt': 'tide times' },
+  });
+
+  ctx.lost.path = 'home/stub/files/note.txt';
+
+  await ctx.computer.startMove();
+
+  const closed = Promise.withResolvers<string | undefined>();
+
+  ctx.computer.watch({ send: () => {}, close: closed.resolve }, 'laptop');
+
+  const answer = await closed.promise;
+
+  expect(answer).toBeUndefined();
+});
+
+test('it starts the move again for a watch a minute after a move failed', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.desktopDisk({
+    image: 'computer-old',
+    files: { '/home/stub/files/note.txt': 'tide times' },
+  });
+
+  ctx.lost.path = 'home/stub/files/note.txt';
+
+  await ctx.computer.startMove();
+
+  ctx.clock.advance(60_000);
+
+  const closed = Promise.withResolvers<string | undefined>();
+
+  ctx.computer.watch({ send: () => {}, close: closed.resolve }, 'laptop');
+
+  const answer = await closed.promise;
+
+  expect(answer).toBe('moving');
 });
