@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.182.2](https://github.com/zgeoff/nixie/compare/v0.182.1...v0.182.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **memory:** cap the encoder at two threads ([#2401](https://github.com/zgeoff/nixie/issues/2401)) ([c7c20fb](https://github.com/zgeoff/nixie/commit/c7c20fb9c907daff82f741af08a091208db7ed0e))
+* **sandbox:** restart a sandbox that failed to boot ([#2402](https://github.com/zgeoff/nixie/issues/2402)) ([5859e83](https://github.com/zgeoff/nixie/commit/5859e836ddd9139ef5a8a0ad1a2388e7d8fad0aa))
+
 ## [0.182.1](https://github.com/zgeoff/nixie/compare/v0.182.0...v0.182.1) (2026-12-23)
 
 
