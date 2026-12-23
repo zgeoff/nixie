@@ -1,5 +1,5 @@
-import { expect, test } from 'bun:test';
-import { buildMessagesStream, buildScriptedFetch } from '@heynixie/model-provider/test-utils';
+import { expect, onTestFinished, test } from 'bun:test';
+import { buildMessagesStream, serveScriptedModelAPI } from '@heynixie/model-provider/test-utils';
 import type { ScriptedAnswer } from '@heynixie/model-provider/test-utils';
 import { setupTestRuntime } from '@heynixie/sandbox-docker/test-utils';
 import { waitFor } from '@zgeoff/testing';
@@ -14,25 +14,19 @@ async function setupTest(
 ) {
   const docker = await setupTestRuntime();
 
-  const api = buildScriptedFetch(answers);
+  const api = serveScriptedModelAPI(answers);
 
-  // The signal of each request to the provider, which ends when nixie cuts it.
-  const signals: (AbortSignal | null | undefined)[] = [];
+  onTestFinished(() => api.stop());
 
   const host = await startModelHost({
     ...plan,
     runtime: docker.runtime,
-    send: (url, init) => {
-      signals.push(init.signal);
-
-      return api.send(url, init);
-    },
+    baseURL: `${api.baseURL}/anthropic`,
   });
 
   return {
     ...host,
     api,
-    signals,
     made: docker.made,
     waitForRetryWait: () =>
       waitFor(async () => {
@@ -137,12 +131,12 @@ test("it answers from a sandbox on the role's profile, in a new one in place of 
     guestsLeft: [null, []],
     requests: [
       {
-        url: 'https://models.example.test/anthropic/v1/messages?beta=true',
+        url: `${ctx.api.baseURL}/anthropic/v1/messages?beta=true`,
         key: 'orchard-secret-key',
         model: 'claude-haiku-5-5',
       },
       {
-        url: 'https://models.example.test/anthropic/v1/messages?beta=true',
+        url: `${ctx.api.baseURL}/anthropic/v1/messages?beta=true`,
         key: 'orchard-secret-key',
         model: 'claude-sonnet-5-5',
       },
@@ -162,7 +156,7 @@ test('it cuts the request of a sandbox that dies, says why it waits, and answers
   await ctx.post('When should I sow the peas?');
 
   await waitFor(() => {
-    expect(ctx.signals).toHaveLength(1);
+    expect(ctx.api.signals).toHaveLength(1);
   });
 
   const [first] = ctx.made;
@@ -173,7 +167,7 @@ test('it cuts the request of a sandbox that dies, says why it waits, and answers
 
   const wait = await ctx.waitForRetryWait();
 
-  const wasCut = ctx.signals[0]?.aborted;
+  const wasCut = ctx.api.signals[0]?.aborted;
 
   ctx.clock.advance(30_000);
 

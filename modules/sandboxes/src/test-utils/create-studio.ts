@@ -7,6 +7,9 @@ import type { OpenSandbox } from '../types.ts';
 export interface StudioOptions {
   readonly image: string;
   readonly at?: (moment: 'carried') => Promise<void>;
+
+  // How long the desktop stays awake once closed. Left out, it sleeps at once.
+  readonly idleMs?: number;
 }
 
 // A feature with one persistent desktop that carries its files over, as v1's computer does. It
@@ -16,7 +19,7 @@ export function createStudio(options: StudioOptions) {
     name: 'desktop',
     image: options.image,
     limits: { vcpus: 2, memoryMiB: 1536, diskMiB: 24_576 },
-    network: 'public',
+    ...(options.idleMs === undefined ? {} : { idleMs: options.idleMs }),
     carryOver: async (from, to) => {
       await carryFiles(from, to);
 
@@ -65,6 +68,15 @@ export function createStudio(options: StudioOptions) {
       const box = await readBox();
 
       return box.isNew;
+    },
+
+    // Closes the desktop that the calls above hold, so it can sleep.
+    close: async (): Promise<void> => {
+      const box = await held.box;
+
+      held.box = null;
+
+      await box?.close();
     },
   };
 }

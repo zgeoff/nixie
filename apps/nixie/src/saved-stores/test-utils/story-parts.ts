@@ -1,4 +1,5 @@
 import { AGENT_STORY } from './agent-story.ts';
+import { AGENT_TRANSCRIPT_STORY } from './agent-transcript-story.ts';
 import { CONVERSATION_STORY } from './conversation-story.ts';
 import { DEVICES_STORY } from './devices-story.ts';
 import { FILES_STORY } from './files-story.ts';
@@ -10,6 +11,8 @@ import { REMINDERS_STORY } from './reminders-story.ts';
 import { RULES_STORY } from './rules-story.ts';
 import { SECRETS_STORY } from './secrets-story.ts';
 import { SKILLS_STORY } from './skills-story.ts';
+import { TASK_TIMES_STORY } from './task-times-story.ts';
+import { TASKS_STORY } from './tasks-story.ts';
 import { THREADS_STORY } from './threads-story.ts';
 import { TIME_STORY } from './time-story.ts';
 import { TIMERS_STORY } from './timers-story.ts';
@@ -21,6 +24,7 @@ export const STORY_PARTS: readonly StoryPart[] = [
   MODELS_STORY,
   THREADS_STORY,
   AGENT_STORY,
+  AGENT_TRANSCRIPT_STORY,
   NOTEBOOK_STORY,
   SKILLS_STORY,
   INSTRUCTIONS_STORY,
@@ -32,4 +36,6 @@ export const STORY_PARTS: readonly StoryPart[] = [
   TIMERS_STORY,
   TIME_STORY,
   CONVERSATION_STORY,
+  TASKS_STORY,
+  TASK_TIMES_STORY,
 ];

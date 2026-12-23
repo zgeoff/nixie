@@ -64,6 +64,10 @@ async function setupTest() {
     writeModel: (turns: readonly JourneyTurn[]) => writeJourneyModel(folder, turns),
     readTexts: readModelRequestTexts,
 
+    // The draft of a rule that allows the effects, as the rule's page takes it.
+    buildRuleDraft: (effects: readonly string[]) =>
+      JSON.stringify({ name: 'ferns', ruling: 'allow', effects }),
+
     // Puts a server in front of nixie that counts the live streams a browser holds.
     countStreams: (served: ServedJourney): StreamCounter => {
       const counter = startStreamCounter(served.url);
@@ -1153,4 +1157,70 @@ test('it posts once a message you wrote while nixie was stopped, with two tabs o
     messages: read.value.length,
     requests: model.requests.length,
   }).toStrictEqual({ offersDiscard: true, messages: 2, requests: 1 });
+});
+
+test('it takes one passkey tap for the rules you widen in ten minutes, for the sign-in that tapped alone', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const device = await served.enrol('Potting shed');
+
+  const shed = served.client(device.token);
+
+  await shed.act('rules.change', {
+    kind: 'write',
+    body: { name: 'ferns', ruling: 'ask', effects: ['notebook.write'] },
+  });
+
+  const listed = await shed.act('rules.list', {});
+
+  invariant(listed.kind === 'done', `the list ended ${listed.kind}`);
+
+  const rule = listed.value.find((candidate) => candidate.body?.name === 'ferns')?.rule ?? '';
+
+  const laptop = await openBrowserPage(served.url, served.issueCode);
+  const code = await served.issueCode();
+
+  await laptop.view.navigate(`${served.url}/`);
+  await laptop.addAuthenticator();
+  await laptop.waitForSelector('input[autocomplete=one-time-code]');
+  await laptop.enrol(code);
+  await laptop.clickButton('Add a passkey');
+  await laptop.waitForSelector('body:not(:has([role=dialog]))');
+  await laptop.view.navigate(`${served.url}/rules/${rule}`);
+  await laptop.waitForSelector('textarea[aria-label=Draft]');
+  await laptop.countSheets();
+  await laptop.writeField('textarea[aria-label=Draft]', ctx.buildRuleDraft(['notebook.write']));
+  await laptop.clickButton('Save');
+  await laptop.waitForText('Saved as version 2.');
+
+  await laptop.writeField(
+    'textarea[aria-label=Draft]',
+    ctx.buildRuleDraft(['notebook.write', 'notebook.retire']),
+  );
+
+  await laptop.clickButton('Save');
+  await laptop.waitForText('Saved as version 3.');
+
+  const sheets = await laptop.readSheetCount();
+
+  // Signed in anew, it is another session, which no tap has been made in.
+  await laptop.view.cdp('Network.clearBrowserCookies');
+  await laptop.signIn();
+  await laptop.view.navigate(`${served.url}/rules/${rule}`);
+  await laptop.waitForSelector('textarea[aria-label=Draft]');
+  await laptop.countSheets();
+
+  await laptop.writeField(
+    'textarea[aria-label=Draft]',
+    ctx.buildRuleDraft(['notebook.write', 'notebook.retire', 'memory.forget']),
+  );
+
+  await laptop.clickButton('Save');
+  await laptop.waitForText('Saved as version 4.');
+
+  expect({ sheets, sheetsAfterNewSignIn: await laptop.readSheetCount() }).toStrictEqual({
+    sheets: 1,
+    sheetsAfterNewSignIn: 1,
+  });
 });

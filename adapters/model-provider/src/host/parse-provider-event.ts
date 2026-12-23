@@ -4,7 +4,8 @@ import type { FailureKind, ModelEvent, ModelUsage, Stop } from '../types.ts';
 
 const STOPS = ['end', 'tool_uses', 'output_cap', 'refusal'] as const satisfies readonly Stop[];
 
-// out_of_memory is left out, because only the sandbox's own kill count shows one.
+// out_of_memory is left out, because only the sandbox's own kill count shows one. not_allowed is,
+// because only the host refuses to send.
 const FAILURE_KINDS = [
   'overflow',
   'invalid_request',

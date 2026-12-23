@@ -1,5 +1,6 @@
 import { nameLog } from '@heynixie/logger';
 import invariant from 'tiny-invariant';
+import { readRuledContacts } from '../act/read-ruled-contacts.ts';
 import type { EventLog } from '../core-tier/types.ts';
 import { createFailureRecorder } from '../failures/create-failure-recorder.ts';
 import type { FailureRecorder } from '../failures/create-failure-recorder.ts';
@@ -12,6 +13,7 @@ import type { InstallationRequest } from '../installation/resolve-installation.t
 import { runAnswerSweep } from '../kernel-ops/answer/run-answer-sweep.ts';
 import { createClosedNetwork } from '../reach/create-closed-network.ts';
 import { openWorkNetwork } from '../reach/open-work-network.ts';
+import { readDoneAction } from '../reach/read-done-action.ts';
 import { buildFeatureReadTx } from '../transactions/build-feature-read-tx.ts';
 import { buildFeatureWriteTx } from '../transactions/build-feature-write-tx.ts';
 import { createWiredRegistry } from '../transactions/create-wired-registry.ts';
@@ -364,6 +366,15 @@ async function runStart<
 
       return openWorkNetwork({ ...opened, write: opened.context.write, sources: [] }, asked);
     },
+    readDoneContacts: (asked) =>
+      opened.context.read(async (ktx) => {
+        const done = await readDoneAction(ktx, opened.context, asked);
+
+        // Nothing goes on from a restored copy until the user lets it, as for work with no action.
+        return done === null || opened.context.restored.copyID !== null
+          ? null
+          : readRuledContacts(ktx, opened.context.log, asked.actionID);
+      }),
     shortIDs,
     findOperation: (name) => {
       const entry = opened.context.operations.get(name);

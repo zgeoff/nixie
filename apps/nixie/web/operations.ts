@@ -311,6 +311,24 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
+    // Lists the passkeys, oldest first, with what allowed each one, when it was last used, and when it was removed.
+    // effects: devices.list-passkeys
+    readonly 'devices.list-passkeys': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: readonly {
+        readonly passkeyID: string;
+        readonly label: string | null;
+        readonly isSynced: boolean;
+        readonly allowedBy: 'host-code' | 'passkey';
+
+        // field: time
+        readonly addedAtMs: number;
+        readonly lastUsedAtMs: number | null;
+        readonly endedAtMs: number | null;
+      }[];
+      readonly refusal: never;
+    };
+
     // Renames a signed-in device by its session ID from devices.list.
     // effects: devices.rename
     readonly 'devices.rename': {
@@ -332,6 +350,21 @@ declare module '@heynixie/contract' {
       };
       readonly output: {
         readonly ended: readonly (string | null)[];
+      };
+      readonly refusal: {
+        readonly kind: 'not-found';
+      };
+    };
+
+    // Removes a passkey by its ID from devices.list-passkeys, so its tap proves nothing any more. It stays in the list with when it ended.
+    // effects: devices.revoke-passkey
+    readonly 'devices.revoke-passkey': {
+      readonly input: {
+        readonly passkeyID: string;
+      };
+      readonly output: {
+        // field: time
+        readonly endedAtMs: number;
       };
       readonly refusal: {
         readonly kind: 'not-found';

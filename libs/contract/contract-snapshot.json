@@ -299,6 +299,7 @@
                             "server_error",
                             "sandbox",
                             "out_of_memory",
+                            "not_allowed",
                             "unknown"
                           ]
                         },
@@ -493,7 +494,7 @@
             "minLength": 1,
             "maxLength": 200
           },
-          "presence": {
+          "tap": {
             "type": "object",
             "properties": {
               "evidence": {
@@ -1037,6 +1038,39 @@
             },
             "required": ["kind", "hasBegun"],
             "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "needs-tap"
+              },
+              "level": {
+                "type": "string",
+                "enum": ["recent", "fresh"]
+              },
+              "hasPasskey": {
+                "type": "boolean"
+              }
+            },
+            "required": ["kind", "level", "hasPasskey"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "tap-refused"
+              },
+              "why": {
+                "type": "string",
+                "enum": ["malformed", "unknown-challenge", "lapsed", "other-purpose", "no-proof"]
+              }
+            },
+            "required": ["kind", "why"],
+            "additionalProperties": false
           }
         ]
       }
@@ -1046,90 +1080,6 @@
         "status": null,
         "data": null
       },
-      "FORBIDDEN": {
-        "status": null,
-        "data": null
-      },
-      "STOPPED": {
-        "status": null,
-        "data": null
-      },
-      "UNAUTHORIZED": {
-        "status": null,
-        "data": null
-      }
-    }
-  },
-  "operations.digest": {
-    "input": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "operation": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
-          },
-          "input": {}
-        },
-        "required": ["operation", "input"]
-      }
-    ],
-    "output": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "oneOf": [
-          {
-            "type": "object",
-            "properties": {
-              "kind": {
-                "type": "string",
-                "const": "parsed"
-              },
-              "inputDigest": {
-                "type": "string"
-              }
-            },
-            "required": ["kind", "inputDigest"],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "kind": {
-                "type": "string",
-                "const": "invalid"
-              },
-              "issues": {
-                "readOnly": true,
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "path": {
-                      "readOnly": true,
-                      "type": "array",
-                      "items": {
-                        "type": ["string", "number"]
-                      }
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": ["path", "message"],
-                  "additionalProperties": false
-                }
-              }
-            },
-            "required": ["kind", "issues"],
-            "additionalProperties": false
-          }
-        ]
-      }
-    ],
-    "errors": {
       "FORBIDDEN": {
         "status": null,
         "data": null
@@ -2309,6 +2259,424 @@
       }
     }
   },
+  "session.askTap": {
+    "input": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "purpose": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "act"
+                  },
+                  "operation": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "input": {}
+                },
+                "required": ["kind", "operation", "input"]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "add-passkey"
+                  }
+                },
+                "required": ["kind"]
+              }
+            ]
+          }
+        },
+        "required": ["purpose"]
+      }
+    ],
+    "output": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "asked"
+              },
+              "options": {
+                "type": "object",
+                "properties": {
+                  "challenge": {
+                    "type": "string"
+                  },
+                  "rpId": {
+                    "type": "string"
+                  },
+                  "timeout": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "allowCredentials": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "string",
+                          "const": "public-key"
+                        }
+                      },
+                      "required": ["id", "type"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "userVerification": {
+                    "type": "string",
+                    "const": "required"
+                  }
+                },
+                "required": [
+                  "challenge",
+                  "rpId",
+                  "timeout",
+                  "allowCredentials",
+                  "userVerification"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": ["kind", "options"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "no-passkey"
+              }
+            },
+            "required": ["kind"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "invalid"
+              },
+              "issues": {
+                "readOnly": true,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "readOnly": true,
+                      "type": "array",
+                      "items": {
+                        "type": ["string", "number"]
+                      }
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["path", "message"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["kind", "issues"],
+            "additionalProperties": false
+          }
+        ]
+      }
+    ],
+    "errors": {
+      "FORBIDDEN": {
+        "status": null,
+        "data": null
+      },
+      "STOPPED": {
+        "status": null,
+        "data": null
+      },
+      "UNAUTHORIZED": {
+        "status": null,
+        "data": null
+      }
+    }
+  },
+  "session.beginPasskey": {
+    "input": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "by": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "sign-in-code"
+                  }
+                },
+                "required": ["kind"]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "host-code"
+                  },
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  }
+                },
+                "required": ["kind", "code"]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "tap"
+                  },
+                  "evidence": {
+                    "$ref": "#/$defs/__schema0"
+                  }
+                },
+                "required": ["kind", "evidence"]
+              }
+            ]
+          },
+          "endsOthers": {
+            "type": "boolean"
+          }
+        },
+        "required": ["by", "endsOthers"],
+        "$defs": {
+          "__schema0": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema0"
+                }
+              },
+              {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "$ref": "#/$defs/__schema0"
+                }
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "output": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "begun"
+              },
+              "options": {
+                "type": "object",
+                "properties": {
+                  "challenge": {
+                    "type": "string"
+                  },
+                  "rp": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["id", "name"],
+                    "additionalProperties": false
+                  },
+                  "user": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "displayName": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["id", "name", "displayName"],
+                    "additionalProperties": false
+                  },
+                  "pubKeyCredParams": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "alg": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "type": {
+                          "type": "string",
+                          "const": "public-key"
+                        }
+                      },
+                      "required": ["alg", "type"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "timeout": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "excludeCredentials": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "string",
+                          "const": "public-key"
+                        }
+                      },
+                      "required": ["id", "type"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "authenticatorSelection": {
+                    "type": "object",
+                    "properties": {
+                      "residentKey": {
+                        "type": "string",
+                        "const": "required"
+                      },
+                      "requireResidentKey": {
+                        "type": "boolean",
+                        "const": true
+                      },
+                      "userVerification": {
+                        "type": "string",
+                        "const": "required"
+                      }
+                    },
+                    "required": ["residentKey", "requireResidentKey", "userVerification"],
+                    "additionalProperties": false
+                  },
+                  "attestation": {
+                    "type": "string",
+                    "const": "none"
+                  }
+                },
+                "required": [
+                  "challenge",
+                  "rp",
+                  "user",
+                  "pubKeyCredParams",
+                  "timeout",
+                  "excludeCredentials",
+                  "authenticatorSelection",
+                  "attestation"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": ["kind", "options"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "refused"
+              },
+              "why": {
+                "type": "string",
+                "enum": [
+                  "bad-address",
+                  "other-address",
+                  "too-many",
+                  "bad-code",
+                  "code-used",
+                  "no-proof",
+                  "lapsed",
+                  "session-changed"
+                ]
+              }
+            },
+            "required": ["kind", "why"],
+            "additionalProperties": false
+          }
+        ]
+      }
+    ],
+    "errors": {
+      "FORBIDDEN": {
+        "status": null,
+        "data": null
+      },
+      "STOPPED": {
+        "status": null,
+        "data": null
+      },
+      "UNAUTHORIZED": {
+        "status": null,
+        "data": null
+      }
+    }
+  },
   "session.current": {
     "input": [
       {
@@ -2423,6 +2791,136 @@
         "data": null
       },
       "STOPPED": {
+        "status": null,
+        "data": null
+      }
+    }
+  },
+  "session.finishPasskey": {
+    "input": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "clientActionID": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "response": {
+            "$ref": "#/$defs/__schema0"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["clientActionID", "response", "label"],
+        "$defs": {
+          "__schema0": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema0"
+                }
+              },
+              {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "$ref": "#/$defs/__schema0"
+                }
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "output": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "added"
+              },
+              "passkeyID": {
+                "type": "string"
+              },
+              "ended": {
+                "readOnly": true,
+                "type": "array",
+                "items": {
+                  "type": ["string", "null"]
+                }
+              }
+            },
+            "required": ["kind", "passkeyID", "ended"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "refused"
+              },
+              "why": {
+                "type": "string",
+                "enum": [
+                  "bad-address",
+                  "other-address",
+                  "too-many",
+                  "bad-code",
+                  "code-used",
+                  "no-proof",
+                  "lapsed",
+                  "session-changed"
+                ]
+              }
+            },
+            "required": ["kind", "why"],
+            "additionalProperties": false
+          }
+        ]
+      }
+    ],
+    "errors": {
+      "FORBIDDEN": {
+        "status": null,
+        "data": null
+      },
+      "STOPPED": {
+        "status": null,
+        "data": null
+      },
+      "UNAUTHORIZED": {
         "status": null,
         "data": null
       }

@@ -1,4 +1,10 @@
-import type { OperationName, OutputOf, WireActionResult } from '@heynixie/contract';
+import type {
+  ContractOutputs,
+  OperationName,
+  OutputOf,
+  TapAnswer,
+  WireActionResult,
+} from '@heynixie/contract';
 import { buildNixieClient } from '@heynixie/contract';
 import type { NixieClient } from '../types.ts';
 import { pickField } from '../utils/pick-field.ts';
@@ -10,6 +16,9 @@ interface StubCall {
 
   // The name of the press, or left out of a read.
   readonly clientActionID?: unknown;
+
+  // The passkey tap that the call came with, or left out when it brought none.
+  readonly tap?: unknown;
 }
 
 export interface StubNixie {
@@ -29,7 +38,13 @@ export interface StubNixie {
   readonly finds: readonly unknown[];
 
   // Answers the operation with this whole result from the next call on.
-  readonly updateResult: (name: OperationName, result: WireActionResult) => void;
+  readonly updateResult: (name: OperationName, result: WireActionResult | TapAnswer) => void;
+
+  // Answers a page that asks for a tap with this from the next call on.
+  readonly updateAskedTap: (answer: ContractOutputs['session']['askTap']) => void;
+
+  // What the page asked a tap for, in order.
+  readonly askedTaps: readonly unknown[];
 
   // Ends the press under the ID with this result, as an approval or a forget does later.
   readonly settlePress: (clientActionID: string, result: WireActionResult) => void;
@@ -69,6 +84,8 @@ export function buildStubNixie(
   ]);
 
   const uploads: string[] = [];
+  const askedTaps: unknown[] = [];
+  const tapAnswer: { current: unknown } = { current: null };
   const finds: unknown[] = [];
 
   const losing = new Set<unknown>();
@@ -111,10 +128,27 @@ export function buildStubNixie(
         return Response.json({ json: found });
       }
 
+      if (new URL(url).pathname.endsWith('/session/askTap')) {
+        askedTaps.push(pickField(body, 'purpose'));
+
+        const options = {
+          challenge: `challenge-${String(askedTaps.length)}`,
+          rpId: 'nixie.example',
+          timeout: 300_000,
+          allowCredentials: [],
+          userVerification: 'required',
+        };
+
+        return Response.json({ json: tapAnswer.current ?? { kind: 'asked', options } });
+      }
+
+      const tap = pickField(body, 'tap');
+
       calls.push({
         operation,
         input: pickField(body, 'input'),
         ...(clientActionID === undefined ? {} : { clientActionID }),
+        ...(tap === undefined ? {} : { tap }),
       });
 
       await gates.get(operation);
@@ -122,7 +156,9 @@ export function buildStubNixie(
       const result = became.get(clientActionID) ??
         answers.get(operation) ?? { kind: 'unreachable', operation };
 
-      if (clientActionID !== undefined) {
+      const kind = pickField(result, 'kind');
+
+      if (clientActionID !== undefined && kind !== 'needs-tap' && kind !== 'tap-refused') {
         became.set(clientActionID, result);
       }
 
@@ -141,10 +177,18 @@ export function buildStubNixie(
       page: { isShown: () => true, subscribe: () => () => {} },
       startTimer: () => () => {},
       storage: buildStubDevice().buildTab(),
+      passkeys: {
+        prompts: {
+          tap: () => Promise.resolve({ kind: 'cancelled' }),
+          makePasskey: () => Promise.resolve({ kind: 'cancelled' }),
+        },
+        request: () => Promise.resolve('left'),
+      },
     },
     calls,
     uploads,
     finds,
+    askedTaps,
     loseAnswer: (name) => {
       losing.add(name);
     },
@@ -153,6 +197,9 @@ export function buildStubNixie(
     },
     updateSession: (sessionID) => {
       signedIn.sessionID = sessionID;
+    },
+    updateAskedTap: (answer) => {
+      tapAnswer.current = answer;
     },
     updateResult: (name, result) => {
       answers.set(name, result);

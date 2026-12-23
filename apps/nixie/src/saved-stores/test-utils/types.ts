@@ -1,13 +1,22 @@
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
+import type { DevicesService } from '@heynixie/devices';
 import type { Feature, JsonValue } from '@heynixie/kernel';
 
 // What one feature adds to the story that every saved store holds.
 export interface StoryPart {
   readonly feature: string;
 
+  // Names the part and its saved stores, for a feature with more than one part. Without it, the
+  // feature's name does.
+  readonly name?: string;
+
   // Runs each operation and worker of the feature that appends an event.
   readonly write: (nixie: StoryNixie) => Promise<void>;
   readonly reads: readonly StoryRead[];
+
+  // The address that a browser opens nixie at, for a part that adds a passkey. The other parts serve
+  // no browser, so none of their changes takes a tap.
+  readonly origin?: string;
 
   // Paths in the feature's own events whose keys are data, such as 'payload.byFile'. A path in the
   // input of one of its operations starts with input, such as 'input.byFile'. End a path in .** when
@@ -41,6 +50,9 @@ export interface StoryNixie {
 
   // Uploads a file as the user's client does, and returns its ID for a message to name.
   readonly upload: (file: StoryUpload) => Promise<string>;
+
+  // Adds passkeys and checks taps, as the web server does for a signed-in browser.
+  readonly signedIn: () => Pick<DevicesService, 'passkeys' | 'taps'>;
 
   // Does one round of a worker's work, such as timers.due-timers.
   readonly runWorker: (name: string) => Promise<void>;

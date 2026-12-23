@@ -1,11 +1,11 @@
 import type { SandboxRuntime } from '@heynixie/sandbox';
-import type { SandboxKind } from './types.ts';
+import type { PersistentKind, SandboxKind } from './types.ts';
 
 // Why the service refuses the kind, or null. networks is null while the runtime's host is still down,
 // which leaves that check for when it answers.
 export function findKindIssue(
   name: string,
-  kind: SandboxKind,
+  kind: SandboxKind & Pick<PersistentKind, 'tunnels'>,
   networks: SandboxRuntime['networks'] | null,
 ): string | null {
   const network = kind.network ?? 'none';
@@ -17,6 +17,10 @@ export function findKindIssue(
   // A page could have the guest use whatever answers it, such as a credential's broker.
   if (network === 'public' && kind.answer !== undefined) {
     return `${name} has public network and an answer from the host; give it one of the two`;
+  }
+
+  if (network !== 'public' && kind.tunnels !== undefined) {
+    return `${name} names the account ${kind.tunnels} in tunnels, which only a kind with public network has`;
   }
 
   const needed = typeof network === 'object' ? 'hosts' : network;

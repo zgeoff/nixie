@@ -143,7 +143,7 @@ function TaskRow(props: TaskRowProps): ReactNode {
           </button>
         </div>
       ) : null}
-      <PressWait state={press.state} />
+      <PressWait press={press} />
       {stop.isError ? (
         <p role="alert">{describePressError('The task did not stop.', stop.error)}</p>
       ) : null}

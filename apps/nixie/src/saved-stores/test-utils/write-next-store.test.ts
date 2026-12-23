@@ -84,7 +84,7 @@ test('it saves the store on the next try when a save failed', async () => {
   expect(retried).toStrictEqual({
     kind: 'save',
     store: '0002',
-    features: ['reminders'],
+    parts: ['reminders'],
     lines: expect.any(Array),
   });
 });

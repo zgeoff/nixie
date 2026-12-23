@@ -1,4 +1,4 @@
-import type { Harness, SendOut } from '@heynixie/agent';
+import type { Harness } from '@heynixie/agent';
 import { createDevices } from '@heynixie/devices';
 import { toKeylessPayload } from '@heynixie/files';
 import type { FileStorage } from '@heynixie/files';
@@ -8,11 +8,13 @@ import type { Feature, HealthCheck, Log, OperationsOf, WiredReadPort } from '@he
 import { createLogExport } from '@heynixie/log-export';
 import type { LogExportPorts } from '@heynixie/log-export';
 import { scrubLog } from '@heynixie/logger';
+import { pickModelReach } from '@heynixie/model-provider';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import { createRules } from '@heynixie/rules';
-import type { PersistentKind } from '@heynixie/sandboxes';
+import type { GuestProxies, PersistentKind } from '@heynixie/sandboxes';
 import type { Encoder } from '@heynixie/search';
 import { secrets } from '@heynixie/secrets';
+import type { MountedSecret } from '@heynixie/secrets';
 import type { TaskGrant } from '@heynixie/tasks';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
@@ -20,6 +22,7 @@ import { buildNixieFiles } from '../files/build-nixie-files.ts';
 import { buildNixieAssistantFeatures } from '../loop/build-nixie-assistant-features.ts';
 import type { NixieAssistantOptions } from '../loop/build-nixie-assistant-features.ts';
 import { buildNixieAssistant } from '../loop/build-nixie-assistant.ts';
+import { makeGuestScan } from '../sandboxes/make-guest-scan.ts';
 import type { NixieRuntime } from '../types.ts';
 import { buildNixieCapabilities } from './build-nixie-capabilities.ts';
 import type { NixieCapabilities } from './build-nixie-capabilities.ts';
@@ -27,8 +30,9 @@ import { buildNixieConsent } from './build-nixie-consent.ts';
 import { buildNixieModels } from './build-nixie-models.ts';
 import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
-import { MAX_MANDATE_HOURS, READER_KIND, TASKS_FEATURE } from './constants.ts';
+import { MAX_MANDATE_HOURS, READER_KIND, TASKS_FEATURE, WEB_TRANSPORT } from './constants.ts';
 import { listSessionKinds } from './list-session-kinds.ts';
+import { makeModelSend } from './make-model-send.ts';
 import { makeSandboxLog } from './make-sandbox-log.ts';
 import type { Actors, UntypedFeature } from './types.ts';
 
@@ -37,8 +41,9 @@ import type { Actors, UntypedFeature } from './types.ts';
 export interface NixieModelDeps {
   readonly bootstrap: { readonly profile: ProviderProfile; readonly contextWindow: number } | null;
 
-  // Adds the deployment's key to a request on its way out.
-  readonly send: SendOut;
+  // The deployment's key, which each request carries on its way out. Left out for a harness that
+  // sends none.
+  readonly key?: MountedSecret;
   readonly harness: Harness<ProviderProfile>;
 
   // The sandboxes the harness sends from. Left out for a harness that opens none.
@@ -61,8 +66,15 @@ export interface NixieFeatureOptions extends Omit<
   // Where the files' sealed bytes go. null for a plan that is only listed, which keeps none.
   readonly fileStorage: FileStorage | null;
 
+  // What a sandbox on the public web leaves through. null for install and a plan that is only listed,
+  // which open no sandbox.
+  readonly guestProxies: GuestProxies | null;
+
   // Each secret the start read from a mounted file, which grows when it reads another.
   readonly mountedSecrets: ReadonlySet<string>;
+
+  // The address that browsers reach nixie at. null for install and a plan that serves none.
+  readonly origin: string | null;
 
   // The SHA-256 of each token that may read the conversation and the tasks, and do nothing else.
   readonly readerTokenDigests: readonly string[];
@@ -130,7 +142,9 @@ const NO_MODEL: NixieFeatureOptions = {
   clock: systemClock,
   outage: null,
   fileStorage: null,
+  guestProxies: null,
   mountedSecrets: new Set(),
+  origin: null,
   readerTokenDigests: [],
   logExport: null,
   log: () => {},
@@ -171,12 +185,6 @@ export function assembleNixieFeatures(
   const capabilities = tables.capabilities;
   const searching = buildNixieSearch(options.encoder, options.ownerName, parts.log);
 
-  const own = buildNixieServices(
-    options.zone(),
-    pickSandboxRuntime(options),
-    parts.sandboxLog.logSandboxFailure,
-  );
-
   const assistantOptions = {
     ...options,
     model:
@@ -184,10 +192,11 @@ export function assembleNixieFeatures(
         ? null
         : {
             readRole: parts.modelChoice.readRole,
-            send: options.model.send,
+            send: makeModelSend(parts.vault, options.model.key),
+            pickReach: pickModelReach,
             harness: options.model.harness,
             guest: options.model.sandboxes?.kind ?? null,
-            readIsHostReady: own.readIsHostReady,
+            readHost: parts.own.readHost,
           },
     prices: { priceAnswer: parts.modelChoice.priceAnswer, hasPrices: parts.modelChoice.hasPrices },
     readDeviceName: parts.signedIn.readDeviceName,
@@ -226,7 +235,7 @@ export function assembleNixieFeatures(
     search: searching,
     services: [
       parts.signedIn,
-      ...own.services,
+      ...parts.own.services,
       searching,
       parts.files,
       parts.vault,
@@ -255,24 +264,29 @@ function pickSandboxRuntime(
 export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOptions) {
   const held: { readTaskGrant: ReadTaskGrant } = { readTaskGrant: () => Promise.resolve(null) };
 
-  // The rules come before the capabilities table, and the tasks a card offers rules for after it.
-  const ruling = createRules({
-    maxMandateHours: MAX_MANDATE_HOURS,
-    consent: buildNixieConsent(actors),
-    readZone: () => Promise.resolve(options.zone()),
-    readTask: async (wired, taskID) => {
-      const grant = await held.readTaskGrant(wired, taskID);
-
-      return grant === null ? null : { ...grant, actorID: actors.assistant.id };
-    },
-  });
-
   const signedIn = createDevices({
     sessionKinds: listSessionKinds(actors, options.readerTokenDigests.length > 0),
     fixedTokens: options.readerTokenDigests.map((digest) => ({
       sessionKind: READER_KIND,
       digest,
     })),
+    origin: options.origin,
+    transport: WEB_TRANSPORT,
+  });
+
+  // The rules come before the capabilities table, and the tasks a card offers rules for after it.
+  const ruling = createRules({
+    maxMandateHours: MAX_MANDATE_HOURS,
+    consent: buildNixieConsent(actors, {
+      canTap: options.origin !== null,
+      isPresent: signedIn.isPresent,
+    }),
+    readZone: () => Promise.resolve(options.zone()),
+    readTask: async (wired, taskID) => {
+      const grant = await held.readTaskGrant(wired, taskID);
+
+      return grant === null ? null : { ...grant, actorID: actors.assistant.id };
+    },
   });
 
   const modelChoice = buildNixieModels(options.model?.bootstrap ?? null);
@@ -289,10 +303,17 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
     onCodeFailure: sandboxLog.logCodeFailure,
   });
 
+  const own = buildNixieServices(options.zone(), {
+    runtime: pickSandboxRuntime(options),
+    guestProxies: options.guestProxies,
+    scan: makeGuestScan(vault.scanText),
+    onFailure: sandboxLog.logSandboxFailure,
+  });
+
   const ports = createKernelPorts();
 
   const health = createHealth({
-    checks: [...options.checks, createWorkCheck(ports.readStatus)],
+    checks: [...options.checks, ...own.checks, createWorkCheck(ports.readStatus)],
     clock: options.clock,
   });
 
@@ -312,7 +333,7 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
     log,
     ports,
     health,
-    sandboxLog,
+    own,
     assistant,
 
     // What the rules read a task from, bound once the tasks feature is built.

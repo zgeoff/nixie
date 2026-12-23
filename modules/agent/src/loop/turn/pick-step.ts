@@ -359,7 +359,7 @@ function failTurn(turnID: string, reason: FailureReason): Step {
 }
 
 // A retry sends the same input, so this ends the turn at once; the rest try again after a wait.
-const FINAL_FAILURES: ReadonlySet<FailureKind> = new Set(['invalid_request']);
+const FINAL_FAILURES: ReadonlySet<FailureKind> = new Set(['invalid_request', 'not_allowed']);
 
 // Only the owner can fix these, so a thread that keeps retrying ends its turn at once and waits for
 // the next message, as v1's conversation did; any other thread retries them, as a v1 task did.

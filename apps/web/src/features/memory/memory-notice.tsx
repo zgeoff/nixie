@@ -134,8 +134,8 @@ function EntryChanges(props: EntryChangesProps): ReactNode {
           </button>
         ))}
       </div>
-      <PressWait state={undo.state} />
-      <PressWait state={retire.state} />
+      <PressWait press={undo} />
+      <PressWait press={retire} />
       {change.isError ? <p role="alert">{describeRefusal(change.error)}</p> : null}
     </>
   );

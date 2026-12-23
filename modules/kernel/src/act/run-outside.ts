@@ -93,7 +93,18 @@ async function readOutsideResult(deps: ActDeps, request: OutsideRequest): Promis
     };
   } catch (error) {
     if (error instanceof OutsideDeniedError) {
-      return { result: { kind: 'denied', actionID, reason: error.reason }, canRetry: false };
+      const ruling = error.ruling;
+      const canRetry = ruling.kind === 'deny' && ruling.canRetry === true;
+
+      return {
+        result: {
+          kind: 'denied',
+          actionID,
+          reason: ruling.reason,
+          ...(canRetry ? { canRetry } : {}),
+        },
+        canRetry,
+      };
     }
 
     // The store dropped the write because the policy waited outside the database.
@@ -136,6 +147,6 @@ async function checkAgain(
   }
 
   if (judged.ruling.kind !== 'allow') {
-    throw new OutsideDeniedError(judged.ruling.reason);
+    throw new OutsideDeniedError(judged.ruling);
   }
 }

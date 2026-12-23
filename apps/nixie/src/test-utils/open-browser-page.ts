@@ -88,7 +88,46 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
     waitForSelector,
     enrol,
 
-    // Opens the conversation, enrolling the browser first when it has no session.
+    // Gives the browser a passkey holder that says yes to every sheet, as a person with a finger on it.
+    addAuthenticator: async () => {
+      await view.cdp('WebAuthn.enable');
+
+      await view.cdp('WebAuthn.addVirtualAuthenticator', {
+        options: {
+          protocol: 'ctap2',
+          transport: 'internal',
+          hasResidentKey: true,
+          hasUserVerification: true,
+          isUserVerified: true,
+          automaticPresenceSimulation: true,
+        },
+      });
+    },
+
+    // Counts the passkey sheets that this page opens from now on, for readSheetCount.
+    countSheets: async () => {
+      await view.evaluate(`(() => {
+        const open = navigator.credentials.get.bind(navigator.credentials);
+        globalThis.sheetCount = 0;
+        navigator.credentials.get = (options) => {
+          globalThis.sheetCount += 1;
+          return open(options);
+        };
+      })()`);
+    },
+    readSheetCount: (): Promise<unknown> => view.evaluate('globalThis.sheetCount'),
+
+    // Replaces what a field holds, as a person who selects it all and types over it.
+    writeField: async (selector: string, text: string) => {
+      await view.evaluate(`(() => {
+        const field = document.querySelector(${JSON.stringify(selector)});
+        field.focus();
+        field.select();
+        document.execCommand('insertText', false, ${JSON.stringify(text)});
+      })()`);
+    },
+
+    // Opens the conversation, enrolling the browser first when it has no session. It adds no passkey.
     signIn: async () => {
       await view.navigate(`${url}/`);
 
@@ -102,6 +141,9 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
         const code = await readCode();
 
         await enrol(code);
+        await waitForSelector('[role=dialog][aria-label="Add a passkey"]');
+
+        await view.click('[role=dialog] button[type=button]');
       }
 
       await waitForSelector('textarea');
@@ -118,6 +160,7 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
         const button = [...document.querySelectorAll('button')].find((b) => b.textContent === ${JSON.stringify(label)} && b.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
         document.querySelector('[data-clicked-by-test]')?.removeAttribute('data-clicked-by-test');
         button?.setAttribute('data-clicked-by-test', '');
+        button?.scrollIntoView({ block: 'nearest' });
         return button !== undefined;
       })()`;
 

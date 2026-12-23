@@ -66,7 +66,7 @@ export function RunForgetOffer(props: RunForgetOfferProps): ReactNode {
       <button disabled={forget.isPending} onClick={props.onClosed} type="button">
         Keep the run
       </button>
-      <PressWait state={press.state} />
+      <PressWait press={press} />
       {forget.isError ? (
         <p role="alert">{describePressError('The forget did not finish.', forget.error)}</p>
       ) : null}

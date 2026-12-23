@@ -15,7 +15,6 @@ export function buildStoryModel(provider: ModelProvider): NixieModelDeps {
       },
       contextWindow: 200_000,
     },
-    send: () => Promise.reject(new Error('the story sends no model request')),
     harness: () => provider,
   };
 }

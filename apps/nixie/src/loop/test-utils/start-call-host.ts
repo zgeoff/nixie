@@ -70,7 +70,6 @@ export async function startCallHost(plan: CallHostPlan) {
           },
           contextWindow: 200_000,
         },
-        send: fetch,
         harness: () => plan.provider,
       },
     },

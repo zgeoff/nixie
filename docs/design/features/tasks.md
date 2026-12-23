@@ -248,3 +248,5 @@ A task compares prices each Monday at 09:00, with a limit of 50 cents.
 - **Who sets the cap on one tool.** The assistant or you, when the task starts.
 - **Whether a task may write the assistant's own notes.** Only one with a trigger, and you approve
   it.
+- **A task whose stored limits are damaged.** Today it runs with no limit, and nothing tells you so.
+  The aim is that the task waits, and tells you why.

@@ -107,11 +107,15 @@ interface Press<Name extends OperationName> {
   name: Name;
   run: (input: InputOf<Name>) => Promise<PressEnd<Name>>;
   state: 'idle' | 'sending' | 'waiting-for-tap' | 'retrying';
+  openSheet: (() => void) | null; // set when the browser opens the passkey sheet only after a press
 }
+
+<PressWait press={press} />; // beside the button: what the press waits for, and the sheet's button
 
 type PressEnd<Name extends OperationName> =
   | ResultOf<Name> // the kernel's result
   | { kind: 'tap-cancelled' }
+  | { kind: 'tap-refused'; why: string } // the tap failed the check
   | { kind: 'no-passkey' } // you left the page that adds one
   | { kind: 'no-answer' }; // nixie may have done it. The next press sends the same ID
 ```
@@ -197,9 +201,9 @@ type UnsentState =
   nixie never gives it an old answer. A change back counts as newer: after a pause and a resume, the
   next pause is a new press. So each button gives `usePress` what the page shows of the thing that
   the button changes.
-- When the browser refuses to open the passkey sheet without a new press, the button stays at
-  `waiting-for-tap` and keeps its options. The next press opens the sheet at once, under the same
-  ID. Options that have lapsed are asked for again.
+- When the browser refuses to open the passkey sheet without a new press, the press stays at
+  `waiting-for-tap` and keeps its options. `PressWait` shows a button, "Use your passkey", which
+  opens the sheet at once, under the same ID. Options that have lapsed are asked for again.
 - A changed input takes a new ID.
 - When the session ends, the client stops retrying its presses.
 - The client sends an ID with every change and with no read, because a kept read would fill

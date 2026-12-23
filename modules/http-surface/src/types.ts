@@ -1,4 +1,11 @@
-import type { WireActionResult, WireListing, WirePreview } from '@heynixie/contract';
+import type {
+  ContractInputs,
+  ContractOutputs,
+  TapAnswer,
+  WireActionResult,
+  WireListing,
+  WirePreview,
+} from '@heynixie/contract';
 import type { Actor, Clock, JsonValue, Log } from '@heynixie/kernel';
 import type { LiveHub, hubKey } from './live/hub-key.ts';
 
@@ -115,6 +122,60 @@ interface SessionKind {
   readonly hasFeed?: true;
 }
 
+type SessionOutputs = ContractOutputs['session'];
+
+type TapPurpose =
+  | { readonly kind: 'act'; readonly operation: string; readonly inputDigest: string }
+  | { readonly kind: 'add-passkey' };
+
+interface TapRequest {
+  readonly sessionID: string;
+  readonly purpose: TapPurpose;
+}
+
+interface GivenTap extends TapRequest {
+  readonly evidence: unknown;
+}
+
+type VerifiedTap =
+  | {
+      readonly kind: 'tapped';
+      readonly presence: Presence;
+
+      // Opens the session's window when the act newly did what was asked.
+      readonly settle: (isNewAndDone: boolean) => Promise<void>;
+    }
+  | {
+      readonly kind: 'refused';
+      readonly why: Extract<TapAnswer, { kind: 'tap-refused' }>['why'];
+    };
+
+interface TapPort {
+  readonly ask: (
+    request: TapRequest,
+  ) => Promise<Exclude<SessionOutputs['askTap'], { kind: 'invalid' }>>;
+
+  // One try uses up what was asked, passed or failed.
+  readonly verify: (request: GivenTap) => Promise<VerifiedTap>;
+
+  // The presence of the window that an earlier tap opened, or null when none is open.
+  readonly readWindow: (sessionID: string) => Promise<Presence | null>;
+  readonly readHasPasskey: () => Promise<boolean>;
+}
+
+type BeginInput = ContractInputs['session']['beginPasskey'];
+
+type FinishInput = ContractInputs['session']['finishPasskey'];
+
+interface PasskeyPort {
+  readonly begin: (
+    request: BeginInput & { readonly sessionID: string },
+  ) => Promise<SessionOutputs['beginPasskey']>;
+  readonly finish: (
+    request: FinishInput & { readonly sessionID: string },
+  ) => Promise<SessionOutputs['finishPasskey']>;
+}
+
 // What the transport needs of the devices service. A check records no action, so a client that calls
 // or follows adds nothing to the log by it, but for a session's use, once an hour.
 export interface SessionPort {
@@ -127,19 +188,13 @@ export interface SessionPort {
     readonly checkCode: (code: string) => Promise<'closed' | 'open' | 'stopped'>;
     readonly readDeviceName: (sessionID: string) => Promise<string | null>;
   };
+  readonly taps: TapPort;
+  readonly passkeys: PasskeyPort;
   readonly recordRefusedToken: (sessionID: string | null) => Promise<void>;
 
   // Resolves once the session has ended, at once when it already has.
   readonly waitForClose: (request: WaitRequest) => Promise<'ended'>;
 }
-
-interface PresenceCheck {
-  readonly operation: string;
-  readonly inputDigest: string;
-  readonly evidence: unknown;
-}
-
-type VerifyPresence = (request: Request, check: PresenceCheck) => Promise<Presence | null>;
 
 // Who sent a request, as the distribution picks a capability by.
 export type Caller =
@@ -323,7 +378,6 @@ export interface HTTPTransportOptions {
 
   // The previews that hold as a client connects, such as the running turn, in the order it hears them.
   readonly readCurrentPreviews: () => Promise<readonly WirePreview[]>;
-  readonly verifyPresence: VerifyPresence | null;
   readonly clock: Clock;
 
   // How often an open feed checks its session again, for one that went unused for too long.

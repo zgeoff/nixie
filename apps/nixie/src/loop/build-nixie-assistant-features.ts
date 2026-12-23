@@ -1,8 +1,8 @@
 import type {
   AgentSurface,
+  ChosenModel,
   Harness,
   Outage,
-  SendOut,
   SurfaceHost,
   ToolSurfaceFor,
   WriteUpdate,
@@ -12,12 +12,12 @@ import { CONVERSATION_THREAD_ID, createConversation } from '@heynixie/conversati
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import type { FilesService } from '@heynixie/files';
 import { DEFAULT_OWNER_NAME, instructions } from '@heynixie/instructions';
-import type { Clock, Log, SubjectRef, WiredRead } from '@heynixie/kernel';
+import type { Clock, Log, Reach, SubjectRef, WiredRead } from '@heynixie/kernel';
 import { memory } from '@heynixie/memory';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { ModelRole, RoleProfile } from '@heynixie/models';
 import { createReminders } from '@heynixie/reminders';
-import type { PersistentKind } from '@heynixie/sandboxes';
+import type { PersistentKind, SandboxHost } from '@heynixie/sandboxes';
 import { skills } from '@heynixie/skills';
 import { createTime } from '@heynixie/time';
 import invariant from 'tiny-invariant';
@@ -39,14 +39,15 @@ import { SESSION_PARTS } from './session-parts.ts';
 // how a request on that profile goes out.
 interface NixieModelSource {
   readonly readRole: (wired: WiredRead, role: ModelRole) => Promise<RoleProfile<ProviderProfile>>;
-  readonly send: SendOut;
+  readonly send: ChosenModel<ProviderProfile>['send'];
+  readonly pickReach: (profile: ProviderProfile) => Reach;
   readonly harness: Harness<ProviderProfile>;
 
   // The kind of sandbox the harness sends from, or null for a harness that opens none.
   readonly guest: PersistentKind | null;
 
-  // Whether the sandbox host can hold that sandbox. While it can't, each turn waits for it.
-  readonly readIsHostReady: () => boolean;
+  // How the host of that sandbox is. While it isn't ready, each turn waits for it.
+  readonly readHost: () => SandboxHost;
 }
 
 // What a one-time import carries over into the task it creates next.

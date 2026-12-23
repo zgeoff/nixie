@@ -87,7 +87,7 @@ export function StartFreshControl(props: StartFreshControlProps): ReactNode {
           </span>
         ) : null}
       </p>
-      <PressWait state={press.state} />
+      <PressWait press={press} />
     </div>
   );
 }

@@ -42,6 +42,7 @@ export async function runEnrolForm(
     await browser.type({ ...codeField, value: enrol.code });
     await browser.click({ role: 'button', name: 'Enrol' });
 
+    await declinePasskey(browser);
     await waitForNextPage(browser, ports.clock);
   } catch (error) {
     const [cleared] = await Promise.allSettled([browser.type({ ...codeField, value: '' })]);
@@ -54,6 +55,18 @@ export async function runEnrolForm(
   }
 
   return { device: request.device };
+}
+
+const declineButton = { role: 'button', name: 'Not now' } as const;
+
+// nixie offers a passkey after a sign-in with a host code, over the whole page. A nixie at an address
+// that takes none offers nothing.
+async function declinePasskey(browser: Pick<BrowserClient, 'click' | 'hover'>): Promise<void> {
+  const [offered] = await Promise.allSettled([browser.hover(declineButton)]);
+
+  if (offered.status === 'fulfilled') {
+    await browser.click(declineButton);
+  }
 }
 
 const nextPageElement = { role: 'textbox', name: 'Message' } as const;

@@ -3,9 +3,11 @@ import type { WriteTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { CONVERSATION_ID, RUN_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../../constants.ts';
-import { readEventText } from '../../state/read-event-text.ts';
+import { readEventWords } from '../../state/read-event-words.ts';
 import type { TaskItemRow, TaskRunRow, TasksScope } from '../../types.ts';
 import { cutLastError } from '../messages/cut-last-error.ts';
+import { parseEndingPayload } from '../state/parse-ending-payload.ts';
+import { parseRepliedPayload } from '../state/parse-replied-payload.ts';
 import { readRun } from '../state/read-run.ts';
 import { readTaskName } from '../state/read-task-name.ts';
 import { readTask } from '../state/read-task.ts';
@@ -76,12 +78,14 @@ async function writeEndReason(
   task: TaskItemRow,
   run: TaskRunRow,
 ): Promise<void> {
-  const reason =
-    task.ending_event_id === null ? null : await readEventText(tx, task.ending_event_id, 'reason');
+  const words =
+    task.ending_event_id === null
+      ? null
+      : await readEventWords(tx, task.ending_event_id, parseEndingPayload);
 
   await parts.messages.deliver(tx.wired, CONVERSATION_ID, 'ended', {
     key: `ended/${task.task_id}`,
-    value: { name: await readTaskName(tx, task), reason: reason ?? '' },
+    value: { name: await readTaskName(tx, task), reason: words?.reason ?? '' },
     copies: [{ type: TASK_SUBJECT_TYPE, id: task.task_id }],
     wake: true,
     from: { thread: run.thread_id },
@@ -95,16 +99,18 @@ async function writeReport(
   task: TaskItemRow,
   run: TaskRunRow,
 ): Promise<void> {
-  const text =
-    run.reply_event_id === null ? null : await readEventText(tx, run.reply_event_id, 'text');
+  const words =
+    run.reply_event_id === null
+      ? null
+      : await readEventWords(tx, run.reply_event_id, parseRepliedPayload);
 
-  if (text === null) {
+  if (words === null) {
     return;
   }
 
   await parts.messages.deliver(tx.wired, CONVERSATION_ID, 'report', {
     key: `report/${run.run_id}`,
-    value: { name: await readTaskName(tx, task), text },
+    value: { name: await readTaskName(tx, task), text: words.text },
     copies: [{ type: TASK_SUBJECT_TYPE, id: task.task_id }],
     wake: true,
     from: { thread: run.thread_id },

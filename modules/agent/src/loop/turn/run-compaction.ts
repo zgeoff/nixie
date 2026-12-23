@@ -46,7 +46,7 @@ export async function runCompaction(run: StepRun, turnID: string): Promise<Moved
     cutBy: null,
   });
 
-  if (sent.kind === 'stopped' || sent.kind === 'stale') {
+  if (sent.kind === 'stopped' || sent.kind === 'stale' || sent.kind === 'refused') {
     return 'recheck';
   }
 

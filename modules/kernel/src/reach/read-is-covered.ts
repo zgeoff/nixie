@@ -3,6 +3,7 @@ import type { KernelContext, KernelReadTx } from '../kernel-parts.ts';
 import type { ContactPlace } from '../places/types.ts';
 import { readApprovedCard } from '../questions/read-approved-card.ts';
 import type { ActionID, JudgedImpact } from '../types.ts';
+import { readDoneAction } from './read-done-action.ts';
 
 export interface Coverage {
   readonly feature: string;
@@ -26,27 +27,14 @@ export async function readIsCovered(
     return false;
   }
 
-  const row = await ktx.db
-    .selectFrom('kernel_actions')
-    .select(['actor_id', 'operation', 'state'])
-    .where('action_id', '=', actionID)
-    .executeTakeFirst();
+  const done = await readDoneAction(ktx, context, { feature: coverage.feature, actionID });
 
-  if (
-    row?.state !== 'done' ||
-    context.operations.get(row.operation)?.feature !== coverage.feature
-  ) {
-    return false;
-  }
-
-  const isErased = await context.log.readIsErased(ktx.tx, { type: 'kernel.action', id: actionID });
-
-  if (isErased) {
+  if (done === null) {
     return false;
   }
 
   const contacts =
-    row.actor_id === context.you
+    done.actorID === context.you
       ? await readRuledContacts(ktx, context.log, actionID)
       : await readContactsYouApproved(ktx, context, actionID);
 

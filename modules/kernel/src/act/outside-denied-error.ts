@@ -1,14 +1,16 @@
-import type { RulingReason } from '../types.ts';
+import type { Ruling } from '../types.ts';
+
+type Denial = Exclude<Ruling, { kind: 'allow' }>;
 
 // Thrown inside a write of a kernel operation's own work, so the write rolls back and the action
 // settles as denied.
 export class OutsideDeniedError extends Error {
-  readonly reason: RulingReason;
+  readonly ruling: Denial;
 
-  constructor(reason: RulingReason) {
-    super(reason.text);
+  constructor(ruling: Denial) {
+    super(ruling.reason.text);
 
     this.name = 'OutsideDeniedError';
-    this.reason = reason;
+    this.ruling = ruling;
   }
 }

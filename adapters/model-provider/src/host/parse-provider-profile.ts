@@ -1,6 +1,7 @@
 import { BlockList, isIPv4 } from 'node:net';
 import { isOneOf, isRecord } from '@zgeoff/std';
 import type { Effort, ProviderAPI, ProviderCredential, ProviderProfile } from '../types.ts';
+import { PRIVATE_IPV4 } from './private-ipv4.ts';
 
 const APIS = ['anthropic-messages', 'openai-responses'] as const satisfies readonly ProviderAPI[];
 const EFFORTS = ['low', 'medium', 'high', 'xhigh'] as const satisfies readonly Effort[];
@@ -87,6 +88,11 @@ function pickBaseURLIssue(baseURL: unknown): string | null {
     return 'baseURL uses http to a public host: use https, or http only to a loopback or private address';
   }
 
+  // the same machine under another name, which no rule would match
+  if (url.hostname.endsWith('.')) {
+    return 'baseURL names a host with a dot at its end: leave the dot out';
+  }
+
   if (url.username !== '' || url.password !== '') {
     return 'baseURL holds a user name or password: put the credential in its file instead';
   }
@@ -100,19 +106,19 @@ function pickBaseURLIssue(baseURL: unknown): string | null {
 
 // Only an address literal counts: a DNS name that starts like a private address can resolve
 // anywhere. The URL parser already writes forms such as 0x7f000001 as 127.0.0.1.
-const LOCAL_IPV4 = new BlockList();
+const LOOPBACK_IPV4 = new BlockList();
 
-LOCAL_IPV4.addSubnet('127.0.0.0', 8, 'ipv4');
-LOCAL_IPV4.addSubnet('10.0.0.0', 8, 'ipv4');
-LOCAL_IPV4.addSubnet('172.16.0.0', 12, 'ipv4');
-LOCAL_IPV4.addSubnet('192.168.0.0', 16, 'ipv4');
+LOOPBACK_IPV4.addSubnet('127.0.0.0', 8, 'ipv4');
 
 function isLocalHost(hostname: string): boolean {
   if (hostname === 'localhost' || hostname === '[::1]') {
     return true;
   }
 
-  return isIPv4(hostname) && LOCAL_IPV4.check(hostname, 'ipv4');
+  return (
+    isIPv4(hostname) &&
+    (LOOPBACK_IPV4.check(hostname, 'ipv4') || PRIVATE_IPV4.check(hostname, 'ipv4'))
+  );
 }
 
 // A Claude plan takes the Messages API, and a ChatGPT plan the Responses API through the model

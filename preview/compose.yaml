@@ -9,8 +9,17 @@ services:
   # network from under the proxy, which then refuses every connection
   proxy:
     image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    # On a host with a credential broker, the model calls go through the broker's proxy, which adds the
+    # credential on the way out. The proxy, the hosts that skip it and the CA bundle come from the
+    # host's environment, so every compose command here builds the same container. A host without them
+    # leaves each variable empty, and Caddy ignores an empty one.
+    environment:
+      HTTPS_PROXY: ${HTTPS_PROXY:-}
+      NO_PROXY: ${NO_PROXY:-}
+      SSL_CERT_FILE: ${SSL_CERT_FILE:+/etc/nixie-preview/broker-ca.pem}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${SSL_CERT_FILE:-/dev/null}:/etc/nixie-preview/broker-ca.pem:ro
     # every interface by default, so the preview host's proxy reaches it; a PC run sets 127.0.0.1
     ports:
       - ${NIXIE_PREVIEW_BIND:-0.0.0.0}:${NIXIE_PREVIEW_PORT:-8080}:8080
@@ -25,6 +34,9 @@ services:
     network_mode: service:proxy
     environment:
       NIXIE_PORT: '8081'
+      # the address a browser opens, which a passkey belongs to. The host sets it when its proxy serves
+      # the preview at another
+      NIXIE_ORIGIN: ${NIXIE_PREVIEW_ORIGIN:-http://localhost:${NIXIE_PREVIEW_PORT:-8080}}
       # an invented name, so the preview shows how nixie addresses the person it works for
       NIXIE_OWNER_NAME: Juniper Vale
       NIXIE_MODEL_API: anthropic-messages
@@ -34,27 +46,20 @@ services:
       NIXIE_MODEL_CONTEXT_WINDOW: '1000000'
       # a host that counts each preview's model spend names the route its model gateway holds for
       # this preview, which goes in front of every model API path; empty, the calls take none
-      NIXIE_MODEL_BASE_URL: https://api.anthropic.com${PREVIEW_MODEL_ROUTE:+/$PREVIEW_MODEL_ROUTE}
+      NIXIE_MODEL_BASE_URL: http://127.0.0.1:8082${PREVIEW_MODEL_ROUTE:+/$PREVIEW_MODEL_ROUTE}
       # a placeholder that the host's credential broker replaces in the authorization header on the
       # way out; claude_plan sends it in that header
       NIXIE_MODEL_CREDENTIAL: claude_plan
+      # the proxy service passes the model calls on
+      NIXIE_LOCAL_ORIGINS: http://127.0.0.1:8082
       NIXIE_MODEL_KEY_PATH: /data/placeholder
       # nixie refuses a model without these three, and the test build uses none of them, because it
       # runs the model's guest as a process
       NIXIE_IMPD_URL: http://127.0.0.1:9
       NIXIE_IMPD_TOKEN_PATH: /data/placeholder
       NIXIE_MODEL_IMAGE: preview@sha256:0000000000000000000000000000000000000000000000000000000000000000
-      # On a host with a credential broker, the model calls go through the broker's proxy, which adds
-      # the credential on the way out. The proxy, the hosts that skip it and the CA bundle come from
-      # the host's environment, so every compose command here builds the same container. A host
-      # without them leaves each variable empty, and Bun ignores an empty one.
-      HTTPS_PROXY: ${HTTPS_PROXY:-}
-      NO_PROXY: ${NO_PROXY:-}
-      SSL_CERT_FILE: ${SSL_CERT_FILE:+/etc/nixie-preview/broker-ca.pem}
-      NODE_EXTRA_CA_CERTS: ${SSL_CERT_FILE:+/etc/nixie-preview/broker-ca.pem}
     volumes:
       - data:/data
-      - ${SSL_CERT_FILE:-/dev/null}:/etc/nixie-preview/broker-ca.pem:ro
     healthcheck:
       # nixie answers 503 until it is ready
       test:

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { findKindIssue } from './find-kind-issue.ts';
-import type { SandboxKind } from './types.ts';
+import type { PersistentKind, SandboxKind } from './types.ts';
 
 test.each<{ name: string; kind: Partial<SandboxKind> }>([
   { name: 'no network', kind: {} },
@@ -39,13 +39,18 @@ test.each<{ name: string; kind: Partial<SandboxKind>; issue: string | null }>([
   expect(findKindIssue('press.run', kind, null)).toBe(row.issue);
 });
 
-test.each<{ name: string; kind: Partial<SandboxKind>; issue: RegExp }>([
+test.each<{ name: string; kind: Partial<PersistentKind>; issue: RegExp }>([
   {
     name: 'public network and an answer',
     kind: { network: 'public', answer: () => Promise.resolve(new Response()) },
     issue: /one of the two/u,
   },
   { name: 'an empty list of hosts', kind: { network: { hosts: [] } }, issue: /names none/u },
+  {
+    name: 'an account that tunnels and no public network',
+    kind: { tunnels: 'browser' },
+    issue: /names the account browser in tunnels/u,
+  },
   {
     name: 'network access the runtime lacks',
     kind: { network: { hosts: ['garden.test'] } },

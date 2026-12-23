@@ -164,7 +164,7 @@ export function Conversation(): ReactNode {
       </ConversationScroller>
       <TurnTroubleNotice retryWait={retryWait} trouble={records.trouble} />
       <HeldCallsNotice />
-      <PressWait state={stopPress.state} />
+      <PressWait press={stopPress} />
       {interrupt.isError ? (
         <p className={notice} role="alert">
           {describePressError('The stop did not go through.', interrupt.error)}

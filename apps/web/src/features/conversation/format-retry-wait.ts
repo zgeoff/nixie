@@ -18,6 +18,7 @@ export function formatRetryWait(wait: RetryWait): string {
     .with('invalid_request', 'overflow', () => 'the model provider refused the request')
     .with('sandbox', () => 'the sandbox that reaches the model failed')
     .with('out_of_memory', () => 'the sandbox that reaches the model ran out of memory')
+    .with('not_allowed', () => 'nixie may not contact the model')
     .with('unknown', () => 'the model did not answer')
     .exhaustive();
 

@@ -11,8 +11,8 @@ import { buildPurse } from '../test-utils/build-purse.ts';
 import { buildReadResponse } from '../test-utils/build-read-response.ts';
 import { createStandInBrowser } from '../test-utils/create-stand-in-browser.ts';
 import { openWorkWeb } from '../test-utils/open-work-web.ts';
-import type { SecretsService } from './create-secrets.ts';
 import { secrets } from './secrets.ts';
+import type { SecretsService } from './types.ts';
 
 interface SetupOptions {
   readonly workers?: 'running' | 'manual';
@@ -190,6 +190,68 @@ test('it sends a secret the feature never sees, and scrubs it from the answer', 
     text: 'You sent Bearer [secret removed]',
     sent: ['Bearer token-turnip-1'],
   });
+});
+
+test('it sends a secret from a mounted file, read again for each request, and scrubs it from the answer', async () => {
+  const ctx = await setupTest();
+
+  const values = ['key-parsnip-1', 'key-parsnip-2'];
+
+  const secret = ctx.service.sealMounted({
+    sites: {
+      origins: ['https://mail.test'],
+      methods: ['POST'],
+      placement: { kind: 'stand-in', header: 'authorization', standIn: 'guest', scheme: 'bearer' },
+    },
+    readValue: () => Promise.resolve(values.shift() ?? ''),
+  });
+
+  const init = { method: 'POST', headers: { authorization: 'Bearer guest' }, secret };
+
+  const first = await ctx.web.fetch('https://mail.test/answer', init);
+  const second = await ctx.web.fetch('https://mail.test/answer', init);
+
+  expect({ texts: [await first.text(), await second.text()], sent: ctx.sent }).toStrictEqual({
+    texts: ['You sent Bearer [secret removed]', 'You sent Bearer [secret removed]'],
+    sent: ['Bearer key-parsnip-1', 'Bearer key-parsnip-2'],
+  });
+});
+
+test('it reads no mounted secret for a request that its sites leave out', async () => {
+  const ctx = await setupTest();
+
+  const reads: string[] = [];
+
+  const secret = ctx.service.sealMounted({
+    sites: {
+      origins: ['https://mail.test'],
+      paths: ['/v1'],
+      methods: ['POST'],
+      placement: { kind: 'stand-in', header: 'x-api-key', standIn: 'guest' },
+    },
+    readValue: () => {
+      reads.push('read');
+
+      return Promise.resolve('key-parsnip-1');
+    },
+  });
+
+  const headers = { 'x-api-key': 'guest' };
+
+  const ends = await Promise.allSettled([
+    ctx.web.fetch('https://mail.test/v10/answer', { method: 'POST', headers, secret }),
+    ctx.web.fetch('https://mail.test/v1/../admin', { method: 'POST', headers, secret }),
+    ctx.web.fetch('https://mail.test/v1/answer', { method: 'GET', headers, secret }),
+    ctx.web.fetch('https://mail.test/v1/answer', { method: 'POST', secret }),
+  ]);
+
+  expect({
+    refusals: ends.map(
+      (end) => end.status === 'rejected' && end.reason instanceof SecretRefusedError,
+    ),
+    reads,
+    sent: ctx.sent,
+  }).toStrictEqual({ refusals: [true, true, true, true], reads: [], sent: [] });
 });
 
 test("it refuses a feature another one's secret, and lists only its own", async () => {

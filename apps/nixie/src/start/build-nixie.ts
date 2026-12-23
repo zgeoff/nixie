@@ -3,6 +3,7 @@ import type { FileStorage } from '@heynixie/files';
 import type { Clock, HealthCheck, HostPlan, IDSource, Log } from '@heynixie/kernel';
 import type { LogExportPorts } from '@heynixie/log-export';
 import type { Network } from '@heynixie/network';
+import type { GuestProxies } from '@heynixie/sandboxes';
 import type { Encoder } from '@heynixie/search';
 import { withSecrets } from '@heynixie/secrets';
 import type { NixieCodeRunner } from '../code/build-code-feature.ts';
@@ -57,6 +58,10 @@ export interface NixieHostDeps {
   // only the secrets it keeps.
   readonly mountedSecrets?: Set<string>;
 
+  // The address that browsers reach nixie at, such as https://nixie.example. Left out, nothing serves
+  // a browser, so nobody acts as you from one and nothing takes a passkey tap.
+  readonly origin?: string;
+
   // The SHA-256 of each token that a dashboard or a probe reads with. Left out, nobody reads so.
   readonly readerTokenDigests?: readonly string[];
 }
@@ -76,6 +81,9 @@ export interface NixieParts extends NixiePlanOptions, NixieHostDeps {
   // The one way out of nixie. Left out, no work reaches anything, as install and a plan built only to
   // be listed need.
   readonly network?: Network;
+
+  // What a sandbox on the public web leaves through. Left out, no kind of sandbox may reach it.
+  readonly guestProxies?: GuestProxies;
 
   // What the export of the whole log reads and writes through. Left out, the export fails, as on
   // install and a plan built only to be listed.
@@ -110,8 +118,10 @@ export function toFeatureOptions(parts: NixieParts): NixieFeatureOptions {
     clock: parts.clock,
     ...(parts.onUpdate === undefined ? {} : { onUpdate: parts.onUpdate }),
     fileStorage: parts.fileStorage ?? null,
+    guestProxies: parts.guestProxies ?? null,
     mountedSecrets: parts.mountedSecrets ?? new Set(),
     readerTokenDigests: parts.readerTokenDigests ?? [],
+    origin: parts.origin ?? null,
     logExport: parts.logExport ?? null,
     log: parts.log,
     checks: parts.checks ?? [],

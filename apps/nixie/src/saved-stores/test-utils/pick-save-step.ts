@@ -1,10 +1,10 @@
 interface WrittenLines {
-  readonly feature: string;
+  readonly name: string;
   readonly lines: readonly string[];
 }
 
 export interface SaveFacts {
-  // The lines that each feature's part writes, and the lines of shapes.txt.
+  // The lines that each part writes, and the lines of shapes.txt.
   readonly written: readonly WrittenLines[];
   readonly recorded: readonly string[];
 
@@ -22,8 +22,8 @@ export type SaveStep =
       readonly lines: readonly string[];
       readonly store: string;
 
-      // The features whose stores the save keeps.
-      readonly features: readonly string[];
+      // The names of the parts whose stores the save keeps.
+      readonly parts: readonly string[];
     }
   | { readonly kind: 'nothing' };
 
@@ -38,7 +38,7 @@ export function pickSaveStep(facts: SaveFacts): SaveStep {
     const lines = [...new Set(written)].toSorted();
 
     return facts.isFirst
-      ? { kind: 'save', lines, store: '0001', features: facts.written.map((part) => part.feature) }
+      ? { kind: 'save', lines, store: '0001', parts: facts.written.map((part) => part.name) }
       : { kind: 'rewrite', lines };
   }
 
@@ -54,6 +54,6 @@ export function pickSaveStep(facts: SaveFacts): SaveStep {
     kind: 'save',
     lines: [...new Set([...facts.recorded, ...written])].toSorted(),
     store: String(newest + 1).padStart(4, '0'),
-    features: changed.map((part) => part.feature),
+    parts: changed.map((part) => part.name),
   };
 }

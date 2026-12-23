@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { openPresses } from './open-presses.ts';
 import type { OpenPress } from './open-presses.ts';
-import { runPress } from './run-press.ts';
+import { runTappedPress } from './run-tapped-press.ts';
 import type { Press, PressEnd } from './types.ts';
 
 const keptMs = 120_000;
@@ -21,6 +21,7 @@ export function usePress<Name extends OperationName>(
 ): Press<Name> {
   const nixie = useNixieClient();
   const [state, setState] = useState<Press<Name>['state']>('idle');
+  const [openSheet, setOpenSheet] = useState<(() => void) | null>(null);
 
   const run = async (input: InputOf<Name>): Promise<PressEnd<Name>> => {
     const open = openPresses.get(nixie) ?? new Map<string, OpenPress>();
@@ -46,8 +47,22 @@ export function usePress<Name extends OperationName>(
     };
 
     try {
-      const ended = await runPress(nixie, name, input, {
+      const ended = await runTappedPress(nixie, name, input, {
         clientActionID,
+        onWait: () => {
+          setState('waiting-for-tap');
+        },
+        onSend: () => {
+          setState('sending');
+        },
+        waitForPress: () =>
+          new Promise((resolve) => {
+            // a function in state is called, so wrap it
+            setOpenSheet(() => () => {
+              setOpenSheet(null);
+              resolve();
+            });
+          }),
         onRetry: () => {
           setState('retrying');
         },
@@ -69,10 +84,16 @@ export function usePress<Name extends OperationName>(
     }
   };
 
-  return { name, run, state };
+  return { name, run, state, openSheet };
 }
 
-// No answer came, or nixie stopped before the action began.
+// No answer came, no tap allowed it, or nixie stopped before the action began.
 function isStillOpen(ended: PressEnd<OperationName>): boolean {
-  return ended.kind === 'no-answer' || (ended.kind === 'stopped' && !ended.hasBegun);
+  return (
+    ended.kind === 'no-answer' ||
+    ended.kind === 'tap-cancelled' ||
+    ended.kind === 'no-passkey' ||
+    ended.kind === 'tap-refused' ||
+    (ended.kind === 'stopped' && !ended.hasBegun)
+  );
 }

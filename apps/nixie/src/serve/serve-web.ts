@@ -23,7 +23,6 @@ export function serveWeb(nixie: NixieHost, io: WebIO): HTTPTransport {
     signedIn: nixie.signedIn,
     readHeadSeq: () => nixie.host.readHeadSeq(),
     readCurrentPreviews: nixie.readCurrentPreviews,
-    verifyPresence: null,
     clock: io.clock,
     sessionRecheckMs: SESSION_RECHECK_MS,
     files: nixie.files,

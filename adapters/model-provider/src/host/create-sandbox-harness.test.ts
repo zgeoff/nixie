@@ -10,7 +10,6 @@ import { buildScriptedFetch } from '../test-utils/build-scripted-fetch.ts';
 import type { ScriptedAnswer } from '../test-utils/build-scripted-fetch.ts';
 import type { ModelEvent, ModelRequest, ProviderProfile } from '../types.ts';
 import { createSandboxHarness } from './create-sandbox-harness.ts';
-import { makeBrokerSend } from './make-broker-send.ts';
 
 interface WayOut {
   readonly profile: ProviderProfile;
@@ -36,7 +35,7 @@ function setupTest() {
   const answerGuest = (key: string | null, request: Request) => {
     asked.push(new URL(request.url).pathname);
 
-    return built.kind.answer?.(key, request) ?? Promise.resolve(Response.error());
+    return built.kind.answer?.(key, request, null) ?? Promise.resolve(Response.error());
   };
 
   // Runs the real guest's code in this process, whose way out is the kind's answer.
@@ -115,14 +114,17 @@ function setupTest() {
       const api = buildScriptedFetch(answers);
       const own: ProviderProfile = { ...profile, baseURL: `https://${name}.example.test/api` };
 
-      const send = makeBrokerSend({
+      return {
         profile: own,
-        readSecret: () => Promise.resolve(`${name}-secret`),
-        send: api.send,
-        scrubReply: (reply) => reply,
-      });
+        send: (url: string, init: RequestInit) => {
+          const headers = new Headers(init.headers);
 
-      return { profile: own, send, requests: api.requests };
+          headers.set('x-api-key', `${name}-secret`);
+
+          return api.send(url, { ...init, headers });
+        },
+        requests: api.requests,
+      };
     },
     readEvents: (
       way: WayOut,

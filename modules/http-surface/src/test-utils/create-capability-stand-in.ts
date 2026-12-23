@@ -9,7 +9,7 @@ import type {
 
 export interface StandInOperation {
   readonly listing: Omit<Listing, 'operation' | 'toolName' | 'effects'>;
-  readonly run: (input: unknown) => WireActionResult;
+  readonly run: (input: unknown, presence: Presence | null) => WireActionResult;
 
   // Left out for an operation whose result is kept.
   readonly isResultKept?: false;
@@ -73,15 +73,25 @@ export function createCapabilityStandIn(
     listOffered: () => Object.keys(operations).flatMap((name) => findListing(name) ?? []),
     actByName: (name, input, options) => {
       const once = options?.once ?? null;
+      const earlier = once === null ? undefined : kept.get(`${name} ${once}`);
+
+      if (earlier !== undefined) {
+        return Promise.resolve(earlier);
+      }
 
       acts.push({ operation: name, input, presence: options?.presence ?? null, once });
 
       const operation = operations[name];
 
       const result: WireActionResult =
-        operation === undefined ? { kind: 'unreachable', operation: name } : operation.run(input);
+        operation === undefined
+          ? { kind: 'unreachable', operation: name }
+          : operation.run(input, options?.presence ?? null);
 
-      if (once !== null) {
+      // A press that a tap would lift keeps its key free, as the kernel leaves it.
+      const isRetryable = result.kind === 'denied' && result.canRetry === true;
+
+      if (once !== null && !isRetryable) {
         kept.set(`${name} ${once}`, result);
       }
 

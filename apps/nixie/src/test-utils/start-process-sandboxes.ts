@@ -69,13 +69,21 @@ export function startProcessSandboxes(folder: string): ProcessSandboxes {
       await rest(id);
       await rm(toFolder(id), { recursive: true, force: true });
     },
+    ping: () => Promise.resolve(),
+    takeImage: () => Promise.resolve(),
   };
 }
 
 function serveAnswer(answer: AnswerGuest | null): Bun.Server<undefined> | null {
   return answer === null
     ? null
-    : Bun.serve({ hostname: '127.0.0.1', port: 0, idleTimeout: 0, fetch: answer });
+    : Bun.serve({
+        hostname: '127.0.0.1',
+        port: 0,
+        idleTimeout: 0,
+        development: false,
+        fetch: answer,
+      });
 }
 
 function buildProcessGuest(folder: string, sandbox: AwakeSandbox): Guest {

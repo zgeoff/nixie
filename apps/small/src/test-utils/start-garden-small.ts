@@ -61,6 +61,8 @@ export async function startGardenSmall(page: (origin: string) => FrameAnswer) {
             { name: 'app', actor: actors.owner, hasFeed: true },
             { name: 'screen', actor: actors.screen, staysWhileOpen: true },
           ],
+          origin: null,
+          transport: 'http',
         });
 
         const garden = createGardenFeature(signedIn);
@@ -153,7 +155,6 @@ export async function startGardenSmall(page: (origin: string) => FrameAnswer) {
         signedIn: built.signedIn,
         readHeadSeq: () => host.readHeadSeq(),
         readCurrentPreviews: () => Promise.resolve([]),
-        verifyPresence: null,
         clock: parts.clock,
         sessionRecheckMs: 30_000,
         files: null,

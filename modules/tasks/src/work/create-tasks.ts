@@ -10,7 +10,7 @@ import type { StartedTask } from '../operations/build-list-questions.ts';
 import { buildReadLimits } from '../operations/build-read-limits.ts';
 import { buildSetLimits } from '../operations/build-set-limits.ts';
 import { tasksSettings } from '../settings/tasks-settings.ts';
-import { readEventText } from '../state/read-event-text.ts';
+import { readEventWords } from '../state/read-event-words.ts';
 import type { TasksScope, TasksTables } from '../types.ts';
 import { runTranscriptCleanup } from './cleanup/run-transcript-cleanup.ts';
 import { CLEANUP_EVERY_MS, PRICES_EVERY_MS, TASK_KINDS, THREAD_SUBJECT_TYPE } from './constants.ts';
@@ -29,6 +29,7 @@ import { writeRequestMetered } from './runs/write-request-metered.ts';
 import { writeRunOpened } from './runs/write-run-opened.ts';
 import { writeTurnEnded } from './runs/write-turn-ended.ts';
 import { WORK_MIGRATIONS } from './schema/work-migrations.ts';
+import { parseCreatedPayload } from './state/parse-created-payload.ts';
 import { readTask } from './state/read-task.ts';
 import { toTaskID } from './state/to-task-id.ts';
 import { WORK_PROJECTION } from './state/work-projection.ts';
@@ -149,12 +150,11 @@ async function readFrame(tx: ReadTx<TasksScope>, threadID: string): Promise<Work
 
   invariant(task !== null, 'a thread of tasks belongs to a task');
 
-  const name = await readEventText(tx, task.created_event_id, 'name');
-  const brief = await readEventText(tx, task.created_event_id, 'brief');
+  const words = await readEventWords(tx, task.created_event_id, parseCreatedPayload);
 
   return {
-    name: name ?? taskID,
-    brief: brief ?? '',
+    name: words?.name ?? taskID,
+    brief: words?.brief ?? '',
     isOngoing: task.is_ongoing === 1,
     context: { persona: task.has_persona === 1, memory: task.has_memory === 1 },
   };

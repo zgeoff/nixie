@@ -1,13 +1,11 @@
 // The kill test's nixie process. cut: write the desk's profile on the old image, start on the new
-// one, and die at the armed point of the image change. resume: start on the new image, open the
-// desk, wait until the clean-up leaves one note, and print the profile and notes.
+// one, and die at the armed point of the image change. resume: start on the new image, wait until one
+// sandbox is left, on that image, open the desk, and print the profile and notes.
+import { waitFor } from '@zgeoff/testing';
 import { CUT_POINTS, RUNTIME_NAMES, startSandboxesHost } from './start-sandboxes-host.ts';
 
-const checkMs = 20;
-
-// About 5 s on Docker and 30 s on imp, inside each lane's limit, so a clean-up that never ends
-// fails with its notes.
-const checksOn = { docker: 250, imp: 1500 } as const;
+// Inside each lane's limit, so an image change that never ends fails with its notes.
+const changeLimitMs = { docker: 5000, imp: 30_000 } as const;
 
 const [mode = '', runtimeArg = '', dataPath = '', image = '', nextImage = '', point = ''] =
   process.argv.slice(2);
@@ -30,31 +28,34 @@ if (mode === 'cut') {
   await before.writeProfile('signed in');
   await before.stop();
 
-  const after = await startSandboxesHost(runtimeName, dataPath, nextImage, cutAt);
+  await startSandboxesHost(runtimeName, dataPath, nextImage, cutAt);
 
-  await after.readProfile();
-
-  throw new Error(`the image change never reached ${cutAt}`);
+  // The files move with nobody opening the desk, and the armed point kills this process.
+  await waitFor(() => Promise.reject(new Error('nixie still runs')), {
+    timeoutMs: changeLimitMs[runtimeName],
+    label: `the image change to reach ${cutAt}`,
+  });
 }
 
 if (mode === 'resume') {
   const started = await startSandboxesHost(runtimeName, dataPath, image, null);
+
+  const wanted = `studio.desk ready ${image}`;
+
+  const notes = await waitFor(
+    async () => {
+      const found = await started.readNotes();
+
+      if (found.length !== 1 || found[0] !== wanted) {
+        throw new Error(JSON.stringify(found));
+      }
+
+      return found;
+    },
+    { timeoutMs: changeLimitMs[runtimeName], label: 'the image change to leave one note' },
+  );
+
   const profile = await started.readProfile();
-  let notes = await started.readNotes();
-
-  let checked = 0;
-
-  while (notes.length !== 1) {
-    checked += 1;
-
-    if (checked > checksOn[runtimeName]) {
-      throw new Error(`the clean-up never left one note: ${JSON.stringify(notes)}`);
-    }
-
-    await Bun.sleep(checkMs);
-
-    notes = await started.readNotes();
-  }
 
   await started.stop();
 

@@ -107,6 +107,18 @@ const vault = secrets.create({
 });
 ```
 
+### Sending a secret from a mounted file
+
+```ts
+// A secret of the distribution's own, such as the model's key. Each request reads the value again.
+const key = vault.sealMounted({
+  sites,
+  readValue: () => readMountedSecret(keyPath, mountedSecrets),
+});
+
+await network.fetch(url, { ...init, secret: key }); // the pass, the sites and the scrub all apply
+```
+
 ### Bringing in what an earlier nixie kept
 
 ```ts
@@ -260,6 +272,7 @@ await act('secrets.reveal', { ref }); // → { value }, on your page alone
 | --------------------------------------- | --------------------------------------- | --------------------------------------------------------------------------------- |
 | `SealedSecret`, as a type               | the kernel. Secrets makes and opens one | every request, socket and fill                                                    |
 | `withSecrets(network, vault.unsealing)` | secrets                                 | the distribution, once                                                            |
+| `sealMounted`                           | secrets                                 | the distribution, for the model's key                                             |
 | `alsoKnown`                             | secrets                                 | the distribution hands over the sandbox host's token, the root key and their like |
 | `SecretRefusedError.why`                | secrets                                 | [model providers](model-providers.md), to say why work waits                      |
 | `scrubPayload`                          | secrets                                 | the kernel, on each event it appends                                              |
@@ -295,9 +308,8 @@ await act('secrets.reveal', { ref }); // → { value }, on your page alone
 1. The streamed scrub, starting with the test of every form at every split.
 2. `SecretRefusedError.why`, the second try after a `401`, and trouble with its reason.
 3. `alsoKnown`, the named mark and `scanText`.
-4. The pass in front of secrets, after [outside access](outside-access.md) has it. The model guest's
-   broker still reads a key itself, and scrubs it from the provider's reply. That path goes when
-   model requests take a pass, as the last step of outside access.
+4. The pass in front of secrets, after [outside access](outside-access.md) has it. Seal the model's
+   key with `sealMounted`, as the last step of outside access.
 5. Made values, key pairs, lists of bindings and `secrets.reveal`.
 6. [Browser sign-ins](browser-sign-ins.md), then [locked secrets](locked-secrets.md).
 7. `importKept`, before the import from v1 needs it.

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { defineFeature, done } from '@heynixie/kernel';
-import type { Policy, Ruling } from '@heynixie/kernel';
+import type { Policy, Presence, Ruling } from '@heynixie/kernel';
 import { createTestPassNetwork, startTestHost } from '@heynixie/kernel/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -8,11 +8,19 @@ import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { SESSION_SUBJECT_TYPE } from '../constants.ts';
 import { createDevices } from '../create-devices.ts';
+import { createTestAuthenticator } from '../test-utils/create-test-authenticator.ts';
+import type { TestAuthenticator } from '../test-utils/create-test-authenticator.ts';
 
 async function setupTest() {
   const owner = { id: 'owner', label: 'Owner' };
   const helper = { id: 'helper', label: 'Helper' };
-  const signedIn = createDevices({ sessionKinds: [{ name: 'app', actor: owner }] });
+
+  const signedIn = createDevices({
+    sessionKinds: [{ name: 'app', actor: owner }],
+    origin: 'https://nixie.example',
+    transport: 'http',
+  });
+
   const sown: string[] = [];
 
   // What a test runs while an action prepares, and how the distribution's policy rules a new one.
@@ -20,10 +28,12 @@ async function setupTest() {
     whilePreparing: () => Promise<void>;
     ruling: Ruling['kind'];
     signOutRuling: Ruling['kind'];
+    takesTap: boolean;
   } = {
     whilePreparing: () => Promise.resolve(),
     ruling: 'allow',
     signOutRuling: 'allow',
+    takesTap: false,
   };
 
   const kit = defineFeature<Record<string, never>>()({
@@ -68,14 +78,39 @@ async function setupTest() {
     },
   });
 
-  const policy: Policy = (_wired, input) =>
-    Promise.resolve({
+  // Resolves once nixie has checked an answer, before the write that holds it.
+  const answerChecked = Promise.withResolvers<void>();
+
+  const policy: Policy = (_wired, input) => {
+    if (input.operation === 'kernel.answer') {
+      answerChecked.resolve();
+    }
+
+    const given = input.check.kind === 'answer' ? input.check.presence : input.presence;
+    const isJudged = input.operation === 'garden.sow' && input.actor.id === owner.id;
+    const isAnswered = input.operation === 'garden.sow' && input.check.kind === 'answer';
+
+    const isRefused =
+      garden.takesTap &&
+      (isJudged || isAnswered) &&
+      (given === null || !signedIn.isPresent(given, 'recent'));
+
+    if (isRefused) {
+      return Promise.resolve({
+        kind: 'deny',
+        reason: { text: 'it needs a tap', credits: [] },
+        canRetry: true,
+      });
+    }
+
+    return Promise.resolve({
       kind: match(input)
         .with({ operation: 'garden.sow', check: { kind: 'new' } }, () => garden.ruling)
         .with({ operation: 'devices.sign-out-all' }, () => garden.signOutRuling)
         .otherwise(() => 'allow' as const),
       reason: { text: 'as set', credits: [] },
     });
+  };
 
   const testHost = await startTestHost({
     features: [feature],
@@ -92,12 +127,42 @@ async function setupTest() {
     host.capability(
       actor,
       ['garden.sow', 'kernel.answer', 'kernel.questions', 'kernel.pause', 'kernel.resume'],
-      { cause: [{ type: SESSION_SUBJECT_TYPE, id: sessionID }] },
+      { cause: [{ type: SESSION_SUBJECT_TYPE, id: sessionID }], transport: 'http' },
     );
+
+  // Taps for any act, as the web server does before it.
+  const tap = async (sessionID: string, authenticator: TestAuthenticator) => {
+    const purpose = { kind: 'act', operation: 'garden.sow', inputDigest: 'digest' } as const;
+
+    const asked = await signedIn.taps.ask({ sessionID, purpose });
+
+    invariant(asked.kind === 'asked', 'a passkey can answer');
+
+    const evidence = await authenticator.assert(asked.options);
+    const tapped = await signedIn.taps.verify({ sessionID, purpose, evidence });
+
+    invariant(tapped.kind === 'tapped', 'the passkey answers');
+
+    return tapped;
+  };
 
   return {
     garden,
     net,
+
+    // Queues the end of the session behind the check of an answer, and so ahead of the write that
+    // holds it.
+    signOutOnceChecked: async (sessionID: string): Promise<void> => {
+      await answerChecked.promise;
+
+      await testHost.write(signedIn.owner, async (tx) => {
+        await tx.append({
+          kind: 'devices.revoked',
+          subject: { type: SESSION_SUBJECT_TYPE, id: sessionID },
+          payload: { revokedBy: 'owner', actionDigest: null, how: 'signed-out' },
+        });
+      });
+    },
     sown,
     signOutAll: () =>
       host.capability(helper, ['devices.sign-out-all']).act('devices.sign-out-all', {}),
@@ -107,6 +172,50 @@ async function setupTest() {
           cause: [{ type: SESSION_SUBJECT_TYPE, id: sessionID }],
         })
         .act('devices.sign-out-all', {}),
+    advance: (durationMs: number) => {
+      testHost.clock.advance(durationMs);
+    },
+    addPasskey: async (sessionID: string) => {
+      const begun = await signedIn.passkeys.begin({
+        sessionID,
+        by: { kind: 'sign-in-code' },
+        endsOthers: false,
+      });
+
+      invariant(begun.kind === 'begun', 'the sign-in code allows a passkey');
+
+      const authenticator = await createTestAuthenticator();
+
+      const added = await signedIn.passkeys.finish({
+        sessionID,
+        clientActionID: 'add-1',
+        response: await authenticator.register(begun.options),
+        label: null,
+      });
+
+      invariant(added.kind === 'added', 'the passkey is stored');
+
+      return { authenticator, passkeyID: added.passkeyID };
+    },
+    tap: async (sessionID: string, authenticator: TestAuthenticator): Promise<Presence> => {
+      const tapped = await tap(sessionID, authenticator);
+
+      return tapped.presence;
+    },
+    openWindow: async (sessionID: string, authenticator: TestAuthenticator): Promise<Presence> => {
+      const tapped = await tap(sessionID, authenticator);
+
+      await tapped.settle(true);
+
+      const window = await signedIn.taps.readWindow(sessionID);
+
+      invariant(window !== null, 'the tap opened a window');
+
+      return window;
+    },
+    removePasskey: async (passkeyID: string): Promise<void> => {
+      await testHost.capability().act('devices.revoke-passkey', { passkeyID });
+    },
     asOwner: (sessionID: string) => actFor(owner, sessionID),
     asHelper: (sessionID: string) => actFor(helper, sessionID),
     enrol: async (deviceName: string): Promise<string> => {
@@ -292,5 +401,188 @@ test('it lets background work reach a place that the policy allows', async () =>
 
   await waitFor(() => {
     expect(ctx.net.requests).toContain('https://weather.example/today');
+  });
+});
+
+test('it writes nothing for a tap whose passkey was removed while the action prepared', async () => {
+  const ctx = await setupTest();
+  const laptop = await ctx.enrol('Laptop');
+  const passkey = await ctx.addPasskey(laptop);
+  const presence = await ctx.tap(laptop, passkey.authenticator);
+
+  ctx.garden.takesTap = true;
+  ctx.garden.whilePreparing = () => ctx.removePasskey(passkey.passkeyID);
+
+  const refused = await ctx.asOwner(laptop).act('garden.sow', { bed: 'herbs' }, { presence });
+
+  expect({ refused, sown: ctx.sown }).toStrictEqual({
+    refused: {
+      kind: 'denied',
+      actionID: expect.any(String),
+      reason: { text: 'it needs a tap', credits: [] },
+    },
+    sown: [],
+  });
+});
+
+test('it writes nothing for a tap whose window ended while the action prepared', async () => {
+  const ctx = await setupTest();
+  const laptop = await ctx.enrol('Laptop');
+  const passkey = await ctx.addPasskey(laptop);
+  const presence = await ctx.openWindow(laptop, passkey.authenticator);
+
+  ctx.garden.takesTap = true;
+
+  const sown = await ctx.asOwner(laptop).act('garden.sow', { bed: 'peas' }, { presence });
+
+  ctx.garden.whilePreparing = () => {
+    ctx.advance(10 * 60 * 1000);
+
+    return Promise.resolve();
+  };
+
+  const refused = await ctx.asOwner(laptop).act('garden.sow', { bed: 'herbs' }, { presence });
+
+  expect({ first: sown.kind, refused, sown: ctx.sown }).toStrictEqual({
+    first: 'done',
+    refused: {
+      kind: 'denied',
+      actionID: expect.any(String),
+      reason: { text: 'it needs a tap', credits: [] },
+    },
+    sown: ['peas'],
+  });
+});
+
+test('it lets an action that takes no tap through with one that no longer stands', async () => {
+  const ctx = await setupTest();
+  const laptop = await ctx.enrol('Laptop');
+  const passkey = await ctx.addPasskey(laptop);
+  const presence = await ctx.tap(laptop, passkey.authenticator);
+
+  await ctx.removePasskey(passkey.passkeyID);
+
+  const result = await ctx.asOwner(laptop).act('garden.sow', { bed: 'herbs' }, { presence });
+
+  expect(result.kind).toBe('done');
+});
+
+test('it runs an answer held during a pause after its window ended', async () => {
+  const ctx = await setupTest();
+  const laptop = await ctx.enrol('Laptop');
+  const passkey = await ctx.addPasskey(laptop);
+  const presence = await ctx.openWindow(laptop, passkey.authenticator);
+
+  ctx.garden.ruling = 'ask';
+
+  await ctx.asHelper(laptop).act('garden.sow', { bed: 'herbs' });
+  await ctx.asOwner(laptop).act('kernel.pause', {});
+
+  ctx.garden.takesTap = true;
+
+  const approval = await ctx.readApproval(laptop);
+
+  await ctx.asOwner(laptop).act('kernel.answer', approval, { presence });
+
+  ctx.advance(10 * 60 * 1000);
+
+  await ctx.asOwner(laptop).act('kernel.resume', {});
+
+  await waitFor(() => {
+    expect(ctx.sown).toStrictEqual(['herbs']);
+  });
+});
+
+test('it opens the card again when the window had ended before the answer was held', async () => {
+  const ctx = await setupTest();
+  const laptop = await ctx.enrol('Laptop');
+  const passkey = await ctx.addPasskey(laptop);
+  const presence = await ctx.openWindow(laptop, passkey.authenticator);
+
+  ctx.garden.ruling = 'ask';
+
+  await ctx.asHelper(laptop).act('garden.sow', { bed: 'herbs' });
+  await ctx.asOwner(laptop).act('kernel.pause', {});
+
+  const approval = await ctx.readApproval(laptop);
+
+  ctx.advance(10 * 60 * 1000);
+
+  const held = await ctx.asOwner(laptop).act('kernel.answer', approval, { presence });
+
+  ctx.garden.takesTap = true;
+
+  await ctx.asOwner(laptop).act('kernel.resume', {});
+
+  await waitFor(async () => {
+    const result = await ctx.readApproval(laptop);
+
+    expect(result).toStrictEqual(approval);
+  });
+
+  expect({ held, sown: ctx.sown }).toStrictEqual({
+    held: expect.objectContaining({
+      kind: 'done',
+      value: expect.objectContaining({ kind: 'held' }),
+    }),
+    sown: [],
+  });
+});
+
+test('it opens the card again when the passkey that approved it in a pause was removed', async () => {
+  const ctx = await setupTest();
+  const laptop = await ctx.enrol('Laptop');
+  const passkey = await ctx.addPasskey(laptop);
+  const presence = await ctx.tap(laptop, passkey.authenticator);
+
+  ctx.garden.ruling = 'ask';
+
+  await ctx.asHelper(laptop).act('garden.sow', { bed: 'herbs' });
+  await ctx.asOwner(laptop).act('kernel.pause', {});
+
+  ctx.garden.takesTap = true;
+
+  const approval = await ctx.readApproval(laptop);
+
+  await ctx.asOwner(laptop).act('kernel.answer', approval, { presence });
+  await ctx.removePasskey(passkey.passkeyID);
+  await ctx.asOwner(laptop).act('kernel.resume', {});
+
+  await waitFor(async () => {
+    const result = await ctx.readApproval(laptop);
+
+    expect(result).toStrictEqual(approval);
+  });
+
+  expect(ctx.sown).toStrictEqual([]);
+});
+
+test('it holds no answer of a browser that was signed out before the hold', async () => {
+  const ctx = await setupTest();
+  const laptop = await ctx.enrol('Laptop');
+  const desk = await ctx.enrol('Desk');
+
+  ctx.garden.ruling = 'ask';
+
+  await ctx.asHelper(desk).act('garden.sow', { bed: 'herbs' });
+
+  const approval = await ctx.readApproval(desk);
+
+  await ctx.asOwner(desk).act('kernel.pause', {});
+
+  const signedOut = ctx.signOutOnceChecked(laptop);
+
+  const answered = await ctx.asOwner(laptop).act('kernel.answer', approval);
+
+  await signedOut;
+
+  await ctx.asOwner(desk).act('kernel.resume', {});
+
+  const stillOpen = await ctx.readApproval(desk);
+
+  expect({ answered: answered.kind, sown: ctx.sown, stillOpen }).toStrictEqual({
+    answered: 'denied',
+    sown: [],
+    stillOpen: approval,
   });
 });

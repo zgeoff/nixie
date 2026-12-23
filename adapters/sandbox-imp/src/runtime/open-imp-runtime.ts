@@ -1,6 +1,7 @@
+import { HostSilentError } from '@heynixie/sandbox';
 import type { SandboxRuntime } from '@heynixie/sandbox';
 import { readErrorStatus } from '@impz/client';
-import { isRecord } from '@zgeoff/std';
+import { isConnectionFailure } from '../port/is-connection-failure.ts';
 import { startImpRuntime } from './start-imp-runtime.ts';
 import type { ImpRuntimeOptions } from './start-imp-runtime.ts';
 
@@ -32,17 +33,13 @@ function findDownReason(error: unknown): string | null {
     return null;
   }
 
-  if (isDown(error)) {
-    return error.name === 'TimeoutError' ? 'impd did not answer in time' : error.message;
+  if (!isDown(error)) {
+    return null;
   }
 
-  // The adapter names the image in an error of its own, with impd's as the cause.
-  return findDownReason(error.cause) === null ? null : error.message;
+  return error.name === 'TimeoutError' ? 'impd did not answer in time' : error.message;
 }
 
-// A failed connection carries its system call's code, such as ECONNREFUSED or EAI_AGAIN. A code such
-// as ERR_TLS_CERT_ALTNAME_INVALID names a wrong setting.
-const CONNECTION_CODE = /^E(?!RR_)[A-Z_]+$/u;
 const REQUEST_TIMEOUT = 408;
 const TOO_MANY_REQUESTS = 429;
 
@@ -53,7 +50,7 @@ function isDown(error: Error): boolean {
     return status >= 500 || status === REQUEST_TIMEOUT || status === TOO_MANY_REQUESTS;
   }
 
-  const code = isRecord(error) ? error['code'] : undefined;
-
-  return error.name === 'TimeoutError' || (typeof code === 'string' && CONNECTION_CODE.test(code));
+  return (
+    error instanceof HostSilentError || error.name === 'TimeoutError' || isConnectionFailure(error)
+  );
 }

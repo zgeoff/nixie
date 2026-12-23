@@ -4,5 +4,9 @@ import type { StoryPart } from './types.ts';
 export function collectDataKeys(
   parts: readonly StoryPart[],
 ): ReadonlyMap<string, readonly string[]> {
-  return new Map(parts.map((part) => [part.feature, part.dataKeys ?? []]));
+  const byFeature = Map.groupBy(parts, (part) => part.feature);
+
+  return new Map(
+    [...byFeature].map(([feature, own]) => [feature, own.flatMap((part) => part.dataKeys ?? [])]),
+  );
 }

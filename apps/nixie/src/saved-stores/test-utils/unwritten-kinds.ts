@@ -21,7 +21,6 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'kernel.question-expired': NO_PART,
   'kernel.question-seen': NO_PART,
   'kernel.question-withdrawn': NO_PART,
-  'kernel.released': NO_PART,
   'kernel.restored': NO_PART,
   'kernel.send-answered': NO_PART,
   'kernel.send-attempt-started': NO_PART,
@@ -40,14 +39,8 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'notebook.note-restored': 'no operation, worker or import of the notebook restores a note',
   'rules.rule-flagged': 'a rule has no flags, so nothing in nixie writes one',
   'skills.skill-flagged': 'no operation, worker or import of skills flags a skill',
-  'tasks.ending': NO_PART,
-  'tasks.limits-raised': NO_PART,
-  'tasks.settings-changed': NO_PART,
-  'tasks.tool-gone': NO_PART,
-  'tasks.transcript-erased': NO_PART,
-  'tasks.wait-broken': NO_PART,
-  'tasks.wait-set': NO_PART,
-  'tasks.woken': NO_PART,
+  'tasks.tool-gone':
+    'a task has to lose a tool it was given. The standard distribution installs no feature whose tools come and go while it runs, so only a release that drops a tool does that, and the story runs one release',
   'threads.dropped':
     'only a step that repeats an action after nixie was killed drops the late message of its result, and the story never kills nixie',
   'threads.wait-broken':

@@ -78,7 +78,7 @@ export function PauseBanner(): ReactNode {
             Pause nixie
           </button>
         </div>
-        <PressWait state={pausePress.state} />
+        <PressWait press={pausePress} />
         {pause.isError ? (
           <p role="alert">{describePressError('The pause did not finish.', pause.error)}</p>
         ) : null}
@@ -107,7 +107,7 @@ export function PauseBanner(): ReactNode {
           Resume nixie
         </button>
       </div>
-      <PressWait state={resumePress.state} />
+      <PressWait press={resumePress} />
       {resume.isError ? (
         <p role="alert">{describePressError('The resume did not finish.', resume.error)}</p>
       ) : null}

@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { brotliCompressSync, gzipSync } from 'node:zlib';
+import { brotliCompressSync, deflateSync, gzipSync, zstdCompressSync } from 'node:zlib';
 import { PlaceRefusedError, SendRefusedError } from '@heynixie/kernel';
 import type { NetworkRequest, NetworkSocketRequest } from '@heynixie/kernel';
 import { createNetworkPass } from '@heynixie/kernel/test-utils';
@@ -127,6 +127,33 @@ function setupTest() {
   };
 
   return {
+    // A site of its own that gives one reply.
+    serve: (reply: Response): string => {
+      const own = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: () => reply });
+
+      onTestFinished(() => own.stop(true));
+
+      return own.url.href;
+    },
+
+    // A site that writes these bytes to each connection and then ends it.
+    serveRaw: (bytes: string): string => {
+      const own = Bun.listen({
+        hostname: '127.0.0.1',
+        port: 0,
+        socket: {
+          data: (connection) => {
+            connection.end(bytes);
+          },
+        },
+      });
+
+      onTestFinished(() => {
+        own.stop(true);
+      });
+
+      return `http://127.0.0.1:${String(own.port)}/`;
+    },
     lookups,
     counted,
     reached,
@@ -606,6 +633,95 @@ test.each([NaN, Infinity, 1.5])(
     });
   },
 );
+
+test.each([
+  { encoding: 'gzip', body: gzipSync('the packed shed') },
+  { encoding: 'deflate', body: deflateSync('the packed shed') },
+  { encoding: 'br', body: brotliCompressSync('the packed shed') },
+  { encoding: 'zstd', body: zstdCompressSync('the packed shed') },
+])('it fails a reply packed as $encoding that is cut short', async (row) => {
+  const ctx = setupTest();
+
+  const cut = new Uint8Array(row.body.subarray(0, -5));
+
+  const url = ctx.serve(new Response(cut, { headers: { 'content-encoding': row.encoding } }));
+
+  const reply = await ctx.reach(url, { isLocal: true }).fetch();
+
+  await expect(reply.text()).rejects.toThrow();
+});
+
+test.each([
+  { encoding: 'gzip', body: gzipSync('the packed shed') },
+  { encoding: 'deflate', body: deflateSync('the packed shed') },
+  { encoding: 'br', body: brotliCompressSync('the packed shed') },
+])('it fails a reply packed as $encoding with more bytes after its end', async (row) => {
+  const ctx = setupTest();
+
+  const longer = new Uint8Array(Buffer.concat([row.body, row.body.subarray(0, -1)]));
+
+  const url = ctx.serve(new Response(longer, { headers: { 'content-encoding': row.encoding } }));
+
+  const reply = await ctx.reach(url, { isLocal: true }).fetch();
+
+  await expect(reply.text()).rejects.toThrow();
+});
+
+test.each([
+  { framing: 'content-length: 0', end: '' },
+  { framing: 'transfer-encoding: chunked', end: '0\r\n\r\n' },
+])('it reads an empty reply with $framing that names an encoding as empty', async (row) => {
+  const ctx = setupTest();
+
+  const url = ctx.serveRaw(
+    `HTTP/1.1 401 Unauthorized\r\ncontent-encoding: gzip\r\n${row.framing}\r\n\r\n${row.end}`,
+  );
+
+  const reply = await ctx.reach(url, { isLocal: true }).fetch();
+  const text = await reply.text();
+
+  expect({ status: reply.status, text }).toStrictEqual({ status: 401, text: '' });
+});
+
+test('it hands on what a packed reply holds so far, and cuts it off once the work ends', async () => {
+  const ctx = setupTest();
+
+  // the whole text, without the 8 bytes that end a gzip body
+  const packed = new Uint8Array(gzipSync('half').subarray(0, -8));
+
+  const body = new ReadableStream({
+    start: (controller) => {
+      controller.enqueue(packed);
+    },
+  });
+
+  const url = ctx.serve(new Response(body, { headers: { 'content-encoding': 'gzip' } }));
+  const work = ctx.reach(url, { isLocal: true });
+
+  const reply = await work.fetch();
+
+  const reader = reply.body?.getReader();
+
+  const first = await reader?.read();
+
+  work.over.abort(new Error('the work ended'));
+
+  await expect(reader?.read()).rejects.toThrow('the work ended');
+
+  expect(first).toStrictEqual({ done: false, value: Buffer.from('half') });
+});
+
+test('it fails a plain reply whose connection ends before the reply does', async () => {
+  const ctx = setupTest();
+
+  const url = ctx.serveRaw(
+    'HTTP/1.1 200 OK\r\ntransfer-encoding: chunked\r\n\r\n8\r\nhalf the\r\n',
+  );
+
+  const reply = await ctx.reach(url, { isLocal: true }).fetch();
+
+  await expect(reply.text()).rejects.toThrow();
+});
 
 test('it refuses a reply that is packed in a way it can not open', async () => {
   const ctx = setupTest();

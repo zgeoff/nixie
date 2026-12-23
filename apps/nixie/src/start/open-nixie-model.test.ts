@@ -1,6 +1,6 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
-import { buildMessagesStream, buildScriptedFetch } from '@heynixie/model-provider/test-utils';
+import { buildMessagesStream, serveScriptedModelAPI } from '@heynixie/model-provider/test-utils';
 import type { Guest, SandboxRuntime } from '@heynixie/sandbox';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -12,13 +12,15 @@ import { startModelHost } from './test-utils/start-model-host.ts';
 async function setupTest(texts: readonly (string | null)[]) {
   const processes = setupProcessSandboxes();
 
-  const api = buildScriptedFetch(
+  const api = serveScriptedModelAPI(
     texts.map((text) =>
       text === null
         ? { kind: 'stream', events: [{ type: 'ping' }], isHeldOpen: true }
         : buildMessagesStream({ blocks: [{ type: 'text', text }], stopReason: 'end_turn' }),
     ),
   );
+
+  onTestFinished(() => api.stop());
 
   const made: string[] = [];
   const woken: string[] = [];
@@ -44,7 +46,7 @@ async function setupTest(texts: readonly (string | null)[]) {
     },
   };
 
-  const host = await startModelHost({ runtime, send: api.send });
+  const host = await startModelHost({ runtime, baseURL: api.baseURL });
 
   const encoder = new TextEncoder();
 
@@ -80,7 +82,7 @@ async function setupTest(texts: readonly (string | null)[]) {
 
       return startModelHost({
         runtime,
-        send: api.send,
+        baseURL: api.baseURL,
         readGuestScript: () => Promise.resolve(encoder.encode(script)),
         ...(store === undefined ? {} : { store }),
       });

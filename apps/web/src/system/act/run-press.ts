@@ -1,15 +1,19 @@
-import type { InputOf, OperationName, ResultOf } from '@heynixie/contract';
+import type { ActAnswerOf, ActRequestOptions, InputOf, OperationName } from '@heynixie/contract';
 import { toSettledResult } from '@zgeoff/std';
 import type { NixieClient } from '../types.ts';
 import { isUnanswered } from './is-unanswered.ts';
-import type { PressEnd } from './types.ts';
 
 export interface PressOptions {
   readonly clientActionID: string;
 
+  // the passkey tap that nixie asked for
+  readonly tap?: ActRequestOptions['tap'];
+
   // told before each wait for another try
   readonly onRetry: () => void;
 }
+
+type SentEnd<Name extends OperationName> = ActAnswerOf<Name> | { readonly kind: 'no-answer' };
 
 const longestTryMs = 60_000;
 
@@ -20,9 +24,9 @@ export async function runPress<Name extends OperationName>(
   name: Name,
   input: InputOf<Name>,
   options: PressOptions,
-): Promise<PressEnd<Name>> {
+): Promise<SentEnd<Name>> {
   const limit = { atMs: nixie.now() + longestTryMs, hasPassed: false };
-  const lapsed = Promise.withResolvers<PressEnd<Name>>();
+  const lapsed = Promise.withResolvers<SentEnd<Name>>();
 
   // A request can stay open with no answer, so the minute runs beside the tries.
   const stopTimer = nixie.startTimer(() => {
@@ -35,7 +39,10 @@ export async function runPress<Name extends OperationName>(
     return await Promise.race([
       lapsed.promise,
       sendUntilAnswered(nixie, limit, options.onRetry, () =>
-        nixie.client.act(name, input, { clientActionID: options.clientActionID }),
+        nixie.client.act(name, input, {
+          clientActionID: options.clientActionID,
+          ...(options.tap === undefined ? {} : { tap: options.tap }),
+        }),
       ),
     ]);
   } finally {
@@ -54,8 +61,8 @@ async function sendUntilAnswered<Name extends OperationName>(
   nixie: NixieClient,
   limit: TryLimit,
   onRetry: () => void,
-  send: () => Promise<ResultOf<Name>>,
-): Promise<PressEnd<Name>> {
+  send: () => Promise<ActAnswerOf<Name>>,
+): Promise<SentEnd<Name>> {
   for (let failures = 1; ; failures += 1) {
     const sent = await toSettledResult(send());
 
