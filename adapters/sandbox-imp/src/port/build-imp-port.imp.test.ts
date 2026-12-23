@@ -48,6 +48,11 @@ function setupTest() {
   const readStatus = (name: string, target: string) =>
     run(name, `curl -sk -m 4 -o /dev/null -w '%{http_code}' '${target}' || true`);
 
+  // How many connections a GET from the guest opened: 0 when the guest was kept from the target, and
+  // 1 when it connected, even if the target then hung up without an HTTP answer.
+  const countConnections = (name: string, target: string) =>
+    run(name, `curl -sk -m 4 -o /dev/null -w '%{num_connects}' '${target}' || true`);
+
   const impd = new URL(url);
 
   // A URL leaves out the port its scheme defaults to.
@@ -63,6 +68,7 @@ function setupTest() {
     createImp,
     run,
     readStatus,
+    countConnections,
 
     // A listener on every address of this machine, which a reverse forward from the guest reaches.
     serveAnswer: () => {
@@ -169,12 +175,12 @@ test('it keeps an imp with public policy from this machine and from impd while t
 
   const name = await ctx.createImp('public');
   const here = await Promise.all(targets.map((target) => ctx.readStatusHere(target)));
-  const fromGuest = await Promise.all(targets.map((target) => ctx.readStatus(name, target)));
+  const fromGuest = await Promise.all(targets.map((target) => ctx.countConnections(name, target)));
   const internet = await ctx.readStatus(name, 'https://example.com/');
 
   expect({ here, fromGuest, internet }).toStrictEqual({
     here: targets.map(() => expect.stringMatching(/^[1-5]\d\d$/u)),
-    fromGuest: targets.map(() => '000'),
+    fromGuest: targets.map(() => '0'),
     internet: '200',
   });
 });

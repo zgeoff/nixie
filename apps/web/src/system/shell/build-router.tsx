@@ -11,6 +11,8 @@ import { FailuresPage } from '../failures/failures-page.tsx';
 import type { WebModule } from '../modules/types.ts';
 import { QuestionsPage } from '../questions/questions-page.tsx';
 import { AppShell } from './app-shell.tsx';
+import { BrokenPage } from './broken-page.tsx';
+import { MissingPage } from './missing-page.tsx';
 
 export interface RouterContext {
   // ends the session on nixie; rejects when nixie did not confirm it
@@ -60,7 +62,13 @@ export function buildRouter(context: RouterContext, modules: readonly WebModule[
     ...moduleRoutes,
   ]);
 
-  return createRouter({ context, routeTree, scrollRestoration: true });
+  return createRouter({
+    context,
+    routeTree,
+    scrollRestoration: true,
+    defaultErrorComponent: BrokenPage,
+    defaultNotFoundComponent: MissingPage,
+  });
 }
 
 function Root(): ReactNode {

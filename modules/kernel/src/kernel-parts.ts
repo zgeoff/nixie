@@ -19,6 +19,8 @@ import type {
 import type { FailureRecorder } from './failures/create-failure-recorder.ts';
 import type { StoreHold } from './holds/types.ts';
 import type { HoldChange } from './holds/write-hold.ts';
+import type { PassNetwork } from './network/types.ts';
+import type { FoundPlace } from './places/parse-found-place.ts';
 import type { Asker } from './questions/decisions/is-replaced-by.ts';
 import type { ClosedQuestion } from './questions/read-closed.ts';
 import type { PutOff } from './questions/read-later.ts';
@@ -50,8 +52,10 @@ import type {
   IDSource,
   Impact,
   Issue,
+  JudgedImpact,
   KernelScope,
   LeftOut,
+  Log,
   Outbox,
   Policy,
   Presence,
@@ -191,7 +195,12 @@ export interface OutsideResult {
 
 // An impact read through the kernel's own tables, for an operation whose impact is that of
 // another action, such as an answer that runs the action it approves.
-type KernelImpact = (ktx: KernelReadTx, value: unknown) => Promise<BorrowedImpact>;
+// It adds each subject that the other action's impact reads to reads.
+type KernelImpact = (
+  ktx: KernelReadTx,
+  value: unknown,
+  reads: SubjectRef[],
+) => Promise<BorrowedImpact>;
 
 export interface BorrowedImpact {
   readonly impact: Impact;
@@ -233,7 +242,11 @@ export interface KernelOpsKit {
 
   // A feature's read transaction over the same store transaction, such as the feature of the
   // action an answer approves.
-  readonly featureRead: (ktx: KernelReadTx, feature: string) => ReadTx<AnyScope>;
+  readonly featureRead: (
+    ktx: KernelReadTx,
+    feature: string,
+    reads: SubjectRef[],
+  ) => ReadTx<AnyScope>;
 }
 
 // A service's check of every input, under the service's key, so a failure names the service.
@@ -245,6 +258,9 @@ interface InputCheck {
 export interface KernelContext {
   readonly store: Store;
   readonly log: EventLog;
+
+  // The distribution's log of lines, beside the log of events above.
+  readonly writeLine: Log;
   readonly clock: Clock;
   readonly ids: IDSource;
   readonly policy: Policy;
@@ -262,6 +278,9 @@ export interface KernelContext {
   // What the services ask of every input, before the operation's own check.
   readonly inputChecks: readonly InputCheck[];
   readonly outbox: Outbox;
+
+  // The way out of nixie, which every request shows a pass, or null when no work reaches anything.
+  readonly network: PassNetwork | null;
 
   // The name and type of a file a card shows, or null when the distribution reads none.
   readonly readFileFacts: (ktx: KernelReadTx, file: SubjectRef) => Promise<FileFacts | null>;
@@ -358,13 +377,35 @@ export interface PolicyCheckRequest {
   readonly check: Check;
   readonly marks: WaitMarks;
 
-  // Judged in place of the destinations the operation's impact names.
-  readonly destination?: Destination;
+  // Judged in place of the places the operation's impact names.
+  readonly found?: FoundPlace;
+
+  // A probe's look, which only its deny is worth keeping of.
+  readonly isLook?: true;
 }
 
-// A ruling, or why the policy can't be asked: the action's input is gone or no longer parses, which
-// no wait can mend.
-export type PolicyCheck = Ruling | { readonly kind: 'unusable-input'; readonly reason: string };
+// A ruling with the places it covers, or why the policy can't be asked, which no wait can mend: the
+// action's input is gone or no longer parses, or it names a place that no request can go to.
+export type PolicyCheck =
+  | {
+      readonly kind: 'ruled';
+      readonly ruling: Ruling;
+      readonly destinations: readonly Destination[];
+      readonly contacts: JudgedImpact['contacts'];
+    }
+  | { readonly kind: 'unusable-input'; readonly reason: string }
+  | { readonly kind: 'bad-place'; readonly reason: string };
+
+// An action's card, drawn from the store as it stands now.
+export interface DrawnCard {
+  readonly description: Question['description'];
+
+  // The places the card covers, or null when nothing works them out.
+  readonly contacts: JudgedImpact['contacts'] | null;
+
+  // Each subject the card drew on, so whatever copies it can link to them.
+  readonly reads: readonly SubjectRef[];
+}
 
 export interface TouchedSubjects {
   readonly reads: SubjectRef[];
@@ -373,11 +414,8 @@ export interface TouchedSubjects {
 
 export interface Actions {
   readonly resume: (request: ResumeRequest) => Promise<ResumeResult>;
-  readonly redraw: (
-    ktx: KernelReadTx,
-    actionID: ActionID,
-    input: unknown,
-  ) => Promise<Question['description']>;
+
+  readonly redraw: (ktx: KernelReadTx, actionID: ActionID, input: unknown) => Promise<DrawnCard>;
 
   // The description a question was raised with, for one that nothing redraws, or null once it is
   // erased or unreadable.
@@ -395,6 +433,7 @@ export interface Actions {
     actionID: ActionID,
   ) => Promise<ActionResult>;
   readonly checkPolicy: (ktx: KernelWriteTx, request: PolicyCheckRequest) => Promise<PolicyCheck>;
+
   readonly readAction: (
     ktx: KernelReadTx | KernelWriteTx,
     actionID: ActionID,
@@ -427,6 +466,9 @@ export interface QuestionDraft {
 
   // The subjects the held action uses, as its impact named them.
   readonly uses?: readonly SubjectRef[];
+
+  // The subjects the description was drawn from, so a forget of one erases it here too.
+  readonly copies?: readonly SubjectRef[];
 }
 
 interface ClaimRequest {

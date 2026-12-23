@@ -133,10 +133,12 @@ async function setupTest() {
     {
       store,
       log,
+      writeLine: () => {},
       clock,
       ids,
       policy: () => Promise.reject(new Error('these tests ask no policy')),
       policyTimeoutMs: 1000,
+      network: null,
       whenUnknown: { read: 'fail', change: 'ask' },
       fingerprint: () => new Uint8Array(32),
       resultsKeptMs: null,
@@ -157,7 +159,7 @@ async function setupTest() {
       restored: { copyID: null },
       acts: createActsInFlight(),
       prepares: createPreparesInFlight(),
-      failures: createFailureRecorder({ clock, scrubText: (text) => text, onFailure: () => {} }),
+      failures: createFailureRecorder({ clock, scrubText: (text) => text, log: () => {} }),
       write,
       read: (work) =>
         store.withReadTransaction((tx) =>

@@ -30,6 +30,7 @@ import type {
   OperationMap,
   OperationsOf,
   Outbox,
+  PassNetwork,
   Policy,
   ReadFileFacts,
   ReadTx,
@@ -71,11 +72,17 @@ export interface TestHostOptions<
   // What becomes of a send that nobody can settle; the user is asked by default.
   readonly whenUnknown?: HostPlan<readonly Feature[]>['whenUnknown'];
 
+  // The way out of the host; by default no work reaches anything.
+  readonly network?: PassNetwork;
+
   // How long each result is kept; until a forget by default.
   readonly resultsKeptMs?: number;
 
   // Cuts known secrets from each result, outcome and failure reason; nothing by default.
   readonly scrubText?: (text: string) => string;
+
+  // Gets each line; nothing by default.
+  readonly log?: HostPlan<readonly Feature[]>['log'];
 
   // Cuts the host's own secrets from each payload the log keeps; nothing by default.
   readonly scrubPayload?: ScrubPayload;
@@ -251,9 +258,11 @@ async function startOnStore<
     capabilities: options.capabilities ?? buildTestCapabilities(options.features, options.services),
     policy: options.policy ?? allowAll,
     policyTimeoutMs: 5000,
+    ...(options.network === undefined ? {} : { network: options.network }),
     whenUnknown: options.whenUnknown ?? { read: 'ask', change: 'ask' },
     ...(options.resultsKeptMs === undefined ? {} : { resultsKeptMs: options.resultsKeptMs }),
     scrubText: options.scrubText ?? keepText,
+    log: options.log ?? (() => {}),
     scrubPayload: options.scrubPayload ?? ((event) => event.payload),
     outbox: (wired, notice) => {
       shared.notices.push(notice);

@@ -19,6 +19,7 @@ import type {
   KernelParts,
   KernelWriteTx,
 } from '../kernel-parts.ts';
+import type { PassNetwork } from '../network/types.ts';
 import { createNotices } from '../notices/create-notices.ts';
 import { createQuestions } from '../questions/create-questions.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
@@ -32,6 +33,7 @@ import type {
   Clock,
   Feature,
   IDSource,
+  Log,
   Outbox,
   Policy,
   ReadFileFacts,
@@ -44,11 +46,13 @@ import { createInstalledOperations } from './create-installed-operations.ts';
 export interface KernelOpening {
   readonly store: Store;
   readonly log: EventLog;
+  readonly writeLine: Log;
   readonly keyRing: KeyRing;
   readonly clock: Clock;
   readonly ids: IDSource;
   readonly policy: Policy;
   readonly policyTimeoutMs: number;
+  readonly network: PassNetwork | null;
   readonly whenUnknown: KernelContext['whenUnknown'];
   readonly resultsKeptMs: number | null;
   readonly scrubText: (text: string) => string;
@@ -118,10 +122,12 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
   const context: KernelContext = {
     store: opening.store,
     log,
+    writeLine: opening.writeLine,
     clock: opening.clock,
     ids: opening.ids,
     policy: opening.policy,
     policyTimeoutMs: opening.policyTimeoutMs,
+    network: opening.network,
     whenUnknown: opening.whenUnknown,
     fingerprint: (purpose, bytes) => opening.keyRing.fingerprint(purpose, bytes),
     resultsKeptMs: opening.resultsKeptMs,
@@ -211,12 +217,12 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
     context,
     parts,
     enter: (tx) => enterWrite(opening.wired.readWrite(tx.wired), 'kernel', tx.nowMs),
-    featureRead: (ktx, feature) =>
+    featureRead: (ktx, feature, reads) =>
       buildFeatureReadTx(
         ktx.tx,
         buildTxScope(
           { env, log, ids: opening.ids },
-          { feature, actorID: 'kernel', nowMs: ktx.nowMs, reads: null, writes: null },
+          { feature, actorID: 'kernel', nowMs: ktx.nowMs, reads, writes: null },
         ),
       ),
   };

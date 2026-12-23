@@ -11,11 +11,12 @@ export function countCalls(work: () => void): number {
   const total = measureCalls(work);
   const calls = total.calls - look.calls;
 
-  // Bun's engine reads its memory use from this file now and then, whatever the work does.
+  // Bun's engine reads its memory use from this file now and then, and sometimes more than once,
+  // whatever the work does.
   const engineBytes = readFileSync('/proc/self/statm').length;
-  const isEngineRead = calls === 1 && total.bytes - look.bytes === engineBytes;
+  const isEngineAlone = total.bytes - look.bytes === calls * engineBytes;
 
-  return isEngineRead ? 0 : calls;
+  return isEngineAlone ? 0 : calls;
 }
 
 // Linux's count for this thread, which holds the cost of looking too.

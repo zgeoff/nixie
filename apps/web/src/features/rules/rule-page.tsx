@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
-import { buildActQuery } from '../../system/act/build-act-query.ts';
+import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
@@ -19,7 +19,7 @@ const body = css({ fontFamily: 'mono', fontSize: 'xs', whiteSpace: 'pre-wrap' })
 // One rule as it stands, its history, and an editor for a rule in force.
 export function RulePage(props: RulePageProps): ReactNode {
   const nixie = useNixieClient();
-  const listed = useQuery(buildActQuery(nixie, 'rules.list', { state: 'any' }));
+  const listed = useQuery(buildOperationQuery(nixie, 'rules.list', { state: 'any' }));
   const rules = listed.data ?? [];
   const rule = rules.find((candidate) => candidate.rule === props.rule);
 

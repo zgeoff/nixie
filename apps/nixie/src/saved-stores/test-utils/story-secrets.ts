@@ -1,18 +1,27 @@
 import type { PutSecret, SignIn } from '@heynixie/secrets';
+import { STORY_MARK } from './constants.ts';
 
 const SITE = 'https://tools.orchard.test';
 const ACCOUNTS = 'https://accounts.orchard.test';
 
 // Every value is invented, and is no short number, because the scrub would cut that out of any random ID
-// that holds it. Each optional field of a stored secret is in one entry and not in another.
+// that holds it. No action carries a value or a label, so each one holds the story's mark itself. Each
+// optional field of a stored secret is in one entry and not in another.
 export const STORY_SECRETS: ReadonlyMap<string, PutSecret> = new Map<string, PutSecret>([
-  ['seed shop', { value: 'seed-key-foxglove', label: 'Seed shop', shortID: 'acc_7k2d' }],
-  ['bulb shop', { value: 'bulb-key-bluebell', label: 'Bulb shop' }],
   [
-    'tool shop',
+    'seed-shop',
     {
-      value: 'tool-key-hollyhock',
-      label: 'Tool shop',
+      value: `${STORY_MARK}-seed-key-foxglove`,
+      label: `${STORY_MARK} Seed shop`,
+      shortID: 'acc_7k2d',
+    },
+  ],
+  ['bulb-shop', { value: `${STORY_MARK}-bulb-key-bluebell`, label: `${STORY_MARK} Bulb shop` }],
+  [
+    'tool-shop',
+    {
+      value: `${STORY_MARK}-tool-key-hollyhock`,
+      label: `${STORY_MARK} Tool shop`,
       sites: {
         origins: [SITE],
         hostSuffixes: ['.api.orchard.test'],
@@ -23,10 +32,10 @@ export const STORY_SECRETS: ReadonlyMap<string, PutSecret> = new Map<string, Put
     },
   ],
   [
-    'weather station',
+    'weather-station',
     {
-      value: 'weather-key-snowdrop',
-      label: 'Weather station',
+      value: `${STORY_MARK}-weather-key-snowdrop`,
+      label: `${STORY_MARK} Weather station`,
       sites: {
         origins: [SITE],
         methods: ['GET'],
@@ -37,32 +46,32 @@ export const STORY_SECRETS: ReadonlyMap<string, PutSecret> = new Map<string, Put
   [
     'map',
     {
-      value: 'map-key-marigold',
-      label: 'Map',
+      value: `${STORY_MARK}-map-key-marigold`,
+      label: `${STORY_MARK} Map`,
       sites: { origins: [SITE], methods: ['GET'], placement: { kind: 'query', name: 'key' } },
     },
   ],
   [
     'ledger',
     {
-      value: 'ledger-key-primrose',
-      label: 'Ledger',
+      value: `${STORY_MARK}-ledger-key-primrose`,
+      label: `${STORY_MARK} Ledger`,
       sites: { origins: [SITE], methods: ['GET'], placement: { kind: 'basic', user: 'gardener' } },
     },
   ],
   [
     'gate',
     {
-      value: 'gate-key-honesty',
-      label: 'Gate',
+      value: `${STORY_MARK}-gate-key-honesty`,
+      label: `${STORY_MARK} Gate`,
       sites: { origins: [SITE], methods: [], placement: { kind: 'typed' } },
     },
   ],
   [
-    'gift card',
+    'gift-card',
     {
-      value: 'gift-card-daisy',
-      label: 'Gift card',
+      value: `${STORY_MARK}-gift-card-daisy`,
+      label: `${STORY_MARK} Gift card`,
       sites: {
         origins: [SITE],
         methods: [],
@@ -73,8 +82,8 @@ export const STORY_SECRETS: ReadonlyMap<string, PutSecret> = new Map<string, Put
   [
     'workbench',
     {
-      value: 'workbench-key-yarrow',
-      label: 'Workbench',
+      value: `${STORY_MARK}-workbench-key-yarrow`,
+      label: `${STORY_MARK} Workbench`,
       sites: {
         origins: [SITE],
         methods: ['POST'],
@@ -83,10 +92,10 @@ export const STORY_SECRETS: ReadonlyMap<string, PutSecret> = new Map<string, Put
     },
   ],
   [
-    'potting bench',
+    'potting-bench',
     {
-      value: 'potting-key-campion',
-      label: 'Potting bench',
+      value: `${STORY_MARK}-potting-key-campion`,
+      label: `${STORY_MARK} Potting bench`,
       sites: {
         origins: [SITE],
         methods: ['POST'],
@@ -100,10 +109,10 @@ export const STORY_SECRETS: ReadonlyMap<string, PutSecret> = new Map<string, Put
     },
   ],
   [
-    'orchard account',
+    'orchard-account',
     {
-      value: 'orchard-refresh-1',
-      label: 'Orchard account',
+      value: `${STORY_MARK}-orchard-refresh-1`,
+      label: `${STORY_MARK} Orchard account`,
       shortID: 'acc_3m9q',
       sites: {
         origins: [SITE],
@@ -112,17 +121,17 @@ export const STORY_SECRETS: ReadonlyMap<string, PutSecret> = new Map<string, Put
       },
       signIn: {
         ...buildSignIn('/replaces', '/agrees'),
-        clientSecret: 'orchard-client-secret',
+        clientSecret: `${STORY_MARK}-orchard-client-secret`,
         format: 'json',
       },
     },
   ],
-  ['meadow account', buildAccount('Meadow account', buildSignIn('/keeps'))],
-  ['marsh account', buildAccount('Marsh account', buildSignIn('/ends'))],
-  ['hill account', buildAccount('Hill account', buildSignIn('/keeps', '/agrees'))],
-  ['pond account', buildAccount('Pond account', buildSignIn('/keeps', '/refuses'))],
-  ['wood account', buildAccount('Wood account', buildSignIn('/keeps', '/silent'))],
-  ['moor account', buildAccount('Moor account', buildSignIn('/silent'))],
+  ['meadow-account', buildAccount('Meadow account', buildSignIn('/keeps'))],
+  ['marsh-account', buildAccount('Marsh account', buildSignIn('/ends'))],
+  ['hill-account', buildAccount('Hill account', buildSignIn('/keeps', '/agrees'))],
+  ['pond-account', buildAccount('Pond account', buildSignIn('/keeps', '/refuses'))],
+  ['wood-account', buildAccount('Wood account', buildSignIn('/keeps', '/silent'))],
+  ['moor-account', buildAccount('Moor account', buildSignIn('/silent'))],
 ]);
 
 // A sign-in whose service answers as the paths say.
@@ -136,5 +145,9 @@ function buildSignIn(tokenPath: string, revokePath?: string): SignIn {
 }
 
 function buildAccount(label: string, signIn: SignIn): PutSecret {
-  return { value: `${label.toLowerCase().replace(' ', '-')}-refresh`, label, signIn };
+  return {
+    value: `${STORY_MARK}-${label.toLowerCase().replace(' ', '-')}-refresh`,
+    label: `${STORY_MARK} ${label}`,
+    signIn,
+  };
 }

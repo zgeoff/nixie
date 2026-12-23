@@ -85,7 +85,9 @@ const reply = await context.network.fetch('https://api.mail.example/messages', {
 
 const found = reply.headers.get('location');
 const ruling = await context.checkDestination(found); // → { kind: 'allow', reason }
-if (ruling.kind !== 'allow') throw new SendRefusedError(`it moved to ${found}: ${ruling.reason}`);
+
+// A read changed nothing, so nothing was sent. After a change, add { mayHaveChanged: true }.
+if (ruling.kind !== 'allow') throw new SendRefusedError(`the mailbox moved: ${ruling.reason}`);
 
 await context.network.fetch(found, { secret }); // refused before the allow, and refused after a deny
 ```
@@ -145,6 +147,7 @@ interface PassNetwork {
 
 // The kernel module exports the check and no way to make a pass.
 // takeBack says that no connection opened. Until then the request counts as one that left.
+// within lists each range the address may be in, with null for a public one.
 checkNetworkPass(pass, url); // → { within, signal, takeBack }, or throws PlaceRefusedError
 ```
 
@@ -253,24 +256,28 @@ impact: async (input, tx) => ({
 - [Rules](rules.md) owns how a rule matches a place. A rule that lists hosts never allows `'any'`,
   and an ask or a deny on one host doesn't catch it. In an allow, a bare host covers plain https on
   the usual port with no range. Any other place needs its origin and range in the rule.
-- The card names each contact that isn't one of the destinations, with its origin and range. A
-  contact counts as a destination only when it is plain https on the usual port, with no range. For
-  `'any'` the card says that the action can contact any site.
+- The card names each contact that isn't one of the destinations the action wrote, with its origin
+  and range. A contact counts as one of them only when it is plain https on the usual port, with no
+  range. When an action writes contacts alone, the card names them all. For `'any'` the card says
+  that the action can contact any site.
 - The kernel keeps the card's words when the action names any contact, as for a destination. The
-  lines that name contacts are part of the card's version, so a change makes an open card stale.
+  contacts are part of the card's version, so a change makes an open card stale, even a change from
+  one site that the card names to another.
+- A ruling and a card that copy a contact keep a link to what the action read it from. A forget of
+  that source erases the copies too.
 
 ### Holding to what was approved
 
 - An attempt reaches the contacts of the check that started it.
 - An approval covers the places its card named. The same origin with another `within` is another
   place. When a later check finds a new one, the kernel asks again and sends nothing, even when the
-  rules now allow it. A deny still wins.
+  rules now allow it. A deny still wins, also one that was there before you approved.
 - Only contacts are compared. A feature checks in its attempt whether whom it reaches has changed.
 - An edit on the card approves the places of the edited action. An approval that an older store kept
   covers the action's present contacts.
 - The allowed places are kept, sealed, with each ruling. A probe reaches only those, after a restart
   too, and the rules judge each again first: a deny wins, and an ask doesn't stop it. A send from an
-  older store, which kept no list, is probed at the destinations its card named, or ends as unknown.
+  older store, which kept no list, is probed at no place, so its outcome stays unknown.
 
 ### Redirects and places found on the way
 
@@ -304,7 +311,7 @@ happens to its network.
 | a stop of nixie                 | goes on for 30 seconds, then is cut  | the same                                                        |
 | a silent service                | cut off at `timeLimitMs`             | cut off at its limit                                            |
 | the same request twice          | one send                             | one probe                                                       |
-| an older store                  | reaches what the check finds now     | goes only where the card named                                  |
+| an older store                  | reaches what the check finds now     | reaches no place                                                |
 | a rule that now denies          | stops the next attempt               | stops that place                                                |
 | a disconnected account          | the secret is gone, so it is refused | the same                                                        |
 
@@ -383,7 +390,8 @@ Build [sends](sends.md) first. Then:
 - A request to a place not named fails before a name is looked up.
 - A caller's `Host` header is refused.
 - A contact that changes its origin, port or range asks again, and an open card about it goes stale.
-- A deny added after a lost answer stops the probe at that place.
+- A deny added after a lost answer stops the probe at that place, unless you did the action
+  yourself, because the [rules](rules.md) never judge your own actions.
 - A send whose name doesn't resolve for a minute still goes. One to a private address fails at once.
 - An attempt that lost its first reply and is then refused a place ends as unknown.
 - A probe after a restart reaches the kept places and no other.

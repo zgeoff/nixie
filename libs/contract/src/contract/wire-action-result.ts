@@ -39,7 +39,7 @@ const outcomeSchema = z.discriminatedUnion('kind', [
 ]);
 
 // Every way an action can end, as a value: a ruling, a question and a feature's refusal are never
-// transport errors. diverged never comes back here, because this transport passes no key.
+// transport errors. Other input under a used client action ID is one: CLIENT_ACTION_ID_REUSED.
 export const wireActionResult = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('done'), actionID, value: z.unknown() }),
   z.object({

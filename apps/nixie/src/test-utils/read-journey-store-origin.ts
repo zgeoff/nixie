@@ -1,6 +1,7 @@
 import { readInstallation } from '@heynixie/kernel/test-utils';
 import type { ImportSummary } from '@heynixie/kernel/test-utils';
 import { openSqliteStore } from '@heynixie/store-sqlite';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import invariant from 'tiny-invariant';
 
 export type JourneyStoreOrigin =
@@ -12,7 +13,7 @@ export type JourneyStoreOrigin =
 // activated import. An imported journey checks this before it starts, so a store that fell back to
 // a fresh install fails the journey.
 export async function readJourneyStoreOrigin(dataPath: string): Promise<JourneyStoreOrigin> {
-  const opened = await openSqliteStore(dataPath, { onCommitHookError: throwCommitHookError });
+  const opened = await openSqliteStore(dataPath, { log: throwHookFailure });
 
   invariant(opened.kind === 'opened', `the journey store did not open: ${opened.kind}`);
 
@@ -33,8 +34,4 @@ export async function readJourneyStoreOrigin(dataPath: string): Promise<JourneyS
   return installation.summary === null
     ? { kind: 'fresh' }
     : { kind: 'imported', summary: installation.summary };
-}
-
-function throwCommitHookError(error: unknown): never {
-  throw error;
 }

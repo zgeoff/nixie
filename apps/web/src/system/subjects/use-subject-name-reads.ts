@@ -1,5 +1,5 @@
 import { CancelledError, useQueries, useQueryClient } from '@tanstack/react-query';
-import { buildActQuery } from '../act/build-act-query.ts';
+import { buildOperationQuery } from '../act/build-operation-query.ts';
 import { hasFirstTryEnded } from '../act/has-first-try-ended.ts';
 import type { ReadAct, SubjectRef } from '../modules/types.ts';
 import { useWebModules } from '../modules/use-web-modules.ts';
@@ -28,7 +28,7 @@ export function useSubjectNameReads(subjects: readonly SubjectRef[]): readonly S
   const read: ReadAct = async (name, input) => {
     try {
       return await queryClient.query({
-        ...buildActQuery(nixie, name, input),
+        ...buildOperationQuery(nixie, name, input),
         retry: false,
         staleTime: Number.POSITIVE_INFINITY,
       });

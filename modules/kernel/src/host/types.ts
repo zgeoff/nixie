@@ -1,6 +1,7 @@
 import type { UseLimit } from '../authoring/is-use-allowed.ts';
 import type { BroughtReach } from '../authoring/to-brought-reach.ts';
-import type { EventEnvelope, JsonObject, KeyRing, Store, SubjectRef } from '../core-tier/types.ts';
+import type { EventEnvelope, KeyRing, Store, SubjectRef } from '../core-tier/types.ts';
+import type { PassNetwork } from '../network/types.ts';
 import type { KernelSubjectType, KernelTables } from '../schema/kernel-tables.ts';
 import type {
   ActionID,
@@ -15,6 +16,7 @@ import type {
   IDSource,
   InputOf,
   Issue,
+  Log,
   Operation,
   Outcome,
   OutputOf,
@@ -32,11 +34,13 @@ import type {
 } from '../types.ts';
 import type { Answer, Question, QuestionState, WithdrawnBy } from './asks/types.ts';
 import type { Outbox } from './outbox/types.ts';
+import type { ScrubPayload, TableFacts } from './plan/types.ts';
 import type { Check, Policy, Ruling, RulingReason } from './policy/types.ts';
 import type { KernelPorts } from './ports/types.ts';
 
 export type * from './asks/types.ts';
 export type * from './outbox/types.ts';
+export type * from './plan/types.ts';
 export type * from './policy/types.ts';
 export type * from './ports/types.ts';
 
@@ -402,19 +406,6 @@ export type OperationsOf<
   UnionToIntersection<OwnOperationsOf<Services[number]>> &
   KernelOperations;
 
-// What start checks of the capabilities table: its rows, its callers, and each bringer's usableBy.
-export interface TableFacts {
-  readonly rows: readonly string[];
-  readonly callers: readonly string[];
-  readonly bringers: readonly Pick<Feature, 'name' | 'usableBy'>[];
-}
-
-// An event's payload as the log keeps it. The kind and the clear part tell an event that holds a
-// secret on purpose from the rest.
-export type ScrubPayload = (
-  event: Pick<EventEnvelope, 'clear' | 'kind'> & { readonly payload: JsonObject },
-) => JsonObject;
-
 // What a distribution starts on an opened installation, which already holds the store, the clock,
 // the ID source, the key ring and the actors.
 export interface HostPlan<
@@ -431,6 +422,9 @@ export interface HostPlan<
   readonly policy: Policy;
   readonly policyTimeoutMs: number;
 
+  // The way out of nixie. Left out, no work reaches anything.
+  readonly network?: PassNetwork;
+
   // What becomes of a send when nothing can tell whether it went: ask the user, or fail it and say
   // that it may have gone. By whether its action changes data.
   readonly whenUnknown: { readonly read: WhenUnknown; readonly change: WhenUnknown };
@@ -444,10 +438,12 @@ export interface HostPlan<
   readonly scrubText: (text: string) => string;
 
   // Cuts the secrets that nothing may store, such as the host's root key, out of the payload of each
-  // event that a feature, a service or the kernel appends. A distribution that has none passes the
-  // payload back unchanged.
+  // appended event. A distribution that has none passes the payload back unchanged.
   readonly scrubPayload: ScrubPayload;
   readonly outbox: Outbox;
+
+  // Gets each line for the person who runs nixie. Pass one that cuts every known secret.
+  readonly log: Log;
 
   // The name and type of a file a card shows, or null when nothing holds it. Left out, a card shows
   // no file's name.

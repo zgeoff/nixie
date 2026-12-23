@@ -2,6 +2,7 @@ import type { z } from 'zod';
 import type { JsonObject, JsonValue, SubjectRef } from '../core-tier/types.ts';
 import type { StoreCopy } from '../holds/write-restored.ts';
 import type { KernelContext, KernelParts, KernelReadTx, KernelWriteTx } from '../kernel-parts.ts';
+import type { FeatureNetwork } from '../network/types.ts';
 import type {
   ActionID,
   ActionOrigin,
@@ -14,6 +15,7 @@ import type {
   Destination,
   Hold,
   Impact,
+  Log,
   ReadTx,
   Scope,
   SendID,
@@ -60,6 +62,17 @@ export interface AttemptContext<S extends Scope = AnyScope> {
   readonly given: JsonObject | null;
   readonly signal: AbortSignal;
 
+  // Writes a line for the person who runs nixie, as a worker's log does.
+  readonly log: Log;
+
+  // Whom the rules let this attempt reach. Compare it with whom the service is about to reach, and
+  // refuse when they differ, because the network sees only the service's own site.
+  readonly destinations: readonly Destination[];
+
+  // Reaches the contacts the rules allowed this attempt, and each place that checkDestination allows.
+  // It follows no redirect, and refuses once the attempt has ended.
+  readonly network: FeatureNetwork;
+
   // Reads the feature's own tables, such as a stored secret, each call in its own short read
   // transaction. Read before the request, never across it: a read after the attempt ends, or after
   // its signal aborts at its time limit, is refused.
@@ -69,16 +82,16 @@ export interface AttemptContext<S extends Scope = AnyScope> {
   // pay, so a probe after a crash can tell whether it got that far. Wait for it before you go on.
   readonly write: <T>(work: (tx: WriteTx<S>) => Promise<T>) => Promise<T>;
 
-  // Records the ruling on a place the attempt found, such as where a redirect leads; no approval
-  // covers it. Contact it only on an allow, and otherwise refuse and name it, so the caller can start
-  // a new action there. Let a throw through: nobody could rule, and the outcome is then unknown.
-  readonly checkDestination: (destination: Destination) => Promise<DestinationRuling>;
+  // Records the ruling on a place the attempt found, such as the URL a redirect leads to; no approval
+  // covers it. An allow lets the network reach it. Otherwise refuse and name it, so the caller can
+  // start a new action there. Let a throw through: nobody could rule, and the outcome is then unknown.
+  readonly checkDestination: (found: string | Destination) => Promise<DestinationRuling>;
 }
 
-// A probe looks only where the attempt went, and changes nothing.
+// A probe looks only where the attempt was allowed to go, and changes nothing.
 export interface ProbeContext<S extends Scope = AnyScope> extends Omit<
   AttemptContext<S>,
-  'checkDestination' | 'given' | 'write'
+  'checkDestination' | 'destinations' | 'given' | 'write'
 > {
   // The store came back from a copy, so nixie's own notes and the key may both be too old. A probe
   // that has only those to go by answers unknown.
@@ -143,7 +156,8 @@ export interface Send<S extends Scope, Intent, Sent, Output = unknown, Refusal =
   // that it may have gone. Left out, the distribution's plan decides.
   readonly whenUnknown?: WhenUnknown;
 
-  // The lane it goes out in. Left out, the feature's own, 4 at once.
+  // The lane it goes out in. Left out, one for the feature's sends to the same first contact, 4 at
+  // once, so a silent service holds up no other.
   readonly lane?: (intent: Intent) => Lane;
 
   // How many attempts it gets in all, after a refusal or an unknown outcome. Five when left out.
@@ -216,6 +230,11 @@ export interface SendsTables {
     owner_retry_at_ms: number | null;
     committed_event_id: string;
     outcome_event_id: string | null;
+
+    // when an attempt last asked the user after it may have changed something, until an attempt with
+    // their answer may have gone, or null when none did. A restore clears it, because that attempt may
+    // have gone since the copy.
+    asked_midway_at_ms: number | null;
 
     // the event that holds what the user filled in when the latest attempt asked
     given_event_id: string | null;
@@ -358,6 +377,9 @@ export interface SendsDeps {
   readonly context: KernelContext;
   readonly parts: KernelParts;
   readonly waiters: OutcomeWaiters;
+
+  // Each probe that is out, by its send, so a forget of the action can cut it off.
+  readonly probes: Map<string, AbortController>;
 
   // Has the worker do its work soon. Call it after commit.
   readonly wake: () => void;

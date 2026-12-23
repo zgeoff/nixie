@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import type { ModelProvider } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { defineFeature, done } from '@heynixie/kernel';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -32,7 +33,7 @@ export const PROBE_TOOL_NAME = 'probe_wait';
 
 // One key for every host a test starts, so each opens the same log.
 const ROOT_KEY = Uint8Array.from({ length: 32 }, (_, index) => index + 11);
-const DEPS = { clock: systemClock, ids: systemIDs };
+const DEPS = { clock: systemClock, ids: systemIDs, log: throwHookFailure };
 
 // The standard distribution's host plan, with one synthetic tool added to the assistant's reach
 // that waits on a service, started on a SQLite file as the distribution starts it. A test stops the
@@ -48,7 +49,7 @@ export async function startCallHost(plan: CallHostPlan) {
   if (!existsSync(plan.dataPath)) {
     writeFileSync(config.rootKeyPath, ROOT_KEY);
 
-    const installed = await installNixieHost(config, { ...DEPS, onCommitHookError: logError });
+    const installed = await installNixieHost(config, DEPS);
 
     invariant(installed.kind === 'installed', `install refused: ${JSON.stringify(installed)}`);
   }
@@ -57,8 +58,6 @@ export async function startCallHost(plan: CallHostPlan) {
     config,
     deps: {
       ...DEPS,
-      onCommitHookError: logError,
-      onWorkerFailure: logError,
       model: {
         bootstrap: {
           profile: {
@@ -100,10 +99,6 @@ export async function startCallHost(plan: CallHostPlan) {
       };
     },
   };
-}
-
-function logError(error: unknown): void {
-  console.error(error);
 }
 
 function buildProbeFeature(plan: CallHostPlan) {

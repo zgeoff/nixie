@@ -9,6 +9,8 @@ import type { KernelContext, KernelParts, KernelReadTx, KernelWriteTx } from '..
 import { readGivenAtMs } from '../questions/read-given-at-ms.ts';
 import type { ActionID, Hold, Outcome, SendID, WithdrawnBy } from '../types.ts';
 import { createWaker } from '../wake/create-waker.ts';
+import { isAskedMidway } from './decide/is-asked-midway.ts';
+import { resolveProbeAt } from './resolve-probe-at.ts';
 import { resolveStartBefore } from './resolve-start-before.ts';
 import { readSendIntent } from './steps/read-send-intent.ts';
 import { readSendRow } from './steps/read-send-row.ts';
@@ -37,7 +39,7 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
 
   const waiters = createOutcomeWaiters();
   const waker = createWaker();
-  const deps: SendsDeps = { context, parts, waiters, wake: waker.wake };
+  const deps: SendsDeps = { context, parts, waiters, probes: new Map(), wake: waker.wake };
   const worker = createSendWorker(deps, waker);
 
   // Each wait for an outcome looks again when a hold may have begun.
@@ -287,14 +289,17 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
 
       // An action that only read what is forgotten keeps its record, so what may have gone is still
       // settled.
-      return writeAbandoned(
-        ktx,
-        rows.filter(
-          (row) =>
-            named.has(row.action_id) || (row.state === 'queued' && reading.has(row.action_id)),
-        ),
-        'forget',
+      const ended = rows.filter(
+        (row) => named.has(row.action_id) || (row.state === 'queued' && reading.has(row.action_id)),
       );
+
+      ktx.afterCommit(() => {
+        for (const row of ended) {
+          deps.probes.get(row.send_id)?.abort(new Error('the action was forgotten'));
+        }
+      });
+
+      return writeAbandoned(ktx, ended, 'forget');
     },
 
     onUnknownAnswered: async (ktx, sendID, answer) => {
@@ -336,7 +341,8 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
         return;
       }
 
-      // What the user filled in is sealed, and copies the action, so a forget of the action erases it.
+      // What the user filled in is sealed, and copies the action, so a forget of the
+      // action erases it.
       await ktx.append({
         kind: 'kernel.send-answered',
         subject: { type: 'kernel.send', id: sendID },
@@ -354,6 +360,21 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
               ],
             }),
       });
+
+      // The attempt that asked may have changed something, so its probe goes before the next one. The
+      // service did answer, so the streak of unknown outcomes stays as it was.
+      if (row.asked_midway_at_ms !== null && isAskedMidway(row)) {
+        await ktx.append({
+          kind: 'kernel.send-unknown',
+          subject: { type: 'kernel.send', id: sendID },
+          clear: {
+            attempts: row.attempts,
+            streak: row.unknown_streak,
+            probeAtMs: resolveProbeAt(deps, row, row.asked_midway_at_ms, ktx.nowMs),
+            reason: null,
+          },
+        });
+      }
 
       ktx.afterCommit(deps.wake);
     },

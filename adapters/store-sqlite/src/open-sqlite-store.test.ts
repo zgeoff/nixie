@@ -47,7 +47,7 @@ function setupTest() {
   const path = join(folder, 'store.db');
 
   const open = async (target = path) => {
-    const opened = await openSqliteStore(target, { onCommitHookError: () => {} });
+    const opened = await openSqliteStore(target, { log: () => {} });
 
     if (opened.kind === 'opened') {
       onTestFinished(() => opened.store.close());

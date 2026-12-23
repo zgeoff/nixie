@@ -1,6 +1,5 @@
 import type { EventEnvelope, Projection } from '@heynixie/kernel';
 import type { Transaction } from 'kysely';
-import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { CODE_SUBJECT_TYPE, DEVICE_EVENT_KINDS, SESSION_SUBJECT_TYPE } from '../constants.ts';
 import type { ActionProcedure, DeviceKit, DeviceTables } from '../types.ts';
@@ -10,7 +9,7 @@ import { parseDeviceEvent } from './parse-device-event.ts';
 export function buildDeviceProjection(kit: DeviceKit): Projection<DeviceTables> {
   return kit.projection({
     name: 'sessions',
-    version: 2,
+    version: 3,
     kinds: DEVICE_EVENT_KINDS,
     reset: async (db) => {
       await db.deleteFrom('devices_sessions').execute();
@@ -27,13 +26,9 @@ type Db = Transaction<DeviceTables>;
 type ProjectedEvent = Parameters<Projection<DeviceTables>['apply']>[1];
 
 async function applyDeviceEvent(db: Db, event: ProjectedEvent): Promise<void> {
-  const parsed = parseDeviceEvent(event.kind, event.data);
-
-  invariant(parsed.success, () => `devices projection got a bad event ${event.eventID}`);
-
   const subjectID = event.subject.id;
 
-  await match(parsed.data)
+  await match(parseDeviceEvent(event.kind, event.data))
     .with({ kind: 'devices.code-issued' }, async (deviceEvent) => {
       const payload = deviceEvent.payload;
 

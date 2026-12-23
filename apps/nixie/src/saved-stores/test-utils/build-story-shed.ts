@@ -5,6 +5,7 @@ import { secrets } from '@heynixie/secrets';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import type { AddToNixie } from '../../start/test-utils/start-test-nixie.ts';
+import { STORY_MARK } from './constants.ts';
 import { STORY_FILES } from './story-files.ts';
 import { STORY_SECRETS } from './story-secrets.ts';
 
@@ -69,7 +70,10 @@ export function buildStoryShed(): ReturnType<AddToNixie> {
         impact: () => CHANGES,
         describe: () => ({ sentence: 'Replace a key.', fields: [] }),
         apply: async (tx, input) => {
-          const ref = await keys.put(tx, { ref: input.ref, value: 'replaced-key-larkspur' });
+          const ref = await keys.put(tx, {
+            ref: input.ref,
+            value: `${STORY_MARK}-replaced-key-larkspur`,
+          });
 
           return done({ ref });
         },
@@ -96,7 +100,7 @@ export function buildStoryShed(): ReturnType<AddToNixie> {
           const file = pickStoryFile(input.name);
 
           return shedFiles.stage({
-            name: input.name,
+            name: `${STORY_MARK}-${input.name}`,
             mediaType: file.mediaType,
             bytes: new TextEncoder().encode(file.text),
           });

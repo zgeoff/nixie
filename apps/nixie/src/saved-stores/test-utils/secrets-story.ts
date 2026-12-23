@@ -3,18 +3,18 @@ import { HOUR_MS } from './constants.ts';
 import type { StoryNixie, StoryPart } from './types.ts';
 
 const KEPT = [
-  'bulb shop',
-  'tool shop',
-  'weather station',
+  'bulb-shop',
+  'tool-shop',
+  'weather-station',
   'map',
   'ledger',
   'gate',
-  'gift card',
+  'gift-card',
   'workbench',
-  'potting bench',
-  'orchard account',
-  'meadow account',
-  'marsh account',
+  'potting-bench',
+  'orchard-account',
+  'meadow-account',
+  'marsh-account',
 ];
 
 // Secrets that go to every kind of place, sign-ins that are renewed, replaced, ended and not answered,
@@ -27,16 +27,16 @@ export const SECRETS_STORY: StoryPart = {
       await writeSecret(nixie, name);
     }
 
-    const replaced = await writeSecret(nixie, 'seed shop');
-    const plain = await writeSecret(nixie, 'bulb shop');
-    const withdrawn = await writeSecret(nixie, 'seed shop');
+    const replaced = await writeSecret(nixie, 'seed-shop');
+    const plain = await writeSecret(nixie, 'bulb-shop');
+    const withdrawn = await writeSecret(nixie, 'seed-shop');
 
     await nixie.act('shed.replace', { ref: replaced });
 
-    const agreed = await writeSecret(nixie, 'hill account');
-    const refused = await writeSecret(nixie, 'pond account');
-    const silent = await writeSecret(nixie, 'wood account');
-    const unsure = await writeSecret(nixie, 'moor account');
+    const agreed = await writeSecret(nixie, 'hill-account');
+    const refused = await writeSecret(nixie, 'pond-account');
+    const silent = await writeSecret(nixie, 'wood-account');
+    const unsure = await writeSecret(nixie, 'moor-account');
 
     await writeForgottenSecret(nixie, 'map');
 

@@ -1,9 +1,22 @@
 # Run the imp isolation tests
 
 Run the `*.imp.test.ts` suites when you change the imp runtime in `adapters/sandbox-imp/`, or the
-sandboxes service it runs. The suites create real imps on an impd you choose, and check what a guest
-can reach, what survives a sleep, and how each sandbox kind lives. CI never runs them, because CI
-has no impd.
+sandboxes service it runs. The suites create real imps on an impd, and check what a guest can reach,
+what survives a sleep, and how each sandbox kind lives.
+
+To run every suite on a branch, push the branch and start the `test-imp` job of
+[`main.yml`](../../.github/workflows/main.yml). The job installs an impd on its own runner, so you
+need none of the setup below:
+
+```bash
+gh workflow run main.yml --ref <branch> -f tests=test-imp
+```
+
+Expect: the `test-imp` job passes, and its log lists every suite in the table below, with no failed
+or skipped test. CI also runs the job every day on the default branch.
+
+To run one suite from your machine, such as while you debug a failure, use an impd of your own as
+the sections below say.
 
 | Suite                                                                                                            | What it checks                                                                                  |
 | ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |

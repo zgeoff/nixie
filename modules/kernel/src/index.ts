@@ -13,6 +13,12 @@ export { allowAll } from './authoring/allow-all.ts';
 export { defineCapabilities } from './authoring/define-capabilities.ts';
 export { listOperations } from './authoring/list-operations.ts';
 export { createKernelPorts } from './feature-kit/create-kernel-ports.ts';
+export { checkAttempt, type CheckedAttempt } from './network/check-attempt.ts';
+export { checkNetworkPass } from './network/check-network-pass.ts';
+export { PlaceRefusedError } from './network/place-refused-error.ts';
+export { sealedSecretMark } from './network/sealed-secret-mark.ts';
+export { parseContact } from './places/parse-contact.ts';
+export { parseImpactPlaces } from './places/parse-impact-places.ts';
 export { declined, type Declined } from './feature-kit/declined.ts';
 export { defineFeature } from './feature-kit/define-feature.ts';
 export { useKey } from './feature-kit/use-key.ts';
@@ -33,12 +39,16 @@ export type {
   ApplyTx,
   AttemptContext,
   Capability,
+  CheckedPass,
   Clock,
+  Contact,
+  ContactPlace,
   Description,
   DescriptionField,
   Effect,
   Feature,
   FeatureKit,
+  FeatureNetwork,
   ForgetResult,
   GrantCapability,
   GrantOptions,
@@ -55,6 +65,12 @@ export type {
   KernelPorts,
   LateNotice,
   Listing,
+  Log,
+  LogFields,
+  NetworkPass,
+  NetworkRequest,
+  NetworkSocket,
+  NetworkSocketRequest,
   NextWake,
   NoIntent,
   Operation,
@@ -63,6 +79,7 @@ export type {
   OutboxReceipt,
   OutputOf,
   PartReport,
+  PassNetwork,
   Policy,
   PolicyInput,
   PrepareContext,
@@ -78,6 +95,7 @@ export type {
   Scope,
   SendID,
   ScrubPayload,
+  SealedSecret,
   Service,
   ServiceAccess,
   ServiceContext,

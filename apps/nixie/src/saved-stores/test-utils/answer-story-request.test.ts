@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { answerStoryRequest } from './answer-story-request.ts';
+import { STORY_MARK } from './constants.ts';
 
 test('it answers a path again after the answer before it was read', async () => {
   const first = await answerStoryRequest('https://accounts.orchard.test/keeps');
@@ -9,7 +10,10 @@ test('it answers a path again after the answer before it was read', async () => 
   const second = await answerStoryRequest('https://accounts.orchard.test/keeps');
   const body: unknown = await second.json();
 
-  expect([second.status, body]).toStrictEqual([200, { access_token: 'meadow-access-clover' }]);
+  expect([second.status, body]).toStrictEqual([
+    200,
+    { access_token: `${STORY_MARK}-meadow-access-clover` },
+  ]);
 });
 
 test('it refuses a path that the story gives no answer for', async () => {

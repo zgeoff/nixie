@@ -5,6 +5,7 @@ import { defineFeature, done } from '@heynixie/kernel';
 import type { WaysOut } from '@heynixie/network';
 import { secrets, withSecrets } from '@heynixie/secrets';
 import type { FetchWithSecret } from '@heynixie/secrets';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -52,8 +53,7 @@ export async function startSecretProbeHost(plan: SecretProbePlan) {
     deps: {
       clock: systemClock,
       ids: systemIDs,
-      onCommitHookError: logError,
-      onWorkerFailure: logError,
+      log: throwHookFailure,
       ...(plan.deniedRanges === undefined ? {} : { deniedRanges: plan.deniedRanges }),
       ...(plan.mountedSecrets === undefined ? {} : { mountedSecrets: plan.mountedSecrets }),
       model: {
@@ -164,10 +164,6 @@ function buildProbeFeature(origin: string, fetch: FetchWithSecret) {
   });
 
   return { tokens, feature: kit.feature({ operations: { 'probe.read': read } }) };
-}
-
-function logError(error: unknown): void {
-  console.error(error);
 }
 
 function readProbeTokens(probe: ProbeFeature | null): ProbeFeature['tokens'] {
