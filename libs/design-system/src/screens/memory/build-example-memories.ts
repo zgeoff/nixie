@@ -52,8 +52,8 @@ const yearsOfTopics = {
   'You and me': 105,
 };
 
-// what the first day, a few months and a few years leave behind
-export type ExampleSize = 5 | 512 | 2000;
+// what the first day, a few months and a few years leave behind, and far more than anyone has
+type ExampleSize = 5 | 512 | 2000 | 20_000;
 
 export function buildExampleMemories(size: ExampleSize): readonly RememberedMemory[] {
   return match(size)
@@ -84,6 +84,18 @@ export function buildExampleMemories(size: ExampleSize): readonly RememberedMemo
         guessCount: 540,
         putAwayCount: 60,
         restingCount: 410,
+        written: [...keptMemories, ...writtenMemories],
+      }),
+    )
+    .with(20_000, () =>
+      buildMemories({
+        counts: Object.fromEntries(
+          Object.entries(yearsOfTopics).map(([topic, count]) => [topic, count * 10]),
+        ),
+        endingCount: 240,
+        guessCount: 5400,
+        putAwayCount: 600,
+        restingCount: 4100,
         written: [...keptMemories, ...writtenMemories],
       }),
     )

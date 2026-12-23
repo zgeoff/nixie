@@ -58,3 +58,13 @@ export function FiveMemories() {
 export function TwoThousandMemories() {
   return <MemoryPage device="desktop" initialMemories={buildExampleMemories(2000)} theme="dark" />;
 }
+
+export function TwentyThousandMemories() {
+  return (
+    <MemoryPage device="desktop" initialMemories={buildExampleMemories(20_000)} theme="light" />
+  );
+}
+
+export function PhoneTwentyThousandMemories() {
+  return <MemoryPage device="phone" initialMemories={buildExampleMemories(20_000)} theme="light" />;
+}

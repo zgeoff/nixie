@@ -26,7 +26,10 @@ export function MemoryBar(props: MemoryBarProps) {
     const undoCount = props.undoIDs.length;
 
     return (
-      <ActionBar note="I've stopped using what's put away." title={`${undoCount} put away`}>
+      <ActionBar
+        note="I've stopped using what's put away."
+        title={`${undoCount.toLocaleString('en-GB')} put away`}
+      >
         <Pressable
           kind="plain"
           label={undoCount === 1 ? 'Bring it back' : 'Bring them back'}
@@ -41,7 +44,11 @@ export function MemoryBar(props: MemoryBarProps) {
 
   if (step === 'asking') {
     const them = count === 1 ? 'it' : 'them';
-    const question = count === 1 ? 'Forget it for good?' : `Forget these ${count} for good?`;
+
+    const question =
+      count === 1
+        ? 'Forget it for good?'
+        : `Forget these ${count.toLocaleString('en-GB')} for good?`;
 
     return (
       <ActionBar note={`I can't bring ${them} back after that.`} title={question}>
@@ -65,7 +72,7 @@ export function MemoryBar(props: MemoryBarProps) {
     : "I stop using what's put away. You can bring it back.";
 
   return (
-    <ActionBar note={note} title={`${count} picked`}>
+    <ActionBar note={note} title={`${count.toLocaleString('en-GB')} picked`}>
       <TextAction
         autoFocus={step === 'kept'}
         onClick={() => {

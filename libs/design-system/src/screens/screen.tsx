@@ -1,60 +1,76 @@
-import { cva, cx } from '@heynixie/styled-system';
+import { css, cva } from '@heynixie/styled-system';
 import type { ReactNode } from 'react';
+import { useState } from 'react';
+import type { MenuPlace } from '../components/menu/menu.tsx';
+import { Menu } from '../components/menu/menu.tsx';
+import { Wordmark } from '../components/wordmark/wordmark.tsx';
 
-// a whole screen, fixed at the top left of the window, so the room round a story does not move it
+// a whole screen, fixed to the window, so the room round a story does not move it
 const screenStyles = cva({
   base: {
+    backgroundColor: 'bg.page',
     color: 'text',
     containerName: '[screen]',
     containerType: 'inline-size',
+    height: 'full',
     left: '0',
+    overflow: 'hidden',
     position: 'fixed',
     top: '0',
     zIndex: 10,
   },
   variants: {
-    isOver: {
-      false: { backgroundColor: 'bg.page', overflowX: 'hidden', overflowY: 'auto' },
-      true: { '& > *': { pointerEvents: 'auto' }, pointerEvents: 'none' },
+    device: {
+      desktop: { minWidth: '[1280px]', width: 'full' },
+      phone: { maxHeight: '[844px]', width: '[390px]' },
     },
   },
 });
 
-const sizeStyles = cva({
-  variants: {
-    device: {
-      desktop: { height: '[900px]', width: '[1440px]' },
-      phone: { height: '[844px]', width: '[390px]' },
-    },
-  },
+const wordmarkStyles = css({ left: '[40px]', position: 'absolute', top: '[36px]' });
+
+// scrolls on its own in a window too short for the menu
+const menuStyles = css({
+  bottom: '0',
+  left: '0',
+  overflowX: 'hidden',
+  overflowY: 'auto',
+  paddingBottom: '20',
+  paddingLeft: '[40px]',
+  paddingTop: '10',
+  position: 'absolute',
+  scrollbarColor: '[{colors.border.hairline} transparent]',
+  scrollbarWidth: 'thin',
+  top: '[130px]',
+  width: '[240px]',
 });
 
 export interface ScreenProps {
   readonly children: ReactNode;
   readonly device: 'desktop' | 'phone';
 
-  // stays in place over the screen while it scrolls
-  readonly over?: ReactNode;
+  // where the menu shows the user to be
+  readonly place: MenuPlace;
   readonly theme: 'dark' | 'light';
 }
 
+// The frame of every screen. On a desktop the menu stays in view beside what the screen shows.
 export function Screen(props: ScreenProps) {
+  const [place, setPlace] = useState(props.place);
+
   return (
-    <>
-      <div
-        className={cx(screenStyles({ isOver: false }), sizeStyles({ device: props.device }))}
-        data-theme={props.theme}
-      >
-        {props.children}
-      </div>
-      {props.over !== undefined && props.over !== false && (
-        <div
-          className={cx(screenStyles({ isOver: true }), sizeStyles({ device: props.device }))}
-          data-theme={props.theme}
-        >
-          {props.over}
-        </div>
+    <div className={screenStyles({ device: props.device })} data-theme={props.theme}>
+      {props.device === 'desktop' && (
+        <>
+          <div className={wordmarkStyles}>
+            <Wordmark size="large" />
+          </div>
+          <div className={menuStyles}>
+            <Menu onSelect={setPlace} selected={place} />
+          </div>
+        </>
       )}
-    </>
+      {props.children}
+    </div>
   );
 }

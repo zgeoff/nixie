@@ -72,6 +72,7 @@ export function TopicList(props: TopicListProps) {
       <ul>
         {topics.map((topic) => {
           const isSelected = topic.id === selectedID;
+          const count = topic.count.toLocaleString('en-GB');
 
           return (
             <li className={cx(topic.isInside === true && insideStyles)} key={topic.id}>
@@ -86,12 +87,12 @@ export function TopicList(props: TopicListProps) {
                 {isSelected ? (
                   <SlippedName>
                     {topic.name}
-                    <span className={countStyles}>{topic.count}</span>
+                    <span className={countStyles}>{count}</span>
                   </SlippedName>
                 ) : (
                   <>
                     <span className={nameStyles}>{topic.name}</span>
-                    <span className={countStyles}>{topic.count}</span>
+                    <span className={countStyles}>{count}</span>
                   </>
                 )}
               </button>

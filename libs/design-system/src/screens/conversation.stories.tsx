@@ -1,10 +1,8 @@
 import { css, cx } from '@heynixie/styled-system';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ApprovalBar } from '../components/approval-bar/approval-bar.tsx';
 import { ApprovalCard } from '../components/approval-card/approval-card.tsx';
 import { Ground } from '../components/ground/ground.tsx';
-import type { MenuPlace } from '../components/menu/menu.tsx';
-import { Menu } from '../components/menu/menu.tsx';
 import { MessageBox } from '../components/message-box/message-box.tsx';
 import { Message } from '../components/message/message.tsx';
 import { NixieCard } from '../components/nixie-card/nixie-card.tsx';
@@ -16,6 +14,7 @@ import { Trace } from '../components/trace/trace.tsx';
 import { Wordmark } from '../components/wordmark/wordmark.tsx';
 import type { ScreenProps } from './screen.tsx';
 import { Screen } from './screen.tsx';
+import { ScrollArea } from './scroll-area.tsx';
 
 const meta = { title: 'Screens / Conversation' };
 
@@ -39,33 +38,43 @@ export function PhoneDark() {
 
 const atStyles = css({ position: 'absolute' });
 
+// the message box and what waits on the user stay at the foot, however high the window is
 const desktop = {
-  bar: css({ bottom: '[93px]', left: '[362px]', zIndex: 2 }),
-  box: css({ left: '[340px]', top: '[796px]', zIndex: 3 }),
-  card: css({ left: '[1096px]', top: '[76px]' }),
+  bar: css({ bottom: '[93px]', left: '[min(362px, 100% - 1002px)]', zIndex: 2 }),
+  box: css({ bottom: '[38px]', left: '[min(340px, 100% - 1024px)]', zIndex: 3 }),
+  card: css({ left: '[min(1096px, 100% - 344px)]', top: '[76px]' }),
   column: css({
+    bottom: '[244px]',
     display: 'flex',
     flexDirection: 'column',
-    gap: '24',
-    height: '[656px]',
-    justifyContent: 'flex-end',
-    left: '[340px]',
+    left: '[min(340px, 100% - 1024px)]',
     top: '0',
     width: '[676px]',
   }),
-  ground: css({ left: '[312px]', top: '[861px]', width: '[720px]' }),
-  menu: css({ left: '[40px]', top: '[140px]' }),
+  ground: css({
+    left: '[min(312px, 100% - 1052px)]',
+    top: '[calc(100% - 39px)]',
+    width: '[720px]',
+  }),
   queue: css({
-    left: '[382px]',
-    top: '[698px]',
+    left: '[min(382px, 100% - 982px)]',
+    top: '[calc(100% - 202px)]',
     transitionDuration: 'settle',
     transitionProperty: '[opacity]',
     width: '[586px]',
   }),
   turn: css({ width: '[664px]' }),
-  wordmark: css({ left: '[40px]', top: '[36px]' }),
+  turns: css({
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '24',
+    justifyContent: 'flex-end',
+    minHeight: 'full',
+  }),
 };
 
+// past the end of any conversation, so it opens on the last thing said
+const NEWEST = 1_000_000;
 const hiddenStyles = css({ opacity: '[0]' });
 
 interface ConversationProps {
@@ -73,48 +82,51 @@ interface ConversationProps {
 }
 
 function DesktopConversation(props: ConversationProps) {
-  const [place, setPlace] = useState<MenuPlace>('conversation');
   const [isBarOpen, setIsBarOpen] = useState(false);
+  const areaRef = useRef<HTMLDivElement>(null);
 
   return (
-    <Screen device="desktop" theme={props.theme}>
-      <div className={cx(atStyles, desktop.wordmark)}>
-        <Wordmark size="large" />
-      </div>
-      <div className={cx(atStyles, desktop.menu)}>
-        <Menu onSelect={setPlace} selected={place} />
-      </div>
+    <Screen device="desktop" place="conversation" theme={props.theme}>
       <div className={cx(atStyles, desktop.column)}>
-        <div className={desktop.turn}>
-          <Message>morning! did the tiler ever get back to us</Message>
-        </div>
-        <Reply trace={<Trace items={['action', 'action']} words="Moved 1 parcel, added 1 event" />}>
-          <p>
-            Morning. The tiler can do Thursday at 8, so the bathroom is out of use until the
-            evening. It's in your calendar, and your parcel now goes to the corner shop, because
-            nobody hears a doorbell over a tile saw.
-          </p>
-        </Reply>
-        <div className={desktop.turn}>
-          <Message>perfect. can you find me somewhere to shower on thursday after work</Message>
-        </div>
-        <Reply
-          trace={
-            <Trace items={['memory', 'memory', 'action']} words="2 memories, 1 search, 9 seconds" />
-          }
-        >
-          <p>
-            The pool on Canning Street is open until 9, and a casual visit is $8.50 with showers
-            included. Go before 6 and you'll miss squad training.
-          </p>
-          <p>I can hold a locker for you. It's free to cancel until noon on the day.</p>
-        </Reply>
-        <div className={desktop.turn}>
-          <Message>ha, yes. and remind me to pack a towel</Message>
-        </div>
-        <Reply>
-          <p>Towel's set for Wednesday at 9 pm, when you pack your bag anyway.</p>
-        </Reply>
+        <ScrollArea areaRef={areaRef} label="Conversation" startTop={NEWEST}>
+          <div className={desktop.turns}>
+            <div className={desktop.turn}>
+              <Message>morning! did the tiler ever get back to us</Message>
+            </div>
+            <Reply
+              trace={<Trace items={['action', 'action']} words="Moved 1 parcel, added 1 event" />}
+            >
+              <p>
+                Morning. The tiler can do Thursday at 8, so the bathroom is out of use until the
+                evening. It's in your calendar, and your parcel now goes to the corner shop, because
+                nobody hears a doorbell over a tile saw.
+              </p>
+            </Reply>
+            <div className={desktop.turn}>
+              <Message>perfect. can you find me somewhere to shower on thursday after work</Message>
+            </div>
+            <Reply
+              trace={
+                <Trace
+                  items={['memory', 'memory', 'action']}
+                  words="2 memories, 1 search, 9 seconds"
+                />
+              }
+            >
+              <p>
+                The pool on Canning Street is open until 9, and a casual visit is $8.50 with showers
+                included. Go before 6 and you'll miss squad training.
+              </p>
+              <p>I can hold a locker for you. It's free to cancel until noon on the day.</p>
+            </Reply>
+            <div className={desktop.turn}>
+              <Message>ha, yes. and remind me to pack a towel</Message>
+            </div>
+            <Reply>
+              <p>Towel's set for Wednesday at 9 pm, when you pack your bag anyway.</p>
+            </Reply>
+          </div>
+        </ScrollArea>
       </div>
       <div className={cx(atStyles, desktop.card)}>
         <NixieCard
@@ -151,30 +163,37 @@ function DesktopConversation(props: ConversationProps) {
 }
 
 const phone = {
-  box: css({ left: '16', top: '[756px]' }),
-  card: css({ left: '16', top: '[520px]' }),
+  box: css({ left: '16', top: '[calc(100% - 88px)]' }),
+  card: css({ left: '16', top: '[calc(100% - 324px)]' }),
   chip: css({ left: '[213px]', top: '[85px]' }),
   column: css({
+    bottom: '[378px]',
     display: 'flex',
     flexDirection: 'column',
-    gap: '20',
-    height: '[316px]',
-    justifyContent: 'flex-end',
     left: '20',
     top: '[150px]',
     width: '[350px]',
   }),
-  ground: css({ left: '0', top: '[813px]', width: 'full' }),
+  ground: css({ left: '0', top: '[calc(100% - 31px)]', width: 'full' }),
   menu: css({ left: '16', top: '[80px]' }),
-  queue: css({ left: '[38px]', top: '[492px]', width: '[327px]' }),
+  queue: css({ left: '[38px]', top: '[calc(100% - 352px)]', width: '[327px]' }),
   turn: css({ width: '[346px]' }),
+  turns: css({
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '20',
+    justifyContent: 'flex-end',
+    minHeight: 'full',
+  }),
   wordmark: css({ left: '[74px]', top: '[77px]' }),
 };
 
 // the top 47 pixels stay empty, where a phone shows its clock and battery
 function PhoneConversation(props: ConversationProps) {
+  const areaRef = useRef<HTMLDivElement>(null);
+
   return (
-    <Screen device="phone" theme={props.theme}>
+    <Screen device="phone" place="conversation" theme={props.theme}>
       <div className={cx(atStyles, phone.menu)}>
         <Pressable aria-label="Menu" icon="menu" kind="plain" shape="round" size="menu" />
       </div>
@@ -185,19 +204,23 @@ function PhoneConversation(props: ConversationProps) {
         <NixieChip isWaiting state="Waiting on you" />
       </div>
       <div className={cx(atStyles, phone.column)}>
-        <div className={phone.turn}>
-          <Message>how's thursday looking</Message>
-        </div>
-        <Reply trace={<Trace items={['memory', 'file']} words="1 memory, 1 file, 6 seconds" />}>
-          <p>
-            The tiler wants $180 to hold it. I checked that against the quote and it's the same
-            number, and it comes off the final bill.
-          </p>
-          <p>
-            The rest is ready: your parcel goes to the corner shop, and the water is off by quarter
-            to 8.
-          </p>
-        </Reply>
+        <ScrollArea areaRef={areaRef} label="Conversation" startTop={NEWEST}>
+          <div className={phone.turns}>
+            <div className={phone.turn}>
+              <Message>how's thursday looking</Message>
+            </div>
+            <Reply trace={<Trace items={['memory', 'file']} words="1 memory, 1 file, 6 seconds" />}>
+              <p>
+                The tiler wants $180 to hold it. I checked that against the quote and it's the same
+                number, and it comes off the final bill.
+              </p>
+              <p>
+                The rest is ready: your parcel goes to the corner shop, and the water is off by
+                quarter to 8.
+              </p>
+            </Reply>
+          </div>
+        </ScrollArea>
       </div>
       <div className={cx(atStyles, phone.queue)}>
         <QueueLine count={2} onSeeAll={() => {}} />

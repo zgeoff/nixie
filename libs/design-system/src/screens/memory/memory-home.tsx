@@ -1,18 +1,19 @@
 import { css } from '@heynixie/styled-system';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { useState } from 'react';
 import { ListHeading } from '../../components/list-heading/list-heading.tsx';
 import { ListRow } from '../../components/list-row/list-row.tsx';
 import { MemoryBlocks } from '../../components/memory-blocks/memory-blocks.tsx';
 import { TextAction } from '../../components/text-action/text-action.tsx';
+import { ScrollArea } from '../scroll-area.tsx';
 import { collectGroup } from './collect-group.ts';
 import { collectTopics } from './collect-topics.ts';
 import { formatDay } from './format-day.ts';
 import type { Day, MemoryGroup, MemoryPlace, RememberedMemory } from './types.ts';
 
 const keptStyles = css({
-  _phone: { marginTop: '24' },
-  marginTop: '[32px]',
+  _phone: { paddingTop: '24' },
+  paddingTop: '[32px]',
 });
 
 const blocksStyles = css({ _phone: { marginTop: '16' }, marginTop: '[19px]' });
@@ -28,7 +29,7 @@ const columnsStyles = css({
   alignItems: 'start',
   columnGap: '[50px]',
   display: 'grid',
-  gridTemplateColumns: '[350px 380px 270px]',
+  gridTemplateColumns: '[minmax(0, 350fr) minmax(0, 380fr) minmax(0, 270fr)]',
   marginTop: '[37.5px]',
   paddingBottom: '[40px]',
 });
@@ -65,10 +66,12 @@ const worthALookNames = {
 };
 
 interface MemoryHomeProps {
+  readonly areaRef: RefObject<HTMLDivElement | null>;
   readonly isPhone: boolean;
   readonly memories: readonly RememberedMemory[];
   readonly onGo: (place: MemoryPlace) => void;
   readonly onOpen: (place: MemoryPlace, id: string) => void;
+  readonly startTop: number;
   readonly today: Day;
 }
 
@@ -101,7 +104,7 @@ export function MemoryHome(props: MemoryHomeProps) {
   const topicRows = shownTopics.map((topic) => (
     <li key={topic.id}>
       <ListRow
-        detail={String(topic.count)}
+        detail={topic.count.toLocaleString('en-GB')}
         label={topic.name}
         onClick={() => {
           props.onGo({ kind: 'topic', topic: topic.id });
@@ -114,7 +117,7 @@ export function MemoryHome(props: MemoryHomeProps) {
     topicRows.push(
       <li key="all topics">
         <ListRow
-          detail={String(topics.length)}
+          detail={topics.length.toLocaleString('en-GB')}
           label="All topics"
           onClick={() => {
             setIsShowingTopics(true);
@@ -133,7 +136,7 @@ export function MemoryHome(props: MemoryHomeProps) {
   const putAwayCount = memories.length - known.length;
 
   return (
-    <>
+    <ScrollArea areaRef={props.areaRef} label="What I know" startTop={props.startTop}>
       {kept.length > 0 && (
         <section aria-labelledby="memory-kept" className={keptStyles}>
           <ListHeading id="memory-kept" title="Always on my mind">
@@ -205,7 +208,7 @@ export function MemoryHome(props: MemoryHomeProps) {
               {isNewCut && !isPhone && (
                 <li>
                   <ListRow
-                    detail={String(first.length)}
+                    detail={first.length.toLocaleString('en-GB')}
                     label="See all"
                     onClick={() => {
                       openGroup('new');
@@ -232,7 +235,7 @@ export function MemoryHome(props: MemoryHomeProps) {
                   {worthALook.map((group) => (
                     <li key={group}>
                       <ListRow
-                        detail={String(collectGroup(memories, group, today).length)}
+                        detail={collectGroup(memories, group, today).length.toLocaleString('en-GB')}
                         label={worthALookNames[group]}
                         onClick={() => {
                           openGroup(group);
@@ -248,7 +251,7 @@ export function MemoryHome(props: MemoryHomeProps) {
                 {putAwayCount > 0 && (
                   <li>
                     <ListRow
-                      detail={String(putAwayCount)}
+                      detail={putAwayCount.toLocaleString('en-GB')}
                       label="Put away"
                       onClick={() => {
                         openGroup('putAway');
@@ -264,7 +267,7 @@ export function MemoryHome(props: MemoryHomeProps) {
           </div>
         )}
       </div>
-    </>
+    </ScrollArea>
   );
 }
 

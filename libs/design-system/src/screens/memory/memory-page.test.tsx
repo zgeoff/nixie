@@ -105,3 +105,145 @@ test('it keeps a way to what is put away when there is little else', () => {
 
   expect(ctx.rendered.queryByRole('button', { name: /Put away/u })).not.toBeNull();
 });
+
+test('it gives the focus back to the row when a memory closes, whatever its ID', async () => {
+  const ctx = setupTest({
+    device: 'desktop',
+    initialMemories: [buildMockMemory({ id: 'a"b', text: 'The fern likes shade.' })],
+    initialWords: 'fern',
+  });
+
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'The fern likes shade.' }));
+  await ctx.user.keyboard('{Escape}');
+
+  expect(document.activeElement).toBe(
+    ctx.rendered.getByRole('button', { name: 'The fern likes shade.' }),
+  );
+});
+
+test('it moves the focus to the name of the list when a change takes the row away', async () => {
+  const ctx = setupTest({
+    device: 'desktop',
+    initialMemories: [
+      buildMockMemory({ isKept: true, text: 'The fern likes shade.' }),
+      buildMockMemory({ isKept: true, text: 'The moss is slow.' }),
+    ],
+    initialPlace: { group: 'kept', kind: 'group' },
+  });
+
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'The fern likes shade.' }));
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Take it off my mind' }));
+
+  expect(document.activeElement).toBe(
+    ctx.rendered.getByRole('heading', { name: 'Always on my mind' }),
+  );
+});
+
+test('it leaves the focus in the search box when typing closes a memory', async () => {
+  const ctx = setupTest({
+    device: 'desktop',
+    initialMemories: [buildMockMemory({ text: 'The fern likes shade.' })],
+    initialWords: 'fer',
+  });
+
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'The fern likes shade.' }));
+  await ctx.user.type(ctx.rendered.getByRole('searchbox'), 'n');
+
+  expect(document.activeElement).toBe(ctx.rendered.getByRole('searchbox'));
+});
+
+test('it closes the topics on a phone with Escape, and goes back to what opened them', async () => {
+  const ctx = setupTest({
+    device: 'phone',
+    initialMemories: [buildMockMemory()],
+    initialWords: 'fern',
+  });
+
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Narrow' }));
+  await ctx.user.click(ctx.rendered.getByRole('region', { name: 'Topics to narrow by' }));
+  await ctx.user.tab();
+  await ctx.user.keyboard('{Escape}');
+
+  expect([
+    ctx.rendered.queryByRole('navigation', { name: 'Topics' }),
+    document.activeElement,
+  ]).toStrictEqual([null, ctx.rendered.getByRole('button', { name: 'Narrow' })]);
+});
+
+test('it shows 50 at a time and says how many are left', async () => {
+  const ctx = setupTest({
+    device: 'desktop',
+    initialMemories: Array.from({ length: 120 }, () => buildMockMemory()),
+    initialWords: 'fern',
+  });
+
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Show 50 more' }));
+
+  expect([
+    ctx.rendered.getAllByRole('checkbox').length,
+    ctx.rendered.queryByText('20 left') !== null,
+    ctx.rendered.queryByRole('button', { name: 'Show 20 more' }) !== null,
+  ]).toStrictEqual([100, true, true]);
+});
+
+test('it moves the focus to the first of the rows it adds', async () => {
+  const ctx = setupTest({
+    device: 'desktop',
+    initialMemories: Array.from({ length: 51 }, (_, place) =>
+      buildMockMemory({ text: `Fern ${place + 1}` }),
+    ),
+    initialWords: 'fern',
+  });
+
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Show 1 more' }));
+
+  expect(document.activeElement).toBe(ctx.rendered.getByRole('button', { name: 'Fern 51' }));
+});
+
+test('it picks all of a list, with those it has not shown yet', async () => {
+  const ctx = setupTest({
+    device: 'desktop',
+    initialMemories: Array.from({ length: 120 }, () => buildMockMemory()),
+    initialWords: 'fern',
+  });
+
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Pick all 120' }));
+
+  expect(ctx.rendered.queryByRole('region', { name: '120 picked' })).not.toBeNull();
+});
+
+test('it heads each month of a topic, the newest first', () => {
+  const ctx = setupTest({
+    device: 'desktop',
+    initialMemories: [
+      buildMockMemory({ learnedAt: '2025-12-20' }),
+      buildMockMemory({ learnedAt: '2026-10-02' }),
+      buildMockMemory({ learnedAt: '2026-10-09' }),
+    ],
+    initialPlace: { kind: 'topic', topic: 'Garden' },
+  });
+
+  expect(
+    ctx.rendered.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
+  ).toStrictEqual(['October', 'December 2025']);
+});
+
+test('it goes back to the topic, as far down, when a search from it is cleared', async () => {
+  const ctx = setupTest({
+    device: 'desktop',
+    initialMemories: Array.from({ length: 60 }, () => buildMockMemory()),
+    initialPlace: { kind: 'topic', topic: 'Garden' },
+  });
+
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Show 10 more' }));
+
+  ctx.rendered.getByRole('region', { name: 'Garden' }).scrollTop = 400;
+
+  await ctx.user.type(ctx.rendered.getByRole('searchbox'), 'fern');
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Clear the search' }));
+
+  expect([
+    ctx.rendered.getAllByRole('checkbox').length,
+    ctx.rendered.getByRole('region', { name: 'Garden' }).scrollTop,
+  ]).toStrictEqual([60, 400]);
+});

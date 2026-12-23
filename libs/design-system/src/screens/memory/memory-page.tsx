@@ -1,46 +1,53 @@
-import { css, cx } from '@heynixie/styled-system';
+import { css, cva } from '@heynixie/styled-system';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { MemoryCard } from '../../components/memory-card/memory-card.tsx';
-import type { MenuPlace } from '../../components/menu/menu.tsx';
-import { Menu } from '../../components/menu/menu.tsx';
 import { Pressable } from '../../components/pressable/pressable.tsx';
 import { SearchField } from '../../components/search-field/search-field.tsx';
-import { Wordmark } from '../../components/wordmark/wordmark.tsx';
+import { PageFrame } from '../page-frame.tsx';
 import type { ScreenProps } from '../screen.tsx';
-import { Screen } from '../screen.tsx';
 import { collectListed } from './collect-listed.ts';
 import { MemoryBar } from './memory-bar.tsx';
 import { MemoryHome } from './memory-home.tsx';
 import { MemoryResults } from './memory-results.tsx';
 import { rankMemories } from './rank-memories.ts';
+import { ROWS_AT_ONCE } from './rows-at-once.ts';
 import type { Day, MemoryPlace, RememberedMemory } from './types.ts';
 
-const atStyles = css({ position: 'absolute' });
+const topStyles = css({ flexShrink: 0, position: 'relative' });
+const menuStyles = css({ left: '[-4px]', position: 'absolute', top: '0' });
 
-const desktop = {
-  bar: css({ bottom: '[38px]', left: '[540px]', width: '[868px]' }),
-  main: css({ paddingLeft: '[300px]', paddingTop: '[34px]', width: '[1400px]' }),
-  menu: css({ left: '[40px]', top: '[140px]' }),
-  wordmark: css({ left: '[40px]', top: '[36px]' }),
-};
-
-const phone = {
-  bar: css({ bottom: '20', left: '10', width: '[362px]' }),
-  main: css({ paddingInline: '20', paddingTop: '[65px]' }),
-  menu: css({ left: '16', top: '[64px]' }),
-};
-
-const titleStyles = css({
-  _phone: { marginLeft: '[56px]', textStyle: 'pageTitlePhone' },
-  textStyle: 'pageTitle',
+const titleStyles = cva({
+  base: {
+    _phone: { marginLeft: '[56px]', marginTop: '[1px]', textStyle: 'pageTitlePhone' },
+    textStyle: 'pageTitle',
+  },
+  variants: { isSmall: { false: {}, true: { srOnly: true } } },
 });
 
 const leadStyles = css({ _phone: { display: 'none' }, marginTop: '7', textStyle: 'lead' });
-const searchStyles = css({ _phone: { marginTop: '22' }, marginTop: '24' });
+
+// beside the menu button on a phone that shows a list, which leaves more of the screen for the rows
+const searchStyles = cva({
+  variants: {
+    isSmall: {
+      false: { _phone: { marginTop: '22' }, marginTop: '24' },
+      true: { marginLeft: '[56px]' },
+    },
+  },
+});
+
 const HOME: MemoryPlace = { kind: 'home' };
 
 // the day the invented memories are read on, a Tuesday
 const TODAY: Day = '2026-11-10';
+
+// how much of a list the user has asked for, and how far down it they are
+interface ListView {
+  readonly shownCount: number;
+  readonly top: number;
+}
+
+const LIST_START: ListView = { shownCount: ROWS_AT_ONCE, top: 0 };
 
 interface MemoryPageProps {
   readonly device: ScreenProps['device'];
@@ -52,7 +59,6 @@ interface MemoryPageProps {
 }
 
 export function MemoryPage(props: MemoryPageProps) {
-  const [menuPlace, setMenuPlace] = useState<MenuPlace>('memory');
   const [memories, setMemories] = useState(props.initialMemories);
   const [place, setPlace] = useState(props.initialPlace ?? HOME);
   const [words, setWords] = useState(props.initialWords ?? '');
@@ -61,13 +67,20 @@ export function MemoryPage(props: MemoryPageProps) {
   const [pickedIDs, setPickedIDs] = useState<ReadonlySet<string>>(new Set(props.initialPickedIDs));
   const [isPicking, setIsPicking] = useState(false);
   const [undoIDs, setUndoIDs] = useState<readonly string[]>([]);
+  const [view, setView] = useState(LIST_START);
+  const [homeTop, setHomeTop] = useState(0);
+
+  // where the user was when they started to search
+  const [viewBeforeSearch, setViewBeforeSearch] = useState(LIST_START);
+  const areaRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const isPhone = props.device === 'phone';
 
   // the field keeps up with the typing, and the list follows when it can
   const listedWords = useDeferredValue(words);
-  const isHome = place.kind === 'home' && listedWords.trim() === '';
+  const isSearch = listedWords.trim() !== '';
+  const isHome = place.kind === 'home' && !isSearch;
   const knownCount = memories.filter((memory) => !memory.isPutAway).length;
 
   const listed = useMemo(
@@ -75,25 +88,49 @@ export function MemoryPage(props: MemoryPageProps) {
     [memories, narrowedTo, place, listedWords],
   );
 
-  const showList = () => {
+  const clearList = () => {
     setNarrowedTo('');
     setOpenID(null);
     setPickedIDs(new Set());
     setIsPicking(false);
     setUndoIDs([]);
+    setView(LIST_START);
   };
 
+  const readTop = () => areaRef.current?.scrollTop ?? 0;
+
   const goTo = (next: MemoryPlace) => {
-    showList();
+    if (isHome) {
+      setHomeTop(readTop());
+    }
+
+    clearList();
     setWords('');
     setPlace(next);
-    titleRef.current?.closest('[data-theme]')?.scrollTo({ top: 0 });
+    setView({ shownCount: ROWS_AT_ONCE, top: next.kind === 'home' ? homeTop : 0 });
   };
 
   const showFound = (next: string) => {
-    showList();
+    const wasSearch = words.trim() !== '';
+    const willSearch = next.trim() !== '';
+
+    if (wasSearch || willSearch) {
+      clearList();
+    }
+
+    if (!wasSearch && willSearch) {
+      setViewBeforeSearch({ shownCount: view.shownCount, top: readTop() });
+
+      if (place.kind === 'home') {
+        setHomeTop(readTop());
+      }
+    }
+
+    if (wasSearch && !willSearch) {
+      setView(viewBeforeSearch);
+    }
+
     setWords(next);
-    setPlace(HOME);
   };
 
   const lastPlaceRef = useRef(place);
@@ -156,32 +193,36 @@ export function MemoryPage(props: MemoryPageProps) {
   };
 
   const isPutAwayList = place.kind === 'group' && place.group === 'putAway' && words === '';
-  const barStyles = isPhone ? phone.bar : desktop.bar;
 
   const bar = (pickedIDs.size > 0 || undoIDs.length > 0) && (
-    <div className={cx(atStyles, barStyles)}>
-      <MemoryBar
-        isPutAway={isPutAwayList}
-        key={[...pickedIDs].join(' ')}
-        onBringBack={bringBack}
-        onForget={forget}
-        onPutAway={putAway}
-        pickedIDs={[...pickedIDs]}
-        undoIDs={undoIDs}
-      />
-    </div>
+    <MemoryBar
+      isPutAway={isPutAwayList}
+      key={[...pickedIDs].join(' ')}
+      onBringBack={bringBack}
+      onForget={forget}
+      onPutAway={putAway}
+      pickedIDs={[...pickedIDs]}
+      undoIDs={undoIDs}
+    />
   );
 
-  const page = (
-    <main className={isPhone ? phone.main : desktop.main}>
-      <h1 className={titleStyles} ref={titleRef} tabIndex={-1}>
+  const isSmall = isPhone && !isHome;
+
+  const top = (
+    <div className={topStyles}>
+      {isPhone && (
+        <div className={menuStyles}>
+          <Pressable aria-label="Menu" icon="menu" kind="plain" shape="round" size="menu" />
+        </div>
+      )}
+      <h1 className={titleStyles({ isSmall })} ref={titleRef} tabIndex={-1}>
         Memory
       </h1>
       <p className={leadStyles}>
         I know {knownCount.toLocaleString('en-GB')} {knownCount === 1 ? 'thing' : 'things'}. Find
         one, or see what's new.
       </p>
-      <div className={searchStyles}>
+      <div className={searchStyles({ isSmall })}>
         <SearchField
           label="Find a memory"
           onSearch={showFound}
@@ -189,8 +230,14 @@ export function MemoryPage(props: MemoryPageProps) {
           words={words}
         />
       </div>
+    </div>
+  );
+
+  return (
+    <PageFrame device={props.device} place="memory" theme={props.theme} top={top}>
       {isHome ? (
         <MemoryHome
+          areaRef={areaRef}
           isPhone={isPhone}
           memories={memories}
           onGo={goTo}
@@ -198,19 +245,27 @@ export function MemoryPage(props: MemoryPageProps) {
             goTo(next);
             setOpenID(id);
           }}
+          startTop={view.top}
           today={TODAY}
         />
       ) : (
         <MemoryResults
+          areaRef={areaRef}
+          bar={bar}
           headingRef={headingRef}
           isPhone={isPhone}
           isPicking={isPicking}
+          isSearch={isSearch}
+          listKey={JSON.stringify([listedWords.trim(), place, narrowedTo])}
           listed={listed}
+          onBack={() => {
+            goTo(HOME);
+          }}
           onNarrow={(topic) => {
-            if (place.kind === 'topic') {
+            if (place.kind === 'topic' && !isSearch) {
               goTo({ kind: 'topic', topic });
             } else {
-              showList();
+              clearList();
               setNarrowedTo(topic);
             }
           }}
@@ -224,8 +279,10 @@ export function MemoryPage(props: MemoryPageProps) {
             setOpenID(null);
             setIsPicking(next);
           }}
+          onShowMore={() => {
+            setView({ ...view, shownCount: view.shownCount + ROWS_AT_ONCE });
+          }}
           openID={openID}
-          order={words.trim() === '' ? 'newest first' : 'best match first'}
           pickedIDs={pickedIDs}
           renderOpened={(memory, remembered) => {
             const mention = remembered.mention;
@@ -272,34 +329,12 @@ export function MemoryPage(props: MemoryPageProps) {
               />
             );
           }}
-          {...(words.trim() === '' && {
-            onBack: () => {
-              goTo(HOME);
-            },
-          })}
+          shownCount={view.shownCount}
+          startTop={view.top}
+          today={TODAY}
         />
       )}
-    </main>
-  );
-
-  return (
-    <Screen device={props.device} over={bar} theme={props.theme}>
-      {isPhone ? (
-        <div className={cx(atStyles, phone.menu)}>
-          <Pressable aria-label="Menu" icon="menu" kind="plain" shape="round" size="menu" />
-        </div>
-      ) : (
-        <>
-          <div className={cx(atStyles, desktop.wordmark)}>
-            <Wordmark size="large" />
-          </div>
-          <div className={cx(atStyles, desktop.menu)}>
-            <Menu onSelect={setMenuPlace} selected={menuPlace} />
-          </div>
-        </>
-      )}
-      {page}
-    </Screen>
+    </PageFrame>
   );
 }
 
