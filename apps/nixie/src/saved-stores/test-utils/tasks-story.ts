@@ -76,17 +76,9 @@ async function writePriced(nixie: StoryNixie): Promise<void> {
     limits: { dollars: 0.0001 },
   });
 
-  await nixie.act('models.set-profile', {
-    profileID: 'greenhouse',
-    model: 'scripted',
-    effort: 'high',
-    contextWindow: 200_000,
-    prices: { input: 1, cache_write: 2, cache_write_1h: 3, cached_input: 0.5, output: 4 },
-  });
+  await nixie.act('models.choose', { task: { provider: 'shed', model: 'orchard-small' } });
 
-  await nixie.act('models.set-roles', { task: 'greenhouse' });
-
-  // A price holds from the moment after it was set.
+  // A choice holds from the moment after it was made.
   nixie.advance(1);
 
   await nixie.runWorker('tasks.prices');

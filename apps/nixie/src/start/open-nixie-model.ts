@@ -1,4 +1,4 @@
-import { createSandboxHarness, pickKeySites } from '@heynixie/model-provider';
+import { createDeploymentProvider, createSandboxHarness } from '@heynixie/model-provider';
 import type { PinnedImage } from '@heynixie/sandbox-imp';
 import { systemClock } from '@zgeoff/std';
 import type { NixieModelSettings } from '../model-guest/pick-model-settings.ts';
@@ -30,8 +30,8 @@ export interface NixieModelPorts {
   readonly mountedSecrets: Set<string>;
 }
 
-// The model as its settings name it. Each request goes out from a sandbox, and gets the provider's
-// key only on its way out of nixie.
+// The first model as its settings name it. Each request goes out from a sandbox, and gets the
+// provider's key only on its way out of nixie.
 export async function openNixieModel(
   settings: NixieModelSettings,
   ports: NixieModelPorts,
@@ -52,16 +52,28 @@ export async function openNixieModel(
     clock: systemClock,
   });
 
+  const key = buildDeploymentKey(settings.keyPath, ports.mountedSecrets);
+
   return {
     model: {
-      bootstrap: { profile: settings.profile, contextWindow: settings.contextWindow },
-      key: {
-        sites: pickKeySites(settings.profile),
-        readValue: () => readMountedSecret(settings.keyPath, ports.mountedSecrets),
-      },
+      providers:
+        settings.home === null ? [] : [createDeploymentProvider({ ...settings.home, ...key })],
+      ...(settings.choice === null
+        ? {}
+        : { first: { choice: settings.choice, ...(settings.home === null ? key : {}) } }),
       harness: sending.harness,
       sandboxes: { kind: sending.kind, runtime },
     },
     ...(images.code === null ? {} : { code: { runtime, image: images.code.name } }),
   };
+}
+
+// The key in the deployment's file, which nixie keeps sealed and takes again when the file changes.
+function buildDeploymentKey(keyPath: string | null, mountedSecrets: Set<string>) {
+  return keyPath === null
+    ? {}
+    : {
+        readKey: () => readMountedSecret(keyPath, mountedSecrets),
+        keySetting: 'NIXIE_MODEL_KEY_PATH',
+      };
 }

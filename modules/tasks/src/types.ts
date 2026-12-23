@@ -1,4 +1,4 @@
-import type { ModelUsage } from '@heynixie/agent';
+import type { ModelChoice, ModelUsage } from '@heynixie/agent';
 import type { WiredReadPort } from '@heynixie/kernel';
 import type { SettingsTables } from '@heynixie/settings';
 import type { WaitBreak } from '@heynixie/threads';
@@ -22,19 +22,12 @@ export interface LimitSettings {
   readonly max: TaskLimits;
 }
 
-// Prices one model request in US dollars at the prices quoted when it started, or gives null when
-// the stored prices don't cover the model that answered or changed since. Tasks calls it inside a
-// write transaction, so it does no outside I/O.
-export type PriceAnswer = WiredReadPort<
-  [usage: ModelUsage, source: AnswerSource, startedAtMs: number],
+// What one model request cost in US dollars, or null when nixie knows no price for its model. Tasks
+// calls it inside a write transaction, so it does no outside I/O.
+export type FindPrice = WiredReadPort<
+  [model: Pick<ModelChoice, 'provider' | 'model'>, usage: ModelUsage],
   number | null
 >;
-
-interface AnswerSource {
-  readonly provider: string;
-  readonly api: string;
-  readonly model: string;
-}
 
 export interface TaskTool {
   readonly name: string;

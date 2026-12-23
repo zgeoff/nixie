@@ -9,6 +9,9 @@ export const attachKey: unique symbol = Symbol('nixie.agent.attach');
 export interface RunningThreads<S extends Scope> {
   readonly options: ModelThreadsOptions<S>;
   readonly binding: UseBinding<S>;
+
+  // Steps a thread that waits, at once. Returns false while a step of it runs.
+  readonly lookAgain: (wired: WiredTx, threadID: string) => Promise<boolean>;
 }
 
 export interface AgentPorts {

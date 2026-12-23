@@ -1,8 +1,9 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { join } from 'node:path';
-import type { ModelRequest } from '@heynixie/agent';
+import type { ModelChoice, ModelRequest } from '@heynixie/agent';
 import type { ScriptedReply, ScriptedToolUse } from '@heynixie/agent/test-utils';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
+import { waitForQuiet } from '@heynixie/kernel/test-utils';
 import type { RuleBody } from '@heynixie/rules';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
@@ -42,6 +43,12 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     return listed.value.tasks.find((task) => task.name === name);
   };
 
+  const chooseTaskModel = async (task: Pick<ModelChoice, 'provider' | 'model'>) => {
+    const chosen = await readYou().act('models.choose', { task });
+
+    invariant(chosen.kind === 'done', `the choice ended ${chosen.kind}`);
+  };
+
   // The test's one task is named Compare kettles, and its system prompt carries the name.
   const taskName = 'Compare kettles';
   const isTaskRequest = (request: ModelRequest) => request.system.includes(taskName);
@@ -70,24 +77,8 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
       invariant(set.kind === 'done', `the limits change ended ${set.kind}`);
     },
-    chooseTaskModel: async (
-      model: string,
-      prices: Readonly<Record<string, number>> | null = null,
-    ) => {
-      const profile = await readYou().act('models.set-profile', {
-        profileID: 'tasked',
-        model,
-        effort: 'low',
-        contextWindow: 100_000,
-        prices,
-      });
-
-      invariant(profile.kind === 'done', `the profile write ended ${profile.kind}`);
-
-      const roles = await readYou().act('models.set-roles', { task: 'tasked' });
-
-      invariant(roles.kind === 'done', `the role choice ended ${roles.kind}`);
-    },
+    chooseSmallTaskModel: () => chooseTaskModel({ provider: 'shed', model: 'orchard-small' }),
+    chooseLargeTaskModel: () => chooseTaskModel({ provider: 'home', model: 'orchard-large' }),
     post: (text: string) => readYou().act('conversation.post', { text }),
     createForNextHour: async (name: string) => {
       const created = await readYou().act('tasks.create', {
@@ -325,7 +316,7 @@ test("it sends a task's requests to the task role's profile, and the conversatio
     { text: 'Hello.', when: (request) => !request.system.includes('Compare kettles') },
   ]);
 
-  await ctx.chooseTaskModel('orchard-small');
+  await ctx.chooseSmallTaskModel();
   await ctx.startTask('Compare kettles', 'Compare three kettles and report the quietest.');
   await ctx.post('Hello?');
 
@@ -348,20 +339,13 @@ test('it pauses a task at its dollar limit when only a failed request reached it
       fail: {
         error: 'server_error',
         detail: 'down',
-        source: { provider: 'orchard', api: 'orchard-api', model: 'orchard-small' },
       },
       when: (request) => request.system.includes('Compare kettles'),
     },
     { text: 'The task paused.', when: (request) => !request.system.includes('Compare kettles') },
   ]);
 
-  await ctx.chooseTaskModel('orchard-small', {
-    input: 1,
-    cache_write: 1,
-    cache_write_1h: 1,
-    cached_input: 1,
-    output: 10,
-  });
+  await ctx.chooseSmallTaskModel();
 
   const started = await ctx.startLimited({ dollars: 1 });
 
@@ -369,6 +353,51 @@ test('it pauses a task at its dollar limit when only a failed request reached it
     const task = await ctx.readTask('Compare kettles');
 
     expect([started.kind, task?.state]).toStrictEqual(['done', 'limited']);
+  });
+});
+
+test('it counts no turn of a task for a refused key, and sends nothing to a model with no price while it has a dollar limit', async () => {
+  const ctx = await setupTest([
+    {
+      fail: { error: 'auth', detail: 'the reply was a 401', isFree: true },
+      when: (request) => request.system.includes('Compare kettles'),
+    },
+    {
+      text: 'The copper one is quietest.',
+      usage: { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 10 },
+      when: (request) => request.system.includes('Compare kettles'),
+    },
+    { text: 'Good to know.', when: (request) => !request.system.includes('Compare kettles') },
+  ]);
+
+  await ctx.chooseSmallTaskModel();
+  await ctx.startLimited({ turns: 1, dollars: 1 });
+
+  await waitFor(() => {
+    expect(ctx.readTaskRequests()).toHaveLength(1);
+  });
+
+  await ctx.chooseLargeTaskModel();
+
+  ctx.advanceClock(60_000);
+
+  await waitForQuiet();
+
+  const whileUnpriced = ctx.readTaskRequests().length;
+
+  await ctx.chooseSmallTaskModel();
+
+  ctx.advanceClock(3_600_000);
+
+  await waitFor(async () => {
+    const task = await ctx.readTask('Compare kettles');
+
+    expect(task?.state).toBe('done');
+  });
+
+  expect({ whileUnpriced, requests: ctx.readTaskRequests().length }).toStrictEqual({
+    whileUnpriced: 1,
+    requests: 2,
   });
 });
 
@@ -384,7 +413,7 @@ test('it says that a task paused at its turn limit and that its message is too l
     { text: 'The task paused.', when: (request) => !request.system.includes('Compare kettles') },
   ]);
 
-  await ctx.chooseTaskModel('orchard-small');
+  await ctx.chooseSmallTaskModel();
   await ctx.startLimited({ turns: 2 });
 
   await waitFor(() => {

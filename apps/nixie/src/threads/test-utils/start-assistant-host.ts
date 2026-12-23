@@ -199,7 +199,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       ],
       renderSystem: (_wired, task) => Promise.resolve(`You are the task "${task.name}".`),
       ownerName: 'your human',
-      priceAnswer: () => Promise.resolve(prices.dollarsEach),
+      findPrice: () => Promise.resolve(prices.dollarsEach),
       hasPrices: () => Promise.resolve(prices.dollarsEach !== null),
       wakeLimit,
       rules: {
@@ -221,12 +221,17 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
 
     const running = agent.create({
       harness: () => scripted.provider,
+      watchedThreadID: 'conversation',
       readModel: () =>
         Promise.resolve({
+          kind: 'ready',
+          provider: 'orchard',
+          choice: { provider: 'orchard', model: 'orchard-large', effort: 'medium' },
+          isPriced: true,
           profile: null,
           model: 'orchard-large',
           contextWindow: model.contextWindow,
-          reach: { origin: 'https://models.orchard.test' },
+          reaches: [{ origin: 'https://models.orchard.test' }],
           send: () => Promise.reject(new Error('the scripted model sends nothing')),
         }),
       buildSurface: (host) =>

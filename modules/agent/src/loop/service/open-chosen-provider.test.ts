@@ -84,7 +84,14 @@ test('it closes the network and opens no provider when the rules refuse the plac
   const opened = await ctx.open();
 
   expect({ opened, sent: ctx.sent, closes: ctx.closes }).toStrictEqual({
-    opened: { kind: 'refused' },
+    opened: {
+      kind: 'refused',
+      wait: {
+        kind: 'place',
+        origin: 'https://models.orchard.test',
+        text: 'nixie may not send to https://models.orchard.test: the gate is shut.',
+      },
+    },
     sent: [],
     closes: ['closed'],
   });

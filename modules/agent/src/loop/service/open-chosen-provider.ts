@@ -18,10 +18,19 @@ export async function openChosenProvider<Profile>(
 ): ReturnType<LoopModel['openProvider']> {
   const opened = await parts.openNetwork();
 
-  if (opened.refused.length > 0) {
+  const [refused] = opened.refused;
+
+  if (refused !== undefined) {
     opened.close();
 
-    return { kind: 'refused' };
+    return {
+      kind: 'refused',
+      wait: {
+        kind: 'place',
+        origin: refused.origin,
+        text: `nixie may not send to ${refused.origin}: ${refused.reason.replace(/\.$/u, '')}.`,
+      },
+    };
   }
 
   const held: { refusal: SendRefusedError | null } = { refusal: null };

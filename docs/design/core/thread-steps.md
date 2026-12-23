@@ -115,6 +115,10 @@ await kit.uses.threads.readDelivered(wired, threadID, ['draft-7', 'draft-8']);
 // Each open thread that may use at least one of them, by its column and its open task run.
 await kit.uses.threads.readThreadsThatMay(wired, ['garden.dig']); // → ['conversation', '6f1c…']
 
+// On threads.runners.use. Steps at once a thread that waits for its next time, such as when its
+// model came back. It answers false while a step of the thread runs, so ask again after that step.
+await kit.uses.runner.lookAgain(wired, threadID); // → true
+
 // On the threads service, for the distribution to hand to a feature as a port.
 threadsService.readRecord(wired, threadID, query); // any thread; the shape OwnThreads.readRecord has
 threadsService.wasTyped(wired, tx.action, 'https://shop.example/reset?key=…'); // → true

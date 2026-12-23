@@ -12,7 +12,6 @@ import { pickMemoryKillEnd } from './pick-memory-kill-end.ts';
 import { resolveBeforeAbort } from './resolve-before-abort.ts';
 import { startSandboxWatch } from './start-sandbox-watch.ts';
 import type { SandboxWatch } from './start-sandbox-watch.ts';
-import { toPriceableEvent } from './to-priceable-event.ts';
 
 interface GuestMemory {
   readonly limitMiB: number;
@@ -46,18 +45,8 @@ export interface SandboxProviderPlan {
 // and a sandbox that stops answering fails the request.
 export function sandboxModelProvider(plan: SandboxProviderPlan): ModelProvider {
   return {
-    stream: (request, signal) => streamPriceable(plan, request, signal),
+    stream: (request, signal) => streamFromGuest(plan, request, signal),
   };
-}
-
-async function* streamPriceable(
-  plan: SandboxProviderPlan,
-  request: ModelRequest,
-  signal: AbortSignal,
-): AsyncGenerator<ModelEvent> {
-  for await (const event of streamFromGuest(plan, request, signal)) {
-    yield toPriceableEvent(event, plan.profile);
-  }
 }
 
 const STOPPED_DETAIL = 'the request was stopped';

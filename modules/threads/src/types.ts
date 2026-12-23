@@ -298,6 +298,11 @@ export interface OwnThreads {
   // false for any other, so a service that only knows the thread can ask each feature in turn.
   readonly interrupt: (wired: WiredTx, threadID: string) => Promise<boolean>;
 
+  // Steps the thread at once when it only waits for the time that its last step named, such as one
+  // whose model came back. Returns false while a step of it runs, which may have looked too early, so
+  // ask again.
+  readonly lookAgain: (wired: WiredTx, threadID: string) => Promise<boolean>;
+
   // How many messages that wake the thread no step has taken yet. Work that would end asks first.
   readonly readWaiting: (wired: WiredRead, threadID: string) => Promise<number>;
 

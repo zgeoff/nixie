@@ -1,14 +1,16 @@
 export { streamModelAnswer } from './guest/stream-model-answer.ts';
 export { createSandboxHarness } from './host/create-sandbox-harness.ts';
 export type { SandboxHarness, SandboxHarnessPlan } from './host/create-sandbox-harness.ts';
-export { pickKeySites } from './host/pick-key-sites.ts';
-export { pickModelReach } from './host/pick-model-reach.ts';
 export { parseProviderEvent } from './host/parse-provider-event.ts';
-export { makeUsagePricer } from './host/make-usage-pricer.ts';
-export type { UsagePricer } from './host/make-usage-pricer.ts';
-export { parseModelPrices } from './host/parse-model-prices.ts';
-export type { ParsedPrices } from './host/parse-model-prices.ts';
 export { parseProviderProfile } from './host/parse-provider-profile.ts';
+export { createAnthropicKey } from './providers/create-anthropic-key.ts';
+export { createClaudePlan } from './providers/create-claude-plan.ts';
+export { createDeploymentProvider } from './providers/create-deployment-provider.ts';
+export { pickPlainHTTPIssue } from './providers/pick-plain-http-issue.ts';
+export { createOpenRouter } from './providers/create-open-router.ts';
+export { createOpenaiKey } from './providers/create-openai-key.ts';
+export { pickProviderID } from './providers/pick-provider-id.ts';
+export type { ModelSource } from './providers/types.ts';
 
 export type {
   Effort,

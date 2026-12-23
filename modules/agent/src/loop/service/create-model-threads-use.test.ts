@@ -296,7 +296,7 @@ test('#startFresh leaves out why a turn failed when the new transcript is rebuil
   const ctx = await setupTest();
 
   ctx.script(
-    { fail: { error: 'auth', detail: 'bad key' } },
+    { fail: { error: 'billing', detail: 'no credit' } },
     { text: 'Hello.' },
     { text: 'Still here.' },
   );
@@ -314,11 +314,11 @@ test('#startFresh leaves out why a turn failed when the new transcript is rebuil
 
   expect({
     log: await ctx.readLog(),
-    hasNotice: ctx.readRequest(2).includes('refused the credential'),
+    hasNotice: ctx.readRequest(2).includes('refused the request for the account'),
     hasReply: ctx.readRequest(2).includes('Hello.'),
   }).toStrictEqual({
     log: [
-      'turn failed: nixie could not answer: the model provider refused the credential. Check the model key, then write again.',
+      'turn failed: nixie could not answer: the model provider refused the request for the account (billing, quota or account limits). Check the provider account, then write again.',
       'said: Hello.',
       'turn finished',
       'said: Still here.',

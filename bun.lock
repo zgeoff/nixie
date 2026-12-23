@@ -64,6 +64,7 @@
         "@heynixie/sandboxes": "workspace:*",
         "@heynixie/wire": "workspace:*",
         "@zgeoff/std": "catalog:",
+        "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
       },
       "devDependencies": {
@@ -467,6 +468,7 @@
       "name": "@heynixie/v1-models",
       "version": "0.0.0",
       "dependencies": {
+        "@heynixie/model-provider": "workspace:*",
         "@heynixie/v1-import": "workspace:*",
         "@zgeoff/std": "catalog:",
         "ts-pattern": "catalog:",
@@ -749,9 +751,16 @@
       "dependencies": {
         "@heynixie/agent": "workspace:*",
         "@heynixie/kernel": "workspace:*",
+        "@heynixie/secrets": "workspace:*",
         "@heynixie/settings": "workspace:*",
+        "@heynixie/wire": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "kysely": "catalog:",
         "ts-pattern": "catalog:",
         "zod": "catalog:",
+      },
+      "devDependencies": {
+        "tiny-invariant": "catalog:",
       },
     },
     "modules/notebook": {

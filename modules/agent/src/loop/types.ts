@@ -1,5 +1,11 @@
-import type { Feature, Operation, WiredRead } from '@heynixie/kernel';
-import type { FailureKind, ModelProvider, ToolOutcome, TurnOutcome } from '../types.ts';
+import type { Feature, Operation } from '@heynixie/kernel';
+import type {
+  FailureKind,
+  ModelChoice,
+  ModelProvider,
+  ToolOutcome,
+  TurnOutcome,
+} from '../types.ts';
 import type { ClearReason, LoopTables } from './state/types.ts';
 
 export type LoopFeature = Feature<LoopScope, LoopOperations>;
@@ -62,10 +68,16 @@ export type LoopUpdate =
   // Ends either wait.
   | { readonly kind: 'retry-wait-ended'; readonly threadID: string; readonly turnID: string };
 
-// What a turn needs before it can reach its model: a sandbox host that is ready.
-export interface ModelWait {
-  readonly kind: 'sandbox-host';
-}
+// Why a turn can't reach its model yet. text says so, in words for the user. sandbox-host is the host of
+// the sandbox that its requests run in, which isn't ready.
+export type ModelWait =
+  | { readonly kind: 'sandbox-host' }
+
+  // No model is chosen, or its provider can't be used now. provider is null when none is chosen.
+  | { readonly kind: 'model'; readonly provider: string | null; readonly text: string }
+
+  // The rules refuse the place the model is at.
+  | { readonly kind: 'place'; readonly origin: string; readonly text: string };
 
 // Why a turn waits to try its model again, and when it does.
 export interface ModelRetry {
@@ -104,6 +116,9 @@ export interface LoopSettings {
   // to the longest wait.
   readonly retryDelayMs: number;
   readonly maxRetryDelayMs: number;
+
+  // A request ends as failed once its model has sent nothing for this long.
+  readonly silentAfterMs: number;
 }
 
 // The way to the model for one request. Closing it cuts off whatever the request still has out.
@@ -115,19 +130,23 @@ interface OpenedProvider {
 
 // The model one thread's requests go to, with the context window the loop compacts by.
 export interface LoopModel {
+  readonly kind: 'ready';
+
   // Asks the rules about the place the model is at, as each request begins. refused leaves the turn
   // waiting, and a later step asks again.
   readonly openProvider: (
     signal: AbortSignal,
-  ) => Promise<OpenedProvider | { readonly kind: 'refused' }>;
+  ) => Promise<OpenedProvider | { readonly kind: 'refused'; readonly wait: ModelWait }>;
+
+  // The user's choice, which the turn keeps with each request.
+  readonly choice: ModelChoice;
+
+  // The provider's ID. Another one opens a new transcript, even for a model of the same name.
+  readonly provider: string;
 
   // The model's name, which the model reads as its transcript opens. Another name opens a new transcript.
   readonly model: string;
   readonly contextWindow: number;
-
-  // Asked in the transaction that records a request's start; false sends nothing and leaves the
-  // step to a later round, so a request never goes to a model replaced since the step read it.
-  readonly isCurrent?: (wired: WiredRead) => Promise<boolean>;
 }
 
 export interface InterruptInput {

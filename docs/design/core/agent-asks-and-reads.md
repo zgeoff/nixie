@@ -180,6 +180,9 @@ interface PricedRequest extends Omit<RequestEnded, 'turnID' | 'purpose' | 'scope
   startedSeq: number; // the log's newest place when the request's start was recorded
   error: FailureKind | null; // null when it answered or was cut. 'auth': the provider refused
 }
+// RequestEnded, which the thread's own hook gets, gains startedSeq, error and
+// sentTo: { provider, model } | null. sentTo is null when a release
+// before the providers sent the request
 
 interface ModelUsage {
   // …existing fields

@@ -17,7 +17,6 @@ import { createSecretDoor } from '../use/create-secret-door.ts';
 import type { ClientRead, HeldUse, SecretUse } from '../use/types.ts';
 import { SECRETS_SERVICE, attachUse, readAttachable } from './attach-use.ts';
 import type { AttachedHandle, KeptSecret, PutSecret, PutTx, SecretOptions } from './attach-use.ts';
-import { buildMountedUse } from './build-mounted-use.ts';
 import { canHoldSecret } from './can-hold-secret.ts';
 import { createRemovals } from './create-removals.ts';
 import { createRenewals } from './create-renewals.ts';
@@ -492,7 +491,6 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     scrubBytes: scrub.scrubBytes,
     scanText: makeTextScanner(scrub),
     canHoldSecret,
-    sealMounted: (mounted) => seal(buildMountedUse(mounted)),
     unsealing: {
       fetch: (secret, url, init, out) => getRunning().door.fetch(unseal(secret), url, init, out),
       connect: (secret, url, request, out) =>

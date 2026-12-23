@@ -45,9 +45,26 @@ export function parseProviderEvent(frame: unknown): ModelEvent | null {
   if (kind === 'failed') {
     const error = frame['error'];
     const detail = frame['detail'];
+    const retryAtMs = frame['retryAtMs'];
+    const isFree = frame['isFree'];
+
+    if (retryAtMs !== undefined && !isCount(retryAtMs)) {
+      return null;
+    }
+
+    if (isFree !== undefined && isFree !== true) {
+      return null;
+    }
 
     return typeof error === 'string' && isOneOf(error, FAILURE_KINDS) && typeof detail === 'string'
-      ? { kind, error, detail, ...withUsage }
+      ? {
+          kind,
+          error,
+          detail,
+          ...(retryAtMs === undefined ? {} : { retryAtMs }),
+          ...(isFree === undefined ? {} : { isFree }),
+          ...withUsage,
+        }
       : null;
   }
 
@@ -83,7 +100,24 @@ function parseUsage(value: unknown): ModelUsage | null {
     return null;
   }
 
-  return { inputTokens, cacheReadTokens, cacheWriteTokens, outputTokens };
+  const hourTokens = value['cacheWriteHourTokens'];
+
+  if (hourTokens === undefined) {
+    return { inputTokens, cacheReadTokens, cacheWriteTokens, outputTokens };
+  }
+
+  // they are a part of all the cache writes
+  if (!isCount(hourTokens) || hourTokens > cacheWriteTokens) {
+    return null;
+  }
+
+  return {
+    inputTokens,
+    cacheReadTokens,
+    cacheWriteTokens,
+    cacheWriteHourTokens: hourTokens,
+    outputTokens,
+  };
 }
 
 function isCount(value: unknown): value is number {

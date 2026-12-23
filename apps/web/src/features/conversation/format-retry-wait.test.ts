@@ -1,6 +1,30 @@
 import { expect, test } from 'bun:test';
 import { formatRetryWait } from './format-retry-wait.ts';
 
+test('it says in the words of the wait why no model can answer', () => {
+  const text = formatRetryWait({
+    waitsFor: { kind: 'model', provider: 'orchard', text: 'The orchard refused its key.' },
+  });
+
+  expect(text).toBe(
+    'nixie can’t answer yet. The orchard refused its key. nixie goes on by itself once that changes.',
+  );
+});
+
+test('it says why the turn waits when a rule refuses the place that the model is at', () => {
+  const text = formatRetryWait({
+    waitsFor: {
+      kind: 'place',
+      origin: 'https://orchard.test',
+      text: 'nixie may not send to https://orchard.test: your rule denies it.',
+    },
+  });
+
+  expect(text).toBe(
+    'nixie can’t answer yet. nixie may not send to https://orchard.test: your rule denies it. nixie goes on by itself once that changes.',
+  );
+});
+
 test.each([
   { reason: 'overloaded', cause: 'the model provider is overloaded' },
   { reason: 'sandbox', cause: 'the sandbox that reaches the model failed' },

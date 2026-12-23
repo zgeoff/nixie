@@ -43,5 +43,5 @@ test('it refuses a compressed body that is not bytes', () => {
       headers: { 'content-encoding': 'zstd' },
       body: 'not bytes',
     }),
-  ).toThrowWithMessage(TypeError, /compressed body that is not bytes/u);
+  ).toThrow('compressed body that is not bytes');
 });

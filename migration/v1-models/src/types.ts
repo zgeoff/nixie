@@ -1,19 +1,16 @@
 import type { ConversionItem } from '@heynixie/v1-import/extension';
 
-// The input of models.set-profile for one v1 profile.
-export interface ProfileChange {
-  readonly profileID: string;
+// One input of models.choose, for a role or a task model of v1's.
+export interface ModelChange {
+  // The v1 key it comes from.
+  readonly what: string;
   readonly input: Readonly<Record<string, unknown>>;
 
-  // fields v2 can't hold, applied without them and listed by name
-  readonly dropped: readonly string[];
-
-  // v1 set no prices, so v2 can't price its replies
-  readonly isUnpriced: boolean;
+  // The provider it runs at, which the user has to connect.
+  readonly provider: string;
 }
 
 export interface ModelsConversion {
-  readonly profiles: readonly ProfileChange[];
-  readonly roles: { readonly conversation: string | null; readonly task: string | null };
+  readonly changes: readonly ModelChange[];
   readonly unrepresentable: readonly ConversionItem[];
 }

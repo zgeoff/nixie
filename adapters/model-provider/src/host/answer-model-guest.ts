@@ -1,12 +1,16 @@
 import type { SendOut } from '@heynixie/agent';
+import { SendRefusedError } from '@heynixie/kernel';
+import { buildSites } from '../providers/build-sites.ts';
+import type { ProviderProfile } from '../types.ts';
+import { findBodyRefusal } from './find-body-refusal.ts';
 
 // A model request that is open now, as its guest's answer needs it.
 export interface OpenRequest {
   // The key of the sandbox that the request runs in.
   readonly key: string;
 
-  // The origin of the provider that the request's own profile names.
-  readonly origin: string;
+  // What the user chose for the request.
+  readonly profile: Pick<ProviderProfile, 'api' | 'baseURL' | 'model' | 'credential'>;
   readonly send: SendOut;
 
   // Aborts once the request ended.
@@ -14,6 +18,9 @@ export interface OpenRequest {
 
   // Whether its guest has sent it.
   isSent: boolean;
+
+  // Whether the provider may charge for it, because it got the request and did not refuse it.
+  mayCost: boolean;
 }
 
 // Sends what a guest asks for as /<request ID>/<path> to that path of the request's own provider,
@@ -42,9 +49,16 @@ export async function answerModelGuest(
     return new Response('this model request has already gone out', { status: 409 });
   }
 
+  const path = url.pathname.slice(requestID.length + 1);
+  const sites = buildSites(open.profile);
+
+  // One address answers model requests, and an address below it can do other work on the user's key.
+  if (request.method !== 'POST' || !sites.paths.includes(path)) {
+    return new Response('a model request goes to the one address that answers it', { status: 403 });
+  }
+
   open.isSent = true;
 
-  const path = url.pathname.slice(requestID.length + 1);
   const signal = AbortSignal.any([request.signal, open.over]);
 
   try {
@@ -52,18 +66,32 @@ export async function answerModelGuest(
 
     signal.throwIfAborted();
 
-    const response = await open.send(`${open.origin}${path}${url.search}`, {
+    const refusal = findBodyRefusal(open.profile, body);
+
+    if (refusal !== null) {
+      return new Response(refusal, { status: 400 });
+    }
+
+    open.mayCost = true;
+
+    const response = await open.send(`${sites.origins[0]}${path}${url.search}`, {
       method: request.method,
       headers: pickForwardedHeaders(request.headers),
       body,
       signal,
     });
 
+    open.mayCost = !isRefusal(response.status);
+
     return new Response(response.body, {
       status: response.status,
       headers: pickRelayedHeaders(response.headers),
     });
   } catch (error) {
+    if (error instanceof SendRefusedError && !error.mayHaveChanged) {
+      open.mayCost = false;
+    }
+
     const reason = error instanceof Error ? error.message : String(error);
 
     return new Response(reason, { status: 502 });
@@ -96,6 +124,12 @@ function pickForwardedHeaders(headers: Headers): Headers {
   }
 
   return kept;
+}
+
+// A refusal of the request itself, a rate limit or an overload comes before any answer. Any other
+// error, such as a gateway's timeout, can come after the model began.
+function isRefusal(status: number): boolean {
+  return (status >= 400 && status < 500) || status === 503 || status === 529;
 }
 
 // The send has already undone the body's encoding and framing, so the headers that describe them

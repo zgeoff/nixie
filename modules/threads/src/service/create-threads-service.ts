@@ -33,6 +33,7 @@ import type { Runnable } from '../runners/runner-key.ts';
 import { pickAllowed } from '../runs/pick-allowed.ts';
 import { readThreadsThatMay } from '../runs/read-threads-that-may.ts';
 import { writeInterrupted } from '../runs/write-interrupted.ts';
+import { writeLookDue } from '../runs/write-look-due.ts';
 import { writeRunBegan } from '../runs/write-run-began.ts';
 import { writeRunStopped } from '../runs/write-run-stopped.ts';
 import { THREADS_MIGRATIONS } from '../schema/threads-migrations.ts';
@@ -257,6 +258,15 @@ export function createThreadsService(
           step?.interrupt.abort();
         });
       }
+
+      return true;
+    }),
+    lookAgain: kit.port(async (tx, threadID) => {
+      if (steps.has(threadID)) {
+        return false;
+      }
+
+      await writeLookDue(tx, threadID);
 
       return true;
     }),

@@ -18,6 +18,7 @@ function setupTest() {
       reason: 'first',
       digest: 'd-1',
       model: 'greenhouse-1',
+      provider: 'greenhouse',
     },
     sent: {
       ...base,
@@ -27,6 +28,7 @@ function setupTest() {
       requestID: 'r-1',
       purpose: 'turn',
       contextWindow: 1000,
+      choice: { provider: 'greenhouse', model: 'greenhouse-1', effort: 'high' },
     },
     summary: {
       ...base,
@@ -51,7 +53,7 @@ function setupTest() {
     pick: (kinds: readonly (keyof typeof records)[], facts: Partial<OpeningFacts> = {}) =>
       pickOpening(
         kinds.map((kind) => records[kind]),
-        { model: 'greenhouse-1', digest: 'd-1', ...facts },
+        { model: 'greenhouse-1', provider: 'greenhouse', digest: 'd-1', ...facts },
       ),
   };
 }
@@ -74,11 +76,6 @@ test.each([
 test.each([
   { name: 'nothing changed', records: ['wake', 'opened'], facts: {} },
   { name: 'the thread has no model', records: ['wake'], facts: { model: null } },
-  {
-    name: 'the model changed in the middle of a turn',
-    records: ['wake', 'opened', 'sent'],
-    facts: { model: 'greenhouse-2', digest: null },
-  },
 ] as const)('it leaves the transcript as it is when $name', (row) => {
   const ctx = setupTest();
 
@@ -96,6 +93,18 @@ test.each([
     name: 'the model changed',
     records: ['wake', 'opened', 'sent'],
     facts: { model: 'greenhouse-2' },
+    reason: 'model',
+  },
+  {
+    name: 'another provider has a model of the same name',
+    records: ['wake', 'opened', 'sent'],
+    facts: { provider: 'orchard' },
+    reason: 'model',
+  },
+  {
+    name: 'a turn that had to wait goes on with another model',
+    records: ['wake', 'opened', 'sent'],
+    facts: { model: 'greenhouse-2', digest: null },
     reason: 'model',
   },
 ] as const)('it rebuilds the transcript when $name', (row) => {

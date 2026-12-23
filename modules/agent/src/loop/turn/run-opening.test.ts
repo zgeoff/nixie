@@ -399,7 +399,13 @@ test.each([
 
     await ctx.appendRecord({
       kind: 'agent.opened',
-      clear: { reason: 'first', digest: opened.digest, model: opened.model, zone: opened.zone },
+      clear: {
+        reason: 'first',
+        digest: opened.digest,
+        model: opened.model,
+        provider: opened.provider,
+        zone: opened.zone,
+      },
       payload: {},
     });
 

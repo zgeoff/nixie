@@ -2,6 +2,7 @@ import type { ModelProvider, OpenGuest } from '@heynixie/agent';
 import { createSandboxHarness } from '@heynixie/model-provider';
 import { systemClock } from '@zgeoff/std';
 import type { NixieModelDeps } from '../../start/build-nixie-features.ts';
+import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
 import type { NixieRuntime } from '../../types.ts';
 
 // The deployment's model binding for the story, whose every profile asks the provider given. Each
@@ -14,17 +15,7 @@ export function buildStoryModel(provider: ModelProvider, runtime: NixieRuntime):
   });
 
   return {
-    bootstrap: {
-      profile: {
-        api: 'anthropic-messages',
-        model: 'orchard-large',
-        baseURL: 'https://models.orchard.test/v1',
-        credential: { kind: 'api_key' },
-        effort: 'medium',
-        cacheLifetime: 'short',
-      },
-      contextWindow: 200_000,
-    },
+    ...buildScriptedModels(),
     harness: (_profile, _send, openGuest) => openGuestFirst(provider, openGuest),
     sandboxes: { kind: sending.kind, runtime },
   };

@@ -1,4 +1,4 @@
-import type { JsonObject, SubjectRef, WriteTx } from '@heynixie/kernel';
+import type { EventEnvelope, JsonObject, SubjectRef, WriteTx } from '@heynixie/kernel';
 import { AGENT_THREAD_TYPE } from '../../constants.ts';
 import type { LoopScope } from '../types.ts';
 
@@ -8,13 +8,13 @@ export interface EventParts {
   readonly references?: readonly { readonly role: string; readonly target: SubjectRef }[];
 }
 
-export async function appendLoopEvent(
+export function appendLoopEvent(
   tx: WriteTx<LoopScope>,
   threadID: string,
   kind: `agent.${string}`,
   parts: EventParts,
-): Promise<void> {
-  await tx.append({
+): Promise<EventEnvelope> {
+  return tx.append({
     kind,
     subject: { type: AGENT_THREAD_TYPE, id: threadID },
     clear: parts.clear,

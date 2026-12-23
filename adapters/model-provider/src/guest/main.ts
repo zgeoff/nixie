@@ -49,7 +49,9 @@ await runModelGuest({
     await writer.write(encodeFrame(message));
     await writer.flush();
   },
-  send: (url, init) => fetch(url, init),
+
+  // A model can think for longer than any limit of Bun's own, and the loop ends a silent request.
+  send: (url, init) => fetch(url, { ...init, timeout: false }),
 });
 
 process.exit(0);

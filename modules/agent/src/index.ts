@@ -8,6 +8,7 @@ export type {
   AssistantTools,
   ChosenModel,
   MessageReader,
+  ModelReader,
   ModelReply,
   ModelRequestEnd,
   ModelThreads,

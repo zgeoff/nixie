@@ -5,11 +5,13 @@ import { formatMessageTime } from '../time/format-message-time.ts';
 import type { EventParts } from './append-loop-event.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { collectAnswerText } from './build-model-request.ts';
+import { readHasLostWords } from './read-has-lost-words.ts';
 import { readModelRequest } from './read-model-request.ts';
 import { renderCompactionInstruction } from './render-compaction-instruction.ts';
 import { runModelRequest } from './run-model-request.ts';
 import { runRenewal } from './run-renewal.ts';
 import type { Moved, StepRun } from './types.ts';
+import { writeForgottenAnswer } from './write-forgotten-answer.ts';
 import { writeRequestVerdict } from './write-request-verdict.ts';
 
 // Sends the transcript with the summary instruction after it. A summary is text the model wrote,
@@ -37,16 +39,22 @@ export async function runCompaction(run: StepRun, turnID: string): Promise<Moved
   });
 
   const request: ModelRequest = {
-    ...built,
-    messages: [...built.messages, { role: 'user', text: instruction }],
+    ...built.request,
+    messages: [...built.request.messages, { role: 'user', text: instruction }],
   };
 
-  const sent = await runModelRequest(run, turnID, request, {
-    purpose: 'compaction',
-    cutBy: null,
-  });
+  const sent = await runModelRequest(
+    run,
+    turnID,
+    { request, sentIDs: built.sentIDs },
+    { purpose: 'compaction', cutBy: null },
+  );
 
-  if (sent.kind === 'stopped' || sent.kind === 'stale' || sent.kind === 'refused') {
+  if (sent.kind === 'refused') {
+    return { blockedBy: sent.wait };
+  }
+
+  if (sent.kind === 'stopped') {
     return 'recheck';
   }
 
@@ -61,13 +69,24 @@ export async function runCompaction(run: StepRun, turnID: string): Promise<Moved
     turnID,
     requestID: sent.requestID,
     startedAtMs: sent.startedAtMs,
+    startedSeq: sent.startedSeq,
+    sentTo: sent.sentTo,
     purpose: 'compaction',
-    isAnswered: true,
+    error: null,
     usage: sent.event.usage ?? null,
-    source: sent.event.message.source,
+    isFree: false,
   };
 
-  await run.ctx.write(async (tx) => {
+  const isKept = await run.ctx.write(async (tx) => {
+    const hasLost = await readHasLostWords(tx, run, built.sentIDs);
+
+    // A summary could repeat what was forgotten, so none is kept, and the next step asks again.
+    if (hasLost) {
+      await writeForgottenAnswer(tx, run, ended);
+
+      return false;
+    }
+
     const kind = isSummary ? LOOP_KINDS.compacted : LOOP_KINDS.requestEnded;
 
     const parts = isSummary
@@ -80,9 +99,11 @@ export async function runCompaction(run: StepRun, turnID: string): Promise<Moved
 
     await appendLoopEvent(tx, run.thread.threadID, kind, parts);
     await writeRequestVerdict(tx, run, ended);
+
+    return isSummary;
   });
 
-  if (isSummary) {
+  if (isKept) {
     await run.runtime.guests.close();
   }
 

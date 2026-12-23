@@ -1,5 +1,11 @@
 import type { JsonObject, SubjectRef } from '@heynixie/kernel';
-import type { ContextSource, IdleWake, ModelProvider, RequestVerdict } from '../../types.ts';
+import type {
+  ContextSource,
+  IdleWake,
+  ModelProvider,
+  PricedRequest,
+  RequestVerdict,
+} from '../../types.ts';
 import type { LOOP_KINDS } from '../constants.ts';
 import type { MessageReader, ModelRequestEnd } from '../service/types.ts';
 import type { Outage } from '../turn/types.ts';
@@ -23,6 +29,10 @@ export interface GardenStart {
 export interface GardenOptions extends Partial<GardenStart> {
   readonly contextWindow?: number;
   readonly slots?: number;
+  readonly silentAfterMs?: number;
+
+  // Hears each request's end as whoever prices it does, beside the garden's own list of them.
+  readonly onRequestPriced?: (end: PricedRequest) => void;
   readonly idleWake?: IdleWake;
 
   // What goes on of the garden's threads while nixie is held. Left out, nothing does.
@@ -89,9 +99,13 @@ export interface GardenModel {
   waitsFor: ModelWait | null;
   contextWindow: number;
 
-  // Whether the model a step read is still the one to send to.
-  isCurrent: () => boolean;
+  // The ID of the provider the model is at.
+  provider: string;
 
-  // Whether the rules let a request go to the place the model is at.
+  // The providers that refused their key. A turn waits for one, whatever is chosen, until the garden
+  // connects it.
+  readonly refused: Set<string>;
+
+  // Whether the rules let a request go to the greenhouse. They allow every other provider.
   isAllowed: boolean;
 }

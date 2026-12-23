@@ -20,7 +20,12 @@ export interface ScriptedStream {
 // One scripted answer: a stream, an error response before any stream, or a redirect.
 export type ScriptedAnswer =
   | ScriptedStream
-  | { readonly kind: 'error'; readonly status: number; readonly body: unknown }
+  | {
+      readonly kind: 'error';
+      readonly status: number;
+      readonly body: unknown;
+      readonly headers?: Readonly<Record<string, string>>;
+    }
   | { readonly kind: 'redirect'; readonly status: number; readonly location: string };
 
 export interface ScriptedRequest {
@@ -63,7 +68,10 @@ export function buildScriptedFetch(answers: readonly ScriptedAnswer[]): Scripted
 
       return match(answer)
         .with({ kind: 'error' }, (refused) =>
-          Response.json(refused.body, { status: refused.status }),
+          Response.json(refused.body, {
+            status: refused.status,
+            ...(refused.headers === undefined ? {} : { headers: refused.headers }),
+          }),
         )
         .with(
           { kind: 'redirect' },

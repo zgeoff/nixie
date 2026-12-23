@@ -3,6 +3,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
+import { createDeploymentProvider } from '@heynixie/model-provider';
 import type { SandboxRuntime } from '@heynixie/sandbox';
 import { TEST_IMAGE } from '@heynixie/sandbox-docker/test-utils';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
@@ -24,6 +25,10 @@ export interface ModelHostPlan {
 
   // Where the provider answers, such as a scripted model API on a local port.
   readonly baseURL: string;
+
+  // Where a second provider answers, the shed, which has a key of its own and runs claude-sonnet-5-5.
+  // Left out, there is only the model at home.
+  readonly shedURL?: string;
 
   // Left out, the guest the release build writes.
   readonly readGuestScript?: NixieModelPorts['readGuestScript'];
@@ -49,17 +54,22 @@ export async function startModelHost(plan: ModelHostPlan) {
 
   const mountedSecrets = new Set<string>();
 
+  const logLines: string[] = [];
+
   const opened = await openNixieModel(
     {
-      profile: {
-        api: 'anthropic-messages',
-        model: 'claude-haiku-5-5',
-        baseURL: plan.baseURL,
-        credential: { kind: 'api_key' },
-        effort: 'medium',
-        cacheLifetime: 'short',
+      choice: { provider: 'home', model: 'claude-haiku-5-5', effort: 'medium' },
+      home: {
+        profile: {
+          api: 'anthropic-messages',
+          model: 'claude-haiku-5-5',
+          baseURL: plan.baseURL,
+          credential: { kind: 'api_key' },
+          effort: 'medium',
+          cacheLifetime: 'short',
+        },
+        contextWindow: 200_000,
       },
-      contextWindow: 200_000,
       keyPath,
       impdURL: 'http://127.0.0.1:9',
       impdTokenPath: join(folder, 'impd.token'),
@@ -79,17 +89,30 @@ export async function startModelHost(plan: ModelHostPlan) {
     },
   );
 
+  const model = opened.model;
+
+  invariant(model !== undefined, 'the settings name a model');
+
+  const shed = plan.shedURL === undefined ? [] : [buildShedProvider(plan.shedURL)];
+
   const started = await startNixieHost(
     { ...store, zone: 'UTC' },
     {
       ...opened,
       networkSettings: pickNetworkSettings({
-        NIXIE_LOCAL_ORIGINS: [new URL(plan.baseURL).origin],
+        NIXIE_LOCAL_ORIGINS: [plan.baseURL, plan.shedURL ?? plan.baseURL].map(
+          (url) => new URL(url).origin,
+        ),
       }),
+      model: { ...model, providers: [...(model.providers ?? []), ...shed] },
       mountedSecrets,
       clock,
       ids: systemIDs,
-      log: throwHookFailure,
+      log: (event, fields) => {
+        logLines.push(JSON.stringify([event, fields]));
+
+        throwHookFailure(event, fields);
+      },
     },
   );
 
@@ -111,7 +134,10 @@ export async function startModelHost(plan: ModelHostPlan) {
     store,
     stop,
     you,
+    keyPath,
+    logLines,
     clock,
+    readPreviews: () => started.nixie.readCurrentPreviews(),
     readRetryWait: async () => {
       const previews = await started.nixie.readCurrentPreviews();
 
@@ -139,4 +165,21 @@ export async function startModelHost(plan: ModelHostPlan) {
       return read.value;
     },
   };
+}
+
+function buildShedProvider(baseURL: string) {
+  const provider = createDeploymentProvider({
+    profile: {
+      api: 'anthropic-messages',
+      model: 'claude-sonnet-5-5',
+      baseURL,
+      credential: { kind: 'api_key' },
+      effort: 'low',
+      cacheLifetime: 'short',
+    },
+    contextWindow: 200_000,
+    readKey: () => Promise.resolve('shed-secret-key'),
+  });
+
+  return { ...provider, id: 'shed', name: 'The shed' };
 }

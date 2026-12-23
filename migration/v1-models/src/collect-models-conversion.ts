@@ -1,17 +1,15 @@
 import type { ConversionItem } from '@heynixie/v1-import/extension';
 import { isRecord } from '@zgeoff/std';
-import type { ModelsConversion, ProfileChange } from './types.ts';
+import { pickProfileChoice } from './pick-profile-choice.ts';
+import type { ModelChange, ModelsConversion } from './types.ts';
 
-const PHASE_ONE_GAP = 'v2 has no per-task model choice yet';
-
-// What of v1's models section v2 can hold, as models operations, and what it can't, each named by
-// its v1 key and never by its value. No credential reference is read: every v2 profile runs on the
-// deployment's own model binding.
+// What of v1's models section v2 can hold, as inputs of models.choose, and what it can't, each named
+// by its v1 key and never by its value. No credential reference is read, so the user connects each
+// provider again.
 export function collectModelsConversion(models: unknown): ModelsConversion {
   if (!isRecord(models)) {
     return {
-      profiles: [],
-      roles: { conversation: null, task: null },
+      changes: [],
       unrepresentable: [
         { what: 'models', detail: 'the v1 config has no models section, so nothing was read' },
       ],
@@ -19,102 +17,96 @@ export function collectModelsConversion(models: unknown): ModelsConversion {
   }
 
   const unrepresentable: ConversionItem[] = [];
-  const profiles: ProfileChange[] = [];
-  const v1Profiles = isRecord(models['profiles']) ? models['profiles'] : {};
-
-  for (const [profileID, profile] of Object.entries(v1Profiles)) {
-    const change = pickProfileChange(profileID, profile);
-
-    if ('detail' in change) {
-      unrepresentable.push(change);
-    } else {
-      profiles.push(change);
-    }
-  }
-
+  const changes: ModelChange[] = [];
+  const profiles = isRecord(models['profiles']) ? models['profiles'] : {};
   const roles = isRecord(models['roles']) ? models['roles'] : {};
 
-  if (roles['activity'] !== undefined) {
-    unrepresentable.push({
-      what: 'models.roles.activity',
-      detail: 'v2 has no activity role, so no activity call runs on a model',
-    });
+  const named = new Set<unknown>();
+
+  // Each profile that can't come over is reported once, whoever names it.
+  const refused = new Map<string, string>();
+
+  const addUse = (
+    what: string,
+    profileID: unknown,
+    buildInput: (choice: Readonly<Record<string, string>>) => ModelChange['input'],
+  ): void => {
+    named.add(profileID);
+
+    if (typeof profileID !== 'string' || profiles[profileID] === undefined) {
+      unrepresentable.push({ what, detail: 'the profile it names is not in the config' });
+
+      return;
+    }
+
+    const picked = pickProfileChoice(profiles[profileID]);
+
+    if (picked.kind === 'none') {
+      refused.set(profileID, picked.detail);
+
+      if (what !== `models.profiles.${profileID}`) {
+        unrepresentable.push({ what, detail: "the profile it names didn't come over" });
+      }
+
+      return;
+    }
+
+    changes.push({ what, input: buildInput(picked.choice), provider: picked.provider });
+  };
+
+  for (const role of ['conversation', 'task'] as const) {
+    if (roles[role] !== undefined) {
+      addUse(`models.roles.${role}`, roles[role], (choice) => ({ [role]: choice }));
+    }
   }
 
   const selectable = isRecord(models['selectable']) ? models['selectable'] : {};
 
-  for (const name of Object.keys(selectable)) {
-    unrepresentable.push({ what: `models.selectable.${name}`, detail: PHASE_ONE_GAP });
+  for (const [name, entry] of Object.entries(selectable)) {
+    const selected = isRecord(entry) ? entry : {};
+    const description = selected['description'];
+    const about = typeof description === 'string' ? description : '';
+
+    addUse(`models.selectable.${name}`, selected['profile'], (choice) => ({
+      taskModels: { [name]: { choice, about, asksFirst: true } },
+    }));
   }
 
-  // v1 applied its limits whether or not the file wrote them, so they are always listed.
-  unrepresentable.push({
-    what: 'models.limits',
-    detail:
-      "v1's day and month turn limits, unanswered request limit and model calls per turn, written or default, don't come over: v2 has no setting for them. Its task run limits convert through the tasks importer",
-  });
+  // A profile that nothing names stays one that a task can be given, and asks first.
+  for (const profileID of Object.keys(profiles).filter((id) => !named.has(id))) {
+    addUse(`models.profiles.${profileID}`, profileID, (choice) => ({
+      taskModels: {
+        [profileID]: { choice, about: `${choice['model'] ?? ''}, from v1.`, asksFirst: true },
+      },
+    }));
+  }
 
-  return {
-    profiles,
-    roles: { conversation: pickRoleName(roles['conversation']), task: pickRoleName(roles['task']) },
-    unrepresentable,
-  };
+  for (const [profileID, detail] of refused) {
+    unrepresentable.push({ what: `models.profiles.${profileID}`, detail });
+  }
+
+  return { changes, unrepresentable: [...unrepresentable, ...collectGaps(roles)] };
 }
 
-const EFFORTS = new Set(['low', 'medium', 'high', 'xhigh']);
+function collectGaps(roles: Readonly<Record<string, unknown>>): ConversionItem[] {
+  const activity =
+    roles['activity'] === undefined
+      ? []
+      : [
+          {
+            what: 'models.roles.activity',
+            detail: 'v2 has no activity role, so no activity call runs on a model',
+          },
+        ];
 
-// One v1 profile as the input of models.set-profile, or why v2 can't hold it.
-function pickProfileChange(profileID: string, profile: unknown): ProfileChange | ConversionItem {
-  const what = `models.profiles.${profileID}`;
+  return [
+    ...activity,
 
-  if (!isRecord(profile)) {
-    return { what, detail: 'the profile is not a map of settings' };
-  }
-
-  if (profile['provider_pin'] !== undefined) {
-    return { what, detail: 'v2 has no provider pin, which routes requests through one provider' };
-  }
-
-  const effort = profile['effort'];
-
-  if (typeof effort !== 'string' || !EFFORTS.has(effort)) {
-    return {
-      what,
-      detail: 'v2 takes the effort low, medium, high or xhigh, and this profile sets another',
-    };
-  }
-
-  const dropped = ['images', 'tool_search'].filter((key) => profile[key] !== undefined);
-  const cacheLifetime = profile['cache_ttl'] === '1h' ? 'long' : 'short';
-
-  return {
-    profileID,
-    input: {
-      profileID,
-      model: profile['model'],
-      effort,
-      cacheLifetime,
-      contextWindow: profile['context_window'],
-      prices: isRecord(profile['prices']) ? profile['prices'] : null,
-      api: profile['api'],
-      baseURL: profile['base_url'],
-      credential: pickCredentialKind(profile),
+    // v1 applied its limits whether or not the file wrote them, so they are always listed.
+    {
+      what: 'models.limits',
+      detail:
+        "v1's day and month turn limits, unanswered request limit and model calls per turn, written or default, don't come over: v2 has no setting for them. Its task run limits convert through the tasks importer",
     },
-    dropped,
-    isUnpriced: !isRecord(profile['prices']),
-  };
-}
-
-// A plan login is the plan of the profile's API; anything else is an API key. The account a ChatGPT
-// plan signs in with comes from the deployment's binding.
-function pickCredentialKind(profile: Readonly<Record<string, unknown>>): string {
-  if (profile['plan_login'] !== true) {
-    return 'api_key';
-  }
-
-  return profile['api'] === 'anthropic-messages' ? 'claude_plan' : 'chatgpt_plan';
-}
-
-function pickRoleName(value: unknown): string | null {
-  return typeof value === 'string' && value !== '' ? value : null;
+  ];
 }

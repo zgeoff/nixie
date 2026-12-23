@@ -75,7 +75,7 @@ const models = createModels({
 interface Provider<Profile> {
   id: string; // kept with your choice, so it never changes. Also the type of its secrets use
   name: string; // 'ChatGPT plan'
-  connect: PastedKey | CodeSignIn | { kind: 'none' };
+  connect: PastedKey | CodeSignIn | DeploymentKey | { kind: 'none' };
   reaches: { origin: string; within?: string }; // where its model requests go
   models: readonly OfferedModel[];
   buildProfile: (choice: ModelChoice) => Profile;
@@ -97,6 +97,14 @@ interface PastedKey {
   kind: 'paste';
   sites: Binding;
   asks: string; // what to paste and where to find it, in words for you
+}
+
+interface DeploymentKey {
+  kind: 'deployment';
+  sites: Binding;
+  readKey: () => Promise<string>;
+  keySetting?: string; // what models.check calls the file's setting
+  lastDay?: string;
 }
 ```
 
@@ -122,7 +130,8 @@ await act('models.read', {});
 //     conversation: { choice, waiting: null },
 //     task: { choice: null, waiting: null },
 //     small: null,
-//     taskModels: { careful: { choice, about, asksFirst, waiting: "OpenRouter isn't connected." } } }
+//     taskModels: { careful: { choice, about, asksFirst, waiting: "OpenRouter isn't connected." } },
+//     issues: [] } // stored choices that nixie can't read, so it ignores them
 ```
 
 ```ts
@@ -158,12 +167,14 @@ await models.listTaskModels(wired); // → [{ name: 'careful', about, asksFirst:
 // The agent module declares it and ModelChoice. The distribution builds the agent's readModel from it.
 interface ChosenModel<Profile> {
   // …existing fields: model, contextWindow, profile. isCurrent goes
+  kind: 'ready';
   provider: string; // the provider's id, kept in the opening of a transcript
-  choice: ModelChoice; // the agent keeps it in clear with the turn's first request
+  choice: ModelChoice; // the agent keeps it in clear with each request
   isPriced: boolean;
   pictures?: { count: number; bytes: number } | null;
   canLoadTools?: boolean;
   reaches: readonly Reach[]; // the provider's one place, covered by the action that connected it
+  owner?: string; // 'models', the feature that holds the credential. The network opens in its name
   send: (network: FeatureNetwork, url: string, init: RequestInit) => Promise<Response>; // adds the sealed key
 }
 
@@ -177,7 +188,7 @@ type WaitReason =
 
 // Wired to the agent's onRequestPriced, in the write that ends the request.
 models.noteRequestEnded(wired, end); // end: { provider, model, usage, startedSeq, error: FailureKind | null }
-models.findPrice({ provider: end.provider, model: end.model }, end.usage);
+await models.findPrice(wired, { provider: end.provider, model: end.model }, end.usage);
 
 models.readWaiting; // { wakesOn, read }, for what needs you. Its read answers { items, nextAtMs }
 ```
@@ -187,7 +198,16 @@ models.readWaiting; // { wakesOn, read }, for what needs you. Its read answers {
 ```ts
 // Each is on a subject of type models.provider, made at the first connect.
 type NewModelEvents = {
-  'models.connected': { provider: string; by: 'you' | 'deployment'; lastDay?: string }; // sealed: account
+  // actionID is the action that connected it, null for the deployment. origin is where the
+  // deployment's key goes. sealed: account
+  'models.connected': {
+    provider;
+    by: 'you' | 'deployment';
+    actionID;
+    fingerprint;
+    lastDay?;
+    origin?;
+  };
   'models.key-refused': { provider: string; atMs: number };
   'models.disconnected': { provider: string };
   'models.key-taken': { provider: string; digest: string }; // of the deployment's key file
@@ -216,13 +236,16 @@ and the old one isn't sent to a company that never saw it. A turn under way keep
   the adapter, so a release that changes an address needs no new key.
 - An address is a constant of its adapter. Only the deployment gives one, for the model at home.
 - Only the model at home may use plain http. On another machine it names `within`, which is one
-  address when it has a key. On nixie's own machine its origin is in `NIXIE_LOCAL_ORIGINS`.
+  address when it has a key. A private IPv4 address in the settings names itself. A name needs
+  `NIXIE_MODEL_WITHIN`. On nixie's own machine its origin is in `NIXIE_LOCAL_ORIGINS`.
 - The model at home connects with `readKey`, or with nothing, and is then always connected.
 - The list of models and prices ships with the adapter. A test holds it equal to the provider
   library's own list.
 - A price is null when the list says zero or less, unless the model's ID ends in `:free`. It is null
   too when the list has more than one step for long prompts.
 - An adapter's error names the status and the kind of failure. It never repeats the reply.
+- nixie sends a request out of the sandbox only when it names the model and the upstream that you
+  chose, because a hostile answer could take over the program that reads it.
 
 ### Connecting
 
@@ -233,6 +256,7 @@ and the old one isn't sent to a company that never saw it. A turn under way keep
 - Disconnecting removes the credential. Secrets tells a provider that can be told. For any other,
   the page says to end the key there.
 - A provider that this release lacks stays on the page by its ID, unused, until you disconnect it.
+  Its sealed credential stays, because no adapter names its secrets use.
 
 ### The deployment's first key
 
@@ -242,6 +266,9 @@ and the old one isn't sent to a company that never saw it. A turn under way keep
   them.
 - A changed file replaces the key that came from the file, and no other. After you pasted a key or
   disconnected, nixie notes the new digest and does nothing else.
+- nixie takes the key of a model at home for the one server that the settings name. When they name
+  another server later, nixie doesn't send it the old key. The provider isn't connected until the
+  file holds a key again.
 - When the file is missing or empty, nixie starts and keeps what it has. `models.check`, a
   `HealthCheck` of weight `advice`, names the file's setting until the file is back.
 
@@ -265,7 +292,8 @@ and the old one isn't sent to a company that never saw it. A turn under way keep
 - The wait's text names the provider and what is wrong. It is the same on the page, in the
   conversation and in a notice.
 - The wait ends when the provider is connected or the choice changes. The agent looks at once when
-  either happens, and every minute besides.
+  either happens, and every minute besides. The distribution lists the subject types of both in the
+  agent's `modelWakesOn`, with `secrets.secret` and `rules.rule`.
 - `readWaiting.wakesOn` is `['models.provider', 'models.settings', 'secrets.secret']`. The last one
   tells of a sign-in that ended.
 - `readWaiting` has one item for each provider that you use and that ended, refused its key, or is
@@ -298,34 +326,43 @@ for `renewal-failed`. So each adapter reports `auth` with no knowledge of secret
 
 - Each request is priced once, when it ends, from the prices of the release that runs then.
 - A request that failed or was cut off is priced from the usage it reported. With none reported, the
-  price is unknown, and the total says "at least". A task with a dollar limit then holds.
+  price is unknown, and the total says "at least". A task with a dollar limit then holds, after a
+  restart too, because the provider may have charged for it.
+- A request that the provider refused before it began to answer, or that never reached it, cost
+  nothing and holds nothing. The refusal is a status of `4xx`, `503` or `529`, or a rate limit, an
+  overload or the like as the first event of the stream. Any other error, such as a gateway's
+  timeout, can come after the model began.
+- The adapter marks a free request with `isFree`, and `PricedRequest` carries the mark. The program
+  in the sandbox judges the stream, as it already reports the usage. nixie itself judges the status,
+  and whether the request went out.
 - An adapter reports the cache writes kept for an hour apart, as `cacheWriteHourTokens`. When its
   API doesn't, it fills that from the request's own cache time.
 - A plan's requests are priced as if you paid by the token, so a dollar limit on a task holds there
   too.
 - A dollar limit needs a price. A task with one on a model without one holds, and says: "It has a
   dollar limit, and nixie doesn't know what its model costs. Choose a model with a known price to
-  let it go on."
+  let it go on." When you choose such a model while the task works, its next request waits the same
+  way.
 
-### From today's settings and stores
+### From v1 and the deployment's settings
 
-- `models.set-profile`, `models.remove-profile` and `models.set-roles` go. The import calls
-  `models.choose`.
-- A stored profile, an imported one and `NIXIE_MODEL_*` find their provider by one table:
+- The import calls `models.choose`. An imported profile and `NIXIE_MODEL_*` find their provider by
+  one table:
 
 | API and credential                        | Provider                      |
 | ----------------------------------------- | ----------------------------- |
 | Messages, key, Anthropic's address        | `anthropic-key`               |
-| Messages, plan token                      | `claude-plan`                 |
+| Messages, plan token, Anthropic's address | `claude-plan`                 |
 | Responses, key, OpenAI's address          | `openai-key`                  |
 | either, OpenRouter's address              | `openrouter`                  |
 | Responses, ChatGPT plan through a gateway | `chatgpt-plan`, not connected |
 | anything else                             | the model at home             |
 
 - A profile that no role names becomes a task model of the same name that asks first.
-- Prices that you typed stay only for the model at home. The release notes say so.
-- A model the provider doesn't list stays chosen, and waits with `model-gone`.
-- The import brings no key. It names each provider to connect, and reports what has no place here.
+- A stored choice of a model that the provider doesn't list stays, and waits with `model-gone`. The
+  import can't choose such a model, so it reports the choice, and you choose again.
+- The import brings no key. It names each provider to connect, and reports what has no place here,
+  such as a model at home, which only the deployment sets.
 
 ### What arrives in the middle
 
@@ -337,7 +374,6 @@ for `renewal-failed`. So each adapter reports `auth` with no knowledge of secret
 | a crash or restart     | The turn goes on, or waits again                                                          | One commit                           |
 | a silent service       | The agent's own limit ends it                                                             | reaches nothing                      |
 | the same request twice | The agent sends one at a time for a thread                                                | changes nothing                      |
-| an older store         | An opening with no provider counts as the same one                                        | reads as the table above says        |
 | a rule that now denies | says that your rules stop it                                                              | The rules judge it                   |
 | a disconnected account | waits with `not-connected`                                                                | stays, so connecting again is enough |
 
@@ -376,7 +412,7 @@ for `renewal-failed`. So each adapter reports `auth` with no knowledge of secret
 
 ## Build order
 
-1. Choices, the provider on `ChosenModel`, and reading an older store.
+1. Choices, and the provider on `ChosenModel`.
 2. The `auth` wait with the agent, the `403` rule and `retryAtMs`. The agent's `onRequestPriced`
    comes here for turns and compactions, and asks join it later.
 3. The adapters for pasted keys, with their lists, prices and the hour's cache writes.
@@ -394,7 +430,7 @@ either.
   try counted.
 - A `403` about one model leaves the provider in use.
 - Two providers with the same model name are told apart in a price and in a refusal.
-- A store and settings of the release before open with the same model answering.
+- A nixie that `NIXIE_MODEL_*` set up starts with that model answering.
 - No event, action, log line or error holds a key, a code or a token.
 - The v1 tests named in the table pass under their titles.
 

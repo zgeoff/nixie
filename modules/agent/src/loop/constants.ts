@@ -60,4 +60,5 @@ export const DEFAULT_LOOP_SETTINGS = {
   unansweredLimit: 3,
   retryDelayMs: 30_000,
   maxRetryDelayMs: 300_000,
+  silentAfterMs: 15 * 60_000,
 } as const;

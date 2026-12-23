@@ -1,7 +1,6 @@
 import type { JsonObject } from '@heynixie/kernel';
 import type {
   AnswerBlock,
-  AnswerMessage,
   FailureKind,
   ModelEvent,
   ModelProvider,
@@ -31,7 +30,7 @@ export interface ScriptedReply {
   readonly fail?: {
     readonly error: FailureKind;
     readonly detail: string;
-    readonly source?: AnswerMessage['source'];
+    readonly isFree?: true;
   };
   readonly gate?: Promise<void>;
 
@@ -110,7 +109,7 @@ async function* streamScriptedReply(
       kind: 'failed',
       error: reply.fail.error,
       detail: reply.fail.detail,
-      ...(reply.fail.source === undefined ? {} : { source: reply.fail.source }),
+      ...(reply.fail.isFree === undefined ? {} : { isFree: reply.fail.isFree }),
       ...(reply.usage === undefined ? {} : { usage: reply.usage }),
     };
 

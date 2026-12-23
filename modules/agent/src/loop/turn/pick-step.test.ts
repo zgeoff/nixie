@@ -19,6 +19,7 @@ function setupTest(hasContext = false) {
       retryDelayMs: 1000,
       maxRetryDelayMs: 1500,
       headsUp: 0.7,
+      minRecheckMs: 100,
     },
     hasContext,
     isLasting: false,
@@ -27,6 +28,7 @@ function setupTest(hasContext = false) {
     scopeID: null,
     nowMs: 1_000_000,
     model: null,
+    provider: null,
     digest: null,
   };
 
@@ -62,6 +64,7 @@ function setupTest(hasContext = false) {
       requestID,
       purpose: 'turn',
       contextWindow: 1000,
+      choice: { provider: 'greenhouse', model: 'greenhouse-1', effort: 'high' },
     }),
     answer: (requestID: string, contextTokens: number | null, turnID = 't-1'): RecordSpec => ({
       kind: 'message',
@@ -109,6 +112,7 @@ function setupTest(hasContext = false) {
       requestID,
       purpose: 'compaction',
       contextWindow: 1000,
+      choice: { provider: 'greenhouse', model: 'greenhouse-1', effort: 'high' },
     }),
     renewed: (reason: RenewalReason): RecordSpec => ({
       kind: 'renewed',
@@ -230,6 +234,8 @@ test('it ends a request that a killed round left open as interrupted before anyt
     requestID: 'r-1',
     purpose: 'turn',
     startedAtMs: 2,
+    startedSeq: 2,
+    sentTo: { provider: 'greenhouse', model: 'greenhouse-1' },
   });
 });
 
@@ -317,27 +323,97 @@ test('it ignores an interrupt of an earlier turn', () => {
   });
 });
 
-test('it fails the turn at once on a refused credential on a thread that is there for good', () => {
-  const ctx = setupTest();
-  const records = ctx.build(ctx.input(), ctx.started(), ctx.failed('r-1', 'auth'));
+test.each([{ isLasting: true }, { isLasting: false }])(
+  'it asks for the model again at once after a refused key, with isLasting $isLasting',
+  (row) => {
+    const ctx = setupTest();
+    const records = ctx.build(ctx.input(), ctx.started(), ctx.failed('r-1', 'auth'));
 
-  expect(pickStep(records, { ...ctx.facts, isLasting: true })).toStrictEqual({
-    kind: 'end-turn',
+    expect(pickStep(records, { ...ctx.facts, ...row, nowMs: 3 })).toStrictEqual({
+      kind: 'request',
+      turnID: 't-1',
+      cutBy: null,
+    });
+  },
+);
+
+test('it counts no refused key as a try, and waits a little longer after each one in a row', () => {
+  const ctx = setupTest();
+
+  const refusals = [1, 2, 3].flatMap((count) => [
+    ctx.started(`r-${String(count)}`),
+    ctx.failed(`r-${String(count)}`, 'auth'),
+  ]);
+
+  const records = ctx.build(ctx.input(), ...refusals);
+
+  expect([
+    pickStep(records, { ...ctx.facts, nowMs: 7 }),
+    pickStep(records, { ...ctx.facts, nowMs: 207 }),
+  ]).toStrictEqual([
+    { kind: 'wait', untilMs: 207 },
+    { kind: 'request', turnID: 't-1', cutBy: null },
+  ]);
+});
+
+test.each([
+  { name: 'waits until the provider takes more', retryAtMs: 5000, untilMs: 5000 },
+  { name: 'waits its own delay when that is longer', retryAtMs: 10, untilMs: 1003 },
+  {
+    name: 'waits a day at most, whatever the provider says',
+    retryAtMs: 9_000_000_000,
+    untilMs: 24 * 60 * 60_000 + 3,
+  },
+])('it $name', (row) => {
+  const ctx = setupTest();
+
+  const records = ctx.build(ctx.input(), ctx.started(), {
+    kind: 'request-ended',
     turnID: 't-1',
-    end: { outcome: 'failed', reason: { kind: 'model', error: 'auth' } },
+    requestID: 'r-1',
+    purpose: 'turn',
+    outcome: 'failed',
+    error: 'rate_limit',
+    retryAtMs: row.retryAtMs,
+  });
+
+  expect(pickStep(records, { ...ctx.facts, nowMs: 3 })).toStrictEqual({
+    kind: 'wait',
+    untilMs: row.untilMs,
   });
 });
 
-test('it retries a refused credential on a thread with a run', () => {
-  const ctx = setupTest();
-  const records = ctx.build(ctx.input(), ctx.started(), ctx.failed('r-1', 'auth'));
+test.each([
+  { cutBy: 'restart', isLasting: true, kind: 'end-turn' },
+  { cutBy: 'forget', isLasting: true, kind: 'request' },
+  { cutBy: 'forget', isLasting: false, kind: 'request' },
+] as const)(
+  'it gives $kind after requests that a $cutBy cut in a row, with isLasting $isLasting',
+  (row) => {
+    const ctx = setupTest();
 
-  expect(pickStep(records, ctx.facts)).toStrictEqual({
-    kind: 'request',
-    turnID: 't-1',
-    cutBy: null,
-  });
-});
+    const cuts = [1, 2, 3].flatMap((count): RecordSpec[] => [
+      ctx.started(`r-${String(count)}`),
+      {
+        kind: 'request-ended',
+        turnID: 't-1',
+        requestID: `r-${String(count)}`,
+        purpose: 'turn',
+        outcome: 'interrupted',
+        error: null,
+        cutBy: row.cutBy,
+      },
+    ]);
+
+    const step = pickStep(ctx.build(ctx.input(), ...cuts), {
+      ...ctx.facts,
+      isLasting: row.isLasting,
+      requestLimit: null,
+    });
+
+    expect(step.kind).toBe(row.kind);
+  },
+);
 
 test('it counts the failed requests of a thread with a run from the last answer', () => {
   const ctx = setupTest();
@@ -600,6 +676,7 @@ test('it fails the turn with the window of the model that refused the request, w
       requestID: 'r-2',
       purpose: 'turn',
       contextWindow: 500,
+      choice: { provider: 'greenhouse', model: 'greenhouse-1', effort: 'high' },
     },
     ctx.failed('r-2', 'overflow'),
   );
@@ -892,7 +969,6 @@ test.each([
   { error: 'overflow', isLasting: true },
   { error: 'overflow', isLasting: false },
   { error: 'sandbox', isLasting: true },
-  { error: 'auth', isLasting: true },
 ] as const)(
   'it sends the turn at once after a compaction that failed with $error, with isLasting $isLasting, and compacts again in the next turn',
   (row) => {
@@ -929,6 +1005,30 @@ test.each([
     ]);
   },
 );
+
+test('it asks for the summary again after a refused key, and counts no try', () => {
+  const ctx = setupTest();
+
+  const records = ctx.build(
+    ctx.answer('r-0', 900, 't-0'),
+    ctx.turnEnded('t-0'),
+    ctx.input(),
+    ctx.compacting('r-1'),
+    ctx.failed('r-1', 'auth', 'compaction'),
+  );
+
+  const facts = {
+    ...ctx.facts,
+    requestLimit: 1,
+    settings: { ...ctx.facts.settings, unansweredLimit: 1 },
+  };
+
+  expect(pickStep(records, facts)).toStrictEqual({
+    kind: 'compact',
+    turnID: 't-1',
+    contextTokens: 900,
+  });
+});
 
 test('it compacts again after a cut compaction, and counts the cut among the unanswered requests', () => {
   const ctx = setupTest();
@@ -1439,6 +1539,7 @@ test.each([
         requestID: 'r-2',
         purpose: 'turn',
         contextWindow: 1000,
+        choice: { provider: 'greenhouse', model: 'greenhouse-1', effort: 'high' },
         cutBy: 'm-2',
       },
       ctx.failed('r-2', 'rate_limit'),

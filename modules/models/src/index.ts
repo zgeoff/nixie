@@ -1,12 +1,11 @@
-export { models } from './models.ts';
+export { createModels } from './create-models.ts';
+export type { ModelsOptions } from './create-models.ts';
 
 export type {
-  AnswerPricer,
-  AnswerSource,
-  ModelRole,
-  ModelsOptions,
-  Parsed,
-  PricedAnswer,
-  RoleProfile,
-  RouteProfile,
+  AskedFor,
+  FirstModel,
+  OfferedModel,
+  Provider,
+  ReadModel,
+  WaitingModel,
 } from './types.ts';

@@ -71,13 +71,19 @@ interface AgentOptions<Profile> {
     wired: WiredRead,
     asked: { feature: string; threadID: string; inTurn?: ModelChoice },
   ) => Promise<ChosenModel<Profile> | ModelWait>;
+  modelWakesOn?: readonly string[]; // subject types. A write on one makes each turn that waits look again
   silentAfterMs?: number; // 15 minutes when left out. Any event of the stream starts it again
 }
 
 // ModelChoice is the whole choice a turn began with, such as its effort. Its fields are in
 // model-providers.md, and the agent module declares it. isCurrent goes from ChosenModel.
 
-type ModelEvent = /* …existing */ { kind: 'failed'; /* …existing */ retryAtMs?: number };
+// A failed request gains two fields.
+type FailedRequest = {
+  /* …existing */
+  retryAtMs?: number;
+  isFree?: true; // the provider refused it before it began to answer, or never got it
+};
 ```
 
 ```text
@@ -85,7 +91,7 @@ clear part of each event, each field optional but zone
   agent.input            zone, for a message, and the fields in agent-pictures.md
   agent.context          zone, as in agent.news, agent.task-state, agent.heads-up and agent.renewed
   agent.opened           zone, provider, carried (the names of the tools carried in)
-  agent.turn-started     choice, the whole ModelChoice
+  agent.request-started  choice, the whole ModelChoice. The turn keeps the newest one
   agent.tool-use-ended   actionID, loads (the names of the tools it loaded)
   agent.request-ended    cutBy 'restart' | 'forget' | 'user', retryAtMs
   agent.compacted        zone, null only in an import, cause 'threshold' | 'overflow', tokensBefore, tokensAfter
@@ -233,10 +239,9 @@ after the results, and the model replies.
 | A tool use             | Its result is kept without words                                                                                      | The kernel holds the action's send                        | The call asks again under its key, and the action runs once                   | The send's own limit                                                                                                                                 | One key acts once                                             |
 | Context after a change | A block that quotes what was forgotten is dropped                                                                     | The turn's next step asks                                 | No context record yet, so the sources are asked again                         | After 3 seconds, nothing is added                                                                                                                    | A context record already there stops a second ask             |
 
-**An older store.** An opening with no provider counts as the same provider. A tool use with no
-`actionID` in clear reads it from its reference. A request that ended with no `cutBy` and no error
-counts as cut by a restart. The digest of an older opening covers every tool, so each open
-transcript is followed by a new one, once.
+**An older store.** A tool use with no `actionID` in clear reads it from its reference. A request
+that ended with no `cutBy` and no error counts as cut by a restart. The digest of an older opening
+covers every tool, so each open transcript is followed by a new one, once.
 
 **An imported summary.** It has a null zone, and shows its time in the zone of the opening it is
 sent with.
@@ -284,13 +289,17 @@ sent with.
   `request_too_large`, and nothing retries it.
 - The agent opens the network for each request itself, with `openNetwork`, the work `models.step`
   and the model's `reaches`, and closes it when the request ends. A runner declares no model site.
+  The network opens in the name of `ChosenModel.owner`, so the action that connected the provider
+  can cover the place.
 - A turn keeps the choice it began with, and passes it as `inTurn`. A turn that waits doesn't, so a
   new choice lets it go on.
 - A request that ends as `auth` ends no turn and counts as no try, in a task too. The hook that
   hears of the end runs in the same write, so the step's next `readModel` answers with the wait.
 - `ToolUse.signal` aborts when you interrupt the turn, and when the step ends. Today it is the
   worker's signal, which an interrupt doesn't abort.
-- A retry waits for the later of `retryAtMs` and the loop's own wait, also after a restart.
+- A retry waits for the later of `retryAtMs` and the loop's own wait, also after a restart. nixie
+  waits no longer than a day on a provider's word, and a new message or Retry in the conversation
+  tries at once.
 - Only `cutBy: 'restart'` counts toward the 3.
 - A forget wakes the loop through `step.forgotten`. The loop looks for a record the request was
   built from that lost its words, and for a picture it carries that is gone. When it finds either,
@@ -316,7 +325,8 @@ sent with.
   hold, writes no message and wakes nobody.
 - `healthCheck` isn't ready once the conversation's turn gives up, or at the first refused model
   credential. Its reason gives the count and the kind of failure. It is read from the log, so a
-  restart keeps it, and the next good turn clears it. Its weight is `advice`.
+  restart keeps it, and the model's next answer clears it. Its weight is `advice`. The distribution
+  names the conversation in `watchedThreadID`.
 
 ### Words
 

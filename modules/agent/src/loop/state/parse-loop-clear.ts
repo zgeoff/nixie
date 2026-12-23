@@ -10,11 +10,13 @@ import type {
   OpeningReason,
   RecordBase,
   RenewalReason,
+  RequestCut,
   RequestPurpose,
 } from './types.ts';
 
 const STOPS = ['end', 'tool_uses', 'output_cap', 'refusal'] as const satisfies readonly Stop[];
 const PURPOSES = ['turn', 'compaction'] as const satisfies readonly RequestPurpose[];
+const REQUEST_CUTS = ['restart', 'forget', 'user'] as const satisfies readonly RequestCut[];
 
 const RENEWAL_REASONS = [
   'forget',
@@ -98,7 +100,16 @@ const opened = z.object({
   reason: z.enum(OPENING_REASONS),
   digest: z.string(),
   model: z.string(),
+  provider: z.string(),
   zone,
+});
+
+const choice = z.object({
+  provider: z.string(),
+  model: z.string(),
+  effort: z.string(),
+  cacheFor: z.enum(['minutes', 'hour']).exactOptional(),
+  upstream: z.string().exactOptional(),
 });
 
 const requestStarted = z.object({
@@ -107,6 +118,7 @@ const requestStarted = z.object({
   purpose: z.enum(PURPOSES),
   cutBy: z.string().exactOptional(),
   contextWindow: z.number(),
+  choice,
 });
 
 const toolUseRef = z.object({ id: z.string(), name: z.string() });
@@ -141,6 +153,8 @@ const requestEnded = z.object({
   purpose: z.enum(PURPOSES),
   outcome: z.enum(['failed', 'interrupted']),
   error: z.enum(FAILURE_KINDS).nullable().default(null),
+  cutBy: z.enum(REQUEST_CUTS).exactOptional(),
+  retryAtMs: z.number().exactOptional(),
 });
 
 const turnEnded = z.object({
