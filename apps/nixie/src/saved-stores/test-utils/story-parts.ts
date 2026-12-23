@@ -10,6 +10,7 @@ import { RULES_STORY } from './rules-story.ts';
 import { SECRETS_STORY } from './secrets-story.ts';
 import { SKILLS_STORY } from './skills-story.ts';
 import { THREADS_STORY } from './threads-story.ts';
+import { TIMERS_STORY } from './timers-story.ts';
 import type { StoryPart } from './types.ts';
 
 // Every feature's part, each written on a store of its own.
@@ -26,4 +27,5 @@ export const STORY_PARTS: readonly StoryPart[] = [
   DEVICES_STORY,
   SECRETS_STORY,
   FILES_STORY,
+  TIMERS_STORY,
 ];
