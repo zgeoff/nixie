@@ -14,7 +14,7 @@ test('it returns every record after the sequence with the rows as of that record
   await writeRecords(ctx.log, [
     { kind: 'owner_message', definitions: { snapshotHash: 'sha256:aa11' }, thread: 'conversation' },
     {
-      kind: 'turn_finished',
+      kind: 'tool_result',
       definitions: { snapshotHash: 'sha256:aa11' },
       thread: 'conversation',
       erasable: { text: 'second' },

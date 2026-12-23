@@ -1,0 +1,17 @@
+{
+  "extends": "./apps/web/tsconfig.json",
+  "compilerOptions": {
+    // the paste spike imports its files by their .ts paths
+    "allowImportingTsExtensions": true,
+    // the app's own types, by path where only the app installs the package
+    "types": [
+      "bun",
+      "./apps/web/node_modules/vite/client",
+      "@zgeoff/bun-test-extended",
+      "@zgeoff/bun-test-react"
+    ]
+  },
+  "include": ["apps/web", "research/paste-spans"],
+  // git ignores build output
+  "exclude": ["**/dist"]
+}

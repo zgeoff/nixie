@@ -8,9 +8,6 @@
     ".": "./src/index.ts",
     "./mocks": "./src/mocks/index.ts"
   },
-  "scripts": {
-    "typecheck": "tsrs --fast --noEmit"
-  },
   "dependencies": {
     "@heynixie/definitions": "workspace:*",
     "zod": "catalog:"

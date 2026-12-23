@@ -16,9 +16,6 @@
     "./search": "./src/entries/search/index.ts",
     "./test-utils": "./src/test-utils/index.ts"
   },
-  "scripts": {
-    "typecheck": "tsrs --fast --noEmit"
-  },
   "dependencies": {
     "@cfworker/json-schema": "catalog:",
     "@heynixie/budgets": "workspace:*",

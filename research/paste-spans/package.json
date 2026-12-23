@@ -5,8 +5,5 @@
   "type": "module",
   "dependencies": {
     "playwright-core": "1.65.2"
-  },
-  "scripts": {
-    "typecheck": "tsrs --fast --noEmit"
   }
 }

@@ -46,7 +46,7 @@ Run the commands from the repo root.
    Expect: 3 JSON lines, each with the scenario's memory and CPU figures and the count of
    out-of-memory events.
 
-3. Typecheck with `bun run --cwd research/desktop-memory typecheck`.
+3. From the repo root, typecheck with `bun run typecheck`.
 
 ## Results
 

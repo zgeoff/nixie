@@ -6,8 +6,5 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts"
-  },
-  "scripts": {
-    "typecheck": "tsrs --fast --noEmit"
   }
 }

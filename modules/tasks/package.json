@@ -10,9 +10,6 @@
     "./task": "./src/entries/task/index.ts",
     "./test-utils": "./src/test-utils/index.ts"
   },
-  "scripts": {
-    "typecheck": "tsrs --fast --noEmit"
-  },
   "dependencies": {
     "@heynixie/budgets": "workspace:*",
     "@heynixie/clock": "workspace:*",

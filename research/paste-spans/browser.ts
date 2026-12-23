@@ -25,9 +25,9 @@ async function setCaret(page: Page, start: number, end: number): Promise<void> {
   await page.focus('textarea');
   await page.evaluate(
     (range) => {
-      document.querySelector('textarea')?.setSelectionRange(range[0], range[1]);
+      document.querySelector('textarea')?.setSelectionRange(range.start, range.end);
     },
-    [start, end],
+    { start, end },
   );
 }
 

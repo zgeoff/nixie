@@ -12,8 +12,7 @@
     "build": "vite build",
     "codegen": "panda codegen --silent",
     "dev": "vite dev",
-    "start": "bun dist/server/server.js",
-    "typecheck": "tsrs --fast --noEmit"
+    "start": "bun dist/server/server.js"
   },
   "dependencies": {
     "@heynixie/contract": "workspace:*",
