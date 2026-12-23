@@ -32,12 +32,12 @@ async function setupTest() {
   const journey = buildJourneyClock(Date.UTC(2026, 11, 16, 12));
 
   // Each wait that nixie began, so a test can skip one once it has.
-  const sleptMs: number[] = [];
+  const waits: { readonly delayMs: number; readonly signal: AbortSignal | undefined }[] = [];
 
   const clock: Clock = {
     ...journey,
     sleep: (delayMs, signal) => {
-      sleptMs.push(delayMs);
+      waits.push({ delayMs, signal });
 
       return journey.sleep(delayMs, signal);
     },
@@ -54,32 +54,40 @@ async function setupTest() {
 
     // Of the code sandboxes that nixie created, which the Docker runtime names after their
     // IDs, the ones Docker still holds, stopped ones too, or only the running ones.
-    readCodeSandboxes: (filter: 'all' | 'running') =>
-      Bun.spawnSync([
+    readCodeSandboxes: (filter: 'all' | 'running') => {
+      const listed = Bun.spawnSync([
         'docker',
         'ps',
         ...(filter === 'all' ? ['-a'] : []),
         '--no-trunc',
         '--format',
         '{{.ID}} {{.Names}}',
-      ])
-        .stdout.toString()
+      ]);
+
+      invariant(listed.success, `docker ps failed: ${listed.stderr.toString()}`);
+
+      return listed.stdout
+        .toString()
         .split('\n')
         .filter((line) => {
           const name = line.split(' ')[1] ?? '';
 
           return [...code.made].some((id) => name === `nixie-sandboxes-${id}`);
         })
-        .map((line) => line.split(' ')[0]),
+        .map((line) => line.split(' ')[0]);
+    },
 
     // Stops nixie, and skips the time that a stop gives to work under way.
     stopPastGrace: async (served: ServedJourney) => {
-      sleptMs.length = 0;
+      waits.length = 0;
 
       const stopping = served.stop();
 
+      // A wait whose signal has aborted is one that the stop ended, such as the heartbeat's.
       await waitFor(() => {
-        expect(sleptMs).toContain(30_000);
+        const live = waits.filter((wait) => wait.signal?.aborted !== true);
+
+        expect(live.map((wait) => wait.delayMs)).toContain(30_000);
       });
 
       journey.advance(30_000);
@@ -187,7 +195,7 @@ test("it runs the model's code in a code sandbox and shows you the file it sends
   });
 });
 
-test('it runs code the model started once, ends it when the grace of a clean stop is over, removes its sandbox at the next start, and tells the model once that the run was cut off', async () => {
+test('it runs code the model started once, ends it and removes its sandbox when the grace of a clean stop is over, and tells the model once that the run was cut off', async () => {
   const ctx = await setupTest();
 
   const model = await ctx.writeModel([
@@ -220,7 +228,7 @@ test('it runs code the model started once, ends it when the grace of a clean sto
 
   await ctx.stopPastGrace(first);
 
-  const runningAfterStop = ctx.readCodeSandboxes('running');
+  const afterStop = ctx.readCodeSandboxes('all');
 
   const second = await ctx.start(first.port, model);
 
@@ -238,20 +246,21 @@ test('it runs code the model started once, ends it when the grace of a clean sto
   });
 
   expect({
-    runningAfterStop,
+    afterStop,
     sandboxesCreated: ctx.codeSandboxIDs.size,
     afterRestart: ctx.readCodeSandboxes('all'),
     requests: model.requests.length,
-    isToldUnknown: (model.requests[1] ?? '').includes(
-      'This call was interrupted, and nixie does not know whether it ran. Check before you call.',
-    ),
+    timesTold:
+      (model.requests[1] ?? '').split(
+        'This call was interrupted, and nixie does not know whether it ran. Check before you call.',
+      ).length - 1,
     texts,
   }).toStrictEqual({
-    runningAfterStop: [],
+    afterStop: [],
     sandboxesCreated: 1,
     afterRestart: [],
     requests: 2,
-    isToldUnknown: true,
+    timesTold: 1,
     texts: ['Run the watering job.', 'The run was cut off.'],
   });
 });
