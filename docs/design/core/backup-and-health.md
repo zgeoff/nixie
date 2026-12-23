@@ -1,4 +1,4 @@
-# Backup, restore, health and logs
+# Backup and restore
 
 - **Decision records:** [0013](../../decisions/0013-host-encrypted-backups.md),
   [0017](../../decisions/0017-publish-numbers-are-snapshot-tags.md),
@@ -6,9 +6,8 @@
 
 nixie copies its store on a schedule and after each forget, and a separate job ships the copies
 somewhere else, encrypted. The job keeps many copies of the data and only the newest keys, so words
-you forgot can't be read from an old backup. Health tells you when a part of nixie isn't working,
-and one log function carries every line that nixie writes. Each is a package, so every distribution
-has all of it with a few lines of wiring.
+you forgot can't be read from an old backup. A restore starts nixie held, with everyone signed out.
+[Health and logs](health-and-logs.md) say when a backup is late.
 
 ## Shape
 
@@ -28,81 +27,116 @@ flowchart LR
 
 | What v1 does                                                                                                                             | v2          | v1 test to carry across, or the reason for a change                                                                                                                  |
 | ---------------------------------------------------------------------------------------------------------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Stages a set every hour, and has a setting that turns it off                                                                             | kept        | `it backs up every hour by default`                                                                                                                                  |
+| Stages a set every hour, and has a setting that turns every backup off                                                                   | kept        | `it backs up every hour by default`                                                                                                                                  |
 | Stages a set at once after a forget, even beside a set that waits                                                                        | kept        | `it stages a forget set as soon as a forgotten record commits, beside a set that waits`                                                                              |
 | Defers a scheduled set while one waits, so a job that is down can't fill the disk                                                        | kept        | `it stages a scheduled set at once while no set waits, and reports the pass to onPass`, and its refusals                                                             |
-| Stages a set when you ask, and refuses while one waits                                                                                   | kept        | `it refuses with the sequence while a set is staged`                                                                                                                 |
+| Stages a set when you ask, and refuses while one waits, while a restore waits for you, or with backups off                               | changed     | The answer is `asked`, because an action can't copy a store. `it refuses with the sequence while a set is staged`                                                    |
 | Stages under your pause, and never while a restore waits for you                                                                         | kept        | `it stages a scheduled set at start while a %s pause holds`, `it stages no forget set while a restore pause holds, and stages one after the resume`                  |
 | Writes the marker after the copies reach the disk, and drops a set that has none                                                         | kept        | `it removes the copies and abandons the set when the copy fails before its marker, through %s`                                                                       |
 | Takes up a marked set that a crash left without a row                                                                                    | kept        | `it keeps a set that holds its marker, and stages the row of one whose start crashed after the marker`                                                               |
 | Withdraws a set staged before a forget, and tells the job by a floor                                                                     | kept        | `it withdraws a staged set that started before a finished erasure`, `it floors every set that exists when an erasure finishes, and none that stages after it`        |
+| Leaves a withdrawn set's folder alone while the job reads it                                                                             | kept        | `it leaves a stale set staged while a pass of the job holds the staging lock`                                                                                        |
 | Fails a set whose receipt is malformed or names another set, and keeps one whose receipt can't be read                                   | kept        | `it refuses a receipt that names another set, and fails the staged set with the receipt text`, `it keeps the set and its staged row when its receipt cannot be read` |
 | Tells you once when a set fails, or when none is received for an interval                                                                | kept        | `it raises one notice for a failed receipt, however many passes follow it`                                                                                           |
 | Says when a forget has reached the backups: off, pending, failed, complete or unknown                                                    | kept        | `it reads a forget as complete once a set that copied at its record published`, `it reads the failure of the newest set that covers the forget`                      |
 | Fetches the newest pair back every 30 days and opens it, a day after a failure, and counts a day without an answer as one                | kept        | `it asks again 30 days after a passed check`, `it records a failed check when the job answers nothing for a day`                                                     |
+| Doesn't tell you that the 30-day check failed                                                                                            | changed     | A copy that doesn't open counts as a failed backup                                                                                                                   |
 | The job encrypts, holds the credentials, keeps 24 hourly, 7 daily, 4 weekly and 6 monthly snapshots, and refuses one repository for both | kept        | `it reads both repos, and keeps 24 hourly, 7 daily, 4 weekly and 6 monthly data snapshots by default`, `it refuses one repository for both the data and the keys`    |
+| Makes a repository that is missing, and never when the password is wrong                                                                 | kept        | `it creates a repository that does not exist, and opens one that does`, `it refuses a repository whose password is wrong, rather than creating another`              |
 | The job keeps only the newest keys, prunes the rest and checks that before it reports success                                            | kept        | `it keeps the newest key snapshot alone and prunes the blob of every older one, while the data repo keeps both`                                                      |
+| Removes nothing older until the set can no longer be withdrawn                                                                           | kept        | `it removes only its own snapshots when a finished erasure withdraws the set while its data snapshot writes`                                                         |
 | Numbers each publish from the repositories, and fetches a matching pair                                                                  | kept        | `it counts from the highest publish number of either repo`, `it refuses with duplicate-publish when 2 data snapshots hold the key publish number`                    |
+| Fetches older data that you name, when the newest keys fit it, and otherwise names data that does                                        | kept        | `it names the data snapshot with the highest publish number that the key vouches for when none has the key publish number`                                           |
+| Fetches with read access alone, and picks again when a set lands meanwhile                                                               | kept        | `it lists and restores with no lock for a lock-free reader, and prunes with one`, `it picks again when a publish lands during the fetch`                             |
 | Pairs snapshots that an older job wrote with no number                                                                                   | changed     | v2 starts new repositories, and its job has always numbered                                                                                                          |
 | Backs up by command from a running or a stopped nixie                                                                                    | kept, built | v2's own tests move with the code                                                                                                                                    |
 | Restores only with a confirmation, a whole copy and a stopped nixie                                                                      | kept, built | `it refuses a restore without --yes, and says the data written since the backup is lost`                                                                             |
 | Marks a restore that stopped halfway, and refuses to start                                                                               | changed     | v2 builds the restored store beside the old one and puts it in place with one rename, so no half exists                                                              |
-| Holds all work after a restore, and ends each session                                                                                    | kept        | [0079](../../decisions/0079-a-restored-store-starts-held.md). [Devices](devices-and-taps.md) owns the sessions                                                       |
-| Lists the tasks that were running when the copy was made                                                                                 | kept        | The banner opens the running tasks and the sends that wait, which are reads that exist                                                                               |
+| Holds all work after a restore, and ends each session and code                                                                           | kept        | [0079](../../decisions/0079-a-restored-store-starts-held.md). [Devices](devices-and-taps.md) owns the sessions                                                       |
+| Tells the assistant when nixie was restored, and that it knows nothing after the copy                                                    | kept        | The [agent](agent.md) words it from the hold, and wakes nobody                                                                                                       |
+| Lists the work to check after a restore, and still gives the list after you resume                                                       | kept        | [Threads](threads-and-triggers.md) stores it. `#recovery.read still gives the list after the resume`                                                                 |
 | Keeps the files inside the backed-up database                                                                                            | changed     | v2 can keep them in a folder. The job reads that folder itself                                                                                                       |
-| `/health/live` fails when the database can't be read                                                                                     | changed     | It fails when the store's thread has ended. A copy that keeps the store busy must not restart nixie                                                                  |
-| `/health/ready` gives 503 when a required part fails, and 200 and `degraded` when a dependency does                                      | kept        | `it answers readiness with 503 while a readiness part is unready`                                                                                                    |
-| Failing advice never changes the status                                                                                                  | kept        | `it answers readiness with 200 while an advisory part fails, with that part in the body`                                                                             |
-| Cuts each check off after 2 seconds, and shows only an error's class                                                                     | kept        | `it reports a check that never settles as unready once the timeout passes`, `it reports a check that throws as unready with the error name alone`                    |
-| Checks slow parts in the background, and counts one that hasn't run as failing                                                           | kept        | `it answers with the last report while a later check runs`, `it reports a part unready before its first check ends`                                                  |
-| Warns at 90% disk, and when no set was received for two intervals                                                                        | kept        | `it reports unready at 90% full`                                                                                                                                     |
-| Watches the sandbox host, the conversation's sandbox and failed turns                                                                    | kept        | The packages that know give the checks                                                                                                                               |
-| Logs a part when it breaks, again when its reason changes, and once when it recovers                                                     | kept        | `it logs an unready part again when its reason changes`                                                                                                              |
-| Answers anyone the whole report                                                                                                          | changed     | Browsers open the same address, so a stranger reads one word. You and the host command read the rest                                                                 |
-| `nixie health` exits 0 only when ready, and `--live` asks about the process alone                                                        | kept        | `it prints the liveness report and exits 0 from health --live when the server is live`                                                                               |
-| Writes one JSON line for each event, and drops a field that holds an object or a list                                                    | kept        | `it writes no field that holds an object or a list, such as a message's text or a tool's result`                                                                     |
-| Has a lowest level that it writes, and leaves the level out of an info line                                                              | kept        | `it writes no event below the threshold`                                                                                                                             |
 
 ## Contracts
 
-### Backups
+### The feature
 
 ```ts
 // The distribution
 const backups = createBackups({
-  everyMs: settings.backupEveryMs, // null turns scheduled backups off
-  staging: createFolderStaging({ folder: settings.backupDir }), // null with no folder: all of it is off
+  everyMs: settings.backupEveryMs,
+  staging: createFolderStaging({ folder: settings.backupDir }), // null: backups are off
   copyStore: (folder) => copyStore(store, { folder, apart: 'keys' }),
   openCopy: (folder) => checkStoreCopy(folder, { keyRing, sample: 20 }), // for the 30-day check
+  listKeptFiles: files.listKept, // null when the files live in the store
 });
-// backups.feature, backups.check for health, backups.needsYou for the notifier
+// backups.feature, backups.check for health, and backups.waiting for the notifier
 
-await act('backups.stage', {}); // → { set: 42 }, or refused { code: 'set-waits', set: 41 }
-await act('backups.read', { forgetSeq: 4182 });
-// → { state: 'on', lastReceivedAtMs, waiting: null, failure: null, lastCheck: { outcome: 'opens', atMs },
-//     forget: 'complete' }
+await act('backups.stage', {});
+// → { kind: 'asked' }, or refused: { code: 'set-waits', set: 41 }, 'off' or 'restore-waits'
+await act('backups.read', {});
+// → { state: 'on', lastReceivedAtMs, waiting: null, failure: null,
+//     lastCheck: { outcome: 'opens', atMs }, forget: 'complete' }, or { state: 'off' }
 ```
 
 ```ts
 // The backups module. It does no I/O of its own.
 interface BackupsOptions {
-  everyMs: number | null;
-  staging: BackupStaging | null;
-  copyStore: (folder: string) => Promise<{ copyID: string; logSeq: number }>; // the position it holds
+  everyMs: number;
+  staging: BackupStaging | null; // the one switch
+  copyStore: (folder: string) => Promise<CopyMark>;
   openCopy: (folder: string) => Promise<{ kind: 'opens' } | { kind: 'broken'; reason: string }>;
+  listKeptFiles: WiredReadPort<[{ savedBeforeMs: number }], readonly string[]> | null;
   checkEveryMs?: number; // 30 days
   checkRetryMs?: number; // 24 hours, and how long an answer may take
 }
 
-// The adapter of the store's folder implements it.
-interface BackupStaging {
-  listSets: () => Promise<readonly { set: number; isWhole: boolean; receipt: string | null }[]>;
-  writeSet: (set: number, copy: (folder: string) => Promise<Manifest>) => Promise<void>; // marker last
-  removeSet: (set: number) => Promise<void>;
-  writeFloor: (set: number) => Promise<void>;
-  askForFetch: (atMs: number) => Promise<void>;
-  readFetched: (atMs: number) => Promise<Fetched | null>;
-  clearFetch: () => Promise<void>;
+type BackupEvents = {
+  'backups.staged': { set: number; logSeq: number; why: Manifest['why'] };
+  'backups.received': { set: number; outcome: 'published' | 'failed'; failure?: string };
+  'backups.withdrawn': { set: number };
+  'backups.checked': { outcome: 'opens' | 'broken' | 'no-answer'; reason?: string };
+};
+
+// For the newest forget. Everything you forgot is out of the backups when the newest is.
+type ForgetInBackups = 'pending' | 'failed' | 'complete' | 'unknown'; // unknown: the folder can't be read
+```
+
+The capabilities table gives `backups.stage` to you, the conversation and the host, whose command is
+`nixie stage-backup`. It gives `backups.read` to you and the conversation.
+
+### The folder that nixie and the job share
+
+```text
+<backup dir>/
+  000000000042/
+    manifest.json   which set this is, and the checksum of each copy
+    nixie.db        the store without its keys
+    keys.db         the keys
+    complete        written last, once the rest is on the disk
+    receipt.json    written by the job
+  floor.json        the job publishes no set at or below this number
+  job.lock          held by the job for a pass, and by nixie while it removes sets
+  restore-check/    nixie's request for a fetch
+  restore-check-fetch/  the job's answer, and the pair it fetched
+<files dir>/        the sealed files, which the job mounts read-only
+```
+
+```ts
+// libs/backup-set: the names above, a schema for each file, and these. The backups module, the
+// store's adapter and the job import it, and none imports another.
+interface CopyMark {
+  copyID: string;
+  logSeq: number; // the log position it holds
+  lines: readonly { lineID: string; fromSeq: number }[]; // each restore starts a new line of history
+}
+
+interface Manifest extends CopyMark {
+  format: 1;
+  set: number;
+  why: 'schedule' | 'forget' | 'asked';
+  stagedAtMs: number;
+  copies: readonly { name: 'nixie.db' | 'keys.db'; bytes: number; sha256: string }[];
 }
 
 type Receipt = { format: 1; set: number } & (
@@ -110,38 +144,25 @@ type Receipt = { format: 1; set: number } & (
   | { outcome: 'failed'; failure: string }
 );
 
-type BackupEvents = {
-  'backups.staged': { set: number; logSeq: number; why: 'schedule' | 'forget' | 'asked' };
-  'backups.received': { set: number; outcome: 'published' | 'failed'; failure?: string };
-  'backups.withdrawn': { set: number };
-  'backups.abandoned': { set: number };
-  'backups.checked': { outcome: 'opens' | 'broken' | 'no-answer'; reason?: string };
-};
+// The keys fit data that is no newer, when both were on one line at the data's position.
+pickPairIssue(data: CopyMark, keys: CopyMark); // → null | 'keys-older' | 'other-line'
 
-type ForgetInBackups = 'off' | 'pending' | 'failed' | 'complete' | 'unknown';
+// The adapter of the store's folder implements it.
+interface BackupStaging {
+  listSets: () => Promise<readonly { set: number; manifest: Manifest | null; receipt: string | null }[]>;
+  writeSet: (set: number, write: (folder: string) => Promise<Manifest>) => Promise<void>; // marker last
+  removeSet: (set: number) => Promise<'removed' | 'job-running'>;
+  readFloor: () => Promise<number>; // 0 when there is none
+  writeFloor: (set: number) => Promise<void>;
+  askForFetch: (atMs: number) => Promise<void>;
+  readFetched: (atMs: number) => Promise<Fetched | null>;
+  clearFetch: () => Promise<void>;
+}
+
+type Fetched =
+  | { kind: 'pair'; folder: string; fileNames: readonly string[] } // the names in the snapshot, no bytes
+  | { kind: 'failed'; failure: string };
 ```
-
-### The folder that nixie and the job share
-
-```text
-<backup dir>/
-  000000000042/
-    manifest.json   format 1, the set, its log position, and the size and SHA-256 of each copy
-    nixie.db        the store without its keys
-    keys.db         the keys
-    complete        written last, once the rest is on the disk
-    receipt.json    written by the job
-  floor.json        the job publishes no set at or below this number
-  job.lock          held by the job while it publishes, and by a restore while it clears the sets
-  restore-note.json which copy was restored, for the job's numbering
-  restore-check/    nixie's request
-  restore-check-fetch/  the job's answer, and the pair it fetched
-<files dir>/        the sealed files, which the job mounts read-only
-```
-
-The job publishes `keys.db` to one repository, then `nixie.db` and the files folder as one snapshot
-to the other. A fetch, by the job or by `nixie-backup fetch`, writes the same folder that
-`nixie backup --to` writes, so `nixie restore --from` takes either.
 
 ### The store's folder
 
@@ -149,191 +170,132 @@ to the other. A fetch, by the job or by `nixie-backup fetch`, writes the same fo
 // The store's adapter. Moved from the app, with the behaviour and the tests they have now.
 copyStore(store, { folder, apart: 'keys' }); // one consistent copy, by the store's own connection
 writeBackup(store, { folder, filesDir, rootKeyPath }); // for nixie backup: copyStore, and the files
-restoreBackup({ from, dataPath, filesDir, isConfirmed }); // for nixie restore
-copyBeforeUpgrade(store); // for beforeUpgrade of openInstallation
+restoreBackup({ from, dataPath, filesDir, backupDir, isConfirmed }); // backupDir: null when unset
+
+const upgrade = createUpgradeCopy(store, { dataPath, clock, ids });
+upgrade.before; // for beforeUpgrade: copies the store beside itself
+upgrade.end; // for endUpgrade, at every good start: takes the keys out of each upgrade copy
+
 startHeartbeat(dataPath, clock);
 readOutage(dataPath);
-
-// The store tells its state from memory, with no query.
-store.readState(); // → 'open' | 'copying' | 'ended'
-
-// The kernel's opened installation, so a start can end the copy's sessions once.
-interface OpenedInstallation {
-  // …existing fields
-  restoredFrom: string | null; // the copy's ID, while the restore's hold is on
-}
 ```
 
-### Health
+The job is a program of its own, `nixie-backup`:
 
-```ts
-// The distribution. Each check comes from the package that knows the answer.
-const health = createHealth({
-  checks: [
-    createStoreCheck(store), // required
-    createDiskCheck({ paths: [dataPath, filesDir], fullPercent: 90 }), // dependency
-    sandboxes.check, // dependency
-    backups.check, // dependency
-    running.check, // advice: failed turns
-    createWorkCheck(ports.readStatus), // advice: the kernel's failing work and what it left out
-  ],
-  readStoreState: store.readState,
-});
-// health.feature joins the features. The web server and the host socket get health
-
-health.isAlive(); // → false only when the store's thread has ended. /health/live
-health.readStatus(); // → 'ready' | 'degraded' | 'unready'. /health/ready
-await act('health.read', {});
-// → { status: 'degraded', parts: [{ part: 'disk', isReady: false, reason: 'the data volume is 93% full' }] }
+```sh
+nixie-backup run                                    # publishes each set that waits, and answers a check
+nixie-backup fetch --to <folder>                    # the newest pair
+nixie-backup fetch --to <folder> --data-snapshot <id>  # older data, with the newest keys
 ```
 
-```ts
-// The health module.
-interface HealthCheck {
-  part: string;
-  weight: 'required' | 'dependency' | 'advice';
-  everyMs?: number; // 30 seconds
-  check: (signal: AbortSignal) => Promise<PartReport>;
-}
-
-// The reason is a sentence of the check's own. It never quotes an error, a page or a person.
-type PartReport = { isReady: true } | { isReady: false; reason: string };
-```
-
-### Logs
-
-```ts
-context.log('mail.poll_failed', { account: 'acc-2k7d', status: 503 }, 'warn');
-```
-
-```text
-{"time":"2027-03-02T10:15:00.000Z","event":"mail.poll_failed","level":"warn","feature":"mail","account":"acc-2k7d","status":503}
-```
-
-```ts
-// The kernel module.
-type Log = (event: string, fields?: LogFields, level?: 'debug' | 'info' | 'warn' | 'error') => void;
-type LogFields = Readonly<Record<string, string | number | boolean | null>>;
-
-// HostPlan, WorkerContext, AttemptContext and ServiceContext carry log. An adapter takes it as an option.
-
-// libs/logger
-const log = createLog({ write: writeStdout, clock, level: 'info' });
-scrubLog(log, vault.scrubText); // cuts known secrets out of every string
-toErrorFields(error); // → { error: 'TypeError', code: 'ECONNRESET' }, with no message
-```
+A fetch writes the folder that `nixie backup --to` writes, so `nixie restore --from` takes either.
 
 ## One forget through the contracts
 
 You forget a message at 10:02, while set 41, staged at 10:00, waits for a job that is down. The
 forget commits at position 4182 and wakes the worker. Set 41 holds position 4170, so the worker
 writes floor 41, withdraws the set and stages set 42 at 4183. `backups.read` says `pending`. The job
-comes back at noon and never publishes 41. It writes the keys of 42, prunes the older keys, checks
-that they went, writes the data and leaves its receipt. The worker records the receipt and removes
-the folder, and the forget reads as `complete`. An older data snapshot still holds the sealed words,
-and no key for them exists anywhere.
+comes back at noon and never publishes 41. It writes the keys of 42, then the data, and reads the
+floor after each. Then it removes the older keys, checks that they went, and leaves its receipt. The
+worker records the receipt and removes the folder, and the forget reads as `complete`. An older data
+snapshot still holds the sealed words, and no key for them exists anywhere.
 
 ## Constraints
 
 ### Staging a set
 
-- The worker runs every minute and at each forget, also under your pause. It stages nothing while a
-  hold with `kind: 'restored'` is on, because a new set would replace the only keys that fit the
-  backup.
+- The worker runs every minute and at each forget, with `runsWhileHeld: true`. It stages nothing
+  while a hold with `kind: 'restored'` is on, because a new set would replace the only keys that fit
+  the backup.
 - A forget is due when `readLastForgetSeq()` is past the position of the newest set that wasn't
-  abandoned or withdrawn. The hourly expiry isn't a forget, and stages nothing.
-- A failed set leaves its forget open, and the next scheduled set covers it. A copy that fails is
-  tried again after a wait that doubles from a minute to an hour.
-- A failed set counts towards the interval, so a broken job costs one set an hour.
-- A set's number is one above the highest that nixie recorded or the folder holds.
-- After it copies, the worker reads `readLastForgetSeq()` again. When a forget came in between, the
-  set is withdrawn before its marker is written.
-- The worker writes the floor before it removes a withdrawn set, by a rename.
+  withdrawn. The hourly expiry isn't a forget, and stages nothing.
+- A failed set leaves its forget open, and the next scheduled set covers it. A failed set counts
+  towards the interval, so a broken job costs one set an hour.
+- A set's number is one above the highest of the sets nixie recorded, the sets in the folder, and
+  the floor. Without the floor, a restore of an old copy would stop backups for good.
+- The worker writes the floor before it removes a withdrawn set. While the job holds its lock, the
+  folder stays until a later round. A receipt for a withdrawn set is removed and not recorded.
+- A folder with no marker is removed. One with a marker and no record gets its record, when the last
+  line in its manifest is the store's own.
 - A set is removed only after its receipt is recorded.
-- nixie never holds a credential of the storage, and the job never gets the root key.
+- With backups off, nothing is staged, also after a forget.
+- nixie never holds a credential of the storage.
 
 ### The job
 
-- The job publishes a set only when its marker is there, its checksums match and its number is above
-  the floor. It reads the floor again after the keys and after the data, and removes what it wrote
-  when the set was withdrawn.
-- When the job can't read the floor, it publishes nothing.
-- A file in the files folder that goes away during a snapshot is no failure. A file the store lists
-  and the fetched pair lacks fails the 30-day check, unless it was forgotten.
-- nixie refuses to start when the backup folder is inside the files folder, or the other way round.
+- It works in this order: keys, floor, data, floor, thin out the data, remove the older keys, check
+  that they went, receipt. Nothing older goes before the last read of the floor passes, so a
+  withdrawn set removes only its own two snapshots and leaves no receipt.
+- When the data fails after the keys were written, the job still removes the older keys, once the
+  floor passes. The receipt says `failed`.
+- It publishes a set only when its marker is there, its checksums match and its number is above the
+  floor. When it can't read the floor, it publishes nothing.
+- Each snapshot carries its publish number, log position and lines of history as tags.
+- `job.lock` is a lock on the open file, which the system frees when its holder dies. The file being
+  there means nothing.
+- A fetch refuses data that the newest keys don't fit, and names data that they do. On any failure
+  the folder stays marked as unfinished.
+- The job leaves out names that end in `.partial`. It runs as nixie's user, because a set is
+  readable by that user alone.
+- nixie refuses to start when the files folder and the backup folder are one inside the other, or
+  when either holds the root key file, by its real path or as a hard link.
 
 ### Restoring
 
 - When a store is already there, the restore uses its newer keys, so what you forgot since the
   backup stays forgotten. On an empty host, it uses the newest keys that were published.
+- A restore refuses data that is newer than the keys, or from a line that the keys never saw. So
+  once you resume, you can't go back to data from the line you left. The refusal says to move the
+  store aside first, and that what you forgot since then comes back.
 - A restore adds the files that are missing, and never removes or replaces one.
-- A restore takes the copy made before an upgrade, too. A test restores one after a refused upgrade.
-- A restore clears the staged sets under the job's lock, and leaves a note of the copy it used.
-- The first start after a restore ends every session before the server answers an action. It passes
-  `once: 'restored/<copy ID>'`, so a later start under the same hold ends none.
+- It takes the job's lock before it changes anything, and refuses with `job-running` when the job
+  holds it. It clears the staged sets before the rename that puts the store in place.
+- The first start after a restore runs `devices.sign-out-all` as the host, with
+  `once: 'restored/<copy ID>'`, before the server answers an action. When it isn't done, the start
+  stops.
+- Under that hold the assistant hears once of the restore, and threads stores the list to check.
+- A restore from the copy that `<store>.upgrading` names, while the store is still on that copy's
+  line, removes the copy's mark. The store starts as it was: not held, nobody signed out, no send
+  counted as possibly gone. Every other restore keeps the mark.
 
-### Health
+### The 30-day check
 
-- A part that hasn't been checked, or whose last answer is older than three of its intervals, isn't
-  ready. So a loop that died can't leave a green light on.
-- A check that throws or takes over 2 seconds isn't ready, and the reason is its error's class or
-  the time. The next round of that check waits until the slow one ends.
-- While the store is copying, its own check counts as ready.
-- With backups off, their part is ready as advice, and its reason says they are off.
-- The two public addresses answer the status word. The parts and reasons need a session, or the
-  host.
-- The Compose recipe asks `nixie health --live`, so a full disk or a late backup never restarts
-  nixie.
-- nixie writes `error` only for something a person should look at, so a deployment can watch for it.
+- The job fetches the two databases and lists the names of the files. nixie opens the copy, reads 20
+  sealed values, and checks that each file it kept from before the set is in the list.
+- A `broken` check and one with no answer make `backups.check` not ready, and put one item in
+  `backups.waiting`, until a later check passes.
 
-### Logs
+### Late and failed backups
 
-- No field holds words from you, a model, a tool, a page or another machine. IDs, counts, times,
-  statuses, names of operations and error classes are fine.
-- The story that writes the saved stores marks each such text with a word of its own. The check
-  fails when that word is in a log line.
-- Packages never call `console`. A lint rule refuses it outside `libs/logger` and an app's entry.
-- The kernel adds `feature`, and logs each worker's first failure, each change of its reason's
-  class, and its recovery.
-- A line is written before the call returns, so a crash loses none.
+- `backups.check` is a `dependency`. It isn't ready after two intervals with no set received,
+  counted from the last one received or from the start, whichever is later.
+- `backups.waiting` wakes on `backups.set`. It gives one item, at level `alert`, while a set has
+  failed or none was received for an interval, and its `nextAtMs` is when that interval ends.
+- A copy made with `nixie backup` counts for neither, and the file that recorded it goes.
 
 ### What arrives in the middle
 
-| Arrives                | Staging a set                                                          | Publishing it                                                                 | A restore                                      | A health check                               |
-| ---------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------- | -------------------------------------------- |
-| a forget               | The set is withdrawn, and the next one stages at once                  | The job sees the floor, removes its snapshots and leaves no receipt           | can't: nixie is stopped                        | not touched                                  |
-| a pause                | goes on                                                                | goes on                                                                       | can't                                          | goes on                                      |
-| a crash or restart     | A set with no marker is dropped. One with a marker gets its row        | The set waits, and the job publishes it again under the next number           | The old store is still there, until one rename | Every part isn't ready until its first check |
-| a silent service       | not touched                                                            | The set waits. After an interval you hear once, and health shows it after two | not touched                                    | cut off after 2 seconds                      |
-| the same request twice | The second is refused with the number of the set that waits            | The job's lock lets one publish at a time                                     | The lock refuses the second                    | not touched                                  |
-| an older store         | A set of an older format is dropped at the start, and a new one staged | The job publishes only a format it knows, and fails the receipt by name       | The next start copies it and upgrades it       | not touched                                  |
+| Arrives                | Staging a set                                                                                                | Publishing it                                                                                                 | A restore                                                     |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| a forget               | The set is withdrawn, and the next one stages at once                                                        | The job sees the floor and removes its own snapshots. A forget after the last read is covered by the next set | can't: nixie is stopped                                       |
+| a pause                | goes on                                                                                                      | goes on                                                                                                       | can't                                                         |
+| a crash or restart     | A set with no marker is dropped. One with a marker gets its record                                           | The set waits, and the job publishes it again under the next number                                           | The old store is there until one rename, and stages a new set |
+| a silent service       | not touched                                                                                                  | The set waits. After an interval you hear once, and health shows it after two                                 | not touched                                                   |
+| the same request twice | Before the copy, both are `asked` and one set is made. After it, the second is refused with the set's number | The job's lock lets one pass run at a time                                                                    | The lock refuses the second                                   |
+| an older store         | A set of an older format is dropped at the start, and a new one staged                                       | The job publishes only a format it knows, and fails the receipt by name                                       | The next start copies it and upgrades it                      |
 
 ## Contracts shared with other pieces
 
-| Contract                                                   | Owner                                             | Who relies on it                                              |
-| ---------------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------- |
-| `wakesOn.forgets`, `readLastForgetSeq`, `ForgetResult.seq` | [events and forgetting](events-and-forgetting.md) | the backups worker, and the page after a forget               |
-| The folder that nixie and the job share                    | the backups module                                | the backup job, the Compose recipe and the Kubernetes package |
-| Bytes that never change under their ID                     | [files](files.md)                                 | the job, which reads the folder while nixie runs              |
-| `HealthCheck` and `PartReport`                             | the health module                                 | the store, the sandboxes, the agent and backups               |
-| `health.isAlive` and `health.readStatus`                   | the health module                                 | the [web server](web-server.md), and the host command         |
-| `ports.readStatus`, which gives what `kernel.status` gives | the [kernel's actions](kernel-actions.md)         | the check of failing work                                     |
-| `sandboxes.readHost`                                       | [built services](built-services.md)               | the sandboxes' check                                          |
-| `WaitingSource`                                            | the module that notifies                          | `backups.needsYou`, one item while backups fail or are late   |
-| `Log`                                                      | the kernel                                        | every package                                                 |
-| Ending the sessions after a restore                        | [devices and taps](devices-and-taps.md)           | the distribution, at the start                                |
-
-## What other pieces asked for
-
-| Need                                                      | Answer                                                                                                                              |
-| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| A copy of the store from a package, for a worker to call  | Provided as `copyStore(store, { folder, apart: 'keys' })`                                                                           |
-| The files added since a set                               | Not needed. The job reads the folder, so `files.readSavedSince` has no caller and can go                                            |
-| The full health report on the web server                  | Provided differently: `health.isAlive` and `health.readStatus` for the two addresses, and the operation `health.read` for the parts |
-| The kernel's failures outside an action                   | Provided as `ports.readStatus`, beside the kernel's other ports                                                                     |
-| After a forget, off, pending, failed, complete or unknown | Provided as `forget` in `backups.read`. `unknown` means that the backup folder can't be read                                        |
-| A forget that a feature left out can't block              | Provided by [events and forgetting](events-and-forgetting.md)                                                                       |
-| A sandbox host that answered once and went away           | Provided by `sandboxes.readHost`, whose last answer gets old                                                                        |
+| Contract                                                     | Owner                                             | Who relies on it                                              |
+| ------------------------------------------------------------ | ------------------------------------------------- | ------------------------------------------------------------- |
+| `wakesOn.forgets`, `readLastForgetSeq`                       | [events and forgetting](events-and-forgetting.md) | the backups worker                                            |
+| The folder, its files and `pickPairIssue`                    | `libs/backup-set`                                 | the backups module, the store's adapter, the job, the recipes |
+| Bytes that never change under their ID, and `files.listKept` | [files](files.md)                                 | the job, and the 30-day check                                 |
+| `HealthCheck`, `Host.restoredFrom`                           | the [kernel](kernel-actions.md)                   | `backups.check`, and the start                                |
+| `WaitingSource`                                              | the module that notifies                          | `backups.waiting`, which has its shape and imports nothing    |
+| `devices.sign-out-all`                                       | [devices and taps](devices-and-taps.md)           | the start, after a restore                                    |
+| `threads.restored`, `threads.read-restored`                  | [threads](threads-and-triggers.md)                | the banner of a restored nixie                                |
+| When a failed upgrade is put back                            | [stored shapes](stored-shapes.md)                 | `restoreBackup`                                               |
 
 ## Decisions
 
@@ -342,28 +304,22 @@ and no key for them exists anywhere.
 - **The publish number lives in the snapshots' tags.** The set's own number can go back after a
   restore. [0017](../../decisions/0017-publish-numbers-are-snapshot-tags.md)
 - **A restored store starts held.** [0079](../../decisions/0079-a-restored-store-starts-held.md)
-- **Scheduled backups are part of nixie before any feature is ported,** because lost data can't be
-  put back.
 
 ## Designer's calls and assumptions
 
 - **The job reads the files folder itself.** Stored files are sealed and never change, so nixie
   copies none each hour, and every snapshot is whole. Turned down: a set that holds only the new
-  files, which makes a restore gather many snapshots. Also turned down: links to the files in the
-  set, through which the job could change nixie's own copy.
-- **Backups are a feature, and health is another.** Each needs only what any feature gets, plus
-  ports that the distribution passes. Turned down: a kernel service, because nothing in the kernel
-  needs either.
-- **A health check runs as a worker of the health feature.** It gets the clock, the time limit and
-  the back-off that every worker has. The answer is kept in memory, and its age shows a dead loop.
-- **Liveness asks the store's adapter and runs no query.** A copy keeps the store's one connection
-  busy, and a restart in the middle of it would help nobody.
-- **An error's message never reaches the log.** It can quote a page or an address. The class and the
-  code go in the line, and `kernel.status` keeps the reason for you. v1 logged the message.
-- **You hear about a backup through the same list as an open card,** so one notice stands until a
-  set is received.
+  files, which makes a restore gather many snapshots.
+- **Backups are a feature.** They need only what any feature gets, plus ports that the distribution
+  passes.
+- **`backups.read` answers for the newest forget alone.** Turned down: a position for each forget,
+  which a page would have to keep.
+- **Putting back a failed upgrade is no restore.** Nothing ran on the new release, so nothing can
+  have gone out twice. The change that builds it amends record 0079.
 - **Assumes a copy holds the store for a short time.** The builder times one of a 1 GB store. Over 2
-  seconds, the adapter copies through a second connection that only reads, and no contract changes.
+  seconds, the copy runs in three steps, and no contract changes: the store's own connection writes
+  the line of history, a read-only one runs `vacuum into`, and a third moves the keys out of the
+  copy.
 - **Assumes the job's snapshot of a folder that changes passes** when a file goes away under it. The
   builder checks how the job's tool reports that, and lists the files first when it counts as
   failed.
@@ -374,18 +330,41 @@ and no key for them exists anywhere.
   `degraded` after two intervals.
 - **A backup folder on the same disk is lost with the disk.** Only the job's repositories survive
   it.
-- **A line with a message left out takes longer to understand.** The class, the code and the ID in
-  the line lead to the reason in `kernel.status`.
 
 ## Builder decides
 
-- The projection's columns, the format of the manifest and how many sets one round handles.
+- The projection's columns, and how many sets one round handles.
 - How the job is packaged, and which of v1's job files move unchanged.
-- The wording of each reason, notice and refusal.
-- The names of internal functions, files and tests.
+- The wording of each reason, notice and refusal, and the names of internal functions and files.
 
 ## Out of scope
 
-- Which storage the job writes to, and how to look after its credentials.
-- The backups page and the health page.
-- Alert rules outside nixie.
+- Which storage the job writes to, how to look after its credentials, and the backups page.
+
+## Build order
+
+1. Move the backup, restore, upgrade copy and heartbeat code into the store's adapter with their
+   tests, changing nothing.
+2. Add `libs/backup-set`, and the lock, the cleared sets and the root key checks of a restore.
+3. End the sessions after a restore, and put a failed upgrade back with no hold.
+4. Build the staging adapter and the backups module, on a stand-in for the job.
+5. Port the job and `fetch`, then the 30-day check.
+
+**Write these tests first:**
+
+- `it numbers a set above the floor after a restore of an older copy`
+- `it leaves one key snapshot that opens the newest data when a forget lands at each step`
+- `it drops a set that another line of history staged`
+
+## Done when
+
+- [ ] A set goes from nixie through the real job into two repositories, comes back with `fetch`, and
+      restores on an empty host. Every file opens.
+- [ ] You forget a message. After the next receipt, no snapshot in either repository opens it, and
+      `backups.read` says `complete`.
+- [ ] A copy older than the floor is restored and resumed, and the next set is published.
+- [ ] A restore is killed at each step. The next start opens the old store or the restored one,
+      whole, and no session or code from the copy works.
+- [ ] A failed upgrade is put back, and starts with no hold.
+- [ ] An upgrade copy holds no key after the next good start.
+- [ ] Every v1 test named above passes on v2.

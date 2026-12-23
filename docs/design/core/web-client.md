@@ -2,7 +2,8 @@
 
 - **Decision records:** [0006](../../decisions/0006-own-client.md),
   [0069](../../decisions/0069-operations-are-the-only-api.md)
-- **Read with:** [the web server](web-server.md), which owns every call the client makes
+- **Read with:** [the web server](web-server.md), which owns every call the client makes, and
+  [the browser lock](browser-lock.md), which owns the cover
 
 nixie's web client has two halves. The system half draws what every feature shares: questions,
 activity, limits, the lock and sign-in. Each feature's module draws the rest, such as the notebook.
@@ -36,6 +37,8 @@ flowchart LR
 | Keeps a message whose pictures don't read back, and sends nothing for it                                        | kept                | `it keeps a stored message unsent when its images do not read back after a reload`                                                                                         |
 | Lists what quotes a message before you forget it                                                                | kept                | The builder writes one for each module's lines                                                                                                                             |
 | Names the task or the message that a file came from                                                             | kept                | None found                                                                                                                                                                 |
+| Shows no recovery code unless the stored copy is the one it sent                                                | kept                | `it shows no recovery code when the vault holds another recovery copy than the one it sent`                                                                                |
+| Gives a new passkey its own copy of the lock's key, in the two prompts of adding it                             | kept                | `it gives a passkey added with a passkey that holds a copy its own copy, in the 2 prompts of an add`                                                                       |
 | Fixes its pages in one app                                                                                      | changed             | A second distribution would have to copy the client                                                                                                                        |
 
 ## Contracts
@@ -44,7 +47,7 @@ flowchart LR
 
 ```ts
 // The distribution's web entry, and the only web file that a second distribution writes.
-startWeb<GardenOperations>({
+startWeb({
   modules: [conversationModule, filesModule, remindersModule, gardenModule], // in the bar's order
 });
 ```
@@ -55,6 +58,10 @@ interface WebModule {
 
   // Left out of the bar and the routes when the session holds none of them.
   needs?: readonly string[];
+
+  // This module's own forget, for the subjects that its subjects.types names. Left out, the page
+  // runs kernel.forget.
+  forgets?: { operation: string; toInput: (subject: SubjectRef) => unknown };
 
   // What this module's feature keeps that quotes, links to or holds the subject. null for nothing.
   describeForget?: (subject: SubjectRef, read: ReadAct) => Promise<ForgetDescription | null>;
@@ -79,12 +86,28 @@ interface ForgetDescription {
 ### Calls and their types
 
 ```ts
-// Generated from the distribution's operations into its web entry's folder. The contract package
-// holds no operation of any feature.
-type GardenOperations = { 'garden.list-beds': { input: {}; output: Bed[] } /* … */ };
+// Generated from the distribution's operations into its web entry's folder.
+declare module '@heynixie/contract' {
+  interface Operations {
+    'garden.list-beds': { input: {}; output: Bed[] };
+    'garden.water': { input: { bed: string }; output: null };
+  }
+}
 
-const press = usePress('garden.water'); // a button's own press
-await press.run({ bed: 'b3' }); // sends one clientActionID until nixie answers
+const press = usePress('garden.water'); // one button
+const end = await press.run({ bed: 'b3' });
+// → { kind: 'done', value: null }
+
+interface Press<Name extends OperationName> {
+  run: (input: InputOf<Name>) => Promise<PressEnd<Name>>;
+  state: 'idle' | 'sending' | 'waiting-for-tap' | 'retrying';
+}
+
+type PressEnd<Name extends OperationName> =
+  | ResultOf<Name> // the kernel's result
+  | { kind: 'tap-cancelled' }
+  | { kind: 'no-passkey' } // you left the page that adds one
+  | { kind: 'no-answer' }; // nixie may have done it. The next press sends the same ID
 ```
 
 ### An unsent message
@@ -110,10 +133,18 @@ type UnsentState = 'sending' | 'waiting' | 'held' | 'refused' | 'files-missing';
 
 - The system half imports no module, and a module imports no other module. A check reads the
   imports.
+- The web client is a package, and a distribution's web entry may import it. The contract package
+  names no operation of any feature: its `Operations` interface is empty until a distribution, or
+  the verify tool, fills it.
 - The questions, activity, limits, devices and lock pages belong to the system half, so a new
   feature shows up in them with no page of its own.
 - A module's page that the session can't use never shows, and its address says so.
 - A module that throws while it draws leaves the rest of the page working.
+- A page opens a feed when it comes on screen and closes it when hidden. While on screen it calls
+  `live.show` on each change of thread and every 60 seconds.
+- `/sign-in/finish` clears the address's fragment, waits for an unlock, and then calls
+  `session.finishSignIn`. It opens `to` when the sign-in finished, and the connections page after
+  `not-found`. Any other refusal shows its reason and the way on.
 
 ### Forgetting
 
@@ -121,16 +152,33 @@ type UnsentState = 'sending' | 'waiting' | 'held' | 'refused' | 'files-missing';
 - When a module fails or takes over 5 seconds, the confirmation says that it couldn't check that
   feature, and still offers the forget.
 - An item that the assistant marked private reads "a private note", and never its title.
-- When two modules give a `forget`, the one that owns the subject's type wins, and the build's check
-  refuses a second owner of one type.
+- The module whose `subjects.types` names a type owns it, and the build's check refuses a second
+  owner. The page runs the `forget` that its owner describes, then its `forgets`, then
+  `kernel.forget`.
 
 ### A press
 
-- One ID lasts from the press until nixie answers. Any answer ends it, a refusal included.
-- After no answer, or a 408, 429 or 5xx, the client tries again with the same ID.
+- One ID lasts from the press until nixie answers. Any answer ends it, a refusal included, except
+  two: an act refused for a tap is pressed again under the same ID, and so is one answered `stopped`
+  before anything began.
+- After no answer, or a 408, 429 or 5xx, the client tries again with the same ID for up to a minute.
+  Then it says that nixie may have done it, and keeps the ID for your next press.
 - A changed input takes a new ID.
 - The client sends an ID with every change and with no read, because a kept read would fill
   activity.
+- `failed` or `tooLate` with `mayHaveGone` reads as "this may have gone out", and never as "nothing
+  went".
+
+### Locked secrets
+
+- The browser opens each new copy of the lock's key once before it sends the copy.
+- It shows a recovery code only after it has read the stored copy back and found it the same. After
+  a lost reply it shows none, and says to make a new one.
+- When a passkey that holds a copy allows a new passkey, the browser makes the new one's copy in the
+  same two prompts. If the new passkey can't take the key as it is made, the page offers to add the
+  copy straight after.
+- A passkey added with a host code opens no locked secret. The page says so and offers the recovery
+  code.
 
 ### Unsent messages
 
@@ -138,12 +186,17 @@ type UnsentState = 'sending' | 'waiting' | 'held' | 'refused' | 'files-missing';
 - After a reload, the client asks `operations.find` before it sends. A posted message leaves the
   list. A failed one shows as refused, with nixie's reason, and your Send gives it a new ID.
 - When the feed says that a message was forgotten, every tab drops its stored copy.
-- A message written over 2 minutes ago waits for Send or Discard, and shows its age. A message that
-  another session wrote waits too, whatever its age.
+- A message written over 2 minutes ago waits for Send or Discard, and shows its age. The client asks
+  `find` before it shows one as unsent.
+- A message that another session wrote waits too, whatever its age, and the page says that it may
+  already be posted. Sending it takes a new ID.
+- One tab of a session sends at a time. A lock of the browser's own, named for the session, decides
+  which.
 - A message that you chose to send keeps trying by itself.
 - Messages go one after another, in the order you wrote them. A held or refused one stops no other.
-- A file is uploaded before its message, and a retry reuses the upload. When nixie has swept the
-  upload, the client sends the file again.
+- A file is uploaded before its message, and a retry reuses the upload. When a post is refused with
+  `no-file`, the client uploads again and posts once more under a new ID. A second `no-file` shows
+  as refused.
 - A discard reaches every tab through the browser's storage. The 500 newest discards are kept.
 - Signing out removes every unsent message, after the page says how many there are.
 - A lock hides unsent messages, and nothing is sent while the browser is locked.
@@ -185,26 +238,40 @@ type UnsentState = 'sending' | 'waiting' | 'held' | 'refused' | 'files-missing';
 - **A message can read as not sent after it was posted and forgotten.** This takes a lost answer,
   and then a forget from another device before this page asks again. The kernel's answer says that
   the record was forgotten, and you discard the message.
-
 - **A picture is lost when the browser clears its own database.** You see the message with its files
   marked missing, and add them again.
 - **A press whose answer never came is lost on a reload.** The page shows what nixie holds, and you
   press again. Only messages are kept over a reload.
 
-## Builder decides
+## Build order
 
-- Whether the client becomes a package or keeps its folder, as long as the entry holds only its
-  list.
-- The names of the browser's storage keys, and the layout of an unsent message.
+1. Make the client a package, with `startWeb` and the generated `Operations`.
+2. Add `usePress` with taps, once the server takes a `clientActionID`.
+3. Add stored unsent messages, then one sender for all tabs.
+4. Add `describeForget`, `forgets` and `describeFile` with files as the first user.
+5. Add the pages for locked secrets, once secrets has locks.
+
+**Write these tests first:**
+
+- A post whose answer was lost, then a reload, posts once.
+- Two tabs open on one unsent message post it once.
+- A press refused for a tap is sent again under its first ID.
 
 ## Done when
 
-- A second distribution shows its own three pages with no change to the client.
-- The same press sent twice at once acts once.
-- A post whose answer was lost, then a reload and a restart of nixie, posts once.
-- A message written with no network is there after a reload. After 2 minutes it waits for a press.
-- Forgetting a file that a code run sent forgets the code run, after the page says so.
-- Each v1 test named above passes in its v2 form.
+- [ ] A second distribution shows its own three pages with no change to the client.
+- [ ] The same press sent twice at once acts once.
+- [ ] A post whose answer was lost, then a reload and a restart of nixie, posts once.
+- [ ] Two tabs open on one unsent message post it once, and a discard in one stops the other.
+- [ ] A message written with no network is there after a reload. After 2 minutes it waits for a
+      press.
+- [ ] Forgetting a file that a code run sent forgets the code run, after the page says so.
+- [ ] No recovery code shows when the stored copy differs from the one sent.
+- [ ] Each v1 test named above passes in its v2 form.
+
+## Builder decides
+
+- The names of the browser's storage keys, and the layout of an unsent message.
 
 ## Out of scope
 

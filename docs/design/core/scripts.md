@@ -2,8 +2,8 @@
 
 - **Decision records:** [0068](../../decisions/0068-an-action-runs-once-under-its-callers-key.md),
   [0070](../../decisions/0070-a-distribution-chooses-the-model-tools.md)
-- **Read with:** `tool-surface`, which owns the regular tools, and
-  [events and forgetting](events-and-forgetting.md)
+- **Read with:** the `tool-surface` design, which owns the regular tools, and
+  [events and forgetting](./events-and-forgetting.md)
 
 The typed client gives the model one tool, `execute`, that takes a JavaScript program. The program
 calls nixie's operations as functions, so one tool call can read 40 mails, pick 3 and act on them.
@@ -28,8 +28,8 @@ flowchart LR
 ## Behaviours
 
 v1 has no scripts and gives the model regular tools only. Nothing of v1 changes, and no v1 test
-carries across. v1's `code.run` is a different tool: it takes a program in any language that reaches
-nothing of nixie, and the code feature owns it.
+carries across. v1's `code.run` is a different tool. It takes Python, JavaScript, TypeScript or
+bash, its program can't call nixie, and the code feature owns it.
 
 ## Contracts
 
@@ -59,18 +59,21 @@ await nixie.scripts.show({ file: 'fil-3m9d' }); // the model sees this picture w
 
 ```ts
 const scripts = createScripts({
-  replay: createScriptProcess({ limits: standardLimits }), // null refuses every script
+  process: createScriptProcess(), // null refuses every script
   words, // the value that the agent has
-  readZone,
+  readZone: threading.readZone,
+  clock,
+  hiddenOperations: contextOperations, // the list that the agent takes too
 });
 
-const agent = createAgent({
+const running = agent.create({
   // …
   buildSurface: (host) =>
     scripts.addTo(createToolSurface(host, toolOptions), { gate: skills.gate }),
   // for a distribution whose model gets execute and nothing else: { gate, isAlone: true }
 });
-// scripts.feature joins the list of features, and scripts.run joins the capabilities table
+// scripts.feature joins the list of features, and scripts.run, scripts.result and scripts.stop
+// get rows in the capabilities table
 ```
 
 ```ts
@@ -116,7 +119,9 @@ interface Script {
 interface Heard {
   operation: string;
   count: number; // 1 for the first call of that operation, in the order the script calls
-  answer: { ok: true; value: JsonValue } | { ok: false; kind: string; reason: string };
+  answer:
+    | { ok: true; value: JsonValue }
+    | { ok: false; kind: string; reason: string; refusal?: JsonValue };
 }
 
 type Next =
@@ -136,14 +141,26 @@ type End = { kind: 'returned'; value: JsonValue } | { kind: 'threw'; reason: str
 ```
 
 ```ts
-// The scripts feature declares the sandbox, and adapters/script-process gives its image and program.
-const engine = sandboxes.persistent({
-  name: 'engine',
-  network: 'none',
-  answer: (_key, request) => jobs.answer(request), // the program's only way out
-  carryOver: null, // nothing in it matters
-  // …
-});
+// libs/script-replay declares it, and adapters/script-process provides it.
+interface ScriptProcess {
+  image: string;
+  limits: SandboxLimits;
+  start: (guest: Guest) => Promise<void>; // starts the program after each open. Safe to repeat
+  replay: Replay; // queues a job, and settles when its Next comes in
+  answer: (request: Request) => Promise<Response>; // the program asks for jobs, and returns each Next
+}
+
+// The scripts feature.
+uses: {
+  work: threads.runners.use<ScriptsScope>({ slots: 4, runStep, followsStarter: true }),
+  engine: sandboxes.persistent({
+    name: 'engine', // no network, so answer is the program's only way out
+    image: process.image,
+    limits: process.limits,
+    answer: (_key, request) => process.answer(request),
+    carryOver: null, // nothing in it matters
+  }),
+}
 ```
 
 The program in the sandbox asks `answer` for work, replays one job in a new child process, and sends
@@ -151,15 +168,12 @@ the `Next` back with its next request for work.
 
 ### What is stored
 
-| Event              | Clear                                                                                           | Sealed                                 |
-| ------------------ | ----------------------------------------------------------------------------------------------- | -------------------------------------- |
-| `scripts.started`  | the starter's thread, the time                                                                  | the code                               |
-| `scripts.fixed`    | the zone, the functions, which of them the model hasn't read how to use                         |                                        |
-| `scripts.heard`    | the operation, its count, the place in the order, the kind of answer, a reference to the action | the answer, when the kernel keeps none |
-| `scripts.reported` | the state, whether the caller was told                                                          | the outcome                            |
-
-`scripts.reported` has its own subject, `scripts.outcome`, with a reference in the role `copies` to
-each action whose answer the script heard.
+| Event              | Clear                                                                | Sealed                                 | Subject, and its references                                                                      |
+| ------------------ | -------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `scripts.started`  | the starter's thread, the time                                       | the code                               | `scripts.script`, which `copies` the `scripts.run` action                                        |
+| `scripts.fixed`    | the zone, the functions                                              |                                        | `scripts.script`, with none                                                                      |
+| `scripts.heard`    | the operation, its count, the place in the order, the kind of answer | the answer, when the kernel keeps none | `scripts.script`, which `quotes` the action it heard                                             |
+| `scripts.reported` | the state, whether the caller was told                               | the outcome                            | `scripts.outcome`, which `quotes` each action it heard and `copies` each source of those answers |
 
 ## Constraints
 
@@ -168,8 +182,8 @@ each action whose answer the script heard.
 - `@heynixie/script-surface` under `modules/` holds the feature and `execute`. It imports core and
   libs. It never imports `@heynixie/tool-surface`: the type `AssistantTools` belongs to the agent.
 - `@heynixie/script-replay` under `libs/` holds the replay and its types, and
-  `@heynixie/script-process` under `adapters/` holds the program and the engine. None needs a new
-  edge.
+  `@heynixie/script-process` under `adapters/` holds the program and the engine. The first is of the
+  kind feature, so no edge changes.
 - No feature has a line of code for scripts, or knows that they exist.
 - The engine is `quickjs-wasi`. It gives a script plain JavaScript, `nixie`, `Date` and `console`
   that prints nowhere, and no module, file, timer or network.
@@ -177,21 +191,24 @@ each action whose answer the script heard.
 ### Starting
 
 - The code has at most 50,000 characters. It is plain JavaScript, and type annotations are stripped.
-- Before a script is stored, its syntax tree gives the operations it names. A script that hides one,
-  such as `nixie[area]`, or that uses `eval`, is refused with the line and what to write instead.
+- Before a script is stored, its syntax tree gives the operations it names. `nixie` may stand only
+  at the start of `nixie.<area>.<name>(…)`. Any other use, and `eval`, is refused with the line and
+  what to write instead. A name that no operation has is refused with the closest one.
 - When the script names an operation whose skill the model hasn't read, the gate's text comes back,
-  and nothing is stored or done.
-- The operations still unread are noted with `scripts.fixed`, and never in the input of
-  `scripts.run`. A skill that changes between a crash and the repeat then can't make the same call
-  look like another.
-- A script may use what its starter may use at each step, and no more. What narrows its starter
-  narrows it too.
-- A script can't call an operation of `scripts`, apart from `help` and `show`, which are no actions.
-- An operation that keeps no result (`keepsResult: false`) is refused before it acts, and the reason
-  names the regular tool to use.
+  and nothing is stored or done. The gate is asked again at each new call.
+- A script's thread has no column in the capabilities table. At each step it may use what the table
+  gives the kind of thread that started it, with the operations that a server brings. So a removed
+  row or a new rule reaches a script under way.
+- The limits of the work that started the script (`operations`, `onlyUses` and `maxActions`) are
+  copied once, as its thread opens. Narrowing that work later doesn't reach the script.
+- A script's actions count toward the `maxActions` of the work that started it, also once that work
+  has ended.
+- The functions leave out `hiddenOperations`, which only a context source runs, and every operation
+  of `scripts`. `help` and `show` are no actions.
+- A thread never lists an operation that keeps no result, so a script doesn't have one either.
 - Names read in camel case: `garden.open-door` is `nixie.garden.openDoor`. When two operations read
-  the same, neither is left to chance: the one whose full name sorts first keeps it, `help` names
-  the other, and the package reports the clash. Both stay regular tools.
+  the same, a script gets neither. `help` names both, and the package reports the clash. Both stay
+  regular tools.
 
 ### Going on
 
@@ -202,25 +219,37 @@ each action whose answer the script heard.
 - A call acts through `actOnce`, so a repeat with other input gets the first answer, and nothing
   acts twice.
 - What a script heard is stored, in order, before the program hears it.
-- At most 16 calls of one script are out at once, and 1,000 in its life.
+- At most 16 calls of one script are out at once, and 1,000 in its life. A replay computes for at
+  most 1 second in 64 MB, and a result has at most 100,000 characters.
 - A script ends when its program ends and every call it made has settled, also one that it never
   waited for.
-- A replay computes for at most 1 second in 64 MB. A result has at most 100,000 characters.
-- After `broke`, the step replays once more in a new sandbox. A second failure ends the script as
-  `stopped`, with what it did.
-- `changed-path` ends the script, and says what it did. Nothing more acts.
-- An operation that refuses, or that you reject, throws in the script. The program may catch it. A
-  stop, a changed path and an unread skill can't be caught.
+- `changed-path`, `stuck` and `limit` end the script as `stopped`, and so does its 1,001st call. The
+  outcome gives the reason and what the script did. Nothing more acts, and the program can't catch
+  it.
 - A call whose outcome nobody knows throws with `kind: 'unknown'`, and the reason says to look
   before repeating it. When it settles later, the caller gets one message about it.
+
+### What a call returns
+
+- `done` returns its value, and `sent` returns what the service gave, or null. `asked` and `sending`
+  wait.
+- Every other answer throws an `Error` that the program may catch. It has `kind`, `message`,
+  `operation` and, for `refused`, the operation's own `refusal`.
+- `kind` is one of `refused`, `denied`, `rejected`, `withdrawn`, `expired`, `invalid`, `failed`,
+  `unknown`, `over-limit` and `unreachable`.
 
 ### The sandbox
 
 - One sandbox serves every script. Its key is `scripts`, it runs 4 replays side by side, and each
   replay gets a new process and a new engine.
 - No replay writes to its disk, and no process outlives its replay. The next replay finds nothing.
-- A replay that is late past 3 seconds is killed from outside, with its sandbox when the program
-  doesn't answer.
+- When the sandbox can't be opened, the script waits. `execute` answers `waits` with the reason, and
+  the step is tried again after 5 seconds, doubling to 5 minutes. This counts nothing against it.
+- `broke` means that a replay in an open sandbox gave no answer within 3 seconds, or that its
+  process died. The step replays once more. A second `broke` with nothing new heard between ends the
+  script as `stopped`.
+- The program kills a late replay. When the program itself doesn't answer, the feature removes the
+  sandbox. The other replays in it start again, and count nothing against their scripts.
 - `answer` gives a replay's words only to the opening that asked for that job, and takes one `Next`
   for each job.
 - The sandbox opens at the first replay and sleeps when no script steps.
@@ -230,47 +259,49 @@ each action whose answer the script heard.
 - `execute` waits up to 30 seconds for the script to end or to wait for you. Then the turn goes on
   with the state `running` or `waits`.
 - A caller that heard the end in its turn gets no message. A caller that went on gets one message
-  when the script ends.
-- Stopping the turn while `execute` waits stops the script. After the turn went on, a stop of the
-  turn leaves the script alone, and a stop of the work that started it ends it.
+  when the script ends. When the caller was a task that has finished, its starter gets it.
+- Each use of `execute` is its own script, also when two in one turn hold the same code.
+- Stopping the turn while `execute` waits stops the script. `execute` sees `ToolUse.signal` abort
+  and tells the feature, which stops the script in a write of its own. A stop or a restart of nixie
+  leaves the script to go on. After the turn went on, a stop of the turn leaves the script alone,
+  and a stop of the work that started it ends it.
 - The outcome marks `result` and `why` whole as text from outside, because a script loses the mark
   of where its words came from.
 - The outcome counts as private when any answer the script heard was private. The late message then
   gives the states and no words.
-- The sources of the outcome are the sources of every answer it heard.
 - `show` takes a file that the thread may open. A fifth picture is refused in the script.
 - The description of `execute` has fewer than 900 characters, gives one example and points to
   `help`. It names no area. The opening block shows the areas, so a change of areas opens no new
   transcript.
-- `execute` starts loaded.
-- With `isAlone`, the model gets `execute` and no other tool, and `groups` holds no waiting names.
+- `execute` starts loaded. With `isAlone`, it is the only tool, and `groups` holds no waiting names.
 - IDs go in and out as short IDs. A time comes out as ISO text with its offset, from `ModelWords`
-  with `times: 'exact'`.
+  with `times: 'exact'`. Each call reads and shows times in the zone of `scripts.fixed`, passed as
+  `zone`, so a script you start in one zone reads "09:00" the same way in another.
 
 ## What arrives in the middle
 
-| Arrives                                                     | `scripts.run`, before the first step                                                                                                | A step under way                                                                                           | A script that waits                                         | An ended script                                |
-| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ---------------------------------------------- |
-| a forget of the script, or of the message that asked for it | Its code goes, and it never starts                                                                                                  | The step ends, open cards close, and unstarted sends drop                                                  | The same                                                    | The outcome goes                               |
-| a forget of an answer it heard                              | nothing heard yet                                                                                                                   | The next replay stops the script, and says that something it relied on was forgotten                       | The same, at once                                           | The outcome goes, by `copies`                  |
-| a pause                                                     | It starts when nixie goes on, and `execute` answers `waits` with the pause as the reason                                            | The calls under way finish. No new step starts                                                             | It stays                                                    | nothing                                        |
-| a crash or restart                                          | The thread steps after the start                                                                                                    | It replays, looks up every call it made, and goes on. A new answer in the caller's turn comes as a message | It stays, and holds nothing in memory                       | A caller that hadn't heard gets the message    |
-| a stop                                                      | ended as `stopped`                                                                                                                  | Calls already sent settle, and the outcome says so                                                         | Open cards close                                            | nothing                                        |
-| a silent service                                            | nothing outside is asked                                                                                                            | The call waits by its own operation's limit, then the script waits                                         | It hears the outcome when it comes                          | One message for a send that settles late       |
-| a silent sandbox                                            | nothing                                                                                                                             | `broke` after 3 seconds, once more in a new one, then `stopped`                                            | nothing                                                     | nothing                                        |
-| the same request twice                                      | One script, by the tool use's key                                                                                                   | The same script                                                                                            | The same script                                             | The same outcome                               |
-| a year's expiry                                             | nothing                                                                                                                             | nothing                                                                                                    | An answer that has expired ends it, as a forgotten one does | The outcome expires with the answers it quotes |
-| a restored store                                            | It waits until you resume                                                                                                           | It goes on after you resume, and a call that isn't in the copy acts as new                                 | The same                                                    | nothing                                        |
-| an older store                                              | It has no scripts. After an upgrade, a stored script replays in the new engine, and `changed-path` ends it if it takes another path | the same                                                                                                   | the same                                                    | It reads as it did                             |
-| an upgrade that removes an operation                        | `fixed` leaves it out                                                                                                               | Its earlier answers stand, and a new call throws `unreachable`                                             | the same                                                    | nothing                                        |
+| Arrives                                                     | `scripts.run`, before the first step                                                                                                | A step under way                                                                                                | A script that waits                                         | An ended script                                |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ---------------------------------------------- |
+| a forget of the script, or of the message that asked for it | Its code goes, and it never starts                                                                                                  | The step ends, open cards close, and unstarted sends drop                                                       | The same                                                    | The outcome goes                               |
+| a forget of an answer it heard                              | nothing heard yet                                                                                                                   | The next replay stops the script, and says that something it relied on was forgotten                            | The same, at once                                           | The outcome goes                               |
+| a pause                                                     | It starts when nixie goes on, and `execute` answers `waits` with the pause as the reason                                            | The calls under way finish. No new step starts                                                                  | It stays                                                    | nothing                                        |
+| a crash or restart                                          | The thread steps after the start                                                                                                    | It replays, looks up every call it made, and goes on. A new answer in the caller's turn comes as a message      | It stays, and holds nothing in memory                       | A caller that hadn't heard gets the message    |
+| a stop                                                      | ended as `stopped`                                                                                                                  | Calls already sent settle, and the outcome says so                                                              | Open cards close                                            | nothing                                        |
+| a silent service                                            | nothing outside is asked                                                                                                            | The call waits by its own operation's limit, then the script waits                                              | It hears the outcome when it comes                          | One message for a send that settles late       |
+| a silent sandbox                                            | It waits until the sandbox opens                                                                                                    | A sandbox that doesn't open makes the script wait. One that is open and gives no answer in 3 seconds is `broke` | nothing                                                     | nothing                                        |
+| the same request twice                                      | One script, by the tool use's key                                                                                                   | The same script                                                                                                 | The same script                                             | The same outcome                               |
+| a year's expiry                                             | nothing                                                                                                                             | nothing                                                                                                         | An answer that has expired ends it, as a forgotten one does | The outcome expires with the answers it quotes |
+| a restored store                                            | It waits until you resume                                                                                                           | It goes on after you resume, and a call that isn't in the copy acts as new                                      | The same                                                    | nothing                                        |
+| an older store                                              | It has no scripts. After an upgrade, a stored script replays in the new engine, and `changed-path` ends it if it takes another path | the same                                                                                                        | the same                                                    | It reads as it did                             |
+| an upgrade that removes an operation                        | `fixed` leaves it out                                                                                                               | Its earlier answers stand, and a new call throws `unreachable`                                                  | the same                                                    | nothing                                        |
 
 ## Two scripts against the contract
 
 **Three mails, one card each.** A script sends 3 mails with `Promise.all`, and your rules ask about
 each. The step stores 3 actions, 3 cards open, and the script waits. nixie restarts. You approve the
 second card. The thread wakes, replays the program with one answer, looks up the other two, and
-waits again. You reject the first, which throws in the program, and it catches that. You approve the
-third. The program returns, and the conversation gets one message.
+waits again. You reject the first, which throws in the program, and the program catches it. You
+approve the third. The program returns, and the conversation gets one message.
 
 **A crash between an action and its record.** A script adds a calendar entry. The action commits,
 and nixie dies before `scripts.heard` is stored. After the start, the program asks for
@@ -279,44 +310,21 @@ it did differ, `actOnce` still gives the entry that exists, and the calendar has
 
 ## Contracts shared with other pieces
 
-| Contract                                                      | Owner                                             | Who uses it                                |
-| ------------------------------------------------------------- | ------------------------------------------------- | ------------------------------------------ |
-| `AssistantTools`, `ModelWords`, `actOnce`, `createModelWords` | the agent                                         | this piece and `tool-surface`              |
-| `groups`, and the line that says what came and went           | `tool-surface`                                    | the opening block shows the script's areas |
-| `findAction` for an operation that has gone                   | the kernel                                        | a script that waits across an upgrade      |
-| A thread of its own, with its starter's limits                | threads                                           | the script's thread                        |
-| A persistent sandbox with `answer`                            | sandboxes                                         | `adapters/script-process`                  |
-| The role `copies`                                             | [events and forgetting](events-and-forgetting.md) | the outcome                                |
-
-## What other pieces asked for
-
-| Need                                           | Answer                                                         |
-| ---------------------------------------------- | -------------------------------------------------------------- |
-| One distribution that offers both ways         | Provided, as `addTo`                                           |
-| A clash of two names reported by this package  | Provided                                                       |
-| Pictures from a script                         | Provided, as `show`                                            |
-| A lookup that compares no input                | Built, as `findAction`                                         |
-| Notes, pages and skills as files for a program | Not here. The code feature takes them, and files owns the need |
-
-## Done when
-
-- One distribution offers both ways, and each passes the same journeys: a read and an answer, an
-  action with a card, a send that settles late, a forget in the middle, and a restart while a card
-  waits.
-- A test kills nixie at each write of a script with 3 actions, and finds each action once.
-- A script with 200 reads is killed part way and finishes after the start.
-- A script calls a connected server's tool, and one whose tool is removed while it waits.
-- A model of each provider writes scripts that pass the journeys. The words of `execute` are tuned
-  then.
+| Contract                                                                        | Owner                                               | Who uses it                                |
+| ------------------------------------------------------------------------------- | --------------------------------------------------- | ------------------------------------------ |
+| `AssistantTools`, `ModelWords`, `createModelWords`, `actOnce`, `ToolUse.signal` | [agent](./agent.md)                                 | this piece and `tool-surface`              |
+| `groups`, and the line that says what came and went                             | the regular tools                                   | the opening block shows the script's areas |
+| `findAction` for an operation that has gone                                     | [kernel](./kernel-actions.md)                       | a script that waits across an upgrade      |
+| `followsStarter` and `maxActions`                                               | [threads](./threads-and-triggers.md)                | the script's thread                        |
+| A persistent sandbox with `answer`, and `HostSilentError`                       | [sandboxes](./built-services.md#sandboxes)          | the scripts feature                        |
+| The roles `copies` and `quotes`                                                 | [events and forgetting](./events-and-forgetting.md) | the script and its outcome                 |
 
 ## Decisions
 
 - One tool named `execute` takes plain JavaScript, with no interpreter written for it.
-- The package names are `script-surface`, `script-replay` and `script-process`.
 - A script that goes on looks up what it did and doesn't compare the input. The text of
   [decision 0068](../../decisions/0068-an-action-runs-once-under-its-callers-key.md), which stops a
   script on other input, changes to say so.
-- The skills a script needs are found in its syntax tree, with no trial in advance.
 - Scripts replay in a sandbox that is kept, and never in a child process of nixie.
 
 ## Designer's calls and assumptions
@@ -325,9 +333,6 @@ it did differ, `actOnce` still gives the entry that exists, and the calendar has
   for each thread, which holds memory for each open task.
 - **A replay from the top each time.** Measured at about 7 ms with 200 answers, and 50 ms to start a
   process. Turned down: keeping the program in memory while it waits, which a restart loses.
-- **The program asks for work through `answer`.** Turned down: a command for each replay, which
-  starts the engine's program each time.
-- **`show` for pictures.** A script's result has no form, so no field can be marked as a picture.
 - **30 seconds, 16 calls, 1,000 actions and 50,000 characters** are settings of the package, with
   these defaults.
 - **Assumes the sandbox wakes in well under a second.** Nobody has measured it with this program.
@@ -342,24 +347,53 @@ it did differ, `actOnce` still gives the entry that exists, and the calendar has
   you, and the sandbox reaches nothing else.
 - **A stored script may stop after an engine upgrade.** You would see `changed-path` in its outcome,
   with what it did, and the assistant can write a new one.
-- **A model may send a mail twice after an unknown outcome.** The error tells it to look first, as
-  with a regular tool.
 
 ## Builder decides
 
 - How the program talks over `answer`, and how it limits a child's time and memory.
-- The parser, and the words of each refusal.
-- The description of `execute` until it is tuned.
-- The names of internal functions, files and tests.
+- The words of each refusal, and the description of `execute` until it is tuned.
 
 ## Out of scope
 
 - The program that `code.run` starts, and its languages.
 - A script that you write or keep. Each script belongs to one call.
-- Which of the two ways the standard distribution offers. Its configuration says so.
 
 ## Open questions
 
 - **The owner settles the name `scripts.run`.** The model reads `execute`, and rules, cards and the
   activity page show `scripts.run`. The recommendation is to keep it, and the code uses it until
+  then.
+- **The owner picks the library that reads a script's syntax.** The recommendation is `oxc-parser`,
+  because it reads TypeScript, gives the line of each fault, and comes from the project that already
+  lints nixie. One function takes the code and gives the operations or a refusal, so another parser
+  changes nothing else.
+
+## Build order
+
+1. Measure how fast a kept sandbox wakes with this program.
+2. `script-replay`, with its types and no sandbox.
+3. `script-process`, with the engine, the limits and the kill of a late replay.
+4. The feature: checking, storing, stepping, and stopping. `followsStarter` and `maxActions` in
+   threads, and `ping` in sandboxes, come first. The text of decision 0068 changes here.
+5. `execute`, `help` and `show`, on both ways to offer it.
+
+The builder writes these tests first. No v1 test carries across, because v1 has no scripts.
+
+- nixie is killed at each write of a script with 3 actions, and each action exists once.
+- A task held to 3 fetches makes 3, through `execute` too.
+- The sandbox host goes away while a card waits. You approve, the host returns, and the script
+  finishes.
+- You forget the message that asked for a script, and no event holds the code.
+
+## Done when
+
+- One distribution offers both ways, and each passes the same journeys: a read and an answer, an
+  action with a card, a send that settles late, a forget in the middle, and a restart while a card
+  waits.
+- A script with 200 reads is killed part way and finishes after the start.
+- A script calls a connected server's tool, and one whose tool is removed while the script waits.
+- You stop the turn while `execute` waits, and the script stops with its cards closed. When nixie
+  restarts there instead, the script goes on.
+- A script that starts in one zone and goes on in another reads "09:00" the same way in both.
+- A model of each provider writes scripts that pass the journeys. The words of `execute` are tuned
   then.

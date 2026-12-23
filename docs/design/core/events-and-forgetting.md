@@ -58,6 +58,7 @@ Each v1 test named here is ported with the behaviour, reworded for v2's names.
 ```ts
 const forgotten = await tx.forget(page);
 // → { erasedEvents: 1, erasedResults: 2, withdrawnQuestions: 0, abandonedSends: 0 }
+// It gives no position in the log. readLastForgetSeq does.
 
 const dropped = await tx.dropWords(page); // → 1, how many events lost their words
 ```
@@ -83,6 +84,12 @@ interface Worker<S extends Scope> {
     subjectTypes?: readonly string[];
     forgets?: true; // any forget of any feature's subject, and never an expiry or a drop
   };
+}
+
+// One entry of a feature's `subjects`.
+interface SubjectDecl {
+  shortIDPrefix: string;
+  neverForgotten?: true; // it must be ended, and only its owner can: a session, a code, a passkey
 }
 
 interface FailingEntry {
@@ -129,12 +136,18 @@ await tx.append({
 - The walk goes on from a subject only when every event of that subject is reached or already
   erased. A copy of a subject that keeps other events may copy only those, so it stays.
 - A damaged record that the walk reaches is erased like any other.
-- A queued send of each action that the walk reaches or that read a reached subject is dropped, and
-  its question withdrawn.
+- A send of each action that the walk reaches, or that read a reached subject, ends as
+  [sends](sends.md) says, and its question is withdrawn. An attempt under way runs to its end.
+- What such a send was to say is erased in the write that ends the send, or at once when it had
+  already ended. Today it stays readable, because the walk doesn't follow the link from a send to
+  its action.
 - It all goes in one transaction. File bytes and the scrub go after the commit, and a sweep finishes
   what a crash left.
 - `kernel.forget` refuses a subject the log doesn't hold, and a subject of the kernel's own other
-  than an action. It checks before it asks and again when it runs, and says the same both times.
+  than an action. It also refuses a subject that is `neverForgotten`, and names the feature that can
+  end it. It checks before it asks and again when it runs, and says the same both times.
+- A thread's wait for something that was forgotten ends within a minute, and
+  [threads](threads-and-triggers.md) ends it.
 
 ### Why an event's words are gone
 
@@ -175,8 +188,9 @@ await tx.append({
   `readIsErased` says false, and its short ID resolves. One event gone for another reason, with no
   words left, makes it read as erased.
 - The feature says that dropped words were removed for room, and never that they were forgotten.
-- The secrets service drops the old value when it renews a sign-in by itself. A value that you
-  change, lock or remove is forgotten.
+- The secrets service drops the old value when it renews a sign-in by itself. It forgets the old
+  value when you change, lock, unlock or remove a secret, make a new recovery copy, or remove a
+  passkey's copy of the lock.
 - `readLastForgetSeq` and `wakesOn.forgets` ignore an expiry and a drop. `readLastForgetSeq` reads
   one row, however long the log is.
 
@@ -185,8 +199,8 @@ await tx.append({
 - A restore joins the copy's data with the newest keys, so what you forgot since stays forgotten.
 - At the first start of a restored store, each event whose key is gone counts as forgotten, and
   moves the last forget's position. So the next backup is due, and no older set passes for clean.
-- That start then drops the send and withdraws the question of each action that lost its own words,
-  before it counts any send as possibly gone. nixie never asks about a card with no words.
+- That start then ends the send, and withdraws the question, of each action that lost its own words.
+  It does so before any send is probed or asked about, and nixie never shows a card with no words.
 - With no live store, a restore uses the copy's own keys. It warns that later forgets come back.
 - A forget after a good start reaches every upgrade copy, because their keys are gone by then.
 
@@ -228,16 +242,6 @@ A drop behaves as a forget does here, except that it cuts off no work.
 takes the file too, and a forget of the file alone leaves the code run and its result. So
 `describeForget` answers with the call that forgets the code run.
 
-## What other pieces asked for
-
-| Need                                                                  | Answer                                                                                                                           |
-| --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Erase a feature's own words and keep the results that read them       | Provided as `tx.dropWords(subject)`, in place of `tx.expire`. The yearly expiry already has that word                            |
-| A kept copy that outlives the expiry and goes with its source         | Built. The role `copies` does it                                                                                                 |
-| A stored event that may change shape after a release                  | Provided in [stored shapes](stored-shapes.md)                                                                                    |
-| A wake on every erasure, the newest erasure, and where a forget ended | Provided as `wakesOn: { forgets: true }` and `readLastForgetSeq()`. An erasure would count the hourly expiry                     |
-| Old events added to a store in use                                    | Refused. They would break the order of the log, and every projection reads in that order. The import runs once, on a fresh store |
-
 ## Decisions
 
 - **A forget is narrow.** It follows recorded links, and never chases words the model wrote.
@@ -256,6 +260,10 @@ takes the file too, and a forget of the file alone leaves the code run and its r
   removed something, end a call or make a backup due.
 - **You can forget an action, and none of the kernel's other records.** Holds, questions and rulings
   hold no words that don't go with their action.
+- **A subject's declaration says that it can't be forgotten.** Turned down: a hook that the feature
+  answers for each subject, because no feature decides case by case.
+- **Nothing adds old events to a store in use.** They would break the order of the log, and every
+  projection reads in that order. The import runs once, on a fresh store.
 
 ## Accepted risks
 
@@ -272,12 +280,25 @@ takes the file too, and a forget of the file alone leaves the code run and its r
    from `clear`.
 2. Add the reason: the column and its migration, the reads, the envelope and the export.
 3. Make the forget one walk that follows quotes and passes through what is gone. Add `dropWords`,
-   and the refusals of `kernel.forget`. Move the renewal of secrets to `dropWords`.
+   and the refusals of `kernel.forget`. Erase what a forgotten send was to say. Move the renewal of
+   secrets to `dropWords`.
 4. Add `readLastForgetSeq` and `wakesOn.forgets`.
 5. Let a forget pass a broken or missing feature, with `needsRebuild` and `clear`. Reverse the tests
    that expect a refusal when a projection is missing.
 6. Settle lost keys at the first start of a restored store.
 7. Update [the event log](../../architecture/event-log.md), which describes the refusals.
+
+## First tests
+
+Write each test before the step it belongs to. The last one passes on today's code, and guards it.
+
+- `it rebuilds the same send row after a queued send is forgotten`
+- `it erases a message that only quotes a result drawn from the forgotten page`
+- `it erases a copy of a copy`
+- `it erases what an ended send was to say when its action is forgotten`
+- `it finishes a forget when a projection throws, and starts with a damaged record beside it`
+- `it asks nothing after a restore about a mail that a forget dropped`
+- `it keeps a copy after the result it copies expires, and erases it with the source of the result`
 
 ## Done when
 
@@ -286,6 +307,8 @@ takes the file too, and a forget of the file alone leaves the code run and its r
 - [ ] Drop a page, then forget it: the result that read it stays, then goes. The export says
       `dropped`, then `forget`. At each step the page's row is the same live and rebuilt.
 - [ ] A second forget writes no event and wakes no worker.
+- [ ] A forget of a session is refused, and the refusal names the feature that ends sessions.
+- [ ] After a forget of an action whose send ended long ago, no read gives what the send said.
 - [ ] A renewed sign-in leaves `readLastForgetSeq` where it was. A changed password moves it.
 - [ ] A forget finishes with a feature that throws, and with one that is left out. The fault shows
       in `Status` at once, and is gone after a start with the feature fixed.
@@ -296,6 +319,7 @@ takes the file too, and a forget of the file alone leaves the code run and its r
       `readLastForgetSeq` is past the copy's position.
 - [ ] Every row of a feature's tables is the same live and rebuilt, on the log that these tests
       leave.
+- [ ] Each v1 test named under Behaviours passes in its v2 form.
 
 ## Builder decides
 

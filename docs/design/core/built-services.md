@@ -5,9 +5,9 @@
   [0076](../../decisions/0076-settings-and-secrets-are-two-stores.md)
 
 Five parts of the core are built and keep their design: storage, settings, versions, search and
-sandboxes. This page gives the contract that features and the other designs build on, and the 2
-small changes that remain, both to sandboxes. [Files](./files.md) and [timers](./timers-and-zone.md)
-have designs of their own.
+sandboxes. This page gives the contract that features and the other designs build on, and the
+changes that remain, all to sandboxes. [Files](./files.md) and [timers](./timers-and-zone.md) have
+designs of their own.
 
 ## Shape
 
@@ -29,19 +29,20 @@ are services that the distribution starts.
 
 ## Behaviours
 
-| What v1 does                                                                        | v2             | v1 test to carry across, or the reason for a change                                                    |
-| ----------------------------------------------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------ |
-| Refuses a second process on the same data                                           | kept, built    | v2 tests the same behaviour, through a symlink too                                                     |
-| Refuses an edit made from an older version                                          | kept, built    | `it refuses a skill whose version in force moved since the call read it`                               |
-| Keeps every version of a note, a skill and a prompt whole, and reads any of them    | kept, built    | `it stores each version whole, so an older version stays readable`                                     |
-| Searches by words and by meaning, and falls back to words while vectors are missing | kept, built    | `it records keyword-fallback when the trigger vectors are unavailable, whatever the other pushes find` |
-| Scores an item by the best of its phrases                                           | kept, built    | `it keeps the best phrase of an item so its other phrases never fill the limit`                        |
-| Leaves the assistant's and your name out of a query                                 | kept, built    | `it ignores a name word the caller excludes`                                                           |
-| Rebuilds every vector at each start                                                 | changed, built | Vectors are stored sealed beside their event, so a restart loads them and a forget takes them          |
-| Destroys at start what an earlier process left                                      | kept, built    | `it destroys the code sandbox of a call that a restart cut short`                                      |
-| Replaces a kept sandbox whose image has changed                                     | kept, built    | `it destroys a kept owner’s sandbox on an image the release does not hold`                             |
-| Gives up a sandbox it can't destroy until the next start                            | changed, built | It tries again after 60 seconds, and the sandbox keeps its slot until then                             |
-| Needs the sandbox host to start                                                     | changed, built | nixie starts, and each use fails with the reason until the host answers                                |
+| What v1 does                                                                          | v2                              | v1 test to carry across, or the reason for a change                                                           |
+| ------------------------------------------------------------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Refuses a second process on the same data                                             | kept, built                     | v2 tests the same behaviour, through a symlink too                                                            |
+| Refuses an edit made from an older version                                            | kept, built                     | `it refuses a skill whose version in force moved since the call read it`                                      |
+| Keeps every version of a note and a skill whole, and reads any of them                | kept, built. Prompts gain it    | `it stores each version whole, so an older version stays readable`                                            |
+| Searches by words and by meaning, and falls back to words while vectors are missing   | kept, built                     | `it records keyword-fallback when the trigger vectors are unavailable, whatever the other pushes find`        |
+| Scores an item by the best of its phrases                                             | kept, built                     | `it keeps the best phrase of an item so its other phrases never fill the limit`                               |
+| Leaves the assistant's and your name out of a query                                   | kept, built                     | `it ignores a name word the caller excludes`                                                                  |
+| Rebuilds every vector at each start                                                   | changed, built                  | Vectors are stored sealed beside their event, so a restart loads them and a forget takes them                 |
+| Destroys at start what an earlier process left                                        | kept, built                     | `it destroys the code sandbox of a call that a restart cut short`                                             |
+| Replaces a kept sandbox whose image has changed                                       | kept, built                     | `it destroys a kept owner’s sandbox on an image the release does not hold`                                    |
+| Tries every 60 seconds to destroy a code run's sandbox, and holds its slot until then | kept, built, for every kind     | `it retries a failed destroy every 60 s, and holds the slot until it succeeds`                                |
+| Starts while the sandbox host is down, and works once it answers                      | kept, built                     | `it builds a release bundle that answers live, and degraded while impd does not answer`                       |
+| Logs when the kernel killed a program in a sandbox for its memory                     | kept, not built, for every kind | `it logs one memory kill line for a turn that ends after the count rose, and none when the count is the same` |
 
 ## Contracts
 
@@ -128,17 +129,17 @@ await using box = await kit.uses.runs.open({ signal }); // null when full, since
 await kit.uses.desktop.remove(tx.wired, 'main'); // gone once this commits
 ```
 
-[Outside access](./outside-access.md#sandboxes-that-go-outside) changes two of these calls: `open`
-on a public kind also takes the attempt or the step it serves, and `answer` gets a checked network.
+[Sandbox network](./sandbox-network.md) owns what remains of `open` and `answer`: the attempt, step
+or action that a sandbox opens for, `opened`, `tunnels` and `GuestProxies`.
 
-The service tells health how the host is, without a call to it:
+The service knows how its host is, and nobody waits to learn it:
 
 ```ts
 sandboxes.readHost();
 // → { isReady: false, lastAnswerAtMs: 1_790_000_000_000, reason: 'connection refused' }
 
 interface SandboxHost {
-  isReady: boolean; // false from a call the host didn't answer until one it does
+  isReady: boolean;
   lastAnswerAtMs: number | null; // null until the host first answers
   reason: string | null; // the runtime's own message, null while ready
 }
@@ -146,7 +147,18 @@ interface SandboxHost {
 interface SandboxesService {
   // …existing members
   readHost: () => SandboxHost; // in place of readIsHostReady
+  check: HealthCheck; // the part sandboxes, of weight dependency
 }
+```
+
+```ts
+// The sandbox lib. Each runtime adapter provides both.
+interface SandboxRuntime {
+  // …existing members
+  ping: (signal: AbortSignal) => Promise<void>; // settles when the host answers. Touches no sandbox
+}
+
+class HostSilentError extends Error {} // thrown by any call that can't reach the host
 ```
 
 ## Constraints
@@ -169,7 +181,7 @@ interface SandboxesService {
 - An edit names the version it was made from. Of two edits from one version, one applies.
 - A forgotten item leaves every list, and reads as forgotten.
 - A schema that changes must accept every shape it ever stored, as
-  [events and forgetting](./events-and-forgetting.md) says.
+  [stored shapes](./stored-shapes.md) says.
 
 ### Search
 
@@ -190,9 +202,20 @@ interface SandboxesService {
 - Each call to the runtime ends within 120 seconds.
 - A kind that needs a network the runtime can't enforce stops the start, or keeps the kind closed
   when the host answers late.
-- `readHost` turns false on a refused connection or a call that timed out. A create that the host
-  refused for its own reason leaves it true.
-- While `readHost` is false, the host worker asks again after 1 second, doubling to 30.
+- The host worker always runs, in a pause too. While the host answers, it pings once a minute. While
+  the host doesn't, it pings after 1 second, doubling to 30.
+- `readHost` turns false on a `HostSilentError`, or when a call takes 120 seconds and the `ping`
+  after it fails. One answer turns it true. A create that is slow or refused leaves it true.
+- An open while `readHost` is false is still tried. Before the host has ever answered, it fails at
+  once.
+- While `readHost` is false, the conversation's turn waits with `sandbox-host`, and a script waits
+  too.
+- An image that the host refuses never stops the start. `check` names it, nixie tries it again, and
+  every other image works. An image with no digest still stops the start.
+- `check` answers from memory. It isn't ready while `readHost` is false or an image that the
+  conversation needs is refused. Its reason names the part and holds no error text.
+- A sandbox whose count of memory kills has risen logs one line, with its kind. The service reads
+  the count before a sleep or a destroy, and waits at most 2 seconds for it.
 - When what a sandbox holds must go with a forget, its feature calls `remove` in the write that
   handles the forget.
 
@@ -203,31 +226,19 @@ interface SandboxesService {
 | a forget                 | The write commits, then `scrub` runs and is retried | An erased setting reads as its default, an erased version as forgotten | drops the subject at the commit. A vector still being made is thrown away | go on, unless the feature removes them                                      |
 | a pause                  | goes on                                             | goes on                                                                | encoding goes on                                                          | open ones go on. The clean-up waits, and asking for the host goes on        |
 | a crash or restart       | The cut transaction is gone whole                   | nothing in memory to lose                                              | indexes refill from the log, and stored vectors load                      | disposable ones are destroyed, persistent ones go to sleep with their files |
-| a silent host or encoder | none                                                | none                                                                   | answers by words, and says so                                             | the open fails at 120 seconds. `readHost` turns false                       |
+| a silent host or encoder | none                                                | none                                                                   | answers by words, and says so                                             | The open fails, within 120 seconds. `readHost` turns false                  |
 | the same request twice   | the kernel gives the first result                   | the second is `stale`, or `unchanged`                                  | the same answer                                                           | one persistent sandbox, or two disposable ones                              |
 | an older store           | runs the missing migrations, in one transaction     | old shapes still parse, or read as the default                         | vectors of another encoder are made again                                 | an old image is carried over at the next open                               |
 
 ## Contracts shared with other pieces
 
-| Contract                                                  | Owner                                               | Who uses it                                                                                             |
-| --------------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `open` with an attempt or a step, `answer` with a network | [outside access](./outside-access.md)               | sandboxes builds it                                                                                     |
-| `readHost`                                                | sandboxes                                           | [backup and health](./backup-and-health.md), and the distribution when it words the code tool's refusal |
-| `writeCopy` and the copy marks                            | storage                                             | [backup and health](./backup-and-health.md)                                                             |
-| Stored shapes and the saved store                         | [events and forgetting](./events-and-forgetting.md) | settings and versions                                                                                   |
-
-## What each need got
-
-| Need                                                     | Answer                                                                                     |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| The sandbox host's last answer, without calling it       | Provided, as `readHost`                                                                    |
-| A persistent sandbox whose only way out is `answer`      | Built. The kind leaves out `network`                                                       |
-| A quick wake for a replayed script                       | Built, as fast as the runtime wakes. The [scripts](./scripts.md) design sets its own limit |
-| A parser's or a drawer's image that any feature can name | Built. An image is a name in the runtime, and no feature owns it                           |
-| A copy of the store from a worker                        | Built as `writeCopy`. The distribution passes it as a port                                 |
-| A check that the store still answers                     | Built. Any read transaction does it, and health sets the wait                              |
-| An older version of an item                              | Built, as `read` with a version                                                            |
-| Words from more than one field in search                 | Built. `keywords` returns a list                                                           |
+| Contract                                                             | Owner                                   | Who uses it                                                                                                   |
+| -------------------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `open` for an attempt, a step or an action, `opened`, `GuestProxies` | [sandbox network](./sandbox-network.md) | sandboxes builds it                                                                                           |
+| `HealthCheck`                                                        | [kernel](./kernel-actions.md)           | sandboxes gives `check` to [health](./health-and-logs.md)                                                     |
+| `readHost`                                                           | sandboxes                               | the conversation's turns, [scripts](./scripts.md), and the distribution when it words the code tool's refusal |
+| `writeCopy` and the copy marks                                       | storage                                 | [backup and health](./backup-and-health.md)                                                                   |
+| Stored shapes and the saved stores                                   | [stored shapes](./stored-shapes.md)     | settings and versions                                                                                         |
 
 ## Decisions
 
@@ -239,24 +250,44 @@ interface SandboxesService {
 ## Designer's calls and assumptions
 
 - **`readHost` replaces `readIsHostReady`.** The old call stays true once the host has answered, so
-  a host that stops later would look healthy. The builder writes that case as the first test.
-- **An unreachable host is told from a refusal by the adapter.** The runtime that serves a
-  deployment already sorts its errors this way when nixie starts. The builder moves that into an
-  error the service can recognise.
+  a host that stops later would look healthy.
+- **A ping each minute, whether or not a sandbox is in use.** Turned down: learning it from the next
+  use, because a turn that waits for the host never makes that use.
 
 ## Accepted risks
 
 - **A search just after a start misses matches by meaning.** The result says `rebuilding`, and the
   next search is whole once the vectors load.
-- **A host that fails between two uses shows as ready until the next use.** Whoever opens a sandbox
-  then sees the failure, and the host worker starts asking.
+- **A host that fails shows as ready for up to a minute.** Whoever opens a sandbox in that minute
+  sees the failure first.
 
 ## Builder decides
 
-- How the runtime reports an unreachable host to the service.
-- The wording of the reason.
+- How each adapter tells a host that is unreachable from one that refused.
+- The wording of each reason.
 
 ## Out of scope
 
 - New runtimes, encoders and engines.
 - A settings page, which each feature's web module owns.
+
+## Build order
+
+1. `ping` and `HostSilentError` in each runtime adapter.
+2. The host worker and `readHost`, and the callers of `readIsHostReady`.
+3. The refused image, and `check`.
+4. The line for a memory kill.
+
+The builder writes these tests first:
+
+- The host answers at the start and then goes away. `readHost` turns false within a minute, and true
+  within 30 seconds of the host's return, with no feature opening a sandbox.
+- A create that is slow on a host that answers its ping leaves `readHost` true.
+- nixie starts with one image refused and one accepted, and a sandbox of the second opens.
+
+## Done when
+
+- The first tests pass, and each v1 test in the table passes in v2, under a v2 name.
+- A turn that waited for the host goes on by itself when the host returns.
+- `check` names a refused image, and turns ready once the host takes it.
+- `readIsHostReady` is gone from the repo.

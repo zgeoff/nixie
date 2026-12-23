@@ -4,105 +4,105 @@
   [0068](../../decisions/0068-an-action-runs-once-under-its-callers-key.md),
   [0069](../../decisions/0069-operations-are-the-only-api.md)
 - **Read with:** [devices and taps](devices-and-taps.md), which owns sessions, taps and the lock,
-  and [the web client](web-client.md), which owns pages and unsent messages
+  [connections, frames and sign-in returns](web-connections.md), and
+  [the web client](web-client.md), which owns pages and unsent messages
 
 Your browser, a wall screen and the command line all reach nixie through one web server. Today that
-server lives inside the app, and only actions run as the device that asked. An upload, a file read
+server lives inside the app. An action runs as the device that asked, while an upload, a file read
 and the live feed run as you, with no device named. This design makes the server a core package,
-`@heynixie/http-surface`, where everything a device does runs as that device's own session. It also
-gives a feature a two-way connection and a page in a frame, and makes a button pressed twice act
-once.
+`modules/http-surface`, where everything a device does runs as that device's own session, and where
+a button pressed twice acts once.
 
 ## Shape
 
 ```mermaid
 flowchart LR
-  client[browser, screen or script] --> entry[entry checks]
+  client[browser, screen or script] --> listener[local-server adapter]
+  listener --> entry[entry checks]
   entry -->|token| check[devices checks it]
   check -->|session and its kind| capability[that session's capability]
   capability --> act[act, find, list]
   capability --> files[uploads and file bytes]
   capability --> feed[live feed]
-  capability --> socket[live connection]
-  frame[a page in a frame] -->|ticket, no session| page[the feature's page]
+  capability --> socket[connections]
 ```
 
 ## Behaviours
 
-| What v1 does                                                                                  | v2          | v1 test to carry across, or the reason for a change                                                                                                |
-| --------------------------------------------------------------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Refuses a call with no client header, so another site's form runs nothing                     | kept, built | None. v2's transport test has it                                                                                                                   |
-| Prefers a bearer token to the cookie, even when the bearer token fails                        | kept, built | None. v2's transport test has it                                                                                                                   |
-| Answers a method other than POST with 405, and an unknown path with 404                       | kept, built | None. v2's transport test has it                                                                                                                   |
-| Lets a screen reach only its own calls                                                        | kept        | `it lets a device session reach only the paths of its own device`. The kind's column replaces v1's list of paths                                   |
-| Lets a configured read-only token read the conversation and the tasks, and nothing else       | kept        | `it resolves a read-only token to the read-only caller`, `it writes no identity row and no refusal for a read-only token`                          |
-| Records refused tokens, and nothing for a request with no token                               | kept        | [Devices and taps](devices-and-taps.md) owns both, with their tests                                                                                |
-| Checks the session again inside the write of a message or a task control                      | kept        | `it refuses a forget from a session revoked after the call resolved it`. It now holds for every action                                             |
-| Answers a repeat of a press with the first result, and refuses the same ID for something else | kept        | `it refuses a client action ID that came before for another record`, `it refuses another device's retry of the action`                             |
-| Opens the feed from the last event seen, and misses none                                      | kept, built | `#live.follow resumes from the last event ID with exactly the records it missed`                                                                   |
-| Ends the feed when the session is revoked, also between its check and its first event         | kept, built | `#live.follow ends with UNAUTHORIZED when the session is revoked right after its check passes`                                                     |
-| Streams one thread's records to a page that shows it                                          | changed     | v2's feed carries every event's clear part, and the page reads again what changed                                                                  |
-| Counts a session as present only from a beat its page sends while on screen                   | kept        | `#sessions.shown holds the session present, and a stream alone does not`, `it calls sessions.shown again each minute while the page stays visible` |
-| Clears that beat when the browser locks                                                       | kept        | None. The builder writes one                                                                                                                       |
-| Counts the pages that watch a thread, for the working line                                    | kept        | `#live.follow leaves pages without an activity request or a thread out of the viewer count`                                                        |
-| Closes private feeds and refuses private requests while a browser is locked                   | kept        | `it stops serving a full session’s frame when the browser locks`                                                                                   |
-| Lets you mute or end a call after the browser locked by itself                                | kept        | None found. The builder writes one                                                                                                                 |
-| Opens the computer's view with a one-time ticket and the session's cookie                     | changed     | The connection opens by running its operation, so the rules and the record cover it, and a ticket adds nothing                                     |
-| Serves a page in a frame by a ticket, with no session and no client header                    | kept        | `it serves a page by its frame ticket with no session and no client header`, `it answers 404 for a frame ticket that nobody issued`                |
-| Names nixie's own address in a frame's policy                                                 | kept        | `it names its own origin in the policy of a frame`                                                                                                 |
-| Serves a public package's file with no credentials, cached for good                           | kept        | The policy and headers below                                                                                                                       |
-| Finishes an outside sign-in only for the session that started it, once                        | kept        | `it forwards the session of the browser to the API as a bearer token`, changed for the new return page                                             |
-| Serves a picture's thumbnail, at most 512 pixels, and keeps no copy                           | kept        | `#images.readBytes serves a WebP thumbnail with a long edge of at most 512 pixels`                                                                 |
+| What v1 does                                                                            | v2          | v1 test to carry across, or the reason for a change                                                                                         |
+| --------------------------------------------------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Refuses a call with no client header, so another site's form runs nothing               | kept, built | None. v2's transport test has it                                                                                                            |
+| Prefers a bearer token to the cookie, even when the bearer token fails                  | kept, built | None. v2's transport test has it                                                                                                            |
+| Answers a method other than POST with 405, and an unknown path with 404                 | kept, built | None. v2's transport test has it                                                                                                            |
+| Lets no other site draw nixie's pages in a frame                                        | kept        | `it gives the device page a content security policy that forbids framing`                                                                   |
+| Keeps a rendered page private to its browser                                            | kept        | `it marks a rendered page private to the browser that asked for it`                                                                         |
+| Caches a hashed file for a year, and the manifest and icons for an hour                 | kept        | `it serves the web app manifest for an hour`, `it serves an app icon for an hour`                                                           |
+| Lets a screen reach only its own calls                                                  | kept        | `it lets a device session reach only the paths of its own device`. The kind's column replaces v1's list of paths                            |
+| Refuses a signed-in screen that types another code                                      | kept        | `it refuses a live device session an enrolment`                                                                                             |
+| Lets a configured read-only token read the conversation and the tasks, and nothing else | kept        | `it resolves a read-only token to the read-only caller`, `it writes no identity row and no refusal for a read-only token`                   |
+| Checks the session again inside the write of a message or a task control                | kept        | `it refuses a forget from a session revoked after the call resolved it`. It now holds for every action                                      |
+| Answers a repeat of a press from the same session with the first result                 | kept        | `it refuses a client action ID that came before for another record`                                                                         |
+| Refuses the same ID from another session                                                | changed     | An ID belongs to one session, so two sessions with one ID are two presses                                                                   |
+| Opens the feed from the last event seen, and misses none                                | kept, built | `#live.follow resumes from the last event ID with exactly the records it missed`                                                            |
+| Ends the feed when the session is revoked                                               | kept, built | `#live.follow ends with UNAUTHORIZED once the session is revoked`                                                                           |
+| Ends it too when that happens between the check and the first event                     | kept        | `#live.follow ends with UNAUTHORIZED when the session is revoked right after its check passes`. Today the feed runs on until the next check |
+| Streams one thread's records to a page that shows it                                    | changed     | v2's feed carries every event's clear part, and the page reads again what changed                                                           |
+| Counts a session as present only from a beat its page sends while on screen             | kept        | `#sessions.shown holds the session present, and a stream alone does not`                                                                    |
+| Clears that beat when the browser locks                                                 | kept        | None found. The builder writes one                                                                                                          |
+| Counts the pages that watch a thread, for the working line                              | kept        | `#live.follow leaves pages without an activity request or a thread out of the viewer count`                                                 |
+| Refuses private requests while a browser is locked                                      | kept        | `it refuses private reads on the locked session and leaves another session open`                                                            |
+| Serves a picture's thumbnail, at most 512 pixels, and keeps no copy                     | kept        | `#images.readBytes serves a WebP thumbnail with a long edge of at most 512 pixels`                                                          |
 
 ## Contracts
 
 ### Building the server
 
 ```ts
-// The distribution
+// Before the features, with nothing but a clock.
+const live = createLiveFeeds({ clock });
+live.watchers; // the working line
+live.readLastShownAtMs(); // the notifier. Of any session; null since nixie started
+live.previewsFor('working-line'); // → (preview) => void. Adds the feature's name
+live.writeTurnPreview(preview); // the agent's own kinds
+
+// After the host.
 const web = createHTTPTransport({
-  signedIn, // the devices module: tokens, locks, taps and passkeys
-  openCapability: (caller) => openColumn(caller), // the column of its kind, or of its reader
+  signedIn, // the devices service
+  live,
+  openCapability: (caller) => openColumn(caller),
   finishSignIn: secrets.finishSignIn,
-  files: files.web, // or null
-  liveConnections: [calls.sound, computer.watch, screens.view],
+  locks: { readNeeds: secrets.readLockNeeds, run: secrets.runWithTapKey, read: secrets.readLock },
+  files: files.web, // or null, like locks
+  connections: [calls.sound, computer.watch, screens.view],
   framePages: [screens.page, mcp.page],
-  previewOperation: 'conversation.post',
-  readHeadSeq,
-  readCurrentPreviews,
+  origin: 'https://nixie.example',
   clock,
-  sessionRecheckMs: 60_000,
+  sessionRecheckMs: 30_000,
   printFailure,
 });
 
-const server = serveHTTP({
-  web,
+// adapters/local-server owns the socket and the web client's files.
+const listening = await serveStarting({
   listen: { hostname: '127.0.0.1', port: 7300 },
-  origin: 'https://nixie.example', // null on this machine alone
+  origin,
   webDir,
-  health,
 });
+listening.attach({ web, health }); // until then health answers, and all else gets 503
+await listening.stop(); // ends feeds and connections with STOPPED, then the socket
 ```
 
 ```ts
 // The http-surface module.
-interface HTTPTransport {
-  answerRequest: (request: Request) => Promise<Response>;
-  openConnection: (request: Request, server: Bun.Server) => Promise<Response | undefined>;
-  websocket: Bun.WebSocketHandler;
-  writePreview: (preview: WirePreview) => void; // best effort, to feeds that are open now
-  watchers: Watchers;
-  readLastShownAtMs: () => number | null; // of any session; null since nixie started
-}
-
 type Caller =
-  | { kind: 'session'; sessionID: string; sessionKind: string } // the action's cause names the session
-  | { kind: 'reader'; name: string };
+  | { kind: 'session'; sessionID: string; sessionKind: string }
+  | { kind: 'reader'; name: string }; // a live check with no session. Its name is its kind
 
 type OpenCapability = (caller: Caller) => OperationCapability;
+// host.capability(kind.actor, capabilities.for(kind.name), { transport: 'http', inspection: true, cause })
+// The cause names the session.
 
 interface HealthPort {
-  readStatus: () => Promise<'ready' | 'degraded' | 'unready'>;
+  readStatus: () => 'ready' | 'degraded' | 'unready'; // from memory
 }
 ```
 
@@ -114,37 +114,54 @@ await nixie.operations.act({
   input,
   clientActionID: '6b0f…', // one press, up to 200 characters. Left out for a read
 });
-// The same ID and input again → the first result, whether it ended or still waits.
-// The same ID with another operation or input → CLIENT_ACTION_ID_REUSED, 409
+// The same ID, operation and input → the first result, whether it ended or still waits.
+// The same ID and operation with another input → CLIENT_ACTION_ID_REUSED, 409.
+// The same ID with another operation is another press.
 
 await nixie.operations.find({ operation: 'conversation.post', clientActionID });
 // → the result of that press, or null when none began. It never acts
 ```
 
-The server passes `<sessionID>/<clientActionID>` to the kernel as `once`, and `find` reads
-`findAction`. So `conversation.post` takes no key of its own, and a message is keyed by its action.
-
-### An action that takes a tap
+### A press that takes a tap
 
 ```ts
 await nixie.operations.act({ operation: 'tasks.raise-limits', input, clientActionID });
 // → { kind: 'needs-tap', level: 'recent', hasPasskey: true }
 
-const asked = await nixie.session.askTap({ operation: 'tasks.raise-limits', input });
-// → { kind: 'asked', options } or { kind: 'no-passkey' }
+const asked = await nixie.session.askTap({
+  purpose: { kind: 'act', operation: 'tasks.raise-limits', input },
+});
+// → { kind: 'asked', options, lock: null } or { kind: 'no-passkey' }
+// lock: { salt, copies, opens }, when the action opens a locked secret or changes the lock
 
 await nixie.operations.act({
   operation: 'tasks.raise-limits',
   input,
-  clientActionID,
-  tap: { evidence },
+  clientActionID, // the same one
+  tap: { evidence, key: { lockID, key } }, // key only when lock.opens was given
 });
 // → { kind: 'done', value } or { kind: 'tap-refused', why: 'lapsed' }
 ```
 
-`session.unlock`, `session.beginPasskey` and `session.finishPasskey` pass their input to the devices
-module in the same way. None of them is an operation, because each carries a proof that the kernel
-would store.
+```ts
+// The web server. The one place that says whether a press did what was asked.
+isNewAndDone(foundBefore, result); // → boolean, for settle() and for locks.run
+```
+
+### The page's own calls
+
+```ts
+session.current({}); // → { sessionID, sessionKind, deviceName, actor, lock }
+session.askTap({ purpose }); // also { kind: 'unlock', lockNumber } and { kind: 'add-passkey' }
+session.unlock({ lockNumber, evidence }); // → { kind: 'open', lock } | { kind: 'refused', why }
+session.beginPasskey({ by, endsOthers }); // → Begun, from devices
+session.finishPasskey({ clientActionID, response, label, lockCopy }); // → Added, from devices
+session.recordInput({ lockNumber }); // → { locksAtMs } or null
+session.readLock({}); // → what secrets keeps of the lock, all of it encrypted or public
+```
+
+None of these is an operation. Each carries a proof, comes too often for the log, or must leave no
+copy in an action.
 
 ### What a page shows
 
@@ -158,347 +175,204 @@ await nixie.live.show({ feedID, threadID: null }); // on screen, and showing no 
 
 ```ts
 interface Watchers {
-  // Feeds that said within the last 90 seconds that they show the thread.
-  read: (threadID: string) => number;
+  read: (threadID: string) => number; // feeds that said within 90 seconds that they show it
   subscribe: (onChange: () => void) => () => void;
 }
 
-// One more kind of preview, which any feature may send through the port the distribution gives it.
+// One more kind of preview, for any feature.
 type WirePreview =
   | ExistingPreview
-  | { kind: 'feature'; name: string; threadID: string; value: JsonValue }; // name: 'working-line.line'
+  | { kind: 'feature'; name: string; threadID: string; value: JsonValue }; // name: 'working-line'
 ```
-
-### A two-way connection
-
-```ts
-// The calls feature. The page opens /rpc/connect/calls.listen?input={"call":"c4"}
-const sound: LiveConnection = {
-  operation: 'calls.listen', // runs first, as the session that asks
-  maxWaitingBytes: 4 * 1024 * 1024, // about 80 seconds of sound. 1 MiB when left out
-  staysWhenLocked: true,
-  open: (value, socket) => joinCall(readCallID(value), socket),
-};
-```
-
-```ts
-interface LiveConnection {
-  operation: string;
-  maxWaitingBytes?: number;
-  staysWhenLocked?: true; // its feature ends it for a lock you press
-  open: (value: unknown, socket: ConnectionSocket) => ConnectionHandlers;
-}
-
-interface ConnectionSocket {
-  sessionID: string;
-  send: (data: string | Uint8Array) => boolean; // false once the connection has ended
-  readWaitingBytes: () => number;
-  close: () => void;
-}
-
-interface ConnectionHandlers {
-  receive: (data: string | Uint8Array) => void;
-  closed: () => void; // once, whoever ended it
-}
-```
-
-### A page in a frame
-
-```ts
-const page: FramePage = {
-  name: 'screens', // GET /rpc/pages/screens/<path>
-  answer: async (path, { origin }) => {
-    const opened = await readTicket(path); // the ticket in the path is the only permission
-
-    return opened === null
-      ? null // 404
-      : {
-          body: opened.html,
-          mediaType: 'text/html',
-          policy: { scripts: [origin], images: [origin] },
-        };
-  },
-};
-```
-
-```ts
-interface FramePage {
-  name: string;
-  answer: (path: string, asked: { origin: string }) => Promise<FrameAnswer | null>;
-}
-
-interface FrameAnswer {
-  body: string | Uint8Array;
-  mediaType: string;
-  policy?: FramePolicy; // left out, the page loads nothing and runs nothing
-  isPublicForever?: true; // one exact version of a public package's file
-}
-
-// Origins, each checked by the server. Inline scripts and styles are allowed once policy is set.
-interface FramePolicy {
-  scripts?: readonly string[];
-  styles?: readonly string[];
-  images?: readonly string[];
-  fonts?: readonly string[];
-  connects?: readonly string[];
-}
-```
-
-### Coming back from an outside sign-in
-
-```ts
-buildSignInReturnURL('https://nixie.example'); // → 'https://nixie.example/sign-in/return'
-```
-
-```http
-GET /sign-in/return?state=s1&code=c1
-303 Location: /sign-in/finish#state=s1&code=c1
-Cache-Control: no-store
-Referrer-Policy: no-referrer
-```
-
-```ts
-// The page at /sign-in/finish clears the fragment, then calls this as its own session.
-await nixie.session.finishSignIn({ state, code, error });
-// → { kind: 'finished', to: '/settings/connections/k3' } or { kind: 'refused', reason: 'not-found' }
-
-// The secrets service answers it. It is no operation, because the kernel would store the code.
-type FinishSignIn = (asked: {
-  sessionID: string;
-  state: string;
-  code: string | null;
-  error: string | null;
-}) => Promise<{ kind: 'finished'; to: string } | { kind: 'refused'; reason: SignInRefusal }>;
-
-type SignInRefusal = 'not-found' | 'other-session' | 'provider-refused' | 'provider-unreachable';
-```
-
-### What needs you
-
-The distribution lists what can wait for you, and passes the list to the module that tells you. That
-module declares the two types below, and no feature mentions a notice.
-
-```ts
-const needsUser: readonly WaitingSource[] = [
-  { wakesOn: ['kernel.question'], read: readWaitingQuestions },
-  { wakesOn: ['computer.handover'], read: computer.readWaiting },
-];
-
-createNotifications({ sources: needsUser, readLastShownAtMs: web.readLastShownAtMs /* … */ });
-
-// Inside the notifier
-kit.worker({
-  name: 'notice',
-  wakesOn: { subjectTypes: sources.flatMap((source) => source.wakesOn) }, // built
-  work: async (context) => compareWithShown(context, await readAll(sources)),
-});
-```
-
-```ts
-interface WaitingSource {
-  wakesOn: readonly string[]; // subject types whose changes can change the answer
-  read: WiredReadPort<[], readonly WaitingItem[]>;
-}
-
-interface WaitingItem {
-  subject: SubjectRef;
-  sinceMs: number;
-  level: 'silent' | 'alert' | 'urgent'; // urgent passes quiet hours
-}
-```
-
-## Two cases against the contract
-
-**A call, from start to a locked phone.** Your phone presses Answer, with a `clientActionID`. It
-opens `calls.listen`, which runs as the phone's session, so a rule can refuse it and activity shows
-it. Sound then goes both ways. The phone locks itself: the feed closes, private reads are refused,
-and the call goes on, because its connection stays. You press Hang up, which is one of the
-operations that a locked session of this kind may run. If you press Lock instead, the calls feature
-hears of it from devices and ends the call.
-
-**A sign-in that comes back to a locked browser.** You connect a garden service, tap, and leave for
-its page. The browser locks while you type the password there. The return brings the state and the
-code to `/sign-in/finish`, where the page shows the lock. You unlock, and the page finishes the
-sign-in as the session that started it. Nothing was lost, and no server log held the code.
 
 ## Constraints
 
 ### Who is asking
 
-- Every call, upload, file read, feed and connection runs on the capability of the checked session.
-  The server holds no capability of its own.
-- An action's cause names the session. No input can name another.
+- Every call, upload, file read, feed and connection runs on the capability of the checked session,
+  and its cause names that session. The server holds no capability of its own. Signing out runs this
+  way too.
 - An upload that is in no message yet belongs to the session that made it. Another session can
   neither post it nor open it.
-- A session of a kind lists, runs and follows only what its column holds. It gets previews only when
-  its column holds `previewOperation`.
-- A reader lists and runs only its own reads. It gets no feed, upload, connection, sign-in, tap or
-  `clientActionID`.
-- An action whose session ended while it prepared is refused as it commits. The devices module's
-  policy does it. An action that already waited for your answer still runs.
-- The server waits on `signedIn.waitForClose` for each session with an open feed or connection, and
-  closes them when it answers. It also checks each one's token every `sessionRecheckMs`.
+- A session lists and runs only what its kind's column holds.
+- A reader lists and runs only its own reads, and each is recorded as routine. It gets no feed,
+  upload, connection, sign-in, tap or `clientActionID`.
+- `session.enrol` refuses a browser whose cookie holds a live session of any kind but the first. An
+  ended session never stops it.
+- A new action whose session ended while it prepared is refused as it commits. Devices' guard does
+  it. Signing a device out calls off nothing that it had already asked for.
 - A failed check of a session closes nothing and signs nobody out.
-- Signing a device out calls off nothing that it already asked for.
 
 ### The lock
 
-- A locked session may read its lock, unlock, sign out, and run its kind's `whileLocked` operations.
-  Anything else answers `SESSION_LOCKED` with 423.
-- A lock closes the session's feeds, and each connection that doesn't stay. It clears what the
-  session's pages showed.
+- A locked session may call `session.current`, `session.askTap` for an unlock, `session.unlock` and
+  sign out, and run each operation that `signedIn.canRunLocked` allows. Anything else answers
+  `SESSION_LOCKED` with 423.
+- A lock closes the session's feeds and clears what its pages showed.
 
 ### Taps
 
-- `askTap` works out the digest of the whole input inside the server. The server stores, logs and
-  echoes nothing of that input.
-- The server looks up a repeated `clientActionID` before it takes a tap, so a repeat asks for none.
+- `askTap` works out the digest of the input inside the server, without the fields that the
+  operation marks as secret input. The server stores, logs and echoes nothing of that input.
+- An act needs a tap when it is `denied` with `canRetry`, or when `kernel.answer` is `done` with
+  `not-run` around such a deny. Neither uses up the `clientActionID`.
+- The server looks up a repeated `clientActionID` before it takes a tap. When it finds an action, it
+  acts under the same key with no tap, so the kernel compares the input and answers.
 - Two acts of one session under one `clientActionID` go one after the other.
 - Evidence that fails refuses the act, also while a window is open.
-- The server calls `settle(true)` only for an act that newly ended as done. A stored result, a
-  refusal, a question and a held act settle as false.
-- `tapKey`, when the page sends one, goes to the secrets module and nowhere else, and only after the
-  tap was verified.
+- An act that brings no tap takes `taps.readWindow`, and never restarts the window.
+- `isNewAndDone` is true when the lookup found nothing and the action ended `done`, `sending` or
+  `sent`. For `kernel.answer` the value must also be `answered`, and the action behind it must have
+  ended in one of those ways. A held, stale or closed answer is false.
+- A tap's key goes to `locks.run` and nowhere else, and only after the tap was verified.
+- For `add-passkey` and `beginPasskey`, the server takes the salt from `locks.read`.
+- With no passkey yet, `hasPasskey` is false. The page takes you through adding one, then finishes
+  the press.
 
 ### A press
 
-- An ID protects one session. Two sessions that pick the same ID both act.
+- The kernel's key is the operation and `<sessionID>/<clientActionID>`.
 - [The web client](web-client.md) says how long an ID lasts and when a page tries again.
-- `session.enrol` and `devices.issue-code` keep an ID of their own. They answer a secret, which the
-  kernel never stores.
+- `session.enrol` and `devices.issue-code` keep an ID of their own and take no `clientActionID` on
+  the wire, because a repeat must give the secret again.
+- `conversation.post` loses its `key` input and its `repeat` output. A new message's key is its
+  action's ID, and a stored message keeps the key it has. A script that wants one message from two
+  tries sends a `clientActionID`.
 
 ### Live
 
+- Only the first kind of session has a feed, with previews. A screen works through its own
+  connection, and so never hears of another screen or of your conversation.
 - A tab holds one feed, and only while it is on screen. A page's connections come beside it.
-- Each time a feed opens, it gets what holds now, such as the running turn, before any event. So a
-  page never shows a finished turn as running.
-- An open feed never counts as you being there. Only `live.show` does, for 90 seconds.
-- `live.show` adds no event. It is refused for a feed of another session.
-- A preview is never kept, and one of kind `feature` holds at most 4 KB.
-- A feature sends a preview under its own name, and the port refuses another.
-
-### Connections and frames
-
-- A connection opened with a cookie must come from `origin`, or from the request's own host when no
-  `origin` is set. The server never trusts a forwarded host.
-- The operation runs before the connection opens. Any result but `done` opens nothing, and the
-  answer carries the result.
-- One message holds at most 1 MiB. A client that leaves more than `maxWaitingBytes` unread is cut
-  off, and told to try again.
-- A connection carries no action. A client that wants one calls `operations.act`.
-- A frame's page answers GET alone. Every answer carries `sandbox allow-scripts`, `nosniff` and no
-  referrer. Its policy starts from `default-src 'none'`, and only nixie's own pages may frame it.
-- An answer that isn't HTML carries `default-src 'none'; sandbox`, and any origin may load it,
-  because the frame's own origin is opaque.
-- Nothing from a frame is cached, except a file marked `isPublicForever`.
-- A policy names whole origins. The server refuses anything else in one, so a page can't add a
-  directive.
+- The server waits on `signedIn.waitForClose` first, checks the session again, and only then sends a
+  feed's first event. It also checks the token every `sessionRecheckMs`, as an open feed and not as
+  a use.
+- When `waitForClose` itself fails, the server closes the feed as if the browser had locked, and
+  signs nobody out.
+- A lock ends a feed with `SESSION_LOCKED`, an ended session with `UNAUTHORIZED`, and a stop of
+  nixie with `STOPPED`. After a stop the page keeps its session.
+- Each time a feed opens, it gets what holds now, such as the running turn, before any event.
+- An open feed never counts as you being there. Only `live.show` does, for 90 seconds. It adds no
+  event, and is refused for a feed of another session.
+- A preview is never kept. One of kind `feature` holds at most 4 KB, and a larger one is dropped
+  with a warning.
 
 ### Files
 
 - The server refuses an upload on its type and its length before it reads a byte. It stops reading
   at the length the client gave, and stores nothing when the bytes don't match.
 - A file's name goes to the files module with the bytes, so no action keeps it.
-- `GET /rpc/files/<file>?size=thumbnail` answers a WebP of at most 512 pixels on its long side. It
-  is made on each read, so a forget leaves no copy.
+- `GET /rpc/files/<file>?size=thumbnail` answers a WebP of at most 512 pixels on its long side, made
+  on each read. A file with no thumbnail answers 404.
 - File bytes go out with `attachment`, `nosniff` and `private, no-store`.
 
 ### Listening
 
 - The server listens on this machine alone unless the deployment names an address. An address that
   others can reach needs an `origin`, or nixie refuses to start.
-- An `origin` is `https`, or `http` on localhost.
-- `/health/live` and `/health/ready` answer one status word to anybody. The full report is an
-  operation.
+- An `origin` is `https`, or `http` on localhost. The server never trusts a forwarded host.
+- Each of nixie's own pages carries `frame-ancestors 'none'`, `X-Frame-Options: DENY` and
+  `private, no-store`.
+- A built file with a hash in its name is cached for a year. The manifest, the icons and the service
+  worker are cached for an hour.
+- `/health/live` is 200 whenever the listener answers. `/health/ready` is 503 for `unready` alone.
+  Both give one status word to anybody, and the full report is an operation.
 - nixie never locks out a wrong token. A token holds 256 random bits, so guessing gains nothing, and
   a lockout would let a stranger shut you out.
 
-### What needs you
-
-- A source's `read` returns what waits now. A notifier compares it with what it showed, so a missed
-  or repeated wake changes nothing.
-- A wake carries no event and no words.
-- A source that throws is reported, and the others still count.
-
 ### What arrives in the middle
 
-| Arrives                | An action or an upload                                                                                                                            | A feed                                           | A connection                                                    | A return from a sign-in                                                                                |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| a forget               | A forgotten upload can't be posted, and its later bytes are dropped. A repeat of a press whose record was forgotten says so, and never acts again | It carries the erasure, and the page reads again | The feature decides. The server holds none of its words         | The secrets service drops the pending sign-in with its connection                                      |
-| a pause                | Runs. The kernel holds what must wait                                                                                                             | Goes on                                          | Goes on                                                         | Finishes, because you asked for it                                                                     |
-| a crash or restart     | The client tries again with the same ID. An upload with missing bytes is swept, and the client sends the file again                               | The page opens a new one from the last event     | It closes, and the page opens it again by running the operation | The state is kept, so the page can try again. A code that was already spent answers `provider-refused` |
-| a silent service       | The kernel's waiting rules hold. The request returns `sending` after its wait                                                                     | Not touched                                      | A client that stops reading is cut off                          | Answers `provider-unreachable` after 30 seconds, and the state still works                             |
-| the same request twice | One action                                                                                                                                        | Two feeds, which is harmless                     | Two connections. The feature says which one counts              | The second answers `not-found`                                                                         |
-| an older store         | Not touched. The devices module reads a session with no kind as its first kind                                                                    | Not touched                                      | Not touched                                                     | Not touched                                                                                            |
+| Arrives                | An action                                                                                                                    | An upload or a file read                                                                     | A feed                                           |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| a forget               | A repeat of a press whose record was forgotten says so, and never acts again                                                 | A forgotten upload can't be posted, and its later bytes are dropped. A file being read stops | It carries the erasure, and the page reads again |
+| a pause                | Runs. The kernel holds what must wait, and an approval waits with its tap                                                    | Runs                                                                                         | Goes on                                          |
+| a crash or restart     | The client tries again with the same ID. A tap that was verified and led to no action is spent, so the page asks for another | An upload with missing bytes is swept, and the client sends the file again                   | The page opens a new one from the last event     |
+| a silent service       | The request returns `sending` after the kernel's wait                                                                        | Not touched                                                                                  | Not touched                                      |
+| the same request twice | One action                                                                                                                   | Two uploads, and the unused one is swept                                                     | Two feeds, which is harmless                     |
+| an older store         | Not touched                                                                                                                  | Not touched                                                                                  | Not touched                                      |
 
 ## Shared with other pieces
 
-| Contract                                                                                           | Owner                                                                      | Who relies on it                                                    |
-| -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| `checkToken`, `waitForClose`, `recordInput`, `taps`, `passkeys`, `unlock` and the kinds of session | [devices and taps](devices-and-taps.md)                                    | this server, which keeps no session of its own                      |
-| `finishSignIn` and its refusals, and the use of a `tapKey`                                         | [secrets](secrets.md)                                                      | this server. MCP and Google give providers the one return address   |
-| `once`, `findAction`, `follow` by column                                                           | the kernel, built                                                          | this server                                                         |
-| `writeUpload`, `readOpened` and `readThumbnail`                                                    | [files](files.md)                                                          | this server                                                         |
-| `LiveConnection`, `FramePage`, `Watchers`, `readLastShownAtMs`, the `feature` preview              | this server                                                                | calls, computer, wall screens, MCP, notifications, the working line |
-| `WaitingSource`                                                                                    | the module that notifies declares the type; the distribution owns the list | notifications                                                       |
-| The health answer                                                                                  | [backup and health](backup-and-health.md)                                  | this server                                                         |
+| Contract                                                                                       | Owner                                     | Who relies on it                                               |
+| ---------------------------------------------------------------------------------------------- | ----------------------------------------- | -------------------------------------------------------------- |
+| `check`, `waitForClose`, `canRunLocked`, `taps`, `passkeys`, `unlock` and the kinds of session | [devices and taps](devices-and-taps.md)   | this server, which keeps no session of its own                 |
+| `canRetry`, `once`, `findAction`                                                               | [kernel actions](kernel-actions.md)       | this server                                                    |
+| `readLockNeeds`, `runWithTapKey`, `readLock`                                                   | [locked secrets](locked-secrets.md)       | this server. `locks` is null in a distribution without secrets |
+| `writeUpload`, `readOpened` and `readThumbnail`                                                | [files](files.md)                         | this server                                                    |
+| `watchers`, `readLastShownAtMs` and `previewsFor`                                              | this server                               | the working line, notifications, any feature                   |
+| The health answer                                                                              | [backup and health](backup-and-health.md) | the listener                                                   |
+
+The module imports the kernel's types, the contract and `libs/`. It declares the ports it needs from
+devices, files and secrets.
 
 ## What other pieces asked for
 
-| Asked for                                                               | Answer                                                                                        |
-| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| A two-way connection, binary and text, with the waiting bytes readable  | Provided as `LiveConnection`, with a limit for each connection                                |
-| Pages in a frame, with a policy for each page                           | Provided. The policy comes with the answer in place of a second call, so the two can't differ |
-| One return address for every sign-in                                    | Provided                                                                                      |
-| An address and an origin to listen on                                   | Provided                                                                                      |
-| Ready, degraded and unready                                             | Provided as one word. The report is an operation                                              |
-| Who watches a thread, and when a page last showed nixie                 | Provided through `live.show`                                                                  |
-| A preview that any feature may send                                     | Provided, as one kind with a name                                                             |
-| A thumbnail                                                             | Provided on the file route                                                                    |
-| A read of a message by the key its sender gave                          | Provided for every action, as `operations.find`                                               |
-| A page to write to a thread that is neither the conversation nor a task | Refused. No feature needs it                                                                  |
+| Asked for                                                               | Answer                                                                                                         |
+| ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| An address and an origin to listen on                                   | Provided                                                                                                       |
+| Ready, degraded and unready                                             | Provided as one word. The report is an operation                                                               |
+| Who watches a thread, and when a page last showed nixie                 | Provided through `live.show`                                                                                   |
+| A preview that any feature may send                                     | Provided, as one kind with a name                                                                              |
+| A thumbnail                                                             | Provided on the file route                                                                                     |
+| A read of a message by the key its sender gave                          | Provided for every action, as `operations.find`                                                                |
+| A list of what waits for you                                            | Refused here. [Kernel actions](kernel-actions.md) gives the questions, and the notifier declares what it reads |
+| A page to write to a thread that is neither the conversation nor a task | Refused. No feature needs it                                                                                   |
 
 ## Designer's calls and assumptions
 
-- **The return from a sign-in goes through a page.** The page can wait for an unlock, and a request
-  from another site never finishes anything. Finishing in the return itself is one step shorter, and
-  loses the code when the browser is locked or signed out.
-- **The return address is new.** Someone who registered v1's address with a provider adds this one
-  when they connect the account again. Keeping v1's address would name one provider in the core.
-- **The server never trusts a forwarded host.** `origin` says where nixie is reached. A forwarded
-  header needs no setting, and any client can send one when no proxy strips it.
-- **`serveHTTP` sits in the package.** A second distribution then copies no server code. The
-  transport itself opens no socket, so tests call it directly.
-- **The notifier wakes on other features' subject types.** The kernel lets a worker name any subject
-  type that an installed feature declares, so it needs no change. The types come in as an option, so
-  the notifier's own code names no feature.
-- **Assumes browsers send `Origin` when they open a WebSocket.** The prototype's tests rely on it.
-  The builder proves it in the browser lane, and refuses a cookie session with no `Origin`.
+- **The listener is an adapter,** because a module does no I/O. A second distribution uses the same
+  one, and a test calls the transport directly.
+- **An ID is not checked across operations.** That takes a second index, for a client fault that
+  does no harm.
+- **The server never trusts a forwarded host.** A forwarded header needs no setting, and any client
+  can send one when no proxy strips it.
+- **`operations.digest` goes, and `operations.download` stays.** `askTap` makes the first useless to
+  a page. The second serves an operation whose output is a file.
 
 ## Accepted risks
 
-- **A call drops when a phone reads nothing for about 80 seconds.** You hear it stop, and the page
-  joins the call again.
-- **A sign-in started in one browser can't finish in another.** The page says which device to use,
-  and you start again there.
+- **A page left open over an upgrade can have a press refused,** when the call it makes changed. A
+  reload mends it.
 - **A notice waits up to 90 seconds after a tab closes badly.** nixie still counts that tab as on
   screen. The notice then arrives.
 
-## Builder decides
+## Build order
 
-- Names inside the package, and how the feed registry is kept.
-- The wording of each refusal.
+1. Move the server out of the app into `modules/http-surface` with its tests, with `createLiveFeeds`
+   and every call on the caller's own capability.
+2. Move the listener into `adapters/local-server`, with `attach`, the cache headers and the frame
+   headers.
+3. Add `clientActionID` and `find`, and drop `key` and `repeat`, in one change across the contract,
+   the conversation, the web client and the verify tool.
+4. Add the kinds of session and reader tokens.
+5. Add taps, once devices has passkeys. Until then `tapLevels` asks for none.
+6. Add the lock, then `locks`, once secrets has them.
+
+**Write these tests first:**
+
+- An act denied for a tap, then tapped under the same `clientActionID`, runs once.
+- A card approved with no window open, then tapped under the same ID, approves once.
+- A stale answer to a card opens no window.
+- A session revoked between a feed's check and its first event gets `UNAUTHORIZED` and no event.
 
 ## Done when
 
-- Two real sessions show that neither can claim, open or post the other's upload.
-- A session revoked while its action prepares writes nothing.
-- A test feature with a second kind of session opens a connection, serves a frame and takes a return
-  from a sign-in, in a distribution other than the standard one.
-- In a real browser, a script in a frame fails to call the API and to read the page around it.
-- The same press sent twice at once acts once, and a post whose answer was lost posts once after a
-  restart.
-- Each v1 test named above passes in its v2 form.
+- [ ] Neither of two real sessions can claim, open or post the other's upload.
+- [ ] A session revoked while its action prepares writes nothing.
+- [ ] The same press sent twice at once acts once, and a post whose answer was lost posts once after
+      a restart.
+- [ ] A press that needs a tap succeeds under the `clientActionID` it began with.
+- [ ] The same ID with another input answers 409.
+- [ ] A page of another site can't show nixie in a frame, in a real browser.
+- [ ] A screen's session gets no feed.
+- [ ] The second distribution serves its pages with this module and this adapter, and no server code
+      of its own.
+- [ ] Each v1 test named above passes in its v2 form.
+
+## Builder decides
+
+- Names inside the package, and how the registry of feeds is kept.
+- The wording of each refusal.
 
 ## Out of scope
 

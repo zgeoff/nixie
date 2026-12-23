@@ -3,7 +3,8 @@
 - **Decision records:** [0059](../../decisions/0059-the-rules-are-the-consent.md),
   [0067](../../decisions/0067-the-kernel-owns-sends.md),
   [0076](../../decisions/0076-settings-and-secrets-are-two-stores.md)
-- **Read with:** [sends](sends.md), which owns how an attempt starts, repeats and ends
+- **Read with:** [sends](sends.md), which owns how an attempt starts, repeats and ends, and
+  [a sandbox's network](sandbox-network.md)
 
 nixie promises that your rules decide what it does. Today a feature that is handed the network can
 contact a place the rules never saw, and nixie records that it went nowhere. This design gives a
@@ -19,7 +20,7 @@ and could, so lint keeps raw network calls out of features, and you choose which
 ```mermaid
 flowchart LR
   impact[an action's contacts] --> rules
-  reaches[a worker's or runner's reaches] --> rules
+  reaches[background work's reaches] --> rules
   rules -->|allowed places| pass[a pass from the kernel]
   pass --> network[context.network]
   network -->|"places its secret"| adapter[network adapter]
@@ -33,19 +34,16 @@ flowchart LR
 
 | What v1 does                                                              | v2          | v1 test to carry across, or the reason for a change                                                                                                                                        |
 | ------------------------------------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Sends every request through one checked way out                           | kept        | `it sends nothing when the send check refuses`                                                                                                                                             |
+| Sends every request through one checked way out                           | changed     | `it sends nothing when the send check refuses`. Model requests join it                                                                                                                     |
 | Refuses a private or local address, whatever name led to it               | kept, built | `it refuses a host with one non-public address among public ones`                                                                                                                          |
 | Connects to the address it checked                                        | kept, built | `it forwards a plain request to the address it checked and scans its whole URL`                                                                                                            |
 | Reaches a home machine you named, only inside the range you gave          | kept        | `it reaches the paired host on an address inside its range`, `it refuses the paired host when it resolves outside the range`, `it refuses another host that resolves to a private address` |
-| Fails an action whose provider reports other destinations than it checked | changed     | `it fails an action whose provider reports another destination set`. The network refuses the place, so nothing depends on the report                                                       |
+| Fails an action whose provider reports other destinations than it checked | kept        | `it fails an action whose provider reports another destination set`. The attempt compares with `context.destinations`, because the network sees only the provider's site                   |
 | Fails an action that a rule now denies                                    | kept, built | `it fails an action that a rule now denies, and names the rule in the outcome`                                                                                                             |
 | Refuses a redirect to a site that a rule denies                           | kept        | `it refuses a hop to a site that a deny rule covers, and names the rule`                                                                                                                   |
+| Refuses a reply past 32 MiB, counted after decompression                  | kept        | `it refuses a response larger than 32 MiB`, `it refuses a compressed response that expands past 32 MiB`                                                                                    |
 | Asks nobody before it reads a public page                                 | kept        | The standard starter rules change, because today's cover only reads inside nixie                                                                                                           |
-| Polls a mailbox or a phone number with no record of a round               | kept        | The builder writes one: an idle round adds no event                                                                                                                                        |
-| Goes on polling while nixie is paused, and wakes nobody                   | kept        | None. The worker has `runsWhileHeld`                                                                                                                                                       |
-| Waits longer after each failed poll, up to an hour                        | kept        | `backOffMs` takes a first and a longest wait                                                                                                                                               |
-| Reaches a model at home over plain http                                   | kept        | `within`, below                                                                                                                                                                            |
-| Gives a page's sandbox a network that nixie checks                        | kept        | `it refuses a request whose URL the scan refuses and sends nothing upstream`                                                                                                               |
+| Reaches a model at home over plain http                                   | kept        | `within`, or a local origin, below                                                                                                                                                         |
 
 ## Contracts
 
@@ -66,8 +64,8 @@ impact: (input, tx) => ({
 interface Impact {
   // …existing fields
 
-  // Left out, https at each destination of kind 'host'. 'any' is a sandbox that may open any site. It
-  // gives context.network nothing.
+  // Left out, https at each destination of kind 'host'. 'any' is a sandbox that may contact any site.
+  // It gives context.network nothing.
   contacts?: readonly Contact[] | 'any';
 }
 
@@ -81,11 +79,8 @@ type Contact = string | { origin: string; within: string }; // within: '192.168.
 ### The network of an attempt
 
 ```ts
-const reply = await context.network.fetch('https://api.mail.example/send', {
-  method: 'POST',
-  body,
-  secret: kit.uses.account.seal(ref),
-});
+const secret = kit.uses.account.seal(ref);
+const reply = await context.network.fetch('https://api.mail.example/messages', { secret });
 // reply.status → 302, because nothing follows a redirect
 
 const found = reply.headers.get('location');
@@ -98,7 +93,10 @@ await context.network.fetch(found, { secret }); // refused before the allow, and
 ```ts
 // The kernel module.
 interface FeatureNetwork {
-  fetch: (url: string, init?: RequestInit & { secret?: SealedSecret }) => Promise<Response>;
+  fetch: (
+    url: string,
+    init?: RequestInit & { secret?: SealedSecret; maxBytes?: number },
+  ) => Promise<Response>;
   connect: (
     url: string,
     init?: { headers?: Headers; signal?: AbortSignal; secret?: SealedSecret },
@@ -107,59 +105,19 @@ interface FeatureNetwork {
 
 interface AttemptContext<S extends Scope> {
   // …existing fields
+  destinations: readonly Destination[]; // whom the rules let this attempt reach, to compare with
   network: FeatureNetwork; // a probe has it too, without checkDestination
   checkDestination: (found: string | Destination) => Promise<DestinationRuling>; // a URL, now
 }
 
-// Thrown by the network when it refuses a place. The message names the place and the reason.
-class PlaceRefusedError extends Error {
+// Thrown by the network when no connection opened. The message names the place and the reason.
+class PlaceRefusedError extends SendRefusedError {
   readonly place: string;
 }
-```
 
-### Work with no action
-
-```ts
-kit.worker({
-  name: 'poll',
-  everyMs: 30_000,
-  backOffMs: { first: 60_000, longest: 3_600_000 }, // doubles; a number is still a fixed wait
-  runsWhileHeld: true, // it only brings in what came
-  reaches: (tx) => readMailbox(tx), // → [{ origin: 'https://api.mail.example', coveredBy: actionID }]
-  work: async (context) => {
-    const found = await host.readChanges(context, await context.read(readCursor));
-    await context.write((tx) => writeArrivals(tx, found));
-  },
-});
-```
-
-```ts
-interface Worker<S extends Scope> {
-  // …existing fields
-  reaches?: (tx: ReadTx<S>) => Promise<readonly Reach[]> | readonly Reach[];
-}
-
-interface Reach {
-  origin: string;
-  within?: string;
-
-  // An action of this feature that you or a rule let through, and whose contacts held this origin.
-  // It stands in for your answer when the rules would ask. It never outweighs a deny.
-  coveredBy?: ActionID;
-}
-
-interface WorkerContext<S extends Scope> {
-  // …existing fields
-  network: FeatureNetwork; // for looking. A change outside is an action
-  act: (operation, input, options?: { cause?: readonly SubjectRef[] }) => Promise<ActionResult>;
-}
-
-// The check a policy gets before such work goes out. No action, no question, and never an ask to you.
-type Check = /* …existing kinds */ { kind: 'reach'; work: string }; // work: 'mail.poll'
-
-// A runner declares the same, and its step has the same network (the threads service).
-threads.runners.use({ slots: 2, reaches: (tx) => [{ origin: SPEECH }], runStep });
-const speech = await step.network.connect(SPEECH_URL, { secret });
+// For a service that an attempt hands its context to, such as secrets and sandboxes. Throws for an
+// object the kernel didn't make, and once the attempt has ended.
+checkAttempt(context); // → { actionID, destinations, contacts, signal }
 ```
 
 ### The pass, between the kernel and the adapter
@@ -171,52 +129,28 @@ interface HostPlan {
   network?: PassNetwork; // left out, no work reaches anything
 }
 
-// Made in the distribution: withSecrets(openNetwork(options), vault.unsealing). The adapter exports
-// no other way out, so what openNetwork returns can't be called without a pass.
+// Made in the distribution: withSecrets(openNetwork({ localOrigins, deniedRanges, … }),
+// vault.unsealing). Nothing it returns can be called without a pass.
 interface PassNetwork {
   fetch: (pass: NetworkPass, url: string, init?) => Promise<Response>;
   connect: (pass: NetworkPass, url: string, init?) => Promise<NetworkSocket>;
 }
 
 // The kernel module exports the check and no way to make a pass.
-checkNetworkPass(pass, url); // → { within, signal }, or throws PlaceRefusedError
-
-// How a service opens the network for a feature that uses it. Worker rounds go through it too.
-interface ServiceContext {
-  // …existing fields
-  openNetwork: (asked: {
-    feature: string;
-    work: string; // 'calls.step', 'secrets.renew'
-    reaches: readonly Reach[];
-    signal: AbortSignal;
-  }) => Promise<{
-    network: FeatureNetwork;
-    refused: readonly { origin: string; reason: string }[];
-    close: () => void;
-  }>;
-}
+// takeBack says that no connection opened. Until then the request counts as one that left.
+checkNetworkPass(pass, url); // → { within, signal, takeBack }, or throws PlaceRefusedError
 ```
+
+### Work with no action
+
+A worker's round, a runner's step and a service's own request name their places as `reaches`.
+[The network of background work](background-network.md) has the contract. Its network, its pass and
+its refusals are the ones here.
 
 ### Sandboxes that go outside
 
-```ts
-// A page is fetched in a sandbox with no network. Its requests come back to the host, and leave
-// through the network of the attempt that opened it.
-const fetchers = sandboxes.disposable({
-  name: 'page',
-  network: 'none',
-  answer: (_key, request, opened) => fetchForGuest(request, opened.network),
-  // …
-});
-
-await using fetcher = await kit.uses.fetchers.open({ attempt: context });
-```
-
-```ts
-// A command in the browser's terminal can go anywhere, so its action says contacts: 'any'.
-const desktop = sandboxes.persistent({ name: 'desktop', network: 'public' /* … */ });
-await using open = await kit.uses.desktop.open('desktop', { attempt: context }); // required for 'public'
-```
+[A sandbox's network](sandbox-network.md) says how a page's requests come back to the host and leave
+through the attempt's network, and who builds the proxy that a public sandbox leaves through.
 
 ### Requests that carry a secret
 
@@ -225,17 +159,20 @@ The secrets design owns how a secret is stored, bound and renewed. A request rel
 - The secrets layer checks the pass, then that the secret is bound to that place, and only then
   reads the value. The adapter checks the pass again before it connects.
 - The value never enters the pass, an event or an error.
-- What comes back has the value cut out. A reply streams as it arrives, also when it names no
-  content type.
+- What comes back has the value cut out, in the forms that [secrets](secrets.md) lists. A reply
+  streams as it arrives, also when it names no content type.
 - A `PlaceRefusedError` keeps its type on the way out through the secrets layer.
-- A secret goes over plain http only to an origin whose binding names a private range.
-- A renewal goes to the token site under `secrets.renew`, opened by the secrets service. A feature
-  never names that site.
+- A secret goes over plain http only to a local origin, or to an origin whose `within` is a single
+  address, such as `192.168.1.20/32`. In a wider range, home DNS could name another machine. The
+  secrets layer keeps no range of its own, and reads the pass's.
+- The secrets service opens the network for `secrets.sign-in`, `secrets.renew` and `secrets.revoke`,
+  in the name of the feature that holds the secret. A feature never names the token site.
 
 ## Four features against the contract
 
-**Mail** names your correspondent as the destination and the provider as the contact. Its poll cites
-the action that connected the mailbox. Both are shown above.
+**Mail** names your correspondent as the destination and the provider as the contact. Its poll, in
+[the network of background work](background-network.md), cites the action that connected the
+mailbox.
 
 **A tool server** is contacted by its tools, and by the worker that lists them and reads its events.
 Connecting sends nothing itself. It names the place its feature will look at from then on:
@@ -271,129 +208,114 @@ impact: async (input, tx) => ({
 - Only the kernel makes a pass that works. A copy of one, or an object that looks like one, is
   refused.
 - `prepare`, `check`, `impact`, `describe`, `apply` and `record` get no network.
-- The adapter checks the pass first, then the address it resolves, then connects to that address.
+- The adapter checks the pass first, then the address it resolves, then connects to that address. It
+  sets `Host` itself, and refuses one from a caller.
 - When the work ends, its pass ends. Every request, reply body and socket still open is cut off, and
   a network that a feature kept refuses.
 - Two pieces of work never share a pass.
 - Secret renewals, model requests and notices leave through a pass too. The vault takes no network
   of its own, and asks `openNetwork` for one.
-- The deployment's denied ranges win over every pass.
+- `fetch` gives up on a reply past `maxBytes`, 32 MiB when left out, counted after decompression.
+  Every request keeps the limit, with a secret or without. A socket ends at 16 MiB in one message or
+  unread in all, or at a handshake past 30 seconds.
+
+### What counts as sent
+
+- A request has left unless the adapter proves that no connection opened. A lost reply and a request
+  still open at the end have both left.
+- A name that doesn't resolve, or a connection that fails before it opens, is a refusal that can
+  clear, so the send tries again on its schedule. Today it ends the send at once.
+- A place that isn't on the pass, a private address and a denied range are refusals that can't
+  clear.
+- After an earlier request of the attempt left, a refusal by the network makes the attempt unknown.
+  A `SendRefusedError` that the feature throws itself is believed, so it throws one only when the
+  reply proves that nothing was done. A change that was redirected may have been done.
 
 ### Judging places
 
 - The kernel works out the contacts and parses them before the rules see them. A bad one fails the
-  action.
+  action. One that goes bad by a later attempt is a refusal that can't clear.
 - When an action names contacts and no destinations, those hosts are its destinations. So a rule
-  about actions that go nowhere never covers it.
-- An allow rule covers an action when it covers every destination and, when the rule lists hosts,
-  every contact too.
-- A deny or an ask rule covers an action when it matches any destination or any contact.
-- A rule that lists hosts never allows `contacts: 'any'`. A deny on one host doesn't stop it, and
-  applies to each page the browser is asked to open.
-- The card names each contact that isn't one of the destinations. For `'any'` it says that the
-  action can reach any site.
-- An offer to "always allow" pins the contacts beside the destinations, so the next same call is
-  covered.
-- An operation with contacts and no send names places that its feature looks at from then on. An
-  operation that names a destination itself still needs a send.
+  about actions that go nowhere never covers it, nor one that says `'any'`.
+- A send needs a destination, or `contacts` written out, `[]` and `'any'` included. An operation
+  that writes a destination itself needs a send. One with contacts alone doesn't: it names places
+  that its feature looks at from then on.
+- [Rules](rules.md) owns how a rule matches a place. A rule that lists hosts never allows `'any'`,
+  and an ask or a deny on one host doesn't catch it. In an allow, a bare host covers plain https on
+  the usual port with no range. Any other place needs its origin and range in the rule.
+- The card names each contact that isn't one of the destinations, with its origin and range. A
+  contact counts as a destination only when it is plain https on the usual port, with no range. For
+  `'any'` the card says that the action can contact any site.
+- The kernel keeps the card's words when the action names any contact, as for a destination. The
+  lines that name contacts are part of the card's version, so a change makes an open card stale.
 
 ### Holding to what was approved
 
 - An attempt reaches the contacts of the check that started it.
-- An approval covers the places its card named. When a later check finds another, the kernel asks
-  again and sends nothing, even when the rules now allow it.
-- An edit on the card approves the places of the edited action.
-- The allowed places are kept, sealed, with each ruling. A probe reaches those and no others, after
-  a restart too.
-- After a forget of the action, no new place is allowed, and a probe that starts later reaches
-  nothing.
+- An approval covers the places its card named. The same origin with another `within` is another
+  place. When a later check finds a new one, the kernel asks again and sends nothing, even when the
+  rules now allow it. A deny still wins.
+- Only contacts are compared. A feature checks in its attempt whether whom it reaches has changed.
+- An edit on the card approves the places of the edited action. An approval that an older store kept
+  covers the action's present contacts.
+- The allowed places are kept, sealed, with each ruling. A probe reaches only those, after a restart
+  too, and the rules judge each again first: a deny wins, and an ask doesn't stop it. A send from an
+  older store, which kept no list, is probed at the destinations its card named, or ends as unknown.
 
 ### Redirects and places found on the way
 
 - The network never follows a redirect, whatever the request says.
-- `checkDestination` takes the URL found, asks the rules, records the ruling, and adds the place on
-  an allow.
-- An approval never covers a place that was found.
+- `checkDestination` judges the place found, in place of the destinations and the contacts. It
+  records the ruling, and adds the place on an allow. A `Destination` that isn't a host adds none.
+- An approval never covers a place that was found, and after a forget none is added.
 - A feature that stores or repeats a found URL scans it for secrets first.
-
-### Workers and runners
-
-- The kernel reads `reaches` before each round or step, and the rules judge each place alone. One
-  refused place stops no other.
-- A look adds no event. The kernel records a place's ruling when it first gets one, and when it
-  changes.
-- A refused place shows in nixie's health with the reason. It is no failure of the worker.
-- The rules' `ask` is a refusal here, unless `coveredBy` stands in for it.
-- `coveredBy` counts only when the action belongs to the same feature, ended as done, named the
-  origin, and hasn't been forgotten.
-- A ruling stands for 60 seconds. After that the kernel asks again before a new request, and once a
-  minute while a socket is open. A deny closes the socket.
-- While a restored store is held, no worker reaches anything. The conversation still answers you, so
-  its runner does.
-- A request of a round that gets no answer in 60 seconds is cut off.
-- `act` with a cause is refused once that cause is stopped, as for any actor.
 
 ### Private addresses and plain http
 
-- `within` allows an address in that private range and no other, for that origin alone.
-- `within` never allows a loopback or link-local address, or one in the denied ranges.
-- A place on the machine itself is reached only when the operator lists its origin in the
-  deployment's settings.
+- `within` allows an address in that private range and no other, for that origin alone. It never
+  allows a loopback or link-local address, or one in the denied ranges. Today a range wins over a
+  denied one.
+- An origin in `NIXIE_LOCAL_ORIGINS` may resolve to loopback or to one of the machine's own
+  addresses, with no `within` and over plain http. The rules still judge it, and `NIXIE_EGRESS_DENY`
+  still wins. So `openNetwork` takes the two settings apart.
 - Plain http to a public address needs an origin that says `http://`, and carries no secret.
-
-### Sandboxes
-
-- A kind with the network `'none'` that answers its guest gets the network of the attempt that
-  opened it, and `null` for any other opener.
-- A kind with the network `'public'` opens only with an attempt whose action names a site or says
-  `'any'`, or from a live connection that passes its own ruled action.
-- A runner's step opens a kind the same way, with `{ step }` in place of `{ attempt }`.
-- A persistent sandbox lives on after that attempt, with its pages. The sandbox's own guard then
-  holds: denied ranges, and a scan of each request that drops what it can't check.
-- Closing, forgetting or idling out the sandbox ends its network.
 
 ### What arrives in the middle
 
-| Arrives                | An attempt                                                           | A worker's round                                                             | A runner's step, or its socket                           | An open public sandbox                                     |
-| ---------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------- | ---------------------------------------------------------- |
-| a forget               | goes on to its end, and gets no new place                            | A `write` that names what was forgotten finds nothing. The round goes on     | `step.forgotten` fires, and the runner closes its socket | goes on, unless the forget names the sandbox's own subject |
-| a pause                | goes on to its end                                                   | goes on with `runsWhileHeld`, else the next one waits                        | as the runner declares                                   | stays open, and no new act starts                          |
-| a stop of the work     | goes on to its end, and is recorded                                  | A worker has no cause to stop. Its `act` with a stopped cause is refused     | the step ends, and its socket closes                     | stays open, and no act of that work starts                 |
-| a restore              | counts as one that may have gone, so the probe runs after you resume | waits until you resume                                                       | the conversation's goes on                               | gone. The next act starts one                              |
-| a year's expiry        | The places kept with a ruling stay, because only results expire      | nothing to expire                                                            | nothing to expire                                        | nothing to expire                                          |
-| a crash or restart     | The pass is gone. The probe gets the kept places                     | The next round reads `reaches` afresh                                        | The next step connects again                             | found again by its key, or removed                         |
-| a silent service       | cut off at `timeLimitMs`                                             | cut off after 60 seconds without an answer, then backs off                   | the runner's own limit                                   | its own limits                                             |
-| the same request twice | one send                                                             | Two rounds of one worker never overlap                                       | one step holds the thread                                | one sandbox for one key                                    |
-| an older store         | A ruling with no kept places makes the probe's impact the source     | no reach was judged yet, so the first is recorded                            | the same                                                 | the same                                                   |
-| a rule that now denies | stops the next attempt                                               | stops the next request within 60 seconds                                     | closes the socket within 60 seconds                      | stops the next act                                         |
-| a disconnected account | the attempt's secret is gone, so it is refused                       | `reaches` no longer names it. The write checks that the account still stands | the step ends                                            | not affected                                               |
+[Sends](sends.md#what-arrives-in-the-middle) says what each does to a send. This table says what
+happens to its network.
+
+| Arrives                         | An attempt that is out               | A probe                                                         |
+| ------------------------------- | ------------------------------------ | --------------------------------------------------------------- |
+| a forget of the action          | goes on, and gets no new place       | none starts. One that is out is cut off                         |
+| a stop of the work              | goes on, and gets no new place       | goes on                                                         |
+| a pause                         | goes on                              | the next one waits                                              |
+| a restore, a crash or a restart | its pass is gone                     | gets the kept places. After a restore it waits until you resume |
+| a stop of nixie                 | goes on for 30 seconds, then is cut  | the same                                                        |
+| a silent service                | cut off at `timeLimitMs`             | cut off at its limit                                            |
+| the same request twice          | one send                             | one probe                                                       |
+| an older store                  | reaches what the check finds now     | goes only where the card named                                  |
+| a rule that now denies          | stops the next attempt               | stops that place                                                |
+| a disconnected account          | the secret is gone, so it is refused | the same                                                        |
 
 ## Contracts shared with other pieces
 
-| Contract                                                     | Owner                                                     | Who uses it                                                                                                  |
-| ------------------------------------------------------------ | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `Impact.contacts`, `FeatureNetwork`, the pass, `openNetwork` | the kernel                                                | every feature and service that goes outside                                                                  |
-| Matching contacts, `'any'` and the `reach` check             | rules                                                     | must answer every check kind. The standard starter rule for reads drops its limit to actions that go nowhere |
-| `step.network`, `step.forgotten`                             | threads                                                   | runners, and the agent's model requests                                                                      |
-| `SealedSecret`                                               | its type moves to the kernel; secrets makes and opens one | the network, pages                                                                                           |
-| `answer` with `opened`, `open` with `attempt`                | sandboxes                                                 | web, computer, the model's guest                                                                             |
-| Naming the contacts on a card, and "can reach any site"      | the kernel draws the lines; clients show them             | every card                                                                                                   |
-| A refused place in nixie's health                            | the kernel                                                | the health page                                                                                              |
-| Local origins and denied ranges                              | the distribution's settings                               | the network adapter                                                                                          |
+| Contract                                                                           | Owner                                                     | Who uses it                                                                                 |
+| ---------------------------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `Impact.contacts`, `FeatureNetwork`, the pass, `PlaceRefusedError`, `checkAttempt` | the kernel                                                | every feature and service that goes outside                                                 |
+| Matching contacts, and `'any'`                                                     | [rules](rules.md)                                         | every check. The standard starter rule for reads drops its limit to actions that go nowhere |
+| `SealedSecret`                                                                     | its type moves to the kernel. Secrets makes and opens one | the network, pages                                                                          |
+| Naming the contacts on a card, and "can contact any site"                          | the kernel draws the lines. Clients show them             | every card                                                                                  |
+| `NIXIE_LOCAL_ORIGINS` and `NIXIE_EGRESS_DENY`                                      | the distribution's settings                               | the network adapter                                                                         |
 
 ## What other pieces asked for
 
 | Need                                              | Answer                                                                                            |
 | ------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| The provider's site apart from the person reached | Provided as `contacts`, a list of origins in place of destinations                                |
+| The provider's site apart from the person reached | Provided as `contacts`, a list of origins beside the destinations                                 |
 | `context.network` on an attempt and a probe       | Provided as asked. `context.fetch` is `context.network.fetch`                                     |
 | The private range of a named server               | Provided as `within` on the contact, in place of `network.allowing`                               |
-| A poll that the rules know and the log doesn't    | Provided as `Worker.reaches`. It replaces `context.reach` and a worker's `checkDestination`       |
-| `WorkerContext.act` with a cause                  | Provided as asked                                                                                 |
-| A socket for a runner                             | Provided as `step.network.connect`, in place of `step.connect`                                    |
-| A public sandbox only under an attempt            | Provided as asked, and a page fetch needs no public sandbox                                       |
-| A model at home over http                         | Provided with `within`, under `models.step`                                                       |
-| A growing back-off                                | Provided on `backOffMs`                                                                           |
+| A model at home over http                         | Provided with `within`, or as a local origin                                                      |
 | A feature that opens the network where it likes   | Refused. Name the place in `contacts` or `reaches`                                                |
 | A pattern such as `*.shop.example` in `contacts`  | Refused. A card can't name what it covers. Use `checkDestination` for a host you learn on the way |
 
@@ -401,40 +323,66 @@ impact: async (input, tx) => ({
 
 - **nixie itself blocks an unnamed place.** Turned down: a review rule for authors. Nobody would see
   a mistake, and the record would say that nothing left.
-- **The adapter checks a pass.** Turned down: handing features an already limited `fetch` and
-  trusting that no other network is wired. One wrong line in a distribution would undo it.
-- **A poll is judged and not recorded.** An outside read is a send when somebody asked for it. A
-  poll every 20 seconds would add 4,320 actions a day that nobody asked for.
+- **The adapter checks a pass.** Turned down: handing features an already limited `fetch`. One wrong
+  line in a distribution would undo it.
 - **Contacts are apart from destinations.** You approve a person, and shouldn't have to know their
   provider's address. The card still names it.
 - **An approval covers only the places on its card.** The rules ignore everything but a deny once
   you have answered, so the kernel makes this check.
-- **A poll goes on during a pause.** Arrivals wake nobody until you resume.
-- **Reads outside need no question.** That is the standard starter rule. A distribution that wants
-  to be asked keeps the limit.
-- **Assumes the parts no trial build ran hold too.** One proved the pass, `contacts`, `reaches`, the
-  second question about a new place, redirects, and a probe after a crash. The builder first writes
-  tests of a sealed secret under a pass, `coveredBy`, a `reach` check under the standard rules, a
-  socket, a runner's step, a sandbox, and a vault renewal through `openNetwork`. A part that fails
-  comes back to this design before anything builds on it.
+- **Reads outside need no question.** That is the standard starter rule, for new installs only. An
+  older store keeps the rule it has, and its polls and model requests wait until you change it.
+- **What a trial build showed.** It proved the pass, a second question about a new place or range,
+  redirects, a probe after a crash, and what counts as sent. Some of its test files didn't pass the
+  type check, and the vault still held a network with no pass. The builder writes the first test of
+  each other part under "Done when".
 
 ## Accepted risks
 
+- **A service can send back the secret it holds in a form the cut misses.** The cut guards against
+  accidents. A feature stores and forwards only the parts of a reply it needs.
+- **A machine that takes over the one address you gave gets a secret sent over plain http.** Your
+  own machine then stops answering, and you replace the secret. Https avoids it.
 - **A feature written to deceive can still get out**, because it runs inside nixie. You see it only
   in the feature's code. Lint and review stop the mistake.
-- **A page in the browser can contact a site that a rule denies**, as part of a page you allowed.
-  The desktop's record shows the pages opened, and the guard keeps your secrets in.
-- **A deny takes up to a minute to close an open socket.** Hanging up or stopping the work is at
-  once.
+- **A provider with two accounts of yours is one place.** Which account a poll reads is the
+  feature's to check, and you see what it brings in.
 
 ## Builder decides
 
-- How a pass is told from a copy.
-- How the kernel remembers a worker's last ruling between starts.
-- The names of internal functions, files and tests, and the wording of each refusal.
+- How a pass is told from a copy, the wording of each refusal, and internal names.
 
 ## Out of scope
 
 - How a secret is stored, bound, renewed and typed into a page.
 - What each rule says, and how a card looks.
-- What a page's sandbox scans for.
+
+## Build order
+
+Build [sends](sends.md) first. Then:
+
+1. `contacts` in the kernel together with the matching in [rules](rules.md), in one change. Until
+   rules match them, a deny misses a contact.
+2. The pass, the attempt's network, `checkDestination`, the kept places, the check of approved
+   places and `checkAttempt`.
+3. The adapter takes passes, in the same change that moves the vault to `openNetwork` and builds
+   [the network of background work](background-network.md). The two can't be split.
+4. [A sandbox's network](sandbox-network.md).
+5. Model requests, last and alone, once local origins work. The scripted models of the tests listen
+   on loopback, so every conversation depends on it.
+
+## Done when
+
+- No feature or service holds a network that works without a pass. The checking proxy is the one
+  exception.
+- A request to a place not named fails before a name is looked up.
+- A caller's `Host` header is refused.
+- A contact that changes its origin, port or range asks again, and an open card about it goes stale.
+- A deny added after a lost answer stops the probe at that place.
+- A send whose name doesn't resolve for a minute still goes. One to a private address fails at once.
+- An attempt that lost its first reply and is then refused a place ends as unknown.
+- A probe after a restart reaches the kept places and no other.
+- An action with `contacts: 'any'` or `[]` and no destination sends.
+- A sealed secret under a pass goes only to its bound place, and a renewal goes through
+  `openNetwork`.
+- A turn works against a model at a local origin, and stops when `NIXIE_EGRESS_DENY` covers it.
+- A feature whose provider would reach other people than `context.destinations` sends nothing.

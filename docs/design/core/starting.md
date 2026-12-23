@@ -1,0 +1,205 @@
+# Starting, stopping and settings
+
+- **Decision records:** [0079](../../decisions/0079-a-restored-store-starts-held.md)
+
+`nixie start` reads its settings, refuses what it doesn't know, opens the store and serves. Health
+answers from the first moment, and nothing else answers until the start has finished. A stop lets
+work under way finish. Each step is one call into a package, so another distribution starts the same
+way.
+
+## Shape
+
+```mermaid
+flowchart LR
+  env[environment] -->|readSettings| parts[adapters]
+  parts -->|serveStarting| health[health answers]
+  health --> store[open store and installation]
+  store -->|buildNixie| host[startHost]
+  host -->|sign-out-all after a restore| attach[attach the web server]
+```
+
+## Behaviours
+
+| What v1 does                                                                           | v2      | v1 test to carry across, or the reason for a change                                          |
+| -------------------------------------------------------------------------------------- | ------- | -------------------------------------------------------------------------------------------- |
+| Warns about an unknown key in the configuration, names its path, and starts            | changed | A misspelt deny list would go unnoticed, so the start refuses and names the setting          |
+| Names a bad setting without printing its value                                         | kept    | A new test, because v1 has none                                                              |
+| Fills in the default of each setting that the deployment leaves out                    | kept    | `it reads every section, with the default of each setting the file leaves out`               |
+| Refuses a data folder on a network file system                                         | kept    | Built in the store's adapter                                                                 |
+| Refuses a second nixie on the same data                                                | kept    | `it refuses a second process while the first is frozen, and the first resumes after SIGCONT` |
+| On a stop, starts nothing new and lets each step under way commit for up to 30 seconds | kept    | `it stops claiming steps on SIGTERM, lets the turn in flight commit and exits 0`             |
+
+## Contracts
+
+### Starting
+
+```ts
+// apps/nixie, for nixie start. Each line is one call into a package.
+const read = readNixieSettings(process.env);
+if (read.kind === 'refused') return printRefused(read.lines); // exit 1, with nothing opened
+
+const parts = openParts(read.settings); // makes the adapters, and reaches nothing
+const listening = await serveStarting(parts.listen); // health answers from here on, all else 503
+const store = await openStore(parts.dataPath); // takes the writer lock
+const upgrade = createUpgradeCopy(store, parts);
+const installation = await openInstallation(store, {
+  keyRing: parts.keyRing,
+  clock: parts.clock,
+  ids: parts.ids,
+  roles: ROLES,
+  beforeUpgrade: upgrade.before,
+  endUpgrade: upgrade.end,
+});
+const outage = await readOutage(parts.dataPath);
+const nixie = buildNixie(installation.actors, { ...parts, outage });
+const host = await startHost(installation, nixie.plan);
+
+await openConversation(host); // so a feature can write to it before you do
+await endRestoredSessions(host); // devices.sign-out-all as the host, when host.restoredFrom is set
+listening.attach({ web: nixie.serveWeb(host), health: nixie.health });
+startHeartbeat(parts.dataPath, parts.clock);
+```
+
+`serveStarting` and the socket for host commands are in `adapters/local-server`, which the
+[web server](web-server.md) describes.
+
+### Settings
+
+```ts
+const read = readSettings({
+  env: process.env,
+  prefix: 'NIXIE_',
+  schema: nixieSettings, // a zod object, whose keys are the full names
+  elsewhere: {
+    NIXIE_BACKUP_DATA_PASSWORD: 'it belongs to the backup job, and nixie must not hold it',
+  },
+});
+// → { kind: 'read', settings } or { kind: 'refused', lines }
+```
+
+```text
+refused unknown-setting: nixie reads no setting named NIXIE_EGRES_DENY. Did you mean NIXIE_EGRESS_DENY?
+refused unknown-setting: nixie reads no setting named NIXIE_SERVICE_HOST. Kubernetes adds it: set enableServiceLinks: false on the pod
+refused bad-setting: NIXIE_PORT must be a port from 1 to 65535
+```
+
+These settings join the ones built. A deployment changes nothing else from outside.
+
+| Setting               | Holds                                                                        | Left out                                                                            |
+| --------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `NIXIE_LISTEN`        | the address the server listens on, with no port. `NIXIE_PORT` stays the port | `127.0.0.1`                                                                         |
+| `NIXIE_ORIGIN`        | the address your browser opens                                               | `http://localhost:<port>`, and refused when `NIXIE_LISTEN` isn't this machine alone |
+| `NIXIE_LOCAL_ORIGINS` | origins on this machine that nixie may reach, each checked by the rules      | none                                                                                |
+| `NIXIE_READER_TOKENS` | the file of read-only tokens for a dashboard or a probe                      | none                                                                                |
+| `NIXIE_BACKUP_DIR`    | the folder nixie shares with the backup job                                  | no backups, and health says so                                                      |
+| `NIXIE_BACKUP_EVERY`  | how often a backup is staged, such as `1h`, or `off` for no backups at all   | `1h`                                                                                |
+| `NIXIE_LOG_LEVEL`     | the lowest level that is written                                             | `info`                                                                              |
+
+## Constraints
+
+### Settings
+
+- A command refuses before it opens the store when any non-empty `NIXIE_*` name is unknown. It
+  prints every such name, sorted, and never a value.
+- `install`, `start`, `backup`, `stage-backup`, `restore` and `export` refuse. `enrol-code`,
+  `health` and `check-encoder` print the same lines and go on, because you may need them to get back
+  in.
+- An empty value counts as left out.
+- Kubernetes sets `NIXIE_PORT` too, for a service named nixie. A value that starts with `tcp://`
+  gets the line about `enableServiceLinks`.
+- A test build takes its own names out of the environment before it reads the settings.
+- A feature, a service and an adapter never read the environment.
+
+### Starting
+
+- Each step that can refuse gives `{ kind: 'refused', reason, detail }`. The start logs it, closes
+  what it opened, last first, and exits 1.
+- The host socket opens before the store and answers `health` from then on. Every other command gets
+  `starting` until the host runs. A start that finds a socket which answers refuses with
+  `already-running`, and never takes it over.
+- With no `NIXIE_ORIGIN`, the start passes `http://localhost:<port>` to devices and logs that
+  address, so a passkey works with no setting.
+- `nixie start` writes log lines alone, and says where it serves in
+  `{"event":"nixie.serving","url":"…"}`, which the verify CLI reads. Every other command prints
+  plain lines, and so does a refused setting, because no log exists yet.
+
+### Stopping
+
+On SIGTERM, in this order:
+
+1. The heartbeat stops, and the web server closes its feeds and takes no new request.
+2. `host.stop({ graceMs: 30_000 })` starts nothing new: no step, worker round or send. What is under
+   way keeps its signal and may commit.
+3. After 30 seconds the signals abort, and the next start treats the rest as cut by a crash.
+4. The host socket, the network and the store close.
+
+- The start exits 0 when nothing was aborted and no step failed, and 1 otherwise.
+- The deployment recipes allow 45 seconds or more.
+
+### What arrives in the middle
+
+| Arrives                | An install                                                                                        | A start                                                                                 |
+| ---------------------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| a forget               | can't: no one is signed in                                                                        | can't: the server answers no action until the host runs                                 |
+| a pause                | can't                                                                                             | The hold is in the store. The host starts, and workers wait as they did                 |
+| a crash or restart     | The store stays unfinished. The next install refuses the file by name, and a start refuses it too | The next start begins again. An upgrade's copy is taken once for each store and version |
+| a silent service       | can't: install reaches nothing                                                                    | The sandbox host or the model may be down. The start goes on, and health shows it       |
+| the same request twice | The second refuses, because a file is there                                                       | The second refuses, because the first holds the writer lock                             |
+| an older store         | refuses it                                                                                        | copies it, upgrades it, then runs. A failure names the copy                             |
+
+## Contracts shared with other pieces
+
+| Contract                                             | Owner                                                              | Who relies on it                                         |
+| ---------------------------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------- |
+| `serveStarting`, `attach` and the host socket        | `adapters/local-server`                                            | every distribution                                       |
+| `openInstallation`, `Host.restoredFrom`, `host.stop` | the [kernel](kernel-actions.md)                                    | the start and the stop                                   |
+| `createUpgradeCopy`, `readOutage`, `startHeartbeat`  | the store's adapter, in [backup and restore](backup-and-health.md) | the start                                                |
+| `devices.sign-out-all`                               | [devices and taps](devices-and-taps.md)                            | the start, after a restore                               |
+| `readSettings`                                       | `libs/settings`                                                    | both distributions, and the backup job for its own names |
+
+## Designer's calls and assumptions
+
+- **The start refuses an unknown name instead of warning.** A warning in a log goes unread until
+  something is wrong. The cost is that an older release refuses a newer setting after you go back,
+  and it says which one to unset.
+- **The server opens its port before the store,** so a long upgrade reads as live and not ready. A
+  start that is refused later closes the port again.
+- **Assumes the kernel closes each service that started when a later one fails,** as its start does
+  at the version this design was checked against. A start that is refused before the services start
+  closes the search indexes and the network itself. The builder ports the tests of the app's own
+  clean-up, and deletes that clean-up when they pass.
+
+## Accepted risks
+
+- **A setting that Kubernetes adds stops the start once.** The line says what to change.
+
+## Builder decides
+
+- How close a name must be before the refusal suggests it.
+- The names of internal functions, files and tests.
+
+## Out of scope
+
+- The container images and the recipes, which the [deployment sketch](../features/deployment.md)
+  covers.
+
+## Build order
+
+1. Add `libs/settings` and move the settings built today onto it, under the names they have.
+2. Add `adapters/local-server`, with `serveStarting` and the host socket.
+3. Build the kernel's `stop({ graceMs })`, then the order of the stop.
+4. Join the start as above. Change the verify CLI to read the `nixie.serving` line in the same
+   change.
+
+**Write these tests first:**
+
+- `it refuses a misspelt setting before it opens the store, and prints no value`
+- `it lets a step under way commit on a stop, and starts no other`
+
+## Done when
+
+- [ ] Each setting in use today still works under its name, and one misspelt name stops the start.
+- [ ] A start that fails at each step leaves no lock, port, socket or process behind.
+- [ ] A stop in the middle of a model's answer keeps the answer.
+- [ ] A second nixie on the same data refuses, and the first keeps its socket.
+- [ ] Every v1 test named above passes on v2.

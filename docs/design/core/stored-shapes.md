@@ -144,6 +144,18 @@ type UnwrittenKinds = Readonly<Record<string, string>>;
   a whole number, and only goes up.
 - An import writes today's shapes, so a store that an import made follows the same rules.
 
+### Shapes that the core designs add
+
+Give each one its reader's default, its projection's new version and its line in `shapes.txt`.
+
+| What is stored                                      | New field                                      | What a reader takes when it is absent |
+| --------------------------------------------------- | ---------------------------------------------- | ------------------------------------- |
+| a denied action, in [actions](kernel-actions.md)    | `canRetry`                                     | the denial used up the call's key     |
+| `agent.request-ended`, in [the agent](agent.md)     | `cutBy`                                        | a restart cut the request             |
+| the agent's records that hold a time                | the zone each was written in                   | the zone of the read                  |
+| a time that passed, in [timers](timers-and-zone.md) | why it passed                                  | no reason                             |
+| a saved file, in [files](files.md)                  | what made it, its thread, and if it was shared | unknown, and not shared               |
+
 ### Opening a store
 
 - nixie takes the upgrade copy when a migration is pending, or when the recorded version of an
@@ -153,9 +165,12 @@ type UnwrittenKinds = Readonly<Record<string, string>>;
 - The message names a copy only when the store holds a migration that the copy lacks. The start
   command in the distribution words this part, and the kernel says nothing about copies.
 - An upgrade copy keeps its keys in a file apart, only until the first good start.
-- A restore of the copy that a failed upgrade took puts the store back as it was. It isn't held, and
-  counts no send as possibly gone, because no work has run since the copy.
-- Every other restore starts held.
+- A restore of the copy that a failed upgrade took puts the store back as it was. It isn't held,
+  ends no session, and counts no send as possibly gone, because no work has run since the copy.
+- That holds only while the store is still the one that the copy was taken from, with no other
+  restore in between. [Backup](backup-and-health.md) keeps the mark that tells.
+- Every other restore starts held. [Events and forgetting](events-and-forgetting.md) covers a send
+  whose action lost its words.
 
 ### The saved stores
 
@@ -239,6 +254,14 @@ the work: about 30 projections and 76 operations.
 4. Build the shape writer, the story and the opening check with reminders alone.
 5. Add the other features one at a time. Then add the compare step to `breaking-change.yml`.
 
+## First tests
+
+- `it takes an upgrade copy before a rebuild when no migration is pending`
+- `it opens a store that was put back after its rebuild was refused`
+- `it asks nothing about a waiting send after a failed upgrade is put back`
+- `it starts held when another restore came after the copy`
+- `it opens a saved store whose reminder holds the old field name`
+
 ## Done when
 
 - [ ] Renaming a payload field without reading the old name fails CI on a saved store.
@@ -250,6 +273,7 @@ the work: about 30 projections and 76 operations.
       one, and following it works.
 - [ ] After a failed upgrade is put back, a waiting send goes out once and nixie asks nothing.
 - [ ] No projection calls a schema's `parse` on an event directly.
+- [ ] Each v1 test named under Behaviours passes in its v2 form.
 
 ## Builder decides
 

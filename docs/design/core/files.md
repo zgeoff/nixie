@@ -26,25 +26,27 @@ flowchart LR
 A row marked built needs no work. Port each v1 test named here when v2 has no test of the same
 behaviour.
 
-| What v1 does                                                                              | v2             | v1 test to carry across, or the reason for a change                                                                    |
-| ----------------------------------------------------------------------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Takes up to 4 pictures and 1 recording a message, and refuses one more before storing any | kept, built    | `it refuses a fifth image before it reads any`                                                                         |
-| Reads a picture's type from its bytes                                                     | changed, built | A picture whose bytes aren't the type it claims is refused, so a page can't pass for one                               |
-| Reads a recording's type and length from its bytes                                        | kept, built    | `readOwnerAudioFiles` tests                                                                                            |
-| Shrinks your photo to 1568 pixels on the device and drops its location                    | changed, built | The server does it, so every client gets it, and the original leaves the device                                        |
-| Keeps a file name with no path and no control character, cut to 100 characters            | kept           | Not built. The limit is 255                                                                                            |
-| Refuses a recording while nothing can listen to it                                        | kept           | Not built                                                                                                              |
-| Opens a file only to the thread that made it                                              | kept, built    | `it refuses a file of another thread`                                                                                  |
-| Opens a library picture in every thread                                                   | kept           | `it sends an image by its short ID from any thread and writes no send row`                                             |
-| Opens a photo or recording you sent on any thread                                         | changed        | The conversation opens every file you uploaded. A task opens only what it made or was given                            |
-| Shows a picture whole, or one part of it enlarged, and keeps no copy                      | kept           | `it shows only the region, enlarged to the long edge`, `it adds no pixel when the shares add up with a rounding error` |
-| Scales a picture for the model and leaves the stored file whole                           | kept           | The same tests, and the [agent](./agent.md) design's                                                                   |
-| Shows a picture whose bytes happen to hold a card code                                    | kept           | `it shows a drawn image whose bytes hold a card code`. The [secrets](./secrets.md) design owns the scrub               |
-| Lists code-run files newest first, 30 a page, by all, images or other                     | changed        | The list holds every feature's files. The order is by when each was saved                                              |
-| Leaves working files and forgotten files out of the list                                  | kept           | `it leaves out the kept streams of a run`                                                                              |
-| Serves a 512-pixel WebP thumbnail, made on each read and kept nowhere                     | kept           | `#images.readBytes serves a WebP thumbnail with a long edge of at most 512 pixels`                                     |
-| Serves anything but a picture as plain bytes, so a browser never runs it                  | kept, built    | `#files.read serves a type that is not an image as application/octet-stream`                                           |
-| Says that a file was forgotten, apart from one that never existed                         | changed, built | Both read as gone, so an ID tells a thread nothing                                                                     |
+| What v1 does                                                                                | v2                 | v1 test to carry across, or the reason for a change                                                                                                                                       |
+| ------------------------------------------------------------------------------------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Takes up to 4 pictures and 1 recording a message, and refuses one more before storing any   | kept, built        | `it refuses a fifth image before it reads any`                                                                                                                                            |
+| Reads a picture's type from its bytes                                                       | changed, built     | A picture whose bytes aren't the type it claims is refused, so a page can't pass for one                                                                                                  |
+| Reads a recording's type and length from its bytes                                          | kept, built        | `#conversation.send reads the type from the bytes, whatever type the client claims`, `#conversation.send stores an MP3 under the message, and the thread lists its type, length and name` |
+| Shrinks your photo to 1568 pixels on the device and drops its location                      | changed, built     | The server does it, so every client gets it, and the original leaves the device                                                                                                           |
+| Keeps a file name with no path and no control character, cut to 100 characters              | changed, not built | The limit is 255                                                                                                                                                                          |
+| Refuses a recording while nothing can listen to it                                          | kept, not built    | `#conversation.send refuses audio when the listen feature is off`                                                                                                                         |
+| Decodes and encodes each picture a tool shows, so a broken one can't stall the conversation | kept, not built    | `it returns a JPEG cut off halfway as a whole JPEG the model can read`, `it returns a PNG whose header reads cleanly but whose pixels never arrive as unreadable`                         |
+| Cuts each known secret from the files a tool makes                                          | changed, not built | `it cuts a value from each attachment and keeps an attachment that holds none`. A picture stays whole, because a cut breaks it                                                            |
+| Opens a file only to the thread that made it                                                | kept, built        | `it refuses a file of another thread`                                                                                                                                                     |
+| Opens a library picture in every thread                                                     | kept, not built    | `it sends an image by its short ID from any thread and writes no send row`                                                                                                                |
+| Opens a photo or recording you sent on any thread                                           | changed            | The conversation opens every file you uploaded. A task opens only what it made or was given                                                                                               |
+| Shows a picture whole, or one part of it enlarged, and keeps no copy                        | kept, not built    | `it shows only the region, enlarged to the long edge`, `it adds no pixel when the shares add up with a rounding error`                                                                    |
+| Shows a picture whose bytes happen to hold a card code                                      | kept               | `it shows a drawn image whose bytes hold a card code`. The [secrets](./secrets.md) design owns the scrub                                                                                  |
+| Lists code-run files newest first, 30 a page, by all, images or other                       | changed            | The list holds every feature's files. The order is by when each was saved                                                                                                                 |
+| Leaves working files and forgotten files out of the list                                    | kept, not built    | `it leaves out the kept streams of a run`                                                                                                                                                 |
+| Serves a 512-pixel WebP thumbnail, made on each read and kept nowhere                       | kept, not built    | `#images.readBytes serves a WebP thumbnail with a long edge of at most 512 pixels`                                                                                                        |
+| Serves anything but a picture as plain bytes, so a browser never runs it                    | kept, built        | `#files.read serves a type that is not an image as application/octet-stream`                                                                                                              |
+| Says that a file was forgotten, apart from one that never existed                           | changed, built     | Both read as gone, so an ID tells a thread nothing                                                                                                                                        |
+| Deletes a file that a tool made after 365 days                                              | changed, built     | A file stays until you forget it, or what it came from                                                                                                                                    |
 
 ## Contracts
 
@@ -62,9 +64,9 @@ const picture = await files.readThreadFile.readPicture(threadID, fileID, {
 ```
 
 ```ts
-// The files module. The agent calls it, for a file its thread may open.
+// The agent module declares this port, and the files service fits it.
 interface ThreadFiles {
-  // …existing members
+  readInfo: (threadID: string, fileID: string) => Promise<FileInfo | { kind: 'damaged' } | null>;
   readPicture: (threadID: string, fileID: string, fit: PictureFit) => Promise<PictureRead>;
 }
 
@@ -112,14 +114,10 @@ await act('files.look', {
 ```
 
 ```ts
-// The files module. Any operation may use it in its output, as the image library does.
-const lookOutput = z.object({ picture: shownPicture() });
-// shownPicture() is { file: field.file({ types: ['image/*'], isShown: true }), region?: PictureRegion }
-
-interface FileField {
-  // …existing fields
-  region: PictureRegion | null; // the part to show, for a field made by shownPicture()
-}
+// The output of files.look. An optional region beside a field that isShown is the part to show.
+const lookOutput = z.object({
+  picture: z.object({ file: field.file({ isShown: true }), region: pictureRegion.optional() }),
+});
 ```
 
 ### What a feature does with its own files
@@ -147,7 +145,12 @@ interface Files {
   // …existing members
   readOwn: (context: Pick<FileReader, 'read'>, fileID: string) => Promise<FileRead>;
   // Gains the transaction of a check, an impact or an apply beside today's contexts.
-  readInfo: (from: FileReader | FileAskerTx, fileID: string) => Promise<FileInfo | null>;
+  readInfo: (
+    from: FileReader | FileAskerTx,
+    fileID: string,
+  ) => Promise<FileInfo | { kind: 'damaged' } | null>;
+  // For the backup's monthly check, which asks about the moment its copy was made.
+  listKept: (wired: WiredRead, asked: { savedBeforeMs: number }) => Promise<readonly string[]>;
 }
 
 type FileAskerTx = FileAsker & { wired: WiredRead };
@@ -176,17 +179,20 @@ interface ListedFile extends Omit<FileInfo, 'id' | 'name'> {
   name: string | null; // null when its record is damaged
   savedAtMs: number;
   feature: string; // files, for an upload
-  threadID: string | null; // the thread that made it or first got it
+  threadID: string | null; // the thread that made it, or else the first it was opened to
   madeWith: SubjectRef | null; // the first of copies. For an upload, the message that brought it
 }
 ```
 
 ```text
-files_files, four more columns, filled from the clear part of files.saved
-  saved_seq  INTEGER  -- the log position of the save, which orders the list
-  is_shared  INTEGER  -- 0 or 1
-  is_listed  INTEGER  -- 0 or 1
-  thread_id  TEXT     -- null when no thread made it
+files_files, seven more columns, filled from files.saved
+  saved_seq       INTEGER  -- the event's place in the log, which orders the list
+  saved_at_ms     INTEGER  -- the event's time
+  made_with_type  TEXT     -- the first reference in the role copies
+  made_with_id    TEXT
+  is_shared       INTEGER  -- 0 or 1. A record without the field reads as 0
+  is_listed       INTEGER  -- 0 or 1. A record without the field reads as 1
+  thread_id       TEXT     -- the first of threadIDs, or else the first that files.opened names
 ```
 
 ### Uploads
@@ -212,15 +218,9 @@ interface FilesOptions {
 interface FilesWeb {
   // …existing members
   // A WebP of at most 512 pixels, for a file that files.open already opened.
-  readThumbnail: (fileID: string) => Promise<FileRead>;
+  // no-thumbnail: not a picture, or one that doesn't decode. The route answers 404 for it.
+  readThumbnail: (fileID: string) => Promise<FileRead | { kind: 'no-thumbnail' }>;
 }
-```
-
-### Backup
-
-```ts
-await files.readSavedSince(tx.wired, 41_000);
-// → [{ fileID: 'f3…', seq: 41_822 }], the files saved after that position and still kept
 ```
 
 ## Three cases through the contracts
@@ -243,8 +243,8 @@ holds the photo, so it uploads again and sends the same message.
 
 ### Pictures
 
-- `readPicture` returns a whole picture byte for byte when it is within both limits and every model
-  reads its type.
+- `readPicture` returns a picture byte for byte only when nixie encoded it, as it does an upload,
+  and it is within both limits. It decodes and encodes every other picture, however small.
 - `fitPicture` always encodes afresh, so an uploaded photo never keeps its location.
 - One build of nixie gives the same bytes for the same file and fit, so a repeated request matches
   the one before it.
@@ -258,11 +258,16 @@ holds the photo, so it uploads again and sends the same message.
 ### Opening
 
 - A thread opens a file it made, a file it was given, a file saved with `isShared`, and, when
-  `opensUploads` names it, any file you uploaded. You open every file.
+  `opensUploads` names it, any file you uploaded. You open every file. `probeCanOpen` holds this one
+  rule for every path.
+- An upload is a file whose saving feature is `files`.
+- `isShared` opens a file to threads alone. A worker reads its own feature's files with `readOwn`.
 - `readOwn` opens only a file that the calling feature saved. Any other reads as `missing`.
-- An unknown, a forgotten and a foreign file read alike to whoever asks.
 - A file is looked up again once its bytes are read, so one forgotten meanwhile gives no bytes.
-- `files.look` and `files.list` change nothing, and declare that they change no data.
+- A damaged record reads as `damaged`, and never throws. Only a store that can't be read throws.
+- `files.look` takes `field.file({ types: ['image/*'] })`, so any other file is refused before the
+  action begins.
+- `files.look` and `files.list` declare that they change no data.
 
 ### Uploads
 
@@ -284,13 +289,17 @@ holds the photo, so it uploads again and sends the same message.
 - A damaged record lists its file with no name, and the rest of the page still loads.
 - A forgotten file leaves the list in the same transaction, and a page that ends at one still has a
   valid `next`.
-- A file saved before these columns existed is listed, isn't shared, and gets its position and
-  thread when the projection is rebuilt.
+- The projection's version goes from 1 to 2, so the first start after the upgrade fills the columns
+  for every file.
 
 ### Stored bytes
 
 - Bytes never change under their ID, so a backup copies each file once.
-- `readSavedSince` leaves out a file that was forgotten since, and a file not yet saved.
+- `stage` cuts every secret nixie knows from a file's bytes before it seals them. A picture and an
+  upload of yours stay whole.
+- No expiry removes a file. A file goes when you forget it or what it copies.
+- `listKept` gives the ID of every file saved before that moment and still kept, so a file saved
+  after a backup was staged doesn't fail its check.
 
 ### What arrives in the middle
 
@@ -308,31 +317,15 @@ No part of this service calls an outside service.
 
 ## Contracts shared with other pieces
 
-| Contract                                                                       | Owner                                               | Who uses it                                                                                                                                                      |
-| ------------------------------------------------------------------------------ | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `readPicture`, `shownPicture`, `collectFileFields`                             | files                                               | [agent](./agent.md), which plans which pictures a request carries, and [the assistant's tools](./tool-surface.md), which pass `{ fileID, region? }` to the agent |
-| The line that names a file to the model, with its length for a recording       | [the assistant's tools](./tool-surface.md)          | files gives `durationMs`                                                                                                                                         |
-| `writeUpload`, `readOpened`, `readThumbnail`                                   | files                                               | [web server](./web-server.md), which owns the routes and puts the session in the cause                                                                           |
-| `describeFile`, `describeForget` for a `madeWith`                              | [web client](./web-client.md)                       | the files page, and each module whose records make files                                                                                                         |
-| `readSavedSince`                                                               | files                                               | [backup](./backup-and-health.md)                                                                                                                                 |
-| `copies` and what a forget follows                                             | [events and forgetting](./events-and-forgetting.md) | files                                                                                                                                                            |
-| `checkInput`, which refuses a file the asker can't open before anyone is asked | kernel                                              | files                                                                                                                                                            |
-
-## What each need got
-
-| Need                                                      | Answer                                                                                                                                                   |
-| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A list of files for you                                   | Provided. `next` is a position, so forgetting the last file of a page breaks nothing                                                                     |
-| Files left out of the list                                | Provided as asked                                                                                                                                        |
-| A feature reads its own file with no thread               | Provided as asked, as `readOwn`                                                                                                                          |
-| A feature opens its file to the thread that asks          | Provided differently: `isShared` on the save. A read that opened a file would write an event, and the kernel fails a read that writes                    |
-| A cut of part of a picture, as a staged file              | Provided differently: the result names the part, and `readPicture` makes it. A stored cut would turn a look into a change and leave a copy to forget     |
-| A file's facts in a check or an impact                    | Provided as asked                                                                                                                                        |
-| Files added since a position                              | Provided as asked                                                                                                                                        |
-| Rules that turn sound off while nixie runs                | Provided, as `isOn`                                                                                                                                      |
-| The conversation opens a file sent to a task              | Provided, as `opensUploads`                                                                                                                              |
-| An uploaded picture keeps 2048 pixels                     | Refused as the default. v1 keeps 1568 for a photo you send, and 2048 for a picture it imports. The `picture` option raises it                            |
-| A note, a fetched page or a skill as a file for a program | Refused here. The code feature takes the words through a port of its own and copies them into the sandbox. A saved file would be a second copy to forget |
+| Contract                                              | Owner                                                      | Who uses it                                                                            |
+| ----------------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `ThreadFiles`                                         | [agent](./agent.md), which plans the pictures of a request | files fits it                                                                          |
+| `isShown`, and the walk of a value beside its schema  | [kernel](./kernel-actions.md)                              | files, the agent, and the tool package, which passes `{ fileID, region? }` on          |
+| `writeUpload`, `readOpened`, `readThumbnail`          | files                                                      | [web server](./web-server.md), which owns the routes and puts the session in the cause |
+| `describeFile`, and `describeForget` for a `madeWith` | [web client](./web-client.md)                              | the files page, and each module whose records make files                               |
+| `listKept`                                            | files                                                      | [backup](./backup-and-health.md)                                                       |
+| `scrubText`, for the bytes of a staged file           | [secrets](./secrets.md)                                    | files, passed by the distribution                                                      |
+| `copies`, and what a forget follows                   | [events and forgetting](./events-and-forgetting.md)        | files                                                                                  |
 
 ## Decisions
 
@@ -346,19 +339,19 @@ No part of this service calls an outside service.
 - **The model's copy is made for each request and never stored.** A stored copy needs its own rule
   for a forget, an expiry and a backup. The cost is scaling a large picture again on each request.
   An upload is already small, so it is passed through.
-- **An uploaded photo keeps v1's 1568 pixels.** Larger pictures come from features, whose files are
+- **An uploaded photo keeps 1568 pixels.** Larger pictures come from features, whose files are
   stored whole, and a look into one uses its full size. The distribution can raise the number.
 - **`isShared` is fixed when the file is saved.** Sharing one later would need a write, and no
   feature asks for it.
 - **The list holds uploads and attachments too.** A list called Files that left some out would
-  mislead. v1 listed only what code runs wrote.
+  mislead.
 - **A scaled picture comes out the same each time.** Two processes on the pinned Bun gave the same
   bytes for a PNG and a JPEG, at 4 and at 25 million pixels.
 - **The builder cuts a region from decoded pixels.** The pinned Bun's picture codec can scale and
   has no crop.
-- **Assumes a cut of a large picture is fast enough on the event loop.** v1 first scaled the whole
-  picture to 2048 pixels, which bounds the time and costs detail. The builder times a cut of a
-  25-million-pixel picture. Past 50 ms, the builder scales first, as v1 did.
+- **Assumes a cut of a large picture is fast enough on the event loop.** The builder times a cut of
+  a 25-million-pixel picture. Past 50 ms, the builder scales the whole picture to 2048 pixels first,
+  which costs detail.
 
 ## Accepted risks
 
@@ -366,17 +359,40 @@ No part of this service calls an outside service.
   and the page sends the file again.
 - **An upgrade may scale a picture into different bytes.** The model provider then charges once for
   a request it had cached. Nothing else changes.
-- **A thread that learns the ID of a shared picture can show it.** Only the image library shares
-  files, and every thread that has its tools can list them anyway.
 
 ## Builder decides
 
 - Where the 25-million-pixel limit is checked, and how a region is cut.
 - The wording of each refusal and of the look's description.
-- The names of internal functions, files and tests.
 
 ## Out of scope
 
 - Which pictures a request carries, and which drop out first. The agent design owns both.
-- Drawing, naming and pinning pictures, which the image library owns.
-- Reading text out of a document.
+
+## Build order
+
+1. The columns and the projection's version, then `files.list`.
+2. The one opening rule, with `isShared`, `opensUploads` and `readOwn`, and `damaged` as a value.
+3. `readPicture` and `fitPicture`, then `files.look` and `readThumbnail`.
+4. The secrets cut in `stage`, and `isOn`.
+5. The upload's name moves from the input of `files.upload` to its bytes. The web server, the client
+   and the contract's snapshot change in the same pull request.
+
+The builder writes these tests first:
+
+- A cut-off JPEG from a code run reaches the model whole, and a PNG with no pixels is `unreadable`.
+- A store saved by the release before opens and lists each file with its time and what made it.
+- A task that wasn't given your photo gets `missing` for a look, a send and a request's picture.
+- A command writes a password that nixie knows to a file, and the saved file doesn't hold it.
+
+## Done when
+
+- Each v1 test in the table passes in v2, under a v2 name.
+- The conversation shows a photo that you sent to a task, looks at one corner of it, and sends it to
+  you.
+- After a forget of the message, the next request has no picture, the list has no row, and the
+  storage has no bytes.
+- A file whose record is damaged is listed with no name, and a conversation that mentions it answers
+  its next message.
+- A cut of a 25-million-pixel picture blocks the event loop for less than 50 ms.
+- A search of the log finds the name of an upload in no action, card or activity row.
