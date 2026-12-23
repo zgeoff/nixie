@@ -3,13 +3,13 @@ import invariant from 'tiny-invariant';
 import { WAIT_KINDS, WAIT_SUBJECT_TYPE } from '../constants.ts';
 import type { Recent, ThreadsScope } from '../types.ts';
 import type { Offer } from './collect-triggers.ts';
-import { formatSortedJSON } from './format-sorted-json.ts';
+import { pickWaitChange } from './pick-wait-change.ts';
 import { readRecent } from './read-recent.ts';
 import { readStandingWait } from './read-standing-wait.ts';
 import { readWaitMatch } from './read-wait-match.ts';
 import { readWaitRefusal } from './read-wait-refusal.ts';
 import { toOfferedName } from './to-offered-name.ts';
-import type { Refused, TriggerDeps, WaitDraft, WaitRow } from './types.ts';
+import type { Refused, TriggerDeps, WaitDraft } from './types.ts';
 import { writeWaitStopped } from './write-wait-stopped.ts';
 
 export type WrittenWait =
@@ -44,21 +44,21 @@ export async function writeWaitSet(
 
   const standing = await readStandingWait(tx, draft);
 
-  const goesOn =
-    standing !== null && standing.trigger_name === when.on && standing.thread_id === draft.threadID;
+  const change = pickWaitChange({
+    standing,
+    standingMatch: standing === null ? undefined : await readWaitMatch(tx, standing),
+    draft,
+    nowMs: tx.nowMs,
+  });
 
-  if (standing !== null && !goesOn) {
+  if (standing !== null && change.endsStanding) {
     await writeWaitStopped(tx, deps, standing);
   }
 
-  const row = goesOn ? standing : null;
-
-  const isSameMatch = await probeSameMatch(tx, row, draft);
-
   const subject =
-    row === null
+    change.waitID === null
       ? tx.newSubject(WAIT_SUBJECT_TYPE)
-      : ({ type: WAIT_SUBJECT_TYPE, id: row.wait_id } as const);
+      : ({ type: WAIT_SUBJECT_TYPE, id: change.waitID } as const);
 
   const copies = [...draft.copies, ...(await readMatchCopies(tx, offer, draft))];
 
@@ -80,8 +80,8 @@ export async function writeWaitSet(
           : { kind: draft.grant.ceiling.kind, withheld: [...draft.grant.ceiling.withheld] },
       onlyUses: draft.grant.onlyUses.map((limit) => ({ type: limit.type, in: [...limit.in] })),
       cause: draft.cause.map((one) => ({ type: one.type, id: one.id })),
-      sinceMs: row !== null && isSameMatch ? row.since_ms : tx.nowMs,
-      untilMs: draft.untilMs ?? pickKeptEnd(row, draft, isSameMatch),
+      sinceMs: change.sinceMs,
+      untilMs: change.untilMs,
       windowMs: draft.windowMs ?? 0,
     },
     payload: { match: when.match },
@@ -89,8 +89,7 @@ export async function writeWaitSet(
 
   const onWaitSet = offer.offering.options.onWaitSet;
 
-  // A wait that broke may have lost what its source kept for it.
-  if (onWaitSet !== undefined && (!isSameMatch || row?.broken !== null)) {
+  if (onWaitSet !== undefined && change.tellsSource) {
     await offer.offering
       .getBinding()
       .runPort(tx.wired, (own) => onWaitSet(own, { waitID: subject.id, ...when }));
@@ -99,19 +98,9 @@ export async function writeWaitSet(
   return {
     kind: 'set',
     waitID: subject.id,
-    isNew: row === null,
+    isNew: change.waitID === null,
     recent: await readRecent(tx, deps, offer, draft),
   };
-}
-
-async function probeSameMatch(
-  tx: WriteTx<ThreadsScope>,
-  row: WaitRow | null,
-  draft: WaitDraft,
-): Promise<boolean> {
-  const kept = row === null ? undefined : await readWaitMatch(tx, row);
-
-  return kept !== undefined && formatSortedJSON(kept) === formatSortedJSON(draft.when.match);
 }
 
 // What the match is about, as the feature that offers the trigger finds it.
@@ -140,9 +129,4 @@ function collectOnce(subjects: readonly SubjectRef[]): readonly SubjectRef[] {
   const once = new Map(subjects.map((subject) => [`${subject.type}/${subject.id}`, subject]));
 
   return [...once.values()].map((subject) => ({ type: subject.type, id: subject.id }));
-}
-
-// The end that the asker's feature gave the wait, which asking for the same again leaves as it is.
-function pickKeptEnd(row: WaitRow | null, draft: WaitDraft, isSameMatch: boolean): number | null {
-  return row !== null && isSameMatch && draft.owner === 'asker' ? row.until_ms : null;
 }

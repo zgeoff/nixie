@@ -1,5 +1,7 @@
 import { isUseAllowed } from '@heynixie/kernel';
 import type { WriteTx } from '@heynixie/kernel';
+import invariant from 'tiny-invariant';
+import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { WAIT_KINDS, WAIT_SUBJECT_TYPE } from '../constants.ts';
 import { SUBJECT_LIST } from '../state/thread-schemas.ts';
@@ -33,9 +35,10 @@ export async function writeFiring(
   const on = `${request.feature}.${request.name}`;
   const offer = deps.getKnown().offers.get(on);
 
-  if (offer === undefined || offer.type === null) {
-    throw new Error(`${request.feature} fired ${request.name}, which it does not offer`);
-  }
+  invariant(
+    offer !== undefined && offer.type !== null,
+    `${request.feature} fires only what it offers, and not ${request.name}`,
+  );
 
   const firing = request.firing;
   const value = z.json().parse(offer.trigger.message.value.parse(firing.message.value));
@@ -68,29 +71,24 @@ export async function writeFiring(
       },
     });
 
-    if (heard.kind === 'busy') {
+    const outcome = pickHeardOutcome(heard, hearing.wakeAtMs, wakes);
+
+    if (outcome === null) {
       isBusy = true;
       continue;
     }
 
-    const wakeAtMs = pickHeardWake(heard, hearing.wakeAtMs, wakes);
-
-    if (heard.kind === 'delivered' && !wakes.has(heard.threadID)) {
-      wakes.set(heard.threadID, wakeAtMs);
+    if (outcome.threadID !== null && outcome.refused === null && !wakes.has(outcome.threadID)) {
+      wakes.set(outcome.threadID, outcome.wakeAtMs);
     }
 
     await tx.append({
       kind: WAIT_KINDS.heard,
       subject: { type: WAIT_SUBJECT_TYPE, id: row.wait_id },
-      clear: {
-        keyDigest,
-        threadID: heard.kind === 'skipped' ? null : heard.threadID,
-        wakeAtMs,
-        refused: heard.kind === 'refused' ? heard.refused : null,
-      },
+      clear: { keyDigest, ...outcome },
     });
 
-    if (heard.kind === 'refused') {
+    if (outcome.refused !== null) {
       await writeBreakTold(tx, deps, row, 'refused');
     } else if (isLast) {
       await writeLastHeard(tx, deps, row);
@@ -162,9 +160,9 @@ async function readListeners(
       continue;
     }
 
-    const match = offer.trigger.match.safeParse(stored);
+    const matched = offer.trigger.match.safeParse(stored);
 
-    if (!match.success) {
+    if (!matched.success) {
       await writeBreakTold(tx, deps, row, 'match');
 
       continue;
@@ -173,7 +171,7 @@ async function readListeners(
     // A refusal later in this firing checks the mark as this mend leaves it, so it tells the waiter.
     const broken = await writeWaitMended(tx, row);
 
-    if (firing.isMatch(match.data, row.wait_id)) {
+    if (firing.isMatch(matched.data, row.wait_id)) {
       listeners.push({
         ...row,
         gone_since_ms: null,
@@ -209,9 +207,9 @@ async function writeLastMissed(
     return;
   }
 
-  const match = listening.offer.trigger.match.safeParse(stored);
+  const matched = listening.offer.trigger.match.safeParse(stored);
 
-  if (match.success && firing.isMatch(match.data, row.wait_id)) {
+  if (matched.success && firing.isMatch(matched.data, row.wait_id)) {
     // Its trigger is offered and its match fits, so a mark for either no longer holds.
     const broken = pickLastingBreak(row.broken);
 
@@ -269,29 +267,43 @@ function getHearTarget(
 
   const waiter = known.waiters.get(row.feature);
 
-  if (waiter === undefined) {
-    throw new Error(`${row.feature} waits, and lists no use of waits`);
-  }
+  invariant(waiter !== undefined, `${row.feature} waits, so it lists a use of waits`);
 
   return { kind: 'waiter', waiter, fired: { key: row.key, waitID: row.wait_id, ...facts } };
 }
 
-// When the thread wakes for the message: the time this wait asked for, or the time an earlier wait
-// of this firing gave the same thread, or null when the message wakes nothing.
-function pickHeardWake(
+interface HeardOutcome {
+  readonly threadID: string | null;
+  readonly wakeAtMs: number | null;
+  readonly refused: Extract<Heard, { readonly kind: 'refused' }>['refused'] | null;
+}
+
+// What the wait's record keeps of a firing, or null for a busy waiter, which heard nothing. The
+// thread wakes at the time this wait asked for, or the time an earlier wait of this firing gave it.
+function pickHeardOutcome(
   heard: Heard,
   wakeAtMs: number,
   wakes: ReadonlyMap<string, number | null>,
-): number | null {
-  if (heard.kind !== 'delivered') {
-    return null;
-  }
-
-  if (heard.delivered.isRepeat === true) {
-    return wakes.get(heard.threadID) ?? null;
-  }
-
-  return heard.delivered.wakes ? wakeAtMs : null;
+): HeardOutcome | null {
+  return match(heard)
+    .with({ kind: 'busy' }, () => null)
+    .with({ kind: 'skipped' }, () => ({ threadID: null, wakeAtMs: null, refused: null }))
+    .with({ kind: 'refused' }, (one) => ({
+      threadID: one.threadID,
+      wakeAtMs: null,
+      refused: one.refused,
+    }))
+    .with({ kind: 'delivered', delivered: { isRepeat: true } }, (one) => ({
+      threadID: one.threadID,
+      wakeAtMs: wakes.get(one.threadID) ?? null,
+      refused: null,
+    }))
+    .with({ kind: 'delivered' }, (one) => ({
+      threadID: one.threadID,
+      wakeAtMs: one.delivered.wakes ? wakeAtMs : null,
+      refused: null,
+    }))
+    .exhaustive();
 }
 
 // Stops a wait that heard its last firing, unless its waiter stopped it or set it again as it heard.

@@ -99,7 +99,7 @@ function toPlainLimits(grant: WaitGrant) {
     ceiling:
       ceiling === null ? null : { kind: ceiling.kind, withheld: ceiling.withheld.toSorted() },
     onlyUses: grant.onlyUses
-      .map((limit) => `${limit.type} ${limit.in.toSorted().join(' ')}`)
+      .map((limit) => formatSortedJSON([limit.type, limit.in.toSorted()]))
       .toSorted(),
   };
 }
