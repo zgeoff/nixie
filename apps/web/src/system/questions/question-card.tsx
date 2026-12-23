@@ -441,8 +441,8 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
           )}
         </div>
       ) : null}
-      <PressWait state={answerPress.state} />
-      <PressWait state={rulePress.state} />
+      <PressWait press={answerPress} />
+      <PressWait press={rulePress} />
     </section>
   );
 }

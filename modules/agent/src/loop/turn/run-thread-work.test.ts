@@ -405,6 +405,15 @@ test.each<{
     },
   },
   {
+    title: 'the request that nixie may not send and how to get past it',
+    threadID: 'bed',
+    replies: [{ fail: { error: 'not_allowed', detail: 'the address is in a denied range' } }],
+    failure: {
+      text: "nixie could not answer: it may not contact the model. Check the model's address and what nixie's network settings allow, then write again.",
+      lastError: 'the address is in a denied range',
+    },
+  },
+  {
     title: 'the refused key and how to get past it',
     threadID: 'bed',
     replies: [{ fail: { error: 'auth', detail: 'the key is unknown' } }],
@@ -1585,6 +1594,61 @@ test("it sends nothing while the thread's model is no longer current, and sends 
     requests: ctx.requests.length,
     started: records.filter((record) => record.kind === 'request-started').length,
   }).toStrictEqual({ before: 0, requests: 1, started: 1 });
+});
+
+test('it sends nothing when the send check refuses the place the model is at, and sends once your rules allow it', async () => {
+  const ctx = await setupTest();
+
+  ctx.model.isAllowed = false;
+
+  ctx.script({ text: 'Pancakes it is.' });
+
+  await ctx.say('Pancakes for Sunday?');
+  await ctx.settle();
+
+  const refused = await ctx.readRecords();
+
+  ctx.model.isAllowed = true;
+
+  ctx.clock.advance(500);
+
+  await ctx.settle();
+
+  const allowed = await ctx.readRecords();
+
+  const countStarts = (records: typeof refused) =>
+    records.filter((record) => record.kind === 'request-started').length;
+
+  expect({
+    whileRefused: countStarts(refused),
+    onceAllowed: countStarts(allowed),
+    requests: ctx.requests.length,
+    ends: ctx.turnEnds.map((end) => end.outcome),
+  }).toStrictEqual({ whileRefused: 0, onceAllowed: 1, requests: 1, ends: ['finished'] });
+});
+
+test('it keeps a task waiting, and fails no turn of it, while your rules refuse the place the model is at', async () => {
+  const ctx = await setupTest();
+
+  ctx.model.isAllowed = false;
+
+  await ctx.plant('tide');
+  await ctx.sayTo('tide', 'Check the tide.');
+  await ctx.settle();
+
+  for (const waitMs of [500, 1000, 5000, 60_000]) {
+    ctx.clock.advance(waitMs);
+
+    await ctx.settle();
+  }
+
+  const records = await ctx.readRecords('tide');
+
+  expect({
+    requests: ctx.requests.length,
+    ends: ctx.turnEnds,
+    ended: records.filter((record) => record.kind === 'turn-ended'),
+  }).toStrictEqual({ requests: 0, ends: [], ended: [] });
 });
 
 test('it shows the owner why each request of a failed turn ended, in the transcript', async () => {

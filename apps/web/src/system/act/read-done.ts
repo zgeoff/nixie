@@ -1,9 +1,12 @@
-import type { OperationName, OutputOf, ResultOf } from '@heynixie/contract';
+import type { ActAnswerOf, OperationName, OutputOf, ResultOf } from '@heynixie/contract';
 import { ORPCError } from '@orpc/client';
 import { P, match } from 'ts-pattern';
 import type { UnfinishedResult } from '../types.ts';
 import { ActionFailureError } from './action-failure-error.ts';
+import { NoAnswerError } from './no-answer-error.ts';
 import { SendEndingError } from './send-ending-error.ts';
+import { TapEndError } from './tap-end-error.ts';
+import type { PressEnd } from './types.ts';
 
 // A send that went through carries no value, and a send still out has none yet.
 export type ActionEnding<Value> =
@@ -21,7 +24,7 @@ export type ActDone<Value> = Extract<ActionEnding<Value>, { kind: 'ran' | 'sent'
 // retries it, because a retry would send again.
 export function readDone<Name extends OperationName>(
   operation: Name,
-  result: ResultOf<Name>,
+  result: ActAnswerOf<Name> | PressEnd<Name>,
 ): OutputOf<Name> {
   return match(pickActDone(operation, result))
     .with({ kind: 'ran' }, (ran) => ran.value)
@@ -36,8 +39,21 @@ export function readDone<Name extends OperationName>(
 // to say what happened, and nothing retries it on its own.
 export function pickActDone<Name extends OperationName>(
   operation: Name,
-  result: ResultOf<Name>,
+  result: ActAnswerOf<Name> | PressEnd<Name>,
 ): ActDone<OutputOf<Name>> {
+  if (result.kind === 'no-answer') {
+    throw new NoAnswerError(operation);
+  }
+
+  if (
+    result.kind === 'needs-tap' ||
+    result.kind === 'tap-refused' ||
+    result.kind === 'tap-cancelled' ||
+    result.kind === 'no-passkey'
+  ) {
+    throw new TapEndError(operation, result);
+  }
+
   return match(pickActionEnding<Name>(result))
     .with({ kind: P.union('ran', 'sent', 'sending') }, (done) => done)
     .with({ kind: 'stopped' }, () => {

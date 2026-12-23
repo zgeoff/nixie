@@ -36,6 +36,7 @@ interface StoredNixiePlan {
 
   // write runs the story. check rebuilds every projection from the log, and holds every send.
   readonly purpose: 'write' | 'check';
+  readonly origin?: string;
   readonly changeFeatures?: ChangeFeatures;
 
   // Holds the sandboxes, which outlive a restart.
@@ -53,6 +54,7 @@ export type StoredNixie =
       readonly actOn: StoryNixie['actOn'];
       readonly checkToken: StoryNixie['checkToken'];
       readonly upload: StoryNixie['upload'];
+      readonly signedIn: StoryNixie['signedIn'];
       readonly runWorker: StoryNixie['runWorker'];
       readonly failWorker: StoryNixie['failWorker'];
       readonly queueAnswers: StoryNixie['queueAnswers'];
@@ -112,6 +114,7 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       ids: systemIDs,
       log: plan.log,
       fileStorage: createStoreStorage(store),
+      ...(plan.origin === undefined ? {} : { origin: plan.origin }),
       model: buildStoryModel(scripted.provider, plan.runtime),
       code: { runtime: plan.runtime, image: 'orchard-code' },
       wakeAfterMs: IDLE_WAKE_MS,
@@ -200,6 +203,7 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
 
       return fileID;
     },
+    signedIn: () => nixie.built.signedIn,
     runWorker: async (name) => {
       const round = started.runWorker(name, stopping.signal);
 

@@ -3,6 +3,7 @@ import { ORPCError } from '@orpc/client';
 import { ActionFailureError } from '../act/action-failure-error.ts';
 import { NoAnswerError } from '../act/no-answer-error.ts';
 import { SendEndingError } from '../act/send-ending-error.ts';
+import { TapEndError } from '../act/tap-end-error.ts';
 import type { UnfinishedResult } from '../types.ts';
 import { describeCallError } from './describe-call-error.ts';
 
@@ -18,6 +19,7 @@ test.each([
     undefined,
     'That code is unknown, used or lapsed. Run nixie enrol-code on the host for a new one.',
   ],
+  ['FORBIDDEN', undefined, 'This screen may not do that, so nothing changed.'],
   ['NOT_FOUND', undefined, 'nixie has no record of it. It may be gone already.'],
   ['NOT_A_FILE', undefined, 'nixie has no file for this.'],
   [
@@ -181,4 +183,23 @@ test('it says that nixie may have done what it never answered, and that a second
   expect(describeCallError(new NoAnswerError('kernel.pause'))).toBe(
     'nixie did not answer, and may have done it. Press again within 2 minutes, and it still happens only once.',
   );
+});
+
+test.each([
+  [{ kind: 'tap-cancelled' }, 'You closed the passkey sheet, so nothing changed.'],
+  [{ kind: 'no-passkey' }, 'This takes a passkey, so nothing changed. Add one first.'],
+  [
+    { kind: 'tap-refused', why: 'lapsed' },
+    'The passkey tap came too late, so nothing changed. Press again.',
+  ],
+  [
+    { kind: 'tap-refused', why: 'no-proof' },
+    'The passkey did not pass the check, so nothing changed. Press again.',
+  ],
+  [
+    { kind: 'needs-tap', level: 'recent', hasPasskey: true },
+    'This takes your passkey, so nothing changed. Press again to use it.',
+  ],
+] as const)('it says why no tap allowed a press that ended %j', (end, sentence) => {
+  expect(describeCallError(new TapEndError('rules.change', end))).toBe(sentence);
 });

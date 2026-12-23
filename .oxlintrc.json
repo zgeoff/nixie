@@ -48,6 +48,8 @@
           "onnx-runtime": ["adapters/encoder-onnx/**"],
           "imp-client": ["adapters/sandbox-imp/**"],
           "cel": ["modules/rules/**"],
+          "passkey-check": ["modules/devices/**"],
+          "passkey-browser": ["apps/web/**"],
           "key-shapes": ["modules/secrets/src/scan/**"],
           // the guest half of the model adapter runs inside the sandbox
           "provider-package": ["adapters/model-provider/src/guest/**"],
@@ -251,6 +253,18 @@
             "reason": "only modules/rules evaluates CEL; take a ruling through the policy the rules feature builds"
           },
           {
+            "name": "passkey-check",
+            "modules": ["@simplewebauthn/server"],
+            "allow": ["passkey-check"],
+            "reason": "only modules/devices checks a passkey, so its library can change; take a tap through the devices service"
+          },
+          {
+            "name": "passkey-browser",
+            "modules": ["@simplewebauthn/browser"],
+            "allow": ["passkey-browser"],
+            "reason": "only apps/web asks a browser for a passkey"
+          },
+          {
             "name": "key-shapes",
             "modules": ["re2js"],
             "allow": ["key-shapes"],
@@ -432,6 +446,8 @@
     {
       "files": [
         "modules/events/**",
+        // the stand-in for an authenticator signs as a real one does, and holds no data of nixie's
+        "modules/devices/src/test-utils/create-test-authenticator.ts",
         "migration/v1-import/src/source/create-sealed-opener.ts",
         "migration/v1-import/src/test-utils/create-v1-sealed.ts"
       ],

@@ -88,7 +88,6 @@ async function setupTest() {
     signedIn: nixie.signedIn,
     readHeadSeq: () => nixie.host.readHeadSeq(),
     readCurrentPreviews: nixie.readCurrentPreviews,
-    verifyPresence: null,
     clock: systemClock,
     sessionRecheckMs: 30_000,
     files: nixie.files,

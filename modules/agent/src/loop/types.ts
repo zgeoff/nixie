@@ -106,9 +106,20 @@ export interface LoopSettings {
   readonly maxRetryDelayMs: number;
 }
 
+// The way to the model for one request. Closing it cuts off whatever the request still has out.
+interface OpenedProvider {
+  readonly kind: 'open';
+  readonly provider: ModelProvider;
+  readonly close: () => void;
+}
+
 // The model one thread's requests go to, with the context window the loop compacts by.
 export interface LoopModel {
-  readonly provider: ModelProvider;
+  // Asks the rules about the place the model is at, as each request begins. refused leaves the turn
+  // waiting, and a later step asks again.
+  readonly openProvider: (
+    signal: AbortSignal,
+  ) => Promise<OpenedProvider | { readonly kind: 'refused' }>;
 
   // The model's name, which the model reads as its transcript opens. Another name opens a new transcript.
   readonly model: string;

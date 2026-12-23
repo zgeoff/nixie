@@ -1,4 +1,4 @@
-import { match } from 'ts-pattern';
+import { P, match } from 'ts-pattern';
 import { LOOP_KINDS } from '../constants.ts';
 import { renderHeadsUp } from '../render/render-heads-up.ts';
 import { pickIdleWakeAtMs } from '../state/pick-idle-wake-at-ms.ts';
@@ -380,7 +380,7 @@ async function runTurnRequest(run: StepRun, turnID: string, cutBy: string | null
 
   return match(sent)
     .returnType<Promise<Moved>>()
-    .with({ kind: 'stopped' }, { kind: 'stale' }, () => Promise.resolve<Moved>('recheck'))
+    .with({ kind: P.union('stopped', 'stale', 'refused') }, () => Promise.resolve<Moved>('recheck'))
     .with({ kind: 'ended' }, () => Promise.resolve<Moved>('continue'))
     .with({ kind: 'answer' }, async (answer) => {
       await writeAnswer(run, turnID, answer, false);

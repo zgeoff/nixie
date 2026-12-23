@@ -1,5 +1,4 @@
 import type { InputOf, OperationName, OutputOf } from '@heynixie/contract';
-import { NoAnswerError } from './no-answer-error.ts';
 import { pickActDone } from './read-done.ts';
 import type { ActDone } from './read-done.ts';
 import type { Press } from './types.ts';
@@ -11,10 +10,6 @@ export async function runOperation<Name extends OperationName>(
   input: InputOf<Name>,
 ): Promise<ActDone<OutputOf<Name>>> {
   const ended = await press.run(input);
-
-  if (ended.kind === 'no-answer') {
-    throw new NoAnswerError(press.name);
-  }
 
   return pickActDone(press.name, ended);
 }

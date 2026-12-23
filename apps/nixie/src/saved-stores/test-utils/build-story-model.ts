@@ -25,7 +25,6 @@ export function buildStoryModel(provider: ModelProvider, runtime: NixieRuntime):
       },
       contextWindow: 200_000,
     },
-    send: () => Promise.reject(new Error('the story sends no model request')),
     harness: (_profile, _send, openGuest) => openGuestFirst(provider, openGuest),
     sandboxes: { kind: sending.kind, runtime },
   };

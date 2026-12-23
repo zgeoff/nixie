@@ -177,6 +177,18 @@ test.each<{ from: string; specifier: string; names: string[] }>([
   },
   { from: 'modules/secrets/src/scan/a.ts', specifier: 're2js', names: [] },
   { from: 'modules/secrets/src/fetch/a.ts', specifier: 're2js', names: ['key-shapes'] },
+  { from: 'modules/devices/src/webauthn/a.ts', specifier: '@simplewebauthn/server', names: [] },
+  {
+    from: 'modules/http-surface/src/a.ts',
+    specifier: '@simplewebauthn/server',
+    names: ['passkey-check'],
+  },
+  { from: 'apps/web/src/system/a.ts', specifier: '@simplewebauthn/browser', names: [] },
+  {
+    from: 'libs/contract/src/a.ts',
+    specifier: '@simplewebauthn/browser',
+    names: ['passkey-browser'],
+  },
   { from: 'apps/unheard-of/src/a.ts', specifier: '@heynixie/kernel', names: ['unzoned'] },
 ])('it answers $names for an import of $specifier in $from', async (row) => {
   const ctx = await setupTest();

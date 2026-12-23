@@ -1,13 +1,16 @@
+import { createTestAuthenticator } from '@heynixie/devices/test-utils';
 import type { JsonValue } from '@heynixie/kernel';
+import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { HOUR_MS } from './constants.ts';
 import type { StoryNixie, StoryPart } from './types.ts';
 
-// A kiosk that nobody used for a month, a radio that the host signed out, a tablet in use, which you
-// rename, a phone it signed in and you revoked, and a laptop that signed out with a code nobody used.
-// nixie never forgets a device.
+// A kiosk that nobody used for a month, a radio that the host signed out, a tablet in use, which adds
+// three passkeys, a phone you revoked, and a laptop that signed out with a code nobody used. nixie never
+// forgets a device or a passkey.
 export const DEVICES_STORY: StoryPart = {
   feature: 'devices',
+  origin: 'https://nixie.example',
   write: async (nixie) => {
     await writeEndedByNixie(nixie);
 
@@ -52,13 +55,18 @@ export const DEVICES_STORY: StoryPart = {
       deviceName: 'Cold frame tablet',
     });
 
+    await writePasskeys(nixie, tablet.sessionID);
+
     nixie.advance(HOUR_MS);
 
     await nixie.checkToken(tablet.token);
     await nixie.checkToken(phone.token);
     await nixie.checkToken(replaced.token);
   },
-  reads: [{ operation: 'devices.list', input: {} }],
+  reads: [
+    { operation: 'devices.list', input: {} },
+    { operation: 'devices.list-passkeys', input: {} },
+  ],
 };
 
 async function writeEndedByNixie(nixie: StoryNixie): Promise<void> {
@@ -103,4 +111,61 @@ async function enrolDevice(
   });
 
   return enrolledDevice.parse(enrolled);
+}
+
+// The first is added with the code that signed the session in, the second with a tap of the first, and
+// the third with a code from the host, and it replaces both.
+async function writePasskeys(nixie: StoryNixie, sessionID: string): Promise<void> {
+  const first = await addPasskey(nixie, sessionID, {
+    clientActionID: 'passkey-1',
+    by: { kind: 'sign-in-code' },
+  });
+
+  const asked = await nixie.signedIn().taps.ask({ sessionID, purpose: { kind: 'add-passkey' } });
+
+  invariant(asked.kind === 'asked', () => `no tap was asked for: ${asked.kind}`);
+
+  const evidence = await first.assert(asked.options);
+
+  await addPasskey(nixie, sessionID, {
+    clientActionID: 'passkey-2',
+    by: { kind: 'tap', evidence },
+  });
+
+  const hostCode = await nixie.actAs('host', 'devices.issue-operator-code', {});
+
+  await addPasskey(nixie, sessionID, {
+    clientActionID: 'passkey-3',
+    by: { kind: 'host-code', code: issuedCode.parse(hostCode).code },
+    endsOthers: true,
+  });
+}
+
+interface NewPasskey {
+  readonly clientActionID: string;
+  readonly by: Parameters<ReturnType<StoryNixie['signedIn']>['passkeys']['begin']>[0]['by'];
+  readonly endsOthers?: true;
+}
+
+async function addPasskey(nixie: StoryNixie, sessionID: string, added: NewPasskey) {
+  const begun = await nixie.signedIn().passkeys.begin({
+    sessionID,
+    by: added.by,
+    endsOthers: added.endsOthers === true,
+  });
+
+  invariant(begun.kind === 'begun', () => `no passkey was begun: ${JSON.stringify(begun)}`);
+
+  const authenticator = await createTestAuthenticator();
+
+  const finished = await nixie.signedIn().passkeys.finish({
+    sessionID,
+    clientActionID: added.clientActionID,
+    response: await authenticator.register(begun.options),
+    label: null,
+  });
+
+  invariant(finished.kind === 'added', () => `no passkey was added: ${JSON.stringify(finished)}`);
+
+  return authenticator;
 }

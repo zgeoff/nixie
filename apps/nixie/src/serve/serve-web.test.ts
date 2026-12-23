@@ -3,7 +3,10 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildNixieClient, clientHeaderName, readErrorStatus } from '@heynixie/contract';
+import type { InputOf, NixieClient, OperationName } from '@heynixie/contract';
 import { digestFixedToken } from '@heynixie/devices';
+import { createTestAuthenticator } from '@heynixie/devices/test-utils';
+import type { TestAuthenticator } from '@heynixie/devices/test-utils';
 import { createLiveFeeds } from '@heynixie/http-surface';
 import type { HTTPTransport } from '@heynixie/http-surface';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
@@ -11,12 +14,18 @@ import { toSettledResult } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import type { NixieHost } from '../start/open-nixie-host.ts';
 import { startNixieHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
 import { signInDevice } from '../start/test-utils/sign-in-device.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { serveWeb } from './serve-web.ts';
+
+interface TappedAct {
+  readonly operation: OperationName;
+  readonly input: unknown;
+}
 
 async function setupTest() {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-starting-'));
@@ -104,6 +113,47 @@ async function setupTest() {
     signIn,
     buildClient,
 
+    // Adds a passkey on the browser that the host's code signed in.
+    addPasskey: async (client: NixieClient) => {
+      const authenticator = await createTestAuthenticator();
+
+      const begun = await client.session.beginPasskey({
+        by: { kind: 'sign-in-code' },
+        endsOthers: false,
+      });
+
+      invariant(begun.kind === 'begun', 'the passkey was refused');
+
+      const response = await authenticator.register(begun.options);
+
+      const added = await client.session.finishPasskey({
+        clientActionID: 'add-passkey',
+        response: z.json().parse(response),
+        label: null,
+      });
+
+      invariant(added.kind === 'added', 'the passkey was refused');
+
+      return { authenticator, passkeyID: added.passkeyID };
+    },
+
+    // A rule that lets the assistant do more.
+    buildWideningRule: (name: string): InputOf<'rules.change'> => ({
+      kind: 'write',
+      body: { name, ruling: 'allow', effects: ['reminders.write'] },
+    }),
+
+    // Taps for one act, as the browser does with the options it asked for.
+    tap: async (client: NixieClient, authenticator: TestAuthenticator, act: TappedAct) => {
+      const asked = await client.session.askTap({ purpose: { kind: 'act', ...act } });
+
+      invariant(asked.kind === 'asked', 'no passkey can answer');
+
+      const evidence = await authenticator.assert(asked.options);
+
+      return { evidence: z.json().parse(evidence) };
+    },
+
     // Signs a browser in, and holds its live stream open as an idle page does.
     openIdlePage: async (nixie: NixieHost) => {
       const page = await signIn(nixie, 'kitchen tablet');
@@ -143,6 +193,7 @@ async function setupTest() {
           clock,
           ids: systemIDs,
           log: throwHookFailure,
+          origin: 'https://nixie.example',
           readerTokenDigests: [digestFixedToken('dashboard-token')],
         },
       );
@@ -341,6 +392,8 @@ test('it finds what a press became, also after nixie restarted', async () => {
   ctx.attach(restarted);
 
   const found = await phone.client.find('conversation.post', 'press-1');
+
+  invariant(posted.kind === 'done', `the post ended ${posted.kind}`);
 
   expect(found).toStrictEqual(posted);
 });
@@ -552,5 +605,146 @@ test('it adds nothing to the log for a code nixie never made', async () => {
   expect({ reason: refused.reason, headSeqAfter }).toStrictEqual({
     reason: expect.objectContaining({ code: 'ENROLMENT_CODE_INVALID' }),
     headSeqAfter: headSeq,
+  });
+});
+
+test('it runs a press refused for a tap once, under the same ID, when it comes with one', async () => {
+  const ctx = await setupTest();
+  const nixie = await ctx.startHost();
+
+  ctx.attach(nixie);
+
+  const laptop = await ctx.signIn(nixie, 'laptop');
+  const passkey = await ctx.addPasskey(laptop.client);
+
+  const press = { clientActionID: 'press-1' };
+
+  const input: InputOf<'rules.change'> = {
+    kind: 'write',
+    body: { name: 'ferns', ruling: 'allow', effects: ['reminders.write'] },
+  };
+
+  const first = await laptop.client.act('rules.change', input, press);
+
+  const tap = await ctx.tap(laptop.client, passkey.authenticator, {
+    operation: 'rules.change',
+    input,
+  });
+
+  const tapped = await laptop.client.act('rules.change', input, { ...press, tap });
+  const repeated = await laptop.client.act('rules.change', input, { ...press, tap });
+  const listed = await laptop.client.act('rules.list', {});
+
+  invariant(listed.kind === 'done', `the list ended ${listed.kind}`);
+
+  const written = listed.value.filter((rule) => rule.body?.name === 'ferns');
+
+  expect({
+    first,
+    tapped,
+    repeated,
+    versions: written.map((rule) => rule.version),
+  }).toStrictEqual({
+    first: { kind: 'needs-tap', level: 'recent', hasPasskey: true },
+    tapped: { kind: 'done', actionID: expect.any(String), value: expect.anything() },
+    repeated: tapped,
+    versions: [1],
+  });
+});
+
+test('it takes one tap for ten minutes of widening, in the browser that tapped alone', async () => {
+  const ctx = await setupTest();
+  const nixie = await ctx.startHost();
+
+  ctx.attach(nixie);
+
+  const laptop = await ctx.signIn(nixie, 'laptop');
+  const phone = await ctx.signIn(nixie, 'phone');
+  const passkey = await ctx.addPasskey(laptop.client);
+
+  const input = ctx.buildWideningRule('ferns');
+
+  const tap = await ctx.tap(laptop.client, passkey.authenticator, {
+    operation: 'rules.change',
+    input,
+  });
+
+  await laptop.client.act('rules.change', input, { tap });
+
+  ctx.clock.advance(9 * 60_000);
+
+  const soon = await laptop.client.act('rules.change', ctx.buildWideningRule('moss'));
+  const elsewhere = await phone.client.act('rules.change', ctx.buildWideningRule('peas'));
+
+  ctx.clock.advance(60_001);
+
+  const late = await laptop.client.act('rules.change', ctx.buildWideningRule('beans'));
+
+  expect({ soon: soon.kind, elsewhere: elsewhere.kind, late: late.kind }).toStrictEqual({
+    soon: 'done',
+    elsewhere: 'needs-tap',
+    late: 'needs-tap',
+  });
+});
+
+test('it approves a card with a tap, and opens no window for a card that had changed', async () => {
+  const ctx = await setupTest();
+  const nixie = await ctx.startHost();
+
+  ctx.attach(nixie);
+
+  const laptop = await ctx.signIn(nixie, 'laptop');
+  const passkey = await ctx.addPasskey(laptop.client);
+
+  const asked = await nixie.host
+    .capability(nixie.actors.assistant, ['rules.change'])
+    .act('rules.change', {
+      kind: 'write',
+      body: { name: 'ferns', ruling: 'allow', effects: ['reminders.write'] },
+    });
+
+  invariant(asked.kind === 'asked', `the proposal ended ${asked.kind}`);
+
+  const approve = async (seenDescriptionVersion: string) => {
+    const input: InputOf<'kernel.answer'> = {
+      questionID: asked.questionID,
+      choice: 'approve',
+      seenDescriptionVersion,
+    };
+
+    const untapped = await laptop.client.act('kernel.answer', input);
+
+    const tap = await ctx.tap(laptop.client, passkey.authenticator, {
+      operation: 'kernel.answer',
+      input,
+    });
+
+    return { untapped, tapped: await laptop.client.act('kernel.answer', input, { tap }) };
+  };
+
+  const stale = await approve('0');
+
+  const widened = await laptop.client.act('rules.change', {
+    kind: 'write',
+    body: { name: 'moss', ruling: 'allow', effects: ['reminders.write'] },
+  });
+
+  const questions = await laptop.client.act('kernel.questions', { state: 'open' });
+
+  invariant(questions.kind === 'done', `the questions read ended ${questions.kind}`);
+
+  const description = questions.value[0]?.description;
+
+  invariant(description?.kind === 'drawn', 'one open question has its description');
+
+  const approved = await approve(description.version);
+
+  expect({ stale: stale.tapped, widened: widened.kind, approved }).toMatchObject({
+    stale: { kind: 'done', value: { kind: 'stale' } },
+    widened: 'needs-tap',
+    approved: {
+      untapped: { kind: 'needs-tap', level: 'recent' },
+      tapped: { kind: 'done', value: { kind: 'answered', result: { kind: 'done' } } },
+    },
   });
 });

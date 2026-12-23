@@ -84,8 +84,19 @@ async function setupTest() {
     apply: () => done({ code: 'oak-elm' }),
   });
 
+  const relock = gardenKit.operation({
+    description: 'Sets the code of a gate.',
+    input: z.object({ gate: z.string(), code: z.string() }),
+    output: z.null(),
+    secret: { input: ['code'] },
+    impact: () => changes,
+    describe: () => ({ sentence: 'Set the code of a gate.', fields: [] }),
+    apply: () => done(null),
+  });
+
   const garden = gardenKit.feature({
     operations: {
+      'garden.relock': relock,
       'garden.plant': plant,
       'garden.stop': stop,
       'garden.label': label,
@@ -154,6 +165,7 @@ async function setupTest() {
     label: (input: unknown) => owner.actByName('garden.label', input),
     labelOnce: (input: unknown, once: string) => owner.actByName('garden.label', input, { once }),
     readLabelListing: () => owner.findListing('garden.label'),
+    digestRelock: (gate: string, code: string) => owner.digest('garden.relock', { gate, code }),
     hang: () => owner.actByName('shed.hang', {}),
     isResultKept: (name: string) => owner.isResultKept(name),
     stopBed: (bedID: string) => owner.actByName('garden.stop', { bedID }),
@@ -176,6 +188,15 @@ async function setupTest() {
     },
   };
 }
+
+test('#digest changes with the input, and never with a secret field of it', async () => {
+  const ctx = await setupTest();
+
+  const north = ctx.digestRelock('north', 'oak-elm');
+
+  expect(ctx.digestRelock('north', 'ash-yew')).toStrictEqual(north);
+  expect(ctx.digestRelock('south', 'oak-elm')).not.toStrictEqual(north);
+});
 
 test('#follow yields only the events of the features in its reach to a capability that is not the user view', async () => {
   const ctx = await setupTest();

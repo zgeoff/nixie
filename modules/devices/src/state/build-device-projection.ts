@@ -1,7 +1,12 @@
 import type { EventEnvelope, Projection } from '@heynixie/kernel';
 import type { Transaction } from 'kysely';
 import { match } from 'ts-pattern';
-import { CODE_SUBJECT_TYPE, DEVICE_EVENT_KINDS, SESSION_SUBJECT_TYPE } from '../constants.ts';
+import {
+  CODE_SUBJECT_TYPE,
+  DEVICE_EVENT_KINDS,
+  PASSKEY_SUBJECT_TYPE,
+  SESSION_SUBJECT_TYPE,
+} from '../constants.ts';
 import type { ActionProcedure, DeviceKit, DeviceTables } from '../types.ts';
 import { parseDeviceEvent } from './parse-device-event.ts';
 
@@ -9,13 +14,14 @@ import { parseDeviceEvent } from './parse-device-event.ts';
 export function buildDeviceProjection(kit: DeviceKit): Projection<DeviceTables> {
   return kit.projection({
     name: 'sessions',
-    version: 5,
+    version: 6,
     kinds: DEVICE_EVENT_KINDS,
     reset: async (db) => {
       await db.deleteFrom('devices_sessions').execute();
       await db.deleteFrom('devices_codes').execute();
       await db.deleteFrom('devices_actions').execute();
       await db.deleteFrom('devices_refusals').execute();
+      await db.deleteFrom('devices_passkeys').execute();
     },
     apply: (db, event) => applyDeviceEvent(db, event),
     forget: (db, event) => forgetDeviceEvent(db, event),
@@ -44,6 +50,7 @@ async function applyDeviceEvent(db: Db, event: ProjectedEvent): Promise<void> {
           session_kind: payload.sessionKind,
           issued_on: payload.issuedOn,
           ended_at_ms: null,
+          passkey_id: null,
         })
         .execute();
 
@@ -155,6 +162,51 @@ async function applyDeviceEvent(db: Db, event: ProjectedEvent): Promise<void> {
         });
       }
     })
+    .with({ kind: 'devices.passkey-added' }, async (deviceEvent) => {
+      const payload = deviceEvent.payload;
+
+      await db
+        .insertInto('devices_passkeys')
+        .values({
+          passkey_id: subjectID,
+          credential_id: payload.credentialID,
+          public_key: payload.publicKey,
+          counter: payload.counter,
+          origin: payload.origin,
+          is_synced: payload.isSynced ? 1 : 0,
+          allowed_by: payload.allowedBy.kind,
+          action_digest: payload.actionDigest,
+          added_event_id: event.eventID,
+          added_at_ms: event.atMs,
+          last_used_at_ms: null,
+          ended_at_ms: null,
+          ended_by: null,
+        })
+        .execute();
+
+      if (payload.allowedBy.kind === 'host-code') {
+        await db
+          .updateTable('devices_codes')
+          .set({ passkey_id: subjectID })
+          .where('code_id', '=', payload.allowedBy.codeID)
+          .execute();
+      }
+    })
+    .with({ kind: 'devices.passkey-used' }, async (deviceEvent) => {
+      await db
+        .updateTable('devices_passkeys')
+        .set({ counter: deviceEvent.payload.counter, last_used_at_ms: event.atMs })
+        .where('passkey_id', '=', subjectID)
+        .execute();
+    })
+    .with({ kind: 'devices.passkey-ended' }, async (deviceEvent) => {
+      await db
+        .updateTable('devices_passkeys')
+        .set({ ended_at_ms: event.atMs, ended_by: deviceEvent.payload.by })
+        .where('passkey_id', '=', subjectID)
+        .where('ended_at_ms', 'is', null)
+        .execute();
+    })
     .exhaustive();
 }
 
@@ -178,7 +230,7 @@ async function writeAction(db: Db, action: ActionDraft): Promise<void> {
     .execute();
 }
 
-// Erasing any event of a session or a code removes it, so an erased history never brings a
+// Erasing any event of a session, a code or a passkey removes it, so an erased history never brings a
 // revoked session back, and the live rows match a rebuild.
 async function forgetDeviceEvent(db: Db, event: EventEnvelope): Promise<void> {
   const subjectID = event.subject.id;
@@ -189,6 +241,10 @@ async function forgetDeviceEvent(db: Db, event: EventEnvelope): Promise<void> {
 
   if (event.subject.type === CODE_SUBJECT_TYPE) {
     await db.deleteFrom('devices_codes').where('code_id', '=', subjectID).execute();
+  }
+
+  if (event.subject.type === PASSKEY_SUBJECT_TYPE) {
+    await db.deleteFrom('devices_passkeys').where('passkey_id', '=', subjectID).execute();
   }
 
   await db.deleteFrom('devices_refusals').where('subject_id', '=', subjectID).execute();

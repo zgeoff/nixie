@@ -52,6 +52,11 @@ function renderModelFailure(error: string, canWriteAgain: boolean): string {
       () =>
         `nixie could not answer: the model provider has no such model. Check the configured model${afterFix}.`,
     )
+    .with(
+      'not_allowed',
+      () =>
+        `nixie could not answer: it may not contact the model. Check the model's address and what nixie's network settings allow${afterFix}.`,
+    )
     .otherwise(
       () => `nixie could not answer: the model provider refused the request (${error}).${retry}`,
     );

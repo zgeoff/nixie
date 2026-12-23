@@ -17,6 +17,10 @@ export function buildSmall(actors: Actors, options: SmallOptions) {
 
   const signedIn = createDevices({
     sessionKinds: [{ name: 'app', actor: actors.owner, hasFeed: true }],
+
+    // It serves no browser, so nobody taps.
+    origin: null,
+    transport: 'http',
   });
 
   const health = createHealth({
@@ -35,6 +39,8 @@ export function buildSmall(actors: Actors, options: SmallOptions) {
       'devices.rename': ['you'],
       'devices.revoke': ['you'],
       'devices.sign-out': ['you'],
+      'devices.list-passkeys': ['you'],
+      'devices.revoke-passkey': ['you'],
       'devices.issue-operator-code': ['host'],
       'devices.sign-out-all': ['host'],
       'devices.enrol': ['sign-in'],

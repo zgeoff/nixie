@@ -38,13 +38,14 @@ test('it reads the zone as UTC and serves nothing when neither is set', () => {
   });
 });
 
-test('it reads the owner zone, the port and the web folder for a start', () => {
+test('it reads the owner zone, the port, the address browsers open and the web folder for a start', () => {
   const picked = pickNixieSettings(
     readNixieSettings({
       NIXIE_DATA_PATH: '/data/nixie.db',
       NIXIE_ROOT_KEY_PATH: '/keys/root.key',
       NIXIE_OWNER_ZONE: 'Australia/Sydney',
       NIXIE_PORT: '8080',
+      NIXIE_ORIGIN: 'https://nixie.example',
       NIXIE_WEB_DIR: '/web',
     }).settings,
     'start',
@@ -56,7 +57,7 @@ test('it reads the owner zone, the port and the web folder for a start', () => {
       dataPath: '/data/nixie.db',
       rootKeyPath: '/keys/root.key',
       zone: 'Australia/Sydney',
-      serve: { port: 8080 },
+      serve: { port: 8080, origin: 'https://nixie.example' },
       readerTokensPath: null,
       model: null,
       encoderDir: null,

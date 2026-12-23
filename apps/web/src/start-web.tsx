@@ -1,6 +1,6 @@
 import type { NixieClient } from '@heynixie/contract';
 import type { ReactNode } from 'react';
-import { StrictMode } from 'react';
+import { StrictMode, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
@@ -49,6 +49,7 @@ interface AppProps {
 function App(props: AppProps): ReactNode {
   const client = props.client;
   const session = useSession(client, startPlatformTimer);
+  const [isNewlySignedIn, setNewlySignedIn] = useState(false);
 
   return match(session.state)
     .with({ kind: 'checking' }, () => null)
@@ -56,11 +57,20 @@ function App(props: AppProps): ReactNode {
       <SessionWait onRetry={session.checkAgain} text={waiting.text} />
     ))
     .with({ kind: 'signed-out' }, (signedOut) => (
-      <EnrolForm client={client} notice={signedOut.notice} onEnrolled={session.checkAgain} />
+      <EnrolForm
+        client={client}
+        notice={signedOut.notice}
+        onEnrolled={() => {
+          setNewlySignedIn(true);
+
+          session.checkAgain();
+        }}
+      />
     ))
     .with({ kind: 'signed-in' }, (signedIn) => (
       <SignedInApp
         client={client}
+        isNewlySignedIn={isNewlySignedIn}
         key={signedIn.generation}
         modules={pickUsableModules(props.modules, signedIn.heldOperations)}
         now={readNow}

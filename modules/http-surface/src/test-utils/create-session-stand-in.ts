@@ -47,6 +47,9 @@ export interface SessionStandIn extends SessionPort {
   // How many waits for the end of a session are open.
   readonly countWaits: () => number;
 
+  // Removes the one passkey, which every stand-in starts with.
+  readonly removePasskey: () => void;
+
   // The session of each token that was refused, in order.
   readonly refusals: readonly (string | null)[];
 }
@@ -56,6 +59,16 @@ interface StandInSession {
   readonly sessionKind: string;
   readonly deviceName: string;
   live: boolean;
+}
+
+interface StandInState {
+  askedCount: number;
+  hasPasskey: boolean;
+  isStopped: boolean;
+  failure: Error | null;
+  waitFailure: string | null;
+  held: Promise<void> | null;
+  openFailure: Error | null;
 }
 
 // The token of a reader, which has no session.
@@ -68,6 +81,10 @@ export function createSessionStandIn(): SessionStandIn {
   const clientActionIDs = new Set<string>();
   const sessions = new Map<string, StandInSession>();
 
+  // What each tap was asked for, by its challenge, and the sessions with a window open.
+  const asked = new Map<string, string>();
+  const windows = new Set<string>();
+
   const refusals: (string | null)[] = [];
 
   const waits = new Set<{ sessionID: string; closed: PromiseWithResolvers<'ended'> }>();
@@ -75,13 +92,9 @@ export function createSessionStandIn(): SessionStandIn {
   // The sessions that a check still finds live, and the next one doesn't.
   const leaving = new Set<string>();
 
-  const state: {
-    isStopped: boolean;
-    held: Promise<void> | null;
-    failure: Error | null;
-    openFailure: Error | null;
-    waitFailure: string | null;
-  } = {
+  const state: StandInState = {
+    askedCount: 0,
+    hasPasskey: true,
     isStopped: false,
     held: null,
     failure: null,
@@ -279,6 +292,72 @@ export function createSessionStandIn(): SessionStandIn {
         return Promise.resolve(checked);
       },
       readDeviceName: (sessionID) => Promise.resolve(findSession(sessionID)?.deviceName ?? null),
+    },
+    removePasskey: () => {
+      state.hasPasskey = false;
+    },
+    taps: {
+      ask: (request) => {
+        if (!state.hasPasskey) {
+          return Promise.resolve({ kind: 'no-passkey' });
+        }
+
+        state.askedCount += 1;
+
+        const challenge = `challenge-${String(state.askedCount)}`;
+
+        asked.set(challenge, JSON.stringify([request.sessionID, request.purpose]));
+
+        return Promise.resolve({
+          kind: 'asked',
+          options: {
+            challenge,
+            rpId: 'nixie.test',
+            timeout: 300_000,
+            allowCredentials: [{ id: 'passkey-1', type: 'public-key' }],
+            userVerification: 'required',
+          },
+        });
+      },
+
+      // The challenge stands for its signature.
+      verify: (request) => {
+        const challenge = String(request.evidence);
+        const purpose = asked.get(challenge);
+
+        asked.delete(challenge);
+
+        if (purpose === undefined) {
+          return Promise.resolve({ kind: 'refused', why: 'unknown-challenge' });
+        }
+
+        if (purpose !== JSON.stringify([request.sessionID, request.purpose])) {
+          return Promise.resolve({ kind: 'refused', why: 'other-purpose' });
+        }
+
+        return Promise.resolve({
+          kind: 'tapped',
+          presence: { transport: 'http', evidence: { kind: 'tap' } },
+          settle: (isNewAndDone) => {
+            if (isNewAndDone) {
+              windows.add(request.sessionID);
+            }
+
+            return Promise.resolve();
+          },
+        });
+      },
+      readWindow: (sessionID) => {
+        const presence = { transport: 'http', evidence: { kind: 'window' } };
+        const open = windows.has(sessionID) ? presence : null;
+
+        return Promise.resolve(open);
+      },
+      readHasPasskey: () => Promise.resolve(state.hasPasskey),
+    },
+    passkeys: {
+      begin: () => Promise.resolve({ kind: 'refused', why: 'bad-code' }),
+      finish: () => Promise.resolve({ kind: 'refused', why: 'lapsed' }),
     },
     recordRefusedToken: (sessionID) => {
       refusals.push(sessionID);

@@ -24,6 +24,8 @@ async function setupTest() {
 
   const create = () =>
     createDevices({
+      origin: 'https://nixie.example',
+      transport: 'http',
       sessionKinds: [
         { name: 'app', actor: owner, hasFeed: true },
         { name: 'screen', actor: { id: 'screen', label: 'Screen' }, staysWhileOpen: true },
@@ -1032,6 +1034,8 @@ test('it answers stopped to a check once nixie stopped, and throws for any other
 test('it answers stopped to a check before the start', async () => {
   const device = createDevices({
     sessionKinds: [{ name: 'app', actor: { id: 'owner', label: 'Owner' } }],
+    origin: 'https://nixie.example',
+    transport: 'http',
   });
 
   const checked = await device.sessions.check('any-token', { for: 'call' });

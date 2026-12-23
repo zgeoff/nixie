@@ -2,7 +2,7 @@
   "name": "@heynixie/model-provider",
   "version": "0.0.0",
   "private": true,
-  "description": "the model APIs, the program that calls them from a sandbox, and the way out that adds the credential",
+  "description": "the model APIs, the program that calls them from a sandbox, and the one place each credential may go",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
@@ -12,6 +12,7 @@
   "dependencies": {
     "@earendil-works/pi-ai": "catalog:",
     "@heynixie/agent": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
     "@heynixie/sandbox": "workspace:*",
     "@heynixie/sandboxes": "workspace:*",
     "@heynixie/wire": "workspace:*",

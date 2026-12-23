@@ -74,6 +74,7 @@ const FAILURE_KINDS = [
   'server_error',
   'sandbox',
   'out_of_memory',
+  'not_allowed',
   'unknown',
 ] as const satisfies readonly FailureKind[];
 

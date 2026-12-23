@@ -864,6 +864,7 @@ test.each([
   { error: 'unknown', isLasting: false },
   { error: 'invalid_request', isLasting: true },
   { error: 'invalid_request', isLasting: false },
+  { error: 'not_allowed', isLasting: true },
   { error: 'overflow', isLasting: true },
   { error: 'overflow', isLasting: false },
   { error: 'sandbox', isLasting: true },

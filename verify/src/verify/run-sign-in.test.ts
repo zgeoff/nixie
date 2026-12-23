@@ -53,7 +53,7 @@ function setupTest() {
       if (page.state === 'enrolling') {
         page.state = 'signed-in';
 
-        return Promise.reject(new Error('the composer is not on the page yet'));
+        return Promise.reject(new Error('the page offers no passkey'));
       }
 
       return Promise.resolve(pageState);
@@ -118,7 +118,7 @@ test('#runSignIn enrols a browser with no session through the enrol form', async
       'type Device name=hallway tablet',
       'type Enrolment code=K7Q2M-X9P4R',
       'click Enrol',
-      'hover Message',
+      'hover Not now',
       'hover Message',
       'snapshot',
       'GET /control/devices',
@@ -156,7 +156,7 @@ test('#runSignIn clears a signed-in browser first when asked to reset, then enro
       'type Device name=hallway tablet',
       'type Enrolment code=K7Q2M-X9P4R',
       'click Enrol',
-      'hover Message',
+      'hover Not now',
       'hover Message',
       'snapshot',
       'GET /control/devices',
@@ -180,7 +180,7 @@ test('#runSignIn takes the signed-in page as the proof on a preview, which has n
       'type Device name=hallway tablet',
       'type Enrolment code=K7Q2M-X9P4R',
       'click Enrol',
-      'hover Message',
+      'hover Not now',
       'hover Message',
       'snapshot',
     ],

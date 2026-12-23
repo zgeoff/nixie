@@ -61,6 +61,9 @@ async function setupTest() {
   // A tap that has run out by the time an approval commits.
   const expiring: Presence = { transport: 'push', evidence: { level: 'expiring' } };
 
+  // A tap that has run out by the time an answer is held.
+  const passing: Presence = { transport: 'push', evidence: { level: 'passing' } };
+
   const testHost = await startTestHost({
     features: [garden],
     policy: (_wired, input) => {
@@ -72,15 +75,22 @@ async function setupTest() {
       const isCommit =
         isAnswer && judged.filter((earlier) => earlier.check.kind === 'answer').length % 2 === 0;
 
+      const isAnswerAgain =
+        input.operation === 'kernel.answer' &&
+        judged.filter((earlier) => earlier.operation === 'kernel.answer').length > 1;
+
       const isTapped =
         given !== null &&
         !(isCommit && given === expiring) &&
+        !(isAnswerAgain && given === passing) &&
         !(input.operation === 'garden.weld' && prepared.length > 0);
 
       const needsTap =
         input.operation === 'garden.unlock' ||
         input.operation === 'garden.weld' ||
-        (wants.tapAt === 'press' && input.answers?.operation === 'garden.lend') ||
+        (wants.tapAt === 'press' &&
+          input.operation === 'kernel.answer' &&
+          input.answers?.operation === 'garden.lend') ||
         (wants.tapAt === 'answer' && isAnswer);
 
       if (needsTap && !isTapped) {
@@ -110,6 +120,7 @@ async function setupTest() {
     judged,
     wants,
     expiring,
+    passing,
     tap: { transport: 'push', evidence: { level: 'fresh' } } satisfies Presence,
     askToLend: async (operation: 'garden.lend' | 'garden.lend-key' = 'garden.lend') => {
       const asked = await you.act(operation, { gate: 'north' });
@@ -247,6 +258,41 @@ test('it leaves the card open when the tap runs out before the approval commits'
       sources: expect.any(Array),
     },
     applied: ['lend north'],
+  });
+});
+
+test('it holds no approval whose tap runs out before the hold, and holds it under the same key with a new one', async () => {
+  const ctx = await setupTest();
+  const asked = await ctx.askToLend();
+
+  ctx.wants.tapAt = 'press';
+
+  await ctx.you.act('kernel.pause', {});
+
+  const refused = await ctx.you.act('kernel.answer', asked.answer, {
+    once: 'press-1',
+    presence: ctx.passing,
+  });
+
+  const held = await ctx.you.act('kernel.answer', asked.answer, {
+    once: 'press-1',
+    presence: ctx.tap,
+  });
+
+  expect({ refused, held, applied: ctx.applied }).toStrictEqual({
+    refused: {
+      kind: 'denied',
+      actionID: expect.any(String),
+      reason: { text: 'it needs a tap', credits: [], detail: { level: 'fresh' } },
+      canRetry: true,
+    },
+    held: {
+      kind: 'done',
+      actionID: expect.any(String),
+      value: { kind: 'held', by: expect.any(Array) },
+      sources: expect.any(Array),
+    },
+    applied: [],
   });
 });
 

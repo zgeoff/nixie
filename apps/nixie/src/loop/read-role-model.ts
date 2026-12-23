@@ -1,5 +1,5 @@
-import type { ChosenModel, SendOut } from '@heynixie/agent';
-import type { WiredRead } from '@heynixie/kernel';
+import type { ChosenModel } from '@heynixie/agent';
+import type { Reach, WiredRead } from '@heynixie/kernel';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { ModelRole, RoleProfile } from '@heynixie/models';
 
@@ -7,7 +7,10 @@ interface RoleModelSource {
   readonly readRole: (wired: WiredRead, role: ModelRole) => Promise<RoleProfile<ProviderProfile>>;
 
   // Sends to the deployment's one provider, whose address every profile shares.
-  readonly send: SendOut;
+  readonly send: ChosenModel<ProviderProfile>['send'];
+
+  // Where the requests of a profile go.
+  readonly pickReach: (profile: ProviderProfile) => Reach;
 }
 
 // The model a role's next request goes to: its effective profile now, or null while the role has
@@ -34,6 +37,7 @@ export async function readRoleModel(
     profile: picked.profile,
     model: picked.profile.model,
     contextWindow: picked.contextWindow,
+    reach: source.pickReach(picked.profile),
     send: source.send,
     isCurrent: readIsCurrent,
   };

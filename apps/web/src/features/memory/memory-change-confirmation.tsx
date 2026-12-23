@@ -97,7 +97,7 @@ export function MemoryChangeConfirmation(props: MemoryChangeConfirmationProps): 
         Keep it as it is
       </button>
       {presses.map((press) => (
-        <PressWait key={press.name} state={press.state} />
+        <PressWait key={press.name} press={press} />
       ))}
       {write.isError ? (
         <p role="alert">{describePressError('The change did not finish.', write.error)}</p>

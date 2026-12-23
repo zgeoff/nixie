@@ -47,7 +47,6 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
       },
       contextWindow: 200_000,
     },
-    send: fetch,
     harness: () => scripted.provider,
   };
 
@@ -1567,8 +1566,10 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'devices.issue-code',
     'devices.issue-operator-code',
     'devices.list',
+    'devices.list-passkeys',
     'devices.rename',
     'devices.revoke',
+    'devices.revoke-passkey',
     'devices.sign-out',
     'devices.sign-out-all',
     'files.list',

@@ -184,7 +184,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
 
     const rules = createRules({
       maxMandateHours: 24,
-      consent: buildNixieConsent(ACTORS),
+      consent: buildNixieConsent(ACTORS, { canTap: false, isPresent: () => false }),
       readZone: () => Promise.resolve(ZONE),
       readTask: async (wired, taskID) => {
         const grant = await tasks.readTaskGrant(wired, taskID);
@@ -241,6 +241,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
           profile: null,
           model: 'orchard-large',
           contextWindow: model.contextWindow,
+          reach: { origin: 'https://models.orchard.test' },
           send: () => Promise.reject(new Error('the scripted model sends nothing')),
         }),
       buildSurface: (host) => {
@@ -315,7 +316,11 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       reason: { text: 'The rules say so.', credits: [] },
     });
 
-  const policy: Policy = options.isRuled === true ? parts.rules.policy : stubPolicy;
+  // The rules under test decide actions. The scripted model's place is always allowed.
+  const ownPolicy: Policy = (wired, input) =>
+    input.check.kind === 'reach' ? stubPolicy(wired, input) : parts.rules.policy(wired, input);
+
+  const policy = options.isRuled === true ? ownPolicy : stubPolicy;
 
   let testHost = await startTestHost({
     features: parts.features,

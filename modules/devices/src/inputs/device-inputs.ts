@@ -9,6 +9,12 @@ const clientActionID = buildTextField(
 );
 
 const sessionID = buildTextField(200, 'set sessionID to a session that devices.list returned');
+
+const passkeyID = buildTextField(
+  200,
+  'set passkeyID to a passkey that devices.list-passkeys returned',
+);
+
 const deviceName = buildTextField(100, 'set deviceName to a name of 1 to 100 characters');
 
 export const deviceInputs = {
@@ -23,6 +29,7 @@ export const deviceInputs = {
     buildStrictInput({ sessionKind: buildKindField(kinds) }),
   rename: buildStrictInput({ sessionID, deviceName }),
   revoke: buildStrictInput({ sessionID }),
+  revokePasskey: buildStrictInput({ passkeyID }),
   none: buildStrictInput({}),
 };
 

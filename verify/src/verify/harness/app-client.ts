@@ -1,5 +1,5 @@
 import { buildNixieClient, clientHeaderName } from '@heynixie/contract';
-import type { OperationName, OutputOf, ResultOf, WireEvent } from '@heynixie/contract';
+import type { ActAnswerOf, OperationName, OutputOf, WireEvent } from '@heynixie/contract';
 import { z } from 'zod';
 import type { FollowedEvent } from './types.ts';
 
@@ -75,7 +75,7 @@ export async function createAppClient(url: string, code: string): Promise<AppCli
   };
 }
 
-function requireDone<Name extends OperationName>(result: ResultOf<Name>): OutputOf<Name> {
+function requireDone<Name extends OperationName>(result: ActAnswerOf<Name>): OutputOf<Name> {
   if (result.kind !== 'done') {
     throw new Error(`nixie answered ${JSON.stringify(result)}`);
   }

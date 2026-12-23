@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { startTestHost } from '@heynixie/kernel/test-utils';
+import { pickModelReach } from '@heynixie/model-provider';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import invariant from 'tiny-invariant';
 import { buildNixieModels } from '../start/build-nixie-models.ts';
@@ -15,7 +16,15 @@ async function setupTest(bootstrap: { profile: ProviderProfile; contextWindow: n
     owner: testHost.capability(),
     readModel: () =>
       testHost.host.writePorts((wired) =>
-        readRoleModel({ readRole: built.readRole, send: fetch }, wired, 'conversation'),
+        readRoleModel(
+          {
+            readRole: built.readRole,
+            send: () => Promise.reject(new Error('the test sends nothing')),
+            pickReach: pickModelReach,
+          },
+          wired,
+          'conversation',
+        ),
       ),
     readIsCurrent: (check: (wired: Parameters<typeof built.readRole>[0]) => Promise<boolean>) =>
       testHost.host.writePorts(check),

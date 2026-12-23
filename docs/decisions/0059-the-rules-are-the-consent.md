@@ -1,11 +1,11 @@
 # 0059: The standard distribution's rules are the consent
 
 - Date: 2026-12-08
-- Updated: 2026-12-23
+- Updated: 2026-12-24
 - Decided by: the user
 - Status: decided
-- Not built yet: the passkey tap, saved passwords and card payments, in
-  [Devices and taps](../design/core/devices-and-taps.md), [Vault](../design/features/vault.md) and
+- Not built yet: the automatic lock, saved passwords and card payments, in
+  [Browser lock](../design/core/browser-lock.md), [Vault](../design/features/vault.md) and
   [Wallet](../design/features/wallet.md)
 
 ## Decision

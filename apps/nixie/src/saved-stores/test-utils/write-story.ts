@@ -68,6 +68,7 @@ export async function writeStory(
       clock,
       purpose: 'write',
       runtime: boxes.runtime,
+      ...(part.origin === undefined ? {} : { origin: part.origin }),
       log,
     });
 
@@ -104,6 +105,7 @@ export async function writeStory(
         actOn: (sessionID, operation, input) => nixie.actOn(sessionID, operation, input),
         checkToken: (token) => nixie.checkToken(token),
         upload: (file) => nixie.upload(file),
+        signedIn: () => nixie.signedIn(),
         runWorker: (name) => nixie.runWorker(name),
         failWorker: (name, reason) => nixie.failWorker(name, reason),
         addRead: (read) => {

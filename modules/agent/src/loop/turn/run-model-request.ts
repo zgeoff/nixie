@@ -10,7 +10,7 @@ import type {
 } from '../../types.ts';
 import { LOOP_KINDS } from '../constants.ts';
 import type { RequestPurpose } from '../state/types.ts';
-import type { LoopScope } from '../types.ts';
+import type { LoopModel, LoopScope } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { isSandboxFailure } from './is-sandbox-failure.ts';
 import { runUntilInterrupted } from './run-until-interrupted.ts';
@@ -29,7 +29,10 @@ export type SentRequest =
     }
   | { readonly kind: 'ended' }
   | { readonly kind: 'stopped' }
-  | { readonly kind: 'stale' };
+  | { readonly kind: 'stale' }
+
+  // The rules refuse the place the model is at, so nothing was sent and no request began.
+  | { readonly kind: 'refused' };
 
 // What the request's start records: why it is sent, and the message that cut a wait before it.
 export interface RequestStart {
@@ -61,13 +64,41 @@ interface UncutRequest {
 }
 
 async function runUncutRequest(run: StepRun, sending: UncutRequest): Promise<SentRequest> {
+  const model = run.runtime.model;
+
+  invariant(model !== null, 'a request step runs only once the thread has a model');
+
+  const signal = AbortSignal.any([run.ctx.signal, sending.interrupted]);
+
+  const opened = await model.openProvider(signal);
+
+  if (opened.kind === 'refused') {
+    return opened;
+  }
+
+  try {
+    return await runOpenedRequest(run, sending, { model, provider: opened.provider, signal });
+  } finally {
+    opened.close();
+  }
+}
+
+interface RequestRoute {
+  readonly model: LoopModel;
+  readonly provider: ModelProvider;
+  readonly signal: AbortSignal;
+}
+
+async function runOpenedRequest(
+  run: StepRun,
+  sending: UncutRequest,
+  route: RequestRoute,
+): Promise<SentRequest> {
   const turnID = sending.turnID;
   const start = sending.start;
   const interrupted = sending.interrupted;
   const threadID = run.thread.threadID;
-  const model = run.runtime.model;
-
-  invariant(model !== null, 'a request step runs only once the thread has a model');
+  const model = route.model;
 
   const started = await run.ctx.write(async (tx) => {
     if (model.isCurrent !== undefined && !(await model.isCurrent(tx.wired))) {
@@ -111,11 +142,11 @@ async function runUncutRequest(run: StepRun, sending: UncutRequest): Promise<Sen
   };
 
   const ended = await readStream(run, {
-    provider: model.provider,
+    provider: route.provider,
     turnID,
     purpose: start.purpose,
     request: sending.request,
-    signal: AbortSignal.any([run.ctx.signal, interrupted]),
+    signal: route.signal,
   });
 
   if (run.ctx.signal.aborted) {

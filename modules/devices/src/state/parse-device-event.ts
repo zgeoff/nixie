@@ -35,6 +35,25 @@ const storedRevoked = z.object({
   how: z.enum(['signed-out', 'lapsed', 'restored']),
 });
 
+const storedAllowedBy = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('host-code'), codeID: text }),
+  z.object({ kind: z.literal('passkey'), passkeyID: text }),
+]);
+
+const storedPasskeyAdded = z.object({
+  credentialID: text,
+  publicKey: text,
+  counter: z.int(),
+  origin: text,
+  label: text,
+  isSynced: z.boolean(),
+  actionDigest: text,
+  allowedBy: storedAllowedBy,
+});
+
+const storedPasskeyUsed = z.object({ counter: z.int() });
+const storedPasskeyEnded = z.object({ how: z.enum(['revoked', 'replaced']), by: text });
+
 export type DeviceEvent =
   | { readonly kind: 'devices.code-issued'; readonly payload: z.output<typeof storedCodeIssued> }
   | {
@@ -51,7 +70,19 @@ export type DeviceEvent =
       readonly kind: 'devices.code-ended' | 'devices.token-refused' | 'devices.used';
       readonly payload: z.output<typeof storedEmpty>;
     }
-  | { readonly kind: 'devices.revoked'; readonly payload: z.output<typeof storedRevoked> };
+  | { readonly kind: 'devices.revoked'; readonly payload: z.output<typeof storedRevoked> }
+  | {
+      readonly kind: 'devices.passkey-added';
+      readonly payload: z.output<typeof storedPasskeyAdded>;
+    }
+  | {
+      readonly kind: 'devices.passkey-used';
+      readonly payload: z.output<typeof storedPasskeyUsed>;
+    }
+  | {
+      readonly kind: 'devices.passkey-ended';
+      readonly payload: z.output<typeof storedPasskeyEnded>;
+    };
 
 // The one reader of each devices event. It takes every shape a kept store holds and gives today's,
 // and throws UnreadableEventError for one that doesn't fit.
@@ -85,6 +116,18 @@ export function parseDeviceEvent(kind: string, payload: JsonObject): DeviceEvent
     .with('devices.revoked', (named) => ({
       kind: named,
       payload: parseStored(named, storedRevoked, payload),
+    }))
+    .with('devices.passkey-added', (named) => ({
+      kind: named,
+      payload: parseStored(named, storedPasskeyAdded, payload),
+    }))
+    .with('devices.passkey-used', (named) => ({
+      kind: named,
+      payload: parseStored(named, storedPasskeyUsed, payload),
+    }))
+    .with('devices.passkey-ended', (named) => ({
+      kind: named,
+      payload: parseStored(named, storedPasskeyEnded, payload),
     }))
     .otherwise(() => {
       throw new Error(`${kind} is not a devices event kind`);

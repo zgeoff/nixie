@@ -8,6 +8,9 @@ import type { NetworkSettings } from './pick-network-settings.ts';
 interface NixieServeSettings {
   // 0 picks a free port.
   readonly port: number;
+
+  // The address that browsers open. Null takes this machine's own, at the port nixie serves on.
+  readonly origin: string | null;
 }
 
 // The owner name and the idle wake reach the host plan under the plan's own names. Each is left out
@@ -137,5 +140,5 @@ export function pickNixieSettings(
 function pickServeSettings(settings: NixieEnvSettings): NixieServeSettings | null {
   const port = settings.NIXIE_PORT;
 
-  return port === undefined ? null : { port };
+  return port === undefined ? null : { port, origin: settings.NIXIE_ORIGIN ?? null };
 }

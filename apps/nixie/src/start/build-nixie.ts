@@ -58,6 +58,10 @@ export interface NixieHostDeps {
   // only the secrets it keeps.
   readonly mountedSecrets?: Set<string>;
 
+  // The address that browsers reach nixie at, such as https://nixie.example. Left out, nothing serves
+  // a browser, so nobody acts as you from one and nothing takes a passkey tap.
+  readonly origin?: string;
+
   // The SHA-256 of each token that a dashboard or a probe reads with. Left out, nobody reads so.
   readonly readerTokenDigests?: readonly string[];
 }
@@ -117,6 +121,7 @@ export function toFeatureOptions(parts: NixieParts): NixieFeatureOptions {
     guestProxies: parts.guestProxies ?? null,
     mountedSecrets: parts.mountedSecrets ?? new Set(),
     readerTokenDigests: parts.readerTokenDigests ?? [],
+    origin: parts.origin ?? null,
     logExport: parts.logExport ?? null,
     log: parts.log,
     checks: parts.checks ?? [],
