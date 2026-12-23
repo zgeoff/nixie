@@ -145,7 +145,7 @@ async function setupTest(rows: V1DefinitionsRows, recordSequences: readonly numb
     const started = await kernel.startImported(importedStore, keyRing);
 
     invariant(started.kind === 'started', 'the imported store starts');
-    onTestFinished(() => started.host.stop());
+    onTestFinished(() => started.host.stop({ graceMs: 0 }));
 
     const listAs = (role: 'owner' | 'assistant') => {
       const actor = started.host.actors.get(role);

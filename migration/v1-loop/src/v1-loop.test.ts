@@ -144,7 +144,7 @@ function setupTest() {
       );
 
       invariant(opened.kind === 'started', `the imported store starts: ${JSON.stringify(opened)}`);
-      onTestFinished(() => opened.host.stop());
+      onTestFinished(() => opened.host.stop({ graceMs: 0 }));
 
       const owner = opened.host.actors.get('owner');
 
@@ -187,7 +187,7 @@ function setupTest() {
         .capability(owner, ['conversation.forget'])
         .actByName('conversation.forget', { messageID });
 
-      await running.host.stop();
+      await running.host.stop({ graceMs: 0 });
 
       return forgot;
     },

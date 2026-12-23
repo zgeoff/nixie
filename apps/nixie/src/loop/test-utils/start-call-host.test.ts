@@ -45,7 +45,7 @@ function setupTest() {
       });
 
       onTestFinished(async () => {
-        await started.host.stop();
+        await started.host.stop({ graceMs: 0 });
       });
 
       return started;
@@ -68,7 +68,7 @@ test('it ends a tool use a clean stop cut during its prepare as unknown, runs it
     expect(ctx.requests).toHaveLength(1);
   });
 
-  await first.host.stop();
+  await first.host.stop({ graceMs: 0 });
 
   const resumed = buildScriptedProvider([{ text: 'I could not tell whether the probe ran.' }]);
 

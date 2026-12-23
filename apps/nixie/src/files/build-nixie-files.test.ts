@@ -42,7 +42,7 @@ async function setupTest() {
   );
 
   invariant(started.kind === 'started', 'the installed store did not start');
-  onTestFinished(() => started.nixie.stop());
+  onTestFinished(() => started.nixie.stop({ graceMs: 0 }));
 
   const nixie = started.nixie;
 

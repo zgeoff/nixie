@@ -332,7 +332,8 @@ Build steps 1 and 2 of [actions](kernel-actions.md#build-order) first. Then:
 
 1. Edits written with the claim, then `onAnswered` in the same commit.
 2. Private lines, over every copy of a card in one change.
-3. `readOpenQuestions` by use, `readWaitingQuestions` and `answeredFrom`.
+3. `readOpenQuestions` by use, and `answeredFrom`. `readWaitingQuestions` comes with the
+   [kernel's ports](kernel-actions.md).
 4. The order of the list, and the checks on the card of an unknown outcome.
 
 ## Done when

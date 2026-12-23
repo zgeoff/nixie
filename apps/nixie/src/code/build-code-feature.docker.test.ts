@@ -90,7 +90,7 @@ async function setupTest(image = TEST_IMAGE) {
       testHost.host
         .capability({ id: 'user', label: 'you' }, ['files.open'])
         .actByName('files.open', { file }),
-    stop: () => testHost.host.stop(),
+    stop: () => testHost.host.stop({ graceMs: 0 }),
     readRunProcesses: () =>
       listContainers('running')
         .map((container) => Bun.spawnSync(['docker', 'top', container]).stdout.toString())

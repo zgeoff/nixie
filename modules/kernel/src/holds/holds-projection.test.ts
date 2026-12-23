@@ -6,11 +6,18 @@ import {
   openLocalKeyRing,
 } from '@heynixie/events';
 import { createTestStore } from '@heynixie/storage/test-utils';
+import type { JsonObject } from '../core-tier/types.ts';
 import { KERNEL_MIGRATIONS } from '../schema/kernel-migrations.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import { createProjectionStore } from '../test-utils/create-projection-store.ts';
 import { createTestIDs } from '../test-utils/create-test-ids.ts';
 import { HOLDS_PROJECTION } from './holds-projection.ts';
+
+interface TestEvent {
+  readonly kind: string;
+  readonly subject: { readonly type: string; readonly id: string };
+  readonly clear: JsonObject;
+}
 
 async function setupTest() {
   const job = { type: 'pump.job', id: 'job-1' };
@@ -28,9 +35,9 @@ async function setupTest() {
     clear: { subject: job, reason },
   });
 
-  // A store as it was before past holds had a table, whose holds were projected without them.
-  const openOlderStore = async () => {
-    const added = KERNEL_MIGRATIONS.findIndex((migration) => migration.name === 'add-past-holds');
+  // A store as it was before the migration, whose holds an older version projected into no table.
+  const openOlderStore = async (lacks: string, version: number) => {
+    const added = KERNEL_MIGRATIONS.findIndex((migration) => migration.name === lacks);
 
     const store = await createTestStore([
       EVENTS_OWNER,
@@ -49,7 +56,7 @@ async function setupTest() {
 
     const older = openLog({
       ...HOLDS_PROJECTION,
-      version: 1,
+      version,
       reset: () => Promise.resolve(),
       apply: () => Promise.resolve(),
     });
@@ -60,7 +67,7 @@ async function setupTest() {
     });
 
     return {
-      append: (event: ReturnType<typeof buildEvent>, atMs: number) =>
+      append: (event: TestEvent, atMs: number) =>
         store.withWriteTransaction((tx) =>
           older.append(tx, {
             ...event,
@@ -74,6 +81,10 @@ async function setupTest() {
         await store.runMigrations([EVENTS_OWNER, KERNEL_OWNER], 0);
         await store.withWriteTransaction((tx) => openLog(HOLDS_PROJECTION).syncProjections(tx));
       },
+      readRestoredRows: () =>
+        store.withReadTransaction((tx) =>
+          KERNEL_OWNER.toTables(tx).selectFrom('kernel_restored_from').selectAll().execute(),
+        ),
       readPastRows: () =>
         store.withReadTransaction((tx) =>
           KERNEL_OWNER.toTables(tx).selectFrom('kernel_past_holds').selectAll().execute(),
@@ -140,7 +151,7 @@ test('it ends only the hold that was lifted when its subject has two', async () 
 
 test('it fills the past holds of an older store from its events when the store opens', async () => {
   const ctx = await setupTest();
-  const older = await ctx.openOlderStore();
+  const older = await ctx.openOlderStore('add-past-holds', 1);
 
   await older.append(ctx.buildEvent('kernel.held'), 1000);
 
@@ -159,4 +170,24 @@ test('it fills the past holds of an older store from its events when the store o
       until_ms: 2000,
     },
   ]);
+});
+
+test('it fills the copy that an older store was restored from when the store opens', async () => {
+  const ctx = await setupTest();
+  const older = await ctx.openOlderStore('add-restored-from', 2);
+
+  await older.append(
+    {
+      kind: 'kernel.restored',
+      subject: { type: 'kernel.everything', id: 'everything' },
+      clear: { copyID: 'copy-1' },
+    },
+    1000,
+  );
+
+  await older.upgrade();
+
+  const rows = await older.readRestoredRows();
+
+  expect(rows).toStrictEqual([{ copy_id: 'copy-1' }]);
 });

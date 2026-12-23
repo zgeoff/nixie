@@ -45,11 +45,11 @@ async function setupTest() {
     stop: () => {
       stopping.isStopping = true;
 
-      return testHost.host.stop();
+      return testHost.host.stop({ graceMs: 0 });
     },
 
     // Stops the host with nothing telling the port, so its next read throws.
-    breakReads: () => testHost.host.stop(),
+    breakReads: () => testHost.host.stop({ graceMs: 0 }),
   };
 }
 

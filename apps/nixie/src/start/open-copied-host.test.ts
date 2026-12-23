@@ -48,7 +48,7 @@ async function setupTest() {
     invariant(started.kind === 'started', 'the host did not start');
 
     stack.defer(async () => {
-      await started.nixie.stop();
+      await started.nixie.stop({ graceMs: 0 });
     });
 
     return started.nixie;
@@ -75,7 +75,7 @@ async function setupTest() {
 
       invariant(written.kind === 'done', `the rule write ended ${written.kind}`);
 
-      await nixie.stop();
+      await nixie.stop({ graceMs: 0 });
     },
 
     // Starts a release with one more migration, and calls onTableMade inside its real run.
@@ -122,7 +122,7 @@ async function setupTest() {
 
       if (started.kind === 'started') {
         stack.defer(async () => {
-          await started.nixie.stop();
+          await started.nixie.stop({ graceMs: 0 });
         });
       }
 
@@ -157,7 +157,7 @@ async function setupTest() {
 
       if (started.kind === 'started') {
         stack.defer(async () => {
-          await started.nixie.stop();
+          await started.nixie.stop({ graceMs: 0 });
         });
       }
 

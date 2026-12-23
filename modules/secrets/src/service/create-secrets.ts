@@ -1,7 +1,6 @@
 import { defineFeature } from '@heynixie/kernel';
 import type {
   EventEnvelope,
-  InstalledUse,
   ReadTx,
   Service,
   ServiceContext,
@@ -30,6 +29,7 @@ import { findCardPart } from './find-card-part.ts';
 import { parseSignIn, readAllOwnSites, readOwnSites, writeOwnSites } from './own-sites.ts';
 import type { OwnSites, SitesRead } from './own-sites.ts';
 import { pickSites } from './pick-sites.ts';
+import { readRepeatedType } from './read-repeated-type.ts';
 import { SITES_KINDS, SITES_MIGRATION, SITES_PROJECTION } from './sites-projection.ts';
 import type { RemovalOutcome, ServiceTables } from './sites-projection.ts';
 import { toDefaultSignIn } from './to-default-sign-in.ts';
@@ -472,6 +472,10 @@ export function createSecrets(options: SecretsOptions): SecretsService {
       const failed: unknown[] = [];
 
       for (const signIn of first.due) {
+        if (context.closing.aborted) {
+          break;
+        }
+
         try {
           const use = await readUse(signIn);
 
@@ -625,14 +629,4 @@ function buildRetry(previous: RenewalRetry | undefined, nowMs: number): RenewalR
     failures,
     retryAtMs: nowMs + Math.min(RETRY_FIRST_MS * 2 ** (failures - 1), RETRY_MOST_MS),
   };
-}
-
-function readRepeatedType(uses: readonly InstalledUse[]): string | null {
-  const names = uses.map(
-    (installed) => `${installed.feature}/${readAttachable(installed)[attachUse].options.type}`,
-  );
-
-  const repeated = names.find((name, index) => names.indexOf(name) !== index);
-
-  return repeated === undefined ? null : `two uses are named ${repeated}; give each its own type`;
 }

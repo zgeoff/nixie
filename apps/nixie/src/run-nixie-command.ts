@@ -32,6 +32,7 @@ import { startHeartbeat } from './outage/start-heartbeat.ts';
 import { openStartingServer } from './serve/open-starting-server.ts';
 import type { NixieWorkerFailure } from './start/build-nixie.ts';
 import { checkNixieEncoder } from './start/check-nixie-encoder.ts';
+import { NIXIE_STOP_GRACE_MS } from './start/constants.ts';
 import { installNixieHost } from './start/install-nixie-host.ts';
 import { openCopiedHost } from './start/open-copied-host.ts';
 import type { NixieHost } from './start/open-nixie-host.ts';
@@ -414,7 +415,7 @@ async function runStart(
 
   if (socket.kind === 'failed') {
     await served?.server.stop();
-    await nixie.stop();
+    await nixie.stop({ graceMs: 0 });
 
     io.print(`start failed at host-socket: ${socket.error}`);
 
@@ -444,7 +445,7 @@ async function runStart(
   await served?.server.stop();
   await socket.socket.stop();
 
-  const report = await nixie.stop();
+  const report = await nixie.stop({ graceMs: NIXIE_STOP_GRACE_MS });
 
   for (const error of report.errors) {
     io.print(`stop error: ${error}`);

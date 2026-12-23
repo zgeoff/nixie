@@ -10,6 +10,7 @@ import { importEvents } from '@heynixie/events/import';
 import type { ImportRecord } from '@heynixie/events/import';
 import { seedStaleProjections } from '@heynixie/events/test-utils';
 import { createInstallation } from '@heynixie/kernel';
+import type { StopOptions } from '@heynixie/kernel';
 import {
   buildTestPlan,
   capabilityAllExcept,
@@ -39,12 +40,12 @@ const GARDEN_TABLES = [
 // test holds the key, so it can erase through the log, and start a second host on the same store,
 // which rebuilds each projection the log marks stale.
 export async function stageGarden() {
-  const hosts: { readonly stop: () => Promise<unknown> }[] = [];
+  const hosts: { readonly stop: (options: StopOptions) => Promise<unknown> }[] = [];
 
   // Registered before the store's own close, so each host stops before the store closes.
   onTestFinished(async () => {
     for (const host of hosts) {
-      await host.stop();
+      await host.stop({ graceMs: 0 });
     }
   });
 

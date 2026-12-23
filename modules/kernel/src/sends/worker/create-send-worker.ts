@@ -25,11 +25,18 @@ import { runWithStoreAccess } from './run-with-store-access.ts';
 
 export interface SendWorker {
   readonly start: () => void;
+
+  // Claims no more sends, and resolves once each attempt and probe under way is recorded.
+  readonly close: () => Promise<void>;
   readonly stop: () => Promise<void>;
 }
 
 // The name its failures show under, beside the workers' names.
 const SEND_WORKER = 'kernel.sends';
+
+class ClosedClaimError extends Error {
+  override readonly name = 'ClosedClaimError';
+}
 
 // Runs each due send: a claim transaction, the attempt outside any transaction, then an outcome
 // transaction. A probe runs the same way for an unknown send whose probe time has come.
@@ -43,6 +50,7 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
   // Each send nixie could not work on, and the round when it could not read them. One failure of
   // the worker stands for them all, so it clears only once none is left.
   const brokenWork = new Set<string>();
+  const closing = new AbortController();
   const stopping = new AbortController();
 
   const signal = AbortSignal.any([deps.context.signal, stopping.signal]);
@@ -83,9 +91,20 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
   const runAttempt = async (row: SendRow): Promise<void> => {
     const sendID = row.send_id;
 
-    const claim = await withWriteSkippingWait(deps, (ktx, marks) =>
-      writeClaim(ktx, deps, marks, sendID),
-    );
+    const claim = await withWriteSkippingWait(deps, async (ktx, marks) => {
+      if (closing.signal.aborted) {
+        return 'unchecked';
+      }
+
+      const claimed = await writeClaim(ktx, deps, marks, sendID);
+
+      // The rules can take seconds, and the throw leaves the send queued as it was.
+      if (closing.signal.aborted && claimed !== null && claimed !== 'unchecked') {
+        throw new ClosedClaimError();
+      }
+
+      return claimed;
+    });
 
     // Nothing asked the rules about it, so a send that waits for them still does.
     if (claim === 'unchecked') {
@@ -214,6 +233,10 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
 
       clearBroken(row.send_id);
     } catch (error) {
+      if (error instanceof ClosedClaimError) {
+        return;
+      }
+
       const nowMs = deps.context.clock.now();
 
       if (error instanceof PolicyFaultError) {
@@ -286,7 +309,7 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
     const nowMs = deps.context.clock.now();
     const waitingAtMs: number[] = [];
 
-    for (const row of sends.free) {
+    for (const row of closing.signal.aborted ? [] : sends.free) {
       const dueAtMs = Math.max(
         row.next_attempt_at_ms ?? nowMs,
         backoffUntilMs.get(row.send_id) ?? 0,
@@ -310,7 +333,7 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
   };
 
   const runLoop = async (): Promise<void> => {
-    while (!signal.aborted) {
+    while (!closing.signal.aborted) {
       const wakeSignal = waker.arm();
       let nextAtMs: number | null;
 
@@ -329,19 +352,28 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
 
       await deps.context.clock.sleep(
         Math.min(sleepMs, idleSleepMs),
-        AbortSignal.any([wakeSignal, signal]),
+        AbortSignal.any([wakeSignal, closing.signal]),
       );
     }
+  };
+
+  const close = async (): Promise<void> => {
+    closing.abort();
+
+    // The loop may start one last send as it ends, so its sends are counted after it.
+    await Promise.allSettled([loop]);
+    await Promise.allSettled(running.values());
   };
 
   return {
     start: () => {
       loop ??= runLoop();
     },
+    close,
     stop: async () => {
       stopping.abort();
 
-      await Promise.allSettled([loop, ...running.values()]);
+      await close();
     },
   };
 }

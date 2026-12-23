@@ -669,7 +669,7 @@ test('it stops each service as the host stops', async () => {
 
   const testHost = await startTestHost({ features: [], services: [notes.service] });
 
-  await testHost.host.stop();
+  await testHost.host.stop({ graceMs: 0 });
 
   expect(stopped).toStrictEqual(['notes']);
 });
@@ -738,7 +738,7 @@ test('it names no service that gets ready within 10 s of the start', async () =>
   const started = await watched.starting;
 
   invariant(started.kind === 'started', 'the host started');
-  onTestFinished(() => started.host.stop());
+  onTestFinished(() => started.host.stop({ graceMs: 0 }));
 
   ctx.clock.advance(60_000);
 

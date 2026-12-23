@@ -174,7 +174,7 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
         })
         .act('code.run', { language: 'bash', program }),
     readQuestions: (state: 'open' | 'answered') => nixie.you.act('kernel.questions', { state }),
-    stop: () => nixie.stop(),
+    stop: () => nixie.stop({ graceMs: 0 }),
 
     // The name of each data file, and the files that hold each text.
     readDataFileHolders: (

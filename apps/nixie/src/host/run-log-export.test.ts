@@ -69,7 +69,7 @@ async function setupTest() {
     invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
 
     stack.defer(async () => {
-      await started.nixie.stop();
+      await started.nixie.stop({ graceMs: 0 });
     });
 
     return started.nixie;
@@ -199,7 +199,7 @@ test("it leaves a stored secret, a sign-in's client secret and a file's key out 
 
   const result = await ctx.exportLog(nixie);
 
-  await nixie.stop();
+  await nixie.stop({ graceMs: 0 });
 
   const bytes = ctx.readBytes();
 
@@ -384,7 +384,7 @@ test('it leaves no file when nixie stops once the file is in place and before th
   const exporting = ctx.exportLog(nixie);
 
   const namesBefore = await isWritten.promise;
-  const report = await nixie.stop();
+  const report = await nixie.stop({ graceMs: 0 });
   const answer = await exporting;
 
   expect({ namesBefore, report, answer, names: ctx.readNames() }).toStrictEqual({
@@ -432,7 +432,7 @@ test('it leaves no file and no partial file when nixie stops during the export',
     expect(existsSync(`${ctx.path}.partial`)).toBe(true);
   });
 
-  const report = await nixie.stop();
+  const report = await nixie.stop({ graceMs: 0 });
   const answer = await exporting;
 
   expect({ report, answer, names: ctx.readNames() }).toStrictEqual({

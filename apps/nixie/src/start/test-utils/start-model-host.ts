@@ -97,7 +97,7 @@ export async function startModelHost(plan: ModelHostPlan) {
   const stopped: { done: Promise<unknown> | null } = { done: null };
 
   const stop = async (): Promise<void> => {
-    stopped.done ??= started.nixie.stop();
+    stopped.done ??= started.nixie.stop({ graceMs: 0 });
 
     await stopped.done;
   };

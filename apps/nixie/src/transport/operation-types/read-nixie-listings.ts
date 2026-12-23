@@ -39,7 +39,7 @@ export async function readNixieListings(): Promise<readonly WireListing[]> {
 
     const listings = started.nixie.you.list().map((listing) => toWireListing(listing));
 
-    await started.nixie.stop();
+    await started.nixie.stop({ graceMs: 0 });
 
     return listings;
   } finally {

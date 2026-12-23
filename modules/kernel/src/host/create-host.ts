@@ -135,9 +135,19 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
 
   let stopping: Promise<StopReport> | null = null;
 
-  // Each step runs even when one before it failed. The workers take up to twice the stop timeout,
-  // and the sends and prepares, stopped beside them, at most once.
-  const runStop = async (): Promise<StopReport> => {
+  // Starts nothing new, and resolves once all that is under way has ended, with its signal intact.
+  const finishWork = () =>
+    Promise.all([running.workers.close(), areas().sends.close(), context.acts.waitUntilIdle()]);
+
+  // Each step runs even when one before it failed. Once the grace is over, the workers take up to
+  // twice the stop timeout, and the sends and prepares, stopped beside them, at most once.
+  const runStop = async (graceMs: number): Promise<StopReport> => {
+    const working = finishWork();
+
+    if (graceMs > 0) {
+      await settleWithin(working, graceMs, plan.clock);
+    }
+
     const deadlineMs = plan.clock.now() + 2 * parts.stopTimeoutMs;
 
     parts.controller.abort();
@@ -187,10 +197,22 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
     writePorts: (work) => context.write((ktx) => work(ktx.wired)),
     readPorts: (work) => context.read((ktx) => work(parts.opened.env.wired.wireRead(ktx.tx))),
     actors: parts.actors,
-    stop: () => {
-      stopping ??= runStop();
+    get restoredFrom() {
+      return context.restored.copyID;
+    },
+    stop: (options) => {
+      if (stopping !== null) {
+        return stopping;
+      }
 
-      return stopping;
+      // Set before the stop begins, because the stop's first abort can run code that stops again.
+      const started = Promise.withResolvers<StopReport>();
+
+      stopping = started.promise;
+
+      started.resolve(runStop(options.graceMs));
+
+      return started.promise;
     },
   };
 
@@ -215,6 +237,26 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
       return grant(actor, reach, { cause }, options);
     },
   };
+}
+
+async function settleWithin<T>(
+  work: Promise<T>,
+  timeoutMs: number,
+  clock: Clock,
+): Promise<T | null> {
+  const timer = new AbortController();
+
+  const timedOut = async (): Promise<null> => {
+    await clock.sleep(timeoutMs, timer.signal);
+
+    return null;
+  };
+
+  const settled = await Promise.race([work, timedOut()]);
+
+  timer.abort();
+
+  return settled;
 }
 
 interface StoppedSends {
@@ -253,26 +295,6 @@ async function stopSendsWithin(
   return state.settled
     ? { settled: true, errors: state.errors }
     : { settled: false, errors: ['sends: a send attempt outlived the stop timeout'] };
-}
-
-async function settleWithin<T>(
-  work: Promise<T>,
-  timeoutMs: number,
-  clock: Clock,
-): Promise<T | null> {
-  const timer = new AbortController();
-
-  const timedOut = async (): Promise<null> => {
-    await clock.sleep(timeoutMs, timer.signal);
-
-    return null;
-  };
-
-  const settled = await Promise.race([work, timedOut()]);
-
-  timer.abort();
-
-  return settled;
 }
 
 // Waits until no abandoned work holds the store, then scrubs and closes it.

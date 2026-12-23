@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { EVENTS_OWNER, openEventLog, openLocalKeyRing } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
 import { allowAll, openInstallation, startHost } from '@heynixie/kernel';
+import type { StopOptions } from '@heynixie/kernel';
 import {
   activateImport,
   buildTestCapabilities,
@@ -21,12 +22,12 @@ import type { V1NotebookSource } from './types';
 import { v1Notebook } from './v1-notebook';
 
 async function setupTest(data: V1NotebookSource, forgottenAtMs: number | null) {
-  const hosts: { readonly stop: () => Promise<unknown> }[] = [];
+  const hosts: { readonly stop: (options: StopOptions) => Promise<unknown> }[] = [];
 
   // Registered before the store's own close, so each host stops before the store closes.
   onTestFinished(async () => {
     for (const host of hosts) {
-      await host.stop();
+      await host.stop({ graceMs: 0 });
     }
   });
 

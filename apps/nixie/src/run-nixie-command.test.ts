@@ -173,7 +173,7 @@ function setupTest() {
       invariant(started.kind === 'started', 'the host did not start');
 
       stack.defer(async () => {
-        await started.nixie.stop();
+        await started.nixie.stop({ graceMs: 0 });
       });
 
       const files = ['', '-wal', '-shm'].map((suffix) => ({
@@ -181,7 +181,7 @@ function setupTest() {
         bytes: readFileSync(`${dataPath}${suffix}`),
       }));
 
-      await started.nixie.stop();
+      await started.nixie.stop({ graceMs: 0 });
 
       for (const file of files) {
         writeFileSync(file.path, file.bytes);
@@ -389,7 +389,7 @@ function setupTest() {
       invariant(started.kind === 'started', 'the host did not start');
 
       stack.defer(async () => {
-        await started.nixie.stop();
+        await started.nixie.stop({ graceMs: 0 });
       });
 
       return started.nixie;
@@ -1351,13 +1351,13 @@ test('it keeps a file you forgot after the backup forgotten through a restore on
 
   invariant(posted.kind === 'done', `the post ended ${JSON.stringify(posted)}`);
 
-  await saving.stop();
+  await saving.stop({ graceMs: 0 });
   await ctx.run(['backup', '--to', join(ctx.folder, 'saved')], { NIXIE_FILES_DIR: filesDir });
 
   const forgetting = await ctx.startFilesHost(filesDir);
 
   await forgetting.you.act('conversation.forget', { messageID: posted.value.messageID });
-  await forgetting.stop();
+  await forgetting.stop({ graceMs: 0 });
 
   await ctx.run(['restore', '--from', join(ctx.folder, 'saved'), '--yes'], {
     NIXIE_FILES_DIR: filesDir,

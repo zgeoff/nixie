@@ -115,7 +115,7 @@ async function setupTest(
     );
 
     if (started.kind === 'started') {
-      await started.host.stop();
+      await started.host.stop({ graceMs: 0 });
     }
 
     return { state: installation?.state ?? null, start: started.kind };

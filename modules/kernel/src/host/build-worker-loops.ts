@@ -144,13 +144,16 @@ function buildFeatureLoops(
       ...(worker.backOffMs === undefined ? {} : { backOffMs: worker.backOffMs }),
       ...(worker.wakesOn === undefined ? {} : { wakesOn: worker.wakesOn }),
       ...(worker.batchesWakes === undefined ? {} : { batchesWakes: worker.batchesWakes }),
-      work: (atMs, signal) => {
+      work: (atMs, signals) => {
+        const signal = signals.signal;
+
         if (worker.runsWhileHeld !== true && parts.opened.context.allHeld.isHeld) {
           return Promise.resolve({ nextAtMs: null, isWaiting: true });
         }
 
         return worker.work({
           atMs,
+          closing: signals.closing,
           signal,
           act: (operation, input) =>
             runOwnAction(feature.name, parts, { operation, input, signal }),

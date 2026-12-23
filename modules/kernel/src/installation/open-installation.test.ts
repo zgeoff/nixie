@@ -86,7 +86,7 @@ async function setupTest() {
       });
 
       if (started.kind === 'started') {
-        onTestFinished(() => started.host.stop());
+        onTestFinished(() => started.host.stop({ graceMs: 0 }));
       }
 
       return started;
@@ -97,7 +97,7 @@ async function setupTest() {
       const started = await startHost(installation, buildTestPlan({ features: [orchard] }));
 
       if (started.kind === 'started') {
-        onTestFinished(() => started.host.stop());
+        onTestFinished(() => started.host.stop({ graceMs: 0 }));
       }
 
       return started;
@@ -119,7 +119,7 @@ async function setupTest() {
       const started = await startHost(installation, buildTestPlan({ features, capabilities }));
 
       if (started.kind === 'started') {
-        onTestFinished(() => started.host.stop());
+        onTestFinished(() => started.host.stop({ graceMs: 0 }));
       }
 
       return started;

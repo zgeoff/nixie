@@ -68,7 +68,7 @@ async function setupTest() {
   const nixie = started.nixie;
 
   stack.defer(async () => {
-    await nixie.stop();
+    await nixie.stop({ graceMs: 0 });
   });
 
   return {

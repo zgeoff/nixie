@@ -101,7 +101,7 @@ export async function startSandboxesHost(
   invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
 
   return {
-    stop: () => started.host.stop(),
+    stop: () => started.host.stop({ graceMs: 0 }),
     writeProfile: async (text: string) => {
       const box = await desk.open('main');
 

@@ -424,6 +424,7 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
       running.host.write(current.parts.service.owner, (tx) =>
         tx.release({ type: 'threads.thread', id: threadID }, 'the user is reading it'),
       ),
+    stop: (graceMs: number) => running.host.host.stop({ graceMs }),
     waitForQuiet,
     runBench: () => running.host.runWorker('threads.bench-1'),
     runDesk: () => running.host.runWorker('threads.desk-1'),
@@ -1005,6 +1006,42 @@ test('it hears one answer once when a crash cuts the step that learned it by rep
     ],
     waiting: 0,
     plants: ['peas'],
+  });
+});
+
+test('it lets the step under way commit when nixie stops, and starts no step of another ready thread', async () => {
+  const ctx = await setupTest('running');
+
+  const reply = Promise.withResolvers<{ text: string }>();
+
+  ctx.script.model = () => reply.promise;
+
+  await ctx.openDesk('home');
+  await ctx.openDesk('shed');
+  await ctx.tell('home', 'water the peas');
+
+  await waitFor(() => {
+    expect(ctx.script.heard).toHaveLength(1);
+  });
+
+  await ctx.tell('shed', 'oil the hinges');
+
+  const stopping = ctx.stop(30_000);
+
+  reply.resolve({ text: 'watered' });
+
+  const report = await stopping;
+
+  expect({
+    report,
+    home: await ctx.readTranscript('home'),
+    shed: await ctx.readTranscript('shed'),
+    unread: await ctx.countLate('shed'),
+  }).toStrictEqual({
+    report: { abandoned: [], errors: [] },
+    home: ['heard: water the peas', 'watered'],
+    shed: [],
+    unread: 1,
   });
 });
 

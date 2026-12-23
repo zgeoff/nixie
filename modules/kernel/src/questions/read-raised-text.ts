@@ -1,8 +1,7 @@
 import { match } from 'ts-pattern';
 import type { KernelContext, KernelReadTx } from '../kernel-parts.ts';
-import type { RaisedText } from './decisions/build-question.ts';
 import { QUESTION_SCHEMAS } from './question-schemas.ts';
-import type { QuestionRow } from './types.ts';
+import type { QuestionRow, RaisedText } from './types.ts';
 
 export async function readRaisedText(
   ktx: KernelReadTx,

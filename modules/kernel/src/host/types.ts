@@ -32,10 +32,12 @@ import type {
 import type { Answer, Question, QuestionState, WithdrawnBy } from './asks/types.ts';
 import type { Outbox } from './outbox/types.ts';
 import type { Check, Policy, Ruling, RulingReason } from './policy/types.ts';
+import type { KernelPorts } from './ports/types.ts';
 
 export type * from './asks/types.ts';
 export type * from './outbox/types.ts';
 export type * from './policy/types.ts';
+export type * from './ports/types.ts';
 
 // ---------------------------------------------------------------------------------------------
 // Action results. One shape for every surface.
@@ -432,6 +434,10 @@ export interface HostPlan<
   // The name and type of a file a card shows, or null when nothing holds it. Left out, a card shows
   // no file's name.
   readonly readFileFacts?: ReadFileFacts;
+
+  // The ports createKernelPorts made for this distribution, which read this host from its start until
+  // it stops.
+  readonly ports?: KernelPorts;
 }
 
 // The plan with what the installation holds, as the kernel starts it.
@@ -483,6 +489,10 @@ export interface CapabilityOptions {
   readonly inspection?: true;
 }
 
+export interface StopOptions {
+  readonly graceMs: number;
+}
+
 // What a stop left undone: the work of workers it gave up on, and each step that failed.
 export interface StopReport {
   readonly abandoned: readonly string[];
@@ -511,9 +521,14 @@ export interface Host<Ops extends OperationMap> {
   // a read still waits for a write in progress.
   readonly readPorts: <T>(work: (wired: WiredRead) => Promise<T>) => Promise<T>;
 
-  // Returns within twice the stop timeout. When a transaction still holds the store by then, the
-  // store closes once it ends, and the next stop resolves with that close's report.
-  readonly stop: () => Promise<StopReport>;
+  // The ID of the copy the store was restored from, from the start that finds the copy's mark until
+  // the user resumes nixie, or null.
+  readonly restoredFrom: string | null;
+
+  // Starts no new step, round of a worker or send, and lets what is under way commit for graceMs.
+  // Then the signals abort, and it returns within twice the stop timeout. A transaction that still
+  // holds the store delays its close, whose report the next stop gives. A second stop joins the first.
+  readonly stop: (options: StopOptions) => Promise<StopReport>;
 
   // Each declared role's actor, as the installation stores it.
   readonly actors: ReadonlyMap<string, Actor>;

@@ -347,8 +347,8 @@ and resume.
 
 ## Build order
 
-1. Add `createKernelPorts` and a plain `outbox` to the kernel, and drop `createDeferred`. Two tests
-   of the timers package import it too.
+1. Add a plain `outbox` to the kernel, and drop `createDeferred`. Two tests of the timers package
+   import it too.
 2. Build `apps/small` with its policy and sign-in alone, and keep its first-hour test passing as
    each piece lands.
 3. Turn `apps/nixie` into the one function, on the parts that exist, with the lint rule.

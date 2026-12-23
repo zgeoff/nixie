@@ -308,7 +308,7 @@ test.each([
 test('it closes the keyword indexes it built when the host stops', async () => {
   const ctx = await setupTest();
 
-  await ctx.host.host.stop();
+  await ctx.host.host.stop({ graceMs: 0 });
 
   expect(ctx.opened).toIncludeAllMembers([{ closed: true }]);
   expect(ctx.opened).not.toIncludeAnyMembers([{ closed: false }]);

@@ -364,7 +364,7 @@ test('it reads no further page once nixie stops, and keeps no file', async () =>
 
   await isWriting.promise;
 
-  await ctx.host.stop();
+  await ctx.host.stop({ graceMs: 0 });
   await Promise.allSettled([exporting]);
 
   expect({ ended, written: ctx.written }).toStrictEqual({
@@ -383,7 +383,7 @@ test('it removes the written file when nixie stops before the export commits', a
   // The policy rules a second time as the export commits, once the file is in place.
   ctx.ports.policy = () => {
     if (ctx.written.length > 0) {
-      stops.push(ctx.host.stop());
+      stops.push(ctx.host.stop({ graceMs: 0 }));
     }
 
     return Promise.resolve({
@@ -417,7 +417,7 @@ test('it leaves the written file of an export denied at its commit until nixie s
 
   const removedBefore = [...ctx.removed];
 
-  await ctx.host.stop();
+  await ctx.host.stop({ graceMs: 0 });
 
   expect({ kind: result.kind, removedBefore, removed: ctx.removed }).toStrictEqual({
     kind: 'denied',
@@ -430,7 +430,7 @@ test('it keeps the file of a finished export when nixie stops later', async () =
   const ctx = await setupTest();
   const result = await ctx.exportLog();
 
-  await ctx.host.stop();
+  await ctx.host.stop({ graceMs: 0 });
 
   expect({ kind: result.kind, removed: ctx.removed }).toStrictEqual({ kind: 'done', removed: [] });
 });

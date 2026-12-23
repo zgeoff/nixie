@@ -70,7 +70,7 @@ test('#openLoggedStore refuses a store whose upgrade by a later release was cut 
   const first = await ctx.start(1, 0, () => Promise.resolve(), true);
 
   if (first.kind === 'started') {
-    await first.host.stop();
+    await first.host.stop({ graceMs: 0 });
   }
 
   // The later release's migration commits, and its rebuild doesn't.

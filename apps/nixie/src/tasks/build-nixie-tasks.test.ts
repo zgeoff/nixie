@@ -229,7 +229,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       });
     },
     restart: async (atMs: number = testHost.clock.now()) => {
-      await nixie.stop();
+      await nixie.stop({ graceMs: 0 });
 
       testHost.advanceClock(atMs - testHost.clock.now());
 
@@ -250,7 +250,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       );
 
       invariant(started.kind === 'started', `the restart was refused: ${JSON.stringify(started)}`);
-      onTestFinished(() => started.nixie.stop());
+      onTestFinished(() => started.nixie.stop({ graceMs: 0 }));
 
       nixie = started.nixie;
     },

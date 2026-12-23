@@ -268,7 +268,7 @@ export async function startV1MemoryImport() {
 
       const host = started.host;
 
-      onTestFinished(() => host.stop());
+      onTestFinished(() => host.stop({ graceMs: 0 }));
 
       const owner = host.capability(OWNER, [
         'memory.recall',
@@ -278,7 +278,7 @@ export async function startV1MemoryImport() {
       ]);
 
       return {
-        stop: () => host.stop(),
+        stop: () => host.stop({ graceMs: 0 }),
         owner: {
           ...owner,
 

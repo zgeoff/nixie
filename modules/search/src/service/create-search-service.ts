@@ -162,6 +162,7 @@ function buildEncodeWorker(use: AttachedUse): Worker<AnyScope> {
     work: (context) =>
       worker.work({
         atMs: context.atMs,
+        closing: context.closing,
         signal: context.signal,
         read: (work) => context.read((tx) => work(use.parts.readBinding().enterRead(tx.wired))),
         write: (work) => context.write((tx) => use.parts.readBinding().runPort(tx.wired, work)),

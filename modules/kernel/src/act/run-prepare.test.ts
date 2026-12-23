@@ -253,7 +253,7 @@ test('#act answers stopped, as begun, when the host stops during prepare, and th
     expect(ctx.traysWaiting()).toBe(1);
   });
 
-  const stopping = ctx.host.stop();
+  const stopping = ctx.host.stop({ graceMs: 0 });
 
   const result = await sowing;
 

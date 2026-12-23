@@ -192,7 +192,7 @@ async function setupTest() {
       );
 
       onTestFinished(async () => {
-        await started.host.stop();
+        await started.host.stop({ graceMs: 0 });
         await imported.close();
       });
 
@@ -277,10 +277,10 @@ async function setupTest() {
 
       const host = started.host;
 
-      onTestFinished(() => host.stop());
+      onTestFinished(() => host.stop({ graceMs: 0 }));
 
       return {
-        stop: () => host.stop(),
+        stop: () => host.stop({ graceMs: 0 }),
         readShortID: (messageID: string) =>
           host.shortIDs.readShortID({ type: 'threads.message', id: messageID }),
         owner: host.capability(owner, [

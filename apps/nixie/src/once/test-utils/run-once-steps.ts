@@ -74,7 +74,7 @@ export async function runOnceSteps(run: OnceRun): Promise<void> {
 
   const finalRows = await readOnceRows(started.store);
 
-  await started.host.stop();
+  await started.host.stop({ graceMs: 0 });
 
   run.printLine({ kind: 'rows', rows: finalRows });
 }

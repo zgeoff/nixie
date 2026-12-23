@@ -1,6 +1,7 @@
 import invariant from 'tiny-invariant';
 import { createActions } from '../act/create-actions.ts';
 import type { KernelActions } from '../act/create-actions.ts';
+import { createActsInFlight } from '../act/create-acts-in-flight.ts';
 import { createCauseGrants } from '../act/create-cause-grants.ts';
 import { createPreparesInFlight } from '../act/create-prepares-in-flight.ts';
 import { readActions } from '../act/read-actions.ts';
@@ -127,7 +128,9 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
     signal: opening.signal,
     grants: createCauseGrants(),
     allHeld: { isHeld: false },
+    restored: { copyID: null },
     prepares: createPreparesInFlight(),
+    acts: createActsInFlight(),
     failures: opening.failures,
     write: (work) =>
       opening.store.withWriteTransaction((tx) =>

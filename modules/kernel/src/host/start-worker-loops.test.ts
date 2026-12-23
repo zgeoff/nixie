@@ -129,7 +129,7 @@ function setupTest() {
       throw new Error(`the host did not start: ${JSON.stringify(started)}`);
     }
 
-    onTestFinished(() => started.host.stop());
+    onTestFinished(() => started.host.stop({ graceMs: 0 }));
 
     return {
       host: started.host,

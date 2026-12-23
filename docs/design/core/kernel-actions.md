@@ -136,6 +136,9 @@ interface WriteTx<S extends Scope> {
 }
 
 interface WorkerContext<S extends Scope> {
+  // Aborts when nixie begins to stop, before signal does. A round that runs one piece of work after
+  // another starts no new piece from then.
+  closing: AbortSignal;
   // once: the key, so a round that a crash cut acts once
   act: (
     operation,

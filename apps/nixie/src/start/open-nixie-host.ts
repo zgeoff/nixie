@@ -273,11 +273,11 @@ async function startNixie(
         ];
       },
       hostCommands: host.capability(actors.host, capabilities.for('host')),
-      stop: async () => {
+      stop: async (options) => {
         isStopping = true;
 
         // The host's stop closes search within its budget, so a stop that throws leaves search to it.
-        const stopped = await host.stop().catch((error: unknown) => {
+        const stopped = await host.stop(options).catch((error: unknown) => {
           deps.stopNetwork();
           throw error;
         });

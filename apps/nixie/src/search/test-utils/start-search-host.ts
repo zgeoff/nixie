@@ -68,7 +68,7 @@ export async function startSearchHost(plan: SearchHostPlan) {
     stop: () => {
       quick.startRealTime();
 
-      return started.host.stop();
+      return started.host.stop({ graceMs: 0 });
     },
     write: async (text: string): Promise<SubjectRef> => {
       const result = await owner.act('notes.write', { text });

@@ -69,3 +69,13 @@ export type WriterClaim =
   | { readonly kind: 'stale'; readonly current: Description }
   | { readonly kind: 'invalid'; readonly issues: readonly Issue[] }
   | { readonly kind: 'unknown' };
+
+// What the event that raised a question still holds of its sealed payload.
+export type RaisedText =
+  | {
+      readonly kind: 'present';
+      readonly reasonJSON: string | undefined;
+      readonly descriptionJSON: string | undefined;
+    }
+  | { readonly kind: 'erased' }
+  | { readonly kind: 'unreadable' };

@@ -21,6 +21,7 @@ const subject: z.ZodType<SubjectRef> = z.object({ type: z.string(), id: z.string
 
 export const HOLD_CLEAR = z.object({ subject, reason: z.string() });
 export const LET_THROUGH_CLEAR = z.object({ subject });
+export const RESTORED_CLEAR = z.object({ copyID: z.string() });
 const cause = z.array(subject);
 const pathPart = z.union([z.string(), z.number()]);
 const edit = z.object({ path: z.array(pathPart), value: z.json() });

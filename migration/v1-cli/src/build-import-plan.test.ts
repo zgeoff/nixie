@@ -72,7 +72,7 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
   let nixie = await startNixie();
 
   onTestFinished(async () => {
-    await nixie.stop();
+    await nixie.stop({ graceMs: 0 });
   });
 
   const listAssistantReminders = () =>
@@ -93,7 +93,7 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
 
     // Stops nixie and starts the same store again.
     restart: async () => {
-      await nixie.stop();
+      await nixie.stop({ graceMs: 0 });
 
       nixie = await startNixie();
     },

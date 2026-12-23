@@ -776,7 +776,7 @@ test('it writes no end of a removal when nixie stops while the provider is told'
 
   await reached.promise;
 
-  await ctx.host.host.stop();
+  await ctx.host.host.stop({ graceMs: 0 });
 
   const removals = await ctx.host.readKindPayloads('secrets.removed');
 
