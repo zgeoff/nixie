@@ -24,7 +24,12 @@ export async function answerModelGuest(
   key: string | null,
   request: Request,
 ): Promise<Response> {
-  const url = new URL(request.url);
+  const url = URL.parse(request.url);
+
+  // The guest chooses its Host header, which Bun builds the address from.
+  if (url === null) {
+    return new Response(null, { status: 400 });
+  }
 
   const [, requestID = ''] = url.pathname.split('/', 2);
   const open = requests.get(requestID);

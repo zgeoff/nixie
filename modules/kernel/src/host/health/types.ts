@@ -1,3 +1,4 @@
+import type { RefusedPlace } from '../../reach/types.ts';
 import type { ActionID, Hold } from '../../types.ts';
 
 // One part of a running nixie that a health check asks about. A package gives it, and imports no
@@ -29,6 +30,9 @@ export interface Status {
   readonly holds: readonly Hold[];
   readonly failing: readonly FailingWorker[];
   readonly leftOut: readonly LeftOut[];
+
+  // The places that the rules keep background work from, such as a poll of a mailbox.
+  readonly refusedPlaces: readonly RefusedPlace[];
 }
 
 // Background work that failed since its last success in this run of the host: how many times in a

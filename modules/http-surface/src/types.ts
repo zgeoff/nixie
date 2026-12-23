@@ -228,6 +228,89 @@ export interface LiveFeeds {
   readonly [hubKey]: LiveHub;
 }
 
+// A two-way connection of a feature, which a page opens at /rpc/connect/<operation>.
+export interface LiveConnection {
+  // Runs first, as the session that asks, so the rules and the record cover the connection. Anything
+  // but done closes it.
+  readonly operation: string;
+
+  // How much a client may leave unread before it is cut off. 1 MiB when left out.
+  readonly maxWaitingBytes?: number;
+
+  // Gets what the operation answered. The page has that already, as the first message.
+  readonly open: (value: unknown, socket: ConnectionSocket) => ConnectionHandlers;
+}
+
+export interface ConnectionSocket {
+  readonly sessionID: string;
+
+  // False once the connection has ended, and then nothing was sent.
+  readonly send: (data: string | Uint8Array) => boolean;
+  readonly readWaitingBytes: () => number;
+  readonly close: () => void;
+}
+
+export interface ConnectionHandlers {
+  readonly receive: (data: string | Uint8Array) => void;
+
+  // Runs once, whoever ended the connection.
+  readonly closed: () => void;
+}
+
+// A feature's page that nixie's own pages show in a frame, at /rpc/pages/<name>/<path>.
+export interface FramePage {
+  readonly name: string;
+
+  // Gets the path as the address has it, after the name. No session comes with it, so whatever the
+  // path holds, such as a ticket, is the only permission. Null answers 404.
+  readonly answer: (path: string, asked: FrameRequest) => Promise<FrameAnswer | null>;
+}
+
+interface FrameRequest {
+  // nixie's own address, for the page to load from.
+  readonly origin: string;
+}
+
+export interface FrameAnswer {
+  readonly body: string | Uint8Array<ArrayBuffer>;
+  readonly mediaType: string;
+
+  // Left out, the page loads nothing and runs nothing.
+  readonly policy?: FramePolicy;
+}
+
+// What an HTML page may load, each as a whole origin. Its own inline scripts and styles run too.
+export interface FramePolicy {
+  readonly scripts?: readonly string[];
+  readonly styles?: readonly string[];
+  readonly images?: readonly string[];
+  readonly fonts?: readonly string[];
+  readonly connects?: readonly string[];
+}
+
+// The socket of one connection, which the listener holds.
+export interface ServerSocket {
+  readonly send: (data: string | Uint8Array) => void;
+
+  // What the client has not taken yet.
+  readonly readWaitingBytes: () => number;
+  readonly ping: () => void;
+  readonly close: (code: number) => void;
+}
+
+// What the listener tells of one socket.
+export interface SocketEvents {
+  readonly opened: (socket: ServerSocket) => void;
+  readonly received: (data: string | Uint8Array) => void;
+
+  // The client answered a ping.
+  readonly answered: () => void;
+  readonly closed: () => void;
+}
+
+// Turns the request into an open socket. False when it can't, such as for a client that has gone.
+export type AcceptSocket = (events: SocketEvents) => boolean;
+
 export interface HTTPTransportOptions {
   readonly openCapability: OpenCapability;
   readonly live: LiveFeeds;
@@ -245,6 +328,13 @@ export interface HTTPTransportOptions {
   // The bytes of uploads and opened files, or null for a nixie that takes no files.
   readonly files: FilesPort | null;
 
+  // The connections and the framed pages of the features that this nixie has.
+  readonly connections: readonly LiveConnection[];
+  readonly framePages: readonly FramePage[];
+
+  // The address that a browser opens nixie at, or null to go by each request's own host.
+  readonly origin: string | null;
+
   // Gets a line for each failure that no response explains, such as a failed session check.
   readonly log: Log;
 }
@@ -253,7 +343,10 @@ export interface HTTPTransport {
   // Answers one HTTP request. Opens no socket: the caller serves it where it chooses.
   readonly answerRequest: (request: Request) => Promise<Response>;
 
-  // Ends every feed with STOPPED, and each one opened later. A request under way still gets its answer.
+  // Answers a request for a WebSocket. Null once accept has taken the request over.
+  readonly answerConnection: (request: Request, accept: AcceptSocket) => Promise<Response | null>;
+
+  // Ends every feed and connection, and each one opened later. A request under way still gets its answer.
   readonly stop: () => void;
 }
 

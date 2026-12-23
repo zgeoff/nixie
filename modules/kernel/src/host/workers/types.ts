@@ -1,4 +1,5 @@
-import type { Log, ReadTx, Scope, WriteTx } from '../../types.ts';
+import type { SubjectRef } from '../../core-tier/types.ts';
+import type { FeatureNetwork, Log, Reach, ReadTx, Scope, WriteTx } from '../../types.ts';
 import type { ActionResult } from '../types.ts';
 
 export interface Worker<S extends Scope> {
@@ -7,9 +8,14 @@ export interface Worker<S extends Scope> {
   // The longest the worker sleeps after its work succeeded.
   readonly everyMs: number;
 
-  // How long the worker waits after its work failed, or left due work and appended nothing.
-  // everyMs by default.
-  readonly backOffMs?: number;
+  // How long the worker waits after its work failed, or left due work and appended nothing. Two
+  // times double the wait with each failure in a row, and a success sets it back. everyMs by default.
+  readonly backOffMs?: number | BackOff;
+
+  // The places its rounds go to, read before each round. The rules judge each alone, by the name
+  // <feature>.<worker>, and one they ask about is refused unless coveredBy stands in for the user.
+  // Left out, its network reaches nothing.
+  readonly reaches?: (tx: ReadTx<S>) => Promise<readonly Reach[]> | readonly Reach[];
 
   // Runs while all of nixie is held. Set it only on a worker that acts for nobody, such as one that
   // tidies nixie's own data or finishes what the user is doing on a page. Every other worker waits.
@@ -30,8 +36,14 @@ export interface Worker<S extends Scope> {
   // a worker whose short rounds deliver a batch, so its reader sees the whole batch at once.
   readonly batchesWakes?: boolean;
 
-  // Work that returns its next due time runs again then, or after everyMs when that comes first.
+  // Work that returns its next due time runs again then, or after everyMs when that comes first. An
+  // error with retryAfterMs, such as SendRefusedError has, waits at least that long.
   readonly work: (context: WorkerContext<S>) => Promise<NextWake | void>;
+}
+
+export interface BackOff {
+  readonly first: number;
+  readonly longest: number;
 }
 
 export interface NextWake {
@@ -40,10 +52,26 @@ export interface NextWake {
   readonly nextAtMs: number | null;
 }
 
+export interface WorkerActOptions {
+  // What led to the action, such as the mail it is about. A stop of any of them refuses it.
+  readonly cause?: readonly SubjectRef[];
+
+  // The same key with the same operation acts at most once, over every round and restart.
+  readonly once?: string;
+}
+
 export interface WorkerContext<S extends Scope> {
   // Acts as the feature itself, through the rules, with one of its own operations, for work that no
   // thread asked for. Another feature's operation is unreachable.
-  readonly act: (operation: `${S['name']}.${string}`, input: unknown) => Promise<ActionResult>;
+  readonly act: (
+    operation: `${S['name']}.${string}`,
+    input: unknown,
+    options?: WorkerActOptions,
+  ) => Promise<ActionResult>;
+
+  // For looking, at the places in reaches. A change outside is an action. It ends with the round, and
+  // gives up on a request that gets no byte for 60 seconds.
+  readonly network: FeatureNetwork;
   readonly write: <T>(work: (tx: WriteTx<S>) => Promise<T>) => Promise<T>;
   readonly read: <T>(work: (tx: ReadTx<S>) => Promise<T>) => Promise<T>;
 

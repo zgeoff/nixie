@@ -1,5 +1,6 @@
 // oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
 import { renderSessionCookie } from '@heynixie/contract';
+import { ORPCError } from '@orpc/server';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { transportImplementer } from '../transport-implementer.ts';
@@ -125,7 +126,7 @@ function refuseOtherKind(signIn: SignIn, signedIn: SessionPort, errors: EnrolErr
       throw errors.STOPPED();
     })
     .with({ kind: 'failed' }, (failed) => {
-      throw new Error('the session check failed', { cause: failed.error });
+      throw new ORPCError('INTERNAL_SERVER_ERROR', { cause: failed.error });
     })
     .exhaustive();
 }

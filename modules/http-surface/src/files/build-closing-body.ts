@@ -13,7 +13,9 @@ export function buildClosingBody(
     {
       pull: (controller) => {
         if (closing.aborted) {
-          controller.error(new Error('the session closed while its file was being sent'));
+          controller.error(
+            new DOMException('the session closed while its file was being sent', 'AbortError'),
+          );
 
           onDone();
 

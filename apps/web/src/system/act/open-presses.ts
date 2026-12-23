@@ -3,6 +3,9 @@ import type { NixieClient } from '../types.ts';
 export interface OpenPress {
   readonly clientActionID: string;
 
+  // what the page showed when it was pressed
+  readonly shown: unknown;
+
   // when the press ended with no answer, or null while it goes on
   readonly endedAtMs: number | null;
 }

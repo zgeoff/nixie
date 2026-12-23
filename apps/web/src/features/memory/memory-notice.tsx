@@ -94,10 +94,10 @@ interface EntryChangesProps {
 }
 
 function EntryChanges(props: EntryChangesProps): ReactNode {
-  const undo = usePress('memory.undo');
-  const retire = usePress('memory.retire');
-  const queryClient = useQueryClient();
   const notice = props.notice;
+  const undo = usePress('memory.undo', notice);
+  const retire = usePress('memory.retire', notice);
+  const queryClient = useQueryClient();
 
   const change = useMutation({
     mutationFn: (picked: EntryChange) =>
