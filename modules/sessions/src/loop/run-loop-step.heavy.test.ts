@@ -1395,7 +1395,7 @@ test.each([
         .filter((tool) => tool.isDeferred === true && tool.name.startsWith('mcp__nixie__boxxy_'))
         .map((tool) => tool.name),
     }).toStrictEqual({
-      lines: scenario.lines,
+      lines: [...scenario.lines],
       names: scenario.before.map((name) => name.replace('boxxy.', 'mcp__nixie__boxxy_')),
     });
   },
