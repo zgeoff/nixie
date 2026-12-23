@@ -4,83 +4,100 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { done } from '../authoring/done.ts';
 import { SendRefusedError } from '../authoring/send-refused-error.ts';
+import type { SubjectRef } from '../core-tier/types.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
 import { waitForQuiet } from '../test-utils/wait-for-quiet.ts';
 import type { ActionResult, OutboxReceipt, QuestionID } from '../types.ts';
 
+interface LinedAct {
+  readonly operation: `garden.${string}`;
+  readonly options?: { readonly cause?: readonly SubjectRef[]; readonly once?: string };
+
+  // Runs once the action has ended, before the round goes on.
+  readonly after?: () => void;
+}
+
 async function setupTest() {
-  const kit = defineFeature<object>()({
-    name: 'garden',
-    subjects: { bed: { shortIDPrefix: 'bed' } },
-    migrations: [],
-  });
-
-  const plant = kit.operation({
-    description: 'Plants seeds in a bed, once the owner agrees.',
-    input: z.object({}),
-    output: z.null(),
-    impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
-    describe: () => ({ sentence: 'Plant a bed.', fields: [] }),
-    apply: () => Promise.resolve(done(null)),
-  });
-
-  // The shop refuses for good, so the order settles late and its thread gets a notice.
-  const order = kit.operation({
-    description: 'Orders seeds from a shop that refuses.',
-    input: z.object({}),
-    output: z.null(),
-    impact: () => ({
-      changesData: false,
-      undoable: false,
-      destinations: [{ kind: 'service', id: 'test-shop' }],
-      widensAccess: false,
-    }),
-    describe: () => ({ sentence: 'Order seeds.', fields: [] }),
-    apply: (tx) => tx.send({}),
-    send: {
-      intent: z.object({}),
-      retry: { kind: 'with-key', windowMs: 60_000 },
-      attempt: () => Promise.reject(new SendRefusedError('the shop is closed')),
-      record: () => Promise.resolve(),
-    },
-  });
-
-  const weed = kit.operation({
-    description: 'Weeds a bed.',
-    input: z.object({}),
-    output: z.null(),
-    impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
-    describe: () => ({ sentence: 'Weed a bed.', fields: [] }),
-    apply: () => Promise.resolve(done(null)),
-  });
-
   // Each round, the worker acts through each operation the test lined up, and keeps each result.
-  const lined: `garden.${string}`[] = [];
+  const lined: LinedAct[] = [];
   const acted: ActionResult[] = [];
 
-  const tend = kit.worker({
-    name: 'tend',
-    everyMs: 3_600_000,
-    work: async (context) => {
-      for (const operation of lined.splice(0)) {
-        const result = await context.act(operation, {});
+  // Each call defines the feature again, as a new process does.
+  const buildGarden = () => {
+    const kit = defineFeature<object>()({
+      name: 'garden',
+      subjects: { bed: { shortIDPrefix: 'bed' } },
+      migrations: [],
+    });
 
-        acted.push(result);
-      }
-    },
-  });
+    const plant = kit.operation({
+      description: 'Plants seeds in a bed, once the owner agrees.',
+      input: z.object({}),
+      output: z.null(),
+      impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
+      describe: () => ({ sentence: 'Plant a bed.', fields: [] }),
+      apply: () => Promise.resolve(done(null)),
+    });
+
+    // The shop refuses for good, so the order settles late and its thread gets a notice.
+    const order = kit.operation({
+      description: 'Orders seeds from a shop that refuses.',
+      input: z.object({}),
+      output: z.null(),
+      impact: () => ({
+        changesData: false,
+        undoable: false,
+        destinations: [{ kind: 'service', id: 'test-shop' }],
+        widensAccess: false,
+      }),
+      describe: () => ({ sentence: 'Order seeds.', fields: [] }),
+      apply: (tx) => tx.send({}),
+      send: {
+        intent: z.object({}),
+        retry: { kind: 'with-key', windowMs: 60_000 },
+        attempt: () => Promise.reject(new SendRefusedError('the shop is closed')),
+        record: () => Promise.resolve(),
+      },
+    });
+
+    const weed = kit.operation({
+      description: 'Weeds a bed.',
+      input: z.object({}),
+      output: z.null(),
+      impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
+      describe: () => ({ sentence: 'Weed a bed.', fields: [] }),
+      apply: () => Promise.resolve(done(null)),
+    });
+
+    const tend = kit.worker({
+      name: 'tend',
+      everyMs: 3_600_000,
+      work: async (context) => {
+        for (let next = lined.at(0); next !== undefined; next = lined.at(0)) {
+          const result = await context.act(next.operation, {}, next.options);
+
+          acted.push(result);
+          next.after?.();
+
+          await context.read(() => Promise.resolve());
+
+          lined.shift();
+        }
+      },
+    });
+
+    return kit.feature({
+      operations: { 'garden.plant': plant, 'garden.order': order, 'garden.weed': weed },
+      workers: [tend],
+    });
+  };
 
   const receipts: OutboxReceipt[] = [];
 
   const testHost = await startTestHost({
-    features: [
-      kit.feature({
-        operations: { 'garden.plant': plant, 'garden.order': order, 'garden.weed': weed },
-        workers: [tend],
-      }),
-    ],
+    features: [buildGarden()],
     workers: 'running',
     policy: (_wired, input) => {
       const reason = { text: 'the garden rules', credits: [] };
@@ -99,8 +116,14 @@ async function setupTest() {
   return {
     receipts,
     acted,
-    lineUp: (operation: `garden.${string}`) => {
-      lined.push(operation);
+    lineUp: (operation: LinedAct['operation'], more: Omit<LinedAct, 'operation'> = {}) => {
+      lined.push({ operation, ...more });
+    },
+    crash: () => testHost.crash([buildGarden()]),
+    readCauses: async () => {
+      const page = await testHost.capability().act('kernel.activity', {});
+
+      return page.kind === 'done' ? page.value.records.map((record) => record.cause) : [];
     },
     readActivity: async () => {
       const page = await testHost.capability().act('kernel.activity', {});
@@ -368,4 +391,63 @@ test('#act answers unreachable for an operation the feature does not own', async
   await ctx.advance(3_600_000);
 
   expect(ctx.acted).toStrictEqual([{ kind: 'unreachable', operation: 'garden.prune' }]);
+});
+
+test('#act acts for the cause it is given', async () => {
+  const ctx = await setupTest();
+
+  const cause = [{ type: 'garden.bed', id: 'north' }];
+
+  ctx.lineUp('garden.weed', { options: { cause } });
+
+  await ctx.advance(3_600_000);
+
+  const causes = await ctx.readCauses();
+
+  expect({ kind: ctx.acted.map((result) => result.kind), causes }).toStrictEqual({
+    kind: ['done'],
+    causes: [cause],
+  });
+});
+
+test('#act acts once under its key, though a crash cut the round after it', async () => {
+  const ctx = await setupTest();
+
+  const next = Promise.withResolvers<Awaited<ReturnType<typeof ctx.crash>>>();
+
+  // Only the first round after the action is cut.
+  const cuts = [
+    () => {
+      next.resolve(ctx.crash());
+    },
+  ];
+
+  ctx.lineUp('garden.weed', {
+    options: { once: 'spring' },
+    after: () => cuts.shift()?.(),
+  });
+
+  void ctx.advance(3_600_000);
+
+  const restarted = await next.promise;
+
+  await waitForQuiet();
+
+  restarted.clock.advance(3_600_000);
+
+  await waitForQuiet();
+
+  const page = await restarted.capability().act('kernel.activity', {});
+
+  const actionIDs = ctx.acted.map((result) => ('actionID' in result ? result.actionID : null));
+
+  expect({
+    acted: ctx.acted.map((result) => result.kind),
+    actions: new Set(actionIDs).size,
+    records: page.kind === 'done' ? page.value.records.map((record) => record.operation) : [],
+  }).toStrictEqual({
+    acted: ['done', 'done'],
+    actions: 1,
+    records: ['garden.weed'],
+  });
 });

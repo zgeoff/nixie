@@ -95,3 +95,7 @@ test.each([
 
   expect(parsed.success).toBe(false);
 });
+
+test('#field.modelText marks words a model wrote, which a surface can keep from the user', () => {
+  expect(z.toJSONSchema(field.modelText())).toMatchObject({ type: 'string', field: 'model-text' });
+});

@@ -196,6 +196,14 @@ async function setupTest() {
 
   const tools = surface(thread);
 
+  const readPlanSpec = async () => {
+    const now = surface({ ...thread, capability: running.host.capability(['home.plan']) });
+
+    const specs = await running.host.host.readPorts((wired) => now.specs(wired));
+
+    return specs.find((one) => one.name === 'home_plan');
+  };
+
   return {
     planned,
     readTriggers: async () => {
@@ -205,14 +213,18 @@ async function setupTest() {
 
       listed.set('home/1', triggers);
     },
-    readWhen: () => {
-      const spec = tools.specs().find((one) => one.name === 'home_plan');
+    readWhen: async () => {
+      const spec = await readPlanSpec();
+
       const properties = spec?.inputSchema['properties'];
 
       return isRecord(properties) ? properties['when'] : null;
     },
-    readNamedParts: () =>
-      tools.specs().find((one) => one.name === 'home_plan')?.inputSchema['$defs'] ?? null,
+    readNamedParts: async () => {
+      const spec = await readPlanSpec();
+
+      return spec?.inputSchema['$defs'] ?? null;
+    },
     restartWithout: async (left: readonly ('bell' | 'alarm')[]) => {
       const next = buildAll(left);
 
@@ -238,12 +250,12 @@ test('it offers what the caller may wait for now, and drops what has gone', asyn
 
   await ctx.readTriggers();
 
-  const before = ctx.readWhen();
+  const before = await ctx.readWhen();
 
   await ctx.restartWithout(['bell']);
   await ctx.readTriggers();
 
-  const after = ctx.readWhen();
+  const after = await ctx.readWhen();
 
   expect({ before, after }).toStrictEqual({
     before: {
@@ -390,7 +402,9 @@ test("it shows the named parts of a match beside the tool's own, under the trigg
       'When it turns. Write it as an ISO 8601 date and time, such as 2027-01-01T09:00, read in Australia/Sydney, or with a UTC offset, such as 2027-01-01T09:00+00:00.',
   };
 
-  expect(ctx.readNamedParts()).toStrictEqual({
+  const named = await ctx.readNamedParts();
+
+  expect(named).toStrictEqual({
     __schema0: expect.any(Object),
     'trigger:tide.turned': {
       type: 'object',

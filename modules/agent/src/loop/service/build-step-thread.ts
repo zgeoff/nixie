@@ -1,4 +1,4 @@
-import type { ActionResult, Scope, ShortIDs } from '@heynixie/kernel';
+import type { ActionResult, Scope, ShortIDs, WiredRead } from '@heynixie/kernel';
 import type { Message, Step } from '@heynixie/threads';
 import { match } from 'ts-pattern';
 import type { RequestVerdict, ThreadMessage, ToolSurfaceFor, ToolUse } from '../../types.ts';
@@ -50,10 +50,16 @@ export function buildStepThread<S extends Scope>(
   const shared = {
     cause: step.capability.cause,
     onlyUses: step.capability.onlyUses,
-    list: () =>
-      step.capability
-        .list()
-        .filter((listing) => !parts.hiddenOperations.includes(listing.operation)),
+    listOffered: async (wired: WiredRead) => {
+      const offered = await step.capability.listOffered(wired);
+
+      return offered.filter((listing) => !parts.hiddenOperations.includes(listing.operation));
+    },
+    findListing: (name: string) => {
+      const found = step.capability.findListing(name);
+
+      return found === null || parts.hiddenOperations.includes(found.operation) ? null : found;
+    },
   };
 
   // One use through the surface, with each action asked for as ask says. It returns null when ask
@@ -184,9 +190,9 @@ export function buildStepThread<S extends Scope>(
       runsWhileHeld: options.runsWhileHeld === true,
       knownTurns: parts.knownTurns,
       readKept: async (key, toolName) => {
-        const listing = step.capability.list().find((candidate) => candidate.toolName === toolName);
+        const listing = step.capability.findListing(toolName);
 
-        if (listing === undefined) {
+        if (listing === null) {
           return null;
         }
 

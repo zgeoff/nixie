@@ -73,6 +73,7 @@ test('it collects every operation with the feature that owns it, and each subjec
         {
           name: 'garden.sow',
           feature: 'garden',
+          about: null,
           operation: ctx.noop,
           effects: ['garden.sow'],
           outside: null,
@@ -86,6 +87,7 @@ test('it collects every operation with the feature that owns it, and each subjec
         {
           name: 'shed.lock-door',
           feature: 'shed',
+          about: null,
           operation: ctx.noop,
           effects: ['shed.lock-door'],
           outside: null,

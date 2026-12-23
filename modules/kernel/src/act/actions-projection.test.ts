@@ -5,6 +5,7 @@ import { ACTIONS_PROJECTION } from './actions-projection.ts';
 
 interface SettledClear {
   readonly state: string;
+  readonly reach?: readonly string[];
   readonly freesKey?: true;
 }
 
@@ -16,6 +17,7 @@ async function setupTest() {
       db
         .selectFrom('kernel_actions')
         .select(['action_id', 'once_key', 'routine', 'holds_result'])
+        .select((eb) => eb('reach_event_id', 'is not', null).as('has_reach'))
         .orderBy('action_id')
         .execute(),
   });
@@ -59,8 +61,8 @@ test('it holds the same keys after a rebuild, and none for an action refused for
   await ctx.settle('action-2', { state: 'done' });
 
   const rows = [
-    { action_id: 'action-1', once_key: null, routine: 1, holds_result: 1 },
-    { action_id: 'action-2', once_key: 'press-1', routine: 0, holds_result: 1 },
+    { action_id: 'action-1', once_key: null, routine: 1, holds_result: 1, has_reach: 0 },
+    { action_id: 'action-2', once_key: 'press-1', routine: 0, holds_result: 1, has_reach: 0 },
   ] as const;
 
   const read = await ctx.readLiveAndRebuilt();
@@ -78,7 +80,7 @@ test('it keeps the key of a deny that an older nixie stored', async () => {
   await ctx.settle('action-1', { state: 'denied' });
 
   const rows = [
-    { action_id: 'action-1', once_key: 'press-1', routine: 0, holds_result: 1 },
+    { action_id: 'action-1', once_key: 'press-1', routine: 0, holds_result: 1, has_reach: 0 },
   ] as const;
 
   const read = await ctx.readLiveAndRebuilt();
@@ -87,4 +89,23 @@ test('it keeps the key of a deny that an older nixie stored', async () => {
     live: [...rows],
     rebuilt: [...rows],
   });
+});
+
+test('it holds the same reach after a rebuild', async () => {
+  const ctx = await setupTest();
+
+  await ctx.start('action-1');
+
+  await ctx.settle('action-1', {
+    state: 'asked',
+    reach: ['garden.unlock'],
+  });
+
+  const rows = [
+    { action_id: 'action-1', once_key: 'press-1', routine: 0, holds_result: 1, has_reach: 1 },
+  ] as const;
+
+  const read = await ctx.readLiveAndRebuilt();
+
+  expect(read).toStrictEqual({ live: [...rows], rebuilt: [...rows] });
 });

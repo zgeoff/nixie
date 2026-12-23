@@ -212,6 +212,7 @@ async function writeAfterStart(
       impact: before.impact,
       cardContacts: before.cardContacts,
       run: action.request.run,
+      reach: action.request.reach,
       inputDigest: action.inputDigest,
     });
   }
@@ -271,9 +272,7 @@ async function writeAtCommit(
 
   const judged = await judgeAction(deps, ktx, ktx.wired, {
     installed: action.installed,
-    actor: action.request.actor,
-    cause: action.request.cause,
-    onlyUses: action.request.onlyUses,
+    asker: action.request,
     presence: action.request.presence,
     value: action.value,
     inputDigest: action.inputDigest,
@@ -313,6 +312,7 @@ async function writeAtCommit(
       impact: judged.impact,
       cardContacts: judged.cardContacts,
       run: action.request.run,
+      reach: action.request.reach,
       inputDigest: action.inputDigest,
     });
   }
@@ -324,8 +324,7 @@ async function writeAtCommit(
   return applyAction(deps, ktx, {
     actionID,
     installed: action.installed,
-    actor: action.request.actor,
-    cause: action.request.cause,
+    asker: action.request,
     askedAtMs: action.askedAtMs,
     startedSeq: commit.started.startedSeq,
     value: action.value,

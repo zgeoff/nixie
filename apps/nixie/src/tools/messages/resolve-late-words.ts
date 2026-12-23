@@ -86,6 +86,7 @@ function buildGoneListing(operation: string): Listing {
 
   return {
     operation,
+    group: { name: operation.slice(0, operation.indexOf('.')), about: null },
     toolName: operation,
     description: '',
     input: {},
@@ -93,6 +94,7 @@ function buildGoneListing(operation: string): Listing {
     refusal: outside,
     effects: [],
     content: null,
+    pins: {},
     keepsResult: true,
   };
 }

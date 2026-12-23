@@ -1,4 +1,5 @@
-import type { ActionView, KernelParts, KernelWriteTx } from '../kernel-parts.ts';
+import type { ActionView } from '../act/types.ts';
+import type { KernelParts, KernelWriteTx } from '../kernel-parts.ts';
 import { closeQuestion } from './close-question.ts';
 import { QUESTION_SCHEMAS } from './question-schemas.ts';
 

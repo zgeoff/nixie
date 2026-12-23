@@ -5,7 +5,7 @@ import type { DevicesService } from '@heynixie/devices';
 import { createStoreStorage } from '@heynixie/files';
 import type { FilesWeb } from '@heynixie/files';
 import type { Health } from '@heynixie/health';
-import type { OpenCapability } from '@heynixie/http-surface';
+import type { Caller, HTTPTransportOptions, OpenCapability } from '@heynixie/http-surface';
 import type {
   Capability,
   Host,
@@ -13,6 +13,7 @@ import type {
   Log,
   OpenedInstallation,
   SubjectRef,
+  UntypedCapability,
 } from '@heynixie/kernel';
 import { listOperations, openInstallation, startHost } from '@heynixie/kernel';
 import type { LogExportPorts } from '@heynixie/log-export';
@@ -69,6 +70,9 @@ export interface NixieHost {
   // What the web server serves each request with: yours on the session that sent it, a reader's own
   // reads, or sign-in alone before there is a session.
   readonly openCapability: OpenCapability;
+
+  // The operations that the caller of a request can use now.
+  readonly listOffered: HTTPTransportOptions['listOffered'];
   readonly signedIn: DevicesService;
 
   // The bytes of the files a client uploads and opens.
@@ -285,6 +289,18 @@ async function startNixie(
 
   const youOn = (sessionID: string) => makeYours([{ type: SESSION_SUBJECT_TYPE, id: sessionID }]);
 
+  const pickCapability = (caller: Caller) =>
+    match(caller)
+      .returnType<ReturnType<OpenCapability> & Pick<UntypedCapability, 'listOffered'>>()
+      .with({ kind: 'session' }, (session) => {
+        invariant(session.sessionKind === APP_KIND, 'only your own browsers have a session');
+
+        return youOn(session.sessionID);
+      })
+      .with({ kind: 'reader' }, () => reader)
+      .with({ kind: 'signed-out' }, () => signIn)
+      .exhaustive();
+
   return {
     kind: 'started',
     nixie: {
@@ -295,17 +311,8 @@ async function startNixie(
       health: nixie.built.health,
       you: makeYours([]),
       youOn,
-      openCapability: (caller) =>
-        match(caller)
-          .returnType<ReturnType<OpenCapability>>()
-          .with({ kind: 'session' }, (session) => {
-            invariant(session.sessionKind === APP_KIND, 'only your own browsers have a session');
-
-            return youOn(session.sessionID);
-          })
-          .with({ kind: 'reader' }, () => reader)
-          .with({ kind: 'signed-out' }, () => signIn)
-          .exhaustive(),
+      openCapability: pickCapability,
+      listOffered: (caller) => host.readPorts((wired) => pickCapability(caller).listOffered(wired)),
       signedIn: nixie.built.signedIn,
       files: nixie.built.files.web,
       readCurrentPreviews: async () => {

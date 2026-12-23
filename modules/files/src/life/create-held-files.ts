@@ -14,7 +14,7 @@ export interface HeldFile {
   readonly ruleType: string;
   readonly bytes: number;
   readonly durationMs: number | null;
-  readonly action: ActionOrigin | null;
+  readonly action: Pick<ActionOrigin, 'actor' | 'cause'> | null;
 
   // Uploaded by a client, which names it by its ID. Any other staged file is named by its holder.
   readonly isUpload: boolean;

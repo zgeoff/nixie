@@ -180,7 +180,16 @@ export async function runStep(
       actor: capability.actor,
       cause: capability.cause,
       onlyUses: capability.onlyUses,
-      list: () => capability.list().filter((listing) => listing.keepsResult),
+      listOffered: async (wired) => {
+        const offered = await capability.listOffered(wired);
+
+        return offered.filter((listing) => listing.keepsResult);
+      },
+      findListing: (name) => {
+        const found = capability.findListing(name);
+
+        return found?.keepsResult === true ? found : null;
+      },
     },
     unread: () =>
       ctx.read((tx) => readUnread(tx, { threadID, wakeLimit: deps.wakeLimit }, deps.types)),

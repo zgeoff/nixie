@@ -6,7 +6,7 @@ export interface StopQuery {
   // The feature that offers the trigger, which the service knows from the use.
   readonly feature: string;
   readonly waitID: string;
-  readonly by: ActionOrigin;
+  readonly by: Pick<ActionOrigin, 'actor' | 'cause'>;
 }
 
 // Whether whoever acts may stop a wait for one of the feature's triggers. Its waiter says, and only

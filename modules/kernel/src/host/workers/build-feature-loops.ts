@@ -181,6 +181,9 @@ function runOwnAction(
     actor: systemActor(feature),
     cause,
     onlyUses: [],
+
+    // The feature's own operations are all that a worker may ask for.
+    reach: listOwnOperations(feature, parts),
     run: null,
     operation: own.operation,
     input: own.input,
@@ -192,6 +195,13 @@ function runOwnAction(
     waitForOutcomeMs: null,
     signal: own.signal,
   });
+}
+
+function listOwnOperations(feature: string, parts: FeatureLoopParts): readonly string[] {
+  return parts.opened.context.operations
+    .values()
+    .filter((entry) => entry.feature === feature)
+    .map((entry) => entry.name);
 }
 
 // The store keeps the key in the clear, and a worker may build one from an address or a letter's ID.

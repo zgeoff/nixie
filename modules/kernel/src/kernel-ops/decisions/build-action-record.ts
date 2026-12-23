@@ -1,4 +1,3 @@
-import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import type { ActionState } from '../../act/types.ts';
 import type { SubjectRef } from '../../core-tier/types.ts';
@@ -75,11 +74,11 @@ export function buildActionRecord(facts: ActionRecordFacts): ActionRecord {
     })),
     reads: facts.reads,
     sources: facts.sources ?? [],
-    result: pickResultKind(facts.state),
+    result: facts.state,
     ...(facts.earlierShortID === null ? {} : { earlierShortID: facts.earlierShortID }),
     sends: facts.sends.map((send) => ({
       sendID: send.sendID,
-      outcome: pickSendOutcome(send.state),
+      ...pickSendOutcome(send.state),
       ...(send.mayHaveGone ? { mayHaveGone: true } : {}),
       ...(send.tooLate ? { tooLate: true } : {}),
       sources: [],
@@ -105,15 +104,14 @@ function pickReason(stored: StoredReason): RulingReason {
     .exhaustive();
 }
 
-function pickResultKind(state: ActionState): ActionRecord['result'] {
-  invariant(state !== 'preparing', 'an action is listed only once it has settled');
-
-  return state;
-}
-
-function pickSendOutcome(state: SendState): ActionRecord['sends'][number]['outcome'] {
+function pickSendOutcome(
+  state: SendState,
+): Pick<ActionRecord['sends'][number], 'outcome' | 'state'> {
   return match(state)
-    .with('queued', 'waiting-answer', 'attempting', 'working', () => 'pending' as const)
-    .with('unknown', 'done', 'failed', 'abandoned', (settled) => settled)
+    .with('queued', 'waiting-answer', 'attempting', 'working', (pending) => ({
+      outcome: 'pending' as const,
+      state: pending,
+    }))
+    .with('unknown', 'done', 'failed', 'abandoned', (settled) => ({ outcome: settled }))
     .exhaustive();
 }

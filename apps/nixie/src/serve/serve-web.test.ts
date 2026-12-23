@@ -191,12 +191,12 @@ test("it answers each signed-in browser on its own session's capability", async 
 
   ctx.attach({
     ...nixie,
-    openCapability: (caller) => {
+    listOffered: (caller) => {
       const name = caller.kind === 'session' ? caller.sessionID : caller.kind;
 
       actingAs.push(name);
 
-      return nixie.openCapability(caller);
+      return nixie.listOffered(caller);
     },
   });
 

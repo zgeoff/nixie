@@ -30,14 +30,19 @@ export function buildGardenSurface(parts: GardenSurfaceParts): AgentSurface {
           parts.scriptedNames.includes(use.name) ? scriptedTools.use(use) : useGarden(use);
 
         return {
-          specs: () => [
-            ...holder.capability.list().map((listing) => ({
-              name: listing.toolName,
-              description: listing.description,
-              inputSchema: {},
-            })),
-            ...scriptedTools.specs(),
-          ],
+          specs: async (wired) => {
+            const offered = await holder.capability.listOffered(wired);
+            const scripted = await scriptedTools.specs(wired);
+
+            return [
+              ...offered.map((listing) => ({
+                name: listing.toolName,
+                description: listing.description,
+                inputSchema: {},
+              })),
+              ...scripted,
+            ];
+          },
           use: useTool,
         };
       }),
@@ -67,9 +72,9 @@ function makeGardenUse(
   bedSuffix: string,
 ): (use: ToolUse) => Promise<ToolOutcome> {
   return async (use) => {
-    const listing = holder.capability.list().find((candidate) => candidate.toolName === use.name);
+    const listing = holder.capability.findListing(use.name);
 
-    if (listing === undefined) {
+    if (listing === null) {
       return {
         kind: 'invalid',
         text: `You have no tool named ${use.name}.`,

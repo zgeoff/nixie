@@ -9,6 +9,10 @@ export interface TxScopeRequest {
   readonly nowMs: number;
   readonly reads: SubjectRef[] | null;
   readonly writes: SubjectRef[] | null;
+  readonly recorded?: Set<string> | null;
+
+  // The kinds that the operation or port itself may append for an action that changes nothing.
+  readonly recordsUse?: readonly string[];
 
   // The cause of the action the transaction runs for, whose subjects the feature may ask about.
   readonly cause?: readonly SubjectRef[];
@@ -37,6 +41,7 @@ export function buildTxScope(deps: TxScopeDeps, request: TxScopeRequest): Featur
     nowMs: request.nowMs,
     reads: request.reads,
     writes: request.writes,
+    recorded: request.recorded ?? null,
   };
 
   return {
@@ -49,6 +54,11 @@ export function buildTxScope(deps: TxScopeDeps, request: TxScopeRequest): Featur
     shortIDPrefixes: deps.env.shortIDPrefixes,
     reads: request.reads,
     writes: request.writes,
+    markAppended: (eventID, kind) => {
+      if (request.recordsUse?.includes(kind) === true) {
+        request.recorded?.add(eventID);
+      }
+    },
     wire: (tx) => deps.env.wired.wireWrite(tx, facts),
     wireRead: (tx) => deps.env.wired.wireRead(tx, facts),
     fingerprint: deps.env.fingerprint,
