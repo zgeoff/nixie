@@ -14,5 +14,5 @@ test.each([
     'kernel',
   ],
 ])('it names the feature of %s', (_case, event, feature) => {
-  expect(pickEventFeature(event)).toBe(feature);
+  expect(pickEventFeature(event)).toStrictEqual(feature);
 });
