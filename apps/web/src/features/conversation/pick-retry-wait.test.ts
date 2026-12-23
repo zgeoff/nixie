@@ -46,7 +46,10 @@ test.each([
 
 test('it drops the wait when the stream opens again, which tells of one that is still on', () => {
   expect(
-    pickRetryWait({ reason: 'overloaded', nextAtMs: 30_000 }, { kind: 'opened', headSeq: 4 }),
+    pickRetryWait(
+      { reason: 'overloaded', nextAtMs: 30_000 },
+      { kind: 'opened', headSeq: 4, feedID: 'feed-1' },
+    ),
   ).toBeNull();
 });
 

@@ -8,6 +8,7 @@ export const reservedKinds: Readonly<Record<string, PackageKind>> = {
   'modules/agent': 'core',
   'modules/events': 'core',
   'modules/files': 'core',
+  'modules/http-surface': 'core',
   'modules/kernel': 'core',
   'modules/sandboxes': 'core',
   'modules/search': 'core',

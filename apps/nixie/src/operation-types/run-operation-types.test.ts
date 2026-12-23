@@ -6,7 +6,7 @@ import { renderOperationTypes } from './render-operation-types.ts';
 
 test('it matches the committed operation types; run bun run contract:operations and review the diff when it fails', async () => {
   const committed = await Bun.file(
-    join(import.meta.dir, '../../../../../libs/contract/src/generated/operations.ts'),
+    join(import.meta.dir, '../../../../libs/contract/src/generated/operations.ts'),
   ).text();
 
   const listings = await readNixieListings();

@@ -121,6 +121,7 @@
         "@heynixie/environment": "workspace:*",
         "@heynixie/events": "workspace:*",
         "@heynixie/files": "workspace:*",
+        "@heynixie/http-surface": "workspace:*",
         "@heynixie/instructions": "workspace:*",
         "@heynixie/kernel": "workspace:*",
         "@heynixie/log-export": "workspace:*",
@@ -537,6 +538,23 @@
       },
       "devDependencies": {
         "tiny-invariant": "catalog:",
+      },
+    },
+    "modules/http-surface": {
+      "name": "@heynixie/http-surface",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/contract": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@orpc/server": "catalog:",
+        "@zgeoff/std": "catalog:",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@orpc/client": "catalog:",
+        "@zgeoff/testing": "catalog:",
       },
     },
     "modules/instructions": {
@@ -1062,6 +1080,8 @@
     "@heynixie/events": ["@heynixie/events@workspace:modules/events"],
 
     "@heynixie/files": ["@heynixie/files@workspace:modules/files"],
+
+    "@heynixie/http-surface": ["@heynixie/http-surface@workspace:modules/http-surface"],
 
     "@heynixie/instructions": ["@heynixie/instructions@workspace:modules/instructions"],
 

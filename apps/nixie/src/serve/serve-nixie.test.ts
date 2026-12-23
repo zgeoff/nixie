@@ -3,8 +3,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createConnection } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { HTTPTransport } from '@heynixie/http-surface';
 import { manualClock } from '@heynixie/kernel/test-utils';
-import type { HTTPTransport } from '../transport/types.ts';
 import { serveNixie } from './serve-nixie.ts';
 
 function setupTest(hasWebDir = true) {

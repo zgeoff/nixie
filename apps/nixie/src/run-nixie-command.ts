@@ -1,5 +1,6 @@
 import { renameSync } from 'node:fs';
 import { createFolderStorage } from '@heynixie/files';
+import { createLiveFeeds } from '@heynixie/http-surface';
 import { SANDBOX_HOST_WORKER } from '@heynixie/sandboxes';
 import {
   COPY_FILES,
@@ -26,7 +27,7 @@ import type { BackupAnswer } from './host/host-contract.ts';
 import { requestOperatorCode } from './host/request-operator-code.ts';
 import { serveHostSocket } from './host/serve-host-socket.ts';
 import type { HostSocket } from './host/serve-host-socket.ts';
-import { makePreviewRelay } from './loop/make-preview-relay.ts';
+import { makePreviewWriter } from './loop/make-preview-writer.ts';
 import { readOutage } from './outage/read-outage.ts';
 import { startHeartbeat } from './outage/start-heartbeat.ts';
 import { openStartingServer } from './serve/open-starting-server.ts';
@@ -331,7 +332,14 @@ async function runStart(
   }
 
   const encoder = pickNixieEncoder(settings.encoderDir);
-  const previews = makePreviewRelay();
+
+  const live = createLiveFeeds({
+    clock: deps.clock,
+    ids: deps.ids,
+    printFailure: (line) => {
+      io.print(`warning: ${line}`);
+    },
+  });
 
   const served =
     settings.serve === null
@@ -339,7 +347,7 @@ async function runStart(
       : openStartingServer(settings.serve, {
           clock: io.clock ?? systemClock,
           print: io.print,
-          previews,
+          live,
         });
 
   if (served?.kind === 'failed') {
@@ -359,7 +367,7 @@ async function runStart(
     ...deps,
     deniedRanges: settings.deniedRanges,
     ...(outage === null ? {} : { outage }),
-    onUpdate: previews.writeUpdate,
+    onUpdate: makePreviewWriter(live),
     onWorkerFailure: printWorkerFailure,
     ...started.model,
     ...(encoder === null ? {} : { encoder }),

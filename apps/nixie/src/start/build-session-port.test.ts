@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { devices } from '@heynixie/devices';
+import { SESSION_SUBJECT_TYPE, devices } from '@heynixie/devices';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { buildSessionPort } from './build-session-port.ts';
 
@@ -24,7 +24,10 @@ async function setupTest() {
         ['devices.enrol'],
         { transport: 'http' },
       ),
-      you: testHost.host.capability(owner, ['devices.sign-out']),
+      openSignOut: (sessionID) =>
+        testHost.host.capability(owner, ['devices.sign-out'], {
+          cause: [{ type: SESSION_SUBJECT_TYPE, id: sessionID }],
+        }),
       readTokenSession: (token) =>
         testHost.host.readPorts((wired) => device.readTokenSession(wired, token)),
       recordUse,
@@ -63,7 +66,7 @@ test('it enrols a device whose token then checks as its live session', async () 
 
   const token = enrolled.kind === 'enrolled' ? enrolled.token : '';
 
-  const checked = await ctx.sessions.check(token);
+  const checked = await ctx.sessions.check(token, { for: 'call' });
 
   expect({ enrolled, checked }).toStrictEqual({
     enrolled: { kind: 'enrolled', sessionID: expect.any(String), token: expect.any(String) },
@@ -95,7 +98,7 @@ test('it signs a session out, after which its token checks as refused', async ()
   const token = enrolled.kind === 'enrolled' ? enrolled.token : '';
 
   const signedOut = await ctx.sessions.signOut(sessionID);
-  const checked = await ctx.sessions.check(token);
+  const checked = await ctx.sessions.check(token, { for: 'call' });
 
   expect(signedOut).toStrictEqual({ kind: 'signed-out', signedOutAtMs: expect.any(Number) });
   expect(checked).toStrictEqual({ kind: 'refused' });
@@ -106,7 +109,7 @@ test('it answers stopped for a check while the host is stopped', async () => {
 
   await ctx.stop();
 
-  const checked = await ctx.sessions.check('any-token');
+  const checked = await ctx.sessions.check('any-token', { for: 'call' });
 
   expect(checked).toStrictEqual({ kind: 'stopped' });
 });
@@ -114,7 +117,7 @@ test('it answers stopped for a check while the host is stopped', async () => {
 test('it answers stopped to a check whose host begins to stop while it reads the session', async () => {
   const ctx = await setupTest();
 
-  const checking = ctx.sessions.check('unknown-token');
+  const checking = ctx.sessions.check('unknown-token', { for: 'call' });
   const stopping = ctx.stop();
 
   const checked = await checking;
@@ -137,13 +140,35 @@ test('it records the use of a session its check finds due', async () => {
 
   ctx.clock.advance(60 * 60 * 1000);
 
-  await ctx.sessions.check(token);
+  await ctx.sessions.check(token, { for: 'call' });
 
   const listed = await ctx.listDevices();
 
   expect(listed).toMatchObject({
     kind: 'done',
     value: [{ lastUsedAtMs: enrolledAtMs + 60 * 60 * 1000 }],
+  });
+});
+
+test('it records no use for the check of an open feed', async () => {
+  const ctx = await setupTest();
+  const issued = await ctx.issueOperatorCode();
+
+  const code = issued.kind === 'done' && issued.value.kind === 'issued' ? issued.value.code : '';
+
+  const enrolled = await ctx.sessions.enrol({ clientActionID: 'a-1', code, deviceName: 'Desk' });
+
+  const token = enrolled.kind === 'enrolled' ? enrolled.token : '';
+  const enrolledAtMs = ctx.clock.now();
+
+  ctx.clock.advance(60 * 60 * 1000);
+
+  const checked = await ctx.sessions.check(token, { for: 'open' });
+  const listed = await ctx.listDevices();
+
+  expect({ checked: checked.kind, listed }).toMatchObject({
+    checked: 'live',
+    listed: { value: [{ lastUsedAtMs: enrolledAtMs }] },
   });
 });
 
@@ -166,7 +191,7 @@ test('it answers stopped to a check whose host stopped while recording its use',
 
   ctx.clock.advance(60 * 60 * 1000);
 
-  const checked = await sessions.check(token);
+  const checked = await sessions.check(token, { for: 'call' });
 
   expect(checked).toStrictEqual({ kind: 'stopped' });
 });
@@ -188,7 +213,7 @@ test('it fails a check whose use could not be recorded on a running host', async
 
   ctx.clock.advance(60 * 60 * 1000);
 
-  const checked = await sessions.check(token);
+  const checked = await sessions.check(token, { for: 'call' });
 
   expect(checked).toStrictEqual({
     kind: 'failed',
@@ -210,7 +235,7 @@ test('it answers a code of spaces as an invalid code', async () => {
 
 test('it refuses a token nixie never issued', async () => {
   const ctx = await setupTest();
-  const checked = await ctx.sessions.check('unknown-token');
+  const checked = await ctx.sessions.check('unknown-token', { for: 'call' });
 
   expect(checked).toStrictEqual({ kind: 'refused' });
 });
@@ -223,7 +248,7 @@ test.each([
 
   await ctx.breakReads();
 
-  const checked = await ctx.sessions.check(token);
+  const checked = await ctx.sessions.check(token, { for: 'call' });
 
   expect(checked).toStrictEqual({ kind: 'refused' });
 });
@@ -233,7 +258,7 @@ test('it fails a check whose session could not be read, with the reason', async 
 
   await ctx.breakReads();
 
-  const checked = await ctx.sessions.check('any-token');
+  const checked = await ctx.sessions.check('any-token', { for: 'call' });
 
   expect(checked).toStrictEqual({
     kind: 'failed',
