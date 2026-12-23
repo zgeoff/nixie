@@ -25,11 +25,10 @@ export interface TestStoreOptions {
   // Gets each error a commit hook threw. Without it, the store behaves as in production (the write
   // returns its result and the later hooks run), and the test fails at its end with every error.
   readonly onCommitHookError?: (error: unknown) => void;
-}
 
-// One migrated template per owner list and migration content, built once per test process and
-// kept as bytes. Concurrent callers share one build.
-const templates = new Map<string, Promise<Uint8Array>>();
+  // The bytes of a data file to open a copy of, as they stand, in place of the owners' template.
+  readonly bytes?: Uint8Array;
+}
 
 // What the test's end closes: the one store that has not crashed, then every database.
 interface OpenedStores {
@@ -43,11 +42,10 @@ export async function createTestStore(
   owners: readonly OwnerSchema[],
   options: TestStoreOptions = {},
 ): Promise<TestStore> {
-  const key = await readTemplateKey(owners);
-
-  const template = templates.get(key) ?? buildTemplate(key, owners);
-
-  const bytes = await template;
+  const bytes =
+    options.bytes === undefined
+      ? await readOwnersTemplate(owners)
+      : buildRollbackJournalCopy(options.bytes);
 
   const hookErrors: unknown[] = [];
   const opened: OpenedStores = { databases: [], close: () => Promise.resolve() };
@@ -77,6 +75,16 @@ export async function createTestStore(
   });
 
   return store;
+}
+
+// One migrated template per owner list and migration content, built once per test process and
+// kept as bytes. Concurrent callers share one build.
+const templates = new Map<string, Promise<Uint8Array>>();
+
+async function readOwnersTemplate(owners: readonly OwnerSchema[]): Promise<Uint8Array> {
+  const key = await readTemplateKey(owners);
+
+  return templates.get(key) ?? buildTemplate(key, owners);
 }
 
 async function readTemplateKey(owners: readonly OwnerSchema[]): Promise<string> {
@@ -131,6 +139,17 @@ async function migrateTemplate(owners: readonly OwnerSchema[]): Promise<Uint8Arr
 
 function rethrowError(error: unknown): never {
   throw error;
+}
+
+// SQLite can't open a database in memory whose header asks for a write-ahead log. Bytes 18 and 19 of
+// the header hold the journal mode: 2 is a write-ahead log, and 1 a rollback journal.
+// https://www.sqlite.org/fileformat2.html#file_format_version_numbers
+function buildRollbackJournalCopy(bytes: Uint8Array): Uint8Array {
+  const copy = Uint8Array.from(bytes);
+
+  copy.fill(1, 18, 20);
+
+  return copy;
 }
 
 function openTestStore(
