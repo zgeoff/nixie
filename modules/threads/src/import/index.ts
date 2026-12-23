@@ -6,6 +6,9 @@ export {
   THREAD_SUBJECT_TYPE,
 } from '../constants.ts';
 
+export { parseMessagePayload } from '../messages/parse-message-payload.ts';
+export { parseThreadClear } from '../state/parse-thread-clear.ts';
+
 export type {
   DeliveredClear,
   OpenedClear,

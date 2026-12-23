@@ -5,9 +5,13 @@ import type { ReadTransaction } from '@heynixie/storage';
 import {
   MESSAGE_SHORT_ID_PREFIX,
   MESSAGE_SUBJECT_TYPE,
+  TEXT_TYPE,
   THREAD_KINDS,
+  parseMessagePayload,
+  parseThreadClear,
 } from '@heynixie/threads/import';
 import type { FeatureImporter, StagedStore } from '@heynixie/v1-import/extension';
+import { match } from 'ts-pattern';
 import { buildConversationEvents } from './build-conversation-events.ts';
 import { collectConversationMismatches } from './collect-conversation-mismatches.ts';
 import type { StagedConversation, StagedMessage } from './collect-conversation-mismatches.ts';
@@ -205,7 +209,7 @@ type OpenedMessage = Omit<StagedMessage, 'isTaken'>;
 // The conversation's imported events, read back through the log as any reader sees them.
 async function readStaged(tx: ReadTransaction, log: EventLog): Promise<StagedConversation> {
   const opened = new Map<string, OpenedMessage>();
-  const taken = new Set<unknown>();
+  const taken = new Set<string>();
 
   let sessionCopies: string[] | null = null;
 
@@ -213,7 +217,7 @@ async function readStaged(tx: ReadTransaction, log: EventLog): Promise<StagedCon
     if (envelope.kind === THREAD_KINDS.opened) {
       sessionCopies = collectCopiedFrom(envelope);
     } else if (envelope.kind === THREAD_KINDS.taken) {
-      for (const messageID of pickList(envelope.clear['messageIDs'])) {
+      for (const messageID of pickTakenIDs(envelope)) {
         taken.add(messageID);
       }
     } else if (envelope.subject.type === MESSAGE_SUBJECT_TYPE) {
@@ -242,8 +246,10 @@ function collectCopiedFrom(envelope: EventEnvelope): string[] {
     .map((reference) => reference.target.id);
 }
 
-function pickList(value: unknown): readonly unknown[] {
-  return Array.isArray(value) ? value : [];
+function pickTakenIDs(envelope: EventEnvelope): readonly string[] {
+  const parsed = parseThreadClear(envelope.kind, envelope.clear);
+
+  return parsed.kind === THREAD_KINDS.taken ? parsed.clear.messageIDs : [];
 }
 
 async function readStagedMessage(
@@ -253,26 +259,48 @@ async function readStagedMessage(
 ): Promise<OpenedMessage> {
   const read = await log.readPayload(tx, envelope.eventID);
 
-  const value = read.kind === 'present' ? read.payload['value'] : null;
+  const message = pickMessageFacts(envelope);
+  const value = read.kind === 'present' ? parseMessagePayload(message, read.payload).value : null;
   const text = isJsonObject(value) ? value['text'] : null;
-  const threadID = envelope.clear['threadID'];
 
   return {
     forgotten: envelope.payload.kind === 'erased',
     text: typeof text === 'string' ? text : null,
-    from: pickFrom(envelope),
+    from: message.from,
     hasShortID: envelope.shortID !== null,
     copiedFrom: collectCopiedFrom(envelope),
-    threadID: typeof threadID === 'string' ? threadID : null,
+    threadID: message.threadID,
   };
 }
 
-function pickFrom(envelope: EventEnvelope): StagedMessage['from'] {
-  if (envelope.kind === THREAD_KINDS.said) {
-    return 'assistant';
-  }
+type ParsedClear = ReturnType<typeof parseThreadClear>;
 
-  const from = envelope.clear['from'];
+type MessageKind = typeof THREAD_KINDS.said | typeof THREAD_KINDS.delivered;
 
-  return isJsonObject(from) && from['kind'] === 'user' ? 'user' : 'task';
+interface MessageFacts {
+  readonly kind: MessageKind;
+  readonly type: string;
+  readonly threadID: string;
+  readonly from: StagedMessage['from'];
+}
+
+// The threads feature reads each event as it will once the store starts, so one it can't read fails
+// the check.
+function pickMessageFacts(envelope: EventEnvelope): MessageFacts {
+  return match<ParsedClear, MessageFacts>(parseThreadClear(envelope.kind, envelope.clear))
+    .with({ kind: THREAD_KINDS.said }, (said) => ({
+      kind: said.kind,
+      type: TEXT_TYPE,
+      threadID: said.clear.threadID,
+      from: 'assistant',
+    }))
+    .with({ kind: THREAD_KINDS.delivered }, (delivered) => ({
+      kind: delivered.kind,
+      type: delivered.clear.type,
+      threadID: delivered.clear.threadID,
+      from: delivered.clear.from.kind === 'user' ? 'user' : 'task',
+    }))
+    .otherwise((other) => {
+      throw new Error(`${other.kind} is about a message and holds none`);
+    });
 }
