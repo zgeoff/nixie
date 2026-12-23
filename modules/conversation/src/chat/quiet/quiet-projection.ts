@@ -1,4 +1,5 @@
 import type { Projection } from '@heynixie/kernel';
+import { match } from 'ts-pattern';
 import { QUIET_KINDS } from '../constants.ts';
 import type { ChatTables } from '../types.ts';
 import { parseQuietClear } from './parse-quiet-clear.ts';
@@ -14,21 +15,21 @@ export const QUIET_PROJECTION: Projection<ChatTables> = {
   },
   apply: async (db, event) => {
     const waitID = event.subject.id;
-    const parsed = parseQuietClear(event.kind, event.clear);
 
-    if (parsed.kind === QUIET_KINDS.cleared) {
-      await db.deleteFrom('conversation_quiet').where('wait_id', '=', waitID).execute();
+    await match(parseQuietClear(event.kind, event.clear))
+      .with({ kind: QUIET_KINDS.cleared }, () =>
+        db.deleteFrom('conversation_quiet').where('wait_id', '=', waitID).execute(),
+      )
+      .with({ kind: QUIET_KINDS.armed }, (armed) => {
+        const row = { timer_key: armed.clear.timerKey };
 
-      return;
-    }
-
-    const row = { timer_key: parsed.clear.timerKey };
-
-    await db
-      .insertInto('conversation_quiet')
-      .values({ wait_id: waitID, ...row })
-      .onConflict((conflict) => conflict.column('wait_id').doUpdateSet(row))
-      .execute();
+        return db
+          .insertInto('conversation_quiet')
+          .values({ wait_id: waitID, ...row })
+          .onConflict((conflict) => conflict.column('wait_id').doUpdateSet(row))
+          .execute();
+      })
+      .exhaustive();
   },
   forget: async (db, event) => {
     await db.deleteFrom('conversation_quiet').where('wait_id', '=', event.subject.id).execute();

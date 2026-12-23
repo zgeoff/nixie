@@ -57,6 +57,8 @@ export async function writeStory(
   try {
     await part.write({
       act: nixie.act,
+      actAs: nixie.actAs,
+      actOn: nixie.actOn,
       runWorker: nixie.runWorker,
       advance: clock.advance,
       queueAnswers: nixie.queueAnswers,

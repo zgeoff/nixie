@@ -17,6 +17,9 @@ export interface StagedConversation {
 
   // The v1 session records the thread names, or null while no thread was opened.
   readonly sessionCopies: readonly string[] | null;
+
+  // Why each event that the threads feature can't read is unreadable.
+  readonly unreadable: readonly string[];
 }
 
 export function collectConversationMismatches(
@@ -47,6 +50,10 @@ export function collectConversationMismatches(
       ? []
       : [{ what, detail: 'reads back other than the v1 record it was imported from' }];
   });
+
+  for (const detail of staged.unreadable) {
+    mismatches.push({ what: 'conversation event', detail });
+  }
 
   const threadID = plan.threadID;
 

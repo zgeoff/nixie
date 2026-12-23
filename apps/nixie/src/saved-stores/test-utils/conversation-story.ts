@@ -36,6 +36,14 @@ async function writeMessages(nixie: StoryNixie): Promise<void> {
     writtenAtMs: STORY_START_MS,
   });
 
+  const sessionID = await enrolTablet(nixie);
+
+  await nixie.actOn(sessionID, 'conversation.post', {
+    text: 'And in the one beside it?',
+    zone: 'Europe/Lisbon',
+    writtenAtMs: STORY_START_MS,
+  });
+
   const forgotten = await nixie.act('conversation.post', { text: 'The trowel is a surprise.' });
 
   await nixie.act('conversation.forget', { messageID: postedMessage.parse(forgotten).messageID });
@@ -54,6 +62,22 @@ async function writeMessages(nixie: StoryNixie): Promise<void> {
   nixie.queueAnswers({ text: 'Good morning.' });
 
   await nixie.runWorker(CONVERSATION);
+}
+
+const issuedCode = z.object({ code: z.string() });
+const enrolledDevice = z.object({ sessionID: z.string() });
+
+// A message posted on a signed-in device keeps the device's name.
+async function enrolTablet(nixie: StoryNixie): Promise<string> {
+  const issued = await nixie.actAs('host', 'devices.issue-operator-code', {});
+
+  const enrolled = await nixie.actAs('sign-in', 'devices.enrol', {
+    clientActionID: 'tablet-1',
+    deviceName: 'Greenhouse tablet',
+    code: issuedCode.parse(issued).code,
+  });
+
+  return enrolledDevice.parse(enrolled).sessionID;
 }
 
 const DUE_TIMERS = 'timers.due-timers';

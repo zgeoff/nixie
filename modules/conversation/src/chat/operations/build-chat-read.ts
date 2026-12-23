@@ -75,7 +75,7 @@ async function readShown(
   const words = await readMessageWords(wired, message, options);
 
   const fileIDs = own === null ? undefined : parsePostedFiles(message.value);
-  const files = fileIDs === undefined ? {} : { files: [...fileIDs] };
+  const files = fileIDs === undefined ? {} : { files: fileIDs };
 
   return match(author)
     .returnType<ConversationMessage>()

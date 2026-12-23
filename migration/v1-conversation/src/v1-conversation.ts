@@ -1,3 +1,4 @@
+import { UnreadableEventError } from '@heynixie/events';
 import type { EventEnvelope, EventLog, JsonObject } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
 import { mintImportShortIDs } from '@heynixie/kernel/import';
@@ -211,19 +212,28 @@ async function readStaged(tx: ReadTransaction, log: EventLog): Promise<StagedCon
   const opened = new Map<string, OpenedMessage>();
   const taken = new Set<string>();
 
+  const unreadable: string[] = [];
   let sessionCopies: string[] | null = null;
 
   for await (const envelope of readAllEvents(tx, log)) {
-    if (envelope.kind === THREAD_KINDS.opened) {
-      sessionCopies = collectCopiedFrom(envelope);
-    } else if (envelope.kind === THREAD_KINDS.taken) {
-      for (const messageID of pickTakenIDs(envelope)) {
-        taken.add(messageID);
-      }
-    } else if (envelope.subject.type === MESSAGE_SUBJECT_TYPE) {
-      const message = await readStagedMessage(tx, log, envelope);
+    try {
+      if (envelope.kind === THREAD_KINDS.opened) {
+        sessionCopies = collectCopiedFrom(envelope);
+      } else if (envelope.kind === THREAD_KINDS.taken) {
+        for (const messageID of pickTakenIDs(envelope)) {
+          taken.add(messageID);
+        }
+      } else if (envelope.subject.type === MESSAGE_SUBJECT_TYPE) {
+        const message = await readStagedMessage(tx, log, envelope);
 
-      opened.set(envelope.subject.id, message);
+        opened.set(envelope.subject.id, message);
+      }
+    } catch (error) {
+      if (!(error instanceof UnreadableEventError)) {
+        throw error;
+      }
+
+      unreadable.push(`event ${envelope.eventID}: ${error.message}`);
     }
   }
 
@@ -234,7 +244,7 @@ async function readStaged(tx: ReadTransaction, log: EventLog): Promise<StagedCon
     ]),
   );
 
-  return { messages, sessionCopies };
+  return { messages, sessionCopies, unreadable };
 }
 
 function collectCopiedFrom(envelope: EventEnvelope): string[] {
@@ -247,9 +257,9 @@ function collectCopiedFrom(envelope: EventEnvelope): string[] {
 }
 
 function pickTakenIDs(envelope: EventEnvelope): readonly string[] {
-  const parsed = parseThreadClear(envelope.kind, envelope.clear);
-
-  return parsed.kind === THREAD_KINDS.taken ? parsed.clear.messageIDs : [];
+  return match(parseThreadClear(envelope.kind, envelope.clear))
+    .with({ kind: THREAD_KINDS.taken }, (parsed) => parsed.clear.messageIDs)
+    .otherwise(() => []);
 }
 
 async function readStagedMessage(
@@ -284,8 +294,6 @@ interface MessageFacts {
   readonly from: StagedMessage['from'];
 }
 
-// The threads feature reads each event as it will once the store starts, so one it can't read fails
-// the check.
 function pickMessageFacts(envelope: EventEnvelope): MessageFacts {
   return match<ParsedClear, MessageFacts>(parseThreadClear(envelope.kind, envelope.clear))
     .with({ kind: THREAD_KINDS.said }, (said) => ({
