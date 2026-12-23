@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { done } from '../authoring/done.ts';
 import { refuse } from '../authoring/refuse.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
+import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
 import type { ActionResult } from '../types.ts';
 import { runTestThread } from './test-utils/run-test-thread.ts';
@@ -463,6 +464,17 @@ async function setupTest() {
 
       return asked.kind === 'asked' ? asked.actionID : asked.kind;
     },
+    readStartedEventID: async (actionID: string) => {
+      const row = await testHost.store.withReadTransaction((tx) =>
+        KERNEL_OWNER.toTables(tx)
+          .selectFrom('kernel_actions')
+          .select('started_event_id')
+          .where('action_id', '=', actionID)
+          .executeTakeFirstOrThrow(),
+      );
+
+      return row.started_event_id;
+    },
     readQuestions: async (state: 'open' | 'withdrawn') => {
       const listed = await testHost.capability().act('kernel.questions', { state });
 
@@ -515,6 +527,37 @@ test.each([
     },
     kinds: ['erased', 'erased', 'erased'],
   });
+});
+
+test('#forget erases a bed when the start of a question that quotes it has damaged clear fields', async () => {
+  const ctx = await setupTest();
+  const planted = await ctx.plantBed('north');
+  const actionID = await ctx.askToLabel(planted.eventID);
+  const startedEventID = await ctx.readStartedEventID(actionID);
+
+  await seedDamagedClear(ctx.store, startedEventID);
+
+  await ctx.forget(planted.subject.id);
+
+  const kinds = await ctx.readPayloadKinds([planted.eventID]);
+
+  expect(kinds).toStrictEqual(['erased']);
+});
+
+test('#forget erases a bed while a question about another bed has a damaged start', async () => {
+  const ctx = await setupTest();
+  const planted = await ctx.plantBed('north');
+  const other = await ctx.plantBed('south');
+  const actionID = await ctx.askToLabel(other.eventID);
+  const startedEventID = await ctx.readStartedEventID(actionID);
+
+  await seedDamagedClear(ctx.store, startedEventID);
+
+  await ctx.forget(planted.subject.id);
+
+  const kinds = await ctx.readPayloadKinds([planted.eventID]);
+
+  expect(kinds).toStrictEqual(['erased']);
 });
 
 test('#forget erases the event an erased copy was copied from', async () => {
