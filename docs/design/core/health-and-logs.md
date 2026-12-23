@@ -141,8 +141,7 @@ toErrorFields(error); // → { error: 'TypeError', code: 'ECONNRESET' }, with no
 - Bun prints an error that a server or the process leaves uncaught, with its message and source. So
   each server that nixie opens catches its own failures, in a streamed body too, and turns off Bun's
   error page.
-- An error that nothing caught is logged as `process.uncaught_error`, with its class, and nixie goes
-  on.
+- nixie logs an error that nothing caught as `process.uncaught_error`, with its class, and goes on.
 - Packages never call `console`. A lint rule refuses it outside an app's entry, a program that only
   CI or a person runs, and tests.
 - The kernel adds `feature`, and logs each worker's first failure, each change of its error's class

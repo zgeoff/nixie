@@ -131,6 +131,22 @@ test('it calls the body off when the client goes away in the middle of a read, a
   });
 });
 
+test('it reports a body that fails to stop once the client went away', async () => {
+  const ctx = setupTest();
+
+  const error = new Error('the tap would not close');
+
+  const body = new ReadableStream<Uint8Array>({
+    cancel: () => {
+      throw error;
+    },
+  });
+
+  await guardBody(new Response(body), ctx.onFault).body?.cancel();
+
+  expect(ctx.faults).toStrictEqual([error]);
+});
+
 test('it throws on a value that is no Response, and names nothing of it', () => {
   const ctx = setupTest();
 

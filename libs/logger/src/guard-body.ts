@@ -35,19 +35,23 @@ export function guardBody(answer: unknown, onFault: (error: unknown) => void): R
             return;
           }
 
-          if (!isCalledOff(error)) {
-            onFault(error);
-          }
-
           // Bun cuts the connection, so the client sees that the body is not whole. It prints any
           // reason given here but undefined.
           controller.error(undefined);
+
+          if (!isCalledOff(error)) {
+            onFault(error);
+          }
         }
       },
       cancel: async (reason) => {
         client.isGone = true;
 
-        await reader.cancel(reason);
+        try {
+          await reader.cancel(reason);
+        } catch (error) {
+          onFault(error);
+        }
       },
     },
 

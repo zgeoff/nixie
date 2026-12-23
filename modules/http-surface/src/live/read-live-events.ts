@@ -77,8 +77,9 @@ export async function* readLiveEvents(
 
     const opening = await ports.signedIn.sessions.check(follow.session.token, { for: 'open' });
 
-    // Its page opens the feed again, so one whose session nobody could check tells nothing.
+    // Its page opens the feed again, so one whose session nobody could check tells the page nothing.
     if (opening.kind === 'failed') {
+      writeCheckFailure(ports.log, opening);
       throw new ORPCError('INTERNAL_SERVER_ERROR', { cause: opening.error });
     }
 

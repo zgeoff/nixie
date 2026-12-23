@@ -971,6 +971,24 @@ test('it logs the class of an error that a call did not refuse with, and nothing
   });
 });
 
+test('#live.follow logs a session check that fails as the feed opens', async () => {
+  const ctx = setupTest();
+
+  const signedIn = await ctx.signIn('code-1');
+
+  ctx.sessions.failOpen(new RangeError('the marrowfat bed flooded'));
+
+  const live = await ctx.follow(signedIn.client, {});
+
+  await waitFor(() => {
+    expect(live.state.error).not.toBeNull();
+  });
+
+  expect(ctx.lines).toStrictEqual([
+    { event: 'web.session_check_failed', step: 'read-session', error: 'RangeError' },
+  ]);
+});
+
 test('#live.follow logs the class of the error alone when an open feed breaks, and tells the client no more', async () => {
   const ctx = setupTest();
 
