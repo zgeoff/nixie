@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildSandboxSpec, sandboxSizes } from '@heynixie/sandbox';
 import type { Sandbox } from '@heynixie/sandbox';
+import { ignoreRejection } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
@@ -553,11 +554,9 @@ test('it moves the disk in the background when the old sandbox is one to replace
     files: { '/home/stub/files/note.txt': 'tide times' },
   });
 
-  ctx.computer.startMove();
+  await ctx.computer.startMove();
 
-  await waitFor(() => {
-    expect(ctx.adapter.destroyed).toStrictEqual([old.id]);
-  });
+  expect(ctx.adapter.destroyed).toStrictEqual([old.id]);
 });
 
 test('it logs the start of a move, and its end with the files, bytes and time it took', async () => {
@@ -603,7 +602,7 @@ test('it answers moving to a call that waits out its turn behind a move', async 
 
   ctx.hold.isHeld = true;
 
-  ctx.computer.startMove();
+  ignoreRejection(ctx.computer.startMove(), 'the test holds the move open');
 
   await ctx.heldExecReached;
 
@@ -628,7 +627,7 @@ test('it closes a watch as moving while a move runs, without waiting for it', as
 
   ctx.hold.isHeld = true;
 
-  ctx.computer.startMove();
+  ignoreRejection(ctx.computer.startMove(), 'the test holds the move open');
 
   await ctx.heldExecReached;
 
@@ -691,7 +690,7 @@ test('it stops during a move without waiting for it, and keeps the old disk', as
 
   ctx.hold.isHeld = true;
 
-  ctx.computer.startMove();
+  ignoreRejection(ctx.computer.startMove(), 'the test holds the move open');
 
   await ctx.heldExecReached;
 
@@ -718,7 +717,7 @@ test('it copies from the old disk again after a restart in the middle of a move'
 
   ctx.hold.isHeld = true;
 
-  ctx.computer.startMove();
+  ignoreRejection(ctx.computer.startMove(), 'the test holds the move open');
 
   await ctx.heldExecReached;
 
