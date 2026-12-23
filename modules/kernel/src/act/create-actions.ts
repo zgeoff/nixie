@@ -10,7 +10,7 @@ import { QUESTION_SCHEMAS } from '../questions/question-schemas.ts';
 import { buildFeatureReadTx } from '../transactions/build-feature-read-tx.ts';
 import { buildFeatureWriteTx } from '../transactions/build-feature-write-tx.ts';
 import { buildTxScope } from '../transactions/build-tx-scope.ts';
-import type { ActionID, ActionResult, Question } from '../types.ts';
+import type { ActionID, ActionResult, DescriptionField, Question } from '../types.ts';
 import { buildInputDigest } from './build-input-digest.ts';
 import { createOnceFlights } from './create-once-flights.ts';
 import type { OnceFlights } from './create-once-flights.ts';
@@ -62,6 +62,37 @@ export function createActions(deps: ActDeps): KernelActions {
     act: (request) => deps.context.acts.track(runAnswered(deps, flights, request)),
     findAction: readFoundReply,
     resume: (request) => deps.context.acts.track(resumeAction(deps, request)),
+    readPlaces: async (ktx, actionID) => {
+      const view = await readActionView(deps, ktx, actionID);
+
+      const installed = view === null ? undefined : deps.context.operations.get(view.operation);
+
+      const parsed =
+        installed === undefined || view?.input.kind !== 'present'
+          ? null
+          : parseActInput(installed.operation, view.input.value);
+
+      if (view === null || installed === undefined || parsed?.kind !== 'parsed') {
+        return null;
+      }
+
+      const read = await readImpact(deps, ktx.tx, {
+        installed,
+        origin: { actor: view.actor, cause: view.cause },
+        value: parsed.value,
+      });
+
+      return read.kind === 'failed'
+        ? null
+        : { destinations: read.impact.destinations, contacts: read.impact.contacts };
+    },
+    readKeptWords: async (ktx, actionID) => {
+      const kept = await readKeptWords(deps, ktx, actionID);
+
+      return kept.kind === 'failed'
+        ? null
+        : [kept.value.sentence, ...kept.value.fields.map((line) => readLine(line))].join('\n');
+    },
     redraw: async (ktx, actionID, input, reads) => {
       const view = await readActionView(deps, ktx, actionID);
 
@@ -272,6 +303,10 @@ async function readKeptWords(
     : { kind: 'drawn', value: words, version: `kept/${eventID}` };
 }
 
+function readLine(field: DescriptionField): string {
+  return 'value' in field ? `${field.label}: ${field.value}` : field.label;
+}
+
 // Asks the policy again for an action already recorded, before a send's next attempt, and records
 // the ruling. An input since forgotten gives none. A stop, a policy that breaks and a failed impact
 // all throw, so the caller's transaction rolls back.
@@ -282,8 +317,19 @@ async function checkPolicy(
 ): Promise<PolicyCheck> {
   const judged = await readJudgement(deps, ktx, request);
 
-  if (judged.kind === 'unusable-input') {
+  if (judged.kind !== 'ruled') {
     return judged;
+  }
+
+  const checked: PolicyCheck = {
+    kind: 'ruled',
+    ruling: judged.ruling,
+    destinations: judged.impact.destinations,
+    contacts: judged.impact.contacts,
+  };
+
+  if (request.isLook === true && judged.ruling.kind !== 'deny') {
+    return checked;
   }
 
   const position = await ktx.db
@@ -301,19 +347,17 @@ async function checkPolicy(
     contacts: judged.impact.contacts,
     copies: judged.cardContacts.reads,
     routine: false,
-    ...(request.destination === undefined ? {} : { destination: request.destination }),
+    ...(request.found === undefined ? {} : { destination: request.found.destination }),
   });
 
-  return judged.ruling;
+  return checked;
 }
 
 async function readJudgement(
   deps: ActDeps,
   ktx: KernelWriteTx,
   request: PolicyCheckRequest,
-): Promise<
-  Extract<Judgement, { kind: 'ruled' }> | Extract<PolicyCheck, { kind: 'unusable-input' }>
-> {
+): Promise<Extract<Judgement, { kind: 'ruled' }> | Exclude<PolicyCheck, { kind: 'ruled' }>> {
   const view = await readActionView(deps, ktx, request.actionID);
 
   const installed = view === null ? undefined : deps.context.operations.get(view.operation);
@@ -339,8 +383,12 @@ async function readJudgement(
     check: request.check,
     signal: deps.context.signal,
     marks: request.marks,
-    ...(request.destination === undefined ? {} : { destination: request.destination }),
+    ...(request.found === undefined ? {} : { found: request.found }),
   });
+
+  if (judged.kind === 'failed' && judged.hasBadPlace === true) {
+    return { kind: 'bad-place', reason: judged.reason };
+  }
 
   if (judged.kind === 'stopped') {
     throw new ActionStoppedError();

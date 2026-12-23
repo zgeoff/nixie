@@ -6,6 +6,7 @@ import { readHoldFacts } from '../holds/read-holds.ts';
 import { readSendHolds } from '../holds/read-send-holds.ts';
 import { writeRestored } from '../holds/write-restored.ts';
 import type { KernelContext, KernelParts, KernelReadTx, KernelWriteTx } from '../kernel-parts.ts';
+import { toStoredContacts } from '../places/to-stored-contacts.ts';
 import { readGivenAtMs } from '../questions/read-given-at-ms.ts';
 import type { ActionID, Hold, Outcome, SendID, WithdrawnBy } from '../types.ts';
 import { createWaker } from '../wake/create-waker.ts';
@@ -39,7 +40,7 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
 
   const waiters = createOutcomeWaiters();
   const waker = createWaker();
-  const deps: SendsDeps = { context, parts, waiters, wake: waker.wake };
+  const deps: SendsDeps = { context, parts, waiters, probes: new Map(), wake: waker.wake };
   const worker = createSendWorker(deps, waker);
 
   // Each wait for an outcome looks again when a hold may have begun.
@@ -289,14 +290,17 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
 
       // An action that only read what is forgotten keeps its record, so what may have gone is still
       // settled.
-      return writeAbandoned(
-        ktx,
-        rows.filter(
-          (row) =>
-            named.has(row.action_id) || (row.state === 'queued' && reading.has(row.action_id)),
-        ),
-        'forget',
+      const ended = rows.filter(
+        (row) => named.has(row.action_id) || (row.state === 'queued' && reading.has(row.action_id)),
       );
+
+      ktx.afterCommit(() => {
+        for (const row of ended) {
+          deps.probes.get(row.send_id)?.abort();
+        }
+      });
+
+      return writeAbandoned(ktx, ended, 'forget');
     },
 
     onUnknownAnswered: async (ktx, sendID, answer) => {
@@ -338,7 +342,19 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
         return;
       }
 
-      // What the user filled in is sealed, and copies the action, so a forget of the action erases it.
+      // Only an answer to the rules approves the places on its card.
+      const places =
+        row.held_by === 'ruling'
+          ? await parts().actions.readPlaces(ktx, toTagged<ActionID>(row.action_id))
+          : null;
+
+      const payload = {
+        ...(answer.given === null ? {} : { given: answer.given }),
+        ...(row.held_by === 'ruling' ? { contacts: toStoredContacts(places?.contacts ?? []) } : {}),
+      };
+
+      // What the user filled in or approved is sealed, and copies the action, so a forget of the
+      // action erases it.
       await ktx.append({
         kind: 'kernel.send-answered',
         subject: { type: 'kernel.send', id: sendID },
@@ -347,10 +363,10 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
           hasGiven: answer.given !== null,
           ...(answer.atMs === ktx.nowMs ? {} : { givenAtMs: answer.atMs }),
         },
-        ...(answer.given === null
+        ...(Object.keys(payload).length === 0
           ? {}
           : {
-              payload: { given: answer.given },
+              payload,
               references: [
                 { role: 'copies', target: { type: 'kernel.action', id: row.action_id } },
               ],

@@ -36,6 +36,9 @@ export type ReadImpact =
 
       // what the impact read, which the reason can quote
       readonly reads: readonly SubjectRef[];
+
+      // It names a place that no request can go to, which no wait mends.
+      readonly hasBadPlace?: true;
     };
 
 // Works out what the action does from the store as it stands in this transaction, with its places
@@ -108,6 +111,7 @@ export async function readImpact(
       kind: 'failed',
       reason: `the impact of ${installed.name} failed: ${places.reason}`,
       reads,
+      hasBadPlace: true,
     };
   }
 

@@ -3,16 +3,8 @@ import { isUseAllowed } from '../authoring/is-use-allowed.ts';
 import type { UseLimit } from '../authoring/is-use-allowed.ts';
 import type { ReadTransaction, SubjectRef } from '../core-tier/types.ts';
 import type { InstalledOperation } from '../kernel-parts.ts';
-import { parseImpactPlaces } from '../places/parse-impact-places.ts';
-import type {
-  Actor,
-  Check,
-  Destination,
-  JudgedImpact,
-  Presence,
-  Ruling,
-  WiredRead,
-} from '../types.ts';
+import type { FoundPlace } from '../places/parse-found-place.ts';
+import type { Actor, Check, JudgedImpact, Presence, Ruling, WiredRead } from '../types.ts';
 import { findEffectIssue } from './find-effect-issue.ts';
 import { markWaitStage } from './mark-wait-stage.ts';
 import { pickEffects } from './pick-effects.ts';
@@ -31,8 +23,8 @@ export interface JudgeRequest {
   readonly check: Check;
   readonly signal: AbortSignal;
 
-  // Judged in place of the destinations the impact names, for a place an attempt found.
-  readonly destination?: Destination;
+  // Judged in place of the places the impact names, for one that an attempt found or a probe goes to.
+  readonly found?: FoundPlace;
 
   // Null for a judgement in a read, which the store does not watch.
   readonly marks: WaitMarks | null;
@@ -64,6 +56,9 @@ export type Judgement =
 
       // what the impact read, which the reason can quote
       readonly reads: readonly SubjectRef[];
+
+      // The impact names a place that no request can go to, which no wait mends.
+      readonly hasBadPlace?: true;
     }
   | typeof POLICY_STOPPED;
 
@@ -139,14 +134,10 @@ export async function judgeAction(
     return { ...ruled, ruling: buildFaultDenial(POLICY_WAITED), isFault: true };
   }
 
-  if (request.destination !== undefined) {
-    const found = parseImpactPlaces({ destinations: [request.destination] });
+  if (request.found !== undefined) {
+    const found = request.found;
 
-    if (found.kind === 'invalid') {
-      return { ...ruled, ruling: { kind: 'deny', reason: { text: found.reason, credits: [] } } };
-    }
-
-    impact = { ...impact, destinations: found.destinations, contacts: found.contacts };
+    impact = { ...impact, destinations: [found.destination], contacts: found.contacts };
   }
 
   markWaitStage(marks, 'policy');

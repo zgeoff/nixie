@@ -14,11 +14,14 @@ export interface LimitedWork<T> {
   // Aborts when nixie itself cuts its work off.
   readonly signal: AbortSignal;
 
-  // What the work comes to when it runs into its limit.
+  // Ends the work early, as its limit does. Left out, only the limit does.
+  readonly cut?: AbortSignal;
+
+  // What the work comes to when it runs into its limit, or is cut.
   readonly late: T;
 }
 
-// Runs one attempt or probe within its time limit. At the limit the signal aborts, and every use of
+// Runs one attempt or probe within its time limit. At the limit, or once it is cut, the signal aborts, and every use of
 // the tables is refused from then on, a write that is about to commit too. A grace later the work
 // counts as late, whether or not it has returned.
 export async function runWithinLimit<T>(
@@ -49,16 +52,22 @@ export async function runWithinLimit<T>(
   };
 
   const waitForLimit = async (): Promise<T> => {
-    const cut = AbortSignal.any([settled.signal, plan.signal]);
+    const ended = AbortSignal.any([settled.signal, plan.signal]);
+    const waited = AbortSignal.any([ended, ...(plan.cut === undefined ? [] : [plan.cut])]);
 
-    await deps.context.clock.sleep(plan.limitMs ?? defaultTimeLimitMs, cut);
+    await deps.context.clock.sleep(plan.limitMs ?? defaultTimeLimitMs, waited);
 
     // The work ends on its own, or by nixie's own stop.
-    if (cut.aborted) {
+    if (ended.aborted) {
       return new Promise<T>(() => {});
     }
 
-    limit.abort(new Error('the attempt took longer than its time limit'));
+    const reason =
+      plan.cut?.aborted === true
+        ? 'the action was forgotten'
+        : 'it took longer than its time limit';
+
+    limit.abort(new Error(reason));
 
     await deps.context.clock.sleep(abortGraceMs, plan.signal);
 

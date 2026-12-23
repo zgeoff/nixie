@@ -77,7 +77,7 @@ const sendEventKinds = Object.keys(sendClearSchemas).filter(
 // Reads only clear fields, which an erase keeps, so a forget leaves every row as it was.
 export const sendsProjection: Projection<KernelTables> = {
   name: 'kernel-sends',
-  version: 5,
+  version: 6,
   kinds: sendEventKinds,
   reset: async (db) => {
     await db.deleteFrom('kernel_sends').execute();
