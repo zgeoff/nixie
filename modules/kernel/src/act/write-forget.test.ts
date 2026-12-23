@@ -1,9 +1,12 @@
 import { expect, test } from 'bun:test';
+import { EVENTS_OWNER } from '@heynixie/events';
 import { seedDamagedClear, seedDamagedPayload } from '@heynixie/events/test-utils';
+import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { done } from '../authoring/done.ts';
 import { refuse } from '../authoring/refuse.ts';
+import { SendRefusedError } from '../authoring/send-refused-error.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
@@ -235,8 +238,51 @@ async function setupTest() {
     apply: () => Promise.resolve(done(null)),
   });
 
+  // Orders seeds for a bed, which its card names, from a shop that is busy, or that never answers.
+  // Only an order from the busy shop reads the bed in its apply too.
+  const buildOrder = (isShopSilent: boolean) =>
+    kit.operation({
+      description: 'Orders seeds for the bed a garden event names.',
+      input: z.object({ eventID: z.string() }),
+      output: z.null(),
+      impact: () => ({
+        changesData: true,
+        undoable: false,
+        destinations: [{ kind: 'service', id: 'seed-shop' }],
+        widensAccess: false,
+      }),
+      describe: async (input, tx) => {
+        const read = await tx.readPayload(input.eventID);
+
+        const name = read.kind === 'present' ? z.string().parse(read.payload['name']) : read.kind;
+
+        return { sentence: `Order seeds for ${name}.`, fields: [] };
+      },
+      apply: async (tx, input) => {
+        if (!isShopSilent) {
+          await tx.readPayload(input.eventID);
+        }
+
+        return tx.send({ seeds: 'peas' });
+      },
+      send: {
+        intent: z.object({ seeds: z.string() }),
+        retry: isShopSilent ? { kind: 'never' } : { kind: 'with-key', windowMs: 60_000 },
+        attempt: () => {
+          const failure = isShopSilent
+            ? new Error('the shop never answered')
+            : new SendRefusedError('the shop is busy', { canClear: true });
+
+          return Promise.reject(failure);
+        },
+        record: () => Promise.resolve(),
+      },
+    });
+
   const garden = kit.feature({
     operations: {
+      'garden.order': buildOrder(false),
+      'garden.order-unanswered': buildOrder(true),
       'garden.inspect': inspect,
       'garden.fence': fence,
       'garden.look': look,
@@ -284,6 +330,15 @@ async function setupTest() {
       return Promise.resolve({ kind: 'allow', reason: { text: 'allowed', credits: [] } });
     },
   });
+
+  const readSendRow = (actionID: string) =>
+    testHost.store.withReadTransaction((tx) =>
+      KERNEL_OWNER.toTables(tx)
+        .selectFrom('kernel_sends')
+        .select(['state', 'attempts'])
+        .where('action_id', '=', actionID)
+        .executeTakeFirstOrThrow(),
+    );
 
   return {
     ...testHost,
@@ -459,6 +514,52 @@ async function setupTest() {
       testHost
         .capability(undefined, { cause: [{ type: 'garden.bed', id: bedID }] })
         .act('garden.plant', { seeds: 'carrots' }),
+    order: async (operation: 'garden.order' | 'garden.order-unanswered', eventID: string) => {
+      const sent = await testHost.capability().act(operation, { eventID });
+
+      invariant(sent.kind === 'sending', `the order ended ${sent.kind}`);
+
+      // The first attempt is over, so the send waits for its next one or for the user.
+      await waitFor(async () => {
+        const row = await readSendRow(sent.actionID);
+
+        expect(row).toMatchObject({
+          state: operation === 'garden.order-unanswered' ? 'unknown' : 'queued',
+          attempts: 1,
+        });
+      });
+
+      return sent.actionID;
+    },
+    readUnknownEventID: async () => {
+      const row = await testHost.store.withReadTransaction((tx) =>
+        EVENTS_OWNER.toTables(tx)
+          .selectFrom('events_log')
+          .select('event_id')
+          .where('kind', '=', 'kernel.send-unknown')
+          .executeTakeFirstOrThrow(),
+      );
+
+      return row.event_id;
+    },
+    readSendState: async (actionID: string) => {
+      const row = await readSendRow(actionID);
+
+      return row.state;
+    },
+    readQuestionStates: async (actionID: string) => {
+      const rows = await testHost.store.withReadTransaction((tx) =>
+        KERNEL_OWNER.toTables(tx)
+          .selectFrom('kernel_questions')
+          .select('state')
+          .where('action_id', '=', actionID)
+          .orderBy('raised_at_ms')
+          .orderBy('question_id')
+          .execute(),
+      );
+
+      return rows.map((row) => row.state).toSorted();
+    },
     askToLabel: async (eventID: string) => {
       const asked = await testHost.capability().act('garden.label', { eventID, label: 'shade' });
 
@@ -529,35 +630,191 @@ test.each([
   });
 });
 
-test('#forget erases a bed when the start of a question that quotes it has damaged clear fields', async () => {
-  const ctx = await setupTest();
-  const planted = await ctx.plantBed('north');
-  const actionID = await ctx.askToLabel(planted.eventID);
-  const startedEventID = await ctx.readStartedEventID(actionID);
+test.each([
+  { damaged: 'words', seed: seedDamagedPayload, told: {} },
+  { damaged: 'clear fields', seed: seedDamagedClear, told: { mayLeaveQuotes: true } },
+])(
+  '#forget withdraws a question that quotes the subject when its action has damaged $damaged',
+  async (row) => {
+    const ctx = await setupTest();
+    const planted = await ctx.plantBed('north');
+    const actionID = await ctx.askToLabel(planted.eventID);
+    const startedEventID = await ctx.readStartedEventID(actionID);
 
-  await seedDamagedClear(ctx.store, startedEventID);
+    await row.seed(ctx.store, startedEventID);
 
-  await ctx.forget(planted.subject.id);
+    const result = await ctx.forget(planted.subject.id);
+    const kinds = await ctx.readPayloadKinds([planted.eventID]);
+    const payloads = await ctx.readActionPayloads(actionID);
+    const questions = await ctx.readQuestionStates(actionID);
 
-  const kinds = await ctx.readPayloadKinds([planted.eventID]);
+    expect({ result, kinds, started: payloads.started?.kind, questions }).toStrictEqual({
+      result: {
+        erasedEvents: expect.any(Number),
+        erasedResults: 1,
+        withdrawnQuestions: 1,
+        abandonedSends: 0,
+        ...row.told,
+      },
+      kinds: ['erased'],
+      started: 'erased',
+      questions: ['withdrawn'],
+    });
+  },
+);
 
-  expect(kinds).toStrictEqual(['erased']);
-});
-
-test('#forget erases a bed while a question about another bed has a damaged start', async () => {
+test.each([
+  { damaged: 'words', seed: seedDamagedPayload },
+  { damaged: 'clear fields', seed: seedDamagedClear },
+])('#forget leaves the question of an unrelated action with damaged $damaged open', async (row) => {
   const ctx = await setupTest();
   const planted = await ctx.plantBed('north');
   const other = await ctx.plantBed('south');
   const actionID = await ctx.askToLabel(other.eventID);
   const startedEventID = await ctx.readStartedEventID(actionID);
 
-  await seedDamagedClear(ctx.store, startedEventID);
+  await row.seed(ctx.store, startedEventID);
 
-  await ctx.forget(planted.subject.id);
-
+  const result = await ctx.forget(planted.subject.id);
   const kinds = await ctx.readPayloadKinds([planted.eventID]);
+  const questions = await ctx.readQuestionStates(actionID);
 
-  expect(kinds).toStrictEqual(['erased']);
+  expect({ result, kinds, questions }).toStrictEqual({
+    result: { erasedEvents: 1, erasedResults: 0, withdrawnQuestions: 0, abandonedSends: 0 },
+    kinds: ['erased'],
+    questions: ['open'],
+  });
+});
+
+test.each([
+  { damaged: 'words', seed: seedDamagedPayload },
+  { damaged: 'clear fields', seed: seedDamagedClear },
+])(
+  '#forget withdraws a question asked in work for the subject when its action has damaged $damaged',
+  async (row) => {
+    const ctx = await setupTest();
+    const planted = await ctx.plantBed('north');
+    const asked = await ctx.askToPlant(planted.subject.id);
+
+    invariant(asked.kind === 'asked', `the planting ended ${asked.kind}`);
+
+    const startedEventID = await ctx.readStartedEventID(asked.actionID);
+
+    await row.seed(ctx.store, startedEventID);
+
+    const result = await ctx.forget(planted.subject.id);
+    const questions = await ctx.readQuestionStates(asked.actionID);
+
+    expect({ result, questions }).toStrictEqual({
+      result: { erasedEvents: 1, erasedResults: 0, withdrawnQuestions: 1, abandonedSends: 0 },
+      questions: ['withdrawn'],
+    });
+  },
+);
+
+test.each([
+  { damaged: 'words', seed: seedDamagedPayload, told: {} },
+  { damaged: 'clear fields', seed: seedDamagedClear, told: { mayLeaveQuotes: true } },
+])('#forget ends the queued send of an action it erases that has damaged $damaged', async (row) => {
+  const ctx = await setupTest();
+  const planted = await ctx.plantBed('north');
+  const actionID = await ctx.order('garden.order', planted.eventID);
+  const startedEventID = await ctx.readStartedEventID(actionID);
+
+  await row.seed(ctx.store, startedEventID);
+
+  const result = await ctx.forget(planted.subject.id);
+  const kinds = await ctx.readPayloadKinds([planted.eventID]);
+  const payloads = await ctx.readActionPayloads(actionID);
+  const send = await ctx.readSendState(actionID);
+
+  expect({ result, kinds, started: payloads.started?.kind, send }).toStrictEqual({
+    result: {
+      erasedEvents: expect.any(Number),
+      erasedResults: 1,
+      withdrawnQuestions: 0,
+      abandonedSends: 1,
+      ...row.told,
+    },
+    kinds: ['erased'],
+    started: 'erased',
+    send: 'abandoned',
+  });
+});
+
+test.each([
+  { damaged: 'words', seed: seedDamagedPayload },
+  { damaged: 'clear fields', seed: seedDamagedClear },
+])('#forget leaves the queued send of an unrelated action with damaged $damaged', async (row) => {
+  const ctx = await setupTest();
+  const planted = await ctx.plantBed('north');
+  const other = await ctx.plantBed('south');
+  const actionID = await ctx.order('garden.order', other.eventID);
+  const startedEventID = await ctx.readStartedEventID(actionID);
+
+  await row.seed(ctx.store, startedEventID);
+
+  const result = await ctx.forget(planted.subject.id);
+  const kinds = await ctx.readPayloadKinds([planted.eventID]);
+  const send = await ctx.readSendState(actionID);
+
+  expect({ result, kinds, send }).toStrictEqual({
+    result: { erasedEvents: 1, erasedResults: 0, withdrawnQuestions: 0, abandonedSends: 0 },
+    kinds: ['erased'],
+    send: 'queued',
+  });
+});
+
+test.each([
+  { damaged: 'words', seed: seedDamagedPayload },
+  { damaged: 'clear fields', seed: seedDamagedClear },
+])(
+  '#forget asks again whether a send happened when its card named the subject and its action has damaged $damaged',
+  async (row) => {
+    const ctx = await setupTest();
+    const planted = await ctx.plantBed('north');
+    const actionID = await ctx.order('garden.order-unanswered', planted.eventID);
+    const startedEventID = await ctx.readStartedEventID(actionID);
+
+    await row.seed(ctx.store, startedEventID);
+
+    const result = await ctx.forget(planted.subject.id);
+    const questions = await ctx.readQuestionStates(actionID);
+    const send = await ctx.readSendState(actionID);
+
+    expect({ result, questions, send }).toStrictEqual({
+      result: {
+        erasedEvents: expect.any(Number),
+        erasedResults: 0,
+        withdrawnQuestions: 1,
+        abandonedSends: 0,
+      },
+      questions: ['open', 'withdrawn'],
+      send: 'unknown',
+    });
+  },
+);
+
+test('#forget asks again whether a send happened when a record of the send is damaged', async () => {
+  const ctx = await setupTest();
+  const planted = await ctx.plantBed('north');
+  const actionID = await ctx.order('garden.order-unanswered', planted.eventID);
+  const unknownEventID = await ctx.readUnknownEventID();
+
+  await seedDamagedClear(ctx.store, unknownEventID);
+
+  const result = await ctx.forget(planted.subject.id);
+  const questions = await ctx.readQuestionStates(actionID);
+
+  expect({ result, questions }).toStrictEqual({
+    result: {
+      erasedEvents: expect.any(Number),
+      erasedResults: 0,
+      withdrawnQuestions: 1,
+      abandonedSends: 0,
+    },
+    questions: ['open', 'withdrawn'],
+  });
 });
 
 test('#forget erases the event an erased copy was copied from', async () => {

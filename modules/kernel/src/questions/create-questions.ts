@@ -200,15 +200,14 @@ async function withdrawQuestions(
   for (const row of rows) {
     const actionID = QUESTION_SCHEMAS.actionID.parse(row.action_id);
 
-    const action = await parts().actions.readAction(ktx, actionID);
-    const stored = await parts().actions.readInput(ktx, actionID);
+    const action = await parts().actions.readActionFacts(ktx, actionID);
 
     const candidate = {
       actionID: row.action_id,
       questionID: row.question_id,
       reason: row.reason,
       cause: action?.cause ?? [],
-      inputErased: stored.kind === 'erased',
+      inputErased: await parts().actions.readIsInputErased(ktx, actionID),
       raisedEventErased: erased.has(row.raised_event_id),
       isSendOver: await readIsSendOver(ktx, row.send_id),
     };

@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { seedDamagedClear } from '@heynixie/events/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { done } from '../authoring/done.ts';
@@ -108,6 +109,25 @@ async function setupTest() {
         choice: 'reject',
         seenDescriptionVersion: null,
       });
+
+      return asked.actionID;
+    },
+
+    // Asks about a letter whose record is then damaged.
+    askDamaged: async () => {
+      const asked = await you.act('mail.post', { to: 'moss@example.test' });
+
+      invariant(asked.kind === 'asked', `the letter ended ${asked.kind}`);
+
+      const row = await testHost.store.withReadTransaction((tx) =>
+        KERNEL_OWNER.toTables(tx)
+          .selectFrom('kernel_actions')
+          .select('started_event_id')
+          .where('action_id', '=', asked.actionID)
+          .executeTakeFirstOrThrow(),
+      );
+
+      await seedDamagedClear(testHost.store, row.started_event_id);
 
       return asked.actionID;
     },
@@ -227,6 +247,24 @@ test('it delivers the result as it stands at delivery, without what a forget era
 
   expect(ctx.notices.map((notice) => notice.result)).toStrictEqual([
     { kind: 'failed', actionID, reason: 'the record of this action was forgotten' },
+  ]);
+});
+
+test('it delivers the notice of a forgotten action whose record was damaged, and the notices beside it', async () => {
+  const ctx = await setupTest();
+  const damagedID = await ctx.askDamaged();
+
+  await ctx.forgetAction(damagedID);
+
+  const rejectedID = await ctx.rejectLetter();
+
+  await ctx.runWorker('kernel.due');
+
+  expect(
+    ctx.notices.map((notice) => ({ actionID: notice.actionID, result: notice.result?.kind })),
+  ).toIncludeSameMembers([
+    { actionID: damagedID, result: 'failed' },
+    { actionID: rejectedID, result: 'rejected' },
   ]);
 });
 

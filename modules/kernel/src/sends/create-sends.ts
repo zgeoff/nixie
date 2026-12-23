@@ -264,7 +264,10 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
       const stopped: SendRow[] = [];
 
       for (const row of rows) {
-        const action = await parts().actions.readAction(ktx, toTagged<ActionID>(row.action_id));
+        const action = await parts().actions.readActionFacts(
+          ktx,
+          toTagged<ActionID>(row.action_id),
+        );
 
         if (action?.cause.some((item) => isSameSubject(item, cause)) === true) {
           stopped.push(row);

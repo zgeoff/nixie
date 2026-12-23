@@ -316,7 +316,9 @@ async function writeEndedResult(
   const actions = deps.parts().actions;
   const actionID = toTagged<ActionID>(row.action_id);
 
-  const action = await actions.readAction(ktx, actionID);
+  // Only an answer needs the input, so a send that a forget ends never opens a damaged record.
+  const action = ended.answer === null ? null : await actions.readAction(ktx, actionID);
+
   const current = await actions.readResult(ktx, actionID);
 
   const trace = pickResultTrace(current);

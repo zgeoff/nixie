@@ -334,6 +334,14 @@ export interface ActionView {
   readonly value: unknown;
 }
 
+// What the action's row holds, for work that a damaged record must not stop.
+export interface ActionFacts {
+  readonly operation: string;
+  readonly actorID: string;
+  readonly cause: readonly SubjectRef[];
+  readonly once: string | null;
+}
+
 export interface ResumeRequest {
   readonly actionID: ActionID;
   readonly answer: Answer;
@@ -443,6 +451,16 @@ export interface Actions {
     ktx: KernelReadTx | KernelWriteTx,
     actionID: ActionID,
   ) => Promise<ActionView | null>;
+
+  // Opens no event, so it answers for an action whose record is damaged, where readAction throws.
+  readonly readActionFacts: (
+    ktx: KernelReadTx | KernelWriteTx,
+    actionID: ActionID,
+  ) => Promise<ActionFacts | null>;
+  readonly readIsInputErased: (
+    ktx: KernelReadTx | KernelWriteTx,
+    actionID: ActionID,
+  ) => Promise<boolean>;
 
   // Adds each subject the work reads or writes to touched, when given.
   readonly featureWriteTx: (
