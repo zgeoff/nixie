@@ -7,6 +7,7 @@ import type { ToolRun } from '../types';
 
 export interface LiveTools {
   readonly names: readonly string[];
+  readonly serverIDs: readonly string[];
 
   // the connections that are not forgotten, or null when nixie reads no connection scope
   readonly connections: readonly ConnectionChoice[] | null;
@@ -28,11 +29,8 @@ export async function readLiveTools(
   const liveIDs =
     connections === null ? null : new Set(connections.map((choice) => choice.connection));
 
-  const held = collectHeldToolNames(
-    run.tools,
-    options.registry.toolNames,
-    options.registry.serverIDs,
-  ).held;
+  const serverIDs = options.registry.serverIDs;
+  const held = collectHeldToolNames(run.tools, options.registry.toolNames, serverIDs).held;
 
   // the loop step adds the search tool itself, so no other harness lists it
   const listed = held.filter((name) => !heldBack.has(name) && name !== toolSearchName);
@@ -40,5 +38,6 @@ export async function readLiveTools(
   return {
     names: collectCaseDistinctNames(collectReachableTools(listed, run.connectionPins, liveIDs)),
     connections,
+    serverIDs,
   };
 }

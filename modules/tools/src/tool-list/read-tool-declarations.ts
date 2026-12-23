@@ -6,15 +6,20 @@ import { findToolPins } from '../connection/find-tool-pins';
 import type { ToolRun } from '../types';
 import { readLiveTools } from './read-live-tools';
 
+interface ToolDeclarations {
+  readonly declarations: ToolDeclaration[];
+  readonly serverIDs: readonly string[];
+}
+
 // The tools the run's model may call now, each with the input schema it reads: a pinned tool's
 // schema lists only the connections that are not forgotten.
 export async function readToolDeclarations(
   run: Pick<ToolRun, 'tools' | 'connectionPins'>,
   options: Pick<ToolCallOptions, 'registry' | 'readConnectionScope'>,
-): Promise<ToolDeclaration[]> {
+): Promise<ToolDeclarations> {
   const live = await readLiveTools(run, options);
 
-  return live.names.flatMap((name) => {
+  const declarations = live.names.flatMap((name) => {
     const registered = options.registry.findTool(name);
 
     if (registered === null) {
@@ -39,4 +44,6 @@ export async function readToolDeclarations(
       },
     ];
   });
+
+  return { declarations, serverIDs: live.serverIDs };
 }

@@ -18,13 +18,24 @@ test('it lists one of 2 tools whose names are equal apart from case, whatever or
 
   ctx.server.expose(['boxxy.item_get', 'boxxy.item_list', 'boxxy.Item_Get']);
 
-  const declarations = await readToolDeclarations(
+  const listing = await readToolDeclarations(
     { tools: ['boxxy.*'], connectionPins: {} },
     { registry: ctx.registry },
   );
 
-  expect(declarations.map((declaration) => declaration.name)).toStrictEqual([
-    'boxxy.item_list',
-    'boxxy.Item_Get',
-  ]);
+  expect(listing).toStrictEqual({
+    declarations: [
+      {
+        name: 'boxxy.item_list',
+        description: expect.any(String),
+        inputSchema: expect.objectContaining({ type: 'object' }),
+      },
+      {
+        name: 'boxxy.Item_Get',
+        description: expect.any(String),
+        inputSchema: expect.objectContaining({ type: 'object' }),
+      },
+    ],
+    serverIDs: ['boxxy', 'boxxy2', 'call'],
+  });
 });

@@ -47,7 +47,6 @@ export interface ConversationRunnerOptions {
 
   readonly toolNames: readonly string[];
 
-  readonly readToolGroups?: NonNullable<ConversationRun['readToolGroups']>;
   readonly image: string;
   readonly limits: ConversationSandboxSpec['limits'];
   readonly command: ConversationRun['command'];

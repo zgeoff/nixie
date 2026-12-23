@@ -1229,7 +1229,7 @@ test('it lists in a tools/list the declarations that a step reads for the same r
   const run = await ctx.endpoint.startRun(guestRun);
   const client = await startRunClient(run);
   const listed = await client.listTools();
-  const declarations = await ctx.readToolDeclarations(guestRun);
+  const listing = await ctx.readToolDeclarations(guestRun);
 
   const listedDeclarations: unknown = listed.tools.map((tool) => ({
     name: tool.name,
@@ -1237,10 +1237,10 @@ test('it lists in a tools/list the declarations that a step reads for the same r
     inputSchema: tool.inputSchema,
   }));
 
-  expect(declarations.map((declaration) => declaration.name)).toStrictEqual([
+  expect(listing.declarations.map((declaration) => declaration.name)).toStrictEqual([
     'notes.read',
     'stub.read_mail',
   ]);
 
-  expect(listedDeclarations).toStrictEqual(declarations);
+  expect(listedDeclarations).toStrictEqual(listing.declarations);
 });

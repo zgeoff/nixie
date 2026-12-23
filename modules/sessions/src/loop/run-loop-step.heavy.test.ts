@@ -1,4 +1,4 @@
-import { expect, mock, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { buildMockCredentialRef, createTestCredentials } from '@heynixie/credentials/test-utils';
 import type { RecordKind } from '@heynixie/log/records';
@@ -11,13 +11,11 @@ import { readInbox, writeInboxRecords } from '@heynixie/tasks/inbox';
 import { createConversationTask, recoveryNoticeCodec } from '@heynixie/tasks/task';
 import { waitForCondition } from '@heynixie/testing';
 import type { ToolEndpoint } from '@heynixie/tools/definition';
-import { collectToolGroupLines } from '@heynixie/tools/groups';
 import { buildToolSearchTool } from '@heynixie/tools/search';
 import { buildMockToolDefinition, buildServerToolSource } from '@heynixie/tools/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import type { ConversationRunnerOptions } from '../session/start-conversation-runner';
 import { startConversationRunner } from '../session/start-conversation-runner';
 import { buildMockLoopAnswer } from '../test-utils/build-mock-loop-answer';
 import { buildMockLoopCallAnswer } from '../test-utils/build-mock-loop-call-answer';
@@ -31,7 +29,7 @@ import type { StartLoopGuest } from './types';
 
 type Runner = Awaited<ReturnType<typeof startConversationRunner>>;
 
-interface RunnerOverrides extends Pick<ConversationRunnerOptions, 'readToolGroups'> {
+interface RunnerOverrides {
   readonly prompts?: PromptOverrides;
   readonly conversationClockEnabled?: boolean;
   readonly sandboxes?: SandboxAdapter;
@@ -152,13 +150,6 @@ async function setupTest() {
       });
 
       const runner = await startConversationRunner({
-        readToolGroups: () =>
-          Promise.resolve(
-            collectToolGroupLines(server.source.toolNames(), ['boxxy'], {
-              ownerName: 'the owner',
-              serverDescriptions: {},
-            }),
-          ),
         context: host.context,
 
         harness: bindHarness(profile),
@@ -166,9 +157,6 @@ async function setupTest() {
         store: credentials.store,
         sandboxes: overrides.sandboxes ?? host.sandboxes,
         tools: overrides.tools ?? host.endpoint,
-        ...(overrides.readToolGroups === undefined
-          ? {}
-          : { readToolGroups: overrides.readToolGroups }),
         toolNames: [
           'notes_read',
           'beds_photo',
@@ -748,7 +736,10 @@ test('it keeps the transcript when the next turn lists the same tools with no de
           const declared = await started.readTools(token, toolSearch);
 
           return turns.count === 1
-            ? declared.map((tool) => ({ ...tool, isDeferred: true as const }))
+            ? {
+                ...declared,
+                tools: declared.tools.map((tool) => ({ ...tool, isDeferred: true as const })),
+              }
             : declared;
         },
       };
@@ -1340,18 +1331,86 @@ test("it sends nothing after a round whose first result's images alone pass the 
   ]);
 });
 
-test('it reads the groups of deferred tools once for the prompt it sends on a new turn', async () => {
+test.each([
+  { change: 'adds its first tool', before: [], after: ['boxxy.item_get'], lines: [] },
+  {
+    change: 'removes its last tool',
+    before: ['boxxy.item_get'],
+    after: [],
+    lines: ['- boxxy: 1 tools'],
+  },
+  {
+    change: 'adds another tool',
+    before: ['boxxy.item_get'],
+    after: ['boxxy.item_get', 'boxxy.item_list'],
+    lines: ['- boxxy: 1 tools'],
+  },
+  {
+    change: 'removes one tool',
+    before: ['boxxy.item_get', 'boxxy.item_list'],
+    after: ['boxxy.item_get'],
+    lines: ['- boxxy: 2 tools'],
+  },
+])(
+  'it keeps the opening consistent when a server $change after the list is read',
+  async (scenario) => {
+    const ctx = await setupTest();
+
+    ctx.server.expose(scenario.before);
+
+    const started = await ctx.startRunner(
+      [{ kind: 'answer', answer: buildMockLoopAnswer('The beds are ready.') }],
+      {
+        toolSearch: true,
+        toolNames: ['boxxy.*'],
+        tools: {
+          startRun: async (run) => {
+            const endpoint = await ctx.endpoint.startRun(run);
+
+            return {
+              ...endpoint,
+              readTools: async (token, toolSearch) => {
+                const listed = await endpoint.readTools(token, toolSearch);
+
+                ctx.server.expose(scenario.after);
+
+                return listed;
+              },
+            };
+          },
+        },
+      },
+    );
+
+    await ctx.writeMessage('Are the beds ready?');
+    await ctx.runNextStep(started.runner);
+
+    const [request] = started.scripted.sent;
+
+    invariant(request?.type === 'request');
+
+    expect({
+      lines: request.input.system.split('\n').filter((line) => line.startsWith('- boxxy:')),
+      names: request.input.tools
+        .filter((tool) => tool.isDeferred === true && tool.name.startsWith('mcp__nixie__boxxy_'))
+        .map((tool) => tool.name),
+    }).toStrictEqual({
+      lines: [...scenario.lines],
+      names: scenario.before.map((name) => name.replace('boxxy.', 'mcp__nixie__boxxy_')),
+    });
+  },
+);
+
+test('it renders the deferred groups in an overridden conversation prompt', async () => {
   const ctx = await setupTest();
 
-  const readToolGroups = mock(() =>
-    Promise.resolve([{ id: 'garden', text: 'Read planting notes.' }]),
-  );
+  ctx.server.expose(['boxxy.item_list']);
 
   const started = await ctx.startRunner(
     [{ kind: 'answer', answer: buildMockLoopAnswer('Check the south bed.') }],
     {
       toolSearch: true,
-      readToolGroups,
+      toolNames: ['boxxy.*'],
       prompts: {
         session: {
           parts: {},
@@ -1369,8 +1428,7 @@ test('it reads the groups of deferred tools once for the prompt it sends on a ne
   invariant(request?.type === 'request');
 
   expect(request.input.system).toStartWith('You keep the garden log.\nText inside `<pasted>`');
-  expect(request.input.system).toContain('- garden: Read planting notes.');
-  expect(readToolGroups).toHaveBeenCalledTimes(1);
+  expect(request.input.system).toContain('- boxxy: 1 tools');
 });
 
 test('it opens a transcript with tool search on with each tool flagged, the search tool last and the block of their names', async () => {

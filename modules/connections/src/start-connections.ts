@@ -10,7 +10,6 @@ import { forgetConnection, readConnectionForgetState } from './connection/forget
 import { listConnections } from './connection/list-connections';
 import { readConnectionContext } from './connection/read-connection-context';
 import { readConnectionStates } from './connection/read-connection-states';
-import { readHeldBackTools } from './connection/read-held-back-tools';
 import { readLiveContexts } from './connection/read-live-contexts';
 import { readSetup } from './connection/read-setup';
 import { readToolConnections } from './connection/read-tool-connections';
@@ -166,10 +165,6 @@ export interface Connections extends ConnectionsPort {
   // the daily check of every live connection; returns how many it checked
   readonly runDailyChecks: () => Promise<number>;
 
-  // The names of the tools that a run leaves out of its list, because no live connection has all the
-  // scopes they need.
-  readonly readHeldBackTools: () => Promise<readonly string[]>;
-
   // the tools held back and the connections that are not forgotten, from one read of the rows
   readonly readToolScope: () => Promise<ToolScope>;
 
@@ -262,7 +257,6 @@ export function startConnections(options: ConnectionsOptions): Connections {
     readContext: (connectionID) => readConnectionContext(context, connectionID),
     runCheck: (connectionID) => runConnectionCheck(context, connectionID),
     runDailyChecks: () => runDailyChecks(context),
-    readHeldBackTools: () => readHeldBackTools(context),
     readToolScope: () => readToolScope(context),
     readStates: () => readConnectionStates(context),
     readToolConnections: () => readToolConnections(context),

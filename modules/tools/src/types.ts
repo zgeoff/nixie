@@ -19,6 +19,7 @@ import type { z } from 'zod';
 import type { ApprovedCallRequest, ApprovedRun } from './approved-call/run-approved-call';
 import type { KeyedResult } from './call-record/types';
 import type { PaidCallCap } from './cap/types';
+import type { ToolGroupLine } from './deferral/types';
 import type { ConnectorFailure } from './failure/types';
 import type { StepToolSearch } from './search/types';
 import type { ToolRun, ToolSession } from './session/types';
@@ -525,6 +526,11 @@ export interface ActionQueue {
   ) => Promise<ActionOutcome | null>;
 }
 
+export interface StepTools {
+  readonly tools: readonly ToolDeclaration[];
+  readonly groups: readonly ToolGroupLine[] | undefined;
+}
+
 export interface RunEndpoint {
   readonly runID: string;
   readonly token: string;
@@ -543,7 +549,7 @@ export interface RunEndpoint {
   // The tools that the step's model may call now, each under the name the model reads, for a step
   // that sends the list to its guest itself. With tool search on, the list flags each deferred tool
   // and ends with the search tool.
-  readonly readTools: (token: string, toolSearch: boolean) => Promise<ToolDeclaration[]>;
+  readonly readTools: (token: string, toolSearch: boolean) => Promise<StepTools>;
 
   // Runs one call of a model message in process, with the tool run of the step that the token
   // belongs to. The call carries a call key, so each of its writes checks the step's lease.
