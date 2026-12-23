@@ -224,7 +224,7 @@ impact: async (input, tx) => ({
   of its own, and asks `openNetwork` for one.
 - `fetch` gives up on a reply past `maxBytes`, 32 MiB when left out, counted after decompression.
   Every request keeps the limit, with a secret or without. A socket ends at 16 MiB in one message or
-  unread in all, or at a handshake past 30 seconds.
+  unread in all, at 10,000 unread messages, or at a handshake past 30 seconds.
 
 ### What counts as sent
 
@@ -235,8 +235,9 @@ impact: async (input, tx) => ({
 - A place that isn't on the pass, a private address and a denied range are refusals that can't
   clear.
 - After an earlier request of the attempt left, a refusal by the network makes the attempt unknown.
-  A `SendRefusedError` that the feature throws itself is believed, so it throws one only when the
-  reply proves that nothing was done. A change that was redirected may have been done.
+  A `SendRefusedError` that the feature throws itself is believed. It throws one without
+  `mayHaveChanged` only when the reply proves that nothing was done. A change that was redirected
+  may have been done.
 
 ### Judging places
 
@@ -320,7 +321,6 @@ happens to its network.
 | Need                                              | Answer                                                                                            |
 | ------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | The provider's site apart from the person reached | Provided as `contacts`, a list of origins beside the destinations                                 |
-| `context.network` on an attempt and a probe       | Provided as asked. `context.fetch` is `context.network.fetch`                                     |
 | The private range of a named server               | Provided as `within` on the contact, in place of `network.allowing`                               |
 | A model at home over http                         | Provided with `within`, or as a local origin                                                      |
 | A feature that opens the network where it likes   | Refused. Name the place in `contacts` or `reaches`                                                |
@@ -345,10 +345,14 @@ happens to its network.
 
 ## Accepted risks
 
-- **A service can send back the secret it holds in a form the cut misses.** The cut guards against
-  accidents. A feature stores and forwards only the parts of a reply it needs.
-- **A machine that takes over the one address you gave gets a secret sent over plain http.** Your
-  own machine then stops answering, and you replace the secret. Https avoids it.
+- **A service can send back the secret it holds in a form the cut misses,** also in a part of the
+  reply that a feature needs. The model and nixie's records can then hold it, and you may not
+  notice. The cut guards against accidents. A service that means harm already has the secret, so
+  give each one a secret of its own. A feature stores and forwards only the parts of a reply it
+  needs.
+- **A secret sent over plain http can be read by anyone who can listen on your network, or who takes
+  over the one address you gave.** You may not notice a listener. The page where you add such a
+  place says so before you save it. Https avoids it.
 - **A feature written to deceive can still get out**, because it runs inside nixie. You see it only
   in the feature's code. Lint and review stop the mistake.
 - **A provider with two accounts of yours is one place.** Which account a poll reads is the

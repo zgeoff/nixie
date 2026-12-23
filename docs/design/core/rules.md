@@ -172,6 +172,10 @@ interface CardOffer {
 
 // Exported for each surface that words a held or refused action. Null when no rule had a part in it.
 renderHeld(reason); // → 'Held by the rule ask-exports.', and a line for each condition that failed
+
+// For the feature that keeps groups. True when an allow in force covers some action that uses the
+// second and wouldn't with the first, so moving a thing there widens access.
+rules.isWider: WiredReadPort<[from: SubjectRef, to: SubjectRef], boolean>;
 ```
 
 ### Matching the sites a request goes to
@@ -195,17 +199,6 @@ destinations: [{ kind: 'origin', in: ['http://192.168.1.20:11434'], within: '192
 | ask or deny, with a list                        | one destination or one contact fits. `'any'` fits an entry that is a kind alone |
 
 An `except` block reads the lists the other way to its rule, as it does today.
-
-### How an offered rule pins an argument
-
-```ts
-// A check beside eq and matches. It fits the words given, and those words with more after them, and
-// never a text that starts a second command.
-{ arg: 'command', op: 'first-words', value: 'git status' }
-```
-
-An operation's `pins` say which check each plain argument gets: the exact value when it says
-nothing, the first words of a command, or none, because the place is limit enough.
 
 ### The standard starter rules
 
@@ -273,8 +266,11 @@ stays open, the client asks for the tap, and the same press goes through.
   approval stops the next attempt.
 - A `cardOffers` offer runs before the approval, as its own action. When the approval then fails,
   what the offer did stays, and the card is drawn again.
-- An offered rule pins each contact beside the destinations, so the next same call is covered and a
-  call through another provider asks. An action with `contacts: 'any'` gets no offer.
+- An allow leaves `payment-frame` destinations out when it checks its places, so a rule for a shop
+  covers its checkout. An ask or a deny on one still catches it, and the card names it.
+- `rules.test` takes `contacts` in its impact, and matches them as the policy does. Left out, the
+  action has none.
+- A condition reads `destinations` and never `contacts`.
 
 ### Work with no action
 
@@ -324,15 +320,15 @@ stays open, the client asks for the tap, and the same press goes through.
 
 ## Contracts shared with other pieces
 
-| Contract                                                               | Owner                                       | Who uses it                                                         |
-| ---------------------------------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------- |
-| `Impact`, `Ruling` with `canRetry`, `answers`, `pins`, `readInstalled` | the [kernel](kernel-actions.md)             | rules reads them, and every feature declares its impact             |
-| `contacts`, and what a card says of them                               | [outside access](outside-access.md)         | rules matches them                                                  |
-| The `reach` check                                                      | [background network](background-network.md) | rules answers it                                                    |
-| `answerTakes`, `always`, `offers`, `level` and `renderHeld`            | rules                                       | cards, "approve all routine", the web server, the assistant's tools |
-| `isPresent`, the guard and the window                                  | [devices](devices-and-taps.md)              | rules                                                               |
-| `placeLists` and `cardOffers`                                          | rules declares, the distribution wires      | the [places feature](../features/places.md), mail                   |
-| `readZone`                                                             | [threads](threads-and-triggers.md)          | conditions, mandates                                                |
+| Contract                                                               | Owner                                       | Who uses it                                                                                                                           |
+| ---------------------------------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `Impact`, `Ruling` with `canRetry`, `answers`, `pins`, `readInstalled` | the [kernel](kernel-actions.md)             | rules reads them, and every feature declares its impact                                                                               |
+| `contacts`, and what a card says of them                               | [outside access](outside-access.md)         | rules matches them                                                                                                                    |
+| The `reach` check                                                      | [background network](background-network.md) | rules answers it                                                                                                                      |
+| `answerTakes`, `always`, `offers`, `level` and `renderHeld`            | rules                                       | cards, "approve all routine", the web server, the assistant's tools, and the distribution, which gives a routine card a silent notice |
+| `isPresent`, the guard and the window                                  | [devices](devices-and-taps.md)              | rules                                                                                                                                 |
+| `placeLists` and `cardOffers`                                          | rules declares, the distribution wires      | the [places feature](../features/places.md), mail                                                                                     |
+| `readZone`                                                             | [threads](threads-and-triggers.md)          | conditions, mandates                                                                                                                  |
 
 ## What other pieces asked for
 

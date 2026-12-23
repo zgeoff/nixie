@@ -241,7 +241,8 @@ and the old one isn't sent to a company that never saw it. A turn under way keep
   them.
 - A changed file replaces the key that came from the file, and no other. After you pasted a key or
   disconnected, nixie notes the new digest and does nothing else.
-- When the file is missing or empty, nixie starts and keeps what it has, and health says so.
+- When the file is missing or empty, nixie starts and keeps what it has. `models.check`, a
+  `HealthCheck` of weight `advice`, names the file's setting until the file is back.
 
 ### Choosing
 
@@ -264,6 +265,8 @@ and the old one isn't sent to a company that never saw it. A turn under way keep
   conversation and in a notice.
 - The wait ends when the provider is connected or the choice changes. The agent looks at once when
   either happens, and every minute besides.
+- `readWaiting.wakesOn` is `['models.provider', 'models.settings', 'secrets.secret']`. The last one
+  tells of a sign-in that ended.
 - `readWaiting` has one item for each provider that you use and that ended, refused its key, or is
   within 14 days of its last day. `nextAtMs` is the next time a last day comes that near. Past its
   last day, a key is still tried.
@@ -286,13 +289,11 @@ for `renewal-failed`. So each adapter reports `auth` with no knowledge of secret
   hour, or until you connect.
 - A refusal counts only when the credential hasn't changed since the request started.
 
-The agent owns the tries and their times.
-
 ### Money
 
 - Each request is priced once, when it ends, from the prices of the release that runs then.
 - A request that failed or was cut off is priced from the usage it reported. With none reported, the
-  price is unknown, and the total says "at least".
+  price is unknown, and the total says "at least". A task with a dollar limit then holds.
 - An adapter reports the cache writes kept for an hour apart, as `cacheWriteHourTokens`. When its
   API doesn't, it fills that from the request's own cache time.
 - A plan's requests are priced as if you paid by the token, so a dollar limit on a task holds there
@@ -363,6 +364,9 @@ The agent owns the tries and their times.
   there.
 - **A price can be out of date until the next release.** The page dates its list.
 
+- **A provider that reports too little usage can take a task past its dollar limit.** You see it on
+  the provider's bill.
+
 ## Build order
 
 1. Choices, the provider on `ChosenModel`, and reading an older store.
@@ -391,9 +395,3 @@ either.
 - How an adapter maps a provider's errors to the agent's kinds, and the script that writes the list
   of models.
 - The table layout, and the names of internal functions, files and tests.
-
-## Out of scope
-
-- How a request's text is built, how often it is tried and when a transcript is summarised.
-  [The agent](agent.md) owns those.
-- Which tasks may name which model, and models that make pictures or speech.

@@ -76,9 +76,9 @@ secrets.create({
 const needs = await secrets.readLockNeeds({ operation, input });
 // → { salt, copies: [{ passkeyID, copy }], opens: { lockID, sealedKey } | null, for: { actionID } | 'this-call' } or null
 
-await secrets.runWithTapKey({ lockID, key }, needs.for, async () => {
+await secrets.runWithTapKey({ lockID, key, passkeyID }, needs.for, async () => {
   const result = await you.act(operation, input, { presence });
-  return isNewAndDone(result); // the web server's one test. false drops the key that this call brought
+  return isNewAndDone(foundBefore, result); // the web server's one test. false drops the key that this call brought
 });
 ```
 
@@ -123,7 +123,9 @@ type FillReport<Page> =
     };
 
 // The browser reports, for each field, the tab's top origin, the origin of the frame that holds it, and
-// whether that frame sits directly in the top page. It checks them again as it types each field.
+// whether that frame sits directly in the top page. It checks them again as it types each field and
+// before the submit, and stops with 'changed' when the document or the control is no longer the one it
+// found.
 // OpenedFill: the request above, with each value and the origins it may go to, and the signal.
 type FillPage<Page> = (request: OpenedFill) => Promise<FillReport<Page>>; // Page is plain data
 
@@ -197,12 +199,17 @@ attempt, the key is gone. The fill types nothing, and the card asks for your pas
   first.
 - The key is dropped when the action isn't approved or ends, when its secret changes, when its
   passkey ends, on a pause of the work, on a stop, and at a restart. A resume doesn't bring it back.
+- Each held key carries the passkey of its tap, which the web server takes from the verified
+  presence. A key whose passkey has ended is refused when it is offered and when a fill opens it.
 - A call that ends without approving drops the key it brought, and no other.
+- Secrets adds the line for `secrets.reveal` itself, from the `ref` in its input. A reveal of a
+  locked secret uses the key of its own tap, in `apply`. Without that key it is refused, and shows
+  nothing.
 - A key that doesn't open its lock refuses the call, and changes nothing.
 - `put({ lockWith })` of a locked secret needs the key of this action's tap. Without it, the action
   fails and keeps nothing.
 - An opened value is held for its tab alone and never joins the scrub's lasting list. The end of the
-  attempt, a failure and a stop release it, once the tab has left the page.
+  attempt, a failure and a stop release it, once the tab has left the page or closed.
 - nixie can't tell whether a locked value is too short to scrub, so the list says that its length is
   unknown.
 - A lock, an unlock, a new value, a removal, a replaced recovery copy and a removed passkey copy
@@ -241,15 +248,15 @@ attempt, the key is gone. The fill types nothing, and the card asks for your pas
 
 ## Contracts shared with other pieces
 
-| Contract                                                              | Owner                                  | Who uses it                                                |
-| --------------------------------------------------------------------- | -------------------------------------- | ---------------------------------------------------------- |
-| `readLockNeeds`, `runWithTapKey`, `readLock`                          | secrets                                | [the web server](web-server.md), as its `locks` option     |
-| `readAskedAction`, `checkAttempt`                                     | the kernel                             | secrets                                                    |
-| `handlePasskeyAdded`, `handlePasskeyEnd`, `readPasskeyNeeds`          | secrets                                | [devices](devices-and-taps.md), joined by the distribution |
-| the salt in a passkey's options                                       | secrets gives it, devices passes it on | the browser                                                |
-| `tapLevels` of the three operations, and of all that opens or unlocks | the distribution's rules               | secrets decides nothing about consent                      |
-| a `payment-frame` destination                                         | the wallet names it, secrets reads it  | [rules](rules.md) judge it as any destination              |
-| `FillPage`                                                            | secrets                                | the feature that drives the browser                        |
+| Contract                                                              | Owner                                  | Who uses it                                                                          |
+| --------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------ |
+| `readLockNeeds`, `runWithTapKey`, `readLock`                          | secrets                                | [the web server](web-server.md), as its `locks` option                               |
+| `readAskedAction`, `checkAttempt`                                     | the kernel                             | secrets                                                                              |
+| `handlePasskeyAdded`, `handlePasskeyEnd`, `readPasskeyNeeds`          | secrets                                | [devices](devices-and-taps.md), joined by the distribution                           |
+| the salt in a passkey's options                                       | secrets gives it, devices passes it on | the browser                                                                          |
+| `tapLevels` of the three operations, and of all that opens or unlocks | the distribution's rules               | secrets decides nothing about consent                                                |
+| a `payment-frame` destination                                         | the wallet names it, secrets reads it  | [rules](rules.md): a deny or an ask catches it, and an allow doesn't need to name it |
+| `FillPage`                                                            | secrets                                | the feature that drives the browser                                                  |
 
 ## What other pieces asked for
 
@@ -285,6 +292,11 @@ attempt, the key is gone. The fill types nothing, and the card asks for your pas
 - **Losing every passkey and the recovery code loses what is locked.** The page says so at the first
   lock. You reset those passwords at their sites.
 
+- **A feature's mistake can type the wrong one of its own unlocked cards at the shop you approved.**
+  You see it on the card's statement.
+- **An opened value stays in nixie's memory until its tab leaves the page or closes,** also after
+  the attempt ends. The page holds the same value for as long.
+
 ## Build order
 
 1. Page fills with `attempt`, plain values and the report, once the kernel has `checkAttempt`.
@@ -304,6 +316,8 @@ new one, type the recovery code, and open the password.
 - A test driver on a local page types a locked password that nixie made, and a card into a named
   frame of another origin. It refuses a frame that the action didn't name, a deeper one, and one
   over http.
+- `secrets.reveal` shows a locked password with its tap's key, and refuses without it.
+- A key whose passkey ended after the tap opens nothing.
 - After a restart, or a pause and a resume, a queued locked fill types nothing and asks again.
 - Unlocking and replacing the recovery code each make a backup due.
 - No event, action, log line or error holds an opened value, a tap's key or a recovery code.

@@ -63,9 +63,10 @@ const health = createHealth({
   checks: [
     createStoreCheck(store), // required
     createDiskCheck({ paths: [dataPath, filesDir, backupDir], fullPercent: 90 }), // dependency
-    boxes.healthCheck, // dependency, from the sandboxes service
+    boxes.healthCheck, // dependency: the host, its images and the sandboxes that nixie keeps
     backups.check, // dependency
     running.healthCheck, // advice: failed turns, from the agent
+    models.check, // advice: a key file that is missing or empty
     createWorkCheck(ports.readStatus), // advice: the kernel's failing work and what it left out
   ],
 });
@@ -135,6 +136,9 @@ toErrorFields(error); // → { error: 'TypeError', code: 'ECONNRESET' }, with no
 - Packages never call `console`. A lint rule refuses it outside `libs/logger` and an app's entry.
 - The kernel adds `feature`, and logs each worker's first failure, each change of its reason's
   class, and its recovery.
+- `StartOptions.onWorkerFailure` goes, because the kernel logs each worker's failure. The store's
+  adapter takes `log` in place of `onCommitHookError`, and logs `store.commit_hook_failed` with the
+  error's class.
 - nixie writes `error` only for something a person should look at, so a deployment can watch for it.
 - A line is written before the call returns, so a crash loses none.
 

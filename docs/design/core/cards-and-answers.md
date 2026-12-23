@@ -147,6 +147,9 @@ interface WaitingQuestion {
   actorID: string;
   cause: readonly SubjectRef[]; // tells whether a thread waits on a card
   why: 'ruling' | 'send' | 'unknown-send';
+  // The ruling's own, such as the tap an answer takes. null for a question that a send raised. It can
+  // hold words of the card, so a reader takes what it needs and stores none of it.
+  detail: RulingReason['detail'] | null;
   raisedAtMs: number;
   seenAtMs: number | null;
   laterUntilMs: number | null; // no event says that it is back, so look again then
@@ -234,6 +237,7 @@ the answer at the time you gave it, the claim commits, `onAnswered` fires once, 
 - Several cards answered at once are several calls to `kernel.answer`. A stale one undoes no other.
 - The proof of a tap covers the whole input of `kernel.answer`, so it covers the card's version, the
   choice and the edits. The version covers the lines that name contacts.
+- The policy judges an answer in the write that holds it too, with the same `cause` and presence.
 - A held answer keeps its tap, and a later one replaces it whole, edits included. When it runs, the
   policy judges it with the time you answered. When the passkey has ended since, the card opens
   again. A restore drops every held answer, so nixie asks again.

@@ -99,7 +99,8 @@ type BackupEvents = {
 };
 
 // For the newest forget. Everything you forgot is out of the backups when the newest is.
-type ForgetInBackups = 'pending' | 'failed' | 'complete' | 'unknown'; // unknown: the folder can't be read
+// unknown: the worker's last look at the folder failed, or it hasn't looked since the start.
+type ForgetInBackups = 'pending' | 'failed' | 'complete' | 'unknown';
 ```
 
 The capabilities table gives `backups.stage` to you, the conversation and the host, whose command is
@@ -219,6 +220,7 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
   line in its manifest is the store's own.
 - A set is removed only after its receipt is recorded.
 - With backups off, nothing is staged, also after a forget.
+- `backups.read` never reads the folder. The worker keeps in memory whether its last look worked.
 - nixie never holds a credential of the storage.
 
 ### The job

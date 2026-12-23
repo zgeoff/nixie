@@ -27,14 +27,14 @@ flowchart LR
 
 ## Behaviours
 
-| What v1 does                                                                     | v2      | v1 test to carry across, or the reason for a change                                          |
-| -------------------------------------------------------------------------------- | ------- | -------------------------------------------------------------------------------------------- |
-| Leaves out the parts of a feature that is off, and starts without what they need | kept    | `it leaves out a part whose feature is off`. The distribution leaves out the wiring          |
-| Refuses a feature whose needed feature is off, and names both                    | changed | A missing port is a type error, so no release holds that mistake                             |
-| Keeps the data of a feature that is turned off, and forgets it on request        | kept    | `it reads, erases and reports events of a kind whose feature is not installed`, which v2 has |
-| Holds the queued work of a feature that is turned off                            | kept    | Its open card can only be rejected or dropped until the feature is back, as built            |
-| Shows no tool, page or prompt words of a feature that is off                     | kept    | `it lists no group of a feature that is off`                                                 |
-| Starts parts in the order that they declare                                      | changed | The order is the order of lines in one function, and services start before workers           |
+| What v1 does                                                                     | v2      | v1 test to carry across, or the reason for a change                                                                                             |
+| -------------------------------------------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Leaves out the parts of a feature that is off, and starts without what they need | kept    | `it leaves out a part whose feature is off`. The distribution leaves out the wiring                                                             |
+| Refuses a feature whose needed feature is off, and names both                    | changed | A missing port is a type error, so no release holds that mistake                                                                                |
+| Keeps the data of a feature that is turned off, and forgets it on request        | kept    | `it reads, erases and reports events of a kind whose feature is not installed`, which v2 has                                                    |
+| Holds the queued work of a feature that is turned off                            | kept    | A send waits at the step it is at, as [sends](sends.md) says. Its open card can only be rejected or dropped until the feature is back, as built |
+| Shows no tool, page or prompt words of a feature that is off                     | kept    | `it lists no group of a feature that is off`                                                                                                    |
+| Starts parts in the order that they declare                                      | changed | The order is the order of lines in one function, and services start before workers                                                              |
 
 ## Contracts
 
@@ -71,8 +71,8 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
   const boxes = sandboxes.create({
     runtime: parts.sandboxRuntime,
     guestProxies: parts.guestProxies,
-    scan: ({ url, headers, body }) =>
-      vault.scanText([url, headers, body].join('\n'), { shapes: true }),
+    scan: ({ url, headers, body, isPage }) =>
+      vault.scanText([url, headers, body].join('\n'), { shapes: !isPage }),
   });
   const threading = threads.create({
     operationsFor: (kind): readonly string[] => capabilities.forKind(kind),
@@ -106,7 +106,7 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
     threading,
     running,
   ] as const;
-  const health = createHealth({ checks: listChecks(parts, { boxes, running, ports }) });
+  const health = createHealth({ checks: listChecks(parts, { boxes, running, models, ports }) });
   const features = [rules.feature, tasks.feature, health.feature /* … */] as const;
 
   // One row for every operation installed. A missing or unknown row is a type error.
@@ -169,7 +169,7 @@ one file.
 ```ts
 // apps/nixie, limits.ts. What the kernel must be told, because it has no default of its own.
 export const LIMITS = {
-  whenUnknown: { read: 'fail', change: 'ask' },
+  whenUnknown: { read: 'ask', change: 'ask' },
   policyTimeoutMs: 5000,
   resultsKeptMs: 365 * DAY_MS,
 } as const;

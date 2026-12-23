@@ -86,9 +86,14 @@ times: timers.use<RemindersScope>({
 
 await kit.uses.times.repeat(tx.wired, { key: reminderID, schedule, payload: {}, copies: reminder });
 
-// The feature's own times that went by, newest first, 200 at most.
+// The feature's own times that came late or were skipped, newest first, 200 at most.
 await kit.uses.times.readPassed(wired, { sinceMs });
-// → [{ key: reminderID, dueAtMs, passedAtMs, missed: 0, reason: 'too-late' }]
+// → [{ key: reminderID, dueAtMs, cameAtMs: null, missed: 0, reason: 'too-late' }]
+// or, for one that came late, { …, cameAtMs: 1_790_000_000_000, reason: null }
+
+// The time feature's, for the feature whose thread waits, such as tasks.
+const time = createTime({ readZone });
+await time.readPassed(wired, { waitID, sinceMs }); // → [{ dueAtMs, cameAtMs, missed, reason }]
 type PassReason = 'too-late' | 'catch-up-off' | 'outside-hours';
 ```
 
@@ -153,11 +158,14 @@ A change of zone:
 Due times:
 
 - A feature's times come in the order they were due, and one that fails holds back no other.
-- No time comes during a pause of all of nixie. A resume brings the waiting times at once, and a
-  waiting time keeps no worker busy.
+- In a pause of all of nixie, a time comes only when a subject in the timer's `copies` was let
+  through, such as a task that you resumed alone. The time feature names what a wait copies on the
+  wait's timer. A resume brings the waiting times at once, and a waiting time keeps no worker busy.
 - A repeat that comes more than half its interval late passes, after downtime and after a pause. A
   single time, and a time you moved, come however late.
-- A time that passes keeps why, in clear. `readPassed` gives it to the feature that set it.
+- A time that passes keeps why, in clear. `readPassed` gives it to the feature that set it, and
+  gives those that came late too. A time is late when it came as a catch-up, after downtime or a
+  pause.
 - The time feature fires a trigger with `fromMs` as the time that was due, so a time that came
   before a wait's end is heard however late nixie delivers it.
 - A hold on a subject in the timer's `copies` changes nothing. The feature decides in `onDue`.
@@ -175,14 +183,14 @@ Words:
 
 ## When something arrives in the middle
 
-|                        | setting, skipping or moving a time                 | a time that comes due                                                                                      | a change of zone                                                                                                     |
-| ---------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| a forget               | A subject in `copies` takes the timer with it      | The timer is gone, so nothing comes                                                                        | The zone of the message before it holds                                                                              |
-| a pause                | An action goes on, by the rules                    | Waits. After you resume, the rules for a late time apply                                                   | Schedules move during a pause too                                                                                    |
-| a crash or restart     | In the setter's commit                             | The handler's writes and the mark are one commit, so it comes once                                         | Each schedule moved or not. The next round does the rest                                                             |
-| a silent service       | nothing here calls out                             | `onDue` writes and never calls out                                                                         | nothing here calls out                                                                                               |
-| the same request twice | The same timing under the same key changes nothing | A handled time never comes again, in any zone                                                              | The zones match, so nothing is written                                                                               |
-| an older store         | Stored timers have no change of shape              | A pending time of any age comes by the same rules. One that passed before has no reason, and reads as null | Schedules armed in the settings' zone move within a minute of the upgrade, to the zone of your newest stored message |
+|                        | setting, skipping or moving a time                 | a time that comes due                                                                                              | a change of zone                                                                                                     |
+| ---------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| a forget               | A subject in `copies` takes the timer with it      | The timer is gone, so nothing comes                                                                                | The zone of the message before it holds                                                                              |
+| a pause                | An action goes on, by the rules                    | Waits, unless a subject in the timer's `copies` was let through. After you resume, the rules for a late time apply | Schedules move during a pause too                                                                                    |
+| a crash or restart     | In the setter's commit                             | The handler's writes and the mark are one commit, so it comes once                                                 | Each schedule moved or not. The next round does the rest                                                             |
+| a silent service       | nothing here calls out                             | `onDue` writes and never calls out                                                                                 | nothing here calls out                                                                                               |
+| the same request twice | The same timing under the same key changes nothing | A handled time never comes again, in any zone                                                                      | The zones match, so nothing is written                                                                               |
+| an older store         | Stored timers have no change of shape              | A pending time of any age comes by the same rules. One that passed before has no reason, and reads as null         | Schedules armed in the settings' zone move within a minute of the upgrade, to the zone of your newest stored message |
 
 ## Contracts shared with other pieces
 
@@ -190,7 +198,7 @@ Words:
 | ------------------------------------------------------------------------------------ | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
 | `readZone`                                                                           | threads                                                | timers, time, reminders, the conversation, [rules](./rules.md), [the agent](./agent.md), the assistant's tools |
 | `Schedule`, `scheduleSchema`, `checkSchedule`, `formatTiming`                        | timers                                                 | time, reminders, the pages that show a schedule                                                                |
-| `readPassed`, `PassReason`                                                           | timers                                                 | tasks and reminders, whose pages show late and skipped times                                                   |
+| `readPassed`, `PassReason`                                                           | timers                                                 | tasks and reminders, whose pages show late and skipped times. Tasks reads them from the time feature           |
 | `time.at`, `time.repeats`                                                            | the time feature                                       | tasks, and any thread through [`threads.wait`](./threads-and-triggers.md)                                      |
 | The hourly look of `conversation.quiet` at the zone, also when it finds no next time | the conversation                                       | nobody else                                                                                                    |
 | The zone on each message                                                             | the web client sends it, and the conversation keeps it | `readZone`                                                                                                     |
@@ -259,8 +267,8 @@ with `too-late`; `readZone` that throws stops no due time.
 ## Done when
 
 - [ ] Both cases above pass as tests on a real store, the first with the damaged schedule beside it.
-- [ ] In a pause of all of nixie no time comes. In a pause of the conversation alone, a reminder
-      does.
+- [ ] In a pause of all of nixie no time comes, but for a task that you resumed alone. In a pause of
+      the conversation alone, a reminder does.
 - [ ] The same schedule set on two days keeps its skip and its start date.
 - [ ] Nothing in the standard distribution takes a zone as a string but `homeZone`.
 - [ ] `time.now` says whether its zone came from your message or the settings.

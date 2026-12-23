@@ -87,7 +87,9 @@ clear part of each event, each field optional
   agent.turn-started     choice, the whole ModelChoice
   agent.call-ended       zone, actionID, loads (the names of the tools it loaded)
   agent.request-ended    cutBy 'restart' | 'forget' | 'user', retryAtMs
+  agent.compacted        cause 'threshold' | 'overflow', tokensBefore, tokensAfter
 sealed part
+  agent.opened           tools, as built: the whole form of each tool that started loaded or was carried in
   agent.call-ended       changed
 ```
 
@@ -251,6 +253,8 @@ so each open transcript is followed by a new one, once.
 - The tool package decides on a call of a loaded tool that has changed since. It checks the input
   against the form of now, and refuses with that form only when the input no longer fits. A tool
   that has gone is refused. The turn goes on.
+- Every request of a transcript sends the forms that its opening kept. At the start of a turn,
+  `readTools` only shows whether `loaded` or the groups changed.
 - With `canLoadTools: false`, every tool is in `loaded`. Otherwise a tool with a trigger field is
   never in it.
 
@@ -278,6 +282,8 @@ so each open transcript is followed by a new one, once.
   new choice lets it go on.
 - A request that ends as `auth` ends no turn and counts as no try, in a task too. The hook that
   hears of the end runs in the same write, so the step's next `readModel` answers with the wait.
+- `ToolUse.signal` aborts when you interrupt the turn, and when the step ends. Today it is the
+  worker's signal, which an interrupt doesn't abort.
 - A retry waits for the later of `retryAtMs` and the loop's own wait, also after a restart.
 - Only `cutBy: 'restart'` counts toward the 3.
 - A forget wakes the loop through `step.forgotten`. The loop looks for a record the request was
@@ -297,8 +303,9 @@ so each open transcript is followed by a new one, once.
 - Under the hold of a restored store, each lasting thread's next turn says once when nixie was
   restored, when the copy was made, and that nothing after the copy is known. It comes from the
   hold, writes no message and wakes nobody.
-- A turn that has failed for a while shows as a health check of weight `advice`, read from the log
-  alone. It never turns the health report red.
+- `healthCheck` isn't ready once the conversation's turn gives up, or at the first refused model
+  credential. Its reason gives the count and the kind of failure. It is read from the log, so a
+  restart keeps it, and the next good turn clears it. Its weight is `advice`.
 
 ### Words
 
@@ -330,13 +337,6 @@ so each open transcript is followed by a new one, once.
 | A question with no thread, and reads of a thread             | Provided in [asks and reads](agent-asks-and-reads.md) |
 | Your own words for the summary                               | Provided there, as `renderCompaction`                 |
 
-## Decisions
-
-- **One harness on the event log.**
-  [0060](../../decisions/0060-one-harness-a-thin-loop-on-the-event-log.md)
-- **The loop belongs to a narrow core package, with contracts that features plug into.**
-  [0071](../../decisions/0071-a-narrow-agent-layer.md)
-
 ## Designer's calls and assumptions
 
 - **A tool known only by name can change without a new transcript.** The option turned down opens
@@ -359,7 +359,6 @@ so each open transcript is followed by a new one, once.
 
 - The wording of notices, failures and the news of tools, starting from v1's.
 - How the existing translation moves into the agent.
-- How long a turn has failed before the health check says so.
 
 ## Open questions
 

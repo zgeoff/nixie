@@ -113,6 +113,11 @@ kit.feature({
 ```
 
 ```ts
+// A port that a read may call, although it writes. It names the kinds that a read may cause by it.
+const charge = kit.port(writeCharge, { recordsUse: ['spending.charged'] });
+```
+
+```ts
 type Pin = 'exact' | 'first-words' | 'any'; // an argument with no pin here is 'exact'
 
 interface UntypedCapability {
@@ -137,6 +142,12 @@ interface WorkerContext<S extends Scope> {
     input,
     options?: { cause?: readonly SubjectRef[]; once?: string },
   ) => Promise<ActionResult>;
+}
+
+interface ReadTx<S extends Scope> {
+  // …existing members
+  // When each of the feature's own subjects last decided a ruling, by ID. No entry for never.
+  readLastCredited: (subjects: readonly OwnSubject<S>[]) => Promise<ReadonlyMap<string, number>>;
 }
 
 interface WiredRead {
@@ -211,6 +222,9 @@ collectMarkedValues(schema, value); // → [{ path: ['photo'], mark: { kind: 'fi
 - An action whose impact says that it changes nothing may append only the kinds in `recordsUse`, and
   only of its own feature or, for `kernel.result`, of the kernel. Any other event fails it, as
   today.
+- Such an action may also append, through a port, the kinds that the port names in its own
+  `recordsUse`. Each is a kind of the port's own feature, or the start refuses it. So a paid search
+  charges and a mail's links get their IDs, and neither feature names the other.
 - Such an action is still a read to the rules, and still routine in activity.
 
 ### Offered operations
@@ -221,8 +235,9 @@ collectMarkedValues(schema, value); // → [{ path: ['photo'], mark: { kind: 'fi
   does so only while some feature brings operations of others.
 - The kernel's own operations carry no word for a model about a thread or a task, and no `toolName`.
   The assistant's tools name and word them, exactly as they read now.
-- `first-words` fits a text argument alone. `any` needs a destination on the action, because the
-  place is then the only limit. The start refuses a feature that pins an argument it doesn't have.
+- `first-words` fits a text argument alone. `any` needs another limit: a destination on the action,
+  or an argument pinned by `first-words`. An action with neither gets no offered rule. The start
+  refuses a feature that pins an argument it doesn't have.
 - `kernel.forget` refuses a subject whose type is declared `neverForgotten`, and says that its owner
   ends it. [Events and forgetting](events-and-forgetting.md) owns the declaration.
 
@@ -232,6 +247,10 @@ collectMarkedValues(schema, value); // → [{ path: ['photo'], mark: { kind: 'fi
 - `host.stop` first claims nothing new: no step, no round of a worker, no send. What is under way
   keeps its signal and may commit. At `graceMs` the signals abort, and the next start treats the
   rest as cut by a crash.
+- `kernel.activity({ about, state: 'open' })` lists the actions of that work that haven't ended,
+  each with its sends and their states. A page can then say which of them a stop cancels.
+- The kernel keeps the newest time of a ruling for each item in its `credits`, in clear, because a
+  credit is an ID and a version. A place judged for background work counts when its ruling changes.
 - `kernel.activity({ actionID })` returns that one record, however old, with a null summary when its
   words were forgotten, and an empty page for an ID that names nothing.
 
@@ -278,6 +297,9 @@ card.
 | A tool hidden until it is of use, and a line about a group | Provided as asked                                          |
 | One activity record by its ID                              | Provided on `kernel.activity`                              |
 | The assistant's forget of a call in its own thread         | Provided on `tx.forget`. `kernel.forget` stays yours alone |
+| Which rule last decided something                          | Provided as `readLastCredited`                             |
+| What a stop would cancel                                   | Provided as `kernel.activity` with `state: 'open'`         |
+| A marked block for text from a model                       | Provided as `field.modelText()`                            |
 | A cost on a result                                         | Refused. The spending feature's port charges and settles   |
 
 ## Designer's calls and assumptions
@@ -310,7 +332,8 @@ card.
 2. `canRetry` and `answers`, in one change with `tapLevels` and the web server's retry.
 3. `createKernelPorts`, `HealthCheck`, `restoredFrom` and `stop({ graceMs })`.
 4. `holds`, `origin` and `onlyUses`.
-5. `listOffered`, `isOffered`, `about`, `pins`, `recordsUse`, and `once` on a worker's `act`.
+5. `listOffered`, `isOffered`, `about`, `pins`, `recordsUse`, `readLastCredited`, the open actions,
+   and `once` on a worker's `act`.
 6. `collectMarkedValues`, moved from the files module.
 
 Steps 1 to 3 come before any feature, because other designs build on them.
@@ -324,6 +347,8 @@ The first three are the first tests to write.
 - The tables rebuilt from the log hold the same keys.
 - A step under way at a stop commits within `graceMs`, and nothing new starts.
 - `holds` gives the same reply before a card and after your answer, across a restart.
-- A read that appends a kind outside `recordsUse` fails and leaves no event.
+- A read that appends a kind outside `recordsUse`, its own or that of the port it calls, fails and
+  leaves no event. A paid read charges once.
+- A queued, a running and a still working send of a task show in `kernel.activity` as open.
 - `findAction` answers for a removed operation in a distribution where nothing brings operations.
 - `capability.list` has no caller left.

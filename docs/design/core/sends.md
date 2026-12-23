@@ -60,7 +60,6 @@ flowchart LR
 // The kernel module. Each new field may be left out.
 interface Send<S extends Scope, Intent, Sent, Output, Refusal> {
   // …existing fields: intent, attempt, probe, retry, waitMs, record
-
   timeLimitMs?: number; // 60_000. To the reply's first byte, and again between bytes. No socket
   settlesWithinMs?: number; // 60_000. From the end of an attempt to its probe
   whenUnknown?: 'ask' | 'fail'; // where the kernel would ask you whether the send happened
@@ -68,7 +67,9 @@ interface Send<S extends Scope, Intent, Sent, Output, Refusal> {
   tries?: (intent: Intent) => number; // 5. Attempts in all, after a refusal or an unknown outcome
   startBeforeMs?: (intent: Intent, times: SendTimes) => number | null; // no attempt starts after it
   foundID?: (sent: Sent) => string; // the service's own ID of what went, which settles one send only
-  runsWhileHeld?: true; // goes out during a pause, for what tells you something on your own devices
+  // Goes out during a pause: what tells you something on your own devices, a sign-in that you are
+  // doing, and the end of outside work that you stopped.
+  runsWhileHeld?: true;
 }
 
 interface Lane {
@@ -100,6 +101,9 @@ throw new StillWorkingError({ lookAtMs: reply.pollAtMs });
 // The server wants you, and may already have changed something. Without the option nothing has.
 throw new NeedsUserError('garden asks: how deep?', { fields, mayHaveChanged: true });
 
+// The server failed in words of its own, and may have changed something first.
+throw new SendRefusedError('garden: the hose came off', { mayHaveChanged: true });
+
 type ProbeResult<Sent> =
   | { kind: 'landed'; sent: Sent | null }
   | { kind: 'missing' } // proven: no attempt so far arrived
@@ -123,13 +127,22 @@ type Sending = { kind: 'sending'; /* …existing fields */ heldBy?: readonly Hol
 
 ```ts
 // The kernel's events. A new state 'working' joins kernel_sends.
-'kernel.send-queued': { /* …existing fields */ whenUnknown?: 'ask' | 'fail' }; // worked out once
+'kernel.send-queued': { /* …existing fields */ whenUnknown?: 'ask' | 'fail'; broughtBy?: string };
 'kernel.send-answered': { /* …existing fields */ givenAtMs?: number };
 'kernel.send-held': { /* …existing fields */ mayHaveChanged?: true };
 'kernel.send-working': { attempt: number; lookAtMs: number };
 'kernel.send-probed': { found: 'landed' | 'missing' | 'working' | 'unknown' };
 // mayHaveGone, an existing field, is kept for 'failed' too
 'kernel.send-outcome': { /* …existing fields */ tooLate?: true; foundDigest?: string };
+```
+
+```ts
+// The reason on a question about a send whose outcome is unknown. Its card shows each part.
+{
+  kind: 'unknown-send', sendID: string, attempts: number,
+  why: UnknownReason, // the kernel's type, which kernel.send-unknown already stores
+  probes: readonly { found: 'landed' | 'missing' | 'working' | 'unknown'; atMs: number }[], // oldest first
+}
 ```
 
 An older store holds none of these. A queued send with no `whenUnknown` asks. No event holds a lane,
@@ -146,11 +159,7 @@ send: {
   retry: { kind: 'never' },
   startBeforeMs: (_intent, times) => (times.approvedAtMs ?? times.queuedAtMs) + options.sendWithinMs,
   attempt: (intent, context) => host.send(context, toMail(intent)),
-  probe: async (intent, context) => {
-    const found = await host.findSent(context, intent.messageID);
-
-    return found === null ? { kind: 'unknown' } : { kind: 'landed', sent: found };
-  },
+  probe: findSentMail, // unknown when the mailbox doesn't show it
   foundID: (sent) => sent.hostID,
   record: writeOutcome,
 }
@@ -188,20 +197,11 @@ send: {
   timeLimitMs: 6 * 60_000, // your bank's own check takes up to 5 minutes
   lane: (intent) => ({ name: intent.desktop, atOnce: 1 }), // shared with whatever clicks there
   attempt: payOnce,
-  probe: async (intent, context) => {
-    if (context.isRestored) return { kind: 'unknown' };
-    const mayHavePaid = await context.read((tx) => readMayHavePaid(tx, intent));
-
-    return mayHavePaid ? { kind: 'unknown' } : { kind: 'missing' };
-  },
+  probe: readMayHavePaid, // missing only when its own note is complete, so never after a restore
   settlesWithinMs: 0, // its own note needs no time to show
   record: writePurchase,
 }
 ```
-
-**A call** is no send, because it lasts an hour and carries sound both ways. Its socket is a
-runner's, in [outside access](outside-access.md#four-features-against-the-contract). Each tool that
-the caller asks for is an ordinary action, with its own send.
 
 ## Constraints
 
@@ -215,6 +215,9 @@ the caller asks for is an ordinary action, with its own send.
   `failed` with `tooLate`. A question that would lead to that attempt closes with it.
 - `startBeforeMs` leaves a probe alone. When the probe then answers `missing`, the send ends as too
   late.
+- While the feature of a send isn't installed, or the feature that brought it isn't, the send waits
+  at whatever step it is. Once it is back, `startBeforeMs` is judged first. An operation that an
+  installed feature no longer has ends the send, as failed when nothing may have gone.
 - When it has passed, a question about whether a send happened stays open, without "Send it again".
 - Waits between attempts are 30 seconds, then 2, 8 and 30 minutes, and 30 minutes from then on. An
   attempt that asked you isn't counted. When you press "Send it again", one attempt goes whatever
@@ -240,11 +243,14 @@ the caller asks for is an ordinary action, with its own send.
   was cut.
 - From the abort on, everything that took the attempt's `context` refuses: `read`, `write`,
   `network`, a sandbox or a desktop opened with it, and a page fill. A `write` checks again just
-  before its transaction commits. A late answer is dropped.
+  before its transaction commits. A commit already on its way to the store stands. It lands before
+  the attempt is recorded, so a probe sees it. A late answer is dropped.
 - Inside one attempt, code repeats a request only when nothing left, when the send is repeatable, or
   when the request carries the key and the service still holds it.
-- An attempt that ends in a refusal sent nothing. A refusal by the network counts as unknown when an
-  earlier request of the same attempt had left.
+- An attempt that ends in a refusal sent nothing, unless the refusal says `mayHaveChanged`. That one
+  ends the send as `failed` with its words and `mayHaveGone`. nixie doesn't probe it, ask you or try
+  it again. A refusal by the network counts as unknown when an earlier request of the same attempt
+  had left.
 
 ### When nobody knows whether it went
 
@@ -263,7 +269,7 @@ the caller asks for is an ordinary action, with its own send.
   send whose earlier attempt may have gone. `fail` ends it as `failed` with `mayHaveGone`. `ask`
   asks you.
 - Every ending but `done` carries `mayHaveGone` when an attempt was neither refused nor proven
-  missing. A forget, a restart and activity all keep the mark.
+  missing, or was refused with `mayHaveChanged`. A forget, a restart and activity all keep the mark.
 - The kernel works `whenUnknown` out when it queues the send, and never again.
 - An attempt that asked you with `mayHaveChanged` counts as one that may have gone. Your answer to
   it never approves the action.
@@ -282,9 +288,10 @@ the caller asks for is an ordinary action, with its own send.
 
 - `StillWorkingError` needs a probe. From a send without one, it counts as an unknown outcome.
 - The kernel probes at `lookAtMs`, and never sooner than 1 second from now.
-- Only for such a send, a probe that throws or answers `unknown` is asked again after 30 seconds,
-  then 2, 8 and 30 minutes. The fifth in a row follows `whenUnknown`. A `working` answer sets the
-  count back.
+- Once an attempt or a probe has said that the work goes on, a probe that throws or answers
+  `unknown` is asked again after 30 seconds, then 2, 8 and 30 minutes. The fifth in a row follows
+  `whenUnknown`. A `working` answer sets the count back. The send never goes again on such an
+  `unknown`.
 
 ### Held sends
 
@@ -331,13 +338,6 @@ that may have gone. They end what comes after it.
 | `mayHaveGone` and `tooLate`                                | the kernel's sends, in the outcome and in `ActionRecord.sends` | the assistant's tools and the web client word them               |
 | A price, and a charge when no answer comes                 | spending                                                       | `record` hears every ending, so a `mayHaveGone` keeps the charge |
 
-## What other pieces asked for
-
-| Need                                                                                                                         | Answer                                                                                               |
-| ---------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| "Still working", an end time for mail, a ring that never repeats, a notice during a pause, a probe that claims what it found | Provided as asked, by the fields above. A text declares no end time, and goes however late, as in v1 |
-| A question again when a tool changed since you approved it                                                                   | Provided. `NeedsUserError` may carry no fields, and your bare yes lets the attempt go                |
-
 ## Designer's calls and assumptions
 
 - **This design changes records 0019 and 0079**, in the pull request that builds it, once the owner
@@ -346,8 +346,6 @@ that may have gone. They end what comes after it.
   before a probe counts from the attempt's end. Five proven misses fail. A restored send never goes
   again by its key alone. Until the owner answers, nixie does as both say. The time limit and the
   change of key wait too, because either could then send twice.
-- **A forgotten send is never looked for.** Its card has no words, and neither answer would change
-  anything you can see.
 - **Four at once for each service.** Turned down: four for each feature, where one silent mailbox
   stops the feature's others, and one larger pool, which more silent services fill.
 
@@ -362,10 +360,6 @@ that may have gone. They end what comes after it.
 
 - How digests are stored and dropped, how the worker finds the next send, wording, and names.
 
-## Out of scope
-
-- What the rules say about a place, which [outside access](outside-access.md) owns, and cards.
-
 ## Build order
 
 Build this before [outside access](outside-access.md). It needs no network.
@@ -374,7 +368,10 @@ Build this before [outside access](outside-access.md). It needs no network.
    `mayHaveGone` on every ending, a forget, a stop, a restore, and a `lane` that throws.
 2. Add `whenUnknown`, `tries`, `startBeforeMs` and `mayHaveChanged`, with a new version of the sends
    projection, the contract snapshot and activity.
-3. Add the time limit and the lanes, then everything that refuses once an attempt has ended.
+3. Add the time limit and the lanes, then everything that refuses once an attempt has ended. Until
+   outside access adds `contacts`, a send that names no lane uses its feature's own. That change
+   also moves the default to the first contact, with a test that four silent sends to one service
+   stop no send of the same feature to another.
 4. Add still working, `foundID`, `heldBy` and `runsWhileHeld`.
 
 ## Done when
@@ -396,4 +393,7 @@ Each line is a test on a real store and the manual clock.
   was waiting for the store.
 - Two alike texts, one of which arrived, end as one done and one unknown.
 - No intent of a forgotten action can be read once its send has ended.
+- The card of an unknown outcome gives why nixie can't tell, and each check with its time.
+- A refusal with `mayHaveChanged` ends the send at once, with its words and `mayHaveGone`.
+- A send queued before its feature was left out goes, or ends as too late, once the feature is back.
 - A store from before this change opens, and its sends end as the older-store row says.

@@ -145,7 +145,7 @@ type LockEvents = {
 - [ ] An idle lock closes the feed on time in a real browser, and survives a restart.
 - [ ] After an idle lock you can hang up a call and do nothing else. A lock you press ends the call,
       after the page asks.
-- [ ] An action that was on its way when the lock fell writes nothing.
+- [ ] An action that was on its way when the lock fell writes nothing while the browser is locked.
 - [ ] A laptop that slept past its deadline wakes covered.
 - [ ] Two tabs lock and open together.
 - [ ] Each v1 test named above passes in its v2 form.

@@ -88,7 +88,8 @@ const listening = await serveStarting({
   origin,
   webDir,
 });
-listening.attach({ web, health }); // until then health answers, and all else gets 503
+listening.attach({ web, health, commands }); // until then health answers, and all else gets 503
+// commands: openHostCommands(host), the host actor's column. Until now the socket answered 'starting'
 await listening.stop(); // ends feeds and connections with STOPPED, then the socket
 ```
 
@@ -264,6 +265,8 @@ type WirePreview =
 - A file's name goes to the files module with the bytes, so no action keeps it.
 - `GET /rpc/files/<file>?size=thumbnail` answers a WebP of at most 512 pixels on its long side, made
   on each read. A file with no thumbnail answers 404.
+- A file read waits on `waitForClose` first and checks the session again before its first byte. A
+  lock or an ended session stops the bytes that haven't gone.
 - File bytes go out with `attachment`, `nosniff` and `private, no-store`.
 
 ### Listening

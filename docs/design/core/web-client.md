@@ -66,8 +66,8 @@ interface WebModule {
   // What this module's feature keeps that quotes, links to or holds the subject. null for nothing.
   describeForget?: (subject: SubjectRef, read: ReadAct) => Promise<ForgetDescription | null>;
 
-  // The task or the message a file came from. Only the module that owns the subject in the file's
-  // madeWith answers.
+  // What this module can say of where a file came from. The page asks every module, and shows each
+  // line. So one names the task whose thread the file is in, and another says that a code run sent it.
   describeFile?: (
     file: ListedFile,
     read: ReadAct,
@@ -116,6 +116,8 @@ type PressEnd<Name extends OperationName> =
 // Kept in the browser's storage. Pictures and recordings go in the browser's database, by its ID.
 interface UnsentMessage {
   clientActionID: string;
+  operation: string; // that posts it, such as 'conversation.post'
+  about: SubjectRef | null; // whose page you wrote it on, such as a task. null for the conversation
   sessionID: string; // the ID protects only the session that made it
   text: string;
   spans: readonly PastedSpan[];
@@ -139,6 +141,7 @@ type UnsentState = 'sending' | 'waiting' | 'held' | 'refused' | 'files-missing';
 - The questions, activity, limits, devices and lock pages belong to the system half, so a new
   feature shows up in them with no page of its own.
 - A module's page that the session can't use never shows, and its address says so.
+- A new open card shows above whatever page you are on, and closes when another device answers it.
 - A module that throws while it draws leaves the rest of the page working.
 - A page opens a feed when it comes on screen and closes it when hidden. While on screen it calls
   `live.show` on each change of thread and every 60 seconds.
@@ -153,8 +156,10 @@ type UnsentState = 'sending' | 'waiting' | 'held' | 'refused' | 'files-missing';
   feature, and still offers the forget.
 - An item that the assistant marked private reads "a private note", and never its title.
 - The module whose `subjects.types` names a type owns it, and the build's check refuses a second
-  owner. The page runs the `forget` that its owner describes, then its `forgets`, then
-  `kernel.forget`.
+  owner. The page runs one call: the `forget` that its owner describes, or else the owner's
+  `forgets`, or else `kernel.forget`.
+- `describeForget` replaces `SourceOffer`, which goes. What a module would have offered after the
+  forget is a line of the confirmation before it.
 
 ### A press
 
@@ -163,6 +168,9 @@ type UnsentState = 'sending' | 'waiting' | 'held' | 'refused' | 'files-missing';
   before anything began.
 - After no answer, or a 408, 429 or 5xx, the client tries again with the same ID for up to a minute.
   Then it says that nixie may have done it, and keeps the ID for your next press.
+- When the browser refuses to open the passkey sheet without a new press, the button stays at
+  `waiting-for-tap` and keeps its options. The next press opens the sheet at once, under the same
+  ID. Options that have lapsed are asked for again.
 - A changed input takes a new ID.
 - The client sends an ID with every change and with no read, because a kept read would fill
   activity.
@@ -193,7 +201,8 @@ type UnsentState = 'sending' | 'waiting' | 'held' | 'refused' | 'files-missing';
 - One tab of a session sends at a time. A lock of the browser's own, named for the session, decides
   which.
 - A message that you chose to send keeps trying by itself.
-- Messages go one after another, in the order you wrote them. A held or refused one stops no other.
+- Messages about one thing go one after another, in the order you wrote them, and show on its page.
+  A held or refused one stops no other.
 - A file is uploaded before its message, and a retry reuses the upload. When a post is refused with
   `no-file`, the client uploads again and posts once more under a new ID. A second `no-file` shows
   as refused.
@@ -266,6 +275,8 @@ type UnsentState = 'sending' | 'waiting' | 'held' | 'refused' | 'files-missing';
 - [ ] A message written with no network is there after a reload. After 2 minutes it waits for a
       press.
 - [ ] Forgetting a file that a code run sent forgets the code run, after the page says so.
+- [ ] A card answered on one device closes on every other.
+- [ ] A message typed on a task's page, then a reload, goes to that task.
 - [ ] No recovery code shows when the stored copy differs from the one sent.
 - [ ] Each v1 test named above passes in its v2 form.
 

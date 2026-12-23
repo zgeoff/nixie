@@ -124,12 +124,13 @@ interface AgentService {
 }
 
 type CallQuery = { threadID: string; limit: number } & ( // 200 at most
+  | { actionID: string } // that one call
   | { turn: 'open' } // the newest calls of the open turn
   | { fromSeq: number; toSeq: number } // the oldest calls between two places in the log, both included
 );
 
 interface ThreadCalls {
-  turn: { turnID: string; startedAtMs: number } | null; // the open turn
+  turn: { turnID: string; startedAtMs: number; startedSeq: number } | null; // the open turn
   calls: readonly ThreadCall[]; // oldest first
 }
 
@@ -142,7 +143,7 @@ interface ThreadCall {
   outcome: CallOutcome | null; // null while it runs
   isPrivate: boolean;
   input: string | null; // JSON text. null when private, forgotten, expired or damaged
-  result: string | null; // the words the model read. Neither is cut
+  result: string | null; // the words the model read. Both are whole, with known secrets cut out
 }
 
 type TranscriptRef = { id: string; openedSeq: number }; // null for an action that no model's thread asked for
@@ -150,11 +151,12 @@ type TranscriptRef = { id: string; openedSeq: number }; // null for an action th
 
 ```ts
 // Your own client alone holds it. It reads no words. failedSummaries: how many failed in a row by
-// that turn. isCompacted: the turn opened with a summary
+// that turn. compaction: the turn opened with a summary
 'agent.turns': { threadID, sinceMs }
 // → [{ turnID, startedAtMs, endedAtMs, outcome: 'finished', replyID: 'msg_b7k2',
 //      tools: [{ name: 'notebook_write', outcome: 'done', actionID }],
-//      context: { tokens: 61200, window: 200000 }, isCompacted: true, failedSummaries: 0, givenMarks: ['memory:k3f9@4'] }]
+//      context: { tokens: 61200, window: 200000 }, failedSummaries: 0,
+//      compaction: { cause: 'threshold', tokensBefore: 161000, tokensAfter: 24000 }, givenMarks: ['memory:k3f9@4'] }]
 ```
 
 ### Hooks for the distribution
@@ -176,6 +178,11 @@ interface PricedRequest extends Omit<RequestEnded, 'turnID' | 'purpose' | 'scope
   provider: string; // ChosenModel.provider
   model: string;
   error: FailureKind | null; // null when it answered or was cut. 'auth': the provider refused
+}
+
+interface ModelUsage {
+  // …existing fields
+  cacheWriteHourTokens?: number; // of cacheWriteTokens, those kept for an hour. Left out in an older store
 }
 
 interface OpenedTranscript {
@@ -219,7 +226,8 @@ ask events has no asks to end.
 ### Asks
 
 - An ask holds no tools, opens no transcript and is never retried.
-- The system text and the prompt lose every known secret before they leave.
+- The system text and the prompt lose every known secret before they leave. A caller that shortens
+  other text for a prompt cuts known secrets out of it first, with the distribution's `scrubText`.
 - An answer in which `scanText` finds a known secret, with `shapes: false`, is dropped whole.
 - An answer that hit `maxTokens`, or is blank, is `cut-short` or `failed`, and its words are
   dropped.
@@ -243,6 +251,13 @@ ask events has no asks to end.
   result in a list, leaves private and forgotten ones out of a search, and reads past a compaction.
 - `readCalls` answers for any thread that a model runs, a task's too, and after a compaction or a
   fresh start.
+- `readCalls` cuts known secrets out of `input` and `result` before it returns them, and before
+  anything shortens them. A clip could otherwise split a secret into a half that nothing recognises.
+  `agent.read-results` does the same before it cuts a result into pages.
+- `turn.startedSeq` compares with `readLastForgetSeq`, so a reader knows, after a restart too,
+  whether a forget came in this turn.
+- `compaction` is null when the turn opened with no summary. Its two counts are null when the
+  provider reported none, and it is null for a summary of an older store.
 - A thread whose transcript was erased has no calls and no turns.
 - `readTranscript` takes the last thread in the action's cause. Its ID changes with every opening.
 - `onRequestPriced` hears each request once, a compaction, a failure and an ask too. It gives no
@@ -320,6 +335,8 @@ before a compaction; a throw in a pricing hook keeps the record.
 
 - [ ] An ask that is cut short, blank, secret, forgotten, refused or silent gives its reason and no
       words.
+- [ ] A secret that sits across the place where a caller shortens a call reaches no model, whole or
+      in part.
 - [ ] A crash in the middle leaves no open ask and no sandbox after the next start.
 - [ ] Every request, an ask and a summary too, reaches the pricing hook once, with why it failed.
 - [ ] No kept copy outlives a forget of what it quotes.

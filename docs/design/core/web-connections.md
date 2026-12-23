@@ -146,6 +146,8 @@ adds the session.
 - The server waits on `signedIn.waitForClose` first, checks the session again, and then runs the
   operation. It accepts the socket, sends the result as the first message, and closes with 4403
   after any result but `done`.
+- A close that comes before the socket is accepted ends the attempt with its own code. The server
+  then sends no result and calls no `open`.
 - A locked session gets 4423, unless `canRunLocked` allows the operation.
 - A lock closes each connection that doesn't stay. One that stays waits for the session's end alone.
 - The server checks the token every `sessionRecheckMs`. An open connection counts as use only for a
@@ -162,7 +164,8 @@ adds the session.
 - A frame's page answers GET alone, and needs no client header, because a frame can't send one.
 - Every private ticket ends after a short time that its feature sets, and with the session that made
   it, and is refused while that session is locked. The feature owns its tickets, and asks devices'
-  `isSessionLive` and `hasLock`.
+  `isSessionLive` and `hasLock`. It checks the session and uses the ticket in one write, and only
+  then answers with the page.
 - Every answer carries `sandbox allow-scripts`, `nosniff`, `no-store` and no referrer. Its policy
   starts from `default-src 'none'`, and only nixie's own pages may frame it.
 - An answer that isn't HTML carries `default-src 'none'; sandbox` and

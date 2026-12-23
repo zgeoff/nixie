@@ -65,6 +65,7 @@ interface ThreadMessage {
   files?: readonly FileRef[]; // files that came with the words, each marked as not your own
   pictures?: readonly FileRef[]; // pictures that a feature shows, such as one in a late result
   isSpoken?: true; // heard, such as on a call: the element says spoken="true"
+  isCutShort?: true; // said, and perhaps not heard to its end: the element says cut-short="true"
   changed?: Changed; // a late result whose action changed something, as below
 }
 
@@ -186,6 +187,7 @@ still name the file to look at it again.
 | Pasted parts marked for the model    | Provided as asked                                                                                                         |
 | Files and pictures on a message      | Provided differently: `files` marks every one, with no flag for a dropped file, and `pictures` holds what a feature shows |
 | A picture in a tool's result, scaled | Provided, with `readPicture` from files                                                                                   |
+| A reply cut short on a call          | Provided as `isCutShort`                                                                                                  |
 | Words heard on a call                | Provided as `isSpoken`                                                                                                    |
 
 ## Decisions

@@ -122,7 +122,10 @@ const result = kit.uses.search.readHits({ text: 'raised beds', query, limit: 10,
 // The sandboxes module.
 uses: {
   runs: sandboxes.disposable({ name: 'run', image, limits, slots: 2, whenFull: 'refuse' }),
-  desktop: sandboxes.persistent({ name: 'desktop', image, limits, network: 'public', carryOver }),
+  desktop: sandboxes.persistent({
+    name: 'desktop', image, limits, network: 'public', carryOver,
+    idleMs: 30 * MINUTE_MS, // stays awake this long after the last one closes it
+  }),
 }
 
 await using box = await kit.uses.runs.open({ attempt: context }); // null when full, since the kind refuses
@@ -196,7 +199,8 @@ class HostSilentError extends Error {} // thrown by any call that can't reach th
 ### Sandboxes
 
 - The service notes a sandbox before the runtime makes it, so a crash leaves nothing unknown.
-- One key has one sandbox, shared by whoever has it open. It sleeps when the last one closes it.
+- One key has one sandbox, shared by whoever has it open. It sleeps `idleMs` after the last one
+  closes it, and at once when the kind names none. Opening it again in that time finds it as it was.
 - A carry-over that fails leaves the old sandbox in use, and is tried at the next open.
 - A kind with no `carryOver` loses its sandbox after 24 hours unused.
 - Each call to the runtime ends within 120 seconds.
@@ -204,6 +208,7 @@ class HostSilentError extends Error {} // thrown by any call that can't reach th
   when the host answers late.
 - The host worker always runs, in a pause too. While the host answers, it pings once a minute. While
   the host doesn't, it pings after 1 second, doubling to 30.
+- A `ping` that gets no answer within 5 seconds counts as a `HostSilentError`.
 - `readHost` turns false on a `HostSilentError`, or when a call takes 120 seconds and the `ping`
   after it fails. One answer turns it true. A create that is slow or refused leaves it true.
 - An open while `readHost` is false is still tried. Before the host has ever answered, it fails at
@@ -212,8 +217,9 @@ class HostSilentError extends Error {} // thrown by any call that can't reach th
   too.
 - An image that the host refuses never stops the start. `healthCheck` names it, nixie tries it
   again, and every other image works. An image with no digest still stops the start.
-- `healthCheck` answers from memory. It isn't ready while `readHost` is false or an image that the
-  conversation needs is refused. Its reason names the part and holds no error text.
+- `healthCheck` answers from memory. It isn't ready while `readHost` is false, while the host
+  refuses any image, or while the last open of a persistent sandbox failed, such as the
+  conversation's. Its reason names the image or the kind, and holds no error text.
 - A sandbox whose count of memory kills has risen logs one line, with its kind. The service reads
   the count before a sleep or a destroy, and waits at most 2 seconds for it.
 - When what a sandbox holds must go with a forget, its feature calls `remove` in the write that
@@ -289,5 +295,8 @@ The builder writes these tests first:
 
 - The first tests pass, and each v1 test in the table passes in v2, under a v2 name.
 - A turn that waited for the host goes on by itself when the host returns.
+- When a persistent sandbox can't open on a host that answers, `healthCheck` isn't ready until one
+  opens.
+- A page opened by one act is still there for the next, within `idleMs`.
 - `healthCheck` names a refused image, and turns ready once the host takes it.
 - `readIsHostReady` is gone from the repo.

@@ -15,7 +15,7 @@ flowchart LR
   work[a round, a step or a service's request] --> reaches
   reaches --> rules
   rules -->|allow| network[a network held to the place]
-  rules -->|ask| covered{covered by an action you let through?}
+  rules -->|ask| covered{covered by an action you did or approved?}
   covered -->|yes| network
   covered -->|no| health[refused, shown in health]
   rules -->|deny| health
@@ -41,7 +41,7 @@ kit.worker({
   work: async (context) => {
     const found = await host.readChanges(context, await context.read(readCursor));
     await context.write((tx) => writeArrivals(tx, found));
-  },
+  }, // an error with retryAfterMs, such as SendRefusedError has, waits at least that long
 });
 ```
 
@@ -55,8 +55,8 @@ interface Reach {
   origin: string;
   within?: string;
 
-  // An action of this feature that you or a rule let through, and whose contacts held this place,
-  // with the same `within`. It stands in for your answer when the rules would ask, never for a deny.
+  // An action of this feature that you did or approved, and whose contacts held this place, with the
+  // same `within`. It stands in for your answer when the rules would ask, never for a deny.
   coveredBy?: ActionID;
 }
 
@@ -103,20 +103,24 @@ interface ServiceContext {
 
 - The kernel reads `reaches` before each round or step, and the rules judge each place alone. One
   refused place stops no other. The rules' `ask` is a refusal, unless `coveredBy` stands in for it.
-- `coveredBy` counts only when the action belongs to the same feature, ended as done, named the same
-  place, and hasn't been forgotten. A renewal passes the action that signed in, of the feature that
-  holds the sign-in.
+- `coveredBy` counts only for an action that you did or approved. The action belongs to the same
+  feature, ended as done, named the same place, and hasn't been forgotten. The kernel knows which it
+  was. Where a rule alone allowed the action, the rules judge the place again each time. A renewal
+  passes the action that signed in, of the feature that holds the sign-in.
 - A look adds no event, except when a place's ruling is new or has changed. When the rules can't
   rule, the place is refused for that round and nothing is recorded.
 - A refused place shows in `refusedPlaces` until it is allowed, or its work no longer names it. It
   is no failure of the worker.
 - A ruling stands for 60 seconds. After that the kernel asks again before a new request, and once a
   minute while a socket is open. A deny closes the socket.
-- While a restored store is held, no round of a worker reaches anything. The conversation's runner
-  does, and so does a renewal that one of its requests waits for.
+- While a restored store is held, no round of a worker reaches anything. A runner with
+  `runsWhileHeld` does, such as the conversation's or a call's, and so does a renewal that one of
+  its requests waits for.
 - A request of a round that gets no byte for 60 seconds is cut off.
 - Only a failure doubles `backOffMs`. The wait after a round that left due work is always `first`,
   and a success sets the wait back.
+- When a round throws an error that carries `retryAfterMs`, the next one waits the longer of that
+  and the back-off.
 
 ### What arrives in the middle
 
@@ -125,7 +129,7 @@ interface ServiceContext {
 | a forget               | goes on. A `write` that names what was forgotten finds nothing               | `step.forgotten(sinceSeq)` tells the runner. It closes its socket only when its own words went                    |
 | a stop of the work     | has no cause to stop. Its `act` with a stopped cause is refused              | the step ends, and its socket closes                                                                              |
 | a pause                | goes on with `runsWhileHeld`, else the next one waits                        | goes on with `runsWhileHeld: true`. With `'user'`, only your own message starts a step, or what finishes its turn |
-| a restore              | waits until you resume                                                       | the conversation's goes on                                                                                        |
+| a restore              | waits until you resume                                                       | goes on with `runsWhileHeld`                                                                                      |
 | a crash or restart     | The next round reads `reaches` afresh                                        | The next step connects again                                                                                      |
 | a silent service       | cut off after 60 seconds, then backs off                                     | the runner's own limit                                                                                            |
 | the same request twice | Two rounds of one worker never overlap                                       | one step holds the thread                                                                                         |
@@ -182,7 +186,10 @@ interface ServiceContext {
 
 - An idle round adds no event, and a new ruling adds one.
 - A round whose place the rules ask about is refused without `coveredBy`, and goes out with it.
-- `coveredBy` with another `within`, another feature's action or a forgotten one covers nothing.
+- `coveredBy` with another `within`, another feature's action, a forgotten one or one that a rule
+  allowed covers nothing.
+- In a held restored store, a call's runner reaches its speech service.
+- A host that names an hour is asked again after an hour, with a back-off of a minute.
 - A deny stops a poll and closes an open socket within 60 seconds on the manual clock.
 - A place that is allowed again, or no longer named, leaves `refusedPlaces`.
 - In a held restored store no round goes out, and a renewal that a turn waits for does.

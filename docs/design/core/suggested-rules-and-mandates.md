@@ -38,6 +38,17 @@ flowchart LR
 
 ## Contracts
 
+### How an offered rule pins an argument
+
+```ts
+// A check beside eq and matches. It fits the words given, and those words with more after them, and
+// never a text that starts a second command.
+{ arg: 'command', op: 'first-words', value: 'git status' }
+```
+
+An operation's `pins` say which check each plain argument gets: the exact value when it says
+nothing, the first words of a command, or none, because the place is limit enough.
+
 ### Answers, and the rules they suggest
 
 ```ts
@@ -99,12 +110,20 @@ await capability.act('rules.end-mandate', { mandate: 'man_4k2' });
 
 ## Constraints
 
+### Offering a rule
+
+- An offered rule pins each contact beside the destinations, so the next same call is covered and a
+  call through another provider asks.
+- An action with `contacts: 'any'` gets no offer, unless `pins` holds one of its arguments to a
+  command's first words. That rule names the operation and the first words, and no place. Its words
+  say that the command can contact any site.
+
 ### Keeping an answer
 
 - Rules keeps an answer only when the ruling asked because no rule matched, and "always allow" could
   have been offered for it. So an effect in `neverStanding`, unmarked free text, a list or an object
-  as a plain argument, `contacts: 'any'`, an unknown price, a place with a `*` or a space, and a
-  used thing with no short ID each keep nothing.
+  as a plain argument, `contacts: 'any'` with no argument pinned by `first-words`, an unknown price,
+  a place with a `*` or a space, and a used thing with no short ID each keep nothing.
 - An approval that you edited isn't kept.
 - A kept answer copies its action, so forgetting the action erases it, and it no longer counts.
 - `rules.drop-old-answers`, a worker with `runsWhileHeld`, drops the words of each kept answer that
@@ -117,7 +136,8 @@ await capability.act('rules.end-mandate', { mandate: 'man_4k2' });
   and used things are the same, in any order.
 - The suggested rule names all of those, with a check on each plain argument as `pins` says, and the
   highest price among the approvals as `atMost`. An argument whose value differs between them gets
-  no check, and the card names it as "any". The rule covers every approval it counts.
+  no check, and the card names it as "any". An argument pinned by `first-words` differs only when
+  its first words do. The rule covers every approval it counts.
 - `rules.suggest-round` runs once a day and at the commit of each kept answer. It doesn't run while
   nixie is held.
 - The round writes `rules.suggestion-made` first and then acts `rules.suggest`. When an approval it
@@ -138,6 +158,8 @@ await capability.act('rules.end-mandate', { mandate: 'man_4k2' });
 - A mandate is active while one of its rules is still at the version it wrote. `rules.list-standing`
   lists those rules under it, the others as standing rules, and gives the `man_` ID. Today it calls
   the whole mandate ended as soon as one rule differs.
+- The built `rules.mandate-rule-written` stays, and holds the version of each rule that the mandate
+  wrote.
 - A rule you edit leaves the mandate, and keeps the end you gave it.
 - Ending a mandate retires each rule that it still holds, and names the ones you changed. It leaves
   out a rule that you had already retired. Retiring its last rule ends it too.
@@ -199,6 +221,8 @@ await capability.act('rules.end-mandate', { mandate: 'man_4k2' });
 
 The first two are the first tests to write.
 
+- Three approvals of `git status`, with other words after it, suggest a rule for `git status` and
+  not for every command.
 - Three approvals from one account suggest a rule that covers all three and no other account.
 - A crash between `rules.suggestion-made` and its card gives one card, and none when an approval it
   counts was forgotten.

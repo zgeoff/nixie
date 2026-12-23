@@ -93,16 +93,19 @@ interface DevicesOptions {
   origin: string;
   transport: string; // the one each presence names. The start refuses one no capability uses
   // Each of these runs in devices' own write, and gets it first.
-  onSessionEnd?: readonly WiredPort<[sessionID: string], void>[];
+  onSessionEnd?: readonly WiredPort<[sessionID: string, how: SessionEnd], void>[];
   onLockByHand?: readonly WiredPort<[sessionID: string], void>[]; // never for an idle lock
-  onPasskeyAdded?: readonly WiredPort<[added: AddedPasskey], void>[]; // locked-secrets.md has its shape
-  onPasskeyEnd?: readonly WiredPort<[passkeyID: string, how: 'revoked' | 'replaced'], void>[];
-  readPasskeyNeeds?: WiredReadPort<[passkeyID: string], readonly string[]>; // ['2 locked secrets']
+  // The next three are required, because a lock would fail unseen without them. [] or null for none.
+  onPasskeyAdded: readonly WiredPort<[added: AddedPasskey], void>[]; // locked-secrets.md has its shape
+  onPasskeyEnd: readonly WiredPort<[passkeyID: string, how: 'revoked' | 'replaced'], void>[];
+  readPasskeyNeeds: WiredReadPort<[passkeyID: string], readonly string[]> | null; // ['2 locked secrets']
   maxPasskeys?: number; // 10
   tapWindowMs?: number; // 10 minutes
   challengeMs?: number; // 5 minutes
   sessionIdleMs?: number; // 30 days
 }
+
+type SessionEnd = 'signed-out' | 'lapsed' | 'restored';
 
 interface SessionKind {
   name: string; // also a column of the capabilities table
@@ -164,7 +167,7 @@ type TapRefusal = 'malformed' | 'unknown-challenge' | 'lapsed' | 'other-purpose'
 
 // What a presence carries. The kernel stores it with the action and never reads it.
 type TapEvidence =
-  | { kind: 'tap'; passkeyID: string }
+  | { kind: 'tap'; passkeyID: string; lockNumber: number }
   | { kind: 'window'; passkeyID: string; lockNumber: number; untilMs: number };
 
 // What the rules ask. 'recent' takes a tap or the window, and 'fresh' a tap alone.
@@ -249,7 +252,8 @@ Sessions:
 - Two browsers that send `devices.issue-code` the same ID get two codes.
 - Signing a browser out, there or from another one, also ends every session made from its codes, and
   from theirs. The page names them first. A session that lapses ends no other.
-- Every end of a session runs `onSessionEnd` in its write. A worker ends lapsed ones hourly.
+- Every end of a session runs `onSessionEnd` in its write, and says how it ended. A worker ends
+  lapsed ones hourly, as `lapsed`. `devices.sign-out-all` ends them as `restored`.
 - `devices.sign-out-all` ends every live session and every code, whoever made it and whether or not
   it reads as unused, in one write. After a restore, the start runs it before the server answers
   anything but health, and stops when it fails.
@@ -276,10 +280,11 @@ Taps:
   the lock open none.
 - The guard reads the session in the cause, in the write that commits. It refuses a new action, and
   an answer to a card, when that session has ended, or is locked and `canRunLocked` is false. It
-  refuses a tap or a window whose passkey has ended, and a window whose `lockNumber` or `untilMs` no
-  longer holds.
-- An answer that a pause held is judged on its passkey alone. If the passkey has ended, the card
-  opens again.
+  refuses a tap or a window whose passkey has ended, and a tap or a window whose `lockNumber` no
+  longer holds, or a window past its `untilMs`.
+- The write that keeps a held answer makes the same checks, so an answer from a locked or ended
+  session, or an ended window, is never held. Once held, it is judged on its passkey alone. If the
+  passkey has ended, the card opens again.
 - The guard leaves an attempt of an action already approved alone, so revoking a passkey stops no
   send on its way.
 - Nothing of the input of a challenge is stored, logged or put in an error.
@@ -324,13 +329,6 @@ Passkeys:
 When a browser is locked and its passkey is gone, press "Sign out" on the cover first. Until then, a
 stolen session can read, but it can't widen a rule, add a passkey or open a locked secret.
 
-## Decisions
-
-- **A tap proves that you are there, and the kernel never reads it.**
-  [0066](../../decisions/0066-presence-is-opaque-evidence.md)
-- **The first passkey needs a code from the host, up to ten can be live, and the host is the only
-  way back when all are lost.** Nothing that answers the network can replace your passkeys.
-
 ## Designer's calls and assumptions
 
 - **One host code does the whole setup.** Only a person at the host can print one. v1's second code
@@ -351,7 +349,12 @@ stolen session can read, but it can't widen a rule, add a passkey or open a lock
 - **A stolen session can use an open window** for what is left of its ten minutes. You see each
   action in activity, and signing that browser out ends it.
 - **A session stolen within 15 minutes of its host code can add a passkey.** Your own then fails
-  with `code-used`, so you notice, and a new code from the host removes it.
+  with `code-used`, or you see it in the list of passkeys. It signs nobody in by itself, and a new
+  code from the host removes it.
+- **An act that needs no tap, sent before a lock, can commit after you unlock.** The session could
+  have sent it again by then. You see it in activity.
+- **A session from before this change doesn't end with the browser whose code made it.** The list
+  says that its maker is unknown, and you sign it out there.
 - **Passkeys you removed after a copy was made come back with a restore.** The page lists them, and
   using one still needs a session signed in from the host.
 
@@ -368,7 +371,8 @@ stolen session can read, but it can't widen a rule, add a passkey or open a lock
 
 - An act refused for a tap, then tapped, commits once and opens the window.
 - A window read before a lock commits nothing after the unlock.
-- A browser signed out between its check and its answer approves nothing.
+- A browser signed out between its check and its answer approves nothing, and one signed out before
+  the hold of its answer has no answer held.
 - A code spent after a copy was made signs nobody in once that copy is restored.
 
 ## Done when
@@ -391,9 +395,3 @@ stolen session can read, but it can't widen a rule, add a passkey or open a lock
 
 - The tables, and how the memory of challenges and windows is kept.
 - The wording of refusals, starting from v1's.
-
-## Out of scope
-
-- The lock's key, its copies, the recovery code and the values it opens, which
-  [locked secrets](./locked-secrets.md) owns.
-- The pages, which [signed-in browsers and passkeys](../features/devices.md) sketches.

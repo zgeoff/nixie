@@ -103,7 +103,7 @@ interface FailingWorker {
 type WhyErased = 'forget' | 'expiry' | 'dropped';
 
 // PayloadOpened, and the payload of the envelope that a projection's forget gets, once erased.
-type ErasedPayload = { kind: 'erased'; why: WhyErased };
+type ErasedPayload = { kind: 'erased'; why: WhyErased | null }; // null: imported already erased
 
 interface MemoryProjection {
   // …existing members
@@ -151,8 +151,10 @@ await tx.append({
 
 ### Why an event's words are gone
 
-- Each erased event holds one reason, in a column of the log. No code works a reason out from an
-  actor.
+- Each event that nixie erased holds one reason, in a column of the log. No code works a reason out
+  from an actor.
+- An event imported as already erased has none. It reads as forgotten, its `erased_by` in an export
+  is null as today, and it doesn't move the last forget's position.
 - A forget covers the events it reaches whose words were dropped or expired, and changes their
   reason to `forget`. Nothing changes `forget` to another reason.
 - A forget that covers no event writes nothing and wakes nobody. A second forget is such a one.
@@ -173,8 +175,10 @@ await tx.append({
   feature comes back.
 - Each start rebuilds a marked projection, and skips in the same way. The mark goes when nothing was
   skipped. Only a rebuild that a new version of the projection caused can refuse a start.
-- When an index in memory throws from `forget`, the log calls `clear` and stops feeding it. It then
-  finds nothing until the next start, and never shows forgotten words.
+- When an index in memory throws from `forget` while nixie runs, the log calls `clear` and stops
+  feeding it. It then finds nothing until the next start, and never shows forgotten words.
+- In the replay at a start, the log skips and reports an event whose `forget` throws, and goes on
+  feeding the index. The replay never gave it that event's words.
 - The kernel's own projections get no such pass. A fault there fails the forget, and nothing
   changes, because later forgets find their way by those rows. A failure of the store does the same.
 - An expiry leaves a record whose `forget` throws, and reports it.

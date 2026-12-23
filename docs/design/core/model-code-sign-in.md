@@ -64,7 +64,8 @@ type CodeSignInEvents = {
 ## Constraints
 
 - `models.connect` is a send that may be repeated, because an unused code only lapses. Its contacts
-  name `signInOrigin` beside the model site.
+  name `signInOrigin` beside the model site. It sets `runsWhileHeld`, so you can connect while nixie
+  is paused.
 - With codes turned off at the provider, the sign-in fails with the provider's reason.
 - The code is secret output, and shows on your page alone.
 - Pressing connect twice shows the same code while it lasts.
@@ -107,6 +108,7 @@ First test: a restart between showing the code and typing it still ends in a kep
 
 ## Done when
 
+- Connecting while nixie is paused shows a code at once.
 - A look that gets no answer never ends a sign-in, and a refusal does.
 - A provider with codes off fails the sign-in with its reason.
 - Connecting again leaves the old sign-in working until the new one is kept.

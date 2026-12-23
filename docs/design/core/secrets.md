@@ -99,6 +99,19 @@ const vault = secrets.create({
 });
 ```
 
+### Bringing in what an earlier nixie kept
+
+```ts
+// For an import alone, in its own write, before the install finishes.
+const { refs } = await secrets.importKept(tx, log, {
+  kept: [
+    { feature: 'mail', type: 'account', label: 'Home mail', sites, value }, // and signIn, when it has one
+    { feature: 'vault', type: 'password', label: 'Tide shop', sites, sealed: { value, key } }, // locked
+  ],
+  lock: { publicKey, recoveryCopy }, // null when nothing is locked
+});
+```
+
 ### When a secret can't go
 
 ```ts
@@ -127,6 +140,8 @@ await act('secrets.reveal', { ref }); // → { value }, on your page alone
 
 - For a request or a socket, secrets checks the pass and then the binding for that exact place. For
   a page, it checks the attempt and then the site. Only after that does it read the value.
+- A request or a socket registers for the cut before secrets reads its binding and its value. So a
+  site or a value that changes while it opens cuts it off before it sends.
 - A secret that is typed is never sent in a request, and one that is sent is never typed.
 - A secret goes over plain http only where [outside access](outside-access.md) allows it. A binding
   holds no range of its own.
@@ -141,6 +156,18 @@ await act('secrets.reveal', { ref }); // → { value }, on your page alone
 - Secrets never removes a made value by itself. Changing a password at a site keeps both values
   until a sign-in with the new one works, or you say which one is right.
 
+### Bringing in
+
+- `importKept` refuses a store whose install has finished. It keeps every entry in one commit, or
+  none.
+- A locked entry arrives sealed, and nixie never opens it. `key` is the entry's key, sealed to the
+  public half.
+- It refuses a locked entry when `lock` has no recovery copy, and a public key that
+  [locked secrets](locked-secrets.md) would refuse. It names the entry's label and says to unlock it
+  in the earlier nixie first.
+- No passkey has a copy of the lock's key afterwards. You add one with the recovery code, as after
+  losing every passkey.
+
 ### What comes back
 
 - A reply streams as it arrives, whatever its content type. The scrub holds back only an end that
@@ -151,8 +178,9 @@ await act('secrets.reveal', { ref }); // → { value }, on your page alone
   characters isn't looked for unless it is a card's code, and `put` says so at once.
 - A card's code is cut only where no digit stands beside it. A card's number is also found with
   marks between its digits, and as a JSON number.
-- In a picture, a value under 8 characters and a card's code are left alone, and everything else is
-  cut. A picture is PNG, JPEG, WebP or GIF by its type and by its first bytes.
+- In a picture, the request's own secret is cut at any length. Any other value under 8 characters
+  and a card's code are left alone, and everything else is cut. A picture is PNG, JPEG, WebP or GIF
+  by its type and by its first bytes.
 - The mark names the kind of secret and its short ID, when its feature gave one. Any other reads
   `[secret removed]`.
 - What the assistant opens or types, and what a terminal sends, is also scanned for the public
@@ -221,6 +249,10 @@ await act('secrets.reveal', { ref }); // → { value }, on your page alone
   first tries every form split at every byte, against a reply that ends mid-form. If a form gets
   through, the scrub holds back its longest form's length instead.
 
+- **Assumes that the browser opens a recovery copy that an earlier nixie made.** The builder checks
+  v1's key size and the format of its copy first. If they don't fit, the import refuses every locked
+  entry.
+
 ## Accepted risks
 
 - **A short password can show up in a result.** The entry carries a warning.
@@ -239,6 +271,7 @@ await act('secrets.reveal', { ref }); // → { value }, on your page alone
    the model guest's broker reads a key itself goes in the same change.
 5. Made values, key pairs, lists of bindings and `secrets.reveal`.
 6. [Browser sign-ins](browser-sign-ins.md), then [locked secrets](locked-secrets.md).
+7. `importKept`, before the import from v1 needs it.
 
 `put` returns an object where it returned the ref. The new kinds with nothing sealed join the list
 in `can-hold-secret.ts`, so an export keeps them.
@@ -253,6 +286,9 @@ in `can-hold-secret.ts`, so an export keeps them.
 - A sign-in's token is refused at its own token address and under `/oauth2/`.
 - A site taken away cuts off a request already on its way there.
 - A 16 KB hostile address is scanned in linear time.
+- A site taken away while a request opens stops that request before it sends.
+- An imported password goes out to its site and nowhere else. An imported locked one opens after the
+  recovery code, and one with no recovery copy stops the import by name.
 - A store saved by the release before opens, and its secrets still go out.
 - The v1 tests named in the table pass under their titles.
 

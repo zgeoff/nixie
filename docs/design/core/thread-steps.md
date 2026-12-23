@@ -84,7 +84,14 @@ type OverLimit = { kind: 'over-limit'; operation: string; max: number };
 type NewRun = { /* …existing */ maxActions?: Readonly<Record<string, number>> };
 
 type StepTx<S extends Scope> = {
-  // …existing: take, say
+  // …existing: take
+
+  // isCutShort: whoever heard it may not have heard it all, such as a reply that you spoke over.
+  say: (said: {
+    text: string;
+    copies?: readonly SubjectRef[];
+    isCutShort?: true;
+  }) => Promise<string>;
 
   // Keeps words that the runner heard you say, such as on a call. It wakes nothing.
   hear: (heard: { text: string; copies?: readonly SubjectRef[] }) => Promise<string>;
@@ -115,7 +122,8 @@ await kit.uses.runner.countWaits(wired, threadID); // → 1
 threadsService.readRecord(wired, threadID, query); // any thread; the shape OwnThreads.readRecord has
 threadsService.wasTyped(wired, tx.action, 'https://shop.example/reset?key=…'); // → true
 threadsService.readZone(wired); // timers-and-zone.md
-type RecordedMessage = { /* …existing */ seq: number }; // its place in the log
+type RecordedMessage = { /* …existing */ seq: number; isCutShort?: true }; // seq: its place in the log
+type RecordQuery = { /* …existing */ fromSeq?: number; toSeq?: number }; // both ends included
 ```
 
 ```ts
@@ -165,6 +173,11 @@ A thread that follows its starter:
 - Its actions count toward that task run, also after the task run has ended.
 - A starter that follows another in turn passes on the same kind and the same count.
 
+Reads:
+
+- `readThreadsThatMay` answers from the features as they stood before the commit it runs in. So a
+  feature can tell each thread that could use a tool in the commit that takes the tool away.
+
 Words:
 
 - Heard words read as yours to a model, marked as spoken. They count as taken, so `unread` never
@@ -187,7 +200,7 @@ After a restore:
 |                        | a step                                                                                                                                         | an action in it                                         | a thread that follows its starter                      |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------ |
 | a forget               | `forgotten` aborts. The runner looks whether its own words went before it ends anything, and otherwise goes on. The message reads as forgotten | Its key holds, and its result reads without words       | Its starter's words go, and its permissions stay       |
-| a pause                | One under way ends its step. What starts next follows `runsWhileHeld`                                                                          | The kernel holds its send                               | Waits, unless its runner says otherwise                |
+| a pause                | One under way ends its step, unless its runner has `runsWhileHeld: true`. That one goes on. What starts next follows `runsWhileHeld`           | The kernel holds its send                               | Waits, unless its runner says otherwise                |
 | a crash or restart     | Runs again, and in a pause too under `runsWhileHeld`                                                                                           | `act` returns what its keys became, and the count holds | Reads the table again                                  |
 | a stop of nixie        | Goes on for 30 seconds, then counts as cut by a crash                                                                                          | May commit in that time                                 | the same                                               |
 | a silent service       | The runner's own network rules, in [background network](./background-network.md)                                                               | The send's own limit                                    | the same                                               |
@@ -267,6 +280,7 @@ nothing twice.
 - [ ] Both cases above pass as tests on a real store.
 - [ ] In a pause, a mail and an idle wake start no step, and your message starts one.
 - [ ] A task run at its limit gets `over-limit`, from `act` and from a script it started.
+- [ ] A call goes on through a pause, with its socket open.
 - [ ] A brought operation reaches a script with no row added for scripts.
 - [ ] `threads.read-restored` lists the same threads before and after the resume.
 - [ ] Each v1 test named under Behaviours passes on v2.

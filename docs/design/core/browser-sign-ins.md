@@ -75,7 +75,7 @@ interface Provider {
   authorizeURL: string;
   tokenURL: string;
   revokeURL?: string;
-  issuer?: string;
+  issuer?: string; // left out only with namesNoIssuer
   namesNoIssuer?: true; // its returns carry no issuer, by its own documents
 }
 
@@ -165,8 +165,11 @@ type NewSignInEvents = {
 - The feature lists `authorizeURL` as secret output, so the kernel keeps its digest. When the page
   lost the address, connect again. A new `begin` by the same feature and session, for the same
   `replaces` or else the same token site, ends the older one with no hook.
-- With `issuer` set, a return that names another or none is refused, unless the provider has
-  `namesNoIssuer`.
+- A provider gives an `issuer` or says `namesNoIssuer`. `begin` refuses one with neither. A return
+  that names any issuer but `issuer` is always refused, also when the provider gave none. A return
+  that names none is refused unless the provider says `namesNoIssuer`.
+- A feature sets `namesNoIssuer` only for a provider that its own code names, never from what a
+  server says about itself.
 - The state is marked used just before the code is sent. When nothing could be sent, the answer is
   `try-again`, and the state still works.
 - Once the code may have left, a silent provider or a crash ends the sign-in as
@@ -176,8 +179,8 @@ type NewSignInEvents = {
 - With `replaces`, the new token takes the old ref, so bindings and rules stay. Another account is
   refused.
 - A token that is refused after it arrived is revoked, unless a kept sign-in uses the same account.
-- The write that saves the token checks that the session is live and unlocked. Otherwise the token
-  is revoked.
+- The write that saves the token checks that this sign-in is still pending and that the session is
+  live and unlocked. Otherwise the token is revoked.
 - The sites were approved with the asking action, so keeping the token asks nothing more.
 
 ### Keeping it working
@@ -194,7 +197,8 @@ type NewSignInEvents = {
   `working`. The count is in memory, so a restart begins it again.
 - A renewal has 30 seconds. It drops the old token's words and is no forget, so it makes no backup
   due.
-- A renewal that loses to a removal revokes the token that it just received.
+- A renewal that loses to a removal revokes the token that it just received, unless a kept sign-in
+  shares its grant.
 - Each outside call names `coveredBy`: the action that connected the sign-in. When that action was
   forgotten, the rules judge the place alone.
 
@@ -208,17 +212,17 @@ type NewSignInEvents = {
 
 ### What arrives in the middle
 
-| Arrives                | A sign-in                                                                   | A renewal or a removal                                                         |
-| ---------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| a forget               | of the asking action: the pending sign-in goes, and a return is `not-found` | of the secret: requests are cut off, the provider is told, then the value goes |
-| a pause                | finishes, because you are doing it                                          | goes on, so no sign-in is lost to a long pause                                 |
-| a restore              | A pending one has passed its 10 minutes                                     | An old token may be dead. The first renewal finds out, and says `ended`        |
-| a crash or restart     | goes on, unless the code had gone out                                       | A renewal runs again. A removal may tell the provider twice                    |
-| a silent service       | ends as `provider-unreachable` after 30 seconds                             | counts as a failure. A removal records `unknown`                               |
-| the same request twice | The second return is `not-found`                                            | One renewal serves all that wait                                               |
-| an older store         | has none                                                                    | A missing field reads as working, with no account and no resource              |
-| a rule that now denies | The token request is refused, and it ends as `provider-unreachable`         | A failure with the reason `denied`                                             |
-| a disconnected account | A sign-in that replaces it is refused at its return                         | The renewal's answer is dropped, and its token revoked                         |
+| Arrives                | A sign-in                                                                   | A renewal or a removal                                                                         |
+| ---------------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| a forget               | of the asking action: the pending sign-in goes, and a return is `not-found` | of the secret: requests are cut off, the provider is told, then the value goes                 |
+| a pause                | finishes, because you are doing it                                          | goes on, so no sign-in is lost to a long pause                                                 |
+| a restore              | A pending one has passed its 10 minutes                                     | An old token may be dead. The first renewal finds out, and says `ended`                        |
+| a crash or restart     | goes on, unless the code had gone out                                       | A renewal runs again. A removal may tell the provider twice                                    |
+| a silent service       | ends as `provider-unreachable` after 30 seconds                             | counts as a failure. A removal records `unknown`                                               |
+| the same request twice | The second return is `not-found`                                            | One renewal serves all that wait                                                               |
+| an older store         | has none                                                                    | A missing field reads as working, with no account and no resource                              |
+| a rule that now denies | The token request is refused, and it ends as `provider-unreachable`         | A failure with the reason `denied`                                                             |
+| a disconnected account | A sign-in that replaces it is refused at its return                         | The renewal's answer is dropped, and its token revoked, unless a kept sign-in shares the grant |
 
 ## Contracts shared with other pieces
 
@@ -270,6 +274,9 @@ return with no issuer is refused.
 - A sign-in finishes after a restart, once, and only for its own session.
 - A crash after the code went out never sends it again.
 - A session that was locked or ended before the return gets nothing kept, and the token is revoked.
+- A return with another issuer is refused, also from a provider that says it names none.
+- A renewal that ends after its sign-in was removed leaves another sign-in to the same account
+  working.
 - Removing one of two sign-ins of an account leaves the other working.
 - No event, action, log line or error holds a code, a verifier or a token.
 - The v1 tests named in the table pass under their titles.

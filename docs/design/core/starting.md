@@ -28,6 +28,7 @@ flowchart LR
 | Refuses a data folder on a network file system                                         | kept    | Built in the store's adapter                                                                 |
 | Refuses a second nixie on the same data                                                | kept    | `it refuses a second process while the first is frozen, and the first resumes after SIGCONT` |
 | On a stop, starts nothing new and lets each step under way commit for up to 30 seconds | kept    | `it stops claiming steps on SIGTERM, lets the turn in flight commit and exits 0`             |
+| Warns at the start when no rule is in force                                            | dropped | The standard distribution installs starter rules, and the cards show what they ask           |
 
 ## Contracts
 
@@ -40,7 +41,7 @@ if (read.kind === 'refused') return printRefused(read.lines); // exit 1, with no
 
 const parts = openParts(read.settings); // makes the adapters, and reaches nothing
 const listening = await serveStarting(parts.listen); // health answers from here on, all else 503
-const store = await openStore(parts.dataPath); // takes the writer lock
+const store = await openStore(parts.dataPath, { log: parts.log }); // takes the writer lock
 const upgrade = createUpgradeCopy(store, parts);
 // openedOrExit logs a refusal, closes what was opened and exits 1.
 const opening = await openInstallation(store, {
@@ -58,7 +59,11 @@ const { host } = openedOrExit(await startHost(installation, nixie.plan));
 
 await openConversation(host); // so a feature can write to it before you do
 await endRestoredSessions(host); // devices.sign-out-all as the host, when host.restoredFrom is set
-listening.attach({ web: nixie.serveWeb(host), health: nixie.health });
+listening.attach({
+  web: nixie.serveWeb(host),
+  health: nixie.health,
+  commands: openHostCommands(host), // the host actor's column, for the socket
+});
 startHeartbeat(parts.dataPath, parts.clock);
 ```
 

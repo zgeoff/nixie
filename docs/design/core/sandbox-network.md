@@ -78,6 +78,7 @@ type GuestScan = (request: {
   url: string;
   headers: string;
   body: string;
+  isPage: boolean; // from the account in tunnels
 }) => { rule: string } | null;
 
 // sandboxes.create({ runtime, guestProxies, scan }). The service passes scan on.
@@ -124,6 +125,12 @@ Four pieces share the work, and each owns one part:
   ranges and the local origins are never reachable through it.
 - It scans the address, the headers and the body before it connects. It refuses a chunked body, and
   one past 1 MiB.
+- Before the browser's driver lets a request be encrypted, it asks the proxy of its own account to
+  scan it. The proxy answers for as long as the sandbox is awake, also between two acts, when no
+  attempt has it open. While a fill runs, the fill's own check goes first, as
+  [locked secrets](locked-secrets.md) says.
+- A request with `isPage`, encrypted or not, is searched for kept values alone, because sites' own
+  traffic matches the public shapes of keys. Any other is searched for those shapes too.
 - Each guest account has a proxy of its own. Only the proxy of the account in `tunnels` lets an
   encrypted tunnel through, after it scans the host. So `https` from a terminal command fails.
 - The browser's driver blocks WebSockets and service workers, which it can't scan.
@@ -137,6 +144,7 @@ Four pieces share the work, and each owns one part:
 | a forget                      | goes on, unless its feature removes it                                | ends with its attempt     |
 | a stop of the work            | stays open, and no act of that work starts                            | ends with its attempt     |
 | a pause                       | stays open, and no new act starts                                     | its attempt goes on       |
+| the end of its attempt        | stays awake for `idleMs`, and its pages go on                         | destroyed                 |
 | the attempt's time limit      | refuses that attempt's calls. Another attempt can open it             | destroyed                 |
 | a restore                     | gone. The next act starts one                                         | gone                      |
 | a crash or restart            | asleep until the next open, with a new proxy. Its connections are cut | destroyed                 |
@@ -147,12 +155,12 @@ Four pieces share the work, and each owns one part:
 
 ## Contracts shared with other pieces
 
-| Contract                                                 | Owner                                                                           | Who uses it                                                                                                                   |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `open` for an attempt, a step or an action, and `opened` | sandboxes                                                                       | web, computer, the model's guest                                                                                              |
-| `GuestProxies`                                           | sandboxes declares it, the network adapter builds it, the distribution wires it | the runtime adapters                                                                                                          |
-| `checkAttempt`                                           | [outside access](outside-access.md)                                             | sandboxes                                                                                                                     |
-| `scanText`                                               | [secrets](secrets.md)                                                           | the proxy. One line of the distribution calls it on the address, the headers and the body, and gives its `{ rule }` as `scan` |
+| Contract                                                 | Owner                                                                           | Who uses it                                                                                                                                                     |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `open` for an attempt, a step or an action, and `opened` | sandboxes                                                                       | web, computer, the model's guest                                                                                                                                |
+| `GuestProxies`                                           | sandboxes declares it, the network adapter builds it, the distribution wires it | the runtime adapters                                                                                                                                            |
+| `checkAttempt`                                           | [outside access](outside-access.md)                                             | sandboxes                                                                                                                                                       |
+| `scanText`                                               | [secrets](secrets.md)                                                           | the proxy. One line of the distribution calls it on the address, the headers and the body, with `shapes` for all but a page, and gives its `{ rule }` as `scan` |
 
 ## Designer's calls and assumptions
 
@@ -175,7 +183,8 @@ Four pieces share the work, and each owns one part:
 
 ## Builder decides
 
-- The names of the guest accounts, how the port reaches the guest, and internal names.
+- The names of the guest accounts, how the port reaches the guest, how the driver asks for a scan,
+  and internal names.
 
 ## Out of scope
 
@@ -197,6 +206,8 @@ Build this after the pass and `checkAttempt` of [outside access](outside-access.
 - A public kind refuses to open for an action that names one site.
 - From inside a public sandbox, a direct connection fails, by name and by address.
 - Each v1 test in the table passes on the new proxy.
+- Between two acts, an open page goes on loading, and a request of it that holds a kept secret is
+  refused.
 - A terminal's `https` request is refused, and the browser's goes through.
 - A kept secret in an address, a header or a body never reaches the site.
 - Ending the sandbox closes its proxy and every connection through it.

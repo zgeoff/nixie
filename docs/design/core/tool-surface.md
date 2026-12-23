@@ -162,7 +162,8 @@ kit.feature({ about: 'your own email address, to read, send, and wake on email.'
 kit.operation({
   name: 'send',
   isOffered: (tx) => hasMailbox(tx), // left out: always offered
-  output: z.object({ page: field.file({ isShown: true }) }), // the model sees this picture
+  output: z.object({ page: field.file({ isShown: true }) }), // the model sees this picture.
+  // field.modelText() holds words that a model wrote, and field.outsideText() words from outside
   // …
 });
 ```
@@ -269,7 +270,8 @@ already began with input that reads differently, it answers what became of the f
   text joins the operation's `content` fields.
 - What you changed on a card is said with the result, from `edits` on the result. A private line
   says only that you changed it.
-- The error text of a call to an outside service is cut to 1,000 characters.
+- The error text of a call to an outside service loses every known secret, and is then cut to 1,000
+  characters.
 - Times are read and shown in the zone that the step read as it began. A stored result keeps its
   text.
 - The package acts under `toolUseID`, and the agent passes its own key as that ID. A call that was
@@ -296,8 +298,9 @@ already began with input that reads differently, it answers what became of the f
 - The package words a late result, a message and a trigger's news, as `wordMessage`. The agent
   service gives the same words to threads.
 - `wordMessage` works inside the caller's transaction, so your own view and the model read the same.
-- Words that another model wrote, such as a reminder's note, are marked as such by the message
-  type's words, and never count as yours.
+- Words that a model wrote, such as a reminder's note, are in a `field.modelText()` of the message's
+  value. The package puts each in a `model-text` block with a random ID, so no note can end its
+  block and pass for nixie's own words. They never count as yours.
 - The line that names a file gives its name, type and size, and its length when it is a recording.
 
 ## What arrives in the middle
