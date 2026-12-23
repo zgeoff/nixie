@@ -14,7 +14,7 @@ export interface ImpExec {
   readonly exit: Promise<ImpExit>;
 }
 
-export interface ImpExecOptions {
+interface ImpExecOptions {
   readonly env: Readonly<Record<string, string>>;
   readonly cwd?: string;
   readonly killGraceMs: number;
@@ -71,7 +71,7 @@ export interface ImpFeatures {
   readonly hasPublicEgress: boolean;
 }
 
-export interface ImpImage {
+interface ImpImage {
   readonly name: string;
   readonly digest: string;
 
@@ -79,8 +79,7 @@ export interface ImpImage {
   readonly ref: string;
 }
 
-// The calls to impd that the adapter makes, so a test can stand in for the parts that a test impd
-// cannot run, such as a command in a guest.
+// The calls to impd that the adapter makes, so a test can hold or fail one at a set moment.
 export interface ImpPort {
   readonly readFeatures: (signal?: AbortSignal) => Promise<ImpFeatures>;
   readonly createImp: (input: ImpCreateInput) => Promise<void>;

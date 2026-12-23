@@ -2,14 +2,14 @@ import { expect, onTestFinished, spyOn, test } from 'bun:test';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { startFakeImp } from '@heynixie/sandbox-imp/test-utils';
+import { startHostImpd } from '@heynixie/sandbox-imp/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { openImpdRuntime } from './open-impd-runtime.ts';
 
 // An operator's settings for a test impd, whose token file holds the token impd takes.
 async function setupTest() {
-  const imp = await startFakeImp();
+  const imp = await startHostImpd();
 
   const image = {
     name: 'nixie-model-guest',
@@ -72,19 +72,20 @@ test('it is a late runtime while impd is not serving, and connects once impd ser
   const [early] = await Promise.allSettled([late.connect(ctx.signal)]);
 
   ctx.impd.clearFaults();
-
-  // the test impd pulls no image, so its answer to the add is written here
-  ctx.impd.fail('images/add', { status: 200, body: { json: {} } });
+  ctx.impd.stubImage(ctx.image.ref, { digest: `sha256:${'a'.repeat(64)}` });
 
   const runtime = await late.connect(ctx.signal);
 
   expect({
     reason: late.reason,
-    early: early.status === 'rejected' ? String(early.reason) : 'connected',
+    early,
     networks: runtime.networks,
   }).toStrictEqual({
     reason: 'Service Unavailable',
-    early: 'Error: Service Unavailable',
+    early: {
+      status: 'rejected',
+      reason: expect.objectContaining({ name: 'Error', message: 'Service Unavailable' }),
+    },
     networks: ['none', 'public'],
   });
 });
@@ -222,7 +223,7 @@ test('it refuses a token that impd refuses, and reads the file again at the next
   invariant('connect' in late, 'impd was not serving at the start');
 
   ctx.impd.clearFaults();
-  ctx.impd.fail('images/add', { status: 200, body: { json: {} } });
+  ctx.impd.stubImage(ctx.image.ref, { digest: `sha256:${'a'.repeat(64)}` });
 
   const [stillRefused] = await Promise.allSettled([late.connect(ctx.signal)]);
 

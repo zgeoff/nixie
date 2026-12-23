@@ -1,12 +1,12 @@
 import { expect, test } from 'bun:test';
 import { setImmediate } from 'node:timers/promises';
 import { TEST_TOKEN } from '@impz/testing';
-import { startFakeImp } from '../test-utils/start-fake-imp.ts';
+import { startHostImpd } from '../test-utils/start-host-impd.ts';
 import type { ImpPort } from '../types.ts';
 import { buildImpPort } from './build-imp-port.ts';
 
 async function setupTest() {
-  const imp = await startFakeImp();
+  const imp = await startHostImpd();
 
   return {
     impd: imp.impd,
@@ -145,6 +145,7 @@ test('it keeps the code of an error it cuts the token from', async () => {
 test('it cuts the token from the error of a command that impd refuses', async () => {
   const ctx = await setupTest();
 
+  await ctx.impd.seedImage('guest');
   await ctx.createImp('shed');
 
   ctx.impd.refuseExec({ code: 'FORBIDDEN', message: `${TEST_TOKEN} may not run this` });
