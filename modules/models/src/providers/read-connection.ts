@@ -1,5 +1,6 @@
 import type { ReadTx } from '@heynixie/kernel';
 import type { KeptSecret } from '@heynixie/secrets';
+import { REFUSAL_STANDS_MS } from '../constants.ts';
 import type { Credentials, ModelsScope, Provider, ProviderRow, ProviderState } from '../types.ts';
 
 export interface Connection {
@@ -44,9 +45,6 @@ export async function readConnection<Profile>(
     isMoved,
   };
 }
-
-// A provider's own fault can look like a bad key, so a refused one is tried again after this long.
-const REFUSAL_STANDS_MS = 60 * 60_000;
 
 interface ConnectionFacts {
   readonly takesCredential: boolean;

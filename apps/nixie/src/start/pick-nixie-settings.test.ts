@@ -240,7 +240,7 @@ test('it answers usage for a start that sets an idle wake with no model to wake'
   expect(picked).toStrictEqual({
     kind: 'usage',
     issue:
-      "NIXIE_WAKE_AFTER wakes the model, so set NIXIE_MODEL_API and the model's settings too, or unset NIXIE_WAKE_AFTER",
+      'NIXIE_WAKE_AFTER wakes the model, so set NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH and NIXIE_MODEL_IMAGE too, or unset NIXIE_WAKE_AFTER',
   });
 });
 

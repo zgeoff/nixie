@@ -37,7 +37,7 @@ export interface NixieSettings extends Pick<NixiePlanOptions, 'ownerName' | 'wak
   // reads it.
   readonly readerTokensPath: string | null;
 
-  // Null runs no turn, as when NIXIE_MODEL_API is unset, and install never reads it.
+  // Null runs no turn, as when no sandbox setting is set, and install never reads it.
   readonly model: NixieModelSettings | null;
 
   // The folder of the pinned search model. Null runs search on keywords alone, and install never
@@ -138,7 +138,7 @@ export function pickNixieSettings(
     return {
       kind: 'usage',
       issue:
-        "NIXIE_WAKE_AFTER wakes the model, so set NIXIE_MODEL_API and the model's settings too, or unset NIXIE_WAKE_AFTER",
+        'NIXIE_WAKE_AFTER wakes the model, so set NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH and NIXIE_MODEL_IMAGE too, or unset NIXIE_WAKE_AFTER',
     };
   }
 

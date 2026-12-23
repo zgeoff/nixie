@@ -25,7 +25,7 @@ await act('models.read-sign-in', { provider: 'chatgpt-plan' }); // → { address
 interface CodeSignIn {
   kind: 'code';
   sites: Binding;
-  renewal: SignIn; // the secrets module's
+  renewal: DefaultSignIn; // the secrets module's
   signInOrigin: string; // the one place start and check reach
   start: (
     network: FeatureNetwork,
@@ -53,19 +53,30 @@ interface StartedSignIn {
 ```
 
 ```ts
-// On the provider's subject.
+// Each try to sign in is a subject of its own, models.sign-in. actionID is the connect that asked.
 type CodeSignInEvents = {
-  'models.connect-asked': { provider: string };
-  'models.connect-started': { provider: string; expiresAtMs: number }; // sealed: address, code, handle
-  'models.connect-failed': { provider: string }; // sealed: the reason
+  'models.connect-asked': { provider: string; actionID: string; expiresAtMs: number };
+  // sealed: address, code, handle
+  'models.connect-started': {
+    provider: string;
+    actionID: string;
+    everyMs: number;
+    expiresAtMs: number;
+  };
+  'models.connect-failed': { provider: string; actionID: string }; // sealed: the reason
 };
+// models.connected seals the account beside the provider.
 ```
 
 ## Constraints
 
-- `models.connect` is a send that may be repeated, because an unused code only lapses. Its contacts
-  name `signInOrigin` beside the model site. It sets `runsWhileHeld`, so you can connect while nixie
-  is paused.
+- `models.connect` only records that you asked. The worker `sign-in` then gets the code, because the
+  kernel refuses a send on an operation that takes secret input. The worker sets `runsWhileHeld`, so
+  you can connect while nixie is paused.
+- The contacts of `models.connect` name `signInOrigin` beside the model site. The worker names that
+  action as `coveredBy` when it reaches `signInOrigin`.
+- When no code comes within a minute, the sign-in fails.
+- When a sign-in ends, its address, code and handle are erased from the log.
 - With codes turned off at the provider, the sign-in fails with the provider's reason.
 - The code is secret output, and shows on your page alone.
 - Pressing connect twice shows the same code while it lasts.
@@ -85,7 +96,7 @@ type CodeSignInEvents = {
 | a silent service                  | A look ends after 10 seconds, and the next one follows |
 | the same request twice            | shows the same code                                    |
 | an older store                    | has none                                               |
-| a rule that now denies            | The look is refused, and the page says so              |
+| a rule that now denies            | fails before a code comes. Later, waits and says why   |
 | a disconnect of the provider      | ends                                                   |
 
 ## Designer's calls and assumptions

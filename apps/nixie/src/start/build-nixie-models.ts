@@ -1,5 +1,6 @@
 import {
   createAnthropicKey,
+  createChatgptPlan,
   createClaudePlan,
   createOpenRouter,
   createOpenaiKey,
@@ -15,6 +16,7 @@ export function buildNixieModels(deployment: Partial<ModelsOptions<ProviderProfi
   return createModels<ProviderProfile>({
     providers: [
       createClaudePlan(),
+      createChatgptPlan(),
       createAnthropicKey(),
       createOpenaiKey(),
       createOpenRouter(),

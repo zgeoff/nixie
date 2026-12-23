@@ -163,7 +163,8 @@ await act('secrets.reveal', { ref }); // → { value }, on your page alone
   revoke address. Only the service calls those. A feature names the authorize address as
   `authorizeURL`, when its provider has one.
 - The action that signs in lists its provider's sites in `contacts`. Secrets keeps which action
-  signed in, and passes it as `coveredBy` when it renews the sign-in or ends it at the provider.
+  signed in, and passes it as `coveredBy` when it renews the sign-in or ends it at the provider. A
+  worker that keeps a sign-in later names the action that asked for it, as `signedInBy` of `put`.
   When secrets has no action, as for a sign-in kept by an older release, only a rule can allow those
   two requests.
 - A provider is at a public address, or at a local origin.

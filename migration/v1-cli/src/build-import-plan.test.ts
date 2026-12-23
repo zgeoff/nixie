@@ -1581,6 +1581,7 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'models.connect',
     'models.disconnect',
     'models.read',
+    'models.read-sign-in',
     'reminders.forget',
     'rules.change',
     'rules.grant-task',

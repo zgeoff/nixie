@@ -19,6 +19,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@heynixie/events": "workspace:*",
     "tiny-invariant": "catalog:"
   }
 }

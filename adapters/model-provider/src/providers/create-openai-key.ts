@@ -1,5 +1,6 @@
 import { buildProvider } from './build-provider.ts';
 import { buildSites } from './build-sites.ts';
+import { PRICES_FROM } from './constants.ts';
 import { readListedModels } from './read-listed-models.ts';
 import type { ModelSource, PastedKey } from './types.ts';
 
@@ -19,6 +20,7 @@ export function createOpenaiKey(): ModelSource<PastedKey> {
       asks: "Paste an API key. Make one in OpenAI's platform settings, under API keys.",
     },
     models: readListedModels('openai'),
+    pricesFrom: PRICES_FROM,
     route: ROUTE,
   });
 }

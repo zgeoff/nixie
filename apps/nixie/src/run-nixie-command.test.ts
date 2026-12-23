@@ -660,7 +660,7 @@ test('it refuses NIXIE_WAKE_AFTER without a model, with the usage line', async (
   expect({ code, line: ctx.lines.at(-1) }).toStrictEqual({
     code: 2,
     line: expect.stringMatching(
-      /^usage: .*; NIXIE_WAKE_AFTER wakes the model, so set NIXIE_MODEL_API and the model's settings too, or unset NIXIE_WAKE_AFTER$/u,
+      /^usage: .*; NIXIE_WAKE_AFTER wakes the model, so set NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH and NIXIE_MODEL_IMAGE too, or unset NIXIE_WAKE_AFTER$/u,
     ),
   });
 });
@@ -1664,7 +1664,7 @@ test('it refuses a model whose impd token file is missing, naming the settings t
       level: 'error',
       reason: 'model',
       detail:
-        'check the NIXIE_MODEL, NIXIE_CODE_IMAGE and NIXIE_IMPD settings and their files, or unset NIXIE_MODEL_API to start nixie without a model',
+        'check the NIXIE_MODEL, NIXIE_CODE_IMAGE and NIXIE_IMPD settings and their files, or unset them all to start nixie without a model',
       error: 'Error',
       code: 'ENOENT',
       path: '/nonexistent/impd-token',

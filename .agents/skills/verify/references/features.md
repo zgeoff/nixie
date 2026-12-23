@@ -20,6 +20,7 @@
 
 - [tasks](feature-tasks.md): Create a task, read its report, and stop it
 - [triggers](feature-triggers.md): Start a task at a time, on a schedule or when it is quiet
+- [models](feature-models.md): Connect a model provider, and choose a model
 - [pause](feature-pause.md): Pause nixie from any page, and resume it
 - [code](feature-code.md): Run a program in a sandbox, and forget the run
 - [files](feature-files.md): Open a file that a code run made

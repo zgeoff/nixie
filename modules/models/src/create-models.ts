@@ -4,16 +4,21 @@ import type { WiredRead, WiredTx } from '@heynixie/kernel';
 import { pickAskedChoice } from './choices/pick-asked-choice.ts';
 import { readChoices } from './choices/read-choices.ts';
 import { readChosenModel } from './choices/read-chosen-model.ts';
+import { SIGN_IN_KINDS } from './constants.ts';
 import { buildChoose } from './operations/build-choose.ts';
 import { buildConnect } from './operations/build-connect.ts';
 import { buildDisconnect } from './operations/build-disconnect.ts';
 import { buildReadModels } from './operations/build-read-models.ts';
+import { buildReadSignIn } from './operations/build-read-sign-in.ts';
 import { buildCredentials } from './providers/build-credentials.ts';
 import { createKeyTaker } from './providers/create-key-taker.ts';
 import { PROVIDERS_PROJECTION } from './providers/providers-projection.ts';
+import { readWaitingProviders } from './providers/read-waiting-providers.ts';
 import { writeKeyRefused } from './providers/write-key-refused.ts';
 import { MODELS_MIGRATIONS } from './schema/models-migrations.ts';
 import { modelsSettings } from './settings/models-settings.ts';
+import { createSignInRunner } from './sign-in/create-sign-in-runner.ts';
+import { SIGN_INS_PROJECTION } from './sign-in/sign-ins-projection.ts';
 import type { AskedFor, FirstModel, ModelsTables, Provider } from './types.ts';
 
 export interface ModelsOptions<Profile> {
@@ -33,6 +38,8 @@ interface EndedRequest {
 
 const TAKE_KEY_EVERY_MS = 60_000;
 const TAKE_KEY_BACK_OFF_MS = 5000;
+const SIGN_IN_EVERY_MS = 60_000;
+const SIGN_IN_BACK_OFF_MS = 5000;
 
 // Which providers the user connected, and which model everything runs on. It names no provider and
 // holds no address: the distribution lists the adapters that do.
@@ -41,12 +48,14 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
   const credentials = buildCredentials(providers);
   const deps = { providers, credentials, first: options.first ?? null };
   const keyTaker = createKeyTaker(deps);
+  const signInRunner = createSignInRunner(deps);
 
   const kit = defineFeature<ModelsTables>()({
     name: 'models',
     subjects: {
       settings: { shortIDPrefix: 'mdl' },
       provider: { shortIDPrefix: 'prv', neverForgotten: true },
+      'sign-in': { shortIDPrefix: 'msi', neverForgotten: true },
     },
     migrations: MODELS_MIGRATIONS,
     uses: credentials,
@@ -62,15 +71,35 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
     work: keyTaker.takeKeys,
   });
 
+  const runSignIns = kit.worker({
+    name: 'sign-in',
+    everyMs: SIGN_IN_EVERY_MS,
+    backOffMs: SIGN_IN_BACK_OFF_MS,
+    wakesOn: { kinds: [SIGN_IN_KINDS.asked] },
+
+    // It finishes what the user is doing on a page.
+    runsWhileHeld: true,
+    reaches: signInRunner.reaches,
+    work: signInRunner.runSignIns,
+  });
+
   const feature = kit.feature({
     operations: {
-      'models.read': kit.operation(buildReadModels(deps)),
+      'models.read': kit.operation(buildReadModels(deps, signInRunner.findBlock)),
+      'models.read-sign-in': kit.operation(buildReadSignIn()),
       'models.connect': kit.operation(buildConnect(deps)),
       'models.disconnect': kit.operation(buildDisconnect(deps)),
       'models.choose': kit.operation(buildChoose(deps)),
     },
-    projections: [kit.projection(modelsSettings.projection), kit.projection(PROVIDERS_PROJECTION)],
-    workers: keyTaker.hasSources ? [takeKey] : [],
+    projections: [
+      kit.projection(modelsSettings.projection),
+      kit.projection(PROVIDERS_PROJECTION),
+      kit.projection(SIGN_INS_PROJECTION),
+    ],
+    workers: [
+      ...(keyTaker.hasSources ? [takeKey] : []),
+      ...(signInRunner.hasCodes ? [runSignIns] : []),
+    ],
   });
 
   const readModel = kit.readPort(
@@ -109,6 +138,12 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
     return Promise.resolve(listed?.findPrice(model.model, usage) ?? null);
   };
 
+  // What needs the user, for whatever tells them. It wakes on a sign-in that ended too.
+  const readWaiting = {
+    wakesOn: ['models.provider', 'models.settings', 'secrets.secret'],
+    read: kit.readPort((tx) => readWaitingProviders(tx, deps)),
+  } as const;
+
   const writeRefusal = kit.port((tx, end: EndedRequest) => writeKeyRefused(tx, deps, end));
 
   // For the write that ends a request, so what waits next reads the refusal.
@@ -129,7 +164,16 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
     },
   } as const;
 
-  return { feature, readModel, hasPrices, listTaskModels, findPrice, noteRequestEnded, check };
+  return {
+    feature,
+    readModel,
+    hasPrices,
+    listTaskModels,
+    findPrice,
+    noteRequestEnded,
+    readWaiting,
+    check,
+  };
 }
 
 function hasPrice<Profile>(providers: readonly Provider<Profile>[], choice: ModelChoice): boolean {
