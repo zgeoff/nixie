@@ -8,6 +8,7 @@ import { openEventLog, openLocalKeyRing } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
 import { seedStaleProjections } from '@heynixie/events/test-utils';
 import { allowAll, listOwnerSchemas, openInstallation, startHost } from '@heynixie/kernel';
+import type { ScrubPayload } from '@heynixie/kernel';
 import {
   activateImport,
   buildTestCapabilities,
@@ -85,6 +86,7 @@ async function setupTest() {
     policy: allowAll,
     policyTimeoutMs: 5000,
     scrubText: (text: string) => text,
+    scrubPayload: (event: Parameters<ScrubPayload>[0]) => event.payload,
     outbox: { get: () => () => Promise.resolve({ kind: 'delivered' as const }) },
   };
 

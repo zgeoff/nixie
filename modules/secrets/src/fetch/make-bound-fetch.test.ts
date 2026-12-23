@@ -208,6 +208,43 @@ test('it scrubs the secret from the reply status, headers and body', async () =>
   });
 });
 
+test('it scrubs a secret with a letter outside ASCII from a reply header', async () => {
+  // a header reads each byte of its text as one character
+  const echoed = Buffer.from('grün-garden-key').toString('latin1');
+
+  const ctx = setupTest([new Response('ok', { headers: { 'x-echo': echoed } })], {
+    origins: ['https://seeds.test'],
+    methods: ['GET'],
+    placement: { kind: 'basic', user: 'mia' },
+  });
+
+  ctx.held.read = { kind: 'present', value: 'grün-garden-key' };
+
+  const reply = await ctx.boundFetch('https://seeds.test/packets');
+
+  expect(reply.headers.get('x-echo')).toBe('[secret removed]');
+});
+
+test.each([
+  { name: 'as text', echoed: 'grün-garden-key' },
+  {
+    name: 'with each byte as one character',
+    echoed: Buffer.from('grün-garden-key').toString('latin1'),
+  },
+])('it scrubs a secret with a letter outside ASCII from the reply status, $name', async (row) => {
+  const ctx = setupTest([new Response('ok', { statusText: row.echoed })], {
+    origins: ['https://seeds.test'],
+    methods: ['GET'],
+    placement: { kind: 'basic', user: 'mia' },
+  });
+
+  ctx.held.read = { kind: 'present', value: 'grün-garden-key' };
+
+  const reply = await ctx.boundFetch('https://seeds.test/packets');
+
+  expect(reply.statusText).toBe('[secret removed]');
+});
+
 test('it scrubs the secret from each event of a stream', async () => {
   const ctx = setupTest([
     new Response('event: a\ndata: garden-secret-value\n\nevent: b\ndata: plain\n\n', {
@@ -309,6 +346,24 @@ test('it keeps the refusal class for a refusal, with no value in it', async () =
   });
 
   await expect(sent).rejects.toBeInstanceOf(SecretRefusedError);
+});
+
+test('it scrubs a secret from an error that quotes a header, with each byte as one character', async () => {
+  const quoted = Buffer.from('grün-garden-key').toString('latin1');
+
+  const failing = new ReadableStream({ pull: () => Promise.reject(new Error(`bad ${quoted}`)) });
+
+  const ctx = setupTest([new Response(failing)], {
+    origins: ['https://seeds.test'],
+    methods: ['GET'],
+    placement: { kind: 'basic', user: 'mia' },
+  });
+
+  ctx.held.read = { kind: 'present', value: 'grün-garden-key' };
+
+  const reply = await ctx.boundFetch('https://seeds.test/packets');
+
+  await expect(reply.text()).rejects.toThrowWithMessage(Error, 'bad [secret removed]');
 });
 
 test('it scrubs the secret from an error the reply body fails with', async () => {

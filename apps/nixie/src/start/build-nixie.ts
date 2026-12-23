@@ -129,6 +129,7 @@ export function assembleNixie(built: NixieFeatures): Nixie {
     resultsKeptMs: RESULTS_KEPT_MS,
     readFileFacts: built.files.readFileFacts,
     scrubText: built.vault.scrubText,
+    scrubPayload: built.vault.scrubPayload,
     outbox: { get: () => built.assistant.outbox },
   };
 }

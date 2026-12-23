@@ -1,4 +1,4 @@
-import type { JsonValue } from '../core-tier/types.ts';
+import type { JsonObject, JsonValue } from '../core-tier/types.ts';
 import { collectScrubbedKeys } from './collect-scrubbed-keys.ts';
 
 // The same value with every string and number put through the scrub, the keys included, because a key
@@ -20,17 +20,24 @@ export function scrubJSON(value: JsonValue, scrubText: (text: string) => string)
   }
 
   if (typeof value === 'object' && value !== null) {
-    const keys = collectScrubbedKeys(Object.keys(value), scrubText);
-
-    return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [
-        keys.get(key) ?? scrubText(key),
-        scrubJSON(item, scrubText),
-      ]),
-    );
+    return scrubJSONObject(value, scrubText);
   }
 
   return value;
+}
+
+export function scrubJSONObject(
+  value: JsonObject,
+  scrubText: (text: string) => string,
+): JsonObject {
+  const keys = collectScrubbedKeys(Object.keys(value), scrubText);
+
+  return Object.fromEntries(
+    Object.entries(value).map(([key, item]) => [
+      keys.get(key) ?? scrubText(key),
+      scrubJSON(item, scrubText),
+    ]),
+  );
 }
 
 // Array.isArray narrows no readonly array.

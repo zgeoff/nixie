@@ -104,6 +104,24 @@ test.each([
 });
 
 test.each([
+  { name: 'rounds', digits: '6200001234567890123' },
+  { name: 'strips of leading zeros', digits: '0012345678901234' },
+])('it finds a card number that a JSON number $name', (row) => {
+  const text = String(Number(row.digits));
+
+  expect(scrubText(text, buildValueForms(row.digits))).toBe('[secret removed]');
+});
+
+test.each([
+  { name: 'as it is', text: 'grün-"key"' },
+  { name: 'escaped for JSON', text: String.raw`grün-\"key\"` },
+])('it finds a value whose bytes a header gives as one character each, $name', (row) => {
+  const text = Buffer.from(row.text).toString('latin1');
+
+  expect(scrubText(text, buildValueForms('grün-"key"'))).toBe('[secret removed]');
+});
+
+test.each([
   { text: 'code 123.', scrubbed: 'code [secret removed].' },
   { text: 'c=%3123', scrubbed: 'c=[secret removed]' },
   { text: 'order 412399', scrubbed: 'order 412399' },

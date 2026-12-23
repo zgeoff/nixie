@@ -1,6 +1,6 @@
 import type { UseLimit } from '../authoring/is-use-allowed.ts';
 import type { BroughtReach } from '../authoring/to-brought-reach.ts';
-import type { EventEnvelope, KeyRing, Store, SubjectRef } from '../core-tier/types.ts';
+import type { EventEnvelope, JsonObject, KeyRing, Store, SubjectRef } from '../core-tier/types.ts';
 import type { KernelSubjectType, KernelTables } from '../schema/kernel-tables.ts';
 import type {
   ActionID,
@@ -406,6 +406,12 @@ export interface TableFacts {
   readonly bringers: readonly Pick<Feature, 'name' | 'usableBy'>[];
 }
 
+// An event's payload as the log keeps it. The kind and the clear part tell an event that holds a
+// secret on purpose from the rest.
+export type ScrubPayload = (
+  event: Pick<EventEnvelope, 'clear' | 'kind'> & { readonly payload: JsonObject },
+) => JsonObject;
+
 // What a distribution starts on an opened installation, which already holds the store, the clock,
 // the ID source, the key ring and the actors.
 export interface HostPlan<
@@ -429,6 +435,11 @@ export interface HostPlan<
   // Cuts every known secret out of each result, send outcome and failure reason, before a caller
   // reads it or the log keeps it. A distribution that keeps no secret passes text back unchanged.
   readonly scrubText: (text: string) => string;
+
+  // Cuts the secrets that nothing may store, such as the host's root key, out of the payload of each
+  // event that a feature, a service or the kernel appends. A distribution that has none passes the
+  // payload back unchanged.
+  readonly scrubPayload: ScrubPayload;
   readonly outbox: Deferred<Outbox>;
 
   // The name and type of a file a card shows, or null when nothing holds it. Left out, a card shows

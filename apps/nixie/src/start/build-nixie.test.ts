@@ -125,6 +125,13 @@ test('it scrubs every result through the vault, so a known secret never stays in
   expect(built.scrubText).toBe(built.built.vault.scrubText);
 });
 
+test('it scrubs every payload through the vault, so no event holds a secret of the host', () => {
+  const ctx = setupTest();
+  const built = ctx.build();
+
+  expect(built.scrubPayload).toBe(built.built.vault.scrubPayload);
+});
+
 test('it keeps what each action returned for a year', () => {
   const ctx = setupTest();
   const built = ctx.build();

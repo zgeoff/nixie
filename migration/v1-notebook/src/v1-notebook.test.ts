@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { EVENTS_OWNER, openEventLog, openLocalKeyRing } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
 import { allowAll, openInstallation, startHost } from '@heynixie/kernel';
-import type { StopOptions } from '@heynixie/kernel';
+import type { ScrubPayload, StopOptions } from '@heynixie/kernel';
 import {
   activateImport,
   buildTestCapabilities,
@@ -68,6 +68,7 @@ async function setupTest(data: V1NotebookSource, forgottenAtMs: number | null) {
     policy: allowAll,
     policyTimeoutMs: 5000,
     scrubText: (text: string) => text,
+    scrubPayload: (event: Parameters<ScrubPayload>[0]) => event.payload,
     outbox: { get: () => () => Promise.resolve({ kind: 'delivered' as const }) },
   };
 

@@ -2,6 +2,7 @@ import { defineFeature } from '@heynixie/kernel';
 import type {
   EventEnvelope,
   ReadTx,
+  ScrubPayload,
   Service,
   ServiceContext,
   WorkerContext,
@@ -26,6 +27,7 @@ import { canHoldSecret } from './can-hold-secret.ts';
 import { collectSignInRenewals } from './collect-sign-in-renewals.ts';
 import type { RenewalRetry, SignInRenewals } from './collect-sign-in-renewals.ts';
 import { findCardPart } from './find-card-part.ts';
+import { makePayloadScrubber } from './make-payload-scrubber.ts';
 import { parseSignIn, readAllOwnSites, readOwnSites, writeOwnSites } from './own-sites.ts';
 import type { OwnSites, SitesRead } from './own-sites.ts';
 import { pickSites } from './pick-sites.ts';
@@ -51,6 +53,9 @@ export interface SecretsService extends Service<typeof SECRETS_SERVICE> {
 
   // For the plan's scrubText: scrubs every secret nixie knows.
   readonly scrubText: (text: string) => string;
+
+  // For the plan's scrubPayload: cuts each secret in alsoKnown out of an event.
+  readonly scrubPayload: ScrubPayload;
 
   // What secret a text holds, or null. Each value nixie knows counts, and with shapes the public
   // shapes of keys too. It names the rule, and never the text that matched.
@@ -525,6 +530,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     }),
     check: readRepeatedType,
     scrubText: scrub.scrubText,
+    scrubPayload: makePayloadScrubber(options.alsoKnown),
     scanText: makeTextScanner(scrub),
     canHoldSecret,
     unsealing: {

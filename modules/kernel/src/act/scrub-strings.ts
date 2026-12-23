@@ -1,11 +1,15 @@
 import { collectScrubbedKeys } from './collect-scrubbed-keys.ts';
 
-// The same value with every string in it put through the scrub, the keys too, because a service can
-// answer with a secret as a key. Any object that is no plain one, such as a Date, passes through as
-// it is, so the plain-data check still refuses it and never sees it emptied.
+// The same value with every string, key and long number put through the scrub. A number that the scrub
+// changes becomes text, whatever the output schema says. An object that is no plain one, such as a
+// Date, passes through as it is, so the plain-data check still refuses it and never sees it emptied.
 export function scrubStrings(value: unknown, scrubText: (text: string) => string): unknown {
   if (typeof value === 'string') {
     return scrubText(value);
+  }
+
+  if (typeof value === 'number') {
+    return scrubNumber(value, scrubText);
   }
 
   if (Array.isArray(value)) {
@@ -24,6 +28,20 @@ export function scrubStrings(value: unknown, scrubText: (text: string) => string
   }
 
   return value;
+}
+
+// A card's 3-digit code would match an ordinary count or a fraction, so only a long whole number is
+// scrubbed.
+function scrubNumber(value: number, scrubText: (text: string) => string): number | string {
+  const text = String(value);
+
+  if (!/^-?\d{8,}$/u.test(text)) {
+    return value;
+  }
+
+  const scrubbed = scrubText(text);
+
+  return scrubbed === text ? value : scrubbed;
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {

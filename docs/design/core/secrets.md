@@ -134,6 +134,7 @@ class SecretRefusedError extends Error {
 ```ts
 vault.scrubText('the code is s3cret-pass'); // → 'the code is [password removed: acc_7k2d]'
 vault.scanText(address, { shapes: true }); // → { rule: 'kept' } | { rule: 'github-pat' } | null
+vault.scrubPayload({ kind, clear, payload }); // → the payload without the secrets in alsoKnown
 ```
 
 ### Showing a value
@@ -181,13 +182,23 @@ await act('secrets.reveal', { ref }); // → { value }, on your page alone
 - A reply streams as it arrives, whatever its content type. The scrub holds back only an end that
   could begin a form of the secret, and passes it on once the next bytes rule that out.
 - The forms are the value as it is, percent-encoded, in base64 at each alignment, and escaped for
-  JSON and HTML, in any letter case where the encoding allows it.
+  JSON and HTML, in any letter case where the encoding allows it. A value with a letter outside
+  ASCII is also found as a header gives it, with each of its bytes as one character.
 - When a reply ends partway through a form, the scrub passes on the bytes it held back, because the
   service cut the value short.
 - A request's own secret is scrubbed from its reply at any length. In other text, a value under 8
   characters isn't looked for unless it is a card's code, and `put` says so at once.
 - A card's code is scrubbed only where no digit stands beside it. A card's number is also found with
   marks between its digits, and as a JSON number.
+- When a whole number of 8 digits or more in a result holds a secret, the number becomes the mark as
+  text, even where the operation's output is typed as a number. A shorter number or a fraction is
+  left alone, because a card's code would match an ordinary count.
+- The kernel passes the payload of every event through `scrubPayload` before the log keeps it,
+  whichever feature appends it. That cuts only the secrets in `alsoKnown`. A value that nixie keeps
+  for a feature stays, because a weak one can read like a word the feature stored.
+- An event of the secrets service that seals a secret, or may, keeps its payload whole. The clear
+  part, the subject and the references of an event are never scrubbed, so a feature must put no
+  secret in them.
 - In a picture, the request's own secret is scrubbed at any length. Any other value under 8
   characters and a card's code are left alone, and everything else is scrubbed. A picture is PNG,
   JPEG, WebP or GIF by its type and by its first bytes.
@@ -235,6 +246,7 @@ await act('secrets.reveal', { ref }); // → { value }, on your page alone
 | `withSecrets(network, vault.unsealing)` | secrets                                 | the distribution, once                                                            |
 | `alsoKnown`                             | secrets                                 | the distribution hands over the sandbox host's token, the root key and their like |
 | `SecretRefusedError.why`                | secrets                                 | [model providers](model-providers.md), to say why work waits                      |
+| `scrubPayload`                          | secrets                                 | the kernel, on each event it appends                                              |
 | `scrubText` and `scanText`              | secrets                                 | the kernel, the agent, files, the browser and page fetches                        |
 | size limits, plain http, the pass       | [outside access](outside-access.md)     | every request with a secret                                                       |
 | `secrets.reveal` takes a fresh tap      | the distribution's `tapLevels`          | the rules                                                                         |

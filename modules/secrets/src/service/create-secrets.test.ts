@@ -10,10 +10,19 @@ import { buildPurse } from '../test-utils/build-purse.ts';
 import { buildReadResponse } from '../test-utils/build-read-response.ts';
 import { createStandInBrowser } from '../test-utils/create-stand-in-browser.ts';
 import type { Network } from '../use/types.ts';
+import type { SecretsService } from './create-secrets.ts';
 import { secrets } from './secrets.ts';
 
-async function setupTest(options: { readonly workers?: 'running' | 'manual' } = {}) {
+interface SetupOptions {
+  readonly workers?: 'running' | 'manual';
+
+  // the host's own secrets; none by default
+  readonly alsoKnown?: ReadonlySet<string>;
+}
+
+async function setupTest(options: SetupOptions = {}) {
   const noteSchema = z.object({ text: z.string() });
+  const receiptSchema = z.object({ paidWith: z.number() });
   const inside = { changesData: true, undoable: false, destinations: [], widensAccess: false };
   const browser = createStandInBrowser();
 
@@ -58,13 +67,21 @@ async function setupTest(options: { readonly workers?: 'running' | 'manual' } = 
   };
 
   // A restart keeps the host's options, so the host scrubs through the service built last.
-  const latest = { scrubText: (text: string) => text };
+  const latest: { -readonly [K in 'scrubPayload' | 'scrubText']: SecretsService[K] } = {
+    scrubText: (text) => text,
+    scrubPayload: (event) => event.payload,
+  };
 
   const build = () => {
-    const service = secrets.create({ send: network.fetch, alsoKnown: new Set() });
+    const service = secrets.create({
+      send: network.fetch,
+      alsoKnown: options.alsoKnown ?? new Set(),
+    });
+
     const purse = buildPurse(browser.takeSecrets(service.unsealing));
 
     latest.scrubText = service.scrubText;
+    latest.scrubPayload = service.scrubPayload;
 
     const kit = defineFeature<object>()({
       name: 'post',
@@ -126,6 +143,15 @@ async function setupTest(options: { readonly workers?: 'running' | 'manual' } = 
               describe: () => ({ sentence: 'Keep a note', fields: [] }),
               apply: (_tx, input) => Promise.resolve(done(input)),
             }),
+            'post.receipt': kit.operation({
+              description: 'Reads the receipt a shop answered with.',
+              input: z.object({}),
+              output: receiptSchema,
+              impact: () => inside,
+              describe: () => ({ sentence: 'Read the receipt', fields: [] }),
+              prepare: () => Promise.resolve({ paidWith: 4_000_001_234_567_899 }),
+              apply: (_tx, _input, receipt) => Promise.resolve(done(receipt)),
+            }),
           },
         }),
       ],
@@ -138,6 +164,7 @@ async function setupTest(options: { readonly workers?: 'running' | 'manual' } = 
     features: first.features,
     services: [first.service],
     scrubText: (text) => latest.scrubText(text),
+    scrubPayload: (event) => latest.scrubPayload(event),
     workers: options.workers ?? 'manual',
   });
 
@@ -533,6 +560,70 @@ test('it scrubs a kept value from a result as soon as a put of new sites makes i
         value: { text: 'The code is [secret removed], order 46931.' },
       },
     },
+  });
+});
+
+test("it scrubs a card's number from a result that holds it as a JSON number", async () => {
+  const ctx = await setupTest();
+
+  await ctx.host.host.writePorts((wired) =>
+    ctx.purse.cards.put({ wired }, { value: '4000001234567899', label: 'number' }),
+  );
+
+  const read = await ctx.host.capability().actByName('post.receipt', {}, {});
+
+  invariant(read.kind === 'done', `the read ended ${read.kind}`);
+
+  const payloads = await ctx.host.readActionPayloads(read.actionID);
+
+  expect({ value: read.value, settled: payloads.settled }).toStrictEqual({
+    value: { paidWith: '[secret removed]' },
+    settled: {
+      kind: 'present',
+      payload: {
+        result: {
+          kind: 'done',
+          actionID: read.actionID,
+          sources: [],
+          value: { paidWith: '[secret removed]' },
+        },
+      },
+    },
+  });
+});
+
+test("it keeps a value whole that is one of the host's own secrets too, so it still goes out after a restart", async () => {
+  const ctx = await setupTest({ alsoKnown: new Set(['token-turnip-1']) });
+
+  const ref = await ctx.host.host.writePorts((wired) =>
+    ctx.account.put({ wired }, { value: 'token-turnip-1', label: 'post' }),
+  );
+
+  const next = ctx.build();
+
+  await ctx.host.restart(next.features, [next.service]);
+  await next.web.fetch('https://mail.test/inbox', { secret: next.account.seal(ref) });
+
+  expect(ctx.sent).toStrictEqual(['Bearer token-turnip-1']);
+});
+
+test("it cuts the host's own secret from a payload's words and names, and leaves a kept value there", async () => {
+  const ctx = await setupTest({ alsoKnown: new Set(['shed-token-thyme']) });
+
+  await ctx.host.host.writePorts((wired) =>
+    ctx.account.put({ wired }, { value: 'token-turnip-1', label: 'post' }),
+  );
+
+  const payload = ctx.service.scrubPayload({
+    kind: 'post.kept',
+    clear: {},
+    payload: { 'shed-token-thyme': 'at shed-token-thyme', note: 'token-turnip-1', count: 3 },
+  });
+
+  expect(payload).toStrictEqual({
+    '[secret removed]': 'at [secret removed]',
+    note: 'token-turnip-1',
+    count: 3,
   });
 });
 
