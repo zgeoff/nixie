@@ -172,7 +172,7 @@ interface WiredTx {
 
 ```ts
 const ports = createKernelPorts(); // the distribution's first line
-const health = createHealth({ checks: [createWorkCheck(ports.readStatus) /* … */] });
+const health = createHealth({ clock, checks: [createWorkCheck(ports.readStatus) /* … */] });
 const started = await startHost(installation, { /* …existing plan */ ports });
 await started.host.stop({ graceMs: 30_000 });
 ```

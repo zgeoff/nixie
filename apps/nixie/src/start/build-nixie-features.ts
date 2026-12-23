@@ -2,7 +2,9 @@ import type { Harness, SendOut } from '@heynixie/agent';
 import { devices } from '@heynixie/devices';
 import { toKeylessPayload } from '@heynixie/files';
 import type { FileStorage } from '@heynixie/files';
-import type { Feature, Log, OperationsOf, WiredReadPort } from '@heynixie/kernel';
+import { createHealth, createWorkCheck } from '@heynixie/health';
+import { createKernelPorts } from '@heynixie/kernel';
+import type { Feature, HealthCheck, Log, OperationsOf, WiredReadPort } from '@heynixie/kernel';
 import { createLogExport } from '@heynixie/log-export';
 import type { LogExportPorts } from '@heynixie/log-export';
 import { scrubLog } from '@heynixie/logger';
@@ -73,6 +75,9 @@ export interface NixieFeatureOptions extends Omit<
 
   // Where each line goes, before the vault cuts the secrets it knows.
   readonly log: Log;
+
+  // The health of what the start opened. None on install and on a plan that is only listed.
+  readonly checks: readonly HealthCheck[];
 }
 
 export type NixieFeatureParts = ReturnType<typeof buildNixieFeatureParts>;
@@ -130,6 +135,7 @@ const NO_MODEL: NixieFeatureOptions = {
   mountedSecrets: new Set(),
   logExport: null,
   log: () => {},
+  checks: [],
 };
 
 // The features, services and capabilities table the standard distribution installs, built fresh
@@ -215,6 +221,8 @@ export function assembleNixieFeatures(
     files: parts.files,
     vault: parts.vault,
     log: parts.log,
+    ports: parts.ports,
+    health: parts.health,
     search: searching,
     services: [
       ...own.services,
@@ -278,6 +286,13 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
     onCodeFailure: sandboxLog.logCodeFailure,
   });
 
+  const ports = createKernelPorts();
+
+  const health = createHealth({
+    checks: [...options.checks, createWorkCheck(ports.readStatus)],
+    clock: options.clock,
+  });
+
   const logExport = createLogExport({
     ports: options.logExport,
     canHoldSecret: vault.canHoldSecret,
@@ -292,6 +307,8 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
     files,
     vault,
     log,
+    ports,
+    health,
     sandboxLog,
     assistant,
 
@@ -304,6 +321,7 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
       signIn.feature,
       modelChoice.feature,
       logExport,
+      health.feature,
       ...assistant.features,
     ] as const,
   };

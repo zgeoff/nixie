@@ -94,7 +94,8 @@ const { listening } = await serveStarting({
   clock,
 });
 listening.attach({ web, health, commands }); // until then health answers, and all else gets 503
-// commands: openHostCommands(host), the host actor's column. Until now the socket answered 'starting'.
+// commands: openHostCommands(host), the host actor's column, and readHealth, which reports each
+// part's health. Until now the socket answered health with 'unready', and all else with 'starting'.
 // A distribution with no network passes a null web. A backup or an export it leaves out answers UNSUPPORTED.
 listening.endRequests(); // ends feeds and connections with STOPPED, and answers a new request 503
 await host.stop({ graceMs }); // an action under way still gets its answer
