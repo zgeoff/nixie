@@ -12,7 +12,7 @@ export interface HeldInstallation {
   readonly ids: IDSource;
   readonly roles: readonly ActorRole[];
 
-  // Copies the store before the first migration of this start, and does nothing after that, so one
+  // Copies the store before the first migration or rebuild of this start, and does nothing after that, so one
   // copy covers the kernel's tables and the features'.
   readonly beforeUpgrade: () => Promise<void>;
 

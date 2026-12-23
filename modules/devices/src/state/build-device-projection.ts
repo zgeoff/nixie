@@ -10,7 +10,7 @@ import { parseDeviceEvent } from './parse-device-event.ts';
 export function buildDeviceProjection(kit: DeviceKit): Projection<DeviceTables> {
   return kit.projection({
     name: 'sessions',
-    version: '2',
+    version: 2,
     kinds: DEVICE_EVENT_KINDS,
     reset: async (db) => {
       await db.deleteFrom('devices_sessions').execute();

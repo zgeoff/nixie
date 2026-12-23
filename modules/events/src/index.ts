@@ -39,6 +39,7 @@ export type {
   ProjectedEvent,
   Projection,
   ProjectionSync,
+  ProjectionVersions,
   Reference,
   StoppedProjection,
   SubjectRef,

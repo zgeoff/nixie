@@ -5,8 +5,7 @@
 - Decided by: the user
 - Status: decided
 - Not built yet: a restored send that never goes again by its key alone, in
-  [Sends](../design/core/sends.md), and going back after a failed upgrade, in
-  [Stored shapes](../design/core/stored-shapes.md)
+  [Sends](../design/core/sends.md)
 
 ## Decision
 

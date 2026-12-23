@@ -9,7 +9,7 @@ import type { ThreadsTables } from '../types.ts';
 // it never fires again.
 export const WAITS_PROJECTION: Projection<ThreadsTables> = {
   name: 'waits',
-  version: '1',
+  version: 1,
   kinds: Object.values(WAIT_KINDS),
   reset: async (db) => {
     await db.deleteFrom('threads_heard').execute();

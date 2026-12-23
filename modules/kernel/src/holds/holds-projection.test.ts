@@ -49,7 +49,7 @@ async function setupTest() {
 
     const older = openLog({
       ...HOLDS_PROJECTION,
-      version: '1',
+      version: 1,
       reset: () => Promise.resolve(),
       apply: () => Promise.resolve(),
     });

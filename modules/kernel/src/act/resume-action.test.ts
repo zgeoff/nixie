@@ -84,7 +84,7 @@ async function setupTest() {
     projections: [
       kit.projection({
         name: 'waterings',
-        version: '1',
+        version: 1,
         kinds: ['garden.watered'],
         reset: () => Promise.resolve(),
         apply: () => Promise.resolve(),

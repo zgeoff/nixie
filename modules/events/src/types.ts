@@ -115,8 +115,9 @@ export interface ProjectedEvent extends EventEnvelope {
 export interface Projection<Tables extends { readonly [K in keyof Tables]: object }> {
   readonly name: string;
 
-  // Change it whenever apply or the projection's tables change, to force a rebuild.
-  readonly version: string;
+  // A whole number. Raise it whenever apply, the kinds or the projection's tables change, to force a
+  // rebuild. An older release refuses a store that a higher version rebuilt.
+  readonly version: number;
   readonly kinds: readonly string[];
 
   // Deletes every row the projection wrote.
@@ -136,7 +137,7 @@ export interface OwnedProjections {
 export interface BoundProjection {
   readonly owner: string;
   readonly name: string;
-  readonly version: string;
+  readonly version: number;
   readonly kinds: readonly string[];
   readonly reset: (tx: WriteTransaction) => Promise<void>;
   readonly apply: (tx: WriteTransaction, event: ProjectedEvent) => Promise<void>;
@@ -215,6 +216,19 @@ export type ProjectionSync =
       // The event the rebuild stopped at, or null when it failed before reaching one.
       readonly eventID: string | null;
       readonly detail: string;
+    };
+
+// How the versions the log recorded stand against the installed projections. changed: a sync would
+// rebuild a projection that another version built. newer: a later release built one.
+export type ProjectionVersions =
+  | { readonly kind: 'same' }
+  | { readonly kind: 'changed' }
+  | {
+      readonly kind: 'newer';
+      readonly owner: string;
+      readonly name: string;
+      readonly recorded: number;
+      readonly installed: number;
     };
 
 export type MemoryReplay =
@@ -316,6 +330,10 @@ export interface EventLog {
 
   // The short ID that names the subject, or null when it has none.
   readShortID: (tx: ReadTransaction, subject: SubjectRef) => Promise<string | null>;
+
+  // Compares the recorded version of each installed projection, before a sync changes any. One that
+  // was never recorded counts as the same, because no release built rows for it.
+  readProjectionVersions: (tx: ReadTransaction) => Promise<ProjectionVersions>;
 
   // Resets and replays, in one savepoint each, every table projection whose recorded version is
   // missing or differs, and records its version.

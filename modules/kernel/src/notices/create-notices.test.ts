@@ -51,7 +51,7 @@ async function setupTest() {
         projections: [
           kit.projection({
             name: 'letters',
-            version: '1',
+            version: 1,
             kinds: ['mail.notice-received'],
             reset: () => Promise.resolve(),
             apply: () => Promise.resolve(),

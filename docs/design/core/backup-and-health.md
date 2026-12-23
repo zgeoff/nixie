@@ -259,9 +259,12 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
   `once: 'restored/<copy ID>'`, before the server answers an action. When it isn't done, the start
   stops.
 - Under that hold the assistant hears once of the restore, and threads stores the list to check.
-- A restore from the copy that `<store>.upgrading` names, while the store is still on that copy's
-  line, removes the copy's mark. The store starts as it was: not held, nobody signed out, no send
-  counted as possibly gone. Every other restore keeps the mark.
+- A restore from the copy that `<store>.upgrading` names removes the copy's mark, while the store is
+  still on that copy's line and its log has no event that the copy lacks. The store starts as it
+  was: not held, nobody signed out, no send counted as possibly gone. Every other restore keeps the
+  mark.
+- When the upgraded store itself still carried a mark, because no start had finished since its own
+  restore, the copy keeps that mark apart, and putting the copy back brings it back.
 
 ### The 30-day check
 

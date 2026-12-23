@@ -7,7 +7,7 @@ import { EVERYTHING, HOLD_CLEAR, HOLD_KINDS, LET_THROUGH_CLEAR } from './constan
 
 export const HOLDS_PROJECTION: Projection<KernelTables> = {
   name: 'kernel-holds',
-  version: '2',
+  version: 2,
   kinds: [HOLD_KINDS.held, HOLD_KINDS.released, HOLD_KINDS.letThrough],
   reset: async (db) => {
     await db.deleteFrom('kernel_holds').execute();

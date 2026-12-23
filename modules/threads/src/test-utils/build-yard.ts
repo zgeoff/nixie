@@ -112,7 +112,7 @@ export function buildYard(outside: YardOutside) {
     projections: [
       kit.projection({
         name: 'pages',
-        version: '1',
+        version: 1,
         kinds: ['yard.fetched', 'yard.planted'],
         reset: async () => {},
         apply: async () => {},

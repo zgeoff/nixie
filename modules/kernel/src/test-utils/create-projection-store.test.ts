@@ -26,7 +26,7 @@ function setupTest() {
     owner,
     projection: {
       name: 'beds',
-      version: '1',
+      version: 1,
       kinds: ['garden.planted'],
       reset: async (db) => {
         resets += 1;

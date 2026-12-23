@@ -252,7 +252,7 @@ async function setupTest() {
     projections: [
       kit.projection({
         name: 'names',
-        version: '1',
+        version: 1,
         kinds: ['garden.named', 'garden.cutting-taken'],
         reset: () => Promise.resolve(),
         apply: () => Promise.resolve(),

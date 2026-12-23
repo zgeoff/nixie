@@ -7,7 +7,7 @@ import { SANDBOX_SCHEMAS } from './sandbox-schemas.ts';
 // Every row comes from an event's clear fields, so a forget changes none.
 export const SANDBOXES_PROJECTION: Projection<SandboxesTables> = {
   name: 'sandboxes',
-  version: '1',
+  version: 1,
   kinds: Object.values(SANDBOX_KINDS),
   reset: async (db) => {
     await db.deleteFrom('sandboxes_sandboxes').execute();

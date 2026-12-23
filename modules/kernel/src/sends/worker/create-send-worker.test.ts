@@ -85,7 +85,7 @@ async function setupTest() {
 
     const records = kit.projection({
       name: 'records',
-      version: '1',
+      version: 1,
       kinds: ['post.recorded'],
       reset: () => Promise.resolve(),
       apply: () => Promise.resolve(),

@@ -7,7 +7,7 @@ import { ANSWER_HELD, HELD_ANSWER_DROPPED, HOLD_KINDS } from './constants.ts';
 // the copy is asked again.
 export const HELD_ANSWERS_PROJECTION: Projection<KernelTables> = {
   name: 'kernel-held-answers',
-  version: '2',
+  version: 2,
   kinds: [
     ANSWER_HELD,
     HELD_ANSWER_DROPPED,

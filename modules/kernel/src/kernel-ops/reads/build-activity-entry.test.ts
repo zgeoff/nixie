@@ -84,7 +84,7 @@ async function setupTest() {
     projections: [
       kit.projection({
         name: 'books',
-        version: '1',
+        version: 1,
         kinds: ['shelf.book-lent', 'shelf.book-returned'],
         reset: async (db) => {
           await db.deleteFrom('shelf_books').execute();

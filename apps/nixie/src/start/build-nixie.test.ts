@@ -74,7 +74,7 @@ function setupTest() {
 
       const keys = kit.projection({
         name: 'keys',
-        version: '1',
+        version: 1,
         kinds: ['shed.key-added'],
         reset: () => Promise.resolve(),
         apply: () => Promise.resolve(),

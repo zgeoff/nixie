@@ -13,8 +13,8 @@ async function setupTest() {
   const ids = { uuid: () => crypto.randomUUID() };
   const keyRing = openLocalKeyRing(crypto.getRandomValues(new Uint8Array(32)));
   const otherKeyRing = openLocalKeyRing(crypto.getRandomValues(new Uint8Array(32)));
-  const keyed = buildOwnedProjections(KEYED_OWNER, [buildKeyedProjection('1')]);
-  const notes = buildOwnedProjections(NOTES_OWNER, [buildNotesProjection('1')]);
+  const keyed = buildOwnedProjections(KEYED_OWNER, [buildKeyedProjection(1)]);
+  const notes = buildOwnedProjections(NOTES_OWNER, [buildNotesProjection(1)]);
 
   const store = await createTestStore([EVENTS_OWNER, NOTES_OWNER, KEYED_OWNER]);
 

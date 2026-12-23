@@ -19,7 +19,7 @@ function setupTest() {
 
   const weedings = kit.projection({
     name: 'weedings',
-    version: '1',
+    version: 1,
     kinds: ['garden.weeded', 'garden.watered'],
     reset: () => Promise.resolve(),
     apply: () => Promise.resolve(),

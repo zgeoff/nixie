@@ -12,6 +12,7 @@ import { isOneOf, systemClock } from '@zgeoff/std';
 import type { Clock } from '@zgeoff/std';
 import { parseCopyArgs } from './backup/parse-copy-args.ts';
 import type { CopyArgs } from './backup/parse-copy-args.ts';
+import { readWayBack } from './backup/read-way-back.ts';
 import { runBackup } from './backup/run-backup.ts';
 import { runRestore } from './backup/run-restore.ts';
 import { writeBackup } from './backup/write-backup.ts';
@@ -370,6 +371,15 @@ async function runStart(
     await served?.server.stop();
 
     io.print(`refused ${hosted.reason}: ${hosted.detail}`);
+
+    const wayBack = await readWayBack(
+      { dataPath: settings.dataPath, reason: hosted.reason },
+      openSqliteStore,
+    );
+
+    if (wayBack !== null) {
+      io.print(wayBack);
+    }
 
     return 1;
   }

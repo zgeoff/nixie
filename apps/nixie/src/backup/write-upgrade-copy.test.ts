@@ -63,21 +63,32 @@ async function setupTest() {
 
   const store = await openStore('nixie.db');
 
+  const writeCopy = (copied: Store, name: string) =>
+    writeUpgradeCopy(copied, {
+      dataPath: join(folder, name),
+      clock,
+      ids: {
+        uuid: () => crypto.randomUUID(),
+        bytes: (count) => crypto.getRandomValues(new Uint8Array(count)),
+      },
+      writeCopy: writeStoreCopy,
+      apartFile: COPY_FILES.apart,
+    });
+
   return {
     store,
     openStore,
     runSheds,
-    writeCopy: (copied: Store, name: string) =>
-      writeUpgradeCopy(copied, {
-        dataPath: join(folder, name),
-        clock,
-        ids: {
-          uuid: () => crypto.randomUUID(),
-          bytes: (count) => crypto.getRandomValues(new Uint8Array(count)),
-        },
-        writeCopy: writeStoreCopy,
-        apartFile: COPY_FILES.apart,
-      }),
+    writeCopy,
+
+    // Takes this many copies of nixie.db, each for an upgrade that then started well.
+    writeEndedCopies: async (count: number) => {
+      for (let taken = 0; taken < count; taken += 1) {
+        await writeCopy(store, 'nixie.db');
+
+        removeUpgradeKeys(join(folder, 'nixie.db'), COPY_FILES.apart);
+      }
+    },
     writeBackup: (copied: Store, name: string) =>
       writeStoreCopy(copied, {
         folder: join(folder, name),
@@ -119,6 +130,13 @@ async function setupTest() {
           files: readdirSync(join(folder, name)).toSorted(),
         }))
         .toSorted((left, right) => left.sheds - right.sheds),
+
+    // What each copy taken with one shed adds to the name of the first.
+    readCopyNames: () =>
+      readdirSync(folder)
+        .filter((name) => name.startsWith('nixie.db.schema-'))
+        .map((name) => name.slice(`nixie.db.schema-${String(logVersion + 1)}`.length))
+        .toSorted(),
 
     // The data file of the first copy taken with this many sheds.
     readCopyData: (sheds: number) =>
@@ -331,6 +349,15 @@ test('it keeps the older copy with the same count of migrations when 3 newer cop
     ],
     isOlderKept: true,
   });
+});
+
+test('it keeps the 3 newest copies when no upgrade ran a migration', async () => {
+  const ctx = await setupTest();
+
+  await ctx.runSheds(ctx.store, 1);
+  await ctx.writeEndedCopies(5);
+
+  expect(ctx.readCopyNames()).toStrictEqual(['-3', '-4', '-5']);
 });
 
 test('it keeps the 3 newest copies when two share a count of migrations, the later one first', async () => {

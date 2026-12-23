@@ -18,7 +18,7 @@ const opened = z.object({ threadID: z.string() });
 
 export const FILES_PROJECTION: Projection<FilesTables> = {
   name: 'files',
-  version: '1',
+  version: 1,
   kinds: Object.values(FILE_KINDS),
   reset: async (db) => {
     await db.deleteFrom('files_files').execute();

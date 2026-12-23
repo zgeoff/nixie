@@ -88,7 +88,7 @@ async function setupTest() {
     projections: [
       gardenKit.projection({
         name: 'beds',
-        version: '1',
+        version: 1,
         kinds: ['garden.sown', 'garden.bed-dug'],
         reset: () => Promise.resolve(),
         apply: () => Promise.resolve(),
@@ -102,7 +102,7 @@ async function setupTest() {
     projections: [
       shedKit.projection({
         name: 'tools',
-        version: '1',
+        version: 1,
         kinds: ['shed.stored'],
         reset: () => Promise.resolve(),
         apply: () => Promise.resolve(),

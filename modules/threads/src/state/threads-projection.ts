@@ -10,7 +10,7 @@ import { THREAD_SCHEMAS } from './thread-schemas.ts';
 // still knows that it came, but a message with nothing to say starts no step.
 export const THREADS_PROJECTION: Projection<ThreadsTables> = {
   name: 'threads',
-  version: '2',
+  version: 2,
   kinds: Object.values(THREAD_KINDS),
   reset: async (db) => {
     await db.deleteFrom('threads_awaited').execute();

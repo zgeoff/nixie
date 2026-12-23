@@ -6,6 +6,7 @@ import { readEnvelopes, readSealedRecords } from '../log/read-envelope.ts';
 import type { BoundProjection, EventEnvelope, KeyRing, ProjectionSync } from '../types.ts';
 import { forgetInProjection } from './forget-in-projections.ts';
 import { openReplayPayload } from './open-replay-payload.ts';
+import { parseRecordedVersion } from './parse-recorded-version.ts';
 import { ReplayError } from './replay-error.ts';
 
 // Rebuilds each projection whose ledger row is missing, names another version or is marked stale,
@@ -33,7 +34,10 @@ export async function syncAllProjections(
       .where('name', '=', projection.name)
       .executeTakeFirst();
 
-    const isCurrent = recorded?.version === projection.version && recorded.stale === 0;
+    const isCurrent =
+      recorded !== undefined &&
+      recorded.stale === 0 &&
+      parseRecordedVersion(recorded.version) === projection.version;
 
     if (!isCurrent) {
       try {
@@ -101,7 +105,7 @@ async function rebuildProjection(
     .values({
       owner: projection.owner,
       name: projection.name,
-      version: projection.version,
+      version: String(projection.version),
       kinds: JSON.stringify(projection.kinds),
       stale: 0,
     })
