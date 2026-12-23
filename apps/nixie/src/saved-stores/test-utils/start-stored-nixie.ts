@@ -9,6 +9,7 @@ import { startManualHost } from '@heynixie/kernel/test-utils';
 import type { Store } from '@heynixie/storage';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { closeUnstartedSearch } from '../../start/close-unstarted-search.ts';
 import { NIXIE_ROLES } from '../../start/constants.ts';
 import { systemIDs } from '../../start/system-ids.ts';
@@ -35,6 +36,7 @@ export type StoredNixie =
       readonly act: StoryNixie['act'];
       readonly runWorker: StoryNixie['runWorker'];
       readonly queueAnswers: StoryNixie['queueAnswers'];
+      readonly upload: StoryNixie['upload'];
 
       // What is wrong with the answers queued so far, or null once each request took one.
       readonly findAnswersIssue: () => string | null;
@@ -44,6 +46,8 @@ export type StoredNixie =
       readonly stop: () => Promise<void>;
     }
   | { readonly kind: 'refused'; readonly reason: string; readonly detail: string };
+
+const expectedUpload = z.object({ file: z.string() });
 
 // Starts the standard distribution on a store with the story's key, with a model that answers
 // only what is queued, no network and no worker running. The caller stops it.
@@ -110,16 +114,34 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
     cause: [],
   });
 
+  const act: StoryNixie['act'] = async (operation, input) => {
+    const result = await you.actByName(operation, input);
+
+    if (result.kind !== 'done') {
+      throw new Error(`${operation} was not done: ${JSON.stringify(result)}`);
+    }
+
+    return JSON_VALUE.parse(result.value);
+  };
+
   return {
     kind: 'started',
-    act: async (operation, input) => {
-      const result = await you.actByName(operation, input);
+    act,
+    upload: async (file) => {
+      const expected = await act('files.upload', {
+        mediaType: file.mediaType,
+        bytes: file.bytes.length,
+      });
 
-      if (result.kind !== 'done') {
-        throw new Error(`${operation} was not done: ${JSON.stringify(result)}`);
+      const fileID = expectedUpload.parse(expected).file;
+
+      const written = await nixie.built.files.web.writeUpload(fileID, file);
+
+      if (written.kind !== 'stored') {
+        throw new Error(`${file.name} was not stored: ${JSON.stringify(written)}`);
       }
 
-      return JSON_VALUE.parse(result.value);
+      return fileID;
     },
     runWorker: async (name) => {
       await started.runWorker(name);

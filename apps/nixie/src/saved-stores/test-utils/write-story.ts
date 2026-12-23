@@ -60,6 +60,7 @@ export async function writeStory(
       runWorker: nixie.runWorker,
       advance: clock.advance,
       queueAnswers: nixie.queueAnswers,
+      upload: nixie.upload,
     });
 
     const issue = nixie.findAnswersIssue();

@@ -10,6 +10,7 @@ import type { ConversationMessage, MessageAuthor } from '../schema/message-schem
 import { findReadIssue, readInput } from '../schema/read-input.ts';
 import type { ReadInput } from '../schema/read-input.ts';
 import type { ChatKit, CreateConversationOptions } from '../types.ts';
+import { parsePostedFiles } from './parse-posted-files.ts';
 import { pickMessageText } from './pick-message-text.ts';
 import { readMessageWords } from './read-message-words.ts';
 import type { ChatThread } from './types.ts';
@@ -49,8 +50,6 @@ function toRecordQuery(input: ReadInput): RecordQuery {
   };
 }
 
-const FILES = z.object({ fileIDs: z.array(z.string()).optional() });
-
 async function readShown(
   wired: WiredRead,
   message: RecordedMessage,
@@ -75,8 +74,8 @@ async function readShown(
 
   const words = await readMessageWords(wired, message, options);
 
-  const fileIDs = own === null ? undefined : FILES.parse(message.value).fileIDs;
-  const files = fileIDs === undefined ? {} : { files: fileIDs };
+  const fileIDs = own === null ? undefined : parsePostedFiles(message.value);
+  const files = fileIDs === undefined ? {} : { files: [...fileIDs] };
 
   return match(author)
     .returnType<ConversationMessage>()

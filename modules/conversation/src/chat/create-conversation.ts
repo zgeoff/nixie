@@ -6,7 +6,6 @@ import { threads } from '@heynixie/threads';
 import type { RecordQuery, RecordedMessage, StoppedWait, Wait } from '@heynixie/threads';
 import { timers } from '@heynixie/timers';
 import type { DueTime } from '@heynixie/timers';
-import { z } from 'zod';
 import { CONVERSATION_THREAD_ID } from '../constants.ts';
 import { CHAT_MESSAGE_TYPES } from './chat-message-types.ts';
 import { QUIET_KINDS, WINDOW_SUBJECT_TYPE } from './constants.ts';
@@ -16,6 +15,7 @@ import { buildChatRead } from './operations/build-chat-read.ts';
 import { buildChatRetry } from './operations/build-chat-retry.ts';
 import { buildChatStartFresh } from './operations/build-chat-start-fresh.ts';
 import { CHAT_MIGRATIONS } from './quiet/chat-migrations.ts';
+import { parseDuePayload } from './quiet/parse-due-payload.ts';
 import { pickNextQuiet } from './quiet/pick-next-quiet.ts';
 import { quietMatch } from './quiet/quiet-match.ts';
 import type { QuietMatch } from './quiet/quiet-match.ts';
@@ -32,9 +32,6 @@ const OFFERS = {
     message: CHAT_MESSAGE_TYPES.wentQuiet,
   },
 } as const;
-
-// What each timer carries back when it comes due.
-const DUE = z.object({ waitID: z.string(), match: quietMatch });
 
 // The user's conversation with the assistant: one thread, which a model runs for as long as the
 // installation lasts. The thread keeps the only copy of each message.
@@ -211,7 +208,7 @@ export function createConversation(options: CreateConversationOptions) {
 
   // Fires when the conversation is quiet now, and looks again later when the user wrote since.
   const writeQuietDue = async (tx: WriteTx<ChatScope>, due: DueTime): Promise<void> => {
-    const asked = DUE.parse(due.payload);
+    const asked = parseDuePayload(due.payload);
     const waitID = asked.waitID;
     const match = asked.match;
 

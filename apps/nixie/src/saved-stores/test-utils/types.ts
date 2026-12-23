@@ -14,6 +14,12 @@ export interface StoryPart {
   readonly dataKeys?: readonly string[];
 }
 
+export interface StoryUpload {
+  readonly name: string;
+  readonly mediaType: string;
+  readonly bytes: Uint8Array;
+}
+
 export interface StoryNixie {
   // Acts as the user, and throws unless the action is done.
   readonly act: (operation: string, input: JsonValue) => Promise<JsonValue>;
@@ -26,6 +32,9 @@ export interface StoryNixie {
   // thread, such as threads.conversation-1, sends the requests. The story fails when a request finds
   // no answer, and when a part ends with an answer that nothing asked for.
   readonly queueAnswers: (...answers: readonly ScriptedReply[]) => void;
+
+  // Uploads a file as the user's client does, and returns its ID for a message to name.
+  readonly upload: (file: StoryUpload) => Promise<string>;
 }
 
 interface StoryRead {

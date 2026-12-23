@@ -122,6 +122,7 @@ interface StoryNixie {
   runWorker: (name: string) => Promise<void>;
   advance: (ms: number) => void;
   queueAnswers: (...answers: ScriptedReply[]) => void; // what the model says next, tool uses included
+  upload: (file: StoryUpload) => Promise<string>; // sends a file as a client does, and gives its ID
 }
 
 // reads.json
