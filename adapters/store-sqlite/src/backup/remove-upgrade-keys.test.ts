@@ -1,5 +1,13 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { EVENTS_OWNER, KEY_TABLES, openEventLog, openLocalKeyRing } from '@heynixie/events';
@@ -44,22 +52,8 @@ function setupTest() {
   return {
     start,
 
-    // A start on a release with one more migration, whose copy of the store stops once both files are
-    // written and before the copy gets its name.
-    startCutUpgrade: (atMs: number) =>
-      start('nixie.db', atMs, {
-        sheds: 1,
-        wrap: (store) => ({
-          ...store,
-          writeCopy: async (request) => {
-            await store.writeCopy(request);
-
-            throw new Error('the copy was cut short');
-          },
-        }),
-      }),
-
-    // The same upgrade in a process of its own, killed at that point. Gives the signal that ended it.
+    // A start on a release with this many migrations, killed once both files of its copy of the store
+    // are written and before the copy gets its name.
     killUpgrade: async (sheds: number) => {
       const child = Bun.spawn(
         [
@@ -70,14 +64,25 @@ function setupTest() {
         { stdout: 'inherit', stderr: 'inherit' },
       );
 
+      onTestFinished(() => {
+        child.kill('SIGKILL');
+      });
+
       await child.exited;
 
-      return child.signalCode;
+      invariant(child.signalCode === 'SIGKILL', 'the upgrade was killed');
+    },
+
+    writeFolder: (name: string) => {
+      mkdirSync(join(folder, name));
+      writeFileSync(join(folder, name, COPY_FILES.apart), 'keys of another store');
+    },
+    linkStore: (name: string) => {
+      symlinkSync(join(folder, 'nixie.db'), join(folder, name));
     },
 
     readCopiesWithKeys,
 
-    // The files of each upgrade copy beside the store, whole or cut short, in name order.
     readCopies: () =>
       readdirSync(folder)
         .filter((name) => name.startsWith('nixie.db.schema-'))
@@ -144,9 +149,7 @@ test('it leaves no upgrade copy with keys after a good start, when the copy itse
   const original = await ctx.start('nixie.db', 1000);
 
   await original.stop();
-
-  await expect(ctx.startCutUpgrade(2000)).rejects.toThrow('the copy was cut short');
-
+  await ctx.killUpgrade(1);
   await ctx.start('nixie.db', 3000);
 
   expect(ctx.readCopiesWithKeys()).toStrictEqual([]);
@@ -161,12 +164,16 @@ test('it leaves no words of a note you forget after a good start in an upgrade c
   invariant(noted.kind === 'done', `the note was not kept: ${noted.kind}`);
 
   await original.stop();
-
-  await expect(ctx.startCutUpgrade(2000)).rejects.toThrow('the copy was cut short');
+  await ctx.killUpgrade(1);
 
   const live = await ctx.start('nixie.db', 3000);
 
-  await live.capability.act('kernel.forget', { subject: { type: 'barn.note', id: noted.value } });
+  const forgotten = await live.capability.act('kernel.forget', {
+    subject: { type: 'barn.note', id: noted.value },
+  });
+
+  invariant(forgotten.kind === 'done', `the note was not forgotten: ${forgotten.kind}`);
+
   await live.stop();
 
   const notes = await ctx.readCopiedNotes();
@@ -184,19 +191,46 @@ test('it removes the copy of a killed upgrade at the next good start, and keeps 
   const upgraded = await ctx.start('nixie.db', 2000, { sheds: 1 });
 
   await upgraded.stop();
-
-  const exit = await ctx.killUpgrade(2);
+  await ctx.killUpgrade(2);
 
   const left = ctx.readCopies();
 
   await ctx.start('nixie.db', 3000, { sheds: 1 });
 
-  expect({ exit, left, after: ctx.readCopies() }).toStrictEqual({
-    exit: 'SIGKILL',
+  expect({ left, after: ctx.readCopies() }).toStrictEqual({
     left: [
       { isWhole: true, files: ['nixie.db'] },
       { isWhole: false, files: ['keys.db', 'nixie.db'] },
     ],
     after: [{ isWhole: true, files: ['nixie.db'] }],
   });
+});
+
+test('it removes the unfinished copy beside the real file when a good start opens the store through a symlink', async () => {
+  const ctx = setupTest();
+
+  const original = await ctx.start('nixie.db', 1000);
+
+  await original.stop();
+  await ctx.killUpgrade(1);
+
+  ctx.linkStore('linked.db');
+
+  await ctx.start('linked.db', 3000);
+
+  expect(ctx.readCopies()).toStrictEqual([]);
+});
+
+test('it leaves the copies of another store whose name starts with the name of this one', async () => {
+  const ctx = setupTest();
+
+  ctx.writeFolder('nixie.db.schema-lab.schema-12');
+  ctx.writeFolder('nixie.db.schema-lab.schema-12.partial');
+
+  await ctx.start('nixie.db', 1000);
+
+  expect(ctx.readCopies()).toStrictEqual([
+    { isWhole: true, files: ['keys.db'] },
+    { isWhole: false, files: ['keys.db'] },
+  ]);
 });
