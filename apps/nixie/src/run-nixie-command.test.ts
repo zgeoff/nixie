@@ -1566,6 +1566,21 @@ test('it refuses check-encoder without NIXIE_ENCODER_DIR with the usage line and
   });
 });
 
+test('it refuses check-encoder on a folder that holds no model with exit code 1', async () => {
+  const ctx = setupTest();
+
+  const code = await ctx.run(['check-encoder'], { NIXIE_ENCODER_DIR: '/absent/encoder' });
+
+  expect({ code, lines: ctx.lines }).toStrictEqual({
+    code: 1,
+    lines: [
+      expect.stringMatching(
+        /^refused encoder: Error: the encoder model in \/absent\/encoder is not the pinned one/u,
+      ),
+    ],
+  });
+});
+
 test('it exits 1 when the host socket cannot open, and a later start works', async () => {
   const ctx = setupTest();
   const socketPath = `${ctx.dataPath}.host.sock`;

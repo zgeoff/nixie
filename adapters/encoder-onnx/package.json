@@ -9,6 +9,10 @@
   },
   "dependencies": {
     "@huggingface/tokenizers": "catalog:",
+    "@zgeoff/std": "catalog:",
     "onnxruntime-node": "catalog:"
+  },
+  "devDependencies": {
+    "@zgeoff/testing": "catalog:"
   }
 }
