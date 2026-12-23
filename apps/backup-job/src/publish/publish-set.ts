@@ -3,7 +3,7 @@ import { SET_FILES } from '@heynixie/backup-set';
 import type { Manifest, Receipt } from '@heynixie/backup-set';
 import { toSettledResult } from '@zgeoff/std';
 import { RepositoryError } from '../types.ts';
-import type { Repositories, Retention, Snapshot, SnapshotMark } from '../types.ts';
+import type { Repositories, Repository, Retention, Snapshot, SnapshotMark } from '../types.ts';
 
 export interface PublishRequest {
   readonly folder: string;
@@ -83,11 +83,21 @@ export async function publishSet(
     return null;
   }
 
-  // The older keys go also when the data failed, because they still open what was forgotten.
-  const [thinned, cleared] = await Promise.all([
+  // Before any older keys go, so a job killed here still leaves a pair that opens.
+  const finished =
     dataWritten.kind === 'failed'
       ? dataWritten
-      : readFailure(() => data.removeOldSnapshots(request.retention, mark)),
+      : await readFailure(() => data.finishSnapshot(dataWritten.value));
+
+  // The older keys go also when the data failed, because they still open what was forgotten.
+  const [thinned, cleared] = await Promise.all([
+    finished.kind === 'failed'
+      ? finished
+      : readFailure(async () => {
+          await removeUnfinishedData(data, mark);
+
+          await data.removeOldSnapshots(request.retention, mark);
+        }),
     readFailure(() => removeOlderKeys(repositories, keysID)),
   ]);
 
@@ -135,8 +145,10 @@ async function readPublishNumber(repositories: Repositories): Promise<number> {
     throw new RepositoryError(listed.failure);
   }
 
+  const backups = (inData ?? []).filter((snapshot) => !snapshot.isUnfinished);
+
   // At a mistyped address, new keys would pass for the only ones while the old ones stay.
-  if ((inKeys ?? []).length === 0 && inData !== null && inData.length > 0) {
+  if ((inKeys ?? []).length === 0 && backups.length > 0) {
     throw new RepositoryError(
       'the data repository holds backups, but there are no keys at the address of theirs; correct the address, or give both new ones to start again',
     );
@@ -187,6 +199,37 @@ async function removeWithdrawn(
   return true;
 }
 
+// Removes the data that sets cut short left behind, once the set's own is listed as finished.
+async function removeUnfinishedData(data: Repository, mark: SnapshotMark): Promise<void> {
+  const listed = await data.listSnapshots();
+
+  const isFinished = listed.some(
+    (snapshot) =>
+      !snapshot.isUnfinished &&
+      snapshot.mark?.publish === mark.publish &&
+      snapshot.mark.copyID === mark.copyID,
+  );
+
+  if (!isFinished) {
+    throw new RepositoryError('the data repository kept the new data marked as unfinished');
+  }
+
+  const unfinished = listed.filter((snapshot) => snapshot.isUnfinished);
+
+  if (unfinished.length === 0) {
+    return;
+  }
+
+  await data.removeSnapshots(unfinished.map((snapshot) => snapshot.snapshotID));
+
+  // restic passes over a snapshot it can't read, and still reports success.
+  const left = await data.listSnapshots();
+
+  if (left.some((snapshot) => snapshot.isUnfinished)) {
+    throw new RepositoryError('the data repository kept data of a set that was cut short');
+  }
+}
+
 async function removeOlderKeys(repositories: Repositories, newestID: string): Promise<void> {
   const keys = repositories.keys;
 
@@ -200,7 +243,8 @@ async function removeOlderKeys(repositories: Repositories, newestID: string): Pr
 
   const olderIDs = listed.map((snapshot) => snapshot.snapshotID).filter((id) => id !== newestID);
 
-  await keys.removeSnapshots(olderIDs);
+  // With no older snapshot, a removal that was cut short may still have left the bytes of its keys.
+  await (olderIDs.length === 0 ? keys.prune() : keys.removeSnapshots(olderIDs));
 
   const left = await keys.listSnapshots();
 

@@ -63,6 +63,43 @@ test('it finds no repository where there is none, and makes one when asked', asy
   });
 });
 
+test('it lists as unfinished only its own snapshots that hold the tag', async () => {
+  const ctx = setupTest();
+  const own = ['publish-2', 'seq-9', 'copy-copy', 'line-0-0-first'];
+
+  ctx.end({
+    stdout: JSON.stringify([
+      { id: 'finished', paths: ['/files'], tags: own },
+      { id: 'cut short', paths: ['/files'], tags: [...own, 'unfinished'] },
+      { id: 'foreign', paths: ['/photos'], tags: ['unfinished'] },
+    ]),
+  });
+
+  const listed = await ctx.open('writes').listSnapshots();
+
+  expect(listed).toStrictEqual([
+    { snapshotID: 'finished', paths: ['/files'], mark: ctx.mark, isUnfinished: false },
+    { snapshotID: 'cut short', paths: ['/files'], mark: ctx.mark, isUnfinished: true },
+    { snapshotID: 'foreign', paths: ['/photos'], mark: null, isUnfinished: false },
+  ]);
+});
+
+test('it finishes a snapshot by taking its tag off', async () => {
+  const ctx = setupTest();
+
+  await ctx.open('writes').finishSnapshot('d2');
+
+  expect(ctx.readArgs()).toStrictEqual(['tag --remove unfinished d2']);
+});
+
+test('it prunes every byte that no snapshot holds', async () => {
+  const ctx = setupTest();
+
+  await ctx.open('writes').prune();
+
+  expect(ctx.readArgs()).toStrictEqual(['prune --max-unused 0']);
+});
+
 test('it never removes the newest snapshot, whatever its time', async () => {
   const ctx = setupTest();
   const retention = { hourly: 24, daily: 7, weekly: 4, monthly: 6 };
@@ -171,7 +208,7 @@ test('it removes the snapshot of a backup that could not read all of it, and fai
   await expect(writing).rejects.toThrow('a source file could not be read');
 
   expect(ctx.readArgs()).toStrictEqual([
-    'backup --json --quiet --host nixie --group-by host --tag publish-2 --tag seq-9 --tag copy-copy --tag line-0-0-first --exclude *.partial -- /files',
+    'backup --json --quiet --host nixie --group-by host --tag publish-2 --tag seq-9 --tag copy-copy --tag line-0-0-first --tag unfinished --exclude *.partial -- /files',
     'forget half --prune --max-unused 0',
   ]);
 });
