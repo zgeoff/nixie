@@ -68,23 +68,23 @@ after the backup comes back.
 
 ## Go back after a failed upgrade
 
-When `nixie start` refuses a store after you change the release, the line after `refused` says how
-to go back.
+When `nixie start` refuses a store because of the release you changed to, the line after `refused`
+says how to go back.
 
-- **When it says that nothing in the store was changed:** start the release you had.
+- **When it says that nothing in the store was changed:** start the release that the line names.
 - **When it says that the store was upgraded:**
 
-  1. Run the `nixie restore` command that it prints, with the new release.
+  1. Run the `nixie restore` command that it prints, with the release that printed it.
 
      Expect:
      `restored <data_path> from <copy_folder>; the store is as it was before the upgrade, so nothing is held`.
 
-  2. Start the release you had. It runs its work again at once, and a send that waited goes out
-     once.
+  2. Start the release you had. Unless you had paused nixie, it runs its work again at once, and a
+     send that waited goes out once.
 
-nixie keeps the copy it took before the upgrade beside the store, in `<data_path>.schema-<number>`.
 When the restore's last line says that nixie starts held, nixie ran or was restored after it took
-the copy. Start nixie, then follow step 4 of [Restore](#restore).
+the copy, or had not started since an earlier restore. Start the release you had, then resume nixie
+as step 4 of [Restore](#restore) says.
 
 ## After a forget
 

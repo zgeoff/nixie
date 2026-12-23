@@ -108,9 +108,9 @@ changed, or that missed an event while it was not installed, each in its own sav
 the version and the kinds each projection lists in `events_projections`. A version is a whole
 number. Raise it whenever the projection's kinds, its `apply` or its tables change, and never lower
 it: a start refuses a store that holds a higher version than its own, because a newer release wrote
-it. Before a rebuild or a migration changes a store, the start copies it. The kernel registers each
-feature's projections with `buildOwnedProjections(owner, projections)`, so each one writes only its
-owner's tables.
+it. Before the start runs a migration, or rebuilds a projection whose recorded version differs, it
+copies the store. The kernel registers each feature's projections with
+`buildOwnedProjections(owner, projections)`, so each one writes only its owner's tables.
 
 An in-memory projection keeps its state outside the store, and sees only committed events. At start,
 call `log.replayInMemory(tx)` once. After that commits, the log feeds each in-memory projection
