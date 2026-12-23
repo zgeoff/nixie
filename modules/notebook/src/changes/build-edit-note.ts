@@ -61,7 +61,7 @@ async function writeEdit(
 ): Promise<EditOutput> {
   const row = await readVisibleNote(tx, input.noteID, isAssistant);
 
-  if (row === undefined || row.state === 'forgotten' || row.contentEventID === null) {
+  if (row === undefined || row.state === 'forgotten' || row.contentEvent === null) {
     return { kind: 'not-found' };
   }
 
@@ -69,7 +69,7 @@ async function writeEdit(
 
   // Opened before any outcome, so a refused edit names the note as read too, and forgetting the
   // note erases the edit's record with the words it carried.
-  const current = await readVersionContent(tx, row.contentEventID);
+  const current = await readVersionContent(tx, row.contentEvent);
 
   if (row.state === 'retired') {
     return { kind: 'retired', noteID };
