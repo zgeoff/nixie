@@ -66,7 +66,7 @@ export function createQuestions(context: KernelContext, parts: KernelParts): Que
       };
     },
     answer: (answerer, answer) => answerQuestion({ context, parts }, answerer, answer, null),
-    runHeld: (write) => runHeldAnswers(context, parts, write),
+    runHeld: (write, closing) => runHeldAnswers(context, parts, write, closing),
     withdraw: (ktx, by, erasedEventIDs) => withdrawQuestions(ktx, parts, by, erasedEventIDs),
     withdrawUsing: (ktx, subject, asker) => withdrawUsing(ktx, parts, subject, asker),
     withdrawAsked: (ktx, shortID, asker) => withdrawAsked(ktx, parts, shortID, asker),
@@ -75,7 +75,7 @@ export function createQuestions(context: KernelContext, parts: KernelParts): Que
     readClosed: (ktx, actionID) => readClosed(ktx, context, actionID),
     read: (ktx, filter) => readQuestions(ktx, context, parts, filter),
     readOpen: (ktx, cause) => readOpenQuestions(ktx, parts, cause),
-    expireDue: (write = context.write) => expireDueQuestions({ ...context, write }, parts),
+    expireDue: (write, closing) => expireDueQuestions({ ...context, write }, parts, closing),
     readNextExpiryAtMs: async (ktx) => {
       const next = await ktx.db
         .selectFrom('kernel_questions')
@@ -300,9 +300,13 @@ async function readOpenCard(
   return { description, isGone: stored.kind === 'gone' };
 }
 
-// Each expiry commits on its own, so one that fails leaves the others expired; the first failure is
-// rethrown once every due question was tried.
-async function expireDueQuestions(context: KernelContext, parts: KernelParts): Promise<void> {
+// Each expiry commits on its own, so one that fails leaves the others expired, and the round throws
+// once every due question was tried. Those left when nixie begins to stop expire after the next start.
+async function expireDueQuestions(
+  context: KernelContext,
+  parts: KernelParts,
+  closing: AbortSignal,
+): Promise<void> {
   const due = await context.read((ktx) =>
     ktx.db
       .selectFrom('kernel_questions')
@@ -320,6 +324,10 @@ async function expireDueQuestions(context: KernelContext, parts: KernelParts): P
   const failures: unknown[] = [];
 
   for (const dueRow of due) {
+    if (closing.aborted) {
+      break;
+    }
+
     try {
       await context.write(async (ktx) => {
         const questionID = QUESTION_SCHEMAS.questionID.parse(dueRow.question_id);

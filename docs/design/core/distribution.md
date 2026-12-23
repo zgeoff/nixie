@@ -206,7 +206,7 @@ apps/small/
   src/parcels/            a feature of its own: it reads a carrier's page and books a redirect with a key
   src/decide.ts           its policy, in about 20 lines
   src/main.ts             install, start, enrol-code
-  src/first-hour.test.ts  the story below
+  src/test-utils/start-first-hour.test.ts  the story below
 ```
 
 ```ts
@@ -267,6 +267,7 @@ and resume.
 | Built in the app                                                                                  | Its home                                                                         |
 | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | Backup, restore, the copy before an upgrade, the files folder, the heartbeat, the export's writer | the store's adapter, which then holds nixie's data folder                        |
+| Reading the root key, and opening or creating the data file                                       | the store's adapter                                                              |
 | The web listener and the socket for host commands                                                 | one new adapter, `adapters/local-server`                                         |
 | The transport and the live feeds                                                                  | the package of the [web server](web-server.md)                                   |
 | The contract of the host socket                                                                   | an entry of `libs/contract` of its own, so the web client's bundle leaves it out |

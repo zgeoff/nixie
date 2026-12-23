@@ -4,6 +4,8 @@ import { createLiveFeeds } from '@heynixie/http-surface';
 import { SANDBOX_HOST_WORKER } from '@heynixie/sandboxes';
 import {
   COPY_FILES,
+  checkDataFile,
+  openInstalledStore,
   openSqliteStore,
   openWriterLock,
   restoreStoreCopy,
@@ -39,7 +41,6 @@ import { openCopiedHost } from './start/open-copied-host.ts';
 import type { NixieHost } from './start/open-nixie-host.ts';
 import { openNixieModel } from './start/open-nixie-model.ts';
 import type { NixieModelPorts } from './start/open-nixie-model.ts';
-import { openNixieStore } from './start/open-nixie-store.ts';
 import { pickNixieEncoder } from './start/pick-nixie-encoder.ts';
 import { pickNixieSettings } from './start/pick-nixie-settings.ts';
 import type { NixieSettings } from './start/pick-nixie-settings.ts';
@@ -227,6 +228,7 @@ function runCopyCommand(
       clock,
       ids: systemIDs,
       writeCopy: writeStoreCopy,
+      checkFile: checkDataFile,
       openStore: (path) =>
         openSqliteStore(path, {
           onCommitHookError: (error) => {
@@ -311,7 +313,7 @@ async function runStart(
   const deps = { ...startDeps, mountedSecrets };
 
   // Hold the store before the model opens, so a refused store never reaches the sandbox runtime.
-  const opened = await openNixieStore(settings, deps);
+  const opened = await openInstalledStore(settings, deps);
 
   if (opened.kind === 'refused') {
     io.print(`refused ${opened.reason}: ${opened.detail}`);

@@ -18,6 +18,7 @@ export async function runHeldAnswers(
   context: KernelContext,
   parts: KernelParts,
   write: KernelContext['write'],
+  closing: AbortSignal,
 ): Promise<void> {
   const rows = await context.read((ktx) =>
     ktx.db
@@ -28,18 +29,24 @@ export async function runHeldAnswers(
       .execute(),
   );
 
-  await runApart(rows.map((row) => () => runHeldAnswer(context, parts, write, row)));
+  await runApart(rows.map((row) => () => runHeldAnswer(context, parts, { write, closing }, row)));
+}
+
+interface HeldAnswerRound {
+  readonly write: KernelContext['write'];
+  readonly closing: AbortSignal;
 }
 
 async function runHeldAnswer(
   context: KernelContext,
   parts: KernelParts,
-  write: KernelContext['write'],
+  round: HeldAnswerRound,
   row: HeldAnswerRow,
 ): Promise<void> {
   const payload = await context.read((ktx) => readReadyPayload(ktx, context, parts, row));
 
-  if (payload === null) {
+  // Once nixie begins to stop, the answer stays held for the next start.
+  if (payload === null || round.closing.aborted) {
     return;
   }
 
@@ -59,7 +66,7 @@ async function runHeldAnswer(
     }
   }
 
-  await write((ktx) => writeHeldAnswerDropped(ktx, row));
+  await round.write((ktx) => writeHeldAnswerDropped(ktx, row));
 }
 
 // The answer as the user gave it, or null while something holds its work.

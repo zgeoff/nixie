@@ -41,7 +41,6 @@ import type {
   Check,
   ChoiceSpec,
   Clock,
-  Deferred,
   Description,
   Destination,
   Effect,
@@ -258,7 +257,7 @@ export interface KernelContext {
 
   // What the services ask of every input, before the operation's own check.
   readonly inputChecks: readonly InputCheck[];
-  readonly outbox: Deferred<Outbox>;
+  readonly outbox: Outbox;
 
   // The name and type of a file a card shows, or null when the distribution reads none.
   readonly readFileFacts: (ktx: KernelReadTx, file: SubjectRef) => Promise<FileFacts | null>;
@@ -493,12 +492,12 @@ export interface Questions {
   readonly read: (ktx: KernelReadTx, filter: QuestionsFilter) => Promise<readonly Question[]>;
   readonly readOpen: (ktx: KernelReadTx, cause: SubjectRef) => Promise<OpenQuestions>;
 
-  // Gives each approval held while its work was held again, once nothing holds it.
-  readonly runHeld: (write: KernelContext['write']) => Promise<void>;
+  // Gives each approval held while its work was held again, once nothing holds it. It gives no other
+  // once closing aborts, and the rest stay held for the next start.
+  readonly runHeld: (write: KernelContext['write'], closing: AbortSignal) => Promise<void>;
 
-  // Writes each expiry through write, which a worker passes to own those commits; the kernel's own
-  // write by default.
-  readonly expireDue: (write?: KernelContext['write']) => Promise<void>;
+  // Writes each expiry through write, so the worker owns those commits, and none once closing aborts.
+  readonly expireDue: (write: KernelContext['write'], closing: AbortSignal) => Promise<void>;
 
   // The earliest expiry of an open question, or null when none expires.
   readonly readNextExpiryAtMs: (ktx: KernelReadTx) => Promise<number | null>;

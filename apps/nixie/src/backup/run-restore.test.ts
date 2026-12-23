@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import {
   COPY_FILES,
+  checkDataFile,
   openSqliteStore,
   openWriterLock,
   restoreStoreCopy,
@@ -108,6 +109,7 @@ function setupTest() {
       clock,
       ids: systemIDs,
       writeCopy: writeStoreCopy,
+      checkFile: checkDataFile,
       openStore: (path) => openSqliteStore(path, { onCommitHookError: () => {} }),
     });
 
