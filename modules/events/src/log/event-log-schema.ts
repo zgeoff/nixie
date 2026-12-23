@@ -81,4 +81,33 @@ export const EVENT_LOG_SCHEMA: readonly Migration[] = [
         PRIMARY KEY (owner, name)) STRICT`.execute(db);
     },
   },
+  {
+    // An event that no erasure record names was imported as already erased, so it keeps no reason.
+    name: 'add-erased-why',
+    up: async (db) => {
+      await sql`ALTER TABLE events_log ADD COLUMN erased_why TEXT CHECK (
+        erased_why IS NULL
+        OR (erased = 1 AND erased_why IN ('forget', 'expiry', 'dropped')))`.execute(db);
+
+      await sql`UPDATE events_log SET erased_why = (
+        SELECT CASE record.actor_id WHEN 'system/kernel.result-expiry' THEN 'expiry' ELSE 'forget' END
+        FROM events_references AS erasure
+        JOIN events_log AS record ON record.event_id = erasure.event_id
+        WHERE erasure.target_type = 'events.event'
+          AND erasure.target_id = events_log.event_id
+          AND erasure.role = 'erases'
+          AND record.kind = 'events.erased'
+        ORDER BY record.seq DESC
+        LIMIT 1)
+        WHERE erased = 1`.execute(db);
+
+      await sql`CREATE TABLE events_last_forget (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        seq INTEGER NOT NULL) STRICT`.execute(db);
+
+      await sql`INSERT INTO events_last_forget (id, seq)
+        SELECT 1, COALESCE(MAX(seq), 0) FROM events_log
+        WHERE kind = 'events.erased' AND actor_id <> 'system/kernel.result-expiry'`.execute(db);
+    },
+  },
 ];

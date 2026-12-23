@@ -120,7 +120,7 @@ function toPayloadOpened(eventID: string, read: PayloadRead): PayloadOpened {
   }
 
   if (read.kind === 'erased') {
-    return { kind: 'erased' };
+    return { kind: 'erased', why: read.why };
   }
 
   return { kind: 'damaged', detail: `the payload of ${eventID} is missing` };

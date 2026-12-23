@@ -2,7 +2,6 @@ import { EVENTS_OWNER, isDamagedRecord } from '@heynixie/events';
 import type { EventEnvelope } from '@heynixie/events';
 import type { ReadTransaction } from '@heynixie/storage';
 import { PAGE_SIZE } from './constants.ts';
-import { pickErasedBy } from './pick-erased-by.ts';
 import type { EventOutline, LogSource, LoggedEvent } from './types.ts';
 
 interface PageRange {
@@ -21,13 +20,6 @@ export function readLogPage(source: LogSource, range: PageRange): Promise<readon
     const envelopes = await readWholeEnvelopes(source.log, tx, eventIDs);
     const payloads = await source.log.readPayloads(tx, eventIDs);
 
-    const erasers = await source.log.readErasers(
-      tx,
-      [...envelopes.values()]
-        .filter((envelope) => envelope.payload.kind === 'erased')
-        .map((envelope) => envelope.eventID),
-    );
-
     return outlines.map((outline) => {
       const envelope = envelopes.get(outline.eventID);
 
@@ -37,7 +29,6 @@ export function readLogPage(source: LogSource, range: PageRange): Promise<readon
           envelope === undefined
             ? null
             : { envelope, payload: payloads.get(outline.eventID) ?? { kind: 'missing' } },
-        erasedBy: pickErasedBy(erasers.get(outline.eventID)),
       };
     });
   });

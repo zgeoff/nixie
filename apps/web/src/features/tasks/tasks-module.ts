@@ -1,6 +1,7 @@
 import type { AnyRoute } from '@tanstack/react-router';
 import { createRoute } from '@tanstack/react-router';
 import type { WebModule } from '../../system/modules/types.ts';
+import { buildMessageSend } from '../../system/unsent/build-message-send.ts';
 import { nameTaskSubject } from './name-task-subject.ts';
 import { TasksPage } from './tasks-page.tsx';
 
@@ -28,5 +29,11 @@ export const tasksModule: WebModule = {
     { eventKindPrefix: 'threads.delivered', operations: ['tasks.list'] },
   ],
   erasingOperations: ['tasks.forget'],
+  sends: [
+    buildMessageSend('tasks.message', (message) => ({
+      to: message.about?.id ?? '',
+      text: message.text,
+    })),
+  ],
   subjects: { types: ['tasks.task'], name: nameTaskSubject },
 };

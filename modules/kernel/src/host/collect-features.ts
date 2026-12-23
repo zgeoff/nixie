@@ -9,6 +9,7 @@ export type CollectedFeatures =
       readonly kind: 'collected';
       readonly operations: ReadonlyMap<string, InstalledOperation>;
       readonly shortIDPrefixes: ReadonlyMap<string, string>;
+      readonly neverForgotten: ReadonlySet<string>;
     }
   | { readonly kind: 'refused'; readonly issue: string };
 
@@ -39,7 +40,15 @@ export function collectFeatures(features: readonly Feature[]): CollectedFeatures
 
   const shortIDPrefixes = new Map([...prefixes].map(([prefix, type]) => [type, prefix]));
 
-  return { kind: 'collected', operations, shortIDPrefixes };
+  const neverForgotten = new Set(
+    features.flatMap((feature) =>
+      Object.entries(feature.subjects).flatMap(([local, declaration]) =>
+        declaration.neverForgotten === true ? [`${feature.name}.${local}`] : [],
+      ),
+    ),
+  );
+
+  return { kind: 'collected', operations, shortIDPrefixes, neverForgotten };
 }
 
 export const RESERVED_NAMES: ReadonlySet<string> = new Set([

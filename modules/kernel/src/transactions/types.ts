@@ -12,3 +12,7 @@ export interface WiredRead {
   // What is installed now, for a policy to judge what a server brings while nixie runs.
   readonly readInstalled: () => Installed;
 }
+
+export interface NoIntent {
+  readonly kind: 'no-intent';
+}

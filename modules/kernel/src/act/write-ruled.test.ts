@@ -98,7 +98,13 @@ async function setupTest() {
 
         // A feature may append only a kind that something reads.
         inMemory: [
-          { name: 'harbour.piers', kinds: ['harbour.built'], apply: () => {}, forget: () => {} },
+          {
+            name: 'harbour.piers',
+            kinds: ['harbour.built'],
+            apply: () => {},
+            forget: () => {},
+            clear: () => {},
+          },
         ],
       }),
     ],
