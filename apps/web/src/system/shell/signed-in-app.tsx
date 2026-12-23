@@ -95,12 +95,12 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
     return { nixie, queryClient, router: buildRouter({ signOut }, props.modules), endSession };
   });
 
+  // a module whose provider throws loses its own pages alone
   const pages = props.modules.reduceRight<ReactNode>(
     (children, module) =>
       module.Provider === undefined ? (
         children
       ) : (
-        // without its provider the module's own pages fail, and every other page works
         <CatchBoundary
           errorComponent={() => children}
           getResetKey={() => module.name}
