@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { defineFeature, done } from '@heynixie/kernel';
+import type { JsonObject } from '@heynixie/kernel';
 import {
   buildMarket,
   buildSubjectsService,
@@ -290,14 +291,14 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
       return listed.value.map((rule) => rule.item);
     },
 
-    // Gives a new rule a second version whose body no rule schema accepts.
-    damageRule: (item: string) =>
+    // Gives a new rule a second version with this body, as another release may have stored it.
+    writeStoredBody: (item: string, body: JsonObject) =>
       testHost.write(ruling.feature, (tx) =>
         tx.append({
           kind: 'rules.rule-edited',
           subject: { type: 'rules.rule', id: item },
           clear: { versions: { change: 'edit', version: 2 } },
-          payload: { body: { name: 7 } },
+          payload: { body },
         }),
       ),
 
@@ -383,6 +384,31 @@ test('it lists each rule with the item ID a ruling credits it by', async () => {
   });
 });
 
+test('it asks under a stored allow rule with a field it does not know, which may have narrowed the rule', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('rules.change', {
+    kind: 'write',
+    body: { name: 'notes', ruling: 'allow', effects: ['notebook.write'] },
+  });
+
+  const [item = ''] = await ctx.readRuleItems();
+
+  await ctx.writeStoredBody(item, {
+    name: 'notes',
+    ruling: 'allow',
+    effects: ['notebook.write'],
+    onlyFrom: ['the greenhouse'],
+  });
+
+  const asked = await ctx.assistant.act('notebook.write', { title: 'groceries' });
+
+  expect(asked).toMatchObject({
+    kind: 'asked',
+    reason: { text: expect.stringContaining("can't be read") },
+  });
+});
+
 test('it lists and weighs 4 rules, one of them damaged, in as many reads as 1', async () => {
   const ctx = await setupTest();
 
@@ -414,7 +440,7 @@ test('it lists and weighs 4 rules, one of them damaged, in as many reads as 1', 
 
   ctx.clock.advance(1000);
 
-  await ctx.damageRule(items[2] ?? '');
+  await ctx.writeStoredBody(items[2] ?? '', { name: 7 });
 
   const fourListed = await ctx.countReads(() => ctx.owner.act('rules.list', {}));
   const asked = await ctx.assistant.act('notebook.write', { title: 'groceries' });

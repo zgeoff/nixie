@@ -142,9 +142,13 @@ type UnwrittenKinds = Readonly<Record<string, string>>;
 - A field whose meaning changes takes a new name or a new event kind.
 - A value is never removed from a stored enum.
 - A kind's reader, and its place in `kinds`, stay after the last writer of the kind goes.
-- A parser ignores a field it doesn't know. A profile's prices are the exception. The provider's
-  parser refuses a rate it doesn't know, and the profile shows as invalid until you set it again,
-  because a request would otherwise be priced wrong and nobody would notice.
+- A parser ignores a field it doesn't know, with two exceptions, because nobody would notice what
+  went wrong:
+  - **A profile's prices.** The provider's parser refuses a rate it doesn't know, and the profile
+    shows as invalid until you set it again. A request would otherwise be priced wrong.
+  - **The body of a rule.** A rule with a field that nixie doesn't know can't be read, so every
+    action asks until you change the rule. The field may have narrowed an allow rule, and without it
+    the rule would let more through.
 - The same rules hold for `clear`, for references, and for any JSON kept in an attachment.
 - A change to a stored shape raises the version of each projection that reads the kind. A version is
   a whole number, and only goes up.
