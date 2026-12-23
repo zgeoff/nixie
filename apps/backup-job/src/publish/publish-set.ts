@@ -87,14 +87,15 @@ export async function publishSet(
   const finished =
     dataWritten.kind === 'failed'
       ? dataWritten
-      : await readFailure(() => finishData(data, dataWritten.value, mark));
+      : await readFailure(() => data.finishSnapshot(dataWritten.value));
 
   // The older keys go also when the data failed, because they still open what was forgotten.
   const [thinned, cleared] = await Promise.all([
     finished.kind === 'failed'
       ? finished
       : readFailure(async () => {
-          await data.removeSnapshots(finished.value);
+          await removeUnfinishedData(data, mark);
+
           await data.removeOldSnapshots(request.retention, mark);
         }),
     readFailure(() => removeOlderKeys(repositories, keysID)),
@@ -198,14 +199,8 @@ async function removeWithdrawn(
   return true;
 }
 
-// Resolves to the IDs of the data that sets cut short left behind.
-async function finishData(
-  data: Repository,
-  dataID: string,
-  mark: SnapshotMark,
-): Promise<readonly string[]> {
-  await data.finishSnapshot(dataID);
-
+// Removes the data that sets cut short left behind, once the set's own is listed as finished.
+async function removeUnfinishedData(data: Repository, mark: SnapshotMark): Promise<void> {
   const listed = await data.listSnapshots();
 
   const isFinished = listed.some(
@@ -219,7 +214,9 @@ async function finishData(
     throw new RepositoryError('the data repository kept the new data marked as unfinished');
   }
 
-  return listed.filter((snapshot) => snapshot.isUnfinished).map((snapshot) => snapshot.snapshotID);
+  const unfinished = listed.filter((snapshot) => snapshot.isUnfinished);
+
+  await data.removeSnapshots(unfinished.map((snapshot) => snapshot.snapshotID));
 }
 
 async function removeOlderKeys(repositories: Repositories, newestID: string): Promise<void> {

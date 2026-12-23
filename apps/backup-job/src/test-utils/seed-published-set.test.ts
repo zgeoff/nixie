@@ -1,0 +1,35 @@
+import { expect, test } from 'bun:test';
+import { createTempDir } from '@zgeoff/testing/fs';
+import { createTestRepository } from './create-test-repository.ts';
+import { seedPublishedSet } from './seed-published-set.ts';
+
+test('it leaves finished data and its keys under the publish number and position it is given', async () => {
+  const folder = createTempDir('nixie-backup-job').path;
+  const repositories = { data: createTestRepository('data'), keys: createTestRepository('keys') };
+
+  await seedPublishedSet(repositories, { publish: 3, logSeq: 100, folder });
+
+  const [data, keys] = await Promise.all([
+    repositories.data.listSnapshots(),
+    repositories.keys.listSnapshots(),
+  ]);
+
+  const mark = {
+    publish: 3,
+    logSeq: 100,
+    copyID: 'copy-3',
+    lines: [{ lineID: 'first', fromSeq: 0 }],
+  };
+
+  expect({ data, keys }).toStrictEqual({
+    data: [
+      {
+        snapshotID: 'data-1-finished',
+        mark,
+        isUnfinished: false,
+        paths: [expect.stringContaining('nixie.db')],
+      },
+    ],
+    keys: [{ snapshotID: 'keys-1', mark, isUnfinished: false, paths: ['/keys.db'] }],
+  });
+});

@@ -5,6 +5,9 @@ import { parseReceipt } from '@heynixie/backup-set';
 import { resolveProgram } from '@zgeoff/rig/e2e';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { run } from '@zgeoff/testing/process';
+import { openResticRepository } from '../src/restic/open-restic-repository.ts';
+import { startRestic } from '../src/start-restic.ts';
+import { seedPublishedSet } from '../src/test-utils/seed-published-set.ts';
 import { writeStagedSet } from '../src/test-utils/write-staged-set.ts';
 
 // CI installs the restic that it names, so there a missing one fails the test.
@@ -40,6 +43,16 @@ async function setupTest() {
       },
     });
 
+  const openRepository = (label: 'data' | 'keys', address: string, password: string) =>
+    openResticRepository({
+      label,
+      settings: { address: join(folder, address), password },
+      resticPath: Bun.which(restic) ?? restic,
+      storageEnv: {},
+      access: 'writes',
+      startRestic,
+    });
+
   const readKeys = async (args: readonly string[]) => {
     const ended = await run([restic, '--no-cache', '--no-lock'], {
       args,
@@ -52,6 +65,10 @@ async function setupTest() {
   return {
     folder,
     runJob,
+    repositories: {
+      data: openRepository('data', 'data-repository', 'data-word'),
+      keys: openRepository('keys', 'key-repository', 'key-word'),
+    },
 
     // A restic that puts the floor over set 1 as the data is written, then ends each removal from the
     // data repository with this line of shell.
@@ -78,7 +95,7 @@ async function setupTest() {
 
       return path;
     },
-    readDataTags: async () => {
+    readData: async () => {
       const ended = await run([restic, '--no-cache', '--no-lock'], {
         args: ['snapshots', '--json'],
         env: { RESTIC_REPOSITORY: join(folder, 'data-repository'), RESTIC_PASSWORD: 'data-word' },
@@ -114,23 +131,30 @@ test.skipIf(isResticMissing)(
   async () => {
     const ctx = await setupTest();
 
-    ctx.stage(1, 100);
+    await seedPublishedSet(ctx.repositories, {
+      publish: 1,
+      logSeq: 100,
+      folder: join(ctx.folder, 'earlier'),
+    });
+
     ctx.stage(2, 200);
 
     const job = await ctx.runJob(['run']);
-    const blobs = await ctx.readKeyBlobs();
+    const [blobs, data] = await Promise.all([ctx.readKeyBlobs(), ctx.readData()]);
 
     expect({
       exitCode: job.exitCode,
-      receipts: [ctx.readReceipt('000000000001'), ctx.readReceipt('000000000002')],
+      receipt: ctx.readReceipt('000000000002'),
       blobs,
+      data,
     }).toStrictEqual({
       exitCode: 0,
-      receipts: [
-        { format: 1, set: 1, outcome: 'published', publish: 1 },
-        { format: 1, set: 2, outcome: 'published', publish: 2 },
-      ],
+      receipt: { format: 1, set: 2, outcome: 'published', publish: 2 },
       blobs: ['keys at 200'],
+      data: [
+        expect.objectContaining({ tags: expect.toIncludeAllMembers(['publish-1']) }),
+        expect.objectContaining({ tags: expect.toIncludeAllMembers(['publish-2']) }),
+      ],
     });
   },
 );
@@ -147,18 +171,19 @@ test.skipIf(isResticMissing).each([
 
     await ctx.runJob(['run'], { NIXIE_BACKUP_RESTIC: ctx.writeCutShortRestic(removal) });
 
-    const orphans = await ctx.readDataTags();
+    const orphans = await ctx.readData();
 
     ctx.stage(2, 200);
 
     const job = await ctx.runJob(['run']);
+    const [keys, data] = await Promise.all([ctx.readKeyBlobs(), ctx.readData()]);
 
     expect({
       orphans,
       exitCode: job.exitCode,
       receipt: ctx.readReceipt('000000000002'),
-      data: await ctx.readDataTags(),
-      keys: await ctx.readKeyBlobs(),
+      data,
+      keys,
     }).toStrictEqual({
       orphans: [
         expect.objectContaining({ tags: expect.toIncludeAllMembers(['seq-100', 'unfinished']) }),
