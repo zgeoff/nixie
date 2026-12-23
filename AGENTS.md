@@ -154,9 +154,10 @@ a secret value, and never write one to a file in the repo.
   sets `TSRS_FAST=1`, tsrs's fast mode. `lint:full` is CI-only: never run it locally.
 - Run `bun run typecheck` over the whole repo whenever you want a check. The pre-push hook runs it
   too, when you push a file that the typecheck reads. The script runs `tsrs --fast` twice: over
-  `tsconfig.json`, then over `tsconfig.web.json` for `apps/web`, which is browser code. Within each
-  pass, a global that one package declares reaches every package in that pass. `lint:full` checks
-  each file under the nearest `tsconfig.json`, so it catches a use of another package's global.
+  `tsconfig.json`, then over `tsconfig.web.json` for the browser code, such as `apps/web`. Within
+  each pass, a global that one package declares reaches every package in that pass. `lint:full`
+  checks each file under the nearest `tsconfig.json`, so it catches a use of another package's
+  global.
 - A bare `bun run lint` refuses outside CI. CI runs it on the whole repo, and the pre-push hook
   lints the files you push. To check your work earlier, lint named files with
   `bun run lint <file>...`.
