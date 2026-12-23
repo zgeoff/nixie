@@ -1,0 +1,51 @@
+import { cva } from '@heynixie/styled-system';
+import type { ComponentProps } from 'react';
+import { SlippedCard } from '../slipped-card/slipped-card.tsx';
+
+// the padding on the right and the bottom is the room the bubble's slip needs
+const rowStyles = cva({
+  base: { display: 'flex', paddingBottom: 'slipY', paddingRight: 'slipX' },
+  variants: {
+    variant: { quote: { justifyContent: 'flex-start' }, turn: { justifyContent: 'flex-end' } },
+  },
+});
+
+const wordsStyles = cva({
+  variants: {
+    variant: {
+      quote: {
+        fontFamily: 'words',
+        fontSize: '[16px]',
+        lineHeight: '[1.45]',
+        maxWidth: '[328px]',
+        paddingBlock: '[11px]',
+        paddingLeft: '[19px]',
+        paddingRight: '[17px]',
+      },
+      turn: {
+        _phone: { textStyle: 'messagePhone' },
+        paddingBlock: '[13px]',
+        paddingLeft: '[23px]',
+        paddingRight: '[19px]',
+        textStyle: 'message',
+      },
+    },
+  },
+});
+
+export interface MessageProps extends Omit<ComponentProps<'div'>, 'className' | 'style'> {
+  readonly variant?: 'quote' | 'turn';
+}
+
+// the user's own words
+export function Message(props: MessageProps) {
+  const { children, variant = 'turn', ...divProps } = props;
+
+  return (
+    <div {...divProps} className={rowStyles({ variant })}>
+      <SlippedCard variant="bubble">
+        <div className={wordsStyles({ variant })}>{children}</div>
+      </SlippedCard>
+    </div>
+  );
+}

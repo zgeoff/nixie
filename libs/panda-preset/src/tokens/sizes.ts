@@ -1,0 +1,66 @@
+// each step is named by its pixels
+export const spacing = {
+  '0': { value: '0' },
+  '2': { value: '2px' },
+  '3': { value: '3px' },
+  '4': { value: '4px' },
+  '6': { value: '6px' },
+  '7': { value: '7px' },
+  '8': { value: '8px' },
+  '9': { value: '9px' },
+  '10': { value: '10px' },
+  '12': { value: '12px' },
+  '14': { value: '14px' },
+  '16': { value: '16px' },
+  '18': { value: '18px' },
+  '20': { value: '20px' },
+  '22': { value: '22px' },
+  '24': { value: '24px' },
+  '34': { value: '34px' },
+  '36': { value: '36px' },
+  lip: { value: '5px' },
+  slipX: { value: '9px' },
+  slipY: { value: '10px' },
+  slipSmall: { value: '5px' },
+};
+
+export const sizes = {
+  '14': { value: '14px' },
+  '16': { value: '16px' },
+  '18': { value: '18px' },
+  '20': { value: '20px' },
+  '21': { value: '21px' },
+  '22': { value: '22px' },
+  '24': { value: '24px' },
+  '26': { value: '26px' },
+  '28': { value: '28px' },
+  '30': { value: '30px' },
+  '32': { value: '32px' },
+  '38': { value: '38px' },
+  '40': { value: '40px' },
+  '42': { value: '42px' },
+  '44': { value: '44px' },
+  '46': { value: '46px' },
+  '48': { value: '48px' },
+  '58': { value: '58px' },
+  '66': { value: '66px' },
+  full: { value: '100%' },
+};
+
+export const radii = {
+  block: { value: '12px' },
+  bar: { value: '20px' },
+  approval: { value: '22px' },
+  card: { value: '24px' },
+  bubble: { value: '20px' },
+  chip: { value: '13px' },
+  ground: { value: '2px' },
+  round: { value: '9999px' },
+};
+
+export const borderWidths = {
+  thin: { value: '1.75px' },
+  picture: { value: '2px' },
+  block: { value: '2.25px' },
+  press: { value: '2.5px' },
+};

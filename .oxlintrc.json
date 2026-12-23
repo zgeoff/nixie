@@ -12,6 +12,9 @@
     ".reviews/**",
     ".worktrees/**",
     "apps/web/src/styled-system/**",
+    "libs/design-system/build/**",
+    "libs/design-system/src/generated/**",
+    "libs/styled-system/src/generated/**",
     "migration/v1-comparison/recorder/**"
   ],
   "rules": {
@@ -286,6 +289,20 @@
     "import/no-unassigned-import": ["error", { "allow": ["jest-extended"] }]
   },
   "overrides": [
+    {
+      // Ladle loads this file, and reads Provider from it by name. A style sheet or a font is
+      // imported for its effect alone.
+      "files": ["libs/design-system/.ladle/components.tsx"],
+      "rules": {
+        "import/no-unassigned-import": ["error", { "allow": ["**/*.css"] }],
+        "zgeoff/file-named-for-export": [
+          "error",
+          {
+            "loaderFiles": [{ "files": ["libs/*/.ladle/components.tsx"], "exports": ["Provider"] }]
+          }
+        ]
+      }
+    },
     {
       // v2 is unaware of v1: everything that knows v1 lives in migration/, which the rule leaves out
       "files": ["modules/**", "libs/**", "adapters/**", "apps/**"],
