@@ -1073,3 +1073,84 @@ test('it shows the pages a second distribution lists, and none that the session 
     isOrchardShown: orchard.includes('Every tree'),
   }).toStrictEqual({ bar: ['Garden', 'Shed', 'Weather'], isOrchardShown: false });
 });
+
+test('it posts once a message whose answer was lost, after nixie restarted and the page reloaded', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    () => ({ blocks: [{ type: 'text', text: 'The ferns thank you.' }], stopReason: 'end_turn' }),
+    () => ({ blocks: [{ type: 'text', text: 'You said that twice.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+  await page.loseReplies('conversation.post');
+  await page.send('I watered the ferns.');
+  await page.waitForButton('Discard');
+
+  const restarted = await ctx.restart(served);
+
+  await page.view.reload();
+  await page.waitForText('The ferns thank you.');
+
+  await waitFor(async () => {
+    const kept: unknown = await page.view.evaluate(
+      "Object.keys(localStorage).filter((key) => key.startsWith('nixie.unsent.message.')).length",
+    );
+
+    expect(kept).toBe(0);
+  });
+
+  const shown = await page.waitForText('I watered the ferns.');
+  const laptop = await restarted.enrol('Laptop');
+  const read = await restarted.client(laptop.token).act('conversation.read', {});
+
+  invariant(read.kind === 'done', `the read ended ${read.kind}`);
+
+  expect({
+    messages: read.value.length,
+    requests: model.requests.length,
+    timesShown: shown.split('I watered the ferns.').length - 1,
+    offersDiscard: shown.includes('Discard'),
+  }).toStrictEqual({ messages: 2, requests: 1, timesShown: 1, offersDiscard: false });
+});
+
+test('it posts once a message you wrote while nixie was stopped, with two tabs open, after both reload', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    () => ({ blocks: [{ type: 'text', text: 'The ferns thank you.' }], stopReason: 'end_turn' }),
+    () => ({ blocks: [{ type: 'text', text: 'You said that twice.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+  const other = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+  await other.signIn();
+  await served.stop();
+  await page.send('I watered the ferns.');
+  await page.waitForButton('Discard');
+
+  // the other tab hears of it through the browser's storage
+  const heard = await other.waitForText('I watered the ferns.');
+  const restarted = await ctx.restart(served);
+
+  await Promise.all([page.view.reload(), other.view.reload()]);
+  await page.waitForText('The ferns thank you.');
+  await other.waitForText('The ferns thank you.');
+
+  const laptop = await restarted.enrol('Laptop');
+  const read = await restarted.client(laptop.token).act('conversation.read', {});
+
+  invariant(read.kind === 'done', `the read ended ${read.kind}`);
+
+  expect({
+    offersDiscard: heard.includes('Discard'),
+    messages: read.value.length,
+    requests: model.requests.length,
+  }).toStrictEqual({ offersDiscard: true, messages: 2, requests: 1 });
+});

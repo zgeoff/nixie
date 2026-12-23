@@ -101,6 +101,10 @@ export interface ActionsEnv {
   readonly wired: WiredRegistry;
   readonly fingerprint: (purpose: string, bytes: Uint8Array) => Uint8Array;
   readonly forget: (tx: WriteTransaction, request: ForgetRequest) => Promise<ForgetResult>;
+  readonly dropWords: (
+    tx: WriteTransaction,
+    request: Omit<ForgetRequest, 'actionID'>,
+  ) => Promise<number>;
   readonly readOpenQuestions: (tx: ReadTransaction, cause: SubjectRef) => Promise<OpenQuestions>;
   readonly readActions: (tx: ReadTransaction, request: ActionsRequest) => Promise<ReadActions>;
   readonly stopCause: (tx: WriteTransaction, request: StopRequest) => Promise<CauseStopped>;

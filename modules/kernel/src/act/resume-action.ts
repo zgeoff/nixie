@@ -249,7 +249,7 @@ async function runApproval(
   const inputDigest = buildInputDigest(installed.name, input.plain, deps.env.fingerprint);
 
   const judged = await deps.context.read((ktx) =>
-    judgeAction(deps, ktx.tx, deps.env.wired.wireRead(ktx.tx), {
+    judgeAction(deps, ktx, deps.env.wired.wireRead(ktx.tx), {
       installed,
       actor: view.actor,
       cause: view.cause,
@@ -406,7 +406,7 @@ async function writeApproved(
     );
   }
 
-  const judged = await judgeAction(deps, ktx.tx, ktx.wired, {
+  const judged = await judgeAction(deps, ktx, ktx.wired, {
     installed: approved.installed,
     actor: view.actor,
     cause: view.cause,

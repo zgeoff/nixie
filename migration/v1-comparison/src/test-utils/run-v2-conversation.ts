@@ -2,7 +2,7 @@ import { expect } from 'bun:test';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { createTestIDs } from '@heynixie/kernel/test-utils';
-import { startAssistantTestHost } from '@heynixie/nixie/test-utils';
+import { signInDevice, startAssistantTestHost } from '@heynixie/nixie/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { parseV2Recording } from '../recording/parse-v2-recording.ts';
@@ -357,17 +357,7 @@ type Nixie = Awaited<ReturnType<typeof startAssistantTestHost>>['nixie'];
 
 // The user writes from a device they signed in on, which each message names.
 async function readOwnerOnLaptop(nixie: Nixie): Promise<Nixie['you']> {
-  const issued = await nixie.hostCommands.act('devices.issue-operator-code', {});
+  const laptop = await signInDevice(nixie, 'laptop');
 
-  invariant(issued.kind === 'done' && issued.value.kind === 'issued', 'no sign-in code was issued');
-
-  const enrolled = await nixie.sessions.enrol({
-    clientActionID: 'c3d4e5f6-0718-4a29-8b3c-4d5e6f708192',
-    code: issued.value.code,
-    deviceName: 'laptop',
-  });
-
-  invariant(enrolled.kind === 'enrolled', 'the laptop did not sign in');
-
-  return nixie.youOn(enrolled.sessionID);
+  return nixie.youOn(laptop.sessionID);
 }

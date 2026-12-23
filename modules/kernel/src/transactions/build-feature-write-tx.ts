@@ -63,6 +63,11 @@ export function buildFeatureWriteTx(
 
       return scope.forget(tx, subject);
     },
+    dropWords: (subject) => {
+      refuseForeign(scope.feature, 'subject type', subject.type);
+
+      return scope.dropWords(tx, subject);
+    },
     withdrawQuestions: (subject) => {
       refuseForeign(scope.feature, 'subject type', subject.type);
 

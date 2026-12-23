@@ -106,7 +106,10 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
     threading,
     running,
   ] as const;
-  const health = createHealth({ checks: listChecks(parts, { boxes, running, models, ports }) });
+  const health = createHealth({
+    clock: parts.clock,
+    checks: listChecks(parts, { boxes, running, models, ports }),
+  });
   const features = [rules.feature, tasks.feature, health.feature /* … */] as const;
 
   // One row for every operation installed. A missing or unknown row is a type error.

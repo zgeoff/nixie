@@ -12,7 +12,7 @@ import { readMigrations } from './migrations/read-migrations.ts';
 import { runMigrations } from './migrations/run-migrations.ts';
 import { NestedTransactionError } from './nested-transaction-error.ts';
 import { readRowNumber } from './rows/read-row-number.ts';
-import { runStatement } from './run-statement.ts';
+import { runStatement } from './statement/run-statement.ts';
 import type { Frame } from './transaction-states.ts';
 import { transactionStates } from './transaction-states.ts';
 import type {

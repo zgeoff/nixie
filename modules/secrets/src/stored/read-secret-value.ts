@@ -1,7 +1,8 @@
-import type { PayloadOpened, ReadTx } from '@heynixie/kernel';
+import type { ReadTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { toTableReader } from '../tables/to-table-reader.ts';
 import type { SecretRead } from '../types.ts';
+import { parseSealedValue } from './parse-sealed-value.ts';
 import type {
   SecretAuditRow,
   SecretRow,
@@ -16,17 +17,19 @@ type SecretReader<
   Tables extends TableShape<Tables>,
 > = Pick<ReadTx<SecretsScope<Owner, Type, Tables>>, 'db' | 'readPayload'>;
 
+interface StoredAs {
+  // the kind of the event that seals each version
+  readonly kind: string;
+  readonly names: SecretTableNames;
+}
+
 // Opens the current version's sealed value.
 export async function readSecretValue<
   Owner extends string,
   Type extends string,
   Tables extends TableShape<Tables>,
->(
-  tx: SecretReader<Owner, Type, Tables>,
-  names: SecretTableNames,
-  ref: string,
-): Promise<SecretRead> {
-  const read = await readSecretVersion(tx, names, ref);
+>(tx: SecretReader<Owner, Type, Tables>, storedAs: StoredAs, ref: string): Promise<SecretRead> {
+  const read = await readSecretVersion(tx, storedAs, ref);
 
   return read.kind === 'present' && !read.isWithdrawn
     ? { kind: 'present', value: read.value }
@@ -53,10 +56,10 @@ export async function readSecretVersion<
   Tables extends TableShape<Tables>,
 >(
   tx: SecretReader<Owner, Type, Tables>,
-  names: SecretTableNames,
+  storedAs: StoredAs,
   ref: string,
 ): Promise<SecretVersionRead> {
-  const row = await readCurrentRow(tx, names, ref);
+  const row = await readCurrentRow(tx, storedAs.names, ref);
 
   if (row === undefined) {
     return { kind: 'missing' };
@@ -70,7 +73,7 @@ export async function readSecretVersion<
 
   return {
     kind: 'present',
-    value: parseSealedValue(opened),
+    value: parseSealedValue(storedAs.kind, opened),
     version: row.version,
     isWithdrawn: row.change === 'withdrawn',
     isUnsure: row.is_unsure === 1,
@@ -113,26 +116,4 @@ export async function readCurrentRow(
   invariant(line !== undefined, 'the projection writes the audit line with the current row');
 
   return { ...row, change: line.change };
-}
-
-// The value a present payload seals. A damaged payload throws, so nothing is sent.
-function parseSealedValue(opened: Exclude<PayloadOpened, { readonly kind: 'erased' }>): string {
-  if (opened.kind === 'damaged') {
-    throw new Error(`the stored secret is damaged: ${opened.detail}`);
-  }
-
-  const value = opened.payload['value'];
-
-  if (typeof value !== 'string') {
-    throw new TypeError('the stored secret is damaged: its payload holds no value');
-  }
-
-  return value;
-}
-
-// The sealed label of one version, or null when its payload can't be opened.
-export function findSecretLabel(opened: PayloadOpened | undefined): string | null {
-  const label = opened?.kind === 'present' ? opened.payload['label'] : null;
-
-  return typeof label === 'string' ? label : null;
 }
