@@ -351,7 +351,7 @@ test('it leaves the waits of a thread standing when the run they were set in is 
   expect(count).toBe(2);
 });
 
-test('it hears the reply to a letter that a narrow run sent, by its boxes and not by its operations', async () => {
+test('it hears the reply to a letter that a narrow run sent, in its own box alone, and steps for it once you resume nixie', async () => {
   const ctx = await setupTest();
 
   const onlyRed = [{ type: 'post.box', in: ['red'] }];
@@ -360,18 +360,28 @@ test('it hears the reply to a letter that a narrow run sent, by its boxes and no
 
   const run = await ctx.begin('chores/a', ['post.send'], onlyRed);
 
-  const sent = await ctx.actIn(
-    [{ type: 'threads.thread', id: 'chores/a' }, run],
-    'post.send',
-    { box: 'red', to: 'wren', key: 'sent-1' },
-    onlyRed,
-  );
+  const cause = [{ type: 'threads.thread', id: 'chores/a' }, run];
 
+  for (const box of ['red', 'blue']) {
+    await ctx.actIn(cause, 'post.send', { box, to: 'wren', key: `sent-${box}` }, onlyRed);
+  }
+
+  await ctx.act('kernel.pause', {});
+  await ctx.takeIn({ box: 'blue', sender: 'wren', subject: 'no', takenAtMs: 0 });
   await ctx.takeIn({ box: 'red', sender: 'wren', subject: 'yes', takenAtMs: 0 });
 
   const unread = await ctx.readUnread('chores/a');
+  const paused = await ctx.readHeard();
 
-  expect({ sent, unread }).toMatchObject({ sent: { value: { asker: 'set' } }, unread: 1 });
+  await ctx.act('kernel.resume', {});
+
+  const resumed = await ctx.readHeard();
+
+  expect({ unread, paused, resumed }).toStrictEqual({
+    unread: 1,
+    paused: [],
+    resumed: [['post.arrived {"sender":"wren","subject":"yes"}']],
+  });
 });
 
 test('it hears nothing from a box that whoever set the wait may not use', async () => {
@@ -799,4 +809,81 @@ test('it tells the thread once when nothing has offered the trigger of its wait 
     ],
     waits: [{ broken: 'source-gone' }],
   });
+});
+
+test.each([
+  ['just before the wait was set', 59_999, 0],
+  ['as the wait was set', 60_000, 1],
+  ['just before the end', 359_999, 1],
+  ['at the end', 360_000, 0],
+])('it counts a letter taken in %s by that time alone', async (_case, takenAtMs, count) => {
+  const ctx = await setupTest();
+
+  await ctx.open('chores/a');
+
+  ctx.host.clock.advance(60_000);
+
+  await ctx.setWait('chores/a', { when: { on: 'post.arrived', match: {} }, until: 360_000 });
+
+  ctx.host.clock.advance(1_200_000);
+
+  await ctx.takeIn({ box: 'red', sender: 'wren', subject: 'beans', takenAtMs });
+
+  const unread = await ctx.readUnread('chores/a');
+
+  expect(unread).toBe(count);
+});
+
+test('it wakes the thread that a wait names and no other, and keeps the same wait of two threads apart', async () => {
+  const ctx = await setupTest();
+
+  for (const threadID of ['chores/a', 'chores/b', 'chores/c']) {
+    await ctx.open(threadID);
+  }
+
+  const when = { on: 'post.arrived', match: { sender: 'wren' } };
+
+  await ctx.setWait('chores/a', { when, thread: 'chores/b' });
+
+  const other = await ctx.setWait('chores/a', { when, thread: 'chores/c' });
+
+  await ctx.takeIn({ box: 'red', sender: 'wren', subject: 'beans', takenAtMs: 0 });
+
+  const asker = await ctx.readUnread('chores/a');
+  const named = await ctx.readUnread('chores/b');
+  const second = await ctx.readUnread('chores/c');
+
+  expect({ isNew: other.isNew, asker, named, second }).toStrictEqual({
+    isNew: true,
+    asker: 0,
+    named: 1,
+    second: 1,
+  });
+});
+
+test('it delivers a letter that two waits of a thread match once', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open('chores/a');
+  await ctx.setWait('chores/a', { when: { on: 'post.arrived', match: { sender: 'wren' } } });
+  await ctx.setWait('chores/a', { when: { on: 'post.arrived', match: { box: 'red' } } });
+  await ctx.takeIn({ box: 'red', sender: 'wren', subject: 'beans', takenAtMs: 0 });
+
+  const heard = await ctx.readHeard();
+
+  expect(heard).toStrictEqual([['post.arrived {"sender":"wren","subject":"beans"}']]);
+});
+
+test('it erases what a wait delivered from a box that is forgotten, and wakes nothing for it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open('chores/a');
+  await ctx.setWait('chores/a', { when: { on: 'post.arrived', match: {} } });
+  await ctx.takeIn({ box: 'red', sender: 'wren', subject: 'beans', takenAtMs: 0 });
+  await ctx.forgetBox('red');
+
+  const unread = await ctx.readUnread('chores/a');
+  const delivered = await ctx.host.readKindPayloads('threads.delivered');
+
+  expect({ unread, delivered }).toMatchObject({ unread: 0, delivered: [{ kind: 'erased' }] });
 });
