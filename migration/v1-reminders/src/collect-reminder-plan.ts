@@ -1,5 +1,5 @@
-import { parseReminderEvent } from '@heynixie/reminders';
 import { collectTriggerExclusions } from './accounts/collect-trigger-exclusions.ts';
+import { findSetIssue } from './find-set-issue.ts';
 import { parseReminderRecords, toCanonicalJSON } from './parse-reminder-records.ts';
 import type {
   Excluded,
@@ -251,7 +251,7 @@ function pickReminder(facts: ReminderFacts): Picked {
         };
   }
 
-  const parsed = parseReminderEvent('reminders.set', {
+  const issue = findSetIssue({
     reminderID: row.reminder_id,
     occurrenceID: 'planned',
     ownerID: 'owner',
@@ -259,10 +259,10 @@ function pickReminder(facts: ReminderFacts): Picked {
     dueAtMs: trigger.dueAtMs,
   });
 
-  if (parsed.kind === 'invalid') {
+  if (issue !== null) {
     return refuse(
       'reminder-state-inconsistent',
-      `${label} can't become a v2 reminder: ${parsed.issue}. Restore the v1 data from a backup taken by v1, and import again.`,
+      `${label} can't become a v2 reminder: ${issue}. Restore the v1 data from a backup taken by v1, and import again.`,
     );
   }
 

@@ -1,3 +1,4 @@
+import { parseStored } from '@heynixie/events';
 import type { Projection } from '../core-tier/types.ts';
 import type { KernelTables } from '../schema/kernel-tables.ts';
 import { CAUSE_STOPPED, CAUSE_STOPPED_CLEAR } from './constants.ts';
@@ -12,7 +13,7 @@ export const STOPPED_CAUSES_PROJECTION: Projection<KernelTables> = {
     await db.deleteFrom('kernel_stopped_causes').execute();
   },
   apply: async (db, event) => {
-    const clear = CAUSE_STOPPED_CLEAR.parse(event.clear);
+    const clear = parseStored(CAUSE_STOPPED, CAUSE_STOPPED_CLEAR, event.clear);
 
     await db
       .insertInto('kernel_stopped_causes')

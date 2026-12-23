@@ -1,7 +1,8 @@
+import { parseStored } from '@heynixie/events';
 import { z } from 'zod';
 import type { KernelReadTx, KernelWriteTx } from '../kernel-parts.ts';
 import type { ActionID, ActionResult } from '../types.ts';
-import { RESULT_EXPIRY_ACTOR } from './constants.ts';
+import { ACTION_SETTLED, RESULT_EXPIRY_ACTOR } from './constants.ts';
 import type { ActDeps } from './types.ts';
 
 const STORED_RESULT = z.union([
@@ -41,7 +42,7 @@ export async function readActionResult(
   const read = await deps.context.log.readPayload(ktx.tx, row.settled_event_id);
 
   if (read.kind === 'present') {
-    const stored = STORED_RESULT.parse(read.payload);
+    const stored = parseStored(ACTION_SETTLED, STORED_RESULT, read.payload);
 
     if ('routine' in stored) {
       return { kind: 'failed', actionID, reason: 'nixie keeps no result of a routine read' };

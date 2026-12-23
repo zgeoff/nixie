@@ -62,10 +62,6 @@ export interface ReminderView {
   readonly settledAtMs: number | null;
 }
 
-export type Parsed<T> =
-  | { readonly kind: 'valid'; readonly input: T }
-  | { readonly kind: 'invalid'; readonly issue: string };
-
 // Events. Every event's subject is { type: 'reminders.reminder', id: reminderID }. These payloads are the
 // public import surface: an importer appends them through the event log and the projection builds
 // the same rows a live install would.

@@ -143,13 +143,7 @@ export function buildReminderEvents(
 
   for (const record of [set, ending]) {
     if (record.kind.startsWith('reminders.') && record.content.kind === 'present') {
-      const parsed = parseReminderEvent(record.kind, record.content.payload);
-
-      if (parsed.kind === 'invalid') {
-        throw new Error(
-          `the reminder importer built an event that reminders refuses: ${parsed.issue}`,
-        );
-      }
+      parseReminderEvent(record.kind, record.content.payload);
     }
   }
 

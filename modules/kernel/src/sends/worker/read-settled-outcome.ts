@@ -1,3 +1,4 @@
+import { parseStored } from '@heynixie/events';
 import { match } from 'ts-pattern';
 import type { PayloadRead } from '../../core-tier/types.ts';
 import type { KernelReadTx } from '../../kernel-parts.ts';
@@ -32,7 +33,11 @@ export async function readSettledOutcome(
   const envelope = await deps.context.log.readEnvelope(ktx.tx, eventID);
   const payload = await deps.context.log.readPayload(ktx.tx, eventID);
 
-  const clear = sendClearSchemas['kernel.send-outcome'].parse(envelope?.clear ?? {});
+  const clear = parseStored(
+    'kernel.send-outcome',
+    sendClearSchemas['kernel.send-outcome'],
+    envelope?.clear,
+  );
 
   return match<typeof clear, Outcome<unknown>>(clear)
     .with({ kind: 'done' }, (done) => ({

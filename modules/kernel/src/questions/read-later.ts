@@ -1,3 +1,4 @@
+import { parseStored } from '@heynixie/events';
 import type { KernelContext, KernelReadTx } from '../kernel-parts.ts';
 import type { ActionID, LateNotice } from '../types.ts';
 import { QUESTION_SCHEMAS } from './question-schemas.ts';
@@ -24,7 +25,10 @@ export async function readLater(
   const read = await context.log.readPayload(ktx.tx, row.later_event_id);
 
   // A forget erases the note, and the asker still hears when the question comes back.
-  const payload = read.kind === 'present' ? QUESTION_SCHEMAS.laterPayload.parse(read.payload) : {};
+  const payload =
+    read.kind === 'present'
+      ? parseStored('kernel.question-put-off', QUESTION_SCHEMAS.laterPayload, read.payload)
+      : {};
 
   return {
     shortID: row.short_id,

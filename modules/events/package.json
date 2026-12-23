@@ -13,6 +13,7 @@
     "@heynixie/storage": "workspace:*",
     "kysely": "catalog:",
     "tiny-invariant": "catalog:",
-    "ts-pattern": "catalog:"
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
   }
 }

@@ -1,3 +1,4 @@
+import { parseStored } from '@heynixie/events';
 import { match } from 'ts-pattern';
 import type { Projection } from '../core-tier/types.ts';
 import type { KernelTables } from '../schema/kernel-tables.ts';
@@ -20,7 +21,7 @@ export const NOTICES_PROJECTION: Projection<KernelTables> = {
 
     await match(event.kind)
       .with('kernel.notice-queued', async () => {
-        const clear = NOTICE_SCHEMAS.queuedClear.parse(event.clear);
+        const clear = parseStored(event.kind, NOTICE_SCHEMAS.queuedClear, event.clear);
 
         await db
           .insertInto('kernel_notices')
@@ -36,7 +37,7 @@ export const NOTICES_PROJECTION: Projection<KernelTables> = {
           .execute();
       })
       .with('kernel.notice-waiting', async () => {
-        const clear = NOTICE_SCHEMAS.waitingClear.parse(event.clear);
+        const clear = parseStored(event.kind, NOTICE_SCHEMAS.waitingClear, event.clear);
 
         await db
           .updateTable('kernel_notices')
@@ -49,7 +50,7 @@ export const NOTICES_PROJECTION: Projection<KernelTables> = {
           .execute();
       })
       .with('kernel.notice-delivered', async () => {
-        const clear = NOTICE_SCHEMAS.deliveredClear.parse(event.clear);
+        const clear = parseStored(event.kind, NOTICE_SCHEMAS.deliveredClear, event.clear);
 
         await db
           .updateTable('kernel_notices')
@@ -58,7 +59,7 @@ export const NOTICES_PROJECTION: Projection<KernelTables> = {
           .execute();
       })
       .with('kernel.notice-dropped', async () => {
-        const clear = NOTICE_SCHEMAS.droppedClear.parse(event.clear);
+        const clear = parseStored(event.kind, NOTICE_SCHEMAS.droppedClear, event.clear);
 
         await db
           .updateTable('kernel_notices')

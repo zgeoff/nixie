@@ -1,3 +1,4 @@
+import { parseStored } from '@heynixie/events';
 import type { Transaction } from 'kysely';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
@@ -77,7 +78,7 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
 
   await match(event.kind)
     .with('kernel.send-queued', async (kind) => {
-      const queued = sendClearSchemas[kind].parse(clear);
+      const queued = parseStored(kind, sendClearSchemas[kind], clear);
 
       await db
         .insertInto('kernel_sends')
@@ -108,7 +109,7 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
         .execute();
     })
     .with('kernel.send-restored', async (kind) => {
-      const restored = sendClearSchemas[kind].parse(clear);
+      const restored = parseStored(kind, sendClearSchemas[kind], clear);
 
       // The send may have gone since the copy was taken, so it counts as tried once from then on.
       await db
@@ -126,7 +127,7 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
         .execute();
     })
     .with('kernel.send-held', async (kind) => {
-      const held = sendClearSchemas[kind].parse(clear);
+      const held = parseStored(kind, sendClearSchemas[kind], clear);
       const count = held.isRefusal ? 1 : 0;
 
       // Only the rules' question covers the attempt, so the attempt's own leaves its time alone.
@@ -144,7 +145,7 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
         .execute();
     })
     .with('kernel.send-answered', async (kind) => {
-      const answered = sendClearSchemas[kind].parse(clear);
+      const answered = parseStored(kind, sendClearSchemas[kind], clear);
 
       const held = await db
         .selectFrom('kernel_sends')
@@ -172,7 +173,7 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
       return update(values);
     })
     .with('kernel.send-attempt-started', async (kind) => {
-      const started = sendClearSchemas[kind].parse(clear);
+      const started = parseStored(kind, sendClearSchemas[kind], clear);
 
       await db
         .updateTable('kernel_sends')
@@ -188,7 +189,7 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
         .execute();
     })
     .with('kernel.send-retry-scheduled', async (kind) => {
-      const retry = sendClearSchemas[kind].parse(clear);
+      const retry = parseStored(kind, sendClearSchemas[kind], clear);
 
       await db
         .updateTable('kernel_sends')
@@ -206,7 +207,7 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
         .execute();
     })
     .with('kernel.send-unknown', (kind) => {
-      const unknown = sendClearSchemas[kind].parse(clear);
+      const unknown = parseStored(kind, sendClearSchemas[kind], clear);
 
       return update({
         state: 'unknown',
@@ -217,12 +218,12 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
     .with('kernel.send-probed', (kind) =>
       update({
         next_attempt_at_ms: null,
-        found_missing: sendClearSchemas[kind].parse(clear).found === 'missing' ? 1 : 0,
+        found_missing: parseStored(kind, sendClearSchemas[kind], clear).found === 'missing' ? 1 : 0,
       }),
     )
     .with('kernel.send-outcome', (kind) =>
       update({
-        state: sendClearSchemas[kind].parse(clear).kind,
+        state: parseStored(kind, sendClearSchemas[kind], clear).kind,
         next_attempt_at_ms: null,
         outcome_event_id: event.eventID,
       }),

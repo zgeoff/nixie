@@ -1,5 +1,4 @@
 import invariant from 'tiny-invariant';
-import { z } from 'zod';
 import type {
   Actions,
   KernelReadTx,
@@ -17,6 +16,7 @@ import { createOnceFlights } from './create-once-flights.ts';
 import { drawDescription } from './draw-description.ts';
 import { judgeAction } from './judge-action.ts';
 import { parseActInput } from './parse-act-input.ts';
+import { parseSummary } from './parse-summary.ts';
 import { PolicyFaultError } from './policy-fault-error.ts';
 import { readActionResult } from './read-action-result.ts';
 import { readActionView } from './read-action-view.ts';
@@ -204,9 +204,6 @@ export function createActions(deps: ActDeps): KernelActions {
   };
 }
 
-const KEPT_FIELD = z.object({ label: z.string(), value: z.string() });
-const KEPT_WORDS = z.object({ sentence: z.string(), fields: z.array(KEPT_FIELD) });
-
 // The sentence and plain lines an action was described with as it ran, for one whose operation has
 // gone since. Nothing redraws them, so their version names the event that keeps them.
 async function readKeptWords(
@@ -228,11 +225,11 @@ async function readKeptWords(
 
   const read = await deps.context.log.readPayload(ktx.tx, eventID);
 
-  const words = read.kind === 'present' ? KEPT_WORDS.safeParse(read.payload) : null;
+  const words = parseSummary(read);
 
-  return words?.success === true
-    ? { kind: 'drawn', value: words.data, version: `kept/${eventID}` }
-    : { kind: 'failed' };
+  return words === null
+    ? { kind: 'failed' }
+    : { kind: 'drawn', value: words, version: `kept/${eventID}` };
 }
 
 // Asks the policy again for an action already recorded, before a send's next attempt, and records

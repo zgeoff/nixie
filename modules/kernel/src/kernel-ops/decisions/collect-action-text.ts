@@ -1,10 +1,10 @@
 import { isRecord } from '@zgeoff/std';
 import { match } from 'ts-pattern';
+import { parseSummary } from '../../act/parse-summary.ts';
 import type { PayloadRead } from '../../core-tier/types.ts';
 import type { ActionResult } from '../../types.ts';
 import { KERNEL_OP_SCHEMAS } from '../kernel-op-schemas.ts';
 import { isPrivateResult } from './is-private-result.ts';
-import { parseSummary } from './parse-summary.ts';
 
 export interface ActionTextFacts {
   // The settled payload, or null when the log no longer holds the result.
