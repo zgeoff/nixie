@@ -1,6 +1,6 @@
 // oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
 import type { WireLiveEvent } from '@heynixie/contract';
-import { withEventMeta } from '@orpc/server';
+import { ORPCError, withEventMeta } from '@orpc/server';
 import { toSessionCaller } from '../sessions/to-session-caller.ts';
 import { waitForEnd } from '../sessions/wait-for-end.ts';
 import { writeCheckFailure } from '../sessions/write-check-failure.ts';
@@ -79,7 +79,7 @@ export async function* readLiveEvents(
 
     // Its page opens the feed again, so one whose session nobody could check tells nothing.
     if (opening.kind === 'failed') {
-      throw new Error('the session check failed', { cause: opening.error });
+      throw new ORPCError('INTERNAL_SERVER_ERROR', { cause: opening.error });
     }
 
     if (opening.kind === 'stopped') {

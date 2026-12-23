@@ -13,6 +13,7 @@ import { requireSession } from './sessions/require-session.ts';
 import { writeCheckFailure } from './sessions/write-check-failure.ts';
 import { transportImplementer } from './transport-implementer.ts';
 import type { HTTPTransport, HTTPTransportOptions, RequestContext, SessionPort } from './types.ts';
+import { writeRequestFailure } from './write-request-failure.ts';
 
 const procedureMethods: ReadonlySet<string> = new Set(['POST']);
 
@@ -35,17 +36,23 @@ export function createHTTPTransport(ports: HTTPTransportOptions): HTTPTransport 
 
         const afterSeq = pickAfterSeq(options.lastEventId, options.input.afterSeq);
 
-        yield* readLiveEvents(
-          ports,
-          hub,
-          {
-            session,
-            afterSeq,
-            previews: options.input.previews === true,
-            signal: options.signal ?? new AbortController().signal,
-          },
-          options.errors,
-        );
+        try {
+          yield* readLiveEvents(
+            ports,
+            hub,
+            {
+              session,
+              afterSeq,
+              previews: options.input.previews === true,
+              signal: options.signal ?? new AbortController().signal,
+            },
+            options.errors,
+          );
+        } catch (error) {
+          // The interceptor below hears of nothing that fails once the feed is open.
+          writeRequestFailure(ports.log, error, options.signal);
+          throw error;
+        }
       }),
 
       show: transportImplementer.live.show.handler((options) => {
@@ -67,6 +74,14 @@ export function createHTTPTransport(ports: HTTPTransportOptions): HTTPTransport 
     allowMethods: () => true,
     plugins: [new ResponseHeadersPlugin<RequestContext>()],
     interceptors: [
+      async (call) => {
+        try {
+          return await call.next();
+        } catch (error) {
+          writeRequestFailure(ports.log, error, call.request.signal);
+          throw error;
+        }
+      },
       (call) =>
         procedureMethods.has(call.request.method)
           ? call.next()

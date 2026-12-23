@@ -1,10 +1,20 @@
 import { createConnection } from 'node:net';
 
-// The whole answer to a request whose path goes out exactly as given, where fetch would resolve it.
-export function readRawPath(port: number, path: string): Promise<string> {
+// The whole answer to a request whose path and host go out exactly as given, where fetch would
+// resolve the one and refuse the other. The server listens on a port of this machine, or on a socket
+// at a path.
+export function readRawPath(
+  address: number | string,
+  path: string,
+  host = 'nixie.test',
+): Promise<string> {
   const answered = Promise.withResolvers<string>();
   const chunks: string[] = [];
-  const socket = createConnection({ host: '127.0.0.1', port });
+
+  const target =
+    typeof address === 'number' ? { host: '127.0.0.1', port: address } : { path: address };
+
+  const socket = createConnection(target);
 
   socket.on('data', (chunk) => {
     chunks.push(chunk.toString());
@@ -16,7 +26,7 @@ export function readRawPath(port: number, path: string): Promise<string> {
     answered.resolve(chunks.join(''));
   });
 
-  socket.write(`GET ${path} HTTP/1.1\r\nHost: nixie.test\r\nConnection: close\r\n\r\n`);
+  socket.write(`GET ${path} HTTP/1.1\r\nHost: ${host}\r\nConnection: close\r\n\r\n`);
 
   return answered.promise;
 }

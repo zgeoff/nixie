@@ -15,6 +15,7 @@ import { buildHostClient } from '@heynixie/contract/host';
 import { toSettledResult } from '@zgeoff/std';
 import { withFileLock } from '@zgeoff/std/with-file-lock';
 import { createFakeClock } from '@zgeoff/testing/clock';
+import { start } from '@zgeoff/testing/process';
 import invariant from 'tiny-invariant';
 import { serveStarting } from './serve-starting.ts';
 import { connectToPort } from './test-utils/connect-to-port.ts';
@@ -46,6 +47,11 @@ function setupTest() {
   const clock = createFakeClock({ startMs: 1000 });
   const health: { status: 'ready' | 'degraded' | 'unready' } = { status: 'ready' };
   const ends = { count: 0 };
+  const lines: Readonly<Record<string, unknown>>[] = [];
+
+  const log: ServeStartingOptions['log'] = (event, fields, level) => {
+    lines.push({ event, level, ...fields });
+  };
 
   const parts = {
     web: {
@@ -76,6 +82,7 @@ function setupTest() {
     clock,
     health,
     ends,
+    lines,
     parts,
     host,
     serve: (options: Partial<ServeStartingOptions> = {}) =>
@@ -84,6 +91,7 @@ function setupTest() {
         webDir,
         socketPath,
         clock,
+        log,
         ...options,
       }),
 
@@ -94,6 +102,7 @@ function setupTest() {
         webDir,
         socketPath,
         clock,
+        log,
         ...options,
       });
 
@@ -379,6 +388,138 @@ test('it answers the API alone, and says how to serve the client, when it has no
       status: 404,
       body: 'this nixie serves no web client; set NIXIE_WEB_DIR to its build folder',
     },
+  });
+});
+
+test.each(['/health/ready', '/', '/rpc/operations/list'])(
+  'it refuses a request for %s whose host is no host with an empty 400, and logs nothing',
+  async (path) => {
+    const ctx = setupTest();
+
+    const open = await ctx.open();
+
+    open.listening.attach(ctx.parts);
+
+    const answer = await readRawPath(open.port, path, '[marrowfat');
+
+    expect({ answer, lines: ctx.lines }).toStrictEqual({
+      answer: expect.stringMatching(/^HTTP\/1\.1 400 [^<]*\r\n\r\n$/u),
+      lines: [],
+    });
+  },
+);
+
+test('it refuses a command whose host is no host with an empty 400, and logs nothing', async () => {
+  const ctx = setupTest();
+
+  await ctx.open();
+
+  const answer = await readRawPath(ctx.socketPath, '/rpc/ping', '[marrowfat');
+
+  expect({ answer, lines: ctx.lines }).toStrictEqual({
+    answer: expect.stringMatching(/^HTTP\/1\.1 400 [^<]*\r\n\r\n$/u),
+    lines: [],
+  });
+});
+
+test('it refuses a file whose path is too long for the system with 414, and logs nothing', async () => {
+  const ctx = setupTest();
+
+  const open = await ctx.open();
+
+  open.listening.attach(ctx.parts);
+
+  const answer = await open.read(`/assets/${'marrowfat-'.repeat(500)}.js`);
+
+  expect({ answer, lines: ctx.lines }).toStrictEqual({
+    answer: {
+      status: 414,
+      body: 'the address of this file is too long',
+      cache: 'private, no-store',
+      policy: "frame-ancestors 'none'",
+      frame: 'DENY',
+    },
+    lines: [],
+  });
+});
+
+test('it answers a request that throws with one word, and logs the class of the error alone', async () => {
+  const ctx = setupTest();
+
+  const open = await ctx.open();
+
+  open.listening.attach({
+    ...ctx.parts,
+    web: {
+      ...ctx.parts.web,
+      answerRequest: () => Promise.reject(new RangeError('the marrowfat bed flooded')),
+    },
+  });
+
+  const answer = await open.read('/rpc/act');
+
+  expect({ answer, lines: ctx.lines }).toStrictEqual({
+    answer: {
+      status: 500,
+      body: '{"status":"unready"}',
+      cache: 'private, no-store',
+      policy: "frame-ancestors 'none'",
+      frame: 'DENY',
+    },
+    lines: [{ event: 'web.request_failed', level: 'error', error: 'RangeError' }],
+  });
+});
+
+test('it logs the class of the error alone when a command throws', async () => {
+  const ctx = setupTest();
+
+  const open = await ctx.open();
+
+  open.listening.attach({
+    ...ctx.parts,
+    commands: {
+      ...ctx.parts.commands,
+      issueCode: () => Promise.reject(new RangeError('the marrowfat bed flooded')),
+    },
+  });
+
+  const issued = await toSettledResult(ctx.host.issueCode({}));
+
+  expect({ issued: issued.status, lines: ctx.lines }).toStrictEqual({
+    issued: 'rejected',
+    lines: [{ event: 'host.request_failed', level: 'error', error: 'RangeError' }],
+  });
+});
+
+// Bun prints past what a test in its process can read, so the server runs in one of its own.
+test.each([
+  ['a health status that throws', '/health/ready', 'RangeError'],
+  ['an answer that rejects', '/rpc/reject', 'RangeError'],
+  ['an answer that is no Response', '/rpc/value', 'TypeError'],
+  ['a body that fails after the headers went out', '/rpc/cut', 'RangeError'],
+])('it prints one log line and nothing of its own for %s', async (_name, path, error) => {
+  const ctx = setupTest();
+
+  const server = await start([process.execPath], {
+    args: [join(import.meta.dir, 'test-utils', 'run-faulty-server.ts'), ctx.socketPath, ctx.webDir],
+
+    // the setting that turned on Bun's error page
+    env: { NODE_ENV: 'development' },
+    ready: { stdout: /"event":"test\.serving"/u },
+  });
+
+  const answer = await toSettledResult(readRawPath(server.port, path));
+
+  await server.stop();
+
+  const answered = JSON.stringify(answer);
+
+  expect({ isLeaked: answered.includes('marrowfat'), output: server.output() }).toStrictEqual({
+    isLeaked: false,
+    output: [
+      '{"time":"1970-01-01T00:00:00.000Z","event":"test.serving"}\n',
+      `{"time":"1970-01-01T00:00:00.000Z","event":"web.request_failed","level":"error","error":"${error}"}\n`,
+    ].join(''),
   });
 });
 

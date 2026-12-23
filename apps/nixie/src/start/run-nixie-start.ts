@@ -61,6 +61,7 @@ export async function runNixieStart(
     webDir: settings.webDir,
     socketPath: readSocketPath(settings.dataPath),
     clock: deps.clock,
+    log: deps.log,
   });
 
   if (served.kind === 'refused') {

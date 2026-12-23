@@ -1,3 +1,5 @@
+import { guardBody } from '@heynixie/logger';
+import { PAGE_HEADERS } from '../constants.ts';
 import type { AttachedParts } from '../types.ts';
 import { readClientFile } from './read-client-file.ts';
 
@@ -5,20 +7,22 @@ interface WebParts {
   // Null while the host starts, and once it stops.
   readonly parts: AttachedParts | null;
   readonly webDir: string | null;
-}
 
-// No other site may draw a page in a frame, where it could trick you into a press, and no shared
-// cache may keep one.
-const PAGE_HEADERS = {
-  'cache-control': 'private, no-store',
-  'content-security-policy': "frame-ancestors 'none'",
-  'x-frame-options': 'DENY',
-} as const;
+  // Hears why an answer of the API was cut off after its headers went out.
+  readonly onFault: (error: unknown) => void;
+}
 
 // Answers the API at /rpc and the web client's build on the same origin, and health to anybody in one
 // status word.
 export async function answerWebRequest(web: WebParts, request: Request): Promise<Response> {
-  const pathname = new URL(request.url).pathname;
+  const url = URL.parse(request.url);
+
+  // Bun builds the address from the Host header, which a client can fill with anything.
+  if (url === null) {
+    return new Response(null, { status: 400, headers: PAGE_HEADERS });
+  }
+
+  const pathname = url.pathname;
 
   if (pathname === '/health/live') {
     return Response.json({ status: 'ready' });
@@ -33,9 +37,13 @@ export async function answerWebRequest(web: WebParts, request: Request): Promise
   if (pathname === '/rpc' || pathname.startsWith('/rpc/')) {
     const transport = web.parts?.web ?? null;
 
-    return transport === null
-      ? Response.json({ status: 'unready' }, { status: 503 })
-      : transport.answerRequest(request);
+    if (transport === null) {
+      return Response.json({ status: 'unready' }, { status: 503 });
+    }
+
+    const answer = await transport.answerRequest(request);
+
+    return guardBody(answer, web.onFault);
   }
 
   if (web.parts === null) {
@@ -56,6 +64,13 @@ export async function answerWebRequest(web: WebParts, request: Request): Promise
 
   if (file.kind === 'asset') {
     return new Response(file.file, { headers: { 'cache-control': file.cacheControl } });
+  }
+
+  if (file.kind === 'too-long') {
+    return new Response('the address of this file is too long', {
+      status: 414,
+      headers: PAGE_HEADERS,
+    });
   }
 
   // Bun answers a missing file with an empty 404, which reads as a wrong address.

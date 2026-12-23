@@ -91,6 +91,7 @@ const { listening } = await serveStarting({
   webDir,
   socketPath, // beside the store, for the host commands
   clock,
+  log, // hears of each request that failed, by its error's class
 });
 listening.attach({ web, health, commands }); // until then health answers, and all else gets 503
 // commands: openHostCommands(host), the host actor's column, and readHealth, which reports each
@@ -292,6 +293,11 @@ type WirePreview =
   worker are cached for an hour.
 - `/health/live` is 200 whenever the listener answers. `/health/ready` is 503 for `unready` alone.
   Both give one status word to anybody, and the full report is an operation.
+- A request whose `Host` header names no host gets an empty 400. A file whose path is too long for
+  the system gets 414.
+- When nixie fails to answer a request, the client gets 500, the status word `unready` and the
+  headers of a page. When a body fails after its headers went out, the server cuts the connection.
+  Either way the [log](health-and-logs.md) names the error's class.
 - nixie never locks out a wrong token. A token holds 256 random bits, so guessing gains nothing, and
   a lockout would let a stranger shut you out.
 
