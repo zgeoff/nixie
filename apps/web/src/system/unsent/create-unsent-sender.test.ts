@@ -3,9 +3,11 @@ import { ORPCError } from '@orpc/client';
 import { waitFor } from '@zgeoff/testing';
 import { buildStubDevice } from '../test-utils/build-stub-device.ts';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
+import { buildStubPage } from '../test-utils/build-stub-page.ts';
 import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
 import { buildMessageSend } from './build-message-send.ts';
 import { createUnsentSender } from './create-unsent-sender.ts';
+import { createUnsentStore } from './create-unsent-store.ts';
 import { removeUnsentMessages } from './remove-unsent-messages.ts';
 
 function setupTest() {
@@ -19,10 +21,11 @@ function setupTest() {
   });
 
   // Opens the page in a tab, as a first visit, a reload or a second tab does.
-  const openPage = (sessionID = 'session-1') => {
+  const openPage = (sessionID = 'session-1', page = buildStubPage()) => {
     const sender = createUnsentSender({
       nixie: {
         ...stub.nixie,
+        page: page.view,
         storage: device.buildTab(),
         now: () => 1_800_000_000_000 + timer.now(),
         startTimer: timer.startTimer,
@@ -89,7 +92,7 @@ test('it posts once a message whose answer was lost, after a reload', async () =
   ctx.timer.advance(2000);
 
   await waitFor(() => {
-    expect(reloaded.readStates()).toStrictEqual([]);
+    expect(reloaded.readStates()).toStrictEqual([['Water the ferns.', 'sent']]);
   });
 
   expect({ posts: ctx.stub.calls.length, finds: ctx.stub.finds.length }).toStrictEqual({
@@ -115,7 +118,7 @@ test('it posts once a message that two tabs hold', async () => {
   await waitFor(() => {
     expect([first.readStates(), second.readStates()]).toStrictEqual([
       [['Water the ferns.', 'sent']],
-      [],
+      [['Water the ferns.', 'sent']],
     ]);
   });
 
@@ -732,7 +735,10 @@ test('it posts once a refused message that you press Send on in two tabs', async
   second.send(id);
 
   await waitFor(() => {
-    expect(ctx.device.texts.size).toBe(0);
+    expect([first.readStates(), second.readStates()]).toStrictEqual([
+      [['Water the ferns.', 'sent']],
+      [['Water the ferns.', 'sent']],
+    ]);
   });
 
   expect(ctx.readIDs()).toHaveProperty('size', 2);
@@ -831,7 +837,7 @@ test('it drops a message that waited for your approval once nixie posted it', as
   page.lookAtAsked();
 
   await waitFor(() => {
-    expect(page.readStates()).toStrictEqual([]);
+    expect(page.readStates()).toStrictEqual([['Water the ferns.', 'sent']]);
   });
 
   expect(ctx.stub.calls).toHaveLength(1);
@@ -883,7 +889,7 @@ test('it says that a message waits, and not that nixie has none, while its lost 
   page.wake();
 
   await waitFor(() => {
-    expect(page.readStates()).toStrictEqual([]);
+    expect(page.readStates()).toStrictEqual([['Water the ferns.', 'sent']]);
   });
 
   expect(ctx.stub.calls).toHaveLength(1);
@@ -969,7 +975,7 @@ test('it asks again about a message when its approval comes while nixie is asked
   gate.resolve();
 
   await waitFor(() => {
-    expect(page.readStates()).toStrictEqual([]);
+    expect(page.readStates()).toStrictEqual([['Water the ferns.', 'sent']]);
   });
 });
 
@@ -1108,6 +1114,58 @@ test('it tries again when nixie stopped before it began to post, or while it was
   page.wake();
 
   await waitFor(() => {
-    expect(page.readStates()).toStrictEqual([]);
+    expect(page.readStates()).toStrictEqual([['Water the ferns.', 'sent']]);
+  });
+});
+
+test('it keeps showing a message you wrote once another tab posted it, and what nixie answered', async () => {
+  const ctx = setupTest();
+  const gate = Promise.withResolvers<void>();
+  const lockName = 'nixie.unsent/session-1/conversation';
+
+  // the other tab gets the lock first, as one of several open tabs often does
+  const other = ctx.device.buildTab();
+
+  const posting = other.runExclusive(lockName, async () => {
+    await gate.promise;
+
+    const store = createUnsentStore(other);
+
+    for (const message of store.list()) {
+      store.settle(message.clientActionID, {
+        value: { messageID: 'message-9' },
+        isEarlier: false,
+      });
+    }
+  });
+
+  const page = ctx.openPage();
+
+  page.add({ operation: 'conversation.post', about: null, text: 'Water the ferns.' });
+  gate.resolve();
+
+  await posting;
+
+  await waitFor(() => {
+    expect(page.list()).toMatchObject([
+      { state: 'sent', value: { messageID: 'message-9' }, isEarlier: false },
+    ]);
+  });
+
+  expect(ctx.stub.calls).toHaveLength(0);
+});
+
+test('it keeps no copy of what another tab posted on a page off screen', async () => {
+  const ctx = setupTest();
+  const hidden = ctx.openPage('session-1', buildStubPage(false));
+  const first = ctx.openPage();
+
+  first.add({ operation: 'conversation.post', about: null, text: 'Water the ferns.' });
+
+  await waitFor(() => {
+    expect([first.readStates(), hidden.readStates()]).toStrictEqual([
+      [['Water the ferns.', 'sent']],
+      [],
+    ]);
   });
 });

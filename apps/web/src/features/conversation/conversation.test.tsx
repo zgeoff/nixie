@@ -1060,3 +1060,42 @@ test('it sends a message again under the client action ID it went out with first
     isOne: true,
   });
 });
+
+test('it shows a message that nixie posted before its answer was lost, and waits for no reply to it', async () => {
+  const stub = buildStubNixie({
+    'conversation.read': [],
+    'kernel.actors': [],
+    'kernel.questions': [],
+  });
+
+  stub.nixie.storage.write(
+    'nixie.unsent.message.press-1',
+    JSON.stringify({
+      clientActionID: 'press-1',
+      operation: 'conversation.post',
+      text: 'Water the ferns.',
+      sessionID: 'session-1',
+    }),
+  );
+
+  stub.settlePress('press-1', {
+    kind: 'done',
+    actionID: 'action-1',
+    value: { messageID: 'message-1' },
+  });
+
+  const rendered = render(
+    <LiveProvider onRefused={() => {}}>
+      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
+        <OutboxProvider>
+          <Conversation />
+        </OutboxProvider>
+      </UnsentProvider>
+    </LiveProvider>,
+    { modules: [conversationModule], nixie: stub.nixie },
+  );
+
+  await rendered.findByText('Sent');
+
+  expect(rendered.queryByRole('progressbar', { name: 'nixie is working' })).toBeNull();
+});

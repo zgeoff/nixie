@@ -61,8 +61,17 @@ export type UnsentState =
   // posted by this page, which shows it until the page reads the message itself
   | 'sent';
 
+// What a message became once nixie posted it.
+export interface UnsentPost {
+  // what nixie answered
+  readonly value: unknown;
+
+  // Its first answer was lost, so its turn may have ended before this one came.
+  readonly isEarlier: boolean;
+}
+
 // A message as a page shows it.
-export interface UnsentEntry {
+export interface UnsentEntry extends Partial<UnsentPost> {
   readonly message: UnsentMessage;
   readonly state: UnsentState;
 
@@ -71,9 +80,6 @@ export interface UnsentEntry {
 
   // whether a reload keeps it
   readonly isStored: boolean;
-
-  // what nixie answered once it was posted
-  readonly value?: unknown;
 }
 
 // What you wrote, for the operation that posts it.

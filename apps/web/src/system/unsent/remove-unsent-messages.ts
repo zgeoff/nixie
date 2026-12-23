@@ -1,4 +1,4 @@
-import { DISCARDS_KEY, MESSAGE_PREFIX, SIGNED_OUT_KEY } from './constants.ts';
+import { DISCARDS_KEY, MESSAGE_PREFIX, POSTED_KEY, SIGNED_OUT_KEY } from './constants.ts';
 import type { TabStorage } from './types.ts';
 
 // Leaves nothing of the messages this browser never sent, with their files, and ends the session's
@@ -11,6 +11,7 @@ export async function removeUnsentMessages(storage: TabStorage, sessionID: strin
   }
 
   storage.remove(DISCARDS_KEY);
+  storage.remove(POSTED_KEY);
 
   await storage.files.clear();
 }

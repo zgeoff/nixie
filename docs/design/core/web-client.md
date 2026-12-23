@@ -237,6 +237,8 @@ type UnsentState =
 - A file is uploaded before its message, and a retry reuses the upload. When a post is refused with
   `no-file`, the client uploads again and posts once more under a new ID. A second `no-file` shows
   as refused.
+- A page on screen keeps showing a message that another tab posted, until the page reads the
+  conversation again.
 - A discard reaches every tab through the browser's storage. The 500 newest discards are kept.
 - Signing out removes every unsent message, after the page says how many there are. It also ends the
   session's other tabs, so none of them stores another message.
