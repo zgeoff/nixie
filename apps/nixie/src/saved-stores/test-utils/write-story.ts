@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { manualClock } from '@heynixie/kernel/test-utils';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import invariant from 'tiny-invariant';
 import { installNixieHost } from '../../start/install-nixie-host.ts';
 import { systemIDs } from '../../start/system-ids.ts';
@@ -37,7 +38,7 @@ export async function writeStory(
 
   const installed = await installNixieHost(
     { dataPath, rootKeyPath, zone: 'UTC' },
-    { clock, ids: systemIDs, onCommitHookError: throwHookError },
+    { clock, ids: systemIDs, log: throwHookFailure },
   );
 
   invariant(installed.kind === 'installed', () => `not installed: ${JSON.stringify(installed)}`);
@@ -46,7 +47,7 @@ export async function writeStory(
     dataPath,
     clock,
     purpose: 'write',
-    onCommitHookError: throwHookError,
+    log: throwHookFailure,
   });
 
   invariant(nixie.kind === 'started', () => `not started: ${JSON.stringify(nixie)}`);
@@ -83,8 +84,4 @@ export async function writeStory(
   invariant(!existsSync(`${dataPath}-wal`), 'the story left a write-ahead log');
 
   return { feature: part.feature, dataPath, saved: { atMs: clock.now(), reads }, lines };
-}
-
-function throwHookError(error: unknown): never {
-  throw error;
 }

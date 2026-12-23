@@ -17,10 +17,14 @@ function setupTest() {
     build: (hasCode: boolean) => buildNixieCapabilities({ hasCode, features: built.features }),
     readTaskToolNames: () => built.assistant.taskToolNames,
     readTaskToolNamesWith: (rows: Readonly<Record<string, readonly string[]>>) =>
-      buildTestNixie(actors, { zone: 'UTC', ids: systemIDs, clock: systemClock }, () => ({
-        features: [],
-        rows,
-      })).built.assistant.taskToolNames,
+      buildTestNixie(
+        actors,
+        { zone: 'UTC', ids: systemIDs, clock: systemClock, log: () => {} },
+        () => ({
+          features: [],
+          rows,
+        }),
+      ).built.assistant.taskToolNames,
     startHost: (withCodeRunner: boolean) => {
       const fake = createFakeCodeRuntime(runFakeLines);
 

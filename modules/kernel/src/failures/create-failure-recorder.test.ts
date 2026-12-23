@@ -4,9 +4,8 @@ import invariant from 'tiny-invariant';
 import { startTestHost } from '../test-utils/start-test-host.ts';
 import { testKernelContexts } from '../test-utils/test-kernel-contexts.ts';
 import { waitForQuiet } from '../test-utils/wait-for-quiet.ts';
-import type { ActionID } from '../types.ts';
+import type { ActionID, LogFields } from '../types.ts';
 import { createFailureRecorder } from './create-failure-recorder.ts';
-import type { WorkFailure } from './types.ts';
 
 async function setupTest() {
   const testHost = await startTestHost({ features: [] });
@@ -18,15 +17,13 @@ async function setupTest() {
   // The words the host cuts, which it may learn after it starts.
   const secrets: string[] = [];
   const disk = { isFull: false };
-
-  // What the host's own output shows.
-  const warnings: WorkFailure[] = [];
+  const lines: LogFields[] = [];
 
   const recorder = createFailureRecorder({
     clock: testHost.clock,
     scrubText: (text) => secrets.reduce((cut, secret) => cut.replaceAll(secret, '[cut]'), text),
-    onFailure: (failure) => {
-      warnings.push(failure);
+    log: (event, fields) => {
+      lines.push({ event, ...fields });
     },
   });
 
@@ -37,7 +34,7 @@ async function setupTest() {
     recorder,
     secrets,
     disk,
-    warnings,
+    lines,
     start: () => {
       recorder.start((work) =>
         disk.isFull ? Promise.reject(new Error('the disk is full')) : context.write(work),
@@ -68,7 +65,11 @@ test('it logs a failure that repeats for a day once as it shows and once as it c
   for (let minute = 0; minute < 1440; minute += 1) {
     ctx.clock.advance(60_000);
 
-    await ctx.recorder.recordFailure({ worker: 'garden.weeder', reason: 'the hoe broke' });
+    await ctx.recorder.recordFailure({
+      worker: 'garden.weeder',
+      reason: 'the hoe broke',
+      error: { error: 'Error' },
+    });
   }
 
   await waitForQuiet();
@@ -103,11 +104,19 @@ test('it neither lists nor logs as failing a worker that failed once between suc
 
   ctx.start();
 
-  await ctx.recorder.recordFailure({ worker: 'garden.weeder', reason: 'the hoe broke' });
+  await ctx.recorder.recordFailure({
+    worker: 'garden.weeder',
+    reason: 'the hoe broke',
+    error: { error: 'Error' },
+  });
 
   ctx.recorder.clearWorker('garden.weeder');
 
-  await ctx.recorder.recordFailure({ worker: 'garden.weeder', reason: 'the hoe broke' });
+  await ctx.recorder.recordFailure({
+    worker: 'garden.weeder',
+    reason: 'the hoe broke',
+    error: { error: 'Error' },
+  });
 
   await waitForQuiet();
 
@@ -175,7 +184,13 @@ test('it never logs the reason of a send that stopped waiting before the reason 
   const ctx = await setupTest();
 
   const send = { actionID: toTagged<ActionID>('action-1'), operation: 'courier.mail' };
-  const failure = { worker: 'kernel.sends', reason: 'the rules table was busy', send };
+
+  const failure = {
+    worker: 'kernel.sends',
+    reason: 'the rules table was busy',
+    error: { error: 'Error' },
+    send,
+  };
 
   await ctx.recorder.recordFailure(failure);
   await ctx.recorder.recordFailure(failure);
@@ -214,8 +229,17 @@ test('it never logs the reason of a send that stopped waiting before the reason 
 test('it logs that a worker showed, and why, when it recovered before the log could hold it', async () => {
   const ctx = await setupTest();
 
-  await ctx.recorder.recordFailure({ worker: 'garden.weeder', reason: 'the hoe broke' });
-  await ctx.recorder.recordFailure({ worker: 'garden.weeder', reason: 'the hoe broke' });
+  await ctx.recorder.recordFailure({
+    worker: 'garden.weeder',
+    reason: 'the hoe broke',
+    error: { error: 'Error' },
+  });
+
+  await ctx.recorder.recordFailure({
+    worker: 'garden.weeder',
+    reason: 'the hoe broke',
+    error: { error: 'Error' },
+  });
 
   ctx.recorder.clearWorker('garden.weeder');
   ctx.start();
@@ -238,12 +262,58 @@ test('it logs that a worker showed, and why, when it recovered before the log co
   ]);
 });
 
-test("it cuts a known secret from the warning in the host's own output", async () => {
+test('it writes one line for a failure that repeats, one for a change of its class, and one as it recovers', async () => {
   const ctx = await setupTest();
 
-  ctx.secrets.push('turnip-7');
+  const broken = {
+    worker: 'garden.weeder',
+    reason: 'no hoe for turnip-7',
+    error: { error: 'Error' },
+  };
 
-  await ctx.recorder.recordFailure({ worker: 'garden.weeder', reason: 'no hoe for turnip-7' });
+  const busy = { ...broken, error: { error: 'Error', code: 'SQLITE_BUSY' } };
 
-  expect(ctx.warnings).toStrictEqual([{ worker: 'garden.weeder', reason: 'no hoe for [cut]' }]);
+  await ctx.recorder.recordFailure(broken);
+  await ctx.recorder.recordFailure(broken);
+  await ctx.recorder.recordFailure(busy);
+
+  ctx.recorder.clearWorker('garden.weeder');
+  ctx.recorder.clearWorker('garden.weeder');
+
+  await ctx.recorder.recordFailure(broken);
+
+  expect(ctx.lines).toStrictEqual([
+    { event: 'kernel.worker_failed', worker: 'garden.weeder', error: 'Error' },
+    { event: 'kernel.worker_failed', worker: 'garden.weeder', error: 'Error', code: 'SQLITE_BUSY' },
+    { event: 'kernel.worker_recovered', worker: 'garden.weeder' },
+    { event: 'kernel.worker_failed', worker: 'garden.weeder', error: 'Error' },
+  ]);
+});
+
+test('it writes a line that names the action of a send that waits, and none of its reason', async () => {
+  const ctx = await setupTest();
+
+  const send = { actionID: toTagged<ActionID>('action-1'), operation: 'courier.mail' };
+
+  await ctx.recorder.recordFailure({
+    worker: 'kernel.sends',
+    reason: 'no rule for turnip-7',
+    error: { error: 'TypeError' },
+    send,
+  });
+
+  ctx.recorder.clearSend(send.actionID);
+
+  expect(ctx.lines).toStrictEqual([
+    { event: 'kernel.worker_failed', worker: 'kernel.sends', ...send, error: 'TypeError' },
+    { event: 'kernel.worker_recovered', worker: 'kernel.sends', ...send },
+  ]);
+});
+
+test('it writes a line for an index that stopped, and none of its reason', async () => {
+  const ctx = await setupTest();
+
+  ctx.recorder.recordStopped({ name: 'garden-beds', reason: 'no room for turnip-7' });
+
+  expect(ctx.lines).toStrictEqual([{ event: 'kernel.index_stopped', index: 'garden-beds' }]);
 });

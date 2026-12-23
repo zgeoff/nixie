@@ -13,15 +13,24 @@ function setupTest() {
       exitCode: 1,
       output: 'refused exists: a file is already at /data/nixie.db, left by an earlier install',
     },
-    start: { exitCode: 0, output: 'running /data/nixie.db\nstopped\n' },
-    restart: { exitCode: 0, output: 'running /data/nixie.db\nstopped\n' },
+    start: {
+      exitCode: 0,
+      output:
+        '{"time":"0","event":"nixie.running","dataPath":"/data/nixie.db"}\n{"time":"1","event":"nixie.stopped"}\n',
+    },
+    restart: {
+      exitCode: 0,
+      output:
+        '{"time":"0","event":"nixie.running","dataPath":"/data/nixie.db"}\n{"time":"1","event":"nixie.stopped"}\n',
+    },
     wrongKey: {
       exitCode: 1,
-      output: 'refused key: the root key is not the one this log was made with\n',
+      output: '{"time":"0","event":"nixie.start_refused","level":"error","reason":"key"}\n',
     },
     missingKey: {
       exitCode: 1,
-      output: 'refused missing-root: put the 32-byte root key at /run/secrets/nixie-root-key\n',
+      output:
+        '{"time":"0","event":"nixie.start_refused","level":"error","reason":"missing-root"}\n',
     },
     encoderCheck: {
       exitCode: 0,
@@ -31,7 +40,7 @@ function setupTest() {
     served: {
       run: {
         exitCode: 0,
-        output: `running /data/nixie.db\n{"event":"nixie.serving","url":"${servedURL}"}\nstopped\n`,
+        output: `{"time":"0","event":"nixie.running","dataPath":"/data/nixie.db"}\n{"time":"0","event":"nixie.serving","url":"${servedURL}"}\n{"time":"1","event":"nixie.stopped"}\n`,
       },
       url: servedURL,
       page: '<!doctype html><html><body><div id="root"></div></body></html>',
@@ -83,13 +92,25 @@ test.each<[string, Partial<ImageObservations>, string]>([
   ],
   [
     'stops a start with an error',
-    { start: { exitCode: 1, output: 'running /data/nixie.db\nstop error: x\nstopped\n' } },
-    'start exited 1, not 0 after running and stopping: running /data/nixie.db\nstop error: x\nstopped\n',
+    {
+      start: {
+        exitCode: 1,
+        output:
+          '{"time":"0","event":"nixie.running","dataPath":"/data/nixie.db"}\n{"time":"1","event":"nixie.stop_failed","step":"x"}\n{"time":"1","event":"nixie.stopped"}\n',
+      },
+    },
+    'start exited 1, not 0 after running and stopping: {"time":"0","event":"nixie.running","dataPath":"/data/nixie.db"}\n{"time":"1","event":"nixie.stop_failed","step":"x"}\n{"time":"1","event":"nixie.stopped"}\n',
   ],
   [
     'restarts on another store',
-    { restart: { exitCode: 0, output: 'running /tmp/nixie.db\nstopped\n' } },
-    'restart exited 0, not 0 after running and stopping: running /tmp/nixie.db\nstopped\n',
+    {
+      restart: {
+        exitCode: 0,
+        output:
+          '{"time":"0","event":"nixie.running","dataPath":"/tmp/nixie.db"}\n{"time":"1","event":"nixie.stopped"}\n',
+      },
+    },
+    'restart exited 0, not 0 after running and stopping: {"time":"0","event":"nixie.running","dataPath":"/tmp/nixie.db"}\n{"time":"1","event":"nixie.stopped"}\n',
   ],
   [
     'fails its encoder check',
@@ -98,13 +119,23 @@ test.each<[string, Partial<ImageObservations>, string]>([
   ],
   [
     'starts with another root key',
-    { wrongKey: { exitCode: 0, output: 'running /data/nixie.db' } },
-    'a start with another root key was not refused: running /data/nixie.db',
+    {
+      wrongKey: {
+        exitCode: 0,
+        output: '{"time":"0","event":"nixie.running","dataPath":"/data/nixie.db"}',
+      },
+    },
+    'a start with another root key was not refused: {"time":"0","event":"nixie.running","dataPath":"/data/nixie.db"}',
   ],
   [
     'starts with no root key',
-    { missingKey: { exitCode: 0, output: 'running /data/nixie.db' } },
-    'a start with no root key was not refused: running /data/nixie.db',
+    {
+      missingKey: {
+        exitCode: 0,
+        output: '{"time":"0","event":"nixie.running","dataPath":"/data/nixie.db"}',
+      },
+    },
+    'a start with no root key was not refused: {"time":"0","event":"nixie.running","dataPath":"/data/nixie.db"}',
   ],
 ])('it names an image that %s', (_name, change, failure) => {
   const ctx = setupTest();
@@ -126,8 +157,14 @@ test.each<[string, Partial<ServedObservations>, string]>([
   ['lets a wrong token in', { refusedStatus: 200 }, 'a wrong session token got 200, not 401'],
   [
     'never says it serves',
-    { run: { exitCode: 0, output: 'running /data/nixie.db\nstopped\n' } },
-    'the served start exited 0, not 0 serving http://localhost:41873: running /data/nixie.db\nstopped\n',
+    {
+      run: {
+        exitCode: 0,
+        output:
+          '{"time":"0","event":"nixie.running","dataPath":"/data/nixie.db"}\n{"time":"1","event":"nixie.stopped"}\n',
+      },
+    },
+    'the served start exited 0, not 0 serving http://localhost:41873: {"time":"0","event":"nixie.running","dataPath":"/data/nixie.db"}\n{"time":"1","event":"nixie.stopped"}\n',
   ],
 ])('it names a served run that %s', (_name, change, failure) => {
   const ctx = setupTest();

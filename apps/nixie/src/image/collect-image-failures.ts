@@ -1,8 +1,11 @@
+import { parseLogLines } from '@heynixie/logger';
+import type { LogLine } from '@heynixie/logger';
 import { collectClientFailures } from './collect-client-failures.ts';
-import { RUNNING_PREFIX } from './constants.ts';
 import type { ImageObservations } from './types.ts';
 
 const DATA_PATH = '/data/nixie.db';
+const RUNNING: LogLine = { event: 'nixie.running', dataPath: DATA_PATH };
+const STOPPED: LogLine = { event: 'nixie.stopped' };
 
 // Returns one line per expectation the image missed, and none when it met them all.
 export function collectImageFailures(seen: ImageObservations): string[] {
@@ -32,7 +35,7 @@ export function collectImageFailures(seen: ImageObservations): string[] {
     ['start', seen.start],
     ['restart', seen.restart],
   ] as const) {
-    if (run.exitCode !== 0 || run.output !== `${RUNNING_PREFIX}${DATA_PATH}\nstopped\n`) {
+    if (run.exitCode !== 0 || !isWhole(run.output, [RUNNING, STOPPED])) {
       failures.push(
         `${name} exited ${run.exitCode}, not 0 after running and stopping: ${run.output}`,
       );
@@ -52,27 +55,29 @@ export function collectImageFailures(seen: ImageObservations): string[] {
     );
   }
 
-  if (seen.wrongKey.exitCode !== 1 || !seen.wrongKey.output.startsWith('refused key:')) {
+  if (seen.wrongKey.exitCode !== 1 || !isRefused(seen.wrongKey.output, 'key')) {
     failures.push(`a start with another root key was not refused: ${seen.wrongKey.output}`);
   }
 
-  if (
-    seen.missingKey.exitCode !== 1 ||
-    !seen.missingKey.output.startsWith('refused missing-root:')
-  ) {
+  if (seen.missingKey.exitCode !== 1 || !isRefused(seen.missingKey.output, 'missing-root')) {
     failures.push(`a start with no root key was not refused: ${seen.missingKey.output}`);
   }
 
   return failures;
 }
 
+// Whether the lines are the only ones that the run wrote to its log.
+function isWhole(output: string, lines: readonly LogLine[]): boolean {
+  return Bun.deepEquals(parseLogLines(output), lines);
+}
+
 function collectServedFailures(seen: ImageObservations): string[] {
   const served = seen.served;
   const failures: string[] = [];
-  const serving = JSON.stringify({ event: 'nixie.serving', url: served.url });
-  const expected = `${RUNNING_PREFIX}${DATA_PATH}\n${serving}\n`;
+  const expected = [RUNNING, { event: 'nixie.serving', url: served.url }];
+  const begun = parseLogLines(served.run.output).slice(0, expected.length);
 
-  if (served.run.exitCode !== 0 || !served.run.output.startsWith(expected)) {
+  if (served.run.exitCode !== 0 || !Bun.deepEquals(begun, expected)) {
     failures.push(
       `the served start exited ${served.run.exitCode}, not 0 serving ${served.url}: ${served.run.output}`,
     );
@@ -85,4 +90,10 @@ function collectServedFailures(seen: ImageObservations): string[] {
   }
 
   return failures;
+}
+
+function isRefused(output: string, reason: string): boolean {
+  return parseLogLines(output).some(
+    (line) => line.event === 'nixie.start_refused' && line['reason'] === reason,
+  );
 }

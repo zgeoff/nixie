@@ -1,3 +1,4 @@
+import { nameLog, toErrorFields } from '@heynixie/logger';
 import { toTagged } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import { describeError } from '../../act/describe-error.ts';
@@ -104,6 +105,7 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
     await deps.context.failures.recordFailure({
       worker: SEND_WORKER,
       reason: describeError(error),
+      error: toErrorFields(error),
     });
   };
 
@@ -121,6 +123,7 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
     await deps.context.failures.recordFailure({
       worker: SEND_WORKER,
       reason: fault.message,
+      error: toErrorFields(fault),
       send: { actionID: toTagged<ActionID>(row.action_id), operation: row.operation },
     });
   };
@@ -171,6 +174,7 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
           times: claim.times,
           given: claim.given,
           signal: access.signal,
+          log: nameLog(deps.context.writeLine, claim.feature),
           read: access.read,
           write: access.write,
           checkDestination: (destination) =>
@@ -295,6 +299,7 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
           },
           isRestored: due.is_restored === 1,
           signal: access.signal,
+          log: nameLog(deps.context.writeLine, installed.feature),
           read: access.read,
         }),
     );

@@ -309,7 +309,7 @@ async function closeStore(store: Store, fence: WorkerFence): Promise<string[]> {
   const scrubbed = await runScrub(store);
 
   if (scrubbed !== null) {
-    errors.push(`scrub: ${scrubbed}`);
+    errors.push(`scrub: ${describeError(scrubbed.error)}`);
   }
 
   try {

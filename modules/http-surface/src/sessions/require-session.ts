@@ -18,7 +18,7 @@ export function requireSession(signIn: SignIn, errors: SignInErrors): RequestSes
   }
 
   if (signIn.kind === 'failed') {
-    throw new Error(`the session check failed: ${signIn.reason}`);
+    throw new Error('the session check failed', { cause: signIn.error });
   }
 
   throw errors.UNAUTHORIZED();
