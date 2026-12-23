@@ -82,8 +82,8 @@ test('#kernel.forget tells the policy it changes data and has no undo', async ()
     .map((input) => input.impact);
 
   expect(impacts).toStrictEqual([
-    { changesData: true, undoable: false, destinations: [], widensAccess: false },
-    { changesData: true, undoable: false, destinations: [], widensAccess: false },
+    { changesData: true, undoable: false, destinations: [], contacts: [], widensAccess: false },
+    { changesData: true, undoable: false, destinations: [], contacts: [], widensAccess: false },
   ]);
 });
 

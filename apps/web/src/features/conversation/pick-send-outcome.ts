@@ -1,7 +1,7 @@
-import { readErrorStatus } from '@heynixie/contract';
 import { ORPCError } from '@orpc/client';
 import { match } from 'ts-pattern';
 import { ActionFailureError } from '../../system/act/action-failure-error.ts';
+import { isUnanswered } from '../../system/act/is-unanswered.ts';
 import { SendEndingError } from '../../system/act/send-ending-error.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
 
@@ -31,9 +31,7 @@ export function pickSendOutcome(error: unknown): SendOutcome {
     return { status: 'signed-out' };
   }
 
-  const status = readErrorStatus(error);
-
-  if (status === undefined || status >= 500 || status === 408 || status === 429) {
+  if (isUnanswered(error)) {
     return { status: 'unanswered' };
   }
 

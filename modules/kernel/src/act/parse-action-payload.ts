@@ -21,7 +21,17 @@ const credit = z.object({
   version: z.number(),
 });
 
-const ruledPayload = z.object({ text: z.string(), credits: z.array(credit) });
+const contactPlace = z.object({ origin: z.string(), within: z.string().nullable() });
+
+// A ruling that an older nixie wrote kept no contacts. Only one of a place that an attempt found keeps
+// a destination.
+const ruledPayload = z.object({
+  text: z.string(),
+  credits: z.array(credit),
+  contacts: z.union([z.literal('any'), z.array(contactPlace)]).exactOptional(),
+  destination: z.object({ kind: z.string(), id: z.string() }).exactOptional(),
+});
+
 const summaryField = z.object({ label: z.string(), value: z.string() });
 const describedPayload = z.object({ sentence: z.string(), fields: z.array(summaryField) });
 
