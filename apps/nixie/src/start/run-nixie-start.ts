@@ -5,13 +5,15 @@ import type { Log, LogFields } from '@heynixie/kernel';
 import { readSocketPath, serveStarting } from '@heynixie/local-server';
 import type { Listening } from '@heynixie/local-server';
 import { toErrorFields } from '@heynixie/logger';
-import type { Store } from '@heynixie/storage';
 import {
   checkDataFile,
+  createDiskCheck,
+  createStoreCheck,
   openInstalledStore,
   openSqliteStore,
   writeStoreCopy,
 } from '@heynixie/store-sqlite';
+import type { SqliteStore } from '@heynixie/store-sqlite';
 import { toSettledResult } from '@zgeoff/std';
 import { readWayBack } from '../backup/read-way-back.ts';
 import { writeBackup } from '../backup/write-backup.ts';
@@ -22,13 +24,13 @@ import { readOutage } from '../outage/read-outage.ts';
 import { startHeartbeat } from '../outage/start-heartbeat.ts';
 import type { CommandIO } from '../run-nixie-command.ts';
 import { serveWeb } from '../serve/serve-web.ts';
-import { startStoreWatch } from '../serve/start-store-watch.ts';
-import { NIXIE_STOP_GRACE_MS } from './constants.ts';
+import { DISK_FULL_PERCENT, NIXIE_STOP_GRACE_MS } from './constants.ts';
 import { openCopiedHost } from './open-copied-host.ts';
 import type { NixieHost } from './open-nixie-host.ts';
 import { openNixieModel } from './open-nixie-model.ts';
 import { pickNixieEncoder } from './pick-nixie-encoder.ts';
 import type { NixieSettings } from './pick-nixie-settings.ts';
+import { readReaderTokens } from './read-reader-tokens.ts';
 import type { NixieStartDeps } from './start-nixie-host.ts';
 
 export interface StartSettings extends NixieSettings {
@@ -132,7 +134,7 @@ async function runServed(
 }
 
 interface OpenHost {
-  readonly store: Store;
+  readonly store: SqliteStore;
   readonly nixie: NixieHost;
 }
 
@@ -147,6 +149,14 @@ async function openHost(
 
   const deps = { ...startDeps, mountedSecrets };
 
+  const readers = await readReaderTokens(settings.readerTokensPath, mountedSecrets);
+
+  if (readers.kind === 'refused') {
+    logRefusal(deps.log, readers);
+
+    return null;
+  }
+
   const outage = await readOutage(readAlivePath(settings.dataPath), deps.clock.now());
 
   // Hold the store before the model opens, so a refused store never reaches the sandbox runtime.
@@ -158,7 +168,17 @@ async function openHost(
     return null;
   }
 
-  const started = await openModel(io, settings, mountedSecrets);
+  // The model can take long to open, and nothing reads the store meanwhile.
+  const started = await Promise.race([
+    openModel(io, settings, mountedSecrets),
+    opened.store.ended.then(() => null),
+  ]);
+
+  if (started === null) {
+    await toSettledResult(opened.store.close());
+
+    throw new Error("the store's thread ended");
+  }
 
   if (started.kind === 'failed') {
     await opened.store.close();
@@ -182,8 +202,16 @@ async function openHost(
   const hosted = await openCopiedHost(opened.store, opened.keyRing, settings, {
     ...deps,
     deniedRanges: settings.deniedRanges,
+    readerTokenDigests: readers.digests,
     ...(outage === null ? {} : { outage }),
     onUpdate: makePreviewWriter(live),
+    checks: [
+      createStoreCheck(opened.store),
+      createDiskCheck({
+        paths: [settings.dataPath, ...(settings.filesDir === null ? [] : [settings.filesDir])],
+        fullPercent: DISK_FULL_PERCENT,
+      }),
+    ],
     ...started.model,
     ...(encoder === null ? {} : { encoder }),
     ...(settings.filesDir === null
@@ -254,7 +282,9 @@ interface RunningParts extends OpenHost {
   readonly live: LiveFeeds;
 }
 
-// Serves the host until the operator asks it to stop, then stops it: first what comes in, then the work.
+// Serves the host until the operator asks it to stop, then stops it: first what comes in, then the
+// work. It stops at once when the store's thread ends, because nothing works from then on, and the
+// report says so.
 async function runUntilStopped(
   io: CommandIO,
   settings: StartSettings,
@@ -264,11 +294,6 @@ async function runUntilStopped(
   const listening = running.listening;
   const deps = running.deps;
   const alivePath = readAlivePath(settings.dataPath);
-
-  const watch = await startStoreWatch({
-    readHeadSeq: () => nixie.host.readHeadSeq(),
-    clock: deps.clock,
-  });
 
   // A backup copies the store this start holds, and holds its writes while it copies.
   const backup = async (folder: string) => {
@@ -291,8 +316,8 @@ async function runUntilStopped(
 
   listening.attach({
     web: serveWeb(nixie, { clock: deps.clock, log: nixie.log, live: running.live }),
-    health: watch.health,
-    commands: openHostCommands(nixie.hostCommands, backup),
+    health: nixie.health.status,
+    commands: openHostCommands(nixie, backup),
   });
 
   const stopHeartbeat = startHeartbeat({
@@ -303,7 +328,9 @@ async function runUntilStopped(
     },
   });
 
-  // Also when the wait throws, so neither loop outlives the store.
+  let hasStoreEnded: boolean;
+
+  // Also when the wait throws, so the heartbeat never outlives the store.
   try {
     nixie.log('nixie.running', { dataPath: settings.dataPath });
 
@@ -311,14 +338,22 @@ async function runUntilStopped(
       nixie.log('nixie.serving', { url: `http://localhost:${String(listening.port)}` });
     }
 
-    await io.stopRequested;
+    hasStoreEnded = await Promise.race([
+      io.stopRequested.then(() => false),
+      running.store.ended.then(() => true),
+    ]);
   } finally {
-    // First the two that can't fail, so a heartbeat that ends badly leaves neither behind.
+    // First what can't fail, so a heartbeat that ends badly leaves no request open.
     listening.endRequests();
-    watch.stop();
 
     await stopHeartbeat();
   }
 
-  return nixie.stop({ graceMs: NIXIE_STOP_GRACE_MS });
+  if (!hasStoreEnded) {
+    return nixie.stop({ graceMs: NIXIE_STOP_GRACE_MS });
+  }
+
+  const report = await nixie.stop({ graceMs: 0 });
+
+  return { ...report, errors: [...report.errors, "the store's thread ended"] };
 }

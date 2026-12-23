@@ -48,8 +48,7 @@ export async function startFirstHour(startMs: number) {
       hostCommands: host.capability(small.actors.host, small.capabilities.for('host')),
       signIn: host.capability(small.actors['sign-in'], small.capabilities.for('sign-in')),
       you: host.capability(small.actors.owner, small.capabilities.for('you')),
-      readTokenSession: (token: string) =>
-        host.readPorts((wired) => small.signedIn.readTokenSession(wired, token)),
+      checkToken: (token: string) => small.signedIn.sessions.check(token, { for: 'call' }),
       dispose: () => stack.disposeAsync(),
     };
   } catch (error) {

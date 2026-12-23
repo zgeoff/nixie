@@ -1,6 +1,8 @@
 import { AGENT_STORY } from './agent-story.ts';
 import { MODELS_STORY } from './models-story.ts';
+import { NOTEBOOK_STORY } from './notebook-story.ts';
 import { REMINDERS_STORY } from './reminders-story.ts';
+import { SKILLS_STORY } from './skills-story.ts';
 import { THREADS_STORY } from './threads-story.ts';
 import type { StoryPart } from './types.ts';
 
@@ -10,4 +12,6 @@ export const STORY_PARTS: readonly StoryPart[] = [
   MODELS_STORY,
   THREADS_STORY,
   AGENT_STORY,
+  NOTEBOOK_STORY,
+  SKILLS_STORY,
 ];

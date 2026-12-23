@@ -72,7 +72,8 @@ export function createQuestions(context: KernelContext, parts: KernelParts): Que
         current: claimed.kind === 'stale' ? claimed.current : buildUndescribed(claimed.issues),
       };
     },
-    answer: (answerer, answer) => answerQuestion({ context, parts }, answerer, answer, null),
+    answer: (answerer, answer, checkAgain) =>
+      answerQuestion({ context, parts }, answerer, answer, { kind: 'now', checkAgain }),
     runHeld: (write, closing) => runHeldAnswers(context, parts, write, closing),
     withdraw: (ktx, by, erasedEventIDs) => withdrawQuestions(ktx, parts, by, erasedEventIDs),
     withdrawUsing: (ktx, subject, asker) => withdrawUsing(ktx, parts, subject, asker),

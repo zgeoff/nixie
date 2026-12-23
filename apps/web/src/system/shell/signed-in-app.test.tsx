@@ -20,6 +20,7 @@ test('it opens the list of what keeps failing from the line on the home page', a
       holds: [],
       failing: [{ worker: 'kernel.due', times: 9, sinceMs: 0, reason: 'the disk is full' }],
       leftOut: [],
+      refusedPlaces: [],
     },
   });
 
@@ -49,7 +50,7 @@ test('it opens the list of what keeps failing from the activity page', async () 
   const stub = buildStubNixie({
     'kernel.questions': [],
     'kernel.actors': [],
-    'kernel.status': { holds: [], failing: [], leftOut: [] },
+    'kernel.status': { holds: [], failing: [], leftOut: [], refusedPlaces: [] },
     'kernel.activity': {
       records: [],
       nextAfterSeq: 1,
@@ -88,7 +89,7 @@ test('it shows a page only once it knows what the lines above it say', async () 
 
   const stub = buildStubNixie({
     'kernel.questions': [],
-    'kernel.status': { holds: [], failing: [], leftOut: [] },
+    'kernel.status': { holds: [], failing: [], leftOut: [], refusedPlaces: [] },
   });
 
   const gate = stub.hold('kernel.status');
@@ -196,7 +197,7 @@ test('it turns the buttons of a card on when the read behind a name fails once, 
 
   const stub = buildStubNixie({
     'kernel.actors': [],
-    'kernel.status': { holds: [], failing: [], leftOut: [] },
+    'kernel.status': { holds: [], failing: [], leftOut: [], refusedPlaces: [] },
     'kernel.questions': [buildMockQuestion({ cause: [{ type: 'garden.bed', id: 'bed-1' }] })],
   });
 
@@ -248,7 +249,7 @@ test('it keeps the buttons of a card off when a live event cancels the read behi
 
   const stub = buildStubNixie({
     'kernel.actors': [],
-    'kernel.status': { holds: [], failing: [], leftOut: [] },
+    'kernel.status': { holds: [], failing: [], leftOut: [], refusedPlaces: [] },
     'kernel.questions': [buildMockQuestion({ cause: [{ type: 'garden.bed', id: 'bed-1' }] })],
   });
 
@@ -345,7 +346,7 @@ test.each([
 
   const stub = buildStubNixie({
     'kernel.questions': [],
-    'kernel.status': { holds: [], failing: [], leftOut: [] },
+    'kernel.status': { holds: [], failing: [], leftOut: [], refusedPlaces: [] },
   });
 
   const garden: WebModule = {
@@ -407,7 +408,7 @@ test('it says at the address of a page the session cannot use that it has no suc
 
   const stub = buildStubNixie({
     'kernel.questions': [],
-    'kernel.status': { holds: [], failing: [], leftOut: [] },
+    'kernel.status': { holds: [], failing: [], leftOut: [], refusedPlaces: [] },
   });
 
   const garden: WebModule = { name: 'garden', nav: [{ label: 'Old link', to: '/orchard' }] };
@@ -442,7 +443,7 @@ test('it keeps the bar working when a module throws while it draws its page', as
 
   const stub = buildStubNixie({
     'kernel.questions': [],
-    'kernel.status': { holds: [], failing: [], leftOut: [] },
+    'kernel.status': { holds: [], failing: [], leftOut: [], refusedPlaces: [] },
   });
 
   const garden: WebModule = {
@@ -489,7 +490,7 @@ test('it keeps every other page working when the provider of a module throws', a
 
   const stub = buildStubNixie({
     'kernel.questions': [],
-    'kernel.status': { holds: [], failing: [], leftOut: [] },
+    'kernel.status': { holds: [], failing: [], leftOut: [], refusedPlaces: [] },
   });
 
   const garden: WebModule = {
@@ -540,7 +541,7 @@ test('it says how many messages nixie may not have before you sign out, and remo
 
   const stub = buildStubNixie({
     'kernel.questions': [],
-    'kernel.status': { holds: [], failing: [], leftOut: [] },
+    'kernel.status': { holds: [], failing: [], leftOut: [], refusedPlaces: [] },
   });
 
   const rendered = render(
@@ -595,7 +596,7 @@ test('it keeps you signed in with your unsent messages when you choose to stay',
 
   const stub = buildStubNixie({
     'kernel.questions': [],
-    'kernel.status': { holds: [], failing: [], leftOut: [] },
+    'kernel.status': { holds: [], failing: [], leftOut: [], refusedPlaces: [] },
   });
 
   const rendered = render(
@@ -622,7 +623,7 @@ test('it keeps you signed in with your unsent messages when you choose to stay',
 
 test('it takes no more words on the page while a sign-out is under way', async () => {
   const user = userEvent.setup();
-  const answer = Promise.withResolvers<{ signedOutAtMs: number }>();
+  const answer = Promise.withResolvers<{ ended: string[] }>();
 
   // the test's browser has no database of files to clear
   const reported = spyOn(globalThis, 'reportError').mockImplementation(() => {});
@@ -634,7 +635,7 @@ test('it takes no more words on the page while a sign-out is under way', async (
 
   const stub = buildStubNixie({
     'kernel.questions': [],
-    'kernel.status': { holds: [], failing: [], leftOut: [] },
+    'kernel.status': { holds: [], failing: [], leftOut: [], refusedPlaces: [] },
   });
 
   const client = stub.nixie.client;
@@ -659,7 +660,85 @@ test('it takes no more words on the page while a sign-out is under way', async (
 
   const during = rendered.container.querySelector('[inert]');
 
-  answer.resolve({ signedOutAtMs: 600_000 });
+  answer.resolve({ ended: ['Laptop'] });
 
   expect({ before, isHeld: during !== null }).toStrictEqual({ before: null, isHeld: true });
 });
+
+test.each([
+  {
+    title: 'answers',
+    end: (signingOut: PromiseWithResolvers<{ ended: string[] }>) => {
+      signingOut.resolve({ ended: ['Laptop'] });
+    },
+  },
+  {
+    title: 'loses its answer',
+    end: (signingOut: PromiseWithResolvers<{ ended: string[] }>) => {
+      signingOut.reject(new TypeError('Failed to fetch'));
+    },
+  },
+])(
+  'it waits for your own sign-out after the live stream ends, and clears the page with no notice once it $title',
+  async (row) => {
+    const user = userEvent.setup();
+    const streams = buildLiveStreams();
+
+    // the test's browser has no database of files to clear
+    const reported = spyOn(globalThis, 'reportError').mockImplementation(() => {});
+
+    onTestFinished(() => {
+      reported.mockRestore();
+      globalThis.localStorage.clear();
+    });
+
+    const onSignedOut = mock<(notice: string | null) => void>();
+    const stub = buildStubNixie({});
+    const signingOut = Promise.withResolvers<{ ended: string[] }>();
+    const signOut = mock(() => signingOut.promise);
+    const client = stub.nixie.client;
+
+    const rendered = render(
+      <SignedInApp
+        client={{
+          ...client,
+          follow: streams.clientFollow,
+          session: { ...client.session, signOut },
+        }}
+        modules={[]}
+        now={() => 600_000}
+        onSignedOut={onSignedOut}
+        sessionID="session-1"
+        you={{ id: 'actor-you', label: 'You' }}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(streams.opened).toHaveLength(1);
+    });
+
+    const button = await rendered.findByRole('button', { name: 'Sign out' });
+
+    await user.click(button);
+
+    expect(signOut).toHaveBeenCalledOnce();
+    streams.opened[0]?.fail(new ORPCError('UNAUTHORIZED'));
+
+    await waitFor(() => {
+      expect(streams.countOpen()).toBe(0);
+    });
+
+    const callsBefore = onSignedOut.mock.calls.length;
+
+    row.end(signingOut);
+
+    await waitFor(() => {
+      expect(onSignedOut).toHaveBeenCalledOnce();
+    });
+
+    expect({ callsBefore, calls: onSignedOut.mock.calls }).toStrictEqual({
+      callsBefore: 0,
+      calls: [[null]],
+    });
+  },
+);

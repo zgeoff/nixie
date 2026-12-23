@@ -89,6 +89,7 @@ async function runAnswer(
     .questions.answer(
       { actor: action.actor, presence: action.presence, cause: action.cause },
       answer,
+      action.checkAgain,
     );
 
   // A stale answer gives back the card as it stands, which copies what it was drawn from.

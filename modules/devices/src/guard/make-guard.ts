@@ -1,0 +1,53 @@
+import type { Policy, PolicyInput, Ruling } from '@heynixie/kernel';
+import { match } from 'ts-pattern';
+import { findCauseSession } from '../life/find-cause-session.ts';
+import type { SessionKinds } from '../session-kinds/resolve-session-kinds.ts';
+import { isSessionLive } from '../state/is-session-live.ts';
+import { readSession } from '../state/read-session.ts';
+import type { DeviceKit } from '../types.ts';
+
+const SIGNED_OUT: Ruling = {
+  kind: 'deny',
+  reason: { text: 'The device that asked for this was signed out.', credits: [] },
+};
+
+// Puts the check of a session in front of the distribution's policy. The kernel asks the policy again
+// in the write that commits, so an action whose session ended while it prepared writes nothing.
+export function makeGuard(kit: DeviceKit, kinds: SessionKinds): (policy: Policy) => Policy {
+  return (policy) =>
+    kit.policy(async (input, tx) => {
+      const sessionID = findActingSession(input, kinds.actorIDs);
+
+      if (sessionID !== null) {
+        const session = await readSession(tx, 'session_id', sessionID);
+
+        if (session === undefined || !isSessionLive(session, tx.nowMs)) {
+          return SIGNED_OUT;
+        }
+      }
+
+      return policy(tx.wired, input);
+    });
+}
+
+// The session that acts or answers now, or null when none does. Work that a session started, such as
+// a task, names it in its cause and acts as another actor, so it goes on once the session ends. So do
+// an approved send, and an answer that was held while the session was still signed in.
+function findActingSession(
+  input: Pick<PolicyInput, 'actor' | 'cause' | 'check'>,
+  actorIDs: ReadonlySet<string>,
+): string | null {
+  const acting = match(input.check)
+    .with({ kind: 'new' }, () => ({ actor: input.actor, cause: input.cause }))
+    .with({ kind: 'answer' }, (answer) =>
+      answer.wasHeld === true ? null : { actor: answer.answeredBy, cause: answer.cause },
+    )
+    .with({ kind: 'attempt' }, { kind: 'reach' }, () => null)
+    .exhaustive();
+
+  if (acting === null || !actorIDs.has(acting.actor.id)) {
+    return null;
+  }
+
+  return findCauseSession(acting.cause);
+}

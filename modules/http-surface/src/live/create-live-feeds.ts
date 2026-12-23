@@ -2,9 +2,8 @@ import type { WireLiveEvent, WirePreview } from '@heynixie/contract';
 import type { Clock, IDSource, Log } from '@heynixie/kernel';
 import { toErrorFields } from '@heynixie/logger';
 import { z } from 'zod';
-import type { LiveFeeds } from '../types.ts';
+import type { FeedEnd, LiveFeeds } from '../types.ts';
 import { hubKey } from './hub-key.ts';
-import type { FeedEnd, FeedOwner } from './hub-key.ts';
 
 export interface LiveFeedsOptions {
   readonly clock: Clock;
@@ -39,7 +38,7 @@ interface Shown {
 interface Entry {
   readonly feedID: string;
   readonly wantsPreviews: boolean;
-  readonly owner: FeedOwner;
+  readonly sessionID: string;
   readonly queue: WireLiveEvent[];
   shown: Shown | null;
   end: FeedEnd | null;
@@ -152,11 +151,7 @@ export function createLiveFeeds(options: LiveFeedsOptions): LiveFeeds {
       show: (request) => {
         const entry = [...entries].find((open) => open.feedID === request.feedID);
 
-        if (
-          entry === undefined ||
-          entry.owner.sessionID !== request.sessionID ||
-          entry.end !== null
-        ) {
+        if (entry === undefined || entry.sessionID !== request.sessionID || entry.end !== null) {
           return false;
         }
 
@@ -180,22 +175,6 @@ export function createLiveFeeds(options: LiveFeedsOptions): LiveFeeds {
 
         return true;
       },
-      collectOwners: () => {
-        const bySession = new Map<string, FeedOwner>();
-
-        for (const entry of entries) {
-          bySession.set(entry.owner.sessionID, entry.owner);
-        }
-
-        return [...bySession.values()];
-      },
-      endSession: (sessionID) => {
-        for (const entry of entries) {
-          if (entry.owner.sessionID === sessionID) {
-            endEntry(entry, 'signed-out');
-          }
-        }
-      },
       stop: () => {
         state.isStopped = true;
 
@@ -203,11 +182,11 @@ export function createLiveFeeds(options: LiveFeedsOptions): LiveFeeds {
           endEntry(entry, 'stopped');
         }
       },
-      subscribe: (wantsPreviews, owner) => {
+      subscribe: (wantsPreviews, sessionID) => {
         const entry: Entry = {
           feedID: options.ids.uuid(),
           wantsPreviews,
-          owner,
+          sessionID,
           queue: [],
           shown: null,
           end: state.isStopped ? 'stopped' : null,
@@ -239,6 +218,9 @@ export function createLiveFeeds(options: LiveFeedsOptions): LiveFeeds {
             entries.delete(entry);
 
             clearShown(entry);
+          },
+          end: (end) => {
+            endEntry(entry, end);
           },
           readEnd: () => entry.end,
         };

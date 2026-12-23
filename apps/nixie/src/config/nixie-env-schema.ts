@@ -41,6 +41,7 @@ export const nixieEnvSchema = z.object({
   NIXIE_DEFINITIONS_DIR: text,
   NIXIE_LOG_LEVEL: logLevel,
   NIXIE_PORT: port,
+  NIXIE_READER_TOKENS: text,
   NIXIE_WEB_DIR: text,
   NIXIE_ENCODER_DIR: text,
   NIXIE_FILES_DIR: text,

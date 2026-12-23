@@ -1,8 +1,10 @@
 import type { Harness, SendOut } from '@heynixie/agent';
-import { devices } from '@heynixie/devices';
+import { createDevices } from '@heynixie/devices';
 import { toKeylessPayload } from '@heynixie/files';
 import type { FileStorage } from '@heynixie/files';
-import type { Feature, Log, OperationsOf, WiredReadPort } from '@heynixie/kernel';
+import { createHealth, createWorkCheck } from '@heynixie/health';
+import { createKernelPorts } from '@heynixie/kernel';
+import type { Feature, HealthCheck, Log, OperationsOf, WiredReadPort } from '@heynixie/kernel';
 import { createLogExport } from '@heynixie/log-export';
 import type { LogExportPorts } from '@heynixie/log-export';
 import { scrubLog } from '@heynixie/logger';
@@ -25,7 +27,8 @@ import { buildNixieConsent } from './build-nixie-consent.ts';
 import { buildNixieModels } from './build-nixie-models.ts';
 import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
-import { MAX_MANDATE_HOURS, TASKS_FEATURE } from './constants.ts';
+import { MAX_MANDATE_HOURS, READER_KIND, TASKS_FEATURE } from './constants.ts';
+import { listSessionKinds } from './list-session-kinds.ts';
 import { makeSandboxLog } from './make-sandbox-log.ts';
 import type { Actors, UntypedFeature } from './types.ts';
 
@@ -67,12 +70,18 @@ export interface NixieFeatureOptions extends Omit<
   // Each secret the start read from a mounted file, which grows when it reads another.
   readonly mountedSecrets: ReadonlySet<string>;
 
+  // The SHA-256 of each token that may read the conversation and the tasks, and do nothing else.
+  readonly readerTokenDigests: readonly string[];
+
   // The reader of the whole log, and what writes an export's file. null for install and a plan that
   // is only listed, which export nothing.
   readonly logExport: LogExportPorts | null;
 
   // Where each line goes, before the vault cuts the secrets it knows.
   readonly log: Log;
+
+  // The health of what the start opened. None on install and on a plan that is only listed.
+  readonly checks: readonly HealthCheck[];
 }
 
 export type NixieFeatureParts = ReturnType<typeof buildNixieFeatureParts>;
@@ -106,6 +115,7 @@ type PlanFeatures = readonly [
 export type NixieOperations = OperationsOf<
   readonly [...NixieFeatureParts['features'], NixieAssistant['tasks']],
   readonly [
+    NixieFeatureParts['signedIn'],
     ...ReturnType<typeof buildNixieServices>['services'],
     NixieFeatureParts['files'],
     NixieFeatureParts['vault'],
@@ -128,8 +138,10 @@ const NO_MODEL: NixieFeatureOptions = {
   fileStorage: null,
   vaultSend: null,
   mountedSecrets: new Set(),
+  readerTokenDigests: [],
   logExport: null,
   log: () => {},
+  checks: [],
 };
 
 // The features, services and capabilities table the standard distribution installs, built fresh
@@ -185,7 +197,7 @@ export function assembleNixieFeatures(
             readIsHostReady: own.readIsHostReady,
           },
     prices: { priceAnswer: parts.modelChoice.priceAnswer, hasPrices: parts.modelChoice.hasPrices },
-    readDeviceName: parts.signIn.readDeviceName,
+    readDeviceName: parts.signedIn.readDeviceName,
   };
 
   const assistant = buildNixieAssistant(
@@ -206,8 +218,9 @@ export function assembleNixieFeatures(
   const features: PlanFeatures = [...parts.features, assistant.tasks];
 
   return {
+    you: actors.owner.id,
     ruling: parts.ruling,
-    signIn: parts.signIn,
+    signedIn: parts.signedIn,
     modelChoice: parts.modelChoice,
     assistant,
     capabilities,
@@ -215,8 +228,11 @@ export function assembleNixieFeatures(
     files: parts.files,
     vault: parts.vault,
     log: parts.log,
+    ports: parts.ports,
+    health: parts.health,
     search: searching,
     services: [
+      parts.signedIn,
       ...own.services,
       searching,
       parts.files,
@@ -258,7 +274,14 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
     },
   });
 
-  const signIn = devices();
+  const signedIn = createDevices({
+    sessionKinds: listSessionKinds(actors, options.readerTokenDigests.length > 0),
+    fixedTokens: options.readerTokenDigests.map((digest) => ({
+      sessionKind: READER_KIND,
+      digest,
+    })),
+  });
+
   const modelChoice = buildNixieModels(options.model?.bootstrap ?? null);
 
   const vault = secrets.create({
@@ -273,9 +296,16 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
   const assistant = buildNixieAssistantFeatures(actors, {
     ...options,
     files,
-    readDeviceName: signIn.readDeviceName,
+    readDeviceName: signedIn.readDeviceName,
     log,
     onCodeFailure: sandboxLog.logCodeFailure,
+  });
+
+  const ports = createKernelPorts();
+
+  const health = createHealth({
+    checks: [...options.checks, createWorkCheck(ports.readStatus)],
+    clock: options.clock,
   });
 
   const logExport = createLogExport({
@@ -287,11 +317,13 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
 
   return {
     ruling,
-    signIn,
+    signedIn,
     modelChoice,
     files,
     vault,
     log,
+    ports,
+    health,
     sandboxLog,
     assistant,
 
@@ -301,9 +333,9 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
     },
     features: [
       ruling.feature,
-      signIn.feature,
       modelChoice.feature,
       logExport,
+      health.feature,
       ...assistant.features,
     ] as const,
   };

@@ -1,4 +1,4 @@
-import type { Answerer, Claim } from '../kernel-parts.ts';
+import type { Answerer, CheckAgain, Claim } from '../kernel-parts.ts';
 import type { Answer, Description, Issue, QuestionState } from '../types.ts';
 import type { AnswerStep } from './decisions/pick-answer-step.ts';
 
@@ -42,6 +42,12 @@ export interface QuestionsTables {
 }
 
 export type QuestionRow = QuestionsTables['kernel_questions'];
+
+// Whether an answer was given now, by who may have been signed out since the policy let them answer, or
+// held and given again once its work goes on.
+export type GivenWhen =
+  | { readonly kind: 'now'; readonly checkAgain: CheckAgain }
+  | { readonly kind: 'held'; readonly atMs: number };
 
 export interface ClaimInput {
   readonly answer: Answer;

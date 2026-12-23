@@ -12,7 +12,7 @@ import {
 import type { NotebookKit, NotebookTables } from '../types.ts';
 import { collectCopiedFrom } from './collect-copied-from.ts';
 import { parseLinkedPayload } from './parse-linked-payload.ts';
-import { readPayloadPrivacy } from './read-payload-privacy.ts';
+import { parseNoteContent } from './parse-note-content.ts';
 
 // Reads only the event and the notebook's own tables, never the clock, so a rebuild gives the same
 // rows. Privacy comes from the sealed content as each version is applied, and a forget drops it,
@@ -20,7 +20,7 @@ import { readPayloadPrivacy } from './read-payload-privacy.ts';
 export function buildNotebookProjection(kit: NotebookKit): Projection<NotebookTables> {
   return kit.projection({
     name: 'notes',
-    version: 1,
+    version: 2,
     kinds: [WRITTEN_KIND, EDITED_KIND, RETIRED_KIND, LINKED_KIND],
     reset: async (db) => {
       await db.deleteFrom('notebook_notes').execute();
@@ -33,7 +33,9 @@ export function buildNotebookProjection(kit: NotebookKit): Projection<NotebookTa
       await writeEventOwnership(db, event);
 
       await match(event.kind)
-        .with(WRITTEN_KIND, EDITED_KIND, () => writeVersion(db, event, readPayloadPrivacy(event)))
+        .with(WRITTEN_KIND, EDITED_KIND, (kind) =>
+          writeVersion(db, event, parseNoteContent(kind, event.data).isPrivate),
+        )
         .with(RETIRED_KIND, () => writeRetired(db, event))
         .with(LINKED_KIND, () => writeLink(db, event))
         .otherwise(() => Promise.resolve());
@@ -106,10 +108,6 @@ type ProjectedEvent = Parameters<Projection<NotebookTables>['apply']>[1];
 
 async function writeLink(db: Db, event: ProjectedEvent): Promise<void> {
   const linked = parseLinkedPayload(event.data);
-
-  if (linked === null) {
-    throw new Error(`notebook link ${event.eventID} holds no link`);
-  }
 
   await db
     .insertInto('notebook_links')

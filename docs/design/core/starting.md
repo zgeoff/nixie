@@ -99,7 +99,7 @@ These settings join the ones built. A deployment changes nothing else from outsi
 | `NIXIE_LISTEN`        | the address the server listens on, with no port. `NIXIE_PORT` stays the port | `127.0.0.1`                                                                         |
 | `NIXIE_ORIGIN`        | the address your browser opens                                               | `http://localhost:<port>`, and refused when `NIXIE_LISTEN` isn't this machine alone |
 | `NIXIE_LOCAL_ORIGINS` | origins on this machine that nixie may reach, each checked by the rules      | none                                                                                |
-| `NIXIE_READER_TOKENS` | the file of read-only tokens for a dashboard or a probe                      | none                                                                                |
+| `NIXIE_READER_TOKENS` | the file of read-only tokens, each 32 to 200 characters on its own line      | none                                                                                |
 | `NIXIE_BACKUP_DIR`    | the folder nixie shares with the backup job                                  | no backups, and health says so                                                      |
 | `NIXIE_BACKUP_EVERY`  | how often a backup is staged, such as `1h`, or `off` for no backups at all   | `1h`                                                                                |
 | `NIXIE_LOG_LEVEL`     | the lowest level that is written                                             | `info`                                                                              |

@@ -1,13 +1,15 @@
 import type { NameLeaksConfig } from '@zgeoff/chex/config';
 import type { WorkspacePackage } from './types.ts';
 
-// The core packages use some feature names as plain words: a refusal's code, a projection the event
-// log feeds in memory, a field that holds a time. A feature's name in any other identifier is still a
-// leak.
-const plainWords = ['code', 'memory', 'time'];
+// The core packages use some feature names as plain words: a refusal's code, a projection fed in
+// memory, a field that holds a time, the type of a health check, which any package can give. A
+// feature's name in any other identifier is still a leak.
+const plainWords = ['code', 'health', 'memory', 'time'];
 
 const ignoredIdentifiers = [
   'codePointAt',
+  'HealthCheck',
+  'HealthPort',
   'MemoryFeed',
   'MemoryProjection',
   'MemoryReplay',
@@ -20,11 +22,21 @@ const ignoredIdentifiers = [
 
 // The kernel knows a service only by the key a use names, so a core package holds no service's
 // name beyond its own. `secret` and `file` stay plain words, so only the keys are banned.
-const serviceNames = ['timers', 'search', 'files', 'secrets', 'threads', 'agent', 'sandboxes'];
+const serviceNames = [
+  'devices',
+  'timers',
+  'search',
+  'files',
+  'secrets',
+  'threads',
+  'agent',
+  'sandboxes',
+];
 
 // The core package that each service lives in, whose code holds its own name.
 const owned = {
   agent: ['modules/agent/src'],
+  devices: ['modules/devices/src'],
   files: ['modules/files/src'],
   sandboxes: ['modules/sandboxes/src'],
   search: ['modules/search/src'],
@@ -59,6 +71,16 @@ const exceptions = [
     names: ['files'],
     reason:
       'the web server takes uploads and serves bytes at /rpc/files/, round the two operations that decide on them',
+  },
+  {
+    where: 'modules/devices/src',
+    names: ['code'],
+    reason: 'a code is what you type to sign a device in',
+  },
+  {
+    where: 'modules/http-surface/src/sessions/pick-enrolment.ts',
+    names: ['code'],
+    reason: 'a code is what you type to sign a device in',
   },
   {
     where: 'modules/agent/src',

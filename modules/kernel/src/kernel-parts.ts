@@ -25,9 +25,11 @@ import type { Asker } from './questions/decisions/is-replaced-by.ts';
 import type { ClosedQuestion } from './questions/read-closed.ts';
 import type { PutOff } from './questions/read-later.ts';
 import type { WithdrawnAsked } from './questions/withdraw-asked.ts';
+import type { RefusedPlaces } from './reach/create-refused-places.ts';
 import type { KernelSubjectType, KernelTables } from './schema/kernel-tables.ts';
 import type { Sends } from './sends/types.ts';
 import type {
+  ActionCheck,
   ActionID,
   ActionResult,
   Actor,
@@ -38,7 +40,6 @@ import type {
   AnyScope,
   Applied,
   CauseStopped,
-  Check,
   ChoiceSpec,
   Clock,
   Description,
@@ -210,7 +211,12 @@ export interface BorrowedImpact {
   readonly answers: AnsweredAction | null;
 }
 
+export type CheckAgain = (ktx: KernelWriteTx) => Promise<void>;
+
 export interface OutsideAction {
+  // Asks the policy about this action again inside a write of its work, and throws when it no longer
+  // allows it, so that write changes nothing.
+  readonly checkAgain: CheckAgain;
   readonly presence: Presence | null;
   readonly id: ActionID;
   readonly actor: Actor;
@@ -287,6 +293,12 @@ export interface KernelContext {
   // The way out of nixie, which every request shows a pass, or null when no work reaches anything.
   readonly network: PassNetwork | null;
 
+  // The places that the rules keep background work from now.
+  readonly refusedPlaces: RefusedPlaces;
+
+  // The user's actor ID.
+  readonly you: string;
+
   // The name and type of a file a card shows, or null when the distribution reads none.
   readonly readFileFacts: (ktx: KernelReadTx, file: SubjectRef) => Promise<FileFacts | null>;
   readonly signal: AbortSignal;
@@ -349,7 +361,7 @@ export interface ResumeRequest {
 
   // The stored input, or the edited input once re-parsed.
   readonly input: unknown;
-  readonly check: Extract<Check, { kind: 'answer' }>;
+  readonly check: Extract<ActionCheck, { kind: 'answer' }>;
 
   // When a held answer was given, which an expiry since then doesn't undo; null for an answer now.
   readonly heldAtMs: number | null;
@@ -387,7 +399,7 @@ export type StoredInput =
 
 export interface PolicyCheckRequest {
   readonly actionID: ActionID;
-  readonly check: Check;
+  readonly check: ActionCheck;
   readonly marks: WaitMarks;
 
   // Judged in place of the places the operation's impact names.
@@ -528,7 +540,11 @@ export interface Questions {
     draft: QuestionDraft,
   ) => Promise<{ readonly questionID: QuestionID; readonly shortID: string }>;
   readonly claim: (ktx: KernelWriteTx, request: ClaimRequest) => Promise<Claim>;
-  readonly answer: (answerer: Answerer, answer: Answer) => Promise<AnswerResult>;
+  readonly answer: (
+    answerer: Answerer,
+    answer: Answer,
+    checkAgain: CheckAgain,
+  ) => Promise<AnswerResult>;
   readonly withdraw: (
     ktx: KernelWriteTx,
     by: WithdrawnBy,

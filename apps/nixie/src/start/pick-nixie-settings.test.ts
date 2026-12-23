@@ -29,6 +29,7 @@ test('it reads the zone as UTC and serves nothing when neither is set', () => {
       rootKeyPath: '/keys/root.key',
       zone: 'UTC',
       serve: null,
+      readerTokensPath: null,
       model: null,
       encoderDir: null,
       filesDir: null,
@@ -56,6 +57,7 @@ test('it reads the owner zone, the port and the web folder for a start', () => {
       rootKeyPath: '/keys/root.key',
       zone: 'Australia/Sydney',
       serve: { port: 8080 },
+      readerTokensPath: null,
       model: null,
       encoderDir: null,
       filesDir: null,
@@ -81,6 +83,7 @@ test('it starts with the encoder folder set, which nixie check-encoder reads in 
       rootKeyPath: '/keys/root.key',
       zone: 'UTC',
       serve: null,
+      readerTokensPath: null,
       model: null,
       encoderDir: '/app/encoder',
       filesDir: null,
@@ -106,6 +109,7 @@ test('it starts with the files folder set, so the files keep their bytes there',
       rootKeyPath: '/keys/root.key',
       zone: 'UTC',
       serve: null,
+      readerTokensPath: null,
       model: null,
       encoderDir: null,
       filesDir: '/data/files',
@@ -132,6 +136,7 @@ test("it reads the ranges a start's network never reaches, the host's addresses 
       rootKeyPath: '/keys/root.key',
       zone: 'UTC',
       serve: null,
+      readerTokensPath: null,
       model: null,
       encoderDir: null,
       filesDir: null,
@@ -174,6 +179,7 @@ test('it reads the owner name a start shows the model, with no model set', () =>
       rootKeyPath: '/keys/root.key',
       zone: 'UTC',
       serve: null,
+      readerTokensPath: null,
       model: null,
       encoderDir: null,
       filesDir: null,
@@ -243,6 +249,7 @@ test('it installs with an owner name and an idle wake but no model, since instal
       rootKeyPath: '/keys/root.key',
       zone: 'UTC',
       serve: null,
+      readerTokensPath: null,
       model: null,
       encoderDir: null,
       filesDir: null,
@@ -321,6 +328,7 @@ test('it installs with model and serve settings set, since install runs and serv
       rootKeyPath: '/keys/root.key',
       zone: 'UTC',
       serve: null,
+      readerTokensPath: null,
       model: null,
       encoderDir: null,
       filesDir: null,
@@ -400,6 +408,7 @@ test.each([
       rootKeyPath: '/keys/root.key',
       zone: 'UTC',
       serve: null,
+      readerTokensPath: null,
       model: null,
       encoderDir: null,
       filesDir: null,
@@ -476,10 +485,27 @@ test('it installs with an owner token, an unwired setting and a code image with 
       rootKeyPath: '/keys/root.key',
       zone: 'UTC',
       serve: null,
+      readerTokensPath: null,
       model: null,
       encoderDir: null,
       filesDir: null,
       deniedRanges: [],
     },
   });
+});
+
+test('it reads the file of reader tokens for a start, and leaves it out of an install', () => {
+  const env = {
+    NIXIE_DATA_PATH: '/data/nixie.db',
+    NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+    NIXIE_READER_TOKENS: '/keys/readers',
+  };
+
+  const picked = (['start', 'install'] as const).map((command) => {
+    const settings = pickNixieSettings(readNixieSettings(env).settings, command);
+
+    return settings.kind === 'picked' ? settings.settings.readerTokensPath : settings.kind;
+  });
+
+  expect(picked).toStrictEqual(['/keys/readers', null]);
 });

@@ -1,21 +1,18 @@
-import { nameLog } from '@heynixie/logger';
 import { runApart } from '../act/run-apart.ts';
-import { systemActor } from '../authoring/system-actor.ts';
 import { HELD_ANSWERS_PROJECTION } from '../holds/held-answers-projection.ts';
 import { HOLDS_PROJECTION } from '../holds/holds-projection.ts';
 import type { KernelContext } from '../kernel-parts.ts';
 import { NOTICES_PROJECTION } from '../notices/notices-projection.ts';
 import { QUESTIONS_PROJECTION } from '../questions/questions-projection.ts';
-import { buildFeatureReadTx } from '../transactions/build-feature-read-tx.ts';
-import { buildFeatureWriteTx } from '../transactions/build-feature-write-tx.ts';
-import type { ActionResult, Feature, HostPlan } from '../types.ts';
-import { buildPortScope } from './bind-kits.ts';
+import type { Feature, HostPlan } from '../types.ts';
 import type { KitBindingDeps } from './bind-kits.ts';
+import { collectCauseTypes } from './collect-cause-types.ts';
 import type { NamedService } from './create-host.ts';
 import type { OpenedKernel } from './open-kernel.ts';
-import { FENCE_CLOSED, refuseFenced } from './refuse-fenced.ts';
+import { refuseFenced } from './refuse-fenced.ts';
 import { buildResultExpiryLoop } from './result-expiry/build-result-expiry-loop.ts';
 import type { WorkerFence, WorkerLoop } from './start-worker-loops.ts';
+import { buildFeatureLoops } from './workers/build-feature-loops.ts';
 
 const OPEN_FENCE: WorkerFence = {
   isClosed: () => false,
@@ -39,18 +36,17 @@ export function buildWorkerLoops(
   options: LoopOptions = {},
 ): WorkerLoop[] {
   const fence = options.fence ?? OPEN_FENCE;
+  const causeTypes = collectCauseTypes(plan.features);
+  const parts = { opened, deps, fence, causeTypes };
 
   return [
     buildDueLoop(opened, fence),
     ...(opened.context.resultsKeptMs === null
       ? []
       : [buildResultExpiryLoop(opened.context, fence, opened.context.resultsKeptMs)]),
-    ...plan.features.flatMap((feature) => buildFeatureLoops(feature, { opened, deps, fence })),
+    ...plan.features.flatMap((feature) => buildFeatureLoops(feature, parts)),
     ...(options.services ?? []).flatMap((service) =>
-      buildFeatureLoops(
-        { name: service.name, workers: service.running.workers ?? [] },
-        { opened, deps, fence },
-      ),
+      buildFeatureLoops({ name: service.name, workers: service.running.workers ?? [] }, parts),
     ),
   ];
 }
@@ -128,102 +124,4 @@ function pickEarliestMs(firstMs: number | null, secondMs: number | null): number
   }
 
   return Math.min(firstMs, secondMs);
-}
-
-interface FeatureLoopParts {
-  readonly opened: OpenedKernel;
-  readonly deps: KitBindingDeps;
-  readonly fence: WorkerFence;
-}
-
-function buildFeatureLoops(
-  feature: Pick<Feature, 'name' | 'workers'>,
-  parts: FeatureLoopParts,
-): WorkerLoop[] {
-  return feature.workers.map((worker) => {
-    const name = `${feature.name}.${worker.name}`;
-
-    return {
-      name,
-      everyMs: worker.everyMs,
-      ...(worker.backOffMs === undefined ? {} : { backOffMs: worker.backOffMs }),
-      ...(worker.wakesOn === undefined ? {} : { wakesOn: worker.wakesOn }),
-      ...(worker.batchesWakes === undefined ? {} : { batchesWakes: worker.batchesWakes }),
-      work: (atMs, signals) => {
-        const signal = signals.signal;
-
-        if (worker.runsWhileHeld !== true && parts.opened.context.allHeld.isHeld) {
-          return Promise.resolve({ nextAtMs: null, isWaiting: true });
-        }
-
-        return worker.work({
-          atMs,
-          closing: signals.closing,
-          signal,
-          log: nameLog(parts.opened.context.writeLine, feature.name),
-          act: (operation, input) =>
-            runOwnAction(feature.name, parts, { operation, input, signal }),
-          write: (work) =>
-            holdFenced(parts.fence, () =>
-              parts.opened.context.store.withWriteTransaction((tx) => {
-                parts.opened.wakes.claim(tx, name);
-
-                return work(buildFeatureWriteTx(tx, buildPortScope(feature.name, parts.deps)));
-              }),
-            ),
-          read: (work) =>
-            holdFenced(parts.fence, () =>
-              parts.opened.context.store.withReadTransaction((tx) =>
-                work(buildFeatureReadTx(tx, buildPortScope(feature.name, parts.deps))),
-              ),
-            ),
-        });
-      },
-    };
-  });
-}
-
-interface OwnAction {
-  readonly operation: string;
-  readonly input: unknown;
-  readonly signal: AbortSignal;
-}
-
-// Acts as the feature, only through its own operations. The rules judge it as they judge any actor.
-function runOwnAction(
-  feature: string,
-  parts: FeatureLoopParts,
-  own: OwnAction,
-): Promise<ActionResult> {
-  if (parts.fence.isClosed()) {
-    return Promise.reject(new Error(FENCE_CLOSED));
-  }
-
-  if (parts.opened.context.operations.get(own.operation)?.feature !== feature) {
-    return Promise.resolve({ kind: 'unreachable', operation: own.operation });
-  }
-
-  return parts.opened.actions.act({
-    actor: systemActor(feature),
-    cause: [],
-    onlyUses: [],
-    run: null,
-    operation: own.operation,
-    input: own.input,
-    inspection: false,
-    presence: null,
-    once: null,
-    waitForOutcomeMs: null,
-    signal: own.signal,
-  });
-}
-
-// A closed fence refuses through the returned promise, so a feature's write or read rejects as an
-// async port does.
-function holdFenced<T>(fence: WorkerFence, work: () => Promise<T>): Promise<T> {
-  if (fence.isClosed()) {
-    return Promise.reject(new Error(FENCE_CLOSED));
-  }
-
-  return fence.hold(work);
 }

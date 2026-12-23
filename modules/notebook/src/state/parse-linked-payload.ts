@@ -1,5 +1,7 @@
+import type { JsonObject } from '@heynixie/kernel';
+import { parseStored } from '@heynixie/kernel';
 import { z } from 'zod';
-import { LINK_TYPES } from '../constants.ts';
+import { LINKED_KIND, LINK_TYPES } from '../constants.ts';
 import type { LinkTarget, LinkType } from '../types.ts';
 
 export interface LinkedPayload {
@@ -9,19 +11,17 @@ export interface LinkedPayload {
 }
 
 const nonEmpty = z.string().min(1);
-const noteTarget = z.strictObject({ kind: z.literal('note'), noteID: nonEmpty });
-const eventTarget = z.strictObject({ kind: z.literal('event'), eventID: nonEmpty });
+const noteTarget = z.object({ kind: z.literal('note'), noteID: nonEmpty });
+const eventTarget = z.object({ kind: z.literal('event'), eventID: nonEmpty });
 
-const linkedPayloadSchema = z.strictObject({
+const linkedPayloadSchema = z.object({
   to: z.discriminatedUnion('kind', [noteTarget, eventTarget]),
   type: z.enum(LINK_TYPES),
   reason: z.string().nullable(),
 });
 
-// The sealed payload of a notebook.linked event, or null for one that holds no link. An importer
-// checks what it builds with the same schema.
-export function parseLinkedPayload(payload: unknown): LinkedPayload | null {
-  const parsed = linkedPayloadSchema.safeParse(payload);
-
-  return parsed.success ? parsed.data : null;
+// The sealed payload of a notebook.linked event. It throws UnreadableEventError for one that holds
+// no link. An importer checks what it builds here.
+export function parseLinkedPayload(payload: JsonObject): LinkedPayload {
+  return parseStored(LINKED_KIND, linkedPayloadSchema, payload);
 }

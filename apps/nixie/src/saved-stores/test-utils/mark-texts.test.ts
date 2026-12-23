@@ -15,6 +15,7 @@ function setupTest() {
       return Promise.resolve(null);
     },
     runWorker: () => Promise.resolve(),
+    addRead: () => {},
     advance: () => {},
     queueAnswers: (...queued) => {
       answers.push(...queued);
@@ -40,6 +41,28 @@ test('it marks both ends of each text of an input, however deep, and leaves a va
       when: { at: 5, notes: [`${STORY_MARK} by the wall ${STORY_MARK}`, null, true] },
     },
   ]);
+});
+
+test('it leaves a text that holds the mark already', async () => {
+  const ctx = setupTest();
+  const text = `---\nname: mulching\n---\n${STORY_MARK} Go slowly.`;
+
+  await ctx.nixie.act('skills.write', { text });
+
+  expect(ctx.acted).toStrictEqual([{ text }]);
+});
+
+test('it leaves a model answer that holds the mark already', () => {
+  const ctx = setupTest();
+
+  const answer = {
+    text: `${STORY_MARK} Kale.`,
+    fail: { error: 'overloaded', detail: STORY_MARK },
+  } as const;
+
+  ctx.nixie.queueAnswers(answer);
+
+  expect(ctx.answers).toStrictEqual([answer]);
 });
 
 test("it marks a model answer's text, its failure and what it gives a tool", () => {
