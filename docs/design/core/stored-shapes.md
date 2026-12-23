@@ -122,10 +122,12 @@ interface StoryNixie {
   actAs: (caller: 'host' | 'sign-in', operation: string, input: JsonValue) => Promise<JsonValue>;
   actOn: (sessionID: string, operation: string, input: JsonValue) => Promise<JsonValue>; // as the user on a device
   checkToken: (token: string) => Promise<void>; // as each request of a device does
+  upload: (file: StoryUpload) => Promise<string>; // sends a file as a client does, and gives its ID
   runWorker: (name: string) => Promise<void>;
   addRead: (read: { operation: string; input: JsonValue }) => void; // names an ID the store gave
   advance: (ms: number) => void;
   queueAnswers: (...answers: ScriptedReply[]) => void; // what the model says next, tool uses included
+  restart: () => Promise<void>; // stops nixie, which cuts an open model request, and starts it again
 }
 
 // reads.json
@@ -185,6 +187,8 @@ Give each one its reader's default, its projection's new version and its line in
 - The message names a copy only when the store holds a migration that the copy lacks. The start
   command in the distribution words this part, and the kernel says nothing about copies.
 - An upgrade copy keeps its keys in a file apart, only until the first good start.
+- That start also removes the whole of each upgrade copy that was cut short. Its data file can still
+  hold the keys, and a restore refuses such a copy.
 - A restore of the copy that a failed upgrade took puts the store back as it was. It isn't held,
   ends no session, and counts no send as possibly gone, because no work has run since the copy.
 - That holds only while the store is still the one that the copy was taken from, with no other
@@ -227,7 +231,8 @@ Give each one its reader's default, its projection's new version and its line in
   and object ID of each file, in its compare step.
 - A saved store holds invented text only, and a fixed root key that the test code states.
 - No feature of the standard distribution keeps a secret yet, so the story adds a feature that does.
-  The check adds it too, because a saved store names its operations.
+  It also saves files, because running the program that saves one needs a sandbox. The check adds it
+  too, because a saved store names its operations.
 
 ### What arrives in the middle of a start
 

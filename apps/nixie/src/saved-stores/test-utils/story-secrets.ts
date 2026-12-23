@@ -2,7 +2,9 @@ import type { PutSecret, SignIn } from '@heynixie/secrets';
 import { STORY_MARK } from './constants.ts';
 
 const SITE = 'https://tools.orchard.test';
-const ACCOUNTS = 'https://accounts.orchard.test';
+
+// The one service that every sign-in of the story uses.
+export const STORY_ACCOUNTS = 'https://accounts.orchard.test';
 
 // Every value is invented, and is no short number, because the scrub would cut that out of any random ID
 // that holds it. No action carries a value or a label, so each one holds the story's mark itself. Each
@@ -121,6 +123,7 @@ export const STORY_SECRETS: ReadonlyMap<string, PutSecret> = new Map<string, Put
       },
       signIn: {
         ...buildSignIn('/replaces', '/agrees'),
+        authorizeURL: `${STORY_ACCOUNTS}/asks`,
         clientSecret: `${STORY_MARK}-orchard-client-secret`,
         format: 'json',
       },
@@ -137,9 +140,9 @@ export const STORY_SECRETS: ReadonlyMap<string, PutSecret> = new Map<string, Put
 // A sign-in whose service answers as the paths say.
 function buildSignIn(tokenPath: string, revokePath?: string): SignIn {
   return {
-    tokenURL: `${ACCOUNTS}${tokenPath}`,
-    ...(revokePath === undefined ? {} : { revokeURL: `${ACCOUNTS}${revokePath}` }),
-    origins: [ACCOUNTS],
+    tokenURL: `${STORY_ACCOUNTS}${tokenPath}`,
+    ...(revokePath === undefined ? {} : { revokeURL: `${STORY_ACCOUNTS}${revokePath}` }),
+    origins: [STORY_ACCOUNTS],
     clientID: 'nixie-shed',
   };
 }

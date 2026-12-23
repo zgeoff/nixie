@@ -11,6 +11,7 @@ export function markTexts(nixie: StoryNixie): StoryNixie {
     act: (operation, input) => nixie.act(operation, markValue(input)),
     actAs: (caller, operation, input) => nixie.actAs(caller, operation, markValue(input)),
     actOn: (sessionID, operation, input) => nixie.actOn(sessionID, operation, markValue(input)),
+    upload: (file) => nixie.upload({ ...file, name: markFileName(file.name) }),
     queueAnswers: (...answers) => {
       nixie.queueAnswers(...answers.map((answer) => markAnswer(answer)));
     },
@@ -43,10 +44,25 @@ function markObject(value: JsonObject): JsonObject {
   return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, markValue(item)]));
 }
 
+// nixie keeps only what follows the last slash of a name, so the word goes there.
+function markFileName(name: string): string {
+  const start = name.lastIndexOf('/') + 1;
+  const own = name.slice(start);
+
+  return own.includes(STORY_MARK) ? name : `${name.slice(0, start)}${STORY_MARK}-${own}`;
+}
+
 function markAnswer(answer: ScriptedReply): ScriptedReply {
   return {
     ...answer,
     ...(answer.text === undefined ? {} : { text: markText(answer.text) }),
+    ...(answer.reasoning === undefined
+      ? {}
+      : {
+          reasoning: answer.reasoning.map((part) =>
+            part.text === '' ? part : { ...part, text: markText(part.text) },
+          ),
+        }),
     ...(answer.fail === undefined
       ? {}
       : { fail: { ...answer.fail, detail: markText(answer.fail.detail) } }),

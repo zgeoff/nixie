@@ -89,6 +89,27 @@ test("it acts a read that a part added with an ID the store gave, after the part
   ]);
 });
 
+test('it fails when a part restarts nixie before the model gave an answer it queued', async () => {
+  const ctx = await setupTest();
+
+  const written = writeStory(
+    ctx.story,
+    {
+      ...REMINDERS_STORY,
+      write: async (nixie) => {
+        nixie.queueAnswers({ text: 'Sow the kale in May.' });
+
+        await nixie.restart();
+      },
+    },
+    new Map(),
+  );
+
+  await expect(written).rejects.toThrow(
+    'the reminders part went wrong: the model was asked 0 times and had 1 answers, of which 1 are left',
+  );
+});
+
 test('it fails when a part queues an answer that the model is never asked for', async () => {
   const ctx = await setupTest();
 

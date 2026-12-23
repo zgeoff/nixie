@@ -8,6 +8,7 @@ import { COPY_FILES, writeStoreCopy } from '../write-store-copy.ts';
 import { parseCopyName } from './parse-copy-name.ts';
 import type { CopyName } from './parse-copy-name.ts';
 import { readMarkedCopy } from './read-marked-copy.ts';
+import { removePartialCopies } from './remove-partial-copies.ts';
 
 export interface UpgradeCopyRequest {
   readonly dataPath: string;
@@ -128,11 +129,5 @@ function removeOtherCopies(request: UpgradeCopyRequest, folder: string): void {
     }
   }
 
-  const prefix = `${basename(request.dataPath)}.schema-`;
-
-  for (const name of readdirSync(parent)) {
-    if (name.startsWith(prefix) && name.endsWith('.partial')) {
-      rmSync(join(parent, name), { recursive: true, force: true });
-    }
-  }
+  removePartialCopies(request.dataPath);
 }

@@ -2,9 +2,9 @@ import type { IncomingMessage } from 'node:http';
 import { request as requestHTTP } from 'node:http';
 import { request as requestHTTPS } from 'node:https';
 import { isIP } from 'node:net';
-import type { Readable } from 'node:stream';
-import { AddressRefusedError } from './address-refused-error.ts';
+import { PlaceRefusedError } from '@heynixie/kernel';
 import { makePinnedLookup } from './make-pinned-lookup.ts';
+import { openReply } from './reply/open-reply.ts';
 import type { Trust } from './types.ts';
 
 export interface PinnedRequest {
@@ -15,6 +15,10 @@ export interface PinnedRequest {
   readonly address: string;
   readonly request: Request;
   readonly body: Buffer | null;
+
+  // cuts off the request, and the reply while it is read
+  readonly signal: AbortSignal;
+  readonly maxBytes: number;
   readonly trust: Trust;
 }
 
@@ -23,7 +27,11 @@ export interface PinnedRequest {
 export async function sendPinnedRequest(pinned: PinnedRequest): Promise<Response> {
   const answer = await sendRequest(pinned);
 
-  return toResponse(answer);
+  return openReply(answer, {
+    isHead: pinned.request.method === 'HEAD',
+    maxBytes: pinned.maxBytes,
+    signal: pinned.signal,
+  });
 }
 
 function sendRequest(pinned: PinnedRequest): Promise<IncomingMessage> {
@@ -37,9 +45,9 @@ function sendRequest(pinned: PinnedRequest): Promise<IncomingMessage> {
     path: `${pinned.target.pathname}${pinned.target.search}`,
     method: pinned.request.method,
 
-    // the body passes on as it came, and nothing here decodes it
+    // a service may compress its reply anyway, and the reply is decoded then
     headers: { ...Object.fromEntries(pinned.request.headers), 'accept-encoding': 'identity' },
-    signal: pinned.request.signal,
+    signal: pinned.signal,
     agent: false,
     lookup: makePinnedLookup(pinned.address),
   };
@@ -65,9 +73,13 @@ function sendRequest(pinned: PinnedRequest): Promise<IncomingMessage> {
 
   outgoing.on('error', (error) => {
     const failure =
-      connection.opened || pinned.request.signal.aborted
+      connection.opened || pinned.signal.aborted
         ? error
-        : new AddressRefusedError(`the connection to ${pinned.host} failed: ${error.message}`);
+        : new PlaceRefusedError(
+            pinned.target.origin,
+            `the connection to ${pinned.host} failed: ${error.message}`,
+            { canClear: true },
+          );
 
     answer.reject(failure);
   });
@@ -75,47 +87,4 @@ function sendRequest(pinned: PinnedRequest): Promise<IncomingMessage> {
   outgoing.end(pinned.body ?? undefined);
 
   return answer.promise;
-}
-
-const emptyStatuses: ReadonlySet<number> = new Set([204, 205, 304]);
-
-function toResponse(answer: IncomingMessage): Response {
-  const headers = new Headers();
-
-  for (const [name, entry] of Object.entries(answer.headers)) {
-    for (const text of Array.isArray(entry) ? entry : [entry ?? '']) {
-      headers.append(name, text);
-    }
-  }
-
-  const status = answer.statusCode ?? 502;
-  const statusText = answer.statusMessage ?? '';
-
-  if (emptyStatuses.has(status)) {
-    answer.resume();
-
-    return new Response(null, { status, statusText, headers: [...headers] });
-  }
-
-  return new Response(toWebStream(answer), { status, statusText, headers: [...headers] });
-}
-
-// The body as a web stream, which ends the request when the reader cancels.
-function toWebStream(source: Readable): ReadableStream<Uint8Array> {
-  const chunks = source[Symbol.asyncIterator]();
-
-  return new ReadableStream<Uint8Array>({
-    pull: async (controller) => {
-      const next = await chunks.next();
-
-      if (next.done === true) {
-        controller.close();
-      } else {
-        controller.enqueue(Buffer.from(next.value));
-      }
-    },
-    cancel: () => {
-      source.destroy();
-    },
-  });
 }

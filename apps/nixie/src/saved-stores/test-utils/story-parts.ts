@@ -1,5 +1,7 @@
 import { AGENT_STORY } from './agent-story.ts';
+import { CONVERSATION_STORY } from './conversation-story.ts';
 import { DEVICES_STORY } from './devices-story.ts';
+import { FILES_STORY } from './files-story.ts';
 import { INSTRUCTIONS_STORY } from './instructions-story.ts';
 import { MEMORY_STORY } from './memory-story.ts';
 import { MODELS_STORY } from './models-story.ts';
@@ -9,6 +11,8 @@ import { RULES_STORY } from './rules-story.ts';
 import { SECRETS_STORY } from './secrets-story.ts';
 import { SKILLS_STORY } from './skills-story.ts';
 import { THREADS_STORY } from './threads-story.ts';
+import { TIME_STORY } from './time-story.ts';
+import { TIMERS_STORY } from './timers-story.ts';
 import type { StoryPart } from './types.ts';
 
 // Every feature's part, each written on a store of its own.
@@ -24,4 +28,8 @@ export const STORY_PARTS: readonly StoryPart[] = [
   RULES_STORY,
   DEVICES_STORY,
   SECRETS_STORY,
+  FILES_STORY,
+  TIMERS_STORY,
+  TIME_STORY,
+  CONVERSATION_STORY,
 ];

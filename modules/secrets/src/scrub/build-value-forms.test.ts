@@ -33,6 +33,18 @@ test.each([
   expect(scrubText(text, buildValueForms(ctx.value))).toBe('a [secret removed] b');
 });
 
+test('it scrubs a short value with spaces around it as a header sends it', () => {
+  expect(scrubText('a leek b', buildValueForms(' leek  '))).toBe('a [secret removed] b');
+});
+
+test('it scrubs a value with spaces around it as a header sends it', () => {
+  const forms = buildValueForms('  violet-moonstone ');
+
+  expect(
+    ['a violet-moonstone b', 'a%20violet-moonstone%20b'].map((text) => scrubText(text, forms)),
+  ).toStrictEqual(['a [secret removed] b', 'a%20[secret removed]%20b']);
+});
+
 test.each([0, 1, 2])(
   'it scrubs the value in base64 text after %i bytes of prefix',
   (prefixBytes) => {

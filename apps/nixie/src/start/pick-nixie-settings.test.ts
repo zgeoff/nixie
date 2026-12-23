@@ -33,7 +33,7 @@ test('it reads the zone as UTC and serves nothing when neither is set', () => {
       model: null,
       encoderDir: null,
       filesDir: null,
-      deniedRanges: [],
+      network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
     },
   });
 });
@@ -61,7 +61,7 @@ test('it reads the owner zone, the port and the web folder for a start', () => {
       model: null,
       encoderDir: null,
       filesDir: null,
-      deniedRanges: [],
+      network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
     },
   });
 });
@@ -87,7 +87,7 @@ test('it starts with the encoder folder set, which nixie check-encoder reads in 
       model: null,
       encoderDir: '/app/encoder',
       filesDir: null,
-      deniedRanges: [],
+      network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
     },
   });
 });
@@ -113,18 +113,19 @@ test('it starts with the files folder set, so the files keep their bytes there',
       model: null,
       encoderDir: null,
       filesDir: '/data/files',
-      deniedRanges: [],
+      network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
     },
   });
 });
 
-test("it reads the ranges a start's network never reaches, the host's addresses first", () => {
+test("it reads what a start's network may reach", () => {
   const picked = pickNixieSettings(
     readNixieSettings({
       NIXIE_DATA_PATH: '/data/nixie.db',
       NIXIE_ROOT_KEY_PATH: '/keys/root.key',
       NIXIE_HOST_ADDRESSES: '203.0.113.7/24',
       NIXIE_EGRESS_DENY: '198.51.100.0/24',
+      NIXIE_LOCAL_ORIGINS: 'http://localhost:11434',
     }).settings,
     'start',
   );
@@ -140,7 +141,11 @@ test("it reads the ranges a start's network never reaches, the host's addresses 
       model: null,
       encoderDir: null,
       filesDir: null,
-      deniedRanges: ['203.0.113.7/24', '198.51.100.0/24'],
+      network: {
+        hostAddresses: ['203.0.113.7/24'],
+        deniedRanges: ['198.51.100.0/24'],
+        localOrigins: ['http://localhost:11434'],
+      },
     },
   });
 });
@@ -183,7 +188,7 @@ test('it reads the owner name a start shows the model, with no model set', () =>
       model: null,
       encoderDir: null,
       filesDir: null,
-      deniedRanges: [],
+      network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
       ownerName: 'Robin Ashgrove',
     },
   });
@@ -253,7 +258,7 @@ test('it installs with an owner name and an idle wake but no model, since instal
       model: null,
       encoderDir: null,
       filesDir: null,
-      deniedRanges: [],
+      network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
     },
   });
 });
@@ -332,7 +337,7 @@ test('it installs with model and serve settings set, since install runs and serv
       model: null,
       encoderDir: null,
       filesDir: null,
-      deniedRanges: [],
+      network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
     },
   });
 });
@@ -412,7 +417,7 @@ test.each([
       model: null,
       encoderDir: null,
       filesDir: null,
-      deniedRanges: [],
+      network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
     },
   });
 });
@@ -489,7 +494,7 @@ test('it installs with an owner token, an unwired setting and a code image with 
       model: null,
       encoderDir: null,
       filesDir: null,
-      deniedRanges: [],
+      network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
     },
   });
 });

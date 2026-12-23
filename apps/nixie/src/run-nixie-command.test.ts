@@ -1867,6 +1867,12 @@ test.each([
     /^refused bad-setting: NIXIE_EGRESS_DENY must hold addresses or networks, such as 203\.0\.113\.4 or 10\.0\.0\.0\/8, split on commas or spaces$/u,
   ],
   [
+    'NIXIE_LOCAL_ORIGINS',
+    { NIXIE_LOCAL_ORIGINS: 'http://localhost:11434 Secret-Marker-91' },
+    1,
+    /^refused bad-setting: NIXIE_LOCAL_ORIGINS must hold origins, such as http:\/\/localhost:11434, split on commas or spaces$/u,
+  ],
+  [
     'NIXIE_OWNER_TOKEN_PATH',
     { NIXIE_OWNER_TOKEN_PATH: 'Secret-Marker-91' },
     1,

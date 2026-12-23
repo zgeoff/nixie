@@ -1,17 +1,20 @@
+import type { NetworkSocket } from '@heynixie/kernel';
 import { buildPlacedRequest } from '../fetch/build-placed-request.ts';
-import { findBindingRefusal } from '../fetch/find-binding-refusal.ts';
 import { toCleanError } from '../fetch/to-clean-error.ts';
+import { scrubBytes } from '../scrub/scrub-bytes.ts';
 import { scrubText } from '../scrub/scrub-text.ts';
 import type { ValueForm } from '../scrub/types.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
-import type { Binding, SecretScrub, SecretSource } from '../types.ts';
+import type { SecretScrub, SecretSource } from '../types.ts';
 import type { RequestInFlight } from './create-requests-in-flight.ts';
-import type { Network, SecretSocket } from './types.ts';
+import { findUseRefusal } from './find-use-refusal.ts';
+import { toWebBinding } from './to-web-binding.ts';
+import type { SecretUse, SocketOut } from './types.ts';
 
 export interface SocketPlan {
-  readonly network: Pick<Network, 'connect'>;
+  readonly out: Pick<SocketOut, 'connect' | 'mayGoPlain'>;
   readonly scrub: SecretScrub;
-  readonly binding: Binding;
+  readonly use: Pick<SecretUse, 'binding' | 'grant'>;
   readonly source: SecretSource;
 
   // the caller's own, beside the secret's
@@ -21,15 +24,15 @@ export interface SocketPlan {
   readonly request: RequestInFlight;
 }
 
-// Opens a secure socket with the secret in its upgrade. Every message and every error is scrubbed
-// of it.
-export async function openSecretSocket(plan: SocketPlan, url: string): Promise<SecretSocket> {
+// Opens a socket with the secret in its upgrade. Every message and every error is scrubbed of it.
+export async function openSecretSocket(plan: SocketPlan, url: string): Promise<NetworkSocket> {
   let forms: readonly ValueForm[] = [];
 
   try {
     const target = toWebURL(url);
     const outgoing = { url: target, method: 'GET', headers: plan.headers };
-    const refusal = findBindingRefusal(toWebBinding(plan.binding), outgoing);
+    const use = { ...plan.use, binding: toWebBinding(plan.use.binding) };
+    const refusal = findUseRefusal(use, plan.out, outgoing);
 
     if (refusal !== null) {
       throw new SecretRefusedError(refusal);
@@ -47,12 +50,15 @@ export async function openSecretSocket(plan: SocketPlan, url: string): Promise<S
 
     forms = plan.scrub.buildForms(read.value);
 
-    const placed = buildPlacedRequest(plan.binding.placement, read.value, outgoing);
+    const placed = buildPlacedRequest(use.binding.placement, read.value, outgoing);
 
     // the placement may put the secret in the address, so the placed one is what connects
-    const address = placed.url.href.replace(/^https:/u, 'wss:');
+    const address = placed.url.href.replace(/^http/u, 'ws');
 
-    const socket = await plan.network.connect(address, {
+    // the secret may have been removed, or a site of it, while its value was read
+    plan.request.signal.throwIfAborted();
+
+    const socket = await plan.out.connect(address, {
       headers: placed.headers,
       signal: plan.request.signal,
     });
@@ -63,12 +69,17 @@ export async function openSecretSocket(plan: SocketPlan, url: string): Promise<S
     };
 
     return {
-      send: (text) => {
+      send: (data) => {
         plan.request.signal.throwIfAborted();
-        socket.send(text);
+        socket.send(data);
       },
       close,
       messages: readScrubbed({ socket, forms, signal: plan.request.signal, close }),
+      [Symbol.asyncDispose]: async () => {
+        plan.request.end();
+
+        await socket[Symbol.asyncDispose]();
+      },
     };
   } catch (error) {
     plan.request.end();
@@ -76,37 +87,32 @@ export async function openSecretSocket(plan: SocketPlan, url: string): Promise<S
   }
 }
 
-// A wss address is checked as the https origin of its host. A plain ws one is never secure.
+// A socket's address is checked as the web address of its host.
 function toWebURL(text: string): URL {
   const url = URL.parse(text);
 
-  if (url?.protocol !== 'wss:') {
-    throw new SecretRefusedError('a secret goes only on a secure socket');
+  if (url?.protocol !== 'wss:' && url?.protocol !== 'ws:') {
+    throw new SecretRefusedError('a socket goes to a wss or ws address');
   }
 
-  return new URL(url.href.replace(/^wss:/u, 'https:'));
+  return new URL(url.href.replace(/^ws/u, 'http'));
 }
 
-// A wss site takes the socket as its https origin would.
-function toWebBinding(binding: Binding): Binding {
-  return {
-    ...binding,
-    origins: binding.origins.map((origin) => origin.replace(/^wss:/u, 'https:')),
-  };
-}
-
-interface OpenSocket {
-  readonly socket: SecretSocket;
+interface OpenedSocket {
+  readonly socket: NetworkSocket;
   readonly forms: readonly ValueForm[];
   readonly signal: AbortSignal;
   readonly close: () => void;
 }
 
-async function* readScrubbed(open: OpenSocket): AsyncGenerator<string> {
+async function* readScrubbed(open: OpenedSocket): AsyncGenerator<string | Uint8Array> {
   try {
     for await (const message of open.socket.messages) {
       open.signal.throwIfAborted();
-      yield scrubText(message, open.forms);
+
+      yield typeof message === 'string'
+        ? scrubText(message, open.forms)
+        : scrubBytes(message, open.forms);
     }
   } catch (error) {
     throw toCleanError(error, open.forms);
