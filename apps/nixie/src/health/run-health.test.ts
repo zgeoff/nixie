@@ -33,6 +33,7 @@ function setupTest() {
         webDir: null,
         socketPath,
         clock: systemClock,
+        log: () => {},
       });
 
       invariant(served.kind === 'serving', 'the socket opened');

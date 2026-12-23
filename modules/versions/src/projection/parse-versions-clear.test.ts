@@ -12,6 +12,17 @@ test("it reads the change and the version beside a feature's own fields, and dro
 });
 
 test.each([
+  [{ change: 'edit' as const, version: 2, undoes: 'event-1' }],
+  [{ change: 'retire' as const, version: 2 }],
+  [{ change: 'restore' as const, version: 2 }],
+  [{ change: 'flag' as const, version: 2, flag: 'watered', on: true }],
+])('it reads the change %o, and drops a field it does not know', (change) => {
+  const clear = parseVersionsClear('garden.bed-changed', { versions: { ...change, stale: true } });
+
+  expect(clear).toStrictEqual(change);
+});
+
+test.each([
   [{ versions: { change: 'burn', version: 1 } }, 'versions.change'],
   [{ versions: { change: 'edit', version: 0 } }, 'versions.version'],
   [{ versions: { change: 'flag', version: 1, on: true } }, 'versions.flag'],

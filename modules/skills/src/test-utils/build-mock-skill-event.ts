@@ -8,6 +8,13 @@ export interface MockSkillEvent {
   readonly body?: JsonObject;
 }
 
+const CHANGES = {
+  written: 'write',
+  edited: 'edit',
+  retired: 'retire',
+  restored: 'restore',
+} as const;
+
 // A skill's event as an in-memory projection sees it, for the item skill-1.
 export function buildMockSkillEvent(event: MockSkillEvent) {
   const kind = `skills.skill-${event.change}`;
@@ -21,7 +28,7 @@ export function buildMockSkillEvent(event: MockSkillEvent) {
     subject: { type: 'skills.skill', id: 'skill-1' },
     shortID: null,
     references: [],
-    clear: { versions: { change: kind, version: event.version } },
+    clear: { versions: { change: CHANGES[event.change], version: event.version } },
     origin: 'native',
     payload: { kind: 'present' },
     attachments: [],

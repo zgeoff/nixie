@@ -269,6 +269,22 @@ test('it answers the guest’s port from the create, closes it on sleep, and ans
   });
 });
 
+test('it answers the guest’s port with nothing when the answer throws', async () => {
+  const ctx = await setupTest();
+
+  await ctx.imp.impd.seedImage('nixie-desk');
+
+  const runtime = await ctx.startRuntime();
+
+  await runtime.create('desk-1', ctx.specOf('none'), () =>
+    Promise.reject(new Error('the marrowfat bed flooded')),
+  );
+
+  const answer = await ctx.readAnswer('desk-1');
+
+  expect(answer).toBe('');
+});
+
 test('it leaves nothing on the guest’s port of a sandbox with no answer', async () => {
   const ctx = await setupTest();
 

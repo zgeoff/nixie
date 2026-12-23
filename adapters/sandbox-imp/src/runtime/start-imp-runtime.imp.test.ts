@@ -136,6 +136,12 @@ async function setupTest() {
         remove: (key: string) =>
           host.write(built.feature, (tx) => built.uses.desk.remove(tx.wired, key)),
         cleanUp: () => host.runWorker('sandboxes.clean-up'),
+
+        // The first round ends once the host holds the image, and the second moves the files.
+        moveFiles: async () => {
+          await host.runWorker('sandboxes.carry-over.kinds.desk');
+          await host.runWorker('sandboxes.carry-over.kinds.desk');
+        },
       };
     },
     run,
@@ -463,6 +469,9 @@ test.each<{
     ctx.settings.image = nextImage;
 
     const changed = await ctx.startKinds(entry.row);
+
+    await changed.moveFiles();
+
     const replaced = await changed.desk.open('k');
     const replacedNotes = await ctx.run(replaced, 'cat /root/notes 2>/dev/null; true');
 

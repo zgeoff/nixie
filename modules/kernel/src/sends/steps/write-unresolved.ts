@@ -1,5 +1,6 @@
 import type { KernelWriteTx } from '../../kernel-parts.ts';
 import type { SendRow, SendsDeps, UnknownReason } from '../types.ts';
+import { readSendChecks } from './read-send-checks.ts';
 import { readStanding } from './read-standing.ts';
 import { writeSendOutcome, writeSendResult } from './write-send-outcome.ts';
 import { writeUnknownQuestion } from './write-unknown-question.ts';
@@ -50,6 +51,8 @@ export async function writeUnresolved(
     },
   });
 
-  await writeUnknownQuestion(ktx, deps, row, unresolved.reason);
+  const checks = await readSendChecks(ktx, deps.context.log, row.send_id);
+
+  await writeUnknownQuestion(ktx, deps, row, { why: unresolved.reason, probes: checks.probes });
   await writeSendResult(ktx, deps, row, { kind: 'unknown', attempts: row.attempts });
 }

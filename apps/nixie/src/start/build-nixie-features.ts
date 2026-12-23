@@ -212,6 +212,7 @@ export function assembleNixieFeatures(
   const features: PlanFeatures = [...parts.features, assistant.tasks];
 
   return {
+    you: actors.owner.id,
     ruling: parts.ruling,
     signedIn: parts.signedIn,
     modelChoice: parts.modelChoice,

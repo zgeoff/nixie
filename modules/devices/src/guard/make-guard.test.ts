@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { defineFeature, done } from '@heynixie/kernel';
 import type { Policy, Ruling } from '@heynixie/kernel';
-import { startTestHost } from '@heynixie/kernel/test-utils';
+import { createTestPassNetwork, startTestHost } from '@heynixie/kernel/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -27,8 +27,19 @@ async function setupTest() {
   });
 
   const sowInput = z.object({ bed: z.string() });
+  const net = createTestPassNetwork();
 
   const feature = kit.feature({
+    workers: [
+      kit.worker({
+        name: 'look',
+        everyMs: 60_000,
+        reaches: () => [{ origin: 'https://weather.example' }],
+        work: async (context) => {
+          await context.network.fetch('https://weather.example/today');
+        },
+      }),
+    ],
     operations: {
       'garden.sow': kit.operation({
         description: 'Sows a bed.',
@@ -63,6 +74,7 @@ async function setupTest() {
     services: [signedIn],
     actors: [owner, helper],
     workers: 'running',
+    network: net.network,
     policy: signedIn.guard(policy),
   });
 
@@ -77,6 +89,7 @@ async function setupTest() {
 
   return {
     garden,
+    net,
     sown,
     asOwner: (sessionID: string) => actFor(owner, sessionID),
     asHelper: (sessionID: string) => actFor(helper, sessionID),
@@ -229,5 +242,13 @@ test('it runs an answer held during a pause after its browser signed out', async
 
   await waitFor(() => {
     expect(ctx.sown).toStrictEqual(['herbs']);
+  });
+});
+
+test('it lets background work reach a place that the policy allows', async () => {
+  const ctx = await setupTest();
+
+  await waitFor(() => {
+    expect(ctx.net.requests).toContain('https://weather.example/today');
   });
 });

@@ -1,5 +1,5 @@
 import { defineFeature } from '@heynixie/kernel';
-import type { Scope, WriteTx } from '@heynixie/kernel';
+import type { Reach, Scope, WriteTx } from '@heynixie/kernel';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import { threads } from '../threads.ts';
@@ -28,6 +28,9 @@ export interface BenchOptions {
 
   // What the bench does for a thread about to step between runs.
   readonly onWoken?: (tx: WriteTx<BenchScope>, threadID: string) => Promise<void>;
+
+  // The places a step's network goes to.
+  readonly reaches?: () => readonly Reach[];
 
   // Steps the bench's threads through a pause of all of nixie, as a conversation does.
   readonly runsWhileHeld?: true;
@@ -79,6 +82,7 @@ export function buildBench(options: BenchOptions) {
         slots: 1,
         runStep: (step) => (options.runStep ?? runPlantStep)(step),
         onWoken: (tx, threadID) => options.onWoken?.(tx, threadID) ?? Promise.resolve(),
+        ...(options.reaches === undefined ? {} : { reaches: options.reaches }),
         ...(options.runsWhileHeld === undefined ? {} : { runsWhileHeld: options.runsWhileHeld }),
       }),
     },

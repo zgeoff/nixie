@@ -45,8 +45,16 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
 
   fake.at = reach;
 
+  const broken: { answer: Response | Error | null } = { answer: null };
+
   const answer = (key: string | null) => {
     answered.push(key);
+
+    if (broken.answer !== null) {
+      return broken.answer instanceof Error
+        ? Promise.reject(broken.answer)
+        : Promise.resolve(broken.answer);
+    }
 
     return Promise.resolve(new Response(`answered ${String(key)}`));
   };
@@ -105,6 +113,7 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
     reporter,
     settings,
     answered,
+    broken,
     cut,
     clock: first.clock,
     getParts: () => current.parts,
@@ -989,6 +998,50 @@ test('it calls the answer of a persistent kind with the key of the sandbox the g
   expect({ text, answered: ctx.answered }).toStrictEqual({
     text: 'answered thread-1',
     answered: ['thread-1'],
+  });
+});
+
+test('it reports an answer that throws, and gives the guest an empty answer', async () => {
+  const ctx = await setupTest();
+
+  const error = new Error('the marrowfat bed flooded');
+
+  const box = await ctx.getParts().guest.open('thread-1');
+
+  ctx.broken.answer = error;
+
+  const text = await ctx.askGuest();
+
+  expect({ text, failures: ctx.failures }).toStrictEqual({
+    text: '',
+    failures: [{ sandboxID: box.sandboxID, kind: 'model.guest', doing: 'answer', error }],
+  });
+});
+
+test('it reports an answer to a woken sandbox whose body fails, and cuts the body', async () => {
+  const ctx = await setupTest();
+
+  const error = new Error('the marrowfat bed flooded');
+
+  const first = await ctx.getParts().guest.open('thread-1');
+
+  await first.close();
+
+  const box = await ctx.getParts().guest.open('thread-1');
+
+  ctx.broken.answer = new Response(
+    new ReadableStream({
+      pull: (controller) => {
+        controller.error(error);
+      },
+    }),
+  );
+
+  const [asked] = await Promise.allSettled([ctx.askGuest()]);
+
+  expect({ asked, failures: ctx.failures }).toStrictEqual({
+    asked: { status: 'rejected', reason: undefined },
+    failures: [{ sandboxID: box.sandboxID, kind: 'model.guest', doing: 'answer', error }],
   });
 });
 

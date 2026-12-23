@@ -4,6 +4,7 @@ import type { createSandbox } from '../create-sandbox.ts';
 import { RuntimeClosedError } from '../make-watched-runtime.ts';
 import type { SandboxLife } from '../types.ts';
 import { waitWithin } from '../wait-within.ts';
+import { watchAnswer } from '../watch-answer.ts';
 import { watchRuntime } from '../watch-runtime.ts';
 import type { NotedSandbox } from './types.ts';
 
@@ -23,8 +24,9 @@ export async function wakeSandbox(
   current: NotedSandbox,
   request: WakeRequest,
 ): Promise<Guest | null> {
-  const waking = life.runtime.open(current.id, current.spec, request.answer);
   const kind = request.fresh.kind;
+  const answer = watchAnswer(life, { sandboxID: current.id, kind }, request.answer);
+  const waking = life.runtime.open(current.id, current.spec, answer);
 
   void watchRuntime(life, { sandboxID: current.id, doing: 'wake', kind }, waking);
 
