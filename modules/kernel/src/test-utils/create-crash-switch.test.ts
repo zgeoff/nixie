@@ -454,6 +454,8 @@ test('it leaves no back-off or failure record of a worker that fails because of 
 
   const first = await startTestHost({ features: [ctx.buildPost('first')], workers: 'running' });
 
+  await waitForQuiet();
+
   first.clock.advance(60_000);
 
   const second = await next.promise;
@@ -483,6 +485,8 @@ test('it records no failure of a worker that throws outside a write after the cr
   };
 
   const first = await startTestHost({ features: [ctx.buildPost('first')], workers: 'running' });
+
+  await waitForQuiet();
 
   first.clock.advance(60_000);
 

@@ -14,8 +14,8 @@ function setupTest(results: { readonly 'reminders.cancel'?: WireActionResult } =
   const stub = buildStubNixie({ 'reminders.cancel': { kind: 'cancelled' } }, results);
   const nixie = { ...stub.nixie, now: timer.now, startTimer: timer.startTimer };
 
-  const openScreen = (seen?: string) =>
-    renderHook(() => usePress('reminders.cancel', seen), {
+  const openScreen = (shown: unknown = 'message-1') =>
+    renderHook(() => usePress('reminders.cancel', shown), {
       wrapper: (props: PropsWithChildren) => (
         <NixieClientContext value={nixie}>{props.children}</NixieClientContext>
       ),
@@ -200,6 +200,42 @@ test('it takes a new ID once the page shows something newer than the press with 
   const later = ctx.openScreen('message-2');
 
   await act(() => later.result.current.run({ reminderID: 'reminder-1' }));
+
+  expect(new Set(ctx.readIDs())).toHaveProperty('size', 2);
+});
+
+test('it takes a new ID once the page showed a change and then the same again', async () => {
+  const ctx = setupTest({ 'reminders.cancel': { kind: 'stopped', hasBegun: false } });
+
+  // a query answers a new value after each change, also one equal to an earlier value
+  const before = ctx.openScreen({ holds: [] });
+
+  await act(() => before.result.current.run({ reminderID: 'reminder-1' }));
+
+  const later = ctx.openScreen({ holds: [] });
+
+  await act(() => later.result.current.run({ reminderID: 'reminder-1' }));
+
+  expect(new Set(ctx.readIDs())).toHaveProperty('size', 2);
+});
+
+test('it takes a new ID when the page shows something newer while the first press still goes on', async () => {
+  const ctx = setupTest();
+  const gate = ctx.stub.hold('reminders.cancel');
+
+  const open = await act(() => Promise.resolve({ pressed: ctx.press() }));
+
+  const later = ctx.openScreen('message-2');
+
+  const second = await act(() =>
+    Promise.resolve({ pressed: later.result.current.run({ reminderID: 'reminder-1' }) }),
+  );
+
+  await act(async () => {
+    gate.resolve();
+
+    await Promise.all([open.pressed, second.pressed]);
+  });
 
   expect(new Set(ctx.readIDs())).toHaveProperty('size', 2);
 });

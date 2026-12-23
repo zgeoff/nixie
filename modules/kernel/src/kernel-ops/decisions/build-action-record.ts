@@ -3,7 +3,14 @@ import { match } from 'ts-pattern';
 import type { ActionState } from '../../act/types.ts';
 import type { SubjectRef } from '../../core-tier/types.ts';
 import type { SendState } from '../../sends/types.ts';
-import type { ActionID, ActionRecord, Check, Ruling, RulingReason, SendID } from '../../types.ts';
+import type {
+  ActionCheck,
+  ActionID,
+  ActionRecord,
+  Ruling,
+  RulingReason,
+  SendID,
+} from '../../types.ts';
 
 // How the log gave back a ruling's reason: whole, erased by a forget, or missing or damaged.
 export type StoredReason =
@@ -12,7 +19,7 @@ export type StoredReason =
   | { readonly kind: 'unreadable' };
 
 interface RulingFact {
-  readonly check: Check['kind'];
+  readonly check: ActionCheck['kind'];
   readonly phase: 'before-prepare' | 'commit';
   readonly ruling: Ruling['kind'];
   readonly atMs: number;

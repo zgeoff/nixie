@@ -3,13 +3,14 @@ import { CatchUpContext } from '../../system/live/catch-up-context.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../system/test-utils/render.tsx';
 import { MemoryChangeConfirmation } from './memory-change-confirmation.tsx';
+import { buildMockMemoryItem } from './test-utils/build-mock-memory-item.ts';
 
 test('it does not let you forget an item while the page catches up', () => {
   const rendered = render(
     <CatchUpContext value={{ late: ['memory.recall'], addWait: () => () => {}, isWaiting: true }}>
       <MemoryChangeConfirmation
         change="forget"
-        itemID="item-1"
+        item={buildMockMemoryItem()}
         onClosed={() => {}}
         onForgotten={() => {}}
         version={1}

@@ -48,7 +48,10 @@ export function useOutbox(): Outbox {
   );
 
   const newest = entries.findLast(
-    (entry) => entry.state === 'sent' && !passed.has(entry.message.clientActionID),
+    (entry) =>
+      entry.state === 'sent' &&
+      entry.isEarlier !== true &&
+      !passed.has(entry.message.clientActionID),
   );
 
   return {

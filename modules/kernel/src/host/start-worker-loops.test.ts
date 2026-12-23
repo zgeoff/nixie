@@ -224,6 +224,7 @@ test("#start starts a worker's next round once the clock passes its interval", a
   });
 
   await rounds[0]?.promise;
+  await waitForQuiet();
 
   ctx.clock.advance(60_000);
 
@@ -334,6 +335,7 @@ test('#start lists a worker that keeps failing in the status, with its count and
         { worker: 'garden.weeder', times: 2, sinceMs: 5000, reason: 'the hoe broke on [cut]' },
       ],
       leftOut: [],
+      refusedPlaces: [],
     },
   });
 });

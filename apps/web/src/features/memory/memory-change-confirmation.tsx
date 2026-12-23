@@ -12,7 +12,7 @@ import {
 } from '../../system/forget/constants.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
-import type { MemoryChange } from './types.ts';
+import type { MemoryChange, MemoryItem } from './types.ts';
 
 const questions = {
   pin: 'Pin this item? Every session opens with it.',
@@ -32,7 +32,9 @@ const confirmLabels = {
 
 export interface MemoryChangeConfirmationProps {
   readonly change: MemoryChange;
-  readonly itemID: string;
+
+  // the item as the page shows it now
+  readonly item: MemoryItem;
 
   // the version shown when the owner opened the confirmation
   readonly version: number;
@@ -41,14 +43,14 @@ export interface MemoryChangeConfirmationProps {
 }
 
 export function MemoryChangeConfirmation(props: MemoryChangeConfirmationProps): ReactNode {
-  const pin = usePress('memory.pin');
-  const retire = usePress('memory.retire');
-  const restore = usePress('memory.restore');
-  const forget = usePress('memory.forget');
+  const pin = usePress('memory.pin', props.item);
+  const retire = usePress('memory.retire', props.item);
+  const restore = usePress('memory.restore', props.item);
+  const forget = usePress('memory.forget', props.item);
   const presses = [pin, retire, restore, forget];
   const isCatchingUp = useCatchingUp('memory.recall');
   const queryClient = useQueryClient();
-  const reference = { item: props.itemID, version: props.version };
+  const reference = { item: props.item.itemID, version: props.version };
 
   const write = useMutation({
     // Returns whether something that quotes a forgotten item may stay.

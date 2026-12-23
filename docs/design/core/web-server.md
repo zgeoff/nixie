@@ -91,6 +91,7 @@ const { listening } = await serveStarting({
   webDir,
   socketPath, // beside the store, for the host commands
   clock,
+  log, // hears of each request that failed, by its error's class
 });
 listening.attach({ web, health, commands }); // until then health answers, and all else gets 503
 // commands: openHostCommands(host), the host actor's column, and readHealth, which reports each
@@ -286,12 +287,15 @@ type WirePreview =
 - The server listens on this machine alone unless the deployment names an address. An address that
   others can reach needs an `origin`, or nixie refuses to start.
 - An `origin` is `https`, or `http` on localhost. The server never trusts a forwarded host.
-- Each of nixie's own pages carries `frame-ancestors 'none'`, `X-Frame-Options: DENY` and
-  `private, no-store`.
+- Each of nixie's own pages carries `frame-ancestors 'none'`, `frame-src about: 'self'`,
+  `X-Frame-Options: DENY` and `private, no-store`.
 - A built file with a hash in its name is cached for a year. The manifest, the icons and the service
   worker are cached for an hour.
 - `/health/live` is 200 whenever the listener answers. `/health/ready` is 503 for `unready` alone.
   Both give one status word to anybody, and the full report is an operation.
+- When nixie fails to answer a request, the client gets 500 and no word of the error. When a body
+  fails after its headers went out, the server cuts the connection. Either way the error's class is
+  in the [log](health-and-logs.md).
 - nixie never locks out a wrong token. A token holds 256 random bits, so guessing gains nothing, and
   a lockout would let a stranger shut you out.
 

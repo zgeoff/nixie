@@ -87,6 +87,7 @@ export type {
   ProbeResult,
   Question,
   QuestionID,
+  Reach,
   ReadTx,
   ResultOf,
   RetryRule,
