@@ -26,34 +26,29 @@ The files service owns the facts, so it owns the list. Only you hold the operati
 
 ```ts
 // files.list
-{ kind: 'image', limit: 40, after: 'fle_3k9a' } // NEW; kind is 'image', 'other' or left out
+{ kind: 'image', limit: 30, after: 41_900 } // kind is 'image', 'other' or left out
 // => {
 //   files: [{
 //     file: 'fle_8d1c', name: 'chart.png', mediaType: 'image/png', bytes: 48210,
 //     durationMs: null, savedAtMs, feature: 'code', threadID: 'thr_main',
 //     madeWith: { type: 'code.run', id: 'run_22af' },
 //   }],
-//   next: 'fle_71bb',
+//   next: 41_822, // a place in the log
 // }
 ```
 
-- `madeWith` is the first subject that the save named in `copies`, or null for an upload. The
-  service reads it from the saved event and never learns what a code run is.
+- `madeWith` is the first subject that the save named in `copies`, and the message that brought an
+  upload. The service never learns what a code run is.
 - The list leaves out staged, dropped and forgotten files, and files that a feature saved as its own
-  working parts:
-
-```ts
-await files.save(tx.wired, staged, { copies: [project], isListed: false }); // NEW
-```
+  working parts with `isListed: false`.
 
 - The store's tables hold no file name, because a name can hold your words. The list opens the
-  sealed event of each file on the page it returns.
+  sealed event of each file on the page it returns. A damaged record shows with no name.
 
 ## Opening and saving
 
-The page calls `files.open`, then reads the bytes from the web route. Both exist. A thumbnail uses
-the same route, so a page of large pictures reads each one in full. Uploaded pictures are already
-shrunk.
+The page calls `files.open`, then reads the bytes from the web route. A thumbnail is the same route
+with `?size=thumbnail`, a WebP of at most 512 pixels that nixie keeps nowhere.
 
 ## Forgetting from the page
 
@@ -62,32 +57,40 @@ the feature that made the file what to forget, and says so first:
 
 ```ts
 // The code feature's web module, asked with the file's madeWith.
-describeForget: (subject) => { lines: readonly string[]; forget: readonly SubjectRef[] } | null, // NEW
-// => { lines: ['This forgets the whole code run: its output and its 3 files.'], forget: [run] }
+describeForget: async (madeWith, read) => ({
+  lines: [{ sentence: 'This forgets the whole code run: its output and its 3 files.', items: [] }],
+  forget: { operation: 'kernel.forget', input: { subject: madeWith } },
+}),
 ```
 
-- An upload has no `madeWith`, so the file is forgotten alone.
+- An upload is forgotten alone, and its message stays.
 - When no module answers for a `madeWith`, the page forgets the file alone and says that the rest
   stays.
 - A file that a message or a note still names shows there as forgotten.
-- When the forget is running and you open the file, the page says "The file is gone."
+- When a file is forgotten while the page opens it, the page says "The file is gone."
+- When nixie restarts before it answers, the page sends the same press again, and the code run is
+  forgotten once.
+- A pause changes nothing on this page.
 
 ## The assistant's side
 
 The assistant has no tool for this list. It reaches a file by the ID it read in the thread, and
-`code.send-file` sends one to you. Whether a file was sent is the code feature's fact, which its web
-module adds to the tile.
+`code.send-file` sends one to you.
 
-## Needs from the core
-
-- **Files:** `files.list`, for you alone, with `feature`, `madeWith` and paging.
-- **Files:** `isListed: false` on a save.
-- **Web client:** the hook that says what a forget takes, and a hook where a feature adds a line to
-  a file's tile.
+A tile says where its file came from and whether the assistant sent it to you. The code feature
+knows whether it was sent. The feature that runs the thread knows its name, such as a task's. Each
+module gives its own line through `describeFile`:
 
 ```ts
-describeFile: (file) => { label: string; href?: string } | null, // NEW
+describeFile: async (file, read) => ({ label: 'From the task “Seed order”', to: '/tasks/tsk_4f2a' }),
 ```
+
+## Core designs it uses
+
+- [Files](../core/files.md): `files.list`, thumbnails and `isListed`.
+- [The web client](../core/web-client.md): `describeForget` and `describeFile`.
+- [The web server](../core/web-server.md): the file route.
+- [Events and forgetting](../core/events-and-forgetting.md): what a forget of a code run takes.
 
 ## Open choices
 

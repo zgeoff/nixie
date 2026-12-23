@@ -33,6 +33,15 @@ release changes v2's version, and each half names its own scripted model.
 The comparison strips the `mcp__nixie__` prefix from v1's tool names, because v1's harness added
 that prefix and the model was told nothing about it.
 
+An entry that waits for a step of the build names the step by its label. These labels still have
+entries:
+
+| Label | What the step builds                                                                |
+| ----- | ----------------------------------------------------------------------------------- |
+| `8d`  | [model providers](../design/core/model-providers.md)                                |
+| `8e`  | [pictures in a model request](../design/core/agent-pictures.md)                     |
+| `10c` | the review of v2's prompts beside v1's, once the comparison covers the whole script |
+
 Give each entry one of these reasons:
 
 - a decision of the repo's owner;

@@ -103,6 +103,13 @@ interface FeatureNetwork {
   ) => Promise<NetworkSocket>;
 }
 
+// The network adapter's, and also AsyncDisposable. It carries bytes as well as text.
+interface NetworkSocket extends AsyncDisposable {
+  send: (data: string | Uint8Array) => void;
+  messages: AsyncIterable<string | Uint8Array>;
+  close: () => void;
+}
+
 interface AttemptContext<S extends Scope> {
   // …existing fields
   destinations: readonly Destination[]; // whom the rules let this attempt reach, to compare with

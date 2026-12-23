@@ -92,7 +92,7 @@ interface SubjectDecl {
   neverForgotten?: true; // it must be ended, and only its owner can: a session, a code, a passkey
 }
 
-interface FailingEntry {
+interface FailingWorker {
   // …existing fields
   needsRebuild?: true; // a projection that skipped an event, until a start rebuilds it in full
 }

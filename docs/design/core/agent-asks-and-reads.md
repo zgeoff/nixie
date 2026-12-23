@@ -114,6 +114,7 @@ The distribution hands each of these to the feature that needs it, as a port.
 ```ts
 interface AgentService {
   // …existing fields
+  healthCheck: HealthCheck; // advice, for turns that keep failing
   readCalls: (wired: WiredRead, query: CallQuery) => Promise<ThreadCalls>;
   readTranscript: (wired: WiredRead, action: ActionOrigin) => Promise<TranscriptRef | null>;
   readThreadModel: (

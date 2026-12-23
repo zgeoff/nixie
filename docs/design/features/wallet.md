@@ -36,7 +36,7 @@ const paid = await act('wallet.pay', {
   submit: 'E12',
   amount: { value: '8.00', currency: 'EUR' },
   item: 'one font licence',
-  waitMs: 360_000, // the bank's check can take 5 minutes, and the desktop's lane stays taken
+  waitMs: 6 * 60_000, // the bank's check can take 5 minutes, and nothing else runs on the desktop then
 });
 // → { status: 'paid', purchase: 'pur3', charged: '9.10 USD', after: { text } }
 //   { status: 'unconfirmed', purchase: 'pur3', note: 'your bank may ask you to confirm it' }
@@ -48,8 +48,9 @@ The wallet declares two ports and names no other feature:
 ```ts
 interface WalletPorts {
   readonly checkout: {
-    readonly readView: WiredReadPort<[viewID: string], CheckoutView | null>; // tab, host, shown total, desktop
-    readonly fill: FillPage<AfterPayment>; // NEW the browser's own report, scrubbed
+    // The tab, its host, the shown total, the desktop, and the origin of each payment frame.
+    readonly readView: WiredReadPort<[viewID: string], CheckoutView | null>;
+    readonly fill: (request: Fill) => Promise<FillReport<AfterPayment>>; // from secrets, page scrubbed
   };
   readonly cards: {
     readonly readCard: WiredReadPort<[cardID: string], Card | null>; // label, group, version, isLocked
@@ -73,7 +74,11 @@ const pay = kit.operation({
     return {
       changesData: true,
       undoable: false,
-      destinations: [{ kind: 'host', id: facts.view.host }],
+      destinations: [
+        { kind: 'host', id: facts.view.host }, // exactly one, or the card isn't typed
+        ...facts.view.frames.map((id) => ({ kind: 'payment-frame', id })), // 'https://pay.example'
+      ],
+      contacts: [], // the page sends the payment, and nixie sends nothing of its own
       uses: [facts.card.subject, facts.card.group, facts.view.desktop],
       price: facts.price, // null with no rate, no shown total or an unclear dollar
       effects: [
@@ -88,35 +93,35 @@ const pay = kit.operation({
   apply: (tx, input) => tx.send(toPayIntent(input, tx.action.id)),
   send: {
     intent: payIntent,
-    lane: () => 'desktop', // NEW shared with the browser's own acts
+    lane: (intent) => ({ name: intent.desktop, atOnce: 1 }), // shared with the browser's own acts
+    timeLimitMs: 6 * 60_000,
     attempt: async (intent, context) => {
       const ready = await readReadyPayment(intent, context); // refuses a changed card, page or repeat
 
       await context.write((tx) => writeMayHavePaid(tx, ready)); // from here nothing tries again
 
-      const after = await checkout.fill({
+      const report = await checkout.fill({
+        attempt: context, // names the shop and the tap
         tab: ready.tab,
         fields: ready.cardFields,
-        expect: [{ control: ready.totalControl, text: ready.total }], // NEW read in the step that submits
+        expect: [
+          { control: ready.totalControl, text: ready.total },
+          { control: ready.merchantControl, text: ready.merchant }, // as the card named it
+        ],
         submit: intent.submit,
-        actionID: intent.actionID, // NEW ties a locked card to its tap
-        signal: context.signal,
       });
 
-      return toPaymentResult(after); // needs hasFilled: refused when nothing was typed, else paid or unconfirmed
+      return toPaymentResult(report); // refused when hasFilled is false, else paid or unconfirmed
     },
     probe: async (intent, context) => {
+      if (context.isRestored) return { kind: 'unknown' }; // the copy may be older than the note
+
       const note = await context.read((tx) => readMayHavePaid(tx, intent));
 
-      if (note !== null) {
-        return { kind: 'landed', sent: { status: 'unconfirmed' } };
-      }
-
-      return context.isRestored
-        ? { kind: 'landed', sent: { status: 'unconfirmed' } }
-        : { kind: 'missing' }; // NEW
+      return note === null ? { kind: 'missing' } : { kind: 'unknown' };
     },
-    settlesWithinMs: 0, // the probe reads nixie's own note, so it waits for nobody
+    settlesWithinMs: 0, // the probe reads nixie's own note, which needs no time to show
+    whenUnknown: 'fail', // nobody is asked
     retry: { kind: 'never' },
     record: writePurchase,
   },
@@ -124,38 +129,45 @@ const pay = kit.operation({
 ```
 
 After `missing`, the next attempt finds the checkout gone and refuses, so a crash before the note
-charges nothing.
+charges nothing. When a payment ends as `failed` with `mayHaveGone`, `record` keeps it as
+unconfirmed and sends the assistant a message to have you check with your bank. An identical payment
+waits for the desktop. If the first one ends unconfirmed, the second is refused, and asking again
+takes your answer.
 
 - **Operations.** `wallet.pay`, `wallet.read`, `wallet.cancel` and `wallet.forget`. You alone have
   `wallet.mark-not-charged`.
+- **Locked cards.** A lock covers the number, the expiry and the code together, so one tap opens all
+  three, once, within 2 minutes. A pause or a restart drops the key, and the card asks again.
 - **Stored.** `wallet.purchase` keeps amounts, merchant, card and status. `wallet.item` keeps the
   words, so a forget of the item leaves the amounts.
 - **Rates.** Pricing a payment reads only stored facts, so a worker keeps the day's rates while the
-  wallet holds a card, with `wallet.refresh-rates`, a send through a rates adapter. The margin is a
-  package option, 3% when left out.
+  wallet holds a card, with `wallet.refresh-rates`, a send whose `contacts` name the rates site. The
+  margin is a package option, 3% when left out.
 
 The distribution's part. Its starter rules allow payments. A limit on one payment is a condition you
 add, and a limit over time is your bank's.
 
 ```ts
-createRules({ alwaysAsk: ['wallet.repeat-unconfirmed', 'wallet.open-locked'] }); // NEW
+createRules({
+  consent: {
+    alwaysAsk: ['wallet.repeat-unconfirmed', 'wallet.open-locked'],
+    tapLevels: { 'wallet.open-locked': 'fresh' },
+    // …
+  },
+});
 
-const rule = {
-  allow: 'wallet.pay',
-  price: { atMost: 30 }, // optional
-};
+secrets.create({ opens: { 'wallet.pay': wallet.readRefsToOpen } /* … */ });
+
+const rule = { ruling: 'allow', operations: ['wallet.pay'], price: { atMost: 30 } }; // price is optional
 ```
 
-## What it needs from the core
+## The core designs it uses
 
-- **Rules:** a list of effects that always ask, whatever a rule allows, which belongs to the
-  distribution's configuration.
-- **Secrets:** a page fill that checks shown text in the step that submits, ties a locked secret to
-  the action, and gives back the browser's report as data: whether anything was typed, and where it
-  stopped. A stored card names no site, so the fill takes the shop and its payment frames from the
-  approved action, for that fill alone.
-- **Sends:** a lane shared by features that use one desktop, and a probe that knows the send came
-  back from a restore. A copy made before the payment holds no note of it, so `missing` would be a
-  lie.
-- **Services as built:** `price`, `uses`, `context.write` and the probe carry the rest.
-- **Files and pictures:** the approval card shows the saved picture of the checkout.
+- [Sends](../core/sends.md): the desktop's lane, the time limit, the probe and `whenUnknown`.
+- [Locked secrets](../core/locked-secrets.md): the fill, its report, `expect`, the payment frames
+  and the tap that opens a card.
+- [Secrets](../core/secrets.md): a stored card names no site, and the approved action names the
+  shop.
+- [Outside access](../core/outside-access.md): `contacts`.
+- [Rules](../core/rules.md): an unknown price, `alwaysAsk` and `tapLevels`.
+- [Files](../core/files.md): the picture of the checkout on the card, and the page of a failed fill.

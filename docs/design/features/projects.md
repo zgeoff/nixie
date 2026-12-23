@@ -30,7 +30,7 @@ Projects are a helper package, as versions are. A feature builds its own set, an
 and subjects are that feature's:
 
 ```ts
-// NEW: the package doesn't exist yet
+// A new package, modules/projects
 const widgets = createProjects<'screens', 'widget'>({ files: kit.uses.files, limits });
 
 // In prepare, outside any transaction: the new bytes are staged with the files service.
@@ -61,8 +61,8 @@ A file opens for the thread it was made in. A widget is drawn on a wall screen, 
 asks, and another thread may edit it later. The feature needs its own files whoever asks:
 
 ```ts
-await files.readOwnBytes(context, fileID); // NEW, a file that this feature saved
-await files.save(tx.wired, staged, { copies: [project], isListed: false }); // NEW
+await files.readOwn(context, fileID); // → FileRead, and 'missing' for another feature's file
+await files.save(tx.wired, staged, { copies: [project], isListed: false });
 ```
 
 A feature that hands out bytes this way decides who may have them, in its own operation.
@@ -72,10 +72,13 @@ A feature that hands out bytes this way decides who may have them, in its own op
 - **A forget** while a commit is staged: the commit refuses as missing, and the staged bytes go
   within the hour, or at the next start.
 - **A crash** between staging and commit leaves staged bytes, which the files service removes.
-- **A second commit** against the same revision refuses as stale.
+- **A second commit** against the same revision refuses as stale. The same call sent twice is one
+  action, and gives the first revision.
+- **A pause** stops nothing here, because a project never leaves nixie.
 
-## Needs from the core
+## Core designs it uses
 
-- **Files:** `readOwnBytes`, for a feature's own file in an action of any thread, and outside one.
-- **Files:** `isListed: false` on a save, so a widget's parts stay off the files page.
-- **Kernel:** nothing. Stale checks, sealed events and forget are built.
+- [Files](../core/files.md): `stage`, `save` with `isListed`, and `readOwn`.
+- [Events and forgetting](../core/events-and-forgetting.md): `copies`, so a forget takes every
+  revision.
+- [Actions](../core/kernel-actions.md): one key acts once.

@@ -7,7 +7,9 @@ call `nixie.code.run`, and a program in the sandbox can never call nixie.
 
 A distribution offers the regular tools, scripts or both, as
 [decision 0070](../../decisions/0070-a-distribution-chooses-the-model-tools.md) says. No feature
-needs a line of its own for either.
+needs a line of its own for either. [The design for scripts](../core/scripts.md) is a core design,
+and owns everything about them. This page shows how a distribution offers them, and sketches what
+`code.run` still lacks.
 
 ## Behaviours
 
@@ -18,8 +20,8 @@ that offers both ways is the test of the whole architecture.
 | ----------------------------------------------------------------------------------------------- | ------------------------------------- |
 | Runs Python, Bun or shell in a new sandbox, with no network and no credentials, and destroys it | kept, built                           |
 | Copies chosen files in, and keeps each file the program wrote                                   | kept, built                           |
-| Copies in a note, a fetched page, and up to 10 skills' files, read-only                         | kept, not built                       |
-| Shows the model up to 4 pictures the program made                                               | kept, not built                       |
+| Copies in a note, a fetched page, and up to 10 skills' files, read-only                         | kept, through a port of this feature  |
+| Shows the model up to 4 pictures the program made                                               | kept, as pictures in the result       |
 | Stops at 60 s, and says which limit was reached with the output so far                          | kept, built                           |
 | Shows the first 32 KiB of each stream, with the rest as a file                                  | kept, built                           |
 | Runs two programs at once, and refuses a third                                                  | kept, built                           |
@@ -28,23 +30,7 @@ that offers both ways is the test of the whole architecture.
 | Forgets one code run with its files                                                             | kept, built                           |
 | Destroys sandboxes that a crash left behind                                                     | kept, built, by the sandboxes service |
 
-What a script does:
-
-- It sees each action the thread may use as `nixie.<area>.<action>`, a connected server's included.
-- It has no other way out: no network, files, timers or modules. The clock and random values are the
-  same at each replay.
-- It acts through the same path as a tool, so the rules judge each action, and one approval covers
-  one action, never the script.
-- When an action waits for you, the actions it didn't depend on still run. The model hears what ran,
-  what waits and what is unknown, and hears the end later as a message.
-- A crash or a wait replays the script from the top. Each action already heard answers from its
-  record.
-- Before anything runs, nixie reads the actions from the script's syntax and gives the model the
-  skills it hasn't read. It refuses a script that hides an action, with the line.
-- A script stops when it no longer asks for something it heard, or when that was forgotten. No
-  `catch` gets past that.
-
-## In code
+## Scripts
 
 ```ts
 // what the model writes in execute
@@ -54,90 +40,99 @@ if (note.body.includes('dry')) {
   await nixie.garden.water({ bed: 'roses' });
 }
 
+const chart = await nixie.code.run({ language: 'python', program, files: [{ note: 'nte_4f2k' }] });
+await nixie.scripts.show({ file: chart.files[0] });
+
 return note.title;
-// { state: 'returned', result: '"Beds"', actions: [{ operation: 'garden.water', became: 'done', times: 1 }] }
 ```
 
 ```ts
 // the distribution
-const scripts = createScripts({ process: scriptProcess, sandboxes });
+const scripts = createScripts({
+  process: createScriptProcess(),
+  words,
+  readZone: threading.readZone,
+  clock,
+  hiddenOperations: contextOperations,
+});
 
 agent.create({
   …
-  buildSurface: (host) => scripts.addTo(buildToolSurface(host), { words: host.words }), // NEW: words
-});
-// scripts.addTo(surface, { words, isAlone: true }) offers execute and no regular tool
-```
-
-Scripts are a core package that registers its own tables and operations, under the name `scripts`:
-
-```ts
-const kit = defineFeature<ScriptsTables>()({
-  name: 'scripts',
-  subjects: { script: { shortIDPrefix: 'scr' }, outcome: { shortIDPrefix: 'sco' } },
-  migrations,
-  uses: {
-    threads: threads.messages.use({ start, news }),
-    work: threads.runners.use<ScriptsScope>({ slots: 4, runStep }),
-    replays: sandboxes.persistent({ name: 'replay', image, limits, answer, carryOver: null }),
-  },
+  buildSurface: (host) =>
+    scripts.addTo(createToolSurface(host, toolOptions), { gate: skills.gate }),
+  // { gate: skills.gate, isAlone: true } offers execute and no regular tool
 });
 ```
 
-| Operation        | What it does                                                                                 |
-| ---------------- | -------------------------------------------------------------------------------------------- |
-| `scripts.run`    | checks the syntax, opens a thread for the script with what its starter may do, and begins it |
-| `scripts.result` | gives the outcome so far, and from then on the end goes to the starter as a message          |
-| `scripts.stop`   | ends the script's run: its questions close and its unstarted sends drop                      |
+No feature adds anything for this. A connected server's tool is there as soon as the thread may use
+it, and each action meets the same rules as a tool call. When 2 names read the same after a dot, a
+script gets neither, and both stay regular tools.
 
-- **Events:** `scripts.started` (the code), `scripts.opened` (what it may name, and the zone),
-  `scripts.heard` (each answer, in the order it arrived), `scripts.waits` and `scripts.ended`.
-- **The order of answers is stored.** In a parallel loop it decides which use is the second, so a
-  replay in another order would look like a changed path.
+## Running code
 
-One step of a script's thread:
+`code.run` takes notes, fetched pages and skills beside files. Each belongs to another feature, so
+`code` declares a port, and the distribution fits it from what it has:
 
 ```ts
-const next = await replay(script, heard);
-// { wants: [{ operation: 'garden.water', count: 1, input }], end } | stuck | changed-path | limit | broke
+// the code module
+interface CodeOptions {
+  // …existing: image, clock, threadID, onFailure
+  readSources: readonly CodeSource[]; // the distribution passes one for notes, one for pages, one for skills
+}
 
-const key = `${want.operation}#${want.count}`; // the nth use of that operation, never its position
-const result = heardKeys.has(key)
-  ? await step.findAction(key, want.operation) // looks up, and compares no input
-  : await step.act(key, want.operation, input);
+interface CodeSource {
+  name: 'note' | 'page' | 'skill'; // the key of the input: { note: 'nte_4f2k' }
+  operation: string; // 'notebook.read'. What the caller must hold to copy it in
+  read: (
+    wired: WiredRead,
+    id: string,
+  ) => Promise<{ files: readonly CodeFile[]; subject: SubjectRef } | null>;
+}
+
+// In prepare, before the sandbox opens.
+const isHeld = tx.action.holds(source.operation, [found.subject]);
+// false → "this thread may not read that note"
 ```
 
-Every earlier action is looked up before any new one starts, so a script that must stop sends
-nothing first. A result that a script returns is marked as outside text, because the mark of where
-its words came from is lost inside the script.
+```ts
+output: z.object({
+  code: z.string(),
+  text: field.outsideText(),
+  files: z.array(z.object({ file: field.file({ isShown: true }), name: field.outsideText() })),
+}),
+```
 
-A tool's name can hold characters that a script can't write after a dot, so `garden.open-door` reads
-`nixie.garden.openDoor`. Of two tools that would read the same, scripts leaves out the later one,
-and `nixie.scripts.help` says so. Both still work as regular tools.
+The model sees at most 4 of the pictures, and reads the ID of every file. Inside a script the same
+result is data, and `nixie.scripts.show` puts a picture in front of the model.
 
-**Prompt words.** The tool's text stays under 900 characters. It names the areas it can reach, gives
-one short example, and points at `nixie.scripts.help` for an action's exact form.
+On the files page, the web module of `code` gives `describeFile`, which names the message or the
+task that a file came from, and `describeForget`, which offers to forget the whole of what the
+program made.
 
-## What it needs from the core
+## A program over a note, interrupted
 
-- **Agent:** the translation of short IDs and times given to scripts as well as the regular tools,
-  with a time that `Date` can read.
-- **Kernel, actions:** `findAction`, which looks a key up and compares no input, as today.
-  [Decision 0068](../../decisions/0068-an-action-runs-once-under-its-callers-key.md) still says that
-  other input stops the script, so its text changes: a replayed action keeps its first answer.
-- **Kernel, actions:** a parked question for each of several actions under one step, which works
-  today.
-- **Threads:** a script's thread with its own run and its starter's limits, which works today.
-- **Sandboxes:** a kept sandbox whose only way out is `answer`, which works today, and a cheap wake.
-- **Agent, tools on demand:** `execute` needs only the areas and `help`, so it must not force every
-  form into the prompt.
-- **Files:** a file's name and type with its ID, so a script can tell a picture from a table.
-- **Files:** another feature's words as a file for a program, such as a note, a page or a skill.
-- **Agent:** a tool result that shows the model a picture.
+A script asks `code.run` for a chart of a note. The sandbox is open when something arrives:
+
+| Arrives                | What happens                                                                                                            |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| a forget of the note   | `prepare` read the note, so the action is cut off and its sandbox destroyed. The script heard the note, so it stops too |
+| a pause                | The program finishes, because nothing leaves nixie. The script's next send waits                                        |
+| a crash                | The action ends as failed and never runs again. The replay hears that, and the script can catch it                      |
+| a silent sandbox host  | The program ends at its limit, or the action fails with the host's own reason                                           |
+| the same request twice | Each replay asks for the first `code.run` again under the same key, and hears the record                                |
+
+## The core designs it uses
+
+- [Scripts](../core/scripts.md): `execute`, the replay, the approvals and what the model hears.
+- The `tool-surface` design: what `scripts.addTo` adds to.
+- [Kernel actions](../core/kernel-actions.md): `holds`, and an action cut off in `prepare`.
+- [Files](../core/files.md) and [pictures](../core/agent-pictures.md): staged files, and pictures in
+  a result.
+- [Built services](../core/built-services.md) and [sandbox network](../core/sandbox-network.md): the
+  sealed sandbox.
+- [The web client](../core/web-client.md): `describeFile` and `describeForget`.
 
 ## Open choices
 
-- **The name `scripts.run`.** The model sees only `execute`. Rules and the activity page show
-  `scripts.run`, and the name isn't settled.
-- **Stopping a turn while `execute` runs.** The script stops too, because you meant "stop".
-- **How long a turn waits for a script.** 30 seconds, then the turn goes on and hears the end later.
+- **The name `scripts.run`, and the parser library.** The
+  [open questions](../core/scripts.md#open-questions) of the scripts design hold both.

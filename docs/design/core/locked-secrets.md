@@ -124,7 +124,11 @@ type FillReport<Page> =
 
 // The browser reports, for each field, the tab's top origin, the origin of the frame that holds it, and
 // whether that frame sits directly in the top page. It checks them again as it types each field.
+// OpenedFill: the request above, with each value and the origins it may go to, and the signal.
 type FillPage<Page> = (request: OpenedFill) => Promise<FillReport<Page>>; // Page is plain data
+
+// The distribution joins the two, and hands ports.fill to a feature such as the wallet.
+const fill = (request) => vault.unsealing.fillPage(request, computer.fill);
 ```
 
 A payment's action names the shop and each payment frame:

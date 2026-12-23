@@ -103,6 +103,9 @@ await tx.readPrivateOpenedAtMs(note); // → 1766450000000, or null
 ```
 
 ```ts
+// A private line as a client gets it. The kernel takes its value out.
+type DescriptionField = /* …existing kinds, each with isPrivate? */ { label: string; isPrivate: true };
+
 interface ResultOutput {
   // …existing fields: result, input
   card: Description | null; // the open card with its private lines, only with showPrivate

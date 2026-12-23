@@ -147,13 +147,18 @@ interface WiredRead {
     works: ReadonlySet<string>; // names of workers, runners and services that go outside: 'mail.poll'
   };
 }
+
+interface WiredTx {
+  // …existing members, and readInstalled, because a write's handle opens every read port too
+  readInstalled: WiredRead['readInstalled'];
+}
 ```
 
 ### Before the host starts, and as it stops
 
 ```ts
 const ports = createKernelPorts(); // the distribution's first line
-const health = createHealth({ readStatus: ports.readStatus });
+const health = createHealth({ checks: [createWorkCheck(ports.readStatus) /* … */] });
 const started = await startHost(installation, { /* …existing plan */ ports });
 await started.host.stop({ graceMs: 30_000 });
 ```

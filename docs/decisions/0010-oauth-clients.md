@@ -3,6 +3,7 @@
 - Date: 2026-10-08
 - Decided by: the user
 - Status: decided
+- Not built yet: [Google](../design/features/google.md)
 
 ## Decision
 

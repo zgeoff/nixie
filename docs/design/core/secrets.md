@@ -93,6 +93,9 @@ const vault = secrets.create({
   alsoKnown: deploymentSecrets, // each secret the distribution read from a mounted file. Never stored
   readAskedAction: ports.readAskedAction,
   opens: { 'wallet.pay': wallet.readRefsToOpen }, // see locked secrets
+  isSessionLive: signedIn.isSessionLive, // these three are for browser sign-ins
+  hasLock: signedIn.hasLock,
+  returnURL: buildSignInReturnURL(origin),
 });
 ```
 

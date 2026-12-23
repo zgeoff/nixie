@@ -4,6 +4,7 @@
 - Updated: 2026-12-17
 - Decided by: the user
 - Status: decided
+- Not built yet: the passkey tap, in [Devices and taps](../design/core/devices-and-taps.md)
 
 ## Decision
 

@@ -78,7 +78,7 @@ interface Provider<Profile> {
   connect: PastedKey | CodeSignIn | { kind: 'none' };
   reaches: { origin: string; within?: string }; // where its model requests go
   models: readonly OfferedModel[];
-  buildProfile: (choice: Choice) => Profile;
+  buildProfile: (choice: ModelChoice) => Profile;
   findPrice: (model: string, usage: ModelUsage) => number | null; // dollars. null when no price is known
 }
 
@@ -126,7 +126,7 @@ await act('models.read', {});
 ```
 
 ```ts
-interface Choice {
+interface ModelChoice {
   provider: string;
   model: string;
   effort: string;
@@ -155,11 +155,11 @@ await models.listTaskModels(wired); // → [{ name: 'careful', about, asksFirst:
 ```
 
 ```ts
-// The models module. The distribution builds the agent's readModel from it.
+// The agent module declares it and ModelChoice. The distribution builds the agent's readModel from it.
 interface ChosenModel<Profile> {
   // …existing fields: model, contextWindow, profile. isCurrent goes
   provider: string; // the provider's id, kept in the opening of a transcript
-  choice: Choice; // the agent keeps it in clear with the turn's first request
+  choice: ModelChoice; // the agent keeps it in clear with the turn's first request
   isPriced: boolean;
   pictures?: { count: number; bytes: number } | null;
   canLoadTools?: boolean;
@@ -339,7 +339,7 @@ The agent owns the tries and their times.
 
 | Contract                                                              | Owner                     | Who uses it                                  |
 | --------------------------------------------------------------------- | ------------------------- | -------------------------------------------- |
-| `readModel`, `Choice`, the wait's text                                | models                    | the agent, tasks, the page                   |
+| `readModel`, `ModelChoice`, the wait's text                           | models                    | the agent, tasks, the page                   |
 | the turn's wait, `retryAtMs`, `PricedRequest`, `cacheWriteHourTokens` | [the agent](agent.md)     | models and every adapter                     |
 | `openNetwork` for `models.step` and `models.ask`, and `coveredBy`     | the kernel                | the agent, with the chosen model's `reaches` |
 | a credential, its renewal and `SecretRefusedError.why`                | [secrets](secrets.md)     | models                                       |

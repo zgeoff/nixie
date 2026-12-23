@@ -65,7 +65,7 @@ const running = agent.create({
       threadNames, // what to call a thread in a sentence
       wordRuling: rules.renderHeld,
       ownerName: config.ownerName,
-      triggers: threads.triggers,
+      triggers: threading.readTriggers,
       collectShown,
       log,
     }),

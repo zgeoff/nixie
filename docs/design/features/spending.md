@@ -64,33 +64,33 @@ send: {
     await options.paid.settle(tx.wired, intent.key, toBilled(outcome));
   },
 },
+
+// done gives the price. Any other ending with mayHaveGone gives 'unknown', which keeps the charge.
+// One without it gives 'nothing', which credits the charge.
+function toBilled(outcome: Outcome<Hits>): number | 'nothing' | 'unknown';
 ```
 
 - `check` calls `readRoom` first, so nobody approves a call that has none.
-- A send whose outcome is unknown keeps its charge, and so does one that you drop when it may have
-  gone through.
-- A send that a stop abandons before its first attempt gets its charge back.
-- The period is your local day, week from Monday, or month when the charge is made. A credit goes to
-  that period.
+- No result carries a cost, so the model never sees one.
+- The period is your local day, week from Monday, or month when the charge is made, by `readZone`. A
+  credit goes to that period.
+- A phone call charges each minute from its own step, under the call and the minute. With no room
+  for the next minute, the call ends.
 
 ### Model requests
 
 ```ts
-agent({
-  // …existing options
-  onRequestEnded: spending.recordRequest, // NEW: every request, whichever feature's thread made it
-});
-
-type RequestSpent = RequestEnded & {
-  readonly feature: string;
-  readonly threadID: string | null; // null for a request with no thread
-  readonly run: SubjectRef | null;
-  readonly dollars: number | null; // null when nixie knows no price
-};
+// The distribution, on the agent. The hook hears every request once: a turn, a summary and an ask.
+onRequestPriced: async (wired, end) => {
+  await models.noteRequestEnded(wired, end);
+  await spending.recordRequest(wired, end, models.findPrice(end, end.usage)); // dollars, or null
+},
 ```
 
-Each feature hears of its own requests today, and a task's limit still uses that. The page needs one
-place that hears them all, once each, in the commit that records the request.
+`end` is the agent's `PricedRequest`. It names the provider, the model, the feature, the task run
+and the `purpose`. An ask has `purpose: 'ask'` and a null thread. A request with no known price is
+counted apart, and the total then says "at least". A task's own limit uses the hook of the tasks
+feature, so it works without spending.
 
 ### Operations and data
 
@@ -98,24 +98,46 @@ place that hears them all, once each, in the commit that records the request.
 'spending.read': { fromMs; toMs } // totals by provider, and how many had no price
 'spending.allowances': {}
 'spending.set-allowance': { tool; day?; week?; month? } // dollars, or null for none; yours only
+'spending.set-shown-currency': { currency } // or null; yours only
 ```
 
-| Event                                  | Clear                                                                  | Sealed |
-| -------------------------------------- | ---------------------------------------------------------------------- | ------ |
-| `spending.charged`, `spending.settled` | key, tool, period, millionths of a dollar, cause                       | none   |
-| `spending.requested`                   | provider, model, feature, work, tokens, millionths of a dollar or null | none   |
-| `spending.allowance-set`               | tool, limits                                                           | none   |
+| Event                                  | Clear                                                                     | Sealed |
+| -------------------------------------- | ------------------------------------------------------------------------- | ------ |
+| `spending.charged`, `spending.settled` | key, tool, period, millionths of a dollar, cause                          | none   |
+| `spending.requested`                   | provider, model, feature, purpose, tokens, millionths of a dollar or null | none   |
+| `spending.allowance-set`               | tool, limits                                                              | none   |
+| `spending.rate-read`                   | currency, rate, day                                                       | none   |
 
-The events hold no words, so the totals stay when a task or a message is forgotten.
+The events hold no words, so the totals stay when a task or a message is forgotten. The worker
+`spending.read-rate` names the rate's source in its `reaches`, and reads the rate once a day.
 
-## What it needs from the core
+## One drawing, with everything in the middle
 
-- **Agent:** one hook for every model request, priced, including a request with no thread.
-- **Model providers:** a price for each model. A model with a price of zero that is not free counts
-  as having no price.
-- **Kernel:** `record` hears of an abandoned send, and whether it may have gone, in the commit that
-  ends it. Built.
-- **Kernel:** a purchase and a paid call both state `impact.price`, which rules read. Built.
+A drawing costs 40 cents, and 50 cents of the day's allowance are left.
+
+1. **Two are asked at once.** Both pass `check`. The first `apply` charges, and the second finds no
+   room in its own commit and is refused.
+2. **A card that waits past midnight.** Nothing is charged until you approve, so the charge goes to
+   the new day.
+3. **A pause, then a stop.** The charge stands while the send waits. The stop abandons the send
+   before any attempt, and `record` credits the 40 cents.
+4. **A crash during the attempt.** The next start counts the attempt as unknown. The same charge
+   covers each further attempt, because the key is the action's.
+5. **A service that never answers.** A send that ends as `failed` with `mayHaveGone` keeps its
+   charge. When nixie asks you instead, the charge stands until you answer.
+6. **A forget while it is out.** The attempt runs to its end. `record` still gets the intent, so it
+   settles the charge.
+7. **A restore.** The totals go back to the copy, so the day can allow more than you set. The
+   provider's own cap still holds.
+
+## Core designs it uses
+
+- [Sends](../core/sends.md): `record` hears every ending, with `mayHaveGone`.
+- [Asks and reads](../core/agent-asks-and-reads.md): `onRequestPriced`.
+- [Model providers](../core/model-providers.md): `findPrice` and `noteRequestEnded`.
+- [Background network](../core/background-network.md): `reaches`, for the daily rate.
+- [Kernel actions](../core/kernel-actions.md): `impact.price`, which [rules](../core/rules.md) read
+  for one action. No rule adds prices up.
 
 ## Open choices
 

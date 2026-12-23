@@ -48,7 +48,8 @@ An edit changes one part and leaves the rest of the override alone, so two edits
 never undo each other. One version still counts the whole override, and a second edit against an old
 version is refused.
 
-- The card shows the reason, the new text of that part as an editable line, and what it replaces.
+- The card shows the reason, the whole part as it will read, and what it replaces. You can edit the
+  words that the assistant sent: the new body, the append or each replacement.
 - When the change leaves out the safety part, the card and the page say so before you agree.
 - The distribution's rules hold the starting answer: the assistant's change to the persona or a
   prompt asks.
@@ -58,13 +59,19 @@ version is refused.
 - The turn that made the change ends on the old prompt. The next turn opens a new transcript with
   the new one, by the loop's own `definitions` opening.
 - Several edits before the next turn open one new transcript.
-- A task in the middle of a task run finishes it on the prompt it opened with.
+- A turn under way ends on the prompt it began with, in a task too.
+- A changed summary prompt serves the next compaction, and opens no new transcript.
+- An edit that you approve during a pause waits, and is judged again when you resume. When the part
+  changed meanwhile, it refuses as `stale`.
+- A crash leaves either the old version or the new one, because the change is one event.
 
 ## Prompt parts from features
 
-A feature's guidance lives in its tool descriptions. The distribution words what spans features
-through `places` and `safetyDelivered`, which exist. A part shows only when the model can reach one
-of its features:
+A feature's guidance lives in its tool descriptions, and the opening block lists the groups of
+tools. So the prompt names no tool, and doesn't say that every tool is loaded. The distribution
+words what spans features through `places` and `safetyDelivered`, which exist. A part shows only
+when the capabilities table gives the thread one of its features, so a loaded tool or a new server
+never changes the prompt:
 
 ```ts
 instructions({
@@ -74,15 +81,15 @@ instructions({
 });
 ```
 
-## Needs from the core
+## Core designs it uses
 
-- **Agent:** the compaction prompt as a third prompt that can be changed. The `definitions` opening
-  and the transcript that keeps its prompt are built.
-- **Versions helper:** reading older versions of an item, which it has.
-- **Tools loaded on demand:** `features` in the prompt's context counts a feature as reachable when
-  its tools can be loaded, not only when they are. Otherwise loading a tool would change the prompt
-  and open a new transcript.
+- [The agent](../core/agent.md): one prompt for each transcript, and the opening block.
+- [Asks and reads](../core/agent-asks-and-reads.md): `renderCompaction` takes the summary prompt.
+- [Cards and answers](../core/cards-and-answers.md): the editable lines of the card.
+- The `tool-surface` design: the groups and their lines.
+- [Built services](../core/built-services.md): versions, which keep every text whole.
 
 ```ts
-renderSession({ owner, features: surface.reachableFeatures }); // NEW
+// The distribution, in the options of each feature that a model runs
+renderCompaction: (tx, threadID, { words }) => instructions.renderCompaction(tx.wired, { owner, words }),
 ```

@@ -12,10 +12,10 @@ is built.
 | Behaviour in v1                                                                                                                                                 | In v2   | Why, when changed                                                                                                  |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------ |
 | Turn notifications on per browser, with a tap that asks the browser's permission                                                                                | kept    |                                                                                                                    |
-| The page says when this browser can't receive them, blocks them, or has them on, and when this nixie has no push keys                                           | kept    |                                                                                                                    |
+| The page says when this browser can't receive them, blocks them, or has them on, and when this nixie has no push keys                                           | changed | nixie makes its keys as it first starts, so it always has them                                                     |
 | Hand the subscription to nixie again on each visit, to recover from a failed write, and store it only while the session is live                                 | kept    |                                                                                                                    |
 | Your settings hold the push keys you made                                                                                                                       | changed | The feature makes its own keys, so you have nothing to set up                                                      |
-| Signing out or revoking a session ends its notifications                                                                                                        | kept    |                                                                                                                    |
+| Signing out or revoking a session ends its notifications                                                                                                        | kept    | A session that lapses ends them too                                                                                |
 | Text holds a count and a link, and no person, action, amount or time                                                                                            | kept    |                                                                                                                    |
 | A browser with a lock gets "Open nixie for an update." in place of a count. "Nothing waits for you now." and a ring reach it unchanged                          | kept    |                                                                                                                    |
 | Changes within 30 seconds make one notification. That wait, and the 2 minutes below, are settings                                                               | kept    |                                                                                                                    |
@@ -27,12 +27,13 @@ is built.
 | A card put off until later comes back in the app at that time                                                                                                   | changed | Quiet hours also delayed the card. The owner decided that the card returns on time, and only the phone stays quiet |
 | Hold everything back during a live call                                                                                                                         | kept    |                                                                                                                    |
 | Count again just before each send and each retry, drop an alert when nothing waits, and skip a browser that signed out                                          | kept    |                                                                                                                    |
-| Try 3 times when the push service is busy or failing, after the wait it names, up to 5 minutes. Any other failure drops the notification and asks you nothing   | kept    |                                                                                                                    |
+| Try 3 times when the push service is busy or failing, after the wait it names, up to 5 minutes. Any other failure drops the notification and asks you nothing   | changed | The third try waits at least 2 minutes, by the waits that every send shares                                        |
 | The push service drops a notification it could not deliver for an hour                                                                                          | kept    |                                                                                                                    |
 | A tap closes the notification and goes to the open nixie window, or opens one                                                                                   | kept    |                                                                                                                    |
 | Notifications go out while you pause nixie                                                                                                                      | kept    |                                                                                                                    |
 | Remove a subscription its push service calls gone, unless the browser registered again since                                                                    | kept    |                                                                                                                    |
 | Ring for a call with its own text, tag and link, once, with no retry, and only while the ring lasts                                                             | kept    |                                                                                                                    |
+| A pop-up in the app that you dismissed stays away after a reload, while its card stays open                                                                     | kept    |                                                                                                                    |
 | An alert for a spending stop                                                                                                                                    | dropped | The owner dropped the overall spending meter, so nothing raises that stop                                          |
 | A restart forgets what was about to be sent                                                                                                                     | changed | The feature reads what waits from the store, so a restart no longer loses an alert                                 |
 | Quiet hours are in the settings file                                                                                                                            | changed | They are on the notifications page, because v2 keeps your settings in the app                                      |
@@ -41,27 +42,33 @@ is built.
 
 ## In code
 
-The feature knows no other feature. The distribution passes it a list of what can wait:
+The feature owns the list of what needs you, and knows no other feature. The distribution passes it
+the sources:
 
 ```ts
 const notifications = createNotifications({
   sources: [
-    { wakesOn: ['kernel.question'], read: readWaitingQuestions }, // NEW readWaitingQuestions
-    { wakesOn: ['computer.handover'], read: computer.readWaiting }, // NEW
-    { wakesOn: ['vault.entry'], read: vault.readUnfinished }, // NEW
+    { wakesOn: ['kernel.question'], read: readWaitingCards }, // over ports.readWaitingQuestions
+    models.readWaiting, // a feature or service exports the shape, and imports nothing
+    backups.waiting,
+    // …the computer's hand-overs and unfinished vault entries, in the same shape
   ],
   readZone,
-  pickSession: (cause) => findSession(cause), // the action names its session as its cause today
-  isSessionLive: devices.isSessionLive, // NEW
-  isLocked: browserLock.isSet, // NEW
-  readLastShownAtMs: web.readLastShownAtMs, // NEW
-  isBusy: calls.isCallLive, // NEW
+  origin: parts.origin, // each notification links to it
+  pickSessionID: (cause) => findSessionID(cause),
+  isSessionLive: signedIn.isSessionLive,
+  hasLock: signedIn.hasLock, // locked now, or locks by itself
+  readLastShownAtMs: live.readLastShownAtMs, // of any session
+  isBusy: calls.isCallLive,
 });
+// createDevices gets notifications.handleSessionEnd under onSessionEnd
 
 interface WaitingSource {
-  // The subjects whose changes can change the answer.
-  readonly wakesOn: readonly SubjectType[];
-  readonly read: WiredReadPort<[], readonly WaitingItem[]>;
+  readonly wakesOn: readonly string[]; // the subject types whose changes can change the answer
+  readonly read: WiredReadPort<
+    [],
+    { readonly items: readonly WaitingItem[]; readonly nextAtMs: number | null }
+  >;
 }
 
 interface WaitingItem {
@@ -71,89 +78,118 @@ interface WaitingItem {
 }
 ```
 
+`readWaitingCards` leaves out a card that is put off, gives its return as `nextAtMs`, and leaves out
+a question about `notifications.push` itself, so a rule that asks about pushes can't start a loop.
+
 ```ts
 await you.act('notifications.turn-on', { endpoint, keys }); // for the session that asks
 await you.act('notifications.turn-off', {});
-await you.act('notifications.read', {}); // { publicKey, isOn, quietHours }
+await you.act('notifications.read', {}); // { publicKey, isOn, quietHours, waiting }
 await you.act('notifications.change', { quietHours: { from: '22:00', until: '07:00' } });
 
 // Held only by the feature's own worker. One send for each browser.
 const push = kit.operation({
   description: 'Sends one browser a notification.',
   input: z.strictObject({ subscriptionID, notice }),
-  impact: (_input, tx) => ({ ...SENDS_NOTICE, destinations: [{ kind: 'site', id: host }] }),
+  impact: async (input, tx) => {
+    const { host, origin } = await readPushService(tx, input.subscriptionID);
+    const destinations = [{ kind: 'host', id: host }];
+
+    return { ...SENDS_NOTICE, destinations, contacts: [origin], uses: [toSubscription(input)] };
+  },
   send: {
-    intent: z.object({ subscriptionID: z.string(), notice }),
+    intent: z.object({ subscriptionID: z.string(), host: z.string(), notice }),
     retry: { kind: 'repeatable' }, // one tag, so a repeat replaces the one on screen
-    startBeforeMs: (intent) => intent.notice.endsAtMs, // NEW
+    tries: (intent) => (intent.notice.kind === 'ring' ? 1 : 3),
+    whenUnknown: 'fail',
+    runsWhileHeld: true,
+    timeLimitMs: 15_000,
+    startBeforeMs: (intent) => intent.notice.endsAtMs, // null for a count
+    lane: (intent) => ({ name: `${intent.notice.kind} ${intent.host}`, atOnce: 4 }),
     attempt: async (intent, context) => {
       const target = await context.read((tx) => readTarget(tx, intent)); // counts again
-      if (target === null) return { kind: 'nothing-to-say' };
+      if (target.kind !== 'send') return target; // nothing to say, signed out, or a call is live
 
       return sendWebPush(target, {
-        fetch: context.fetch, // NEW
-        sign: (bytes) => vapid.sign(ref, bytes), // NEW
-        signal: AbortSignal.any([context.signal, AbortSignal.timeout(15_000)]),
-      });
+        fetch: context.network.fetch,
+        sign: (bytes) => kit.uses.vapid.sign(target.keyRef, bytes),
+      }); // 'sent' or 'gone'. A busy service throws SendRefusedError with its wait
     },
-    // 'gone' removes the subscription, when its generation is still the one the attempt read
     record: (tx, intent, outcome) => writePushed(tx, intent, outcome),
   },
   // …output, describe, apply
 });
 ```
 
-A worker wakes on each source's subjects, waits 30 seconds for more, and compares what waits with
-what each browser last showed. It returns the end of quiet hours, or its next look at a page or a
-call, as its next wake.
+A small worker of its own sends each ring at once. Another does the rest. Both have
+`runsWhileHeld: true`. The second one:
 
-Calls ring through a port that the distribution wires:
+1. As nixie first starts, makes the signing keys with
+   `kit.uses.vapid.put(tx, { make: 'key-pair', label: 'web push' })`. A browser needs the public key
+   before it can turn notifications on.
+2. Wakes on each source's subject types and its own events, and gives others 30 seconds to join.
+3. Compares what waits with what it last sent, and records the notice it decided on.
+4. Calls `context.act('notifications.push', input, { cause, once })` for each browser. `once` is the
+   notice and the browser, so a round that a crash cut sends no second one.
+5. Returns the earliest of each source's `nextAtMs`, the end of quiet hours, and its next look at a
+   page or a call.
+
+Whatever rings for a call uses these ports, which the distribution wires:
 
 ```ts
-readonly ring: WiredPort<[ring: { link: string; endsAtMs: number; cause: readonly SubjectRef[] }], void>;
+readonly countRingable: WiredReadPort<[], number>; // asked before a ring is promised
+readonly ring: WiredPort<
+  [ring: { link: string; endsAtMs: number; cause: readonly SubjectRef[] }],
+  void
+>;
 readonly readQuietEndMs: WiredReadPort<[], number | null>;
-readonly onRung: (tx, ring, reached: number) => Promise<void>; // 0: nobody could hear it
+
+// Options of the feature
+readonly isRinging: WiredReadPort<[cause: readonly SubjectRef[]], boolean>; // read before the send
+readonly onRung: WiredPort<[cause: readonly SubjectRef[], reached: number], void>; // 0: nobody
 ```
 
-| Event                      | Holds in clear                            | Holds sealed                        |
-| -------------------------- | ----------------------------------------- | ----------------------------------- |
-| `notifications.turned-on`  | the session and a generation              | the endpoint and the browser's keys |
-| `notifications.turned-off` | why: you, the session or the push service | nothing                             |
-| `notifications.pushed`     | the count, the level and the kind of text | nothing                             |
-| `notifications.ring-asked` | the link and when the ring ends           | nothing                             |
+| Event                      | Holds in clear                                    | Holds sealed                        |
+| -------------------------- | ------------------------------------------------- | ----------------------------------- |
+| `notifications.turned-on`  | the session and a generation                      | the endpoint and the browser's keys |
+| `notifications.turned-off` | why: you, the session or the push service         | nothing                             |
+| `notifications.decided`    | the count, the level and the newest item's time   | nothing                             |
+| `notifications.pushed`     | the browser, the kind of text and what came of it | nothing                             |
+| `notifications.ring-asked` | the link and when the ring ends                   | nothing                             |
 
-- The endpoint comes from the browser, so it must be https, and each attempt checks its address.
-- An answer about an old registration never removes the browser's newer one.
-- The starter rules allow `notifications.push` by name. A question about a push itself never counts
-  as waiting, so a rule that asks about pushes can't start a loop.
-- Signing out, a revoke, turning them off and a "gone" from the push service each forget the
-  subscription, so its endpoint and keys are erased.
-- The feature makes its signing keys the first time a browser turns notifications on, and only the
-  public key reaches the browser.
-- No model gets these operations.
+- The endpoint comes from the browser, so it must be https, and the network checks its address.
+- Signing out, a revoke, a lapse, turning them off and a "gone" from the push service each call
+  `tx.forget` on the subscription, so its endpoint and keys are erased.
+- "Gone" counts only when the generation is still the one that the attempt read, so an answer about
+  an old registration never removes the browser's newer one.
+- The starter rules allow `notifications.push` by name, and no model gets these operations.
+- The browser keeps which pop-ups you dismissed, by the item's subject and time.
 
 The texts are fixed: "nixie has 2 things for you.", "Nothing waits for you now.", "Open nixie for an
 update.", and "nixie is calling".
 
-## What it needs from the core
+## When something arrives in the middle
 
-- **The kernel:** a read port for what waits for an answer, with each question's reason, impact and
-  time to come back. `readOpenQuestions` reads only the questions of a cause the feature owns.
-- **The kernel's sends:** a time after which a send is no longer worth starting. A ring that is over
-  must never go out.
-- **The kernel's sends:** room for urgent sends. A silent push service must not hold up a mail, and
-  a stuck mail must not hold up a ring.
-- **The kernel's sends:** a send that gives up quietly after its own number of tries, so a silent
-  push service never raises a card, and one that goes out while you pause nixie.
-- **The kernel's workers:** a cause on a worker's own action, so a ring stops with its call and
-  activity shows why it went.
-- **Secrets and the network:** the checked network, handed over only inside an attempt, for a host
-  that isn't known ahead.
-- **Secrets:** a signature made with a kept key. Web push signs each request, and today a feature
-  can only place a secret in one.
-- **The web server:** when a page last said that it was on screen, cleared when the browser locks.
-  An open connection is no evidence, because a page in the background can keep one.
-- **The browser lock:** whether a session's browser has a lock.
+| Arrives                | An alert that waits or is on its way                                      | A ring                                                   |
+| ---------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------- |
+| a forget of what waits | The next count leaves it out. The one on screen is replaced silently      | The caller ends the call, and `isRinging` stops the send |
+| a pause                | It goes out                                                               | It goes out                                              |
+| a crash                | The next round decides again, or sends the rest of a recorded notice      | One attempt at most. A cut one ends as failed            |
+| a silent push service  | Ends at 15 seconds, then tries again. Other services have their own lanes | Counts as not reached, and the other browsers ring       |
+| the same change twice  | One notice, because the count is the same                                 | One push for each browser                                |
+| the session ends       | The subscription goes, and a queued push with it                          | The same                                                 |
+
+## Core designs it uses
+
+- [Sends](../core/sends.md) and [outside access](../core/outside-access.md): the push itself.
+- [Secrets](../core/secrets.md): the key pair, and a signature made with it.
+- [Cards and answers](../core/cards-and-answers.md): the cards that wait.
+- [Actions](../core/kernel-actions.md): the worker's `act`, with a cause and a key.
+- [Devices and taps](../core/devices-and-taps.md): the session and its end.
+- [The web server](../core/web-server.md): when a page last said that it was on screen.
+- [The browser lock](../core/browser-lock.md): what a locked browser may show.
+- [Timers and your time zone](../core/timers-and-zone.md): the zone of quiet hours.
+- [Events and forgetting](../core/events-and-forgetting.md): erasing a subscription.
 
 ## Open choices
 

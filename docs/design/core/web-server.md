@@ -70,6 +70,7 @@ const web = createHTTPTransport({
   signedIn, // the devices service
   live,
   openCapability: (caller) => openColumn(caller),
+  readHeadSeq: host.readHeadSeq, // for a feed's first event
   finishSignIn: secrets.finishSignIn,
   locks: { readNeeds: secrets.readLockNeeds, run: secrets.runWithTapKey, read: secrets.readLock },
   files: files.web, // or null, like locks
@@ -95,15 +96,14 @@ await listening.stop(); // ends feeds and connections with STOPPED, then the soc
 // The http-surface module.
 type Caller =
   | { kind: 'session'; sessionID: string; sessionKind: string }
-  | { kind: 'reader'; name: string }; // a live check with no session. Its name is its kind
+  | { kind: 'reader'; name: string } // a live check with no session. Its name is its kind
+  | { kind: 'signed-out' }; // for session.enrol alone, which acts as the sign-in actor
 
 type OpenCapability = (caller: Caller) => OperationCapability;
 // host.capability(kind.actor, capabilities.for(kind.name), { transport: 'http', inspection: true, cause })
 // The cause names the session.
 
-interface HealthPort {
-  readStatus: () => 'ready' | 'degraded' | 'unready'; // from memory
-}
+// The kernel declares HealthPort, as health-and-logs.md shows.
 ```
 
 ### A press that acts once

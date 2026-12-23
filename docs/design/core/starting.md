@@ -42,7 +42,8 @@ const parts = openParts(read.settings); // makes the adapters, and reaches nothi
 const listening = await serveStarting(parts.listen); // health answers from here on, all else 503
 const store = await openStore(parts.dataPath); // takes the writer lock
 const upgrade = createUpgradeCopy(store, parts);
-const installation = await openInstallation(store, {
+// openedOrExit logs a refusal, closes what was opened and exits 1.
+const opening = await openInstallation(store, {
   keyRing: parts.keyRing,
   clock: parts.clock,
   ids: parts.ids,
@@ -50,9 +51,10 @@ const installation = await openInstallation(store, {
   beforeUpgrade: upgrade.before,
   endUpgrade: upgrade.end,
 });
+const installation = openedOrExit(opening);
 const outage = await readOutage(parts.dataPath);
 const nixie = buildNixie(installation.actors, { ...parts, outage });
-const host = await startHost(installation, nixie.plan);
+const { host } = openedOrExit(await startHost(installation, nixie.plan));
 
 await openConversation(host); // so a feature can write to it before you do
 await endRestoredSessions(host); // devices.sign-out-all as the host, when host.restoredFrom is set

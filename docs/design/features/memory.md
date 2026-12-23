@@ -64,10 +64,9 @@ items open every conversation. Others come up when a message mentions them.
 ## Usage
 
 `memory.context` and `memory.recall` append `memory.surfaced`, whose clear fields hold item IDs and
-the reason: a trigger, a search, the index or a related lookup. Both are reads, and the kernel fails
-a read that appends an event, so memory needs a way for a read to record its use. A projection
-counts the events. The event holds no words, so nothing needs erasing from it when a source is
-forgotten.
+the reason: a trigger, a search, the index or a related lookup. Both stay reads, because they
+declare the event with `recordsUse: ['memory.surfaced']`. A projection counts the events. The event
+holds no words, so nothing needs erasing from it when a source is forgotten.
 
 ## What a turn reads
 
@@ -90,41 +89,35 @@ Memory looks for related items after a step that changed something. It learns wh
 loop, so no other feature knows that memory exists:
 
 ```ts
-// ContextQuery, asked again after each step whose actions changed data
-readonly changed: readonly { operation: string; text: string }[]; // NEW
+// The agent asks each source again once the calls of an answer have ended:
+// { text: '', changed: [{ operation: 'reminders.set', text: 'Return the library books' }], … }
 
 // The distribution says which changes are worth a lookup.
 makeMemoryContext({
-  relatedAfter: [
-    'reminders.set',
-    'tasks.create',
-    'coding.start',
-    'skills.write',
-    'skills.edit',
-  ],
+  relatedAfter: ['reminders.set', 'tasks.create', 'coding.start', 'skills.write', 'skills.edit'],
 });
 ```
 
 - `text` joins the input fields that the operation declares as `content`. A private action gives no
   text.
-- The lookup ends after 3 seconds and gives at most 3 active items that the thread doesn't hold.
-  When it fails or runs out of time, the source returns nothing, the model reads nothing about it,
-  and the operator log gets one line.
+- The lookup shares 3 seconds with the other sources, and gives at most 3 active items that the
+  thread doesn't hold. When it fails or runs out of time, the source returns nothing, the model
+  reads nothing about it, and the operator log gets one line.
 - A block names its items in `sources`, so a forget takes it out of the transcript.
 - An action that waits for an answer gives its related items when its late result arrives.
 
 ## Sources that are notes and photos
 
-- A cited photo is a `files.file` subject. Recall names it, and the assistant opens it with the tool
-  that shows a picture.
+- A cited photo is a `files.file` subject. Recall names it, and the assistant opens it with
+  `files.look`.
 - Recall shows up to 25 linked notes on an item, through a read port that the distribution wires to
   the notebook. Only a caller that may read notes sees them.
 
 ```ts
 memory({
-  readLinksTo: (tx, asker, items) =>
-    asker.holds('notebook.read') ? notes.readLinksTo(tx.wired, items) : [],
-}); // NEW
+  readLinksTo: (wired, asker, items) =>
+    asker.holds('notebook.read') ? notes.readLinksTo(wired, items) : [],
+});
 ```
 
 ## Tasks
@@ -133,14 +126,14 @@ The distribution says which threads get memory. A thread limited to notes about 
 is refused any write whose subject isn't `self`, before and after the change, also when you approve
 it on a card.
 
-## Needs from the core
+## Core designs it uses
 
-- **Agent:** a context source asked again after a step that changed data, with the text of the
-  change.
-- **Agent:** pictures in a tool result, for a photo that a memory cites.
-- **Kernel:** a read that may record its own use.
-- **Kernel:** whether the asking action's capability holds an operation.
-- **Web client:** the hook for lines before a forget, for the memories that cite a message.
+- [The agent](../core/agent.md): context sources, asked again with `changed`.
+- [Actions](../core/kernel-actions.md): `recordsUse`, and `holds` for a caller of a port.
+- [Files](../core/files.md): `files.look`, and the export as a file.
+- [Events and forgetting](../core/events-and-forgetting.md): `copies`, and a forget of many items.
+- [The web client](../core/web-client.md): `describeForget`, for the memories that cite a message.
+- [Built services](../core/built-services.md): versions and search.
 
 ## Open choices
 

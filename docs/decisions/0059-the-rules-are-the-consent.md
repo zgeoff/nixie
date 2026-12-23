@@ -4,6 +4,9 @@
 - Updated: 2026-12-17
 - Decided by: the user
 - Status: decided
+- Not built yet: the passkey tap, saved passwords and card payments, in
+  [Devices and taps](../design/core/devices-and-taps.md), [Vault](../design/features/vault.md) and
+  [Wallet](../design/features/wallet.md)
 
 ## Decision
 

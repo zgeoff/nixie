@@ -88,7 +88,7 @@ const rules = createRules({
       'secrets.replace-recovery-copy': 'fresh',
       'vault.open-locked': 'fresh', // and each other effect that opens or unlocks a locked secret
     },
-    isPresent, // the devices module exports it
+    isPresent: signedIn.isPresent, // from devices
     latestWordWins: true,
     questionLimitMs: 72 * HOUR_MS,
   },

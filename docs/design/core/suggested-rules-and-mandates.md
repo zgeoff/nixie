@@ -44,7 +44,7 @@ flowchart LR
 createRules({
   // …the options in rules.md
   suggest: { approvals: 3, windowDays: 30, quietDays: 30 }, // left out, suggests nothing
-  news: { messages: threading.messages, threadID: CONVERSATION_THREAD_ID }, // left out, stays silent
+  news: { threadID: CONVERSATION_THREAD_ID }, // left out, stays silent
   maxMandateHours: 24,
 });
 
@@ -163,7 +163,7 @@ await capability.act('rules.end-mandate', { mandate: 'man_4k2' });
 | Contract                                           | Owner                              | Who uses it                       |
 | -------------------------------------------------- | ---------------------------------- | --------------------------------- |
 | `onAnswered`, and `once` on a worker's `act`       | the kernel                         | rules                             |
-| `threading.messages` and `readZone`                | [threads](threads-and-triggers.md) | rules                             |
+| `threads.messages.use` and `readZone`              | [threads](threads-and-triggers.md) | rules                             |
 | `man_`, `rules.end-mandate`, `rules.list-standing` | rules                              | the assistant and the rules pages |
 
 ## Designer's calls and assumptions

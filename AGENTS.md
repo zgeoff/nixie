@@ -1,8 +1,8 @@
 # Agent Guidelines
 
 This repo is nixie, a self-hosted personal assistant platform that works for one person.
-`docs/architecture/` describes what is built, and `docs/decisions/` records the choices the user
-agreed.
+`docs/architecture/` describes what is built, `docs/design/` holds the designs for what isn't built
+yet, and `docs/decisions/` records the choices the user agreed.
 
 ## Vision
 
@@ -46,6 +46,19 @@ When you write or edit a skill:
    repo keeps no copy of them.
 2. Do every step in the "Check it" section of the `skill-writing` skill, then tick the Deslop and
    Cold read lines in the `## Checks` section of the PR template, each with the commit you checked.
+
+## Building from the designs
+
+Find the order and the status of the core buildout in its GitHub tracking issue, "Finish the v2
+core, then port the features". Before you build a step:
+
+1. Read the [design overview](docs/design/overview.md), then the step in the tracking issue.
+2. Read the design that the step links, and each contract that the design links.
+3. Read the architecture doc and the code of each package that the step changes.
+
+When a contract in a design turns out wrong, fix the design first, in the same PR. When you have
+built a design, move what a reader still needs into `docs/architecture/`, delete the design, and
+delete the "Not built yet" line of each decision record that it settles.
 
 ## Repo structure
 
@@ -98,8 +111,9 @@ Boundaries:
   user agreed. Run spikes, close questions that evidence or an existing decision settles, and set
   configurable defaults for tuning values without asking.
 - **Repo-sync PRs.** A sync PR that repo-sync opens merges without asking, once CI is green.
-- **Plans.** Put a plan for work about to be built in its Linear issue or its PR, never in `docs/`.
-  Keep planned work, open choices and later stages in the nixie project in Linear.
+- **Plans.** Keep the order and the status of the core buildout in its tracking issue alone, and
+  what each step builds in its design. Put a plan for any other work in its Linear issue or its PR,
+  never in `docs/`.
 
 ## Database
 

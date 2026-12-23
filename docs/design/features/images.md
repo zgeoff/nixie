@@ -10,33 +10,33 @@ design before starting.
 
 ## Behaviours
 
-| What v1 does                                                                                                                                                                         | In v2                                                                                                                                                                                                          |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Draws from a prompt, at one of 3 sizes, with the profile the call names or the default                                                                                               | Kept                                                                                                                                                                                                           |
-| Edits a stored picture, padding it to the nearest size the provider draws                                                                                                            | Kept                                                                                                                                                                                                           |
-| Takes up to 4 stored pictures as references                                                                                                                                          | Kept                                                                                                                                                                                                           |
-| Asks before it sends a photo of yours to a provider, unless a rule allows it. Any other draw, an edit of an earlier drawing of your photo too, names no destination and runs unasked | Changed: every draw names its provider, because it goes outside. The starter rules allow `images.draw` anywhere, and a draw from a photo adds `images.send-photo`, which they leave out, so the same draws ask |
-| Lists the profiles when it refuses a draw before asking the provider, such as for an unknown profile                                                                                 | Kept                                                                                                                                                                                                           |
-| Passes on the provider's own refusal, and leaves the next try to the assistant                                                                                                       | Kept                                                                                                                                                                                                           |
-| Tries a rate limit or a failure that cost nothing again within the call, up to 3 attempts in all, and never after a charge                                                           | Kept, inside one attempt of the send                                                                                                                                                                           |
-| Allows a draw 2 minutes, and counts one that ran out of time as paid                                                                                                                 | Kept                                                                                                                                                                                                           |
-| Reports a draw that got no answer as failed, and never repeats it                                                                                                                    | Kept. nixie never asks you what became of a draw                                                                                                                                                               |
-| Starts nothing while you pause nixie                                                                                                                                                 | Kept: the call hears at once that a pause holds it                                                                                                                                                             |
-| Stores a PNG of at most 8 MiB, and gives the model a scaled-down copy. A larger reply, or one that does not decode, fails and still costs its price                                  | Kept                                                                                                                                                                                                           |
-| Shows a new picture to you only when the assistant sends it                                                                                                                          | Kept                                                                                                                                                                                                           |
-| Keeps no picture when a forget ends the session during the draw, and still counts its price                                                                                          | Kept                                                                                                                                                                                                           |
-| Keeps a photo you sent, by its message and number, or a file from a code run, as a stored picture of at most 2048 pixels                                                             | Changed: one `file` field takes either, because every photo and output is a file with an ID. An upload keeps enough pixels for this                                                                            |
-| Imports or enlarges a photo from any thread                                                                                                                                          | Changed: only a file the thread made or was given, by the rule that files belong to threads                                                                                                                    |
-| Names (up to 200 characters), pins and lists pictures from every conversation, 20 to a page and at most 50, and lists the edits made from one                                        | Kept                                                                                                                                                                                                           |
-| Shows a stored picture again, whole or one part enlarged to 1568 pixels on its long side                                                                                             | Kept                                                                                                                                                                                                           |
-| Enlarges part of a photo in the conversation, and keeps nothing                                                                                                                      | Changed: `files.look` does it for any file the thread may open. The enlarged part is a file that goes when its source is forgotten                                                                             |
-| Forgets an import when you forget the photo or the file it came from                                                                                                                 | Kept                                                                                                                                                                                                           |
-| Lets the assistant forget a picture it drew, after asking you, and never an import                                                                                                   | Kept                                                                                                                                                                                                           |
-| Refuses a forget while a queued action uses the picture                                                                                                                              | Kept                                                                                                                                                                                                           |
-| Erases with a picture its call, its result, its names and each list that quotes its prompt. It stays in its chain of edits with no prompt                                            | Kept                                                                                                                                                                                                           |
-| Shows you a page of pinned pictures or all of them, with thumbnails and a way to forget each                                                                                         | Kept                                                                                                                                                                                                           |
-| Keeps the pictures when you turn images off, and shows them once images are on again                                                                                                 | Kept                                                                                                                                                                                                           |
-| Counts a dollar limit a day and a month for drawing                                                                                                                                  | Kept, by [spending](spending.md). The price counts toward a task's own limit too                                                                                                                               |
+| What v1 does                                                                                                                                                                         | In v2                                                                                                                                                                                                                                        |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Draws from a prompt, at one of 3 sizes, with the profile the call names or the default                                                                                               | Kept                                                                                                                                                                                                                                         |
+| Edits a stored picture, padding it to the nearest size the provider draws                                                                                                            | Kept                                                                                                                                                                                                                                         |
+| Takes up to 4 stored pictures as references                                                                                                                                          | Kept                                                                                                                                                                                                                                         |
+| Asks before it sends a photo of yours to a provider, unless a rule allows it. Any other draw, an edit of an earlier drawing of your photo too, names no destination and runs unasked | Changed: every draw names its provider, because it goes outside. The starter rules allow `images.draw` anywhere, and a draw from a photo adds `images.send-photo`, which they leave out, so the same draws ask                               |
+| Lists the profiles when it refuses a draw before asking the provider, such as for an unknown profile                                                                                 | Kept                                                                                                                                                                                                                                         |
+| Passes on the provider's own refusal, and leaves the next try to the assistant                                                                                                       | Kept                                                                                                                                                                                                                                         |
+| Tries a rate limit or a failure that cost nothing again within the call, up to 3 attempts in all, and never after a charge                                                           | Kept, inside one attempt of the send                                                                                                                                                                                                         |
+| Allows a draw 2 minutes, and counts one that ran out of time as paid                                                                                                                 | Kept                                                                                                                                                                                                                                         |
+| Reports a draw that got no answer as failed, and never repeats it                                                                                                                    | Kept: the send declares that no answer is a failure                                                                                                                                                                                          |
+| Starts nothing while you pause nixie                                                                                                                                                 | Kept: the call hears at once that a pause holds it, and the picture comes once you resume                                                                                                                                                    |
+| Stores a PNG of at most 8 MiB, and gives the model a scaled-down copy. A larger reply, or one that does not decode, fails and still costs its price                                  | Kept                                                                                                                                                                                                                                         |
+| Shows a new picture to you only when the assistant sends it                                                                                                                          | Kept                                                                                                                                                                                                                                         |
+| Keeps no picture when a forget ends the session during the draw, and still counts its price                                                                                          | Kept                                                                                                                                                                                                                                         |
+| Keeps a photo you sent, by its message and number, or a file from a code run, as a stored picture of at most 2048 pixels                                                             | Changed: one `file` field takes either, because every photo and output is a file with an ID. A photo you uploaded already has 1568 pixels at most, and a code run's file is fitted to 2048                                                   |
+| Imports or enlarges a photo from any thread                                                                                                                                          | Changed: the conversation takes any file you uploaded. A task takes only a file it made or was given                                                                                                                                         |
+| Names (up to 200 characters), pins and lists pictures from every conversation, 20 to a page and at most 50, and lists the edits made from one                                        | Kept                                                                                                                                                                                                                                         |
+| Shows a stored picture again, whole or one part enlarged to 1568 pixels on its long side                                                                                             | Kept                                                                                                                                                                                                                                         |
+| Enlarges part of a photo in the conversation, and keeps nothing                                                                                                                      | Kept: `files.look` does it for any file the thread may open                                                                                                                                                                                  |
+| Forgets an import when you forget the photo or the file it came from                                                                                                                 | Kept: the import, its names and its file each copy the source file                                                                                                                                                                           |
+| Lets the assistant forget a picture it drew, after asking you, and never an import                                                                                                   | Kept                                                                                                                                                                                                                                         |
+| Refuses a forget while a queued action uses the picture                                                                                                                              | Changed: the forget withdraws the action's question and drops its send, as for any item, so you needn't cancel first                                                                                                                         |
+| Erases with a picture its call, its result, its names and each list that quotes its prompt. It stays in its chain of edits with no prompt                                            | Changed: it erases the result, the names and each list that quotes the prompt. The words of the call that drew it stay, by [decision 0072](../../decisions/0072-forget-is-narrow.md). The picture stays in its chain of edits with no prompt |
+| Shows you a page of pinned pictures or all of them, with thumbnails and a way to forget each                                                                                         | Kept                                                                                                                                                                                                                                         |
+| Keeps the pictures when you turn images off, and shows them once images are on again                                                                                                 | Kept                                                                                                                                                                                                                                         |
+| Counts a dollar limit a day and a month for drawing                                                                                                                                  | Kept, by [spending](spending.md). The price counts toward a task's own limit too                                                                                                                                                             |
 
 ## The feature in code
 
@@ -53,6 +53,11 @@ type DrawReply =
   | { readonly kind: 'image'; readonly bytes: Uint8Array }
   | { readonly kind: 'rate-limited'; readonly retryAfterMs: number | null }
   | { readonly kind: 'refused' | 'failed'; readonly message: string; readonly isBilled: boolean };
+
+// The port the feature declares, which the distribution fits to spending.
+interface ImagesPorts {
+  paid: PaidPort;
+}
 
 const kit = defineFeature<ImagesTables>()({
   name: 'images',
@@ -81,7 +86,8 @@ const draw = kit.operation({
   }),
   refusal: drawRefused, // { kind, message, profiles? }
   effects: ['images.draw', 'images.send-photo'],
-  check: checkSources, // a missing or forgotten image, an unknown profile, an edit it can't do
+  // a missing or forgotten image, an unknown profile, an edit it can't do, and paid.readRoom
+  check: checkDraw,
   impact: async (input, tx) => {
     const plan = await readDrawPlan(tx, input);
 
@@ -89,27 +95,28 @@ const draw = kit.operation({
       changesData: true,
       undoable: true,
       widensAccess: false,
-      destinations: [{ kind: 'site', id: plan.host }],
+      destinations: [{ kind: 'host', id: plan.host }],
       effects: plan.hasPhoto ? ['images.draw', 'images.send-photo'] : ['images.draw'],
       uses: plan.images,
       price: plan.price,
     };
   },
   describe: describeDraw, // shows each picture that goes to the provider
-  apply: async (tx, input) => tx.send(await readDrawPlan(tx, input)),
+  apply: writeDrawQueued, // charges the price under the action's ID, then sends the plan
   send: {
     intent: drawIntent,
     retry: { kind: 'never' },
-    whenUnknown: 'fail', // NEW
+    whenUnknown: 'fail', // a second draw costs money, and you couldn't say whether the first arrived
     waitMs: 130_000,
-    atOnce: 2, // NEW: a draw holds its place for up to 2 minutes
+    timeLimitMs: 120_000,
+    lane: () => ({ name: 'draws', atOnce: 2 }),
     attempt: async (intent, context) => {
       const sources = await Promise.all(
-        intent.files.map((id) => kit.uses.files.readOwn(context, id)), // NEW
+        intent.files.map((id) => kit.uses.files.readOwn(context, id)),
       );
 
       const reply = await pickProvider(intent).draw(toDrawRequest(intent, sources), {
-        fetch: context.fetch, // NEW
+        network: context.network,
         secret: kit.uses.keys.seal(intent.keyRef),
         signal: context.signal,
       });
@@ -119,83 +126,61 @@ const draw = kit.operation({
         : reply;
     },
     record: async (tx, intent, outcome) => {
-      const written = await writeDrawn(tx, intent, outcome);
+      // A refusal the provider billed keeps its charge, and so does a draw that may have gone.
+      await ports.paid.settle(tx.wired, intent.chargeKey, toBilled(outcome));
 
-      // A refusal the provider billed costs its price too.
-      return written.isRefused
-        ? refuse(written.refusal, { cost: written.cost }) // NEW
-        : done(written.result, { cost: written.cost }); // NEW
+      return writeDrawn(tx, intent, outcome);
     },
   },
 });
 ```
 
-`record` appends `images.drawn`, with the prompt in the sealed payload. Its file copies the new
-image. The event also refers to the source and each reference, so the list can find a picture's
-edits. A forget of the source leaves its edits, as in v1.
+`record` appends `images.drawn`, with the prompt in the sealed payload. It saves the file with
+`{ copies: [image], isShared: true }`, so every thread may show a picture of the library. The event
+also refers to the source and each reference, so the list can find a picture's edits. A forget of
+the source leaves its edits, as in v1.
 
 The other operations write no send:
 
-| Operation                                   | What it does                                                                                                                                                     |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `images.import`                             | Converts a file the thread may open to a PNG in `prepare`, then saves it. The new file copies the source file                                                    |
-| `images.read`                               | Shows a stored picture, or the part `region` names, with its prompt                                                                                              |
-| `images.list`                               | Pages through the library, newest first, by pin or by parent                                                                                                     |
-| `images.name`, `images.pin`, `images.unpin` | Change one stored picture                                                                                                                                        |
-| `images.forget`                             | Erases one stored picture, its name and its prompt. Offered to you, and to the assistant for a picture it drew. The starter rules leave it out, so its call asks |
-| `images.set-key`                            | Keeps a provider's key. Its impact widens access                                                                                                                 |
-
-A picture in the library may come from another conversation, and a thread opens only the files it
-made or was given. The feature that owns a file opens it to the thread that asks:
-
-```ts
-apply: async (tx, input) => {
-  const image = await readImage(tx, input.image);
-
-  await kit.uses.files.open(tx.wired, image.fileID, tx); // NEW
-
-  return done({ ...image, picture: image.fileID });
-},
-```
+| Operation                                   | What it does                                                                                                                                                                                               |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `images.import`                             | Reads a file the thread may open and fits it with `fitPicture` in `prepare`, then saves it. The event, each later name and the new file copy the source file too, so a forget of the source takes them all |
+| `images.read`                               | Shows a stored picture, or the part `region` names, with its prompt                                                                                                                                        |
+| `images.list`                               | Pages through the library, newest first, by pin or by parent                                                                                                                                               |
+| `images.name`, `images.pin`, `images.unpin` | Change one stored picture                                                                                                                                                                                  |
+| `images.forget`                             | Erases one stored picture, its name and its prompt. Offered to you, and to the assistant for a picture it drew. The starter rules leave it out, so its call asks                                           |
+| `images.set-key`                            | Keeps a provider's key. Its impact widens access                                                                                                                                                           |
 
 ## Looking closely at part of a picture
 
-The files service owns this operation, so it works for a photo, a fetched picture, a code run's
-chart and a screen alike. `images.read` uses the same call for a stored picture.
+The files service owns `files.look`, so it works for a photo, a fetched picture, a code run's chart
+and a screen alike. `images.read` shows a stored picture the same way:
 
 ```ts
-// files.look, which the model calls log_read_image
-input: z.strictObject({
-  file: field.file({ types: ['image/*'] }),
-
-  // shares of the picture's width and height, from 0 to 1; left out, the whole picture
-  region: z.strictObject({ left, top, width, height }).exactOptional(),
-}),
-
-// in prepare
-const part = await files.cut(context, { fileID, region, longEdge: 1568 }); // NEW: a StagedFile
+await act('images.read', {
+  image: 'img_4d2s',
+  region: { left: 0.5, top: 0.1, width: 0.2, height: 0.3 },
+});
+// → { image, prompt, picture: { file: 'fle_3k9a', region: { left: 0.5, … } } }
 ```
 
-- A region past the picture's edge stops at the edge.
-- Saving the part with `copies` set to its source makes a forget of the source take the part too.
-- A picture keeps every byte when its bytes happen to match a stored card code.
+The result holds four numbers and no second picture. The agent cuts the part out for each request
+that shows it.
 
-## What it needs from the core
+## The core designs it uses
 
-- **Kernel, sends:** an unknown outcome that is a failure, for a send that must never repeat too.
-- **Kernel, sends:** a limit on attempts out at once, and a `fetch` held to the named places.
-- **Kernel, actions:** a cost on a result and on a refusal, because a provider can bill a refusal.
-- **Files:** a feature can open a file it owns to the thread that asks, and read one it owns whoever
-  asks.
-- **Files:** a cut of part of a picture, `files.look`, and a scaled-down copy for the model and for
-  thumbnails while the stored file keeps its full size.
-- **Agent:** pictures in a model request, from a result and from a late result.
-- **Secrets:** the scrub of a reply leaves the bytes of a picture alone.
-- **Files:** an uploaded picture keeps at least 2048 pixels on its long side.
-- **Web server package:** a file served as a thumbnail to a signed-in client.
+- [Sends](../core/sends.md) and [outside access](../core/outside-access.md): the attempt, its lane,
+  its network and its time limit, and a send that fails when nobody answers.
+- [Files](../core/files.md): `readOwn`, `fitPicture`, `isShared`, `files.look` and the thumbnail.
+- [Pictures for the model](../core/agent-pictures.md): the scaled copy and the part.
+- [Events and forgetting](../core/events-and-forgetting.md): what a forget of a picture reaches.
+- [Secrets](../core/secrets.md): the provider's key, and a scrub that leaves a card's code in a
+  picture alone.
+- [Rules](../core/rules.md): a starter rule that allows `images.draw` by name, because a draw
+  changes data.
+- [The web server](../core/web-server.md): the thumbnail's route.
 
 ## Open choices
 
 - Should a draw that gets no answer end as failed, or ask you? This sketch uses failed, as v1 does,
   which changes [decision 0019](../../decisions/0019-never-retry-a-possibly-sent-action-blindly.md).
-- May the assistant use a photo from another thread? This sketch says no, unless you send it there.

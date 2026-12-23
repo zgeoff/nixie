@@ -35,8 +35,8 @@ see and edit all of them on one page.
 // => { kind: 'applied', name: 'invoice-format', version: '41d0' }
 
 // Your page also calls skills.write, skills.edit, skills.retire, and:
-// NEW: skills.versions { name, layer } => each version with its time, writer and files
-// NEW: skills.undo { name, version } => puts back the version before, or refuses 'changed-since'
+// skills.versions { name, layer } => each version with its time, writer and files
+// skills.undo { name, version } => puts back the version before, or refuses 'changed-since'
 ```
 
 A write keeps `files` as a list until after the checks, so a repeated path is refused.
@@ -45,7 +45,7 @@ Each version records who chose its words. You chose them when you wrote the vers
 text on the card before approving it:
 
 ```ts
-const isUserWorded = isUser(tx.action.actor) || tx.action.edits.length > 0; // NEW
+const isUserWorded = isUser(tx.action.actor) || tx.action.edits.length > 0;
 await skills.write(tx, body, { clear: { isUserWorded } });
 ```
 
@@ -85,8 +85,8 @@ code at each start and leave no events. A write under such a name is refused.
 ```ts
 code({
   textFolders: {
-    skill: (tx, asker, name) =>
-      asker.holds('skills.read') ? skillReads.readFolder(tx.wired, name, asker) : null, // NEW
+    skill: (wired, asker, name) =>
+      asker.holds('skills.read') ? skillReads.readFolder(wired, name, asker) : null,
   },
 });
 ```
@@ -103,11 +103,14 @@ refused by name, before a sandbox opens.
   it replaces a skill of the same name.
 - A change on the page lands in your layer.
 
-## Needs from the core
+## Core designs it uses
 
-- **Kernel:** what you changed on the card, on the action that applies.
-- **Kernel:** whether the asking action's capability holds an operation.
-- **Agent:** none. The gate and the context source already carry the thread's ID.
+- [Cards and answers](../core/cards-and-answers.md): `tx.action.edits`.
+- [Actions](../core/kernel-actions.md): `holds` for a caller of a port.
+- The `tool-surface` design: the `gate` before a tool's first use, in a script too.
+- [The agent](../core/agent.md): the catalog as a context source, and `changed` for related
+  memories.
+- [Built services](../core/built-services.md): versions.
 
 ## Open choices
 

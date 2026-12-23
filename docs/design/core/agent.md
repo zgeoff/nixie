@@ -74,8 +74,8 @@ interface AgentOptions<Profile> {
   silentAfterMs?: number; // 15 minutes when left out. Any event of the stream starts it again
 }
 
-// The choice a turn began with. isCurrent goes from ChosenModel.
-type ModelChoice = { provider: string; model: string };
+// ModelChoice is the whole choice a turn began with, such as its effort. Its fields are in
+// model-providers.md, and the agent module declares it. isCurrent goes from ChosenModel.
 
 type ModelEvent = /* …existing */ { kind: 'failed'; /* …existing */ retryAtMs?: number };
 ```
@@ -84,7 +84,7 @@ type ModelEvent = /* …existing */ { kind: 'failed'; /* …existing */ retryAtM
 clear part of each event, each field optional
   agent.input            zone, and the fields in agent-pictures.md
   agent.opened           zone, provider, carried (the names of the tools carried in)
-  agent.turn-started     choice { provider, model }
+  agent.turn-started     choice, the whole ModelChoice
   agent.call-ended       zone, actionID, loads (the names of the tools it loaded)
   agent.request-ended    cutBy 'restart' | 'forget' | 'user', retryAtMs
 sealed part
@@ -194,6 +194,7 @@ interface WordsReader {
 interface AgentOptions<Profile> {
   // …existing fields. zone goes, because words read it
   words: ModelWords;
+  newFence: () => string; // for SurfaceHost
 }
 
 interface AgentService {

@@ -4,6 +4,7 @@
 - Updated: 2026-12-20
 - Decided by: the user
 - Status: decided
+- Not built yet: web fetch, in [Web search and fetch](../design/features/web-search-and-fetch.md)
 
 ## Decision
 

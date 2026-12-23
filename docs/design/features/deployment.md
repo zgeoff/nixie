@@ -18,14 +18,15 @@ to the next release.
 | Has a separate web server image                                                                                   | changed | nixie serves the web app's build itself, so one address needs no second server                                                            |
 | Runs a model gateway beside nixie                                                                                 | dropped | nixie holds each provider's credential, and adds it as a request leaves                                                                   |
 | Syncs definitions from a Git repository                                                                           | dropped | Rules, skills and prompts live in nixie, with their versions                                                                              |
-| Reads `config.yaml`, and warns about a key it does not know                                                       | changed | Settings are `NIXIE_*` variables. nixie refuses an unknown one, because a mistyped `NIXIE_EGRESS_DENY` would leave an address open        |
+| Reads `config.yaml`, and warns about a key it does not know                                                       | changed | Settings are `NIXIE_*` variables. nixie refuses an unknown one, because a misspelt `NIXIE_EGRESS_DENY` would leave an address open        |
 | Decrypts one secrets file with SOPS at start                                                                      | changed | Each secret is a mounted file, and the deployment chooses how to encrypt it at rest. Other keys are pasted in the app and sealed by nixie |
 | Turns each optional feature on in the config                                                                      | changed | [0057](../../decisions/0057-every-optional-feature-has-a-switch.md): the distribution is the switch                                       |
 | Holds a lock, so a second writer on a data folder fails to start                                                  | kept    |                                                                                                                                           |
 | Refuses to start on a network filesystem, or beside an interrupted restore                                        | kept    |                                                                                                                                           |
 | Gives the data folder to nixie's own user, and makes the folder that the backup job mounts                        | kept    | A setup step in each recipe                                                                                                               |
-| Stops within 45 seconds, and lets each step under way commit                                                      | kept    |                                                                                                                                           |
+| Stops within 45 seconds, and lets each step under way commit                                                      | kept    | nixie waits 30 seconds for them                                                                                                           |
 | Tells the assistant when nixie was off for longer than a set time, 10 minutes by default                          | kept    |                                                                                                                                           |
+| Names each migration and each changed setting in the release notes                                                | kept    |                                                                                                                                           |
 | Keeps the data of a feature that is turned off, and holds its queued work                                         | kept    | The same holds for a feature that a distribution leaves out                                                                               |
 | Checks the sandbox images it needs against the release's list                                                     | kept    |                                                                                                                                           |
 | Has a setting for the log level                                                                                   | kept    |                                                                                                                                           |
@@ -38,26 +39,32 @@ to the next release.
 ```yaml
 # compose.yaml, shortened. The proxy ends HTTPS, or sits behind a proxy that does.
 services:
-  setup: # owns /data as nixie's user and makes /data/backup, then exits
+  setup: # makes /data/files and /data/backup, owned by nixie's own user, then exits
     image: ghcr.io/zgeoff/nixie:<version>@<digest>
   nixie:
     image: ghcr.io/zgeoff/nixie:<version>@<digest>
     environment:
-      NIXIE_ORIGIN: https://nixie.example.com # NEW: the address a browser opens
-      NIXIE_LISTEN: 0.0.0.0:8080 # NEW: loopback when unset
-      NIXIE_BACKUP_DIR: /data/backup # NEW: where backup sets wait for the job
+      NIXIE_ORIGIN: https://nixie.example.com # the address a browser opens
+      NIXIE_LISTEN: 0.0.0.0 # refused without an origin
+      NIXIE_FILES_DIR: /data/files
+      NIXIE_BACKUP_DIR: /data/backup
     volumes: [data:/data, ./root-key:/run/secrets/nixie-root-key:ro]
     read_only: true
-    healthcheck: { test: [CMD, nixie, health, --live] } # NEW
-  backup:
+    restart: unless-stopped # nixie exits when its store's thread ends
+    stop_grace_period: 45s
+    healthcheck: { test: [CMD, nixie, health, --live] }
+  backup: # runs nixie-backup run, every five minutes
     image: ghcr.io/zgeoff/nixie-backup:<version>@<digest>
-    volumes: [{ type: volume, source: data, target: /backup, volume: { subpath: backup } }]
+    env_file: backup.env # the storage's credentials, which nixie refuses to hold
+    volumes:
+      - { type: volume, source: data, target: /backup, volume: { subpath: backup } }
+      - { type: volume, source: data, target: /files, read_only: true, volume: { subpath: files } }
   proxy:
     image: caddy
 ```
 
 ```ts
-// The Pulumi component.
+// The Pulumi component. Its pod sets enableServiceLinks: false, and a grace period of 45 seconds.
 const nixie = createNixie('nixie', {
   namespace,
   image, // by tag and digest
@@ -71,33 +78,35 @@ const nixie = createNixie('nixie', {
 ```
 
 ```text
-nixie install      makes a new store, once
-nixie start        opens a store, and refuses an empty folder
-nixie enrol-code   prints a code that signs a browser in, and can add a passkey there
+nixie install        makes a new store, once
+nixie start          opens a store, and refuses an empty folder
+nixie enrol-code     prints a code that signs a browser in, and can add a passkey there
+nixie stage-backup   asks for a backup now
 nixie backup, nixie restore, nixie export, nixie health, nixie check-encoder
 ```
 
 - Installing is a step of its own in both recipes. When a volume goes missing, `nixie start`
   refuses, and never comes up as an empty nixie. In Compose the person who deploys runs it once. The
-  component runs it as a job that belongs to the volume claim, so a new claim is the only thing that
-  runs it again.
-- nixie listens beyond loopback only when `NIXIE_ORIGIN` is set. It then refuses a request for any
-  other origin.
+  component runs it as a job that belongs to the volume claim, so only a new claim runs it again.
+- A liveness probe asks `/health/live`, and a readiness probe `/health/ready`. A long upgrade is
+  live and not ready, so nothing restarts nixie in the middle of one.
 - The proxy passes requests that upgrade to a socket, and logs no ticket or code from an address.
-- nixie stops within the recipe's grace period: it takes no new work, lets each running step commit,
-  then closes the store.
+- The files folder and the backup folder sit side by side, because nixie refuses one inside the
+  other.
 - The release check starts both recipes on the images it is about to publish, and signs a browser
-  in.
+  in. It also puts back the copy from before an upgrade that was refused, with the older image.
 
-## Needs from the core
+**An upgrade that is refused.** The new release copies the store, changes it, then meets an event it
+can't read. It logs the way back and exits, and the recipe starts it again, with the same answer and
+the same copy. The person runs `nixie restore --from <copy>` with the new image, then goes back to
+the old one. It starts as it was: nobody is signed out, and nothing waits for a yes.
 
-- **Web server:** listen on an address that the deployment gives, with one allowed origin, and hold
-  live connections open behind a proxy.
-- **Web server:** passkeys, the browser lock and a limit on how often a wrong token is recorded come
-  before any address beyond loopback.
-- **Start:** refuse a `NIXIE_*` variable that no setting names, and say which one.
-- **Host socket:** a `health` call.
-- **Event log:** a store from an earlier release opens in a later one, whatever a feature changed in
-  the shape of its events.
-- **Event log:** a distribution that leaves a feature out can still forget. The log refuses an
-  erasure when a projection that read those events is not installed.
+## Core designs it uses
+
+- [Starting, stopping and settings](../core/starting.md): the settings, the refusals and the stop.
+- [Putting a distribution together](../core/distribution.md): the images run its commands.
+- [Web server](../core/web-server.md): the address, the one origin and connections behind a proxy.
+- [Health and logs](../core/health-and-logs.md): both probes, and the exit when the store's thread
+  ends.
+- [Backup and restore](../core/backup-and-health.md): the shared folder, and the job's own settings.
+- [Stored shapes](../core/stored-shapes.md): an older store opens, or its copy is the way back.

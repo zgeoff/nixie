@@ -63,9 +63,9 @@ const health = createHealth({
   checks: [
     createStoreCheck(store), // required
     createDiskCheck({ paths: [dataPath, filesDir, backupDir], fullPercent: 90 }), // dependency
-    sandboxes.check, // dependency
+    boxes.healthCheck, // dependency, from the sandboxes service
     backups.check, // dependency
-    running.check, // advice: failed turns
+    running.healthCheck, // advice: failed turns, from the agent
     createWorkCheck(ports.readStatus), // advice: the kernel's failing work and what it left out
   ],
 });
@@ -75,8 +75,9 @@ await act('health.read', {});
 // → { status: 'degraded', parts: [{ part: 'disk', isReady: false, reason: 'the data volume is 93% full' }] }
 ```
 
-The store's adapter owns the checks of the store and the disk, because both do I/O. The health
-module owns `createWorkCheck`.
+A service gives its check as `healthCheck`, because `check` on a service is the kernel's own look at
+the features that use it. The store's adapter owns the checks of the store and the disk, because
+both do I/O. The health module owns `createWorkCheck`.
 
 ### Logs
 
@@ -154,8 +155,8 @@ toErrorFields(error); // → { error: 'TypeError', code: 'ECONNRESET' }, with no
 | ------------------------------------------------ | ------------------------------------------ | ------------------------------------------------- |
 | `HealthCheck`, `PartReport`, `HealthPort`, `Log` | the kernel                                 | every package that gives a check or writes a line |
 | `ports.readStatus`                               | the [kernel's actions](kernel-actions.md)  | `createWorkCheck`                                 |
-| `sandboxes.check`                                | [built services](built-services.md)        | the distribution                                  |
-| `check` for failing turns                        | the [agent](agent.md)                      | the distribution                                  |
+| `healthCheck` of the sandboxes service           | [built services](built-services.md)        | the distribution                                  |
+| `healthCheck` for failing turns                  | the [agent](agent.md)                      | the distribution                                  |
 | `backups.check`                                  | [backup and restore](backup-and-health.md) | the distribution                                  |
 | Which address answers what                       | the [web server](web-server.md)            | a deployment                                      |
 

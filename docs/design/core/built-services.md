@@ -125,7 +125,7 @@ uses: {
   desktop: sandboxes.persistent({ name: 'desktop', image, limits, network: 'public', carryOver }),
 }
 
-await using box = await kit.uses.runs.open({ signal }); // null when full, since the kind refuses
+await using box = await kit.uses.runs.open({ attempt: context }); // null when full, since the kind refuses
 await kit.uses.desktop.remove(tx.wired, 'main'); // gone once this commits
 ```
 
@@ -147,7 +147,7 @@ interface SandboxHost {
 interface SandboxesService {
   // …existing members
   readHost: () => SandboxHost; // in place of readIsHostReady
-  check: HealthCheck; // the part sandboxes, of weight dependency
+  healthCheck: HealthCheck; // the part sandboxes, of weight dependency. A service's check is the kernel's
 }
 ```
 
@@ -210,9 +210,9 @@ class HostSilentError extends Error {} // thrown by any call that can't reach th
   once.
 - While `readHost` is false, the conversation's turn waits with `sandbox-host`, and a script waits
   too.
-- An image that the host refuses never stops the start. `check` names it, nixie tries it again, and
-  every other image works. An image with no digest still stops the start.
-- `check` answers from memory. It isn't ready while `readHost` is false or an image that the
+- An image that the host refuses never stops the start. `healthCheck` names it, nixie tries it
+  again, and every other image works. An image with no digest still stops the start.
+- `healthCheck` answers from memory. It isn't ready while `readHost` is false or an image that the
   conversation needs is refused. Its reason names the part and holds no error text.
 - A sandbox whose count of memory kills has risen logs one line, with its kind. The service reads
   the count before a sleep or a destroy, and waits at most 2 seconds for it.
@@ -235,7 +235,7 @@ class HostSilentError extends Error {} // thrown by any call that can't reach th
 | Contract                                                             | Owner                                   | Who uses it                                                                                                   |
 | -------------------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `open` for an attempt, a step or an action, `opened`, `GuestProxies` | [sandbox network](./sandbox-network.md) | sandboxes builds it                                                                                           |
-| `HealthCheck`                                                        | [kernel](./kernel-actions.md)           | sandboxes gives `check` to [health](./health-and-logs.md)                                                     |
+| `HealthCheck`                                                        | [kernel](./kernel-actions.md)           | sandboxes gives `healthCheck` to [health](./health-and-logs.md)                                               |
 | `readHost`                                                           | sandboxes                               | the conversation's turns, [scripts](./scripts.md), and the distribution when it words the code tool's refusal |
 | `writeCopy` and the copy marks                                       | storage                                 | [backup and health](./backup-and-health.md)                                                                   |
 | Stored shapes and the saved stores                                   | [stored shapes](./stored-shapes.md)     | settings and versions                                                                                         |
@@ -275,7 +275,7 @@ class HostSilentError extends Error {} // thrown by any call that can't reach th
 
 1. `ping` and `HostSilentError` in each runtime adapter.
 2. The host worker and `readHost`, and the callers of `readIsHostReady`.
-3. The refused image, and `check`.
+3. The refused image, and `healthCheck`.
 4. The line for a memory kill.
 
 The builder writes these tests first:
@@ -289,5 +289,5 @@ The builder writes these tests first:
 
 - The first tests pass, and each v1 test in the table passes in v2, under a v2 name.
 - A turn that waited for the host goes on by itself when the host returns.
-- `check` names a refused image, and turns ready once the host takes it.
+- `healthCheck` names a refused image, and turns ready once the host takes it.
 - `readIsHostReady` is gone from the repo.

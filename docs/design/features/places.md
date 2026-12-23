@@ -46,7 +46,7 @@ is built.
 ```ts
 // You, on the page, on a card or from the host.
 await you.act('places.mark', { place: 'sam@shop.example', name: 'Sam' });
-// { kind: 'marked', placeID: 'plc_7k3m', isNew: true }
+// → { kind: 'marked', placeID: 'plc_7k3m', isNew: true }
 // or { kind: 'is-blocked', placeID }: lift the block first
 // or { kind: 'refused', reason: 'unreadable' | 'public-suffix' | 'yours' }
 await you.act('places.block', { place: '*.ads.example' });
@@ -63,6 +63,9 @@ await assistant.act('places.propose', {
 await assistant.act('places.list', { covers: 'forms.library.example' });
 ```
 
+The proposal's card draws one line with `edit: { kind: 'schema', path: ['places'], schema }`, so you
+untick a place by taking it out of the list. The assistant reads in `edits` which ones stayed.
+
 ```ts
 export interface PlacesOptions {
   // Your own places, read from each feature that has some. Nothing here is stored.
@@ -77,40 +80,36 @@ interface OwnPlace {
   readonly sinceMs: number;
 }
 
-// The distribution gives the lists to rules.
+// The distribution gives the lists to rules. Each answers { sinceMs }, or null.
 const places = createPlaces({ own: [google.readOwnPlaces, texts.readOwnPlaces], readIsActing });
 
 createRules({
   // …existing options
+  consent: {
+    // …existing choices
+    tapLevels: { 'places.mark': 'none', 'places.propose': 'recent', 'places.lift-block': 'recent' },
+  },
   placeLists: {
-    '@known': places.isKnown, // NEW: answers { sinceMs } or null
+    '@known': places.isKnown,
     '@blocked': places.isBlocked,
     '@owner': places.isOwn,
     '@assistant': mail.isOwnAddress,
   },
-  cardOffers: places.readOffers, // NEW
+  cardOffers: places.readOffers,
 });
-```
 
-The starter rules and the tap levels belong to the distribution:
-
-```ts
+// The starter rules it brings, beside allow-reads, which names no place.
 const starterRules = [
   { name: 'deny-blocked', ruling: 'deny', destinations: ['@blocked'] },
   { name: 'allow-narrowing-places', ruling: 'allow', effects: ['places.block', 'places.remove'] },
 ];
-const tapLevels = {
-  'places.mark': 'none',
-  'places.propose': 'recent',
-  'places.lift-block': 'recent',
-};
 ```
 
 - `places.propose`, `places.mark` and `places.lift-block` widen access. The capabilities table gives
   the assistant and tasks no row for the last two.
 - `isBlocked` also covers the subdomains of a site with no `*`. `isKnown` covers the site alone.
-- A list reads a contact as a host, so blocking a provider's site stops the actions and polls that
-  go through it.
+- Each list reads a contact by its host, whatever its port or range. So blocking a provider's site
+  stops the actions and polls that go through it.
 - `readOffers` gives `{ label: 'Mark shop.example known', operation: 'places.mark', input }` when
   all destinations are one place that isn't blocked, known or yours.
 
@@ -120,18 +119,36 @@ const tapLevels = {
 | `places.changed`         | level                     | the name            |
 | `places.removed`         | nothing                   | nothing             |
 
-Forgetting a place removes its entry. For a blocked one, the list of what goes says that nixie can
-reach the place again.
+A place is `neverForgotten`, so `kernel.forget` refuses it and names places. Otherwise a forget
+would lift a block with no tap. The module's `forgets` runs `places.remove`, which erases the entry
+with `tx.forget`. For a blocked place, the module describes `places.lift-block` with
+`then: 'remove'`, and its lines say that nixie can reach the place again.
 
 Prompt words, on `places.propose`: "Use it when work keeps needing a place that isn't known yet, or
 a send was held because of who it goes to."
 
-## What it needs from the core
+## A block, with everything in the middle
 
-- **Rules:** a list that answers with when the place joined, so that a block made after an approval
-  stops the next attempt.
-- **Rules:** a list matched against contacts as well as destinations.
-- **Kernel's actions:** a card line that you can untick, so you approve some places of a proposal.
-- **Rules and devices:** a tap level for one operation, with `'none'` for one that widens access.
-- **Kernel's forgetting:** a forget that ends a block takes the tap that lifting it takes.
-- **Web server:** a page of the feature's own, in the list of pages.
+You approve a mail to `sam@shop.example`, then block that address.
+
+1. **Before the mail's first attempt.** The kernel asks the rules again. The block is newer than
+   your answer, so the deny stops the mail, and the send ends as abandoned.
+2. **While an attempt is out.** The attempt runs to its end, and no other follows.
+3. **During a pause.** The block is your own action, so it runs. The mail meets it when you resume.
+4. **After a crash.** The block is one commit, and the next ruling reads it.
+5. **A silent mail service.** The probe reaches the service's own site, which isn't blocked, so
+   nixie still finds out whether the mail went.
+6. **You block it twice.** The second changes nothing, and gives the same ID and the same time.
+7. **You lift the block and mark the address known.** The mail stays ended. The assistant can ask
+   again.
+
+## Core designs it uses
+
+- [Rules](../core/rules.md): `ListKeeper`, `CardOffer`, `tapLevels`, and how a deny reads a contact.
+- [Outside access](../core/outside-access.md): the places an action names, and those found on the
+  way.
+- [Background network](../core/background-network.md): a poll of a blocked place stops.
+- [Cards and answers](../core/cards-and-answers.md): the edit of a proposal.
+- [Events and forgetting](../core/events-and-forgetting.md): `neverForgotten` and `tx.forget`.
+- [Devices and taps](../core/devices-and-taps.md): the tap that lifting a block takes.
+- [The web client](../core/web-client.md): the module, its page and its `forgets`.

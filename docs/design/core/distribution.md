@@ -55,19 +55,24 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
     origin: parts.origin,
     readPasskeyNeeds: (wired, passkeyID): Promise<readonly string[]> =>
       vault.readPasskeyNeeds(wired, passkeyID), // made below
+    onPasskeyAdded: [(wired, added): Promise<void> => vault.handlePasskeyAdded(wired, added)],
+    onPasskeyEnd: [(wired, passkeyID): Promise<void> => vault.handlePasskeyEnd(wired, passkeyID)],
     ...DEVICES,
   });
   const vault = secrets.create({
     alsoKnown: parts.mountedSecrets, // the host's own, such as the root key. Nothing stores them
     readAskedAction: ports.readAskedAction,
-    opens: {}, // which operation opens which locked secret: 'wallet.pay': wallet.readRefsToOpen
+    opens: {}, // 'wallet.pay': (wired, input): Promise<readonly string[]> => wallet.readRefsToOpen(…)
+    isSessionLive: signedIn.isSessionLive,
+    hasLock: signedIn.hasLock,
+    returnURL: buildSignInReturnURL(parts.origin),
   });
   const log = scrubLog(parts.log, vault.scrubText);
   const boxes = sandboxes.create({
     runtime: parts.sandboxRuntime,
-    guestProxies: parts.makeGuestProxies({
-      scan: (text) => vault.scanText(text, { shapes: true }),
-    }),
+    guestProxies: parts.guestProxies,
+    scan: ({ url, headers, body }) =>
+      vault.scanText([url, headers, body].join('\n'), { shapes: true }),
   });
   const threading = threads.create({
     operationsFor: (kind): readonly string[] => capabilities.forKind(kind),
@@ -127,7 +132,9 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
     scrubText: vault.scrubText,
     ...LIMITS,
   };
-  const serveWeb = (host: Host) => createHTTPTransport({ signedIn, live /* …, over host */ });
+  type Operations = OperationsOf<typeof features, typeof services>;
+  const serveWeb = (host: Host<Operations>) =>
+    createHTTPTransport({ signedIn, live /* …, over host */ });
 
   return { plan, imports: [starterRules(actors)], health: health.status, serveWeb };
 }
@@ -286,7 +293,7 @@ and resume.
 | `rules.policy`, `rules.recordAnswer`, `tapLevels` and the consent options   | [rules](rules.md)                       | the distribution, which sets every option                  |
 | `signedIn.guard`, `isPresent` and the kinds of session                      | [devices and taps](devices-and-taps.md) | the plan's policy, and a column of the table for each kind |
 | `withSecrets`, `openNetwork` and the denied ranges                          | [outside access](outside-access.md)     | the plan's network                                         |
-| `GuestProxies`                                                              | [sandbox network](sandbox-network.md)   | the line that gives it `scanText`                          |
+| `GuestProxies`                                                              | [sandbox network](sandbox-network.md)   | the `scan` line of `sandboxes.create`                      |
 | `AgentSurface` and `wordMessage`                                            | the [agent](agent.md)                   | the distribution, and threads for recent messages          |
 | `createLiveFeeds`, `createHTTPTransport`                                    | [web server](web-server.md)             | the last lines of the function                             |
 | Saved stores and the story                                                  | [stored shapes](stored-shapes.md)       | the standard distribution's tests                          |

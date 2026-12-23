@@ -62,8 +62,9 @@ await using open = await kit.uses.desktop.open('desktop', { attempt: context });
 ```ts
 // The sandboxes module.
 type OpenedFor =
-  | { attempt: AttemptContext }
-  | { step: Step } // a kind with the network 'none' only
+  // A Pick, because the context of one feature doesn't fit that of another.
+  | { attempt: Pick<AttemptContext, 'network' | 'signal'> }
+  | { step: Pick<Step, 'network' | 'stopped'> } // a kind with the network 'none' only
   | { action: ActionID }; // a live connection, such as your own view of the desktop
 
 type Answer = (
@@ -73,9 +74,16 @@ type Answer = (
 ) => Promise<Response>;
 
 // The port that the sandboxes service declares. The network adapter builds it.
+type GuestScan = (request: {
+  url: string;
+  headers: string;
+  body: string;
+}) => { rule: string } | null;
+
+// sandboxes.create({ runtime, guestProxies, scan }). The service passes scan on.
 interface GuestProxies {
   start: (options: {
-    scan: (request: { url: string; headers: string; body: string }) => { rule: string } | null;
+    scan: GuestScan;
     canTunnel: boolean;
     signal: AbortSignal; // ends the proxy, and every connection through it
   }) => Promise<{ port: number }>; // on the host's loopback

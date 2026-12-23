@@ -41,17 +41,17 @@ export function notebook(options: NotebookOptions) {
     migrations: NOTEBOOK_MIGRATIONS,
     uses: {
       search: search.use(NOTE_TEXTS),
-      due: timers.use<NotebookScope>({ onDue: (tx, due) => retireDueNote(tx, due) }),
       messages: threads.messages.use({}),
     },
   });
   // 'notebook.write', 'edit', 'edit-checklist', 'read', 'versions', 'list', 'find',
   // 'link', 'unlink', 'walk', 'list-broken-links', 'retire', 'restore', 'forget',
-  // 'list-linking' and 'open-private'
+  // 'list-linking' and 'open-private'. A worker, 'notebook.retire-due', retires by date
 }
 ```
 
-An edit takes one of these shapes, which skills and instructions share through one helper package:
+An edit takes one of these shapes. Skills and instructions share them, and `applyTextEdits`, through
+the `libs/text-edit` package:
 
 ```ts
 type TextEdit =
@@ -77,9 +77,10 @@ interface ChecklistItem {
 }
 ```
 
-A date to retire is a timer under the key `retire/<noteID>`, with `copies` set to the note. A date
-with no time means midnight at its start, in your zone. The timers service fires a time that passed
-while nixie was off.
+The note's row holds its date to retire, and a worker with `runsWhileHeld: true` retires each note
+that is due. A timer would wait until the end of a pause, and v1 retires during one. A date with no
+time means midnight at its start, in the zone that `readZone` gives. A date that passed while nixie
+was off counts at the next start, and a forget takes the date with the note's row.
 
 ## Private notes
 
@@ -88,32 +89,39 @@ assistant sees everything. You see all but the text, and open that with an opera
 hold:
 
 ```ts
-// notebook.open-private
+// notebook.open-private, a read with recordsUse: ['notebook.private-opened']
 { noteID: 'nte_4f2a', version: 2 }
-// => { body, previousBody, openItems, ownerOpenedAtMs }, and appends 'notebook.private-opened'
-// notebook.read then gives the assistant ownerOpenedAtMs
+// => { body, previousBody, openItems, ownerOpenedAtMs }
 ```
 
 A card for a private note shows its private lines closed. You can approve without opening them:
 
 ```ts
 describe: (input) => ({
-  sentence: 'Write a private note',
-  fields: [{ label: 'Text', value: input.body, isPrivate: true }], // NEW
+  sentence: 'Write a private note.', // never the title
+  fields: [
+    { label: 'Title', value: input.title, isPrivate: true },
+    { label: 'Text', value: input.body, isPrivate: true },
+  ],
 }),
+content: ['title', 'body'],
 ```
 
 An activity row opens the same way, by a press on that one row:
 
 ```ts
-capability.act('kernel.result', { actionID, showPrivate: true }); // NEW
+capability.act('kernel.result', { actionID, showPrivate: true }); // the kernel notes that you opened it
+
+// notebook.read gives the assistant the later of the two openings
+const openedAtMs = Math.max(ownPageAtMs ?? 0, (await tx.readPrivateOpenedAtMs(note)) ?? 0) || null;
 ```
 
 - The words of a private line are in no activity summary and in no search of the activity page.
 - With "Show private notes" off, lists and search give no sign that a private note exists. Its own
   address says only that the note is private.
 - You can forget a private note without opening it.
-- Only the notebook page marks a note as opened by you. Turning on the switch doesn't.
+- Opening a note's text on its page, on a card or in activity counts as opening it. Turning on the
+  switch doesn't.
 - A note whose text is damaged shows as one line that says so, with a way to forget it.
 
 ## Other features that read notes
@@ -125,11 +133,14 @@ The notebook exports read ports. The distribution wires them, so no feature name
 readText: kit.readPort((tx, noteID: string, asker: ActionOrigin) => Promise<NoteText | null>);
 readLinksTo: kit.readPort((tx, targets: readonly SubjectRef[]) => Promise<readonly NoteLink[]>);
 
-// The distribution gives either answer only to a caller that may read notes itself.
+// The code feature declares the textFiles port. The distribution answers only a caller that may read
+// the note itself.
 code({
   textFiles: {
-    note: (tx, asker, id) =>
-      asker.holds('notebook.read') ? notes.readText(tx.wired, id, asker) : null, // NEW
+    note: (wired, asker, id) =>
+      asker.holds('notebook.read', [{ type: 'notebook.note', id }])
+        ? notes.readText(wired, id, asker)
+        : null,
   },
 });
 ```
@@ -140,23 +151,29 @@ code({
   a forget. It gives a private note with no title.
 
 ```ts
-// The web module of the notebook.
-describeForget: (subject) => { lines: readonly string[]; forget: readonly SubjectRef[] } | null, // NEW
+// The web module of the notebook. When you forget a memory that two notes link to:
+describeForget: async (subject, read) => ({
+  lines: [{ sentence: '2 notes link to it, and stay:', items: ['Seed order', 'a private note'] }],
+}),
+// Forgetting a note runs the notebook's own operation, so the conversation hears of it.
+forgets: { operation: 'notebook.forget', toInput: (note) => ({ noteID: note.id }) },
 ```
 
 ## Prompt words
 
 - The tool descriptions send short facts to memory and long or changing text to the notebook.
 - When you forget a note, the notebook delivers a text to the conversation with `wake: false`. It
-  names the short ID and never the title.
+  names the short ID and never the title. The forget and the message are one commit.
 
-## Needs from the core
+## Core designs it uses
 
-- **Kernel:** `isPrivate` on a line of a card, which keeps the words out of the kept summary.
-- **Kernel:** `showPrivate` on `kernel.result`, for you alone.
-- **Kernel:** whether the asking action's capability holds an operation.
-- **Web client:** a hook where a feature adds lines to the confirmation before a forget.
-- **Settings and time:** your zone, as your device has it now.
+- [Cards and answers](../core/cards-and-answers.md): private lines, and when you opened them.
+- [Actions](../core/kernel-actions.md): `recordsUse`, and `holds` for a caller of a port.
+- [Events and forgetting](../core/events-and-forgetting.md): what a forget of a note takes.
+- [The web client](../core/web-client.md): `describeForget` and `forgets`.
+- [Threads](../core/threads-and-triggers.md): the message after a forget.
+- [Timers and your zone](../core/timers-and-zone.md): `readZone`.
+- [Built services](../core/built-services.md): versions and search.
 
 ## Open choices
 
