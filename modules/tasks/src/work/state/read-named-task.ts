@@ -22,11 +22,13 @@ export async function readNamedTask(
 
   const payloads = await tx.readPayloads(open.map((task) => task.created_event_id));
 
-  const named = open.flatMap((task) => {
+  for (const task of open) {
     const words = pickEventWords(payloads.get(task.created_event_id), parseCreatedPayload);
 
-    return words?.name === name ? [{ task, brief: words.brief }] : [];
-  });
+    if (words?.name === name) {
+      return { task, brief: words.brief };
+    }
+  }
 
-  return named[0] ?? null;
+  return null;
 }

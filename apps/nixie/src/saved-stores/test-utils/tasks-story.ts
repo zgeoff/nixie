@@ -4,6 +4,13 @@ import type { StoryNixie, StoryPart } from './types.ts';
 
 const CONVERSATION = 'threads.conversation-1';
 
+const SEEDLINGS = {
+  name: 'Water the seedlings',
+  brief: 'Water them when I say so.',
+  ongoing: true,
+  actions: [],
+};
+
 // Tasks that reach each limit, miss their time, wake again, end themselves, fail and are forgotten.
 export const TASKS_STORY: StoryPart = {
   feature: 'tasks',
@@ -25,7 +32,13 @@ export const TASKS_STORY: StoryPart = {
   reads: [
     { operation: 'tasks.list', input: { include: 'all' } },
     { operation: 'tasks.limits', input: {} },
-    { operation: 'threads.read', input: { thread: 'conversation', order: 'oldest' } },
+    {
+      operation: 'threads.read',
+      input: { thread: 'conversation', order: 'oldest', include: ['assistant', 'others'] },
+    },
+
+    // A create with the name and brief of an open task returns that task, so it reads both.
+    { operation: 'tasks.create', input: SEEDLINGS },
   ],
 };
 
@@ -176,6 +189,8 @@ async function writeForgotten(nixie: StoryNixie): Promise<void> {
 
 // What the list says of a run at its limit and of a missed time is read back from these.
 async function writeLeftWaiting(nixie: StoryNixie): Promise<void> {
+  await writeTask(nixie, SEEDLINGS);
+
   await writeTask(nixie, {
     name: 'Count the slugs',
     brief: 'Count them all.',

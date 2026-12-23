@@ -81,7 +81,7 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'skills.skill-retired': NO_PART,
   'skills.skill-written': NO_PART,
   'tasks.tool-gone':
-    'only a release that no longer offers a tool a task was given writes it, because the standard distribution installs no feature whose tools come and go, and the story runs one release',
+    'a task has to lose a tool it was given. The standard distribution installs no feature whose tools come and go while it runs, so only a release that drops a tool does that, and the story runs one release',
   'threads.dropped':
     'only a step that repeats an action after nixie was killed drops the late message of its result, and the story never kills nixie',
   'threads.wait-broken':
