@@ -8,7 +8,7 @@ test.each([
     {
       operation: 'garden.plant',
       actorID: 'owner',
-      cause: [{ type: 'agent.thread', id: 'thread-1' }],
+      cause: [{ type: 'garden.visit', id: 'visit-1' }],
       onlyUses: [{ type: 'garden.bed', in: ['bed-1'] }],
       inputDigest: 'digest-1',
       askedAtMs: 5,

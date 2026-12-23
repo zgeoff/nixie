@@ -2,11 +2,10 @@ import { parseStored } from '@heynixie/events';
 import { toTagged } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
-import { ACTION_RULED, ACTION_SETTLED } from '../../act/constants.ts';
+import { ACTION_SETTLED } from '../../act/constants.ts';
 import { parseActionClear } from '../../act/parse-action-clear.ts';
 import type { ActionClears } from '../../act/parse-action-clear.ts';
-import { parseActionPayload } from '../../act/parse-action-payload.ts';
-import { parseOrNull } from '../../act/parse-or-null.ts';
+import { parseStoredRuling } from '../../act/parse-stored-ruling.ts';
 import { parseSummary } from '../../act/parse-summary.ts';
 import type { EventEnvelope, PayloadRead } from '../../core-tier/types.ts';
 import type { KernelContext, KernelReadTx } from '../../kernel-parts.ts';
@@ -395,7 +394,7 @@ function parseSettledClear(
 function parseRulingReason(read: PayloadRead | undefined): StoredReason {
   return match(read)
     .with({ kind: 'present' }, (present) => {
-      const reason = parseOrNull(() => parseActionPayload(ACTION_RULED, present.payload));
+      const reason = parseStoredRuling(present);
 
       return reason === null
         ? { kind: 'unreadable' as const }

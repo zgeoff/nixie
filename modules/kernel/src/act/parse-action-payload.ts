@@ -1,6 +1,7 @@
 import { parseStored } from '@heynixie/events';
 import { z } from 'zod';
 import { KERNEL_OP_SCHEMAS } from '../kernel-ops/kernel-op-schemas.ts';
+import { STORED_CONTACTS } from '../places/stored-contacts.ts';
 import {
   ACTION_DESCRIBED,
   ACTION_EDITED,
@@ -21,15 +22,15 @@ const credit = z.object({
   version: z.number(),
 });
 
-const contactPlace = z.object({ origin: z.string(), within: z.string().nullable() });
+const foundPlace = z.object({ kind: z.string(), id: z.string() });
 
-// A ruling that an older nixie wrote kept no contacts. Only one of a place that an attempt found keeps
-// a destination.
+// Only the ruling of a place that an attempt found keeps a destination. One that can't be read is null,
+// so the ruling still counts as one of a found place.
 const ruledPayload = z.object({
   text: z.string(),
   credits: z.array(credit),
-  contacts: z.union([z.literal('any'), z.array(contactPlace)]).exactOptional(),
-  destination: z.object({ kind: z.string(), id: z.string() }).exactOptional(),
+  contacts: STORED_CONTACTS,
+  destination: z.union([foundPlace, z.unknown().transform(() => null)]).optional(),
 });
 
 const summaryField = z.object({ label: z.string(), value: z.string() });

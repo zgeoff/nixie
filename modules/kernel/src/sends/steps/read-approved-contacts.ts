@@ -1,8 +1,8 @@
 import { readSubjectEvents } from '../../act/read-subject-events.ts';
 import type { EventEnvelope } from '../../core-tier/types.ts';
 import type { KernelReadTx, KernelWriteTx } from '../../kernel-parts.ts';
-import { parseStoredContacts } from '../../places/parse-stored-contacts.ts';
 import { isAsk } from '../../questions/claim-question.ts';
+import { parseQuestionPayload } from '../../questions/parse-question-payload.ts';
 import type { JudgedImpact } from '../../types.ts';
 import type { SendRow, SendsDeps } from '../types.ts';
 
@@ -49,5 +49,7 @@ export async function readApprovedContacts(
   const read = await log.readPayload(ktx.tx, latest.eventID);
 
   // Nobody can say any more what a forgotten list named, so it covers nothing.
-  return read.kind === 'present' ? parseStoredContacts(read) : [];
+  return read.kind === 'present'
+    ? (parseQuestionPayload('kernel.question-answered', read.payload).contacts ?? null)
+    : [];
 }

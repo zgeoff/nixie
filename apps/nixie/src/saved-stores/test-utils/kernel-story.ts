@@ -33,7 +33,8 @@ const REMINDERS = [
   { text: 'Hide the birthday trowel', hours: 90 },
 ];
 
-// What the conversation asks to remember has no time to answer it by.
+// What the conversation asks to remember sets no deadline of its own, so its question expires when the
+// user's rules say.
 async function writeQuestions(nixie: StoryNixie): Promise<void> {
   await writeAskedReminders(nixie, REMINDERS, [
     {

@@ -52,6 +52,17 @@ test('it drops a field it does not know, at every level', () => {
   });
 });
 
+test.each([
+  ['a contacts value that is no list', { contacts: null }, { contacts: [] }],
+  ['a contact with no origin', { contacts: [{ within: null }] }, { contacts: [] }],
+  ['a destination with no ID', { destination: { kind: 'web' } }, { destination: null }],
+])('it reads a ruling with %s, and names no place for it', (_name, stored, expected) => {
+  const ruling = { text: 'a rule', credits: [] };
+  const read: unknown = parseActionPayload('kernel.action-ruled', { ...ruling, ...stored });
+
+  expect(read).toStrictEqual({ ...ruling, ...expected });
+});
+
 test('it drops a field of a result that it does not know, and keeps the whole value', () => {
   const stored = {
     result: { kind: 'done', actionID: 'action-1', value: { bed: 'north' }, extra: 1 },
@@ -67,11 +78,6 @@ test('it drops a field of a result that it does not know, and keeps the whole va
 test.each([
   ['kernel.action-started', { input: null, actor: { id: 'owner' } }, 'actor.label'],
   ['kernel.action-ruled', { text: 'a rule', credits: [{ version: 2 }] }, 'credits.0.item'],
-  [
-    'kernel.action-ruled',
-    { text: 'a rule', credits: [], destination: { kind: 'web' } },
-    'destination.id',
-  ],
   ['kernel.action-described', { sentence: 'Plant a bed' }, 'fields'],
   ['kernel.action-edited', 'south', 'content'],
   ['kernel.action-settled', { result: 'done' }, 'content'],

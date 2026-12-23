@@ -1,10 +1,10 @@
 import type { EventLog } from '../core-tier/types.ts';
 import type { KernelReadTx, KernelWriteTx } from '../kernel-parts.ts';
-import { parseStoredContacts } from '../places/parse-stored-contacts.ts';
 import type { ActionID, JudgedImpact } from '../types.ts';
+import { parseStoredRuling } from './parse-stored-ruling.ts';
 
 // The contacts of the action's latest ruling, leaving out a place that an attempt found. Null for a
-// ruling an older nixie wrote, which kept none, and once a forget erased them.
+// ruling an older nixie wrote, which kept none, for one that can't be read, and once a forget erased it.
 export async function readRuledContacts(
   ktx: KernelReadTx | KernelWriteTx,
   log: EventLog,
@@ -20,8 +20,10 @@ export async function readRuledContacts(
   for (const row of rows) {
     const read = await log.readPayload(ktx.tx, row.event_id);
 
-    if (read.kind !== 'present' || read.payload['destination'] === undefined) {
-      return parseStoredContacts(read);
+    const ruling = parseStoredRuling(read);
+
+    if (ruling?.destination === undefined) {
+      return ruling?.contacts ?? null;
     }
   }
 
