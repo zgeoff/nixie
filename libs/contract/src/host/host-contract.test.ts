@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { join } from 'node:path';
-import { buildContractSnapshot } from '@heynixie/contract/test-utils';
+import { buildContractSnapshot } from '../test-utils/build-contract-snapshot.ts';
 import { hostContract } from './host-contract.ts';
 
 test('it matches the committed host contract snapshot; run bun run contract:snapshot and review the diff when it fails', async () => {

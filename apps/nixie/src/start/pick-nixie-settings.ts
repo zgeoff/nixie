@@ -4,12 +4,9 @@ import type { NixieEnvSettings } from '../types.ts';
 import type { NixiePlanOptions } from './build-nixie.ts';
 import { pickDeniedRanges } from './pick-denied-ranges.ts';
 
-export interface NixieServeSettings {
+interface NixieServeSettings {
   // 0 picks a free port.
   readonly port: number;
-
-  // The folder of the web client's build. Unset, nixie serves the API alone.
-  readonly webDir?: string;
 }
 
 // The owner name and the idle wake reach the host plan under the plan's own names. Each is left out
@@ -134,11 +131,5 @@ export function pickNixieSettings(
 function pickServeSettings(settings: NixieEnvSettings): NixieServeSettings | null {
   const port = settings.NIXIE_PORT;
 
-  if (port === undefined) {
-    return null;
-  }
-
-  const webDir = settings.NIXIE_WEB_DIR;
-
-  return { port, ...(webDir === undefined ? {} : { webDir }) };
+  return port === undefined ? null : { port };
 }

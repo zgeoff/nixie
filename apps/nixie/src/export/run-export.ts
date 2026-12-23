@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
+import type { ExportAnswer } from '@heynixie/contract/host';
 import { match } from 'ts-pattern';
-import type { ExportAnswer } from '../host/host-contract.ts';
 import { runLongHostCall } from '../host/run-long-host-call.ts';
 import type { LongHostAnswer } from '../host/run-long-host-call.ts';
 

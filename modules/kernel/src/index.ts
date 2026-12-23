@@ -43,6 +43,7 @@ export type {
   GrantCapability,
   GrantOptions,
   HealthCheck,
+  HealthPort,
   Host,
   HostPlan,
   IDSource,

@@ -511,7 +511,8 @@ export interface StopOptions {
   readonly graceMs: number;
 }
 
-// What a stop left undone: the work of workers it gave up on, and each step that failed.
+// What a stop left undone: the work of workers it gave up on, and each step that failed, which
+// includes a grace that ended with work still under way.
 export interface StopReport {
   readonly abandoned: readonly string[];
   readonly errors: readonly string[];

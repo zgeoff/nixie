@@ -60,7 +60,16 @@
         ]
       }
     ],
-    "errors": {}
+    "errors": {
+      "STARTING": {
+        "status": null,
+        "data": null
+      },
+      "UNSUPPORTED": {
+        "status": null,
+        "data": null
+      }
+    }
   },
   "exportLog": {
     "input": [
@@ -145,6 +154,39 @@
         ]
       }
     ],
+    "errors": {
+      "STARTING": {
+        "status": null,
+        "data": null
+      },
+      "UNSUPPORTED": {
+        "status": null,
+        "data": null
+      }
+    }
+  },
+  "health": {
+    "input": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      }
+    ],
+    "output": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": ["ready", "degraded", "unready"]
+          }
+        },
+        "required": ["status"],
+        "additionalProperties": false
+      }
+    ],
     "errors": {}
   },
   "issueCode": {
@@ -173,7 +215,12 @@
         "additionalProperties": false
       }
     ],
-    "errors": {}
+    "errors": {
+      "STARTING": {
+        "status": null,
+        "data": null
+      }
+    }
   },
   "ping": {
     "input": [
@@ -191,6 +238,11 @@
         "additionalProperties": false
       }
     ],
-    "errors": {}
+    "errors": {
+      "STARTING": {
+        "status": null,
+        "data": null
+      }
+    }
   }
 }
