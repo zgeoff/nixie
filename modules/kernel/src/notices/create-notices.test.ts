@@ -299,7 +299,7 @@ test('it delivers the notice of an approved action whose answer has a damaged re
       approvedAtMs: notice.question?.approvedAtMs,
     })),
   ).toIncludeSameMembers([
-    { actionID: approvedID, approvedAtMs: 1_000_000 },
+    { actionID: approvedID, approvedAtMs: undefined },
     { actionID: rejectedID, approvedAtMs: undefined },
   ]);
 });

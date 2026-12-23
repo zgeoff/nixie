@@ -2,7 +2,6 @@ import { isUnreadableRecord } from '../act/is-unreadable-record.ts';
 import type { KernelContext, KernelReadTx } from '../kernel-parts.ts';
 import type { ActionID, LateNotice } from '../types.ts';
 import { readGivenAtMs } from './read-given-at-ms.ts';
-import type { QuestionRow } from './types.ts';
 
 export type ClosedQuestion = NonNullable<LateNotice['question']>;
 
@@ -15,7 +14,7 @@ export async function readClosed(
 ): Promise<ClosedQuestion | null> {
   const closed = await ktx.db
     .selectFrom('kernel_questions')
-    .select(['question_id', 'short_id', 'choice', 'closed_at_ms'])
+    .select(['question_id', 'short_id', 'choice'])
     .where('action_id', '=', actionID)
     .where('closed_at_ms', 'is not', null)
     .orderBy('closed_at_ms', 'desc')
@@ -30,26 +29,23 @@ export async function readClosed(
 
   const approved = closed.find((row) => row.choice === 'approve');
 
-  return {
-    shortID: latest.short_id,
-    ...(approved === undefined
-      ? {}
-      : { approvedAtMs: await readApprovedAtMs(ktx, context, approved) }),
-  };
+  const approvedAtMs =
+    approved === undefined ? null : await readApprovedAtMs(ktx, context, approved.question_id);
+
+  return { shortID: latest.short_id, ...(approvedAtMs === null ? {} : { approvedAtMs }) };
 }
 
-// The time the question closed stands in for an answer whose record is damaged, so one such answer
-// never holds up the notices beside it.
+// Null for an answer whose record is damaged, because the time its question closed can be much later.
 async function readApprovedAtMs(
   ktx: KernelReadTx,
   context: KernelContext,
-  approved: Pick<QuestionRow, 'question_id' | 'closed_at_ms'>,
-): Promise<number> {
+  questionID: string,
+): Promise<number | null> {
   try {
-    return await readGivenAtMs(ktx, context, approved.question_id);
+    return await readGivenAtMs(ktx, context, questionID);
   } catch (error) {
-    if (approved.closed_at_ms !== null && isUnreadableRecord(error)) {
-      return approved.closed_at_ms;
+    if (isUnreadableRecord(error)) {
+      return null;
     }
 
     throw error;

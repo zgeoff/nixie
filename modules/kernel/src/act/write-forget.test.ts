@@ -332,6 +332,16 @@ async function setupTest() {
     },
   });
 
+  // Moves the clock until nixie asks whether the action's send happened.
+  const waitForQuestion = (actionID: string) =>
+    waitFor(async () => {
+      testHost.clock.advance(60_000);
+
+      const listed = await testHost.capability().act('kernel.questions', { state: 'open' });
+
+      expect(listed).toMatchObject({ kind: 'done', value: [{ actionID }] });
+    });
+
   const readSendRow = (actionID: string) =>
     testHost.store.withReadTransaction((tx) =>
       KERNEL_OWNER.toTables(tx)
@@ -536,15 +546,30 @@ async function setupTest() {
 
       invariant(sent.kind === 'sending', `the order ended ${sent.kind}`);
 
-      await waitFor(async () => {
-        testHost.clock.advance(60_000);
-
-        const listed = await testHost.capability().act('kernel.questions', { state: 'open' });
-
-        expect(listed).toMatchObject({ kind: 'done', value: [{ actionID: sent.actionID }] });
-      });
+      await waitForQuestion(sent.actionID);
 
       return sent.actionID;
+    },
+
+    // Has the one open question's order sent again, until nixie asks about it again.
+    retryUnanswered: async (actionID: string) => {
+      const listed = await testHost.capability().act('kernel.questions', { state: 'open' });
+
+      invariant(listed.kind === 'done', `the question list ended ${listed.kind}`);
+
+      const [question] = listed.value;
+
+      invariant(question?.description.kind === 'drawn', 'the order waits, with a description');
+
+      const answered = await testHost.capability().act('kernel.answer', {
+        questionID: question.id,
+        choice: 'retry',
+        seenDescriptionVersion: question.description.version,
+      });
+
+      invariant(answered.kind === 'done', `the answer ended ${answered.kind}`);
+
+      await waitForQuestion(actionID);
     },
     readEventID: async (kind: string) => {
       const row = await testHost.store.withReadTransaction((tx) =>
@@ -846,6 +871,19 @@ test('#forget asks again whether a send happened, and keeps each check, when the
     },
     open: [{ actionID, description: 'drawn', probes: ['unknown'] }],
   });
+});
+
+test('#forget asks again with each check of the latest question about a send tried twice', async () => {
+  const ctx = await setupTest();
+  const planted = await ctx.plantBed('north');
+  const actionID = await ctx.orderUnanswered(planted.eventID);
+
+  await ctx.retryUnanswered(actionID);
+  await ctx.forget(planted.subject.id);
+
+  const open = await ctx.readOpenQuestions();
+
+  expect(open).toStrictEqual([{ actionID, description: 'drawn', probes: ['unknown', 'unknown'] }]);
 });
 
 test('#forget tells that a quote may stay when the record of a send it ends has damaged clear fields', async () => {
