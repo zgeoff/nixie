@@ -260,12 +260,13 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       nixie = started.nixie;
     },
 
-    // Stops the host and damages the prompt and tools that the transcript keeps, as a disk would.
-    stopAndDamageOpening: async () => {
+    // Stops the host and damages the first event of the kind, as a disk would. agent.opened keeps the
+    // prompt and the tools of a transcript.
+    stopAndDamage: async (kind: 'agent.opened' | 'files.saved') => {
       const opened = { eventID: '' };
 
       for await (const event of nixie.you.follow(0, new AbortController().signal)) {
-        if (event.kind === 'agent.opened') {
+        if (event.kind === kind) {
           opened.eventID = event.eventID;
           break;
         }
@@ -916,7 +917,7 @@ test('it tells the model to check again when the opening of its transcript would
     expect(ctx.requests).toHaveLength(3);
   });
 
-  await ctx.stopAndDamageOpening();
+  await ctx.stopAndDamage('agent.opened');
   await ctx.restart();
 
   await waitFor(() => {
@@ -1338,6 +1339,30 @@ test('it posts a file that a task sends to the conversation, under its caption',
   const texts = await ctx.readTexts();
 
   expect(texts).toStrictEqual(['The beet count']);
+});
+
+test('it answers your next message after the record of a file in the conversation was damaged', async () => {
+  const ctx = await setupTest([{ text: 'The beets are in.' }]);
+  const fileID = await ctx.writeCodeFile('conversation', 'out/beet.txt', 'beet');
+
+  await ctx.sendCodeFile('conversation', fileID, 'The beet count');
+  await ctx.stopAndDamage('files.saved');
+  await ctx.restart();
+  await ctx.post('How are the beets?');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
+  });
+
+  const texts = await waitFor(async () => {
+    const read = await ctx.readTexts();
+
+    expect(read).toHaveLength(3);
+
+    return read;
+  });
+
+  expect(texts).toStrictEqual(['The beet count', 'How are the beets?', 'The beets are in.']);
 });
 
 test("it lets the conversation's code read a file that a task sent to the conversation", async () => {

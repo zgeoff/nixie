@@ -132,6 +132,10 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'kernel.resume': ['you'],
     'files.upload': ['you'],
     'files.open': ['you'],
+    'files.list': ['you'],
+
+    // No thread holds it until a request to the model carries pictures, since it would show nothing.
+    'files.look': [],
 
     // The codes that sign a device in while nobody can.
     'devices.issue-operator-code': ['host'],

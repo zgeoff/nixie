@@ -66,5 +66,10 @@ function buildStreamFiles(program: ProgramRun): WrittenFile[] {
     ] as const
   )
     .filter(([, output]) => output.totalBytes > CODE_RUN_LIMITS.shownStreamBytes)
-    .map(([path, output]) => ({ path, mediaType: 'text/plain', content: output.bytes }));
+    .map(([path, output]) => ({
+      path,
+      mediaType: 'text/plain',
+      content: output.bytes,
+      isStream: true,
+    }));
 }

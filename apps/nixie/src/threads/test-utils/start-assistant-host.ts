@@ -128,6 +128,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       storage,
       userID: USER.id,
       threadType: 'threads.thread',
+      scrubBytes: (bytes) => bytes,
       uploads: [{ types: ['image/png'], maxBytes: 1024 * 1024, maxPerMessage: 2 }],
     });
 
@@ -136,8 +137,11 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       shortIDs,
       zone: () => ZONE,
       collectResultMarks: null,
-      readFile: (threadID, fileID, wired) =>
-        filing.readThreadFile.readInfo(threadID, fileID, wired),
+      readFile: async (threadID, fileID, wired) => {
+        const info = await filing.readThreadFile.readInfo(threadID, fileID, wired);
+
+        return info === null || 'kind' in info ? null : info;
+      },
     });
 
     const chat = createConversation({
@@ -464,11 +468,11 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     // Uploads a picture as the user, and returns its file ID.
     upload: async (name: string) => {
       const bytes = await encodeTestPicture({ width: 4, height: 3 }, 'png');
-      const made = await act('files.upload', { name, mediaType: 'image/png', bytes: bytes.length });
+      const made = await act('files.upload', { mediaType: 'image/png', bytes: bytes.length });
 
       const fileID = z.object({ file: z.string() }).parse(made).file;
 
-      await parts.filing.web.writeUpload(fileID, bytes);
+      await parts.filing.web.writeUpload(fileID, { name, bytes });
 
       return fileID;
     },

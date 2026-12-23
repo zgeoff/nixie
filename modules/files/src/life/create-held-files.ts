@@ -4,6 +4,8 @@ import type { ActionOrigin } from '@heynixie/kernel';
 // loses them, so the bytes it leaves open to nobody, and the clean-up removes them.
 export interface HeldFile {
   readonly key: Uint8Array;
+
+  // An upload's name comes with its bytes.
   readonly name: string;
   readonly mediaType: string;
 
