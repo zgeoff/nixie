@@ -15,6 +15,7 @@ test('it comes once a failure is 10 minutes old, with no new read of nixie', asy
       holds: [],
       failing: [{ worker: 'kernel.due', times: 2, sinceMs: 0, reason: 'the disk is full' }],
       leftOut: [],
+      refusedPlaces: [],
     },
   });
 

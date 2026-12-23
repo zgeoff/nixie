@@ -2,7 +2,9 @@ import type {
   ActionOrigin,
   ActionResult,
   AnyScope,
+  FeatureNetwork,
   JsonValue,
+  Reach,
   ReadTx,
   Scope,
   SubjectRef,
@@ -213,6 +215,10 @@ export interface Step<S extends Scope = AnyScope> {
   // that keeps records of its own, such as a model's transcript, comes back to the feature this way.
   readonly within: <T>(wired: WiredTx, work: (tx: StepTx<S>) => Promise<T>) => Promise<T>;
 
+  // Reaches the places that the runner's reaches name and the rules allow, for work with no action,
+  // such as a socket. It closes with the step. A change outside is an action.
+  readonly network: FeatureNetwork;
+
   // The step returned, the thread finished, or the host stopped, so nothing this step does will be
   // kept.
   readonly stopped: AbortSignal;
@@ -248,6 +254,11 @@ export interface RunnerOptions<S extends Scope> {
   // finished. A feature whose work is counted by run begins one here. The step that tidies up after
   // a stop runs without it, unless another message woke the thread too.
   readonly onWoken?: (tx: WriteTx<S>, threadID: string) => Promise<void>;
+
+  // The places a step's network goes to, read before each step. The rules judge each alone, by the
+  // name <feature>.step, and one they ask about is refused unless its coveredBy stands in for the
+  // user. Left out, the network reaches nothing.
+  readonly reaches?: (tx: ReadTx<S>) => Promise<readonly Reach[]> | readonly Reach[];
 
   // Steps the feature's threads through a pause of all of nixie, such as a conversation that the
   // user goes on talking to. A hold on any subject of a thread's cause still keeps it from its next

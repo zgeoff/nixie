@@ -1099,3 +1099,80 @@ test('it shows a message that nixie posted before its answer was lost, and waits
 
   expect(rendered.queryByRole('progressbar', { name: 'nixie is working' })).toBeNull();
 });
+
+test('it stops a later turn under a new ID after a stop that got no answer', async () => {
+  const user = userEvent.setup();
+  const streams = buildLiveStreams();
+
+  const stub = buildStubNixie(
+    {
+      'conversation.read': [],
+      'agent.transcript': [],
+      'kernel.actors': [],
+      'kernel.questions': [],
+    },
+    { 'agent.interrupt': { kind: 'stopped', hasBegun: false } },
+  );
+
+  const rendered = render(
+    <LiveProvider onRefused={() => {}}>
+      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
+        <OutboxProvider>
+          <Conversation />
+        </OutboxProvider>
+      </UnsentProvider>
+    </LiveProvider>,
+    {
+      modules: [conversationModule],
+      nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } },
+    },
+  );
+
+  await rendered.findByLabelText('Message');
+
+  streams.opened[0]?.push({ kind: 'opened', headSeq: 1, feedID: 'feed-1' });
+
+  streams.opened[0]?.push({
+    kind: 'preview',
+    preview: { kind: 'turn-started', threadID: 'conversation', turnID: 'turn-1' },
+  });
+
+  const first = await rendered.findByRole('button', { name: 'Stop' });
+
+  await user.click(first);
+  await rendered.findByText(/^The stop did not go through\./u);
+
+  streams.opened[0]?.push({
+    kind: 'preview',
+    preview: {
+      kind: 'turn-ended',
+      threadID: 'conversation',
+      turnID: 'turn-1',
+      outcome: 'interrupted',
+    },
+  });
+
+  await waitFor(() => {
+    expect(rendered.queryByRole('button', { name: 'Stop' })).toBeNull();
+  });
+
+  streams.opened[0]?.push({
+    kind: 'preview',
+    preview: { kind: 'turn-started', threadID: 'conversation', turnID: 'turn-2' },
+  });
+
+  const second = await rendered.findByRole('button', { name: 'Stop' });
+
+  await user.click(second);
+
+  await waitFor(() => {
+    const ids = stub.calls
+      .filter((call) => call.operation === 'agent.interrupt')
+      .map((call) => call.clientActionID);
+
+    expect({ presses: ids.length, names: new Set(ids).size }).toStrictEqual({
+      presses: 2,
+      names: 2,
+    });
+  });
+});

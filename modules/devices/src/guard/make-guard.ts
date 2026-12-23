@@ -42,7 +42,7 @@ function findActingSession(
     .with({ kind: 'answer' }, (answer) =>
       answer.wasHeld === true ? null : { actor: answer.answeredBy, cause: answer.cause },
     )
-    .with({ kind: 'attempt' }, () => null)
+    .with({ kind: 'attempt' }, { kind: 'reach' }, () => null)
     .exhaustive();
 
   if (acting === null || !actorIDs.has(acting.actor.id)) {

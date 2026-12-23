@@ -110,7 +110,7 @@ test('it keeps the buttons of an old approval off while the read of the approval
 
   const stub = buildStubNixie({
     'kernel.actors': [],
-    'kernel.status': { holds: [], failing: [], leftOut: [] },
+    'kernel.status': { holds: [], failing: [], leftOut: [], refusedPlaces: [] },
     'kernel.questions': [buildMockQuestion()],
   });
 

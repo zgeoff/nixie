@@ -4,7 +4,7 @@ import type { Status } from '../../types.ts';
 
 export async function readStatus(
   ktx: KernelReadTx | KernelWriteTx,
-  context: Pick<KernelContext, 'failures' | 'operations'>,
+  context: Pick<KernelContext, 'failures' | 'operations' | 'refusedPlaces'>,
 ): Promise<Status> {
   const facts = await readHoldFacts(ktx);
 
@@ -12,5 +12,6 @@ export async function readStatus(
     holds: facts.holds,
     failing: context.failures.list(),
     leftOut: context.operations.listLeftOut(),
+    refusedPlaces: context.refusedPlaces.list(),
   };
 }

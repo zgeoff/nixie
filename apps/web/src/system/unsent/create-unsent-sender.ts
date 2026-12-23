@@ -1,17 +1,19 @@
 import { match } from 'ts-pattern';
+import { runWithinLimit } from '../act/run-within-limit.ts';
 import type { NixieClient } from '../types.ts';
 import type { MessageSend } from './build-message-send.ts';
+import { buildRenamedMessage } from './build-renamed-message.ts';
 import { SIGNED_OUT_KEY } from './constants.ts';
 import { createUnsentStore } from './create-unsent-store.ts';
 import { describeUploadRefusal } from './describe-upload-refusal.ts';
 import { formatThing } from './format-thing.ts';
 import { isFileGone } from './is-file-gone.ts';
-import { pickNextID } from './pick-next-id.ts';
 import { pickNextStep } from './pick-next-step.ts';
 import type { NextStep } from './pick-next-step.ts';
 import { pickRetryDelay } from './pick-retry-delay.ts';
 import { pickSendOutcome } from './pick-send-outcome.ts';
 import { pickUnsentState } from './pick-unsent-state.ts';
+import { pickUploadLimit } from './pick-upload-limit.ts';
 import type {
   UnsentDraft,
   UnsentEntry,
@@ -168,11 +170,15 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
   const lookUp = async (message: UnsentMessage, send: MessageSend): Promise<void> => {
     const asksSoFar = state.asks;
 
-    const found = await send.readPosted(nixie.client, message.clientActionID);
+    const found = await runWithinLimit(nixie, message, () =>
+      send.readPosted(nixie.client, message.clientActionID),
+    );
 
     // Another tab may have signed in anew, and that session knows nothing of the ID. Asked last, so
     // the answer above came from this session.
-    const current = await nixie.client.session.current({});
+    const current = await runWithinLimit(nixie, { operation: 'session.current' }, () =>
+      nixie.client.session.current({}),
+    );
 
     if (current.sessionID !== options.sessionID) {
       endSession();
@@ -205,7 +211,11 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
       return;
     }
 
-    const answer = await nixie.client.uploadFile(next);
+    const answer = await runWithinLimit(
+      nixie,
+      { operation: 'files.upload', limitMs: pickUploadLimit(next.size, message.failures) },
+      (signal) => nixie.client.uploadFile(next, { signal }),
+    );
 
     if (answer.kind === 'refused') {
       refuse(message, { kind: 'refused', reason: describeUploadRefusal(answer.result) });
@@ -235,16 +245,19 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
   };
 
   const post = async (message: UnsentMessage, send: MessageSend): Promise<void> => {
-    const value = await send.post(
-      nixie.client,
-      {
-        about: message.about,
-        text: message.text,
-        files: message.files.map((file) => file.uploadedAs).filter((id) => id !== null),
-        zone: message.zone,
-        writtenAtMs: message.writtenAtMs,
-      },
-      message.clientActionID,
+    // A post given up at its limit is never aborted, because nixie may be posting it.
+    const value = await runWithinLimit(nixie, message, () =>
+      send.post(
+        nixie.client,
+        {
+          about: message.about,
+          text: message.text,
+          files: message.files.map((file) => file.uploadedAs).filter((id) => id !== null),
+          zone: message.zone,
+          writtenAtMs: message.writtenAtMs,
+        },
+        message.clientActionID,
+      ),
     );
 
     settlePost(message, { value, isEarlier: false });
@@ -257,16 +270,7 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
       return;
     }
 
-    const renamed = {
-      ...message,
-      sessionID: options.sessionID,
-      failures: 0,
-      retryAtMs: null,
-      refusal: null,
-      files: message.files.map((file) => ({ ...file, uploadedAs: null })),
-      ...change,
-      clientActionID: pickNextID(message),
-    };
+    const renamed = buildRenamedMessage(message, options.sessionID, change);
 
     if (store.isStored(message.clientActionID)) {
       store.put(renamed);

@@ -73,7 +73,7 @@ interface TaskRowProps {
 function TaskRow(props: TaskRowProps): ReactNode {
   const task = props.task;
   const name = task.name ?? 'A forgotten task';
-  const press = usePress('tasks.stop');
+  const press = usePress('tasks.stop', task);
   const queryClient = useQueryClient();
   const isCatchingUp = useCatchingUp('tasks.list');
   const [isOpen, setOpen] = useState(false);
