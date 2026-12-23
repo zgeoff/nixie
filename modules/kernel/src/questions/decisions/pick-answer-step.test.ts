@@ -400,9 +400,29 @@ test.each([
     nowMs: row.facts.nowMs,
     input: row.facts.input,
     current: ctx.descriptions[row.facts.current],
+    canRetry: true,
   };
 
   expect(pickAnswerStep({ ...ctx.question, ...row.question }, row.answer, facts)).toStrictEqual(
     row.expected,
   );
+});
+
+test('#pickAnswerStep refuses to send again a send whose time has passed', () => {
+  const ctx = setupTest();
+
+  const step = pickAnswerStep(
+    {
+      ...ctx.question,
+      target: 'unknown-send',
+      choices: [{ choice: 'retry', label: 'Send it again' }],
+    },
+    { choice: 'retry', seenDescriptionVersion: 'v1' },
+    { nowMs: 1000, input: 'present', current: ctx.descriptions.drawn, canRetry: false },
+  );
+
+  expect(step).toStrictEqual({
+    kind: 'invalid',
+    issues: [{ path: ['choice'], message: 'the time to send it again has passed' }],
+  });
 });

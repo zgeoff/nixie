@@ -39,6 +39,7 @@ export function buildSmall(actors: Actors) {
     features,
     capabilities,
     policy: (_wired, input) => Promise.resolve(decide(input, runsFreely)),
+    whenUnknown: { read: 'fail', change: 'ask' },
 
     // No thread waits for a late result, and no secret is kept.
     outbox: () => Promise.resolve({ kind: 'delivered' }),

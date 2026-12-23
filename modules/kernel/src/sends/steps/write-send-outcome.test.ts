@@ -174,11 +174,11 @@ async function setupTest() {
         const send = await testHost.store.withReadTransaction((tx) =>
           KERNEL_OWNER.toTables(tx)
             .selectFrom('kernel_sends')
-            .select(['state', 'refused_count'])
+            .select(['state', 'refused_keys'])
             .executeTakeFirst(),
         );
 
-        expect(send).toMatchObject({ state: 'queued', refused_count: 1 });
+        expect(send).toMatchObject({ state: 'queued', refused_keys: 1 });
       }),
     forgetAction: (actionID: string) =>
       testHost

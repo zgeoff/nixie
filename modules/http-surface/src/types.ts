@@ -42,13 +42,15 @@ export type DigestResult =
     };
 
 export interface ActOptions {
+  // Names the action for good, so a repeat under the same key acts no second time.
+  readonly once?: string;
   readonly presence?: Presence;
   readonly waitForOutcomeMs?: number;
   readonly signal?: AbortSignal;
 }
 
-// Only a repeat under a key diverges, and the transport passes no key.
-interface Diverged {
+// Other input came under a key that already acted.
+export interface Diverged {
   readonly kind: 'diverged';
   readonly operation: string;
   readonly once: string;
@@ -62,6 +64,12 @@ export interface OperationCapability {
     input: unknown,
     options?: ActOptions,
   ) => Promise<WireActionResult | Diverged>;
+
+  // False for an operation whose repeat can't give its result again, such as a new secret.
+  readonly isResultKept: (name: string) => boolean;
+
+  // What the action under the key became, or null when none began. It never acts.
+  readonly findAction: (name: string, once: string) => Promise<WireActionResult | Diverged | null>;
   readonly digest: (name: string, input: unknown) => DigestResult;
   readonly follow: (afterSeq: number, signal: AbortSignal) => AsyncIterable<EventEnvelope>;
 }

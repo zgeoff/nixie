@@ -52,7 +52,7 @@ test('it clears the sealed bytes of a message you forgot right before a kill, on
 
   const posted = await ctx.nixie
     .connect(first, token)
-    .act('conversation.post', { text: 'Water the ferns.', key: 'ferns' });
+    .act('conversation.post', { text: 'Water the ferns.' });
 
   invariant(posted.kind === 'done', `nixie took no message: ${JSON.stringify(posted)}`);
 

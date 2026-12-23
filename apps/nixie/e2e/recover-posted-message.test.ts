@@ -9,7 +9,7 @@ async function setupTest() {
   return {
     nixie: await createFaultNixie(createTempDir('recover-post').path),
     post: (you: NixieClient) =>
-      you.act('conversation.post', { text: 'Water the ferns.', key: 'ferns' }),
+      you.act('conversation.post', { text: 'Water the ferns.' }, { clientActionID: 'ferns' }),
     readTexts: async (you: NixieClient) => {
       const read = await you.act('conversation.read', {});
 

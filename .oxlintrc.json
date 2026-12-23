@@ -345,8 +345,8 @@
       }
     },
     {
-      // The small distribution's entry point chooses its clock and ID source, and its install and
-      // start open the store.
+      // The small distribution's entry point chooses its clock and ID source, its install and start
+      // open the store, and its commands open and call the host socket.
       "files": ["apps/small/src/**"],
       "rules": {
         "nixie/choose-in-start": [
@@ -354,6 +354,7 @@
           {
             "allow": [
               "apps/small/src/main.ts",
+              "apps/small/src/run-small-command.ts",
               "apps/small/src/install-small.ts",
               "apps/small/src/start-small.ts"
             ]

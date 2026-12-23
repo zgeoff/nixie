@@ -89,6 +89,15 @@ test.each([
     }),
     'It may have gone through. nixie will not try to send it again.',
   ],
+  [
+    'failed after an attempt that may have gone',
+    new ActionFailureError('conversation.post', {
+      kind: 'sent',
+      actionID: 'a-1',
+      outcome: { kind: 'failed', reason: 'it got no answer', mayHaveGone: true },
+    }),
+    'It may have gone through, and nixie will not try to send it again: it got no answer. Check before you try it again.',
+  ],
 ])('it marks a send that %s as maybe sent, so nothing posts it twice', (_case, error, reason) => {
   expect(pickSendOutcome(error)).toStrictEqual({ status: 'unknown', reason });
 });

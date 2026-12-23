@@ -1,11 +1,11 @@
 import { existsSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join } from 'node:path';
+import type { BackupAnswer } from '@heynixie/contract/host';
 import { KEY_TABLES, LOG_SEQ } from '@heynixie/events';
 import type { Clock, IDSource } from '@heynixie/kernel';
 import type { Store } from '@heynixie/storage';
 import type { StoreCopyRequest } from '@heynixie/store-sqlite';
 import invariant from 'tiny-invariant';
-import type { BackupAnswer } from '../host/host-contract.ts';
 import { BACKUP_FILES_FOLDER } from './constants.ts';
 import { readStoreNames } from './read-store-names.ts';
 import { writeFilesCopy } from './write-files-copy.ts';

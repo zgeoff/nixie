@@ -63,7 +63,7 @@ test('it offers no rule once the user edited the card', () => {
 
 test('it offers no rule for a send nixie lost track of', () => {
   const question = buildMockQuestion({
-    reason: { kind: 'unknown-send', sendID: 'send-1', attempts: 2 },
+    reason: { kind: 'unknown-send', sendID: 'send-1', attempts: 2, why: 'no-retry', probes: [] },
     choices: [
       { choice: 'retry', label: 'Try again' },
       { choice: 'drop', label: 'Drop' },

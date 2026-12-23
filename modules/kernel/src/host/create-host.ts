@@ -143,10 +143,13 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
   // twice the stop timeout, and the sends and prepares, stopped beside them, at most once.
   const runStop = async (graceMs: number): Promise<StopReport> => {
     const working = finishWork();
+    const isCut = graceMs > 0 && (await settleWithin(working, graceMs, plan.clock)) === null;
 
-    if (graceMs > 0) {
-      await settleWithin(working, graceMs, plan.clock);
-    }
+    const grace = isCut
+      ? [
+          `grace: work under way outlived the ${String(graceMs)} ms a stop allows, so it was aborted`,
+        ]
+      : [];
 
     const deadlineMs = plan.clock.now() + 2 * parts.stopTimeoutMs;
 
@@ -172,7 +175,7 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
 
     const finish = async (): Promise<StopReport> => ({
       abandoned,
-      errors: [...sends.errors, ...services, ...(await closeStore(plan.store, fence))],
+      errors: [...grace, ...sends.errors, ...services, ...(await closeStore(plan.store, fence))],
     });
 
     const finishing = finish();
@@ -186,7 +189,7 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
 
     stopping = finishing;
 
-    return { abandoned, errors: [...sends.errors, ...services, HELD_STORE_ERROR] };
+    return { abandoned, errors: [...grace, ...sends.errors, ...services, HELD_STORE_ERROR] };
   };
 
   const host: Host<Ops> = {

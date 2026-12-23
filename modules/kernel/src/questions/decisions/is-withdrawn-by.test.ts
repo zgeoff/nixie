@@ -13,6 +13,7 @@ function setupTest() {
     ],
     inputErased: false,
     raisedEventErased: false,
+    isSendOver: false,
   };
 
   return { candidate };
@@ -101,6 +102,12 @@ test.each([
     name: 'a forget that erased the event that raised a question about an unknown send',
     by: { kind: 'forget', subject: { type: 'notebook.page', id: 'p-1' } },
     overrides: { reason: 'unknown-send', raisedEventErased: true },
+    expected: true,
+  },
+  {
+    name: 'a forget that ended the send that a question asks about',
+    by: { kind: 'forget', subject: { type: 'notebook.page', id: 'p-1' } },
+    overrides: { reason: 'unknown-send', isSendOver: true },
     expected: true,
   },
   {

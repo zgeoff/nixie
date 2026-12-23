@@ -2,7 +2,6 @@ import { field } from '@heynixie/kernel';
 import { z } from 'zod';
 
 const TEXT_ISSUE = 'set text to the words of the message';
-const KEY_ISSUE = 'set key to a string that names this one message, or leave it out';
 
 export const FILES_ISSUE = 'name each file once';
 
@@ -14,9 +13,6 @@ export const postInput = z.object(
     text: z
       .string({ error: TEXT_ISSUE })
       .refine((text) => text.trim() !== '', { error: TEXT_ISSUE }),
-
-    // Names this one message for its author, such as a client's message ID, so a retry posts once.
-    key: z.string({ error: KEY_ISSUE }).min(1, { error: KEY_ISSUE }).optional(),
 
     // Files the message holds, such as pictures the user just uploaded. Each counts against the
     // limit of its kind once, so it is named once.
@@ -46,12 +42,6 @@ export const postRefusal = z.object({
   fileID: z.string(),
 });
 
-// repeat is set only when the key was used before: same-text answers the first message, and
-// other-text answers it too but means the caller reused the key for other words or other files,
-// which posts nothing.
-export const postOutput = z.object({
-  messageID: z.string(),
-  repeat: z.enum(['same-text', 'other-text']).optional(),
-});
+export const postOutput = z.object({ messageID: z.string() });
 
 export type PostOutput = z.infer<typeof postOutput>;

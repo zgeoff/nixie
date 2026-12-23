@@ -135,7 +135,7 @@ export async function runVerifyHarness(): Promise<void> {
     event: 'ready',
 
     // the session cookie is Secure, which Chrome keeps on plain HTTP only for localhost
-    web: url.replace('127.0.0.1', 'localhost'),
+    web: url,
     control: control.url.href,
     cli: nixie.cliPath,
     db: nixie.dataPath,
