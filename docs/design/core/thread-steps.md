@@ -115,9 +115,6 @@ await kit.uses.threads.readDelivered(wired, threadID, ['draft-7', 'draft-8']);
 // Each open thread that may use at least one of them, by its column and its open task run.
 await kit.uses.threads.readThreadsThatMay(wired, ['garden.dig']); // → ['conversation', '6f1c…']
 
-// On threads.runners.use, about the feature's own threads. It counts the waits that can still fire.
-await kit.uses.runner.countWaits(wired, threadID); // → 1
-
 // On the threads service, for the distribution to hand to a feature as a port.
 threadsService.readRecord(wired, threadID, query); // any thread; the shape OwnThreads.readRecord has
 threadsService.wasTyped(wired, tx.action, 'https://shop.example/reset?key=…'); // → true
@@ -193,7 +190,8 @@ After a restore:
 
 - The first start under the restored hold writes one `threads.restored` event: each thread with an
   open task run or an open step, and each whose actions hadn't ended, with their number. A later
-  start writes no second one.
+  start of the same copy writes no second one.
+- No thread steps before that event is written.
 
 ## When something arrives in the middle
 
@@ -218,6 +216,7 @@ After a restore:
 | `step.network`                                                          | the kernel, in [background network](./background-network.md) | runners                                                                       |
 | `readLastForgetSeq`                                                     | [events and forgetting](./events-and-forgetting.md)          | `forgotten`                                                                   |
 | `Host.restoredFrom`, `host.stop({ graceMs })`, `capability.listOffered` | [kernel actions](./kernel-actions.md)                        | threads                                                                       |
+| A restored hold that names its copy and time, `readOpenActionCounts`    | [kernel actions](./kernel-actions.md)                        | `threads.read-restored`                                                       |
 | `threads.read-restored`                                                 | threads                                                      | the page that shows a restore, in [backup and health](./backup-and-health.md) |
 
 ## Designer's calls and assumptions

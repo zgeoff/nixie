@@ -63,6 +63,58 @@ test.each<Extract<ThreadClear, { readonly clear: object }>>([
   },
   { kind: 'threads.taken', clear: { messageIDs: ['m-1'] } },
   { kind: 'threads.step-ended', clear: { nextAtMs: null, heardInterrupt: true } },
+  {
+    kind: 'threads.step-ended',
+    clear: { nextAtMs: 1000, heardInterrupt: false, isTurnOpen: true },
+  },
+  {
+    kind: 'threads.opened',
+    clear: {
+      feature: 'scripts',
+      kind: 'scripts',
+      cause: [],
+      startedBy: 'home',
+      withheld: [],
+      inheritedUses: [],
+      followed: {
+        kind: 'desk',
+        operations: ['notes.dig'],
+        limits: [{ run: { type: 'desk.run', id: 'r-1' }, maxActions: { 'notes.dig': 3 } }],
+      },
+    },
+  },
+  {
+    kind: 'threads.run-began',
+    clear: {
+      run: { type: 'desk.run', id: 'r-1' },
+      operations: null,
+      onlyUses: [],
+      maxActions: { 'notes.dig': 3 },
+    },
+  },
+  { kind: 'threads.heard', clear: { threadID: 'home', sender: 'calls' } },
+  {
+    kind: 'threads.action-counted',
+    clear: { runs: [{ type: 'desk.run', id: 'r-1' }], operation: 'notes.dig', keyDigest: 'd-1' },
+  },
+  {
+    kind: 'threads.action-settled',
+    clear: {
+      runs: [{ type: 'desk.run', id: 'r-1' }],
+      operation: 'notes.dig',
+      keyDigest: 'd-1',
+      isKept: false,
+    },
+  },
+  {
+    kind: 'threads.restored',
+    clear: {
+      copiedAtMs: 1000,
+      threads: [
+        { threadID: 'home', kind: 'desk', hasOpenRun: true, hasOpenStep: false, openActions: 2 },
+      ],
+    },
+  },
 ])('it reads a well-formed $kind', (event) => {
   expect(parseThreadClear(event.kind, { ...event.clear })).toStrictEqual(event);
 });
@@ -123,6 +175,10 @@ test.each([
   ],
   ['threads.taken', { messageIDs: [7] }, 'messageIDs.0'],
   ['threads.step-ended', { nextAtMs: null }, 'heardInterrupt'],
+  ['threads.heard', { threadID: 'home' }, 'sender'],
+  ['threads.action-counted', { runs: [], operation: 'notes.dig' }, 'keyDigest'],
+  ['threads.action-settled', { runs: [], operation: 'notes.dig', keyDigest: 'd-1' }, 'isKept'],
+  ['threads.restored', { copiedAtMs: 1000 }, 'threads'],
   ['threads.opened', null, 'content'],
 ])('it refuses %s with %o, and names the field', (kind, clear, field) => {
   expect(() => parseThreadClear(kind, clear)).toThrowWithMessage(

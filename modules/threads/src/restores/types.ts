@@ -1,5 +1,5 @@
 // A thread that a restore cut in the middle of something.
-export interface RestoredThread {
+interface RestoredThread {
   readonly threadID: string;
   readonly kind: string;
   readonly hasOpenRun: boolean;

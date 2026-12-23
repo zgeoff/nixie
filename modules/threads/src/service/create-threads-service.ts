@@ -118,7 +118,7 @@ export interface ThreadsOptions {
 }
 
 // oxlint-disable-next-line typescript/consistent-type-definitions -- an interface has no index signature, so it fails the operation map
-export type ThreadsOperations = {
+type ThreadsOperations = {
   readonly 'threads.read-restored': ReadRestoredOperation;
 };
 
