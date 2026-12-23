@@ -107,7 +107,7 @@ export interface LoopSettings {
 }
 
 // The way to the model for one request. Closing it cuts off whatever the request still has out.
-export interface OpenedProvider {
+interface OpenedProvider {
   readonly kind: 'open';
   readonly provider: ModelProvider;
   readonly close: () => void;
