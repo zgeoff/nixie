@@ -109,9 +109,6 @@ export interface KernelTables
     // JSON: the import summary activation recorded, as the import gave it.
     summary: string | null;
   };
-
-  // The subject types that only their own feature can end, also while a start leaves it out.
-  readonly kernel_never_forgotten: { subject_type: string };
   readonly kernel_actors: {
     role: string;
     actor_id: string;

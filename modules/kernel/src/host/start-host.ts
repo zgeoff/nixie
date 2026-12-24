@@ -10,7 +10,6 @@ import { installationKey } from '../installation/installation-key.ts';
 import type { HeldInstallation } from '../installation/installation-key.ts';
 import type { OpenedInstallation } from '../installation/open-installation.ts';
 import type { InstallationRequest } from '../installation/resolve-installation.ts';
-import { writeNeverForgotten } from '../installation/write-never-forgotten.ts';
 import { runAnswerSweep } from '../kernel-ops/answer/run-answer-sweep.ts';
 import type { KernelContext } from '../kernel-parts.ts';
 import { createClosedNetwork } from '../reach/create-closed-network.ts';
@@ -332,6 +331,7 @@ async function runStart<
     ]),
     owners: refusal.owners,
     shortIDPrefixes: refusal.shortIDPrefixes,
+    neverForgotten: refusal.neverForgotten,
     forgetWidens: refusal.forgetWidens,
     wired,
     signal: controller.signal,
@@ -450,14 +450,6 @@ async function runStart<
       log: null,
     };
   }
-
-  // Before anyone can ask for a forget.
-  await opened.context.write((ktx) =>
-    writeNeverForgotten(ktx, {
-      features: new Set(plan.features.map((feature) => feature.name)),
-      types: refusal.neverForgotten,
-    }),
-  );
 
   const created = createHost<OperationsOf<Features, Services>>({
     plan,

@@ -985,7 +985,7 @@ test('it refuses to open a locked secret and keeps it while the distribution lea
   });
 });
 
-test('it lets nobody forget a part of a lock while the distribution leaves the vault out', async () => {
+test('it opens a locked secret no more once you forgot the parts of its lock while the distribution left the vault out', async () => {
   const ctx = await setupTest();
 
   ctx.live.add('fern');
@@ -998,14 +998,16 @@ test('it lets nobody forget a part of a lock while the distribution leaves the v
 
   const without = await ctx.restartWithoutVault();
   const forgotten = await ctx.forgetLockParts(without);
+  const next = await ctx.restart();
+  const revealed = await next.act('secrets.reveal', { ref });
+  const parts = await ctx.readPairRows();
+  const locked = await ctx.readLockedCount();
 
-  await ctx.restart();
-
-  const revealed = await ctx.actWithTap(ctx.client, 'fern', 'secrets.reveal', { ref });
-
-  expect({ forgotten, revealed: revealed.result }).toMatchObject({
-    forgotten: ['refused', 'refused', 'refused', 'refused'],
-    revealed: { kind: 'done', value: { value: 'sow-deep-at-dawn' } },
+  expect({ forgotten, revealed: revealed.kind, parts, locked }).toStrictEqual({
+    forgotten: ['done', 'done', 'done', 'done'],
+    revealed: 'refused',
+    parts: { pairs: 0, recovery: 0, copies: 0 },
+    locked: 1,
   });
 });
 
