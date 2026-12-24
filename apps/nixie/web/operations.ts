@@ -527,7 +527,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Signs out the device that asks, with every device that was signed in from it, and names each one signed out.
+    // Signs out the device that asks, and names it. The devices that were signed in from it stay.
     // effects: devices.sign-out
     readonly 'devices.sign-out': {
       readonly input: Readonly<Record<string, never>>;

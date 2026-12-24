@@ -41,6 +41,9 @@ const systemWatches: readonly LiveWatch[] = [
   { eventKindPrefix: 'kernel.action-edited', operations: ['kernel.result'] },
   { eventKindPrefix: 'kernel.action-settled', operations: ['kernel.result'] },
   { eventKindPrefix: 'events.erased', operations: ['kernel.result'] },
+
+  // "Lock now" shows only while you have a passkey
+  { eventKindPrefix: 'devices.passkey-', operations: ['devices.list-passkeys'] },
   { eventKindPrefix: '', operations: ['kernel.activity'] },
 ];
 

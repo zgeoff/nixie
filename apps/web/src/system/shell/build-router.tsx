@@ -8,7 +8,6 @@ import {
 import type { ReactNode } from 'react';
 import { ActivityPage } from '../activity/activity-page.tsx';
 import { FailuresPage } from '../failures/failures-page.tsx';
-import { LockPage } from '../lock/lock-page.tsx';
 import type { WebModule } from '../modules/types.ts';
 import { QuestionsPage } from '../questions/questions-page.tsx';
 import { FINISH_PATH } from '../sign-in/constants.ts';
@@ -42,12 +41,6 @@ const failuresRoute = createRoute({
   component: FailuresPage,
 });
 
-const lockRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/lock',
-  component: LockPage,
-});
-
 const finishSignInRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: FINISH_PATH,
@@ -73,7 +66,6 @@ export function buildRouter(context: RouterContext, modules: readonly WebModule[
     questionsRoute,
     activityRoute,
     failuresRoute,
-    lockRoute,
     finishSignInRoute,
     ...(ownsHome ? [] : [homeRoute]),
     ...moduleRoutes,
