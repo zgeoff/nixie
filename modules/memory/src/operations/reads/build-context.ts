@@ -98,6 +98,17 @@ export function buildContext(
         [...pins.pinned, ...pins.unread].map((item) => item.itemID),
       );
 
+      const lostPins = await readLostPins(
+        tx,
+        [...told.keys()].filter((itemID) => !pinnedIDs.has(itemID)),
+      );
+
+      // The pinned memory's own block tells of these.
+      const toldPinIDs = new Set([
+        ...pinnedIDs,
+        ...lostPins.filter((pin) => pin.isEnded).map((pin) => pin.itemID),
+      ]);
+
       const index = input.opens
         ? await readIndex(tx, parts)
         : { topics: [], leftOut: { topics: 0, items: 0 } };
@@ -108,7 +119,7 @@ export function buildContext(
           : await readNews(tx, parts, {
               threadID: input.threadID,
               toldSeq: input.toldSeq,
-              pinnedIDs,
+              pinnedIDs: toldPinIDs,
             });
 
       // The thread reads these elsewhere in the same context.
@@ -123,10 +134,7 @@ export function buildContext(
         pinned: pins.pinned.filter(
           (item) => !isTold(told.get(item.itemID), item.wordsVersion, false),
         ),
-        unpinned: await readLostPins(
-          tx,
-          [...told.keys()].filter((itemID) => !pinnedIDs.has(itemID)),
-        ),
+        unpinned: lostPins,
         unread: pins.unread.filter((item) => !isTold(told.get(item.itemID), item.version, true)),
         core: {
           items: pinnedIDs.size,

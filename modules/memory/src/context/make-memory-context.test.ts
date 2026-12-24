@@ -320,3 +320,88 @@ test('it reads nothing when it is asked only about what an action changed', asyn
 
   expect({ blocks, acted: ctx.acted }).toStrictEqual({ blocks: [], acted: [] });
 });
+
+test('it says that a pinned item ended after the lapse worker retired it', async () => {
+  const ctx = await setupTest();
+
+  const pinned = await readDoneValue(
+    ctx.owner.act('memory.remember', {
+      ...ctx.labels,
+      text: 'Is in Lisbon this week',
+      subject: 'owner',
+      isPinned: true,
+      until: ctx.clock.now() + 60_000,
+    }),
+  );
+
+  const opened = await ctx.readContext([]);
+
+  ctx.clock.advance(60_000);
+
+  await ctx.runWorker('memory.lapse');
+
+  const changed = await ctx.readContext(opened);
+
+  expect(changed.map((block) => block.text)).toStrictEqual([
+    expect.stringContaining(`\n- Ended [${pinned.shortID}]\n`),
+  ]);
+});
+
+test('it tells the conversation once of a change that you made on the page', async () => {
+  const ctx = await setupTest();
+
+  const written = await readDoneValue(
+    ctx.inThread('thread-1').act('memory.remember', {
+      ...ctx.labels,
+      text: 'Waters the ferns on Mondays',
+      subject: 'owner',
+    }),
+  );
+
+  const opened = await ctx.readContext([], { opening: 'first' });
+
+  await readDoneValue(
+    ctx.owner.act('memory.edit', {
+      itemID: written.itemID,
+      version: 1,
+      text: 'Waters the ferns on Fridays',
+    }),
+  );
+
+  const changed = await ctx.readContext(opened);
+  const after = await ctx.readContext([...opened, ...changed]);
+
+  expect({ changed: changed.map((block) => block.text), after }).toStrictEqual({
+    changed: [
+      expect.stringContaining(
+        `- Changed in memory by Robin [${written.shortID}], which now reads: "Waters the ferns on Fridays"`,
+      ),
+    ],
+    after: [],
+  });
+});
+
+test('it brings an item that bears on what a step changed, and only once', async () => {
+  const ctx = await setupTest();
+
+  await readDoneValue(
+    ctx.owner.act('memory.remember', {
+      ...ctx.labels,
+      text: 'The balcony ferns need rainwater',
+      subject: 'owner',
+    }),
+  );
+
+  const query = {
+    text: '',
+    changed: [{ operation: 'reminders.set', text: 'Water the balcony ferns' }],
+  };
+
+  const related = await ctx.readContext([], query);
+  const after = await ctx.readContext(related, query);
+
+  expect({ related: related.map((block) => block.text), after }).toStrictEqual({
+    related: [expect.stringContaining('The balcony ferns need rainwater')],
+    after: [],
+  });
+});

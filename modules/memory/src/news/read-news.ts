@@ -12,7 +12,7 @@ export interface NewsQuery {
   readonly threadID: string;
   readonly toldSeq: number;
 
-  // the pinned items, which have a block of their own
+  // the pinned items and the pins that ended, which have a block of their own
   readonly pinnedIDs: ReadonlySet<string>;
 }
 

@@ -77,7 +77,7 @@ export function buildNotices(
       );
 
       const hasMoves = rows.some((row) => row.move_id !== null);
-      const topics = hasMoves ? await readMoveTopics(tx) : new Map();
+      const topics = hasMoves ? await readMoveTopics(tx) : null;
       const notices: Notice[] = [];
 
       for (const [index, row] of rows.entries()) {
@@ -88,7 +88,7 @@ export function buildNotices(
                 itemID: row.item_id,
                 current: reads[index],
               })
-            : await readMoveNotice(tx, row.move_id, topics.get(row.move_id) ?? null);
+            : await readMoveNotice(tx, row.move_id, topics?.get(row.move_id) ?? null);
 
         if (notice !== null) {
           notices.push(notice);
