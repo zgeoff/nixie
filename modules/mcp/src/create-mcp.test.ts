@@ -16,8 +16,8 @@ async function setupTest() {
       {
         localOrigins: new Set<string>(),
 
-        // The slow server sends no reply until the request is given up, and the strict one refuses
-        // every key. Any other lists one tool.
+        // The slow server sends no reply until the request is given up, the strict one refuses every
+        // key, and the broken one answers with an error. Any other lists one tool.
         fetch: (_pass, url, init) => {
           const server = new URL(url).hostname.replace('.example', '');
 
@@ -29,6 +29,10 @@ async function setupTest() {
                 reject(new Error('given up'));
               });
             });
+          }
+
+          if (server === 'broken') {
+            return Promise.resolve(new Response('no', { status: 503 }));
           }
 
           if (server === 'strict') {
@@ -178,6 +182,28 @@ test('it shows no failure of a server that is disconnected', async () => {
   const failing = await ctx.readFailing();
 
   expect(failing).toStrictEqual([]);
+});
+
+test('it shows why the server that is left keeps failing, once the other is disconnected', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect('strict');
+  await ctx.connect('broken');
+  await ctx.advance(60_000);
+  await ctx.you.act('mcp.disconnect', { server: 'strict' });
+
+  await waitForQuiet();
+
+  const failing = await ctx.readFailing();
+
+  expect(failing).toStrictEqual([
+    {
+      worker: 'mcp.list-tools',
+      times: expect.any(Number),
+      sinceMs: 0,
+      reason: 'the server answered with status 503',
+    },
+  ]);
 });
 
 test('it asks a server again at its own time while another stays silent', async () => {

@@ -31,61 +31,45 @@ export function buildToolLister(
     round.connected.abort();
   });
 
-  // Returns the failure, or null.
   const listServer = async (
     context: WorkerContext<MCPScope>,
     server: ConnectedServer,
-    cut: AbortSignal,
-  ): Promise<Error | null> => {
-    try {
-      const line = {
-        url: server.address.url,
-        network: context.network,
-        key: keys.seal(server.keyRef),
-      };
+    signal: AbortSignal,
+  ): Promise<void> => {
+    const line = {
+      url: server.address.url,
+      network: context.network,
+      key: keys.seal(server.keyRef),
+    };
 
-      const tools = await withLimit(clock, cut, (signal) => listTools(line, signal));
+    const tools = await withLimit(clock, signal, (limited) => listTools(line, limited));
 
-      await context.write((tx) =>
-        tx.append({
-          kind: MCP_KINDS.listed,
-          subject: { type: SERVER_SUBJECT_TYPE, id: server.connectionID },
-          payload: { tools: [...tools] },
-        }),
-      );
-
-      return null;
-    } catch (error) {
-      // A listing that was cut short says nothing of the server.
-      if (cut.aborted) {
-        return null;
-      }
-
-      const previous = retries.get(server.connectionID);
-
-      retries.set(server.connectionID, buildListingRetry(previous, clock.now()));
-
-      return error instanceof Error ? error : new Error('a listing failed', { cause: error });
-    }
+    await context.write((tx) =>
+      tx.append({
+        kind: MCP_KINDS.listed,
+        subject: { type: SERVER_SUBJECT_TYPE, id: server.connectionID },
+        payload: { tools: [...tools] },
+      }),
+    );
   };
 
   // Asks each server that is due at once, and one that falls due while another is still silent at its
-  // own time. Returns the failures.
-  const listAll = async (context: WorkerContext<MCPScope>): Promise<readonly Error[]> => {
+  // own time.
+  const listAll = async (context: WorkerContext<MCPScope>): Promise<readonly unknown[]> => {
     const cut = AbortSignal.any([context.signal, round.connected.signal]);
     const listings = collectListings(round.servers, retries, clock.now());
 
     const underWay = new Set(listings.due);
     const idle = new AbortController();
 
+    const failures: unknown[] = [];
+
     if (cut.aborted || underWay.size === 0) {
       return [];
     }
 
-    const listOne = async (server: ConnectedServer): Promise<Error | null> => {
-      underWay.add(server);
-
-      const failure = await listServer(context, server, cut);
+    const listOne = async (server: ConnectedServer): Promise<void> => {
+      const asked = await toSettledResult(listServer(context, server, cut));
 
       underWay.delete(server);
 
@@ -93,23 +77,38 @@ export function buildToolLister(
         idle.abort();
       }
 
-      return failure;
+      // A listing that was cut short says nothing of the server.
+      if (asked.status === 'fulfilled' || cut.aborted) {
+        return;
+      }
+
+      const previous = retries.get(server.connectionID);
+      const retry = buildListingRetry(previous, asked.reason, clock.now());
+
+      failures.push(asked.reason);
+      retries.set(server.connectionID, retry);
+
+      await listLater(server, retry.retryAtMs);
     };
 
-    const listLater = async (server: ConnectedServer, atMs: number): Promise<Error | null> => {
+    const listLater = async (server: ConnectedServer, atMs: number): Promise<void> => {
       const over = AbortSignal.any([cut, idle.signal]);
 
       await clock.sleep(atMs - clock.now(), over);
 
-      return over.aborted ? null : listOne(server);
+      if (!over.aborted) {
+        underWay.add(server);
+
+        await listOne(server);
+      }
     };
 
-    const ended = await Promise.all([
+    await Promise.all([
       ...listings.due.map((server) => listOne(server)),
       ...listings.later.map((entry) => listLater(entry.server, entry.atMs)),
     ]);
 
-    return ended.filter((failure) => failure !== null);
+    return failures;
   };
 
   return {
@@ -134,16 +133,23 @@ export function buildToolLister(
 
       const leftIDs = new Set(left.map((server) => server.connectionID));
 
-      for (const connectionID of retries.keys()) {
-        if (!leftIDs.has(connectionID)) {
-          retries.delete(connectionID);
-        }
+      const settledIDs = [...retries.keys()].filter((connectionID) => !leftIDs.has(connectionID));
+
+      for (const connectionID of settledIDs) {
+        retries.delete(connectionID);
       }
+
+      // The reason that shows may be of a server that is listed or gone now, so one that keeps failing
+      // gives its own.
+      const lasting =
+        settledIDs.length === 0
+          ? []
+          : [...retries.values()].filter((retry) => retry.failures > 1).map((retry) => retry.error);
 
       return {
         nextAtMs: collectListings(left, retries, clock.now()).nextAtMs,
-        failures,
-        isStillFailing: retries.size > 0,
+        failures: failures.length > 0 ? failures : lasting,
+        isStillFailing: settledIDs.length === 0 && retries.size > 0,
       };
     },
   };

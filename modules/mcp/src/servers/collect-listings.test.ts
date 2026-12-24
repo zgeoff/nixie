@@ -27,7 +27,7 @@ test('it has a server that never failed due at once, beside one that waits', () 
   const waits = ctx.buildServer('waits');
   const fresh = ctx.buildServer('fresh');
 
-  const retries = new Map([['waits', { failures: 1, retryAtMs: 9000 }]]);
+  const retries = new Map([['waits', { failures: 1, error: 'refused', retryAtMs: 9000 }]]);
 
   expect(
     collectListings([waits, fresh, ctx.buildServer('listed', [])], retries, 5000),
@@ -40,8 +40,8 @@ test('it has a server that failed due once its own wait is over', () => {
   const second = ctx.buildServer('second');
 
   const retries = new Map([
-    ['first', { failures: 1, retryAtMs: 5000 }],
-    ['second', { failures: 2, retryAtMs: 9000 }],
+    ['first', { failures: 1, error: 'refused', retryAtMs: 5000 }],
+    ['second', { failures: 2, error: 'refused', retryAtMs: 9000 }],
   ]);
 
   expect(collectListings([first, second], retries, 5000)).toStrictEqual({

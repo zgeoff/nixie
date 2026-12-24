@@ -413,7 +413,9 @@ test('it counts no failure for a place that the rules refuse, when a round names
 
     return {
       nextAtMs: null,
-      failures: asked.flatMap((answer) => (answer.status === 'rejected' ? [answer.reason] : [])),
+      failures: asked.flatMap((answer): readonly unknown[] =>
+        answer.status === 'rejected' ? [answer.reason] : [],
+      ),
     };
   };
 
@@ -421,8 +423,22 @@ test('it counts no failure for a place that the rules refuse, when a round names
 
   const status = await ctx.capability().act('kernel.status', {});
 
-  const refused = expect.objectContaining({ origin: 'https://mail.example' });
-  const value = expect.objectContaining({ failing: [], refusedPlaces: [refused] });
-
-  expect(status).toStrictEqual(expect.objectContaining({ value }));
+  expect(status).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    sources: [],
+    value: {
+      holds: [],
+      failing: [],
+      leftOut: [],
+      refusedPlaces: [
+        {
+          work: 'mail.poll',
+          origin: 'https://mail.example',
+          reason: 'as the test says',
+          sinceMs: expect.any(Number),
+        },
+      ],
+    },
+  });
 });

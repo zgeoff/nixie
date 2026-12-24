@@ -428,11 +428,17 @@ test('#start counts a round that names its failures as failed, and starts the ne
 
   expect({ atMs, status, lines: ctx.lines }).toStrictEqual({
     atMs: [0, 5000],
-    status: expect.objectContaining({
-      value: expect.objectContaining({
+    status: {
+      kind: 'done',
+      actionID: expect.any(String),
+      sources: [],
+      value: {
+        holds: [],
         failing: [{ worker: 'garden.weeder', times: 2, sinceMs: 0, reason: 'the hoe broke' }],
-      }),
-    }),
+        leftOut: [],
+        refusedPlaces: [],
+      },
+    },
     lines: [{ event: 'kernel.worker_failed', worker: 'garden.weeder', error: 'Error' }],
   });
 });
@@ -457,11 +463,15 @@ test('#start keeps a failure as it was in a round that leaves it waiting', async
 
   const status = await started.readStatus();
 
-  expect(status).toStrictEqual(
-    expect.objectContaining({
-      value: expect.objectContaining({
-        failing: [{ worker: 'garden.weeder', times: 2, sinceMs: 0, reason: 'it broke' }],
-      }),
-    }),
-  );
+  expect(status).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    sources: [],
+    value: {
+      holds: [],
+      failing: [{ worker: 'garden.weeder', times: 2, sinceMs: 0, reason: 'it broke' }],
+      leftOut: [],
+      refusedPlaces: [],
+    },
+  });
 });
