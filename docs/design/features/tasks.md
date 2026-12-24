@@ -342,18 +342,19 @@ type Passed = Omit<PassedTime, 'reason'> & { reason: PassedTime['reason'] | 'hel
   it remembered.
 - An undo that brings back a task, or other tools or accounts, takes back the rules that you allowed
   for the task, and its result has the new ones, for the page to offer on a card.
-- **`accounts`** become the `onlyUses` of each task run, with none of each type that the task got no
-  account of. Two accounts with one name go by their IDs.
+- **`accounts`** become the `onlyUses` of each task run. For a type that the task got no account of,
+  the task run gets none. Two accounts with one name go by their IDs.
 - **`ownNotes`** gives the effect `tasks.give-own-note`, which always asks. Without it, memory
   refuses a task's write to a note about the assistant.
 - A new brief and a new model apply from the next request of an ongoing task, and from the next
   start of a one-off. An ongoing task also gets the new brief as a message. New limits apply from
   the next task run. A new `when` replaces the wait in the same commit, and `null` takes it away.
 - A one-off that isn't working and gets `when: null` would never start again, so `tasks.change`
-  refuses that and names `tasks.stop`. A one-off with no `when` ends with the work it does now, so a
-  change of anything but `report` is refused as `no-next-start`.
-- When the only time of an ongoing task has come, a change of its tools sets no wait again, and an
-  undo of its stop brings it back without one.
+  refuses that and names `tasks.stop`. A one-off that nothing starts again, such as one whose only
+  time has come, ends with the work it does now. A change of anything but its `report` or its `when`
+  is then refused as `no-next-start`.
+- When the only time of an ongoing task has come, a change of its tools doesn't set the wait again,
+  and an undo that would bring that time back leaves it without one.
 - When `tasks.create` meets the same name and brief with other settings, its sentence now names
   `tasks.change`. Today it says to stop the task and create it again.
 - **`tasks.message`, `tasks.send` and `tasks.post`** stay as built, except for a one-off between its
@@ -391,7 +392,8 @@ would never report and would miss each start.
 
 A wait of a one-off can have no end too. When its next time finds a task run that waits for nothing
 else, tasks ends that run, sends its report and starts clean. Something that happens, such as a
-mail, closes no run, because it can be what the run waits for. It is let go, as while the run works.
+mail, closes no run, because it can be what the run waits for. Tasks lets that start go, as it does
+while the run works.
 
 A task run that waits holds no slot, and the task shows as waiting from the end of its turn until
 the next turn opens. The agent service says whether a turn is open.
@@ -417,8 +419,8 @@ alone.
 2. The next message from the one asked closes the ask and wakes the task. So does any message from
    you. When the message isn't the answer, the task can ask again.
 3. When the task that was asked ends, is stopped or is forgotten, the ask closes, and the task that
-   asked hears why and wakes. So it does when the task run of a one-off that was asked ends, because
-   the next start opens a thread that never heard the question.
+   asked hears why and wakes. The same happens when the task run of a one-off that was asked ends,
+   because the next start opens a thread that never heard the question.
 
 - A task that asks the same one twice has one ask open. After asking two, it waits for both, and
   still wakes for each.
@@ -560,7 +562,7 @@ cleanup of old transcripts and a list page with a stop button. The steps left:
 7. Add `tasks.change`, `tasks.read` and `tasks.runs`, with the new columns, and keep a message for a
    one-off's next start.
 8. Add `tasks.notices` and `tasks.undo`, and the line in the conversation.
-9. Build the three pages and the limits. Coding draws its region from `otherWork` once it is built.
+9. Build the three pages and the limits. Once coding is built, it draws its region from `otherWork`.
 10. Add the list of tasks to check after a restore.
 11. Pass `renderCompaction` on.
 12. Let the [import from v1](import-from-v1.md) carry a task's caps, skills, accounts, model, own

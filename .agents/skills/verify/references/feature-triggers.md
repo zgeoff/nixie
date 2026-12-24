@@ -12,7 +12,7 @@ A trigger starts a task with nobody pressing anything.
 
 - Ask in the conversation for work at a time. The model creates the task with its trigger.
 - Open "Tasks" in the main navigation to see the next time, and to stop the task.
-- Press "Undo" on the line of the conversation that says what was scheduled.
+- Press "Undo" on the conversation's line for what was scheduled.
 
 ## How to drive it
 
@@ -38,7 +38,7 @@ show the run and the time it was due.
 For the other triggers, change `when` in the JSON of `--task`:
 
 - For one time, use `{"on":"time.at","match":{"at":"<time>"}}`, with an ISO 8601 time ahead of
-  nixie's clock.
+  nixie's clock, because nixie refuses a time that has passed.
 - For a quiet conversation, use
   `{"on":"conversation.quiet","match":{"from":"00:00","to":"23:59","quietMinutes":30}}`.
 

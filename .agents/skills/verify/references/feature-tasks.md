@@ -11,8 +11,8 @@ user can read, message, change, limit and stop it on its own page.
   to it. "Change" opens a form.
 - past-runs: `/tasks/ended` lists the runs that ended, and the start times that came late or were
   skipped.
-- report: a task's report comes into the conversation. One that a time started waits there for the
-  user's next message, so the model says nothing about it before.
+- report: a task's report comes into the conversation. The report of a task that a time started
+  waits there for the user's next message.
 - asking: a task asks another task, waits, and goes on with the answer.
 - limits: a task run holds at its limit until the user raises the limit.
 - ongoing: a task that keeps one thread, and rests until a message comes.
@@ -81,7 +81,8 @@ bun verify action advance-to-task --name 'Harbour log'
 ## Gotchas
 
 - The limit on turns counts each request to the model, so a reply with `--calls` uses two.
-- Give each `script-reply` a `--text`, also beside `--calls`.
+- Give each `script-reply` a `--text`, also beside `--calls`, because the command refuses one
+  without.
 - Run `up --restart` after you stop a task that never ran, because its reply stays in the queue.
 - Give each task a new name, because when tasks share a name, `task --name` reads only the one that
   changed last.
