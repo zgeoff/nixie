@@ -25,5 +25,6 @@
 - [models](feature-models.md): Connect a model provider, and choose a model
 - [pause](feature-pause.md): Pause nixie from any page, and resume it
 - [failures](feature-failures.md): See what keeps failing, and that it recovered
+- [health](feature-health.md): See which part of nixie is not well, and why
 - [code](feature-code.md): Run a program in a sandbox, and see its card
 - [files](feature-files.md): Open a file that a code run made, and forget it

@@ -9,6 +9,9 @@ export interface LocalNixieOptions {
 
   // runs the model's code in Docker containers; without it, nixie has no code tools
   readonly hasCode: boolean;
+
+  // copies the store on a schedule into a folder that no backup job reads, so each backup ends up late
+  readonly hasBackups: boolean;
 }
 
 const root = join(import.meta.dir, '..', '..', '..', '..');
@@ -82,5 +85,8 @@ function readNixieEnv(options: LocalNixieOptions, webDir: string) {
     NIXIE_IMPD_TOKEN_PATH: join(dataFolder, 'impd.token'),
     NIXIE_MODEL_IMAGE: `guest@sha256:${'a'.repeat(64)}`,
     ...(options.hasCode ? { NIXIE_CODE_IMAGE: TEST_IMAGE } : {}),
+
+    // beside the store, so a reset empties it too
+    ...(options.hasBackups ? { NIXIE_BACKUP_DIR: join(dataFolder, 'backups') } : {}),
   };
 }
