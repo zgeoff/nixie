@@ -68,8 +68,8 @@ export interface LockNeeds {
   readonly salt: string;
   readonly copies: readonly LockCopy[];
 
-  // The one lock that the action opens, or null for one that changes the lock itself.
-  readonly opens: { readonly lockID: string; readonly sealedKey: string } | null;
+  // The key of the one lock that the action opens. Left out for one that changes the lock itself.
+  readonly opens?: { readonly keyID: string; readonly sealedKey: string };
   readonly for: KeyFor;
 }
 
@@ -78,9 +78,10 @@ export interface AskedAct {
   readonly input: unknown;
 }
 
-// What the page sends beside its tap. passkeyID comes from the tap as the server verified it.
+// What the page sends beside its tap. keyID is the ID of the lock, and passkeyID comes from the tap as
+// the server verified it.
 export interface GivenTapKey {
-  readonly lockID: string;
+  readonly keyID: string;
   readonly key: string;
   readonly passkeyID: string;
 }
@@ -96,5 +97,7 @@ export interface PasskeyAddition {
 
   // The passkey whose tap allowed it, or null for a host code.
   readonly allowedBy: string | null;
-  readonly lockCopy: NewLockCopy | null;
+
+  // Left out when the browser made none.
+  readonly keyCopy?: NewLockCopy;
 }

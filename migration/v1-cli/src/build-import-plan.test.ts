@@ -1627,6 +1627,7 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'threads.stop-wait',
     'threads.wait',
     'vault.add-lock-copy',
+    'vault.read-lock',
     'vault.replace-recovery-copy',
     'vault.set-up-lock',
   ]);

@@ -10,7 +10,7 @@ test.each([
 ])("it marks no message of its own for the library's words about %s", (_name, schema, sent) => {
   const issues = (schema.safeParse(sent).error?.issues ?? []).map((issue) => toInputIssue(issue));
 
-  expect(issues).toStrictEqual([expect.not.objectContaining({ isOwnMessage: true })]);
+  expect(issues.map((issue) => issue.isOwnMessage)).toStrictEqual([undefined]);
 });
 
 test.each([
@@ -21,7 +21,7 @@ test.each([
 ])('it marks the message that a schema gives for %s', (_name, schema, sent) => {
   const issues = (schema.safeParse(sent).error?.issues ?? []).map((issue) => toInputIssue(issue));
 
-  expect(issues).toStrictEqual([
-    expect.objectContaining({ isOwnMessage: true, message: 'name a bed' }),
+  expect(issues.map((issue) => [issue.message, issue.isOwnMessage])).toStrictEqual([
+    ['name a bed', true],
   ]);
 });

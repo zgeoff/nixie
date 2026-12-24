@@ -12,7 +12,7 @@ import type { LockView } from './types.ts';
 type ListedPasskey = OutputOf<'devices.list-passkeys'>[number];
 
 function setupTest() {
-  const stub = buildStubNixie({ 'devices.list-passkeys': [] });
+  const stub = buildStubNixie({ 'devices.list-passkeys': [], 'vault.read-lock': { lock: null } });
   const sheets: PromptEnd[] = [];
   const requests: string[] = [];
 
@@ -100,7 +100,7 @@ test('it offers a copy to a passkey that holds none, by another passkey or by th
     ctx.buildPasskey('passkey-2', 'Greenhouse tablet'),
   ]);
 
-  ctx.stub.updateLockView(ctx.buildView(['passkey-1']));
+  ctx.stub.updateValue('vault.read-lock', { lock: ctx.buildView(['passkey-1']) });
 
   const rendered = ctx.show();
 
@@ -122,7 +122,7 @@ test('it takes only the recovery code when no passkey holds a copy', async () =>
   const ctx = setupTest();
 
   ctx.stub.updateValue('devices.list-passkeys', [ctx.buildPasskey('passkey-1', 'Shed laptop')]);
-  ctx.stub.updateLockView(ctx.buildView([]));
+  ctx.stub.updateValue('vault.read-lock', { lock: ctx.buildView([]) });
 
   const rendered = ctx.show();
 
@@ -136,7 +136,7 @@ test('it says that a typed text is no recovery code, and asks nixie for nothing'
   const ctx = setupTest();
 
   ctx.stub.updateValue('devices.list-passkeys', [ctx.buildPasskey('passkey-1', 'Shed laptop')]);
-  ctx.stub.updateLockView(ctx.buildView([]));
+  ctx.stub.updateValue('vault.read-lock', { lock: ctx.buildView([]) });
 
   const rendered = ctx.show();
 
@@ -161,7 +161,7 @@ test('it says that every passkey opens your locked secrets once each holds a cop
     ctx.buildPasskey('passkey-2', 'Greenhouse tablet'),
   ]);
 
-  ctx.stub.updateLockView(ctx.buildView(['passkey-1', 'passkey-2']));
+  ctx.stub.updateValue('vault.read-lock', { lock: ctx.buildView(['passkey-1', 'passkey-2']) });
 
   const rendered = ctx.show();
 
@@ -187,7 +187,7 @@ test('it shows the recovery code of new locks until you leave the page', async (
       userVerification: 'required',
     },
     passkeys: [{ passkeyID: 'passkey-1', credentialID: 'fern' }],
-    lock: { salt: 'c2FsdC1vZi10aGUtdmF1bHQ', copies: [], opens: null },
+    tapKey: { salt: 'c2FsdC1vZi10aGUtdmF1bHQ', copies: [] },
   });
 
   ctx.sheets.push({
@@ -216,9 +216,11 @@ test('it shows the recovery code of new locks until you leave the page', async (
   );
 
   // nixie now holds the copy that the page made for the code
-  ctx.stub.updateLockView({
-    ...ctx.buildView(['passkey-1']),
-    recoveryCopy: String(pickField(sent?.input, 'recoveryCopy')),
+  ctx.stub.updateValue('vault.read-lock', {
+    lock: {
+      ...ctx.buildView(['passkey-1']),
+      recoveryCopy: String(pickField(sent?.input, 'recoveryCopy')),
+    },
   });
 
   gate.resolve();
@@ -252,7 +254,7 @@ test('it takes the recovery code off the page once another tab replaced it', asy
       userVerification: 'required',
     },
     passkeys: [{ passkeyID: 'passkey-1', credentialID: 'fern' }],
-    lock: { salt: 'c2FsdC1vZi10aGUtdmF1bHQ', copies: [], opens: null },
+    tapKey: { salt: 'c2FsdC1vZi10aGUtdmF1bHQ', copies: [] },
   });
 
   ctx.sheets.push({
@@ -281,16 +283,20 @@ test('it takes the recovery code off the page once another tab replaced it', asy
   );
 
   // nixie now holds the copy that the page made for the code
-  ctx.stub.updateLockView({
-    ...ctx.buildView(['passkey-1']),
-    recoveryCopy: String(pickField(sent?.input, 'recoveryCopy')),
+  ctx.stub.updateValue('vault.read-lock', {
+    lock: {
+      ...ctx.buildView(['passkey-1']),
+      recoveryCopy: String(pickField(sent?.input, 'recoveryCopy')),
+    },
   });
 
   gate.resolve();
 
   await rendered.findByLabelText('Recovery code');
 
-  ctx.stub.updateLockView({ ...ctx.buildView(['passkey-1']), recoveryVersion: 2 });
+  ctx.stub.updateValue('vault.read-lock', {
+    lock: { ...ctx.buildView(['passkey-1']), recoveryVersion: 2 },
+  });
 
   // the browser reads the locks again when you come back to the page
   globalThis.dispatchEvent(new Event('visibilitychange'));

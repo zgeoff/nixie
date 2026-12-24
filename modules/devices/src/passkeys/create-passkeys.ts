@@ -150,7 +150,7 @@ export function createPasskeys(options: PasskeysOptions): Passkeys {
           rpID: address.rpID,
           userID: read.userID,
           excludedIDs: excluded.map((passkey) => passkey.credential_id),
-          salt: request.salt ?? null,
+          ...(request.salt === undefined ? {} : { salt: request.salt }),
         });
 
         pending.add(asked.challenge, setUp.sessionID, setUp);
@@ -198,7 +198,7 @@ export function createPasskeys(options: PasskeysOptions): Passkeys {
             inputs,
             credential,
             label: request.label,
-            lockCopy: request.lockCopy ?? null,
+            ...(request.keyCopy === undefined ? {} : { keyCopy: request.keyCopy }),
             endParts: options.endParts,
           }),
         );
@@ -239,7 +239,7 @@ interface NewPasskey {
   readonly inputs: InputTimes;
   readonly credential: NewCredential;
   readonly label: string | null;
-  readonly lockCopy: PasskeyAddition['lockCopy'];
+  readonly keyCopy?: NonNullable<PasskeyAddition['keyCopy']>;
   readonly endParts: PasskeyEndParts;
 }
 
@@ -294,7 +294,7 @@ async function writeNewPasskey(tx: WriteTx<DeviceScope>, added: NewPasskey): Pro
   await added.endParts.hooks?.onAdded(tx.wired, {
     passkeyID: subject.id,
     allowedBy: check.allowedBy.kind === 'passkey' ? check.allowedBy.passkeyID : null,
-    lockCopy: added.lockCopy,
+    ...(added.keyCopy === undefined ? {} : { keyCopy: added.keyCopy }),
   });
 
   return { kind: 'added', passkeyID: subject.id, ended: [...ended] };

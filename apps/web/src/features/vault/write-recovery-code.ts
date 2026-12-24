@@ -32,7 +32,7 @@ export async function writeRecoveryCode(
 
   const options = pickTapOptions(
     asked,
-    asked.lock.copies.map((copy) => copy.passkeyID),
+    asked.tapKey.copies.map((copy) => copy.passkeyID),
   );
 
   if (options === null) {
@@ -42,7 +42,7 @@ export async function writeRecoveryCode(
   }
 
   const answered = await askPasskey(nixie, options, waitForPress);
-  const opened = await openPasskeyCopy(asked.passkeys, asked.lock, answered);
+  const opened = await openPasskeyCopy(asked.passkeys, asked.tapKey, answered);
 
   if (opened.kind === 'closed') {
     throw new LockStepError(describeLockClosed(opened.why));
