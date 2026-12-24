@@ -383,7 +383,9 @@ payload: { text, gist, topic, triggers, subject, untilMs, sources }, // sealed, 
 clear: {
   memory: {
     subject, untilMs, byOwner, lapse,
-    provenance, // 'owner' when you wrote it, or when every source is a message of yours
+    // 'owner' when you wrote it, or when every source is a message of yours. An edit that keeps the
+    // words keeps the answer, unless it adds a source that is not a message of yours
+    provenance,
     threadID, model, // NEW
     wordsVersion, // NEW. The last version that changed the text or the end time
   },
