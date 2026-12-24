@@ -788,7 +788,7 @@ test('it names backup, restore, export, health and spending with their flags in 
 
   expect(ctx.lines).toStrictEqual([
     expect.stringMatching(
-      /^usage: nixie install \| nixie start \| nixie enrol-code \| nixie backup --to <folder> \| nixie stage-backup \| nixie restore --from <folder> --yes \| nixie export --to <file> \| nixie health \[--live\] \| nixie sessions \| nixie session-label <session_id> <label> \| nixie passkeys \[revoke <passkey_id>\] \| nixie sandbox-manifest \| nixie pause \| nixie resume \| nixie recovery \| nixie task-list \| /u,
+      /^usage: nixie install \| nixie start \| nixie enrol-code \| nixie backup --to <folder> \| nixie stage-backup \| nixie restore --from <folder> --yes \| nixie export --to <file> \| nixie places list \| nixie places mark-known <place> \[--name <name>\] \| nixie places unmark <place ID> \| nixie health \[--live\] \| nixie sessions \| nixie session-label <session_id> <label> \| nixie passkeys \[revoke <passkey_id>\] \| nixie sandbox-manifest \| nixie pause \| nixie resume \| nixie recovery \| nixie task-list \| /u,
     ),
   ]);
 });

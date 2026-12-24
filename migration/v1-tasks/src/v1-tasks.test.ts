@@ -156,6 +156,7 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
     write: () => Promise.reject(new Error('the tasks run wrote to the staged store')),
     read: () => Promise.reject(new Error('the tasks run read the staged store')),
     eventIDOf: () => '',
+    fingerprint: () => '',
     actors: { ownerID: 'owner', assistantID: 'assistant', systemID: 'system' },
   };
 

@@ -47,6 +47,18 @@ export const V1_TOOL_NAMES: V1ToolNames = {
   'log.read_image': { kind: 'renamed', operation: 'files.look' },
   'rule.list': { kind: 'renamed', operation: 'rules.list-standing' },
   'rule.propose_mandate': { kind: 'renamed', operation: 'rules.propose-mandate' },
+  'place.list': { kind: 'renamed', operation: 'places.list' },
+  'place.propose': {
+    kind: 'renamed',
+    operation: 'places.propose',
+    mergedWith: ['contact.mark_known'],
+  },
+  'contact.mark_known': {
+    kind: 'renamed',
+    operation: 'places.propose',
+    mergedWith: ['place.propose'],
+  },
+  'place.narrow': { kind: 'renamed', operation: 'places.block' },
   'task.list_runs': {
     kind: 'gone',
     fix: 'this release lists a task and its schedule with tasks.list, so name that',

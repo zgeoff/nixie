@@ -140,6 +140,15 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'rules.propose-mandate': ['you', 'conversation'],
     'rules.end-mandate': ['you'],
 
+    // The assistant blocks and takes off only what is on the list. It proposes the rest, on a card.
+    'places.list': ['you', ...threads, 'host'],
+    'places.block': ['you', ...threads],
+    'places.remove': ['you', ...threads, 'host'],
+    'places.propose': threads,
+    'places.mark': ['you', 'host'],
+    'places.rename': ['you'],
+    'places.lift-block': ['you'],
+
     // Only nixie's own round suggests a rule.
     'rules.suggest': [],
 

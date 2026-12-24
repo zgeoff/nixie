@@ -1007,10 +1007,10 @@
       ]
     },
     {
-      "what": "v1 offers the contact tool",
+      "what": "v2 lists, blocks, takes off and proposes places with four tools, and gives them to a task too. v1 has one tool to block or take off a place, and a tool of its own to mark one contact known",
       "why": {
-        "kind": "feature",
-        "feature": "contacts"
+        "kind": "decision",
+        "decision": "One tool proposes a place, with or without a name, and a block is an entry in the list"
       },
       "parts": [
         {
@@ -1019,16 +1019,7 @@
           "part": "the tool contact_mark_known",
           "digest": "c671bec425cf",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
-        }
-      ]
-    },
-    {
-      "what": "v1 offers the place tools",
-      "why": {
-        "kind": "feature",
-        "feature": "places"
-      },
-      "parts": [
+        },
         {
           "side": "v1",
           "thread": "conversation",
@@ -1049,6 +1040,62 @@
           "part": "the tool place_list",
           "digest": "9cdfd3bb0388",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool places_block",
+          "digest": "76d7a985048e",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool places_list",
+          "digest": "73f311ac96b7",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool places_propose",
+          "digest": "de893cbc479b",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool places_remove",
+          "digest": "f9ce36af6992",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool places_block",
+          "digest": "76d7a985048e",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool places_list",
+          "digest": "73f311ac96b7",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool places_propose",
+          "digest": "de893cbc479b",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool places_remove",
+          "digest": "f9ce36af6992",
+          "steps": [6]
         }
       ]
     },

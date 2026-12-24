@@ -51,6 +51,11 @@ export const verifyFeatures = [
     area: 'Approvals',
   },
   {
+    name: 'places',
+    summary: 'Mark a place known, block one, and answer a proposal',
+    area: 'Approvals',
+  },
+  {
     name: 'tasks',
     summary: 'Create a task, change it, and see it ask, hold at its limit and report',
     area: 'Work',

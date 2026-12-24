@@ -57,6 +57,9 @@ export const WAKE_LIMIT = 20;
 // nobody can.
 export const HOST_CODE_OPERATIONS = ['devices.issue-operator-code'] as const;
 
+// What a host command does to the places you know, as a rule's effects.
+export const HOST_PLACE_OPERATIONS = ['places.mark', 'places.remove'] as const;
+
 // What sign-in does, as a rule's effects, before a client has a session.
 export const SIGN_IN_OPERATIONS = ['devices.enrol'] as const;
 
@@ -105,6 +108,11 @@ export const TAP_LEVELS = {
   'vault.add-lock-copy': 'fresh',
   'vault.replace-recovery-copy': 'fresh',
   'secrets.reveal': 'fresh',
+
+  // You can take a mark back at once. A proposal that lifts a block takes the tap of the lift.
+  'places.mark': 'none',
+  'places.propose': 'none',
+  'places.lift-block': 'recent',
 } as const satisfies Partial<Record<keyof NixieOperations, Tap>>;
 
 // How long nixie keeps what each action returned before it erases it.

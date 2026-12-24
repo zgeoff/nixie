@@ -13,6 +13,9 @@ export const HOST_ACTIONS = [
   'devices.rename',
   'devices.list-passkeys',
   'devices.revoke-passkey',
+  'places.list',
+  'places.mark',
+  'places.remove',
 ] as const;
 
 // A backup of a large store runs long while vacuum into copies it, so a host that answered its ping

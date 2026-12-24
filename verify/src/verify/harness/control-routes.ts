@@ -42,6 +42,13 @@ const writtenRuleSchema = z.strictObject({
 
 const toolCallsSchema = z.strictObject({ calls: z.array(toolCallSchema).min(1) });
 
+const proposedPlaceSchema = z.strictObject({
+  place: z.string().min(1),
+  level: z.enum(['known', 'blocked']),
+  name: z.string().min(1).optional(),
+  why: z.string().min(1),
+});
+
 const writtenNotesSchema = z.strictObject({
   title: z.string().min(1),
   body: z.string().min(1),
@@ -195,6 +202,9 @@ export const controlRoutes = {
 
       // a lasting rule that the model proposes with the rule tool before its reply
       ruleWrite: writtenRuleSchema.optional(),
+
+      // the places the model proposes with the places tool before its reply
+      placeProposal: z.array(proposedPlaceSchema).min(1).optional(),
 
       // a task the model creates with the task tool before its reply, and the task's first reply
       task: startedTaskSchema.optional(),

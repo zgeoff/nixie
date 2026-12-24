@@ -209,6 +209,7 @@
         "@heynixie/network": "workspace:*",
         "@heynixie/notebook": "workspace:*",
         "@heynixie/notifications": "workspace:*",
+        "@heynixie/places": "workspace:*",
         "@heynixie/reminders": "workspace:*",
         "@heynixie/rules": "workspace:*",
         "@heynixie/sandbox": "workspace:*",
@@ -423,6 +424,7 @@
         "@heynixie/v1-models": "workspace:*",
         "@heynixie/v1-moments": "workspace:*",
         "@heynixie/v1-notebook": "workspace:*",
+        "@heynixie/v1-places": "workspace:*",
         "@heynixie/v1-reminders": "workspace:*",
         "@heynixie/v1-rules": "workspace:*",
         "@heynixie/v1-spending": "workspace:*",
@@ -616,6 +618,24 @@
       "devDependencies": {
         "@heynixie/kernel": "workspace:*",
         "@heynixie/search": "workspace:*",
+      },
+    },
+    "migration/v1-places": {
+      "name": "@heynixie/v1-places",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/events": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/places": "workspace:*",
+        "@heynixie/storage": "workspace:*",
+        "@heynixie/v1-import": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/v1-rules": "workspace:*",
+        "tiny-invariant": "catalog:",
       },
     },
     "migration/v1-reminders": {
@@ -974,6 +994,22 @@
       },
       "devDependencies": {
         "@heynixie/storage": "workspace:*",
+      },
+    },
+    "modules/places": {
+      "name": "@heynixie/places",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/kernel": "workspace:*",
+        "kysely": "catalog:",
+        "tldts": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/events": "workspace:*",
+        "@heynixie/storage": "workspace:*",
+        "tiny-invariant": "catalog:",
       },
     },
     "modules/reminders": {
@@ -1589,6 +1625,8 @@
 
     "@heynixie/notifications": ["@heynixie/notifications@workspace:modules/notifications"],
 
+    "@heynixie/places": ["@heynixie/places@workspace:modules/places"],
+
     "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@workspace:deploy/pulumi-k8s"],
 
     "@heynixie/reminders": ["@heynixie/reminders@workspace:modules/reminders"],
@@ -1660,6 +1698,8 @@
     "@heynixie/v1-moments": ["@heynixie/v1-moments@workspace:migration/v1-moments"],
 
     "@heynixie/v1-notebook": ["@heynixie/v1-notebook@workspace:migration/v1-notebook"],
+
+    "@heynixie/v1-places": ["@heynixie/v1-places@workspace:migration/v1-places"],
 
     "@heynixie/v1-reminders": ["@heynixie/v1-reminders@workspace:migration/v1-reminders"],
 

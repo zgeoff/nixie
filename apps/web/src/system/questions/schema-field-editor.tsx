@@ -13,6 +13,7 @@ import { pickField } from '../utils/pick-field.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { useNixieZone } from '../utils/use-nixie-zone.ts';
 import type { SchemaDraft } from './collect-edits.ts';
+import { pickPath } from './pick-path.ts';
 
 export interface SchemaFieldEditorProps {
   readonly actionID: string;
@@ -60,16 +61,6 @@ export function SchemaFieldEditor(props: SchemaFieldEditorProps): ReactNode {
   ) : (
     <JSONValueForm value={value} {...props} />
   );
-}
-
-function pickPath(value: unknown, path: readonly (string | number)[]): unknown {
-  let found = value;
-
-  for (const step of path) {
-    found = pickField(found, String(step));
-  }
-
-  return found;
 }
 
 const RULINGS: ReadonlySet<unknown> = new Set(['allow', 'ask', 'deny']);

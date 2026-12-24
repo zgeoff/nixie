@@ -46,6 +46,7 @@ async function setupTest(servers: readonly V1ServerFixture[]) {
     write: (work) => store.withWriteTransaction((tx) => work(tx, log)),
     read: (work) => store.withReadTransaction((tx) => work(tx, log)),
     eventIDOf: String,
+    fingerprint: () => '',
     actors: { ownerID: ids.uuid(), assistantID: ids.uuid(), systemID: 'system/history' },
   };
 

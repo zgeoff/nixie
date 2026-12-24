@@ -1,4 +1,4 @@
-import type { EventLog, Reference } from '@heynixie/events';
+import type { EventLog, JsonObject, Reference } from '@heynixie/events';
 import type { ReadTransaction, WriteTransaction } from '@heynixie/storage';
 import type { V1Value } from '../source/types.ts';
 
@@ -49,6 +49,10 @@ export interface StagedStore {
     readonly assistantID: string;
     readonly systemID: string;
   };
+
+  // The digest of the text that the named feature's own transactions make once nixie runs, so an
+  // imported record can hold a key that the feature finds.
+  readonly fingerprint: (feature: string, text: string) => string;
 }
 
 export interface Refusal {
@@ -166,6 +170,10 @@ export interface FeatureImporter {
   readonly historyReferences?: (
     source: V1Source,
   ) => Promise<ReadonlyMap<number, readonly Reference[]>>;
+
+  // Before history is written: what a v1 record's history event keeps in place of v1's own payload,
+  // by v1 sequence. Use it for a payload that copies what a forget of a v2 item must reach and can't.
+  readonly historyPayloads?: (source: V1Source) => Promise<ReadonlyMap<number, JsonObject>>;
 
   // Writes the feature's state as events through `importEvents`, in the staged store.
   readonly run: (source: V1Source, target: StagedStore) => Promise<ImportReport>;

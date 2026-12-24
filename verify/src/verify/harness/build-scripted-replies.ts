@@ -39,6 +39,11 @@ export function buildScriptedReplies(
       ? []
       : [{ toolUse: { name: 'rules_change', input: { kind: 'write', body: reply.ruleWrite } } }];
 
+  const placeProposal =
+    reply.placeProposal === undefined
+      ? []
+      : [{ toolUse: { name: 'places_propose', input: { places: reply.placeProposal } } }];
+
   const notebook = buildNotebookReplies(reply, forConversation);
   const moments = buildMomentReplies(reply);
 
@@ -61,6 +66,7 @@ export function buildScriptedReplies(
       ...buildReminderReplies(reply, clock),
       ...ruleCondition,
       ...ruleWrite,
+      ...placeProposal,
       ...notebook,
       ...moments,
       ...promptAppend,

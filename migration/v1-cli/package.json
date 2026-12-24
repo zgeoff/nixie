@@ -23,6 +23,7 @@
     "@heynixie/v1-models": "workspace:*",
     "@heynixie/v1-moments": "workspace:*",
     "@heynixie/v1-notebook": "workspace:*",
+    "@heynixie/v1-places": "workspace:*",
     "@heynixie/v1-reminders": "workspace:*",
     "@heynixie/v1-rules": "workspace:*",
     "@heynixie/v1-spending": "workspace:*",

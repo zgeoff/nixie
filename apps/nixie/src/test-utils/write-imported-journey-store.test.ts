@@ -229,6 +229,7 @@ test('it starts an imported v1 install as imported, and signs you in as the owne
   expect(names.toSorted((left, right) => (String(left) < String(right) ? -1 : 1))).toStrictEqual([
     'allow-host-codes',
     'allow-host-passkey-removal',
+    'allow-host-places',
     'allow-host-tasks',
     'allow-log-export',
     'allow-notifications',
@@ -236,6 +237,7 @@ test('it starts an imported v1 install as imported, and signs you in as the owne
     'allow-reminder-cancel',
     'allow-sign-in',
     'allow-undoable-changes',
+    'deny-blocked',
   ]);
 });
 
