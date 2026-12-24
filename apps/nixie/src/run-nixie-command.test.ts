@@ -2779,7 +2779,7 @@ test.each([[['health', '--now']], [['health', '--live', '--live']]])(
       code: 2,
       lines: [
         expect.stringMatching(
-          /^usage: .* \| nixie health \[--live\] \| nixie sandbox-manifest, with /u,
+          /^usage: .* \| nixie health \[--live\] \| nixie sandbox-manifest \| .* \[--dollars <n>\], with /u,
         ),
       ],
     });
