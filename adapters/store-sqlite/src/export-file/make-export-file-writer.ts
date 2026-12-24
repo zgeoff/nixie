@@ -3,6 +3,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { match } from 'ts-pattern';
 import { isInside } from '../backup/is-inside.ts';
 import { readStoreNames } from '../backup/read-store-names.ts';
+import { resolveRealPath } from '../backup/resolve-real-path.ts';
 import { writeExportFile } from './write-export-file.ts';
 import type { ExportFileRequest, ExportFileResult } from './write-export-file.ts';
 
@@ -11,6 +12,9 @@ export interface ExportPlaces {
 
   // The configured web folder, even while the listener is off.
   readonly webDir: string | null;
+
+  // The folder the files' bytes live in, or null when they live in the store.
+  readonly filesDir: string | null;
 }
 
 interface ExportFileRefusal {
@@ -22,8 +26,8 @@ type ExportWritten =
   | Extract<ExportFileResult, { readonly kind: 'written' }>
   | { readonly kind: 'refused'; readonly refusal: ExportFileRefusal };
 
-// Makes the writer of an export's file for the store at dataPath. It refuses a relative path, a name
-// nixie keeps beside the store, and one in the web folder, whose files nixie serves with no sign-in.
+// Makes the writer of an export's file for the store at dataPath. It refuses a path that isn't
+// absolute, one that nixie keeps for itself, and one in a folder whose files leave this machine.
 // A test passes a stand-in for writeFile to see what reaches it.
 export function makeExportFileWriter(
   places: ExportPlaces,
@@ -95,6 +99,18 @@ function readTarget(path: string, places: ExportPlaces): ExportTarget {
       refusal: {
         reason: 'path-reserved',
         detail: `${path} is in ${webDir}, which nixie can serve with no sign-in. Name a file outside it`,
+      },
+    };
+  }
+
+  const filesDir = places.filesDir;
+
+  if (filesDir !== null && isInside(realPath, resolveRealPath(filesDir))) {
+    return {
+      kind: 'refused',
+      refusal: {
+        reason: 'path-reserved',
+        detail: `${path} is in ${filesDir}, the files folder, which a backup job sends to storage whole, so your log would go there in clear text. Name a file outside it`,
       },
     };
   }

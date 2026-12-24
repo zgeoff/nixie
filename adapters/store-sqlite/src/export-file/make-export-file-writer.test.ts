@@ -21,8 +21,9 @@ function setupTest(result: ExportFileResult) {
 
   // Not there until a test makes it.
   const webDir = join(folder, 'web');
+  const filesDir = join(folder, 'files');
 
-  const writeFile = makeExportFileWriter({ dataPath, webDir }, (request) => {
+  const writeFile = makeExportFileWriter({ dataPath, webDir, filesDir }, (request) => {
     writtenPaths.push(request.path);
 
     return Promise.resolve(result);
@@ -31,6 +32,7 @@ function setupTest(result: ExportFileResult) {
   return {
     folder,
     webDir,
+    filesDir,
     writtenPaths,
     write: (path: string) =>
       writeFile({
@@ -145,6 +147,32 @@ test.each([
       refusal: {
         reason: 'path-reserved',
         detail: `${path} is in ${ctx.webDir}, which nixie can serve with no sign-in. Name a file outside it`,
+      },
+    },
+    writtenPaths: [],
+  });
+});
+
+test.each([
+  ['the files folder', 'files'],
+  ['a folder inside the files folder', 'files/older'],
+  ['the files folder reached through a link', 'linked'],
+])('it refuses a file in %s, which a backup job sends to storage', async (_case, name) => {
+  const ctx = setupTest({ kind: 'written', remove: () => {} });
+
+  mkdirSync(join(ctx.filesDir, 'older'), { recursive: true });
+  symlinkSync(ctx.filesDir, join(ctx.folder, 'linked'));
+
+  const path = join(ctx.folder, name, 'log.db');
+
+  const answer = await ctx.write(path);
+
+  expect({ answer, writtenPaths: ctx.writtenPaths }).toStrictEqual({
+    answer: {
+      kind: 'refused',
+      refusal: {
+        reason: 'path-reserved',
+        detail: `${path} is in ${ctx.filesDir}, the files folder, which a backup job sends to storage whole, so your log would go there in clear text. Name a file outside it`,
       },
     },
     writtenPaths: [],

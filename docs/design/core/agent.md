@@ -332,6 +332,11 @@ sent with.
   tries at once.
 - That wait holds up only requests to the provider that failed, with the key it failed with. When
   the turn moves to another provider, or you connect a new key, the wait no longer counts.
+- When a turn moves to another model, the new transcript keeps the turn's answers, calls and
+  results, without the reasoning of the old model. The provider adapter gives them the shape that
+  the new model takes. When one of them is forgotten or expires, the transcript is rebuilt without
+  any of them, and says that they are gone. When an earlier rebuild of the turn already took calls
+  out, the new transcript holds none of the turn's calls and says so.
 - Only `cutBy: 'restart'` counts toward the 3.
 - A forget wakes the loop through `step.forgotten`. The loop looks for a record the request was
   built from that lost its words, and for a picture it carries that is gone. When it finds either,
@@ -356,6 +361,10 @@ sent with.
   was made, and that nothing after the copy is known. It says so even when you resumed before that
   turn. It comes from the hold, writes no message and wakes nobody. A thread that opened after the
   restore says nothing.
+- A tool use that the model asked for before a restore, with no action recorded for it, ends as
+  unknown when its operation may reach outside. nixie doesn't run it, because it may have gone out
+  after the copy was taken. The model reads that nixie doesn't know whether it ran. A use that
+  changes only the store runs once in the restored store.
 - `healthCheck` isn't ready once the conversation's turn gives up, or at the first refused model
   credential. Its reason gives the count and the kind of failure. It is read from the log, so a
   restart keeps it, and the model's next answer clears it. Its weight is `advice`. The distribution
@@ -468,5 +477,7 @@ loaded once is still callable after two compactions; a forget during a request k
 - [ ] A provider that says nothing ends within the limit, and the thread goes on.
 - [ ] A search loads a tool, and the next answer can use it. A use in the same answer is refused.
 - [ ] After a restore, the assistant says so once, and no thread woke for it.
+- [ ] After a restore, a tool use that the copy holds with no action sends nothing, and one that
+      changes only the store runs once.
 - [ ] Each API's cache check is written down, with `canLoadTools` set to match.
 - [ ] Each v1 test named under Behaviours passes on v2.

@@ -179,9 +179,13 @@ export interface ThreadStep {
   readonly take: (wired: WiredTx, messages: readonly UnreadMessage[]) => Promise<void>;
 
   // Runs a tool use under its ID, which acts once: a repeat returns what the first try became. An
-  // interrupt ends the wait at once: null before the action began, and cut while it ran, since the
-  // action hears the signal and stops on its own time.
-  readonly runKeyed: (use: ToolUse, interrupted: AbortSignal) => Promise<KeyedUse | null>;
+  // interrupt ends the wait: null before the action began, and cut while it ran. A use that may have
+  // gone out before a restore reads as cut too. askedSeq is where the log holds the use's answer.
+  readonly runKeyed: (
+    use: ToolUse,
+    askedSeq: number,
+    interrupted: AbortSignal,
+  ) => Promise<KeyedUse | null>;
 
   // What a use under its ID became, or null when none began. It never acts.
   readonly readKeyed: (use: ToolUse) => Promise<KeyedUse | null>;

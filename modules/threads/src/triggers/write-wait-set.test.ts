@@ -10,6 +10,7 @@ import { buildChores } from '../test-utils/build-chores.ts';
 import type { ChoresScope } from '../test-utils/build-chores.ts';
 import { buildPost } from '../test-utils/build-post.ts';
 import type { PostScope, PostedLetter } from '../test-utils/build-post.ts';
+import { buildScripts } from '../test-utils/build-scripts.ts';
 import { threads } from '../threads.ts';
 
 async function setupTest(options: Pick<TestHostOptions<[]>, 'workers'> = {}) {
@@ -52,9 +53,10 @@ async function setupTest(options: Pick<TestHostOptions<[]>, 'workers'> = {}) {
   const built = buildAll();
   const chores = built.chores;
   const post = built.post;
+  const scripts = buildScripts(() => Promise.resolve());
 
   const host = await startTestHost({
-    features: [chores.feature, post.feature],
+    features: [chores.feature, post.feature, scripts.feature],
     services: built.services,
     actors: [user, assistant],
     ...options,
@@ -80,7 +82,9 @@ async function setupTest(options: Pick<TestHostOptions<[]>, 'workers'> = {}) {
     onlyUses: readonly UseLimit[] = [],
   ) =>
     host.host
-      .capability(assistant, ['post.send', 'threads.wait', 'threads.stop-wait'], { cause })
+      .capability(assistant, ['chores.create', 'post.send', 'threads.wait', 'threads.stop-wait'], {
+        cause,
+      })
       .narrowByName([operation], [], onlyUses)
       .actByName(operation, input);
 
@@ -116,6 +120,26 @@ async function setupTest(options: Pick<TestHostOptions<[]>, 'workers'> = {}) {
       }),
     finish: (threadID: string, leave: 'open' | 'ended') =>
       inChores((tx) => chores.work.finish(tx.wired, threadID, { leave })),
+
+    // Starts a script for a thread, and gives the cause of what the script does.
+    startScript: (scriptID: string, starterID: string, starterCause: readonly SubjectRef[]) =>
+      host.write(scripts.feature, async (tx) => {
+        const run = tx.newSubject('scripts.script');
+
+        await scripts.work.open(tx.wired, {
+          id: scriptID,
+          cause: starterCause,
+          startedBy: starterID,
+        });
+
+        await scripts.work.begin(tx.wired, scriptID, { run });
+
+        return [{ type: 'threads.thread', id: scriptID }, ...starterCause, run];
+      }),
+    stopScript: (scriptID: string) =>
+      host.write(scripts.feature, (tx) =>
+        scripts.work.stop(tx.wired, scriptID, { leave: 'ended' }),
+      ),
     stopRun: (runID: string) => inChores((tx) => tx.stopCause({ type: 'chores.run', id: runID })),
     countWaits: (threadID: string) =>
       host.read(chores.feature, (tx) => chores.work.countWaits(tx.wired, threadID)),
@@ -401,6 +425,66 @@ test('it leaves the waits of a thread standing when the run they were set in is 
   const count = await ctx.countWaits('chores/a');
 
   expect(count).toBe(2);
+});
+
+test('it wakes for each wait that a script set once the script is stopped', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open('chores/a');
+
+  const run = await ctx.begin('chores/a', [
+    'chores.create',
+    'threads.wait',
+    'post.send',
+    'post.arrived',
+  ]);
+
+  const starter = [{ type: 'threads.thread', id: 'chores/a' }, run];
+
+  const cause = await ctx.startScript('script-1', 'chores/a', starter);
+
+  const when = { on: 'post.arrived', match: { box: 'red' } };
+
+  await ctx.actIn(cause, 'chores.create', { brief: 'File it.', when });
+  await ctx.actIn(cause, 'threads.wait', { when });
+  await ctx.actIn(cause, 'post.send', { box: 'blue', to: 'wren', key: 'sent-1' });
+  await ctx.stopScript('script-1');
+  await ctx.takeIn({ box: 'red', sender: 'robin', subject: 'beans', takenAtMs: 0 });
+  await ctx.takeIn({ box: 'blue', sender: 'wren', subject: 'yes', takenAtMs: 0 });
+
+  const heard = await ctx.readHeard();
+
+  expect(heard).toIncludeSameMembers([
+    ['File it.', 'post.arrived {"sender":"robin","subject":"beans"}'],
+    [
+      'post.arrived {"sender":"robin","subject":"beans"}',
+      'post.arrived {"sender":"wren","subject":"yes"}',
+    ],
+  ]);
+});
+
+test("it hears nothing for a feature's own wait that a script set once the run that started the script is stopped", async () => {
+  const ctx = await setupTest();
+
+  await ctx.open('chores/a');
+
+  const run = await ctx.begin('chores/a', ['chores.create', 'threads.wait', 'post.arrived']);
+
+  const starter = [{ type: 'threads.thread', id: 'chores/a' }, run];
+
+  const cause = await ctx.startScript('script-1', 'chores/a', starter);
+
+  const when = { on: 'post.arrived', match: { box: 'red' } };
+
+  await ctx.actIn(cause, 'chores.create', { brief: 'File it.', when });
+  await ctx.actIn(cause, 'threads.wait', { when });
+  await ctx.finish('chores/a', 'open');
+  await ctx.stopRun(run.id);
+  await ctx.takeIn({ box: 'red', sender: 'robin', subject: 'beans', takenAtMs: 0 });
+
+  const heard = await ctx.readHeard();
+
+  expect(heard).toStrictEqual([['post.arrived {"sender":"robin","subject":"beans"}']]);
 });
 
 test('it hears the reply to a letter that a narrow run sent, in its own box alone, and steps for it once you resume nixie', async () => {

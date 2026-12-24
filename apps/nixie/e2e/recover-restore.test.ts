@@ -25,6 +25,7 @@ async function setupTest() {
         ...paths,
         ...io,
         folder: join(folder, 'saved'),
+        backupDir: null,
         rootKeyPath: null,
       });
 

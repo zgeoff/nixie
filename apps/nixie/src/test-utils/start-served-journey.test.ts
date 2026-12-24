@@ -251,7 +251,13 @@ async function setupTest() {
 
     // Backs up the store of a nixie that has stopped, and restores that backup over it.
     restoreStore: async () => {
-      const paths = { dataPath: store.dataPath, filesDir: null, rootKeyPath: null };
+      const paths = {
+        dataPath: store.dataPath,
+        filesDir: null,
+        backupDir: null,
+        rootKeyPath: null,
+      };
+
       const saved = join(folder, 'saved');
 
       const opened = await openSqliteStore(store.dataPath, { log: () => {} });
@@ -276,7 +282,6 @@ async function setupTest() {
         clock,
         ids: systemIDs,
         from: saved,
-        backupDir: null,
         isConfirmed: true,
         warn: () => {},
         log: () => {},

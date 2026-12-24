@@ -241,7 +241,9 @@ goes on in the same transcript, and no try was counted.
 
 **The same model name at two providers.** You run `fern-4` on a plan, and switch the conversation to
 `fern-4` with a key. The provider differs, so the next turn opens a new transcript with a summary,
-and the old one isn't sent to a company that never saw it. A turn under way keeps the plan.
+and the old one isn't sent to a company that never saw it. A turn under way keeps the plan. When
+that turn has to wait and goes on with the key, the new provider gets the calls and results of that
+turn, so the model knows what it already did.
 
 ## Constraints
 
@@ -292,8 +294,8 @@ and the old one isn't sent to a company that never saw it. A turn under way keep
 
 - A turn keeps the choice it began with, which the agent hands back as `inTurn`. A new choice counts
   from the next turn. A turn that waits is the exception: a new choice lets it go on.
-- A change of provider or model opens a new transcript. A change of effort, cache time or upstream
-  opens none.
+- A change of provider or model opens a new transcript. A turn that goes on after the change keeps
+  its own calls and results in it. A change of effort, cache time or upstream opens none.
 - A choice with `upstream` has `canLoadTools: false`, whatever the list says.
 - `models.choose` refuses a model or an effort that the provider doesn't list, a name for a task
   model that isn't a short word, and `upstream` where the model can't be pinned.

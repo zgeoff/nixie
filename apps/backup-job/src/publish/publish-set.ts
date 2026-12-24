@@ -28,8 +28,9 @@ export async function publishSet(
   const keys = repositories.keys;
   const set = request.manifest.set;
   const fail = (failure: string): Receipt => ({ format: 1, set, outcome: 'failed', failure });
+  const lines = request.manifest.lines;
 
-  const counted = await readFailure(() => readPublishNumber(repositories));
+  const counted = await readFailure(() => readPublishNumber(repositories, lines));
 
   if (counted.kind === 'failed') {
     return fail(counted.failure);
@@ -39,7 +40,7 @@ export async function publishSet(
     publish: counted.value,
     copyID: request.manifest.copyID,
     logSeq: request.manifest.logSeq,
-    lines: request.manifest.lines,
+    lines,
   };
 
   const keysWritten = await readFailure(() =>
@@ -101,7 +102,7 @@ export async function publishSet(
             await data.removeOldSnapshots(request.retention, mark);
           }
         }),
-    readFailure(() => removeOlderKeys(repositories, keysID)),
+    readFailure(() => removeOlderKeys(repositories, { keysID, lines })),
   ]);
 
   const failures = [thinned, cleared].flatMap((step) =>
@@ -133,9 +134,15 @@ async function readFailure<T>(step: () => Promise<T>): Promise<Step<T>> {
   throw settled.reason;
 }
 
+const OTHER_KEYS_FAILURE =
+  'the key repository holds the only keys to the backups of another nixie, or of a store you had before, so this set must not replace them; restore the newest of those backups to go on from it, or give the data and the keys new repositories to start afresh';
+
 // One above the highest in either repository. While the data can't be listed, the keys alone give it,
 // because newer keys must still replace the older ones.
-async function readPublishNumber(repositories: Repositories): Promise<number> {
+async function readPublishNumber(
+  repositories: Repositories,
+  lines: Manifest['lines'],
+): Promise<number> {
   const [inKeys, listed] = await Promise.all([
     repositories.keys.readSnapshots(),
     readFailure(repositories.data.readSnapshots),
@@ -157,6 +164,10 @@ async function readPublishNumber(repositories: Repositories): Promise<number> {
     );
   }
 
+  if (hasOtherKeys(inKeys ?? [], lines)) {
+    throw new RepositoryError(OTHER_KEYS_FAILURE);
+  }
+
   await Promise.all([
     inKeys === null ? repositories.keys.create() : null,
     inData === null ? repositories.data.create() : null,
@@ -167,6 +178,20 @@ async function readPublishNumber(repositories: Repositories): Promise<number> {
 
 function pickHighest(snapshots: readonly Snapshot[]): number {
   return Math.max(0, ...snapshots.map((snapshot) => snapshot.mark?.publish ?? 0));
+}
+
+// Whether keys are there whose store shares no line of history with these. A store restored from
+// their backup shares one.
+function hasOtherKeys(snapshots: readonly Snapshot[], lines: Manifest['lines']): boolean {
+  const lineIDs = new Set(lines.map((line) => line.lineID));
+
+  return snapshots
+    .filter((snapshot) => isKeySnapshot(snapshot))
+    .some((snapshot) => snapshot.mark?.lines.some((line) => lineIDs.has(line.lineID)) !== true);
+}
+
+function isKeySnapshot(snapshot: Snapshot): boolean {
+  return snapshot.paths.join('\n') === `/${SET_FILES.keys}`;
 }
 
 interface OwnSnapshots {
@@ -255,15 +280,26 @@ async function removeUnfinishedData(data: Repository, mark: SnapshotMark): Promi
   }
 }
 
-async function removeOlderKeys(repositories: Repositories, newestID: string): Promise<void> {
+interface NewestKeys {
+  readonly keysID: string;
+  readonly lines: Manifest['lines'];
+}
+
+async function removeOlderKeys(repositories: Repositories, newest: NewestKeys): Promise<void> {
   const keys = repositories.keys;
+  const newestID = newest.keysID;
 
   const listed = await keys.listSnapshots();
 
-  if (listed.some((snapshot) => snapshot.paths.join('\n') !== `/${SET_FILES.keys}`)) {
+  if (listed.some((snapshot) => !isKeySnapshot(snapshot))) {
     throw new RepositoryError(
       'the key repository holds something else than keys, so nothing was removed; give the keys a repository of their own',
     );
+  }
+
+  // Another nixie can write its keys while this set ships.
+  if (hasOtherKeys(listed, newest.lines)) {
+    throw new RepositoryError(OTHER_KEYS_FAILURE);
   }
 
   const olderIDs = listed.map((snapshot) => snapshot.snapshotID).filter((id) => id !== newestID);

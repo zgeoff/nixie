@@ -254,6 +254,10 @@ attempt, the key is gone. The fill types nothing, and the card asks for your pas
   other under the same lock.
 - The key is dropped when the action isn't approved or ends, when its secret changes, when its
   passkey ends, on a pause of the work, on a stop, and at a restart. A resume doesn't bring it back.
+- While all of nixie is paused, or restored and not yet resumed, the action that your tap starts
+  still uses its key in `apply`. So you can reveal, unlock, add or replace a locked secret then. An
+  action that waits on a card loses the key, and so does a fill. A hold on the action's own work
+  takes the key even from the action that your tap starts.
 - Each held key carries the passkey of its tap, which the web server takes from the verified
   presence. A key whose passkey has ended is refused when it is offered and when a fill opens it.
 - A request that ends without approving drops the key it brought, and no other.
@@ -381,6 +385,8 @@ new one, type the recovery code, and open the password.
 - `secrets.reveal` shows a locked password with its tap's key, and refuses without it.
 - A key whose passkey ended after the tap opens nothing.
 - After a restart, or a pause and a resume, a queued locked fill types nothing and asks again.
+- While all of nixie is paused, or restored and not yet resumed, `secrets.reveal` shows a locked
+  password with its tap's key.
 - Unlocking and replacing the recovery code each make a backup due.
 - No event, action, log line or error holds an opened value, a tap's key or a recovery code.
 - The v1 tests named in the table pass under their titles.

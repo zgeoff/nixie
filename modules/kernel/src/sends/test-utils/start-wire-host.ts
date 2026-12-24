@@ -123,6 +123,26 @@ export async function startWireHost(line: Line, options: WireHostOptions = {}) {
       await you().act('kernel.pause', {});
       await waitForQuiet();
     },
+
+    // Pauses one job alone, which a resume of all of nixie leaves paused.
+    pauseJob: async (job: string) => {
+      const subject = { type: 'wire.job', id: job } as const;
+
+      // A pause takes only a job that nixie knows.
+      await running.host.write(buildTestWire(line), async (tx) => {
+        await tx.append({ kind: 'wire.noted', subject });
+      });
+
+      const paused = await you().act('kernel.pause', { only: subject });
+
+      invariant(paused.kind === 'done', `the pause ended ${paused.kind}`);
+
+      await waitForQuiet();
+    },
+    resumeJob: async (job: string) => {
+      await you().act('kernel.resume', { only: { type: 'wire.job', id: job } });
+      await waitForQuiet();
+    },
     resume: async () => {
       await you().act('kernel.resume', {});
       await waitForQuiet();

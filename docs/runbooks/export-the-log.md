@@ -9,8 +9,8 @@ it. For a copy that nixie can start from, [back up the store](backup-and-restore
 1. Check that nixie is running. The export goes through your rules, and only a running nixie judges
    them.
 2. Run the export with the same `NIXIE_DATA_PATH` as `nixie start`, and name a file that doesn't
-   exist yet. The user that runs nixie will own the file, because nixie writes it. When nixie runs
-   in a container, give a path inside that container:
+   exist yet, outside `NIXIE_FILES_DIR`. The user that runs nixie will own the file, because nixie
+   writes it. When nixie runs in a container, give a path inside that container:
 
    ```bash
    nixie export --to <export_file>

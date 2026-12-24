@@ -19,7 +19,8 @@ export type Opening =
   | { readonly kind: 'renew'; readonly reason: RenewalReason };
 
 // How the transcript opens before the next request, or null when it is open already. A changed prompt,
-// tool list, model or provider opens another one, so no company gets words that it never saw.
+// tool list, model or provider opens another one, so no company gets the old one. A turn that moves to
+// another model takes its own calls and results along.
 export function pickOpening(records: readonly LoopRecord[], facts: OpeningFacts): Opening | null {
   if (facts.model === null) {
     return null;

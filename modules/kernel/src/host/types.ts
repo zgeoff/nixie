@@ -338,6 +338,10 @@ export interface UntypedCapability {
   // outside the capability counts as kept, so acting on it answers that it is unreachable.
   readonly isResultKept: (name: string) => boolean;
 
+  // Whether an action of the operation may do something outside the store: it sends, prepares or starts
+  // work that acts later. False for an operation outside the capability, which never acts.
+  readonly mayReachOutside: (name: string) => boolean;
+
   // What the action under the key became, or null when none began. It never acts, and compares no
   // input, so an operation whose input schema changed since still finds it.
   readonly findAction: (name: string, once: string) => Promise<ActionResult | null>;

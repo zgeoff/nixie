@@ -213,8 +213,9 @@ export async function runThreadWork(
         waitsFor: isModelMissing ? waitsFor : null,
       });
 
-      // A rebuilt transcript holds none of the turn's tool uses, so it reads of none.
-      if (step.kind === 'renew') {
+      // A rebuilt transcript holds none of the turn's tool uses, so it reads of none. One for another
+      // model holds them all.
+      if (step.kind === 'renew' && step.reason !== 'model') {
         known.isCut = false;
       }
 

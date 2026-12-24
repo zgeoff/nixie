@@ -44,3 +44,21 @@ test('#advance refuses a negative duration', () => {
     manualClock(0).advance(-1);
   }).toThrow(RangeError);
 });
+
+test('#setBack moves the time back, and leaves a sleeper to sleep as long as it asked to', async () => {
+  const clock = manualClock(10_000);
+  const sleeping = clock.sleep(500, new AbortController().signal);
+
+  clock.setBack(4000);
+  clock.advance(500);
+
+  await sleeping;
+
+  expect(clock.now()).toBe(6500);
+});
+
+test('#setBack refuses a negative duration', () => {
+  expect(() => {
+    manualClock(0).setBack(-1);
+  }).toThrow(RangeError);
+});

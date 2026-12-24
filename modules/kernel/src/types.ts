@@ -416,6 +416,10 @@ interface OperationFields<
   ) => Awaitable<Applied<Output, Refusal> | Sending>;
   readonly send?: Send<S, Intent, Sent, Output, Refusal>;
 
+  // The action starts work that acts by itself later, such as a script. Once nixie is restored, nobody
+  // can tell what that work already sent, so a caller never starts it again unasked.
+  readonly startsWork?: true;
+
   // The subjects a result derives from, which a forget of any of them follows. Each must be one the
   // action read or wrote; by default it is all of them.
   readonly sources?: (output: Output, reads: readonly SubjectRef[]) => readonly SubjectRef[];

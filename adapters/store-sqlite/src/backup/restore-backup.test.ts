@@ -102,6 +102,7 @@ function setupTest() {
         folder: join(folder, to),
         dataPath: source,
         filesDir,
+        backupDir: null,
         rootKeyPath: join(folder, 'root.key'),
         clock,
         ids,
