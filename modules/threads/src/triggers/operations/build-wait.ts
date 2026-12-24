@@ -3,6 +3,8 @@ import type { InvalidInput, Operation } from '@heynixie/kernel';
 import { z } from 'zod';
 import { THREAD_SUBJECT_TYPE, WAIT_SUBJECT_TYPE } from '../../constants.ts';
 import type { Recent, ThreadsScope } from '../../types.ts';
+import { pickLastSetAtMs } from '../pick-last-set-at-ms.ts';
+import { pickTooLateAtMs } from '../pick-too-late-at-ms.ts';
 import { readThreadDraft } from '../read-thread-draft.ts';
 import type { ThreadWait } from '../read-thread-draft.ts';
 import { readWaitRefusal } from '../read-wait-refusal.ts';
@@ -88,6 +90,7 @@ export function buildWait(deps: TriggerDeps): WaitOperation {
         },
       ],
     }),
+    expiresAtMs: (request) => pickWaitExpiry(deps, toThreadWait(request)),
     apply: async (tx, request) => {
       const read = await readThreadDraft(tx, deps, tx.action, toThreadWait(request));
 
@@ -144,6 +147,16 @@ interface RefusedField {
 
 function toInvalid(refused: RefusedField): InvalidInput {
   return invalid(PATHS[refused.path], refused.reason);
+}
+
+// When the wait can no longer be set, because its time has come or its end is too near, or null.
+function pickWaitExpiry(deps: Pick<TriggerDeps, 'getKnown'>, wait: ThreadWait): number | null {
+  const tooLateAtMs = pickTooLateAtMs(deps.getKnown(), wait.when);
+  const lastAtMs = pickLastSetAtMs(wait);
+
+  return tooLateAtMs === null || lastAtMs === null
+    ? (tooLateAtMs ?? lastAtMs)
+    : Math.min(tooLateAtMs, lastAtMs);
 }
 
 // The words of the match's own message type, or its value for a type with no words.

@@ -1,7 +1,5 @@
+import { MIN_WAIT_MS } from './constants.ts';
 import type { Refused, WaitDraft } from './types.ts';
-
-// The shortest window, and the shortest time to the end, that a wait takes.
-const MIN_WAIT_MS = 60_000;
 
 // Why a wait's window or end is refused at nowMs, or null. A wait with no window takes none, so it
 // fits any end.
