@@ -264,6 +264,9 @@ yourself, there is no thread, and you have every skill in force.
   undo of the retirement.
 - A write to a retired name of the assistant's makes two changes, a restore and an edit. It gives
   one notice, and its undo retires the skill again, so the old words don't come back into force.
+  When the assistant writes the same text that the retired skill holds, nixie refuses the write and
+  names `skills.restore`. The write would only bring the skill back, with no new words for a line in
+  the conversation to show.
 - **Impact.** Every change stays inside nixie and closes an older card for the same skill. For your
   rules, a write and an edit are `undoable: false`: `skills.undo` brings the text back, and not what
   the assistant did by it meanwhile. A retirement and a restore are `undoable: true`.
