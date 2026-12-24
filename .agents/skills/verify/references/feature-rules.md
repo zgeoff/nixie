@@ -70,9 +70,8 @@ bun verify action script-reply --rule-condition '{"title":"User facts","cel":"ar
 bun verify action script-reply --text 'The mandate is on.'
 ```
 
-Send a message as the [chat map](feature-chat.md) says, then approve the mandate. When no tap covers
-the approval and nixie holds no passkey, the dialog "Add a passkey" opens. Press its button "Add a
-passkey" too:
+Send a message as the [chat map](feature-chat.md) says, then approve the mandate. When nixie holds
+no passkey, the dialog "Add a passkey" opens. Press its button "Add a passkey" too:
 
 ```wringer
 bun verify browser goto /approvals

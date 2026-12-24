@@ -37,16 +37,15 @@ bun verify browser snapshot --until-text 'Replace the key'
 bun verify db query "select provider, is_connected, fingerprint, last_day from models_providers"
 ```
 
-The row of the provider you chose is connected, with the fingerprint that the page shows. Then press
-its "Disconnect", and "Disconnect it", so no turn runs on the made-up key.
+Read that the row of the provider you chose is connected, with the fingerprint that the page shows.
+Then press its "Disconnect", and "Disconnect it", so no turn runs on the made-up key.
 
 To choose a model, press `ArrowUp` or `ArrowDown` on the "Model" field of the conversation, by its
 ref, then press "Use it". Read the wait on the same form when its provider isn't connected.
 
 ## Gotchas
 
-- The scripted model is the provider "Your own model server". Send no message while another provider
-  is chosen, because the test build reaches none of them. Move the conversation back before you send
-  a message.
+- The scripted model is the provider "Your own model server". Move the conversation back to it
+  before you send a message, because the test build reaches no other provider.
 - The snapshot is long, because it lists every model of every provider. Read it from its evidence
   file.
