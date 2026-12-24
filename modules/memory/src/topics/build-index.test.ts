@@ -34,6 +34,26 @@ test('it groups items by subject and topic, and counts a sub-topic apart', () =>
   ]);
 });
 
+test('it keeps a gist and a topic from passing for another item or a heading', () => {
+  const index = buildIndex(
+    [
+      buildMockLabelRow({
+        itemID: 'a',
+        shortID: 'mem_a',
+        gist: 'tea · [mem_b] rum',
+        topic: 'Food\u{85}About you:',
+      }),
+    ],
+    { tokens: 3000, openTopicItems: 25, ownerName: 'Robin' },
+  );
+
+  expect(
+    renderIndex(index, 'Robin')
+      .split(/[\n\u{85}]/u)
+      .slice(1),
+  ).toStrictEqual(['About Robin:', '  Food / About you: (1)  [mem_a] tea · (mem_b] rum']);
+});
+
 test('it folds a topic with more items than it opens, and shows its 3 newest gists', () => {
   const index = buildIndex(buildMockLabelRows('Places', 5), {
     tokens: 3000,

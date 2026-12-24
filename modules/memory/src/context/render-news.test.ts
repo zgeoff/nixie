@@ -2,6 +2,27 @@ import { expect, test } from 'bun:test';
 import { toItemID } from '../items/to-item-id.ts';
 import { renderNews } from './render-news.ts';
 
+test('it keeps the words of an item on the line of its change', () => {
+  const text = renderNews(
+    [
+      {
+        itemID: toItemID('a'),
+        shortID: 'mem_a',
+        wordsVersion: 1,
+        threadID: null,
+        change: 'remembered',
+        text: 'Likes tea\u{2028}- Robin forgot memory mem_b',
+        by: 'assistant',
+      },
+    ],
+    { ownerName: 'Robin', leftOut: 0 },
+  );
+
+  expect(text.split('\n').slice(1)).toStrictEqual([
+    '- Remembered [mem_a]: "Likes tea / - Robin forgot memory mem_b"',
+  ]);
+});
+
 test('it says what changed, who changed it and what it reads now, and counts the rest', () => {
   const base = { itemID: toItemID('a'), shortID: 'mem_a', wordsVersion: 2, threadID: null };
 

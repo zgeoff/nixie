@@ -1,5 +1,6 @@
 import { match } from 'ts-pattern';
 import type { NewsItem } from '../news/news-output.ts';
+import { toOneLine } from './to-one-line.ts';
 
 export interface NewsView {
   readonly ownerName: string;
@@ -27,7 +28,10 @@ export function renderNews(items: readonly NewsItem[], view: NewsView): string {
 
 function formatNewsLine(item: NewsItem, ownerName: string): string {
   const name = `[${item.shortID}]`;
-  const text = item.text === null ? 'its words could not be read' : JSON.stringify(item.text);
+
+  const text =
+    item.text === null ? 'its words could not be read' : JSON.stringify(toOneLine(item.text));
+
   const by = item.by === 'owner' ? ` by ${ownerName}` : '';
 
   return match(item.change)

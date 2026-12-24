@@ -1,6 +1,7 @@
 import { match } from 'ts-pattern';
 import type { MemorySubject, RecalledItem } from '../types.ts';
 import { formatSourceKinds } from './format-source-kinds.ts';
+import { toOneLine } from './to-one-line.ts';
 
 export interface MemoryLineView {
   // The user's day of a time, such as "8 May".
@@ -30,12 +31,11 @@ export function formatMemoryLine(item: RecalledItem, view: MemoryLineView): stri
   ].join(', ');
 
   const quote =
-    item.quote === undefined ? '' : ` It came with this quote: ${JSON.stringify(item.quote)}`;
+    item.quote === undefined
+      ? ''
+      : ` It came with this quote: ${JSON.stringify(toOneLine(item.quote))}`;
 
-  // One item is one line, so its words can't pass for another item or a heading.
-  const text = item.text.replaceAll(/\s*[[\p{Cc}\p{Zl}\p{Zp}]--\t]\s*/gv, ' / ');
-
-  return `[${facts}] ${text}${quote}`;
+  return `[${facts}] ${toOneLine(item.text)}${quote}`;
 }
 
 function pickSubjectLabel(subject: MemorySubject, ownerName: string): string {

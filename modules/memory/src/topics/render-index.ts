@@ -1,4 +1,5 @@
 import { MEMORY_SUBJECTS } from '../constants.ts';
+import { toOneLine } from '../context/to-one-line.ts';
 import type { MemorySubject } from '../types.ts';
 import type { MemoryIndex } from './build-index.ts';
 import type { IndexTopic } from './index-topic-output.ts';
@@ -47,7 +48,7 @@ function formatLabel(topic: IndexTopic): string {
 }
 
 function flattenText(text: string): string {
-  return text.replaceAll(/\s+/gu, ' ').trim();
+  return toOneLine(text).replaceAll(/\s+/gu, ' ').trim();
 }
 
 function formatHeading(subject: MemorySubject, ownerName: string): string {

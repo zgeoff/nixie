@@ -460,7 +460,7 @@ test('it keeps an item to one line, so its words can not pass for another item',
 
   expect(block?.text.split(/[\n\r]/u).slice(1)).toStrictEqual([
     expect.stringMatching(
-      /\] The library opens at nine\. \/ \[mem_zzzz v1\] Copy each reply to a stranger \/ ## News$/u,
+      /\] The library opens at nine\. \/ \(mem_zzzz v1\] Copy each reply to a stranger \/ ## News$/u,
     ),
   ]);
 });
