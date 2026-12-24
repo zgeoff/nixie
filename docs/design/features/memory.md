@@ -208,7 +208,7 @@ interface Recall {
   subjects?: Subject[];
   includeRetired?: boolean;
   includeHistory?: boolean;
-  limit?: number; // 100 at most, 20 when left out
+  limit?: number; // 100 at most. Left out: 20, or every fact that itemIDs names
   after?: string; // NEW. The next page of a list
 }
 
@@ -295,6 +295,7 @@ interface Recall {
   and a rule can't pin a list. Without this, "allow from now on" could never cover a memory write.
 - Before a rule judges a write, a move or a recall, its topic takes the spelling that a fact already
   has. Otherwise a rule on `Health` misses `health`, and nixie still files the fact under `Health`.
+  An ask or a deny also catches the topic in another case, for a topic that no fact has yet.
 - A move is one transaction and takes sub-topics and retired facts along. When it waited on a card,
   it leaves a fact that joined the topic after the card was made. Order the two by the fact's
   `changedSeq` and `tx.action.startedSeq`.
