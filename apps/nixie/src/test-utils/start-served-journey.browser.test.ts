@@ -15,6 +15,7 @@ import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { toSettledResult } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { startModelHost } from '../start/test-utils/start-model-host.ts';
 import { buildJourneyClock } from './build-journey-clock.ts';
 import { buildSearchTurn } from './build-search-turn.ts';
@@ -902,7 +903,7 @@ test('it says that a code run goes with the file it sent, then forgets the run, 
   const conversation = await page.waitForText('I sent you the plan.');
 
   expect(asked).toInclude(
-    "Forget this file for good? nixie erases its name and its bytes. The program stays in nixie's own record of the conversation, and the caption of each file it sent stays too. Other text that repeats it stays, such as replies, memories, notes and summaries. The model provider keeps anything nixie already sent it. Backups you've already made keep it until you delete them.",
+    "Forget this file for good? nixie erases its name and its bytes. The program stays in nixie's own record, and the caption of each file it sent stays too. Other text that repeats it stays, such as replies, memories, notes and summaries. The model provider keeps anything nixie already sent it. Backups you've already made keep it until you delete them.",
   );
 
   expect(asked).toInclude(
@@ -1006,6 +1007,140 @@ test('it loads the older files as you scroll, marks the one it sent you, and dow
     sent: ['row-01.csv'],
   });
 });
+
+test.each([
+  {
+    place: 'its row on the Activity page',
+    link: 'a[href="/activity"]',
+    openers: ['button'],
+  },
+  {
+    place: 'the conversation',
+    link: 'a[href="/"]',
+    openers: ['summary', '[aria-label=Tools] button'],
+  },
+])(
+  'it forgets a whole code run from $place, with its file, its long output and the message that sent the file',
+  async (row) => {
+    const ctx = await setupTest();
+
+    const model = await ctx.writeCodeModel([
+      buildSearchTurn(['code_run', 'files_send']),
+      () => ({
+        blocks: [
+          {
+            type: 'tool_use',
+            id: 'toolu_run',
+            name: 'code_run',
+            input: { language: 'bash', program: 'write out/plan.csv row,seeds\nfill 40000' },
+          },
+        ],
+        stopReason: 'tool_use',
+      }),
+      (body) => ({
+        blocks: [
+          {
+            type: 'tool_use',
+            id: 'toolu_send',
+            name: 'files_send',
+            input: {
+              fileID: /"file":"(?<id>\w+)"[^{}]*\},"path"/u.exec(ctx.readTexts(body).join(''))
+                ?.groups?.['id'],
+              caption: 'The sowing plan',
+            },
+          },
+        ],
+        stopReason: 'tool_use',
+      }),
+      () => ({ blocks: [{ type: 'text', text: 'I sent you the plan.' }], stopReason: 'end_turn' }),
+    ]);
+
+    const served = await ctx.start(model);
+    const page = await openBrowserPage(served.url, served.issueCode);
+
+    await page.signIn();
+    await page.send('Make me a sowing plan file.');
+    await page.waitForText('I sent you the plan.');
+
+    const laptop = await served.enrol('Laptop');
+
+    const you = served.client(laptop.token);
+
+    const listed = await you.act('files.list', { limit: 10 });
+    const activity = await you.act('kernel.activity', { query: 'bash', limit: 50 });
+
+    invariant(listed.kind === 'done' && activity.kind === 'done', 'nixie lists what it did');
+
+    const action = activity.value.records.find((record) => record.operation === 'code.run');
+
+    invariant(action !== undefined, 'nixie recorded the code run');
+
+    const result = await you.act('kernel.result', { actionID: action.id });
+
+    invariant(result.kind === 'done' && result.value.result?.kind === 'done', 'the code run ended');
+
+    const kept = z.object({ fileID: z.string() });
+    const written = z.array(kept);
+    const ran = z.object({ stdout: kept, files: written }).parse(result.value.result.value);
+
+    await page.view.click(row.link);
+
+    for (const opener of row.openers) {
+      await page.waitForSelector(opener);
+      await page.waitForText('Run a bash program');
+
+      await page.view.evaluate(
+        `[...document.querySelectorAll('${opener}')].find((control) => control.innerText.includes('Run a bash program')).click()`,
+      );
+    }
+
+    await page.waitForText('exitCode');
+
+    await page.view.evaluate(
+      `[...document.querySelectorAll('p')].find((shown) => shown.innerText === 'Other values').closest('section').parentElement.querySelector(':scope > button').click()`,
+    );
+
+    await page.waitForSelector('[aria-label="Forget this action"] button:enabled');
+
+    const asked = await page.waitForText('If another code run read one of them');
+
+    await page.clickButton('Forget for good');
+
+    const forgotten = await waitFor(
+      async () => {
+        const messages = await you.act('conversation.read', { limit: 10 });
+
+        invariant(messages.kind === 'done', 'nixie reads the conversation');
+
+        const states = messages.value.map((message) => message.state);
+
+        expect(states).toContain('forgotten');
+
+        return states;
+      },
+      { label: 'the forgotten message' },
+    );
+
+    const file = await you.act('files.open', { file: ran.files[0]?.fileID ?? '' });
+    const copy = await you.act('files.open', { file: ran.stdout.fileID });
+
+    expect(asked).toMatch(
+      /nixie forgets the whole code run: its output, each message that sent one of its files, and every file it wrote:\s+plan\.csv/u,
+    );
+
+    expect({
+      before: listed.value.files.length,
+      file: file.kind,
+      copy: copy.kind,
+      forgotten,
+    }).toStrictEqual({
+      before: 1,
+      file: 'refused',
+      copy: 'refused',
+      forgotten: ['present', 'forgotten', 'present'],
+    });
+  },
+);
 
 test('it says that a turn waits for its model, after a reload too, and tries at once when you press Retry', async () => {
   const ctx = await setupTest();

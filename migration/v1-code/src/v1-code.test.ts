@@ -812,14 +812,64 @@ test('it lists the newest code run first with its files in the order of their pa
   const listed = await nixie.owner.act('files.list', { limit: 30 });
   const read = await nixie.owner.act('code.read-sent', { fileIDs: [newest, first, second] });
 
-  invariant(listed.kind === 'done', 'nixie lists the imported files');
-  invariant(read.kind === 'done', 'nixie reads the marks');
+  const facts = {
+    mediaType: 'text/csv',
+    durationMs: null,
+    feature: 'code',
+    threadID: 'conversation',
+  };
 
-  expect({
-    files: listed.value.files.map((file) => file.file),
-    next: listed.value.next,
-    sent: read.value.sent,
-  }).toStrictEqual({ files: [newest, first, second], next: null, sent: [second] });
+  const firstRun = { type: 'code.run', id: await ctx.readRunID(first) };
+  const newestRun = { type: 'code.run', id: await ctx.readRunID(newest) };
+
+  expect({ listed, read }).toStrictEqual({
+    listed: {
+      kind: 'done',
+      actionID: expect.any(String),
+      value: {
+        files: [
+          {
+            ...facts,
+            file: newest,
+            name: 'chard.csv',
+            bytes: 7,
+            savedAtMs: 11_000,
+            madeWith: newestRun,
+          },
+          {
+            ...facts,
+            file: first,
+            name: 'beds.csv',
+            bytes: 5,
+            savedAtMs: 10_000,
+            madeWith: firstRun,
+          },
+          {
+            ...facts,
+            file: second,
+            name: 'kale.csv',
+            bytes: 6,
+            savedAtMs: 10_000,
+            madeWith: firstRun,
+          },
+        ],
+        next: null,
+      },
+      sources: [
+        { type: 'files.file', id: newest },
+        newestRun,
+        { type: 'files.file', id: first },
+        firstRun,
+        { type: 'files.file', id: second },
+      ],
+    },
+    read: {
+      kind: 'done',
+      actionID: expect.any(String),
+      value: { sent: [second] },
+      sources: [],
+    },
+  });
 });
 
 test('it drops the mark of an imported file with its code run', async () => {

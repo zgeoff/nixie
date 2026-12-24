@@ -47,17 +47,24 @@ bun verify browser click --role button --name 'Open dot.png full size'
 bun verify browser snapshot
 ```
 
-To check the filter and the mark, leave `"send":true` out of the image's reply above, so only the
-table is sent. Filter the Files page, load it again, and see `dot.png` as the only tile. Then see
-"Sent to you" on the table's tile, and download it:
+To check the filter and the mark, queue a table that nixie doesn't send, and send a message for it:
+
+```wringer
+bun verify action script-reply --code-run '{"language":"bash","program":"mkdir -p out && echo north,south > out/wind.csv"}' --text 'I kept the wind table.'
+bun verify browser snapshot --until-text 'I kept the wind table.'
+```
+
+Then press "Images" on the Files page, load the page again, and see `dot.png` as the only tile.
+Under "Other files", see "Sent to you" on `tides.csv` alone, then download it:
 
 ```wringer
 bun verify browser goto /files
 bun verify browser click --role button --name Images
+bun verify browser snapshot --until-url 'kind=image'
 bun verify browser goto '/files?kind=image'
 bun verify browser snapshot --until-text 'dot.png'
 bun verify browser click --role button --name 'Other files'
-bun verify browser snapshot --until-text 'Sent to you'
+bun verify browser snapshot --until-text 'wind.csv'
 bun verify browser click --role button --name 'Download tides.csv'
 ```
 
