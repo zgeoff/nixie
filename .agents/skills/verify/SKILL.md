@@ -81,12 +81,13 @@ These hold for every feature, so keep them here and out of each map. The help ma
 
 - Check a change on `local`, the read-write test build with a scripted model. Run
   `bun verify use --target local`, then `bun verify up`.
-- When your task names `preview`, check the pull request's preview, which is read-write and runs the
-  real model. Push and open the pull request before you check it, then attach with the steps in
+- When your task names `preview`, check the pull request's preview, which is read-write. Push and
+  open the pull request before you check it, then attach with the steps in
   [the preview setup](references/preview-setup.md). To check a later fix, push it and run
-  `attach --restart`, because a preview holds your edits only once you push them. Where a map has
-  `up --restart` for a fresh start, run `action reset-data`, then `sign-in`, because the reset signs
-  the browser out.
+  `attach --restart`, because a preview holds your edits only once you push them.
+- On `preview`, run `action reset-data --model scripted`, then `sign-in`, wherever this skill or a
+  map has `up --restart` for a fresh start. Do it before you queue the first reply too, because a
+  preview starts with the real model.
 - Run `NIXIE_VERIFY_CODE=1 bun verify up --restart` for a map that names that start variable, such
   as the [code map](references/feature-code.md). nixie then runs the model's code in Docker
   containers. You need Docker only for these maps.
@@ -96,9 +97,9 @@ These hold for every feature, so keep them here and out of each map. The help ma
 - Run `bun verify sign-in` before you open a page, to sign the browser in as `hallway tablet`. Add
   `--reset` to clear the browser's cookies, storage and tabs first. Skip it only to drive the enrol
   form, as the [sign-in map](references/feature-sign-in.md) says.
-- On `local`, a scripted model answers every turn from one queue. Queue each reply with
-  `action script-reply` before the message or the event that starts its turn. An approval's answer,
-  a reminder that comes due and a task's report each start a turn of the conversation too.
+- A scripted model answers every turn from one queue. Queue each reply with `action script-reply`
+  before the message or the event that starts its turn. An approval's answer, a reminder that comes
+  due and a task's report each start a turn of the conversation too.
 - A turn with no queued reply fails, because the scripted model refuses its request, and the failed
   turn waits until you press "Retry" or send a message. Read why in the `scripted-model.refused`
   record of `conversation turn`. When a leftover reply answers the wrong turn, run `up --restart`.
@@ -107,21 +108,17 @@ These hold for every feature, so keep them here and out of each map. The help ma
   check whose map needs a fresh start, then `doctor` again. The report keeps verdicts from earlier
   runs too, so record your own for each feature you check.
 - The test build's clock runs at real speed, and `action advance-clock` moves it forward. One call
-  takes at most 1,440 minutes. Only `up --restart` sets it back.
-- Run `proposals`, `task`, `model input`, `model received`, `conversation turn`, `db query`,
-  `action script-reply` and `action advance-clock` on `local` only, because a preview serves none of
-  them. On `preview`, wait for the real model's reply, and judge the page alone. Name each effect
-  you could not read beyond the page in `--not-reached` of `done`.
+  takes at most 1,440 minutes. Only a fresh start sets it back.
 - Commands and pages name most records by a short ID, such as `nte_4k2p` for a note. Pass that ID to
   a flag that takes one. The tables hold long IDs.
 - To check that a forget erased an item, read the item's events in the log before and after it, by
   the item's short ID:
   `db query "select kind, erased, payload is null as is_empty from events_log join events_short_ids using (subject_type, subject_id) where short_id = '<short ID>'"`.
   An erased event keeps its row and loses its payload, which held the text.
-- `model received` counts every request since `up`. To check that a forgotten text stays out of
-  later requests, use a text that no other check sends, so only your own requests change the count.
-  Count the requests that hold it just before the forget, and again after the next turn. Expect the
-  same count.
+- `model received` counts every request since the last fresh start. To check that a forgotten text
+  stays out of later requests, use a text that no other check sends, so only your own requests
+  change the count. Count the requests that hold it just before the forget, and again after the next
+  turn. Expect the same count.
 - Click an entry or one of several buttons with the same name by its ref, from the last
   `browser snapshot`: `browser click --ref <ref>`.
 
