@@ -115,7 +115,10 @@ A server's feature has operations only. Its name is the server's, and `about` is
     changesData: !isReadOnly,
     undoable: isReadOnly, // destructiveHint: false says only that a tool adds
     widensAccess: false,
-    destinations: [{ kind: 'server', id: server.name }],
+    destinations: [
+      { kind: 'server', id: server.name },
+      { kind: 'host', id: server.host }, // so an offered rule names the origin beside the name
+    ],
     contacts: [toContact(server)], // the origin, with the private range you named
   }),
   describe: (input) => ({ sentence: `Run dig on ${server.name}`, fields, basis: tool.formHash }),

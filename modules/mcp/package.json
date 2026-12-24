@@ -1,0 +1,19 @@
+{
+  "name": "@heynixie/mcp",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the MCP servers the user connects, each a feature whose tools are nixie's actions",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./test-utils": "./src/test-utils/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/secrets": "workspace:*",
+    "@zgeoff/std": "catalog:",
+    "tiny-invariant": "catalog:",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  }
+}
