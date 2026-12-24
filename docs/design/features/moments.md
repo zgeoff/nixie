@@ -80,7 +80,7 @@ const moments = createMoments({
 'moments.keep': threads,
 'moments.edit': ['you', ...threads],
 'moments.reflect': threads,
-'moments.link': threads,
+'moments.link': ['you', ...threads],
 'moments.unlink': ['you', ...threads],
 'moments.retire': threads,
 'moments.restore': threads,
@@ -103,12 +103,16 @@ press them yourself.
   both and had to spare the results from expiry.
 - **Each reader gets its own wording.** A message reads "you" on your page. The assistant reads your
   name in the same place.
-- **A moment keeps at most 500 tool uses.** Keeping one now writes copies, so it needs a limit. A
-  longer stretch is refused, and the assistant keeps a shorter one.
+- **You pick instead of typing.** v1's page takes raw record numbers to move an edge and a memory's
+  ID to link it. Here you pick the first and last message from the conversation, and the memory from
+  a search.
+- **The page builds the preview of a forget itself.** It shows the same things as v1's. The forget
+  names the version you saw, and is refused when the moment changed since.
 - **Linking a memory needs no version.** v1 already let an edit through when only a link had
   changed.
 - **The assistant looks up the rule decision beside a tool use with `actions_list`**, by the
-  action's ID. v1 printed the decision inside the moment.
+  action's ID. v1 printed the decision inside the moment. In v2 a feature can't read what the rules
+  decided.
 
 Everything else stays. Five parts are easy to miss: a retired moment still opens by its ID and still
 takes edits, a task may read a moment from any thread, only the model that wrote a reflection may
@@ -117,15 +121,8 @@ hears when you forget a moment.
 
 ## What shouldn't come along
 
-- **Keeping a moment yourself.** v1's API allows it and no page offers it. You can ask the assistant
-  to keep one.
-- **Moving the edges on the page.** v1 has a form that takes two raw record numbers. The assistant
-  can move them when you ask.
-- **Linking a memory on the page.** v1 has you type the memory's ID. The page still shows the links
-  and removes them.
-- **A preview made by the server before a forget.** The page already shows the title, the note, the
-  reflections and the links. The forget names the version you saw, and is refused when the moment
-  changed since.
+- **Keeping a moment yourself.** v1's API has a call for it that no page makes, so you have never
+  been able to. You can ask the assistant to keep one.
 
 ## The detail a builder needs
 
@@ -136,8 +133,8 @@ is `stale` with the current version. An unknown or forgotten moment is `not-foun
 
 | Operation                    | Input beside `momentID` and `version`                                                  | Returns                                 | Its own refusals                                                     |
 | ---------------------------- | -------------------------------------------------------------------------------------- | --------------------------------------- | -------------------------------------------------------------------- |
-| `moments.keep`               | `first`, `last`, `title`, and no ID or version                                         | `momentID`, `version`, `keptThisWeek`   | `not-on-your-thread`, `wrong-order`, `too-long`                      |
-| `moments.edit`               | `title`, or `first` and `last` together                                                | `version`                               | the three above, `unchanged`                                         |
+| `moments.keep`               | `first`, `last`, `title`, and no ID or version                                         | `momentID`, `version`, `keptThisWeek`   | `not-on-your-thread`, `wrong-order`                                  |
+| `moments.edit`               | `title`, or `first` and `last` together                                                | `version`                               | the two above, `unchanged`                                           |
 | `moments.reflect`            | `text`, `reflectionID?` to rewrite one                                                 | `version`, `reflectionID`               | `no-such-reflection`, `not-your-reflection`, `no-model`, `unchanged` |
 | `moments.note`               | `text`                                                                                 | `version`                               | `unchanged`                                                          |
 | `moments.remove-reflection`  | `reflectionID`                                                                         | `version`                               | `no-such-reflection`                                                 |
@@ -153,8 +150,8 @@ is `stale` with the current version. An unknown or forgotten moment is `not-foun
   the short ID it already sees. A tool use's place comes from
   `readCalls({ threadID, limit: 1, actionID })`.
 - The thread is always the one that asks, found from the action's cause with `findAskingThread`. A
-  thread keeps, or moves the edges of, a stretch of its own alone. You may change a title, and an
-  edit of the edges from you is refused as `not-on-your-thread`.
+  thread keeps, or moves the edges of, a stretch of its own alone. You may move the edges of any
+  moment, within the thread it is from.
 - A reflection stores the provider and the model of the asking thread, and the date. It may be
   rewritten when both match.
 - `moments.link` checks the item with `tx.readSubjectState`, so a retired memory can be linked and a
@@ -177,6 +174,7 @@ interface MomentPage {
   thread: string;
   keptAtMs: number;
   editedAtMs: number | null;
+  recordCount: number; // the messages and tool uses in the stretch, for the forget's preview
   note: { text: string; atMs: number } | null; // on the first page
   reflections: { reflectionID: string; model: string; text: string; atMs: number }[];
   items: string[]; // the linked memories
@@ -214,7 +212,7 @@ interface ToolUse {
   title, isTitleYours,
   note: { text, atMs } | null,
   reflections: [{ reflectionID, provider, model, text, atMs }],
-  threadID, firstSeq, lastSeq, // also in clear, for the table of stretches
+  threadID, firstSeq, lastSeq, recordCount, // also in clear, for the table of stretches
 }
 
 // One for each tool use in the stretch, in the transaction that keeps it.
@@ -238,6 +236,7 @@ edges, when it was kept and the number of reflections), `moments_tool_uses` and 
 - The reference is `copies` and never `quotes`, because expiry erases what quotes a result and
   leaves what copies it.
 - `readCalls` gives 200 tool uses at a time. Ask again from the place after the last one.
+- `recordCount` is counted when a moment is kept and when an edge moves.
 - Moving an edge copies the tool uses that the stretch gained and has no copy of. A copy that falls
   outside stays stored and is not shown.
 - A tool use that hasn't ended is copied with its input alone. One that is private, forgotten or

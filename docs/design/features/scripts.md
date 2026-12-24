@@ -30,7 +30,9 @@ code.run({
 });
 // => {
 //   kind: 'ran', run: 'exe_22af', exitCode: 0, signal: null, limit: null,
-//   stdout: '41 rows', stderr: '',
+//   seconds: 2.4, // NEW
+//   stdout: { text: '41 rows', bytes: 7, isCut: false, fileID: null }, // NEW: more than the text
+//   stderr: { text: '', bytes: 0, isCut: false, fileID: null },
 //   files: [{ fileID: 'fle_9c2e', path: 'out/charts/harvest.png' }], // NEW: the path
 //   pictures: ['fle_9c2e'], // NEW: the assistant sees these
 //   isPrivate: false, // NEW
@@ -81,11 +83,8 @@ const features = [execute.feature, coding, …];
   one place, so `fileID` names either.
 - **The card shows the program,** in a part that you open. v1's card leaves the program out, so you
   approve code that you can't read. Built.
-- **One refusal covers a note that is unknown, forgotten or not the asker's to read.** v1 has a
-  refusal of its own for a task that may not read notes. The notebook answers all three the same
-  way, so the code feature needs to know nothing of who may read a note.
-- **What a program printed from a private note stays private.** The activity page shows such a code
-  run without its output, as it shows a read of that note.
+- **What a program printed from a private note stays private.** The activity page keeps the output
+  of such a code run closed until you open it, as it does for a read of that note.
 - **A forget during a code run lets the program end, and then keeps nothing of it,** when the
   forgotten thing was an input. v1 destroys the sandbox when you forget the conversation. nixie
   still does that when you forget or stop the thread that asked.
@@ -95,16 +94,11 @@ Everything else stays as in v1. A builder could overlook these:
 - The program runs as a user with no rights over `/skills`, so it can't change a skill's files.
 - An input is refused before a sandbox opens. The refusal names the first input that failed.
 - A program past a limit still returns the output it had, with a sentence that names the limit.
+- A stream past 32 KiB is kept as a file, apart from the files that the program wrote. It counts
+  toward neither files limit, the Files page leaves it out, and `code.send-file` refuses it.
+- A task that may not read notes hears that, and not that the note is missing.
+- The result tells how long the program took and how much each stream held.
 - A file that a task made opens in the conversation only after the task sends it.
-
-### What shouldn't come along
-
-- **The refusal to send you a program's full output.** When a program prints more than 32 KiB, nixie
-  keeps the whole text as a file. v1 refuses to send you that file, though you may ask for exactly
-  that. The Files page still leaves it out.
-- **The run time in seconds, the byte count of each stream and the code beside a limit's sentence.**
-  The assistant acts on none of them. The text already says when it was cut, and the sentence says
-  which limit was reached.
 
 ## The inputs that belong to other features
 
@@ -115,13 +109,16 @@ them. The feature that owns the words decides whether this action may read them.
 // NEW, in the code module
 interface CodeOptions {
   // …image, clock, threadID, onFailure
-  readonly readNote?: ReadCodeText;
+  readonly readNote?: ReadCodeText; // 'not-allowed' without notebook.read
   readonly readPage?: ReadCodeText;
   readonly readSkill?: WiredReadPort<[action: ActionOrigin, name: string], CodeSkill | null>;
 }
 
-// null when it is unknown, forgotten, or not for this action
-type ReadCodeText = WiredReadPort<[action: ActionOrigin, id: string], CodeText | null>;
+// null when it is unknown or forgotten, or a page that another thread fetched
+type ReadCodeText = WiredReadPort<
+  [action: ActionOrigin, id: string],
+  CodeText | 'not-allowed' | null
+>;
 
 interface CodeText {
   readonly subject: SubjectRef; // the note or the page
@@ -154,7 +151,7 @@ interface CodeSkill {
 | Operation        | Tool         | Changes  | Refuses when                                                                                                           |
 | ---------------- | ------------ | -------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `code.run`       | `code_run`   | to build | an input can't be read, the inputs pass 64 MiB, two code runs are under way, or the sandbox can't open or passes 120 s |
-| `code.send-file` | `files_send` | built    | the file is damaged, gone or not the asker's to open, or the conversation has ended                                    |
+| `code.send-file` | `files_send` | to build | the file is damaged, gone, a kept stream or not the asker's to open, or the conversation has ended                     |
 | `code.forget`    | none         | built    | no code run has the ID, or nothing of it is left                                                                       |
 
 `code.run` and `code.send-file` change data, can be undone and contact nobody. `code.forget` can't
@@ -163,8 +160,24 @@ be undone.
 ### The result of a code run
 
 ```ts
+const stream = z.object({
+  text: field.outsideText(), // the first 32 KiB
+  bytes: z.int(), // all that the program wrote to it
+  isCut: z.boolean(), // true past 1 MiB, where the kept file ends too
+  fileID: field.file().nullable(), // the kept stream, once it passes 32 KiB
+});
+
 const codeRunOutput = z.object({
-  // …kind, run, exitCode, signal, stdout, stderr and limit, as built
+  // …kind, run, exitCode and signal, as built
+  stdout: stream,
+  stderr: stream,
+  limit: z
+    .object({
+      kind: z.enum(['wall_time', 'memory', 'killed', 'output', 'files']),
+      sentence: z.string(),
+    })
+    .nullable(),
+  seconds: z.number(), // from the program's start to its end, to a tenth
   files: z.array(z.object({ fileID: field.file(), path: field.outsideText() })),
   pictures: z.array(field.file({ isShown: true })).max(4),
   isPrivate: z.boolean(),
@@ -185,7 +198,7 @@ isPrivate: (_input, output) => output.isPrivate,
 ### The card
 
 The card is built, and gains a line for each new input. It names the kind of input and its path, and
-never the title of a note:
+never the title of a note. With no input files or no skills, the line says "none":
 
 ```text
 Run a python program in a sandbox with no network
@@ -195,16 +208,16 @@ Run a python program in a sandbox with no network
   Input file harvest.csv  harvest.csv
   Input file plan.md      a note
   Input file frost.txt    a page it fetched
-  Skill                   garden-charts, read-only
+  Skills                  garden-charts, read-only
   ▸ What nixie will run
                                                      [ Run program ]
 ```
 
 ## What is stored
 
-| Event      | In clear                      | Sealed                   | References                                       |
-| ---------- | ----------------------------- | ------------------------ | ------------------------------------------------ |
-| `code.ran` | the IDs of the files it wrote | what the program printed | `quotes` each file, note, page and skill it read |
+| Event      | In clear                                                  | Sealed                   | References                                       |
+| ---------- | --------------------------------------------------------- | ------------------------ | ------------------------------------------------ |
+| `code.ran` | the IDs of the files it wrote, and which are kept streams | what the program printed | `quotes` each file, note, page and skill it read |
 
 The files service keeps each file as a copy of the code run. The tables `code_runs` and
 `code_outputs` hold IDs alone. The feature needs no new table and no new kind of event.
@@ -240,8 +253,8 @@ module, so no feature handles scripts by itself.
 Built: the sandbox, its limits and its clean-up, files in and out, sending, forgetting, the card and
 the import of v1's code runs. Step 40c finishes scripts. What is left needs no change to the core:
 
-1. **The result and the sending.** Add `path` and `pictures`, fix the two faults above, and let
-   threads send files without a code image. This waits for nothing.
+1. **The result and the sending.** Give the result the fields above, refuse to send a kept stream, fix
+   the two faults above, and let threads send files without a code image. This waits for nothing.
 2. **Notes and skills.** Add `readNote`, `readSkill`, `isPrivate` and the card's lines, once the
    notebook and skills ports give their halves.
 3. **Pages.** Add `readPage` with web search and fetch.

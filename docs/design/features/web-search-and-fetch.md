@@ -36,7 +36,7 @@ export const web = kit.feature({
     'web.set-search-key': setSearchKey,
     'web.remove-search-key': removeSearchKey,
   },
-  projections: [pagesProjection, linksProjection],
+  projections: [pagesProjection, linksProjection, searchDaysProjection],
 });
 
 // For the distribution to wire.
@@ -86,9 +86,11 @@ const web = createWeb({
   search: kagiSearch, // adapters/search-kagi (NEW), the one provider
   wasTyped, // threads
   readTranscript, // agent
+  readZone, // threads, for the day that searches count in
   scanText: vault.scanText,
   scrubText: vault.scrubText,
   paid, // NEW, from spending
+  settings: {}, // each limit and timeout of v1's config, with v1's value when left out
 });
 
 // capabilities
@@ -130,19 +132,16 @@ Everything else stays as in v1. A builder could overlook these behaviours:
 - One URL has one link ID in a transcript, whether a search, a page or a mail showed it.
 - A page that bot protection answered says so, and is never served from the stored copies.
 - The assistant never sees what a search costs.
+- Searches stop at 200 a day, from local midnight, and a failed one counts. The refusal says when
+  they start again. This holds beside the [spending](spending.md) allowance.
+- A URL that you typed may hold a secret, and so may its redirects. A setting makes that cover only
+  the URL itself.
+- Forgetting the conversation clears the pauses of all hosts.
 
 ### What shouldn't come along
 
-- **The cap of 200 searches a day.** It guards about 2.40 dollars. A task has its own limit, and
-  caps at the provider cover the rest, as
-  [the decision on limits](../../decisions/0012-spending-stop.md) says. The table that counts the
-  day's searches goes too.
-- **The 16 settings for limits and timeouts.** They become constants, until a distribution needs a
-  different value.
-- **The setting that makes a URL you typed cover only itself.** The default stays: a URL that you
-  typed may hold a secret, and so may its redirects.
-- **An import of v1's stored pages and links.** A page is good for 5 minutes, and an imported
-  conversation can search or fetch again.
+- **An import of v1's stored pages and links.** They work only in the model session that made them,
+  and that session ends with v1. The words that the assistant read stay in the history.
 
 ## The detail a builder needs
 
@@ -190,14 +189,15 @@ type FetchRefusal =
   `record` can word it.
 - **Pauses:** a host that answers 429 or 503, or sends `retry-after`, is paused for the time it
   names, or 30 seconds, and at most 5 minutes. A later answer never shortens a pause. A call waits
-  up to 5 seconds for one. Pauses live in memory.
+  up to 5 seconds for one. Pauses live in memory, and `endTranscript` clears them.
 - **Stored copy:** `apply` answers from a page fetched in the last 5 minutes, by its first or final
   URL, without a send, even while its host is paused. Only a 2xx page counts.
 - **Secrets:** `apply` refuses a URL that `scanText` finds a secret in, unless `wasTyped` says that
   you typed it. The refusal names the rule and never the URL. `scrubText` cuts known secrets from
   the text, the URL and the links before nixie splits the page into parts.
-- **Limits:** 2 MiB for a body, 15 seconds, 5 redirects, 20,000 bytes of text in a part, and 20 MiB
-  of pages in a transcript.
+- **Limits:** 2 MiB for a body, 15 seconds, 5 redirects, 20,000 bytes of text in a part, 24
+  characters of a link's path in its tag, and 20 MiB of pages in a transcript. These, the pause
+  times, the 5 minutes of a stored copy and the 200 searches a day are fields of `settings`.
 
 ### web.search
 
@@ -227,10 +227,12 @@ interface SearchProvider {
 
 - **Impact:** changes nothing, names the provider's host, and carries the price. The query is
   `content`, so a rule can read it.
-- **Refusals:** no key, no room in the allowance, and the provider's `rate-limited`, `refused`,
-  `failed` and `no-answer`. The provider's own words are marked as outside text.
-- **Charge:** `check` calls `paid.readRoom`, `apply` charges once under the action's ID, and
-  `record` settles. The charge stays when nixie can't tell whether the provider billed.
+- **Refusals:** no key, the day's searches used up, no room in the allowance, and the provider's
+  `rate-limited`, `refused`, `failed` and `no-answer`. The provider's own words are marked as
+  outside text.
+- **Charge:** `check` looks at the day's count and calls `paid.readRoom`. `apply` counts the search
+  and charges it once under the action's ID, and `record` settles. The charge stays when nixie can't
+  tell whether the provider billed.
 - **Send:** `waitMs` 15 seconds, and up to 3 tries under the one charge.
 
 ### The search key
@@ -242,13 +244,15 @@ replace it and a button to remove it.
 
 ### What nixie keeps
 
-| Event         | Subject     | Clear                                                | Sealed                           |
-| ------------- | ----------- | ---------------------------------------------------- | -------------------------------- |
-| `web.fetched` | `web.page`  | transcript, status, bytes, fingerprints of both URLs | final URL, parts, bot protection |
-| `web.linked`  | `web.links` | transcript, first number, a fingerprint for each URL | the URLs, in order               |
+| Event          | Subject     | Clear                                                | Sealed                           |
+| -------------- | ----------- | ---------------------------------------------------- | -------------------------------- |
+| `web.fetched`  | `web.page`  | transcript, status, bytes, fingerprints of both URLs | final URL, parts, bot protection |
+| `web.linked`   | `web.links` | transcript, first number, a fingerprint for each URL | the URLs, in order               |
+| `web.searched` | none        | local date                                           | none                             |
 
-Two tables, `web_pages` and `web_links`, hold the clear fields and the event that has the words.
-Links have a subject of their own, so dropping a page's words for room leaves its links working.
+Two tables, `web_pages` and `web_links`, hold the clear fields and the event that has the words. A
+third, `web_search_days`, counts the searches of each day. Links have a subject of their own, so
+dropping a page's words for room leaves its links working.
 
 `readPageText` joins all parts of a page, with the link tags left in. Only the thread whose
 transcript fetched the page gets it. The [code feature](scripts.md) passes the text to a program.

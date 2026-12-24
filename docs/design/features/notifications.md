@@ -12,7 +12,7 @@ hours. Once nothing waits, it says so without a sound. The assistant has no part
 const notifications = createNotifications({
   sources: [
     { label: 'Approvals', page: '/approvals', wakesOn: ['kernel.question'], read: readWaitingCards },
-    { label: 'Models', page: '/models', ...modelChoice.readWaiting }, // built
+    { label: 'Models', page: '/models', ...modelChoice.readWaiting }, // built. NEW: a cap, from models
     { label: 'Backups', page: '/backups', ...backups.waiting }, // built. NEW: its page, from backups
     // later ports add the computer's open ask to take over, and unfinished vault entries
   ],
@@ -29,17 +29,19 @@ const notifications = createNotifications({
 // features: [ …, notifications.feature ]
 
 await you.act('notifications.read', {});
-// → { publicKey: 'BPx…', isOn: false, quietHours: null,
+// → { publicKey: 'BPx…', isOn: false,
+//     settings: { quietHours: null, batchSeconds: 30, presenceSeconds: 120 },
 //     waiting: [{ label: 'Approvals', page: '/approvals', count: 2 }] }
 await you.act('notifications.turn-on', { endpoint, keys: { p256dh, auth } }); // this browser
 await you.act('notifications.turn-off', {}); // this browser
-await you.act('notifications.set-quiet-hours', { quietHours: { from: '22:00', until: '07:00' } });
+await you.act('notifications.change-settings', { quietHours: { from: '22:00', until: '07:00' } });
+// also batchSeconds, 30, and presenceSeconds, 120. What is left out stays as it is
 
 // The capabilities table. No model gets any of them.
 'notifications.read': ['you'],
 'notifications.turn-on': ['you'],
 'notifications.turn-off': ['you'],
-'notifications.set-quiet-hours': ['you'],
+'notifications.change-settings': ['you'],
 'notifications.push': [], // only the feature's own worker, as with rules.suggest
 
 // buildNixieBaseRules, which a nixie moved from v1 gets too. Without it, each push would ask you.
@@ -77,7 +79,10 @@ interface WaitingItem {
 - **nixie makes its own push keys.** In v1 you made a key pair and put it in two files.
 - **A restart loses no alert.** v1 kept what it was about to send in memory. Here each round
   compares what waits with what the last notification covered, and both are in the store.
-- **Quiet hours are on the notifications page,** because v2 has no settings file.
+- **Quiet hours and both waits are on the notifications page,** because v2 has no settings file.
+- **A cap at your model provider alerts you,** through quiet hours too. In v1 nixie's own spending
+  stop did this. That stop is gone, and at the provider's cap the assistant goes just as silent.
+- **The page is called Notifications,** at `/notifications`. In v1 it was Notices, at `/notices`.
 - **An alert that quiet hours held goes only if its card still waits.** v1 buzzed in the morning for
   older cards, though you had answered the new one.
 - **A browser hears "Nothing waits for you now." only if it got a count first.** v1 sent it to every
@@ -89,9 +94,9 @@ interface WaitingItem {
 Everything else stays as in v1. These are easy to overlook:
 
 - Turning notifications on needs a tap, because the browser asks for its permission only then.
-- Changes within 30 seconds make one notification.
-- A new alert waits until 2 minutes after a page was last on screen. A silent change to a count that
-  a browser already shows goes out at once.
+- Changes within 30 seconds make one notification, and you can change that wait.
+- A new alert waits until 2 minutes after a page was last on screen, and you can change that wait
+  too. A silent change to a count that a browser already shows goes out at once.
 - A card you put off isn't counted until it comes back, and then it alerts again.
 - A send whose outcome is unknown alerts through quiet hours. It still waits for a call to end, and
   for you to look away.
@@ -101,21 +106,12 @@ Everything else stays as in v1. These are easy to overlook:
 
 ### What shouldn't come along
 
-- **The settings for the 30 seconds and the 2 minutes.** They become constants, because nothing you
-  do calls for another value.
-- **Quiet hours that also move a card.** In v1 a card you put off until 23:00 stayed out of the app
-  until morning. The card should be there at the time you chose, and only the phone should stay
-  quiet.
-- **The text for a spending stop.** nixie has no overall spending stop any more, so nothing raises
-  it. The first choice below covers what took its place: a cap at the provider.
+- **The text for a spending stop.** It says that model spending stopped and every task is paused.
+  nixie has no overall spending stop any more, so nothing can make it true. At a provider's cap you
+  get the usual count.
 
 ## Choices only you can make
 
-- **Should your phone alert when the conversation stops at your model provider's cap?** In v1 the
-  spending stop did. Today a provider counts as waiting for you only when its sign-in ended, its key
-  was refused or its key is about to run out. At a cap, the assistant would go silent and your phone
-  would say nothing. The pick is yes: the models feature adds the provider to what waits, from a
-  request refused for no credit or a used-up plan until one succeeds.
 - **Should the page also turn notifications off?** v1 can't: you sign out, or block nixie in the
   browser's settings. The pick is yes, with one button, because anything you can turn on should turn
   off in the same place.
@@ -131,12 +127,13 @@ Each acts for the browser whose session asks. All but `push` run from the page.
 | `read`            | gives what the page shows. `publicKey` is null until the worker's first round              |                                                            |
 | `turn-on`         | keeps the browser's registration, in place of an older one of the same session or endpoint | an endpoint that isn't https, and a session that has ended |
 | `turn-off`        | forgets the browser's registration                                                         |                                                            |
-| `set-quiet-hours` | keeps both times, as `HH:MM` in your zone, or none for `null`                              | a start that equals the end                                |
+| `change-settings` | keeps your quiet hours, as two `HH:MM` times in your zone or `null`, and the two waits     | a start that equals the end, and a wait under 1 second     |
 | `push`            | sends one notification to one browser                                                      | a browser that is no longer on                             |
 
 - `read` changes nothing. The next three change only what nixie keeps, can be undone and widen no
   access, so the starter rules let them run.
-- A `turn-on` that brings the same endpoint and keys for the same session appends nothing.
+- A `turn-on` that brings the same endpoint and keys for the same session keeps the browser as it
+  is, with the count it shows, and records that it registered again.
 - When `turn-on` adds the first browser, it records what already waits as covered. Your phone then
   doesn't buzz for old cards.
 - If you delete the rule for `push`, a push raises a card: "Send one of your browsers a
@@ -190,7 +187,7 @@ never gives one out.
 | The push service answers  | The attempt                                                                                                          |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | 2xx                       | is `sent`                                                                                                            |
-| 404 or 410                | is `gone`, and `record` forgets the browser                                                                          |
+| 404 or 410                | is `gone`, and `record` forgets the browser, unless it registered again since the attempt began                      |
 | 429, or 500 and up        | throws `SendRefusedError` with `canClear` and the wait the service names, 30 seconds when none and 5 minutes at most |
 | anything else             | throws `SendRefusedError`, and nothing tries again                                                                   |
 | nothing within 15 seconds | ends as failed                                                                                                       |
@@ -216,15 +213,15 @@ feature's own events. Each round does this, in order:
 
 6. Hold it, when one of these is true, and look again at the time given:
 
-   | True now                                            | Holds                                                   | Looks again                                    |
-   | --------------------------------------------------- | ------------------------------------------------------- | ---------------------------------------------- |
-   | a call is live                                      | everything                                              | in 30 seconds                                  |
-   | a page was on screen within 2 minutes               | an alert, and a silent one to a browser that shows none | 2 minutes after the page was last on screen    |
-   | it is within quiet hours, and no new item is urgent | an alert                                                | when they end, or as soon as something changes |
+   | True now                                            | Holds                                                   | Looks again                                         |
+   | --------------------------------------------------- | ------------------------------------------------------- | --------------------------------------------------- |
+   | a call is live                                      | everything                                              | in 30 seconds                                       |
+   | a page was on screen within `presenceSeconds`       | an alert, and a silent one to a browser that shows none | `presenceSeconds` after the page was last on screen |
+   | it is within quiet hours, and no new item is urgent | an alert                                                | when they end, or as soon as something changes      |
 
-7. Go on only once 30 seconds have passed since the first round that found something due, held or
-   not, so others can join. Then append the notice, with the items it covers and its browsers, and
-   go back to step 2.
+7. Go on only once `batchSeconds` have passed since the first round that found something due, held
+   or not, so others can join. Then append the notice, with the items it covers and its browsers,
+   and go back to step 2.
 8. Return the earliest of the times above and every source's `nextAtMs`.
 
 - A held round appends nothing, so the next one starts from what waits then.
@@ -245,24 +242,28 @@ it because the kernel doesn't know which cards are routine.
 - `why: 'unknown-send'` is `urgent`. A ruling whose `detail.answerTakes` is `'none'`, which the
   approvals page shows as routine, is `silent`. Any other card is an `alert`.
 
+The models port adds an `urgent` item for a provider in use, from a request that it refused for no
+credit or a used-up plan until one succeeds.
+
 The ports of the computer and the vault add two more. As in v1, an open ask to take over the
 computer is an `alert`, and an unfinished vault entry is `silent`. Until the backups page exists,
 the backups source names `/notifications` as its page.
 
 ### What is stored
 
-| Event                      | In clear                                                                   | Sealed                              |
-| -------------------------- | -------------------------------------------------------------------------- | ----------------------------------- |
-| `notifications.keys-made`  | the secret's ref and the public key                                        |                                     |
-| `notifications.turned-on`  | the session                                                                | the endpoint and the browser's keys |
-| `notifications.turned-off` | why: `you`, `replaced`, `session-ended` or `gone`                          |                                     |
-| `notifications.decided`    | alert or silent, each item's subject and time, and the browsers it goes to |                                     |
-| `notifications.ring-asked` | the link, when the ring ends, its cause and the browsers it goes to        |                                     |
-| `notifications.pushed`     | the browser, what came of it, and the count it now shows                   |                                     |
+| Event                            | In clear                                                                   | Sealed                              |
+| -------------------------------- | -------------------------------------------------------------------------- | ----------------------------------- |
+| `notifications.keys-made`        | the secret's ref and the public key                                        |                                     |
+| `notifications.turned-on`        | the session                                                                | the endpoint and the browser's keys |
+| `notifications.registered-again` | the browser                                                                |                                     |
+| `notifications.turned-off`       | why: `you`, `replaced`, `session-ended` or `gone`                          |                                     |
+| `notifications.decided`          | alert or silent, each item's subject and time, and the browsers it goes to |                                     |
+| `notifications.ring-asked`       | the link, when the ring ends, its cause and the browsers it goes to        |                                     |
+| `notifications.pushed`           | the browser, what came of it, and the count it now shows                   |                                     |
 
 - The subjects are `notifications.keys`, `notifications.browser` and `notifications.notice`, which
-  is one decision or one ring. Quiet hours are kept with the settings package, as the models feature
-  keeps its choices.
+  is one decision or one ring. The settings are kept with the settings package, as the models
+  feature keeps its choices.
 - Four tables come from these events: `notifications_keys`, `notifications_browsers` with the count
   each one shows, `notifications_notices`, and `notifications_pushes` with one row for each notice
   and browser.
@@ -282,8 +283,10 @@ The page is **Notifications**, at `/notifications`. It shows one of these:
 | has them on            | "Notifications are on for this browser.", and **Turn off**                               |
 | has them off           | **Turn on**, which asks the browser's permission, then registers it with nixie           |
 
-- Below that, it shows your quiet hours as two times, with **Save** and **Clear**, and what waits:
-  each source's label and count, linked to its page.
+- Above that, it says when nixie sends a notification, that automatic locking hides the count, and
+  what a tap opens. When turning on fails, it says "Notifications did not turn on. Try again."
+- Below, it shows your quiet hours as two times, with **Save** and **Clear**, the two waits in
+  seconds, and what waits: each source's label and count, linked to its page.
 - On each visit, the page sends nixie the registration that the browser holds. It says "on" only
   once nixie has taken it, so a write that failed never leaves you without notifications.
 - **Turn off** ends the browser's own registration first, then nixie's.
@@ -310,7 +313,7 @@ rings.
 ```ts
 notifications.countRingable; // WiredReadPort<[], number>. How many browsers are on
 notifications.ring; // WiredPort<[{ link, endsAtMs, cause }], void>. In the commit that starts the call
-notifications.readQuietEndMs; // WiredReadPort<[], number | null>
+notifications.readQuietEndMs; // WiredReadPort<[atMs?: number], number | null>. Now, when left out
 
 calls: {
   isLive: calls.isCallLive, // holds every count back
@@ -351,6 +354,9 @@ server's half of `live.show`.
 3. **The wiring**: the sources, the rule, the capabilities, `onSessionEnd` and `readLastShownAtMs`.
 4. **The page and the service worker**, and the path in the local server.
 5. **The ring's ports**, with the calls port.
+6. **The return of a card you put off.** In v1, a card put off into quiet hours comes back when they
+   end, in the app too. `readQuietEndMs` gives that time, but nothing asks for it yet when a card is
+   put off. Until something does, the card returns at the time you chose, and only the alert waits.
 
 Bring these v1 tests across:
 
@@ -369,6 +375,7 @@ Add these:
 - A card answered in quiet hours sends nothing at their end.
 - A card raised while a page is on screen alerts 2 minutes after the page goes away.
 - A browser that never got a count hears nothing when the count reaches zero.
+- A provider that reaches its cap in quiet hours alerts at once, and once only.
 - A backup that nixie finds late after a long stop still alerts, though its time is older than the
   last notice.
 
