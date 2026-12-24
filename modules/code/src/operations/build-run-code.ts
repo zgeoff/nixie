@@ -1,7 +1,7 @@
 import type { Files, SaveOptions } from '@heynixie/files';
 import { FILE_SUBJECT_TYPE } from '@heynixie/files';
 import { done, field, refuse } from '@heynixie/kernel';
-import type { DescriptionField, Operation } from '@heynixie/kernel';
+import type { DescriptionField, Operation, ReadDb, SubjectRef } from '@heynixie/kernel';
 import { z } from 'zod';
 import { CODE_KINDS, CODE_RUN_LIMITS, KEEPS_RUN, RUN_SUBJECT_TYPE } from '../constants.ts';
 import { buildCodeRunInput } from '../inputs/code-run-input.ts';
@@ -9,7 +9,7 @@ import type { CodeRunFileInput, CodeRunInput } from '../inputs/code-run-input.ts
 import { checkCodeRun } from '../run/check-code-run.ts';
 import type { CodeRunPlan } from '../run/prepare-code-run.ts';
 import { prepareCodeRun } from '../run/prepare-code-run.ts';
-import type { CodeInputPorts, CodeScope, PreparedRun, StagedOutput } from '../types.ts';
+import type { CodeInputPorts, CodeScope, CodeTables, PreparedRun, StagedOutput } from '../types.ts';
 import { codeRefused, runID } from './code-refused.ts';
 
 const stream = z.object({
@@ -150,14 +150,14 @@ export function buildRunCode(
         payload: { stdout: prepared.stdout.text, stderr: prepared.stderr.text },
       });
 
-      // The list of files puts the last saved first, so the first path is saved last. A kept stream
-      // repeats the inputs as the output does, and a forget never goes on from the run to it, so it
-      // copies them itself.
+      // A kept stream repeats the inputs as the output does, and a forget never goes on from the run
+      // to it, so it copies them itself, with the code run that wrote each one.
+      const sources = [run, ...prepared.inputs, ...(await readWriters(tx.db, prepared.inputs))];
+
+      // The Files page puts the last file saved first, so the last path is saved first.
       for (const file of prepared.staged.toReversed()) {
         const kept: SaveOptions =
-          file.stream === null
-            ? { copies: [run] }
-            : { copies: [run, ...prepared.inputs], isListed: false };
+          file.stream === null ? { copies: [run] } : { copies: sources, isListed: false };
 
         await plan.files.save(tx.wired, file, kept);
       }
@@ -203,4 +203,21 @@ function describeFile(entry: CodeRunFileInput): DescriptionField {
   }
 
   return { label, value: entry.noteID === undefined ? 'a page it fetched' : 'a note' };
+}
+
+// The code runs that wrote the input files, each once.
+async function readWriters(
+  db: ReadDb<CodeTables>,
+  inputs: readonly SubjectRef[],
+): Promise<readonly SubjectRef[]> {
+  const fileIDs = inputs.filter((ref) => ref.type === FILE_SUBJECT_TYPE).map((ref) => ref.id);
+
+  const rows = await db
+    .selectFrom('code_outputs')
+    .select('run_id')
+    .distinct()
+    .where('file_id', 'in', fileIDs)
+    .execute();
+
+  return rows.map((row) => ({ type: RUN_SUBJECT_TYPE, id: row.run_id }));
 }

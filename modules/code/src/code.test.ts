@@ -1424,26 +1424,49 @@ test('it loses what a second run printed once the user forgets the run whose fil
   });
 });
 
-test('it removes the kept stream of a later code run once you forget that run, after the file it read is gone', async () => {
+test('it loses the kept stream of a later code run, and no file it wrote, once the user forgets the run whose file it read', async () => {
   const ctx = await setupTest();
   const first = await ctx.writeRun('out/greens.txt', 'kale-marker-3391');
 
   const later = await ctx.conversation.act('code.run', {
     language: 'bash',
-    program: 'cat greens.txt\nfill 40000',
+    program: 'cat greens.txt\nfill 40000\nwrite out/copy.txt copy',
     files: [{ path: 'greens.txt', fileID: first.file }],
   });
 
   invariant(later.kind === 'done', `the run ended ${later.kind}`);
 
   const stream = ctx.readKeptStream(later.value);
+  const [copy = ''] = ctx.readRanFiles(later.value);
 
   await ctx.user.actByName('code.forget', { run: first.run });
+
+  const openedStream = await ctx.user.actByName('files.open', { file: stream });
+  const openedCopy = await ctx.user.actByName('files.open', { file: copy });
+
+  expect([openedStream.kind, openedCopy.kind]).toStrictEqual(['refused', 'done']);
+});
+
+test('it removes a kept stream that outlasts the message whose file it read once you forget its code run', async () => {
+  const ctx = await setupTest();
+  const photo = await ctx.sendPhotoToTask('fence');
+
+  const ran = await ctx.task('fence').act('code.run', {
+    language: 'bash',
+    program: 'fill 40000',
+    files: [{ path: 'fence.png', fileID: photo }],
+  });
+
+  invariant(ran.kind === 'done', `the run ended ${ran.kind}`);
+
+  const stream = ctx.readKeptStream(ran.value);
+
+  await ctx.forget({ type: 'threads.message', id: 'message-1' });
 
   const outlasts = await ctx.user.actByName('files.open', { file: stream });
 
   const forgotten = await ctx.user.actByName('code.forget', {
-    run: z.object({ run: z.string() }).parse(later.value).run,
+    run: z.object({ run: z.string() }).parse(ran.value).run,
   });
 
   const removed = await ctx.user.actByName('files.open', { file: stream });
