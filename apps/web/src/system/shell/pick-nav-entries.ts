@@ -3,7 +3,6 @@ import type { NavEntry, WebModule } from '../modules/types.ts';
 const systemEntries: readonly NavEntry[] = [
   { label: 'Approvals', to: '/approvals' },
   { label: 'Activity', to: '/activity' },
-  { label: 'Lock', to: '/lock' },
 ];
 
 // The bar's entries: the home page's entry first, then the system's pages, then every other

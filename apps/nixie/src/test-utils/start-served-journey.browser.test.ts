@@ -1643,7 +1643,7 @@ test('it closes the live updates of an idle browser on time, and keeps it locked
   const page = await openBrowserPage(served.url, served.issueCode);
 
   await page.signInWithPasskey();
-  await page.view.navigate(`${served.url}/lock`);
+  await page.view.navigate(`${served.url}/devices`);
   await page.waitForSelector('input[type=number]');
   await page.writeField('input[type=number]', '1');
   await page.clickButton('Save');
@@ -1672,7 +1672,7 @@ test('it wakes covered from a sleep past its deadline, before nixie can be reach
   const page = await openBrowserPage(served.url, served.issueCode);
 
   await page.signInWithPasskey();
-  await page.view.navigate(`${served.url}/lock`);
+  await page.view.navigate(`${served.url}/devices`);
   await page.waitForSelector('input[type=number]');
   await page.writeField('input[type=number]', '5');
   await page.clickButton('Save');
@@ -1692,7 +1692,7 @@ test('it covers a browser that is offline at once, and tells nixie of the lock w
   const page = await openBrowserPage(served.url, served.issueCode);
 
   await page.signInWithPasskey();
-  await page.waitForText('Pause nixie');
+  await page.waitForText('Lock now');
   await page.setOffline(true);
   await page.clickButton('Lock now');
 
@@ -1702,6 +1702,34 @@ test('it covers a browser that is offline at once, and tells nixie of the lock w
   await page.waitForText('Open with your passkey');
 
   expect(offline).not.toInclude('Pause nixie');
+});
+
+test('it lifts the cover and offers to add a passkey when a browser with none locked offline and is back', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+
+  // The page can't tell whether you have a passkey, so it offers the lock.
+  await page.failRequests('devices.list-passkeys');
+  await page.view.navigate(`${served.url}/devices`);
+  await page.waitForText('Lock now');
+  await page.setOffline(true);
+  await page.clickButton('Lock now');
+
+  const offline = await page.waitForText('nixie has not heard of this lock yet.');
+
+  await page.setOffline(false);
+  await page.waitForSelector('[role=dialog][aria-label="Add a passkey"]');
+
+  const back = await page.waitForText('Sign in another browser');
+
+  expect({
+    showsPageOffline: offline.includes('Sign in another browser'),
+    isLockedOnceBack: back.includes('This browser is locked'),
+  }).toStrictEqual({ showsPageOffline: false, isLockedOnceBack: false });
 });
 
 test('it brings a return from an outside sign-in to the page that finishes it, and keeps no code in the address', async () => {

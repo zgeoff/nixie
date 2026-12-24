@@ -64,6 +64,42 @@ export function makeHostAnswer(
 
         return exportLog(call.input.path);
       }),
+      listSessions: implementer.listSessions.handler((call) => {
+        const listSessions = requireCommands(call.errors).listSessions;
+
+        if (listSessions === undefined) {
+          throw call.errors.UNSUPPORTED();
+        }
+
+        return listSessions();
+      }),
+      renameSession: implementer.renameSession.handler((call) => {
+        const renameSession = requireCommands(call.errors).renameSession;
+
+        if (renameSession === undefined) {
+          throw call.errors.UNSUPPORTED();
+        }
+
+        return renameSession(call.input.sessionID, call.input.deviceName);
+      }),
+      listPasskeys: implementer.listPasskeys.handler((call) => {
+        const listPasskeys = requireCommands(call.errors).listPasskeys;
+
+        if (listPasskeys === undefined) {
+          throw call.errors.UNSUPPORTED();
+        }
+
+        return listPasskeys();
+      }),
+      revokePasskey: implementer.revokePasskey.handler((call) => {
+        const revokePasskey = requireCommands(call.errors).revokePasskey;
+
+        if (revokePasskey === undefined) {
+          throw call.errors.UNSUPPORTED();
+        }
+
+        return revokePasskey(call.input.passkeyID);
+      }),
     }),
     {
       interceptors: [

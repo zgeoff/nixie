@@ -3,6 +3,10 @@ import type {
   ExportAnswer,
   HealthAnswer,
   OperatorCode,
+  PasskeysAnswer,
+  RenameAnswer,
+  RevokePasskeyAnswer,
+  SessionsAnswer,
   StageBackupAnswer,
 } from '@heynixie/contract/host';
 import type { HTTPTransport } from '@heynixie/http-surface';
@@ -41,6 +45,10 @@ export interface HostCommands {
   readonly backup?: (folder: string) => Promise<BackupAnswer>;
   readonly stageBackup?: () => Promise<StageBackupAnswer>;
   readonly exportLog?: (path: string) => Promise<ExportAnswer>;
+  readonly listSessions?: () => Promise<SessionsAnswer>;
+  readonly renameSession?: (sessionID: string, deviceName: string) => Promise<RenameAnswer>;
+  readonly listPasskeys?: () => Promise<PasskeysAnswer>;
+  readonly revokePasskey?: (passkeyID: string) => Promise<RevokePasskeyAnswer>;
 }
 
 // The parts of a host that runs.

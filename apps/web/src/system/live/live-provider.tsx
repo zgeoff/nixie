@@ -42,6 +42,9 @@ const systemWatches: readonly LiveWatch[] = [
   { eventKindPrefix: 'kernel.action-settled', operations: ['kernel.result'] },
   { eventKindPrefix: 'events.erased', operations: ['kernel.result'] },
 
+  // "Lock now" shows only while you have a passkey
+  { eventKindPrefix: 'devices.passkey-', operations: ['devices.list-passkeys'] },
+
   // Activity reads up to 200 records a page.
   { eventKindPrefix: '', operations: ['kernel.activity'], isBursty: true },
 ];

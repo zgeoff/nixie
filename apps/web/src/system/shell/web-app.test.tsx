@@ -110,7 +110,7 @@ test('it shows the cover and none of the page when you go back to it after the d
   ctx.comeBack();
 
   expect(rendered.container.textContent).toBe(
-    'This browser is lockedOpen with your passkeySign out',
+    'This browser is lockedOpen with your passkeySign outLost your passkey? Sign out and enrol this browser again with a new code. The browsers you signed in from here stay signed in.',
   );
 
   expect(field).not.toBeInTheDocument();
