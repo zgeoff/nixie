@@ -327,6 +327,7 @@ test('it lets a task be granted its tools in the table order, the code ones incl
     'triggers_list',
     'triggers_stop',
     'actions_list',
+    'recordings_ask',
     'files_look',
   ]);
 });
@@ -426,6 +427,7 @@ test('it gives the conversation and a task their operations in order, the code o
       'rules.propose-mandate',
       'rules.grant-task',
       'agent.read-results',
+      'recordings.ask',
       'conversation.forget',
       'files.look',
     ],
@@ -469,6 +471,7 @@ test('it gives the conversation and a task their operations in order, the code o
       'kernel.withdraw',
       'kernel.activity',
       'agent.read-results',
+      'recordings.ask',
       'files.look',
     ],
   });

@@ -1,0 +1,273 @@
+import { expect, onTestFinished, test } from 'bun:test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { buildScriptedProvider } from '@heynixie/agent/test-utils';
+import type { ScriptedReply } from '@heynixie/agent/test-utils';
+import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
+import { buildWAVBytes, createShed } from '@heynixie/files/test-utils';
+import { startStandInGemini } from '@heynixie/listener-gemini/test-utils';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
+import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
+import { z } from 'zod';
+import { buildJourneyClock } from '../test-utils/build-journey-clock.ts';
+import { buildScriptedModels } from '../test-utils/build-scripted-models.ts';
+import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
+import { systemIDs } from './system-ids.ts';
+import { startTestNixie } from './test-utils/start-test-nixie.ts';
+
+async function setupTest() {
+  const folder = mkdtempSync(join(tmpdir(), 'nixie-recordings-'));
+  const gemini = startStandInGemini();
+
+  onTestFinished(async () => {
+    await gemini.stop();
+
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  const installed = await writeInstalledStore(folder);
+
+  const scripted = buildScriptedProvider([]);
+  const shed = createShed();
+
+  const started = await startTestNixie({
+    config: { ...installed, homeZone: 'UTC' },
+    deps: {
+      clock: buildJourneyClock(Date.parse('2030-11-04T10:00:00Z')),
+      ids: systemIDs,
+      log: throwHookFailure,
+      model: { ...buildScriptedModels(), harness: () => scripted.provider },
+    },
+    add: () => ({
+      features: [shed.feature],
+      rows: { 'shed.hang': [], 'shed.look': [], 'shed.order': [], 'shed.paint': [] },
+    }),
+
+    // Gemini's address leads to the stand-in, and nothing else is there.
+    network: {
+      localOrigins: new Set(),
+      fetch: (_pass, url, init) =>
+        fetch(url.replace('https://generativelanguage.googleapis.com/v1beta', gemini.url), init),
+      connect: () => Promise.reject(new Error('the test opens no socket')),
+    },
+  });
+
+  invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
+  onTestFinished(() => started.nixie.stop({ graceMs: 0 }));
+
+  const nixie = started.nixie;
+  const you = nixie.you;
+
+  const upload = async (name: string) => {
+    const bytes = buildWAVBytes(20);
+
+    const made = await you.actByName('files.upload', {
+      mediaType: 'audio/wav',
+      bytes: bytes.length,
+    });
+
+    invariant(made.kind === 'done', `the upload ended ${made.kind}`);
+
+    const file = z.object({ file: z.string() }).parse(made.value).file;
+
+    await nixie.files.writeUpload(file, { name, bytes });
+
+    return file;
+  };
+
+  const actIn = (threadID: string) =>
+    nixie.host.capability(nixie.actors.assistant, ['recordings.ask'], {
+      cause: [{ type: 'threads.thread', id: threadID }],
+    });
+
+  return {
+    gemini,
+    scripted,
+    you,
+    connect: () => you.act('recordings.connect', { key: 'pear-pear-pear-pear' }),
+    upload,
+
+    // Sends the recording to the conversation, and gives its ID.
+    sendRecording: async (text: string) => {
+      const file = await upload('greenhouse.wav');
+
+      await you.act('conversation.post', { text, files: [file] });
+
+      return file;
+    },
+    askIn: (threadID: string, fileID: string) =>
+      actIn(threadID).act('recordings.ask', { fileID, question: 'What drips?' }),
+
+    // A recording that the thread made, such as by running code.
+    writeOwnRecording: async (threadID: string) => {
+      const staged = await shed.files.stage(
+        { name: 'rain.wav', mediaType: 'audio/wav', bytes: buildWAVBytes(5) },
+        {
+          action: {
+            actor: nixie.actors.assistant,
+            cause: [{ type: 'threads.thread', id: threadID }],
+          },
+        },
+      );
+
+      const saved = await nixie.host.writePorts((wired) =>
+        shed.files.save(wired, staged, { copies: [] }),
+      );
+
+      return saved.id;
+    },
+    script: (...replies: readonly ScriptedReply[]) => {
+      scripted.push(...replies);
+    },
+    readRecordingsUsed: async () => {
+      const read = await you.act('spending.read', {});
+
+      invariant(read.kind === 'done', `the read ended ${read.kind}`);
+
+      return read.value.tools.find((tool) => tool.tool === 'recordings.ask')?.used.day;
+    },
+  };
+}
+
+test('it lets the assistant answer from a part of a recording that you sent', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+
+  ctx.gemini.answerWith('A tap drips twice, at 0:07 and at 0:09.');
+  ctx.script({ text: 'I have it.' });
+
+  await ctx.sendRecording('Keep this.');
+
+  const marker = await waitFor(() => {
+    const found = /fle_\w+/u.exec(JSON.stringify(ctx.scripted.requests[0]?.messages));
+
+    invariant(found !== null, 'the assistant reads the ID of the recording');
+
+    return found[0];
+  });
+
+  ctx.script(
+    {
+      toolUses: [
+        {
+          name: 'recordings_ask',
+          input: { fileID: marker, question: 'What drips?', from: '0:05', to: '0:12' },
+        },
+      ],
+    },
+    { text: 'It is the tap.' },
+  );
+
+  await ctx.you.act('conversation.post', { text: 'What is that noise?' });
+
+  await waitFor(() => {
+    expect(ctx.scripted.requests).toHaveLength(3);
+  });
+
+  const last = ctx.scripted.requests.at(-1)?.messages.at(-1);
+
+  const used = await ctx.readRecordingsUsed();
+
+  expect({
+    heard: last?.role === 'result' ? last.text : null,
+    asked: ctx.gemini.questions.map((question) => [question.part, question.bytes.length]),
+    used,
+  }).toStrictEqual({
+    heard: expect.stringContaining('A tap drips twice, at 0:07 and at 0:09.'),
+    asked: [[{ from: '5s', to: '12s' }, buildWAVBytes(20).length]],
+    used: 0.00925,
+  });
+});
+
+test('it lets a task listen to the recording that it made, and to none that you sent', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+
+  const sent = await ctx.sendRecording('Keep this.');
+  const own = await ctx.writeOwnRecording('tasks/fence');
+
+  const answers = {
+    own: await ctx.askIn('tasks/fence', own),
+    sent: await ctx.askIn('tasks/fence', sent),
+    ofAnotherTask: await ctx.askIn('tasks/seeds', own),
+    inConversation: await ctx.askIn(CONVERSATION_THREAD_ID, sent),
+  };
+
+  expect(answers).toMatchObject({
+    own: { kind: 'done', value: { answer: 'A door creaks twice.' } },
+    sent: { kind: 'invalid' },
+    ofAnotherTask: { kind: 'invalid' },
+    inConversation: { kind: 'done' },
+  });
+});
+
+test('it raises no card for an answer that was lost, and keeps its charge', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+
+  const sent = await ctx.sendRecording('Keep this.');
+
+  ctx.gemini.replyTo('POST /v1beta/interactions', () => new Response('no answer in here'));
+
+  const asked = await ctx.askIn(CONVERSATION_THREAD_ID, sent);
+  const questions = await ctx.you.act('kernel.questions', {});
+  const used = await ctx.readRecordingsUsed();
+
+  expect([asked, questions, used]).toMatchObject([
+    {
+      kind: 'sent',
+      outcome: {
+        kind: 'failed',
+        reason: 'the listener heard the recording and gave no answer',
+      },
+    },
+    { kind: 'done', value: [] },
+    0.00925,
+  ]);
+});
+
+test('it tells the assistant that the key was refused, and gives the money back', async () => {
+  const ctx = await setupTest();
+
+  await ctx.you.act('recordings.connect', { key: 'pear-pear-wrong' });
+
+  const sent = await ctx.sendRecording('Keep this.');
+  const asked = await ctx.askIn(CONVERSATION_THREAD_ID, sent);
+  const used = await ctx.readRecordingsUsed();
+
+  expect([asked, used]).toMatchObject([
+    { kind: 'sent', outcome: { reason: expect.stringContaining('Gemini refused the key') } },
+    0,
+  ]);
+});
+
+test('it stops at the allowance of a day, and asks Gemini nothing more', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+
+  await ctx.you.act('spending.set-allowance', {
+    tool: 'recordings.ask',
+    period: 'day',
+    dollars: 0.01,
+  });
+
+  const sent = await ctx.sendRecording('Keep this.');
+
+  await ctx.askIn(CONVERSATION_THREAD_ID, sent);
+
+  const stopped = await ctx.askIn(CONVERSATION_THREAD_ID, sent);
+
+  expect([stopped, ctx.gemini.questions.length]).toMatchObject([
+    {
+      kind: 'refused',
+      sentence: "Listening to recordings has used today's allowance. It works again on 2030-11-05.",
+    },
+    1,
+  ]);
+});

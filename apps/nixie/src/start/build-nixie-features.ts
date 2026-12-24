@@ -24,6 +24,7 @@ import { makeGuestScan } from '../sandboxes/make-guest-scan.ts';
 import type { NixieRuntime } from '../types.ts';
 import { buildNixieConsent } from './build-nixie-consent.ts';
 import { buildNixieModels } from './build-nixie-models.ts';
+import { buildNixieRecordings } from './build-nixie-recordings.ts';
 import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
 import {
@@ -91,7 +92,10 @@ export function buildNixieFeatures(
 
   const log = scrubLog(parts.log, secretsService.scrubText);
   const sandboxLog = makeSandboxLog(log);
-  const files = buildNixieFiles(actors, parts.fileStorage ?? null, secretsService.scrubBytes);
+
+  const files = buildNixieFiles(actors, parts.fileStorage ?? null, secretsService.scrubBytes, {
+    isListening: (wired) => recordings.isListening(wired),
+  });
 
   // The threads service reads the zone from your messages.
   const readZone = (wired: WiredRead): Promise<string> => assistant.threads.readZone(wired);
@@ -138,6 +142,8 @@ export function buildNixieFeatures(
     findPrice: modelChoice.findPrice,
     readZone,
   });
+
+  const recordings = buildNixieRecordings(parts.clock, spending.paidFor('recordings.ask'));
 
   const assistant = buildNixieAssistant(actors, parts, {
     files,
@@ -199,6 +205,7 @@ export function buildNixieFeatures(
       ruling.feature,
       modelChoice.feature,
       spending.feature,
+      recordings.feature,
       logExport,
       health.feature,
       backups.feature,
