@@ -1,28 +1,58 @@
 import type { LinkType } from './types.ts';
 
 export const NOTE_SUBJECT_TYPE = 'notebook.note';
-export const EVENT_TARGET_TYPE = 'event';
 
 // A reference with this role names the event a note's text or a link's reason was copied from.
 // Forgetting the note erases that event too.
 export const COPIED_FROM_ROLE = 'copied-from';
+
+// A reference with this role names what a link points at. A forget doesn't follow it, so the link
+// stays and reads as gone.
+export const LINKS_TO_ROLE = 'links-to';
 export const WRITTEN_KIND = 'notebook.note-written';
 export const EDITED_KIND = 'notebook.note-edited';
 export const RETIRED_KIND = 'notebook.note-retired';
+export const RESTORED_KIND = 'notebook.note-restored';
 export const LINKED_KIND = 'notebook.linked';
+export const UNLINKED_KIND = 'notebook.unlinked';
+export const NOTE_READ_KIND = 'notebook.note-read';
+export const PRIVATE_OPENED_KIND = 'notebook.private-opened';
 
 export const LINK_TYPES = [
-  'related',
-  'cites',
-  'part-of',
   'supersedes',
   'disputes',
+  'part-of',
+  'cites',
+  'related',
 ] as const satisfies readonly LinkType[];
 
-export const MAX_TITLE_LENGTH = 200;
-export const MAX_BODY_LENGTH = 20_000;
-export const MAX_TAGS = 20;
-export const MAX_TAG_LENGTH = 50;
-export const MAX_REASON_LENGTH = 500;
-export const MAX_FIND_TEXT_LENGTH = 200;
-export const MAX_PAGE_SIZE = 200;
+export const MAX_TITLE_CHARS = 200;
+export const MAX_TAGS = 10;
+export const MAX_TAG_CHARS = 40;
+export const MAX_REASON_CHARS = 200;
+export const MAX_QUERY_CHARS = 500;
+export const MAX_ITEM_CHARS = 500;
+export const MAX_ITEM_DETAIL_CHARS = 2000;
+export const MAX_SECTION_CHARS = 120;
+export const NOTES_PER_PAGE = 20;
+export const VERSIONS_PER_PAGE = 50;
+export const BROKEN_LINKS_SHOWN = 50;
+export const LINKS_SHOWN = 25;
+export const PART_BYTES = 20_000;
+
+// How close in meaning a note has to be to match.
+export const MIN_SIMILARITY = 0.3;
+
+export const READS_NOTES = {
+  changesData: false,
+  undoable: true,
+  destinations: [],
+  widensAccess: false,
+} as const;
+
+export const CHANGES_NOTES = {
+  changesData: true,
+  undoable: true,
+  destinations: [],
+  widensAccess: false,
+} as const;

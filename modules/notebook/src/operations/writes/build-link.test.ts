@@ -1,0 +1,161 @@
+import { expect, test } from 'bun:test';
+import { startNotebookTestHost } from '../../test-utils/start-notebook-test-host.ts';
+
+async function setupTest() {
+  const ctx = await startNotebookTestHost();
+  const beds = await ctx.asAssistant('notebook.write', { title: 'Beds', body: 'Sow.' });
+  const rows = await ctx.asAssistant('notebook.write', { title: 'Rows', body: 'Weed.' });
+
+  const list = await ctx.asAssistant('notebook.write', {
+    title: 'Jobs',
+    checklist: [{ text: 'Sow' }, { text: 'Weed' }],
+  });
+
+  return { ...ctx, beds: beds.noteID, rows: rows.noteID, list: list.noteID };
+}
+
+test('it links once for each item, target and type, and replaces the reason', async () => {
+  const ctx = await setupTest();
+
+  const link = {
+    fromNoteID: ctx.list,
+    to: { type: 'notebook.note', id: ctx.rows },
+    type: 'cites',
+  } as const;
+
+  const kinds = [
+    await ctx.asAssistant('notebook.link', { ...link, item: 1 }),
+    await ctx.asAssistant('notebook.link', { ...link, item: 2 }),
+    await ctx.asAssistant('notebook.link', link),
+    await ctx.asAssistant('notebook.link', { ...link, item: 1 }),
+    await ctx.asAssistant('notebook.link', { ...link, item: 1, reason: 'same bed' }),
+  ].map((linked) => linked.kind);
+
+  const read = await ctx.asAssistant('notebook.read', { noteID: ctx.rows });
+
+  expect({
+    kinds,
+    from: read.kind === 'note' ? read.linkedFrom?.map((found) => [found.item, found.reason]) : null,
+  }).toStrictEqual({
+    kinds: ['linked', 'linked', 'linked', 'unchanged', 'replaced'],
+    from: [
+      [2, null],
+      [null, null],
+      [1, 'same bed'],
+    ],
+  });
+});
+
+test.each([
+  ['an item of a text', { item: 1 }, { kind: 'no-item', item: 1 }],
+  [
+    'a target that is not there, before the type',
+    { to: { type: 'letters.letter', id: 'none' }, type: 'part-of' },
+    { kind: 'no-target' },
+  ],
+  ['a related link with no reason', { type: 'related' }, { kind: 'reason-required' }],
+] as const)('it refuses %s', async (_what, input, refusal) => {
+  const ctx = await setupTest();
+
+  const refused = await ctx.asAssistantRefused('notebook.link', {
+    fromNoteID: ctx.beds,
+    to: { type: 'notebook.note', id: ctx.rows },
+    type: 'cites',
+    ...input,
+  });
+
+  expect(refused).toStrictEqual(refusal);
+});
+
+test('it refuses a link to nothing, also when the target was forgotten while the card waited', async () => {
+  const ctx = await setupTest();
+  const letter = await ctx.writeLetter();
+
+  const link = { fromNoteID: ctx.beds, to: letter, type: 'cites' } as const;
+
+  ctx.hold('notebook.link');
+
+  await ctx.assistant().act('notebook.link', link);
+
+  const waiting = await ctx.readOpenQuestions();
+
+  await ctx.forgetLetter(letter);
+
+  const left = await ctx.readOpenQuestions();
+  const again = await ctx.asAssistantRefused('notebook.link', link);
+  const read = await ctx.asAssistant('notebook.read', { noteID: ctx.beds });
+
+  expect({
+    waiting: waiting.length,
+    left: left.length,
+    again,
+    links: read.kind === 'note' ? read.linkCount : null,
+  }).toStrictEqual({ waiting: 1, left: 0, again: { kind: 'no-target' }, links: 0 });
+});
+
+test('it refuses a part-of link that closes a loop, and withdraws one that waits', async () => {
+  const ctx = await setupTest();
+
+  const back = {
+    fromNoteID: ctx.rows,
+    to: { type: 'notebook.note', id: ctx.beds },
+    type: 'part-of',
+  } as const;
+
+  ctx.hold('notebook.forget');
+
+  await ctx.assistant().act('notebook.forget', { noteID: ctx.rows });
+
+  await ctx.asAssistant('notebook.link', {
+    fromNoteID: ctx.beds,
+    to: { type: 'notebook.note', id: ctx.rows },
+    type: 'part-of',
+  });
+
+  const refused = await ctx.asAssistantRefused('notebook.link', back);
+  const waiting = await ctx.readOpenQuestions();
+
+  expect({
+    refused,
+    waiting: waiting.length,
+  }).toStrictEqual({ refused: { kind: 'loop' }, waiting: 0 });
+});
+
+test('it never makes a waiting edit stale', async () => {
+  const ctx = await setupTest();
+
+  await ctx.asAssistant('notebook.link', {
+    fromNoteID: ctx.beds,
+    to: { type: 'notebook.note', id: ctx.rows },
+    type: 'cites',
+  });
+
+  const edited = await ctx.asAssistant('notebook.edit', {
+    noteID: ctx.beds,
+    version: 1,
+    title: 'Plots',
+  });
+
+  expect(edited.version).toBe(2);
+});
+
+test('it unlinks one link, and one whose target is forgotten, and says when there was none', async () => {
+  const ctx = await setupTest();
+  const letter = await ctx.writeLetter();
+
+  const link = { fromNoteID: ctx.beds, to: letter, type: 'cites' } as const;
+
+  await ctx.asAssistant('notebook.link', link);
+  await ctx.asAssistant('notebook.link', { ...link, type: 'supersedes' });
+  await ctx.forgetLetter(letter);
+
+  const first = await ctx.asAssistant('notebook.unlink', link);
+  const second = await ctx.asAssistant('notebook.unlink', link);
+  const broken = await ctx.asAssistant('notebook.list-broken-links', {});
+
+  expect({ first, second, left: broken.links.map((left) => left.type) }).toStrictEqual({
+    first: { kind: 'unlinked' },
+    second: { kind: 'unchanged' },
+    left: ['supersedes'],
+  });
+});

@@ -77,12 +77,5 @@ export function buildNixieStarterRules(actors: Actors): readonly RuleBody[] {
       impact: { destinations: 'none' },
       note: 'Keeping skills never asks, and every version stays.',
     },
-    {
-      name: 'allow-notebook',
-      ruling: 'allow',
-      effects: ['notebook.link', 'notebook.retire'],
-      impact: { destinations: 'none' },
-      note: 'Linking and retiring a note never asks.',
-    },
   ];
 }

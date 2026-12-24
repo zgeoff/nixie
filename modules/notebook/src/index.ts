@@ -1,23 +1,20 @@
 export {
   COPIED_FROM_ROLE,
-  EVENT_TARGET_TYPE,
   LINKED_KIND,
-  MAX_BODY_LENGTH,
-  MAX_REASON_LENGTH,
-  MAX_TAGS,
-  MAX_TAG_LENGTH,
-  MAX_TITLE_LENGTH,
+  LINKS_TO_ROLE,
+  NOTE_READ_KIND,
   NOTE_SUBJECT_TYPE,
+  PRIVATE_OPENED_KIND,
+  RETIRED_KIND,
 } from './constants.ts';
 
-export { notebook, type NotebookFeature, type NotebookOptions } from './notebook.ts';
-export type { LinkTarget, LinkType, NoteContent, NoteState, NotebookScope } from './types.ts';
+export { notebook, type NotebookFeature } from './notebook.ts';
 
 export type {
-  ForgottenNoteView,
-  HiddenVersionView,
-  LinkView,
-  NoteSummary,
-  NoteView,
-  VersionView,
-} from './views/note-view-schema.ts';
+  DescribeRecord,
+  LinkType,
+  LinksTo,
+  NoteText,
+  NotebookOptions,
+  ReadLinksTo,
+} from './types.ts';

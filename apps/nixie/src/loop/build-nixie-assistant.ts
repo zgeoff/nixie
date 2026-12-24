@@ -28,6 +28,7 @@ import { buildCodeFeature } from '../code/build-code-feature.ts';
 import type { CodeWiring } from '../code/build-code-feature.ts';
 import { NIXIE_VERSION } from '../nixie-version.ts';
 import { buildNixieNotebook } from '../notebook/build-nixie-notebook.ts';
+import { makeDescribeRecord } from '../records/make-describe-record.ts';
 import {
   CONTEXT_CALLER,
   CONVERSATION_FEATURE,
@@ -89,7 +90,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   const owner = { name: ownerName };
   const wakeAfterMs = parts.wakeAfterMs ?? null;
   const newFence = makeFenceSource(() => parts.ids.uuid());
-  const isOwner = (actor: Actor) => actor.id === actors.owner.id;
+  const isOwner = (actor: Pick<Actor, 'id'>) => actor.id === actors.owner.id;
   const listContextOperations = () => reach.forKind(CONTEXT_CALLER);
   const readCarriedTask = parts.readCarriedTask;
 
@@ -149,7 +150,22 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
         }),
   });
 
-  const keeping = buildNixieNotebook({ assistantActorID: actors.assistant.id });
+  const keeping = buildNixieNotebook({
+    isOwner,
+    ownerName,
+    describeRecord: makeDescribeRecord({
+      isOwner,
+      ownerName,
+      readRecord: threading.readRecord,
+      readTaskName: (wired, threadID): Promise<string | null> =>
+        tasked.readTaskName(wired, threadID),
+      readZone,
+    }),
+    readThreadModel: (wired, threadID): Promise<{ readonly model: string } | null> =>
+      running.readThreadModel(wired, threadID),
+    readZone,
+  });
+
   const remembering = memory({ isOwner, ownerName });
 
   const telling = createTime({
@@ -276,7 +292,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     features: [
       chatting.feature,
       skilling.feature,
-      keeping,
+      keeping.feature,
       remembering,
       instructing.feature,
       telling.feature,
