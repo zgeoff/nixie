@@ -12,15 +12,15 @@ export function pickClosest(name: string, candidates: readonly string[]): string
 function countEdits(from: string, to: string): number {
   let row = Array.from({ length: to.length + 1 }, (_, index) => index);
 
-  for (const [index, letter] of [...from].entries()) {
+  for (let index = 0; index < from.length; index += 1) {
     const next = [index + 1];
 
-    for (const [place, other] of [...to].entries()) {
+    for (let place = 0; place < to.length; place += 1) {
       next.push(
         Math.min(
           (next[place] ?? 0) + 1,
           (row[place + 1] ?? 0) + 1,
-          (row[place] ?? 0) + (letter === other ? 0 : 1),
+          (row[place] ?? 0) + (from.charAt(index) === to.charAt(place) ? 0 : 1),
         ),
       );
     }
