@@ -1619,11 +1619,11 @@ test('it tells the conversation when the task can no longer start on its own', a
 
   expect({ heard: ctx.readConversationInput(), task: await ctx.readTask(taskID) }).toStrictEqual({
     heard: expect.stringContaining(
-      'The task "Sow" can no longer start on its own: its last time came while it might not wait for that trigger. Set it again, or end it.',
+      'The wait that starts the task "Sow" is in trouble: its last time came while it might not wait for that trigger. Set it again, or end it.',
     ),
     task: expect.objectContaining({
       state: 'waiting',
-      problem: expect.stringContaining('It can no longer start on its own'),
+      problem: expect.stringContaining('The wait that starts it is in trouble'),
     }),
   });
 });

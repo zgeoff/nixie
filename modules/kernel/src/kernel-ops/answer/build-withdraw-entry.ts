@@ -5,7 +5,7 @@ import { KERNEL_OP_SCHEMAS } from '../kernel-op-schemas.ts';
 
 const DESCRIPTION = [
   'Withdraws an open question that the caller asked, and returns withdrawn, or closed when it was already answered, lapsed or withdrawn.',
-  'A question that another cause asked too stays open for that cause, and one that only another cause asked is refused.',
+  'A question that only another cause asked is refused.',
 ].join(' ');
 
 const NOT_YOURS = 'you have no proposal with that ID';

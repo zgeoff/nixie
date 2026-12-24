@@ -15,6 +15,8 @@ import type { RequestCut, RequestPurpose } from '../state/types.ts';
 import type { LoopModel, LoopRequest, ModelWait } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { endWhenSilent } from './end-when-silent.ts';
+import { findOversize } from './find-oversize.ts';
+import type { Oversize } from './find-oversize.ts';
 import { isSandboxFailure } from './is-sandbox-failure.ts';
 import { probeRequestLost } from './probe-request-lost.ts';
 import type { BuiltRequest } from './read-model-request.ts';
@@ -43,7 +45,10 @@ export type SentRequest =
   | { readonly kind: 'stopped' }
 
   // The rules refuse the place the model is at, so nothing was sent and no request began.
-  | { readonly kind: 'refused'; readonly wait: ModelWait };
+  | { readonly kind: 'refused'; readonly wait: ModelWait }
+
+  // It takes more bytes than the provider carries, so nothing was sent and no request began.
+  | ({ readonly kind: 'too-large' } & Oversize);
 
 // What the request's start records: why it is sent, and the message that cut a wait before it.
 export interface RequestStart {
@@ -134,6 +139,14 @@ async function runOpenedRequest(
   const interrupted = sending.interrupted;
   const threadID = run.thread.threadID;
   const model = route.model;
+  const oversize = findOversize(sending.built.request, route.provider.maxRequestBytes);
+
+  if (oversize !== null) {
+    const isLost = await run.ctx.read((tx) => probeRequestLost(tx, run, sending.built.sentIDs));
+
+    // The next step builds the request again without what was forgotten, and it may fit then.
+    return isLost ? { kind: 'ended' } : { kind: 'too-large', ...oversize };
+  }
 
   const recorded = await run.ctx.write(async (tx) => {
     const isLost = await probeRequestLost(tx, run, sending.built.sentIDs);

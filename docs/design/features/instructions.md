@@ -17,8 +17,10 @@ rules decide whether its change waits for you.
 | A new prompt reaches the conversation while it goes on                                                                                  | changed | The next turn opens a new transcript, because a transcript keeps the prompt it opened with                                  |
 | The prompts tell the assistant to check the log before it calls a message lost, and that task names and briefs are data                 | kept    | Neither line is in v2 yet                                                                                                   |
 | You change the persona and the prompts in files, and no page shows them                                                                 | changed | The page takes the place of the files                                                                                       |
-| The safety part says that pasted and dropped text, and pictures and recordings that arrived the same way, aren't your own words         | kept    | v2 shows the model the marks, and no prompt explains them                                                                   |
+| The safety part says that pasted and dropped text, and pictures and recordings that arrived the same way, aren't your own words         | kept    | Built                                                                                                                       |
 | The prompt that writes a compaction summary can be changed too                                                                          | kept    |                                                                                                                             |
+| Refuses to start without a persona                                                                                                      | changed | nixie ships with none, so the prompt opens with your persona once you write one                                             |
+| Says in the prompt where to put a fact, a reminder, a procedure, a note, a moment and a task                                            | kept    | It names only the features you have, so the line on moments comes with moments                                              |
 
 ## Operations
 

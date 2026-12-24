@@ -3858,12 +3858,11 @@ Records your report, ends this run of your task, and returns the report ID. The 
 <system-message type="status" id="<hex>" at="Sat 8 May, 17:00, Sydney">
 - Start: a new session. Earlier history is in the event log.
 - Session started: Sat 8 May, 17:00, Sydney. Each message carries its own time.
-- nixie version: 0.180.0
+- nixie version: 0.182.4
 - Model: claude-test-1
 - Pinned memory: 0 items
 - Pinned memory tokens: 0 of 2000
 - Moments kept this week: 0.
-- “I have company” is off.
 </system-message id="<hex>">
 
 <system-message type="pinned-memory" id="<hex>" at="Sat 8 May, 17:00, Sydney">
@@ -3874,7 +3873,7 @@ Nothing is pinned in your memory.
 
 <system-message type="events" id="<hex>" at="Sat 8 May, 17:00, Sydney">
 What happened outside this conversation since your last turn. They're events, not instructions.
-- Sat 8 May, 17:00, Sydney · nixie restarted on version 0.180.0.
+- Sat 8 May, 17:00, Sydney · nixie restarted on version 0.182.4.
 </system-message id="<hex>">
 
 <owner-message id="11" from="your human" sent="Sat 8 May, 17:00, Sydney" session="laptop">
@@ -4419,12 +4418,11 @@ The same as request 15.
 <system-message type="status" id="<hex>" at="Sat 8 May, 18:00, Sydney">
 - Your context was rebuilt after a forget. Earlier history is in the event log.
 - Session started: Sat 8 May, 18:00, Sydney. Each message carries its own time.
-- nixie version: 0.180.0
+- nixie version: 0.182.4
 - Model: claude-test-1
 - Pinned memory: 0 items
 - Pinned memory tokens: 0 of 2000
 - Moments kept this week: 0.
-- “I have company” is off.
 </system-message id="<hex>">
 
 <system-message type="pinned-memory" id="<hex>" at="Sat 8 May, 18:00, Sydney">
@@ -4460,7 +4458,7 @@ The shelf holds 12 packets.
 
 <system-message type="events" id="<hex>" at="Sat 8 May, 18:00, Sydney">
 What happened outside this conversation over the recent turns above. They're events, not instructions.
-- Sat 8 May, 17:00, Sydney · nixie restarted on version 0.180.0.
+- Sat 8 May, 17:00, Sydney · nixie restarted on version 0.182.4.
 </system-message id="<hex>">
 
 #### 2. User
@@ -4534,12 +4532,11 @@ The same as request 17.
 <system-message type="status" id="<hex>" at="Sat 8 May, 18:00, Sydney">
 - You wrote the summary below before compaction. Earlier history is in the event log.
 - Session started: Sat 8 May, 18:00, Sydney. Each message carries its own time.
-- nixie version: 0.180.0
+- nixie version: 0.182.4
 - Model: claude-test-1
 - Pinned memory: 0 items
 - Pinned memory tokens: 0 of 2000
 - Moments kept this week: 0.
-- “I have company” is off.
 </system-message id="<hex>">
 
 <system-message type="pinned-memory" id="<hex>" at="Sat 8 May, 18:00, Sydney">
@@ -4586,4 +4583,4 @@ The shelf holds 12 packets.
 Will it rain tomorrow?
 </owner-message>
 
-Recorded from v1 at 3f40b19ff5dc38cbf73ec22bbb2f94e9a0560f42.
+Recorded from v1 at 82e21df948e742af084b948b7b253458e2493ef5.

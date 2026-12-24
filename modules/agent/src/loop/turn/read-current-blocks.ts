@@ -1,15 +1,21 @@
 import type { ReadTx } from '@heynixie/kernel';
 import type { ContextBlock } from '../../types.ts';
-import { readThreadRecords } from '../state/read-thread-records.ts';
 import type { LoopRecord } from '../state/types.ts';
 import type { LoopScope } from '../types.ts';
-import { buildFailedBlocks } from './build-failed-blocks.ts';
 import { readHasForgotten } from './read-has-forgotten.ts';
 import type { TurnContext } from './types.ts';
 
+const FORGOTTEN_BLOCKS: readonly ContextBlock[] = [
+  {
+    title: 'Context that was left out',
+    text: 'Part of your context was left out, because something it quotes was forgotten.',
+    sources: [],
+  },
+];
+
 // What a context read gave, in the transaction that keeps it, with one block that quotes something
-// forgotten since shown as failed. null once a message it was read for was forgotten, since a block may
-// repeat it: the next step rebuilds the transcript without it, then reads context again.
+// forgotten since left out, which the model is told. null once a message it was read for was forgotten,
+// since a block may repeat it: the next step rebuilds the transcript without it, then reads context again.
 export async function readCurrentBlocks(
   tx: ReadTx<LoopScope>,
   threadID: string,
@@ -28,7 +34,7 @@ export async function readCurrentBlocks(
 
     const hasForgotten = await readHasForgotten(tx, block.sources, read.startSeq);
 
-    const shown = hasForgotten ? buildFailedBlocks('something it quotes was forgotten') : [block];
+    const shown = hasForgotten ? FORGOTTEN_BLOCKS : [block];
 
     current.push(...shown);
   }
@@ -42,9 +48,14 @@ export async function readHasErased(
   threadID: string,
   inputs: readonly LoopRecord[],
 ): Promise<boolean> {
-  const records = await readThreadRecords(tx, threadID);
+  const rows = await tx.db
+    .selectFrom('agent_records')
+    .select('event_id')
+    .where('thread_id', '=', threadID)
+    .where('erased', '=', 1)
+    .execute();
 
-  const erased = new Set(records.flatMap((record) => (record.erased ? [record.eventID] : [])));
+  const erased = new Set(rows.map((row) => row.event_id));
 
   return inputs.some((input) => erased.has(input.eventID));
 }

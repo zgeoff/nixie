@@ -56,5 +56,5 @@ function renderMeter(meter: RunMeter): string {
 function renderNoStart(waitBreak: TaskWaitBreak): string {
   return waitBreak === 'held'
     ? 'Its only start time went by while it was held. Send it a message or set a new time to start it.'
-    : `It can no longer start on its own: ${renderWaitBreak(waitBreak)}. Set it again, or end it.`;
+    : `The wait that starts it is in trouble: ${renderWaitBreak(waitBreak)}`;
 }

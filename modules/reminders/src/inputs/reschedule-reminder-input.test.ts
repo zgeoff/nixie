@@ -21,7 +21,7 @@ test('it refuses a missing reminder ID with the words v1 used', () => {
   expect(rescheduleReminderInput.safeParse({ dueAtMs: 5 }).error?.issues).toMatchObject([
     {
       path: ['reminderID'],
-      message: 'set reminderID to the ID that reminders.set or reminders.list returned',
+      message: 'set reminderID to the ID that reminders_set or reminders_list returned',
     },
   ]);
 });

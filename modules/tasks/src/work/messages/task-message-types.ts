@@ -73,7 +73,7 @@ const waitBroken = threads.messages.type({
   pickShownAs,
   value: z.object({ name: z.string(), reason: z.string() }),
   formatWords: (shown) =>
-    `The task "${shown.name}" can no longer start on its own: ${shown.reason}. Set it again, or end it.`,
+    `The wait that starts the task "${shown.name}" is in trouble: ${shown.reason}`,
 });
 
 const startMissed = threads.messages.type({

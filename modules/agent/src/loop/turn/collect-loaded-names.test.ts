@@ -94,6 +94,38 @@ test('it sends each form that a search loaded from that result on, in the form i
   });
 });
 
+test('it keeps a tool that a search loaded through two compactions', async () => {
+  const ctx = await setupTest();
+
+  const usage = { inputTokens: 900, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 10 };
+
+  ctx.model.contextWindow = 1000;
+
+  ctx.script(
+    { toolUses: [{ name: 'tool_search', input: {} }] },
+    { text: 'I have the rake.', usage },
+    { text: 'You asked for the rake.' },
+    { text: 'Still.', usage },
+    { text: 'You asked for the rake twice.' },
+    { toolUses: [{ name: 'shed_rake', input: {} }] },
+    { text: 'Raked.' },
+  );
+
+  await ctx.say('Find the rake.');
+  await ctx.settle();
+  await ctx.say('Do you have it?');
+  await ctx.settle();
+  await ctx.say('Rake the leaves.');
+  await ctx.settle();
+
+  const records = await ctx.readRecords();
+
+  expect({
+    summaries: records.filter((record) => record.kind === 'compacted').length,
+    hasRake: ctx.loadedAtUse.map((names) => names?.includes('shed_rake')),
+  }).toStrictEqual({ summaries: 2, hasRake: [true] });
+});
+
 test('it tells a tool use of no tool that the search in the same answer loaded', async () => {
   const ctx = await setupTest();
 

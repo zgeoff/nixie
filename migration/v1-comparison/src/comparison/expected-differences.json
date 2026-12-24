@@ -50,7 +50,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the system prompt",
-          "digest": "e49e48b3f583",
+          "digest": "c32ad8ffd74b",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -72,7 +72,7 @@
       ]
     },
     {
-      "what": "v1's code_run and file_send name skills, images in a result, and the image, computer and mail tools, which v2 lacks. For good, v2's file_send also tells a task to name the file in its report",
+      "what": "v1's code_run and file_send name skills, images in a result, and the image, computer and mail tools. v2's code_run takes no skill yet, and v2 has none of those tools. For good, v2's file_send also tells a task to name the file in its report",
       "why": {
         "kind": "feature",
         "feature": "skills, images, the computer and mail, until their ports"
@@ -149,7 +149,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool kernel_activity",
-          "digest": "5caec862ca85",
+          "digest": "584c7c1f0de6",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -649,8 +649,8 @@
     {
       "what": "v1 offers the list of models",
       "why": {
-        "kind": "step",
-        "step": "8d"
+        "kind": "feature",
+        "feature": "choosing a task's model"
       },
       "parts": [
         {
@@ -788,7 +788,7 @@
       ]
     },
     {
-      "what": "v1 and v2 describe rule_propose_mandate differently: v2 leaves out vault groups, place.propose and the memory tools' arguments. For good, v2 also takes a place as an origin with the private network it must be in, a check on the first words of a command, and one on an argument that is left out",
+      "what": "v1 and v2 describe rule_propose_mandate differently: v2 leaves out vault groups, place.propose and the memory tools' arguments. For good, v2 also takes a place as an origin with the private network it must be in, checks on the first words of a command, on a number above or below a limit and on an argument that is left out, and says that the mandate's ID comes once it is approved",
       "why": {
         "kind": "feature",
         "feature": "places, the vault and memory, until their ports"
@@ -805,7 +805,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool rule_propose_mandate",
-          "digest": "352e532d02b0",
+          "digest": "fababf57e560",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -821,7 +821,7 @@
           "side": "v1",
           "thread": "conversation",
           "part": "a message",
-          "digest": "b2f456911d6a",
+          "digest": "d62d6345fd00",
           "steps": [1]
         },
         {
@@ -857,17 +857,17 @@
       ]
     },
     {
-      "what": "v1 tells the assistant the news since its last turn, and marks the part of a message that was pasted, which a v2 client can't send yet. v2 puts each picture's marker inside the message, with the file's ID",
+      "what": "v1 tells the assistant of a restart before its first turn, where v2 tells it of what happened since its last turn. v1 marks the part of a message that was pasted, which a v2 client can't send yet. v2 puts each picture's marker inside the message, with the file's ID",
       "why": {
         "kind": "feature",
-        "feature": "news since the last turn"
+        "feature": "marking pasted words in the conversation"
       },
       "parts": [
         {
           "side": "v1",
           "thread": "conversation",
           "part": "a message",
-          "digest": "aea24a715f22",
+          "digest": "974e8092313f",
           "steps": [1]
         },
         {
@@ -1257,14 +1257,14 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool kernel_activity",
-          "digest": "5caec862ca85",
+          "digest": "584c7c1f0de6",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool proposal_withdraw",
-          "digest": "a476e56b03d2",
+          "digest": "65946a6007f6",
           "steps": [6]
         },
         {
@@ -1861,7 +1861,7 @@
           "side": "v1",
           "thread": "conversation",
           "part": "a message",
-          "digest": "da7b3df4657f",
+          "digest": "74e49b9d9f8f",
           "steps": [9]
         },
         {
@@ -1882,7 +1882,7 @@
           "side": "v1",
           "thread": "conversation",
           "part": "a message",
-          "digest": "b53163beacc5",
+          "digest": "2157b57ec3aa",
           "steps": [10]
         },
         {
@@ -1972,7 +1972,7 @@
       ]
     },
     {
-      "what": "v1's request for a summary names the persona, the pinned memory and event IDs, which v2's leaves out until it has them",
+      "what": "v1's request for a summary names the persona, the pinned memory and event IDs, and v2's names none of them",
       "why": {
         "kind": "step",
         "step": "10c"
@@ -1991,6 +1991,57 @@
           "part": "a message",
           "digest": "9cbebd2d695f",
           "steps": [10]
+        }
+      ]
+    },
+    {
+      "what": "v2 names other tools by the names the model has for them, such as rule_propose_mandate, where v1's descriptions of these tools wrote rule.propose_mandate. v2 also says that a mandate gets its ID once it is approved, and leaves out that a task can back the same proposal, because no task can",
+      "why": {
+        "kind": "step",
+        "step": "10c"
+      },
+      "parts": [
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool proposal_list_pending",
+          "digest": "0e27787e47e3",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool proposal_withdraw",
+          "digest": "a476e56b03d2",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool rule_list",
+          "digest": "fb783af83460",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool proposal_list_pending",
+          "digest": "688593f11226",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool proposal_withdraw",
+          "digest": "65946a6007f6",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool rule_list",
+          "digest": "3dc5cdfd2935",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
     }

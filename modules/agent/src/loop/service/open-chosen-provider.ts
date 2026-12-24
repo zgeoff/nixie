@@ -1,5 +1,6 @@
 import { SendRefusedError } from '@heynixie/kernel';
 import type { ServiceContext } from '@heynixie/kernel';
+import { pick } from '@zgeoff/std';
 import type { Harness, ModelEvent, OpenGuest, SendOut } from '../../types.ts';
 import type { LoopModel } from '../types.ts';
 import type { ChosenModel } from './types.ts';
@@ -55,6 +56,7 @@ export async function openChosenProvider<Profile>(
     return {
       kind: 'open',
       provider: {
+        ...pick(provider, ['maxRequestBytes']),
         stream: (request, signal) =>
           nameRefusal(provider.stream(request, signal), () => held.refusal),
       },
