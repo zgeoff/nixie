@@ -84,10 +84,10 @@ export function instructions(options: InstructionsOptions = {}) {
         // This names each prompt as a source, so a forget reaches the answer too.
         const stored = await readStored(tx);
 
-        const itemIDs = new Set(stored.map((entry) => entry.item.id));
+        const held = new Map(current.list().map((entry) => [entry.itemID, entry]));
 
         // The bodies that the prompts are rendered from, so one that nixie can't read shows here.
-        return done(toReadOutput(current.list().filter((entry) => itemIDs.has(entry.itemID))));
+        return done(toReadOutput(stored.flatMap((entry) => held.get(entry.item.id) ?? [])));
       },
     }),
 

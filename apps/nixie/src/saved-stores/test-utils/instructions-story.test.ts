@@ -44,8 +44,12 @@ async function setupTest() {
 }
 
 test.each([
-  { story: SKILLS_STORY, field: 'files' },
-  { story: INSTRUCTIONS_STORY, field: 'text' },
+  { story: SKILLS_STORY, field: 'files', issue: /^skills\.list \{\}: the answer\.skills is /u },
+  {
+    story: INSTRUCTIONS_STORY,
+    field: 'text',
+    issue: /^instructions\.read \{\}: the answer\.persona is null, and was /u,
+  },
 ])(
   'it reports a saved store of $story.feature whose index reads $field by a new name alone',
   async (row) => {
@@ -59,6 +63,6 @@ test.each([
       ctx.renameInIndex(row.story.feature, row.field),
     );
 
-    expect(issues).not.toBeEmpty();
+    expect(issues).toContainEqual(expect.stringMatching(row.issue));
   },
 );
