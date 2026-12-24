@@ -48,6 +48,9 @@ await act('web.disconnect', {});
   more than a host's name in memory.
 - **A site that never answers over https fails.** It uses up the 15 seconds, and the assistant can
   ask for another page.
+- **You lose the final address on the line of a fetch.** After a redirect, v1's line names the page
+  that nixie read. Here it names the address that was asked for, because nixie writes an action's
+  words before it runs. Open the result to see where it ended.
 - **A script shares the links and pages of the thread that started it.** In v1 a call from outside a
   conversation has its own.
 
@@ -315,13 +318,13 @@ set or replace it and a button to remove it.
 
 ### What you see of a call
 
-| Operation        | The card and the activity line show                                                                                           |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `web.fetch`      | the address, also when the assistant gave a link ID or a page ID. Once it is done, the address where it ended, without `www.` |
-| `web.search`     | the query, and the sites and the freshness when the call names them                                                           |
-| `web.connection` | whether web search is connected                                                                                               |
-| `web.connect`    | the provider that the key is for, and never the key                                                                           |
-| `web.disconnect` | the provider, and that web search stops                                                                                       |
+| Operation        | The card and the activity line show                                                                                               |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `web.fetch`      | the address that the call names, also when the assistant gave a link ID or a page ID. The result holds the address where it ended |
+| `web.search`     | the query, and the sites and the freshness when the call names them                                                               |
+| `web.connection` | whether web search is connected                                                                                                   |
+| `web.connect`    | the provider that the key is for, and never the key                                                                               |
+| `web.disconnect` | the provider, and that web search stops                                                                                           |
 
 The kernel keeps words only for an action that changes data or goes outside nixie. When the
 assistant reads a stored page again by its page ID, the activity line therefore has no address, and
