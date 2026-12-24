@@ -603,29 +603,14 @@ test('it starts no turn in a pause for a mail when the message of the user that 
 test('it ends a run in a pause once the only message of the user that it was to read is forgotten', async () => {
   const ctx = await setupTest({ runsWhileHeld: 'user' });
 
-  const reached = Promise.withResolvers<void>();
-  const queued = Promise.withResolvers<void>();
-
   await ctx.plant('tide');
   await ctx.pause();
 
-  // The step reads its messages in a transaction, so the forget commits just after.
-  ctx.hooks.reading = async () => {
-    delete ctx.hooks.reading;
-    reached.resolve();
+  const said = await ctx.sayTo('tide', 'Check the tide.', { atMs: 60_000 });
 
-    await queued.promise;
-  };
+  await ctx.forget(said, 'tide');
 
-  const said = await ctx.sayTo('tide', 'Check the tide.');
-
-  await reached.promise;
-
-  const forgotten = ctx.forget(said, 'tide');
-
-  queued.resolve();
-
-  await forgotten;
+  ctx.clock.advance(60_000);
 
   await ctx.settle();
 

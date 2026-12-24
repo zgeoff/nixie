@@ -345,7 +345,8 @@ export async function startGarden(options: GardenOptions = {}) {
     settle: () => waitForQuiet(),
     say: (words: string, wake: boolean | { atMs: number } = true) =>
       deliver('bed', words, wake, true),
-    sayTo: (threadID: string, words: string) => deliver(threadID, words, true, true),
+    sayTo: (threadID: string, words: string, wake: true | { atMs: number } = true) =>
+      deliver(threadID, words, wake, true),
 
     // A message from the garden itself.
     tell: (words: string, wake = true) => deliver('bed', words, wake, false),
