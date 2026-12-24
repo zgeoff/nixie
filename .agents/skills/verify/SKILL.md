@@ -83,8 +83,8 @@ These hold for every feature, so keep them here and out of each map. The help ma
   `bun verify use --target local`, then `bun verify up`.
 - When your task names `preview`, check the pull request's preview, which is read-write. Push and
   open the pull request before you check it, then attach with the steps in
-  [the preview setup](references/preview-setup.md). To check a later fix, push it and run
-  `attach --restart` in place of `up --restart`, because a preview holds only what you pushed.
+  [the preview setup](references/preview-setup.md). To check a later fix, push it, because a preview
+  holds only what you pushed. Then run `attach --restart` in place of `up --restart`.
 - On `preview`, run `action reset-data --model scripted`, then `sign-in`, wherever this skill or a
   map has `up --restart` for a fresh start. Do it before you queue the first reply too, because a
   preview starts with the real model.
@@ -108,8 +108,8 @@ These hold for every feature, so keep them here and out of each map. The help ma
   tabs. Find the item your check made, and read it before and after. Run `up --restart` before a
   check whose map needs a fresh start, then `doctor` again. The report keeps verdicts from earlier
   runs too, so record your own for each feature you check.
-- The test build's clock runs at real speed, and `action advance-clock` moves it forward. One call
-  takes at most 1,440 minutes. Only `up --restart` or `action reset-data` sets it back.
+- The test build's clock runs at real speed. Move it forward with `action advance-clock`, by at most
+  1,440 minutes a call. Only `up --restart` or `action reset-data` sets it back.
 - Commands and pages name most records by a short ID, such as `nte_4k2p` for a note. Pass that ID to
   a flag that takes one. The tables hold long IDs.
 - To check that a forget erased an item, read the item's events in the log before and after it, by
