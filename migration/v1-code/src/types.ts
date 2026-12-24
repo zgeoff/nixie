@@ -84,6 +84,9 @@ interface CodeImportCounts {
 
   // files that a program wrote whose tool result named no path, which keep their v1 ID as their name
   readonly filesWithoutPath: number;
+
+  // kept streams of a program whose call no record describes, so a forget of what it read leaves them
+  readonly streamsWithoutInputs: number;
   readonly filesForgotten: number;
   readonly filesDiscarded: number;
   readonly filesLost: number;

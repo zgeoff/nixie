@@ -18,7 +18,7 @@ export interface CodePlanInputs {
   // what the staged history holds for each v1 file, by its v1 ID
   readonly staged: ReadonlyMap<string, StagedFile>;
 
-  // what each program had read, by the sequence of its tool result
+  // what each program had read, by the sequence of its tool result, with no entry when nothing says
   readonly stagedInputs: ReadonlyMap<number, StagedInputs>;
 
   // what the staged history holds of each v1 send's own record, by its sequence
@@ -59,6 +59,7 @@ export function collectCodePlan(inputs: CodePlanInputs): CodePlan {
 
   let bytesCopied = 0;
   let filesWithoutPath = 0;
+  let streamsWithoutInputs = 0;
 
   for (const [sequence, files] of groupBySequence(inputs.source.files)) {
     const record = inputs.source.records.get(sequence);
@@ -115,7 +116,11 @@ export function collectCodePlan(inputs: CodePlanInputs): CodePlan {
     }
 
     if (runFiles.length > 0) {
-      const read = inputs.stagedInputs.get(sequence) ?? { fileIDs: [], subjects: [] };
+      const staged = inputs.stagedInputs.get(sequence);
+      const read = staged ?? { fileIDs: [], subjects: [] };
+
+      streamsWithoutInputs +=
+        staged === undefined ? runFiles.filter((file) => file.isStream).length : 0;
 
       const readFiles = read.fileIDs.flatMap((v1FileID) => {
         const file = copied.get(v1FileID);
@@ -204,6 +209,7 @@ export function collectCodePlan(inputs: CodePlanInputs): CodePlan {
       sends: sends.length,
       bytesCopied,
       filesWithoutPath,
+      streamsWithoutInputs,
       filesForgotten: left.forgotten,
       filesDiscarded: left.discarded,
       filesLost: left.lost,
