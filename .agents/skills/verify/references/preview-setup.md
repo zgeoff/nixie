@@ -18,10 +18,10 @@ request's preview.
 4. Run `bun verify doctor`. Expect: `data.passed: true`.
 5. When `doctor` says the preview serves another commit than `HEAD`, push `HEAD` if you have not,
    and run `bun verify attach --restart`, which opens the link again and so builds `HEAD`. Repeat it
-   as step 3 says until it passes, then run `doctor` again. Without `--restart`, `attach` never
-   opens the link again while you are attached.
+   each minute until it passes, for up to 15 minutes as in step 3, then run `doctor` again. Without
+   `--restart`, `attach` never opens the link again while you are attached.
 
-## What you can't do there
+## What you can check there
 
 - Judge the page alone. The link is the only way in, so you can run no command on the preview's
   machine and read no row of its database.

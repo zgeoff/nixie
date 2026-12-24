@@ -29,13 +29,9 @@ export async function answerPageCheck(request: Request, nixie: PreviewNixie): Pr
     throw new Error(`nixie answered the enrolment with ${String(enrolled.status)}`);
   }
 
-  const headers = new Headers();
-
-  for (const cookieLine of enrolled.headers.getSetCookie()) {
-    headers.append('set-cookie', cookieLine);
-  }
-
-  return new Response(null, { headers });
+  return new Response(null, {
+    headers: enrolled.headers.getSetCookie().map((line) => ['set-cookie', line]),
+  });
 }
 
 // Calls nixie's API by hand, because the image holds no packages.
