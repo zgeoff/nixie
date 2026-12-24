@@ -2114,13 +2114,11 @@ test.each([
   {
     title: 'without a code image',
     env: {},
-    images: 'nixie-model-guest-aaaaaaaaaaaa',
     held: ['nixie-model-guest-aaaaaaaaaaaa'],
   },
   {
     title: 'with a code image',
     env: { NIXIE_CODE_IMAGE: `code@sha256:${'b'.repeat(64)}` },
-    images: 'nixie-model-guest-aaaaaaaaaaaa nixie-code-bbbbbbbbbbbb',
     held: ['nixie-code-bbbbbbbbbbbb', 'nixie-model-guest-aaaaaaaaaaaa'],
   },
 ])(
@@ -2149,11 +2147,11 @@ test.each([
 
     expect({
       code,
-      images: model.readImageAdds().join(' '),
+      adds: model.readImageAdds().toSorted(),
       lines: ctx.readLog(),
     }).toStrictEqual({
       code: 0,
-      images: row.images,
+      adds: [...row.held],
       lines: [{ event: 'nixie.running', dataPath: ctx.dataPath }, { event: 'nixie.stopped' }],
     });
   },
