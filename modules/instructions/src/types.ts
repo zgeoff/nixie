@@ -10,9 +10,9 @@ export interface FeaturePart {
 }
 
 export interface InstructionsOptions {
-  // Where the model puts things, each a part by its name, in the order the prompt lists them. Pass
-  // every place at each start, whatever the model reaches, because an override of a part that is
-  // missing here is refused. A place can't take the name of one of the prompt's own parts.
+  // Where the model puts things, each a part by its name, in the prompt's order. Pass every place at
+  // each start, whatever the model reaches, because an override that names a missing one isn't used.
+  // A place can't take the name of one of the prompt's own parts.
   readonly places?: Readonly<Record<string, FeaturePart>>;
 
   // The rule for messages that a feature delivers, which ends the safety part.
