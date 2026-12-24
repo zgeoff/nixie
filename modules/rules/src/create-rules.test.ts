@@ -2613,6 +2613,45 @@ test.each([
   expect(desk.tried).toHaveLength(row.tries);
 });
 
+test.each<{ readonly title: string; readonly body: RuleBody }>([
+  {
+    title: 'a list',
+    body: {
+      name: 'never',
+      ruling: 'deny',
+      impact: { destinations: [{ kind: 'address', in: ['@blocked'] }] },
+    },
+  },
+  {
+    title: 'another case',
+    body: {
+      name: 'never',
+      ruling: 'deny',
+      impact: { destinations: [{ kind: 'address', in: ['Sam@shop.example'] }] },
+    },
+  },
+  {
+    title: 'a condition',
+    body: {
+      name: 'never',
+      ruling: 'deny',
+      condition: "'sam@shop.example' in destinations",
+      note: 'Never write to Sam.',
+    },
+  },
+])('it refuses a mail to SAM@Shop.example when a deny names that person by $title', async (row) => {
+  const desk = await startDeskHost({
+    placeLists: { '@blocked': buildStubKeeper(new Map([['sam@shop.example', 0]])) },
+  });
+
+  await desk.writeRule(row.body);
+
+  const from = await desk.addAccount();
+  const sent = await desk.assistant.act('desk.mail', { to: 'SAM@Shop.example', from });
+
+  expect(sent.kind).toBe('denied');
+});
+
 test('it leaves a card open when its place is marked known, though a rule then allows the action', async () => {
   const known = new Map<string, number>();
 
