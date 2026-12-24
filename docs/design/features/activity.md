@@ -198,7 +198,8 @@ The instructions to the model:
   The assistant's turn never waits for it.
 - **You forget a mail while the model reads about it.** The ask ends as `forgotten`, and the thread
   stays quiet until its next turn. When the forget lands in the instant between the read of the
-  words and the start of the ask, the request still goes out with them. nixie then drops the line.
+  words and the start of the ask, the request still goes out with them, and with a persona that you
+  forgot just then. nixie then drops the line.
 - **A tool reads a page with instructions for the small model in it.** The line can repeat them. The
   line is plain text of 100 characters at most, with no link, and it goes when the turn ends.
 - **nixie restarts in a turn.** The line is gone, and the next step of the turn brings the thread
