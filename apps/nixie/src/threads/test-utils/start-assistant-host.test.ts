@@ -1243,3 +1243,47 @@ test('it asks the context sources with what an approved action changed, as its r
     read: expect.stringContaining('Earlier you grew beans by the north wall.'),
   });
 });
+
+test.each<{ when: string; asks: string[]; replies: string[]; answers: 'approve'[] }>([
+  { when: 'that ran at once', asks: [], replies: ['Planted.'], answers: [] },
+  {
+    when: 'that you approved later',
+    asks: ['yard.plant'],
+    replies: ['I asked you.', 'Planted.'],
+    answers: ['approve'],
+  },
+])(
+  'it keeps no context given for the change of an action $when once what it changed is forgotten',
+  async (row) => {
+    const ctx = await setupTest({
+      asks: row.asks,
+      contextSources: [
+        (query) =>
+          Promise.resolve(
+            query.changed.map((change) => ({
+              title: 'Earlier plantings',
+              text: `Earlier you grew ${change.text} by the north wall.`,
+              sources: [],
+            })),
+          ),
+      ],
+    });
+
+    ctx.script(
+      { toolUses: [{ name: 'yard_plant', input: { seed: 'marigolds' } }] },
+      ...row.replies.map((text) => ({ text })),
+    );
+
+    await ctx.post({ text: 'Plant what we chose.' });
+    await Promise.all(row.answers.map((choice) => ctx.answer(choice)));
+    await ctx.settle();
+
+    const before = await ctx.readKindsHolding('marigolds by the north wall');
+
+    await ctx.act('kernel.forget', { subject: { type: 'yard.seed', id: 'marigolds' } });
+
+    const after = await ctx.readKindsHolding('marigolds by the north wall');
+
+    expect({ before, after }).toStrictEqual({ before: ['agent.context'], after: [] });
+  },
+);
