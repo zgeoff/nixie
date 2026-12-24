@@ -1191,3 +1191,16 @@ test('it gives the catalog and the gate of each thread the skills of its own lis
     shed: { skills: [], gate: 'run' },
   });
 });
+
+test("it answers no covered call when the read of the thread's skills fails", async () => {
+  const ctx = await setupTest();
+
+  const gate = ctx.skilling.makeGate(() => Promise.reject(new Error('the read failed')));
+
+  const decision = gate(
+    { threadID: 'conversation', name: 'notebook_write', toolName: 'notebook_write', seenItems: [] },
+    new AbortController().signal,
+  );
+
+  await expect(decision).rejects.toThrow();
+});
