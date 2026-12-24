@@ -1,15 +1,18 @@
-import type { AgentSurface, QuotingText, SurfaceHost } from '@heynixie/agent';
+import type { AgentSurface, QuotingText, ReadTriggers, SurfaceHost } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { Log, WiredRead } from '@heynixie/kernel';
 import { renderHeld } from '@heynixie/rules';
+import type { createScripts } from '@heynixie/script-surface';
 import type { skills } from '@heynixie/skills';
 import { createToolSurface } from '@heynixie/tool-surface';
-import type { ReadTriggers } from '@heynixie/tool-surface';
 import { STARTS_LOADED } from './constants.ts';
 import { TOOL_WORDING } from './tool-wording.ts';
 
 export interface SurfaceBuilderNeeds {
   readonly skilling: Pick<ReturnType<typeof skills>, 'gate' | 'listShownItems'>;
+
+  // Adds what the model runs scripts with, when they have a place to run.
+  readonly scripting: Pick<ReturnType<typeof createScripts>, 'addTo'>;
   readonly ownerName: string;
   readonly readTriggers: ReadTriggers;
 
@@ -23,8 +26,8 @@ export interface SurfaceBuilderNeeds {
 export function makeSurfaceBuilder(
   needs: SurfaceBuilderNeeds,
 ): (host: SurfaceHost) => AgentSurface {
-  return (host) =>
-    createToolSurface(host, {
+  return (host) => {
+    const tools = createToolSurface(host, {
       gate: needs.skilling.gate,
       startsLoaded: STARTS_LOADED,
       tools: TOOL_WORDING,
@@ -52,4 +55,7 @@ export function makeSurfaceBuilder(
       listShownItems: needs.skilling.listShownItems,
       log: needs.log,
     });
+
+    return needs.scripting.addTo(tools, { host, gate: needs.skilling.gate });
+  };
 }

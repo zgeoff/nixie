@@ -96,7 +96,7 @@ export async function writeSettledAs(ktx: KernelWriteTx, settle: Settle): Promis
       ...(isRoutine ? { routine: true } : {}),
       ...(freesKey ? { freesKey: true } : {}),
       ...(kept.result.kind === 'done' && settle.stored.kind === 'value'
-        ? { isDigested: true }
+        ? { omitsSecret: true }
         : {}),
       ...(settle.reach === undefined ? {} : { reach: [...settle.reach] }),
     },

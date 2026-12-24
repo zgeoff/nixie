@@ -14,6 +14,7 @@ function setupTest() {
           resolve: () => Promise.resolve(null),
         },
         readZone: () => Promise.resolve('UTC'),
+        times: 'shown',
         readFile: () => Promise.resolve(null),
       }),
   };

@@ -2,6 +2,7 @@ import type { ShortIDs, WiredRead } from '@heynixie/kernel';
 import type { ThreadFiles } from '../../types.ts';
 import { bindShortIDs } from '../../words/bind-short-ids.ts';
 import { createModelWords } from '../../words/create-model-words.ts';
+import type { ModelWords } from '../../words/types.ts';
 import type { SurfaceHost } from '../service/types.ts';
 
 export interface SurfaceHostParts {
@@ -10,6 +11,9 @@ export interface SurfaceHostParts {
     readonly shortIDs: ShortIDs;
     readonly readPorts: <T>(work: (wired: WiredRead) => Promise<T>) => Promise<T>;
   };
+
+  // The words that something built before the host shares. Left out, the surface host makes its own.
+  readonly words?: ModelWords;
 
   // The user's IANA zone. Left out, it is UTC.
   readonly zone?: string;
@@ -26,10 +30,12 @@ export interface SurfaceHostParts {
 
 // What the agent gives a tool surface as it starts, for a test of a surface with no agent.
 export function createSurfaceHost(parts: SurfaceHostParts): SurfaceHost {
-  const words = createModelWords({
-    readZone: () => Promise.resolve(parts.zone ?? 'UTC'),
-    files: parts.files ?? null,
-  });
+  const words =
+    parts.words ??
+    createModelWords({
+      readZone: () => Promise.resolve(parts.zone ?? 'UTC'),
+      files: parts.files ?? null,
+    });
 
   words[bindShortIDs](parts.host.shortIDs);
 

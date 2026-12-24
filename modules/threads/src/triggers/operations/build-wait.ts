@@ -3,6 +3,9 @@ import type { InvalidInput, Operation } from '@heynixie/kernel';
 import { z } from 'zod';
 import { THREAD_SUBJECT_TYPE, WAIT_SUBJECT_TYPE } from '../../constants.ts';
 import type { Recent, ThreadsScope } from '../../types.ts';
+import type { KnownTriggers } from '../collect-triggers.ts';
+import { pickEndTooNearAtMs } from '../pick-end-too-near-at-ms.ts';
+import { pickTooLateAtMs } from '../pick-too-late-at-ms.ts';
 import { readThreadDraft } from '../read-thread-draft.ts';
 import type { ThreadWait } from '../read-thread-draft.ts';
 import { readWaitRefusal } from '../read-wait-refusal.ts';
@@ -88,6 +91,7 @@ export function buildWait(deps: TriggerDeps): WaitOperation {
         },
       ],
     }),
+    expiresAtMs: (request) => pickWaitExpiry(deps.getKnown(), toThreadWait(request)),
     apply: async (tx, request) => {
       const read = await readThreadDraft(tx, deps, tx.action, toThreadWait(request));
 
@@ -144,6 +148,16 @@ interface RefusedField {
 
 function toInvalid(refused: RefusedField): InvalidInput {
   return invalid(PATHS[refused.path], refused.reason);
+}
+
+// When the wait can no longer be set, because its time has come or its end is too near, or null.
+function pickWaitExpiry(known: KnownTriggers, wait: ThreadWait): number | null {
+  const tooLateAtMs = pickTooLateAtMs(known, wait.when);
+  const endTooNearAtMs = pickEndTooNearAtMs(wait);
+
+  return tooLateAtMs === null || endTooNearAtMs === null
+    ? (tooLateAtMs ?? endTooNearAtMs)
+    : Math.min(tooLateAtMs, endTooNearAtMs);
 }
 
 // The words of the match's own message type, or its value for a type with no words.

@@ -7,6 +7,7 @@ import type { ProviderProfile } from '@heynixie/model-provider';
 import type { ModelsOptions } from '@heynixie/models';
 import type { Network } from '@heynixie/network';
 import type { GuestProxies, PersistentKind } from '@heynixie/sandboxes';
+import type { ScriptProcess } from '@heynixie/script-replay';
 import type { Encoder } from '@heynixie/search';
 import type { NixieCodeRunner } from '../code/build-code-feature.ts';
 import type { NixieRuntime } from '../types.ts';
@@ -53,6 +54,12 @@ interface CarriedTask {
   readonly taskID: string | null;
 }
 
+// Where the model's scripts replay, and the runtime of that sandbox.
+export interface NixieScripts {
+  readonly runtime: NixieRuntime;
+  readonly process: ScriptProcess;
+}
+
 export interface NixieHostDeps {
   readonly clock: Clock;
   readonly ids: IDSource;
@@ -78,6 +85,9 @@ export interface NixieHostDeps {
 
   // Where the model's code runs. Left out, every code run refuses and says nixie has no code image.
   readonly code?: NixieCodeRunner;
+
+  // Where the model's scripts replay. Left out, the model gets no execute.
+  readonly scripts?: NixieScripts;
 
   // The model folder that search encodes meaning with. Left out, search runs on keywords alone, as
   // install and import need.

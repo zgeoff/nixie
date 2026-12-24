@@ -10,7 +10,7 @@ import invariant from 'tiny-invariant';
 import type { CommandIO } from '../run-nixie-command.ts';
 import type { NixieModelDeps } from '../start/types.ts';
 import { buildSplitRuntime } from './build-split-runtime.ts';
-import { readModelGuest } from './read-model-guest.ts';
+import { readGuestProgram } from './read-guest-program.ts';
 import { setupProcessSandboxes } from './setup-process-sandboxes.ts';
 
 type JourneyAnswer = Parameters<typeof buildMessagesStream>[0];
@@ -125,7 +125,7 @@ export async function writeJourneyModel(
 
         return Promise.resolve(runtime);
       },
-      readGuestScript: readModelGuest,
+      readGuestScript: readGuestProgram,
     },
     direct: {
       providers: [

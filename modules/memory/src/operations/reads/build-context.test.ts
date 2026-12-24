@@ -77,15 +77,27 @@ test('it answers a repeat of a turn under its key with what the turn got', async
 
   await ctx.remember('Books the early train to Leeds', ['train to Leeds']);
 
-  const again = await ctx.assistant.act('memory.context', input, { once: 'turn-1' });
+  const repeat = await ctx.assistant.act('memory.context', input, { once: 'turn-1' });
 
-  const other = await ctx.assistant.act(
+  expect(repeat).toStrictEqual(first);
+});
+
+test('it answers another text under the key of a turn with what the turn got, since the log keeps no text', async () => {
+  const ctx = await setupTest();
+
+  await ctx.remember('Takes the early train to Leeds', ['early train']);
+
+  const input = { threadID: 'thread-1', text: 'Is the early train to Leeds running?', given: [] };
+
+  const first = await ctx.assistant.act('memory.context', input, { once: 'turn-1' });
+
+  const repeat = await ctx.assistant.act(
     'memory.context',
     { ...input, text: 'Good morning!' },
     { once: 'turn-1' },
   );
 
-  expect({ again, other: other.kind }).toStrictEqual({ again: first, other: 'diverged' });
+  expect(repeat).toStrictEqual(first);
 });
 
 test('it brings 3 pinned and 3 matching items in as many reads as 1 of each', async () => {

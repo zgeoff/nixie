@@ -7,7 +7,16 @@ function setupTest() {
 
   const passing: ImageObservations = {
     user: '10001',
-    appFiles: ['encoder', 'main.js', 'model-guest.js', 'node_modules', 'sqlite-worker.js', 'web'],
+    appFiles: [
+      'encoder',
+      'main.js',
+      'model-guest.js',
+      'node_modules',
+      'script-check.js',
+      'script-guest.js',
+      'sqlite-worker.js',
+      'web',
+    ],
     install: { exitCode: 0, output: 'installed /data/nixie.db\n' },
     reinstall: {
       exitCode: 1,
@@ -68,17 +77,29 @@ test.each<[string, Partial<ImageObservations>, string]>([
         'main.js',
         'model-guest.js',
         'node_modules',
+        'script-check.js',
+        'script-guest.js',
         'sqlite-worker.js',
         'tests',
         'web',
       ],
     },
-    "/app holds encoder, main.js, model-guest.js, node_modules, sqlite-worker.js, tests, web, not the encoder, the bundle main.js, the model guest, its node_modules, the store's SQLite worker and the web client",
+    "/app holds encoder, main.js, model-guest.js, node_modules, script-check.js, script-guest.js, sqlite-worker.js, tests, web, not the encoder, the bundle main.js, the model guest, its node_modules, the script check, the script guest, the store's SQLite worker and the web client",
   ],
   [
     'carries no SQLite worker for the store',
-    { appFiles: ['encoder', 'main.js', 'model-guest.js', 'node_modules', 'web'] },
-    "/app holds encoder, main.js, model-guest.js, node_modules, web, not the encoder, the bundle main.js, the model guest, its node_modules, the store's SQLite worker and the web client",
+    {
+      appFiles: [
+        'encoder',
+        'main.js',
+        'model-guest.js',
+        'node_modules',
+        'script-check.js',
+        'script-guest.js',
+        'web',
+      ],
+    },
+    "/app holds encoder, main.js, model-guest.js, node_modules, script-check.js, script-guest.js, web, not the encoder, the bundle main.js, the model guest, its node_modules, the script check, the script guest, the store's SQLite worker and the web client",
   ],
   [
     'fails its install',

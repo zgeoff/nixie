@@ -40,7 +40,7 @@ interface OwnActionsOptions {
 }
 
 // One action as its record holds it. The input is the one it ran with, as the log keeps it: each
-// secret field is its digest, and a forgotten input reads as erased.
+// secret field is a mark, and a forgotten input reads as erased.
 export interface OwnAction {
   readonly id: ActionID;
   readonly shortID: string;

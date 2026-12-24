@@ -1,34 +1,41 @@
 import { expect, test } from 'bun:test';
+import { z } from 'zod';
+import { done } from '../authoring/done.ts';
 import { buildInputDigest } from './build-input-digest.ts';
 
 function setupTest() {
-  const seen: string[] = [];
+  const fingerprints: { purpose: string; text: string }[] = [];
+
+  const relock = {
+    name: 'garden.relock',
+    operation: {
+      description: 'Changes the code of a gate.',
+      input: z.object({ gate: z.string(), code: z.string() }),
+      output: z.null(),
+      secret: { input: ['code'] },
+      impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
+      describe: () => ({ sentence: 'Change the code of a gate.', fields: [] }),
+      apply: () => done(null),
+    },
+  };
 
   return {
-    seen,
-    digest: (operation: string, input: Parameters<typeof buildInputDigest>[1]) =>
-      buildInputDigest(operation, input, (purpose, value) => {
-        seen.push(`${purpose}:${new TextDecoder().decode(value)}`);
+    fingerprints,
+    digest: (gate: string, code: string) =>
+      buildInputDigest(relock, { gate, code }, (purpose, value) => {
+        fingerprints.push({ purpose, text: new TextDecoder().decode(value) });
 
-        return Uint8Array.from([0, 15, 255]);
+        return new Uint8Array([0, 15, 255]);
       }),
   };
 }
 
-test('it keys the digest by purpose and hex-encodes it', () => {
+test('it digests the name and the open fields, and never a secret field', () => {
   const ctx = setupTest();
+  const digest = ctx.digest('north', '4417');
 
-  expect(ctx.digest('garden.water', { bed: 'b1' })).toBe('000fff');
-});
-
-test('it digests the same input in any key order alike', () => {
-  const ctx = setupTest();
-
-  ctx.digest('garden.water', { bed: 'b1', litres: 2, depth: { cm: 3, at: 'root' } });
-  ctx.digest('garden.water', { depth: { at: 'root', cm: 3 }, litres: 2, bed: 'b1' });
-
-  expect(ctx.seen).toStrictEqual([
-    'kernel.input:["garden.water",{"bed":"b1","depth":{"at":"root","cm":3},"litres":2}]',
-    'kernel.input:["garden.water",{"bed":"b1","depth":{"at":"root","cm":3},"litres":2}]',
-  ]);
+  expect({ digest, fingerprints: ctx.fingerprints }).toStrictEqual({
+    digest: '000fff',
+    fingerprints: [{ purpose: 'kernel.input', text: '["garden.relock",{"gate":"north"}]' }],
+  });
 });

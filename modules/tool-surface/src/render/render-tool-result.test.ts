@@ -103,6 +103,12 @@ test.each<[string, ActionResult, string, boolean]>([
     true,
   ],
   [
+    'expired because its own time passed',
+    { kind: 'expired', actionID: toTagged<ActionID>('a1'), source: 'operation' },
+    'The time this call was for passed before the owner answered, so it did not run.',
+    true,
+  ],
+  [
     'sending',
     {
       kind: 'sending',

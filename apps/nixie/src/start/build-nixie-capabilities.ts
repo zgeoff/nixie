@@ -11,6 +11,9 @@ export interface NixieCapabilitiesOptions {
   // Whether a code runner is set. Without one, no thread may ask for a code run.
   readonly hasCode: boolean;
 
+  // Whether scripts have a place to run. Without one, no thread may start one.
+  readonly hasScripts: boolean;
+
   // The features built before the table, whose usableBy says who may use what each one brings.
   readonly features: readonly Feature[];
 }
@@ -23,6 +26,7 @@ export type NixieCapabilities = ReturnType<typeof buildNixieCapabilities>;
 export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
   const threads = ['conversation', 'tasks'] as const;
   const coders = options.hasCode ? threads : [];
+  const scripters = options.hasScripts ? threads : [];
 
   return defineCapabilities<NixieOperations & Readonly<Record<NixieTrigger, unknown>>>(
     options.features,
@@ -58,6 +62,12 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'memory.pin': ['you', ...threads],
     'code.run': ['you', ...coders],
     'code.send-file': ['you', ...coders],
+
+    // A script reaches what the thread that started it reaches, so it has no column. You start none,
+    // because a script works for a thread.
+    'scripts.run': scripters,
+    'scripts.result': ['you', ...scripters],
+    'scripts.stop': ['you', ...scripters],
     'tasks.create': ['you', 'conversation'],
     'tasks.list': ['you', 'conversation', 'reader'],
     'tasks.stop': ['you', 'conversation'],

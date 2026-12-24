@@ -1,6 +1,6 @@
-import type { SchemaNode } from '@heynixie/agent';
 import type { TriggerListing } from '@heynixie/threads';
 import { isRecord } from '@zgeoff/std';
+import type { SchemaNode } from '../types.ts';
 import { collectSchemaNodes } from './collect-schema-nodes.ts';
 import { DATA_KEYWORDS, SCHEMA_MAP_KEYWORDS } from './constants.ts';
 import { hasTriggerField } from './has-trigger-field.ts';

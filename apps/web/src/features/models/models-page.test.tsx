@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { within } from '@testing-library/react';
+import { ORPCError } from '@orpc/client';
+import { waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../system/test-utils/render.tsx';
@@ -35,6 +36,10 @@ function setupTest(read: Partial<ModelsRead>) {
       stub.calls
         .filter((call) => call.clientActionID !== undefined)
         .map((call) => ({ operation: call.operation, input: call.input })),
+    readPressIDs: () =>
+      stub.calls
+        .filter((call) => call.clientActionID !== undefined)
+        .map((call) => String(call.clientActionID)),
   };
 }
 
@@ -58,6 +63,47 @@ test('it sends the pasted key with its last day, then takes the key off the page
     ],
     null,
   ]);
+});
+
+test('it sends a key again under its ID after no answer, and another key under a new one', async () => {
+  const ctx = setupTest({});
+  const gate = ctx.stub.hold('models.connect');
+
+  const connect = await ctx.page.findByRole('button', { name: 'Connect' });
+
+  await ctx.user.click(connect);
+
+  const key = ctx.page.getByLabelText('Key');
+
+  await ctx.user.type(key, 'first-key-to-paste');
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Save the key' }));
+
+  // nixie may have kept the first key, and keeps that answer from a locked browser
+  gate.reject(new ORPCError('SESSION_LOCKED'));
+
+  await ctx.page.findByRole('alert');
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Save the key' }));
+
+  await waitFor(() => {
+    expect(ctx.readPresses()).toHaveLength(2);
+  });
+
+  await ctx.page.findByRole('alert');
+  await ctx.user.clear(key);
+  await ctx.user.type(key, 'other-key-to-paste');
+
+  ctx.stub.release('models.connect');
+
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Save the key' }));
+  await ctx.page.findByRole('button', { name: 'Connect' });
+
+  const ids = ctx.readPressIDs();
+  const first = ids[0] ?? 'no press';
+
+  expect({ ids, kinds: new Set(ids).size }).toStrictEqual({
+    ids: [expect.toBeString(), first, expect.toBeString()],
+    kinds: 2,
+  });
 });
 
 test('it warns before it saves a key for a place on plain http', async () => {
