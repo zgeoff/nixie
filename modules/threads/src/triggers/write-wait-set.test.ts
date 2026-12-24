@@ -1023,3 +1023,22 @@ test('it leaves no timer of a forgotten wait, when its source was away as the wa
 
   expect({ before: before.length, after }).toStrictEqual({ before: 1, after: [] });
 });
+
+test('it tells the source that a wait is over once the source is back, when the 7 days ran out while it was away', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open('chores/a');
+  await ctx.setWait('chores/a', { when: { on: 'post.arrived', match: {} }, until: 300_000 });
+
+  const before = await ctx.listTimers();
+  const away = await ctx.restartWithoutPost();
+
+  ctx.host.clock.advance(605_100_000);
+
+  await away.runWaits();
+  await away.restartWithPost();
+
+  const after = await ctx.listTimers();
+
+  expect({ before: before.length, after }).toStrictEqual({ before: 1, after: [] });
+});
