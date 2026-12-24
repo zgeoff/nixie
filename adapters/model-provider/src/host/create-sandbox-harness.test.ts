@@ -334,7 +334,12 @@ test("it sends the provider no host or hop-by-hop header of the guest's, and giv
         'proxy-authorization': 'Basic Z3Vlc3Q6Z3Vlc3Q=',
         'anthropic-version': '2023-06-01',
       },
-      body: JSON.stringify({ model: ctx.profile.model }),
+      body: JSON.stringify({
+        model: ctx.profile.model,
+        messages: [],
+        max_tokens: 100,
+        stream: true,
+      }),
     }),
   );
 
@@ -343,7 +348,7 @@ test("it sends the provider no host or hop-by-hop header of the guest's, and giv
   await reading;
 
   expect({ forwarded, relayed: [...response.headers.keys()] }).toStrictEqual({
-    forwarded: [['anthropic-version']],
+    forwarded: [['anthropic-version', 'content-type']],
     relayed: ['etag'],
   });
 });

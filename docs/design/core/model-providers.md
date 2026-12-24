@@ -262,7 +262,8 @@ turn, so the model knows what it already did.
   too when the list has more than one step for long prompts.
 - An adapter's error names the status and the kind of failure. It never repeats the reply.
 - nixie sends a request out of the sandbox only when it names the model and the upstream that you
-  chose, because a hostile answer could take over the program that reads it.
+  chose, and has the shape of nixie's own requests, because a hostile answer could take over the
+  program that reads it.
 
 ### Connecting
 
@@ -425,6 +426,9 @@ for `renewal-failed`. So each adapter reports `auth` with no knowledge of secret
 
 ## Accepted risks
 
+- **A program that a hostile answer took over can change what the model reads and says,** until its
+  sandbox goes. It can also raise what a request costs. It reaches only the model that you chose,
+  and your rules still judge each action. You may see it in answers that make no sense.
 - **A disconnected key still works at a provider that can't be told.** The page says to end it
   there.
 - **A price can be out of date until the next release.** The page dates its list.
