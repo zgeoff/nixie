@@ -1,3 +1,4 @@
+import { checkNetworkPass } from '@heynixie/kernel';
 import type { Network } from '@heynixie/network';
 import { createTestBrowser } from '@heynixie/notifications/test-utils';
 import invariant from 'tiny-invariant';
@@ -17,6 +18,10 @@ export function buildRecordedPushNetwork(given: Network, print: (line: string) =
       if (asked.origin !== PUSH_ORIGIN) {
         return given.fetch(pass, url, init);
       }
+
+      // The kernel leaves this check to the network. Without it, a push that the work never named would
+      // get an answer here, where the real network refuses it.
+      checkNetworkPass(pass, url);
 
       const keys = /^\/send\/(?<privateKey>[\w-]+)\.(?<auth>[\w-]+)$/u.exec(asked.pathname)?.groups;
       const body = init?.body;
