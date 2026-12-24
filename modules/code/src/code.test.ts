@@ -1485,6 +1485,75 @@ test('it removes a kept stream that outlasts the message whose file it read once
   expect([outlasts.kind, forgotten.kind, removed.kind]).toStrictEqual(['done', 'done', 'refused']);
 });
 
+test('it takes the kept stream of a code run once the user forgets the file it read, then the message that brought the file', async () => {
+  const ctx = await setupTest();
+  const photo = await ctx.sendPhotoToTask('fence');
+
+  const ran = await ctx.task('fence').act('code.run', {
+    language: 'bash',
+    program: 'fill 40000\nwrite out/copy.txt copy',
+    files: [{ path: 'fence.png', fileID: photo }],
+  });
+
+  invariant(ran.kind === 'done', `the run ended ${ran.kind}`);
+
+  const stream = ctx.readKeptStream(ran.value);
+  const [copy = ''] = ctx.readRanFiles(ran.value);
+
+  await ctx.forget({ type: 'files.file', id: photo });
+  await ctx.forget({ type: 'threads.message', id: 'message-1' });
+
+  const openedStream = await ctx.user.actByName('files.open', { file: stream });
+  const openedCopy = await ctx.user.actByName('files.open', { file: copy });
+
+  expect([openedStream.kind, openedCopy.kind]).toStrictEqual(['refused', 'done']);
+});
+
+test('it takes the kept stream of the next code run in a chain, and leaves the one after it, once the user forgets the first', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.writeRun('out/greens.txt', 'kale');
+
+  const second = await ctx.conversation.act('code.run', {
+    language: 'bash',
+    program: 'cat greens.txt\nfill 40000\nwrite out/copy.txt kale',
+    files: [{ path: 'greens.txt', fileID: first.file }],
+  });
+
+  invariant(second.kind === 'done', `the run ended ${second.kind}`);
+
+  const [copy = ''] = ctx.readRanFiles(second.value);
+
+  const third = await ctx.conversation.act('code.run', {
+    language: 'bash',
+    program: 'cat copy.txt\nfill 40000',
+    files: [{ path: 'copy.txt', fileID: copy }],
+  });
+
+  invariant(third.kind === 'done', `the run ended ${third.kind}`);
+
+  const secondStream = ctx.readKeptStream(second.value);
+  const thirdStream = ctx.readKeptStream(third.value);
+
+  await ctx.user.actByName('code.forget', { run: first.run });
+
+  const openedSecond = await ctx.user.actByName('files.open', { file: secondStream });
+  const openedCopy = await ctx.user.actByName('files.open', { file: copy });
+  const openedThird = await ctx.user.actByName('files.open', { file: thirdStream });
+  const payloads = await ctx.readActionPayloads(third.actionID);
+
+  expect({
+    secondStream: openedSecond.kind,
+    copy: openedCopy.kind,
+    thirdStream: openedThird.kind,
+    thirdResult: payloads.settled?.kind,
+  }).toStrictEqual({
+    secondStream: 'refused',
+    copy: 'done',
+    thirdStream: 'done',
+    thirdResult: 'present',
+  });
+});
+
 test('it erases what asked for a forgotten run, and keeps what asked to send one of its files', async () => {
   const ctx = await setupTest();
 
