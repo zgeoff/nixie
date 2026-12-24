@@ -41,3 +41,18 @@ test('it leaves out a call that only some runs of the work make, as the engine d
 
   expect(calls).toBe(0);
 });
+
+test('it leaves out a call that most runs of the work make, as the engine does in a big build', () => {
+  const ctx = setupTest();
+  const runs = { count: 0 };
+
+  const calls = countCalls(() => {
+    runs.count += 1;
+
+    if (runs.count % 20 !== 0) {
+      ctx.read();
+    }
+  });
+
+  expect(calls).toBe(0);
+});
