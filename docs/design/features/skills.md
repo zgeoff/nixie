@@ -136,6 +136,8 @@ agent.create({
   listShownItems: skilling.listShownItems,
   …
 });
+// readContext has the reads of the thread's step
+skilling.catalog({ ...query, listed: await readListed(wired, threadID) }, signal); // NEW: listed
 createTasks({ pickSkills: skilling.pickNamed, … }); // NEW
 code({ readSkill: skilling.readFolder, … }); // NEW
 
@@ -180,10 +182,10 @@ readonly included: readonly { name: string; files: Readonly<Record<string, strin
 ```
 
 `'all'` is every skill in force that you haven't switched off. A list is those names alone. `null`,
-for a thread of any other feature, is none. The catalog, `readFolder` and every operation with a
-name ask this one port, and the gate takes its answer as `listed`. An operation finds its thread
-with `findAskingThread(tx.action.cause)`. When you ask yourself, there is no thread, and you have
-every skill in force.
+for a thread of any other feature, is none. `readFolder` and every operation with a name ask this
+one port. The catalog and the gate take its answer as `listed`, because the agent asks both with
+plain values. An operation finds its thread with `findAskingThread(tx.action.cause)`. When you ask
+yourself, there is no thread, and you have every skill in force.
 
 - A name off the list is refused as `not-listed`, before a card shows. A task may still write a
   skill under a name that no skill has.
@@ -226,9 +228,10 @@ every skill in force.
 { skillID: string; version?: number } | { name: string } // by name for an included one
 // → what skills.list shows of it, and
 {
-  contents: { path: string; text: string | null }[]; // null once that version is forgotten
-  before: { path: string; text: string | null }[]; // what was in force for the name until then
-  yours: { path: string; text: string | null }[] | null; // the skill of yours behind it, if any
+  contents: { path: string; text: string }[];
+  before: { path: string; text: string }[] | null; // what was in force for the name until then
+  // [] when nothing was. null once that is forgotten, because its paths went with its text
+  yours: { path: string; text: string }[] | null; // the skill of yours behind it, if any
   history: { changeID; kind; version: number; atMs: number; actorID: string }[]; // newest first
 }
 
@@ -304,7 +307,9 @@ assistant's.
 | `skills.skill-retired`, `-restored`                       | the version                                                                 |                                |
 | `skills.switched` (NEW), on a new subject `skills.switch` | `isOn`, the IDs of the skills with the name, or the name of an included one |                                |
 
-- `isUserWorded` is true when the actor is you, or `tx.action.edits` isn't empty.
+- `isUserWorded` is true when the actor is you, or `tx.action.edits` isn't empty. An undo writes no
+  words, so it records false. Otherwise your undo of the assistant's edit would make the skill
+  yours, and the assistant could no longer retire what it wrote.
 - `follows` holds the ID and the version number of the skill that was in force, when that was
   another record. `skills.open` takes `before` from it, so the assistant's first change to a skill
   of yours shows only the changed words. `isRevival` marks an edit that also brought the skill back.
@@ -373,7 +378,9 @@ for the conversation, and versions. The steps left:
    retirement and a restore, and add `skills.write` to a rule that allows any of the other three.
 8. Let the import bring every skill of yours. It leaves out one that v1's list for the conversation
    doesn't name, and it has to switch that skill off instead, so a task that names it keeps it. It
-   also has to turn `devices:widgets` in a task's list into `screens:widgets`.
+   also has to turn `devices:widgets` in a task's list into `screens:widgets`. One of yours whose
+   name a skill of the assistant's holds comes in as a record of yours beside it, because your write
+   would change the assistant's.
 
 These v1 tests on `main` hold behaviour to carry over:
 
