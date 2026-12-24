@@ -7,6 +7,7 @@ test.each([
   ['Waters 2.5 litres into a bed', 'Waters 2.5 litres into a bed'],
   ['Waters a bed\n  at dawn. Use it often.', 'Waters a bed at dawn.'],
   ['', ''],
+  ['x'.repeat(401), `${'x'.repeat(400)}…`],
 ])('it takes the first sentence of %j', (description, guidance) => {
   expect(pickGuidance(description)).toBe(guidance);
 });

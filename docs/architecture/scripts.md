@@ -43,13 +43,13 @@ nixie.reminders.set({ text: string; dueAtMs: string }) — Sets a one-time remin
 With the list, a model calls most functions right the first time. Without it, the model spends one
 or more scripts on finding out what there is. nixie builds the list from what each operation already
 has, by the same code that checks a script's calls, so a feature author writes nothing for it, and a
-function can't be listed and then be missing. The list holds every function, however many there are,
-because the model rarely looks for a function that isn't listed.
+function can't be listed and then be missing. The list holds every function, however many there are.
 
 An input whose sketch passes 400 characters shows as `see help`. The limit is about twice the
-longest sketch of an ordinary operation, and it holds back the few that would take a page.
-`nixie.scripts.help({ area })` gives a script every field of an area with its description, and what
-each function returns.
+longest sketch of an ordinary operation, and it holds back the few that would take a page. A
+sentence is cut at the same length, because a connected server's description can be any length, and
+a list too long for the model would fail every turn. `nixie.scripts.help({ area })` gives a script
+every field of an area with its description, and what each function returns.
 
 A transcript keeps the list it opened with, because a changed tool opens a new transcript, and the
 model would lose what it read. When functions come or go, such as when a server connects, the turn's
@@ -112,6 +112,8 @@ crashes its parser.
 
 Two operations can read as one function, because names go to camel case. A script gets neither,
 since either guess could act in the wrong place. The regular tools offer both under their own names.
+Nor does a script get a tool of a connected server whose name can't stand after a dot in JavaScript,
+such as `2fa`.
 
 ## Answers
 

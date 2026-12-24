@@ -65,13 +65,20 @@ test('it names the user, and each tool by the function it stands for', () => {
         group: { name: 'garden', about: "look after {{ owner.name }}'s beds." },
         description: 'Waters a bed for {{ owner.name }}, after garden_dig. Use it often.',
       },
-      ctx.listing('garden.dig'),
+      {
+        ...ctx.listing('garden.dig'),
+        group: { name: 'garden', about: "look after {{ owner.name }}'s beds." },
+      },
     ],
     [],
   );
 
-  expect(renderFunctionList(picked, ctx.view)).toEndWith(
-    'nixie.garden.water({ bed: string }) — Waters a bed for Robin, after nixie.garden.dig.',
+  expect(renderFunctionList(picked, ctx.view)).toBe(
+    [
+      "garden: look after Robin's beds.",
+      'nixie.garden.dig({ bed: string }) — Does garden.dig.',
+      'nixie.garden.water({ bed: string }) — Waters a bed for Robin, after nixie.garden.dig.',
+    ].join('\n'),
   );
 });
 
@@ -83,8 +90,8 @@ test('it points to help for a very long input', () => {
     [],
   );
 
-  expect(renderFunctionList(picked, ctx.view)).toEndWith(
-    '\nnixie.garden.water(see help) — Does garden.water.',
+  expect(renderFunctionList(picked, ctx.view)).toBe(
+    'garden: look after the beds.\nnixie.garden.water(see help) — Does garden.water.',
   );
 });
 

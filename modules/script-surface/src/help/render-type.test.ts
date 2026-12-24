@@ -9,7 +9,7 @@ test('it leaves the descriptions out of a sketch', () => {
 
   const schema = { type: 'array', items: { type: 'object', properties: { when } } };
 
-  expect(renderType(schema, 'sketch')).toBe('({ when?: "dawn" | null })[]');
+  expect(renderType(schema, false)).toBe('({ when?: "dawn" | null })[]');
 });
 
 test.each([

@@ -72,12 +72,12 @@ test('it gives the assistant execute alone', async () => {
 
   expect({
     tools: tools.map((tool) => tool.name),
-    hasFind: tools[0]?.description.includes('\nnixie.notebook.find({ '),
+    execute: tools[0]?.description,
     refused,
     ran,
   }).toStrictEqual({
     tools: ['execute', 'execute_result', 'execute_stop'],
-    hasFind: true,
+    execute: expect.stringContaining('\nnixie.notebook.find({ '),
     refused: 'You have no tool named notebook_find. Call it from a script, with execute.',
     ran: expect.stringContaining('"operation":"notebook.find","became":"done"'),
   });
