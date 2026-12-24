@@ -1,4 +1,5 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
+import { onlineManager } from '@tanstack/react-query';
 import { waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { buildMockPasskey } from '../test-utils/build-mock-passkey.ts';
@@ -112,6 +113,21 @@ test('it shows once nixie answers that you have a passkey, and not for one you r
 
   expect(before).toBeNull();
   expect(button).toBeInTheDocument();
+});
+
+test('it still offers the lock when the browser goes offline before the passkeys load', async () => {
+  onTestFinished(() => {
+    onlineManager.setOnline(true);
+  });
+
+  onlineManager.setOnline(false);
+
+  const stub = buildStubNixie({ 'devices.list-passkeys': [] });
+  const rendered = render(<LockNow className="" />, { nixie: stub.nixie });
+
+  await expect(rendered.findByRole('button', { name: 'Lock now' })).resolves.toBeInTheDocument();
+
+  expect(stub.calls).toStrictEqual([]);
 });
 
 test('it still offers the lock when the passkeys did not load', async () => {
