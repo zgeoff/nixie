@@ -1,6 +1,6 @@
 import { renderOutsideText } from '@heynixie/agent';
 import type { ShownOutput, SurfaceHost, ToolOutcome } from '@heynixie/agent';
-import type { ActionResult, Listing, WiredRead } from '@heynixie/kernel';
+import type { ActionResult, Listing, SubjectRef, WiredRead } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { renderToolResult } from '../render/render-tool-result.ts';
 import { collectFileRefs } from '../schema/collect-file-refs.ts';
@@ -29,9 +29,16 @@ export interface OutcomeAsk {
   readonly maxTries?: number;
 }
 
+export interface WordedOutcome {
+  readonly outcome: ToolOutcome;
+
+  // The files that the text names, which are among the outcome's sources too.
+  readonly namedFiles: readonly SubjectRef[];
+}
+
 // An action result as the model reads it, with short IDs, times in the zone, and each file the
 // thread may open by its name, type and size. A late result reads the same way through this.
-export function resolveToolOutcome(parts: SurfaceParts, ask: OutcomeAsk): Promise<ToolOutcome> {
+export function resolveToolOutcome(parts: SurfaceParts, ask: OutcomeAsk): Promise<WordedOutcome> {
   const result = ask.result;
 
   const outcome = {
@@ -47,7 +54,7 @@ export function resolveToolOutcome(parts: SurfaceParts, ask: OutcomeAsk): Promis
   // How the model names the action, once a read has found it.
   const held: { actionShortID: string | null } = { actionShortID: null };
 
-  return parts.faults.wordOrHold<ToolOutcome>({
+  return parts.faults.wordOrHold<WordedOutcome>({
     key: ask.key,
     source: ask.listing.operation,
     ...(ask.maxTries === undefined ? {} : { maxTries: ask.maxTries }),
@@ -58,12 +65,20 @@ export function resolveToolOutcome(parts: SurfaceParts, ask: OutcomeAsk): Promis
         return resolveShownOutcome(parts, ask, wired);
       });
 
-      return { ...outcome, ...shown };
+      const { namedFiles, ...words } = shown;
+
+      return {
+        outcome: { ...outcome, ...words, sources: addNamedFiles(outcome.sources, namedFiles) },
+        namedFiles,
+      };
     },
     buildUnshown: () => ({
-      ...outcome,
-      text: renderUnshownText(result, held.actionShortID),
-      isError: true,
+      outcome: {
+        ...outcome,
+        text: renderUnshownText(result, held.actionShortID),
+        isError: true,
+      },
+      namedFiles: [],
     }),
   });
 }
@@ -113,7 +128,10 @@ async function resolveShownOutcome(
   parts: SurfaceParts,
   ask: OutcomeAsk,
   wired: WiredRead,
-): Promise<Pick<ToolOutcome, 'text' | 'isError' | 'shownItems' | 'pictures'>> {
+): Promise<
+  Pick<ToolOutcome, 'text' | 'isError' | 'shownItems' | 'pictures'> &
+    Pick<WordedOutcome, 'namedFiles'>
+> {
   const listing = ask.listing;
   const result = ask.result;
   const words = parts.host.words;
@@ -170,10 +188,31 @@ async function resolveShownOutcome(
         : {
             text: `${text}\nYou see the first ${String(MAX_RESULT_PICTURES)} pictures of this result. nixie left out ${String(leftOut)} more.`,
           }),
+      namedFiles: shown?.namedFiles ?? [],
       ...(shownItems.length === 0 ? {} : { shownItems }),
       ...(pictures.length === 0 ? {} : { pictures }),
     };
   });
+}
+
+// The action's sources name what its output came from. A file's name is read only as the output is
+// worded, so the action may never have read the file. The words of an untraced result that names a file
+// are traced as far as that file.
+function addNamedFiles(
+  sources: ToolOutcome['sources'],
+  namedFiles: readonly SubjectRef[],
+): ToolOutcome['sources'] {
+  if (namedFiles.length === 0) {
+    return sources;
+  }
+
+  const traced = sources === 'untraced' ? [] : sources;
+
+  const added = namedFiles.filter(
+    (file) => !traced.some((source) => source.type === file.type && source.id === file.id),
+  );
+
+  return [...traced, ...added];
 }
 
 function renderUnshownText(result: ActionResult, actionShortID: string | null): string {

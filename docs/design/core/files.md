@@ -288,7 +288,9 @@ holds the photo, so it uploads again and sends the same message.
 ### Uploads
 
 - The name of an upload reaches nixie with its bytes. No action's input, card or activity row holds
-  it, so a forget of the file leaves no name behind.
+  it. A transcript holds it in each result that shows the file, and records the file as a source of
+  that result. So when you forget the file, its name goes too, except where the model wrote it in
+  its own words. [0072](../../decisions/0072-forget-is-narrow.md)
 - A name keeps the part after its last slash or backslash. Each control character becomes a space,
   and the rest is cut to 255 characters. An empty name becomes `file`. The same holds for a file a
   feature stages.

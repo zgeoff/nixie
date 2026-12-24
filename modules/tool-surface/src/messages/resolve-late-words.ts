@@ -61,7 +61,7 @@ async function resolveSettledWords(
     return { text: picked.text, messageType: picked.type };
   }
 
-  const outcome = await resolveToolOutcome(parts, {
+  const worded = await resolveToolOutcome(parts, {
     key: `${reader.isForUser === true ? 'the user' : reader.threadID}/result/${reader.messageID}`,
     ...(reader.isForUser === true ? { maxTries: 1 } : {}),
     listing,
@@ -71,8 +71,11 @@ async function resolveSettledWords(
     read: (work) => work(reader.wired),
   });
 
+  const outcome = worded.outcome;
+  const namedFiles = worded.namedFiles;
   const carried = pick(outcome, ['shownItems', 'changed']);
   const pictured = outcome.pictures === undefined ? {} : { pictures: outcome.pictures };
+  const named = namedFiles.length === 0 ? {} : { namedFiles };
 
   if (picked.kind === 'result') {
     return {
@@ -80,6 +83,7 @@ async function resolveSettledWords(
       messageType: 'outcome',
       ...carried,
       ...pictured,
+      ...named,
     };
   }
 
@@ -103,7 +107,7 @@ async function resolveSettledWords(
     text: lines.join('\n'),
     messageType: 'outcome',
     ...carried,
-    ...(picked.showsResult && !isPrivate ? pictured : {}),
+    ...(picked.showsResult && !isPrivate ? { ...pictured, ...named } : {}),
   };
 }
 

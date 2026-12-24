@@ -7,11 +7,12 @@ export interface HistoryEnd {
 }
 
 // The readable messages up to the end, newest kept first until the next would pass the budget. A
-// token is about 4 characters of text.
+// token is about 4 characters of text. A held message stays with the open turn, so it takes no room.
 export function pickRecentMessages(
   messages: readonly ThreadMessage[],
   end: HistoryEnd | null,
   budgetTokens: number,
+  heldIDs: ReadonlySet<string>,
 ): ThreadMessage[] {
   const index =
     end === null ? -1 : messages.findIndex((message) => message.messageID === end.messageID);
@@ -22,7 +23,7 @@ export function pickRecentMessages(
   let usedTokens = 0;
 
   for (const message of read.toReversed()) {
-    if (message.text === null) {
+    if (message.text === null || heldIDs.has(message.messageID)) {
       continue;
     }
 

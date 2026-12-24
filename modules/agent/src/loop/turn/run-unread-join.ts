@@ -7,6 +7,7 @@ import { collectOpenTurn } from './pick-step.ts';
 import { pickTurnRoom } from './pick-turn-room.ts';
 import { readCurrentWords } from './read-current-words.ts';
 import { readFittingFiles } from './read-fitting-files.ts';
+import { readHasLostName } from './read-has-lost-name.ts';
 import type { StepRun, UnreadMessage } from './types.ts';
 import { writeInputs } from './write-inputs.ts';
 import { writeNews } from './write-news.ts';
@@ -67,6 +68,14 @@ export async function runUnreadJoin(run: StepRun, open: OpenTurn): Promise<Joine
 
     const batch = pickBatch(current, room.count, files.fittingIDs);
     const messages = batch.messages;
+
+    const isStale = await readHasLostName(tx, run, messages);
+
+    // The next step reads the messages again, without the name.
+    if (isStale) {
+      return { kind: 'joined' };
+    }
+
     const hasWords = messages.some((message) => message.text !== null);
 
     await step.take(tx.wired, messages);
