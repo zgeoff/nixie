@@ -161,9 +161,9 @@ From top to bottom, the page shows:
   first backup after you resume. While the restore waits, the page doesn't say when storage last
   received a backup.
 - After you resume, the page says "Storage has received no backup since nixie was restored. nixie
-  came back from a copy taken on 3 May at 09:12." That goes with the next backup. The last check
-  says "nixie has checked no stored backup since it was restored. It checks the newest one every 30
-  days." until the next check. The Health page and the assistant read the same fields.
+  was restored from a backup taken on 3 May at 09:12." That goes with the next backup. The last
+  check says "nixie has checked no stored backup since it was restored. It checks the newest one
+  every 30 days." until the next check. The Health page and the assistant read the same fields.
 - While a restore waits for you, the page says that nothing is backed up until you resume, and so
   does the notice once a backup is late. The backup job isn't at fault then.
 - The warning before a resume says "Do you want a later backup from storage instead? Restore it
