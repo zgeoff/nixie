@@ -48,6 +48,9 @@ export interface HistoryInputs {
 
   // References a feature importer adds to a record's event, by v1 sequence.
   readonly extraReferences: ReadonlyMap<number, readonly Reference[]>;
+
+  // What a feature importer keeps in place of a record's plain payload, by v1 sequence.
+  readonly payloads: ReadonlyMap<number, JsonObject>;
   readonly keyStates: ReadonlyMap<number, KeyState>;
   readonly opened: ReadonlyMap<number, OpenedRecord>;
   readonly actors: HistoryActors;
@@ -95,7 +98,11 @@ export function buildHistoryImports(inputs: HistoryInputs): ImportRecord[] {
         ...base,
         content: {
           kind: 'present',
-          payload: buildSealedPayload(record, content.fields),
+          payload: buildSealedPayload(
+            record,
+            content.fields,
+            inputs.payloads.get(record.sequence) ?? parseJsonObject(record.payload),
+          ),
           attachments: content.attachments.map((bytes, position) => ({
             attachmentID: `${eventID}:${String(position)}`,
             bytes,
@@ -181,10 +188,14 @@ function buildClearPart(record: V1Record, keyGone?: 'lost' | 'discarded'): JsonO
 
 // The sealed payload holds the opened v1 content, v1's plain payload, its decision and its action
 // hash. An erased event has no sealed payload, so an erased record keeps none of them.
-function buildSealedPayload(record: V1Record, fields: JsonObject | null): JsonObject {
+function buildSealedPayload(
+  record: V1Record,
+  fields: JsonObject | null,
+  payload: JsonObject,
+): JsonObject {
   return {
     ...(fields === null ? {} : { fields }),
-    payload: parseJsonObject(record.payload),
+    payload,
     ...(record.decision === null ? {} : { decision: parseJsonObject(record.decision) }),
     ...(record.actionHash === null ? {} : { actionHash: record.actionHash }),
   };

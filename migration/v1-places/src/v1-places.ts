@@ -48,6 +48,11 @@ export function v1Places(): FeatureImporter {
 
       return collectHistoryCopies(plan.places, pickPlaceID);
     },
+    historyPayloads: async (source) => {
+      const plan = await readPlan(source);
+
+      return plan.ruleChanges;
+    },
     run: (source, target) => runPlacesImport(source, target, pickPlaceID),
     verify: (source, target) => readMismatches(source, target),
   };
@@ -74,6 +79,7 @@ async function readCheckedPlan(source: V1Source): Promise<PlacePlan> {
         },
       ],
       excluded: [],
+      ruleChanges: new Map(),
     };
   }
 }

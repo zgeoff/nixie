@@ -25,6 +25,7 @@ export function buildMockV1PlaceSource(
               changedAtMs: 9000,
             },
           ],
+    blockRuleChanges: [],
     headAtMs: 10_000,
   };
 }

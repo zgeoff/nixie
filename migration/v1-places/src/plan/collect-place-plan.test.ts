@@ -21,6 +21,7 @@ test('it brings in a known site with its IDs, name, time and records', () => {
         sequences: [6, 8],
       },
     ],
+    ruleChanges: new Map(),
     refusals: [],
     excluded: [],
   });
@@ -135,6 +136,7 @@ test.each([
 
   expect(plan).toStrictEqual({
     places: [],
+    ruleChanges: new Map(),
     refusals: [],
     excluded: [{ table: 'places', rows: 1, reason: expect.stringContaining(entry.reason) }],
   });
@@ -227,6 +229,7 @@ test.each([
         sequences: [6, 7, 8],
       },
     ],
+    ruleChanges: new Map(),
     refusals: [],
     excluded: [{ table: 'places', rows: 1, reason: 'another entry of a place that comes in once' }],
   });
@@ -306,4 +309,31 @@ test('it counts each removal beside the places', () => {
       reason: 'the removal of a place, which stays out with it',
     },
   ]);
+});
+
+test('it counts each change to a block rule that loses its list, and each that loses its reason', () => {
+  const change = {
+    changeID: 'c-1',
+    ruleID: 'place-blocked',
+    changedBy: 'owner',
+    reason: 'Added a place to the blocked rule',
+    hasRule: true,
+  } as const;
+
+  const plan = collectPlacePlan({
+    ...buildMockV1PlaceSource([]),
+    blockRuleChanges: [
+      { ...change, sequence: 11 },
+      { ...change, sequence: 12, reason: 'No more of shop.example' },
+      { ...change, sequence: 13, hasRule: false },
+    ],
+  });
+
+  expect({ changed: [...plan.ruleChanges.keys()], excluded: plan.excluded }).toStrictEqual({
+    changed: [11, 12, 13],
+    excluded: [
+      { table: 'records', rows: 2, reason: expect.stringContaining('the list') },
+      { table: 'records', rows: 1, reason: expect.stringContaining('the reason') },
+    ],
+  });
 });

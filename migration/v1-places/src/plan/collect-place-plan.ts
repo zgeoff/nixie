@@ -4,10 +4,12 @@ import type {
   PlacePlan,
   PlannedPlace,
   Refusal,
+  V1BlockRuleChange,
   V1PlaceRecord,
   V1PlaceRow,
   V1PlaceSource,
 } from '../types.ts';
+import { buildRuleChangePayload, isKnownReason } from './build-rule-change-payload.ts';
 import { collectV1Blocks } from './collect-v1-blocks.ts';
 import type { V1Block } from './collect-v1-blocks.ts';
 import { resolveV1Entry } from './resolve-v1-entry.ts';
@@ -103,8 +105,14 @@ export function collectPlacePlan(source: V1PlaceSource): PlacePlan {
 
   return {
     places: [...listed, ...unlisted].toSorted((left, right) => left.atMs - right.atMs),
+    ruleChanges: new Map(
+      source.blockRuleChanges.map((change) => [change.sequence, buildRuleChangePayload(change)]),
+    ),
     refusals: [...refusals, ...blocked.refusals],
-    excluded: collectExcluded(reasons, source.removalCount),
+    excluded: [
+      ...collectExcluded(reasons, source.removalCount),
+      ...collectRuleChangeParts(source.blockRuleChanges),
+    ],
   };
 }
 
@@ -223,4 +231,23 @@ function collectExcluded(reasons: readonly string[], removalCount: number): read
           reason: 'the removal of a place, which stays out with it',
         },
       ];
+}
+
+// What the history loses of v1's changes to its block rules. Each record stays, so none of these
+// rows is left out whole.
+function collectRuleChangeParts(changes: readonly V1BlockRuleChange[]): readonly Excluded[] {
+  return [
+    {
+      table: 'records',
+      rows: changes.filter((change) => change.hasRule).length,
+      reason:
+        "the list in a change to a rule of blocked places, because a forget of a place can't reach it; the record stays, and says who changed the rule and when",
+    },
+    {
+      table: 'records',
+      rows: changes.filter((change) => !isKnownReason(change.reason)).length,
+      reason:
+        'the reason in a change to a rule of blocked places, when v1 did not write it itself; it could name a place',
+    },
+  ].filter((entry) => entry.rows > 0);
 }
