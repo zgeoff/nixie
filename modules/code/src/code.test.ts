@@ -1374,16 +1374,26 @@ test('it lists the files of the newest code run first, in the order of their pat
 
   const ordered = ctx.readRanFiles(first.value);
 
-  expect(listed).toMatchObject({
-    kind: 'done',
-    value: {
-      files: [
-        { file: newest, name: 'chard.csv' },
-        { file: ordered[0], name: 'beans.csv' },
-        { file: ordered[1], name: 'kale.csv' },
-        { file: ordered[2], name: 'leeks.csv' },
-      ],
-    },
+  invariant(listed.kind === 'done', `the list ended ${listed.kind}`);
+
+  const [beans, kale, leeks] = ordered;
+
+  invariant(
+    beans !== undefined && kale !== undefined && leeks !== undefined,
+    'the first code run wrote 3 files',
+  );
+
+  const listedFile = z.object({ file: z.string(), name: z.string() });
+  const page = z.object({ files: z.array(listedFile), next: z.null() }).parse(listed.value);
+
+  expect(page).toStrictEqual({
+    files: [
+      { file: newest, name: 'chard.csv' },
+      { file: beans, name: 'beans.csv' },
+      { file: kale, name: 'kale.csv' },
+      { file: leeks, name: 'leeks.csv' },
+    ],
+    next: null,
   });
 });
 

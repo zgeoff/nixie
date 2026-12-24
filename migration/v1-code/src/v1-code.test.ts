@@ -539,13 +539,14 @@ test('it lists the newest code run first with its files in the order of their pa
   const listed = await nixie.owner.act('files.list', { limit: 30 });
   const read = await nixie.owner.act('code.read-sent', { fileIDs: [newest, first, second] });
 
-  expect({ listed, read }).toMatchObject({
-    listed: {
-      kind: 'done',
-      value: { files: [{ file: newest }, { file: first }, { file: second }] },
-    },
-    read: { kind: 'done', value: { sent: [second] } },
-  });
+  invariant(listed.kind === 'done', 'nixie lists the imported files');
+  invariant(read.kind === 'done', 'nixie reads the marks');
+
+  expect({
+    files: listed.value.files.map((file) => file.file),
+    next: listed.value.next,
+    sent: read.value.sent,
+  }).toStrictEqual({ files: [newest, first, second], next: null, sent: [second] });
 });
 
 test('it drops the mark of an imported file with its code run', async () => {
