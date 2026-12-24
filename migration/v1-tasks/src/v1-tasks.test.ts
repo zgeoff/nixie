@@ -120,7 +120,11 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
   // The conversion window on the staged tasks feature, as the conversion build runs it.
   const hostSession: ConversionSession = {
     act: async (_role, operation, input) => {
-      const result = await ownerCapability.actByName(operation, input);
+      const result = await (
+        operation.startsWith('kernel.')
+          ? testHost.host.capability(owner, ['kernel.pause'])
+          : ownerCapability
+      ).actByName(operation, input);
 
       return result.kind === 'done'
         ? { kind: 'done', value: result.value }
@@ -1128,5 +1132,77 @@ test('it leaves out the persona and memory a v1 task ran without, and lists the 
         detail: expect.toEndWith(`no run fell due since${dropped}`),
       },
     ],
+  });
+});
+
+test.each([
+  ['a list of skills', { skills: ['tides'] }, 'its list of skills (tides)'],
+  [
+    'accounts for a tool',
+    { connections: { 'notes.list': ['k7'] } },
+    'the connections of each tool (notes.list: k7)',
+  ],
+])(
+  'it brings a task that v1 held to %s over paused, so it starts nothing at its next time',
+  async (_case, setting, lost) => {
+    const form = JSON.stringify({ name: 'Digest', brief: 'Sum up the mail.', ...setting });
+
+    const trigger = buildMockV1TaskTriggerRow({
+      trigger: '{"schedule":{"every":"day","at":"20:00","zone":"UTC","catchUp":"once"}}',
+      after: Date.parse('2026-03-01T20:30:00Z'),
+    });
+
+    const source = buildMockV1TaskSource({
+      versions: [buildMockV1VersionRow({ form })],
+      triggers: [trigger],
+    });
+
+    const ctx = await setupTest(source, { kind: 'done', value: {} });
+    const report = await ctx.convertOnHost();
+
+    ctx.clock.advance(2 * 86_400_000);
+
+    await waitFor(async () => {
+      const [task] = await ctx.readTasks();
+
+      return Number(task?.nextAtMs) > ctx.clock.now();
+    });
+
+    const [task] = await ctx.readTasks();
+
+    expect({
+      applied: report.applied,
+      state: task?.state,
+      threads: await ctx.listTaskThreads(),
+    }).toStrictEqual({
+      applied: [
+        {
+          what: 'v1 task schedule digest',
+          detail: `created as a task and paused, because v2 can't hold it yet to ${lost}. Check on its page what it may do, then resume it there`,
+        },
+      ],
+      state: 'paused',
+      threads: [],
+    });
+  },
+);
+
+test('it refuses the import when a task that has to arrive paused could still start', async () => {
+  const form = JSON.stringify({ name: 'Digest', brief: 'Sum up the mail.', skills: ['tides'] });
+
+  const ctx = await setupTest(
+    buildMockV1TaskSource({
+      versions: [buildMockV1VersionRow({ form })],
+      triggers: [buildMockV1TaskTriggerRow({ after: 0 })],
+    }),
+    { kind: 'asked', questionShortID: 'q1ab' },
+  );
+
+  const report = await ctx.convert();
+
+  // The stand-in answers every act as asked, so no card is found and the import must not go on.
+  expect({ pending: report.pending, refusals: report.refusals }).toStrictEqual({
+    pending: [],
+    refusals: [{ code: 'task-not-paused', detail: expect.stringContaining("couldn't pause it") }],
   });
 });

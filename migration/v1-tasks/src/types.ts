@@ -142,6 +142,9 @@ export interface PlannedTask {
   // What the v1 definition set and the import leaves out, each as a phrase for the report.
   readonly dropped: readonly string[];
 
+  // What v1 held it to and v2 can't yet, each as a phrase. A task with any arrives paused.
+  readonly lostHolds: readonly string[];
+
   // null for one that only a message starts.
   readonly trigger: unknown;
   readonly afterMs: number;
@@ -160,4 +163,11 @@ export interface TaskPlan {
   readonly tasks: readonly PlannedTask[];
   readonly refusals: readonly Refusal[];
   readonly excluded: readonly Excluded[];
+}
+
+// What became of one definition in the conversion window.
+export interface ConversionOutcome {
+  readonly list: 'applied' | 'pending' | 'unrepresentable';
+  readonly detail: string;
+  readonly taskID: string | null;
 }

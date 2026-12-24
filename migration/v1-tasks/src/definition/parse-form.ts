@@ -14,6 +14,9 @@ export interface Form {
   readonly hasPersona: boolean;
   readonly memory: V1Memory;
   readonly dropped: readonly string[];
+
+  // The definition as v1 stored it.
+  readonly stored: Readonly<Record<string, unknown>>;
   readonly report: PlannedTask['report'];
   readonly limits: PlannedTask['limits'];
 
@@ -70,6 +73,7 @@ export function parseForm(version: V1VersionRow, startsOn: 'time' | 'message'): 
     hasPersona: form['persona'] !== 'none',
     memory: parseMemory(form['memory']),
     dropped: collectDroppedSettings(form),
+    stored: form,
     report: parseReport(form['report']),
     limits,
     calls,

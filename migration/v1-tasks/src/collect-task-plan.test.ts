@@ -103,6 +103,7 @@ test('it plans an armed schedule as a task with the ID of the newest one it ran 
         report: 'next-turn',
         hasOwnNotes: false,
         dropped: [],
+        lostHolds: [],
         trigger: {
           schedule: { every: 'day', at: '07:30', zone: 'Australia/Sydney', catchUp: 'once' },
         },
@@ -457,6 +458,7 @@ test('it starts a schedule that never ran on no task, and reads an owner-zone sc
         report: 'wake',
         hasOwnNotes: false,
         dropped: [],
+        lostHolds: [],
         trigger: { schedule: { every: 'day', at: '07:30', zone: 'owner', catchUp: 'once' } },
         afterMs: 0,
         definedBy: null,
@@ -651,12 +653,14 @@ test('it names a cap that v2 has no place for, and own notes that a task with no
     },
   );
 
-  const dropped = plan.tasks.flatMap((task) => task.dropped);
+  const [task] = plan.tasks;
 
-  expect(dropped).toIncludeAllMembers([
-    "writing the assistant's own notes, which v2 gives only to a task with a trigger",
-    'the caps on task.message, which v2 has no such cap for',
-  ]);
+  expect({ dropped: task?.dropped, lostHolds: task?.lostHolds }).toStrictEqual({
+    dropped: expect.arrayContaining([
+      "writing the assistant's own notes, which v2 gives only to a task with a trigger",
+    ]),
+    lostHolds: ['its caps on task.message'],
+  });
 });
 
 test('it plans an open task that only a message starts as an ongoing one with no trigger', () => {
@@ -831,13 +835,6 @@ test.each([
     ['the model heron, so it runs on the usual one until you pick another on its page'],
   ],
   [
-    'skills',
-    { skills: ['tides', 'knots'] },
-    [
-      'its list of skills (tides, knots), so it may use every skill until you give it a list on its page',
-    ],
-  ],
-  [
     'wakeable',
     { wakeable: true },
     ['a message starting it between runs, since v2 keeps the message for its next start'],
@@ -853,13 +850,6 @@ test.each([
     'destinations',
     { destinations: ['quay.test', 'pier.test'] },
     ['the destinations quay.test, pier.test, since v2 keeps no list of them for a task'],
-  ],
-  [
-    'connections',
-    { connections: { 'mail.send': ['k7'], 'mail.find': [] } },
-    [
-      'the connections each tool was held to (mail.send: k7; mail.find: none), so in v2 each tool may use any',
-    ],
   ],
   [
     'reportShape',
@@ -898,3 +888,40 @@ test.each([
     }).toStrictEqual({ dropped: [dropped], refusals: [] });
   },
 );
+
+test.each([
+  ['skills', { skills: ['tides', 'knots'] }, ['its list of skills (tides, knots)']],
+  [
+    'no skills and the tool that reads them',
+    { tools: ['skills.read'] },
+    ['reading no skill, since its definition lists none'],
+  ],
+  [
+    'connections',
+    { connections: { 'mail.send': ['k7'], 'mail.find': [] } },
+    ['the connections of each tool (mail.send: k7; mail.find: none)'],
+  ],
+  [
+    'a cap on a tool that v2 caps for no task',
+    { maxCalls: { 'task.message': 2 } },
+    ['its caps on task.message'],
+  ],
+  ['a cap on reports', { maxCalls: { 'task.report': 1 } }, []],
+  ['no hold of its own', { skills: [], connections: {} }, []],
+])('it names what v2 could not hold a task to for a definition with %s', (_case, setting, lost) => {
+  const form = JSON.stringify({ name: 'Tides', brief: 'b', ...setting });
+
+  const plan = collectTaskPlan(
+    buildMockV1TaskSource({
+      versions: [buildMockV1VersionRow({ form })],
+      triggers: [buildMockV1TaskTriggerRow()],
+    }),
+    {
+      taskTools: [{ name: 'skills_read', operation: 'skills.read' }],
+      ownerZone: null,
+      toolRenames: {},
+    },
+  );
+
+  expect(plan.tasks.map((task) => task.lostHolds)).toStrictEqual([lost]);
+});
