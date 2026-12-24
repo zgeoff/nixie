@@ -142,8 +142,9 @@ calls them by name in `execute`. Neither way of acting needs a line for MCP.
 
 - `about` is one line of 200 characters at most. It becomes the `about` of the server's feature.
 - `within` is one private range, such as `192.168.1.0/24`, that the server's address may be in. It
-  is refused when it holds a loopback, link-local or unspecified address. The range goes with the
-  origin in every contact, reach and sign-in of the server. The address stays https inside a range.
+  is refused unless it is inside `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `100.64.0.0/10` or
+  `fc00::/7`. The range goes with the origin in every contact, reach and sign-in of the server. The
+  address is https inside a range, on nixie's own machine too.
 - Exactly one of `key` and `signIn` is given. Only a change may leave out `key`, and only when the
   address stays the same.
 - `replaces: true` changes the connected server of that name. Without it, the name is taken. The
@@ -152,10 +153,11 @@ calls them by name in `execute`. Neither way of acting needs a line for MCP.
   the range changes, or a scope goes, and the server then needs you to sign in. An added scope takes
   effect the next time you sign in, and a new description changes nothing else.
 
-Refusals: `name-taken` is built. `mcp.find-sign-in`, `mcp.sign-in` and `mcp.disconnect` take the
-name of a connected server. The first two refuse `not-connected`, and `takes-a-key` for a server
-with a key. `mcp.sign-in` refuses `no-site` when no site was found, and `no-address` while nixie has
-no web address of its own.
+`mcp.connect` refuses a `name-taken`, a change of a server that is `not-connected`, and
+`needs-a-key` when another change took the key away at the same time. `mcp.find-sign-in`,
+`mcp.sign-in` and `mcp.disconnect` take the name of a connected server. The first two refuse
+`not-connected`, and `takes-a-key` for a server with a key. `mcp.sign-in` refuses `no-site` when no
+site was found, and `no-address` while nixie has no web address of its own.
 
 ```ts
 // mcp.list-servers. The page and the assistant read the same.
@@ -176,7 +178,7 @@ interface ListedServer {
   isUnhealthy: boolean; // the third failure in a row, until a listing works
   tools: { name: string; isReadOnly: boolean }[] | null; // null until the first listing
   leftOut: { name: string; reason: string }[]; // each tool that nixie can't offer
-  gone: string[]; // each tool that this connection listed once and the server has dropped
+  gone: string[]; // the last 50 tools that this connection listed once and the server has dropped
 }
 // Each tool's name is field.outsideText().
 ```
@@ -209,12 +211,18 @@ Built, apart from the lines marked `NEW`, which are all mcp's own:
   description, hints, input and output. A change makes an open card go stale. An attempt whose
   `version` is an older one throws a `SendRefusedError` that says the tool changed and to make the
   call again, and sends nothing.
-- `content` names each top-level argument whose form can hold text, inside an object, a list or a
-  reference too. A rule's condition can then read the numbers and the yes-or-no arguments. With no
-  `content`, every argument is hidden, and a condition such as `has(args.force)` is false when the
-  argument was given.
+- `content` names each top-level argument whose form can hold free text, inside an object, a list or
+  a reference too. A rule's condition can then read the numbers, the yes-or-no arguments and the
+  words that the form gives to choose from, and "allow from now on" holds a call to them.
+- A call with an argument that the form doesn't name is refused, because no rule could tell what it
+  holds. A form that says it takes other arguments has no `content`. Every argument is then hidden,
+  and a condition such as `has(args.force)` is false when the argument was given.
+- A tool is left out when a reference stands in place of its arguments, because the rules read the
+  names of the arguments and follow no reference.
 - `toOutputSchema` checks the data as `toInputSchema` checks the input, and marks the whole value
   with `field: 'outside-text'`. A script then reads the fields by name, in the server's own form.
+  nixie fills in the references only in the part of the form that it checks, whose size has a limit.
+  A reference inside an example could otherwise keep nixie busy for good.
 - A call takes 60 seconds at most, and the caller waits for all of them. The attempt keeps this
   limit itself with the clock, as a listing does with `withLimit`, over every request of the call.
   The send's own limit starts again with each byte, so a server that trickles would hold the call
@@ -230,7 +238,7 @@ What the call answers with:
 | texts                                          | the texts with a blank line between, cut at 100,000 characters with a last line that gives the whole length |
 | data, from a tool that lists an output form    | `data`, checked against the form and never cut. Any texts beside it are left out, and `text` is empty       |
 | data, from a tool that lists no output form    | the texts, or the data as JSON when there are none, as built                                                |
-| PNG, JPEG, WebP or GIF pictures                | `pictures`                                                                                                  |
+| the first 20 PNG, JPEG, WebP or GIF pictures   | `pictures`                                                                                                  |
 | any other part, or a picture nixie can't store | a last line that counts the parts left out                                                                  |
 | an error, or data that breaks the output form  | a refusal that may have changed something                                                                   |
 | a question for you                             | a refusal that may have changed something, as built                                                         |
@@ -265,6 +273,10 @@ wake nobody. The first listing after you connect a server tells nobody.
 
 The agent already tells each thread which tools came and went, so the second message leaves them
 out. A message names 10 tools of each kind at most, and counts the rest.
+
+nixie keeps each listing that differs from the last, up to 1 MiB. A server that keeps changing its
+tools therefore fills the log until you disconnect it. Each change puts a line in the conversation,
+so you see it happen.
 
 **When a listing fails,** the next one waits a minute, then twice as long each time, up to an hour,
 as built. Until one works, `check` refuses each call of the server's tools as `unreachable` with the
@@ -318,7 +330,9 @@ await kit.uses.signIns.begin(tx, {
 - the server describes another address than its own;
 - the sign-in site's description is missing or names another issuer;
 - it doesn't offer PKCE with S256;
-- one of its addresses isn't https.
+- one of its addresses isn't https, or is over 2048 characters;
+- your rules keep nixie from one of the hosts, which the reason names;
+- 30 seconds pass.
 
 The feature never sets `namesNoIssuer`, because a server could then excuse itself.
 
@@ -351,7 +365,7 @@ Everything they hold is sealed.
   with the next try. Its tools follow, each marked "only reads" or "changes things", and then those
   left out, with why, and those the server dropped.
 - Each has "Disconnect" and "Change", which opens the form below with all but the key filled in. A
-  server with a sign-in has "Sign in", or "Sign in again" once it ended.
+  server with a sign-in has "Sign in", or "Sign in again" once you have signed in to it before.
 - "Connect a server" asks for the name, the address, the description and the private range, and then
   for a key, or for a client ID and scopes. Beside the client ID, and on the row of a server that
   needs a sign-in, it shows the return address to register, which is `returnURL`. With no return
