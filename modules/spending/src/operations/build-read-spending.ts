@@ -1,14 +1,16 @@
 import { done } from '@heynixie/kernel';
 import type { Operation, ReadTx, WiredReadPort } from '@heynixie/kernel';
+import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { readChargingDay } from '../charge/read-charging-day.ts';
+import { readLostCharges } from '../charge/read-lost-charges.ts';
+import type { LostCharges } from '../charge/read-lost-charges.ts';
 import { readRoom } from '../charge/read-room.ts';
 import { readUsed } from '../charge/read-used.ts';
 import { PERIODS, READS_SPENDING } from '../constants.ts';
 import { toDollars } from '../money/to-dollars.ts';
 import { getPeriodBounds } from '../period/get-period-bounds.ts';
 import { readToday } from '../period/read-today.ts';
-import { CHARGES_PROJECTION } from '../projections/charges-projection.ts';
 import { REQUESTS_PROJECTION } from '../projections/requests-projection.ts';
 import { readLimits } from '../settings/read-limits.ts';
 import { spendingSettings } from '../settings/spending-settings.ts';
@@ -67,11 +69,9 @@ export interface ReadSpendingDeps extends SpendingDeps {
   readonly readRate: WiredReadPort<[currency: string], Rate | null> | null;
 }
 
+// The page shows the app's own amounts while it says this, so the user sees them before they save.
 const LIMITS_ISSUE =
-  "nixie can't read the allowances you set, so every paid tool waits. When you set one, the others start again from this app's own.";
-
-const CHARGES_ISSUE =
-  "nixie can't read every charge, so every paid tool waits. It reads them all again when it next starts.";
+  "nixie can't read the allowances you set, so every paid tool has stopped. Set one again to start them. The others then go back to this app's own, which you see here, so a tool that you turned off can start again.";
 
 const REQUESTS_ISSUE =
   "nixie can't read every model request, so the models may have cost more than this. It reads them all again when it next starts.";
@@ -89,10 +89,10 @@ export function buildReadSpending(
     apply: async (tx) => {
       const today = await readToday(tx, deps.readZone);
       const limits = await readLimits(tx);
-      const hasCharges = await tx.readIsWhole([CHARGES_PROJECTION.name]);
+      const lost = await readLostCharges(tx, limits.lostThrough);
       const hasRequests = await tx.readIsWhole([REQUESTS_PROJECTION.name]);
 
-      const isKnown = limits.isKnown && hasCharges;
+      const isKnown = limits.isKnown && lost.kind !== 'unknown';
       const tools: SpendingRead['tools'] = [];
 
       for (const tool of deps.tools) {
@@ -125,7 +125,7 @@ export function buildReadSpending(
         shown: await readShown(tx, deps.readRate),
         issues: [
           ...(limits.isKnown ? [] : [LIMITS_ISSUE]),
-          ...(hasCharges ? [] : [CHARGES_ISSUE]),
+          ...collectLostIssues(lost, today),
           ...(hasRequests ? [] : [REQUESTS_ISSUE]),
         ],
       });
@@ -201,4 +201,22 @@ async function readShown(
     currency,
     rate: currency === null ? null : await readRate(tx.wired, currency),
   };
+}
+
+const CHARGES_ISSUE =
+  "nixie can't read every charge, so every paid tool has stopped. Restart nixie, which reads them all again. If this line is still here after that, save an allowance. Each allowance then starts from its next new day, week or month, and one with no limit doesn't wait.";
+
+// Once a month has started after the last charge that nixie can't read, no total misses it.
+function collectLostIssues(lost: LostCharges, today: string): readonly string[] {
+  return match(lost)
+    .with({ kind: 'none' }, () => [])
+    .with({ kind: 'unknown' }, () => [CHARGES_ISSUE])
+    .with({ kind: 'through' }, (through) =>
+      through.date < getPeriodBounds(today, 'month').from ? [] : [formatLostIssue(through.date)],
+    )
+    .exhaustive();
+}
+
+function formatLostIssue(date: string): string {
+  return `nixie can't read every charge up to ${date}, so each allowance starts from its first new day, week or month after that. Press No limit on one to stop waiting for it.`;
 }

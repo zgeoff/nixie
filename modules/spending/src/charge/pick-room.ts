@@ -8,20 +8,26 @@ export interface RoomFacts {
 
   // What was charged in the period of each kind that today falls in.
   readonly used: Readonly<Record<Period, number>>;
+
+  // The last date that a charge nixie can't read may carry, or null when it reads them all.
+  readonly lostThrough: string | null;
 }
 
-// Whether the whole amount fits in every period, exactly or with some to spare. The refusal names the
-// full period that ends last, because the tool works again only then, or one whose limit the amount
-// alone is over, because no new period helps with that.
+// Whether the whole amount fits in every period. The refusal names the full period that ends last, or
+// one whose limit the amount alone is over, because no new period helps with that. A period that may
+// hold a charge nixie can't read counts as full.
 export function pickRoom(facts: RoomFacts, micros: number): Room {
   const full = PERIODS.flatMap((period) => {
     const limit = facts.limits[period];
+    const lost = facts.lostThrough;
+    const isCounted = lost === null || lost < getPeriodBounds(facts.today, period).from;
 
-    if (limit === null || facts.used[period] + micros <= limit) {
+    if (limit === null || (isCounted && facts.used[period] + micros <= limit)) {
       return [];
     }
 
-    const resetsOn = micros > limit ? null : getPeriodBounds(facts.today, period).next;
+    const fullDate = isCounted ? facts.today : lost;
+    const resetsOn = micros > limit ? null : getPeriodBounds(fullDate, period).next;
 
     return [{ kind: 'no-room' as const, period, resetsOn }];
   });

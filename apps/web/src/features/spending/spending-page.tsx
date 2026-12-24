@@ -46,7 +46,8 @@ export function SpendingPage(): ReactNode {
               </h2>
               <p className={pageStyles.muted}>
                 Each use costs money. At its allowance a tool stops, until the next day, week or
-                month, or until you raise it.
+                month, or until you raise it. When one use costs more than an allowance, no new day
+                helps: raise that allowance.
               </p>
               <ul className={pageStyles.list}>
                 {spending.tools.map((tool) => (
