@@ -2837,7 +2837,7 @@ test.each([[['health', '--now']], [['health', '--live', '--live']]])(
 
     expect({ code, lines: ctx.lines }).toStrictEqual({
       code: 2,
-      lines: [expect.stringMatching(/^usage: .* \| nixie health \[--live\], with /u)],
+      lines: [expect.stringMatching(/^usage: .* \| nixie health \[--live\] \| .*, with /u)],
     });
   },
 );
