@@ -87,6 +87,14 @@ The kernel keeps the caller's operations and limits with an action that waits on
 send, so a restart doesn't change them, and neither does a later change to the thread that asked. An
 operation that a release removed is held by nobody.
 
+The kernel keeps the whole list of names with each such action, because the list is small. One name
+stands for every tool of every connected server, so a server's tools don't lengthen the list. The
+list was measured in the standard distribution with the MCP feature added and three servers of 40
+tools each. As JSON, a card from the conversation kept 47 names in 784 bytes, and a send from the
+user's own client kept 110 names in 1,918 bytes. The limits can grow with a server, because a task
+that is given single tools keeps the name of each. A task that is given a whole server keeps one
+name.
+
 ## Reads that record their own use
 
 An operation whose impact says that it changes nothing may append only the kinds of event that it
