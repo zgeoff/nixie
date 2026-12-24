@@ -1,6 +1,8 @@
-import { expect, test } from 'bun:test';
-import { waitFor, within } from '@testing-library/react';
+import { expect, onTestFinished, test } from 'bun:test';
+import { focusManager } from '@tanstack/react-query';
+import { act, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import { buildStubLock } from '../../system/test-utils/build-stub-lock.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { MemoryPage } from './memory-page.tsx';
@@ -118,4 +120,184 @@ test('it forgets everything only on a second press, which says how many items go
       .filter((call) => call.operation === 'memory.forget')
       .map((call) => call.input),
   }).toStrictEqual({ before: 0, status: 'nixie forgot 2 items.', after: [{ all: true }] });
+});
+
+test('it asks whose the items are before it moves items of more than one kind', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'memory.recall': {
+      kind: 'topic',
+      lines: (['shared', 'self'] as const).map((subject) => ({
+        itemID: `item-${subject}`,
+        shortID: `m-${subject}`,
+        gist: 'bean row',
+        topic: 'Garden',
+        subject,
+        isPinned: false,
+        version: 1,
+      })),
+      total: 2,
+      after: null,
+    },
+    'memory.move-topic': { kind: 'moved', active: 2, retired: 0 },
+  });
+
+  const rendered = renderWithRouter(
+    <MemoryPage onSearch={() => {}} search={{ topic: 'Garden' }} />,
+    { nixie: stub.nixie },
+  );
+
+  const first = await rendered.findByRole('checkbox', { name: 'Pick m-shared' });
+
+  await user.click(first);
+  await user.click(rendered.getByRole('button', { name: 'Move' }));
+
+  const sharedAlone = rendered.getByRole('option', { name: 'About you both', selected: true });
+
+  await user.click(rendered.getByRole('button', { name: 'Keep them as they are' }));
+  await user.click(rendered.getByRole('checkbox', { name: 'Pick m-self' }));
+  await user.click(rendered.getByRole('button', { name: 'Move' }));
+  await user.type(rendered.getByRole('textbox', { name: 'New topic' }), 'Beds');
+
+  const press = rendered.getByRole('button', { name: 'Move them' });
+  const isHeld = press.hasAttribute('disabled');
+
+  await user.selectOptions(rendered.getByRole('combobox', { name: 'Whose it is' }), 'shared');
+
+  expect({
+    sharedAlone: sharedAlone.textContent,
+    isHeld,
+    isHeldAfter: press.hasAttribute('disabled'),
+  }).toStrictEqual({
+    sharedAlone: 'About you both',
+    isHeld: true,
+    isHeldAfter: false,
+  });
+});
+
+test('it forgets the versions that the list showed when you opened the confirmation', async () => {
+  const user = userEvent.setup();
+
+  const line = {
+    itemID: 'item-1',
+    shortID: 'm-1',
+    gist: 'bean row',
+    topic: 'Garden',
+    subject: 'owner' as const,
+    isPinned: false,
+    version: 1,
+  };
+
+  const stub = buildStubNixie({
+    'memory.recall': { kind: 'topic', lines: [line], total: 1, after: null },
+    'memory.forget': { kind: 'forgotten', itemIDs: ['item-1'] },
+  });
+
+  const rendered = renderWithRouter(
+    <MemoryPage onSearch={() => {}} search={{ topic: 'Garden' }} />,
+    { nixie: stub.nixie },
+  );
+
+  const box = await rendered.findByRole('checkbox', { name: 'Pick m-1' });
+
+  await user.click(box);
+
+  await user.click(
+    within(rendered.getByRole('group', { name: 'Change the picked items' })).getByRole('button', {
+      name: 'Forget',
+    }),
+  );
+
+  focusManager.setFocused(false);
+
+  onTestFinished(() => {
+    focusManager.setFocused(undefined);
+  });
+
+  stub.updateValue('memory.recall', {
+    kind: 'topic',
+    lines: [{ ...line, gist: 'bean row, edited since', version: 2 }],
+    total: 1,
+    after: null,
+  });
+
+  // The page reads again as you come back to it.
+  act(() => {
+    focusManager.setFocused(true);
+  });
+
+  await rendered.findByRole('link', { name: 'bean row, edited since' });
+  await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
+
+  await waitFor(() => {
+    expect(
+      stub.calls.filter((call) => call.operation === 'memory.forget').map((call) => call.input),
+    ).toStrictEqual([{ items: [{ itemID: 'item-1', version: 1, state: 'active' }] }]);
+  });
+});
+
+test('it lists an item whose words are damaged to tick, and opens nothing for it', async () => {
+  const stub = buildStubNixie({
+    'memory.list': {
+      items: [
+        {
+          kind: 'damaged',
+          createdAtMs: 1,
+          changedAtMs: 1,
+          itemID: 'item-1',
+          shortID: 'm-1',
+          version: 1,
+          state: 'retired',
+        },
+      ],
+      total: 1,
+      after: null,
+      core: { items: 0, tokens: 0, budgetTokens: 2000 },
+    },
+  });
+
+  const rendered = renderWithRouter(
+    <MemoryPage onSearch={() => {}} search={{ view: 'retired' }} />,
+    { nixie: stub.nixie },
+  );
+
+  const row = await rendered.findByRole('listitem', { name: 'm-1' });
+
+  expect({
+    boxes: within(row).getAllByRole('checkbox').length,
+    links: within(row).queryAllByRole('link').length,
+  }).toStrictEqual({ boxes: 1, links: 0 });
+});
+
+test('it saves no export once this browser is locked', async () => {
+  const user = userEvent.setup();
+  const lock = buildStubLock();
+
+  const stub = buildStubNixie({
+    'memory.list': {
+      items: [],
+      total: 0,
+      after: null,
+      core: { items: 0, tokens: 0, budgetTokens: 2000 },
+    },
+    'memory.recall': { kind: 'topics', topics: [], total: 0, after: null },
+  });
+
+  const rendered = renderWithRouter(<MemoryPage onSearch={() => {}} search={{}} />, {
+    nixie: stub.nixie,
+    lock: lock.lock,
+  });
+
+  const save = await rendered.findByRole('button', { name: 'Export' });
+
+  lock.update({ kind: 'covered' });
+
+  await user.click(save);
+
+  const alert = await rendered.findByText(/The export saved nothing/u);
+
+  expect(alert.textContent).toBe(
+    'The export saved nothing. This browser locked before it was ready.',
+  );
 });

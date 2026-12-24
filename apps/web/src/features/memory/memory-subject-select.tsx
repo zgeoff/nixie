@@ -11,7 +11,7 @@ const labels = {
 } as const satisfies Record<MemorySubject, string>;
 
 export interface MemorySubjectSelectProps {
-  readonly subject: MemorySubject;
+  readonly subject: MemorySubject | null;
   readonly onChange: (subject: MemorySubject) => void;
 }
 
@@ -26,8 +26,13 @@ export function MemorySubjectSelect(props: MemorySubjectSelectProps): ReactNode 
           props.onChange(value);
         }
       }}
-      value={props.subject}
+      value={props.subject ?? ''}
     >
+      {props.subject === null ? (
+        <option disabled value="">
+          Choose whose they are
+        </option>
+      ) : null}
       {subjects.map((subject) => (
         <option key={subject} value={subject}>
           {labels[subject]}

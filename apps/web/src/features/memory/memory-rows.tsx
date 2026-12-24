@@ -59,7 +59,7 @@ export function MemoryRows(props: MemoryRowsProps): ReactNode {
                 />
               )}
               <div className={words}>
-                {row.held === null ? (
+                {row.subject === null ? (
                   <span>{row.title}</span>
                 ) : (
                   <Link

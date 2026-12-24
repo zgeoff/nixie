@@ -37,5 +37,8 @@ test('it opens to the words each memory had then, and to none of a forgotten one
     within(list)
       .getAllByRole('listitem')
       .map((item) => item.textContent),
-  ).toStrictEqual(['Waters the ferns on MondaysOpen in memory', 'Forgotten']);
+  ).toStrictEqual([
+    'm-1 Waters the ferns on MondaysWaters the ferns on MondaysOpen in memory',
+    'm-2 Forgotten',
+  ]);
 });

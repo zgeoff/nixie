@@ -5,7 +5,9 @@ import type { MemorySubject } from './types.ts';
 
 export interface MemoryTarget {
   readonly topic: string;
-  readonly subject: MemorySubject;
+
+  // null until the user says, when the ticked items are not all of one kind
+  readonly subject: MemorySubject | null;
 }
 
 export interface MemoryTargetFieldsProps {

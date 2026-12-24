@@ -35,6 +35,9 @@ export interface MemoryRow {
   readonly title: string;
   readonly meta: string;
 
+  // whose it is, or null when no words are left to say
+  readonly subject: MemorySubject | null;
+
   // What a change of the item needs, or null for one that is forgotten.
   readonly held: { readonly version: number; readonly state: 'active' | 'retired' } | null;
 }

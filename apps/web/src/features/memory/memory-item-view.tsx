@@ -60,7 +60,9 @@ export function MemoryItemView(props: MemoryItemViewProps): ReactNode {
         <p role="alert">The item did not load. {describeCallError(read.error)}</p>
       ) : null}
       {!isForgotten && read.isSuccess && item === undefined ? (
-        <p role="alert">This item is gone. It may be forgotten.</p>
+        <p role="alert">
+          This item is forgotten, or nixie can't read its words. Tick it in its list to forget it.
+        </p>
       ) : null}
       {isForgotten || item === undefined ? null : (
         <MemoryItemBody

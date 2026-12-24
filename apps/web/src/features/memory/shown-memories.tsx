@@ -45,6 +45,7 @@ export function ShownMemories(props: ShownMemoriesProps): ReactNode {
 
 const entries = css({ display: 'flex', flexDirection: 'column', gap: '2', marginTop: '2' });
 const words = css({ color: 'text', whiteSpace: 'pre-wrap' });
+const shortID = css({ fontVariantNumeric: 'tabular-nums' });
 
 function ShownWords(props: ShownMemoriesProps): ReactNode {
   const nixie = useNixieClient();
@@ -66,17 +67,26 @@ function ShownWords(props: ShownMemoriesProps): ReactNode {
       {read.data.versions.map((shown) => (
         <li aria-label={shown.shortID} key={`${shown.itemID}@${String(shown.version)}`}>
           {shown.text === null ? (
-            <p>Forgotten</p>
+            <p>
+              <span className={shortID}>{shown.shortID}</span> Forgotten
+            </p>
           ) : (
-            <>
+            <details>
+              <summary>
+                <span className={shortID}>{shown.shortID}</span> {pickFirstLine(shown.text)}
+              </summary>
               <p className={words}>{shown.text}</p>
               <Link className={pageStyles.link} search={{ item: shown.itemID }} to="/memory">
                 Open in memory
               </Link>
-            </>
+            </details>
           )}
         </li>
       ))}
     </ul>
   );
+}
+
+function pickFirstLine(text: string): string {
+  return text.trim().split('\n')[0] ?? '';
 }

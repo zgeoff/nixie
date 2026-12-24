@@ -10,6 +10,7 @@ export function toMemoryRow(listed: ListedMemory): MemoryRow {
       shortID: held.shortID,
       title: "This item's words can't be read",
       meta: `${held.shortID} · You can still forget it`,
+      subject: null,
       held: { version: held.version, state: held.state },
     }))
     .with({ kind: 'forgotten' }, (held) => ({
@@ -17,6 +18,7 @@ export function toMemoryRow(listed: ListedMemory): MemoryRow {
       shortID: held.shortID,
       title: 'Forgotten',
       meta: `${held.shortID} · first saved ${formatDay(held.createdAtMs)}`,
+      subject: null,
       held: null,
     }))
     .exhaustive();
@@ -28,6 +30,7 @@ export function toItemRow(item: MemoryItem): MemoryRow {
     shortID: item.shortID,
     title: item.gist === '' ? item.text : item.gist,
     meta: formatMemoryMeta(item),
+    subject: item.subject,
     held: { version: item.version, state: item.state },
   };
 }

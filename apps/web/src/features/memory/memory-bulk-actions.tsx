@@ -1,6 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
@@ -10,11 +11,12 @@ import { describePressError } from '../../system/errors/describe-press-error.ts'
 import { BACKUPS_KEEP_FORGOTTEN_TEXT } from '../../system/forget/constants.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
+import { MAX_FORGOTTEN, MAX_MOVED } from './constants.ts';
 import { MemoryTargetFields } from './memory-target-fields.tsx';
 import type { MemoryTarget } from './memory-target-fields.tsx';
 import { runEach } from './run-each.ts';
 import type { FailedRow } from './run-each.ts';
-import type { MemoryRow } from './types.ts';
+import type { MemoryRow, MemorySubject } from './types.ts';
 import { useRefreshMemory } from './use-refresh-memory.ts';
 
 export interface MemoryBulkActionsProps {
@@ -25,14 +27,30 @@ export interface MemoryBulkActionsProps {
 
 type BulkChange = 'move' | 'retire' | 'restore' | 'forget';
 
+interface PickedRows {
+  readonly rows: readonly MemoryRow[];
+  readonly active: readonly MemoryRow[];
+  readonly retired: readonly MemoryRow[];
+}
+
+interface OpenedChange {
+  readonly change: BulkChange;
+  readonly picked: PickedRows;
+}
+
 const labels = { move: 'Move', retire: 'Retire', restore: 'Restore', forget: 'Forget' } as const;
 
 // The changes of the ticked items. A move and a forget are all or nothing, and the others go item by
 // item.
 export function MemoryBulkActions(props: MemoryBulkActionsProps): ReactNode {
-  const rows = props.rows;
-  const [opened, setOpened] = useState<BulkChange | null>(null);
-  const [target, setTarget] = useState<MemoryTarget>({ topic: '', subject: 'owner' });
+  // the change the user opened, with the rows as they were then, so a read that lands while the
+  // confirmation is open can't move the change onto a version the user never saw
+  const [opened, setOpened] = useState<OpenedChange | null>(null);
+  const picked = opened?.picked ?? collectPicked(props.rows);
+  const rows = picked.rows;
+  const active = picked.active;
+  const retired = picked.retired;
+  const [target, setTarget] = useState<MemoryTarget>({ topic: '', subject: null });
   const [failed, setFailed] = useState<readonly FailedRow<MemoryRow>[]>([]);
   const isCatchingUp = useCatchingUp('memory.recall');
   const refresh = useRefreshMemory();
@@ -40,14 +58,21 @@ export function MemoryBulkActions(props: MemoryBulkActionsProps): ReactNode {
   const retire = usePress('memory.retire', rows);
   const restore = usePress('memory.restore', rows);
   const forget = usePress('memory.forget', rows);
-  const active = rows.filter((row) => row.held?.state === 'active');
-  const retired = rows.filter((row) => row.held?.state === 'retired');
+  const topic = target.topic;
+  const subject = target.subject;
+  const tooMany = opened === null ? null : describeTooMany(opened);
+  const isTargetMissing = opened?.change === 'move' && (topic.trim() === '' || subject === null);
 
   const change = useMutation({
-    mutationFn: (picked: BulkChange): Promise<readonly FailedRow<MemoryRow>[]> =>
-      match(picked)
+    mutationFn: (next: BulkChange): Promise<readonly FailedRow<MemoryRow>[]> =>
+      match(next)
         .with('move', async () => {
-          await runOperation(move, { items: rows.map((row) => row.itemID), to: target });
+          invariant(subject !== null, 'the button waits for whose the items are');
+
+          await runOperation(move, {
+            items: rows.map((row) => row.itemID),
+            to: { topic, subject },
+          });
 
           return [];
         })
@@ -93,7 +118,8 @@ export function MemoryBulkActions(props: MemoryBulkActionsProps): ReactNode {
               key={next}
               onClick={() => {
                 setFailed([]);
-                setOpened(next);
+                setTarget({ topic: '', subject: pickSubject(rows) });
+                setOpened({ change: next, picked: collectPicked(props.rows) });
               }}
               type="button"
             >
@@ -103,18 +129,19 @@ export function MemoryBulkActions(props: MemoryBulkActionsProps): ReactNode {
         </div>
       ) : (
         <div className={pageStyles.confirmation}>
-          <span>{describeChange(opened, { active, retired, rows })}</span>
-          {opened === 'move' ? <MemoryTargetFields onChange={setTarget} target={target} /> : null}
+          <span>{describeChange(opened.change, picked)}</span>
+          {opened.change === 'move' ? (
+            <MemoryTargetFields onChange={setTarget} target={target} />
+          ) : null}
+          {tooMany === null ? null : <span role="alert">{tooMany}</span>}
           <button
-            disabled={
-              isCatchingUp || change.isPending || (opened === 'move' && target.topic.trim() === '')
-            }
+            disabled={isCatchingUp || change.isPending || isTargetMissing || tooMany !== null}
             onClick={() => {
-              change.mutate(opened);
+              change.mutate(opened.change);
             }}
             type="button"
           >
-            {opened === 'forget' ? 'Forget for good' : `${labels[opened]} them`}
+            {opened.change === 'forget' ? 'Forget for good' : `${labels[opened.change]} them`}
           </button>
           <button
             disabled={change.isPending}
@@ -149,6 +176,26 @@ export function MemoryBulkActions(props: MemoryBulkActionsProps): ReactNode {
   );
 }
 
+function collectPicked(rows: readonly MemoryRow[]): PickedRows {
+  return {
+    rows,
+    active: rows.filter((row) => row.held?.state === 'active'),
+    retired: rows.filter((row) => row.held?.state === 'retired'),
+  };
+}
+
+function describeTooMany(opened: OpenedChange): string | null {
+  const count = opened.picked.rows.length;
+
+  if (opened.change === 'move' && count > MAX_MOVED) {
+    return `One move takes ${String(MAX_MOVED)} items at most. Untick some.`;
+  }
+
+  return opened.change === 'forget' && count > MAX_FORGOTTEN
+    ? `One forget takes ${String(MAX_FORGOTTEN)} items at most. Untick some.`
+    : null;
+}
+
 function toReference(row: MemoryRow): { readonly itemID: string; readonly version: number } {
   return { itemID: row.itemID, version: row.held?.version ?? 0 };
 }
@@ -157,10 +204,11 @@ function formatCount(count: number): string {
   return `${String(count)} ${count === 1 ? 'item' : 'items'}`;
 }
 
-interface PickedRows {
-  readonly rows: readonly MemoryRow[];
-  readonly active: readonly MemoryRow[];
-  readonly retired: readonly MemoryRow[];
+// Whose the items are, or null when they are not all the same.
+function pickSubject(rows: readonly MemoryRow[]): MemorySubject | null {
+  const [first, ...rest] = new Set(rows.map((row) => row.subject));
+
+  return rest.length === 0 ? (first ?? null) : null;
 }
 
 function describeChange(change: BulkChange, picked: PickedRows): string {

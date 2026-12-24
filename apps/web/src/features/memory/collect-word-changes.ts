@@ -3,13 +3,24 @@ export interface WordChange {
   readonly text: string;
 }
 
+const MAX_COMPARED = 250_000;
+
 // The words that a new version took out and put in, in the order they read, with what stayed between
 // them.
 export function collectWordChanges(before: string, after: string): readonly WordChange[] {
   const left = splitWords(before);
   const right = splitWords(after);
-  const lengths = buildLengths(left, right);
   const changes: WordChange[] = [];
+
+  // The table takes the product of both lengths, so two long texts show whole.
+  if (left.length * right.length > MAX_COMPARED) {
+    pushWord(changes, 'removed', before);
+    pushWord(changes, 'added', after);
+
+    return changes;
+  }
+
+  const lengths = buildLengths(left, right);
   let leftAt = 0;
   let rightAt = 0;
 
@@ -45,6 +56,16 @@ function splitWords(text: string): readonly string[] {
   return text.match(/\S+\s*|\s+/gu) ?? [];
 }
 
+function pushWord(changes: WordChange[], kind: WordChange['kind'], text: string): void {
+  const last = changes.at(-1);
+
+  if (last?.kind === kind) {
+    changes[changes.length - 1] = { kind, text: last.text + text };
+  } else {
+    changes.push({ kind, text });
+  }
+}
+
 // How many words the rest of both texts share, from each place on.
 function buildLengths(left: readonly string[], right: readonly string[]): readonly number[][] {
   const lengths = Array.from({ length: left.length + 1 }, () =>
@@ -63,14 +84,4 @@ function buildLengths(left: readonly string[], right: readonly string[]): readon
   }
 
   return lengths;
-}
-
-function pushWord(changes: WordChange[], kind: WordChange['kind'], text: string): void {
-  const last = changes.at(-1);
-
-  if (last?.kind === kind) {
-    changes[changes.length - 1] = { kind, text: last.text + text };
-  } else {
-    changes.push({ kind, text });
-  }
 }
