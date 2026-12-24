@@ -73,37 +73,27 @@ interface Spot {
 // How deep a card's control may sit: in the top page, or in a frame directly in it.
 const DEEPEST_CARD_FRAME = 1;
 
-// The shop is the action's one host, on any port, and each payment frame is named by its origin.
+// The shop is the action's one host, on any port, and each payment frame is named by its origin. Each is
+// compared as the text that the rules judged and the card showed, so no other way to write one opens
+// anything.
 function findApprovedOrigins(
   destinations: CheckedAttempt['destinations'],
   spot: Spot,
 ): readonly string[] | null {
   const [shop, ...others] = destinations.filter((place) => place.kind === 'host');
 
-  if (
-    shop === undefined ||
-    others.length > 0 ||
-    parseShopHostname(shop.id) !== new URL(spot.top).hostname
-  ) {
+  if (shop === undefined || others.length > 0 || shop.id !== new URL(spot.top).hostname) {
     return null;
   }
 
-  const frames = destinations.flatMap((place) =>
-    place.kind === 'payment-frame' ? (parseSecureOrigin(place.id) ?? []) : [],
-  );
+  const frames = destinations
+    .filter((place) => place.kind === 'payment-frame' && parseSecureOrigin(place.id) === place.id)
+    .map((place) => place.id);
 
   const isAllowed =
     spot.depth === 0 || (spot.depth === DEEPEST_CARD_FRAME && frames.includes(spot.frame));
 
   return isAllowed ? [spot.top, ...frames] : null;
-}
-
-// null for a text that names more than a host, such as a user name or a path, which reads as another
-// shop on a card than the one it stands for.
-function parseShopHostname(id: string): string | null {
-  const url = URL.parse(`https://${id}`);
-
-  return url !== null && url.href === `${url.origin}/` ? url.hostname : null;
 }
 
 function findBoundOrigins(sites: Sites, spot: Spot): readonly string[] | null {

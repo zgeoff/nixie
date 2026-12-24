@@ -1,4 +1,5 @@
 import type { Contact, Destination } from '../types.ts';
+import { findSiteFault } from './find-site-fault.ts';
 import { parseContact } from './parse-contact.ts';
 import { toSiteHost } from './to-site-host.ts';
 import type { ContactPlace } from './types.ts';
@@ -17,8 +18,17 @@ export type ImpactPlaces =
   | { readonly kind: 'invalid'; readonly reason: string };
 
 // The places an action names, as the rules judge them: with no contacts, plain https at each site it
-// reaches, and with contacts alone, their hosts as what it reaches.
+// reaches, and with contacts alone, their hosts as what it reaches. A destination comes back as it is
+// written, so a site that isn't in its one form is refused.
 export function parseImpactPlaces(named: NamedPlaces): ImpactPlaces {
+  const fault = named.destinations
+    .map((place) => findSiteFault(place))
+    .find((reason) => reason !== null);
+
+  if (fault !== undefined) {
+    return { kind: 'invalid', reason: fault };
+  }
+
   if (named.contacts === 'any') {
     return { kind: 'parsed', destinations: named.destinations, contacts: 'any' };
   }

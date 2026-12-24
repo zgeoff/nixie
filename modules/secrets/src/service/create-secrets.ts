@@ -26,6 +26,7 @@ import { createRenewals } from './create-renewals.ts';
 import { createTroubleNotes } from './create-trouble-notes.ts';
 import { createValueWrites } from './create-value-writes.ts';
 import { findCardPart } from './find-card-part.ts';
+import { findLockRefusal } from './find-lock-refusal.ts';
 import { isWithinKept } from './is-within-kept.ts';
 import { listClientOrigins } from './list-client-origins.ts';
 import { makePayloadScrubber } from './make-payload-scrubber.ts';
@@ -132,7 +133,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     scrub,
     locks,
     getRunning,
-    findSites: (ref, own) => pickSites(own, holders.get(toHolderPrefix(ref))?.sites),
+    findLockRefusal: (ref, own) => findLockRefusal(own, holders.get(toHolderPrefix(ref))),
     readKeptIntoScrub,
   });
 
@@ -399,7 +400,13 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     key: SECRETS_SERVICE,
     owner: kit.feature({
       operations: locks.operations,
-      workers: [removals.worker, createRenewals(parts), signIns.worker, locks.worker],
+      workers: [
+        removals.worker,
+        createRenewals(parts),
+        signIns.worker,
+        locks.worker,
+        locks.idlePairWorker,
+      ],
       projections: [
         kit.projection(stored.projection),
         kit.projection(SITES_PROJECTION),

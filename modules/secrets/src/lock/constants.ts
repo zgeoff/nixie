@@ -12,6 +12,9 @@ export const LOCK_IMPACT: Impact = {
 export const TAP_KEY_LIFETIME_MS = 120_000;
 export const LOCK_SUBJECT_TYPE = 'secrets.lock';
 
+// The projection whose rows say which secrets are locked.
+export const SECRETS_PROJECTION_NAME = 'secret-secrets';
+
 export const LOCK_KINDS = {
   setUp: 'secrets.lock-set-up',
   recoveryCopySet: 'secrets.recovery-copy-set',

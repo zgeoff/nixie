@@ -40,6 +40,7 @@ import { createForgetPass } from './projections/create-forget-pass.ts';
 import type { ForgetPass } from './projections/create-forget-pass.ts';
 import { createMemoryFeed } from './projections/create-memory-feed.ts';
 import { forgetInProjections } from './projections/forget-in-projections.ts';
+import { readIsWhole } from './projections/read-is-whole.ts';
 import { readProjectionVersions } from './projections/read-projection-versions.ts';
 import { syncAllProjections } from './projections/sync-all-projections.ts';
 import { writeAbsentProjectionsStale } from './projections/write-absent-projections-stale.ts';
@@ -277,6 +278,15 @@ export function openEventLog(options: EventLogOptions): EventLog {
     probeHeld: (tx, subject) => probeHeld(tx, subject),
 
     readLastForgetSeq: (tx) => readLastForgetSeq(tx),
+    readIsWhole: (tx, owner, names) => {
+      const missing = names.find(
+        (name) => !projections.some((held) => held.owner === owner && held.name === name),
+      );
+
+      invariant(missing === undefined, () => `${owner} has no projection named ${missing}`);
+
+      return readIsWhole(tx, owner, names);
+    },
 
     eraseKeyless: async (tx, by) => {
       await refuseUnboundKeyRing(tx, 'erase');

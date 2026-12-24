@@ -84,3 +84,106 @@ test('it flags an origin with a path or no scheme, and never a pattern, a list o
     'it names the origin shop.example:8443, and an origin is a scheme, a host and a port, such as http://192.168.1.20:11434, so that name matches no site that nixie can contact',
   ]);
 });
+
+test('it flags each name that no host can have, and never a pattern or another way to write a host', () => {
+  const issues = collectRuleIssues(
+    {
+      name: 'no trackers',
+      ruling: 'deny',
+      impact: {
+        destinations: [
+          {
+            kind: 'host',
+            in: [
+              'shop .example',
+              'good.example@shop.example',
+              '%73hop.example',
+              '*.shop.example',
+              '192.*.1.5',
+              '192.168.001.*',
+              '0x7f.*',
+              '0x7f.*.',
+              '0x7*.*',
+              '*.007.example',
+              'Bücher.example',
+              '2130706433',
+            ],
+          },
+        ],
+      },
+    },
+    { effects: new Set(), placeLists: new Set(), causeTypes: new Set() },
+  );
+
+  expect(issues).toStrictEqual([
+    'it names the host shop .example, and a host has no scheme, port or path, so that name matches no place',
+    'it names the host good.example@shop.example, and a host has no scheme, port or path, so that name matches no place',
+    'it names the host %73hop.example, and a host has no scheme, port or path, so that name matches no place',
+    'it names the host 192.168.001.*, and an IP address with a * takes each part as a plain number, such as 192.168.1.*, so that name matches no place',
+    'it names the host 0x7f.*, and an IP address with a * takes each part as a plain number, such as 192.168.1.*, so that name matches no place',
+    'it names the host 0x7f.*., and an IP address with a * takes each part as a plain number, such as 192.168.1.*, so that name matches no place',
+    'it names the host 0x7*.*, and an IP address with a * takes each part as a plain number, such as 192.168.1.*, so that name matches no place',
+  ]);
+});
+
+test('it flags a payment frame that is no origin, and never one in capitals or a usual pattern', () => {
+  const issues = collectRuleIssues(
+    {
+      name: 'no card at the skimmer',
+      ruling: 'deny',
+      impact: {
+        destinations: [
+          {
+            kind: 'payment-frame',
+            in: [
+              'https://skim.example/',
+              'skim.example',
+              'https://SKIM.example',
+              'https://*.skim.example',
+              'HTTPS://*.Skim.example:*',
+              'https://pay.example@*.skim.example',
+              'https://*ücher.example',
+              'wss://*.skim.example',
+              'https://skim.*:*',
+              'https://*.skim.example:0443',
+              'https://[0:0:0:0:0:0:0:1]:*',
+              'https://*.skim.example:0*',
+              'https://*.skim.example:',
+              'https://*.skim.＊.example',
+              'https://skim%2e*',
+              'http://skim.example',
+              'https://*.skim.example:99999*',
+              'https://*.skim.example:7*0000',
+              'https://*.skim.example:*08080',
+              'https://0x7f.*',
+              'https://0x*.*:443',
+              'https://192.168.001.*:*',
+              'https://10.*.1:8080',
+              'https://*.1.20',
+              'https://[*]',
+              'https://[2001:db8:*]:8443',
+            ],
+          },
+        ],
+      },
+    },
+    { effects: new Set(), placeLists: new Set(), causeTypes: new Set() },
+  );
+
+  expect(issues).toStrictEqual([
+    'it names the payment frame https://skim.example/, and a payment frame is https and a host, such as https://pay.example, so that name matches no frame',
+    'it names the payment frame skim.example, and a payment frame is https and a host, such as https://pay.example, so that name matches no frame',
+    'it names the payment frame https://pay.example@*.skim.example, and a payment frame is https and a host, such as https://pay.example, so that name matches no frame',
+    'it names the payment frame https://*ücher.example, and a * can’t share a part of a name with a letter outside ASCII, so that name matches no frame',
+    'it names the payment frame https://*.skim.example:0*, and a payment frame is https and a host, such as https://pay.example, so that name matches no frame',
+    'it names the payment frame https://*.skim.example:, and a payment frame is https and a host, such as https://pay.example, so that name matches no frame',
+    'it names the payment frame https://*.skim.＊.example, and a payment frame is https and a host, such as https://pay.example, so that name matches no frame',
+    'it names the payment frame https://skim%2e*, and a payment frame is https and a host, such as https://pay.example, so that name matches no frame',
+    'it names the payment frame https://*.skim.example:99999*, and a payment frame is https and a host, such as https://pay.example, so that name matches no frame',
+    'it names the payment frame https://*.skim.example:7*0000, and a payment frame is https and a host, such as https://pay.example, so that name matches no frame',
+    'it names the payment frame https://*.skim.example:*08080, and a payment frame is https and a host, such as https://pay.example, so that name matches no frame',
+    'it names the payment frame https://0x7f.*, and an IP address with a * takes each part as a plain number, such as 192.168.1.*, so that name matches no frame',
+    'it names the payment frame https://0x*.*:443, and an IP address with a * takes each part as a plain number, such as 192.168.1.*, so that name matches no frame',
+    'it names the payment frame https://192.168.001.*:*, and an IP address with a * takes each part as a plain number, such as 192.168.1.*, so that name matches no frame',
+  ]);
+});

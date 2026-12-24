@@ -3,6 +3,7 @@ import { createKernelPorts, defineFeature, done } from '@heynixie/kernel';
 import type { ActionID, Ruling } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { waitFor } from '@zgeoff/testing';
+import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import type { TestLockClient } from '../lock/cipher/test-utils/create-test-lock-client.ts';
@@ -12,10 +13,14 @@ import type { FillPage } from '../use/types.ts';
 import { createStandInBrowser } from './create-stand-in-browser.ts';
 import type { StandInFill } from './create-stand-in-browser.ts';
 import { readStoreRows } from './read-store-rows.ts';
+import { seedMarkedProjection } from './seed-marked-projection.ts';
+import { seedSkippedLock } from './seed-skipped-lock.ts';
+import { seedSkippedPair } from './seed-skipped-pair.ts';
 
 const REF = z.object({ ref: z.string() });
 const NEW = z.object({ value: z.string(), label: z.string(), lockWith: z.string().optional() });
 const REFS = z.object({ refs: z.array(z.string()) });
+const VERSION = z.object({ secret: REF });
 const task = { type: 'safe.task', id: 'task-1' } as const;
 
 interface AskedAct {
@@ -26,6 +31,9 @@ interface AskedAct {
 interface LockHostOptions {
   // The browser that fills a page; a stand-in by default.
   readonly fillPage?: FillPage;
+
+  // running starts the worker loops; none by default.
+  readonly workers?: 'running';
 }
 
 // A host with a safe, whose passwords can be locked, and with the browser's calls to nixie.
@@ -112,6 +120,7 @@ export async function startLockHost(options: LockHostOptions = {}) {
     features: [safe.feature],
     services: [service],
     ports,
+    workers: options.workers ?? 'manual',
     scrubText: service.scrubText,
     log: (...line) => {
       lines.push(JSON.stringify(line));
@@ -212,6 +221,23 @@ export async function startLockHost(options: LockHostOptions = {}) {
 
       return added.value.ref;
     },
+
+    // Forgets a locked secret as you do from outside secrets, by the subject of its locked version.
+    forget: async (ref: string) => {
+      const events = await testHost.readOpenedLog();
+
+      const subject = events.findLast(
+        (event) => VERSION.safeParse(event.envelope.clear).data?.secret.ref === ref,
+      )?.envelope.subject;
+
+      invariant(subject, 'the log holds a version of the secret');
+
+      return you.act('kernel.forget', { subject });
+    },
+
+    // Removes a secret as its feature does.
+    remove: (ref: string) =>
+      testHost.host.writePorts((wired) => safe.passwords.remove({ wired }, ref)),
     lock: async (refs: readonly string[]) => {
       const locked = await you.act('safe.lock', { refs: [...refs] });
 
@@ -349,6 +375,52 @@ export async function startLockHost(options: LockHostOptions = {}) {
 
     // The last forget in the log, which makes a backup due when it moves.
     readLastForgetSeq: () => testHost.read(safe.feature, (tx) => tx.readLastForgetSeq()),
+
+    // Leaves the store as a rebuild that skipped the locked secret does, until a start rebuilds it.
+    skipLockedSecret: (ref: string) => seedSkippedLock(testHost.store, ref),
+
+    markProjection: (name: string) => seedMarkedProjection(testHost.store, name),
+
+    skipPair: () => seedSkippedPair(testHost.store),
+
+    // How many secrets the store holds as locked.
+    readLockedCount: async () => {
+      const read = await testHost.store.withReadTransaction((tx) =>
+        sql`select ref from secrets_secret_current where lock_id is not null`.execute(
+          EVENTS_OWNER.toTables(tx),
+        ),
+      );
+
+      return read.rows.length;
+    },
+
+    // How many locks have their key in the store.
+    readLockKeyCount: async () => {
+      const read = await testHost.store.withReadTransaction((tx) =>
+        sql`select lock_id from secrets_locks`.execute(EVENTS_OWNER.toTables(tx)),
+      );
+
+      return read.rows.length;
+    },
+
+    // How many parts of the key pair the store holds.
+    readPairRows: async () => {
+      const [pairs, recovery, copies] = await testHost.store.withReadTransaction((tx) => {
+        const db = EVENTS_OWNER.toTables(tx);
+
+        return Promise.all([
+          sql`select * from secrets_lock_pair`.execute(db),
+          sql`select * from secrets_recovery_copy`.execute(db),
+          sql`select * from secrets_lock_copies`.execute(db),
+        ]);
+      });
+
+      return {
+        pairs: pairs.rows.length,
+        recovery: recovery.rows.length,
+        copies: copies.rows.length,
+      };
+    },
 
     // Every row of the store, and every payload that nixie can open.
     readEverything: async () => {

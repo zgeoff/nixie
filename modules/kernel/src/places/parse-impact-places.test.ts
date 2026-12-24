@@ -68,3 +68,19 @@ test.each([
 ])('it refuses %s with a path', (_name, named) => {
   expect(parseImpactPlaces(named)).toStrictEqual({ kind: 'invalid', reason: expect.any(String) });
 });
+
+test.each([
+  ['no contacts', undefined],
+  ['its own contacts', []],
+  ['contacts that can be any site', 'any' as const],
+])('it refuses a site in another form than its own beside %s', (_name, contacts) => {
+  expect(
+    parseImpactPlaces({
+      destinations: [
+        { kind: 'host', id: 'shop.example' },
+        { kind: 'payment-frame', id: 'https://PAY.example' },
+      ],
+      ...(contacts === undefined ? {} : { contacts }),
+    }),
+  ).toStrictEqual({ kind: 'invalid', reason: expect.any(String) });
+});

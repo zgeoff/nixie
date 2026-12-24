@@ -386,6 +386,10 @@ test.each([
     name: 'names a host with a user name before it',
     destinations: [{ kind: 'host', id: 'good.test@shop.test' }],
   },
+  {
+    name: 'writes the shop with a port, which the rules read as another host',
+    destinations: [{ kind: 'host', id: 'shop.test:443' }],
+  },
 ])('it opens no card for an action that $name', async (row) => {
   const ctx = setupTest();
 
@@ -394,6 +398,35 @@ test.each([
   const report = await ctx.fillPage(
     [{ control: 'E4', value: '4000001234567899', origins: null, cardPart: 'number' }],
     { destinations: row.destinations },
+  );
+
+  expect({ report, typed: ctx.browser.typed }).toStrictEqual({
+    report: { kind: 'stopped', hasFilled: false, at: { kind: 'site', control: 'E4' }, page: null },
+    typed: [],
+  });
+});
+
+test.each([
+  ['in capitals', 'https://PAY.test'],
+  ['with a slash after it', 'https://pay.test/'],
+  ['behind a user name', 'https://good.test@pay.test'],
+])('it opens no card in a payment frame that the action writes %s', async (_name, frame) => {
+  const ctx = setupTest();
+
+  ctx.browser.goTo('t1', {
+    origin: 'https://shop.test',
+    text: 'Pay here',
+    frames: { E4: { origin: 'https://pay.test' } },
+  });
+
+  const report = await ctx.fillPage(
+    [{ control: 'E4', value: '4000001234567899', origins: null, cardPart: 'number' }],
+    {
+      destinations: [
+        { kind: 'host', id: 'shop.test' },
+        { kind: 'payment-frame', id: frame },
+      ],
+    },
   );
 
   expect({ report, typed: ctx.browser.typed }).toStrictEqual({

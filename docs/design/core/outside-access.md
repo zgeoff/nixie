@@ -74,6 +74,7 @@ interface Impact {
 type Contact = string | { origin: string; within: string }; // within: '192.168.1.0/24'
 
 // The destination of a site is always { kind: 'host', id: 'shop.example' }, with no scheme or port.
+// A payment frame is { kind: 'payment-frame', id: 'https://pay.example' }.
 ```
 
 ### The network of an attempt
@@ -253,6 +254,12 @@ impact: async (input, tx) => ({
 
 - The kernel works out the contacts and parses them before the rules see them. A bad one fails the
   action. One that goes bad by a later attempt is a refusal that can't clear.
+- When a destination names a site, the action writes it in one form: lower case and ASCII, with no
+  user name, path, escape or dot at the end, and an IP address in its short form. A `host` has no
+  port, and a `payment-frame` or an `origin` leaves out the usual one and starts with `https` or
+  `http`, also for a socket. The kernel fails an action that writes a `host`, a `payment-frame` or a
+  URL of the kind `origin` in any other form, and never rewrites the destination. So the rules, the
+  card, the record and the attempt all use the same text.
 - When an action names contacts and no destinations, those hosts are its destinations. So a rule
   about actions that go nowhere never covers it, nor one that says `'any'`.
 - A send needs a destination, or `contacts` written out, `[]` and `'any'` included. An operation
