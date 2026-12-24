@@ -270,7 +270,7 @@ await act('secrets.reveal', { ref }); // → { value }, on your page alone
 
 | Arrives                | A request with a secret                                                                    | A reveal                         |
 | ---------------------- | ------------------------------------------------------------------------------------------ | -------------------------------- |
-| a forget               | of the secret: the request is cut off                                                      | of the secret: refused as gone   |
+| a forget               | of the secret: the request goes on                                                         | of the secret: refused as gone   |
 | a pause                | The kernel stops new attempts. One under way ends                                          | is your own action, so it runs   |
 | a crash or restart     | The send's own rules hold                                                                  | The value is lost. Press again   |
 | a restore              | A key you disconnected since the copy may be back. The page lists what the restore brought | nothing to restore               |
