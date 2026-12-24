@@ -46,11 +46,15 @@ export function createWorkingLine(options: WorkingLineOptions) {
   };
 
   const runAsk = async (ctx, turn) => {
+    // The calls, the persona and the log's last forget, all in one transaction
+    const seen = await ctx.read((tx) => readWords(tx, turn)); // options.readPersona(tx.wired)
+
     const answered = await asks.ask({
       role: 'small',
-      system: `${options.readPersona()}\n\n${INSTRUCTIONS}`,
-      prompt: formatCalls(await readNewestCalls(ctx, turn)),
+      system: `${seen.persona}\n\n${INSTRUCTIONS}`,
+      prompt: formatCalls(seen.calls),
       maxTokens: 256,
+      lastForgetSeq: seen.lastForgetSeq,
       signal, // ends after 10 seconds, with the turn, and when the last watcher leaves
     });
 
