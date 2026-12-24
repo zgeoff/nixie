@@ -221,8 +221,10 @@ interface ListedServer {
   the same ones, whatever the free text is.
 - A call with an argument that the form doesn't name is refused, because no rule could tell what it
   holds. That is so for a form that allows others outright too, and nixie shows the assistant such a
-  form as one that takes only the arguments it names. An argument that is an object may still hold
-  any names inside it, and it counts as free text.
+  form as one that takes only the arguments it names. When a branch of the form names arguments that
+  its top doesn't, nixie only leaves out what the form says of others. A tool that needs an argument
+  its form doesn't name is left out. An argument that is an object may still hold any names inside
+  it, and it counts as free text.
 - A tool is left out when a reference stands in place of its arguments, because the rules read the
   names of the arguments and follow no reference.
 - `toOutputSchema` checks the data as `toInputSchema` checks the input, and marks the whole value
@@ -264,9 +266,10 @@ One worker, `mcp.list-tools`, lists each server on its own schedule:
 - **It goes on during a pause,** with `runsWhileHeld: 'paused'`, so a server you connect then still
   lists. In a restored store it waits until you resume.
 - **It says why a tool was left out.** `buildListedTools` returns the reason for each: a name that
-  the assistant can't use, a form that nixie can't check, or a hint that isn't true or false. A name
-  is too long when `garden_dig` would pass 64 characters. Two tools whose names differ only in a
-  dot, a hyphen or a capital clash, and the later one is left out.
+  the assistant can't use, a form that nixie can't check, an argument that it needs and its form
+  doesn't name, or a hint that isn't true or false. A name is too long when `garden_dig` would pass
+  64 characters. Two tools whose names differ only in a dot, a hyphen or a capital clash, and the
+  later one is left out.
 
 **When the tools changed,** the commit that appends `mcp.listed` also delivers two messages, which
 wake nobody. The first listing after you connect a server tells nobody.
