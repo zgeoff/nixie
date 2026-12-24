@@ -52,6 +52,7 @@ export function PromptSection(props: PromptSectionProps): ReactNode {
               <TextSection
                 draft={drafts[text.part ?? ''] ?? null}
                 key={text.part}
+                name={`${text.label} in ${name}`}
                 onDraft={(draft) => {
                   updateDraft(text.part ?? '', draft);
                 }}

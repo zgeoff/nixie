@@ -593,6 +593,25 @@ test('it shows the reason, the new words and the text now on the card of an addi
   ]);
 });
 
+test('it shows no text now on the card of the first words of an empty part', async () => {
+  const ctx = await setupTest();
+
+  await ctx.assistant.act('instructions.edit', {
+    prompt: 'session',
+    part: 'conversation',
+    version: null,
+    append: 'Keep it short.',
+    reason: 'Long replies go unread.',
+  });
+
+  const [card] = await ctx.readCards();
+
+  expect(card?.fields).toStrictEqual([
+    ['Why', 'Long replies go unread.'],
+    ['Text to add', 'Keep it short.'],
+  ]);
+});
+
 test('it says on the card that a change leaves out the safety part', async () => {
   const ctx = await setupTest();
 

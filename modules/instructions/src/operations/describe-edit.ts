@@ -14,7 +14,7 @@ export interface ShownEdit {
   // The prompt's version now, which draws the card again after any change to it.
   readonly version: number | null;
 
-  // The text in force, or null for a part that isn't there.
+  // The text in force, or null for a part that isn't there. An empty one shows no field.
   readonly now: string | null;
   readonly builtIn: string | null;
   readonly safety: PromptSafety | null;
@@ -37,7 +37,7 @@ export function describeEdit(shown: ShownEdit): Description {
         ? []
         : [{ label: 'It can no longer be done', value: describeEditRefusal(refusal) }]),
       ...collectChangeFields(draft.change),
-      ...(shown.now === null
+      ...(shown.now === null || shown.now === ''
         ? []
         : [
             {

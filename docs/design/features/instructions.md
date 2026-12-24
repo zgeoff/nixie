@@ -121,7 +121,7 @@ const instructing = instructions({
 
 // In the options of the conversation and of tasks. The agent takes this today, and neither feature
 // passes it on yet. NEW for both.
-renderCompaction: async (_tx, _threadID, { words }) =>
+renderCompaction: async (_wired, { words }) =>
   instructing.render('compaction', { 'summary.words': String(words), ...ownerValues }),
 
 // Who may call what

@@ -239,10 +239,10 @@ test('it proposes the words for the end of a part, against the version it read',
     { name: 'instructions_read', input: { prompt: 'session' }, result: '{"version":null}' },
   ]);
 
-  const content = replies.map((reply) => getReplyContent(reply, body));
-
-  expect(content.filter((entry) => !JSON.stringify(entry).includes('tool_search'))).toStrictEqual([
+  expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
+    { name: 'tool_search', input: { query: 'instructions_read', limit: 1 } },
     { name: 'instructions_read', input: { prompt: 'session' } },
+    { name: 'tool_search', input: { query: 'instructions_edit', limit: 1 } },
     {
       name: 'instructions_edit',
       input: {

@@ -32,6 +32,7 @@ export function PersonaSection(): ReactNode {
         <>
           <TextSection
             draft={draft}
+            name="Persona"
             onDraft={setDraft}
             onSaved={setSaved}
             prompt="persona"

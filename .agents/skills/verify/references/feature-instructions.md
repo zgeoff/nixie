@@ -42,10 +42,12 @@ bun verify action script-reply --prompt-append '{"prompt":"session","part":"conv
 bun verify action script-reply --text 'Latin it is.'
 ```
 
-Press "Edit safety" to replace the safety part, and "Reset safety" to put it back.
+Press "Edit safety in The conversation" to replace the safety part, and "Reset safety in The
+conversation" to put it back.
 
 ## Gotchas
 
-- "Edit" and "Reset" carry the name of their text, such as "Edit output" and "Reset Layout".
+- "Edit" and "Reset" carry the name of their text, such as "Reset Layout in Tasks". The prompts are
+  "The conversation", "Tasks" and "Summaries".
 - A change holds from the next turn on, so read the system prompt after another message.
 - A change lasts until `up --restart`, and shows in every other feature's turns.

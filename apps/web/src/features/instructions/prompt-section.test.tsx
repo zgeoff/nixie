@@ -26,7 +26,7 @@ test('it shows each part and the layout, with what you changed marked against th
     nixie: stub.nixie,
   });
 
-  const changed = await rendered.findByLabelText('What you changed in safety');
+  const changed = await rendered.findByLabelText('What you changed in safety in The conversation');
 
   const note = rendered.getByRole('note');
 
@@ -39,11 +39,16 @@ test('it shows each part and the layout, with what you changed marked against th
       .getAllByRole('button', { name: /^Reset /u })
       .map((button) => button.getAttribute('aria-label')),
   }).toStrictEqual({
-    regions: ['output', 'safety', 'Layout', 'History'],
+    regions: [
+      'output in The conversation',
+      'safety in The conversation',
+      'Layout in The conversation',
+      'History',
+    ],
     removed: 'no',
     added: 'one',
     note: 'Your words stand in for the safety part, which keeps text from outside from steering the assistant.',
-    resets: ['Reset safety'],
+    resets: ['Reset safety in The conversation'],
   });
 });
 
@@ -69,7 +74,7 @@ test('it puts the built-in text back when you press Reset', async () => {
     nixie: stub.nixie,
   });
 
-  const reset = await rendered.findByRole('button', { name: 'Reset Layout' });
+  const reset = await rendered.findByRole('button', { name: 'Reset Layout in The conversation' });
 
   await user.click(reset);
 
@@ -122,7 +127,7 @@ test('it says which part is gone when your words are not in use, and resets it f
 
   expect({
     said,
-    canEditGone: rendered.queryByRole('button', { name: 'Edit gate' }) !== null,
+    canEditGone: rendered.queryByRole('button', { name: 'Edit gate in The conversation' }) !== null,
     inputs: stub.calls
       .filter((call) => call.operation === 'instructions.edit')
       .map((call) => call.input),
@@ -159,6 +164,6 @@ test('it says that this nixie has no such prompt, and shows only your words of i
     regions: rendered.getAllByRole('region').map((region) => region.getAttribute('aria-label')),
   }).toStrictEqual({
     said: 'This nixie has no such prompt, so none of these words are in use. Reset each part to clear them.',
-    regions: ['front', 'History'],
+    regions: ['front in label', 'History'],
   });
 });

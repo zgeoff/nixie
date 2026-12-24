@@ -9,6 +9,9 @@ import type { ShownText, TextDraft } from './types.ts';
 
 export interface TextSectionProps {
   readonly prompt: string;
+
+  // What names the text among every other one of the page, such as safety in Tasks.
+  readonly name: string;
   readonly text: ShownText;
   readonly version: number | null;
 
@@ -28,7 +31,7 @@ export function TextSection(props: TextSectionProps): ReactNode {
   const isGone = text.part !== null && text.builtIn === null;
 
   return (
-    <section aria-label={text.label} className={pageStyles.stack}>
+    <section aria-label={props.name} className={pageStyles.stack}>
       {text.part === null ? null : (
         <>
           <h3 className={pageStyles.subheading}>{text.label}</h3>
@@ -46,7 +49,7 @@ export function TextSection(props: TextSectionProps): ReactNode {
           <TextDifference
             after={text.yours}
             before={text.builtIn}
-            label={`What you changed in ${text.label}`}
+            label={`What you changed in ${props.name}`}
           />
         </details>
       )}
@@ -54,7 +57,7 @@ export function TextSection(props: TextSectionProps): ReactNode {
         <div className={pageStyles.actions}>
           {isGone ? null : (
             <button
-              aria-label={`Edit ${text.label}`}
+              aria-label={`Edit ${props.name}`}
               className={pageStyles.button}
               onClick={() => {
                 props.onDraft({ text: shown, base: props.version });
@@ -66,7 +69,7 @@ export function TextSection(props: TextSectionProps): ReactNode {
           )}
           {text.part === null || text.yours === null ? null : (
             <ResetControl
-              label={text.label}
+              label={props.name}
               onDone={props.onSaved}
               part={text.part}
               prompt={props.prompt}
@@ -77,7 +80,7 @@ export function TextSection(props: TextSectionProps): ReactNode {
       ) : (
         <TextEditor
           draft={props.draft}
-          label={text.label}
+          label={props.name}
           onChange={props.onDraft}
           onClosed={() => {
             props.onDraft(null);
