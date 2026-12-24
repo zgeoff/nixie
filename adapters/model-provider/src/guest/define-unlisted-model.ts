@@ -23,7 +23,8 @@ export function defineUnlistedModel(
     cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
     contextWindow,
 
-    // Without one, the package sends a lower effort than the user picked, and says nothing.
+    // Without one, the package lowers xhigh and max, and says nothing. The Messages API still gets one
+    // number of tokens for high, xhigh and max when the model isn't a Claude.
     thinkingLevelMap: { low: 'low', medium: 'medium', high: 'high', xhigh: 'xhigh', max: 'max' },
     ...(isClaude(profile.model) ? { compat: { forceAdaptiveThinking: true } } : {}),
     maxTokens: Math.min(MAX_OUTPUT_TOKENS, Math.floor(contextWindow / 4)),

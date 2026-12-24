@@ -2088,3 +2088,23 @@ test('it sends a new Claude that you typed in its effort, up to the highest', as
     output_config: { effort: 'max' },
   });
 });
+
+test('it sends a new OpenAI model that you typed in the highest effort that you picked', async () => {
+  const ctx = setupTest([
+    buildResponsesStream({
+      items: [{ type: 'message', id: 'msg_1', text: 'Peas.' }],
+      status: 'completed',
+    }),
+  ]);
+
+  await ctx.readEvents({
+    ...ctx.responsesProfile({ kind: 'api_key' }),
+    model: 'orchard-large',
+    effort: 'max',
+    unlisted: { contextWindow: 256_000 },
+  });
+
+  const body: unknown = JSON.parse(ctx.scripted.requests[0]?.body ?? '{}');
+
+  expect(body).toMatchObject({ reasoning: { effort: 'max' } });
+});
