@@ -4948,6 +4948,7 @@ declare module '@heynixie/contract' {
           readonly full: {
             readonly period: 'day' | 'week' | 'month';
             readonly resetsOn: string | null;
+            readonly isAfterLoss: boolean;
           } | null;
         }[];
         readonly models: readonly {
@@ -4965,6 +4966,7 @@ declare module '@heynixie/contract' {
             readonly date: string;
           } | null;
         } | null;
+        readonly lostThrough: string | null;
         readonly issues: readonly string[];
       };
       readonly refusal: never;

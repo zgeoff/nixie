@@ -23,7 +23,9 @@ export function PaidTool(props: PaidToolProps): ReactNode {
   return (
     <li aria-label={tool.label} className={pageStyles.row}>
       <h3 className={heading}>{tool.label}</h3>
-      {tool.full === null ? null : <p>{formatFull(tool.full)}</p>}
+      {tool.full === null ? null : (
+        <p>{formatFull({ allowances: tool.allowances, full: tool.full })}</p>
+      )}
       {PERIOD_LABELS.map((row) => (
         <AllowanceField
           each={row.each}

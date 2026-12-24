@@ -20,6 +20,7 @@ function setupTest(read: Partial<SpendingRead> = {}) {
     ],
     models: [],
     shown: null,
+    lostThrough: null,
     issues: [],
     ...read,
   };
@@ -147,7 +148,7 @@ test('it says when a tool that has none left works again', async () => {
         label: 'Web search',
         allowances: { day: 1, week: null, month: null },
         used: { day: 1, week: 1, month: 1 },
-        full: { period: 'day', resetsOn: '2026-11-05' },
+        full: { period: 'day', resetsOn: '2026-11-05', isAfterLoss: false },
       },
     ],
   });
@@ -287,13 +288,13 @@ test('it says what to do when one use costs more than an allowance', async () =>
   const tools = await ctx.page.findByRole('region', { name: 'Paid tools' });
 
   expect(tools).toHaveTextContent(
-    'When one use costs more than an allowance, no new day helps: raise that allowance.',
+    'When one use costs more than an allowance, only raising it helps.',
   );
 });
 
 test("it warns that the other allowances go back to the app's own before you save one, and then shows each new number", async () => {
   const warning =
-    "nixie can't read the allowances you set. The others then go back to this app's own, which you see here.";
+    "nixie can't read the allowances you set. All the others then go back to the amounts this app came with, which you see here.";
 
   const tool = { used: { day: 0, week: 0, month: 0 }, full: null };
 
@@ -345,6 +346,43 @@ test("it warns that the other allowances go back to the app's own before you sav
       drawing: expect.stringContaining('Today: $0.00 of $2.00'),
     },
     after: { alert: null, drawing: expect.stringContaining('Today: $0.00 of $2.00') },
+  });
+});
+
+test('it says what a lost charge waits for, and that No limit for the month ends the longest wait', async () => {
+  const ctx = setupTest({
+    lostThrough: '2026-11-07',
+    tools: [
+      {
+        tool: 'web.search',
+        label: 'Web search',
+        allowances: { day: 5, week: null, month: 50 },
+        used: { day: 0, week: 0, month: 0 },
+        full: { period: 'month', resetsOn: '2026-12-01', isAfterLoss: true },
+      },
+    ],
+  });
+
+  const tool = await ctx.page.findByRole('listitem', { name: 'Web search' });
+
+  const form = within(tool).getByRole('form', { name: 'Web search, a month' });
+
+  await ctx.user.click(within(form).getByRole('button', { name: 'No limit' }));
+
+  expect({
+    alert: ctx.page.getByRole('alert').textContent,
+    line: within(tool).getByText(/^This tool waits/u).textContent,
+    presses: ctx.readPresses(),
+  }).toStrictEqual({
+    alert:
+      "nixie can't read every charge up to November 7. Each allowance starts again with the first new day, week or month after that.",
+    line: "This tool waits for a new month, because nixie can't read every charge. It works again on December 1. To use it sooner, choose No limit for the month. It may then still wait for a new day.",
+    presses: [
+      {
+        operation: 'spending.set-allowance',
+        input: { tool: 'web.search', period: 'month', dollars: null },
+      },
+    ],
   });
 });
 
