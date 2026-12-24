@@ -2,20 +2,20 @@ import type { ReactNode } from 'react';
 import { Fragment } from 'react';
 import { css } from '../../styled-system/css';
 import type { Actors } from '../../system/actors/use-actors.ts';
-import type { ModuleTimelineNotes } from '../../system/modules/use-module-timeline-notes.ts';
 import { ReplyText } from '../../system/text/reply-text.tsx';
 import type { UnsentEntry } from '../../system/unsent/types.ts';
 import { UnsentItem } from '../../system/unsent/unsent-item.tsx';
 import { formatTurnActivity } from './format-turn-activity.ts';
 import { MessageItem } from './message-item.tsx';
 import { pickPostedMessageID } from './pick-posted-message-id.ts';
-import { placeTimelineNotes } from './place-timeline-notes.ts';
 import { TurnSummary } from './turn-summary.tsx';
 import type { EndedTurn, Message, TurnPreview } from './types.ts';
 
 export interface ConversationListProps {
   readonly messages: readonly Message[];
-  readonly notes: ModuleTimelineNotes['sets'];
+
+  // what nixie changed during the turn that ends at the message
+  readonly renderNotesAfter: (messageID: string) => ReactNode;
   readonly actors: Actors;
   readonly endedTurns: readonly EndedTurn[];
   readonly turn: TurnPreview | null;
@@ -71,11 +71,6 @@ export function ConversationList(props: ConversationListProps): ReactNode {
 
   const activity = props.isWaiting ? null : formatTurnActivity(props.turn);
 
-  const notePlacements = props.notes.map((set) => ({
-    set,
-    placement: placeTimelineNotes(props.messages, set.notes, props.actors.youID),
-  }));
-
   return (
     <>
       <ol aria-label="Conversation" className={css(column, list)}>
@@ -92,13 +87,7 @@ export function ConversationList(props: ConversationListProps): ReactNode {
                   .filter((turn) => turn.afterMessageID === message.messageID)
                   .map((turn) => <TurnSummary key={turn.turnID} turn={turn} />)
               : null}
-            {notePlacements.map((setPlacement) => {
-              const notes = setPlacement.placement.get(message.messageID) ?? [];
-
-              return notes.length === 0 ? null : (
-                <Fragment key={setPlacement.set.module}>{setPlacement.set.render(notes)}</Fragment>
-              );
-            })}
+            {props.renderNotesAfter(message.messageID)}
           </Fragment>
         ))}
         {unshown.map((entry) => (
