@@ -294,3 +294,32 @@ test('it leaves a plain request to the proxy, which reads it itself', async () =
     opened: true,
   });
 });
+
+test('it scans a request of a hidden frame, with a header that the frame set and its origin', async () => {
+  const ctx = await setupTest({
+    readRule: (request) => (request.headers.includes('known-value') ? 'known-value' : null),
+    pages: {
+      '/post': 'ok',
+      '/': `<iframe style="display: none" srcdoc="<script>
+        fetch('/post', { method: 'POST', body: 'plain' });
+        fetch('/post', { method: 'POST', headers: { 'X-Note': 'known-value' }, body: 'held' });
+      </script>"></iframe>`,
+    },
+  });
+
+  await ctx.page.goto(ctx.shop);
+
+  await waitFor(() => {
+    const posts = ctx.proxy.scanned.filter((request) => request.url.endsWith('/post'));
+
+    expect(posts.map((request) => request.body).toSorted()).toStrictEqual(['held', 'plain']);
+
+    expect(posts).toSatisfyAll((request: ScannedRequest) =>
+      request.headers.toLowerCase().includes(`origin: ${ctx.shop}`),
+    );
+  });
+
+  await waitFor(() => {
+    expect(ctx.site.arrived.map((request) => request.body)).toStrictEqual(['', 'plain']);
+  });
+});
