@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import type { JsonObject } from '@heynixie/kernel';
 import { isBoundedForm } from './is-bounded-form.ts';
 
 test('it takes a form that uses one part twice', () => {
@@ -20,14 +21,16 @@ test.each([
   ['a part that leads to the whole form', { bed: { $ref: '#' } }],
   [
     'parts that double at each step',
-    Object.fromEntries([
-      ['bed', { $ref: '#/$defs/step0' }],
-      ...Array.from({ length: 30 }, (_, step) => [
-        `step${step}`,
-        { anyOf: [{ $ref: `#/$defs/step${step + 1}` }, { $ref: `#/$defs/step${step + 1}` }] },
-      ]),
-      ['step30', { type: 'string' }],
-    ]),
+    {
+      ...Object.fromEntries(
+        Array.from({ length: 30 }, (_, step): [string, JsonObject] => [
+          `step${step}`,
+          { anyOf: [{ $ref: `#/$defs/step${step + 1}` }, { $ref: `#/$defs/step${step + 1}` }] },
+        ]),
+      ),
+      bed: { $ref: '#/$defs/step0' },
+      step30: { type: 'string' },
+    },
   ],
 ])('it refuses a form with %s, whose check would not end', (_name, parts) => {
   const form = { type: 'object', properties: { bed: { $ref: '#/$defs/bed' } }, $defs: parts };

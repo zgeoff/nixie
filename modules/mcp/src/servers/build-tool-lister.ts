@@ -30,7 +30,7 @@ export function buildToolLister(
         coveredBy: server.connectedBy,
       })),
     work: async (context) => {
-      const failures: unknown[] = [];
+      const failures: Error[] = [];
 
       for (const server of collectUnlisted()) {
         if (context.closing.aborted) {
@@ -54,7 +54,10 @@ export function buildToolLister(
             }),
           );
         } catch (error) {
-          failures.push(error);
+          const failure =
+            error instanceof Error ? error : new Error('a listing failed', { cause: error });
+
+          failures.push(failure);
         }
       }
 

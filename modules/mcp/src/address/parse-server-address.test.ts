@@ -27,8 +27,8 @@ test.each([
   'http://127.0.0.1.orchard.example/mcp',
   'http://192.168.1.20/mcp',
 ])('it refuses %s, and repeats no secret from it', (text) => {
-  expect(parseServerAddress(text)).toStrictEqual({
-    kind: 'invalid',
-    reason: expect.not.stringContaining('pear'),
-  });
+  const parsed = parseServerAddress(text);
+
+  expect(parsed.kind).toBe('invalid');
+  expect(JSON.stringify(parsed)).not.toContain('pear');
 });
