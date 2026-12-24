@@ -21,6 +21,8 @@ function setupTest() {
           you: 'owner',
           widensAccess: 'ask',
           widenByRule: [],
+          alwaysAsk: [],
+          neverStanding: [],
           tapLevels: {},
           isPresent: (presence, level) =>
             presence.evidence === 'fresh' || presence.evidence === level,
@@ -30,6 +32,8 @@ function setupTest() {
         },
         {
           uses: [],
+          pins: {},
+          argumentNames: [],
           isBrought: false,
           ruleRuling: () => ({ kind: 'ask', text: 'no rule allows it', credits: [] }),
           ...facts,
@@ -619,3 +623,28 @@ test.each(['allow', 'ask', 'deny'] as const)(
     });
   },
 );
+
+test('it refuses a later attempt when a deny changed since the answer and cannot be checked', () => {
+  const ctx = setupTest();
+
+  const rule = buildMockStoredRule({
+    name: 'never blocked',
+    ruling: 'deny',
+    impact: { destinations: [{ kind: 'address', in: ['@blocked'] }] },
+  });
+
+  const ruling = ctx.pick({
+    input: buildMockPolicyInput({ check: buildMockAttemptCheck(5) }),
+    ruleRuling: () => ({
+      kind: 'ask',
+      text: "the rule never blocked may decide it, and can't be checked",
+      credits: [rule],
+      conditionErrors: [{ rule: 'never blocked', ruling: 'deny', code: 'place_list_unreadable' }],
+    }),
+  });
+
+  expect(ruling).toMatchObject({
+    kind: 'deny',
+    reason: { text: "the rule never blocked may decide it, and can't be checked" },
+  });
+});

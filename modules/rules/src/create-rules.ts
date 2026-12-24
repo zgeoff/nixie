@@ -1,5 +1,13 @@
-import type { InvalidInput, ReadTx, WiredRead, WiredReadPort, WriteTx } from '@heynixie/kernel';
-import { defineFeature, done, invalid, parseImpactPlaces, refuse } from '@heynixie/kernel';
+import type {
+  InvalidInput,
+  PolicyInput,
+  ReadTx,
+  SubjectRef,
+  WiredRead,
+  WiredReadPort,
+  WriteTx,
+} from '@heynixie/kernel';
+import { defineFeature, done, invalid, refuse } from '@heynixie/kernel';
 import { versioned } from '@heynixie/versions';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
@@ -8,24 +16,27 @@ import { isWidening } from './change/is-widening.ts';
 import type { RuleChange } from './change/is-widening.ts';
 import { renderChange } from './change/render-change.ts';
 import { checkCondition } from './condition/check-condition.ts';
-import { LAPSE_EVERY_MS, RULE_LAPSED_KIND } from './constants.ts';
-import { collectDraftRules } from './draft/collect-draft-rules.ts';
+import { LAPSE_EVERY_MS, READ_IMPACT, RULE_LAPSED_KIND } from './constants.ts';
+import { buildTestRules } from './draft/build-test-rules.ts';
 import { buildGrantTask } from './grant/build-grant-task.ts';
 import { createTaskGrants } from './grant/create-task-grants.ts';
 import type { RuledTask } from './grant/types.ts';
 import { buildListStanding } from './mandate/build-list-standing.ts';
 import { buildProposeMandate } from './mandate/build-propose-mandate.ts';
 import { collectRuleIssues } from './match/collect-rule-issues.ts';
+import { isLooserUse } from './match/is-looser-use.ts';
 import { pickRuling } from './match/pick-ruling.ts';
-import type { RulesRuling } from './match/pick-ruling.ts';
+import { buildOfferedAsk } from './policy/build-offered-ask.ts';
 import { collectRulesSince } from './policy/collect-rules-since.ts';
 import { pickConsent } from './policy/pick-consent.ts';
+import { readCardOffers } from './policy/read-card-offers.ts';
 import { readConditionZone } from './policy/read-condition-zone.ts';
 import { readContacts } from './policy/read-contacts.ts';
 import { readPlaces } from './policy/read-places.ts';
 import { readUses } from './policy/read-uses.ts';
 import { toConditionInput, toRuledAction } from './policy/to-ruled-action.ts';
-import type { ConsentOptions, ListKeeper } from './policy/types.ts';
+import type { CardOffer, ConsentOptions, ListKeeper } from './policy/types.ts';
+import { collectArgumentNames } from './propose/collect-argument-names.ts';
 import { buildLapsesMigration } from './schema/build-lapses-migration.ts';
 import { buildLapsesProjection } from './schema/build-lapses-projection.ts';
 import { buildMandateRulesMigration } from './schema/build-mandate-rules-migration.ts';
@@ -41,28 +52,16 @@ import {
   listOutputSchema,
   missingSchema,
   ruleIDSchema,
-  testInputSchema,
-  testOutputSchema,
 } from './schema/constants.ts';
 import type { ChangeInput } from './schema/constants.ts';
 import { ruleBodySchema } from './schema/rule-body-schema.ts';
 import type { RulesScope, RulesTables } from './schema/rules-tables.ts';
+import { readEffects } from './tables/read-effects.ts';
+import { readListed } from './tables/read-listed.ts';
 import { readRuleRef } from './tables/read-rule-ref.ts';
-import type { InstalledNames, RuleBody, RuledAction, StoredRule } from './types.ts';
+import type { InstalledNames, RuleBody, StoredRule } from './types.ts';
 
 type ListedRule = StoredRule & { readonly state: 'active' | 'retired' };
-
-const READ_IMPACT = {
-  changesData: false,
-  undoable: true,
-  destinations: [],
-  widensAccess: false,
-} as const;
-
-// The rules feature: each rule a versioned item with no undo, its operations, and the policy the
-// distribution hands the kernel. One per host.
-const OWN_ACTION_ISSUE =
-  "the rules never decide your own actions, so these rulings don't apply to this one; only a change that widens access may need your tap";
 
 export interface RulesOptions {
   // the longest a mandate may last
@@ -76,10 +75,15 @@ export interface RulesOptions {
   // the keeper of each list of places a rule can name, such as @known for the places the user knows
   readonly placeLists?: Readonly<Record<`@${string}`, ListKeeper>>;
 
+  // What else a card can do about the action it asks about, such as marking a place known.
+  readonly cardOffers?: WiredReadPort<[asked: PolicyInput], readonly CardOffer[]>;
+
   // the zone your local time reads in, for a condition, a mandate's end and the words of both
   readonly readZone: WiredReadPort<[], string>;
 }
 
+// The rules feature: each rule a versioned item with no undo, its operations, and the policy the
+// distribution hands the kernel. One per host.
 export function createRules(options: RulesOptions) {
   const maxMandateHours = options.maxMandateHours;
   const consent = options.consent;
@@ -228,6 +232,7 @@ export function createRules(options: RulesOptions) {
   };
 
   const grants = createTaskGrants({
+    consent,
     items,
     readActiveRules: (tx) => readStoredRules(tx, 'active'),
     readEffects,
@@ -348,78 +353,15 @@ export function createRules(options: RulesOptions) {
       }),
     ),
 
-    'rules.test': kit.operation({
-      description:
-        'Shows how the rules in force, and the rules with a draft in place, would decide one action, without running it or changing a rule. Reads the rules alone, before the consent the distribution adds.',
-      input: testInputSchema,
-      output: testOutputSchema,
-      refusal: missingSchema,
-      check: (input) => collectPlaceIssues(input.action.impact),
-      impact: () => READ_IMPACT,
-      describe: (input) => ({
-        sentence: `Test a draft of the rule ${input.draft.body.name} on ${input.action.operation}`,
-        fields: [],
+    'rules.test': kit.operation(
+      buildTestRules({
+        consent,
+        placeLists,
+        readZone,
+        readNames,
+        readActiveRules: (tx) => readStoredRules(tx, 'active'),
       }),
-      apply: async (tx, input) => {
-        const stored = await readStoredRules(tx, 'active');
-
-        const issues = collectRuleIssues(input.draft.body, readNames(tx.wired));
-        const draft = { rule: input.draft.rule ?? null, body: input.draft.body };
-        const drafted = collectDraftRules(stored, draft, issues, tx.nowMs);
-
-        if (drafted === null) {
-          return refuse({ code: 'missing' as const });
-        }
-
-        const marked = readListed(tx.wired, input.action.operation)?.content;
-        const tested = input.action.impact;
-        const places = parseTestedPlaces(tested);
-
-        invariant(places.kind === 'parsed', 'the check refused a place that does not parse');
-
-        const action: RuledAction = {
-          operation: input.action.operation,
-          actorID: input.action.actorID,
-          effects: readEffects(tx.wired, input.action.operation),
-          cause: input.action.cause ?? [],
-          impact: {
-            changesData: tested.changesData,
-            undoable: tested.undoable,
-            widensAccess: tested.widensAccess,
-            destinations: await readPlaces(tx.wired, places.destinations, placeLists),
-            contacts: await readContacts(tx.wired, places.contacts, placeLists),
-            ...(tested.uses === undefined ? {} : { uses: tested.uses }),
-            ...(tested.price === undefined ? {} : { price: tested.price }),
-          },
-          input: input.action.input,
-          contentArgs: marked === undefined || marked === null ? 'all' : new Set(marked),
-          atMs: tx.nowMs,
-          zone: await readConditionZone(readZone, tx.wired),
-        };
-
-        const condition = toConditionInput(action);
-
-        const decide = (inForce: readonly StoredRule[]): RulesRuling =>
-          pickRuling(inForce, action, () => ({ condition }));
-
-        const toTested = (ruled: RulesRuling) => ({
-          kind: ruled.kind,
-          text: ruled.text,
-          credits: ruled.credits.map((rule) => ({
-            rule: rule.shortID,
-            version: rule.version,
-            isDraft: rule === drafted.draft,
-          })),
-        });
-
-        return done({
-          current: toTested(decide(stored)),
-          draft: toTested(decide(drafted.rules)),
-          issues:
-            input.action.actorID === consent.you ? [...issues, OWN_ACTION_ISSUE] : [...issues],
-        });
-      },
-    }),
+    ),
   } as const;
 
   const lapses = kit.worker({
@@ -478,19 +420,47 @@ export function createRules(options: RulesOptions) {
     const zone = hasCondition ? await readConditionZone(readZone, tx.wired) : null;
     const action = toRuledAction(input, zone, { places, contacts, uses });
     const condition = toConditionInput(action);
+    const listed = readListed(tx.wired, input.operation);
 
-    return pickConsent(consent, {
+    const ruling = pickConsent(consent, {
       input,
       ruleRuling: (latestAfterMs) =>
-        pickRuling(collectRulesSince(stored, latestAfterMs), action, () => ({ condition })),
+        pickRuling(collectRulesSince(stored, action, latestAfterMs), action, () => ({ condition })),
       uses,
-      isBrought: readListed(tx.wired, input.operation)?.broughtBy !== undefined,
+      pins: listed?.pins ?? {},
+      argumentNames: listed === undefined ? [] : collectArgumentNames(listed.input),
+      isBrought: listed?.broughtBy !== undefined,
     });
+
+    // Nobody sees a question from work with no action.
+    if (ruling.kind !== 'ask' || input.check.kind === 'reach') {
+      return ruling;
+    }
+
+    const offers = await readCardOffers(options.cardOffers, tx.wired, input);
+
+    return buildOfferedAsk(ruling, offers);
   });
 
   return {
     feature,
     policy,
+
+    // Whether nixie would let more through for some action that uses the second thing in place of the
+    // first, so moving something from one group to the other widens access.
+    isWider: kit.policyPort(async (tx, from: SubjectRef, to: SubjectRef) => {
+      const stored = await readStoredRules(tx, 'active');
+      const [before, after] = await readUses([from, to], tx.readShortID);
+
+      invariant(before !== undefined && after !== undefined, 'each thing reads as one use');
+
+      return stored.some(
+        (rule) =>
+          rule.body !== null &&
+          (rule.body.expiresAtMs === undefined || tx.nowMs < rule.body.expiresAtMs) &&
+          isLooserUse(rule.body, before, after),
+      );
+    }),
 
     // The rules that would let the task run without asking now, in words. It writes none of them.
     readTaskProposal: kit.readPort(grants.readProposal),
@@ -498,16 +468,6 @@ export function createRules(options: RulesOptions) {
     // Takes back what a yes to the task's card added, once the task has ended.
     takeBackTask: kit.port(grants.writeTakenBack),
   };
-}
-
-function readEffects(wired: WiredRead, operation: string): readonly string[] {
-  const effects = readListed(wired, operation)?.effects ?? [];
-
-  return effects.length === 0 ? [operation] : effects;
-}
-
-function readListed(wired: WiredRead, operation: string) {
-  return wired.readInstalled().operations.find((listed) => listed.operation === operation);
 }
 
 function collectConditionIssues(input: ChangeInput): readonly InvalidInput[] {
@@ -524,22 +484,4 @@ function collectConditionIssues(input: ChangeInput): readonly InvalidInput[] {
   const checked = checkCondition({ cel: condition, note: input.body.note });
 
   return checked.ok ? [] : [invalid(['body', 'condition'], `${checked.fault}: ${checked.detail}`)];
-}
-
-type TestedImpact = z.output<typeof testInputSchema>['action']['impact'];
-
-function collectPlaceIssues(impact: TestedImpact): readonly InvalidInput[] {
-  const places = parseTestedPlaces(impact);
-
-  return places.kind === 'invalid'
-    ? [invalid(['action', 'impact', 'contacts'], places.reason)]
-    : [];
-}
-
-// The places as the kernel hands them to the policy, except that no contacts written means none.
-function parseTestedPlaces(impact: TestedImpact) {
-  return parseImpactPlaces({
-    destinations: impact.destinations,
-    contacts: impact.contacts ?? [],
-  });
 }

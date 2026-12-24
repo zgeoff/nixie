@@ -34,6 +34,37 @@ test.each<[string, WordedRule, string]>([
     '**Allow** `web.open` when every place it reaches is host `*.example.org` or `@known` or any email.',
   ],
   [
+    'an allow rule on the first words of a command',
+    {
+      ruling: 'allow',
+      effects: ['desk.run'],
+      checks: [{ arg: 'command', op: 'first-words', value: 'git status' }],
+    },
+    '**Allow** `desk.run` when `command` starts with `git status`. The command can contact any site and reach anyone.',
+  ],
+  [
+    'an allow rule on a command and the person it reaches',
+    {
+      ruling: 'allow',
+      checks: [
+        { arg: 'command', op: 'first-words', value: 'mail robin' },
+        { arg: 'folder', op: 'left-out' },
+        { arg: 'as', op: 'left-out' },
+      ],
+      impact: { destinations: [{ kind: 'address', in: ['robin@post.example'] }] },
+    },
+    '**Allow** any action when every place it reaches is address `robin@post.example`, `command` starts with `mail robin` and `folder` and `as` are left out. The command can contact any site.',
+  ],
+  [
+    'an allow rule on a command that stays inside nixie',
+    {
+      ruling: 'allow',
+      checks: [{ arg: 'command', op: 'first-words', value: 'ls' }],
+      impact: { destinations: 'none' },
+    },
+    '**Allow** any action when it reaches no place outside nixie and `command` starts with `ls`.',
+  ],
+  [
     'a price',
     { ruling: 'ask', effects: ['wallet.pay'], impact: { price: { over: 20 } } },
     '**Ask** before `wallet.pay` when it costs over $20.',

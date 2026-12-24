@@ -39,6 +39,22 @@ const checkSchema = z
       op: z.literal('matches'),
       value: z.string().min(1).describe('Exact text, or a pattern whose only wildcard is *.'),
     }),
+    z.strictObject({
+      arg: argumentPathSchema,
+      op: z.literal('first-words'),
+      value: z
+        .string()
+        .regex(
+          /^[^\s*]+(?: [^\s*]+)*$/u,
+          'the first words of a command are words with one space between',
+        )
+        .describe(
+          'The words a command starts with, such as git status. In an allow rule it fits no text that runs a second command.',
+        ),
+    }),
+    z
+      .strictObject({ arg: argumentPathSchema, op: z.literal('left-out') })
+      .describe('Passes only when the action leaves the argument out.'),
     z.strictObject({ arg: argumentPathSchema, op: z.literal('lt'), value: z.number() }),
     z.strictObject({ arg: argumentPathSchema, op: z.literal('gt'), value: z.number() }),
   ])

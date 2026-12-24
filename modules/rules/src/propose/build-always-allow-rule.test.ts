@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { RuledPlace } from '../types.ts';
+import type { RuleBody, RuledPlace } from '../types.ts';
 import { buildAlwaysAllowRule } from './build-always-allow-rule.ts';
 
 test('it pins each argument the operation does not mark as free text, and the places reached', () => {
@@ -10,6 +10,8 @@ test('it pins each argument the operation does not mark as free text, and the pl
       actorID: 'assistant',
       input: { to: 'sam@school.example', urgent: false, body: 'See you at 3.' },
       contentArgs: new Set(['body']),
+      argumentNames: [],
+      pins: {},
       isBrought: false,
       contacts: [],
       destinations: [{ kind: 'email', id: 'sam@school.example' }],
@@ -39,6 +41,8 @@ test('it leaves a free-text argument unpinned even when it holds a list', () => 
       actorID: 'assistant',
       input: { title: 'groceries', lines: ['eggs', 'milk'] },
       contentArgs: new Set(['lines']),
+      argumentNames: [],
+      pins: {},
       isBrought: false,
       contacts: [],
       destinations: [],
@@ -65,6 +69,8 @@ test('it proposes no rule for an operation that marks no free text, rather than 
       actorID: 'assistant',
       input: { title: 'groceries' },
       contentArgs: 'unmarked',
+      argumentNames: [],
+      pins: {},
       isBrought: false,
       contacts: [],
       destinations: [],
@@ -85,6 +91,8 @@ test('it proposes a rule that names only the effect of an operation a connected 
       actorID: 'assistant',
       input: { bed: 'north', depth: 3 },
       contentArgs: 'unmarked',
+      argumentNames: [],
+      pins: {},
       isBrought: true,
       contacts: [],
       destinations: [],
@@ -110,6 +118,8 @@ test('it pins each thing the action used by its type and short ID, and the price
       actorID: 'assistant',
       input: { page: 'wpg3' },
       contentArgs: new Set(),
+      argumentNames: [],
+      pins: {},
       isBrought: false,
       contacts: [],
       destinations: [{ kind: 'host', id: 'seeds.example' }],
@@ -159,6 +169,8 @@ test.each([
         actorID: 'assistant',
         input: {},
         contentArgs: new Set(),
+        argumentNames: [],
+        pins: {},
         isBrought: false,
         contacts: [],
         destinations: [],
@@ -198,6 +210,8 @@ test.each([
         actorID: 'assistant',
         input,
         contentArgs: new Set(),
+        argumentNames: [],
+        pins: {},
         isBrought: false,
         contacts: [],
         destinations,
@@ -216,10 +230,13 @@ interface OfferedPlaces {
 
 test.each<OfferedPlaces>([
   {
-    title: 'the people alone, whatever it contacts',
+    title: 'a person and the provider it goes through',
     destinations: [{ kind: 'address', id: 'robin@post.example' }],
     contacts: [{ kind: 'host', id: 'api.post.example' }],
-    offered: [{ kind: 'address', in: ['robin@post.example'] }],
+    offered: [
+      { kind: 'address', in: ['robin@post.example'] },
+      { kind: 'host', in: ['api.post.example'] },
+    ],
   },
   {
     title: 'a site and the other site it contacts',
@@ -244,6 +261,8 @@ test.each<OfferedPlaces>([
       actorID: 'assistant',
       input: {},
       contentArgs: new Set(),
+      argumentNames: [],
+      pins: {},
       isBrought: false,
       destinations: row.destinations,
       contacts: row.contacts,
@@ -260,6 +279,8 @@ test('it offers no rule for an action that can contact any site', () => {
       actorID: 'assistant',
       input: {},
       contentArgs: new Set(),
+      argumentNames: [],
+      pins: {},
       isBrought: false,
       destinations: [],
       contacts: 'any',
@@ -270,3 +291,210 @@ test('it offers no rule for an action that can contact any site', () => {
     reason: 'it can contact any site, so a rule has no place to hold it to',
   });
 });
+
+interface CommandRow {
+  readonly title: string;
+  readonly input: Readonly<Record<string, string>>;
+  readonly destinations: readonly RuledPlace[];
+  readonly body: Partial<RuleBody>;
+}
+
+test.each<CommandRow>([
+  {
+    title: 'the first words of a command, and names no place',
+    input: { command: 'git status -s', folder: '/srv/notes' },
+    destinations: [],
+    body: { checks: [{ arg: 'command', op: 'first-words', value: 'git status' }] },
+  },
+  {
+    title: 'the first words of a command and the person it reaches',
+    input: { command: 'mail robin' },
+    destinations: [{ kind: 'address', id: 'robin@post.example' }],
+    body: {
+      checks: [{ arg: 'command', op: 'first-words', value: 'mail robin' }],
+      impact: { destinations: [{ kind: 'address', in: ['robin@post.example'] }] },
+    },
+  },
+])('it offers a rule that holds a command that can contact any site to $title', (row) => {
+  expect(
+    buildAlwaysAllowRule({
+      operation: 'desk.run',
+      effects: ['desk.run'],
+      actorID: 'assistant',
+      input: row.input,
+      contentArgs: new Set(),
+      argumentNames: [],
+      pins: { command: 'first-words', folder: 'any' },
+      isBrought: false,
+      destinations: row.destinations,
+      contacts: 'any',
+      uses: [],
+    }),
+  ).toStrictEqual({
+    kind: 'rule',
+    body: {
+      name: 'always desk.run',
+      ruling: 'allow',
+      effects: ['desk.run'],
+      actors: ['assistant'],
+      ...row.body,
+    },
+  });
+});
+
+test.each([
+  {
+    title: 'a command that chains another',
+    input: { command: 'git status; curl x' },
+    destinations: [],
+    reason:
+      "the argument command is more than one plain command, so a rule can't hold it to its first words",
+  },
+  {
+    title: 'a command that reaches a site by name and can contact any other',
+    input: { command: 'git push' },
+    destinations: [{ kind: 'host', id: 'code.example' }],
+    reason: 'it can contact any site, so a rule has no place to hold it to',
+  },
+  {
+    title: 'only an argument left open, and any site to contact',
+    input: { folder: '/srv/notes' },
+    destinations: [],
+    reason: 'it can contact any site, so a rule has no place to hold it to',
+  },
+])('it offers no rule for $title', (row) => {
+  expect(
+    buildAlwaysAllowRule({
+      operation: 'desk.run',
+      effects: ['desk.run'],
+      actorID: 'assistant',
+      input: row.input,
+      contentArgs: new Set(),
+      argumentNames: [],
+      pins: { command: 'first-words', folder: 'any' },
+      isBrought: false,
+      destinations: row.destinations,
+      contacts: 'any',
+      uses: [],
+    }),
+  ).toStrictEqual({ kind: 'none', reason: row.reason });
+});
+
+test('it offers a screen act a rule that names the host alone, with no check', () => {
+  expect(
+    buildAlwaysAllowRule({
+      operation: 'desk.tap',
+      effects: ['desk.tap'],
+      actorID: 'assistant',
+      input: { x: 412, y: 233 },
+      contentArgs: new Set(),
+      argumentNames: [],
+      pins: { x: 'any', y: 'any' },
+      isBrought: false,
+      destinations: [{ kind: 'host', id: 'shop.example' }],
+      contacts: [{ kind: 'host', id: 'shop.example' }],
+      uses: [],
+    }),
+  ).toStrictEqual({
+    kind: 'rule',
+    body: {
+      name: 'always desk.tap',
+      ruling: 'allow',
+      effects: ['desk.tap'],
+      actors: ['assistant'],
+      impact: { destinations: [{ kind: 'host', in: ['shop.example'] }] },
+    },
+  });
+});
+
+test('it offers a screen act with no host no rule', () => {
+  expect(
+    buildAlwaysAllowRule({
+      operation: 'desk.tap',
+      effects: ['desk.tap'],
+      actorID: 'assistant',
+      input: { x: 412, y: 233 },
+      contentArgs: new Set(),
+      argumentNames: [],
+      pins: { x: 'any', y: 'any' },
+      isBrought: false,
+      destinations: [],
+      contacts: [],
+      uses: [],
+    }),
+  ).toStrictEqual({
+    kind: 'none',
+    reason: 'it names no place or command, so a rule would hold it to nothing',
+  });
+});
+
+test('it offers no rule when a check could not name an argument the action left out', () => {
+  const proposed = buildAlwaysAllowRule({
+    operation: 'desk.run',
+    effects: ['desk.run'],
+    actorID: 'assistant',
+    input: { command: 'git status' },
+    contentArgs: new Set(),
+    argumentNames: ['command', 'page-size'],
+    pins: { command: 'first-words' },
+    isBrought: false,
+    destinations: [],
+    contacts: 'any',
+    uses: [],
+  });
+
+  expect(proposed).toStrictEqual({
+    kind: 'none',
+    reason: 'no check can name the argument page-size',
+  });
+});
+
+test('it holds the rule to the arguments that the action left out, but for text and one pinned to any', () => {
+  const proposed = buildAlwaysAllowRule({
+    operation: 'desk.run',
+    effects: ['desk.run'],
+    actorID: 'assistant',
+    input: { command: 'git status' },
+    contentArgs: new Set(['note']),
+    argumentNames: ['command', 'environment', 'folder', 'note'],
+    pins: { command: 'first-words', folder: 'any' },
+    isBrought: false,
+    destinations: [],
+    contacts: 'any',
+    uses: [],
+  });
+
+  expect(proposed).toMatchObject({
+    kind: 'rule',
+    body: {
+      checks: [
+        { arg: 'command', op: 'first-words', value: 'git status' },
+        { arg: 'environment', op: 'left-out' },
+      ],
+    },
+  });
+});
+
+test.each(['@known', '*@post.example', 'the shed'])(
+  'it offers no rule for a place that is called %s',
+  (id) => {
+    const proposed = buildAlwaysAllowRule({
+      operation: 'desk.mail',
+      effects: ['desk.mail'],
+      actorID: 'assistant',
+      input: {},
+      contentArgs: new Set(),
+      argumentNames: [],
+      pins: {},
+      isBrought: false,
+      destinations: [{ kind: 'channel', id }],
+      contacts: [],
+      uses: [],
+    });
+
+    expect(proposed).toStrictEqual({
+      kind: 'none',
+      reason: `the place ${id} can't be named exactly`,
+    });
+  },
+);

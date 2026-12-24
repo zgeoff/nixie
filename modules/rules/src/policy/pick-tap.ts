@@ -4,6 +4,9 @@ export interface TappedAction {
   readonly operation: string;
   readonly effects: readonly string[];
   readonly widensAccess: boolean;
+
+  // whether the distribution has the action always ask
+  readonly alwaysAsks: boolean;
 }
 
 const STRONGEST_FIRST = ['fresh', 'recent', 'none'] as const;
@@ -23,5 +26,5 @@ export function pickTap(levels: 'none' | Readonly<Record<string, Tap>>, action: 
 
   const strongest = STRONGEST_FIRST.find((level) => named.has(level));
 
-  return strongest ?? (action.widensAccess ? 'recent' : 'none');
+  return strongest ?? (action.widensAccess || action.alwaysAsks ? 'recent' : 'none');
 }

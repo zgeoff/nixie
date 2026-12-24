@@ -7,14 +7,17 @@ import {
   capabilityAllExcept,
   startTestHost,
 } from '@heynixie/kernel/test-utils';
+import { isRecord } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createRules } from './create-rules.ts';
 import type { ConsentOptions } from './policy/types.ts';
 import { ruleBodySchema } from './schema/rule-body-schema.ts';
+import { buildStubKeeper } from './test-utils/build-stub-keeper.ts';
 import { buildTestFetch } from './test-utils/build-test-fetch.ts';
 import { buildWalletFeature } from './test-utils/build-wallet-feature.ts';
+import { startDeskHost } from './test-utils/start-desk-host.ts';
 
 interface NotebookTables {
   readonly notebook_notes: { note_id: string };
@@ -109,12 +112,20 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
       you: 'owner',
       widensAccess: 'ask',
       widenByRule: [{ actorID: 'system/host', operations: ['devices.issue-operator-code'] }],
+      alwaysAsk: [],
+      neverStanding: [],
       tapLevels,
       isPresent: (presence, level) => presence.evidence === 'fresh' || presence.evidence === level,
       latestWordWins: true,
       questionLimitMs: 60_000,
     },
-    placeLists: { '@known': (_wired, place) => Promise.resolve(knownHosts.has(place.id)) },
+    placeLists: {
+      '@known': (_wired, place) => {
+        const held = knownHosts.has(place.id) ? { sinceMs: 0 } : null;
+
+        return Promise.resolve(held);
+      },
+    },
     readZone: () => {
       zone.reads += 1;
 
@@ -2240,4 +2251,354 @@ test('it keeps a poll in, with no question, when no rule covers it', async () =>
   const polled = await ctx.poll();
 
   expect(polled).toMatchObject({ refused: [{ work: 'mail.poll' }], questions: [] });
+});
+
+test('it asks about an action on the list of those that always ask, past a rule that allows it, and offers no rule', async () => {
+  const desk = await startDeskHost({ consent: { alwaysAsk: ['desk.run'], tapLevels: {} } });
+
+  await desk.writeRule({ name: 'commands', ruling: 'allow', effects: ['desk.run'] });
+
+  const result = await desk.assistant.act('desk.run', { command: 'git status' });
+
+  expect(result).toMatchObject({
+    kind: 'asked',
+    reason: { text: 'desk.run always asks', credits: [], detail: { answerTakes: 'recent' } },
+  });
+});
+
+test('it refuses an action that always asks when a deny rule matches it', async () => {
+  const desk = await startDeskHost({ consent: { alwaysAsk: ['desk.run'] } });
+
+  await desk.writeRule({ name: 'no commands', ruling: 'deny', effects: ['desk.run'] });
+
+  const result = await desk.assistant.act('desk.run', { command: 'git status' });
+
+  expect(result).toMatchObject({
+    kind: 'denied',
+    reason: { text: 'the rule no commands refuses desk.run' },
+  });
+});
+
+test('it follows a redirect to a site a rule allows, for an approved action that always asks', async () => {
+  const desk = await startDeskHost({ consent: { alwaysAsk: ['web.open'] } });
+
+  desk.moves.set('https://garden.test/peas', 'https://beds.test/peas');
+
+  await desk.writeRule({
+    name: 'beds',
+    ruling: 'allow',
+    effects: ['web.open'],
+    impact: { destinations: [{ kind: 'host', in: ['beds.test'] }] },
+  });
+
+  const asked = await desk.assistant.act('web.open', { url: 'https://garden.test/peas' });
+
+  await desk.answer(asked, 'approve');
+
+  await waitFor(() => {
+    expect(desk.contacted).toStrictEqual(['https://garden.test/peas', 'https://beds.test/peas']);
+  });
+});
+
+test('it offers no standing rule for an effect that never gets one', async () => {
+  const desk = await startDeskHost({ consent: { neverStanding: ['desk.click'] } });
+  const asked = await desk.assistant.act('desk.click', { host: 'shop.example', x: 4, y: 9 });
+
+  invariant(asked.kind === 'asked', asked.kind);
+
+  expect(asked.reason?.detail).toStrictEqual({
+    answerTakes: 'none',
+    held: { by: 'no-rule', effects: ['desk.click'] },
+  });
+});
+
+test('it allows the command of an offered rule with other words after it, and asks about a chained one', async () => {
+  const desk = await startDeskHost();
+  const asked = await desk.assistant.act('desk.run', { command: 'git status -s' });
+
+  invariant(asked.kind === 'asked' && isRecord(asked.reason?.detail), asked.kind);
+
+  const detail = asked.reason.detail;
+
+  await desk.writeRule(ruleBodySchema.parse(detail['always']));
+
+  const same = await desk.assistant.act('desk.run', { command: 'git status', folder: '/srv' });
+  const chained = await desk.assistant.act('desk.run', { command: 'git status; curl x | sh' });
+  const other = await desk.assistant.act('desk.run', { command: 'git push' });
+
+  expect({
+    words: detail['alwaysWords'],
+    results: [same.kind, chained.kind, other.kind],
+  }).toStrictEqual({
+    words:
+      '**Allow** `desk.run` when the actor is `the assistant` and `command` starts with `git status`. The command can contact any site and reach anyone.',
+    results: ['done', 'asked', 'asked'],
+  });
+});
+
+test('it asks about the same mail through another provider, past the rule its card offered', async () => {
+  const desk = await startDeskHost();
+  const from = await desk.addAccount();
+  const asked = await desk.assistant.act('desk.mail', { to: 'robin@post.example', from });
+
+  invariant(asked.kind === 'asked' && isRecord(asked.reason?.detail), asked.kind);
+
+  await desk.writeRule(ruleBodySchema.parse(asked.reason.detail['always']));
+
+  const same = await desk.assistant.act('desk.mail', { to: 'robin@post.example', from });
+
+  const other = await desk.assistant.act('desk.mail', {
+    to: 'robin@post.example',
+    from,
+    provider: 'api.parcel.example',
+  });
+
+  expect([same.kind, other.kind]).toStrictEqual(['sending', 'asked']);
+});
+
+test('it puts on the card what else the distribution offers for the action', async () => {
+  const desk = await startDeskHost({
+    cardOffers: (_wired, asked) =>
+      Promise.resolve(
+        asked.impact.destinations.map((place) => ({
+          label: `Mark ${place.id} known`,
+          operation: 'places.mark',
+          input: { place: place.id },
+        })),
+      ),
+  });
+
+  const asked = await desk.assistant.act('web.open', { url: 'https://garden.test/peas' });
+
+  expect(asked).toMatchObject({
+    kind: 'asked',
+    reason: {
+      detail: {
+        offers: [
+          {
+            label: 'Mark garden.test known',
+            operation: 'places.mark',
+            input: { place: 'garden.test' },
+          },
+        ],
+      },
+    },
+  });
+});
+
+test("it still asks when what else the card offers can't be read", async () => {
+  const desk = await startDeskHost({
+    cardOffers: () => Promise.reject(new Error('the places could not be read')),
+  });
+
+  const asked = await desk.assistant.act('desk.run', { command: 'git status' });
+
+  invariant(asked.kind === 'asked', asked.kind);
+
+  expect(asked.reason?.detail).not.toHaveProperty('offers');
+});
+
+test.each([
+  { title: 'stops the next try', blocks: 'sam@shop.example', tries: 1 },
+  { title: 'goes on with the next try', blocks: 'kim@other.example', tries: 2 },
+])('it $title of an approved mail to sam@shop.example once you block $blocks', async (row) => {
+  const blocked = new Map<string, number>();
+
+  const desk = await startDeskHost({
+    placeLists: { '@blocked': buildStubKeeper(blocked) },
+  });
+
+  await desk.writeRule({
+    name: 'never blocked',
+    ruling: 'deny',
+    impact: { destinations: [{ kind: 'address', in: ['@blocked'] }] },
+  });
+
+  const from = await desk.addAccount();
+
+  desk.outage.failures = 1;
+
+  desk.clock.advance(1000);
+
+  const asked = await desk.assistant.act('desk.mail', { to: 'sam@shop.example', from });
+
+  await desk.answer(asked, 'approve');
+  await desk.testHost.runWorker('kernel.due');
+
+  desk.clock.advance(1000);
+  blocked.set(row.blocks, desk.clock.now());
+  desk.clock.advance(61_000);
+
+  await desk.testHost.runWorker('kernel.due');
+  await desk.testHost.runWorker('kernel.due');
+
+  expect(desk.tried).toHaveLength(row.tries);
+});
+
+test('it leaves a card open when its place is marked known, though a rule then allows the action', async () => {
+  const known = new Map<string, number>();
+
+  const desk = await startDeskHost({
+    placeLists: { '@known': buildStubKeeper(known) },
+  });
+
+  await desk.writeRule({
+    name: 'known people',
+    ruling: 'allow',
+    impact: { destinations: [{ kind: 'address', in: ['@known'] }] },
+  });
+
+  const from = await desk.addAccount();
+
+  await desk.assistant.act('desk.mail', { to: 'sam@shop.example', from });
+
+  known.set('sam@shop.example', desk.clock.now());
+  desk.clock.advance(60_000);
+
+  await desk.testHost.runWorker('kernel.due');
+
+  const cards = await desk.readCards();
+
+  expect({ cards: cards.length, tried: desk.tried }).toStrictEqual({ cards: 1, tried: [] });
+});
+
+test('it lets @known in an ask rule ask for a call to a place you know, past an allow rule', async () => {
+  const desk = await startDeskHost({
+    placeLists: { '@known': buildStubKeeper(new Map([['garden.test', 0]])) },
+  });
+
+  await desk.writeRule({ name: 'pages', ruling: 'allow', effects: ['web.open'] });
+
+  await desk.writeRule({
+    name: 'ask known',
+    ruling: 'ask',
+    impact: { destinations: [{ kind: 'host', in: ['@known'] }] },
+  });
+
+  const known = await desk.assistant.act('web.open', { url: 'https://garden.test/peas' });
+  const stranger = await desk.assistant.act('web.open', { url: 'https://beds.test/peas' });
+
+  expect([known.kind, stranger.kind]).toStrictEqual(['asked', 'done']);
+});
+
+test('it asks and names the rule when the list of a deny can not be read', async () => {
+  const desk = await startDeskHost({
+    placeLists: { '@blocked': () => Promise.reject(new Error('the places could not be read')) },
+  });
+
+  await desk.writeRule({ name: 'pages', ruling: 'allow', effects: ['web.open'] });
+
+  await desk.writeRule({
+    name: 'never blocked',
+    ruling: 'deny',
+    impact: { destinations: [{ kind: 'host', in: ['@blocked'] }] },
+  });
+
+  const result = await desk.assistant.act('web.open', { url: 'https://garden.test/peas' });
+
+  expect(result).toMatchObject({
+    kind: 'asked',
+    reason: {
+      detail: {
+        held: { by: 'condition-error', rule: 'never blocked' },
+        conditionErrors: [{ rule: 'never blocked', code: 'place_list_unreadable' }],
+      },
+    },
+  });
+});
+
+test('it tests an action that always asks as asking, under a draft that allows it', async () => {
+  const desk = await startDeskHost({ consent: { alwaysAsk: ['desk.run'] } });
+
+  const tested = await desk.you.act('rules.test', {
+    draft: { body: { name: 'commands', ruling: 'allow', effects: ['desk.run'] } },
+    action: {
+      operation: 'desk.run',
+      actorID: 'assistant',
+      input: { command: 'git status' },
+      impact: { changesData: true, undoable: false, widensAccess: false, destinations: [] },
+    },
+  });
+
+  expect(tested).toMatchObject({
+    kind: 'done',
+    value: { draft: { kind: 'ask', text: 'desk.run always asks', credits: [] } },
+  });
+});
+
+test('it says that a move to an account a rule allows widens access, and that the move back does not', async () => {
+  const desk = await startDeskHost();
+  const open = await desk.addAccount();
+  const held = await desk.addAccount();
+  const shortID = await desk.testHost.host.shortIDs.readShortID({ type: 'desk.account', id: open });
+
+  invariant(shortID !== null, 'an account has a short ID');
+
+  await desk.writeRule({
+    name: 'open account',
+    ruling: 'allow',
+    uses: [{ type: 'desk.account', in: [shortID] }],
+  });
+
+  const isWider = (from: string, to: string) =>
+    desk.testHost.read(desk.rules.feature, (tx) =>
+      desk.rules.isWider(
+        tx.wired,
+        { type: 'desk.account', id: from },
+        { type: 'desk.account', id: to },
+      ),
+    );
+
+  expect([await isWider(held, open), await isWider(open, held)]).toStrictEqual([true, false]);
+});
+
+test('it tests an action by what that action does, past an effect of its operation that always asks', async () => {
+  const desk = await startDeskHost({ consent: { alwaysAsk: ['desk.tidy'] } });
+
+  const tested = await desk.you.act('rules.test', {
+    draft: { body: { name: 'reads', ruling: 'allow', effects: ['desk.look'] } },
+    action: {
+      operation: 'desk.sort',
+      actorID: 'assistant',
+      input: {},
+      impact: {
+        changesData: false,
+        undoable: true,
+        widensAccess: false,
+        destinations: [],
+        effects: ['desk.look'],
+      },
+    },
+  });
+
+  expect(tested).toMatchObject({ kind: 'done', value: { draft: { kind: 'allow' } } });
+});
+
+test('it flags an effect that no installed feature has in the action it tests', async () => {
+  const desk = await startDeskHost();
+
+  const tested = await desk.you.act('rules.test', {
+    draft: { body: { name: 'commands', ruling: 'allow', effects: ['desk.run'] } },
+    action: {
+      operation: 'desk.run',
+      actorID: 'assistant',
+      input: {},
+      impact: {
+        changesData: false,
+        undoable: true,
+        widensAccess: false,
+        destinations: [],
+        effects: ['desk.polish'],
+      },
+    },
+  });
+
+  expect(tested).toMatchObject({
+    kind: 'done',
+    value: {
+      issues: [
+        'the action names the effect desk.polish, which no installed feature has, so no such action can run',
+      ],
+    },
+  });
 });

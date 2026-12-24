@@ -1,25 +1,19 @@
 import { match } from 'ts-pattern';
-import type { MatchFields, RuleBody, RuleCheck, RuledAction, RuledUse } from '../types.ts';
+import type { MatchFields, RuleCheck, RuledAction, RuledUse } from '../types.ts';
 import { findArgument } from './find-argument.ts';
+import { isCommandCaught } from './is-command-caught.ts';
+import { isCommandCovered } from './is-command-covered.ts';
 import { isPatternMatch } from './is-pattern-match.ts';
 import { isPlacesMatch } from './is-places-match.ts';
 
-// A block reads the lists the other way to its rule, so an action that a block covers only in part
-// gets the stricter outcome. Effects match by name alone, so a name no installed feature has matches
-// no action, in the rule and in a block alike.
-export function isFixedMatch(rule: RuleBody, action: RuledAction): boolean {
-  const isAllow = rule.ruling === 'allow';
-
-  return (
-    (rule.expiresAtMs === undefined || action.atMs < rule.expiresAtMs) &&
-    isFieldsMatch(rule, action, isAllow) &&
-    !(rule.except ?? []).some((block) => isFieldsMatch(block, action, !isAllow))
-  );
-}
-
-// `isCovering` reads the lists the way an allow rule covers an action, every value listed;
-// otherwise on any one value, as an ask rule does.
-function isFieldsMatch(fields: MatchFields, action: RuledAction, isCovering: boolean): boolean {
+// Whether the fields of a rule, or of one of its blocks, fit an action. `isCovering` reads the lists
+// the way an allow rule covers an action, every value listed; otherwise on any one value, as an ask
+// rule does. Effects match by name alone, so a name no installed feature has matches no action.
+export function isFieldsMatch(
+  fields: MatchFields,
+  action: RuledAction,
+  isCovering: boolean,
+): boolean {
   return (
     (fields.effects === undefined || isEffectsMatch(fields.effects, action.effects, isCovering)) &&
     (fields.impact === undefined || isImpactMatch(fields.impact, action, isCovering)) &&
@@ -100,6 +94,11 @@ function isUsesMatch(
 
 function isCheckMet(check: RuleCheck, input: unknown, isCovering: boolean): boolean {
   const value = findArgument(input, check.arg);
+
+  if (check.op === 'left-out') {
+    return value === undefined;
+  }
+
   const values: readonly unknown[] = Array.isArray(value) ? value : [value];
 
   if (value === undefined || values.length === 0) {
@@ -107,17 +106,25 @@ function isCheckMet(check: RuleCheck, input: unknown, isCovering: boolean): bool
   }
 
   return isCovering
-    ? values.every((item) => isCheckPassed(check, item))
-    : values.some((item) => isCheckPassed(check, item));
+    ? values.every((item) => isCheckPassed(check, item, isCovering))
+    : values.some((item) => isCheckPassed(check, item, isCovering));
 }
 
-function isCheckPassed(check: RuleCheck, value: unknown): boolean {
+type ValueCheck = Exclude<RuleCheck, { readonly op: 'left-out' }>;
+
+function isCheckPassed(check: ValueCheck, value: unknown, isCovering: boolean): boolean {
   return match(check)
     .with({ op: 'eq' }, (eq) => isSameScalar(eq.value, value))
     .with({ op: 'in' }, (within) => within.value.some((listed) => isSameScalar(listed, value)))
     .with(
       { op: 'matches' },
       (pattern) => typeof value === 'string' && isPatternMatch(pattern.value, value),
+    )
+    .with(
+      { op: 'first-words' },
+      (first) =>
+        typeof value === 'string' &&
+        (isCovering ? isCommandCovered(first.value, value) : isCommandCaught(first.value, value)),
     )
     .with({ op: 'lt' }, (less) => typeof value === 'number' && value < less.value)
     .with({ op: 'gt' }, (more) => typeof value === 'number' && value > more.value)

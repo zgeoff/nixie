@@ -69,6 +69,11 @@ const testedImpactSchema = z.object({
   undoable: z.boolean(),
   widensAccess: z.boolean(),
   destinations: z.array(placeSchema),
+  effects: z
+    .array(z.string())
+    .min(1)
+    .optional()
+    .describe('What this one action does. Leave it out for all that the operation lists.'),
   contacts: z
     .union([z.literal('any'), z.array(contactSchema)])
     .optional()

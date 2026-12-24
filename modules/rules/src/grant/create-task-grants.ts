@@ -3,7 +3,11 @@ import type { VersionedCore } from '@heynixie/versions';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { collectTaskRuleChanges } from '../propose/collect-task-rule-changes.ts';
-import type { TaskRuleChange, TaskRuleChanges } from '../propose/collect-task-rule-changes.ts';
+import type {
+  TaskRuleChange,
+  TaskRuleChanges,
+  TaskRuleInput,
+} from '../propose/collect-task-rule-changes.ts';
 import type { RulesScope, RulesTables } from '../schema/rules-tables.ts';
 import type { RuleBody, StoredRule, WrittenRule } from '../types.ts';
 import { pickTakenBack } from './pick-taken-back.ts';
@@ -11,6 +15,7 @@ import { renderTaskChange } from './render-task-change.ts';
 import type { RuledTask, TaskProposal } from './types.ts';
 
 export interface TaskGrantsDeps {
+  readonly consent: TaskRuleInput['consent'];
   readonly items: Pick<
     VersionedCore<'rules', 'rule', RulesTables, RuleBody, never>,
     'edit' | 'list' | 'read' | 'retire'
@@ -36,6 +41,7 @@ export function createTaskGrants(deps: TaskGrantsDeps): TaskGrants {
     const rules = await deps.readActiveRules(tx);
 
     return collectTaskRuleChanges({
+      consent: deps.consent,
       rules,
       task: task.task,
       runType: task.runType,

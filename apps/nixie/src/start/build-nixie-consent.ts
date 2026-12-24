@@ -20,6 +20,8 @@ export function buildNixieConsent(actors: Actors, taps: TapSource): ConsentOptio
     you: actors.owner.id,
     widensAccess: 'ask',
     widenByRule: [{ actorID: actors.host.id, operations: [...HOST_CODE_OPERATIONS] }],
+    alwaysAsk: [],
+    neverStanding: [],
     tapLevels: taps.canTap ? TAP_LEVELS : 'none',
     isPresent: taps.isPresent,
     latestWordWins: true,

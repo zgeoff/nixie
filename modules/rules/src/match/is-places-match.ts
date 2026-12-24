@@ -1,5 +1,5 @@
 import { PLACE_LIST_NAME } from '../constants.ts';
-import type { MatchFields, RuledAction, RuledPlace } from '../types.ts';
+import type { HeldList, MatchFields, RuledAction, RuledPlace } from '../types.ts';
 import { isPatternMatch } from './is-pattern-match.ts';
 import { normalizeHost } from './normalize-host.ts';
 import { normalizeOrigin } from './normalize-origin.ts';
@@ -81,14 +81,14 @@ function isRangeOf(entry: Entry, place: RuledPlace): boolean {
 
 // A name such as @known stands for a list that another feature keeps. A name that nothing keeps
 // holds no place, and the editor flags it.
-function isListed(entry: Entry, id: string, lists: readonly string[] | undefined): boolean {
+function isListed(entry: Entry, id: string, lists: readonly HeldList[] | undefined): boolean {
   return (
     entry.in === undefined ||
     entry.in.some((name) => {
       const pattern = toPattern(entry, name);
 
       return PLACE_LIST_NAME.test(name)
-        ? lists?.includes(name) === true
+        ? lists?.some((list) => list.name === name) === true
         : isPatternMatch(pattern, id);
     })
   );

@@ -113,6 +113,10 @@ async function setupTest() {
     return beds.length;
   });
 
+  const readBedShortID = gardenKit.policyPort((tx, bedID: string) =>
+    tx.readShortID({ type: 'garden.bed', id: bedID }),
+  );
+
   const garden = gardenKit.feature({
     operations: {},
     projections: [
@@ -287,6 +291,8 @@ async function setupTest() {
         return outcome;
       }),
     countFromShed: () => testHost.read(shed, (tx) => countBeds(tx.wired)),
+    readBedShortID: (bedID: string) =>
+      testHost.host.readPorts((wired) => readBedShortID(wired, bedID)),
     countFromHost: () => testHost.host.readPorts((wired) => countBeds(wired)),
     readQueryOnly: () => testHost.host.readPorts((wired) => readQueryOnly(wired)),
     readState: async () => {
@@ -459,4 +465,12 @@ test('#port refuses a read of an event whose append the port rolled back by decl
   });
 
   await expect(ctx.readSoilFromHost(declinedRun.inside.eventID)).rejects.toThrow(refusal);
+});
+
+test('#policyPort reads the short ID of a thing', async () => {
+  const ctx = await setupTest();
+  const planted = await ctx.plantForRefs();
+  const shortID = await ctx.readBedShortID(planted.bedID);
+
+  expect(shortID).toMatch(/^bed_[a-z0-9]+$/u);
 });

@@ -1,0 +1,160 @@
+import type { InvalidInput, Operation, ReadTx, WiredRead, WiredReadPort } from '@heynixie/kernel';
+import { done, invalid, parseImpactPlaces, refuse } from '@heynixie/kernel';
+import invariant from 'tiny-invariant';
+import type { z } from 'zod';
+import { READ_IMPACT } from '../constants.ts';
+import { collectRuleIssues } from '../match/collect-rule-issues.ts';
+import { pickRuling } from '../match/pick-ruling.ts';
+import type { RulesRuling } from '../match/pick-ruling.ts';
+import { pickAlwaysAsk } from '../policy/pick-always-ask.ts';
+import { readConditionZone } from '../policy/read-condition-zone.ts';
+import { readContacts } from '../policy/read-contacts.ts';
+import { readPlaces } from '../policy/read-places.ts';
+import { toConditionInput } from '../policy/to-ruled-action.ts';
+import type { ConsentOptions, ListKeeper } from '../policy/types.ts';
+import { missingSchema, testInputSchema, testOutputSchema } from '../schema/constants.ts';
+import type { RulesScope } from '../schema/rules-tables.ts';
+import { readEffects } from '../tables/read-effects.ts';
+import { readListed } from '../tables/read-listed.ts';
+import type { InstalledNames, RuledAction, StoredRule } from '../types.ts';
+import { collectDraftRules } from './collect-draft-rules.ts';
+
+export interface TestRulesDeps {
+  readonly consent: ConsentOptions;
+  readonly placeLists: Readonly<Record<string, ListKeeper>>;
+  readonly readZone: WiredReadPort<[], string>;
+  readonly readNames: (wired: WiredRead) => InstalledNames;
+  readonly readActiveRules: (tx: ReadTx<RulesScope>) => Promise<readonly StoredRule[]>;
+}
+
+type TestInput = z.output<typeof testInputSchema>;
+
+const OWN_ACTION_ISSUE =
+  "the rules never decide your own actions, so these rulings don't apply to this one; only a change that widens access may need your tap";
+
+// How the rules, as they stand and with a draft in place, would decide one action.
+export function buildTestRules(
+  deps: TestRulesDeps,
+): Operation<
+  RulesScope,
+  TestInput,
+  z.output<typeof testOutputSchema>,
+  z.output<typeof missingSchema>
+> {
+  const consent = deps.consent;
+  const placeLists = deps.placeLists;
+
+  return {
+    description:
+      'Shows how the rules in force, and the rules with a draft in place, would decide one action, without running it or changing a rule. An action that always asks reads as asking whatever the rules allow.',
+    input: testInputSchema,
+    output: testOutputSchema,
+    refusal: missingSchema,
+    check: (input) => collectPlaceIssues(input.action.impact),
+    impact: () => READ_IMPACT,
+    describe: (input) => ({
+      sentence: `Test a draft of the rule ${input.draft.body.name} on ${input.action.operation}`,
+      fields: [],
+    }),
+    apply: async (tx, input) => {
+      const stored = await deps.readActiveRules(tx);
+
+      const names = deps.readNames(tx.wired);
+      const issues = collectRuleIssues(input.draft.body, names);
+      const draft = { rule: input.draft.rule ?? null, body: input.draft.body };
+      const drafted = collectDraftRules(stored, draft, issues, tx.nowMs);
+
+      if (drafted === null) {
+        return refuse({ code: 'missing' as const });
+      }
+
+      const marked = readListed(tx.wired, input.action.operation)?.content;
+      const tested = input.action.impact;
+      const places = parseTestedPlaces(tested);
+
+      invariant(places.kind === 'parsed', 'the check refused a place that does not parse');
+
+      const action: RuledAction = {
+        operation: input.action.operation,
+        actorID: input.action.actorID,
+        effects: tested.effects ?? readEffects(tx.wired, input.action.operation),
+        cause: input.action.cause ?? [],
+        impact: {
+          changesData: tested.changesData,
+          undoable: tested.undoable,
+          widensAccess: tested.widensAccess,
+          destinations: await readPlaces(tx.wired, places.destinations, placeLists),
+          contacts: await readContacts(tx.wired, places.contacts, placeLists),
+          ...(tested.uses === undefined ? {} : { uses: tested.uses }),
+          ...(tested.price === undefined ? {} : { price: tested.price }),
+        },
+        input: input.action.input,
+        contentArgs: marked === undefined || marked === null ? 'all' : new Set(marked),
+        atMs: tx.nowMs,
+        zone: await readConditionZone(deps.readZone, tx.wired),
+      };
+
+      const condition = toConditionInput(action);
+
+      const always =
+        action.actorID === consent.you
+          ? null
+          : pickAlwaysAsk(consent, { ...action, widensAccess: tested.widensAccess });
+
+      const decide = (inForce: readonly StoredRule[]): RulesRuling => {
+        const ruled = pickRuling(inForce, action, () => ({ condition }));
+
+        return always === null || ruled.kind === 'deny'
+          ? ruled
+          : { kind: 'ask', text: always, credits: [] };
+      };
+
+      const toTested = (ruled: RulesRuling) => ({
+        kind: ruled.kind,
+        text: ruled.text,
+        credits: ruled.credits.map((rule) => ({
+          rule: rule.shortID,
+          version: rule.version,
+          isDraft: rule === drafted.draft,
+        })),
+      });
+
+      return done({
+        current: toTested(decide(stored)),
+        draft: toTested(decide(drafted.rules)),
+        issues: [
+          ...issues,
+          ...collectUnknownEffects(input.action.impact, names),
+          ...(input.action.actorID === consent.you ? [OWN_ACTION_ISSUE] : []),
+        ],
+      });
+    },
+  };
+}
+
+type TestedImpact = TestInput['action']['impact'];
+
+function collectPlaceIssues(impact: TestedImpact): readonly InvalidInput[] {
+  const places = parseTestedPlaces(impact);
+
+  return places.kind === 'invalid'
+    ? [invalid(['action', 'impact', 'contacts'], places.reason)]
+    : [];
+}
+
+// The places as the kernel hands them to the policy, except that no contacts written means none.
+function parseTestedPlaces(impact: TestedImpact) {
+  return parseImpactPlaces({
+    destinations: impact.destinations,
+    contacts: impact.contacts ?? [],
+  });
+}
+
+function collectUnknownEffects(impact: TestedImpact, names: InstalledNames): readonly string[] {
+  return (impact.effects ?? [])
+    .filter((effect) => !names.effects.has(effect))
+    .map(
+      (effect) =>
+        `the action names the effect ${effect}, which no installed feature has, so no such action can run`,
+    );
+}

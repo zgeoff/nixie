@@ -1,23 +1,35 @@
 import { isRecord } from '@zgeoff/std';
 import { evaluateCondition } from '../condition/evaluate-condition.ts';
 import type { ConditionError, RuleBody, RuledAction } from '../types.ts';
-import { isFixedMatch } from './is-fixed-match.ts';
 import type { MatchContext } from './match-rule.ts';
+import { pickFixedMatch } from './pick-fixed-match.ts';
 
-// Why the condition of a rule that otherwise matches an action failed, or null when it didn't.
+const UNREAD_LIST_CODE = 'place_list_unreadable';
+
+// Why a rule that may match an action can't be checked, or null when it can: its condition failed, or
+// it turns on a list of places that couldn't be read.
 export function findConditionError(
   rule: RuleBody,
   action: RuledAction,
   context: MatchContext,
 ): ConditionError | null {
-  if (rule.condition === undefined || !isFixedMatch(rule, action)) {
+  const fixed = pickFixedMatch(rule, action);
+
+  if (fixed === 'miss') {
     return null;
+  }
+
+  const unread =
+    fixed === 'error' ? { rule: rule.name, ruling: rule.ruling, code: UNREAD_LIST_CODE } : null;
+
+  if (rule.condition === undefined) {
+    return unread;
   }
 
   const result = evaluateCondition({ cel: rule.condition, note: rule.note }, context.condition);
 
   if (result.kind !== 'error') {
-    return null;
+    return result.kind === 'true' ? unread : null;
   }
 
   const missing = result.missing;

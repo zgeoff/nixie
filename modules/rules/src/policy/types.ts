@@ -1,9 +1,21 @@
-import type { Effect, PolicyInput, Presence, WiredRead } from '@heynixie/kernel';
+import type { Effect, JsonValue, PolicyInput, Presence, WiredRead } from '@heynixie/kernel';
 
 type Place = PolicyInput['impact']['destinations'][number];
 
-// Whether a list that another feature keeps holds the place, read in the policy's own transaction.
-export type ListKeeper = (wired: WiredRead, place: Place) => Promise<boolean>;
+// When the place joined a list that another feature keeps, or null when it isn't on it, read in the
+// policy's own transaction.
+export type ListKeeper = (
+  wired: WiredRead,
+  place: Place,
+) => Promise<{ readonly sinceMs: number } | null>;
+
+// Something else a card can do about the action. The client runs it as you, then approves the action.
+export interface CardOffer {
+  // such as Mark shop.example known
+  readonly label: string;
+  readonly operation: string;
+  readonly input: JsonValue;
+}
 
 interface WidenByRule {
   readonly actorID: string;
@@ -24,9 +36,15 @@ export interface ConsentOptions {
   // the operations each actor may widen access with by rule alone, past the ask above
   readonly widenByRule: readonly WidenByRule[];
 
+  // An action of anyone but you with one of these effects asks, whatever an allow rule says.
+  readonly alwaysAsk: readonly Effect[];
+
+  // No card offers a standing rule for these effects, and no suggestion covers them.
+  readonly neverStanding: readonly Effect[];
+
   // The tap that approving an action takes, and that doing it yourself takes, by an effect or an
-  // operation. One that widens access takes a recent tap when no name here says otherwise. none for
-  // the whole table: nixie has no way to take a tap, so nothing needs one.
+  // operation. One that widens access or always asks takes a recent tap when no name here says
+  // otherwise. none for the whole table: nixie has no way to take a tap, so nothing needs one.
   readonly tapLevels: 'none' | Readonly<Record<Effect, Tap>>;
 
   // Whether the evidence is good enough. The transport already checked what it covers.

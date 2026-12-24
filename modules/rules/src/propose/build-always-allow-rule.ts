@@ -1,5 +1,7 @@
+import type { Pin } from '@heynixie/kernel';
 import { normalizeHost } from '../match/normalize-host.ts';
 import type { RuleBody, RuleCheck, RuledPlace, RuledUse } from '../types.ts';
+import { pickFirstWords } from './pick-first-words.ts';
 
 export interface AlwaysAllowFacts {
   readonly operation: string;
@@ -10,6 +12,12 @@ export interface AlwaysAllowFacts {
   // the top-level arguments the operation marks as free text, which no check pins; unmarked when
   // the operation marks none, so every argument may be free text
   readonly contentArgs: ReadonlySet<string> | 'unmarked';
+
+  // every top-level argument the operation takes, given here or not
+  readonly argumentNames: readonly string[];
+
+  // how the operation has each argument pinned; exact for one it leaves out
+  readonly pins: Readonly<Partial<Record<string, Pin>>>;
 
   // a feature that another brought, such as a connected server's tools, whose rule names its effect
   // alone, because nobody marked which of its arguments are free text
@@ -24,10 +32,11 @@ export type AlwaysAllowProposal =
   | { readonly kind: 'rule'; readonly body: RuleBody }
   | { readonly kind: 'none'; readonly reason: string };
 
-const UNPINNABLE_PLACE = /[\s*]/u;
+// A rule reads * as any text, and a name that starts with @ as a list of places.
+const UNPINNABLE_PLACE = /[\s*]|^@/u;
 
-// The rule "allow from now on" proposes: this actor, an eq check on each argument not free text,
-// exactly the places reached and things used, and the price as the most it may cost. A part that
+// The rule "allow from now on" proposes: this actor, each argument as the operation pins it, the
+// places reached or contacted, the things used, and the price as the most it may cost. A part that
 // can't be pinned gets no rule and a reason, so a yes never allows more than this action shows.
 export function buildAlwaysAllowRule(facts: AlwaysAllowFacts): AlwaysAllowProposal {
   if (facts.price === null) {
@@ -43,7 +52,7 @@ export function buildAlwaysAllowRule(facts: AlwaysAllowFacts): AlwaysAllowPropos
     return checks;
   }
 
-  const places = pickPlaces(facts);
+  const places = pickPlaces(facts, checks.hasCommand);
 
   if (places === null) {
     return {
@@ -52,7 +61,15 @@ export function buildAlwaysAllowRule(facts: AlwaysAllowFacts): AlwaysAllowPropos
     };
   }
 
-  const unpinnable = places.find((place) => UNPINNABLE_PLACE.test(place.id));
+  if (checks.hasLooseArgument && !checks.hasCommand && facts.destinations.length === 0) {
+    return {
+      kind: 'none',
+      reason: 'it names no place or command, so a rule would hold it to nothing',
+    };
+  }
+
+  const listed = places === 'unnamed' ? [] : places;
+  const unpinnable = listed.find((place) => UNPINNABLE_PLACE.test(place.id));
 
   if (unpinnable !== undefined) {
     return { kind: 'none', reason: `the place ${unpinnable.id} can't be named exactly` };
@@ -68,6 +85,11 @@ export function buildAlwaysAllowRule(facts: AlwaysAllowFacts): AlwaysAllowPropos
     return { kind: 'none', reason: `the ${unnamed.type} it uses has no ID yet for a rule to name` };
   }
 
+  const impact = {
+    ...(facts.price === undefined ? {} : { price: { atMost: facts.price } }),
+    ...(places === 'unnamed' ? {} : { destinations: buildDestinations(places) }),
+  };
+
   return {
     kind: 'rule',
     body: {
@@ -77,22 +99,33 @@ export function buildAlwaysAllowRule(facts: AlwaysAllowFacts): AlwaysAllowPropos
       actors: [facts.actorID],
       ...(checks.checks.length === 0 ? {} : { checks: [...checks.checks] }),
       ...(uses.length === 0 ? {} : { uses }),
-      impact: {
-        ...(facts.price === undefined ? {} : { price: { atMost: facts.price } }),
-        destinations: places.length === 0 ? 'none' : buildEntries(places),
-      },
+      ...(Object.keys(impact).length === 0 ? {} : { impact }),
     },
   };
 }
 
 type PickedChecks =
-  | { readonly kind: 'checks'; readonly checks: readonly RuleCheck[] }
+  | {
+      readonly kind: 'checks';
+      readonly checks: readonly RuleCheck[];
+
+      // whether a check holds the action to a command's first words
+      readonly hasCommand: boolean;
+
+      // whether an argument may hold any value under the rule
+      readonly hasLooseArgument: boolean;
+    }
   | { readonly kind: 'none'; readonly reason: string };
 
+// A check reads a dot in a name as a step into an object, and takes no other mark.
+const CHECKED_ARGUMENT = /^[A-Za-z_]\w*$/u;
+
 function pickChecks(facts: AlwaysAllowFacts): PickedChecks {
-  if (facts.contentArgs === 'unmarked') {
+  const contentArgs = facts.contentArgs;
+
+  if (contentArgs === 'unmarked') {
     return facts.isBrought
-      ? { kind: 'checks', checks: [] }
+      ? { kind: 'checks', checks: [], hasCommand: false, hasLooseArgument: false }
       : {
           kind: 'none',
           reason: `${facts.operation} marks none of its arguments as free text, so a rule can't tell which to pin`,
@@ -102,10 +135,39 @@ function pickChecks(facts: AlwaysAllowFacts): PickedChecks {
   const entries =
     typeof facts.input === 'object' && facts.input !== null ? Object.entries(facts.input) : [];
 
-  const checks: RuleCheck[] = [];
+  const given = new Set(entries.map(([name]) => name));
+
+  // An argument that this action left out would change a later one that gives it.
+  const leftOut = facts.argumentNames.filter(
+    (name) => !given.has(name) && !contentArgs.has(name) && facts.pins[name] !== 'any',
+  );
+
+  const checks: RuleCheck[] = leftOut.map((name) => ({ arg: name, op: 'left-out' }));
+  let hasLooseArgument = false;
 
   for (const [name, value] of entries) {
-    if (facts.contentArgs.has(name)) {
+    const pin = (Object.hasOwn(facts.pins, name) ? facts.pins[name] : undefined) ?? 'exact';
+
+    if (contentArgs.has(name)) {
+      continue;
+    }
+
+    if (pin === 'any') {
+      hasLooseArgument = true;
+      continue;
+    }
+
+    if (pin === 'first-words') {
+      const first = typeof value === 'string' ? pickFirstWords(value) : null;
+
+      if (first === null) {
+        return {
+          kind: 'none',
+          reason: `the argument ${name} is more than one plain command, so a rule can't hold it to its first words`,
+        };
+      }
+
+      checks.push({ arg: name, op: 'first-words', value: first });
       continue;
     }
 
@@ -119,31 +181,55 @@ function pickChecks(facts: AlwaysAllowFacts): PickedChecks {
     checks.push({ arg: name, op: 'eq', value });
   }
 
-  return { kind: 'checks', checks };
+  const unnamed = checks.find((check) => !CHECKED_ARGUMENT.test(check.arg));
+
+  if (unnamed !== undefined) {
+    return { kind: 'none', reason: `no check can name the argument ${unnamed.arg}` };
+  }
+
+  return {
+    kind: 'checks',
+    checks: checks.toSorted((left, right) => Number(isLeftOut(left)) - Number(isLeftOut(right))),
+    hasCommand: checks.some((check) => check.op === 'first-words'),
+    hasLooseArgument,
+  };
+}
+
+function isLeftOut(check: RuleCheck): boolean {
+  return check.op === 'left-out';
 }
 
 // The places a rule must name to cover this action and no more, or null for one no list can cover.
-// A rule that names people alone covers the action whatever it contacts, and one that names a site
-// must name each way the action reaches it.
+// It names each contact beside whom the action reaches, so the same action through another provider
+// asks. unnamed: a command that can contact any site is held to its first words alone.
 function pickPlaces(
   facts: Pick<AlwaysAllowFacts, 'destinations' | 'contacts'>,
-): readonly RuledPlace[] | null {
+  hasCommand: boolean,
+): readonly RuledPlace[] | 'unnamed' | null {
   const contacts = facts.contacts;
-  const people = facts.destinations.filter((place) => place.kind !== 'host');
-  const sites = facts.destinations.filter((place) => place.kind === 'host');
 
+  // A list that names people covers an action that can contact any site, and one that names a site
+  // never does.
   if (contacts === 'any') {
-    return people.length > 0 && sites.length === 0 ? people : null;
-  }
+    if (!hasCommand || facts.destinations.some((place) => isSite(place))) {
+      return null;
+    }
 
-  if (sites.length === 0) {
-    return people;
+    return facts.destinations.length === 0 ? 'unnamed' : facts.destinations;
   }
 
   const hosts = new Set(contacts.map((contact) => toHost(contact)));
 
   // One that a contact stands for already is left out, so the rule allows no other way to reach it.
-  return [...people, ...sites.filter((site) => !hosts.has(toHost(site))), ...contacts];
+  const unreached = facts.destinations.filter(
+    (place) => place.kind !== 'host' || !hosts.has(toHost(place)),
+  );
+
+  return [...unreached, ...contacts];
+}
+
+function isSite(place: RuledPlace): boolean {
+  return place.kind === 'host' || place.kind === 'origin';
 }
 
 function toHost(place: RuledPlace): string {
@@ -152,7 +238,13 @@ function toHost(place: RuledPlace): string {
   return normalizeHost(host);
 }
 
-type Entry = Exclude<NonNullable<NonNullable<RuleBody['impact']>['destinations']>, 'none'>[number];
+type Destinations = NonNullable<NonNullable<RuleBody['impact']>['destinations']>;
+
+function buildDestinations(places: readonly RuledPlace[]): Destinations {
+  return places.length === 0 ? 'none' : buildEntries(places);
+}
+
+type Entry = Exclude<Destinations, 'none'>[number];
 
 function buildEntries(places: readonly RuledPlace[]): Entry[] {
   const groups = Map.groupBy(places, (place) => JSON.stringify([place.kind, place.within]));
@@ -165,7 +257,7 @@ function buildEntries(places: readonly RuledPlace[]): Entry[] {
       : [
           {
             kind: first.kind,
-            in: group.map((place) => place.id),
+            in: [...new Set(group.map((place) => place.id))],
             ...(first.within === undefined ? {} : { within: first.within }),
           },
         ];

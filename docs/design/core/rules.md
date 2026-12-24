@@ -174,8 +174,9 @@ interface CardOffer {
 renderHeld(reason, 'held'); // → 'Held by the rule ask-exports.', and a line for each condition that failed
 renderHeld(reason, 'denied'); // → "The owner's rules refuse this call: …", with the same lines, and never null
 
-// For the feature that keeps groups. True when an allow in force covers some action that uses the
-// second and wouldn't with the first, so moving a thing there widens access.
+// For the feature that keeps groups. True when, for some action that uses the second in place of
+// the first, an allow in force comes to cover the action, or an ask or a deny in force stops
+// catching it. Moving a thing there then widens access.
 rules.isWider: WiredReadPort<[from: SubjectRef, to: SubjectRef], boolean>;
 ```
 
@@ -244,7 +245,7 @@ standing rule. You answer with a tap from two minutes ago, and the policy refuse
 | The kernel checks                            | Rules decide by                                          |
 | -------------------------------------------- | -------------------------------------------------------- |
 | your answer to a card                        | the tap it takes, and nothing else                       |
-| an attempt of an action you approved         | a deny that changed after your answer                    |
+| an attempt of an action you approved         | a later deny, or a deny that can't be checked            |
 | an attempt of an action that a rule allowed  | the rules alone, with no ask for widening or `alwaysAsk` |
 | a place found on the way, such as a redirect | the same, and your answer doesn't stand in for it        |
 | the place of background work                 | the same, as the work's own name                         |
@@ -286,7 +287,8 @@ standing rule. You answer with a tap from two minutes ago, and the policy refuse
   covers its checkout. An ask or a deny on one still catches it, and the card names it.
 - `rules.test` gives the ruling that a real action would get, with what the distribution adds:
   widening, `alwaysAsk` and an unknown price. It takes `contacts`, `uses` and `price`, where null
-  means no known rate. With no `contacts`, the action has none.
+  means no known rate. With no `contacts`, the action has none. With no `effects`, it has all that
+  its operation lists.
 - A condition reads `destinations` and never `contacts`.
 
 ### Work with no action
@@ -316,7 +318,8 @@ standing rule. You answer with a tap from two minutes ago, and the policy refuse
   `effects`, takes values from the `in` of an entry, or takes a whole entry from the places while
   the list still names a host or an origin, if it did before. It narrows an ask or a deny when it
   only adds such values or entries to a list that is there already.
-- Taking a whole entry from an allow's `uses` widens, because the rule then ignores that type.
+- Taking the last entry of a type from an allow's `uses` widens, because the rule then ignores that
+  type.
 - A list or an `in` left empty is refused.
 - A stronger ruling, an earlier end for an allow, and a later end for an ask or a deny narrow too,
   as built, alone or beside the changes above.
@@ -365,6 +368,11 @@ standing rule. You answer with a tap from two minutes ago, and the policy refuse
 
 - **An allow for a person lets the feature's provider change unseen.** The record names each
   contact, and connecting a new provider is its own action.
+- **Taking a place off a list stops no attempt you approved.** A keeper says when a place joined,
+  and not when it left. So after you unmark a known place, a deny on every place but the known ones
+  still lets an approved mail try again.
+- **A deny on a command's first words doesn't stop every way to run it.** The same program has other
+  spellings, such as its full path. Deny the operation to stop every command.
 - **A deny on a shared host blocks every site under it.** You see the rule's name, and can add an
   `except`.
 

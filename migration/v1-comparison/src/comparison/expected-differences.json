@@ -750,7 +750,7 @@
       ]
     },
     {
-      "what": "v1 and v2 describe rule_propose_mandate differently: v2 leaves out vault groups, place.propose and the memory tools' arguments. For good, v2 also takes a place as an origin with the private network it must be in",
+      "what": "v1 and v2 describe rule_propose_mandate differently: v2 leaves out vault groups, place.propose and the memory tools' arguments. For good, v2 also takes a place as an origin with the private network it must be in, a check on the first words of a command, and one on an argument that is left out",
       "why": {
         "kind": "feature",
         "feature": "places, the vault and memory, until their ports"
@@ -767,7 +767,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool rule_propose_mandate",
-          "digest": "43edb6147ce6",
+          "digest": "934deb83bd09",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
