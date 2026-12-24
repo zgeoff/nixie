@@ -595,3 +595,51 @@ test.each([
     });
   },
 );
+
+test('#startHost closes the store when it refuses a plan that leaves the root key in, or when a scrub throws', async () => {
+  const ctx = await setupTest();
+
+  const closed: string[] = [];
+
+  await ctx.create();
+
+  const open = async (name: string) => {
+    const store = {
+      ...ctx.store,
+      close: () => {
+        closed.push(name);
+
+        return Promise.resolve();
+      },
+    };
+
+    const installation = await openInstallation(store, {
+      ...ctx.platform,
+      roles: ctx.roles,
+      rootKeyTexts: ['0fb1-thistle'],
+    });
+
+    invariant(installation.kind === 'opened', 'the installation opens');
+
+    return installation;
+  };
+
+  const refused = await open('refused');
+  const thrown = await open('thrown');
+
+  await startHost(refused, buildTestPlan({ features: [ctx.orchard] }));
+
+  const starting = startHost(
+    thrown,
+    buildTestPlan({
+      features: [ctx.orchard],
+      scrubText: () => {
+        throw new Error('the vault is broken');
+      },
+    }),
+  );
+
+  await expect(starting).rejects.toThrow('the vault is broken');
+
+  expect(closed).toStrictEqual(['refused', 'thrown']);
+});

@@ -190,6 +190,7 @@ test('it scrubs its root key, in each form that a text writes it', async () => {
   small.log('shed.said', {
     hex: key.toString('hex'),
     base64: key.toString('base64'),
+    unpadded: key.toString('base64').replace(/=$/u, ''),
     base64url: key.toString('base64url'),
   });
 
@@ -198,6 +199,7 @@ test('it scrubs its root key, in each form that a text writes it', async () => {
       event: 'shed.said',
       hex: '[secret removed]',
       base64: '[secret removed]',
+      unpadded: '[secret removed]',
       base64url: '[secret removed]',
     }),
   );

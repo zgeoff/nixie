@@ -78,7 +78,15 @@ export async function startHost<
   options: StartOptions = {},
 ): Promise<StartResult<OperationsOf<Features, Services>>> {
   const held = installation[installationKey];
-  const rootKeyIssue = findRootKeyIssue(held.rootKeyTexts, plan);
+  let rootKeyIssue: string | null;
+
+  try {
+    rootKeyIssue = findRootKeyIssue(held.rootKeyTexts, plan);
+  } catch (error) {
+    await held.store.close().catch(() => {});
+
+    throw error;
+  }
 
   if (rootKeyIssue !== null) {
     await held.store.close();

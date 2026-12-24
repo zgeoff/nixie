@@ -59,9 +59,9 @@ const opening = await openInstallation(store, {
 });
 const installation = openedOrExit(opening);
 const outage = await readOutage(parts.dataPath, parts.clock.now());
-// The vault's alsoKnown gets mountedSecrets
-const mountedSecrets = new Set([...parts.mountedSecrets, ...rootKeyTexts]);
-const nixie = buildNixie(installation.actors, { ...parts, mountedSecrets, outage });
+// The vault's alsoKnown is parts.mountedSecrets, a set that grows. Add to it, and never copy it
+for (const text of rootKeyTexts) parts.mountedSecrets.add(text);
+const nixie = buildNixie(installation.actors, { ...parts, outage });
 const { host } = openedOrExit(await startHost(installation, nixie.plan));
 
 await openConversation(host); // so a feature can write to it before you do

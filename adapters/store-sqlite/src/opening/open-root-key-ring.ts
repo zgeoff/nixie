@@ -42,10 +42,17 @@ export function openRootKeyRing(rootKeyPath: string): OpenedKeyRing {
 
   const key = Buffer.from(bytes);
   const hex = key.toString('hex');
+  const base64 = key.toString('base64');
 
   return {
     kind: 'opened',
     keyRing: openLocalKeyRing(bytes),
-    rootKeyTexts: [hex, hex.toUpperCase(), key.toString('base64'), key.toString('base64url')],
+    rootKeyTexts: [
+      hex,
+      hex.toUpperCase(),
+      base64,
+      base64.replaceAll('=', ''),
+      key.toString('base64url'),
+    ],
   };
 }
