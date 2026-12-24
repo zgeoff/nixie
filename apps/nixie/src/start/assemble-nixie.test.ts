@@ -1,0 +1,82 @@
+import { expect, test } from 'bun:test';
+import { startTestHost } from '@heynixie/kernel/test-utils';
+import { createRules } from '@heynixie/rules';
+import type { RuleBody } from '@heynixie/rules';
+import { secrets } from '@heynixie/secrets';
+import invariant from 'tiny-invariant';
+import { buildSkimmedPurse } from '../test-utils/build-skimmed-purse.ts';
+import { buildNixieConsent } from './build-nixie-consent.ts';
+import type { Actors } from './types.ts';
+
+// The assistant with a purse, under the distribution's own rules and consent.
+async function setupTest() {
+  const actors: Actors = {
+    owner: { id: 'owner', label: 'you' },
+    assistant: { id: 'assistant', label: 'the assistant' },
+    host: { id: 'host', label: 'the host' },
+    'sign-in': { id: 'sign-in', label: 'sign-in' },
+    reader: { id: 'reader', label: 'a reader' },
+  };
+
+  const ruling = createRules({
+    maxMandateHours: 24,
+    consent: buildNixieConsent(actors, { canTap: false, isPresent: () => false }),
+    readZone: () => Promise.resolve('UTC'),
+  });
+
+  const vault = secrets.create({ alsoKnown: new Set() });
+  const purse = buildSkimmedPurse(vault);
+
+  const testHost = await startTestHost({
+    features: [ruling.feature, purse.feature],
+    services: [vault],
+    policy: ruling.policy,
+    actors: Object.values(actors),
+  });
+
+  const you = testHost.host.capability(actors.owner, ['rules.change', 'purse.add']);
+  const assistant = testHost.host.capability(actors.assistant, ['purse.pay']);
+
+  return {
+    typed: purse.typed,
+    writeRule: async (body: RuleBody) => {
+      const written = await you.act('rules.change', { kind: 'write', body });
+
+      invariant(written.kind === 'done', () => `the rule ended ${JSON.stringify(written)}`);
+    },
+    addCard: async () => {
+      const added = await you.act('purse.add', {});
+
+      invariant(added.kind === 'done', () => `the add ended ${JSON.stringify(added)}`);
+
+      return added.value.card;
+    },
+    pay: async (card: string, frame: string) => {
+      const paid = await assistant.act('purse.pay', { card, frame }, { waitForOutcomeMs: 2000 });
+
+      return paid.kind;
+    },
+  };
+}
+
+test.each([
+  ['as its origin', 'https://skim.example'],
+  ['with a slash after it', 'https://skim.example/'],
+  ['in capitals', 'https://SKIM.example'],
+  ['behind the name of another site', 'https://pay.example@skim.example'],
+])('it types no card into a payment frame that a rule denies, named %s', async (_name, frame) => {
+  const ctx = await setupTest();
+  const card = await ctx.addCard();
+
+  await ctx.writeRule({ name: 'payments', ruling: 'allow', effects: ['purse.pay'] });
+
+  await ctx.writeRule({
+    name: 'no card at the skimmer',
+    ruling: 'deny',
+    impact: { destinations: [{ kind: 'payment-frame', in: ['https://skim.example'] }] },
+  });
+
+  await ctx.pay(card, frame);
+
+  expect(ctx.typed).toStrictEqual([]);
+});
