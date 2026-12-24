@@ -31,6 +31,9 @@ export interface PageHold {
 export interface TypedValues {
   // Knows the values until they are released.
   readonly hold: (typed: readonly TypedOnPage[]) => PageHold;
+
+  // The forms of every value on the tab's page now.
+  readonly listForms: (tab: string) => readonly ValueForm[];
   readonly checks: PageChecks;
 }
 
@@ -96,6 +99,8 @@ export function createTypedValues(scrub: SecretScrub): TypedValues {
         },
       };
     },
+    listForms: (tab) =>
+      [...held].filter((entry) => entry.tab === tab).flatMap((entry) => entry.forms),
     checks: {
       findRequestRefusal: (request) => findLeavingRefusal({ held: [...held], scrub }, request),
       findTabRefusal,

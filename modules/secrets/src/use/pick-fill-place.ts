@@ -2,11 +2,17 @@ import type { CheckedAttempt } from '@heynixie/kernel';
 import { listBindings } from '../binding/list-bindings.ts';
 import { findCardPart } from '../service/find-card-part.ts';
 import type { Sites } from '../types.ts';
+import { parseSecureOrigin } from './parse-secure-origin.ts';
 import type { FoundPage } from './types.ts';
 
 export interface FillTarget {
   readonly control: string;
   readonly sites: Sites;
+}
+
+interface TopPage extends Pick<FoundPage, 'controls'> {
+  // the page's https origin, as its address was parsed
+  readonly top: string;
 }
 
 // origins: the only sites that the page may send the value to
@@ -22,7 +28,7 @@ export type FillPlace =
 // and one with bindings of its own needs those too.
 export function pickFillPlace(
   target: FillTarget,
-  page: Pick<FoundPage, 'controls' | 'origin'>,
+  page: TopPage,
   destinations: CheckedAttempt['destinations'],
 ): FillPlace {
   const [found, ...others] = page.controls.filter((entry) => entry.control === target.control);
@@ -31,12 +37,12 @@ export function pickFillPlace(
     return { kind: 'stopped', at: { kind: 'control', control: target.control } };
   }
 
-  const top = parseSecureOrigin(page.origin);
+  const top = page.top;
   const frame = parseSecureOrigin(found.origin);
   const stopped = { kind: 'stopped', at: { kind: 'site', control: target.control } } as const;
 
   // A control in the top page is at the page's own address.
-  if (top === null || frame === null || (found.depth === 0 && frame !== top)) {
+  if (frame === null || (found.depth === 0 && frame !== top)) {
     return stopped;
   }
 
@@ -56,12 +62,6 @@ export function pickFillPlace(
     kind: 'allowed',
     origins: bound === null ? allowed : allowed.filter((origin) => bound.includes(origin)),
   };
-}
-
-function parseSecureOrigin(address: string): string | null {
-  const url = URL.parse(address);
-
-  return url?.protocol === 'https:' ? url.origin : null;
 }
 
 interface Spot {

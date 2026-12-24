@@ -282,8 +282,12 @@ export function createLocks(plan: LocksPlan) {
     openLocked: async (
       actionID: ActionID,
       refs: readonly string[],
+      signal: AbortSignal,
     ): Promise<ReadonlyMap<string, string>> => {
       const opened = await plan.getContext().read((tx) => readOpened(tx.wired, actionID, refs));
+
+      // Whoever asked may have stopped during the read, and then the key stays for the next attempt.
+      signal.throwIfAborted();
 
       // Another opening of the same action may have used the key up during the read.
       if (opened === null || keys.findKey(actionID, opened.lockID) === null) {

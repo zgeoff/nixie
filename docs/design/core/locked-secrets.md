@@ -272,7 +272,8 @@ attempt, the key is gone. The fill types nothing, and the card asks for your pas
 - While a tab holds a locked password that nixie typed, it gives no picture until it leaves the
   page, because the page can show the password on a button press. A password that isn't locked stops
   none of these.
-- When the browser reports before the opening it asked for is done, the opening gives nothing.
+- When the browser reports before the opening it asked for is done, the opening gives nothing and
+  leaves the key.
 - What a page sends is searched for each value typed in it, until the tab leaves the page.
 
 ### What arrives in the middle

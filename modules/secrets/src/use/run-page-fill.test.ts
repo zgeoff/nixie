@@ -528,7 +528,11 @@ test('it gives a browser the values once', async () => {
     return { kind: 'filled', hasFilled: true, page: { text: again.status } };
   });
 
-  expect(report.page?.text).toBe('rejected');
+  expect(report).toStrictEqual({
+    kind: 'filled',
+    hasFilled: true,
+    page: { text: 'rejected' },
+  });
 });
 
 test('it gives no value to a browser that asks once the fill is over', async () => {
@@ -625,6 +629,28 @@ test('it scrubs what an earlier fill typed into the same page from the report of
   ]);
 
   expect(report.page?.text).toBe('You wrote [secret removed] and [secret removed]');
+});
+
+test('it scrubs what an earlier fill typed from a report that comes once the tab has left the page', async () => {
+  const ctx = setupTest();
+
+  ctx.browser.goTo('t1', { origin: 'https://shop.test', text: 'You wrote {E1}' });
+
+  await ctx.fillPage([
+    { control: 'E1', value: '', isLocked: true, origins: ['https://shop.test'] },
+  ]);
+
+  const report = await ctx.fillPage([], {}, async () => {
+    const text = ctx.browser.readText('t1');
+
+    ctx.browser.goTo('t1', { origin: 'https://shop.test', text: 'Goodbye' });
+
+    await waitForQuiet();
+
+    return { kind: 'stopped', hasFilled: false, at: { kind: 'changed' }, page: { text } };
+  });
+
+  expect(report.page?.text).toBe('You wrote [secret removed]');
 });
 
 test('it gives no picture of a tab that holds a locked password until the tab leaves the page', async () => {

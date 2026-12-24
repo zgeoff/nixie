@@ -232,15 +232,18 @@ export async function openChromeTab(web: Web) {
 
       hasFilled = true;
 
-      const typed = await callOn(now, TYPE_SOURCE, entry.value);
+      const typed = await callOn(now, TYPE_SOURCE, { value: entry.value, signal: fill.signal });
 
       if (typed !== entry.value) {
         return readStop(hasFilled, { kind: 'control', control: entry.control });
       }
     }
 
+    const shown = await readControls();
+    const late = await readUnmet(shown, fill);
+
+    // Read again after the texts, so nothing is waited for between this check and the click.
     const last = await readControls();
-    const late = await readUnmet(last, fill);
 
     const submit = findPlaced(last, fill.submit);
 
@@ -262,7 +265,7 @@ export async function openChromeTab(web: Web) {
 
     fill.signal.throwIfAborted();
 
-    await callOn(submit, 'function () { this.click(); return ""; }');
+    await callOn(submit, 'function () { this.click(); return ""; }', { signal: fill.signal });
 
     return { kind: 'filled', hasFilled: true, page: { text: await readText() } };
   };
@@ -387,13 +390,19 @@ const RESOLVED = z.object({ object: z.object({ objectId: z.string() }) });
 const RETURNED = z.object({ result: z.object({ value: z.string().optional() }) });
 
 // Runs a function on the node, and gives the text that it returns.
-async function callOn(node: PlacedNode, source: string, value = ''): Promise<string> {
+async function callOn(
+  node: PlacedNode,
+  source: string,
+  given: { readonly value?: string; readonly signal?: AbortSignal } = {},
+): Promise<string> {
   const resolved = await node.session.run('DOM.resolveNode', { backendNodeId: node.nodeID });
+
+  given.signal?.throwIfAborted();
 
   const returned = await node.session.run('Runtime.callFunctionOn', {
     objectId: RESOLVED.parse(resolved).object.objectId,
     functionDeclaration: source,
-    arguments: [{ value }],
+    arguments: [{ value: given.value ?? '' }],
     returnByValue: true,
   });
 

@@ -38,6 +38,9 @@ export async function startLockHost(options: LockHostOptions = {}) {
 
   // Runs once, as the service next reads the work behind an action.
   const interruption: { run: (() => void) | null } = { run: null };
+
+  // Runs once, as the service next asks which secrets a sign-in opens.
+  const naming: { run: (() => void) | null } = { run: null };
   const lines: string[] = [];
   const ports = createKernelPorts();
   const browser = createStandInBrowser();
@@ -62,6 +65,10 @@ export async function startLockHost(options: LockHostOptions = {}) {
         opens: {
           'safe.unlock': (_wired, input) => Promise.resolve([REF.parse(input).ref]),
           'safe.sign-in': (_wired, input) => {
+            const run = naming.run;
+
+            naming.run = null;
+            run?.();
             const named = REFS.parse(input).refs.filter((ref) => !unnamed.has(ref));
 
             return Promise.resolve(named);
@@ -170,6 +177,9 @@ export async function startLockHost(options: LockHostOptions = {}) {
     clock: testHost.clock,
     duringNextWorkRead: (run: () => void) => {
       interruption.run = run;
+    },
+    duringNextNaming: (run: () => void) => {
+      naming.run = run;
     },
     setUp: async (client: TestLockClient, passkeyID: string, code: string) => {
       const needs = await service.readLockNeeds({ operation: 'secrets.set-up-lock', input: {} });

@@ -9,14 +9,16 @@ import { SecretRefusedError } from '../secret-refused-error.ts';
 import { findCardPart } from '../service/find-card-part.ts';
 import type { CardPart, SecretScrub } from '../types.ts';
 import type { PageHold, TypedValues } from './create-typed-values.ts';
+import { parseSecureOrigin } from './parse-secure-origin.ts';
 import { pickFillPlace } from './pick-fill-place.ts';
 import type { FillOpening, FillPage, FillReport, FoundPage, HeldFill, SecretUse } from './types.ts';
 
 // Opens the locked secrets of these refs with the key that the action's tap brought, which then opens
-// nothing more. It throws when there is none.
+// nothing more. It throws when there is none, and uses no key up once the signal has aborted.
 export type OpenLocked = (
   actionID: ActionID,
   refs: readonly string[],
+  signal: AbortSignal,
 ) => Promise<ReadonlyMap<string, string>>;
 
 export interface PageFillPlan {
@@ -52,6 +54,9 @@ export async function runPageFill(
 ): Promise<FillReport> {
   const state: FillState = { end: null, opened: null };
 
+  // The page may show what an earlier fill typed there, also in a report that comes once it is left.
+  const earlier = plan.typed.listForms(fill.tab);
+
   // Aborts once the browser has reported, so an opening it never waited for gives nothing.
   const over = new AbortController();
 
@@ -76,7 +81,7 @@ export async function runPageFill(
   };
 
   try {
-    return await readReport(plan, state, () =>
+    return await readReport(earlier, state, () =>
       fillPage({
         tab: fill.tab,
         values: fill.values,
@@ -125,8 +130,9 @@ interface PlacedField {
 async function readFields(run: FillRun, page: FoundPage): Promise<FillOpening> {
   const fill = run.fill;
   const placed: PlacedField[] = [];
+  const top = parseSecureOrigin(page.origin);
 
-  if (URL.parse(page.origin)?.protocol !== 'https:') {
+  if (top === null) {
     return { kind: 'stopped', at: { kind: 'site' } };
   }
 
@@ -139,7 +145,7 @@ async function readFields(run: FillRun, page: FoundPage): Promise<FillOpening> {
 
     const place = pickFillPlace(
       { control: field.control, sites: use.sites },
-      page,
+      { top, controls: page.controls },
       fill.attempt.destinations,
     );
 
@@ -210,7 +216,9 @@ async function readValues(
 
   // The scrub's lasting list never gets what a tap opened, which is known while it is on the page.
   const opened =
-    locked.length === 0 ? null : await plan.openLocked(run.fill.attempt.actionID, locked);
+    locked.length === 0
+      ? null
+      : await plan.openLocked(run.fill.attempt.actionID, locked, run.signal);
 
   return placed.map((field) => {
     const value = present.get(field.use.ref) ?? opened?.get(field.use.ref);
@@ -230,7 +238,7 @@ async function readValues(
 }
 
 async function readReport(
-  plan: PageFillPlan,
+  earlier: readonly ValueForm[],
   state: FillState,
   run: () => Promise<FillReport>,
 ): Promise<FillReport> {
@@ -248,12 +256,12 @@ async function readReport(
     }
 
     if (state.opened === null) {
-      throw error;
+      throw toCleanError(error, earlier);
     }
 
     // Nobody knows what is on the page, so the values stay known until the tab leaves it.
     void releaseWhenGone(state.opened);
-    throw toCleanError(error, state.opened.forms);
+    throw toCleanError(error, [...earlier, ...state.opened.forms]);
   }
 
   if (state.end?.kind === 'failed') {
@@ -271,13 +279,13 @@ async function readReport(
       throw new Error('the browser filled a page that it never described');
     }
 
-    return scrubReport(plan, report, []);
+    return scrubReport(report, earlier);
   }
 
   // Also when the browser says that it typed nothing, because a value it was given may be there.
   void releaseWhenGone(opened);
 
-  return scrubReport(plan, report, opened.forms);
+  return scrubReport(report, [...earlier, ...opened.forms]);
 }
 
 // A browser that can't say whether the tab left the page leaves the values known.
@@ -303,18 +311,8 @@ async function endCardWhenGone(opened: OpenedPage): Promise<void> {
   opened.hold.endCard();
 }
 
-// The page may also show what an earlier fill typed there, which the scrub knows until the tab
-// leaves it.
-function scrubReport(
-  plan: PageFillPlan,
-  report: FillReport,
-  forms: readonly ValueForm[],
-): FillReport {
-  if (report.page === null) {
-    return report;
-  }
-
-  const text = scrubText(report.page.text, forms);
-
-  return { ...report, page: { text: plan.scrub.scrubText(text) } };
+function scrubReport(report: FillReport, forms: readonly ValueForm[]): FillReport {
+  return report.page === null
+    ? report
+    : { ...report, page: { text: scrubText(report.page.text, forms) } };
 }

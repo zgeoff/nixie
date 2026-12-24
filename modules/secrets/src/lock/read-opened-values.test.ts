@@ -1,8 +1,11 @@
 import { expect, test } from 'bun:test';
 import { waitForQuiet } from '@heynixie/kernel/test-utils';
+import { toSettledResult } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { buildFoundPage } from '../test-utils/build-found-page.ts';
 import { startLockHost } from '../test-utils/start-lock-host.ts';
+import type { FillPage } from '../use/types.ts';
 import { createTestLockClient } from './cipher/test-utils/create-test-lock-client.ts';
 
 // A page that asks for two passwords, and a lock that fern's passkey opens.
@@ -269,4 +272,61 @@ test('it asks again after a restart dropped the key of a sign-in that waits', as
       typed: [],
     });
   });
+});
+
+test('it leaves the key for the next fill when the browser gives up while the lock opens', async () => {
+  const client = createTestLockClient();
+  const page = buildFoundPage('https://shed.test', 'E1');
+  const reading = Promise.withResolvers<undefined>();
+  const during: { arm: ((run: () => void) => void) | null } = { arm: null };
+  const late: { opening: Promise<{ readonly status: string }> | null } = { opening: null };
+  const typed: string[] = [];
+
+  const giveUp: FillPage = async (fill) => {
+    during.arm?.(() => {
+      reading.resolve(undefined);
+    });
+
+    const opening = toSettledResult(fill.open(page));
+
+    await reading.promise;
+
+    late.opening = opening;
+
+    return { kind: 'stopped', hasFilled: false, at: { kind: 'changed' }, page: null };
+  };
+
+  const typeIt: FillPage = async (fill) => {
+    const opening = await fill.open(page);
+
+    typed.push(opening.kind);
+
+    return { kind: 'filled', hasFilled: true, page: { text: 'In' } };
+  };
+
+  const fills = [giveUp, typeIt];
+
+  const host = await startLockHost({
+    fillPage: (fill) => (fills.shift() ?? typeIt)(fill),
+  });
+
+  during.arm = host.duringNextNaming;
+
+  host.live.add('fern');
+  host.setFillTwice();
+
+  await host.setUp(client, 'fern', 'code-moss');
+
+  const ref = await host.put('sow-deep-at-dawn');
+
+  await host.lock([ref]);
+  await host.signInWithTap(client, 'fern', [ref]);
+
+  await waitFor(() => {
+    expect(typed).toStrictEqual(['opened']);
+  });
+
+  const settled = await late.opening;
+
+  expect(settled?.status).toBe('rejected');
 });
