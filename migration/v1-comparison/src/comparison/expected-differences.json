@@ -256,8 +256,8 @@
     {
       "what": "v1 and v2 name and describe the skill tools differently",
       "why": {
-        "kind": "feature",
-        "feature": "skills, until their port"
+        "kind": "step",
+        "step": "10c"
       },
       "parts": [
         {
@@ -306,21 +306,21 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool skills_edit",
-          "digest": "ed97978a5473",
+          "digest": "d7d35471ee53",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool skills_retire",
-          "digest": "082bf8a4a91e",
+          "digest": "23cf3b776ce3",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool skills_restore",
-          "digest": "b636328acf90",
+          "digest": "eaefbc14b9fc",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -1159,14 +1159,14 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool skills_edit",
-          "digest": "ed97978a5473",
+          "digest": "d7d35471ee53",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool skills_retire",
-          "digest": "082bf8a4a91e",
+          "digest": "23cf3b776ce3",
           "steps": [6]
         },
         {
@@ -1320,7 +1320,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool skills_restore",
-          "digest": "b636328acf90",
+          "digest": "eaefbc14b9fc",
           "steps": [6]
         }
       ]
