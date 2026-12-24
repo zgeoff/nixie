@@ -2573,3 +2573,32 @@ test('it tests an action by what that action does, past an effect of its operati
 
   expect(tested).toMatchObject({ kind: 'done', value: { draft: { kind: 'allow' } } });
 });
+
+test('it flags an effect that no installed feature has in the action it tests', async () => {
+  const desk = await startDeskHost();
+
+  const tested = await desk.you.act('rules.test', {
+    draft: { body: { name: 'commands', ruling: 'allow', effects: ['desk.run'] } },
+    action: {
+      operation: 'desk.run',
+      actorID: 'assistant',
+      input: {},
+      impact: {
+        changesData: false,
+        undoable: true,
+        widensAccess: false,
+        destinations: [],
+        effects: ['desk.polish'],
+      },
+    },
+  });
+
+  expect(tested).toMatchObject({
+    kind: 'done',
+    value: {
+      issues: [
+        'the action names the effect desk.polish, which no installed feature has, so no such action can run',
+      ],
+    },
+  });
+});

@@ -32,6 +32,26 @@ test('it keeps every rule when no time is given', () => {
   expect(collectRulesSince([older], buildMockRuledAction(), null)).toStrictEqual([older]);
 });
 
+test.each([
+  ["counts a deny whose exception names a list that couldn't be read", null, 1],
+  ['leaves out a deny whose exception names a list that the place joined since', 30, 0],
+])('it %s', (_title, sinceMs, count) => {
+  const rule = buildMockStoredRule(
+    {
+      name: 'only known places',
+      ruling: 'deny',
+      except: [{ impact: { destinations: [{ kind: 'host', in: ['@known'] }] } }],
+    },
+    { changedAtMs: 5 },
+  );
+
+  const base = buildMockRuledAction();
+  const place = { kind: 'host', id: 'shop.example', lists: [{ name: '@known', sinceMs }] };
+  const action = { ...base, impact: { ...base.impact, contacts: [place] } };
+
+  expect(collectRulesSince([rule], action, 20)).toHaveLength(count);
+});
+
 interface JoinedRow {
   readonly title: string;
   readonly place: RuledPlace;

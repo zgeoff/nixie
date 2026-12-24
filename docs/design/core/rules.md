@@ -174,9 +174,9 @@ interface CardOffer {
 renderHeld(reason, 'held'); // → 'Held by the rule ask-exports.', and a line for each condition that failed
 renderHeld(reason, 'denied'); // → "The owner's rules refuse this call: …", with the same lines, and never null
 
-// For the feature that keeps groups. True when a rule in force would let more through for some action
-// that uses the second in place of the first, so moving a thing there widens access: an allow comes to
-// cover the action, or an ask or a deny stops catching it.
+// For the feature that keeps groups. True when, for some action that uses the second in place of
+// the first, an allow in force comes to cover the action, or an ask or a deny in force stops
+// catching it. Moving a thing there then widens access.
 rules.isWider: WiredReadPort<[from: SubjectRef, to: SubjectRef], boolean>;
 ```
 
@@ -245,7 +245,7 @@ standing rule. You answer with a tap from two minutes ago, and the policy refuse
 | The kernel checks                            | Rules decide by                                          |
 | -------------------------------------------- | -------------------------------------------------------- |
 | your answer to a card                        | the tap it takes, and nothing else                       |
-| an attempt of an action you approved         | a later deny, or one it can't check                      |
+| an attempt of an action you approved         | a later deny, or a deny that can't be checked            |
 | an attempt of an action that a rule allowed  | the rules alone, with no ask for widening or `alwaysAsk` |
 | a place found on the way, such as a redirect | the same, and your answer doesn't stand in for it        |
 | the place of background work                 | the same, as the work's own name                         |
@@ -371,8 +371,8 @@ standing rule. You answer with a tap from two minutes ago, and the policy refuse
 - **Taking a place off a list stops no attempt you approved.** A keeper says when a place joined,
   and not when it left. So after you unmark a known place, a deny on every place but the known ones
   still lets an approved mail try again.
-- **A deny on a command's first words is no wall.** The same program has other spellings, such as
-  its full path. Deny the operation to stop every command.
+- **A deny on a command's first words doesn't stop every way to run it.** The same program has other
+  spellings, such as its full path. Deny the operation to stop every command.
 - **A deny on a shared host blocks every site under it.** You see the rule's name, and can add an
   `except`.
 

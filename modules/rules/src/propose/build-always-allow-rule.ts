@@ -117,6 +117,9 @@ type PickedChecks =
     }
   | { readonly kind: 'none'; readonly reason: string };
 
+// A check reads a dot in a name as a step into an object, and takes no other mark.
+const CHECKED_ARGUMENT = /^[A-Za-z_]\w*$/u;
+
 function pickChecks(facts: AlwaysAllowFacts): PickedChecks {
   const contentArgs = facts.contentArgs;
 
@@ -176,6 +179,12 @@ function pickChecks(facts: AlwaysAllowFacts): PickedChecks {
     }
 
     checks.push({ arg: name, op: 'eq', value });
+  }
+
+  const unnamed = checks.find((check) => !CHECKED_ARGUMENT.test(check.arg));
+
+  if (unnamed !== undefined) {
+    return { kind: 'none', reason: `no check can name the argument ${unnamed.arg}` };
   }
 
   return {

@@ -1,11 +1,11 @@
 import { PLACE_LIST_NAME } from '../constants.ts';
 import { filterHeldLists } from '../match/filter-held-lists.ts';
 import { isPlacesMatch } from '../match/is-places-match.ts';
-import type { RuledAction, StoredRule } from '../types.ts';
+import type { MatchFields, RuledAction, StoredRule } from '../types.ts';
 
 // The rules with a later word on the action than the given time: each that changed since, a restore
-// included, and each that catches a place through a list the place joined since, or through one that
-// couldn't be read. Every rule when the time is null.
+// included, each that catches a place through a list the place joined since, or through one that
+// couldn't be read, and each that such an unread list may exempt. Every rule when the time is null.
 export function collectRulesSince<Rule extends StoredRule>(
   stored: readonly Rule[],
   action: RuledAction,
@@ -16,13 +16,19 @@ export function collectRulesSince<Rule extends StoredRule>(
   }
 
   const joined = filterHeldLists(action, (list) => list.sinceMs === null || list.sinceMs > afterMs);
+  const unread = filterHeldLists(action, (list) => list.sinceMs === null);
 
-  return stored.filter((rule) => rule.changedAtMs > afterMs || isCaughtByList(rule, joined));
+  return stored.filter(
+    (rule) =>
+      rule.changedAtMs > afterMs ||
+      isCaughtByList(rule.body, joined) ||
+      (rule.body?.except ?? []).some((block) => isCaughtByList(block, unread)),
+  );
 }
 
-// Whether a list that the rule names catches one of the places.
-function isCaughtByList(rule: StoredRule, action: RuledAction): boolean {
-  const destinations = rule.body?.impact?.destinations ?? 'none';
+// Whether a list that the fields name catches one of the places.
+function isCaughtByList(fields: MatchFields | null, action: RuledAction): boolean {
+  const destinations = fields?.impact?.destinations ?? 'none';
 
   if (destinations === 'none') {
     return false;

@@ -59,7 +59,8 @@ export function buildTestRules(
     apply: async (tx, input) => {
       const stored = await deps.readActiveRules(tx);
 
-      const issues = collectRuleIssues(input.draft.body, deps.readNames(tx.wired));
+      const names = deps.readNames(tx.wired);
+      const issues = collectRuleIssues(input.draft.body, names);
       const draft = { rule: input.draft.rule ?? null, body: input.draft.body };
       const drafted = collectDraftRules(stored, draft, issues, tx.nowMs);
 
@@ -121,7 +122,11 @@ export function buildTestRules(
       return done({
         current: toTested(decide(stored)),
         draft: toTested(decide(drafted.rules)),
-        issues: input.action.actorID === consent.you ? [...issues, OWN_ACTION_ISSUE] : [...issues],
+        issues: [
+          ...issues,
+          ...collectUnknownEffects(input.action.impact, names),
+          ...(input.action.actorID === consent.you ? [OWN_ACTION_ISSUE] : []),
+        ],
       });
     },
   };
@@ -143,4 +148,13 @@ function parseTestedPlaces(impact: TestedImpact) {
     destinations: impact.destinations,
     contacts: impact.contacts ?? [],
   });
+}
+
+function collectUnknownEffects(impact: TestedImpact, names: InstalledNames): readonly string[] {
+  return (impact.effects ?? [])
+    .filter((effect) => !names.effects.has(effect))
+    .map(
+      (effect) =>
+        `the action names the effect ${effect}, which no installed feature has, so no such action can run`,
+    );
 }

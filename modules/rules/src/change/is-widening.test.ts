@@ -313,6 +313,22 @@ test.each<[string, RuleChange, boolean]>([
     true,
   ],
   [
+    'an allow that drops one entry of a type that another entry still names',
+    {
+      kind: 'edit',
+      before: {
+        name: 'mail',
+        ruling: 'allow',
+        uses: [
+          { type: 'desk.account', in: ['acc1'] },
+          { type: 'desk.account', in: ['acc2'] },
+        ],
+      },
+      after: { name: 'mail', ruling: 'allow', uses: [{ type: 'desk.account', in: ['acc1'] }] },
+    },
+    false,
+  ],
+  [
     'an allow with a new block',
     {
       kind: 'edit',

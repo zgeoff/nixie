@@ -428,6 +428,27 @@ test('it offers a screen act with no host no rule', () => {
   });
 });
 
+test('it offers no rule when a check could not name an argument the action left out', () => {
+  const proposed = buildAlwaysAllowRule({
+    operation: 'desk.run',
+    effects: ['desk.run'],
+    actorID: 'assistant',
+    input: { command: 'git status' },
+    contentArgs: new Set(),
+    argumentNames: ['command', 'page-size'],
+    pins: { command: 'first-words' },
+    isBrought: false,
+    destinations: [],
+    contacts: 'any',
+    uses: [],
+  });
+
+  expect(proposed).toStrictEqual({
+    kind: 'none',
+    reason: 'no check can name the argument page-size',
+  });
+});
+
 test('it holds the rule to the arguments that the action left out, but for text and one pinned to any', () => {
   const proposed = buildAlwaysAllowRule({
     operation: 'desk.run',

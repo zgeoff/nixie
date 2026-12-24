@@ -74,7 +74,7 @@ function hasSite(entries: readonly PlaceEntry[]): boolean {
 
 type UsedEntry = NonNullable<MatchFields['uses']>[number];
 
-// An allow ignores a thing of a type it doesn't name, so each entry has to stay.
+// An allow ignores a thing of a type it doesn't name, so each type has to stay.
 function isFewerUses(
   narrow: readonly UsedEntry[] | undefined,
   wide: readonly UsedEntry[] | undefined,
@@ -86,6 +86,6 @@ function isFewerUses(
   return (
     isFewer(narrow, wide, isWithin) &&
     (!isAllow ||
-      (wide ?? []).every((entry) => (narrow ?? []).some((left) => isWithin(left, entry))))
+      (wide ?? []).every((entry) => (narrow ?? []).some((left) => left.type === entry.type)))
   );
 }
