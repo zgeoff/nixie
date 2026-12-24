@@ -11,7 +11,7 @@ const callFields = z.object({ input: callInput });
 const callPayload = z.object({ fields: callFields });
 
 // What each v1 program that wrote a file had read, by the sequence of its tool result, from the
-// record of the call. A call whose record is gone or names no input reads as none.
+// record of the call. A program whose record is gone or can't be read has no entry.
 export async function readStagedInputs(
   tx: ReadTransaction,
   log: EventLog,
@@ -31,7 +31,12 @@ export async function readStagedInputs(
 
     const payload = read.kind === 'present' ? read.payload : null;
     const parsed = callPayload.safeParse(payload);
-    const entries = parsed.success ? parsed.data.fields.input.files : [];
+
+    if (!parsed.success) {
+      continue;
+    }
+
+    const entries = parsed.data.fields.input.files;
     const subjects: SubjectRef[] = [];
 
     for (const entry of entries) {

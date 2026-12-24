@@ -461,6 +461,7 @@ test("it reports the runs, files, sends and bytes it copied, with each v1 task's
         sends: 1,
         bytesCopied: 13,
         filesWithoutPath: 0,
+        streamsWithoutInputs: 0,
         filesForgotten: 0,
         filesDiscarded: 0,
         filesLost: 0,
@@ -688,7 +689,11 @@ test.each([
   const report = await ctx.runImport();
   const mismatches = await ctx.verify();
 
-  expect({ files: report.counts['files'], mismatches }).toStrictEqual({ files: 1, mismatches: [] });
+  expect({
+    files: report.counts['files'],
+    streamsWithoutInputs: report.counts['streamsWithoutInputs'],
+    mismatches,
+  }).toStrictEqual({ files: 1, streamsWithoutInputs: 1, mismatches: [] });
 });
 
 test("it keeps a task's imported file to that task's thread", async () => {
@@ -864,6 +869,7 @@ test('it leaves out a file and its sends when v1 had forgotten the tool result',
         sends: 0,
         bytesCopied: 0,
         filesWithoutPath: 0,
+        streamsWithoutInputs: 0,
         filesForgotten: 1,
         filesDiscarded: 0,
         filesLost: 0,
@@ -1030,6 +1036,7 @@ test('it leaves out a file whose key v1 lost, and lists it apart from a forgotte
       sends: 0,
       bytesCopied: 0,
       filesWithoutPath: 0,
+      streamsWithoutInputs: 0,
       filesForgotten: 0,
       filesDiscarded: 0,
       filesLost: 1,
@@ -1534,6 +1541,7 @@ test('it imports no mark for a send whose own record v1 had forgotten, and keeps
       sends: 0,
       bytesCopied: 5,
       filesWithoutPath: 0,
+      streamsWithoutInputs: 0,
       filesForgotten: 0,
       filesDiscarded: 0,
       filesLost: 0,
