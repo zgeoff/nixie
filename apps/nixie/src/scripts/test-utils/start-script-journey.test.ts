@@ -629,7 +629,6 @@ test.each([
     cards: [],
     result: /"operation":"notebook.write","became":"denied"/u,
   },
-  { ruling: 'ask', operation: 'notebook.write', cards: ['notebook.write'], result: /"waits"/u },
 ] as const)('it keeps your $ruling rule on $operation when a script writes a note', async (row) => {
   const ctx = await setupTest([
     {

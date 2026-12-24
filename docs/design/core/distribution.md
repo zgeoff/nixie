@@ -240,7 +240,7 @@ const runsFreely = new Set([actors.owner.id, actors.host.id, actors['sign-in'].i
 const decide: Policy = (_wired, input) =>
   Promise.resolve(
     runsFreely.has(input.actor.id) || !input.impact.changesData || input.operation === 'scripts.run'
-      ? { kind: 'allow', reason /* which of the three */ }
+      ? { kind: 'allow', reason /* one for a script, one for the rest */ }
       : {
           kind: 'ask',
           reason: { text: 'A change asks.', credits: [] },

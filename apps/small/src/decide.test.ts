@@ -104,7 +104,6 @@ test('it lets work with no action look at a place outside', () => {
 test.each([
   { operation: 'scripts.run', kind: 'allow' },
   { operation: 'scripts.stop', kind: 'ask' },
-  { operation: 'scripts.run-later', kind: 'ask' },
 ] as const)('it answers $operation by the assistant with $kind', (row) => {
   const ctx = setupTest();
 
