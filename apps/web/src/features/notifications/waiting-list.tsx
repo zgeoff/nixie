@@ -14,16 +14,19 @@ export function WaitingList(props: WaitingListProps): ReactNode {
       <h2 className={pageStyles.subheading} id="notifications-waiting">
         What waits for you
       </h2>
-      {props.waiting.length === 0 ? <p>Nothing waits for you now.</p> : null}
-      <ul className={pageStyles.list}>
-        {props.waiting.map((source) => (
-          <li className={pageStyles.row} key={source.page}>
-            <Link className={pageStyles.link} to={source.page}>
-              {source.label}: {source.count}
-            </Link>
-          </li>
-        ))}
-      </ul>
+      {props.waiting.length === 0 ? (
+        <p>Nothing waits for you now.</p>
+      ) : (
+        <ul className={pageStyles.list}>
+          {props.waiting.map((source) => (
+            <li className={pageStyles.row} key={source.page}>
+              <Link className={pageStyles.link} to={source.page}>
+                {source.label}: {source.count}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
