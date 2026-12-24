@@ -492,19 +492,26 @@ test('it tries each new key once and at once, says that it waits after each refu
 
   await fresh.post('When should I sow the peas?');
 
+  const waits: unknown[] = [];
+
   for (const [index, key] of badKeys.entries()) {
     await fresh.you.act('models.connect', { provider: 'shed', key });
 
-    await waitFor(async () => {
+    const wait = await waitFor(async () => {
       const read = await fresh.you.act('models.read', {});
+      const previews = await fresh.readPreviews();
+
+      const shown = previews.find((preview) => preview.kind === 'model-wait');
 
       invariant(read.kind === 'done', `the read ended ${read.kind}`);
+      invariant(ctx.shedRequests.length > index, 'the key was not tried yet');
+      invariant(read.value.conversation.waiting !== null, 'the page shows no wait yet');
+      invariant(shown !== undefined, 'the conversation shows no wait yet');
 
-      expect({
-        tried: ctx.shedRequests.length,
-        waiting: read.value.conversation.waiting,
-      }).toStrictEqual({ tried: index + 1, waiting: 'The shed refused its key.' });
+      return { page: read.value.conversation.waiting, conversation: shown.waitsFor };
     });
+
+    waits.push(wait);
   }
 
   await fresh.you.act('models.connect', { provider: 'shed', key: 'good-key' });
@@ -517,10 +524,20 @@ test('it tries each new key once and at once, says that it waits after each refu
     return read;
   });
 
+  const text = 'The shed refused its key.';
+
   expect({
-    answer: texts[1],
+    waits,
+    texts,
     keys: ctx.shedRequests.map((request) => request.headers['x-api-key']),
-  }).toStrictEqual({ answer: 'Sow the peas in March.', keys: [...badKeys, 'good-key'] });
+  }).toStrictEqual({
+    waits: badKeys.map(() => ({
+      page: text,
+      conversation: { kind: 'model', provider: 'shed', text },
+    })),
+    texts: ['When should I sow the peas?', 'Sow the peas in March.'],
+    keys: [...badKeys, 'good-key'],
+  });
 });
 
 test('it answers the message that waited once you connect the first model and choose it', async () => {

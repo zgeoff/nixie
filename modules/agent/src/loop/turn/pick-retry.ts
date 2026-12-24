@@ -25,9 +25,5 @@ export function pickRetry(records: readonly LoopRecord[], nowMs: number): ModelR
     digest: null,
   });
 
-  const failed = turn.findLast((record) => record.kind === 'request-ended');
-
-  return step.kind === 'wait' && failed?.kind === 'request-ended' && failed.error !== null
-    ? { reason: failed.error, nextAtMs: step.untilMs }
-    : null;
+  return step.kind === 'wait' ? { reason: step.reason, nextAtMs: step.untilMs } : null;
 }

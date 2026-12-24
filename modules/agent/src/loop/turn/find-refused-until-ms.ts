@@ -12,34 +12,21 @@ export interface RefusalFacts {
 }
 
 // The first refused key asks for the model again at once, because the user may have connected a new
-// one since the request began. Refusals in a row then wait a little longer each time, so a thread
-// whose feature marks no refusal never sends without a pause.
+// one since the request began. More in a row wait a little longer each time, so a thread whose feature
+// marks no refusal never sends without a pause. A new key or another choice starts the row again.
 export function findRefusedUntilMs(
   turn: readonly LoopRecord[],
   facts: RefusalFacts,
 ): number | null {
   const settings = facts.settings;
-  const refusals = collectRefusals(turn, facts);
-  const last = refusals.at(-1);
 
-  if (last === undefined || refusals.length < 2) {
-    return null;
-  }
-
-  const delayMs = settings.minRecheckMs * 2 ** (refusals.length - 2);
-
-  return last.atMs + Math.min(delayMs, settings.maxRetryDelayMs);
-}
-
-// The refused keys in a row at the end of the turn that the next request's own choice and connection
-// got, so a new key or another choice starts with none.
-function collectRefusals(turn: readonly LoopRecord[], facts: RefusalFacts): readonly LoopRecord[] {
   const ends = turn.filter(
     (record) => record.kind === 'request-ended' || record.kind === 'message',
   );
 
-  const sendsOn = facts.sendsOn ?? findSentOn(turn, ends.at(-1));
-  const refusals: LoopRecord[] = [];
+  const last = ends.at(-1);
+  const sendsOn = facts.sendsOn ?? findSentOn(turn, last);
+  let count = 0;
 
   // When the request after the one looked at began, or null for the newest.
   let nextStartMs: number | null = null;
@@ -48,21 +35,23 @@ function collectRefusals(turn: readonly LoopRecord[], facts: RefusalFacts): read
     const start = findRequestStart(turn, end);
     const isRefusal = end.kind === 'request-ended' && end.error === 'auth';
 
-    // A pause this long is no part of a quick row: whoever chose the model held it back, such as for
+    // A gap this long is no part of a quick row: whoever chose the model held it back, such as for
     // the hour that a refused key waits.
-    const isApart =
-      nextStartMs !== null && nextStartMs - end.atMs > 2 * facts.settings.maxRetryDelayMs;
+    const isApart = nextStartMs !== null && nextStartMs - end.atMs > 2 * settings.maxRetryDelayMs;
 
     if (!isRefusal || isApart || start === null || !isSentAlike(start, sendsOn)) {
       break;
     }
 
-    refusals.unshift(end);
-
+    count += 1;
     nextStartMs = start.atMs;
   }
 
-  return refusals;
+  if (last === undefined || count < 2) {
+    return null;
+  }
+
+  return last.atMs + Math.min(settings.minRecheckMs * 2 ** (count - 2), settings.maxRetryDelayMs);
 }
 
 function findSentOn(

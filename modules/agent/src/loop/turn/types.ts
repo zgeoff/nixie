@@ -35,7 +35,11 @@ export interface Definitions {
 export interface LoopRuntime {
   // Read before each step of an open turn, outside any transaction, with the choice that the turn's
   // newest request went out on, or null before the first. A wait leaves the turn waiting.
-  readonly readModel: (inTurn: ModelChoice | null) => Promise<LoopModel | ModelWait>;
+  // isHeldBack: the turn waits after refused keys, so a new connection or choice steps it at once.
+  readonly readModel: (
+    inTurn: ModelChoice | null,
+    isHeldBack: boolean,
+  ) => Promise<LoopModel | ModelWait>;
 
   // The sandbox that the step's requests run in.
   readonly guests: Pick<GuestHolder, 'giveUp' | 'close'>;

@@ -6,7 +6,7 @@ import { pickIdleWakeAtMs } from '../state/pick-idle-wake-at-ms.ts';
 import { readThreadRecords } from '../state/read-thread-records.ts';
 import type { LoopRecord } from '../state/types.ts';
 import { writeIdleWake } from '../state/write-idle-wake.ts';
-import type { LoopModel, LoopSettings } from '../types.ts';
+import type { LoopModel, LoopSettings, ModelWait } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { buildDefinitionsDigest } from './build-definitions-digest.ts';
 import { hasLeftBehind } from './has-left-behind.ts';
@@ -91,6 +91,9 @@ export async function runThreadWork(
   // model chosen now, and keeps that one.
   let refusedProvider: string | null = null;
 
+  // Whether the turn waits after refused keys, so the model is read as it is chosen now.
+  let isHeldBack = false;
+
   // The turn took no message that was due, so this step goes on with the one behind it.
   let owesTurn = false;
 
@@ -121,9 +124,14 @@ export async function runThreadWork(
     hasRunTurn ||= turn !== null;
 
     const newest = turn === null ? null : findTurnChoice(turn.records);
-    const begun: ModelChoice | null = newest?.provider === refusedProvider ? null : newest;
-    const found = turn === null ? null : await runtime.readModel(begun);
-    const model = found?.kind === 'ready' ? found : null;
+
+    const begun: ModelChoice | null =
+      isHeldBack || newest?.provider === refusedProvider ? null : newest;
+
+    const found: LoopModel | ModelWait | null =
+      turn === null ? null : await runtime.readModel(begun, isHeldBack);
+
+    const model: LoopModel | null = found?.kind === 'ready' ? found : null;
     const waitsFor = found === null || found.kind === 'ready' ? null : found;
     const stepRuntime = buildStepRuntime(runtime, model);
     const readDefinitions = makeDefinitionsReader(runtime);
@@ -143,6 +151,16 @@ export async function runThreadWork(
     };
 
     let step = pickStep(records, facts);
+
+    // A turn that waits for its key takes a new choice, and hears of one from then on.
+    const isKeyWait: boolean = step.kind === 'wait' && step.reason === 'auth' && model !== null;
+
+    if (isKeyWait && !isHeldBack) {
+      isHeldBack = true;
+      continue;
+    }
+
+    isHeldBack = isKeyWait;
 
     const run: StepRun = {
       ctx,
@@ -189,7 +207,6 @@ export async function runThreadWork(
 
       sendRetryUpdate(run, known, {
         step,
-        turn: turn.records,
         waitsFor: isModelMissing ? waitsFor : null,
       });
 

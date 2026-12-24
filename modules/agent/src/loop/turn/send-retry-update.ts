@@ -1,4 +1,3 @@
-import type { LoopRecord } from '../state/types.ts';
 import type { ModelWait } from '../types.ts';
 import type { Step } from './pick-step.ts';
 import { sendModelWait } from './send-model-wait.ts';
@@ -8,7 +7,6 @@ import type { KnownTurn, StepRun } from './types.ts';
 
 export interface RetryFacts {
   readonly step: Step;
-  readonly turn: readonly LoopRecord[];
 
   // What the step waits for before it can reach the model, or null.
   readonly waitsFor: ModelWait | null;
@@ -36,13 +34,7 @@ export function sendRetryUpdate(run: StepRun, known: KnownTurn, facts: RetryFact
     return;
   }
 
-  const failed = facts.turn.findLast((record) => record.kind === 'request-ended');
-
-  if (
-    known.retryAtMs === step.untilMs ||
-    failed?.kind !== 'request-ended' ||
-    failed.error === null
-  ) {
+  if (known.retryAtMs === step.untilMs) {
     return;
   }
 
@@ -52,7 +44,7 @@ export function sendRetryUpdate(run: StepRun, known: KnownTurn, facts: RetryFact
   sendUpdate(run.runtime, {
     kind: 'retry-wait',
     ...about,
-    reason: failed.error,
+    reason: step.reason,
     nextAtMs: step.untilMs,
   });
 }

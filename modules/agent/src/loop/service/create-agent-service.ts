@@ -19,7 +19,7 @@ import { pickTurnsReport } from '../turn/pick-turns-report.ts';
 import { runThreadWork } from '../turn/run-thread-work.ts';
 import type { KnownTurn, LoopRuntime, ProcessStart, WorkContext } from '../turn/types.ts';
 import { writeInterrupt } from '../turn/write-interrupt.ts';
-import type { LoopModel, ModelWait } from '../types.ts';
+import type { LoopModel } from '../types.ts';
 import { attachKey, isAttachable } from './attach-key.ts';
 import type { AgentPorts, RunningThreads } from './attach-key.ts';
 import { buildStepThread } from './build-step-thread.ts';
@@ -241,7 +241,7 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
           return opened;
         };
 
-        const readModel = async (inTurn: ModelChoice | null): Promise<LoopModel | ModelWait> => {
+        const readModel: LoopRuntime['readModel'] = async (inTurn, isHeldBack) => {
           waiting.add(threadID, running.lookAgain);
 
           const kept = await readChosen(inTurn);
@@ -253,7 +253,9 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
             return chosen;
           }
 
-          waiting.remove(threadID);
+          if (!isHeldBack) {
+            waiting.remove(threadID);
+          }
 
           return {
             kind: 'ready',

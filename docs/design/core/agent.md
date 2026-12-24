@@ -311,11 +311,13 @@ sent with.
   new choice lets it go on.
 - A request that ends as `auth` ends no turn and counts as no try, in a task too. The hook that
   hears of the end runs in the same write, so the step's next `readModel` answers with the wait.
-- When a model comes back ready after a refused key, its request goes out at once. Only refusals in
-  a row, given to the same `choice` and `connectedBy`, make the loop wait, from half a second up to
-  5 minutes. A row ends at a pause of more than 10 minutes. After you connect again or choose
-  another model, the loop counts from zero, also after a restart.
-- A provider's `retryAtMs` and the loop's own waits hold up no request to another provider.
+- When a model comes back ready after a refused key, its request goes out at once. The loop waits
+  only after refusals in a row of requests with the same `choice` and `connectedBy`. A row ends when
+  more than 10 minutes pass between a refusal and the next request. After you connect again or
+  choose another model, the loop counts from zero, also after a restart. It can't tell one key from
+  the deployment's file from the next, so it counts them together.
+- A provider's `retryAtMs` and the loop's own waits hold up no request to another provider or on a
+  new connection.
 - `ToolUse.signal` aborts when you interrupt the turn, and when the step ends. The action that the
   tool runs hears the interrupt too.
 - A retry waits for the later of `retryAtMs` and the loop's own wait, also after a restart. nixie

@@ -1653,6 +1653,51 @@ test.each([
   },
 );
 
+test('it goes on at once with another provider that the user chooses, while the turn waits after refused keys that nothing marked', async () => {
+  const forgets = { refusal: () => {} };
+
+  const ctx = await setupTest({
+    onRequestPriced: () => {
+      forgets.refusal();
+    },
+  });
+
+  forgets.refusal = () => {
+    ctx.model.refused.clear();
+  };
+
+  ctx.script(
+    ...Array.from({ length: 6 }, () => ({
+      fail: { error: 'auth', detail: 'the reply was a 401' } as const,
+    })),
+    { text: 'High tide is at noon.' },
+  );
+
+  await ctx.say('When is high tide?');
+  await ctx.settle();
+
+  for (const waitMs of [500, 1000, 2000, 4000]) {
+    ctx.clock.advance(waitMs);
+
+    await ctx.settle();
+  }
+
+  const retry = await ctx.readRetry();
+
+  const refused = ctx.requests.length;
+
+  ctx.model.provider = 'orchard';
+
+  await ctx.connect('orchard');
+  await ctx.settle();
+
+  expect({ refused, reason: retry?.reason, log: await ctx.readLog() }).toStrictEqual({
+    refused: 6,
+    reason: 'auth',
+    log: ['said: High tide is at noon.', 'turn finished'],
+  });
+});
+
 test("it goes on within a second once the user connects the provider again, in a run's turn and after nixie restarted in the night", async () => {
   const ctx = await setupTest();
 
