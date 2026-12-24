@@ -118,7 +118,8 @@ days.
 
 1. On the host that you restore to, set the job's repository settings and your storage's variables.
    Read access to storage is enough.
-2. Fetch the newest backup into a folder that doesn't exist yet:
+2. Fetch the newest backup into a folder that doesn't exist yet, outside `NIXIE_BACKUP_DIR` and
+   `NIXIE_FILES_DIR`:
 
    ```bash
    nixie-backup fetch --to <backup_folder>
