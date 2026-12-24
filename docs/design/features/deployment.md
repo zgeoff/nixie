@@ -89,10 +89,10 @@ Everything else stays as in v1. A builder could overlook these seven:
   - Variables need nothing more, so this page shows them. They cost you one long flat list.
   - Either way, you connect a mailbox or a tool server only in the app.
 - **Which host commands come back?** v1 has a command on the host for nearly everything. My pick is
-  `pause`, `resume`, `recovery` and the `task-` commands, because you may need them when no browser
-  can sign in. They join the ones for sessions, passkeys, places and spending, which the pages of
-  those features keep. The commands for rules, cards and mandates stay out, and the app does that
-  work.
+  `pause`, `resume`, `recovery` and the `task-` commands, all but `task-restart` and `task-close`,
+  because you may need them when no browser can sign in. They join the ones for sessions, passkeys,
+  places and spending, which the pages of those features keep. The commands for rules, cards and
+  mandates stay out, and the app does that work.
 - **Should nixie decrypt a SOPS file itself?** v1 does. My pick is no, because four files are left,
   and Pulumi and SOPS each write them without nixie's help. The cost is a decrypt step of your own
   with Compose.
@@ -190,6 +190,25 @@ services:
   HTTP/2, because a browser opens only six connections to an HTTP/1.1 address, and each nixie window
   holds one.
 - nixie reads its address from `NIXIE_ORIGIN` alone, and trusts no forwarded header.
+
+### The host commands
+
+| Command                                               | What it does                                                    |
+| ----------------------------------------------------- | --------------------------------------------------------------- |
+| `nixie pause`, `nixie resume`                         | Holds everything nixie would start, and lets it go on           |
+| `nixie recovery`                                      | Prints what the last restore cut                                |
+| `nixie task-list`                                     | Prints each open task with its ID, which the next commands take |
+| `nixie task-pause <id>`, `nixie task-resume <id>`     | Holds one task, and lets it go on                               |
+| `nixie task-interrupt <id>`                           | Ends the turn that the task works on now                        |
+| `nixie task-stop <id>`                                | Ends one task for good                                          |
+| `nixie task-raise <id> [--turns <n>] [--dollars <n>]` | Lets a task that is held at a limit go on, up to the new one    |
+
+- Each runs the operation that the app's button runs, as the host's own actor, so the rules judge it
+  and the activity shows it. One rule of the app allows an interrupt, a stop and a raise from the
+  host.
+- The host socket takes the operation's name, and refuses any that isn't behind one of these.
+- v1's `task-restart` and `task-close` stay out, because v2 has no operation for them.
+  [Tasks](tasks.md) says why.
 
 ### The Pulumi component
 
