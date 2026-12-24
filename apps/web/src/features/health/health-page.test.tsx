@@ -1,6 +1,7 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
 import type { OutputOf } from '@heynixie/contract';
-import { act, within } from '@testing-library/react';
+import { focusManager } from '@tanstack/react-query';
+import { act, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import type { WebModule } from '../../system/modules/types.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
@@ -270,8 +271,31 @@ test('it keeps the report while a read that began a moment ago is open as the mi
 
   await ctx.rendered.findByText('All is well.');
 
-  ctx.stub.hold('health.read');
+  ctx.stub.updateValue('health.read', {
+    status: 'ready',
+    parts: [{ part: 'disk', isReady: true, note: 'the disk was swept' }],
+  });
+
   ctx.passMinute();
 
-  expect(ctx.rendered.queryByText('All is well.')).toBeInTheDocument();
+  await ctx.rendered.findByText('The disk was swept.');
+
+  ctx.stub.hold('health.read');
+
+  // you come back to the window, which reads at once
+  onTestFinished(() => {
+    focusManager.setFocused(undefined);
+  });
+
+  act(() => {
+    focusManager.setFocused(true);
+  });
+
+  await waitFor(() => {
+    expect(ctx.stub.calls.filter((call) => call.operation === 'health.read')).toHaveLength(3);
+  });
+
+  ctx.passMinute();
+
+  expect(ctx.rendered.queryByText('The disk was swept.')).toBeInTheDocument();
 });
