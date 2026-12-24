@@ -822,7 +822,7 @@ test.each([
     quietHours: null,
     isShown: true,
   },
-])('it rings $title, and holds a count there', async (row) => {
+])('it rings $title, and sends the count that it holds there afterwards', async (row) => {
   const ctx = await startNotificationsHost({ startMs: row.startMs });
 
   const phone = ctx.createBrowser();
@@ -836,8 +836,20 @@ test.each([
   await ctx.pass(40);
   await ctx.ring({ link: '/call?ring=cq4t7w', endsAtMs: ctx.now() + 25_000 });
 
-  expect(ctx.listReceived(phone)).toStrictEqual([
-    { text: 'nixie is calling', link: `${NIXIE_ORIGIN}/call?ring=cq4t7w`, isLoud: true },
+  const held = ctx.listReceived(phone);
+
+  await ctx.skip(8 * HOUR_MS);
+  await ctx.pass(40);
+
+  const ring = {
+    text: 'nixie is calling',
+    link: `${NIXIE_ORIGIN}/call?ring=cq4t7w`,
+    isLoud: true,
+  };
+
+  expect([held, ctx.listReceived(phone)]).toStrictEqual([
+    [ring],
+    [ring, { text: 'nixie has 1 thing for you.', link: `${NIXIE_ORIGIN}/beds`, isLoud: true }],
   ]);
 });
 

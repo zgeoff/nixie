@@ -28,3 +28,9 @@ test('it gives every push the same length, so its size says nothing of what wait
 
   expect(new Set(lengths).size).toBe(1);
 });
+
+test('it refuses a push that is too long for that length', () => {
+  const browser = createTestBrowser('https://push.example.test');
+
+  expect(() => encryptPush('x'.repeat(1024), browser.registration.keys)).toThrow();
+});
