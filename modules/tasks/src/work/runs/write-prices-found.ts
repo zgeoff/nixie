@@ -6,6 +6,7 @@ import { readLimitSettings } from '../../settings/read-limit-settings.ts';
 import type { TaskLimits, TaskRunRow, TasksScope } from '../../types.ts';
 import { LIMIT_HOLD_REASON, TASK_KINDS } from '../constants.ts';
 import { parseDefinition } from '../state/parse-definition.ts';
+import { readRunModel } from '../state/read-run-model.ts';
 import { readThreadTask } from '../state/read-thread-task.ts';
 import type { TaskParts } from '../types.ts';
 import { writeRunHeld } from './write-run-held.ts';
@@ -31,7 +32,7 @@ export async function writePricesFound(tx: WriteTx<TasksScope>, parts: TaskParts
       continue;
     }
 
-    const hasPrices = await parts.options.hasPrices(tx.wired, task.definition.model);
+    const hasPrices = await readHasPrices(tx, parts, run.thread_id);
 
     const isPriced = limits.dollars === null || hasPrices;
     const subject = { type: RUN_SUBJECT_TYPE, id: run.run_id } as const;
@@ -60,4 +61,14 @@ async function readLimitsNow(tx: WriteTx<TasksScope>, run: TaskRunRow): Promise<
   return settings === null
     ? null
     : pickCappedLimits(parseDefinition(run.definition).limits, settings);
+}
+
+async function readHasPrices(
+  tx: WriteTx<TasksScope>,
+  parts: TaskParts,
+  threadID: string,
+): Promise<boolean> {
+  const model = await readRunModel(tx, parts, threadID);
+
+  return parts.options.hasPrices(tx.wired, model);
 }

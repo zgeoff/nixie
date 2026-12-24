@@ -28,6 +28,7 @@ import { buildMessageTask } from './operations/build-message-task.ts';
 import { buildPostToTask } from './operations/build-post-to-task.ts';
 import { buildRaiseLimits } from './operations/build-raise-limits.ts';
 import { buildReadTask } from './operations/build-read-task.ts';
+import { buildReadUnwoken } from './operations/build-read-unwoken.ts';
 import { buildSendTaskMessage } from './operations/build-send-task-message.ts';
 import { buildStopTask } from './operations/build-stop-task.ts';
 import { buildUndoChange } from './operations/build-undo-change.ts';
@@ -37,6 +38,7 @@ import { writeRunOpened } from './runs/write-run-opened.ts';
 import { writeTurnEnded } from './runs/write-turn-ended.ts';
 import { WORK_MIGRATIONS } from './schema/work-migrations.ts';
 import { parseDefinitionWords } from './state/parse-definition-words.ts';
+import { readRunModel } from './state/read-run-model.ts';
 import { readTaskName } from './state/read-task-name.ts';
 import { readTask } from './state/read-task.ts';
 import { readThreadTask } from './state/read-thread-task.ts';
@@ -134,6 +136,7 @@ export function createTasks(options: CreateTasksOptions) {
       'tasks.runs': kit.operation(buildListRuns(parts)),
       'tasks.notices': kit.operation(buildListNotices(parts)),
       'tasks.undo': kit.operation(buildUndoChange(parts)),
+      'tasks.read-unwoken': kit.operation(buildReadUnwoken()),
       'tasks.message': kit.operation(buildMessageTask(parts)),
       'tasks.post': kit.operation(buildPostToTask(parts)),
       'tasks.send': kit.operation(buildSendTaskMessage(parts)),
@@ -201,11 +204,7 @@ export function createTasks(options: CreateTasksOptions) {
     }),
 
     // The model that the task of a thread asked for by name, or null for the usual one.
-    readTaskModel: kit.readPort(async (tx, threadID: string): Promise<string | null> => {
-      const task = await readThreadTask(tx, threadID);
-
-      return task?.definition.model ?? null;
-    }),
+    readTaskModel: kit.readPort((tx, threadID: string) => readRunModel(tx, parts, threadID)),
 
     // The skills that the task of a thread is held to, by name, or all of them.
     readTaskSkills: kit.readPort(

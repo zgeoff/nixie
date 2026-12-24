@@ -106,7 +106,15 @@ export async function readChangePlan(
   const wait = await parts.waits.read(tx.wired, task.task_id);
 
   const isWaiting = isWhenChanged || isMended ? when !== null : wait !== null;
-  const isForNextStart = fields.some((one) => one !== 'when' && one !== 'report');
+
+  // A run whose model is gone takes the new one at once.
+  const isModelGone =
+    task.definition.model !== null &&
+    !facts.models.some((one) => one.name === task.definition.model);
+
+  const isForNextStart = fields.some(
+    (one) => one !== 'when' && one !== 'report' && !(one === 'model' && isModelGone),
+  );
 
   if (task.is_ongoing === 0 && !isWaiting && isForNextStart && task.wait_break === null) {
     return { kind: 'refused', refusal: { kind: 'no-next-start' } };

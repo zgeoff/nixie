@@ -4,6 +4,9 @@ import { TASK_SUBJECT_TYPE } from '../../constants.ts';
 import type { TasksScope } from '../../types.ts';
 import { readOfferedRules } from '../grant/read-offered-rules.ts';
 import type { offeredRules } from '../grant/read-offered-rules.ts';
+import { writePricesFound } from '../runs/write-prices-found.ts';
+import { readOpenRuns } from '../state/read-open-runs.ts';
+import { readRunModel } from '../state/read-run-model.ts';
 import { writeTaskWait } from '../triggers/write-task-wait.ts';
 import type { TaskItem, TaskParts } from '../types.ts';
 import { isWidened } from './is-widened.ts';
@@ -58,6 +61,10 @@ export async function writeTaskChanged(
     });
   }
 
+  if (before.definition.model !== task.definition.model) {
+    await writeModelTaken(tx, parts, task);
+  }
+
   if (isWidened(before.definition, task.definition)) {
     await parts.options.rules?.takeBack(tx.wired, { type: TASK_SUBJECT_TYPE, id: taskID });
   }
@@ -69,4 +76,21 @@ export async function writeTaskChanged(
     firstAtMs: wait?.nextAtMs ?? null,
     rules: await readOfferedRules(tx, parts, task),
   };
+}
+
+// Lets a run that waits for its model go on with the new one, where the new one is what it works on now.
+async function writeModelTaken(
+  tx: ApplyTx<TasksScope, never>,
+  parts: TaskParts,
+  task: TaskItem,
+): Promise<void> {
+  for (const run of await readOpenRuns(tx, task.task_id)) {
+    const model = await readRunModel(tx, parts, run.thread_id);
+
+    if (model === task.definition.model) {
+      await parts.work.lookAgain(tx.wired, run.thread_id);
+    }
+  }
+
+  await writePricesFound(tx, parts);
 }

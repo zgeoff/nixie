@@ -222,7 +222,13 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       ownerName: 'your human',
       isOwner: (actor) => actor.id === USER.id,
       findPrice: () => Promise.resolve(prices.dollarsEach),
-      hasPrices: () => Promise.resolve(prices.dollarsEach !== null),
+
+      // A model that is gone has no price.
+      hasPrices: (_wired, taskModel) =>
+        Promise.resolve(
+          prices.dollarsEach !== null &&
+            (taskModel === null || taskModels.some((one) => one.name === taskModel)),
+        ),
       wakeLimit,
       rules: {
         readProposal: (wired, grant) =>
