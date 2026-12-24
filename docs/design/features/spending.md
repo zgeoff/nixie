@@ -91,8 +91,8 @@ modelChoice.buildAgentModel({
 });
 
 // The capabilities table. The assistant has none of these.
-'spending.read': ['you', 'host'], // host: the command that prints it
-'spending.list-charges': ['you', 'host'],
+'spending.read': ['you', 'host'], // host: nixie spending, which prints it as JSON
+'spending.list-charges': ['you', 'host'], // nixie spending --charges web.search --period month
 'spending.set-allowance': ['you'],
 'spending.show-in': ['you'],
 ```
@@ -162,7 +162,7 @@ limit.
 **`spending.list-charges`** takes a tool and a period, and returns the charges of the day, week or
 month that runs now, oldest first: `{ charges: [{ key, dollars, atMs, isCredited }], isCut }`. The
 key names the action, or the call and its minute. It gives the newest 200, and `isCut` says that
-there are more.
+there are more. No page shows one action by itself, so the charges link to [Activity](activity.md).
 
 **`spending.show-in`** takes a currency of three letters, or null. When the wallet has no rate for
 it, the page shows dollars alone and says why. An app with no wallet refuses it.
@@ -253,6 +253,13 @@ The page is `/spending`.
   of the rate. An app with no wallet leaves this field out.
 
 The page opens with one read, and reads again when a charge or a setting changes.
+
+## What comes across from v1
+
+The import turns each v1 budget of a paid tool into its allowance, through `spending.set-allowance`
+as you. When two budgets count the same tool and period, the lower one comes across. The report
+names a budget on all model spending as one to set at your provider. What v1 charged stays behind,
+so each period starts from nothing.
 
 ## When something arrives in the middle
 
