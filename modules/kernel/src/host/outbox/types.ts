@@ -19,6 +19,10 @@ export interface LateNotice {
   // when none has closed, and approvedAtMs when the user approved nothing.
   readonly question?: {
     readonly shortID: string;
+
+    // The question held the action back, and was withdrawn, so the action never ran. A forget can erase
+    // the result that says so.
+    readonly isWithdrawn?: true;
     readonly approvedAtMs?: number;
   };
 

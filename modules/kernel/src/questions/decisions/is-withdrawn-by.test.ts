@@ -11,6 +11,7 @@ function setupTest() {
       { type: 'tasks.run', id: 'run-7' },
       { type: 'tasks.task', id: 'job-2' },
     ],
+    uses: [{ type: 'garden.bed', id: 'bed-3' }],
     inputErased: false,
     raisedEventErased: false,
     isSendOver: false,
@@ -47,6 +48,12 @@ test.each([
   {
     name: 'a forget of a subject in the cause',
     by: { kind: 'forget', subject: { type: 'tasks.task', id: 'job-2' } },
+    overrides: {},
+    expected: true,
+  },
+  {
+    name: 'a forget of what the action uses',
+    by: { kind: 'forget', subject: { type: 'garden.bed', id: 'bed-3' } },
     overrides: {},
     expected: true,
   },

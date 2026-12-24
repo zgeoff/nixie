@@ -2948,22 +2948,21 @@ declare module '@heynixie/contract' {
         readonly tags?: readonly string[];
         readonly isPrivate?: boolean;
       };
-      readonly output:
-        | {
-            readonly kind: 'edited';
+      readonly output: {
+        readonly kind: 'edited';
 
-            // field: id of notebook.note
-            readonly noteID: string;
-            readonly version: number;
-          }
+        // field: id of notebook.note
+        readonly noteID: string;
+        readonly version: number;
+      };
+      readonly refusal:
         | {
             readonly kind: 'unchanged';
 
             // field: id of notebook.note
             readonly noteID: string;
             readonly version: number;
-          };
-      readonly refusal:
+          }
         | {
             readonly kind: 'stale';
 

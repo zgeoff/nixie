@@ -1,10 +1,12 @@
 import type { ReadTx } from '@heynixie/kernel';
 import { done, refuse } from '@heynixie/kernel';
+import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { NOTE_SUBJECT_TYPE } from '../constants.ts';
 import type { NoteIDInput } from '../inputs/note-id-input.ts';
 import { noteIDInput } from '../inputs/note-id-input.ts';
 import { NOTEBOOK_NOTES } from '../notes/notebook-notes.ts';
+import { readVersionContent } from '../reads/read-version-content.ts';
 import { readVisibleNote } from '../reads/read-visible-note.ts';
 import type { NoteRow, NotebookContext, NotebookScope } from '../types.ts';
 import { describeRetire } from './describe/describe-retire.ts';
@@ -29,9 +31,10 @@ export function buildRetireNote(context: NotebookContext) {
     output: retireOutput,
     refusal: retireRefusal,
     describeRefusal: (refusal) =>
-      refusal.kind === 'already-retired'
-        ? 'The note is retired already.'
-        : 'There is no note with that ID.',
+      match(refusal)
+        .with({ kind: 'already-retired' }, () => 'The note is retired already.')
+        .with({ kind: 'not-found' }, () => 'There is no note with that ID.')
+        .exhaustive(),
     check: async (input, tx) => {
       const found = await readRetirable(tx, input, context.isAssistant(tx.action.actor.id));
 
@@ -82,5 +85,14 @@ async function readRetirable(
     return refuse({ kind: 'not-found' });
   }
 
-  return row.state === 'retired' ? refuse({ kind: 'already-retired' }) : { kind: 'found', row };
+  if (row.state === 'retired') {
+    return refuse({ kind: 'already-retired' });
+  }
+
+  // A note whose words can't be opened can't be retired, so the check fails before anyone is asked.
+  if (row.contentEvent !== null) {
+    await readVersionContent(tx, row.contentEvent);
+  }
+
+  return { kind: 'found', row };
 }

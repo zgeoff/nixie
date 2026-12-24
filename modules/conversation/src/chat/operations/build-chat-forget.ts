@@ -1,9 +1,11 @@
 import { done, refuse } from '@heynixie/kernel';
 import type { ReadTx } from '@heynixie/kernel';
+import { match } from 'ts-pattern';
 import { CONVERSATION_THREAD_ID } from '../../constants.ts';
 import { CHAT_MESSAGE_TYPES } from '../chat-message-types.ts';
-import { forgetInput, forgetOutput, forgetRefusal } from '../schema/forget-input.ts';
-import type { ForgetRefusal } from '../schema/forget-input.ts';
+import { forgetInput, forgetOutput } from '../schema/forget-input.ts';
+import { forgetRefusal } from '../schema/forget-refusal.ts';
+import type { ForgetRefusal } from '../schema/forget-refusal.ts';
 import type { ChatKit, ChatScope, CreateConversationOptions } from '../types.ts';
 import { readMessageWords } from './read-message-words.ts';
 import { toSentenceStart } from './to-sentence-start.ts';
@@ -19,20 +21,6 @@ export function buildChatForget(
   chat: ChatThread,
   options: Pick<CreateConversationOptions, 'ownerName' | 'wordForUser'>,
 ) {
-  // Why there is nothing to forget, or undefined.
-  const readGone = async (
-    tx: ReadTx<ChatScope>,
-    messageID: string,
-  ): Promise<ForgetRefusal | undefined> => {
-    const [message] = await chat.readMessages(tx.wired, { messageID, limit: 1 });
-
-    if (message === undefined || CHAT_MESSAGE_TYPES.startedFresh.is(message)) {
-      return { kind: 'not-found' };
-    }
-
-    return message.state === 'forgotten' ? { kind: 'already-forgotten' } : undefined;
-  };
-
   const readShownText = async (tx: ReadTx<ChatScope>, messageID: string): Promise<string> => {
     const [message] = await chat.readMessages(tx.wired, { messageID, limit: 1 });
 
@@ -51,15 +39,22 @@ export function buildChatForget(
     output: forgetOutput,
     refusal: forgetRefusal,
     describeRefusal: (refusal) =>
-      refusal.kind === 'already-forgotten'
-        ? 'The message is forgotten already.'
-        : 'There is no message with that ID to forget.',
+      match(refusal)
+        .with({ kind: 'already-forgotten' }, () => 'The message is forgotten already.')
+        .with({ kind: 'not-found' }, () => 'There is no message with that ID to forget.')
+        .exhaustive(),
     check: async (input, tx) => {
-      const gone = await readGone(tx, input.messageID);
+      const gone = await readGone(chat, tx, input.messageID);
 
       return gone === undefined ? undefined : refuse(gone);
     },
-    impact: () => ({ changesData: true, undoable: false, destinations: [], widensAccess: false }),
+    impact: (input) => ({
+      changesData: true,
+      undoable: false,
+      destinations: [],
+      widensAccess: false,
+      uses: [{ type: 'threads.message', id: input.messageID }],
+    }),
 
     // The answer holds no words, so no later forget may erase the record that the message went.
     sources: () => [],
@@ -77,7 +72,7 @@ export function buildChatForget(
 
       await chat.open(tx.wired);
 
-      const gone = await readGone(tx, messageID);
+      const gone = await readGone(chat, tx, messageID);
 
       if (gone !== undefined) {
         return refuse(gone);
@@ -110,4 +105,18 @@ export function buildChatForget(
       });
     },
   });
+}
+
+async function readGone(
+  chat: ChatThread,
+  tx: ReadTx<ChatScope>,
+  messageID: string,
+): Promise<ForgetRefusal | undefined> {
+  const [message] = await chat.readMessages(tx.wired, { messageID, limit: 1 });
+
+  if (message === undefined || CHAT_MESSAGE_TYPES.startedFresh.is(message)) {
+    return { kind: 'not-found' };
+  }
+
+  return message.state === 'forgotten' ? { kind: 'already-forgotten' } : undefined;
 }

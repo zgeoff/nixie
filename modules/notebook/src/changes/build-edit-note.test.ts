@@ -6,7 +6,7 @@ function setupTest() {
   return startNotebookTestHost({ startMs: Date.parse('2031-05-02T08:00:00.000Z') });
 }
 
-test('it makes no version for an edit that changes nothing', async () => {
+test('it refuses an edit that changes nothing without asking the rules', async () => {
   const ctx = await setupTest();
 
   const written = await ctx.asOwner('notebook.write', {
@@ -16,13 +16,18 @@ test('it makes no version for an edit that changes nothing', async () => {
     isPrivate: false,
   });
 
-  const edited = await ctx.asOwner('notebook.edit', {
+  const before = ctx.readJudged().length;
+
+  const refused = await ctx.asOwnerRefused('notebook.edit', {
     noteID: written.noteID,
     body: 'Beans.',
     tags: ['Seeds'],
   });
 
-  expect(edited).toStrictEqual({ kind: 'unchanged', noteID: written.noteID, version: 1 });
+  expect({ refused, judged: ctx.readJudged().length - before }).toStrictEqual({
+    refused: { kind: 'unchanged', noteID: written.noteID, version: 1 },
+    judged: 0,
+  });
 });
 
 test('it refuses an edit made from an older version and names the current one', async () => {
@@ -115,21 +120,11 @@ test('it applies an edit made from the current version', async () => {
 });
 
 test.each([
-  [
-    'an edit that keeps the note as it was',
-    { body: 'Oats and rye.' },
-    { kind: 'edited', version: 2 },
-    { isPrivate: true },
-  ],
-  [
-    'an edit that makes the note public',
-    { isPrivate: false },
-    { kind: 'unchanged', version: 1 },
-    {},
-  ],
+  ['an edit that keeps the note as it was', { body: 'Oats and rye.' }, { isPrivate: true }],
+  ['an edit that makes the note public', { isPrivate: false, body: 'Oats and rye.' }, {}],
 ] as const)(
   'it names the note as the source of %s, marked private unless it makes the note public',
-  async (_name, change, outcome, marked) => {
+  async (_name, change, marked) => {
     const ctx = await setupTest();
     const written = await ctx.asAssistant('notebook.write', { title: 'Shop', body: 'Oats.' });
 
@@ -140,7 +135,7 @@ test.each([
     expect(result).toStrictEqual({
       kind: 'done',
       actionID: expect.any(String),
-      value: { ...outcome, noteID: written.noteID },
+      value: { kind: 'edited', noteID: written.noteID, version: 2 },
       sources: [{ type: 'notebook.note', id: written.noteID }],
       ...marked,
     });
@@ -322,12 +317,16 @@ test('it gives the owner no word of an edit of a private note that was refused t
 
   const read = await ctx.owner().act('kernel.result', { actionID: refused.actionID });
 
-  expect(read).toMatchObject({
-    kind: 'done',
-    value: {
-      result: { kind: 'failed', reason: 'only whoever asked for this may read it' },
-      input: { kind: 'private' },
+  invariant(read.kind === 'done', 'the owner read the record');
+
+  expect({ result: read.value.result, input: read.value.input }).toStrictEqual({
+    result: {
+      kind: 'failed',
+      actionID: refused.actionID,
+      reason: 'only whoever asked for this may read it',
+      isPrivate: true,
     },
+    input: { kind: 'private' },
   });
 });
 

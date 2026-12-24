@@ -199,6 +199,7 @@ test('it gives the same reply before a card and after its answer, across a resta
     before: [
       { hook: 'check', ...may },
       { hook: 'impact', ...may },
+      { hook: 'check', ...may },
     ],
     applied: { hook: 'apply', ...may },
     others: [],

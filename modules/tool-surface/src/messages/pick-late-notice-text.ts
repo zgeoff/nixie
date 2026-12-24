@@ -48,6 +48,9 @@ export interface LateSettled {
 const WAIT: LateNoticeText = { kind: 'wait', reason: 'the action has not settled yet' };
 const NOT_COMPLETED = 'it did not run to completion';
 
+const FORGOTTEN_FIRST =
+  'no longer waits: something it was about was forgotten first, so it did not run.';
+
 // What a thread reads when an action it started settles after the call returned. Each end that v1 had
 // keeps v1's words.
 export function pickLateNoticeText(
@@ -68,10 +71,11 @@ export function pickLateNoticeText(
       showsResult: true,
     }))
     .with({ kind: 'denied' }, () => buildFailed('a rule denied it', 'rule_denied'))
-    .with({ kind: 'failed' }, (failed) => ({
-      ...buildFailed(NOT_COMPLETED),
-      detail: failed.reason,
-    }))
+    .with({ kind: 'failed' }, (failed) =>
+      settled.question?.isWithdrawn === true
+        ? outcome(`${call} ${FORGOTTEN_FIRST}`)
+        : { ...buildFailed(NOT_COMPLETED), detail: failed.reason },
+    )
     .with({ kind: 'rejected' }, (rejected) =>
       shortID === undefined
         ? outcome(withNote(`${call} was rejected by the owner, so it did not run.`, rejected.note))
@@ -95,9 +99,7 @@ export function pickLateNoticeText(
       ),
     )
     .with({ kind: 'withdrawn', by: { kind: 'forget' } }, () =>
-      outcome(
-        `${call} no longer waits: something it was about was forgotten first, so it did not run.`,
-      ),
+      outcome(`${call} ${FORGOTTEN_FIRST}`),
     )
     .with({ kind: 'withdrawn' }, () =>
       outcome(

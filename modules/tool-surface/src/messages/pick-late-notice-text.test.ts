@@ -37,6 +37,20 @@ test.each([
   });
 });
 
+test('it says what a held call was about was forgotten when the forget erased its record', () => {
+  const ctx = setupTest();
+
+  const picked = ctx.pickText(buildLateResult('failed'), {
+    question: { shortID: 'qst_1', isWithdrawn: true },
+  });
+
+  expect(picked).toStrictEqual({
+    kind: 'text',
+    text: 'Your call to garden.prune that waited for the owner no longer waits: something it was about was forgotten first, so it did not run.',
+    type: 'outcome',
+  });
+});
+
 test.each([
   [
     'changed',

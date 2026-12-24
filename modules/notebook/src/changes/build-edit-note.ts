@@ -1,5 +1,6 @@
 import type { ApplyTx, ReadTx, SubjectID } from '@heynixie/kernel';
 import { done, refuse } from '@heynixie/kernel';
+import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { NOTE_SUBJECT_TYPE } from '../constants.ts';
@@ -16,12 +17,14 @@ import { toNoteID } from '../views/to-note-id.ts';
 import { describeEdit } from './describe/describe-edit.ts';
 import { toNoteContent } from './to-note-content.ts';
 
-const editOutput = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('edited'), noteID: noteIDSchema, version: z.int() }),
-  z.strictObject({ kind: z.literal('unchanged'), noteID: noteIDSchema, version: z.int() }),
-]);
+const editOutput = z.strictObject({
+  kind: z.literal('edited'),
+  noteID: noteIDSchema,
+  version: z.int(),
+});
 
 const editRefusal = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('unchanged'), noteID: noteIDSchema, version: z.int() }),
   z.strictObject({ kind: z.literal('stale'), noteID: noteIDSchema, version: z.int() }),
   z.strictObject({ kind: z.literal('retired'), noteID: noteIDSchema }),
   z.strictObject({ kind: z.literal('not-found') }),
@@ -49,6 +52,7 @@ export function buildEditNote(context: NotebookContext) {
           (stale) =>
             `The note changed to version ${stale.version} since it was read, so nothing was edited. Read it again before you edit it.`,
         )
+        .with({ kind: 'unchanged' }, () => 'The note says that already, so nothing was edited.')
         .with({ kind: 'retired' }, () => 'The note is retired, so it takes no edit.')
         .with({ kind: 'not-found' }, () => 'There is no note with that ID.')
         .exhaustive(),
@@ -85,7 +89,7 @@ type Editable =
       readonly kind: 'found';
       readonly row: NoteRow;
       readonly noteID: SubjectID<'notebook.note'>;
-      readonly current: NoteContent;
+      readonly next: NoteContent;
     }
   | { readonly kind: 'refused'; readonly refusal: z.infer<typeof editRefusal> };
 
@@ -111,9 +115,42 @@ async function readEditable(
     return refuse({ kind: 'retired', noteID });
   }
 
-  return input.version === undefined || input.version === row.version
-    ? { kind: 'found', row, noteID, current }
-    : refuse({ kind: 'stale', noteID, version: row.version });
+  if (input.version !== undefined && input.version !== row.version) {
+    return refuse({ kind: 'stale', noteID, version: row.version });
+  }
+
+  const next = buildEdited(input, current);
+
+  return isSameContent(current, next)
+    ? refuse({ kind: 'unchanged', noteID, version: row.version })
+    : { kind: 'found', row, noteID, next };
+}
+
+// Only the fields the edit sends are normalised, so an imported note keeps the rest as written.
+function buildEdited(input: EditNoteInput, current: NoteContent): NoteContent {
+  const normalised = toNoteContent({
+    title: input.title ?? current.title,
+    body: input.body ?? current.body,
+    tags: input.tags ?? current.tags,
+    isPrivate: input.isPrivate ?? current.isPrivate,
+  });
+
+  return {
+    title: input.title === undefined ? current.title : normalised.title,
+    body: input.body === undefined ? current.body : normalised.body,
+    tags: input.tags === undefined ? current.tags : normalised.tags,
+    isPrivate: normalised.isPrivate,
+  };
+}
+
+function isSameContent(current: NoteContent, next: NoteContent): boolean {
+  return (
+    current.title === next.title &&
+    current.body === next.body &&
+    current.isPrivate === next.isPrivate &&
+    current.tags.length === next.tags.length &&
+    current.tags.every((tag, index) => tag === next.tags[index])
+  );
 }
 
 async function writeEdit(
@@ -129,7 +166,6 @@ async function writeEdit(
 
   const row = found.row;
   const noteID = found.noteID;
-  const current = found.current;
 
   // An edit sent with no version applies to the version that stood when its call started, so it
   // never publishes words written since.
@@ -140,40 +176,15 @@ async function writeEdit(
     return refuse({ kind: 'stale', noteID, version: row.version });
   }
 
-  const normalised = toNoteContent({
-    title: input.title ?? current.title,
-    body: input.body ?? current.body,
-    tags: input.tags ?? current.tags,
-    isPrivate: input.isPrivate ?? current.isPrivate,
-  });
-
-  // Only the fields the edit sends are normalised, so an imported note keeps the rest as written.
-  const next = {
-    title: input.title === undefined ? current.title : normalised.title,
-    body: input.body === undefined ? current.body : normalised.body,
-    tags: input.tags === undefined ? current.tags : normalised.tags,
-    isPrivate: normalised.isPrivate,
-  };
-
   const edited = await NOTEBOOK_NOTES.edit(
     tx,
     { type: NOTE_SUBJECT_TYPE, id: row.noteID },
-    { base: row.version, body: next },
+    { base: row.version, body: found.next },
   );
 
-  if (edited.kind === 'applied') {
-    await tx.withdrawQuestions({ type: NOTE_SUBJECT_TYPE, id: row.noteID });
+  invariant(edited.kind === 'applied', `the edit of note ${row.noteID} ended ${edited.kind}`);
 
-    return done({ kind: 'edited', noteID, version: edited.item.version });
-  }
+  await tx.withdrawQuestions({ type: NOTE_SUBJECT_TYPE, id: row.noteID });
 
-  if (edited.kind === 'unchanged') {
-    return done({ kind: 'unchanged', noteID, version: edited.item.version });
-  }
-
-  if (edited.kind === 'stale') {
-    return refuse({ kind: 'stale', noteID, version: edited.current });
-  }
-
-  throw new Error(`the edit of note ${row.noteID} ended ${edited.kind}`);
+  return done({ kind: 'edited', noteID, version: edited.item.version });
 }

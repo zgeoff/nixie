@@ -82,6 +82,29 @@ test('it refuses a retire of a retired note without asking the rules', async () 
   });
 });
 
+test('it asks nobody about a retire of a note whose words cannot be opened', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.asOwner('notebook.write', { title: 'Shed', body: 'Rake.' });
+  const events = await ctx.readNotebookEvents();
+
+  const eventID = events[0]?.eventID ?? 'missing';
+
+  await ctx.damagePayload(eventID);
+
+  const before = ctx.readJudged().length;
+
+  const result = await ctx.assistant().act('notebook.retire', { noteID: written.noteID });
+
+  expect({ result, judged: ctx.readJudged().length - before }).toStrictEqual({
+    result: {
+      kind: 'failed',
+      actionID: expect.any(String),
+      reason: expect.stringContaining(`notebook event ${eventID} is damaged`),
+    },
+    judged: 0,
+  });
+});
+
 test('it offers a retire to the rules as a change that cannot be undone', async () => {
   const ctx = await setupTest();
 

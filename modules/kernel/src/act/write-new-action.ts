@@ -9,12 +9,14 @@ import { ACTION_STARTED, CUT_OFF_REASON, FORGOTTEN_REASON } from './constants.ts
 import type { CauseRun } from './create-cause-grants.ts';
 import { judgeAction } from './judge-action.ts';
 import { readOnceReplay } from './read-once-replay.ts';
+import { runCheck } from './run-check.ts';
 import type { Checked } from './run-check.ts';
 import type { Prepared } from './run-prepare.ts';
 import type { ActDeps, ActRequest, CardContacts, WaitMarks } from './types.ts';
 import { withWriteSkippingWait } from './with-write-skipping-wait.ts';
 import { writeRuled } from './write-ruled.ts';
 import { writeRulingOutcome } from './write-ruling-outcome.ts';
+import type { RulingOutcome } from './write-ruling-outcome.ts';
 import { writeSettled, writeSettledAs } from './write-settled.ts';
 
 // The start an action under a key recorded before its prepare reached outside.
@@ -171,12 +173,7 @@ async function writeAfterStart(
   const before = action.before;
 
   if (before.kind === 'failed') {
-    return writeSettled(
-      ktx,
-      actionID,
-      { kind: 'failed', actionID, reason: before.reason },
-      before.reads,
-    );
+    return writeUnchecked(ktx, actionID, action, before);
   }
 
   if (before.kind === 'revoked') {
@@ -184,20 +181,7 @@ async function writeAfterStart(
   }
 
   if (before.kind === 'refused') {
-    const { reads, ...refused } = before;
-
-    // No output says whether this result is private, so an operation that may keep one private keeps
-    // a refusal private too.
-    const privacy =
-      action.installed.operation.isPrivate === undefined ? {} : { isPrivate: true as const };
-
-    return writeSettledAs(ktx, {
-      actionID,
-      result: { ...refused, actionID, ...privacy },
-      reads,
-      stored: { kind: 'whole' },
-      sources: reads,
-    });
+    return writeRefused(ktx, actionID, action, before);
   }
 
   await writeRuled(ktx, {
@@ -212,16 +196,12 @@ async function writeAfterStart(
   });
 
   if (before.ruling.kind !== 'allow') {
-    return writeRulingOutcome(deps, ktx, {
+    return writeHeld(deps, ktx, {
       actionID,
-      installed: action.installed,
-      value: action.value,
+      action,
       ruling: pickOutsideRuling(action.installed, before.ruling),
       impact: before.impact,
       cardContacts: before.cardContacts,
-      run: action.request.run,
-      reach: action.request.reach,
-      inputDigest: action.inputDigest,
     });
   }
 
@@ -239,6 +219,95 @@ async function writeAfterStart(
   }
 
   return writeAtCommit(deps, ktx, { started, action, prepared: before.prepared });
+}
+
+function writeUnchecked(
+  ktx: KernelWriteTx,
+  actionID: ActionID,
+  action: NewAction,
+  failed: Pick<Extract<Checked, { kind: 'failed' }>, 'reason' | 'reads'>,
+): Promise<ActionResult> {
+  return writeSettled(
+    ktx,
+    actionID,
+    { kind: 'failed', actionID, reason: failed.reason, ...pickPrivacy(action.installed) },
+    failed.reads,
+  );
+}
+
+// No output says whether a result that never came is private, so an operation that may keep one private
+// keeps why it has none private too.
+function pickPrivacy(installed: InstalledOperation): { readonly isPrivate?: true } {
+  return installed.operation.isPrivate === undefined ? {} : { isPrivate: true };
+}
+
+function writeRefused(
+  ktx: KernelWriteTx,
+  actionID: ActionID,
+  action: NewAction,
+  refusal: Extract<Checked, { kind: 'refused' }>,
+): Promise<ActionResult> {
+  const { reads, ...refused } = refusal;
+
+  return writeSettledAs(ktx, {
+    actionID,
+    result: { ...refused, actionID, ...pickPrivacy(action.installed) },
+    reads,
+    stored: { kind: 'whole' },
+    sources: reads,
+  });
+}
+
+interface HeldAction extends Pick<
+  RulingOutcome,
+  'actionID' | 'ruling' | 'impact' | 'cardContacts'
+> {
+  readonly action: NewAction;
+}
+
+// Another action can change the store between the check and this write, so the check runs again under
+// the writer before a card goes up. An action that can no longer work is refused in place of it.
+async function writeHeld(
+  deps: ActDeps,
+  ktx: KernelWriteTx,
+  held: HeldAction,
+): Promise<ActionResult> {
+  const actionID = held.actionID;
+  const action = held.action;
+
+  const checked =
+    held.ruling.kind === 'ask'
+      ? await runCheck(deps, ktx.tx, {
+          installed: action.installed,
+          asker: action.request,
+          sent: action.plain,
+          value: action.value,
+        })
+      : null;
+
+  return match(checked)
+    .with(null, () =>
+      writeRulingOutcome(deps, ktx, {
+        actionID,
+        ruling: held.ruling,
+        impact: held.impact,
+        cardContacts: held.cardContacts,
+        installed: action.installed,
+        value: action.value,
+        run: action.request.run,
+        reach: action.request.reach,
+        inputDigest: action.inputDigest,
+      }),
+    )
+    .with({ kind: 'refused' }, (refused) => writeRefused(ktx, actionID, action, refused))
+    .with({ kind: 'failed' }, (failed) => writeUnchecked(ktx, actionID, action, failed))
+    .with({ kind: 'invalid' }, (invalid) =>
+      writeUnchecked(ktx, actionID, action, {
+        reason: invalid.issues.map((issue) => issue.message).join('; '),
+        reads: [],
+      }),
+    )
+    .exhaustive();
 }
 
 // Work that runs outside a transaction cannot wait on a question, so an ask denies it.
@@ -312,16 +381,12 @@ async function writeAtCommit(
   });
 
   if (judged.ruling.kind !== 'allow') {
-    return writeRulingOutcome(deps, ktx, {
+    return writeHeld(deps, ktx, {
       actionID,
-      installed: action.installed,
-      value: action.value,
+      action,
       ruling: pickCommitRuling(action.installed, judged.ruling),
       impact: judged.impact,
       cardContacts: judged.cardContacts,
-      run: action.request.run,
-      reach: action.request.reach,
-      inputDigest: action.inputDigest,
     });
   }
 

@@ -235,7 +235,33 @@ test('it asks nobody about a forget of a message that is gone', async () => {
 
   const refused = await ctx.owner.act('conversation.forget', { messageID: 'no-such-message' });
 
-  expect(refused.kind).toBe('refused');
+  expect(refused).toStrictEqual({
+    kind: 'refused',
+    actionID: expect.any(String),
+    refusal: { kind: 'not-found' },
+    sentence: 'There is no message with that ID to forget.',
+  });
+});
+
+test('it closes the card of a held forget of a damaged message once the message is forgotten', async () => {
+  const ctx = await setupTest();
+  const posted = await ctx.owner.act('conversation.post', { text: 'Morning' });
+
+  const messageID = pickDoneValue(posted).messageID;
+
+  await ctx.damageClear();
+
+  ctx.asking.operation = 'conversation.forget';
+
+  const held = await ctx.owner.act('conversation.forget', { messageID });
+
+  ctx.asking.operation = null;
+
+  await ctx.owner.act('conversation.forget', { messageID });
+
+  const open = await ctx.owner.act('kernel.questions', { state: 'open' });
+
+  expect({ held: held.kind, open: pickDoneValue(open) }).toStrictEqual({ held: 'asked', open: [] });
 });
 
 test('it names the source a forgotten message copied, and the message by the feature that sent it', async () => {

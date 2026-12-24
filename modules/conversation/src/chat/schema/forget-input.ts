@@ -19,11 +19,4 @@ export const forgetOutput = z.object({
   mayLeaveQuotes: z.literal(true).exactOptional(),
 });
 
-export const forgetRefusal = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('already-forgotten') }),
-  z.object({ kind: z.literal('not-found') }),
-]);
-
 export type Forgotten = z.infer<typeof forgetOutput>;
-
-export type ForgetRefusal = z.infer<typeof forgetRefusal>;
