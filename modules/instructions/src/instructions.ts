@@ -195,27 +195,19 @@ export function instructions(options: InstructionsOptions = {}) {
     renderSession: (context: Omit<PromptContexts['session'], 'persona'>): RenderedPrompt => {
       const held = collectHeld();
 
-      return {
-        text: renderPrompt(
-          registry,
-          'session',
-          { ...context, persona: held.persona },
-          held.overrides,
-        ),
-        sources: collectSources(held, 'session', true),
-      };
+      return buildRendered(held, 'session', (persona, overrides) =>
+        renderPrompt(registry, 'session', { ...context, persona }, overrides),
+      );
     },
 
     // The prompt of one task. A task created without the persona reads none.
     renderTask: (context: RenderedTask): RenderedPrompt => {
       const { hasPersona, ...shown } = context;
       const held = collectHeld();
-      const persona = hasPersona ? held.persona : '';
 
-      return {
-        text: renderPrompt(registry, 'task', { ...shown, persona }, held.overrides),
-        sources: collectSources(held, 'task', hasPersona),
-      };
+      return buildRendered(held, 'task', (persona, overrides) =>
+        renderPrompt(registry, 'task', { ...shown, persona: hasPersona ? persona : '' }, overrides),
+      );
     },
     readOverrides: (): PromptOverrides => collectHeld().overrides,
   };
@@ -313,12 +305,16 @@ function pickPromptKey(body: PromptBody): string {
   return body.kind === 'persona' ? 'persona' : body.prompt;
 }
 
-function collectSources(
+// A template can leave the persona out, and a part can be hidden, so a prompt quotes only an item whose
+// absence changes its text.
+function buildRendered(
   held: HeldPrompts,
   prompt: PromptID,
-  hasPersona: boolean,
-): readonly SubjectRef[] {
-  const persona = hasPersona ? held.personaItem : null;
+  render: (persona: string, overrides: PromptOverrides) => string,
+): RenderedPrompt {
+  const text = render(held.persona, held.overrides);
+  const persona = render('', held.overrides) === text ? null : held.personaItem;
+  const override = render(held.persona, {}) === text ? null : held.overrideItems[prompt];
 
-  return [persona, held.overrideItems[prompt]].flatMap((item) => item ?? []);
+  return { text, sources: [persona, override].flatMap((item) => item ?? []) };
 }

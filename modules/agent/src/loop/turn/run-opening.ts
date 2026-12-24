@@ -128,15 +128,11 @@ async function readOpeningDefinitions(run: StepRun, canLoadTools: boolean): Prom
 
   const turn = collectOpenTurn(run.records)?.records ?? [];
   const isSent = turn.some((record) => record.kind === 'request-started');
+  const last = isSent ? run.records.findLast((record) => record.kind === 'opened') : undefined;
 
-  // An opening that doesn't say what its prompt quotes is never kept, since a forget may have missed it.
-  const last = isSent
-    ? run.records.findLast(
-        (record) => record.kind === 'opened' && !record.erased && record.sources !== undefined,
-      )
-    : undefined;
-
-  if (last?.kind !== 'opened' || last.sources === undefined) {
+  // An older opening may hold a prompt that has changed since. One that doesn't say what its prompt
+  // quotes is never kept, since a forget may have missed it.
+  if (last?.kind !== 'opened' || last.erased || last.sources === undefined) {
     return now;
   }
 

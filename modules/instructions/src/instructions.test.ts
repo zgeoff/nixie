@@ -353,6 +353,40 @@ test('it names the persona and the override that each prompt quotes, and no othe
   });
 });
 
+test('it names no persona that the template leaves out, and no override whose one part is hidden', async () => {
+  const ctx = await setupTest();
+
+  const owner = { name: 'Robin' };
+
+  const personaID = await ctx.change({ kind: 'persona', text: 'Be brief.', base: null });
+
+  const taskID = await ctx.change({
+    kind: 'override',
+    prompt: 'task',
+    parts: {},
+    template: 'Count the seedlings.',
+    base: null,
+  });
+
+  await ctx.change({
+    kind: 'override',
+    prompt: 'session',
+    parts: { placementTool: '\n- Tools go on the bench.' },
+    template: null,
+    base: null,
+  });
+
+  const task = { name: 'tidy', brief: 'Sort the inbox.', restsBetweenRuns: false };
+
+  expect({
+    task: ctx.instructing.renderTask({ owner, task, hasPersona: true }).sources,
+    session: ctx.instructing.renderSession({ owner, features: ['seeds'] }).sources,
+  }).toStrictEqual({
+    task: [{ type: 'instructions.prompt', id: taskID }],
+    session: [{ type: 'instructions.prompt', id: personaID }],
+  });
+});
+
 test("it renders no persona once the owner's persona is forgotten", async () => {
   const ctx = await setupTest();
 
@@ -376,8 +410,8 @@ test("it renders no persona once the owner's persona is forgotten", async () => 
     features: ['seeds'],
   });
 
-  expect(rendered).toStrictEqual({
-    text: expect.not.stringContaining('Wren'),
-    sources: [],
-  });
+  expect({
+    hasPersona: rendered.text.includes('Wren'),
+    sources: rendered.sources,
+  }).toStrictEqual({ hasPersona: false, sources: [] });
 });

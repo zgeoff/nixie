@@ -330,11 +330,8 @@ sent with.
   The network opens in the name of `ChosenModel.owner`, so the action that connected the provider
   can cover the place.
 - `agent.opened` copies each source of its prompt. A forget of one erases the opening, so the next
-  request opens another transcript, and it removes each
+  request opens another transcript. The forget also removes each
   [copy of a request](../../architecture/request-copies.md) that opened with those words.
-- The transaction that keeps an opening looks for a source that was forgotten since the step began.
-  When it finds one, it keeps nothing, and the next step renders the prompt again.
-- A rebuild in the middle of a turn keeps the prompt together with its sources.
 - A turn keeps the choice it began with, and passes it as `inTurn`. A turn that waits for a model or
   a good key doesn't, so a new choice lets it go on.
 - A request that ends as `auth` ends no turn and counts as no try, in a task too. The hook that

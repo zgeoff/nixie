@@ -321,6 +321,44 @@ test('it still names what the kept prompt quotes after a rebuild in the middle o
   });
 });
 
+test('it renders the prompt of now once the prompt of the turn is forgotten, and brings back no older one', async () => {
+  const ctx = await setupTest();
+  const gate = await ctx.openGate();
+
+  ctx.hooks.persona = 'Use a copper tray.';
+
+  ctx.script({ text: 'Ready.' });
+
+  await ctx.say('Start.');
+  await ctx.settle();
+
+  ctx.hooks.persona = 'Use the amber crate.';
+  ctx.hooks.promptSources = [gate];
+
+  const held = ctx.scriptHeld({ text: 'Done.' });
+
+  ctx.script({ text: 'Ready again.' });
+
+  await ctx.say('Go on.');
+
+  await held.entered;
+
+  ctx.hooks.persona = 'Use a canvas bag.';
+  ctx.hooks.promptSources = [];
+
+  await ctx.forgetSubject(gate);
+
+  held.release();
+
+  await ctx.settle();
+
+  expect(ctx.requests.map((request) => request.system)).toStrictEqual([
+    'Use a copper tray.',
+    'Use the amber crate.',
+    'Use a canvas bag.',
+  ]);
+});
+
 test('it keeps no prompt whose source is forgotten before the transcript opens', async () => {
   const reading = { hook: () => Promise.resolve() };
 
