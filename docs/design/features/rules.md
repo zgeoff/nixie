@@ -300,9 +300,11 @@ later or more than once. Rules keeps `rules.task-offered`, and its worker opens 
 for a suggested rule. The tools `tasks_create` and `tasks_change` no longer tell the assistant to
 ask for it. The card lists the task's places. It adds one rule for what has no destination and no
 contact, as today, one for the sites among the places, and one for the rest. A list with a site in
-it holds each contact to the list, so an address in the same rule would make every mail ask. A rule
-with a list of places covers only an action that has a destination, which needs a change in how
-rules match (NEW). [Tasks](tasks.md#your-one-yes) says when.
+it holds each contact to the list, so an address in the same rule would make every mail ask. An
+allow with a list of places covers only an action that has a destination, or one that contacts
+nothing but sites on the list, such as a read of a page there. This needs a change in how rules
+match (NEW). When the task's tools or places change while the card waits, nixie closes it and opens
+a new one. [Tasks](tasks.md#your-one-yes) says when.
 
 **After you approve a new task's rules**, the card has **Undo**. It takes back what that approval
 wrote, and nothing from another card for the same task. A rule that the card added stays when you
