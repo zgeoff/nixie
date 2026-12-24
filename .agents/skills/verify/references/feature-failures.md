@@ -1,7 +1,7 @@
 # failures
 
-The page `/failures` lists the background work that keeps failing, and the places that a rule keeps
-it from, until each clears.
+The user opens `/failures` to see which background work keeps failing, and which addresses the
+user's rules keep background work from. Each entry stays until it clears.
 
 ## Sub-features
 
@@ -27,7 +27,8 @@ bun verify browser snapshot --until-no-text 'sandboxes.host'
 ```
 
 To see a refused place, add a passkey as the [sign-in map](feature-sign-in.md) says. Save a rule
-that allows reads only when they reach no outside address, which holds back the model's requests:
+that allows reads only when they reach no outside address, so that nixie holds back the model's
+requests:
 
 ```wringer
 bun verify browser goto /rules

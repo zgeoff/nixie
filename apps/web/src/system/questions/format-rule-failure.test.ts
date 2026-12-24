@@ -43,7 +43,10 @@ test.each([
     },
     'Approved, but nixie did not save the rule.',
   ],
-  [{ kind: 'unreachable' }, 'Approved, but nixie did not save the rule.'],
+  [
+    { kind: 'unreachable', operation: 'rules.change' },
+    'Approved, but nixie did not save the rule.',
+  ],
   [
     { kind: 'stopped', hasBegun: true },
     'Approved. nixie stopped while it saved the rule, so check Rules for it.',
