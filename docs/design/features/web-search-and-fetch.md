@@ -60,9 +60,9 @@ Everything else stays as in v1. A builder could overlook these behaviours:
 - nixie asks for Markdown first, then HTML, then plain text, and its user agent names nixie.
 - A page past the size limit comes back cut, and says so.
 - One URL has one link ID in a transcript, whether a search, a page or a mail showed it. Unlike in
-  v1, no two transcripts that still have their links share a number. A card's `describe` never hears
-  which conversation asked, so the number alone has to name the URL. An ID still opens only in its
-  own transcript.
+  v1, no two transcripts that still have their links share a number. `describe`, which words a card,
+  isn't told which conversation asked, so the number alone has to name the URL. An ID still opens
+  only in its own transcript.
 - A page that bot protection answered says so, and is never served from the stored copies.
 - The assistant never sees what a search costs.
 - Searches stop at 200 a day, from local midnight, and a failed one counts. The refusal says when
@@ -317,9 +317,9 @@ set or replace it and a button to remove it.
 | `web.disconnect` | the provider, and that web search stops                                                                                       |
 
 The kernel keeps words only for an action that changes data or goes outside nixie. So a stored page
-that the assistant reads again by its page ID leaves a line with no address, and only a card shows
-one. The kernel keeps no words of `web.connect` either, because its input holds a secret. Its line
-names the operation alone.
+that the assistant reads again by its page ID leaves an activity line with no address, and only a
+card shows the address. The kernel keeps no words of `web.connect` either, because its input holds a
+secret. Its line names the operation alone.
 
 ### What nixie keeps
 
@@ -329,8 +329,8 @@ names the operation alone.
 | `web.linked`   | `web.links`  | transcript, first number, a fingerprint for each URL                              | the URLs, in order               |
 | `web.searched` | `web.search` | local date                                                                        | none                             |
 
-You can't forget a `web.search` record. It holds only a date, and forgetting it would give the day
-another search. You can forget the search's action, which holds the query.
+You can't forget a `web.search` record. It holds only a date, and forgetting it would give you
+another search that day. You can forget the search's action, which holds the query.
 
 Two tables, `web_pages` and `web_links`, hold the clear fields and the event that has the words. A
 third, `web_search_days`, counts the searches of each day. Links have a subject of their own, so
@@ -361,12 +361,12 @@ gets it. The [code feature](scripts.md) passes the text to a program.
 
 ## How it's built
 
-All 4 steps are built. Mail and Google don't call `tagLinks` yet, and code runs don't call
+All the steps below are built. Mail and Google don't call `tagLinks` yet, and code runs don't call
 `readPageText`.
 
 1. **Read a page:** port v1's `guests/fetch` as a program that takes a body, its type and its URL,
    and returns text and links. [Mail](mail.md) needs the same program for HTML. The program strips
-   any link mark that the page wrote itself. The host then takes only text within the limit, and
+   any link mark that was already in the page. The host then takes only text within the limit, and
    only `http` and `https` links within a length and a count.
 2. **Fetch:** the loop, the rules on redirects, secrets, pauses, rewrites, pictures, and stored
    pages with `part` and `find`. Add `readPageText`.
