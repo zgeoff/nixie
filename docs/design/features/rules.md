@@ -153,7 +153,7 @@ rules.waiting; // { wakesOn: ['kernel.question'], read }
 'rules.list-standing': ['you', 'conversation'],
 'rules.propose-mandate': ['you', 'conversation'],
 'rules.end-mandate': ['you'],
-'rules.grant-task': ['you', 'conversation'],
+'rules.grant-task': ['you', 'conversation'], // NEW: and rules' own worker, which opens the card
 'rules.take-back-task': ['you'], // NEW
 'rules.suggest': [], // only the feature's own worker
 ```
@@ -294,6 +294,10 @@ Each card in the last three parts is one line that opens. It folds again once yo
 retires it. **Edit** lets you untick places when it names more than one. It keeps at least one site
 when the rule names one, because a rule that names no site allows contact with any. Both use
 `rules.change`.
+
+**A new task's card opens by itself.** Tasks calls `offerTaskRules` as it makes a task that starts
+later or more than once. Rules keeps `rules.task-offered`, and its worker opens the card, as it does
+for a suggested rule. [Tasks](tasks.md#your-one-yes) says when.
 
 **After you approve a new task's rules**, the card has **Undo**. It takes back what that approval
 wrote, and nothing from another card for the same task. A rule that the card added stays when you

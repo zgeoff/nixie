@@ -179,10 +179,10 @@ models.buildAgentModel({
   `conversation` or `task` it goes to that model. An ask never waits: with no model ready it gets no
   answer.
 
-The assistant alone may call `models.list-for-tasks`, because a task can't start a task. Only you,
-in the app, may call the others. `models.connect` widens what nixie can reach, so the rules ask for
-a tap, and a recent one counts. Nothing here puts up a card. `models.context` (NEW) is for the read
-that nixie makes when the conversation's transcript opens, and no model sees it as a tool.
+Only the assistant and a task that was given `tasks.create` may call `models.list-for-tasks`. Only
+you, in the app, may call the others. `models.connect` widens what nixie can reach, so the rules ask
+for a tap, and a recent one counts. Nothing here puts up a card. `models.context` (NEW) is for the
+read that nixie makes when the conversation's transcript opens, and no model sees it as a tool.
 
 ### Operations
 

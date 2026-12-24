@@ -104,6 +104,9 @@ Everything else stays as in v1. These are easy to overlook:
 - The assistant reads a long list in pages. The page in the web client shows it whole.
 - The message gives the time it was set for in the reminder's own zone, when it has one.
 - One press on the page cancels a reminder, with no second question.
+- No change to a reminder asks you, whether it sets, edits, moves, snoozes, skips or cancels one. An
+  edit that moves one counts as undoable for your rules, because another edit moves it back. A
+  snooze doesn't.
 - The least time between two times of a repeat stays an option of the app, 15 minutes by default.
 
 ### What shouldn't come along

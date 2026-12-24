@@ -137,7 +137,7 @@ export function createGoogle(options: GoogleOptions) {
 
 interface GoogleOptions {
   news: { threadID: string }; // who hears that an account broke, as the rules feature takes it
-  runType: SubjectType; // 'tasks.run', so the news can count the task runs that went without
+  runType: SubjectType; // the type of one stretch of background work, for the news to count
   returnURL: string | null; // buildSignInReturnURL(origin), for the page to show
   // The web feature's port: each link in a mail's text becomes a link ID
   tagLinks: WiredPort<
@@ -183,7 +183,7 @@ The app also writes the rules:
 // apps/nixie, build-nixie-features.ts
 const google = createGoogle({
   news: { threadID: CONVERSATION_THREAD_ID },
-  runType: 'tasks.run',
+  runType: tasked.runType,
   returnURL: origin === null ? null : buildSignInReturnURL(origin),
   tagLinks: web.tagLinks,
   // …the image and the four times

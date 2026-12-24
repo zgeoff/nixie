@@ -85,7 +85,7 @@ Everything else stays as in v1. These are easy to overlook:
 // modules/calls. NEW
 const kit = defineFeature<CallsTables>()({
   name: 'calls',
-  subjects: { call: { shortIDPrefix: 'cal' }, settings: { shortIDPrefix: 'cse' } },
+  subjects: { call: { shortIDPrefix: 'cal' }, settings: { shortIDPrefix: 'cst' } },
   migrations: CALLS_MIGRATIONS,
   uses: {
     calls: threads.runners.use<CallsScope>({

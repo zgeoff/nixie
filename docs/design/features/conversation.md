@@ -266,9 +266,12 @@ await kit.uses.messages.deliver(tx.wired, CONVERSATION_THREAD_ID, 'stopped', lin
 
 // NEW. What the conversation returns beside its feature, in the same shape as makeGuard in
 // devices. The kernel asks the policy before each try of a send.
+// It looks up only a try of the conversation's own send. Everything else goes straight on.
 guardPolicy: (policy) =>
   kit.policy(async (input, tx) =>
-    input.check.kind === 'attempt' && (await isStoppedSend(tx, input.check.sendID))
+    input.check.kind === 'attempt' &&
+    findAskingThread(input.cause) === CONVERSATION_THREAD_ID &&
+    (await isStoppedSend(tx, input.check.sendID))
       ? { kind: 'deny', reason: { text: 'You stopped the turn before it went.', credits: [] } }
       : policy(tx.wired, input),
   ),
@@ -308,7 +311,9 @@ outbox: chatting.guardOutbox(threads.outbox), // NEW: drops the late notice of a
 - The activity keeps what was cancelled, with the reason above. The assistant may send the same mail
   when you ask again.
 - It costs one operation, one event, a small table and two wraps in the app, and one small read
-  before each try of any send.
+  before each try of a send that the conversation made. The policy is wrapped because the kernel has
+  no call that cancels one send, and it asks the policy before each try. Devices wraps the policy in
+  the same way.
 
 ### The composer
 

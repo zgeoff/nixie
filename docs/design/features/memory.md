@@ -320,8 +320,9 @@ interface Recall {
 - A recall that would be too long leaves out the last facts, and names their short IDs in `leftOut`.
   It never cuts a fact's text without saying so.
 - A task with memory writes facts about you and about you both under your rules. Unless
-  `readOwnNotesGrant` is true for its thread, it gets `own-notes-not-allowed` for any write that
-  touches a `self` fact, before or after the change, also when you approve it on a card.
+  `readOwnNotesGrant` is true for its thread, or when the app doesn't pass that port, it gets
+  `own-notes-not-allowed` for any write that touches a `self` fact, before or after the change, also
+  when you approve it on a card.
 - Each recalled fact has its usage: "came up 14 times (9 in searches, 5 by itself), last 3 days
   ago".
 
@@ -511,7 +512,9 @@ worker, search by words and meaning, undo, and a page that only searches.
 4. Add usage, `memory.list-unused` and related facts.
 5. Add `memory.list`, `memory.list-citing`, `memory.read-versions`, the forget of many, and the
    page.
-6. Wire the notes, the moments and `readOwnNotesGrant` once the notebook, moments and tasks give
+6. Refuse a task's write to a `self` fact in the first change that lands, before tasks gives
+   `readOwnNotesGrant`.
+7. Wire the notes, the moments and `readOwnNotesGrant` once the notebook, moments and tasks give
    their ports.
 
 These v1 tests, all under `modules/memory/src/`, hold the behaviour to carry over:

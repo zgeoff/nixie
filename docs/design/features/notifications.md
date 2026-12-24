@@ -33,7 +33,8 @@ The feature's own worker sends each push with `notifications.push`. No model get
 - **nixie makes its own push keys.** In v1 you made a key pair and put it in two files.
 - **An alert that waits outlasts a restart.** Each round compares what waits with what the last
   notification covered, and both are in the store.
-- **Quiet hours and both waits are on the notifications page,** because v2 has no settings file.
+- **Quiet hours and both waits are on the notifications page,** because the settings file describes
+  only the machine.
 - **A cap at your model provider alerts you,** through quiet hours too. In v1 nixie's own spending
   stop did this. v2 has no such stop, and the assistant falls silent at the provider's cap.
 - **The page is called Notifications,** at `/notifications`. In v1 it was Notices, at `/notices`.

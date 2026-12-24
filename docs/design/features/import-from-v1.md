@@ -203,6 +203,10 @@ The gaps in the importers that exist:
   wakes. Create both with `ongoing: true` and no `when`, because such a task rests until its first
   message, and one without `ongoing` starts at once.
 - The tasks importer makes one task of two that share a name. Give the second one a number.
+- Pass every tool that v1's task had as `actions`, and `[]` for one that named none, because
+  `tasks.create` refuses a task that starts later with its tools left out.
+- The report says once how many code runs from v1 have no record of what they read. When you later
+  forget a file that one of them read, what it printed stays until you forget that code run too.
 - The reminders importer refuses the whole import while one repeating reminder is active. Bring over
   its name, its note, its schedule, the last 3 times it came and a snoozed next time, as in
   [reminders](reminders.md). The importer also joins the name and the note of every reminder into
