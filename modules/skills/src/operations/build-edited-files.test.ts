@@ -48,6 +48,44 @@ test.each([
   });
 });
 
+test('#buildEditedFiles edits the header when the edit names SKILL.md', () => {
+  const skill = {
+    name: 'garden',
+    description: 'Beds.',
+    version: 'v1',
+    body: 'Water.\n',
+    coveredTools: [],
+    files: new Map([['SKILL.md', '---\nname: garden\ndescription: Beds.\n---\nWater.\n']]),
+  };
+
+  const changes = [{ find: 'Beds.', replace: 'Rows.' }];
+
+  expect(
+    buildEditedFiles(skill, { name: 'garden', version: 'v1', path: 'SKILL.md', changes }),
+  ).toStrictEqual({
+    kind: 'edited',
+    files: [{ path: 'SKILL.md', text: '---\nname: garden\ndescription: Rows.\n---\nWater.\n' }],
+  });
+});
+
+test('#buildEditedFiles starts the first instructions on a new line after the frontmatter', () => {
+  const skill = {
+    name: 'garden',
+    description: 'Beds.',
+    version: 'v1',
+    body: '',
+    coveredTools: [],
+    files: new Map([['SKILL.md', '---\nname: garden\n---']]),
+  };
+
+  expect(
+    buildEditedFiles(skill, { name: 'garden', version: 'v1', append: 'Water.\n' }),
+  ).toStrictEqual({
+    kind: 'edited',
+    files: [{ path: 'SKILL.md', text: '---\nname: garden\n---\nWater.\n' }],
+  });
+});
+
 test('#buildEditedFiles refuses a path the skill does not hold', () => {
   const skill = {
     name: 'garden',
