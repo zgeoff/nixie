@@ -6,10 +6,10 @@ import type { ActionRange } from './pick-action-range.ts';
 
 const pageSize = 200;
 
-// The newest record of each action that nixie took for the conversation in the range.
+// The newest record of each action that nixie took for the conversation in the range, or that is open.
 export async function readThreadActions(
   nixie: NixieClient,
-  range: ActionRange,
+  picked: ActionRange | { readonly state: 'open' },
 ): Promise<readonly ActionRecord[]> {
   const records = new Map<string, ActionRecord>();
 
@@ -19,7 +19,7 @@ export async function readThreadActions(
   while (hasMore) {
     const page = await runRead(nixie, 'kernel.activity', {
       about: { type: 'threads.thread', id: conversationThreadID },
-      ...range,
+      ...picked,
       limit: pageSize,
       ...(afterSeq === undefined ? {} : { afterSeq }),
     });

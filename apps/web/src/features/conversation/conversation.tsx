@@ -83,7 +83,11 @@ export function Conversation(props: ConversationProps): ReactNode {
   const turn = hasTurnEnded ? null : conversation.turn;
   const retryWait = hasTurnEnded ? null : shownWait;
   const canStop = turn !== null || retryWait !== null;
-  const stop = useStop(turn?.turnID ?? pickWaitIdentity(retryWait), canStop);
+
+  const stop = useStop({
+    identity: turn?.turnID ?? pickWaitIdentity(retryWait),
+    turnID: turn?.turnID ?? null,
+  });
 
   const turns = useTurns(
     collectTurnWindows(conversation.pageStarts, conversation.hasEarlier),
