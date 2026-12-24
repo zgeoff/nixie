@@ -50,6 +50,30 @@ async function setupTest() {
       return patterns.map((pattern) => pattern.exec(result.text)?.groups?.['id'] ?? null);
     },
 
+    // Posts what a memory can cite, and returns the short ID that the model reads for it.
+    postSource: async () => {
+      scripted.push({ text: 'Which bed?' });
+
+      const posted = await you.act('conversation.post', { text: 'I moved the beans.' });
+
+      invariant(posted.kind === 'done', `your post ended ${posted.kind}`);
+
+      await waitFor(async () => {
+        const read = await you.act('conversation.read', {});
+
+        const newest = read.kind === 'done' ? read.value.at(-1) : undefined;
+
+        expect(newest).toMatchObject({ state: 'present', text: 'Which bed?' });
+      });
+
+      const shown = JSON.stringify(scripted.requests.at(-1)?.messages);
+      const shortID = /(?<id>msg_[a-z0-9]{4})/u.exec(shown)?.groups?.['id'];
+
+      invariant(shortID !== undefined, 'the model read the ID of your message');
+
+      return shortID;
+    },
+
     // One turn: your words, a tool that the model uses, and its reply. Returns your message's ID.
     turn: async (text: string, toolUse: ScriptedToolUse, reply: string) => {
       scripted.push({ toolUses: [toolUse] }, { text: reply });
@@ -93,10 +117,20 @@ async function setupTest() {
 
 test('it keeps a stretch by the IDs that the model finds in the log, and still reads it whole after the results in it expired', async () => {
   const ctx = await setupTest();
+  const source = await ctx.postSource();
 
   await ctx.turn(
     'The beans want shade.',
-    { name: 'memory_remember', input: { subject: 'owner', text: 'The beans want shade.' } },
+    {
+      name: 'memory_remember',
+      input: {
+        subject: 'owner',
+        text: 'The beans want shade.',
+        gist: 'bean shade',
+        topic: 'garden',
+        sourceIDs: [source],
+      },
+    },
     'Noted.',
   );
 
@@ -104,8 +138,8 @@ test('it keeps a stretch by the IDs that the model finds in the log, and still r
 
   const [first = null, last = null] = ctx.readShown(
     'log_read',
-    /(?<id>msg_[a-z0-9]{4})/u,
-    /msg_[a-z0-9]{4}.*?(?<id>msg_[a-z0-9]{4})/su,
+    /"(?<id>msg_[a-z0-9]{4})"[^{}]*"The beans want shade\."/u,
+    /"(?<id>msg_[a-z0-9]{4})"[^{}]*"Noted\."/u,
   );
 
   await ctx.turn(
@@ -146,10 +180,20 @@ test('it keeps a stretch by the IDs that the model finds in the log, and still r
 
 test('it keeps a stretch that ends at a tool use, and shows a gap for a message of it that you forget', async () => {
   const ctx = await setupTest();
+  const source = await ctx.postSource();
 
   const messageID = await ctx.turn(
     'The beans want shade.',
-    { name: 'memory_remember', input: { subject: 'owner', text: 'The beans want shade.' } },
+    {
+      name: 'memory_remember',
+      input: {
+        subject: 'owner',
+        text: 'The beans want shade.',
+        gist: 'bean shade',
+        topic: 'garden',
+        sourceIDs: [source],
+      },
+    },
     'Noted.',
   );
 
@@ -162,7 +206,10 @@ test('it keeps a stretch that ends at a tool use, and shows a gap for a message 
 
   await ctx.turn('And the start.', { name: 'log_read', input: {} }, 'Nearly.');
 
-  const [first = null] = ctx.readShown('log_read', /(?<id>msg_[a-z0-9]{4})/u);
+  const [first = null] = ctx.readShown(
+    'log_read',
+    /"(?<id>msg_[a-z0-9]{4})"[^{}]*"The beans want shade\."/u,
+  );
 
   await ctx.turn(
     'Keep that.',
