@@ -263,8 +263,13 @@ test.each([
       'export const openShed = (Socket = WebSocket satisfies typeof WebSocket) => new Socket();\n',
   },
   {
+    how: 'through the shared helpers under one name',
+    source: "import std = require('@zgeoff/std');\n\nexport const read = std.readOptionalText;\n",
+  },
+  {
     how: 'through a quoted name taken out of an object',
-    source: "export const openShed = ({ ['fetch']: request } = globalThis) => request();\n",
+    source:
+      "export const openShed = ({ ['fetch']: request } = globalThis satisfies object) => request();\n",
   },
   {
     how: 'through the shared lock on a file',

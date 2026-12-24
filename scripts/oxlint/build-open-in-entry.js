@@ -82,9 +82,7 @@ export function buildOpenInEntry() {
       // A global that opens something, passed on or kept under another name. Bun hides which part of it
       // is used.
       const checkValue = (node) => {
-        if (node.type === 'TSSatisfiesExpression') {
-          checkValue(node.expression);
-        } else if (isGlobal(node, 'Bun')) {
+        if (isGlobal(node, 'Bun')) {
           report(node, 'Bun');
         } else if (
           node.type === 'Identifier' &&
@@ -95,7 +93,9 @@ export function buildOpenInEntry() {
       };
 
       // A value kept under a name, or taken apart by a pattern.
-      const checkKept = (pattern, value) => {
+      const checkKept = (pattern, given) => {
+        const value = given.type === 'TSSatisfiesExpression' ? given.expression : given;
+
         for (const [owner, names] of openingParts) {
           if (isGlobal(value, owner)) {
             for (const name of pickTakenNames(pattern).filter((taken) => names.has(taken))) {
@@ -155,7 +155,7 @@ export function buildOpenInEntry() {
             node.importKind !== 'type' &&
             node.moduleReference.type === 'TSExternalModuleReference'
           ) {
-            checkSource(node, node.moduleReference.expression.value);
+            checkCalled(node, node.moduleReference.expression);
           }
         },
         MemberExpression: (node) => {
