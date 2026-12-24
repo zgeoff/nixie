@@ -36,6 +36,7 @@ const health = createHealth({
   checks: [
     createStoreCheck(store), // required
     createDiskCheck({ paths: [dataPath, filesDir, backupDir], fullPercent: 90 }), // dependency
+    createFilesCheck({ filesDir, listKept }), // dependency: files gone from the files folder
     boxes.healthCheck, // dependency: the host, its images and the sandboxes that nixie keeps
     backups.check, // dependency
     running.healthCheck, // advice: failed turns

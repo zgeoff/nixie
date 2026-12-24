@@ -1,4 +1,4 @@
-import { createFolderStorage } from '@heynixie/files';
+import { createFolderStorage, listKeptInFolder } from '@heynixie/files';
 import { createLiveFeeds } from '@heynixie/http-surface';
 import type { LiveFeeds } from '@heynixie/http-surface';
 import type { Log, LogFields } from '@heynixie/kernel';
@@ -9,6 +9,7 @@ import {
   checkDataFile,
   createDiskCheck,
   createFilesFolder,
+  createFilesCheck,
   createStoreCheck,
   openInstalledStore,
   openNodeFolder,
@@ -60,17 +61,6 @@ export async function runNixieStart(
 
   if (issue !== null) {
     logRefusal(deps.log, issue);
-
-    return 1;
-  }
-
-  const madeIssue =
-    settings.backup === null || settings.filesDir === null
-      ? null
-      : await createFilesFolder(settings.filesDir);
-
-  if (madeIssue !== null) {
-    logRefusal(deps.log, madeIssue);
 
     return 1;
   }
@@ -197,6 +187,16 @@ async function openHost(
     return null;
   }
 
+  const filesIssue = await createFirstFilesFolder(opened.store, settings);
+
+  if (filesIssue !== null) {
+    await opened.store.close();
+
+    logRefusal(deps.log, filesIssue);
+
+    return null;
+  }
+
   // The model can take long to open, and nothing reads the store meanwhile.
   const started = await Promise.race([
     openModel(io, settings, mountedSecrets),
@@ -242,6 +242,10 @@ async function openHost(
         ),
         fullPercent: DISK_FULL_PERCENT,
       }),
+      createFilesCheck({
+        filesDir: settings.filesDir,
+        listKept: () => listKeptInFolder(opened.store),
+      }),
     ],
     ...started.model,
     ...(settings.backup === null
@@ -271,6 +275,22 @@ async function openHost(
   }
 
   return { store: opened.store, nixie: hosted.nixie };
+}
+
+// Makes the files folder that the backup job looks for, or says why it can't. A folder that is gone
+// while nixie keeps files in it stays gone, so the job refuses it, since an empty one would pass for
+// all of them.
+async function createFirstFilesFolder(
+  store: SqliteStore,
+  settings: StartSettings,
+): Promise<Refusal | null> {
+  if (settings.backup === null || settings.filesDir === null) {
+    return null;
+  }
+
+  const kept = await listKeptInFolder(store);
+
+  return kept.length > 0 ? null : createFilesFolder(settings.filesDir);
 }
 
 type Opened<T> =
@@ -334,6 +354,7 @@ async function runUntilStopped(
       dataPath: settings.dataPath,
       filesDir: settings.filesDir,
       rootKeyPath: settings.rootKeyPath,
+      listKeptFiles: listKeptInFolder,
       clock: deps.clock,
       ids: deps.ids,
     });

@@ -64,6 +64,7 @@ const health = createHealth({
   checks: [
     createStoreCheck(store), // required
     createDiskCheck({ paths: [dataPath, filesDir, backupDir], fullPercent: 90 }), // dependency
+    createFilesCheck({ filesDir, listKept }), // dependency: files gone from the files folder
     boxes.healthCheck, // dependency: the host, its images and the sandboxes that nixie keeps
     backups.check, // dependency
     running.healthCheck, // advice: failed turns, from the agent
@@ -79,8 +80,8 @@ await act('health.read', {});
 ```
 
 A service gives its check as `healthCheck`, because `check` on a service is the kernel's own look at
-the features that use it. The store's adapter owns the checks of the store and the disk, because
-both do I/O. The health module owns `createWorkCheck`.
+the features that use it. The store's adapter owns the checks of the store, the disk and the files
+folder, because each does I/O. The health module owns `createWorkCheck`.
 
 ### Logs
 

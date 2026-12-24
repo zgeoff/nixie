@@ -13,6 +13,7 @@ const backupAnswer = z.discriminatedUnion('kind', [
       'no-files-folder',
       'no-root-key-path',
       'no-root-key',
+      'files-missing',
     ]),
     detail: z.string(),
   }),

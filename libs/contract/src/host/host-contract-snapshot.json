@@ -49,7 +49,8 @@
                   "folder-reserved",
                   "no-files-folder",
                   "no-root-key-path",
-                  "no-root-key"
+                  "no-root-key",
+                  "files-missing"
                 ]
               },
               "detail": {

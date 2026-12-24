@@ -188,7 +188,8 @@ type Fetched =
 // The store's adapter. Moved from the app, with the behaviour and the tests they have now.
 copyStore(store, { folder, clock, ids }); // one consistent copy, while the store reads and writes
 // io: the clock, the IDs and the log that the distribution chose
-writeBackup(store, { folder, dataPath, filesDir, rootKeyPath, ...io }); // the files too
+// The files too. listKeptFiles gives the ID of each file that the store keeps in the files folder
+writeBackup(store, { folder, dataPath, filesDir, rootKeyPath, listKeptFiles, ...io });
 restoreBackup({ from, dataPath, filesDir, backupDir, rootKeyPath, isConfirmed, warn, ...io });
 // → { kind: 'restored', isHeld } or { kind: 'refused', reason, detail }. backupDir: null when unset.
 // warn takes each line about what the restore loses or adds, also when it isn't confirmed
@@ -257,7 +258,7 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
   default or by name. Once the floor passes for a later set, the job removes the snapshot before it
   thins out the data.
 - The job refuses with `no-folder` when the files folder isn't there, because a missing mount looks
-  the same as a nixie with no files. nixie makes the folder when it starts.
+  the same as a nixie with no files. A start makes the folder only while nixie keeps no files in it.
 - It writes no first keys while the data repository holds a finished backup. Otherwise a mistyped
   address would get new keys, and the old ones would stay with nobody told. Unfinished data doesn't
   count, because withdrawing the first set can leave some at the right address with no keys.
@@ -278,6 +279,18 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
   readable by that user alone.
 - nixie refuses to start when the files folder and the backup folder are one inside the other, or
   when either holds the store, or the root key file by its real path or as a hard link.
+
+### Files that are missing
+
+- `nixie backup` refuses and leaves no backup when a file that nixie keeps isn't in the files
+  folder, whether nixie runs or not. The reason is `no-files-folder` when the folder itself isn't
+  there, and `files-missing` when the folder lacks files or `NIXIE_FILES_DIR` is unset. A file you
+  forget while the backup copies doesn't count.
+- A start with files missing goes on. It never makes an empty folder in place of one that is gone.
+- The health part `files` is a `dependency`. It isn't ready while a file that nixie keeps isn't in
+  the files folder. Its reason gives the count and how to put the files back.
+- A scheduled set is staged even when files are missing, so the job can take a forget to the backups
+  once it finds the folder.
 
 ### Restoring
 
@@ -390,7 +403,10 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
 - **The 30-day check reads the names of the files, and no bytes.** Only a fetch finds out that
   storage lost a file's bytes.
 - **The job ships whatever folder `NIXIE_FILES_DIR` names for it.** It can't tell that the folder
-  isn't nixie's own. When files are missing, the 30-day check says so.
+  isn't nixie's own. When files are missing there, the 30-day check says so.
+- **The job publishes a set whose files are missing from a folder that is there.** The receipt says
+  `published`. Health is `degraded` meanwhile. The files stay in older snapshots until the job thins
+  those out.
 - **A backup folder on the same disk is lost with the disk.** Only the job's repositories survive
   it.
 
