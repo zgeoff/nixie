@@ -26,7 +26,6 @@ async function setupTest() {
         .flatMap((glob) => $.braces(glob))
         .filter((glob) => !glob.endsWith('/**')),
 
-    // The files of one part of the folder, dealt out in turn, so every file is in one part.
     readFiles: async (group: string, part: number, parts: number) => {
       const listed = await $`git ls-files ${group}`.cwd(root).text();
 
