@@ -7,6 +7,7 @@ export { toKeylessPayload } from './life/to-keyless-payload.ts';
 export type { FilesOperations, FilesOptions, FilesService } from './create-files-service.ts';
 export { createFolderStorage, type Folder } from './storage/create-folder-storage.ts';
 export { createStoreStorage } from './storage/create-store-storage.ts';
+export { listKeptInFolder } from './state/list-kept-in-folder.ts';
 
 export type {
   DamagedFile,

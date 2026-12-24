@@ -37,7 +37,7 @@ export async function runPublish(
     return {
       kind: 'refused',
       reason: 'no-folder',
-      detail: `${missing} is no folder; nixie makes it when it starts, so check that the job sees nixie's folders`,
+      detail: `${missing} is no folder; check that the job sees nixie's folders. nixie makes each one when it starts, but never the files folder while files that it keeps are missing: nixie health says how to put them back`,
     };
   }
 

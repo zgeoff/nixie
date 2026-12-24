@@ -15,6 +15,7 @@ import { readFile } from 'node:fs/promises';
 import { createConnection } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
+import { parseManifest } from '@heynixie/backup-set';
 import { buildNixieClient, clientHeaderName } from '@heynixie/contract';
 import { seedRecordedVersion } from '@heynixie/events/test-utils';
 import { createFolderStorage } from '@heynixie/files';
@@ -112,6 +113,28 @@ function setupTest() {
     });
 
     return { stop: stopStarted };
+  };
+
+  // starts the host in this process with its files in a folder, as nixie start does with
+  // NIXIE_FILES_DIR set
+  const startFilesHost = async (filesDir: string) => {
+    const started = await startNixieHost(
+      { dataPath, rootKeyPath, homeZone: 'UTC' },
+      {
+        clock: systemClock,
+        ids: systemIDs,
+        log: throwHookFailure,
+        fileStorage: createFolderStorage(openNodeFolder(filesDir)),
+      },
+    );
+
+    invariant(started.kind === 'started', 'the host did not start');
+
+    stack.defer(async () => {
+      await started.nixie.stop({ graceMs: 0 });
+    });
+
+    return started.nixie;
   };
 
   return {
@@ -433,26 +456,34 @@ function setupTest() {
       return { impd: imp.impd, ports, readImageAdds, readHeldImages };
     },
 
-    // starts the host in this process with its files in a folder, as nixie start does with
-    // NIXIE_FILES_DIR set
-    startFilesHost: async (filesDir: string) => {
-      const started = await startNixieHost(
-        { dataPath, rootKeyPath, homeZone: 'UTC' },
-        {
-          clock: systemClock,
-          ids: systemIDs,
-          log: throwHookFailure,
-          fileStorage: createFolderStorage(openNodeFolder(filesDir)),
-        },
-      );
+    startFilesHost,
 
-      invariant(started.kind === 'started', 'the host did not start');
+    // keeps a picture in the files folder as a message of yours does, and stops nixie again
+    writeKeptFile: async (filesDir: string) => {
+      const nixie = await startFilesHost(filesDir);
+      const picture = await encodeTestPicture({ width: 4, height: 3 }, 'png');
 
-      stack.defer(async () => {
-        await started.nixie.stop({ graceMs: 0 });
+      const made = await nixie.you.actByName('files.upload', {
+        mediaType: 'image/png',
+        bytes: picture.length,
       });
 
-      return started.nixie;
+      invariant(made.kind === 'done', `the upload ended ${JSON.stringify(made)}`);
+
+      const fileID = z.object({ file: z.string() }).parse(made.value).file;
+
+      await nixie.files.writeUpload(fileID, { name: 'beans.png', bytes: picture });
+
+      const posted = await nixie.you.act('conversation.post', {
+        text: 'the beans',
+        files: [fileID],
+      });
+
+      invariant(posted.kind === 'done', `the post ended ${JSON.stringify(posted)}`);
+
+      await nixie.stop({ graceMs: 0 });
+
+      return { fileID, messageID: posted.value.messageID };
     },
 
     // opens the store as a new host would, and closes it again, so a store left locked shows
@@ -1390,30 +1421,13 @@ test('it keeps a file you forgot after the backup forgotten through a restore on
 
   const filesDir = ctx.writeFilesFolder('kept-files', {});
 
-  const picture = await encodeTestPicture({ width: 4, height: 3 }, 'png');
-  const saving = await ctx.startFilesHost(filesDir);
+  const kept = await ctx.writeKeptFile(filesDir);
 
-  const made = await saving.you.actByName('files.upload', {
-    mediaType: 'image/png',
-    bytes: picture.length,
-  });
-
-  invariant(made.kind === 'done', `the upload ended ${JSON.stringify(made)}`);
-
-  const fileID = z.object({ file: z.string() }).parse(made.value).file;
-
-  await saving.files.writeUpload(fileID, { name: 'beans.png', bytes: picture });
-
-  const posted = await saving.you.act('conversation.post', { text: 'the beans', files: [fileID] });
-
-  invariant(posted.kind === 'done', `the post ended ${JSON.stringify(posted)}`);
-
-  await saving.stop({ graceMs: 0 });
   await ctx.run(['backup', '--to', join(ctx.folder, 'saved')], { NIXIE_FILES_DIR: filesDir });
 
   const forgetting = await ctx.startFilesHost(filesDir);
 
-  await forgetting.you.act('conversation.forget', { messageID: posted.value.messageID });
+  await forgetting.you.act('conversation.forget', { messageID: kept.messageID });
   await forgetting.stop({ graceMs: 0 });
 
   await ctx.run(['restore', '--from', join(ctx.folder, 'saved'), '--yes'], {
@@ -1423,10 +1437,10 @@ test('it keeps a file you forgot after the backup forgotten through a restore on
   const restoredBytes = ctx.readFiles('kept-files');
 
   const restored = await ctx.startFilesHost(filesDir);
-  const opened = await restored.you.actByName('files.open', { file: fileID });
+  const opened = await restored.you.actByName('files.open', { file: kept.fileID });
 
   expect({ restoredBytes, opened }).toStrictEqual({
-    restoredBytes: [fileID],
+    restoredBytes: [kept.fileID],
     opened: {
       kind: 'refused',
       actionID: expect.any(String),
@@ -1507,6 +1521,152 @@ test('it makes the files folder that the backup job looks for, before any file c
 
   expect(ctx.readFiles('kept-files')).toStrictEqual([]);
 });
+
+test('it starts without making an empty files folder in place of one that is gone, and health says how to put the files back', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  const filesDir = join(ctx.folder, 'kept-files');
+
+  await ctx.writeKeptFile(filesDir);
+
+  rmSync(filesDir, { recursive: true });
+
+  await ctx.startRunning({
+    NIXIE_BACKUP_DIR: join(ctx.folder, 'shared'),
+    NIXIE_FILES_DIR: filesDir,
+  });
+
+  // Health says degraded too before its first look at the files.
+  await waitFor(async () => {
+    const printed: string[] = [];
+
+    await ctx.run(
+      ['health'],
+      {},
+      {
+        print: (line) => {
+          printed.push(line);
+        },
+      },
+    );
+
+    expect(JSON.parse(printed.at(-1) ?? '')).toStrictEqual({
+      status: 'degraded',
+      parts: expect.arrayContaining([
+        {
+          part: 'files',
+          isReady: false,
+          reason:
+            "nixie can't find 1 of the 1 files it keeps in the folder that NIXIE_FILES_DIR names; put that folder back, or fix the setting and start nixie again, or copy the files back from the files folder of a backup",
+        },
+      ]),
+    });
+  });
+
+  expect(existsSync(filesDir)).toBeFalse();
+});
+
+test('it stages a set that says files are missing while the files folder lacks a file that nixie keeps', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  const filesDir = join(ctx.folder, 'kept-files');
+
+  const kept = await ctx.writeKeptFile(filesDir);
+
+  rmSync(join(filesDir, kept.fileID));
+
+  await ctx.startRunning({
+    NIXIE_BACKUP_DIR: join(ctx.folder, 'shared'),
+    NIXIE_FILES_DIR: filesDir,
+  });
+
+  const manifest = await waitFor(() => {
+    const folder = join(ctx.folder, 'shared', '000000000001');
+
+    invariant(existsSync(join(folder, 'complete')), 'the set is not staged yet');
+
+    return parseManifest(readFileSync(join(folder, 'manifest.json'), 'utf8'));
+  });
+
+  expect(manifest).toMatchObject({ hasFilesFolder: true, lacksFiles: true });
+});
+
+test('it refuses a live backup while the files folder lacks a file that nixie keeps, and leaves no backup', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  const filesDir = join(ctx.folder, 'kept-files');
+
+  const kept = await ctx.writeKeptFile(filesDir);
+
+  await ctx.writeKeptFile(filesDir);
+
+  rmSync(join(filesDir, kept.fileID));
+
+  await ctx.startRunning({ NIXIE_FILES_DIR: filesDir });
+
+  const code = await ctx.run(['backup', '--to', join(ctx.folder, 'saved')]);
+
+  expect({
+    code,
+    line: ctx.lines.at(-1),
+    made: ['saved', 'saved.partial'].filter((name) => existsSync(join(ctx.folder, name))),
+  }).toStrictEqual({
+    code: 1,
+    line: expect.stringMatching(
+      /^refused files-missing: .*kept-files, which NIXIE_FILES_DIR names, lacks 1 of the 2 files that nixie keeps; put the folder back or fix NIXIE_FILES_DIR, or copy the files back from the files folder of an older backup, then back up again$/u,
+    ),
+    made: [],
+  });
+});
+
+test.each([
+  {
+    state: 'is empty',
+    extraEnv: (filesDir: string) => ({ NIXIE_FILES_DIR: filesDir }),
+    refusal:
+      /^refused files-missing: .*kept-files, which NIXIE_FILES_DIR names, lacks 1 of the 1 files that nixie keeps; put the folder back or fix NIXIE_FILES_DIR, or copy the files back from the files folder of an older backup, then back up again$/u,
+  },
+  {
+    state: 'is not in NIXIE_FILES_DIR',
+    extraEnv: () => ({}),
+    refusal:
+      /^refused files-missing: nixie keeps 1 files in a folder, and NIXIE_FILES_DIR is unset; set NIXIE_FILES_DIR to the folder nixie start keeps its files in, then back up again$/u,
+  },
+])(
+  'it refuses a backup of a stopped nixie that keeps a file while its files folder $state, and leaves no backup',
+  async (row) => {
+    const ctx = setupTest();
+
+    await ctx.writeInstalledStore();
+
+    const filesDir = join(ctx.folder, 'kept-files');
+
+    const kept = await ctx.writeKeptFile(filesDir);
+
+    rmSync(join(filesDir, kept.fileID));
+
+    const code = await ctx.run(
+      ['backup', '--to', join(ctx.folder, 'saved')],
+      row.extraEnv(filesDir),
+    );
+
+    expect({
+      code,
+      lines: ctx.lines,
+      made: ['saved', 'saved.partial'].filter((name) => existsSync(join(ctx.folder, name))),
+    }).toStrictEqual({
+      code: 1,
+      lines: [expect.stringMatching(row.refusal)],
+      made: [],
+    });
+  },
+);
 
 test('it refuses to start when NIXIE_FILES_DIR names a file, and leaves the store free', async () => {
   const ctx = setupTest();
@@ -2499,6 +2659,7 @@ test('it answers health with each part once a start has checked it', async () =>
       parts: [
         { part: 'store', isReady: true },
         { part: 'disk', isReady: true },
+        { part: 'files', isReady: true },
         { part: 'backups', isReady: true, note: 'backups are off' },
         { part: 'turns', isReady: true },
         { part: 'models', isReady: true },
@@ -2544,6 +2705,7 @@ test('it names the sandboxes in its health when their host is away as nixie star
     parts: [
       { part: 'store', isReady: true },
       { part: 'disk', isReady: true },
+      { part: 'files', isReady: true },
       { part: 'sandboxes', isReady: false, reason: 'The sandbox host does not answer.' },
       { part: 'backups', isReady: true, note: 'backups are off' },
       { part: 'turns', isReady: true },

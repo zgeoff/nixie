@@ -5,6 +5,7 @@ export const NO_BACKUPS: NixieBackups = {
   everyMs: 60 * 60 * 1000,
   staging: null,
   copyStore: refuseCopy,
+  probeLacksFiles: refuseCopy,
   readLineID: refuseCopy,
   openCopy: refuseCopy,
 };

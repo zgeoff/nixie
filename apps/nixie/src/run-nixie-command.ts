@@ -1,4 +1,5 @@
 import { checkONNXEncoder } from '@heynixie/encoder-onnx';
+import { listKeptInFolder } from '@heynixie/files';
 import {
   readSocketPath,
   requestBackup,
@@ -284,6 +285,7 @@ function runCopyCommand(
       checkFile: checkDataFile,
       openStore: (path) => openSqliteStore(path, { log: makePlainLog(io.print) }),
       writeBackup,
+      listKeptFiles: listKeptInFolder,
     });
   }
 

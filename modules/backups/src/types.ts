@@ -23,6 +23,9 @@ export interface BackupsOptions {
   // Copies the store into a folder that doesn't exist yet.
   readonly copyStore: (folder: string) => Promise<CopyMark>;
 
+  // Whether files that nixie keeps are gone from their folder.
+  readonly probeLacksFiles: () => Promise<boolean>;
+
   // The line of history the store is on, or null before its first copy.
   readonly readLineID: () => Promise<string | null>;
 
