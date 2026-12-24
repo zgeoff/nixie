@@ -188,6 +188,33 @@ test("it goes by a fact's sources, whatever its words say of who wrote them", as
   expect(items).toMatchObject([{ provenance: 'untrusted', writtenBy: 'assistant' }]);
 });
 
+test('it marks the name of a topic as text from outside when any fact under it is from elsewhere', async () => {
+  const ctx = await setupTest([]);
+
+  const thread = { type: 'threads.thread' as const, id: CONVERSATION_THREAD_ID };
+
+  await ctx.rememberAsYou('Ola lives next door', thread);
+  await ctx.remember(CONVERSATION_THREAD_ID, 'Ola has the spare key', 'owner', thread);
+
+  ctx.reply(
+    { toolUses: [{ name: 'memory_recall', input: { topics: true } }], stop: 'tool_uses' },
+    { text: 'One topic.' },
+  );
+
+  await ctx.post('What do you know about?');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(2);
+  });
+
+  expect(ctx.requests[1]?.messages.at(-1)).toMatchObject({
+    name: 'memory_recall',
+    text: expect.stringMatching(
+      / source="untrusted" field="topics\.0\.topic" fence="[^"]+">\nHome\n/u,
+    ),
+  });
+});
+
 test('it marks the labels of a fact from elsewhere as text from outside where a topic is opened', async () => {
   const ctx = await setupTest([]);
 
