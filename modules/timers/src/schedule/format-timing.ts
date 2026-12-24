@@ -193,9 +193,9 @@ function formatTimes(repeat: Repeat): string {
   return isElapsed ? '' : `at ${joinWords(repeat.at ?? ['00:00'])}`;
 }
 
-// The start date matters only to a repeat that skips periods.
+// A repeat waits for its start date, whatever its interval.
 function formatStart(repeat: Repeat): string {
-  if ((repeat.interval ?? 1) === 1 || repeat.starts === undefined) {
+  if (repeat.starts === undefined) {
     return '';
   }
 
