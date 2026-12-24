@@ -249,9 +249,10 @@ const decide: Policy = (_wired, input) =>
   );
 ```
 
-Starting a script asks for no card, because a script only composes calls. Each change that it makes
-still asks. The standard distribution does the same through its starter rule
-`allow-undoable-changes`, and there your own ask or deny on `scripts.run` wins.
+You get no card when a script starts, because a script only composes calls. You still get one for
+each change that the script makes. In the standard distribution a script starts with no card too,
+under the starter rule `allow-undoable-changes`, and your own ask or deny rule on `scripts.run`
+wins. There, each change that a script makes meets the same rules as any other change.
 
 The host and the sign-in actor reach only their own rows of the table, such as making a sign-in
 code. Without them in the set, nobody could sign in.
@@ -268,8 +269,8 @@ program in `src/main.ts` passes neither, so each turn there waits for a model.
 - Ask for a reminder, and it arrives. Ask to redirect a parcel, and approve the card. The carrier's
   stand-in gets the key, and the model never does. Forget the message that asked. Back up, restore,
   and resume.
-- Each change goes through `execute`, so approve one card, for the change that the script makes.
-  Stop nixie before the carrier answers, start it again, and one redirect went out.
+- Each change goes through `execute`. Approve one card, for the change that the script makes. Stop
+  nixie before the carrier answers, start it again, and one redirect went out.
 
 ## Constraints
 
