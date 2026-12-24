@@ -114,14 +114,20 @@ test('it waits longer each time nixie closes it soon after it opened, until it s
   const second = await ctx.timer.advanceToNext();
 
   ctx.sockets.opened[2]?.accept(ctx.opened);
-  ctx.timer.advance(steadyAfterMs);
   ctx.sockets.opened[2]?.drop(4408);
+
+  const third = await ctx.timer.advanceToNext();
+
+  ctx.sockets.opened[3]?.accept(ctx.opened);
+  ctx.timer.advance(steadyAfterMs);
+  ctx.sockets.opened[3]?.drop(4408);
 
   const afterSteady = await ctx.timer.advanceToNext();
 
-  expect({ first, second, afterSteady }).toStrictEqual({
+  expect({ first, second, third, afterSteady }).toStrictEqual({
     first: 1000,
     second: 2000,
+    third: 4000,
     afterSteady: 1000,
   });
 });
