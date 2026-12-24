@@ -559,6 +559,85 @@ test('it asks the rules before each socket, however fresh the ruling', async () 
   expect(ctx.net.sockets).toBeEmpty();
 });
 
+test('it closes an open socket within a minute of a deny, though the clock was set back', async () => {
+  const ctx = await setupTest();
+
+  ctx.clock.advance(3_600_000);
+
+  const opened = await ctx.open([{ origin: 'https://north.example' }]);
+
+  await opened.network.connect('wss://north.example/live');
+
+  ctx.clock.setBack(3_600_000);
+  ctx.rules.places.set('https://north.example', 'deny');
+  ctx.clock.advance(60_000);
+
+  await waitForQuiet();
+
+  expect(ctx.net.sockets[0]?.over.reason).toBeInstanceOf(PlaceRefusedError);
+});
+
+test('it refuses a new socket to a place that a rule denies once the clock was set back', async () => {
+  const ctx = await setupTest();
+
+  ctx.clock.advance(3_600_000);
+
+  const opened = await ctx.open([{ origin: 'https://north.example' }]);
+
+  ctx.clock.setBack(3_600_000);
+  ctx.rules.places.set('https://north.example', 'deny');
+
+  const opening = opened.network.connect('wss://north.example/live');
+
+  await expect(opening).rejects.toBeInstanceOf(PlaceRefusedError);
+
+  expect(ctx.net.sockets).toBeEmpty();
+});
+
+test.each([
+  ['a minute', 60_000],
+  ['as long as it was set back', 3_600_000],
+] as const)(
+  'it asks the rules again before a request once %s has passed since the clock was set back',
+  async (_name, passedMs) => {
+    const ctx = await setupTest();
+
+    ctx.clock.advance(3_600_000);
+
+    const opened = await ctx.open([{ origin: 'https://north.example' }]);
+
+    ctx.clock.setBack(3_600_000);
+    ctx.rules.places.set('https://north.example', 'deny');
+    ctx.clock.advance(passedMs);
+
+    await waitForQuiet();
+
+    const refused = opened.network.fetch('https://north.example/feed');
+
+    await expect(refused).rejects.toBeInstanceOf(PlaceRefusedError);
+
+    expect(ctx.net.requests).toBeEmpty();
+  },
+);
+
+test('it goes on reaching an allowed place after the clock was set back', async () => {
+  const ctx = await setupTest();
+
+  ctx.clock.advance(3_600_000);
+
+  const opened = await ctx.open([{ origin: 'https://north.example' }]);
+
+  ctx.clock.setBack(3_600_000);
+
+  await opened.network.fetch('https://north.example/feed');
+  await opened.network.fetch('https://north.example/feed');
+
+  expect({ asked: ctx.asked.length, requests: ctx.net.requests.length }).toStrictEqual({
+    asked: 1,
+    requests: 2,
+  });
+});
+
 test('it leaves an open socket alone when the user forgets something else', async () => {
   const ctx = await setupTest();
   const actionID = await ctx.watch();

@@ -2,10 +2,13 @@ import type { Clock } from '../types.ts';
 
 export interface ManualClock extends Clock {
   readonly advance: (durationMs: number) => void;
+
+  // Sets the time back, as a time sync does. A sleeper still sleeps for as long as it asked to.
+  readonly setBack: (durationMs: number) => void;
 }
 
 interface Sleeper {
-  readonly wakeAtMs: number;
+  readonly wakeAtElapsedMs: number;
   readonly wake: () => void;
 }
 
@@ -13,6 +16,7 @@ interface Sleeper {
 // worker does its work after the test moves the clock past its interval.
 export function manualClock(startMs: number): ManualClock {
   let nowMs = startMs;
+  let elapsedMs = 0;
 
   const sleepers = new Set<Sleeper>();
 
@@ -24,12 +28,20 @@ export function manualClock(startMs: number): ManualClock {
       }
 
       nowMs += durationMs;
+      elapsedMs += durationMs;
 
       for (const sleeper of sleepers) {
-        if (sleeper.wakeAtMs <= nowMs) {
+        if (sleeper.wakeAtElapsedMs <= elapsedMs) {
           sleeper.wake();
         }
       }
+    },
+    setBack: (durationMs) => {
+      if (!Number.isFinite(durationMs) || durationMs < 0) {
+        throw new RangeError('set the clock back by zero or more milliseconds');
+      }
+
+      nowMs -= durationMs;
     },
     sleep: async (durationMs, signal) => {
       if (signal.aborted) {
@@ -39,7 +51,7 @@ export function manualClock(startMs: number): ManualClock {
       const woken = Promise.withResolvers<undefined>();
 
       const sleeper: Sleeper = {
-        wakeAtMs: nowMs + Math.max(0, durationMs),
+        wakeAtElapsedMs: elapsedMs + Math.max(0, durationMs),
         wake: () => {
           woken.resolve(undefined);
         },
