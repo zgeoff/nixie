@@ -128,7 +128,11 @@ async function setupTest() {
     });
 
     const toolsFor = (step: ToolStep) => {
-      const host = createSurfaceHost({ host: running.host.host, words });
+      const host = createSurfaceHost({
+        host: running.host.host,
+        words,
+        findOperation: running.host.capability().findListing,
+      });
 
       return openSurfaces(
         { ...host, clock: running.host.clock },

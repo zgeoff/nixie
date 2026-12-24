@@ -50,14 +50,14 @@ test('it gives a model the regular tools alone, with nothing of execute', async 
     tools: small.readTools().map((tool) => tool.name),
     listed,
     unknown,
-    found,
+    isScriptFound: /execute|scripts/u.test(found ?? ''),
     asked,
     isSet: small.readWords().includes('Ferns'),
   }).toStrictEqual({
     tools: ['reminders_list', 'reminders_set', 'tool_search'],
     listed: '[]',
     unknown: 'You have no tool named execute.',
-    found: expect.not.stringMatching(/execute|scripts/u),
+    isScriptFound: false,
     asked: expect.stringContaining('Waiting for approval'),
     isSet: true,
   });
@@ -146,7 +146,7 @@ test('it gives a model both, and the search of the regular tools finds none of e
     tools: small.readTools().map((tool) => tool.name),
     listed,
     asked,
-    found,
+    isScriptFound: /execute|scripts/u.test(found ?? ''),
     unknown,
   }).toStrictEqual({
     tools: [
@@ -159,7 +159,7 @@ test('it gives a model both, and the search of the regular tools finds none of e
     ],
     listed: '[]',
     asked: expect.stringContaining('Waiting for approval'),
-    found: expect.not.stringMatching(/execute|scripts/u),
+    isScriptFound: false,
     unknown: 'You have no tool named garden_rake.',
   });
 });

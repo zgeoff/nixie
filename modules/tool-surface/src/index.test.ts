@@ -135,6 +135,9 @@ async function setupTest() {
     });
   });
 
+  // Each block closes on a fresh ID of the test host's.
+  const fence = /0{8}[0-9a-f]{4}/gu;
+
   return {
     script: scripted.push,
     labels,
@@ -163,13 +166,13 @@ async function setupTest() {
     // The words of each message the model read, in the newest request.
     readMessages: () =>
       (scripted.requests.at(-1)?.messages ?? []).flatMap((message) =>
-        message.role === 'user' ? [message.text] : [],
+        message.role === 'user' ? [message.text.replaceAll(fence, '000000000000')] : [],
       ),
 
     // What the model read of each tool use, in the newest request.
     readResults: () =>
       (scripted.requests.at(-1)?.messages ?? []).flatMap((message) =>
-        message.role === 'result' ? [message.text] : [],
+        message.role === 'result' ? [message.text.replaceAll(fence, '000000000000')] : [],
       ),
   };
 }
