@@ -15,9 +15,12 @@ export async function describeFileForget(
   read: ReadAct,
 ): Promise<ForgetDescription | null> {
   if (subject.type === FILE_SUBJECT_TYPE) {
-    const file = await readFile(subject.id, read);
+    const [file, hasImported] = await Promise.all([
+      readFile(subject.id, read),
+      mayHaveImportedRuns(read),
+    ]);
 
-    return describeOneFile(file?.madeWith ?? null, read);
+    return describeOneFile(file?.madeWith ?? null, hasImported, read);
   }
 
   return subject.type === MESSAGE_SUBJECT_TYPE ? describeMessageFiles(subject.id, read) : null;
@@ -31,6 +34,13 @@ async function readFile(fileID: string, read: ReadAct): Promise<FileFacts | null
   return listed.files[0] ?? null;
 }
 
+// A read that fails counts as yes, so the line never goes unsaid.
+async function mayHaveImportedRuns(read: ReadAct): Promise<boolean> {
+  const imported = await toSettledResult(read('code.read-imported', {}));
+
+  return imported.status === 'rejected' || imported.value.hasImported;
+}
+
 const IMPORTED_RUN_LINE: ForgetLine = {
   sentence: 'A code run from version 1 that read one of them may keep what it printed.',
   items: [],
@@ -38,10 +48,9 @@ const IMPORTED_RUN_LINE: ForgetLine = {
 
 async function describeOneFile(
   madeWith: SubjectRef | null,
+  hasImported: boolean,
   read: ReadAct,
 ): Promise<ForgetDescription | null> {
-  const hasImported = await mayHaveImportedRuns(read);
-
   if (madeWith?.type !== CODE_RUN_SUBJECT_TYPE) {
     const source =
       madeWith?.type === MESSAGE_SUBJECT_TYPE ? 'The message that brought it' : 'What it came from';
@@ -83,13 +92,6 @@ async function describeOneFile(
   };
 }
 
-// A read that fails counts as yes, so the line never goes unsaid.
-async function mayHaveImportedRuns(read: ReadAct): Promise<boolean> {
-  const imported = await toSettledResult(read('code.read-imported', {}));
-
-  return imported.status === 'rejected' || imported.value.hasImported;
-}
-
 function formatName(file: Pick<FileFacts, 'name'>): string {
   return file.name ?? 'a file with a damaged record';
 }
@@ -104,8 +106,14 @@ async function describeMessageFiles(
     message.messageID === messageID && message.state === 'present' ? (message.files ?? []) : [],
   );
 
-  const found = await Promise.all(fileIDs.map((fileID) => readFile(fileID, read)));
-  const hasImported = await mayHaveImportedRuns(read);
+  if (fileIDs.length === 0) {
+    return null;
+  }
+
+  const [found, hasImported] = await Promise.all([
+    Promise.all(fileIDs.map((fileID) => readFile(fileID, read))),
+    mayHaveImportedRuns(read),
+  ]);
 
   const files = found.filter((file) => file !== null);
   const brought = files.filter((file) => file.madeWith?.id === messageID);
