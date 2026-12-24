@@ -67,7 +67,12 @@ interface WebModule {
   forgets?: (subject: SubjectRef) => ForgetCall;
 
   // What this module's feature keeps that quotes, links to or holds the subject. null for nothing.
-  describeForget?: (subject: SubjectRef, read: ReadAct) => Promise<ForgetDescription | null>;
+  // openedPrivateResult: the private result of an action that you have open, or null
+  describeForget?: (
+    subject: SubjectRef,
+    read: ReadAct,
+    openedPrivateResult: unknown,
+  ) => Promise<ForgetDescription | null>;
 
   // What this module can say of where a file came from. The page asks every module, and shows each
   // line. So one names the task whose thread the file is in, and another says that a code run sent it.

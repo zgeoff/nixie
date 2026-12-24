@@ -96,9 +96,10 @@ tables, and a restart checks every part again.
 - No event says that a part changed, so the page reads again each minute while its tab is visible,
   as "What keeps failing" does.
 - Under the parts, the page says when the last good backup was, from `backups.read`. While a restore
-  waits for you, it says instead that nothing is backed up until you resume. It also says how each
-  model provider that you connected stands, from `models.read`, which doesn't tell a plan from a
-  key. Each line links to its own page, [Backups](backups.md) or [Models](models.md), when the app
+  waits for you, it says instead that nothing is backed up until you resume. After that, until the
+  first new backup, it gives the time that the copy you went back to was taken. It also says how
+  each model provider that you connected stands, from `models.read`, which doesn't tell a plan from
+  a key. Each line links to its own page, [Backups](backups.md) or [Models](models.md), when the app
   has that page. The page hides a line when your session doesn't have the operation, as in an app
   without that feature.
 - When nixie doesn't answer, the page says that, and never shows the last report as if it were now.

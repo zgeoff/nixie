@@ -12,7 +12,7 @@ hour.
 await act('backups.read', {});
 // → { state: 'on', lastReceivedAtMs, waiting: { set: 42, stagedAtMs }, failure: null,
 //     lastCheck: { outcome: 'opens', atMs }, forget: 'pending',
-//     restoredCopyAtMs: null, // NEW: when the copy that nixie was restored from was taken
+//     restoredCopyTakenAtMs: null, // NEW: when the copy that nixie was restored from was taken
 //     waitsForResume: false, // NEW: whether a restore holds every copy back until you resume
 //     notice: null } // NEW: what backups.waiting tells notifications
 await act('backups.stage', {}); // → { kind: 'asked' }
@@ -115,9 +115,10 @@ export const backupsModule: WebModule = {
   backup folder, which can be slow or gone.
 - `waitsForResume` is `true` while nixie waits for you after a restore. The page, the line before a
   forget and the assistant each need it, to say that nothing is backed up until you resume.
-- `restoredCopyAtMs` is `null` when nixie was never restored. After a restore, `lastReceivedAtMs`
-  and `lastCheck` are `null` until storage receives a backup and nixie checks one again. A copy is
-  taken before it is sent, so a restored nixie can't know what storage received since.
+- `restoredCopyTakenAtMs` is `null` when nixie was never restored. After a restore,
+  `lastReceivedAtMs` and `lastCheck` are `null` until storage receives a backup and nixie checks one
+  again. A copy is taken before it is sent, so a restored nixie can't know what storage received
+  since.
 - `notice` is `{ cause: 'failed' | 'late' | 'check', sinceMs }` or `null`. The function that decides
   `backups.waiting` decides it too, so the page and the notification can't disagree. The page can't
   work out "late" by itself, because it doesn't know the interval.
