@@ -377,7 +377,9 @@ The engine, its tables, events and workers are built. Eight steps are left:
    problem.
 2. Text that an ask or a deny catches in any capitals, in a check that compares a text or a pattern.
    An allow still covers the exact text alone. An operation can take two spellings as one name, as
-   memory does with a topic, and a deny on `Health` must not miss `health`.
+   memory does with a topic, and a deny on `Health` must not miss `health`. Compare a pattern as it
+   is written too, because lower case changes some letters by what follows them, such as a Greek
+   sigma, and the pattern could then miss text that it catches today.
 3. `findNameIssue`, `rules.suggest` on the 14-day list, and `rules.waiting`.
 4. The new fields of `rules.list` and `rules.test`, everyone's mandates in `rules.list-standing`,
    and a policy that works out no problems.
