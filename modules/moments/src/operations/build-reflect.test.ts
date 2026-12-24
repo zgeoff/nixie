@@ -142,3 +142,22 @@ test('it refuses to remove a reflection that is not there', async () => {
 
   expect(removed).toMatchObject({ kind: 'refused', refusal: { kind: 'no-such-reflection' } });
 });
+
+test('it names the model that asked, when another took the thread over before you approved', async () => {
+  const ctx = await startMomentHost();
+  const message = await ctx.post('How is the bean bed?');
+  const kept = await ctx.keep(message, message);
+
+  const actionID = await ctx.holdForUser('home', 'moments.reflect', {
+    momentID: kept.momentID,
+    version: 1,
+    text: 'It was dry.',
+  });
+
+  await ctx.changeModel('home', 'creek-large');
+  await ctx.approve(actionID);
+
+  const page = await ctx.read(kept.momentID);
+
+  expect(page.reflections).toMatchObject([{ model: 'brook-large', text: 'It was dry.' }]);
+});

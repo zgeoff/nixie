@@ -1,6 +1,6 @@
 import type { ThreadCall } from '@heynixie/agent';
 import { seedDamagedPayload, seedStaleProjections } from '@heynixie/events/test-utils';
-import type { ActionResult, Actor, SubjectRef } from '@heynixie/kernel';
+import type { ActionResult, Actor, Policy, SubjectRef } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { search } from '@heynixie/search';
 import { buildFakeKeywordIndex } from '@heynixie/search/test-utils';
@@ -59,10 +59,30 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
 
   const taskNames = new Map([['plan', 'Garden plan']]);
 
+  // The models of each thread, newest first, each with the place in the log where it began.
   const models = new Map([
-    ['home', { provider: 'brook', model: 'brook-large' }],
-    ['plan', { provider: 'brook', model: 'brook-small' }],
+    ['home', [{ fromSeq: 0, model: 'brook-large' }]],
+    ['plan', [{ fromSeq: 0, model: 'brook-small' }]],
   ]);
+
+  const readThreadModel: MomentOptions['readThreadModel'] = (_wired, threadID, beforeSeq) => {
+    const found = models
+      .get(threadID)
+      ?.find((one) => one.fromSeq < (beforeSeq ?? Number.MAX_SAFE_INTEGER));
+
+    const model = found === undefined ? null : { provider: 'brook', model: found.model };
+
+    return Promise.resolve(model);
+  };
+
+  const held: { operation: string | null } = { operation: null };
+
+  const policy: Policy = (_wired, input) => {
+    const isHeld = input.operation === held.operation && input.check.kind === 'new';
+    const kind = isHeld ? 'ask' : 'allow';
+
+    return Promise.resolve({ kind, reason: { text: 'the test policy', credits: [] } });
+  };
 
   const readCalls: MomentOptions['readCalls'] = (_wired, query) => {
     const own = calls.filter((one) => one.threadID === query.threadID).map((one) => one.call);
@@ -112,7 +132,7 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
       tellsForgets: options.tellsForgets ?? true,
       readRecord: service.readRecord,
       readCalls,
-      readThreadModel: (_wired, threadID) => Promise.resolve(models.get(threadID) ?? null),
+      readThreadModel,
       readTaskName: (_wired, threadID) => Promise.resolve(taskNames.get(threadID) ?? null),
       wordForUser: (_wired, message) => Promise.resolve(formatMessage(message)),
     });
@@ -140,6 +160,7 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
     features: first.features,
     services: first.services,
     actors: [USER, ASSISTANT],
+    policy,
     startMs: options.startMs ?? 0,
     ...(options.resultsKeptMs === undefined ? {} : { resultsKeptMs: options.resultsKeptMs }),
   });
@@ -235,6 +256,14 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
         : await actAs(more.reader ?? 'home', 'moments.read', input);
 
     return parseMomentPage(read);
+  };
+
+  const readOpenQuestions = async () => {
+    const questions = await current.host.capability().act('kernel.questions', { state: 'open' });
+
+    invariant(questions.kind === 'done', 'the questions read');
+
+    return questions.value;
   };
 
   return {
@@ -411,6 +440,42 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
       await seedDamagedPayload(current.host.store, row.event_id);
     },
     forgetModel: (threadID: string) => models.delete(threadID),
+
+    // Another model takes the thread over from here on.
+    changeModel: async (threadID: string, model: string) => {
+      const log = await current.host.readOpenedLog();
+
+      const fromSeq = log.at(-1)?.envelope.seq ?? 0;
+
+      models.set(threadID, [{ fromSeq, model }, ...(models.get(threadID) ?? [])]);
+    },
+
+    // The thread calls an operation that waits for the user, who is then asked.
+    holdForUser: async (threadID: string, operation: string, input: unknown) => {
+      held.operation = operation;
+
+      const asked = await actAs(threadID, operation, input);
+
+      held.operation = null;
+
+      invariant(asked.kind === 'asked', 'the policy holds the call');
+
+      return asked.actionID;
+    },
+    readOpenQuestions,
+    approve: async (actionID: string) => {
+      const questions = await readOpenQuestions();
+
+      const question = questions.find((one) => one.actionID === actionID);
+
+      invariant(question?.description.kind === 'drawn', 'the held call has a card');
+
+      return current.host.capability().act('kernel.answer', {
+        questionID: question.id,
+        seenDescriptionVersion: question.description.version,
+        choice: 'approve',
+      });
+    },
   };
 }
 
