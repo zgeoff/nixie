@@ -10,7 +10,7 @@ function setupTest() {
     look: 'return nixie.reminders.list({})',
     set: "return nixie.reminders.set({ text: 'Ferns', dueAtMs: '2031-03-03T09:30:00' })",
     menu: buildMenuSurface({ operation: 'reminders.list', toolName: 'reminders_list', input: {} }),
-    regular: createToolSurface({ startsLoaded: ['reminders.list', 'reminders.set'] }),
+    regular: createToolSurface(),
     start: async (picked: PickedSmall) => {
       const small = await startPickedSmall(picked);
 
@@ -54,7 +54,19 @@ test('it gives a model the regular tools alone, with nothing of execute', async 
     asked,
     isSet: small.readWords().includes('Ferns'),
   }).toStrictEqual({
-    tools: ['reminders_list', 'reminders_set', 'tool_search'],
+    tools: [
+      'parcels_redirect',
+      'parcels_track',
+      'proposals_withdraw',
+      'reminders_cancel',
+      'reminders_list',
+      'reminders_reschedule',
+      'reminders_set',
+      'results_read',
+      'triggers_list',
+      'triggers_stop',
+      'tool_search',
+    ],
     listed: '[]',
     unknown: 'You have no tool named execute.',
     isScriptFound: false,
@@ -150,8 +162,16 @@ test('it gives a model both, and the search of the regular tools finds none of e
     unknown,
   }).toStrictEqual({
     tools: [
+      'parcels_redirect',
+      'parcels_track',
+      'proposals_withdraw',
+      'reminders_cancel',
       'reminders_list',
+      'reminders_reschedule',
       'reminders_set',
+      'results_read',
+      'triggers_list',
+      'triggers_stop',
       'tool_search',
       'execute',
       'execute_result',
@@ -184,8 +204,16 @@ test('it takes a third surface beside the two, and changes neither', async () =>
     results: small.readResults(),
   }).toStrictEqual({
     tools: [
+      'parcels_redirect',
+      'parcels_track',
+      'proposals_withdraw',
+      'reminders_cancel',
       'reminders_list',
+      'reminders_reschedule',
       'reminders_set',
+      'results_read',
+      'triggers_list',
+      'triggers_stop',
       'tool_search',
       'execute',
       'execute_result',

@@ -1,25 +1,29 @@
-import type { ToolSpec } from '@heynixie/agent';
-import type { Listing } from '@heynixie/kernel';
+import type { OfferedOperation, ToolSpec } from '@heynixie/agent';
 import { pickFunctions } from '../functions/pick-functions.ts';
 import { renderFunctionList } from '../list/render-function-list.ts';
 import type { ExecuteParts } from './types.ts';
 
-const LEAD =
-  'These are the functions you may call, by area, each with its input. await nixie.scripts.help({ area }) gives every field of an area and what its functions return.';
-
-// Every function that a script may call, of the operations that its thread is offered, as a part of
-// execute's tool. Empty when there is none.
+// What a script may call, of the operations that its thread is offered, as a part of execute's tool. It
+// names each function, shown or not, so the news tells of one that comes or goes. Empty when there is
+// none.
 export function buildCatalog(
   parts: Pick<ExecuteParts, 'host' | 'listHiddenOperations'>,
-  offered: readonly Listing[],
+  offered: readonly OfferedOperation[],
 ): Pick<ToolSpec, 'catalog'> {
-  const picked = pickFunctions(offered, parts.listHiddenOperations());
+  const picked = pickFunctions(
+    offered.map((one) => one.listing),
+    parts.listHiddenOperations(),
+  );
+
+  const startsLoaded = new Set(
+    offered.filter((one) => one.startsLoaded).map((one) => one.listing.operation),
+  );
 
   return picked.functions.size === 0
     ? {}
     : {
         catalog: {
-          text: `${LEAD}\n\n${renderFunctionList(picked, parts.host)}`,
+          text: renderFunctionList(picked, startsLoaded, parts.host),
           names: [...picked.functions.keys()].map((path) => `nixie.${path}`),
         },
       };

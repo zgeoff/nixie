@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { agent, createModelWords } from '@heynixie/agent';
-import type { GateDecision, ToolOutcome, ToolStep, ToolUse } from '@heynixie/agent';
+import type { GateDecision, ToolOutcome, ToolSpec, ToolStep, ToolUse } from '@heynixie/agent';
 import { createSurfaceHost, openSurfaces } from '@heynixie/agent/test-utils';
 import type { Actor } from '@heynixie/kernel';
 import {
@@ -65,7 +65,7 @@ async function setupTest() {
     other: string | null;
     seen: {
       readonly tools: readonly string[];
-      readonly functions: readonly string[] | undefined;
+      readonly catalog: ToolSpec['catalog'];
       readonly other: ToolOutcome;
     } | null;
   } = {
@@ -142,6 +142,7 @@ async function setupTest() {
         { ...host, clock: running.host.clock },
         {
           ownerName: 'your human',
+          startsLoaded: ['shed.look'],
           gate: (query) => Promise.resolve(gate.decide(query.operation)),
         },
         [execute.surface],
@@ -178,7 +179,7 @@ async function setupTest() {
 
           turns.seen = {
             tools: list.loaded.map((tool) => tool.name),
-            functions: list.loaded.find((tool) => tool.name === 'execute')?.catalog?.names,
+            catalog: list.loaded.find((tool) => tool.name === 'execute')?.catalog,
             other: await surface.use(buildUse(turns.other, 'other', {})),
           };
         }
@@ -233,6 +234,7 @@ async function setupTest() {
       model: { readModel: () => Promise.reject(new Error('no thread here has a model')) },
       scrubber: { scrubText: (text) => text, scanText: () => null },
       watchedThreadID: 'home',
+      startsLoaded: ['shed.look'],
       surfaces: [execute.surface],
       readContext: () => Promise.resolve([]),
       words,
@@ -1674,7 +1676,7 @@ test('it gives the model execute and the two tools for what it starts, and point
 
   expect(seen).toStrictEqual({
     tools: ['execute', 'execute_result', 'execute_stop'],
-    functions: expect.any(Array),
+    catalog: expect.any(Object),
     other: expect.objectContaining({
       kind: 'invalid',
       text: 'You have no tool named shed_look. Call it from a script, with execute.',
@@ -1682,10 +1684,10 @@ test('it gives the model execute and the two tools for what it starts, and point
   });
 });
 
-test('it lists every function that the thread may use, and none that it may not', async () => {
+test('it shows what starts loaded with the names a script passes, names the rest, and leaves out what the thread may not use', async () => {
   const ctx = await setupTest();
 
-  ctx.table.bench = ['yard.plant', 'yard.dig', 'shed.open-door', 'scripts.run'];
+  ctx.table.bench = ['yard.plant', 'yard.dig', 'shed.look', 'shed.open-door', 'scripts.run'];
   ctx.turns.other = 'shed_look';
 
   await ctx.run([]);
@@ -1696,7 +1698,12 @@ test('it lists every function that the thread may use, and none that it may not'
     return ctx.turns.seen;
   });
 
-  expect(seen.functions).toStrictEqual(['nixie.shed.openDoor', 'nixie.yard.plant']);
+  expect(seen.catalog).toStrictEqual({
+    names: ['nixie.shed.look', 'nixie.shed.openDoor', 'nixie.yard.plant'],
+    text: expect.stringMatching(
+      /\nnixie\.shed\.look\(\{ at\?: string \}\) — .*\nHelp has more: nixie\.shed\.openDoor\.\n[^]*\nyard:/u,
+    ),
+  });
 });
 
 test('it says what an area can do, with the form of each function', async () => {

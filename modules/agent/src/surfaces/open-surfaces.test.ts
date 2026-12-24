@@ -65,7 +65,7 @@ async function setupTest() {
     ) =>
       openSurfaces(
         createSurfaceHost({ host: testHost.host, findOperation: capability.findListing }),
-        { ownerName: 'Robin', ...(gate === undefined ? {} : { gate }) },
+        { ownerName: 'Robin', startsLoaded: 'all', ...(gate === undefined ? {} : { gate }) },
         surfaces,
       ).forStep(step, listOptions),
   };

@@ -359,6 +359,7 @@ async function setupTest() {
       surfaceHost,
       {
         ...surfaceOptions,
+        startsLoaded: 'all',
         toolWording: tools,
         ...(decision === null
           ? {}
@@ -370,7 +371,7 @@ async function setupTest() {
               },
             }),
       },
-      [createToolSurface({ startsLoaded: 'all' })],
+      [createToolSurface()],
     ).forStep;
 
   // A result as it reads outside the tool use it came from.
@@ -1184,8 +1185,9 @@ test('it names a sender as its distribution does, and words a ruling and a file 
     {
       threadNames: (_wired, threadID) => Promise.resolve({ other: `plot ${threadID}` }),
       ownerName: 'Robin',
+      startsLoaded: 'all',
     },
-    [createToolSurface({ startsLoaded: 'all' })],
+    [createToolSurface()],
   );
 
   const denied = await surface
@@ -1232,8 +1234,9 @@ test('it says at once that a read failed to a reader who asks once, and still ho
     {
       threadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
       ownerName: 'your human',
+      startsLoaded: 'all',
     },
-    [createToolSurface({ startsLoaded: 'all' })],
+    [createToolSurface()],
   );
 
   const snapshot = threads.messages.type({
@@ -1268,8 +1271,9 @@ test('it words a message for the page of the user with the words its type has fo
     {
       threadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
       ownerName: 'your human',
+      startsLoaded: 'all',
     },
-    [createToolSurface({ startsLoaded: 'all' })],
+    [createToolSurface()],
   );
 
   const dry = threads.messages.type({
@@ -1308,8 +1312,9 @@ test('it puts each text a model wrote in a block that the text cannot close, and
     {
       threadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
       ownerName: 'your human',
+      startsLoaded: 'all',
     },
-    [createToolSurface({ startsLoaded: 'all' })],
+    [createToolSurface()],
   );
 
   const plainOrModel = z.union([z.string(), field.modelText()]);

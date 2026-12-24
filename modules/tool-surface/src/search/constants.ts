@@ -1,6 +1,5 @@
+import { DEFAULT_SEARCH_LIMIT } from '@heynixie/agent';
 import { z } from 'zod';
-
-export const DEFAULT_SEARCH_LIMIT = 5;
 
 const QUERY = z
   .string()

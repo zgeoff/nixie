@@ -11,7 +11,7 @@ function setupTest() {
       toolName: 'notebook_find',
       input: { text: 'marrow' },
     }),
-    regular: createToolSurface({ startsLoaded: ['notebook.find'] }),
+    regular: createToolSurface(),
     start: startScriptJourney,
   };
 }
