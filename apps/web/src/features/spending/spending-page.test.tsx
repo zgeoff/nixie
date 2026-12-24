@@ -155,7 +155,7 @@ test('it says when a tool that has none left works again', async () => {
 
   const tool = await ctx.page.findByRole('listitem', { name: 'Web search' });
 
-  expect(tool).toHaveTextContent("It has used today's allowance. It works again on November 5.");
+  expect(tool).toHaveTextContent("It has used today's allowance. It works again on 5 November.");
 });
 
 test('it opens the charges of a tool, for each period you press, and closes them', async () => {
@@ -249,7 +249,7 @@ test('it shows each figure in the second currency too, with the date of the rate
 
   expect([line.textContent, section.textContent]).toStrictEqual([
     'This month: $14.10, about €13.01 of $50.00, about €46.13',
-    expect.stringContaining('At the rate of November 3.'),
+    expect.stringContaining('At the rate of 3 November.'),
   ]);
 });
 
@@ -375,8 +375,8 @@ test('it says what a lost charge waits for, and that No limit for the month ends
     presses: ctx.readPresses(),
   }).toStrictEqual({
     alert:
-      "nixie can't read every charge up to November 7. Each allowance starts again with the first new day, week or month after that.",
-    line: "This tool waits for a new month, because nixie can't read every charge. It works again on December 1. To use it sooner, choose No limit for the month. It may then still wait for a new day.",
+      "nixie can't read every charge up to 7 November. Each allowance starts again with the first new day, week or month after that.",
+    line: "This tool waits for a new month, because nixie can't read every charge. It works again on 1 December. To use it sooner, choose No limit for the month. It may then still wait for a new day.",
     presses: [
       {
         operation: 'spending.set-allowance',

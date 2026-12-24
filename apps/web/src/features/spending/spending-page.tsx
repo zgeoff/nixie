@@ -42,8 +42,9 @@ export function SpendingPage(): ReactNode {
           ))}
           {spending.lostThrough === null ? null : (
             <p role="alert">
-              nixie can&apos;t read every charge up to {formatDate(spending.lostThrough)}. Each
-              allowance starts again with the first new day, week or month after that.
+              nixie can&apos;t read every charge up to{' '}
+              {formatDate(spending.lostThrough, spending.day)}. Each allowance starts again with the
+              first new day, week or month after that.
             </p>
           )}
           {spending.tools.length === 0 ? null : (
@@ -58,14 +59,19 @@ export function SpendingPage(): ReactNode {
               </p>
               <ul className={pageStyles.list}>
                 {spending.tools.map((tool) => (
-                  <PaidTool key={tool.tool} shown={spending.shown} tool={tool} />
+                  <PaidTool
+                    key={tool.tool}
+                    shown={spending.shown}
+                    today={spending.day}
+                    tool={tool}
+                  />
                 ))}
               </ul>
             </section>
           )}
           <ModelCosts models={spending.models} shown={spending.shown} />
           {spending.shown === null ? null : (
-            <ShowInForm key={spending.shown.currency} shown={spending.shown} />
+            <ShowInForm key={spending.shown.currency} shown={spending.shown} today={spending.day} />
           )}
         </>
       )}

@@ -4,6 +4,7 @@ import type { ShownTool } from './types.ts';
 
 type StoppedTool = Pick<ShownTool, 'allowances'> & {
   readonly full: NonNullable<ShownTool['full']>;
+  readonly today: string;
 };
 
 // Why a tool makes no call now, and when it goes on.
@@ -14,7 +15,7 @@ export function formatFull(tool: StoppedTool): string {
     return `Its allowance for a ${full.period} is 0, so this tool is off. Raise the allowance to use it again.`;
   }
 
-  const again = `It works again on ${formatDate(full.resetsOn)}.`;
+  const again = `It works again on ${formatDate(full.resetsOn, tool.today)}.`;
 
   if (full.isAfterLoss) {
     return `This tool waits for a new ${full.period}, because nixie can't read every charge. ${again}${formatSooner(tool)}`;

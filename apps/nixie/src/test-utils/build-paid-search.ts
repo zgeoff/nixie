@@ -28,7 +28,7 @@ export function buildPaidSearch(dollars: number): AddToNixie {
 
         return room.kind === 'room'
           ? done({ found: `Three stalls sell ${input.word}.` })
-          : refuse({ kind: room.kind, sentence: formatNoRoom(room) });
+          : refuse({ kind: room.kind, sentence: formatNoRoom(room, tx.nowMs) });
       },
     });
 
@@ -39,12 +39,25 @@ export function buildPaidSearch(dollars: number): AddToNixie {
   };
 }
 
-function formatNoRoom(room: Extract<Room, { kind: 'no-room' }>): string {
+// It holds for an allowance that is used up, and for one that waits after a charge nixie can't read.
+function formatNoRoom(room: Extract<Room, { kind: 'no-room' }>, nowMs: number): string {
   if (room.resetsOn === null) {
     return "Web search has stopped, and a new day won't start it again. The Spending page says why and what to do.";
   }
 
-  const used = room.period === 'day' ? "today's allowance" : `its allowance for the ${room.period}`;
+  const until = formatDay(room.resetsOn, nowMs);
 
-  return `Web search has used ${used}. It works again on ${room.resetsOn}.`;
+  return `Web search has stopped until ${until}, because of its allowance for the ${room.period}. The Spending page says more.`;
+}
+
+// A date such as 2030-11-05 with the day first, and with its year when that isn't the year now.
+function formatDay(date: string, nowMs: number): string {
+  const day = new Date(`${date}T00:00:00Z`);
+
+  return day.toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'long',
+    ...(day.getUTCFullYear() === new Date(nowMs).getUTCFullYear() ? {} : { year: 'numeric' }),
+    timeZone: 'UTC',
+  });
 }
