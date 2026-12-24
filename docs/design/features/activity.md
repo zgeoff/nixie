@@ -49,12 +49,13 @@ export function createWorkingLine(options: WorkingLineOptions) {
   };
 
   const runAsk = async (ctx, turn) => {
-    const persona = await ctx.read((tx) => options.readPersona(tx.wired));
+    // The calls and the persona, in one transaction
+    const seen = await ctx.read((tx) => readWords(tx, turn)); // options.readPersona(tx.wired)
 
     const answered = await asks.ask({
       role: 'small',
-      system: `${persona}\n\n${INSTRUCTIONS}`,
-      prompt: formatCalls(await readNewestCalls(ctx, turn)),
+      system: `${seen.persona}\n\n${INSTRUCTIONS}`,
+      prompt: formatCalls(seen.calls),
       maxTokens: 256,
       signal, // ends after 10 seconds, with the turn, and when the last watcher leaves
     });
@@ -80,6 +81,8 @@ The line is off until you pick the small model on [the models page](./models.md)
   send that hasn't left. In v1 you cancel the action first.
 - **The working line uses the model that you pick for all small requests.** In v1 the line has a
   model of its own.
+- **The line knows only the name of a tool that still runs.** v1's line also reads what the call was
+  given, so it can say more about a long one.
 - **No spending stop silences the line,** because nixie has
   [no overall stop](../../decisions/0012-spending-stop.md).
 
@@ -93,7 +96,7 @@ Everything else stays as in v1. These behaviours are easy to miss:
 - It stays away while a card of the thread waits for you, and for the rest of a turn once anything
   is forgotten.
 - It's written only while a tab shows the thread. When you leave and come back to the same work,
-  nixie asks the model nothing new.
+  nixie shows the same line and asks the model nothing new.
 - The line is never stored, and the assistant never sees it.
 
 ## The detail a builder needs
@@ -157,7 +160,9 @@ await nixie.live.show({ feedID, threadID: null }); // on a page with no thread
 ### The working line
 
 - The prompt holds the turn's last 4 calls, oldest first, each cut to 510 bytes of input and 510 of
-  result. `readCalls` has already taken out known secrets and private words, so cut after it.
+  result. `readCalls` has already taken out known secrets and private words, so cut after it. A call
+  that still runs shows its name alone, because nixie learns whether it is private only when it
+  ends.
 - It asks nothing before the turn's first call.
 - A request runs beside the worker's rounds. A round that waited for it would leave an old line up
   for as long as 10 seconds after a card or a forget, on every thread.
@@ -172,7 +177,7 @@ await nixie.live.show({ feedID, threadID: null }); // on a page with no thread
   or the turn ends. The page can't clear a task's line by itself, because the live feed tells it of
   the conversation's turns alone.
 - Two tabs on one thread show the same line, from one request. nixie sends the line again to a tab
-  that opens later, because the live feed replays nothing.
+  that opens later or comes back, because the live feed replays nothing.
 - The conversation draws it beside its spinner, in place of words such as "Thinking…", and draws the
   spinner alone when no line comes. A task's page draws it with the same hook,
   `useWorkingLine(threadID)`, once the [tasks](./tasks.md) feature builds that page.
@@ -190,7 +195,10 @@ The instructions to the model:
 - **The small model is slow or fails.** The ask ends after 10 seconds, and the spinner shows alone.
   The assistant's turn never waits for it.
 - **You forget a mail while the model reads about it.** The ask ends as `forgotten`, and the thread
-  stays quiet until its next turn.
+  stays quiet until its next turn. When the forget lands in the instant between the read of the
+  words and the start of the ask, the request still goes out with them. nixie then drops the line.
+- **A tool reads a page with instructions for the small model in it.** The line can repeat them. The
+  line is plain text of 100 characters at most, with no link, and it goes when the turn ends.
 - **nixie restarts in a turn.** The line is gone, and the next step of the turn brings the thread
   back into memory.
 
