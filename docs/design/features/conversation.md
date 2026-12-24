@@ -200,12 +200,12 @@ apply: async (tx, input) => {
 - A forget of the action takes its record and its result. The agent keeps the call as the model
   wrote it in the transcript, and the forget leaves that, as
   [decision 0072](../../decisions/0072-forget-is-narrow.md) says. The confirmation says "What nixie
-  wrote to make this call stays in its own record of the conversation." The line comes before the
-  general one, which says that replies and memories can still repeat the text.
+  wrote to make this call stays in its own record." The line comes before the general one, which
+  says that replies and memories can still repeat the text.
 - The card shows the words of a message. For a tool call it shows the tool's name and the time,
-  since the result can be very long. It says too that what nixie wrote to make the call stays, and
-  so does anything that the call made, such as a file, because the card is all you see before you
-  allow the forget. To take a code run with its files, you forget it yourself.
+  since the result can be very long. Under "Stays" it says "What nixie wrote to make this call, in
+  its own record" and "What the call made stays too, such as a file.", because the card is all you
+  see before you allow the forget. To take a code run with its files, you forget it yourself.
 
 ### What the assistant is told
 
