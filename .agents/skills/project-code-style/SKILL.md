@@ -36,7 +36,7 @@ metadata:
   function named `fetch`, and fails, because code-style bans `fetch` as a leading verb. Never add
   `fetch` to `exemptNames`: the rule would then skip every function named `fetch`.
 
-## Operation descriptions
+## Operation names and descriptions
 
 Follow `references/tool-descriptions.md` in the code-style skill, and these rules for an operation
 that the assistant, the model nixie runs, can use. You write the description and the field text
@@ -45,7 +45,7 @@ that code asks for inside `execute`. That help writes each regular tool's name i
 function it stands for, such as `nixie.notebook.read` for `notebook_read`.
 
 Write the text for the regular tool, and nixie adapts it for that help. `execute` itself is a
-separate surface, for an agent to compose many tool calls in code. Leave its own name and
+separate surface, where an agent writes many tool calls as one piece of code. Leave its own name and
 description out of these rules.
 
 ### Names
@@ -63,13 +63,13 @@ description out of these rules.
 
 ### The text
 
-- Write a description in the order of the code-style reference: what the tool does and returns, when
-  to use it, the tool to use instead, then its limits. For example, for an invented tool:
+- Write a description in the order that the code-style reference sets, as in this one for an
+  invented tool:
 
   ```text
   Marks a book on {{ owner.name }}'s shelf as lent, and returns how many books are still at home.
   Use it when {{ owner.name }} says they lent a book to someone. To mark a book as back, use
-  shelves_return. A book the shelf already shows as lent can't be marked again.
+  shelf_return. A book the shelf already shows as lent can't be marked again.
   ```
 
 - Say each thing once. Put what is true of one field in that field's text, and keep it out of the
@@ -78,7 +78,7 @@ description out of these rules.
   ```diff
   - Marks a book as lent. With no dueBack, the loan has no end. dueBack must be later than today.
   + Marks a book as lent.
-  + dueBack: The date the book is due back, which must be later than today. Leave it out for a loan with no end.
+  + dueBack: The date the book is due back, as YYYY-MM-DD, such as 2027-03-14. It must be later than today. Leave it out for a loan with no end.
   ```
 
 - Speak to the assistant as "you". Leave out the assistant's configured name and third-person
@@ -90,7 +90,8 @@ description out of these rules.
   because the assistant knows the person by name and reads either phrase as someone else, such as
   whoever sent the message.
   [`collect-tool-text-issues.ts`](../../../apps/nixie/src/loop/test-utils/collect-tool-text-issues.ts)
-  checks this for every regular tool of the assistant, in the tests.
+  finds "the owner", "the user" and an unfilled placeholder in any regular tool of the assistant, in
+  the tests.
 - In a result, a refusal or a message, write the name from the `ownerName` option, and open a
   sentence with `toSentenceStart(ownerName)` from `@heynixie/agent`. nixie fills no placeholder
   there, because that text can hold words from outside.
