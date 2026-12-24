@@ -14,6 +14,7 @@ test('it plans an armed schedule as a task with the ID of the newest one it ran 
         is_conversation: 1,
         state: 'running',
         definition_id: null,
+        definition_hash: null,
         created_sequence: 1,
         read_cursor: 0,
       },
@@ -22,6 +23,7 @@ test('it plans an armed schedule as a task with the ID of the newest one it ran 
         is_conversation: 0,
         state: 'waiting',
         definition_id: 'digest',
+        definition_hash: null,
         created_sequence: 4,
         read_cursor: 9,
       },
@@ -30,6 +32,7 @@ test('it plans an armed schedule as a task with the ID of the newest one it ran 
         is_conversation: 0,
         state: 'waiting',
         definition_id: 'digest',
+        definition_hash: null,
         created_sequence: 8,
         read_cursor: 12,
       },
@@ -38,6 +41,7 @@ test('it plans an armed schedule as a task with the ID of the newest one it ran 
         is_conversation: 0,
         state: 'done',
         definition_id: null,
+        definition_hash: null,
         created_sequence: 10,
         read_cursor: 11,
       },
@@ -632,7 +636,13 @@ test('it names a cap that v2 has no place for, and own notes that a task with no
   const plan = collectTaskPlan(
     buildMockV1TaskSource({
       versions: [version],
-      tasks: [buildMockV1TaskRow({ definition_id: version.definition_id, state: 'waiting' })],
+      tasks: [
+        buildMockV1TaskRow({
+          definition_id: version.definition_id,
+          definition_hash: 'h1',
+          state: 'waiting',
+        }),
+      ],
     }),
     {
       taskTools: [{ name: 'memory_remember', operation: 'memory.remember' }],
@@ -661,6 +671,7 @@ test('it plans an open task that only a message starts as an ongoing one with no
         buildMockV1TaskRow({
           task_id: 'tides-1',
           definition_id: version.definition_id,
+          definition_hash: 'h1',
           state: 'waiting',
         }),
       ],

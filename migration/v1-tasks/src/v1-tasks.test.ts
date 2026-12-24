@@ -284,7 +284,14 @@ test('it carries caps, a report that stays and an open task that only a message 
         }),
       ],
       triggers: [buildMockV1TaskTriggerRow({ after })],
-      tasks: [buildMockV1TaskRow({ task_id: 'tides-1', definition_id: 'tides', state: 'waiting' })],
+      tasks: [
+        buildMockV1TaskRow({
+          task_id: 'tides-1',
+          definition_id: 'tides',
+          definition_hash: 'h2',
+          state: 'waiting',
+        }),
+      ],
     }),
     { kind: 'done', value: { taskID: 'tides-1' } },
   );

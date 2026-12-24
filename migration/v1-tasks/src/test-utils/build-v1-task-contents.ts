@@ -8,7 +8,7 @@ export interface V1TaskContents {
 // only when missing, with the same columns, and every insert names its columns.
 const v1Tables = [
   `CREATE TABLE IF NOT EXISTS tasks (task_id TEXT PRIMARY KEY, is_conversation INTEGER, state TEXT,
-    definition_id TEXT, created_sequence INTEGER, read_cursor INTEGER)`,
+    definition_id TEXT, definition_hash TEXT, created_sequence INTEGER, read_cursor INTEGER)`,
   'CREATE TABLE IF NOT EXISTS task_runs (run_id INTEGER PRIMARY KEY, task_id TEXT, ended_sequence INTEGER)',
   `CREATE TABLE IF NOT EXISTS task_messages (message_id INTEGER PRIMARY KEY, to_task TEXT,
     sent_sequence INTEGER)`,
@@ -34,12 +34,13 @@ export function buildV1TaskContents(data: V1TaskSource): V1TaskContents {
     ...data.tasks.map(
       (row) =>
         [
-          'tasks (task_id, is_conversation, state, definition_id, created_sequence, read_cursor)',
+          'tasks (task_id, is_conversation, state, definition_id, definition_hash, created_sequence, read_cursor)',
           [
             row.task_id,
             row.is_conversation,
             row.state,
             row.definition_id,
+            row.definition_hash,
             row.created_sequence,
             row.read_cursor,
           ],

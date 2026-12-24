@@ -9,6 +9,9 @@ export interface V1TaskRow {
   // ready, running, waiting, paused, stopped, failed, done or closed.
   readonly state: string;
   readonly definition_id: string | null;
+
+  // null once its definition is out of force, such as one that was deleted.
+  readonly definition_hash: string | null;
   readonly created_sequence: number;
   readonly read_cursor: number;
 }

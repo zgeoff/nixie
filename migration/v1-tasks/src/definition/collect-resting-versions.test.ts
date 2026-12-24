@@ -15,6 +15,13 @@ test.each([
     armedBy: null,
     isFound: true,
   },
+  {
+    title: 'whose task waits after v1 deleted it',
+    state: 'waiting',
+    armedBy: null,
+    isGone: true,
+    isFound: false,
+  },
   { title: 'whose task waits, turned off', state: 'waiting', isOff: true, isFound: false },
   { title: 'that a change lets a message wake', state: 'done', change: 'h1', isFound: true },
   { title: 'that a change removed', state: 'waiting', change: null, isFound: false },
@@ -36,6 +43,7 @@ test.each([
     state: 'in_force',
   }));
 
+  const hash = row.isGone === true ? null : 'h1';
   const expected = row.isFound ? [version] : [];
 
   const armed =
@@ -44,7 +52,9 @@ test.each([
   const found = collectRestingVersions(
     buildMockV1TaskSource({
       versions: [version],
-      tasks: [buildMockV1TaskRow({ definition_id: 'tides', state: row.state })],
+      tasks: [
+        buildMockV1TaskRow({ definition_id: 'tides', definition_hash: hash, state: row.state }),
+      ],
       triggers: armed.map((fields) => buildMockV1TaskTriggerRow(fields)),
       changes,
     }),

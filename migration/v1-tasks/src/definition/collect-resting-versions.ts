@@ -15,7 +15,9 @@ export function collectRestingVersions(
   const scheduledIDs = new Set(armed.map((trigger) => trigger.definition_id));
 
   const waitingIDs = new Set(
-    source.tasks.filter((task) => task.state === 'waiting').map((task) => task.definition_id),
+    source.tasks
+      .filter((task) => task.state === 'waiting' && task.definition_hash !== null)
+      .map((task) => task.definition_id),
   );
 
   const inForce = source.changes.filter((change) => change.state === 'in_force');
