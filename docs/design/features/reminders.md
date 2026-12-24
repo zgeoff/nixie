@@ -1,170 +1,347 @@
 # Reminders
 
-A reminder is a note that comes back at a time you or the assistant chose, once or again and again.
-When it comes due, the assistant receives it in the conversation and decides what to do with it. The
-assistant also sets reminders for itself, to resume work or revisit a thought.
+A reminder is a note that comes back at a time, once or again and again. You ask for one in the
+conversation, or the assistant sets one for itself, such as to look at something again on Friday.
+When it comes due, it arrives in the conversation and wakes the assistant, which tells you, does
+what it says, hands it to a task or puts it off. You can change its words or its time, skip or
+snooze one time of a repeat, cancel it, or forget it. A page lists what is still to come.
 
-This is an early sketch. It tests the core contracts, and the feature gets its full design before it
-is built.
-
-## Behaviours
-
-| Behaviour in v1                                                                                                                                           | In v2   | Why, when changed                                                                                                                                                                   |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Set a reminder for one time, and refuse a time that has passed                                                                                            | kept    |                                                                                                                                                                                     |
-| Repeat on a schedule, with times at least 15 minutes apart by default                                                                                     | kept    |                                                                                                                                                                                     |
-| Each schedule reads in your zone unless it names its own, and moves when your zone moves                                                                  | kept    |                                                                                                                                                                                     |
-| A name beside the note, both plain text                                                                                                                   | kept    |                                                                                                                                                                                     |
-| Setting or changing one returns the schedule in words and its next 3 times                                                                                | kept    |                                                                                                                                                                                     |
-| Change the name, note or time in one call; new words alone keep the schedule going                                                                        | kept    |                                                                                                                                                                                     |
-| Skip the next time of a repeat, and say which time it dropped                                                                                             | kept    |                                                                                                                                                                                     |
-| Snooze the next time of a repeat, to a time after it and before the one that follows                                                                      | kept    |                                                                                                                                                                                     |
-| Refuse skip and snooze for a one-time reminder, and point to the change or the cancel                                                                     | kept    |                                                                                                                                                                                     |
-| Cancel, and refuse a second cancel with what became of it                                                                                                 | kept    |                                                                                                                                                                                     |
-| List what waits, the newest set first, plus one-time reminders that came in the last 24 hours. The assistant reads it in pages, and the page shows it all | kept    |                                                                                                                                                                                     |
-| The page shows the name, the note, the schedule, the next time, the last 3 times, whether a one-time reminder came, and a cancel button                   | kept    |                                                                                                                                                                                     |
-| Tell the assistant the time it was set for, and how late it came when that is over a minute                                                               | kept    |                                                                                                                                                                                     |
-| Tell the assistant it can handle the reminder now, hand it to a task, or snooze or skip it                                                                | kept    |                                                                                                                                                                                     |
-| Catch up once on times missed while nixie was off, or skip them when the schedule says so                                                                 | kept    |                                                                                                                                                                                     |
-| Skip a repeat that comes more than half its interval late. A one-time reminder and a snoozed time come however late                                       | kept    |                                                                                                                                                                                     |
-| Hold a due reminder while all of nixie is paused, and deliver it when you resume. A pause of the conversation alone lets it in                            | kept    |                                                                                                                                                                                     |
-| Mark the name and the note as a note's words, so the assistant never reads them as a message from you                                                     | kept    |                                                                                                                                                                                     |
-| A setting turns reminders off, and a time that came due meanwhile counts as skipped                                                                       | dropped | The owner decided that a distribution leaves a feature out by not wiring it. A one-time reminder that came due meanwhile arrives late once the feature is back                      |
-| Show memories related to a new reminder, and set the reminder even when that lookup fails                                                                 | changed | They arrive as context after the step, so reminders never learn that memory exists                                                                                                  |
-| Change, set, skip, snooze and cancel run without asking, by the starter rules                                                                             | kept    |                                                                                                                                                                                     |
-| A task can only list reminders                                                                                                                            | changed | The owner decided that a task may use every action unless it was narrowed, and that the rules are the limit. It sees only the reminders it set, and they arrive in the conversation |
-| No way to erase a reminder's words                                                                                                                        | changed | You can forget one for good, as with every other record                                                                                                                             |
-
-## In code
+## The whole feature in code
 
 ```ts
-const { feature } = createReminders({ readZone, conversationThreadID, minGapMinutes: 15 });
-
-await you.act('reminders.set', {
+const set = await you.act('reminders.set', {
   name: 'Bins',
   note: 'Put the bins out',
   when: { schedule: { repeat: { frequency: 'weekly', byDay: ['tue'], at: ['19:00'] } } },
-});
-// { kind: 'set', reminderID: 'rem_4t7m', timing: 'every Tuesday at 19:00 (Europe/London)',
-//   nextAtMs: [1799780400000, 1800385200000, 1800990000000] }
+}); // or when: { at: 1799175600000 }
+// { reminderID, timing: 'every Tuesday at 19:00 (Europe/Lisbon)',
+//   nextAtMs: [1799175600000, 1799780400000, 1800385200000] }
 
-await you.act('reminders.edit', { reminderID, note: 'Bins, and the green one' });
+await you.act('reminders.edit', { reminderID, note: 'Bins, and the green one' }); // the time stays
 await you.act('reminders.skip', { reminderID }); // { skippedAtMs, nextAtMs }
 await you.act('reminders.snooze', { reminderID, untilMs }); // { nextAtMs }
 await you.act('reminders.cancel', { reminderID });
-await you.act('reminders.list', { include: 'waiting' });
+await you.act('reminders.list', {}); // { reminders, next }, the one set last first
 await you.act('reminders.forget', { reminderID });
 ```
 
 ```ts
-import { checkSchedule, formatTiming, scheduleSchema } from '@heynixie/timers';
+export function createReminders(options: ReminderOptions) {
+  const kit = defineFeature<RemindersTables>()({
+    name: 'reminders',
+    subjects: { reminder: { shortIDPrefix: 'rem' } },
+    migrations: REMINDER_MIGRATIONS,
+    uses: {
+      messages: threads.messages.use({ due: reminderDue }),
+      due: timers.use<RemindersScope>({ onDue: (tx, due) => ring(tx, due) }),
+    },
+  });
 
-const when = z.union([
-  z.strictObject({ at: field.time() }),
-  z.strictObject({ schedule: scheduleSchema }),
-]);
+  // …ring, below, and kit.feature with the seven operations and one projection
 
-const set = kit.operation({
-  description:
-    'Sets a reminder for one time, or one that repeats, and returns its ID and its next times. ' +
-    'When it comes due, you receive the note in the conversation. Use it to remind ' +
-    '{{ owner.name }}, resume something you intend to do, or revisit a thought at a better time.',
-  input: z.strictObject({ name: z.string().min(1), note: z.string().min(1), when }),
-  content: ['name', 'note'], // what a source of context gets as the text that changed
-  expiresAtMs: (input) => ('at' in input.when ? input.when.at : null),
-  // …output, refusal, impact, describe, and a check that calls checkSchedule with minGapMinutes
-
-  apply: async (tx, input) => {
-    const reminder = tx.newSubject('reminders.reminder');
-    const timer = { key: reminder.id, payload: {}, copies: [reminder] };
-
-    await tx.append({ kind: 'reminders.set', subject: reminder, payload: input });
-
-    await ('at' in input.when
-      ? kit.uses.times.at(tx.wired, { ...timer, dueAtMs: input.when.at })
-      : kit.uses.times.repeat(tx.wired, { ...timer, schedule: input.when.schedule }));
-
-    return done({
-      kind: 'set',
-      reminderID: reminder.id,
-      timing: formatTiming(input.when, await options.readZone(tx.wired)),
-      nextAtMs: await kit.uses.times.readNext(tx.wired, reminder.id, 3),
-    });
-  },
-});
+  return { feature };
+}
 ```
 
-When a time comes, `onDue` delivers one message and appends `reminders.delivered`, in the timer's
-own commit:
+## How it stays apart from triggers and tasks
+
+A reminder brings words back. A trigger wakes a thread and carries none of the assistant's words,
+and a task does work on a thread of its own.
+
+| What is wanted                           | What the assistant uses                       |
+| ---------------------------------------- | --------------------------------------------- |
+| "Remind me about the bins every Tuesday" | `reminders_set`, with a schedule              |
+| A note to itself for Friday              | `reminders_set`, with one time                |
+| "Compare tile prices every Monday"       | `tasks_create`, started by a time             |
+| "Tell me when the carrier writes"        | `triggers_set`, on something that happens     |
+| A task that has to go on at 09:00        | `triggers_set`, on a time, for its own thread |
+
+So a note for the conversation at a time is always a reminder, whether it repeats or not. The texts
+of the two tools have to say so, because nothing refuses the other way: a trigger on a time can
+still wake the conversation. The assistant needs the same grant to start a task at a time. The words
+that `reminders_set` and `reminders_list` have today send every repeat to `triggers_set`.
+
+## What changes from v1, and why
+
+- **Lateness counts to when the reminder came,** in the assistant's view and in yours. For the
+  assistant, v1 also counts the time that a reminder then waits to be read. You lose that part: a
+  reminder that comes on time while the conversation is busy, or while its model is down, doesn't
+  say that it waited. It still says what time it was set for, and the assistant sees when it came.
+- **Related memories arrive as context after the step,** and no longer inside the result. Reminders
+  then never learn that memory exists. [Memory](memory.md) lists the changes that it looks them up
+  for.
+- **An hourly repeat waits for its start date.** "Every hour from 1 March" starts on 1 March.
+- **A single time that the clocks skip or repeat is refused.** v1 picks a time for you. The
+  assistant can ask you, or [add an offset](../../architecture/times.md#the-users-zone).
+- **A snoozed reminder is late only against the time you moved it to.** v1 counts from the time
+  before the snooze.
+- **The next times in a result read in your zone,** as every time in a result does. v1 gives them in
+  the reminder's own zone, when it has one. The timing in words still names that zone.
+- **An app turns reminders off by
+  [not wiring them](../../decisions/0057-every-optional-feature-has-a-switch.md),** and v1 by a
+  setting. In v1, a time that came due while they were off is skipped. Here a one-time reminder
+  comes late once they are back, and says how late, so none is lost.
+
+These are additions, which v1 doesn't have:
+
+- **You can forget a reminder.** A forget takes the reminder, its timer and the messages it
+  delivered.
+- **A task can set and change reminders.** In v1 a task can only list them. Your rules are the limit
+  on a task, and whoever starts one can still leave these actions out. The reminder arrives in the
+  conversation, whoever set it.
+- **A reminder whose words can't be read stays on the list,** marked, so that you can cancel or
+  forget it.
+
+Everything else stays as in v1. These are easy to overlook:
+
+- New words alone keep the schedule going, with a skipped or snoozed time.
+- A repeat can have hours of its own, such as 09:00 to 17:00, and it can skip a time that was
+  missed.
+- A reminder interrupts. None waits for a quiet moment.
+- A pause of all of nixie holds a reminder back. A pause of the conversation alone lets it arrive.
+- A one-time reminder that came stays on the list for 24 hours.
+- The list starts with the reminder that was set last, and an edit doesn't move one.
+- The assistant reads a long list in pages. The page in the web client shows it whole.
+- The message gives the time it was set for in the reminder's own zone, when it has one.
+- One press on the page cancels a reminder, with no second question.
+- The least time between two times of a repeat stays an option of the app, 15 minutes by default.
+
+### What shouldn't come along
+
+- **The move of old scheduled definitions into reminders at each start.** It served one upgrade of
+  v1.
+
+## The detail a builder needs
+
+### Setting one, and its time coming
 
 ```ts
-times: timers.use<RemindersScope>({ onDue: (tx, due) => deliverReminder(tx, due) }),
+// In the apply of reminders.set. The timer's key is the reminder's ID, for good.
+const reminder = tx.newSubject('reminders.reminder');
+const timer = { key: reminder.id, payload: {}, copies: [reminder] };
 
-const comeDue = threads.messages.type({
-  value: z.object({
-    name: field.modelText().nullable(), // the package puts each in a block with a random ID
-    note: field.modelText(),
-    setForMs: field.time(),
-    late: z.string().nullable(),
-    missed: z.int().nonnegative(),
-  }),
-  pickShownAs: () => 'reminder',
-  formatWords: formatDueWords, // marks neither, because they come marked
+await tx.append({ kind: 'reminders.set', subject: reminder, payload: { name, note, when } });
+
+await ('at' in when
+  ? kit.uses.due.at(tx.wired, { ...timer, dueAtMs: when.at })
+  : kit.uses.due.repeat(tx.wired, { ...timer, schedule: when.schedule }));
+
+// When a time comes, in the timer's own commit.
+await kit.uses.messages.deliver(tx.wired, options.threadID, 'due', {
+  key: `${due.key}/${due.dueAtMs}`, // a key delivers once, so each time of a repeat needs its own
+  value: { name, note, setFor, late }, // the last two are words, and `late` is null when on time
+  copies: [reminder],
+  wake: true,
+  dueAtMs: due.dueAtMs,
 });
+
+await tx.append({ kind: 'reminders.delivered', subject: reminder, payload: {} });
 ```
 
-The assistant reads this, with the note and the name each in a marked block:
+### Wiring
 
-```text
-Reminder: Put the bins out
-Name: Bins
-It was set for Tue 12 Jan, 19:00, London, and came 1 h 39 min late.
-You can handle this now, hand it to a task, set a one-off for later, or snooze or skip it.
+```ts
+// The standard app.
+const reminding = createReminders({
+  threadID: CONVERSATION_THREAD_ID,
+  readZone: threading.readZone,
+  minGapMinutes: 15, // NEW, this feature's: the least time between two times of a repeat
+});
+
+// Who may call what. `threads` is the conversation and the tasks.
+'reminders.set': ['you', ...threads],
+'reminders.list': ['you', ...threads],
+'reminders.edit': ['you', ...threads], // NEW, in place of reminders.reschedule
+'reminders.skip': ['you', ...threads], // NEW
+'reminders.snooze': ['you', ...threads], // NEW
+'reminders.cancel': ['you', ...threads],
+'reminders.forget': ['you'],
+
+// The starter rules. `allow-undoable-changes` already lets a set and an edit through.
+{
+  name: 'allow-reminder-cancel',
+  ruling: 'allow',
+  effects: ['reminders.cancel', 'reminders.skip', 'reminders.snooze'], // the last two are NEW
+  impact: { destinations: 'none' },
+}
 ```
 
-| Event                                    | Holds in clear                           | Holds sealed                                |
-| ---------------------------------------- | ---------------------------------------- | ------------------------------------------- |
-| `reminders.set`, `reminders.edited`      | nothing                                  | the name, the note and the time or schedule |
-| `reminders.skipped`, `reminders.snoozed` | the time it moved from, and to           | nothing                                     |
-| `reminders.delivered`                    | the time it was set for, and the message | nothing                                     |
-| `reminders.cancelled`                    | nothing                                  | nothing                                     |
+### Operations
 
-An older store has `reminders.set` events with one text and one time. The one parser of the kind
-reads that text as the note, the time as `{ at }`, and a missing name as none. A timer set before
-keeps its key, which the table holds for each reminder.
+```ts
+const when = z.union([
+  z.strictObject({ at: field.time() }),
+  z.strictObject({ schedule: scheduleSchema }), // from @heynixie/timers
+]);
 
-- An edit sets the timer again under the same key. The same timing keeps a skip and a snooze, and a
-  new one replaces them. An edit from a repeat to one time, or back, cancels the old timer first.
-- A question about a skip expires at the time it would drop, and one about a snooze at that time or
-  the new one, whichever is first. A late yes then never drops a different time.
-- A repeat stays waiting after each delivery. Only a one-time reminder ends, and one that came can't
-  be changed.
-- The last 3 times on the page join the deliveries with `readPassed`, so a time that passed shows
-  with its reason, such as "too late".
-- A refusal says what to change, such as "The fire after the next is Tue 19 Jan, 19:00, and a snooze
-  must end before it."
-- The starter rules allow `reminders.skip` by name beside `reminders.cancel`, because a skipped time
-  can't be undone.
-- The web module's `describeForget` says how many messages in the conversation go with a reminder.
+type Changed = { reminderID: string; timing: string; nextAtMs: number[] }; // up to 3 times
 
-## When something arrives in the middle
+type Listed = {
+  reminderID: string;
+  name: string | null; // both null when the record can't be read
+  note: string | null;
+  timing: string | null; // formatTiming, from @heynixie/timers
+  state: 'scheduled' | 'delivered';
+  nextAtMs: number | null;
+  cameAtMs: number[]; // the last 3 times it came, oldest first
+};
+```
 
-| Arrives                 | What happens to a reminder                                                                       |
-| ----------------------- | ------------------------------------------------------------------------------------------------ |
-| a forget                | Its timer, its delivered messages and the action that set it lose their words, and nothing comes |
-| a pause of all of nixie | It waits. On resume, one for a single time comes, and a repeat comes or passes by how late it is |
-| a crash as it comes due | The message, the event and the timer's mark are one commit, so it comes once                     |
-| the same request twice  | One reminder, by the action's key                                                                |
-| a change of your zone   | The next time moves, and a local date that was handled never comes again                         |
-| a silent service        | Nothing here calls out                                                                           |
+| Operation          | Input                                | Output                                | Undoable |
+| ------------------ | ------------------------------------ | ------------------------------------- | -------- |
+| `reminders.set`    | `name`, `note`, `when`               | `Changed`                             | yes      |
+| `reminders.edit`   | `reminderID`, any of the three above | `Changed`                             | yes      |
+| `reminders.skip`   | `reminderID`                         | `Changed`, and `skippedAtMs`          | no       |
+| `reminders.snooze` | `reminderID`, `untilMs`              | `Changed`                             | no       |
+| `reminders.cancel` | `reminderID`                         | `{ reminderID }`                      | no       |
+| `reminders.list`   | `after`, for a later page            | `{ reminders: Listed[], next }`       | a read   |
+| `reminders.forget` | `reminderID`                         | `mayLeaveQuotes`, as it returns today | no       |
 
-## Core designs it uses
+- No operation has a destination. Each one that takes a `reminderID` names it in `uses`.
+- `content` is `name` and `note` for a set and an edit, so no rule reads them, and memory gets their
+  text.
+- The name and the note need at least one character that isn't a space. Both are
+  `field.modelText()`, in the input, the list and the message, because the assistant writes them.
+- `list` returns the reminders still to come and the one-time ones that came in the last 24 hours.
+  It leaves out the cancelled ones. It sorts by `set_seq`, the highest first. `pickPageEntries` from
+  `@heynixie/threads` cuts a page at 20,000 bytes and always gives at least one reminder. `next` is
+  the last one's `set_seq`, or null on the last page, and the next call passes it as `after`.
+- Every caller sees every reminder. The option `seesAll` and the stored `ownerID` go, because the
+  conversation and the tasks act as one actor, so the two only hide your own reminders from the
+  assistant.
 
-- [Times and the user's zone](../../architecture/times.md): times, schedules, words and `readZone`.
-- [Threads and triggers](../core/threads-and-triggers.md): the message to the conversation.
-- [The agent](../core/agent.md): related memories after a change.
-- [Stored shapes](../core/stored-shapes.md): the parser that reads older reminders.
-- [Events and forgetting](../core/events-and-forgetting.md) and
-  [the web client](../core/web-client.md): a forget, and what the page says first.
-- [Rules](../core/rules.md) and [cards and answers](../../architecture/cards-and-answers.md): asking
-  first.
+**What is refused.** A wrong field comes back as `invalid` with its path, before any card: a time
+that has passed, an edit that passes none of its three fields, and what `checkSchedule` refuses, in
+its own sentence. The other refusals carry a `kind` and a `sentence`, as `time.skip` does:
+
+| Kind                           | When                                                                 |
+| ------------------------------ | -------------------------------------------------------------------- |
+| `not-found`                    | no reminder has the ID                                               |
+| `delivered`, `cancelled`       | it came, or was cancelled, so nothing but a forget works on it       |
+| `comes-once`                   | a skip or a snooze of a one-time reminder. Edit or cancel it         |
+| `past`, `not-later`, `too-far` | a snooze, by `checkPostpone`. The last two name the time in the way  |
+| `past`                         | a set or an edit that you approve after its time                     |
+| `no-next-time`                 | a skip or a snooze of a repeat with no time left                     |
+| `unreadable`                   | an edit of a reminder whose words can't be read. Cancel or forget it |
+
+**Cards.** Each shows the name, the note, the time in words and the next time. On a set or an edit
+you can change the name, the note and a single time, and a schedule shows in words only. A card for
+a set closes at its time. A card for a skip closes at the time it would drop, and one for a snooze
+at that time or at `untilMs`, whichever is first. An edit, a skip, a snooze and a cancel each close
+the other cards about that reminder, and so does a one-time reminder that comes.
+
+### Changing the time
+
+- An edit with no `when` leaves the timer alone.
+- An edit with a `when` of the same kind sets the timer again under the same key. The timers keep a
+  skip and a snooze when the
+  [schedule is the same](../../architecture/times.md#setting-a-schedule-again), also when one of the
+  two writes out `interval: 1`.
+- An edit from one time to a schedule, or back, cancels the timer first.
+- Pass the schedule to the timers as it was given, with no start date filled in.
+
+### What is stored
+
+| Event                               | In clear | Sealed                               |
+| ----------------------------------- | -------- | ------------------------------------ |
+| `reminders.set`, `reminders.edited` | nothing  | the name, the note and `when`, whole |
+| `reminders.delivered`               | nothing  | nothing                              |
+| `reminders.cancelled`               | nothing  | nothing                              |
+
+An edit stores all three fields again, so the newest event is enough to read a reminder. A skip and
+a snooze append nothing here, because the timers record both. The times a reminder came, in
+`recent_ms` and `delivered_at_ms`, are the `atMs` of its `reminders.delivered` events.
+
+```ts
+interface ReminderItemsTable {
+  reminder_id: string;
+  content_event_id: string; // the newest set or edit
+  repeats: 0 | 1;
+  state: 'scheduled' | 'delivered' | 'cancelled'; // a repeat stays scheduled after each delivery
+  created_at_ms: number;
+  set_seq: number; // of the first set, so an edit keeps the place on the list
+  delivered_at_ms: number | null; // of a one-time reminder
+  recent_ms: string; // JSON: the last 3 times it came
+}
+```
+
+Only the timers know the next time, so read it with `readNext` and keep no copy. Add one migration
+that drops and makes the table again. No released version has written a store, so no reader of
+today's shape stays.
+
+### What the assistant is told
+
+The message holds the note and the name, each a `field.modelText()`, so neither passes for your
+words. It then says what time the reminder was set for, how late it is when that is over a minute,
+and that the assistant can handle it now, hand it to a task, set another for later, or snooze or
+skip it. In your own view, `formatUserWords` leaves that last part out. When the words can't be
+read, the reminder still comes, and says so.
+
+`setFor` and `late` are plain text, written at the delivery. `formatDueTime` writes `setFor`, in the
+schedule's zone when the schedule names one, and in yours otherwise. `formatGap` writes `late`, such
+as "1 h 39 min", from `due.dueAtMs` to `tx.nowMs`.
+
+### The page
+
+Each reminder shows its name, its note, its time in words, its next time and the last 3 times it
+came. One that waits has a cancel button, which cancels at the first press. One that came says so,
+and every one can be forgotten. The page follows `next` until it has the whole list. It sets and
+edits nothing, as in v1: you ask in the conversation. It reads the list again on events that start
+with `reminders.` and `timers.repeat-`, because a skip or a change of your zone moves a next time.
+
+### When something arrives in the middle
+
+| Arrives                     | What happens                                                                               |
+| --------------------------- | ------------------------------------------------------------------------------------------ |
+| a forget                    | The timer goes with the reminder, so nothing comes                                         |
+| the end of a pause          | A one-time reminder and a snoozed time come. A repeat comes, or passes when it is too late |
+| a crash as it comes due     | The message, the event and the timer's mark are one commit, so it comes once               |
+| a thread that takes nothing | The reminder stays scheduled, and the timers try it again                                  |
+
+[Times and your zone](../../architecture/times.md) owns lateness, missed times and a change of zone.
+
+## How it's built
+
+One-time reminders are built: set, move, cancel, list, forget, the delivery, the page and the import
+of v1's one-time ones. The timers already repeat, skip, snooze and give the next times, and start an
+hourly repeat on its start date. What is left:
+
+1. Store a name, a note and `when`, with the new table. Change `migration/v1-reminders` in the same
+   pull request, because it writes these events. It joins the name and the note into one text today,
+   and has to keep them apart.
+2. Add repeats to the set and the delivery, then `edit` in place of `reschedule`, `skip` and
+   `snooze`.
+3. Import v1's repeats, in `migration/v1-reminders`. Today one that still waits stops
+   [the whole import](import-from-v1.md). Bring over the name, the note, the schedule and the last 3
+   times it came, and pass the time v1 last handled as `afterMs`, which covers a skipped time too.
+   Then move a snoozed time with `postpone`. A snooze that ended after v1 stopped stops the import,
+   because `postpone` refuses a past time. The refusal says to start v1 and let the reminder come.
+4. Change the grants, the starter rule and the tools' words in `apps/nixie`, and the grants in
+   `apps/small`. Take `seesAll` out of both.
+5. Finish the page. Take the two entries on reminders out of `expected-differences.json` in
+   `migration/v1-comparison`, apart from the differences that this page names.
+
+Port the cases of these tests of v1, on `main`:
+
+- `modules/reminders/src/tool/*.test.ts`, one file for each operation
+- `modules/reminders/src/reminder/check-reminder-trigger.test.ts`
+- `modules/sessions/src/inbox/render-reminder-notice.test.ts`
+- `modules/sessions/src/inbox/format-reminder-lateness.test.ts`, without the cases of a reminder
+  that waits to be read
+- `apps/web/src/components/reminder-notice.test.tsx`
+- `apps/web/src/routes/reminders.browser.test.ts`
+
+Write these first, each on a real store:
+
+- A daily reminder comes on two days, as two messages.
+- An edit of the note keeps a skipped time skipped, and so does the same schedule with
+  `interval: 1`.
+- A forget between two times of a repeat leaves no timer, and takes the message that came.
+- A list with one damaged reminder shows the others.
+- A list too long for one page gives every reminder once over its pages, the newest first.
+- A one-time reminder that came due while nixie was off for an hour says that it is an hour late.
+- A daily reminder of v1, with its next time skipped, comes over and next comes the day after.
+
+The `reminders` journey of `bun verify` proves it on the real screens. Its scripted reply takes a
+name and a note, with minutes or a schedule. Set a weekly reminder, see it on the page, move the
+clock to its time, see it arrive and stay on the page with a new next time, then cancel it.
