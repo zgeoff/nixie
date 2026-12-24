@@ -172,7 +172,7 @@ export interface TaskKeptRow {
   action_id: string;
 }
 
-export interface TaskUnwokenRow {
+interface TaskUnwokenRow {
   message_id: string;
   event_id: string;
   task_id: string;
