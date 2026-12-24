@@ -77,6 +77,7 @@ async function readReady<Profile>(
   }
 
   const actionID = connection.row?.action_id ?? null;
+  const connectedSeq = connection.row?.connected_seq ?? null;
 
   // A pinned upstream may not know the provider's tool search.
   const canLoadTools = choice.upstream === undefined ? model.canLoadTools : false;
@@ -87,6 +88,7 @@ async function readReady<Profile>(
     choice,
     model: model.id,
     contextWindow: model.contextWindow,
+    ...(connectedSeq === null ? {} : { connectedSeq }),
     profile: provider.buildProfile(choice),
     isPriced: model.prices !== null,
     ...(model.pictures === undefined ? {} : { pictures: model.pictures }),

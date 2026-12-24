@@ -180,6 +180,7 @@ interface ChosenModel<Profile> {
   pictures?: { count: number; bytes: number } | null;
   canLoadTools?: boolean;
   reaches: readonly Reach[]; // the provider's one place, covered by the action that connected it
+  connectedSeq?: number; // the log's place of the last connect. No key refused before it holds a request back
   owner?: string; // 'models', the feature that holds the credential. The network opens in its name
   send: (network: FeatureNetwork, url: string, init: RequestInit) => Promise<Response>; // adds the sealed key
 }
@@ -328,6 +329,9 @@ for `renewal-failed`. So each adapter reports `auth` with no knowledge of secret
   the place of each `models.connected`. After a later connect, the refusal marks nothing, and the
   step tries again at once with the current credential. So a bad new key can cost one more request
   before the turn waits.
+- The agent pauses a little longer after each refusal in a row, for a feature that marks none. It
+  counts only refusals from the model's provider since `connectedSeq`. A new key, or another
+  provider, therefore goes out at once, however often the old key was refused.
 
 ### Money
 

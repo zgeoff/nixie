@@ -265,8 +265,7 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
             return chosen;
           }
 
-          waiting.remove(threadID);
-
+          // It stays listed until a request goes out, because a pause after refusals waits too.
           return {
             kind: 'ready',
             openProvider: (signal) => openProvider(chosen, signal),
@@ -275,6 +274,7 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
             model: chosen.model,
             contextWindow: chosen.contextWindow,
             canLoadTools: chosen.canLoadTools ?? true,
+            ...(chosen.connectedSeq === undefined ? {} : { connectedSeq: chosen.connectedSeq }),
           };
         };
 

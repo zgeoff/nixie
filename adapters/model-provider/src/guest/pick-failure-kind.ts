@@ -92,7 +92,14 @@ export function pickFailureKind(error: APIError): FailureKind {
     return 'server_error';
   }
 
-  return kind ?? 'unknown';
+  if (kind !== undefined) {
+    return kind;
+  }
+
+  // An error inside a stream has no status of its own, so its code alone names the key.
+  return error.status === null && error.code !== null && credentialCodePattern.test(error.code)
+    ? 'auth'
+    : 'unknown';
 }
 
 const overflowMessagePattern = /^(?:prompt is too long|your input exceeds the context window)/iu;

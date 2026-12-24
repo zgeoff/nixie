@@ -150,6 +150,10 @@ export interface LoopModel {
 
   // Whether it takes a tool after the first request of a transcript.
   readonly canLoadTools: boolean;
+
+  // The log's place of the provider's last connect. A key refused before it holds no request back. Left
+  // out for a provider that nobody connected.
+  readonly connectedSeq?: number;
 }
 
 export interface InterruptInput {
