@@ -1,6 +1,7 @@
 import type { ActAnswer } from '@heynixie/contract/host';
 import type { LongHostAnswer } from '@heynixie/local-server';
 import { match } from 'ts-pattern';
+import { escapeControls } from './escape-controls.ts';
 
 export interface ActionCommand {
   readonly socketPath: string;
@@ -9,11 +10,12 @@ export interface ActionCommand {
 }
 
 // Asks the running nixie to act, and prints what came of it: the operation's own answer as one JSON
-// line, or a refusal. Returns the exit code.
+// line, or why there is none. Returns the exit code, which is 0 only for an answer.
 export async function runActionCommand(command: ActionCommand): Promise<number> {
   const requested = await command.requestAction();
 
-  command.print(formatOutcome(requested, command.socketPath));
+  // an answer may hold text from outside, such as the name of a place
+  command.print(escapeControls(formatOutcome(requested, command.socketPath)));
 
   return requested.kind === 'answered' && requested.answer.kind === 'done' ? 0 : 1;
 }
@@ -47,5 +49,6 @@ function formatAnswer(answer: ActAnswer): string {
       () => 'refused asked: your rules ask before this, so nixie asks you in the web app',
     )
     .with({ kind: 'refused' }, (refused) => `refused: ${refused.detail}`)
+    .with({ kind: 'unfinished' }, (unfinished) => `unfinished: ${unfinished.detail}`)
     .exhaustive();
 }
