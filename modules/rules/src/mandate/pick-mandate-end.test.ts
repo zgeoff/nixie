@@ -23,6 +23,31 @@ test('#pickMandateEnd ends a mandate at the time it gives', () => {
   expect(end).toStrictEqual({ kind: 'ends', expiresAtMs: Date.parse('2031-03-03T18:00:00Z') });
 });
 
+test('#pickMandateEnd refuses a mandate with no expiry while the zone is unknown', () => {
+  const end = pickMandateEnd({
+    expires: undefined,
+    nowMs: Date.parse('2031-03-03T09:00:00Z'),
+    zone: null,
+    maxHours: 24,
+  });
+
+  expect(end).toStrictEqual({
+    kind: 'refused',
+    refusal: { code: 'zone_unknown', message: expect.stringContaining('with expires') },
+  });
+});
+
+test('#pickMandateEnd ends a mandate at the time it gives while the zone is unknown', () => {
+  const end = pickMandateEnd({
+    expires: '2031-03-03T18:00:00+00:00',
+    nowMs: Date.parse('2031-03-03T09:00:00Z'),
+    zone: null,
+    maxHours: 24,
+  });
+
+  expect(end).toStrictEqual({ kind: 'ends', expiresAtMs: Date.parse('2031-03-03T18:00:00Z') });
+});
+
 test('#pickMandateEnd refuses an expiry in the past, with the time now in the zone', () => {
   const end = pickMandateEnd({
     expires: '2000-01-01T00:00:00Z',

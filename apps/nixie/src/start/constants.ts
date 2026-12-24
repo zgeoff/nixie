@@ -50,6 +50,9 @@ export const SIGN_IN_OPERATIONS = ['devices.enrol'] as const;
 // policy.mandates.maxHours.
 export const MAX_MANDATE_HOURS = 24;
 
+// Three alike approvals in 30 days suggest a rule, and a rejected or lapsed one stays away for 30.
+export const SUGGEST_RULES = { approvals: 3, windowDays: 30, quietDays: 30 } as const;
+
 // A change to what the assistant knows or may do waits two weeks for your answer, as v1's skill,
 // rule change, prompt and server proposals did.
 export const LONG_QUESTION_OPERATIONS = [

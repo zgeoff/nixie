@@ -438,7 +438,7 @@ test('it keeps the code operations from the conversation and a task with no code
   });
 });
 
-test('it keeps from you only what a task, the host command and sign-in do, taking back a question, the triggers a wait names, and the look at a picture, which only a model needs', () => {
+test('it keeps from you only what a task, the host command and sign-in do, taking back a question, a rule that nixie suggests, the triggers a wait names, and the look at a picture, which only a model needs', () => {
   const ctx = setupTest();
   const capabilities = ctx.build(true);
 
@@ -448,9 +448,11 @@ test('it keeps from you only what a task, the host command and sign-in do, takin
     'time.at',
     'time.repeats',
     'conversation.quiet',
+    'tasks.message',
     'tasks.send',
     'tasks.end',
     'kernel.withdraw',
+    'rules.suggest',
     'files.look',
     'devices.issue-operator-code',
     'devices.sign-out-all',

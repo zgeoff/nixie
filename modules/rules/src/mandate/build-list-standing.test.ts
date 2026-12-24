@@ -90,12 +90,12 @@ async function setupTest() {
     proposeWith: (input: Record<string, unknown>) =>
       assistant.actByName('rules.propose-mandate', input),
     writeRule: (body: RuleBody) => owner.act('rules.change', { kind: 'write', body }),
-    retireRule: async (name: string) => {
+    retireActiveRule: async (name: string) => {
       const listed = await owner.act('rules.list', {});
 
       invariant(listed.kind === 'done', 'you can list the rules');
 
-      const rule = listed.value.find((listedRule) => listedRule.body?.name === name);
+      const rule = listed.value.find((one) => one.state === 'active' && one.body?.name === name);
 
       invariant(rule !== undefined, `no rule is named ${name}`);
 
@@ -132,7 +132,7 @@ test('it lists one mandate in each state, the newest first', async () => {
   await ctx.answer('reject');
   await ctx.propose('Ended one');
   await ctx.answer('approve');
-  await ctx.retireRule('Ended one');
+  await ctx.retireActiveRule('mandate rule');
   await ctx.propose('Active one');
   await ctx.answer('approve');
   await ctx.propose('Pending one');
@@ -149,7 +149,7 @@ test('it lists one mandate in each state, the newest first', async () => {
   ]);
 });
 
-test('it shows a mandate by its ID, the proposal ID its card gave, title, state, expiry and rules in words', async () => {
+test('it shows a mandate that waits with no ID yet, the proposal ID its card gave, title, state, expiry and rules in words', async () => {
   const ctx = await setupTest();
 
   const asked = await ctx.proposeWith({
@@ -171,7 +171,7 @@ test('it shows a mandate by its ID, the proposal ID its card gave, title, state,
   expect(listed).toStrictEqual({
     mandates: [
       {
-        mandate: expect.stringMatching(/^act_/u),
+        mandate: null,
         proposal: asked.shortID,
         title: 'Evening notes',
         state: 'pending',
@@ -205,7 +205,7 @@ test('it reads an active mandate as expired once its end passes', async () => {
   expect(listed.mandates.map((mandate) => mandate.state)).toStrictEqual(['expired']);
 });
 
-test('it keeps the state and end of a mandate whose proposal a forget erased, lists its rules in force as standing rules with no name, and never shows the title', async () => {
+test('it keeps the state and end of a mandate whose proposal a forget erased, lists its rules in force as standing rules, and never shows the title', async () => {
   const ctx = await setupTest();
   const asked = await ctx.propose('Secret notes', '2031-03-03T05:00:00+00:00');
 
@@ -219,7 +219,7 @@ test('it keeps the state and end of a mandate whose proposal a forget erased, li
   expect(listed).toStrictEqual({
     mandates: [
       {
-        mandate: expect.stringMatching(/^act_/u),
+        mandate: expect.stringMatching(/^man_/u),
         proposal: asked.shortID,
         title: null,
         state: 'active',
@@ -230,6 +230,7 @@ test('it keeps the state and end of a mandate whose proposal a forget erased, li
     rules: [
       {
         rule: expect.stringMatching(/^rul_/u),
+        name: 'mandate rule',
         ruling: 'allow',
         words: '**Allow** `notebook.write`, until 2031-03-03T16:00:00+11:00.',
       },
@@ -264,7 +265,7 @@ test("it lists a rule of another caller's mandate that applies to the caller as 
   expect(listed.rules).toStrictEqual([
     {
       rule: expect.stringMatching(/^rul_/u),
-      name: 'Helper notes',
+      name: 'mandate rule',
       ruling: 'allow',
       words: expect.stringMatching(/^\*\*Allow\*\* `notebook\.write`, until /u),
     },
@@ -275,28 +276,6 @@ test("it lists a rule of another caller's mandate that applies to the caller as 
       words: '**Allow** `rules.list-standing`.',
     },
   ]);
-});
-
-test('it lists a rule still in force as a standing rule once you retire the rest of its mandate', async () => {
-  const ctx = await setupTest();
-
-  await ctx.proposeWith({
-    title: 'Two notes',
-    rules: [
-      { ruling: 'allow', effects: ['notebook.write'] },
-      { ruling: 'allow', effects: ['notebook.tag'] },
-    ],
-  });
-
-  await ctx.answer('approve');
-  await ctx.retireRule('Two notes');
-
-  const listed = await ctx.listStanding();
-
-  expect({
-    states: listed.mandates.map((mandate) => mandate.state),
-    rules: listed.rules.map((rule) => rule.name),
-  }).toStrictEqual({ states: ['ended'], rules: ['Two notes', 'reads'] });
 });
 
 test('it lists the standing allow and ask rules that apply to the caller, and no deny rule or mandate rule', async () => {

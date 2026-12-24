@@ -66,6 +66,15 @@ const DEFAULT_WAKE_LIMIT = 20;
 const TASK_TOOLS = new Set(WORK.filter((name) => name !== 'conversation.quiet'));
 
 const TRIGGERS = ['time.at', 'time.repeats'];
+
+const STEERS_TASKS = [
+  'tasks.create',
+  'tasks.stop',
+  'tasks.list',
+  'tasks.message',
+  'tasks.questions',
+];
+
 const WAITS = ['threads.wait', 'threads.list-waits', 'threads.stop-wait'];
 
 // What the servers that the user opens bring.
@@ -73,20 +82,7 @@ const SERVERS = toBroughtReach('market');
 
 // What each kind of thread may do, as the app's capabilities table says it.
 const COLUMNS = new Map([
-  [
-    'conversation',
-    [
-      ...WORK,
-      ...TRIGGERS,
-      ...WAITS,
-      'tasks.create',
-      'tasks.stop',
-      'tasks.list',
-      'tasks.message',
-      'tasks.questions',
-      'rules.grant-task',
-    ],
-  ],
+  ['conversation', [...WORK, ...TRIGGERS, ...WAITS, ...STEERS_TASKS, 'rules.grant-task']],
   [
     'tasks',
     [...WORK, SERVERS, ...TRIGGERS, ...WAITS, 'tasks.send', 'tasks.end', 'kernel.withdraw'],
@@ -343,8 +339,9 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
 
   // Does one action as the user, and returns how it came out.
   const attempt = async (operation: string, input: unknown, cause: readonly SubjectRef[] = []) => {
-    // A task's own tool shares its name with the one that messages a task.
+    // Each shares its tool name with the user's own way to message a task.
     const reach = listAllReach<OperationsOf<typeof parts.features, typeof parts.services>>(parts, [
+      'tasks.message',
       'tasks.send',
     ]);
 

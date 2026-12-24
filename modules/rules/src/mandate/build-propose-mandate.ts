@@ -1,17 +1,24 @@
-import type { Operation, WiredReadPort, WriteTx } from '@heynixie/kernel';
+import type { Operation, ReadTx, WiredReadPort, WriteTx } from '@heynixie/kernel';
 import { done, invalid, refuse } from '@heynixie/kernel';
+import invariant from 'tiny-invariant';
 import type { z } from 'zod';
 import { checkCondition } from '../condition/check-condition.ts';
+import { readConditionZone } from '../policy/read-condition-zone.ts';
+import { readWordsZone } from '../policy/read-words-zone.ts';
 import type { RulesScope } from '../schema/rules-tables.ts';
 import type { RuleBody, WrittenRule } from '../types.ts';
 import {
+  MANDATE_READ_LIMIT,
   MANDATE_RULE_WRITTEN_KIND,
+  PROPOSE_MANDATE_OPERATION,
   mandateInputSchema,
   mandateRefusalSchema,
   proposeMandateOutputSchema,
 } from './constants.ts';
+import type { Mandates } from './create-mandates.ts';
 import { formatZonedISO } from './format-zoned-iso.ts';
 import { pickMandateEnd } from './pick-mandate-end.ts';
+import type { MandateEnd } from './pick-mandate-end.ts';
 import { renderRuleWords } from './render-rule-words.ts';
 import { toRuleWords } from './to-rule-words.ts';
 import type { MandateInput, MandateRefusal } from './types.ts';
@@ -20,17 +27,17 @@ export interface ProposeMandateDeps {
   readonly maxHours: number;
   readonly readZone: WiredReadPort<[], string>;
   readonly writeRule: (tx: WriteTx<RulesScope>, body: RuleBody) => Promise<WrittenRule>;
+  readonly writeOpened: Mandates['writeOpened'];
 }
 
 type ProposeMandateOutput = z.output<typeof proposeMandateOutputSchema>;
 
 // A mandate goes on one card, and writes its rules only on a yes, all of them or none. Each rule
-// takes the title as its name and the mandate's end as its own, so it stops at the end whether or
-// not anything runs then.
+// takes the mandate's end as its own, so it stops at the end whether or not anything runs then.
 export function buildProposeMandate(
   deps: ProposeMandateDeps,
 ): Operation<RulesScope, MandateInput, ProposeMandateOutput, MandateRefusal> {
-  const pickEnd = (input: MandateInput, nowMs: number, zone: string) =>
+  const pickEnd = (input: MandateInput, nowMs: number, zone: string | null) =>
     pickMandateEnd({ expires: input.expires, nowMs, zone, maxHours: deps.maxHours });
 
   return {
@@ -56,7 +63,7 @@ export function buildProposeMandate(
         };
       }
 
-      const zone = await deps.readZone(tx.wired);
+      const zone = await readConditionZone(deps.readZone, tx.wired);
 
       const end = pickEnd(input, tx.nowMs, zone);
 
@@ -64,7 +71,7 @@ export function buildProposeMandate(
     },
     impact: () => ({ changesData: true, undoable: false, destinations: [], widensAccess: true }),
     describe: async (input, tx) => {
-      const zone = await deps.readZone(tx.wired);
+      const zone = await readWordsZone(deps.readZone, tx.wired);
 
       const end = pickEnd(input, tx.nowMs, zone);
       const ends = end.kind === 'ends' ? formatZonedISO(end.expiresAtMs, zone) : 'never';
@@ -88,26 +95,34 @@ export function buildProposeMandate(
       };
     },
     expiresAtMs: async (input, tx) => {
-      const zone = await deps.readZone(tx.wired);
+      const zone = await readConditionZone(deps.readZone, tx.wired);
 
       const end = pickEnd(input, tx.nowMs, zone);
 
       return end.kind === 'ends' ? end.expiresAtMs : tx.nowMs;
     },
     apply: async (tx, input) => {
-      const zone = await deps.readZone(tx.wired);
+      const zone = await readConditionZone(deps.readZone, tx.wired);
+      const shownAtMs = await readShownEnd(tx, tx.action.id);
 
-      const end = pickEnd(input, tx.action.askedAtMs, zone);
+      // The yes is to the end on the card, whatever your zone is by now. The card closes at that end,
+      // so a yes never lands past it.
+      const end: MandateEnd =
+        shownAtMs === null
+          ? pickEnd(input, tx.action.askedAtMs, zone)
+          : { kind: 'ends', expiresAtMs: shownAtMs };
 
-      // The card closes at the end, so a yes never lands past it.
       if (end.kind === 'refused') {
         return refuse(end.refusal);
       }
 
+      const wordsZone = zone ?? 'UTC';
+      const ruleIDs: string[] = [];
       const rules = [];
 
       for (const rule of input.rules) {
-        const body: RuleBody = { ...rule, name: input.title, expiresAtMs: end.expiresAtMs };
+        // The title stays out of the rules, because a forget of the proposal leaves them in force.
+        const body: RuleBody = { ...rule, name: 'mandate rule', expiresAtMs: end.expiresAtMs };
 
         const written = await deps.writeRule(tx, body);
 
@@ -121,10 +136,18 @@ export function buildProposeMandate(
           },
         });
 
-        rules.push({ rule: written.shortID, ...toRuleWords(body, zone) });
+        ruleIDs.push(written.item.id);
+        rules.push({ rule: written.shortID, ...toRuleWords(body, wordsZone) });
       }
 
-      return done({ expiresAtMs: end.expiresAtMs, rules });
+      const mandate = await deps.writeOpened(tx, {
+        actionID: tx.action.id,
+        ruleIDs,
+        title: input.title,
+        expiresAtMs: end.expiresAtMs,
+      });
+
+      return done({ mandate, expiresAtMs: end.expiresAtMs, rules });
     },
   };
 }
@@ -153,4 +176,18 @@ function collectConditionFaults(rules: MandateInput['rules']): readonly string[]
 
     return checked.ok ? [] : [`rules.${index + 1}.condition: ${checked.fault}: ${checked.detail}`];
   });
+}
+
+// The end that the card showed, or null for a mandate that took no card.
+async function readShownEnd(tx: ReadTx<RulesScope>, actionID: string): Promise<number | null> {
+  const proposals = await tx.readOwnActions(PROPOSE_MANDATE_OPERATION, {
+    limit: MANDATE_READ_LIMIT,
+  });
+
+  const proposal = proposals.find((action) => action.id === actionID);
+
+  // A guess at the end could let the rules outlast the card, so an approval that can't read it fails.
+  invariant(proposal !== undefined, 'the proposal is among the newest');
+
+  return proposal.deadlineMs;
 }

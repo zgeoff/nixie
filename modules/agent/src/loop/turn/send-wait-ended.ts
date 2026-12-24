@@ -6,11 +6,11 @@ export function sendWaitEnded(run: Pick<StepRun, 'runtime' | 'thread'>): void {
   const threadID = run.thread.threadID;
   const known = run.thread.step.knownTurns.get(threadID);
 
-  if (known === undefined || (known.retryAtMs === null && known.waitsFor === null)) {
+  if (known === undefined || (known.retry === null && known.waitsFor === null)) {
     return;
   }
 
-  known.retryAtMs = null;
+  known.retry = null;
   known.waitsFor = null;
 
   sendUpdate(run.runtime, { kind: 'retry-wait-ended', threadID, turnID: known.turnID });

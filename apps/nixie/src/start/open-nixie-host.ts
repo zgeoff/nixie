@@ -55,8 +55,10 @@ type HostCommandOperation = 'devices.issue-operator-code' | 'devices.sign-out-al
 type NotYoursOperation =
   | HostCommandOperation
   | 'devices.enrol'
+  | 'tasks.message'
   | 'tasks.send'
   | 'tasks.end'
+  | 'rules.suggest'
   | 'kernel.withdraw';
 
 export type { NixieHostDeps, NixiePlanOptions } from './build-nixie.ts';

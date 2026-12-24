@@ -4,6 +4,8 @@ import { mandateRuleSchema } from '../schema/rule-body-schema.ts';
 
 export const PROPOSE_MANDATE_OPERATION = 'rules.propose-mandate';
 export const MANDATE_RULE_WRITTEN_KIND = 'rules.mandate-rule-written';
+export const MANDATE_OPENED_KIND = 'rules.mandate-opened';
+export const MANDATE_ENDED_KIND = 'rules.mandate-ended';
 
 // How many mandates the list shows, and how many proposals it reads to find them, since other
 // callers' proposals and those that never reached a card share the operation.
@@ -34,7 +36,7 @@ export const mandateInputSchema = z.strictObject({
 });
 
 export const mandateRefusalSchema = z.object({
-  code: z.enum(['invalid_condition', 'expires_past', 'expires_beyond_max']),
+  code: z.enum(['invalid_condition', 'expires_past', 'expires_beyond_max', 'zone_unknown']),
   message: z.string(),
 });
 
@@ -50,6 +52,7 @@ const ruleWordsSchema = z.object({
 const writtenRuleSchema = ruleWordsSchema.extend({ rule: z.string() });
 
 export const proposeMandateOutputSchema = z.object({
+  mandate: z.string(),
   expiresAtMs: field.time(),
   rules: z.array(writtenRuleSchema),
 });
@@ -64,7 +67,8 @@ export const mandateStateSchema = z.enum([
 ]);
 
 const listedMandateSchema = z.object({
-  mandate: z.string(),
+  // the mandate's short ID; null until you approve it
+  mandate: z.string().nullable(),
 
   // the card's short ID, which the proposal gave the caller; null if it never went on a card
   proposal: z.string().nullable(),
@@ -81,10 +85,22 @@ const standingRulingSchema = z.enum(['allow', 'ask']);
 const standingRuleSchema = ruleWordsSchema.extend({
   rule: z.string(),
 
-  // left out for a rule of a mandate whose proposal a forget erased, since the name is its title
-  name: z.string().optional(),
+  name: z.string(),
   ruling: standingRulingSchema,
 });
+
+export const endMandateInputSchema = z.object({
+  mandate: z.string().min(1).describe("The mandate's short ID, such as man_4k2."),
+});
+
+export const endMandateOutputSchema = z.object({
+  retired: z.array(z.string()),
+
+  // the rules you changed since, which stay in force, and any that can't be read
+  kept: z.array(z.string()),
+});
+
+export const endMandateRefusalSchema = z.object({ code: z.enum(['missing', 'ended']) });
 
 export const listStandingOutputSchema = z.object({
   mandates: z.array(listedMandateSchema),

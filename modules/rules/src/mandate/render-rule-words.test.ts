@@ -78,7 +78,27 @@ test.each<[string, WordedRule, string]>([
       uses: [{ type: 'skills.skill', in: ['skl_ab12'] }],
       actors: ['assistant'],
     },
-    '**Allow** any action when its cause is a `tasks.run`, its cause is `tasks.task job-1`, every thing it uses is `skills.skill` `skl_ab12` and the actor is `assistant`.',
+    '**Allow** any action when its cause is a `tasks.run`, its cause is `tasks.task job-1`, every `skills.skill` it uses is `skl_ab12` and the actor is `assistant`.',
+  ],
+  [
+    'the uses of an allow, each type apart',
+    {
+      ruling: 'allow',
+      uses: [
+        { type: 'skills.skill', in: ['skl_1', 'skl_2'] },
+        { type: 'desk.account' },
+        { type: 'skills.skill', in: ['skl_3'] },
+      ],
+    },
+    '**Allow** any action when every `skills.skill` it uses is `skl_1`, `skl_2` or `skl_3` and it uses any `desk.account`.',
+  ],
+  [
+    'the uses of an ask',
+    {
+      ruling: 'ask',
+      uses: [{ type: 'skills.skill', in: ['skl_1'] }, { type: 'desk.account' }],
+    },
+    '**Ask** before any action when it uses `skills.skill` `skl_1` or any `desk.account`.',
   ],
   [
     'checks',

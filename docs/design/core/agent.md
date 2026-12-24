@@ -312,8 +312,8 @@ sent with.
   and the model's `reaches`, and closes it when the request ends. A runner declares no model site.
   The network opens in the name of `ChosenModel.owner`, so the action that connected the provider
   can cover the place.
-- A turn keeps the choice it began with, and passes it as `inTurn`. A turn that waits doesn't, so a
-  new choice lets it go on.
+- A turn keeps the choice it began with, and passes it as `inTurn`. A turn that waits for a model or
+  a good key doesn't, so a new choice lets it go on.
 - A request that ends as `auth` ends no turn and counts as no try, in a task too. The hook that
   hears of the end runs in the same write, so the step's next `readModel` answers with the wait.
 - `ToolUse.signal` aborts when you interrupt the turn, and when the step ends. The action that the
@@ -321,6 +321,8 @@ sent with.
 - A retry waits for the later of `retryAtMs` and the loop's own wait, also after a restart. nixie
   waits no longer than a day on a provider's word, and a new message or Retry in the conversation
   tries at once.
+- That wait holds up only requests to the provider that failed, with the key it failed with. When
+  the turn moves to another provider, or you connect a new key, the wait no longer counts.
 - Only `cutBy: 'restart'` counts toward the 3.
 - A forget wakes the loop through `step.forgotten`. The loop looks for a record the request was
   built from that lost its words, and for a picture it carries that is gone. When it finds either,

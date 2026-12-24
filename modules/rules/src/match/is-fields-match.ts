@@ -114,8 +114,10 @@ type ValueCheck = Exclude<RuleCheck, { readonly op: 'left-out' }>;
 
 function isCheckPassed(check: ValueCheck, value: unknown, isCovering: boolean): boolean {
   return match(check)
-    .with({ op: 'eq' }, (eq) => isSameScalar(eq.value, value))
-    .with({ op: 'in' }, (within) => within.value.some((listed) => isSameScalar(listed, value)))
+    .with({ op: 'eq' }, (eq) => isSameScalar(eq.value, value, isCovering))
+    .with({ op: 'in' }, (within) =>
+      within.value.some((listed) => isSameScalar(listed, value, isCovering)),
+    )
     .with(
       { op: 'matches' },
       (pattern) => typeof value === 'string' && isPatternMatch(pattern.value, value),
@@ -131,8 +133,14 @@ function isCheckPassed(check: ValueCheck, value: unknown, isCovering: boolean): 
     .exhaustive();
 }
 
-function isSameScalar(listed: string | number | boolean, value: unknown): boolean {
-  return typeof listed === 'string' && typeof value === 'string'
+// An allow covers the exact text alone, because the operation acts on that. An ask or a deny also
+// catches text that only looks the same.
+function isSameScalar(
+  listed: string | number | boolean,
+  value: unknown,
+  isCovering: boolean,
+): boolean {
+  return !isCovering && typeof listed === 'string' && typeof value === 'string'
     ? listed.normalize('NFC') === value.normalize('NFC')
     : listed === value;
 }

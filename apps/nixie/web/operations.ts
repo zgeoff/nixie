@@ -3733,6 +3733,21 @@ declare module '@heynixie/contract' {
           };
     };
 
+    // Ends a mandate before its time and retires its rules, and returns the ones it retired. A rule that was changed since, or that nixie can not read, is not retired, and is returned as kept.
+    // effects: rules.end-mandate
+    readonly 'rules.end-mandate': {
+      readonly input: {
+        readonly mandate: string;
+      };
+      readonly output: {
+        readonly retired: readonly string[];
+        readonly kept: readonly string[];
+      };
+      readonly refusal: {
+        readonly code: 'missing' | 'ended';
+      };
+    };
+
     // Offers {{ owner.name }} one card with the rules that let a task run without asking at each run, and writes all of them on a yes. Use it after tasks_create comes back with rule changes. The rules cover that task and the tools it was given, and nixie takes them back once the task ends. A rule of {{ owner.name }} that denies an action still denies it.
     // effects: rules.grant-task
     readonly 'rules.grant-task': {
@@ -4058,7 +4073,7 @@ declare module '@heynixie/contract' {
       readonly input: Readonly<Record<string, never>>;
       readonly output: {
         readonly mandates: readonly {
-          readonly mandate: string;
+          readonly mandate: string | null;
           readonly proposal: string | null;
           readonly title: string | null;
           readonly state: 'pending' | 'active' | 'rejected' | 'lapsed' | 'ended' | 'expired';
@@ -4080,7 +4095,7 @@ declare module '@heynixie/contract' {
             readonly cel: string;
           };
           readonly rule: string;
-          readonly name?: string;
+          readonly name: string;
           readonly ruling: 'allow' | 'ask';
         }[];
       };
@@ -4228,6 +4243,8 @@ declare module '@heynixie/contract' {
         readonly expires?: string;
       };
       readonly output: {
+        readonly mandate: string;
+
         // field: time
         readonly expiresAtMs: number;
         readonly rules: readonly {
@@ -4241,7 +4258,7 @@ declare module '@heynixie/contract' {
         }[];
       };
       readonly refusal: {
-        readonly code: 'invalid_condition' | 'expires_past' | 'expires_beyond_max';
+        readonly code: 'invalid_condition' | 'expires_past' | 'expires_beyond_max' | 'zone_unknown';
         readonly message: string;
       };
     };
@@ -4796,9 +4813,9 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Sends a message to a task by its ID, such as an answer to its question, a change to its brief or more work for an ongoing task. A task that works reads it during its turn, and an ongoing one that rests wakes for it; set wake to false to leave it for its next turn. A task that starts fresh each time takes a message only while it works. An ended task reads nothing, so create a new one instead. Messages passed back and forth without {{ owner.name }} are limited; past the limit, a task gets the message without a wake.
-    // effects: tasks.message
-    readonly 'tasks.message': {
+    // Posts a message to a task.
+    // effects: tasks.post
+    readonly 'tasks.post': {
       readonly input: {
         // field: id of tasks.task
         readonly to: string;
