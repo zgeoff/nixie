@@ -165,7 +165,8 @@ type Refused =
   covers?: string; // the entries that cover this one place, the most specific first
   limit?: number; // 1 to 200, 50 when left out
   after?: PlaceID;
-} → { places: { placeID: PlaceID | null; place; kind; level; name; addedBy; addedAtMs }[]; total; nextAfter }
+} → { places: { placeID: PlaceID | null; place; kind; level; name; addedBy; addedAtMs }[]; total; nextAfter;
+      isPageClosed?: true } // for your page, while the assistant acts in a browser
 // place is null when its words can't be read. The entry still counts, and you can still remove it
 ```
 
@@ -234,6 +235,9 @@ await places.isBlocked(wired, { kind: 'host', id: 'cdn.ads.example' }); // → {
   parent with no `*`. It opens no sealed text.
 - A keeper throws for an address, a number or a site that it can't read. Rules then takes the place
   as one that may be on the list: `deny-blocked` asks you, and no allow through `@known` covers it.
+  Your yes doesn't send it either, because nixie still can't tell whether the place is blocked. So a
+  feature that sends gives rules the address alone, with no name around it. It refuses a bad address
+  or number itself, as [mail](mail.md) does, so you never get a card whose yes does nothing.
 - It answers for `address`, `phone-number` and each kind in `hostKinds`, and gives null for any
   other. Rules asks about the host of an origin by itself, so a block holds on any port.
 - If you say yes to the question on the [wallet](wallet.md) page, `hostKinds` and `deny-blocked`
