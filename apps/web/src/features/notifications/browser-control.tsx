@@ -115,6 +115,11 @@ export function BrowserControl(props: BrowserControlProps): ReactNode {
           </button>
         ))
         .exhaustive()}
+      {state.isError ? (
+        <p role="alert">
+          This browser did not say whether notifications are on. Load the page again.
+        </p>
+      ) : null}
       {turnOn.isError && state.data === 'off' ? (
         <p role="alert">{describeTurnOnError(turnOn.error)}</p>
       ) : null}

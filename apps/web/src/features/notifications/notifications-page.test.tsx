@@ -132,6 +132,20 @@ test.each([
   expect(page.queryByRole('button', { name: /^Turn/u })).toBeNull();
 });
 
+test('it says so when the browser fails to say whether notifications are on', async () => {
+  const ctx = setupTest();
+
+  ctx.reading.failure = new Error('the shed tablet has no storage left');
+
+  const page = ctx.open();
+
+  const alert = await page.findByRole('alert');
+
+  expect(alert.textContent).toBe(
+    'This browser did not say whether notifications are on. Load the page again.',
+  );
+});
+
 test('it says that the browser blocks notifications once you refuse its prompt', async () => {
   const ctx = setupTest();
 
