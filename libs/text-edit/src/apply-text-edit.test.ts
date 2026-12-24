@@ -81,9 +81,9 @@ test.each([
 });
 
 test.each([
-  ['a body', { body: 'abcdef' }],
-  ['an addition', { append: 'cdef' }],
-  ['a change', { changes: [{ find: 'b', replace: 'bcdef' }] }],
+  ['a body', { body: 'abcdef' }, 'abcdef'],
+  ['an addition', { append: 'cdef' }, 'abcdef'],
+  ['a change', { changes: [{ find: 'b', replace: 'bcdef' }] }, 'abcdef'],
   [
     'a change that a later one makes short again',
     {
@@ -92,10 +92,29 @@ test.each([
         { find: 'bcdef', replace: 'b' },
       ],
     },
+    'ab',
   ],
-])('it refuses %s that passes the most characters', (_what, edit) => {
-  expect({
-    over: applyTextEdit('ab', edit, 5),
-    exactly: applyTextEdit('ab', edit, 6).kind,
-  }).toStrictEqual({ over: { kind: 'refused', refusal: { kind: 'too-long' } }, exactly: 'edited' });
+])(
+  'it refuses %s that passes the most characters, and takes one that fits',
+  (_what, edit, text) => {
+    expect({
+      over: applyTextEdit('ab', edit, 5),
+      exactly: applyTextEdit('ab', edit, 6),
+    }).toStrictEqual({
+      over: { kind: 'refused', refusal: { kind: 'too-long' } },
+      exactly: { kind: 'edited', text },
+    });
+  },
+);
+
+test('it throws on more changes than one edit may hold', () => {
+  const change = { find: 'a', replace: 'a' };
+
+  expect(
+    applyTextEdit('a', { changes: Array.from({ length: 50 }, () => change) }, 9),
+  ).toStrictEqual({ kind: 'edited', text: 'a' });
+
+  expect(() =>
+    applyTextEdit('a', { changes: Array.from({ length: 51 }, () => change) }, 9),
+  ).toThrow();
 });

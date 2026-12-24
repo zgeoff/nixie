@@ -375,6 +375,9 @@
     "libs/text-edit": {
       "name": "@heynixie/text-edit",
       "version": "0.0.0",
+      "dependencies": {
+        "tiny-invariant": "catalog:",
+      },
     },
     "libs/wire": {
       "name": "@heynixie/wire",
