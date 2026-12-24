@@ -56,6 +56,20 @@ test.each([
   },
 );
 
+test('it leaves out a tool that needs an argument its form does not name, and keeps one whose branch names it', () => {
+  const needsHose = { type: 'object', properties: { bed: {} }, required: ['bed', 'hose'] };
+
+  const listed = buildListedTools('orchard', [
+    { name: 'water', inputSchema: needsHose },
+    { name: 'soak', inputSchema: { ...needsHose, anyOf: [{ properties: { hose: {} } }] } },
+  ]);
+
+  expect({ kept: listed.tools.map((tool) => tool.name), leftOut: listed.leftOut }).toStrictEqual({
+    kept: ['soak'],
+    leftOut: [{ name: 'water', reason: "it needs an argument that its form doesn't name" }],
+  });
+});
+
 test('it leaves out each tool that it cannot offer with the reason, and keeps the rest', () => {
   const badPart = { type: 'object', properties: { tree: { $ref: '#/$defs/none' } } };
 

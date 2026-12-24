@@ -99,7 +99,7 @@ test.each([
   expect({
     named: schema?.safeParse({ row: 2 }).success,
     unnamed: schema?.safeParse({ row: 2, note: 'pear' }).success,
-    shown: schema === null ? null : z.toJSONSchema(schema)['additionalProperties'],
+    shown: schema === null ? null : z.toJSONSchema(schema).additionalProperties,
   }).toStrictEqual({ named: true, unnamed: false, shown: false });
 });
 
@@ -113,5 +113,5 @@ test('it shows no closed form when a branch names an argument, because the form 
 
   const shown = schema === null ? null : z.toJSONSchema(schema);
 
-  expect([shown?.['type'], shown?.['additionalProperties']]).toStrictEqual(['object', undefined]);
+  expect([shown?.type, shown?.additionalProperties]).toStrictEqual(['object', undefined]);
 });

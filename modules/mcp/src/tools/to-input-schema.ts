@@ -8,7 +8,7 @@ import { toCheckedSchema } from './to-checked-schema.ts';
 
 // The schema that checks a call against a tool's form, or null when nixie can't build one. It refuses an
 // argument that the form doesn't name, even when the form allows others, because no rule could tell what
-// it holds. The model reads the form with no room for others, so it never tries one.
+// it holds. The model reads the form with no room for others, unless a branch of the form names some.
 export function toInputSchema(form: JsonObject): z.ZodType<JsonObject> | null {
   // The rules read the names of the arguments in the form, and follow no reference to them.
   const isHidden = collectFormParts(form).some((part) => typeof part['$ref'] === 'string');
