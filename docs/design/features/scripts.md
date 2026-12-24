@@ -272,7 +272,8 @@ The import marks v1's kept streams too, and leaves them off the Files page.
 Its subject is a new one, `code.send`. The new table `code_sends` holds the event's ID and the
 file's ID, and `code.read-sent` reads it. When a forget erases the event, its row goes, and so does
 the mark. The import writes the same event for each file that v1 sent, so an old file keeps its
-mark.
+mark. That event copies the code run and names no record of v1, so a forget of the code run keeps
+v1's own record of the send.
 
 Both need one migration at the end of the feature's list, and a new version of the projection.
 
