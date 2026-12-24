@@ -18,7 +18,7 @@ await you.act('places.mark', { place: 'sam@example.org', name: 'Sam' }); // → 
 
 await assistant.act('places.propose', {
   places: [{ place: 'shop.example', level: 'known', why: 'You order from it every week' }],
-}); // → { marked: [{ placeID, place: 'shop.example', level: 'known' }], leftOut: [] }, once you say yes
+}); // → { marked: [{ placeID, place: 'shop.example', level: 'known' }] }, once you say yes
 
 // a rule names the whole list
 { kind: 'address', in: ['@known'] }
@@ -51,9 +51,9 @@ export function createPlaces(options: PlacesOptions) {
 
   return {
     feature,
-    isKnown: buildListKeeper(kit, options, 'known'), // ListKeeper, from @heynixie/rules
+    isKnown: buildListKeeper(kit, options, 'known'), // fits the ListKeeper of rules, see below
     isBlocked: buildListKeeper(kit, options, 'blocked'),
-    isOwn: buildOwnKeeper(options.own),
+    isOwn: buildOwnKeeper(options),
     readOffers: buildMarkKnownOffer(kit, options), // the "Mark known" choice on a card
   };
 }
@@ -72,6 +72,9 @@ export function createPlaces(options: PlacesOptions) {
 - **The conversation shows no line when the assistant blocks or removes a place.** v1 leaves one
   there. In v2 the [activity](activity.md) list shows it, and the places page shows the list as it
   stands.
+- **A block of an address also covers its forms with a plus part.** Blocking `robin@shop.example`
+  stops a mail to `robin+news@shop.example` too. A known address still covers itself alone.
+- **You can't block a public suffix**, such as `co.uk`, because a block covers every site under it.
 - **An addition: you can forget an entry for good**, as with every other record in nixie.
 
 Everything else stays as in v1. A builder could overlook these:
@@ -118,6 +121,13 @@ and list uses that function.
 
 - Host names are read as a browser reads them, so a lookalike in another alphabet is another place.
   A URL whose host holds a backslash is unreadable.
+- The domain of an address and of a mail domain is read in the same way. So `robin@bücher.example`,
+  `robin@xn--bcher-kva.example` and `robin@bücher.example.` are one place. Rules hands a keeper the
+  domain in its own letters, and the keeper runs this function on what it is given.
+- Text with a name around an address, such as `Robin <robin@shop.example>`, is unreadable, because
+  the name could look like another address. So is an address with a space, a bracket, a quote, a
+  comma, a `*` or a character that doesn't show.
+- Digits with no `+` and no dot are unreadable. A browser would read them as an IP address.
 - `www.` stays when the rest is a public suffix. v1's package for public suffixes, `tldts`, comes
   along.
 
@@ -129,23 +139,24 @@ type Refused =
   | { kind: 'public-suffix'; place: string }
   | { kind: 'yours'; place: string } // one of your own places, which nothing here changes
   | { kind: 'blocked'; placeID: PlaceID } // lift the block first
+  | { kind: 'not-blocked' } // nothing to lift
   | { kind: 'missing' }
+  | { kind: 'twice'; place: string } // one proposal names a place two times
   | { kind: 'not-listed'; place: string } // for the assistant, which has to propose it
   | { kind: 'already'; placeID: PlaceID } // the assistant blocks a place that is blocked
   | { kind: 'assistant-acting' }; // only for you on the page, and never for a mark with onCard
 
 'places.mark':       { place: string; name?: string; onCard?: true } → { placeID, isNew }
-'places.block':      { place: string }                 → { placeID, isNew } // a known place turns blocked
+'places.block':      { place: string; name?: string }  → { placeID, isNew } // a known place turns blocked
 'places.rename':     { placeID; name: string | null }  → null
 'places.remove':     { placeID }                       → null
-'places.lift-block': { placeID; then: 'known' | 'remove' } → null // refuses one that isn't blocked
+'places.lift-block': { placeID; becomes: 'known' | 'removed' } → null // refuses one that isn't blocked
 
 'places.propose': {
   places: { place: string; level: 'known' | 'blocked'; name?: string; why: string }[]; // 1 to 20
 } → {
   marked: { placeID: PlaceID | null; place; level }[]; // null for one of your own
-  leftOut: { place }[]; // the ones you took out on the card
-}
+} // refused with { kind: 'refused-places', places: Refused[] }
 
 'places.list': {
   level?: 'known' | 'blocked' | 'yours';
@@ -153,8 +164,9 @@ type Refused =
   query?: string; // in the place or its name, in any capitals
   covers?: string; // the entries that cover this one place, the most specific first
   limit?: number; // 1 to 200, 50 when left out
-  after?: string;
+  after?: PlaceID;
 } → { places: { placeID: PlaceID | null; place; kind; level; name; addedBy; addedAtMs }[]; total; nextAfter }
+// place is null when its words can't be read. The entry still counts, and you can still remove it
 ```
 
 | Operation                          | `widensAccess` | Undoable | Card                                                         |
@@ -165,8 +177,9 @@ type Refused =
 | `places.block`, `remove`, `rename` | no             | yes      | none under the starter rules                                 |
 
 - None of them reaches a place outside nixie, so each has no destination.
-- `places.list` gives the oldest entry first. An `after` that it doesn't know is refused, and the
-  refusal says to call again without one.
+- `places.list` gives your own places first, all of them on the first page and outside the limit,
+  and then the oldest entry first. An `after` that it doesn't know is refused, and the refusal says
+  to call again without one.
 - Approving a proposal to block a known place turns it blocked.
 - A place you hold already keeps its entry, its name and its time. `isNew` is then false.
 - `places.propose` says `widensAccess` even when it only blocks, so it always asks. It refuses the
@@ -179,10 +192,13 @@ type Refused =
 - When you block a proposed place while the card waits, your next press finds the card out of date.
   The card is drawn again, says that it lifts the block, and then takes the tap.
 - The proposal's card has one field over `['places']`, so you can take a place out before you
-  approve. The assistant reads in its result which ones you marked.
+  approve. The assistant reads in its result which ones you marked. The kernel adds what you changed
+  on the card to that result, so places keeps no list of what you took out.
 - The host commands are `places list`, `places mark-known` and `places unmark`, as in v1. Each
   prints JSON. Unmarking refuses an ID that no known place has.
 - Your own places have no `placeID`, because nothing stores them.
+- `isYou` tells a change of yours from the assistant's. The assistant blocks only what is on the
+  list, and gets `already` for a place that is blocked. You and the host commands may add a place.
 - While the assistant acts in a browser, each change you make on the page is refused, because the
   browser it drives could be showing this page. Without `readIsActing`, nothing is refused.
 - "Mark known" on a card works then too, as in v1. The card's choice sends `onCard: true`, which the
@@ -192,6 +208,9 @@ type Refused =
 
 ```ts
 export interface PlacesOptions {
+  // Whether the actor is you, on your own page.
+  readonly isYou: (actor: Actor) => boolean;
+
   // Your own places, read live from each feature that has some.
   readonly own: readonly WiredReadPort<[], readonly OwnPlace[]>[];
   readonly readIsActing?: WiredReadPort<[], boolean>;
@@ -205,13 +224,16 @@ interface OwnPlace {
   readonly sinceSeq: number; // the seq of the event that made it yours
 }
 
-// ListKeeper, built in rules: called for each destination and each contact of an action
+// Places declares this shape itself, because one feature never imports another. Rules calls it for
+// each destination and each contact of an action.
 await places.isBlocked(wired, { kind: 'host', id: 'cdn.ads.example' }); // → { sinceSeq: 4181 } or null
 ```
 
 - A keeper works out each key that could cover the place, such as `cdn.ads.example`,
   `*.cdn.ads.example` and `*.ads.example`, and looks them all up. `isBlocked` also looks up each
   parent with no `*`. It opens no sealed text.
+- A keeper throws for an address, a number or a site that it can't read. Rules then takes the place
+  as one that may be on the list: `deny-blocked` asks you, and no allow through `@known` covers it.
 - It answers for `address`, `phone-number` and each kind in `hostKinds`, and gives null for any
   other. Rules asks about the host of an origin by itself, so a block holds on any port.
 - If you say yes to the question on the [wallet](wallet.md) page, `hostKinds` and `deny-blocked`
@@ -219,8 +241,9 @@ await places.isBlocked(wired, { kind: 'host', id: 'cdn.ads.example' }); // → {
   The ID of a frame is an origin, such as `https://pay.example`, and a keeper takes the host from
   it.
 - The list is read as it stands at each ruling, attempts and redirects included. Nothing caches it.
-- `sinceSeq` is the seq of the event that set the entry's level. Rules compares it with your answer
-  on a card, so a block that you made after you approved stops the action.
+- `sinceSeq` is the seq of the event that set the entry's level, and the newest one when two entries
+  cover the place. Rules compares it with your answer on a card, so a block that you made after you
+  approved stops the action.
 - A site can be known and blocked by two entries. Both lists then hold it, and the deny wins.
 - `readOffers` gives `{ label: 'Mark shop.example known', operation: 'places.mark', input }` when
   all destinations of the action are one place, and that place isn't known, blocked or yours. The
@@ -229,17 +252,17 @@ await places.isBlocked(wired, { kind: 'host', id: 'cdn.ads.example' }); // → {
 
 ### What is stored
 
-| Event, on `places.place` | In clear               | Sealed                    |
-| ------------------------ | ---------------------- | ------------------------- |
-| `places.added`           | kind, level, key       | the place, its name       |
-| `places.changed`         | level, when it changed | the name, when it changed |
-| `places.removed`         | nothing                | nothing                   |
+| Event, on `places.place` | In clear                                     | Sealed                    |
+| ------------------------ | -------------------------------------------- | ------------------------- |
+| `places.added`           | kind, level, key, who added it               | the place, its name       |
+| `places.changed`         | level, when it changed; whether the name did | the name, when it changed |
+| `places.removed`         | nothing                                      | nothing                   |
 
 The key is `tx.fingerprint` of the kept form, so the log shows no address and no number.
 
 `places_places` has one row for each entry: `place_id`, `kind`, `level`, `key` (unique),
-`level_seq`, `added_event_id`, `name_event_id`, `added_by` and `added_at_ms`. The page and
-`places.list` open the sealed words of the rows they show. `query` opens each entry, because the
+`level_seq`, `added_event_id`, `name_event_id`, `name_seq`, `added_by` and `added_at_ms`. The page
+and `places.list` open the sealed words of the rows they show. `query` opens each entry, because the
 list is short.
 
 ### The page
@@ -257,6 +280,22 @@ list is short.
 - While the assistant acts in a browser, an alert says so and the controls are off.
 
 The module also names a place for other pages, such as the place "Sam" on the activity page.
+
+### The import from v1
+
+- v1 keeps a place in its directory and a block in one of two rules, `place-blocked` and
+  `place-blocked-personal`. The import joins the two. A place that a rule names is blocked, also
+  when the directory has no entry for it. The import of the rules leaves these two out, because
+  `deny-blocked` does their work.
+- Each entry keeps its ID, its short ID, its name and its time, and who added it. An entry of v1's
+  seed file comes in as one of yours.
+- Left out, and counted in the report: an entry you removed, an entry with neither a mark nor a
+  block, a chat handle, text that nixie can't read, and your own places, because the feature that
+  has them names them.
+- A blocked place that can't come in stops the import and says which one it is, so no block is lost
+  without a word.
+- The key needs nixie's own root key, so `StagedStore` gives an importer `fingerprint`, which makes
+  the digest that a live nixie makes.
 
 ### When something comes in the middle
 
