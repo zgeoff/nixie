@@ -200,6 +200,9 @@ export function instructions(options: InstructionsOptions = {}) {
       return renderPrompt(registry, 'task', { ...shown, persona }, held.overrides);
     },
     readOverrides: (): PromptOverrides => collectHeld().overrides,
+
+    // The persona alone, for a small request in the assistant's voice.
+    readPersona: (): string => collectHeld().persona,
   };
 }
 

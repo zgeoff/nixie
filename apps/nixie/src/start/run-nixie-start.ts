@@ -23,7 +23,6 @@ import {
 import type { SqliteStore } from '@heynixie/store-sqlite';
 import { toSettledResult } from '@zgeoff/std';
 import { openHostCommands } from '../host/open-host-commands.ts';
-import { makePreviewWriter } from '../loop/make-preview-writer.ts';
 import type { CommandIO } from '../run-nixie-command.ts';
 import { serveWeb } from '../serve/serve-web.ts';
 import { DISK_FULL_PERCENT, NIXIE_STOP_GRACE_MS } from './constants.ts';
@@ -244,7 +243,7 @@ async function openHost(
     networkSettings: settings.network,
     readerTokenDigests: readers.digests,
     ...(outage === null ? {} : { outage }),
-    onUpdate: makePreviewWriter(live),
+    live,
     checks: [
       createStoreCheck(opened.store),
       createDiskCheck({
