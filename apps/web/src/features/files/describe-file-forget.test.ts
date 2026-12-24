@@ -394,6 +394,38 @@ test('it says that files may stay when nixie cannot read what came back from a c
   });
 });
 
+test('it forgets the whole code run from the private result that you opened', async () => {
+  const ctx = setupTest([], null);
+
+  ctx.setAction(
+    { operation: 'code.run', result: 'done' },
+    {
+      kind: 'done',
+      actionID: 'action-1',
+      value: { kind: 'ran', run: 'run-1' },
+      isPrivate: true,
+    },
+  );
+
+  const described = await ctx.describe('kernel.action', 'action-1');
+
+  expect(described).toStrictEqual({
+    lines: [
+      {
+        sentence:
+          'nixie forgets the whole code run: its output, with the full copy of a long output.',
+        items: [],
+      },
+      {
+        sentence:
+          'If another code run read that copy, what that run printed goes too, with the full copy of a long output. The files that run wrote stay until you forget it, and may still hold the words.',
+        items: [],
+      },
+    ],
+    forget: { operation: 'code.forget', input: { run: 'run-1' } },
+  });
+});
+
 test('it says nothing of an imported code run when you forget a code run from its action', async () => {
   const ctx = setupTest([{ name: 'plan.csv', madeWith: { type: 'code.run', id: 'run-1' } }], null);
 

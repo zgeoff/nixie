@@ -83,6 +83,7 @@ async function setupTest(options: SetupOptions = {}) {
     'kernel.questions',
     'kernel.result',
     'files.open',
+    'code.forget',
   ]);
 
   return {
@@ -111,6 +112,7 @@ async function setupTest(options: SetupOptions = {}) {
     readResult: (actionID: ActionID, view: { readonly showPrivate?: true } = {}) =>
       you.act('kernel.result', { actionID, ...view }),
     openFile: (file: string) => you.actByName('files.open', { file }),
+    forgetRun: (run: string) => you.actByName('code.forget', { run }),
   };
 }
 
@@ -474,6 +476,67 @@ test('it opens to you, when you ask, what a code run printed of a private note',
 
   expect(opened).toMatchObject({
     value: { result: { kind: 'done', value: { stdout: { text: 'a kite for the fair' } } } },
+  });
+});
+
+test('it keeps the full copy of what a private code run printed once you forget its action alone, and names no code run until you open the result', async () => {
+  const ctx = await setupTest();
+  const noteID = await ctx.write('desk.note', 'a kite for the fair', { isPrivate: true });
+
+  const ran = await ctx.conversation.act('code.run', {
+    language: 'bash',
+    program: 'cat gift.md\nfill 40000',
+    files: [{ path: 'gift.md', noteID }],
+  });
+
+  invariant(ran.kind === 'done', `the run ended ${ran.kind}`);
+
+  const closed = await ctx.readResult(ran.actionID);
+
+  await ctx.forget({ type: 'kernel.action', id: ran.actionID });
+
+  const copy = await ctx.openFile(ran.value.stdout.fileID ?? '');
+
+  expect({
+    closed,
+    namesRun: JSON.stringify(closed).includes(ran.value.run),
+    copy: copy.kind,
+  }).toMatchObject({
+    closed: { value: { result: { isPrivate: true } } },
+    namesRun: false,
+    copy: 'done',
+  });
+});
+
+test('it takes the full copy of what a private code run printed once you open the result and forget the code run it names', async () => {
+  const ctx = await setupTest();
+  const noteID = await ctx.write('desk.note', 'a kite for the fair', { isPrivate: true });
+
+  const ran = await ctx.conversation.act('code.run', {
+    language: 'bash',
+    program: 'cat gift.md\nfill 40000',
+    files: [{ path: 'gift.md', noteID }],
+  });
+
+  invariant(ran.kind === 'done', `the run ended ${ran.kind}`);
+
+  const opened = await ctx.readResult(ran.actionID, { showPrivate: true });
+  const forgotten = await ctx.forgetRun(ran.value.run);
+  const copy = await ctx.openFile(ran.value.stdout.fileID ?? '');
+  const payloads = await ctx.readActionPayloads(ran.actionID);
+
+  expect({
+    opened,
+    forgotten: forgotten.kind,
+    copy: copy.kind,
+    program: payloads.started?.kind,
+    result: payloads.settled?.kind,
+  }).toMatchObject({
+    opened: { value: { result: { kind: 'done', value: { kind: 'ran', run: ran.value.run } } } },
+    forgotten: 'done',
+    copy: 'refused',
+    program: 'erased',
+    result: 'erased',
   });
 });
 
