@@ -80,8 +80,8 @@ interface Step<S extends Scope> {
   // tells that something went, not what.
   forgotten: (sinceSeq: number) => AbortSignal;
 
-  // A pause leaves the thread to you. The step finishes the turn that your message opened, and opens
-  // one only for another message of yours.
+  // True in a pause of all of nixie, under runsWhileHeld: 'user'. The step finishes the turn that is
+  // open, and opens one only for a message of yours that is due.
   isForUser: boolean;
 
   // signal: calls the action off, as an interrupt does. The step goes on, and what the action already
@@ -164,9 +164,10 @@ count toward the same 3. Its third action is over the limit, and the program hea
 
 Steps:
 
-- A step that took at least one message may leave others unread. Those that wake the thread wake the
-  next step at once. A step that took none fails, because it would step again for good. One that
-  finished what an earlier step left doesn't fail, and neither does one that ends with `isTurnFull`.
+- A step that took at least one message may leave others unread. A waking message among them starts
+  the next step at once. A step that took none and left a waking message fails, because it would
+  step again for good. One that finished what an earlier step left doesn't fail, and neither does
+  one that ends with `isTurnFull`.
 - A step that runs during a pause reads all that is unread, whoever sent it. It takes at most what
   its runner takes in one request.
 - A hold on one thread, or on a subject in its cause, stops that thread under every `runsWhileHeld`.

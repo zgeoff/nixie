@@ -140,7 +140,7 @@ async function runOpenedRequest(
         contextWindow: model.contextWindow,
         choice: { ...model.choice },
         ...(start.cutBy === null ? {} : { cutBy: start.cutBy }),
-        ...(run.leftBeforeSeq === null ? {} : { leftBeforeSeq: run.leftBeforeSeq }),
+        ...(run.isTurnFull ? { isFull: true } : {}),
       },
       payload: {},
     });

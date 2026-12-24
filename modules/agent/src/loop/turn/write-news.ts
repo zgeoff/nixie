@@ -156,7 +156,9 @@ function collectWaited(
   const ended = records.findLast((record) => record.kind === 'turn-ended');
 
   return unread.map((message) =>
-    left.has(message) && ended !== undefined ? { ...message, wakesAtMs: ended.atMs } : message,
+    left.has(message) && ended !== undefined
+      ? { ...message, wakesAtMs: ended.atMs, dueAtMs: ended.atMs }
+      : message,
   );
 }
 

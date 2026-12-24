@@ -299,7 +299,7 @@ sent with.
 
 - A request takes at most 64 messages, and ends at a message whose type has `endsBatch`. What is
   left unread opens the next turn, even when it wakes nobody, and nothing that came after it joins
-  the turn that is open. The next turn waits for a pause, a hold or a stop as any other turn does.
+  the turn that is open. A pause, a hold or a stop keeps that turn back, as it does any other.
 - News and forgotten messages don't count toward the 64. News right behind a task's brief comes with
   it.
 - A brief that wakes nobody waits for its task's time. The request then takes the messages up to the
@@ -340,8 +340,7 @@ sent with.
 - The agent keeps the idle clock, because it knows when a turn ends. No feature or distribution
   keeps one of its own.
 - The first turn after a resume says from when to when nixie was held, when that held back a message
-  other than yours. It says so even when 64 older messages keep the held one out of it. A
-  conversation that you talked to in the pause hears it too.
+  other than yours. A conversation that you talked to in the pause hears it too.
 - After a restore, each lasting thread's next turn says once when nixie was restored, when the copy
   was made, and that nothing after the copy is known. It says so even when you resumed before that
   turn. It comes from the hold, writes no message and wakes nobody. A thread that opened after the

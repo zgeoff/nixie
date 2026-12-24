@@ -28,8 +28,8 @@ export function pickTurnRoom(records: readonly LoopRecord[]): TurnRoom {
     }
 
     // A message came after the turn was full, or its pictures had no room.
-    if (record.kind === 'request-started' && record.leftBeforeSeq !== undefined) {
-      sentBeforeSeq = Math.max(sentBeforeSeq, record.leftBeforeSeq);
+    if (record.kind === 'request-started' && record.isFull === true) {
+      sentBeforeSeq = record.seq;
     }
 
     if (record.kind === 'input' && !record.wake) {

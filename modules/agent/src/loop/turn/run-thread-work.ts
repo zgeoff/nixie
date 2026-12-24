@@ -158,13 +158,12 @@ export async function runThreadWork(
       readDefinitions,
       records,
       allRecords: read.records,
-      leftBeforeSeq: null,
+      isTurnFull: false,
       forgetSeq: read.forgetSeq,
     };
 
     const isStuck = step.kind === 'wait' || (model === null && MODEL_STEPS.has(step.kind));
     let isTurnFull = false;
-    let leftBeforeSeq: number | null = null;
 
     if (turn !== null && JOINED_STEPS.has(step.kind)) {
       const isFresh = hasStartedFresh(turn.records);
@@ -174,7 +173,6 @@ export async function runThreadWork(
       const isMoved = joined.kind === 'joined';
 
       isTurnFull = joined.kind === 'full';
-      leftBeforeSeq = joined.kind === 'full' ? joined.leftBeforeSeq : null;
 
       // The turn has no room for what the user sent, and still tries again at once for it.
       if (joined.kind === 'full' && joined.askedBy !== null && step.kind === 'wait') {
@@ -229,7 +227,7 @@ export async function runThreadWork(
 
     hasRunTurn ||= turn !== null && !isOnlyEnding;
 
-    const moved = await runStep({ ...run, leftBeforeSeq }, step);
+    const moved = await runStep({ ...run, isTurnFull }, step);
 
     if (moved === 'recheck') {
       return endForRecheck(ctx, recheckMs, isTurnFull);
