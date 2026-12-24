@@ -28,3 +28,14 @@ test.each([
     message: `the preview named no commit: /preview/commit answered ${String(row.status)}`,
   });
 });
+
+test('#readServedCommit keeps the address of a preview that does not answer out of its error', async () => {
+  const read = readServedCommit({
+    request: () => Promise.reject(new Error('GET https://fern.example/preview/commit failed')),
+  });
+
+  await expect(read).rejects.toMatchObject({
+    code: 'environment',
+    message: 'the preview did not answer /preview/commit',
+  });
+});

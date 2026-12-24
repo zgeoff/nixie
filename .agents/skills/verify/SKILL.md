@@ -85,8 +85,8 @@ These hold for every feature, so keep them here and out of each map. The help ma
   real model. Push and open the pull request before you check it, then attach with the steps in
   [the preview setup](references/preview-setup.md). To check a later fix, push it and run
   `attach --restart`, because a preview holds your edits only once you push them. Where a map has
-  `up --restart` for a fresh start, check that path on `local`, because a preview keeps its data
-  until its next build.
+  `up --restart` for a fresh start, run `action reset-data`, then `sign-in`, because the reset signs
+  the browser out.
 - Run `NIXIE_VERIFY_CODE=1 bun verify up --restart` for a map that names that start variable, such
   as the [code map](references/feature-code.md). nixie then runs the model's code in Docker
   containers. You need Docker only for these maps.
