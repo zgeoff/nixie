@@ -1,5 +1,5 @@
 import { done, refuse } from '@heynixie/kernel';
-import type { ReadTx } from '@heynixie/kernel';
+import type { ActionOrigin, ReadTx } from '@heynixie/kernel';
 import { findAskingThread } from '@heynixie/threads';
 import { z } from 'zod';
 import { CHANGES_MOMENT, MOMENT_TYPE } from '../constants.ts';
@@ -36,10 +36,7 @@ export function buildReflect(parts: MomentParts) {
     refusal: momentRefusal,
     describeRefusal: describeMomentRefusal,
     check: async (input, tx) => {
-      const found = await readReflectable(tx, parts, input, {
-        threadID: findAskingThread(tx.action.cause),
-        seq: null,
-      });
+      const found = await readReflectable(tx, parts, input, tx.action.cause);
 
       return found.kind === 'refused' ? found : undefined;
     },
@@ -58,10 +55,7 @@ export function buildReflect(parts: MomentParts) {
     },
     sources: pickTouchedMoments,
     apply: async (tx, input) => {
-      const found = await readReflectable(tx, parts, input, {
-        threadID: findAskingThread(tx.action.cause),
-        seq: tx.action.startedSeq,
-      });
+      const found = await readReflectable(tx, parts, input, tx.action.cause);
 
       if (found.kind === 'refused') {
         return found;
@@ -102,20 +96,11 @@ type Reflectable =
 
 type ReflectInput = z.infer<typeof reflectInput>;
 
-interface Asked {
-  // The thread that asks, or null when none does.
-  readonly threadID: string | null;
-
-  // Where the action began, so an approval later still names the model that asked. null while it is
-  // asked.
-  readonly seq: number | null;
-}
-
 async function readReflectable(
   tx: ReadTx<MomentScope>,
   parts: MomentParts,
   input: ReflectInput,
-  asked: Asked,
+  cause: ActionOrigin['cause'],
 ): Promise<Reflectable> {
   const found = await readChangeableMoment(tx, parts, input);
 
@@ -123,10 +108,8 @@ async function readReflectable(
     return found;
   }
 
-  const model =
-    asked.threadID === null
-      ? null
-      : await parts.options.readThreadModel(tx.wired, asked.threadID, asked.seq);
+  const threadID = findAskingThread(cause);
+  const model = threadID === null ? null : await parts.options.readThreadModel(tx.wired, threadID);
 
   if (model === null) {
     return refuse({ kind: 'no-model' });

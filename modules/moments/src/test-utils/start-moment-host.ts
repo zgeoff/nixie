@@ -59,21 +59,10 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
 
   const taskNames = new Map([['plan', 'Garden plan']]);
 
-  // The models of each thread, newest first, each with the place in the log where it began.
   const models = new Map([
-    ['home', [{ fromSeq: 0, model: 'brook-large' }]],
-    ['plan', [{ fromSeq: 0, model: 'brook-small' }]],
+    ['home', { provider: 'brook', model: 'brook-large' }],
+    ['plan', { provider: 'brook', model: 'brook-small' }],
   ]);
-
-  const readThreadModel: MomentOptions['readThreadModel'] = (_wired, threadID, beforeSeq) => {
-    const found = models
-      .get(threadID)
-      ?.find((one) => one.fromSeq < (beforeSeq ?? Number.MAX_SAFE_INTEGER));
-
-    const model = found === undefined ? null : { provider: 'brook', model: found.model };
-
-    return Promise.resolve(model);
-  };
 
   const held: { operation: string | null } = { operation: null };
 
@@ -132,7 +121,7 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
       tellsForgets: options.tellsForgets ?? true,
       readRecord: service.readRecord,
       readCalls,
-      readThreadModel,
+      readThreadModel: (_wired, threadID) => Promise.resolve(models.get(threadID) ?? null),
       readTaskName: (_wired, threadID) => Promise.resolve(taskNames.get(threadID) ?? null),
       wordForUser: (_wired, message) => Promise.resolve(formatMessage(message)),
     });
@@ -442,12 +431,8 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
     forgetModel: (threadID: string) => models.delete(threadID),
 
     // Another model takes the thread over from here on.
-    changeModel: async (threadID: string, model: string) => {
-      const log = await current.host.readOpenedLog();
-
-      const fromSeq = log.at(-1)?.envelope.seq ?? 0;
-
-      models.set(threadID, [{ fromSeq, model }, ...(models.get(threadID) ?? [])]);
+    changeModel: (threadID: string, model: string) => {
+      models.set(threadID, { provider: 'brook', model });
     },
 
     // The thread calls an operation that waits for the user, who is then asked.
