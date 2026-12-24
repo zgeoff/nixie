@@ -1706,7 +1706,7 @@ test('it shows what starts loaded with the names a script passes, names the rest
       'await nixie.scripts.help({ area }) gives every function of an area, with each field and what it returns.',
       '',
       'shed:',
-      'nixie.shed.look({ at?: string }) — Says when the shed was last open.',
+      'nixie.shed.look({ at?: string }): { openedAt: string } — Says when the shed was last open.',
       'Help has more: nixie.shed.openDoor.',
       '',
       'These areas have functions too. Call nixie.scripts.help for an area before you call one of its functions:',

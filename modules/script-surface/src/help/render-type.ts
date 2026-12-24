@@ -18,7 +18,9 @@ export function renderType(schema: unknown, hasNotes = true): string {
   const branches = schema['anyOf'] ?? schema['oneOf'];
 
   if (Array.isArray(branches)) {
-    return branches.map((branch: unknown) => renderBranch(branch, hasNotes)).join(' | ');
+    const types = branches.map((branch: unknown) => renderBranch(branch, hasNotes));
+
+    return [...new Set(types)].join(' | ');
   }
 
   if (schema['type'] === 'array') {

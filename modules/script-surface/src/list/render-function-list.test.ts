@@ -60,11 +60,11 @@ test('it lists each function under its area, with its input and one sentence', (
     [
       ...ctx.lead,
       'attic:',
-      'nixie.attic.dust({ bed: string }) — Does attic.dust.',
+      'nixie.attic.dust({ bed: string }): null — Does attic.dust.',
       '',
       'garden: look after the beds.',
-      'nixie.garden.openDoor({ bed: string }) — Does garden.open-door.',
-      'nixie.garden.water({ bed: string }) — Does garden.water.',
+      'nixie.garden.openDoor({ bed: string }): null — Does garden.open-door.',
+      'nixie.garden.water({ bed: string }): null — Does garden.water.',
     ].join('\n'),
   );
 });
@@ -93,7 +93,7 @@ test('it gives an area of which nothing starts loaded one line, by the name that
     text: [
       ...ctx.lead,
       'garden: look after the beds.',
-      'nixie.garden.water({ bed: string }) — Does garden.water.',
+      'nixie.garden.water({ bed: string }): null — Does garden.water.',
       'Help has more: nixie.garden.dig, nixie.garden.openDoor.',
       '',
       'These areas have functions too. Call nixie.scripts.help for an area before you call one of its functions:',
@@ -139,8 +139,8 @@ test('it names the user, and each tool by the function it stands for', () => {
     [
       ...ctx.lead,
       "garden: look after Robin's beds.",
-      'nixie.garden.dig({ bed: string }) — Does garden.dig.',
-      'nixie.garden.water({ bed: string }) — Waters a bed for Robin, after nixie.garden.dig.',
+      'nixie.garden.dig({ bed: string }): null — Does garden.dig.',
+      'nixie.garden.water({ bed: string }): null — Waters a bed for Robin, after nixie.garden.dig.',
     ].join('\n'),
   );
 });
@@ -157,7 +157,24 @@ test('it points to help for a very long input', () => {
     [
       ...ctx.lead,
       'garden: look after the beds.',
-      'nixie.garden.water(see help) — Does garden.water.',
+      'nixie.garden.water(see help): null — Does garden.water.',
+    ].join('\n'),
+  );
+});
+
+test('it points to help for a very long result', () => {
+  const ctx = setupTest();
+
+  const picked = pickFunctions(
+    [{ ...ctx.listing('garden.water'), output: { const: 'x'.repeat(500) } }],
+    [],
+  );
+
+  expect(renderFunctionList(picked, new Set(['garden.water']), ctx.view)).toBe(
+    [
+      ...ctx.lead,
+      'garden: look after the beds.',
+      'nixie.garden.water({ bed: string }): see help — Does garden.water.',
     ].join('\n'),
   );
 });
@@ -190,7 +207,7 @@ test.each([
       ...ctx.lead,
       expect.stringMatching(/^shed: from outside nixie\..* It says of itself: "bed\\".*"$/u),
       expect.stringMatching(
-        /^nixie\.shed\.rake\(input\) — "\{ bed\\".*for \{\{ owner\.name \}\}"$/u,
+        /^nixie\.shed\.rake\(input\) — "\(\{ bed\\".*for \{\{ owner\.name \}\}"$/u,
       ),
     ]);
   },

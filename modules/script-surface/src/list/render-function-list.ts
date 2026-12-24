@@ -1,15 +1,17 @@
 import { collectAreas, fillOwnerText, renderOutsideLine } from '@heynixie/agent';
 import type { OfferedArea } from '@heynixie/agent';
 import type { Listing } from '@heynixie/kernel';
-import { TEXT_LIMIT_CHARACTERS } from '../constants.ts';
+import { RESULT_LIMIT_CHARACTERS, TEXT_LIMIT_CHARACTERS } from '../constants.ts';
 import { getArea } from '../functions/get-area.ts';
 import type { PickedFunctions } from '../functions/pick-functions.ts';
 import type { HelpWords } from '../help/render-help.ts';
 import { renderToolsAsFunctions } from '../help/render-tools-as-functions.ts';
 import { renderType } from '../help/render-type.ts';
 import { pickGuidance } from './pick-guidance.ts';
+import { toRoughSchema } from './to-rough-schema.ts';
 
-const SHOWN_LEAD = 'You may call these functions, by area, each with its input.';
+const SHOWN_LEAD =
+  'You may call these functions, by area, each with its input and what it returns.';
 
 const HELP_LINE =
   'await nixie.scripts.help({ area }) gives every function of an area, with each field and what it returns.';
@@ -79,17 +81,29 @@ function renderFunction(
   view: HelpWords,
 ): string {
   const input = renderInput(listing, view);
+  const output = renderResult(listing, view);
   const guidance = pickGuidance(listing.description);
 
   // The names of the fields come from outside too.
   return listing.isFromOutside
-    ? `nixie.${path}(input) — ${renderOutsideLine(`${input} ${guidance}`)}`
-    : `nixie.${path}(${input}) — ${renderToolsAsFunctions(fillOwnerText(guidance, view.ownerName), picked)}`;
+    ? `nixie.${path}(input) — ${renderOutsideLine(`(${input}): ${output} ${guidance}`)}`
+    : `nixie.${path}(${input}): ${output} — ${renderToolsAsFunctions(fillOwnerText(guidance, view.ownerName), picked)}`;
 }
 
 function renderInput(listing: Listing, view: HelpWords): string {
   const input = renderType(view.words.buildSchema(listing.input), false);
-  const shown = listing.isFromOutside ? renderOutsideLine(input) : input;
 
-  return shown.length > TEXT_LIMIT_CHARACTERS ? 'see help' : input;
+  return pickSketch(input, listing, TEXT_LIMIT_CHARACTERS);
+}
+
+function pickSketch(sketch: string, listing: Listing, limit: number): string {
+  const shown = listing.isFromOutside ? renderOutsideLine(sketch) : sketch;
+
+  return shown.length > limit ? 'see help' : sketch;
+}
+
+function renderResult(listing: Listing, view: HelpWords): string {
+  const result = renderType(toRoughSchema(view.words.buildSchema(listing.output)), false);
+
+  return pickSketch(result, listing, RESULT_LIMIT_CHARACTERS);
 }
