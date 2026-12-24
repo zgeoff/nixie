@@ -254,7 +254,8 @@ test.skipIf(isResticMissing)(
         format: 1,
         set: 2,
         outcome: 'failed',
-        failure: expect.stringContaining('storage still holds keys that the job removed'),
+        failure:
+          'storage still holds keys that the job removed; let the job delete from the key repository',
       },
       keyPacks: 4,
     });
@@ -267,32 +268,37 @@ test.skipIf(isResticMissing)(
     const ctx = await setupTest();
 
     const keys = ctx.repositories.keys;
-    const earlier = writeStagedSet(join(ctx.folder, 'earlier'), { set: 1, logSeq: 100 });
-    const path = join(earlier, 'keys.db');
+    const earlier = join(ctx.folder, 'earlier');
+    const older = join(writeStagedSet(earlier, { set: 1, logSeq: 100 }), 'keys.db');
+    const newer = join(writeStagedSet(earlier, { set: 2, logSeq: 200 }), 'keys.db');
     const mark = { logSeq: 100, copyID: 'copy-1', lines: [{ lineID: 'first', fromSeq: 0 }] };
 
     await keys.create();
 
-    const olderID = await keys.writeFile(path, 'keys.db', { ...mark, publish: 1 });
+    const olderID = await keys.writeFile(older, 'keys.db', { ...mark, publish: 1 });
 
-    await keys.writeFile(path, 'keys.db', { ...mark, publish: 2 });
+    await keys.writeFile(newer, 'keys.db', { ...mark, publish: 2 });
 
     ctx.refuseDeletes();
 
     await keys.removeSnapshots([olderID]);
 
+    const refusedKeyPacks = ctx.countKeyPacks();
+
     ctx.allowDeletes();
-    ctx.stage(2, 200);
+    ctx.stage(3, 300);
 
     const job = await ctx.runJob(['run']);
 
     expect({
+      refusedKeyPacks,
       exitCode: job.exitCode,
-      receipt: ctx.readReceipt('000000000002'),
+      receipt: ctx.readReceipt('000000000003'),
       keyPacks: ctx.countKeyPacks(),
     }).toStrictEqual({
+      refusedKeyPacks: 4,
       exitCode: 0,
-      receipt: { format: 1, set: 2, outcome: 'published', publish: 3 },
+      receipt: { format: 1, set: 3, outcome: 'published', publish: 3 },
       keyPacks: 2,
     });
   },

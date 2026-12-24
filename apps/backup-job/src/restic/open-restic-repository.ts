@@ -139,9 +139,8 @@ export function openResticRepository(options: ResticRepositoryOptions): Reposito
     });
   };
 
-  // No lock, so that they go beside a check, which takes the repository for itself.
   const readIDs = async (type: 'packs' | 'index'): Promise<readonly string[]> => {
-    const ended = await start(['--no-lock', 'list', type]);
+    const ended = await start(['list', type]);
 
     return requireDone(`list ${type}`, ended)
       .split('\n')
@@ -149,7 +148,7 @@ export function openResticRepository(options: ResticRepositoryOptions): Reposito
   };
 
   const readIndexedPackIDs = async (indexID: string): Promise<readonly string[]> => {
-    const ended = await start(['--no-lock', 'cat', 'index', indexID]);
+    const ended = await start(['cat', 'index', indexID]);
 
     const index = parseLine(requireDone('cat index', ended), packIndexSchema);
 
@@ -199,11 +198,19 @@ export function openResticRepository(options: ResticRepositoryOptions): Reposito
     // refuses the delete.
     readHasLeftovers: async () => {
       const [stored, indexIDs] = await Promise.all([readIDs('packs'), readIDs('index')]);
-      const indexed = await Promise.all(indexIDs.map((indexID) => readIndexedPackIDs(indexID)));
 
-      const known = new Set(indexed.flat());
+      const unknown = new Set(stored);
 
-      return stored.some((packID) => !known.has(packID));
+      // One at a time, because each takes a process, and a repository can hold many.
+      for (const indexID of indexIDs) {
+        const indexed = await readIndexedPackIDs(indexID);
+
+        for (const packID of indexed) {
+          unknown.delete(packID);
+        }
+      }
+
+      return unknown.size > 0;
     },
     removeOldSnapshots: async (retention, newest) => {
       const ended = await start([

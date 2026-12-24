@@ -109,12 +109,7 @@ test.each([
 
   expect({ hasLeftovers, args: ctx.readArgs() }).toStrictEqual({
     hasLeftovers: expected,
-    args: [
-      '--no-lock list packs',
-      '--no-lock list index',
-      '--no-lock cat index index-1',
-      '--no-lock cat index index-2',
-    ],
+    args: ['list packs', 'list index', 'cat index index-1', 'cat index index-2'],
   });
 });
 

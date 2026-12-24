@@ -838,10 +838,16 @@ test('it fails the withdraw of a set while storage keeps the bytes of its keys, 
 
   await ctx.run();
 
-  expect([1, 2, 3].map((set) => ctx.readReceipt(set)?.outcome)).toStrictEqual([
-    undefined,
-    'failed',
-    'published',
+  expect([ctx.readReceipt(1), ctx.readReceipt(2), ctx.readReceipt(3)]).toStrictEqual([
+    null,
+    {
+      format: 1,
+      set: 2,
+      outcome: 'failed',
+      failure:
+        'storage still holds keys that the job removed; let the job delete from the key repository',
+    },
+    { format: 1, set: 3, outcome: 'published', publish: expect.any(Number) },
   ]);
 });
 
