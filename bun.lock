@@ -91,6 +91,7 @@
       },
       "devDependencies": {
         "@heynixie/log": "workspace:*",
+        "@zgeoff/std": "catalog:",
       },
     },
     "adapters/image-gemini": {

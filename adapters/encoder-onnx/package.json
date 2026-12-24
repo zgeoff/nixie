@@ -13,6 +13,7 @@
     "onnxruntime-node": "catalog:"
   },
   "devDependencies": {
-    "@heynixie/log": "workspace:*"
+    "@heynixie/log": "workspace:*",
+    "@zgeoff/std": "catalog:"
   }
 }

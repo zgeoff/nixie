@@ -1,10 +1,11 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
-import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readRecords } from '@heynixie/log/records';
 import { createMemoryItem, startTestMemory } from '@heynixie/memory/test-utils';
 import { startONNXEncoder } from './start-onnx-encoder';
+import { readMainNamedThreads } from './test-utils/read-main-named-threads';
 
 // Bun 1.4.2's skipIf takes a boolean and has no in-body skip, so the file looks for the model files
 // at load. `bun run test` downloads them first, so only a plain `bun test` without them skips.
@@ -87,13 +88,13 @@ test.skipIf(isModelMissing || process.platform !== 'linux')(
     // the first encoder of a process also starts the runtime's own threads
     await setupTest();
 
-    const before = await readdir('/proc/self/task');
+    const before = await readMainNamedThreads();
 
     await setupTest();
 
-    const after = await readdir('/proc/self/task');
+    const after = await readMainNamedThreads();
 
-    expect(after.length - before.length).toBe(1);
+    expect(after.difference(before).size).toBe(1);
   },
 );
 
