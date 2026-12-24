@@ -287,9 +287,8 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     threads: threading,
     agent: running,
 
-    // The persona, the check of the prompts, and the prompts without their safety part.
+    // The check of the prompts, and the prompts without their safety part.
     instructions: {
-      readPersona: instructing.readPersona,
       healthCheck: instructing.healthCheck,
       readPromptsWithoutSafety: instructing.readPromptsWithoutSafety,
     },
