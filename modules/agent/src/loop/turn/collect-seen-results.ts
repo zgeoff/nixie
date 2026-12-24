@@ -1,7 +1,8 @@
 import type { SubjectRef } from '@heynixie/kernel';
 import type { LoopRecord } from '../state/types.ts';
-import { collectRebuiltTurn } from './collect-rebuilt-turn.ts';
+import { collectMovedTurn } from './collect-moved-turn.ts';
 import { dropOmittedTurns } from './drop-omitted-turns.ts';
+import { collectOpenTurn } from './pick-step.ts';
 
 export interface SeenResults {
   readonly seen: readonly SubjectRef[];
@@ -22,7 +23,7 @@ export function collectSeenResults(records: readonly LoopRecord[]): SeenResults 
 
   const moved =
     opening?.kind === 'renewed' && opening.reason === 'model'
-      ? collectRebuiltTurn(kept.slice(0, index), opening.reason)
+      ? collectMovedTurn(collectOpenTurn(kept.slice(0, index)))
       : [];
 
   const window = [...moved, ...kept.slice(index + 1)].filter((record) => !record.erased);

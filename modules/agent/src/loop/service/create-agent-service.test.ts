@@ -186,6 +186,39 @@ test('it tells a turn once where its actions stand when a second crash cuts the 
   expect(counts).toStrictEqual([0, 1, 1]);
 });
 
+test('it tells the model that a turn moves to after a restart where the turn stands', async () => {
+  const ctx = await setupTest();
+
+  ctx.script(
+    { toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] },
+    { fail: { error: 'auth', detail: 'the reply was a 401' } },
+  );
+
+  await ctx.say('Dig the north bed.');
+  await ctx.settle();
+  await ctx.say('Is it dug?');
+  await ctx.settle();
+  await ctx.restart();
+
+  ctx.script({ text: 'It is dug.' });
+
+  ctx.model.provider = 'orchard';
+
+  await ctx.connect('orchard');
+
+  ctx.clock.advance(60_000);
+
+  await ctx.settle();
+
+  const words = ctx.readWords(2);
+
+  expect({
+    count: ctx.requests.length,
+    hasResult: words.includes('The north bed is dug.'),
+    states: words.filter((line) => line.includes('where the task stands')).length,
+  }).toStrictEqual({ count: 3, hasResult: true, states: 1 });
+});
+
 test('it tells a cut turn of a proposal that the user approved, beside the action it became', async () => {
   const ctx = await setupTest({ asks: ['garden.dig'] });
 

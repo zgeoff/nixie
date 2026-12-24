@@ -2176,11 +2176,14 @@ test('it lets a waiting turn go on with another provider that the user chooses, 
   });
 });
 
-test('it gives the model that a turn moves to the calls and results of the turn so far', async () => {
+test('it gives the model that a turn moves to the calls and results of the turn so far, without the reasoning', async () => {
   const ctx = await setupTest({ tools: [buildNoteTool()] });
 
   ctx.script(
-    { toolUses: [{ name: 'notes_write', input: { text: 'Water the ferns.' } }] },
+    {
+      reasoning: [{ type: 'reasoning', text: 'A note is best.', signature: 'sig-note' }],
+      toolUses: [{ name: 'notes_write', input: { text: 'Water the ferns.' } }],
+    },
     { fail: { error: 'auth', detail: 'the reply was a 401' } },
     { text: 'It is saved.' },
   );
@@ -2275,9 +2278,22 @@ test('it takes a forgotten result from the model that a turn moved to, and says 
 
   expect({
     renewals,
-    moved: JSON.stringify(ctx.requests[3]?.messages).includes('4417'),
-    rebuilt: JSON.stringify(ctx.requests[4]?.messages).includes('4417'),
-  }).toStrictEqual({ renewals: ['model', 'forget'], moved: true, rebuilt: false });
+    moved: ctx.requests[3]?.messages.at(-1),
+    rebuilt: ctx.requests[4]?.messages,
+  }).toStrictEqual({
+    renewals: ['model', 'forget'],
+    moved: {
+      role: 'result',
+      toolUseID: expect.any(String),
+      name: 'notes_write',
+      isError: false,
+      text: 'The gate code is 4417.',
+    },
+    rebuilt: [
+      { role: 'user', text: expect.stringContaining('Noted.') },
+      { role: 'user', text: expect.stringContaining('Is the gate open?') },
+    ],
+  });
 });
 
 test('it says that calls are gone to the model that a turn moves to after a rebuild took them out', async () => {
@@ -2300,7 +2316,10 @@ test('it says that calls are gone to the model that a turn moves to after a rebu
 
   const renewals = await ctx.readRenewals();
 
-  expect(renewals).toStrictEqual(['overflow', 'definitions']);
+  expect({ renewals, messages: ctx.requests[3]?.messages }).toStrictEqual({
+    renewals: ['overflow', 'definitions'],
+    messages: [{ role: 'user', text: expect.stringContaining('Save a note about the ferns.') }],
+  });
 });
 
 test('it ends a request whose model says nothing for too long, and tries again', async () => {
