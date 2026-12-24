@@ -1,0 +1,902 @@
+import { expect, test } from 'bun:test';
+import { act, waitFor, within } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
+import { LiveProvider } from '../../system/live/live-provider.tsx';
+import type { WebModule } from '../../system/modules/types.ts';
+import { buildLiveStreams } from '../../system/test-utils/build-live-streams.ts';
+import { buildMockWireEvent } from '../../system/test-utils/build-mock-wire-event.ts';
+import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
+import { formatDay } from './format-day.ts';
+import { MomentPage } from './moment-page.tsx';
+import { momentsModule } from './moments-module.tsx';
+import { buildMockMomentRead } from './test-utils/build-mock-moment-read.ts';
+
+function setupTest() {
+  const streams = buildLiveStreams();
+
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'moments.read': buildMockMomentRead(),
+    'moments.list-holding': { momentIDs: ['moment-1'] },
+    'moments.edit': { version: 2 },
+    'moments.note': { version: 2 },
+    'moments.remove-reflection': { version: 2 },
+    'moments.link': {},
+    'moments.unlink': {},
+    'moments.forget': {},
+    'kernel.forget': {
+      erasedEvents: 1,
+      erasedResults: 0,
+      withdrawnQuestions: 0,
+      abandonedSends: 0,
+    },
+  });
+
+  const memory: WebModule = { name: 'memory', needs: ['memory.recall'] };
+
+  return {
+    stub,
+    user: userEvent.setup(),
+    open: (modules: readonly WebModule[] = [momentsModule, memory]) =>
+      renderWithRouter(
+        <LiveProvider onRefused={() => {}}>
+          <MomentPage momentID="moment-1" />
+        </LiveProvider>,
+        {
+          modules,
+          nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } },
+        },
+      ),
+
+    // tells the page that something changed, as another device's change does
+    pushEvent: async (eventKind: string) => {
+      await waitFor(() => {
+        expect(streams.opened.length).toBeGreaterThan(0);
+      });
+
+      act(() => {
+        streams.opened[0]?.push({ kind: 'event', event: buildMockWireEvent({ eventKind }) });
+      });
+    },
+    listInputs: (operation: string) =>
+      stub.calls.filter((call) => call.operation === operation).map((call) => call.input),
+  };
+}
+
+test('it shows your note with its date apart from each reflection with its model and date', async () => {
+  const ctx = setupTest();
+  const reflectedAtMs = Date.UTC(2026, 9, 2, 9);
+
+  ctx.stub.updateValue(
+    'moments.read',
+    buildMockMomentRead({
+      note: { text: 'Still true in winter.', atMs: Date.UTC(2026, 9, 4, 9) },
+      reflections: [
+        {
+          reflectionID: 'r-1',
+          model: 'claude-test-4',
+          text: 'The order matters.',
+          atMs: reflectedAtMs,
+        },
+      ],
+    }),
+  );
+
+  const rendered = ctx.open();
+
+  const note = await rendered.findByRole('region', { name: 'Your note' });
+
+  const reflection = rendered.getByRole('listitem', {
+    name: `Reflection by claude-test-4, ${formatDay(reflectedAtMs)}`,
+  });
+
+  expect(rendered.getByRole('heading', { level: 1 })).toHaveTextContent(
+    'How the garden gets watered',
+  );
+
+  expect(rendered.getByText('Title by nixie')).toBeInTheDocument();
+  expect(note).toHaveTextContent(/Still true in winter\.Written /u);
+  expect(note).not.toHaveTextContent('The order matters.');
+  expect(reflection).toHaveTextContent('The order matters.');
+});
+
+test('it shows the conversation in order, and a gap where a message was forgotten', async () => {
+  const ctx = setupTest();
+  const atMs = Date.UTC(2026, 9, 1, 8);
+
+  ctx.stub.updateValue(
+    'moments.read',
+    buildMockMomentRead({
+      entries: [
+        { messageID: 'message-1', who: 'user', atMs, text: 'Which bed first?', isCut: false },
+        {
+          messageID: 'message-2',
+          who: 'assistant',
+          sentBy: { thread: 'conversation' },
+          atMs,
+          text: null,
+          isCut: false,
+        },
+        {
+          messageID: 'message-3',
+          who: 'others',
+          sentBy: { feature: 'tasks' },
+          atMs,
+          text: '<tool-result source="untrusted" fence="f1">\nThe plan is ready\n</tool-result fence="f1">',
+          isCut: false,
+        },
+      ],
+    }),
+  );
+
+  const rendered = ctx.open();
+
+  const list = await rendered.findByRole('list', { name: 'Conversation' });
+
+  expect(
+    within(list)
+      .getAllByRole('listitem')
+      .map((entry) => entry.textContent),
+  ).toStrictEqual([
+    'YouWhich bed first?Forget',
+    'nixieThis part is gone. It was forgotten, and the moment keeps its place.',
+    'nixie · tasksThe plan is readyForget',
+  ]);
+});
+
+test('it opens a tool use to the words the moment kept, with a link to its activity', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.open();
+
+  const toolUse = await rendered.findByRole('button', { name: 'garden.read-beds → done' });
+
+  await ctx.user.click(toolUse);
+
+  expect(rendered.getByRole('region', { name: 'Input' })).toHaveTextContent('{"bed":"ferns"}');
+  expect(rendered.getByRole('region', { name: 'Result' })).toHaveTextContent('{"moisture":"dry"}');
+
+  expect(rendered.getByRole('link', { name: 'See it in the activity' })).toHaveAttribute(
+    'href',
+    '/activity?action=action-1',
+  );
+});
+
+test('it says that the moment holds no words of a tool use that was forgotten', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue(
+    'moments.read',
+    buildMockMomentRead({
+      entries: [
+        {
+          actionID: 'action-1',
+          name: 'garden.read-beds',
+          outcome: 'done',
+          atMs: 1,
+          input: null,
+          result: null,
+          isCut: false,
+        },
+      ],
+    }),
+  );
+
+  const rendered = ctx.open();
+
+  const toolUse = await rendered.findByRole('button', { name: 'garden.read-beds → done' });
+
+  await ctx.user.click(toolUse);
+
+  expect(rendered.getAllByText('The moment holds no words of this.')).toHaveLength(2);
+});
+
+test('it shows more of a long moment when you ask', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('moments.read', buildMockMomentRead({ next: '7' }));
+
+  const rendered = ctx.open();
+
+  const more = await rendered.findByRole('button', { name: 'Show more' });
+
+  ctx.stub.updateValue(
+    'moments.read',
+    buildMockMomentRead({
+      entries: [
+        { messageID: 'message-9', who: 'user', atMs: 1, text: 'And the roses?', isCut: false },
+      ],
+    }),
+  );
+
+  await ctx.user.click(more);
+  await rendered.findByText('And the roses?');
+
+  expect(rendered.getByText('Which bed gets water first?')).toBeInTheDocument();
+
+  expect(ctx.listInputs('moments.read')).toStrictEqual([
+    { momentID: 'moment-1', include: 'all' },
+    { momentID: 'moment-1', include: 'all', after: '7' },
+  ]);
+});
+
+test('it renames the moment, which then shows the title as yours', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.open();
+
+  const rename = await rendered.findByRole('button', { name: 'Rename' });
+
+  await ctx.user.click(rename);
+
+  const field = rendered.getByRole('textbox', { name: 'Title' });
+
+  await ctx.user.clear(field);
+  await ctx.user.type(field, 'Watering the ferns');
+
+  ctx.stub.updateValue(
+    'moments.read',
+    buildMockMomentRead({ title: 'Watering the ferns', isTitleYours: true, version: 2 }),
+  );
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Save the title' }));
+  await rendered.findByRole('heading', { name: 'Watering the ferns' });
+
+  expect(rendered.queryByText('Title by nixie')).toBeNull();
+
+  expect(ctx.listInputs('moments.edit')).toStrictEqual([
+    { momentID: 'moment-1', version: 1, title: 'Watering the ferns' },
+  ]);
+});
+
+test('it leaves the title as it was when you cancel a rename', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.open();
+
+  const rename = await rendered.findByRole('button', { name: 'Rename' });
+
+  await ctx.user.click(rename);
+  await ctx.user.type(rendered.getByRole('textbox', { name: 'Title' }), ' twice a day');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Cancel' }));
+
+  expect(
+    rendered.getByRole('heading', { name: 'How the garden gets watered' }),
+  ).toBeInTheDocument();
+
+  expect(ctx.listInputs('moments.edit')).toStrictEqual([]);
+});
+
+test('it adds your note to a moment that had none', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.open();
+
+  const add = await rendered.findByRole('button', { name: 'Add a note' });
+
+  await ctx.user.click(add);
+  await ctx.user.type(rendered.getByRole('textbox'), 'Still true in winter.');
+
+  ctx.stub.updateValue(
+    'moments.read',
+    buildMockMomentRead({ version: 2, note: { text: 'Still true in winter.', atMs: 1 } }),
+  );
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Save the note' }));
+  await rendered.findByRole('button', { name: 'Edit the note' });
+
+  expect(rendered.getByRole('region', { name: 'Your note' })).toHaveTextContent(
+    'Still true in winter.',
+  );
+
+  expect(ctx.listInputs('moments.note')).toStrictEqual([
+    { momentID: 'moment-1', version: 1, text: 'Still true in winter.' },
+  ]);
+});
+
+test('it holds your draft when another device changes the note, until you keep the draft', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.open();
+
+  const add = await rendered.findByRole('button', { name: 'Add a note' });
+
+  await ctx.user.click(add);
+  await ctx.user.type(rendered.getByRole('textbox'), 'Still true in winter.');
+
+  ctx.stub.updateValue(
+    'moments.read',
+    buildMockMomentRead({ version: 5, note: { text: 'Only in summer.', atMs: 1 } }),
+  );
+
+  await ctx.pushEvent('moments.moment-edited');
+
+  const conflict = await rendered.findByRole('group', { name: 'The moment changed' });
+
+  const save = rendered.getByRole('button', { name: 'Save the note' });
+  const isHeld = save.hasAttribute('disabled');
+
+  await ctx.user.click(within(conflict).getByRole('button', { name: 'Keep my draft' }));
+  await ctx.user.click(save);
+
+  await waitFor(() => {
+    expect(ctx.listInputs('moments.note')).toStrictEqual([
+      { momentID: 'moment-1', version: 5, text: 'Still true in winter.' },
+    ]);
+  });
+
+  expect(isHeld).toBeTrue();
+});
+
+test('it replaces your draft with the note another device wrote when you take the latest', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.open();
+
+  const add = await rendered.findByRole('button', { name: 'Add a note' });
+
+  await ctx.user.click(add);
+  await ctx.user.type(rendered.getByRole('textbox'), 'Still true in winter.');
+
+  ctx.stub.updateValue(
+    'moments.read',
+    buildMockMomentRead({ version: 5, note: { text: 'Only in summer.', atMs: 1 } }),
+  );
+
+  await ctx.pushEvent('moments.moment-edited');
+
+  const latest = await rendered.findByRole('button', { name: 'Take the latest' });
+
+  await ctx.user.click(latest);
+
+  expect(rendered.getByRole('textbox')).toHaveValue('Only in summer.');
+  expect(rendered.queryByRole('group', { name: 'The moment changed' })).toBeNull();
+});
+
+test('it lets your draft go on when another device changes another part of the moment', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.open();
+
+  const add = await rendered.findByRole('button', { name: 'Add a note' });
+
+  await ctx.user.click(add);
+  await ctx.user.type(rendered.getByRole('textbox'), 'Still true in winter.');
+
+  ctx.stub.updateValue(
+    'moments.read',
+    buildMockMomentRead({ version: 5, title: 'Watering the ferns' }),
+  );
+
+  await ctx.pushEvent('moments.moment-edited');
+  await rendered.findByRole('heading', { name: 'Watering the ferns' });
+  await ctx.user.click(rendered.getByRole('button', { name: 'Save the note' }));
+
+  await waitFor(() => {
+    expect(ctx.listInputs('moments.note')).toStrictEqual([
+      { momentID: 'moment-1', version: 5, text: 'Still true in winter.' },
+    ]);
+  });
+});
+
+test('it says why a change did not save, and keeps your words', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('moments.note', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'stale', version: 2 },
+    sentence: 'The moment changed since it was read, so nothing was done.',
+  });
+
+  const rendered = ctx.open();
+
+  const add = await rendered.findByRole('button', { name: 'Add a note' });
+
+  await ctx.user.click(add);
+  await ctx.user.type(rendered.getByRole('textbox'), 'Still true in winter.');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Save the note' }));
+
+  await expect(rendered.findByRole('alert')).resolves.toHaveTextContent(
+    'The change did not save. The moment changed since it was read, so nothing was done.',
+  );
+
+  expect(rendered.getByRole('textbox')).toHaveValue('Still true in winter.');
+});
+
+test('it sends a note that got no answer again as the same press', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('moments.note', { kind: 'stopped', hasBegun: false });
+
+  const rendered = ctx.open();
+
+  const add = await rendered.findByRole('button', { name: 'Add a note' });
+
+  await ctx.user.click(add);
+  await ctx.user.type(rendered.getByRole('textbox'), 'Still true in winter.');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Save the note' }));
+  await rendered.findByRole('alert');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Save the note' }));
+
+  await waitFor(() => {
+    expect(ctx.listInputs('moments.note').length).toBeGreaterThan(1);
+  });
+
+  const presses = ctx.stub.calls
+    .filter((call) => call.operation === 'moments.note')
+    .map((call) => call.clientActionID);
+
+  expect(new Set(presses).size).toBe(1);
+});
+
+test('it removes a reflection', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue(
+    'moments.read',
+    buildMockMomentRead({
+      reflections: [
+        { reflectionID: 'r-1', model: 'claude-test-4', text: 'The order matters.', atMs: 1 },
+      ],
+    }),
+  );
+
+  const rendered = ctx.open();
+
+  const remove = await rendered.findByRole('button', { name: 'Remove this reflection' });
+
+  ctx.stub.updateValue('moments.read', buildMockMomentRead({ version: 2 }));
+
+  await ctx.user.click(remove);
+  await rendered.findByText('No model has reflected on this moment yet.');
+
+  expect(ctx.listInputs('moments.remove-reflection')).toStrictEqual([
+    { momentID: 'moment-1', version: 1, reflectionID: 'r-1' },
+  ]);
+});
+
+test('it links a memory that you pick from a search, and leaves out one already linked', async () => {
+  const ctx = setupTest();
+
+  const item = {
+    itemID: 'item-1',
+    shortID: 'mem_1',
+    version: 1,
+    wordsVersion: 1,
+    state: 'active',
+    subject: 'owner',
+    provenance: 'owner',
+    text: 'Waters the ferns first',
+    gist: 'fern watering',
+    topic: 'garden',
+    triggers: [],
+    isPinned: false,
+    untilMs: null,
+    createdAtMs: 1,
+    editedAtMs: 1,
+    writtenBy: 'owner',
+    threadID: null,
+    model: null,
+    usage: 'never came up',
+    sources: [],
+  } as const;
+
+  ctx.stub.updateValue(
+    'moments.read',
+    buildMockMomentRead({ items: [{ type: 'memory.item', id: 'item-1' }] }),
+  );
+
+  ctx.stub.updateValue('memory.recall', {
+    kind: 'recalled',
+    items: [item, { ...item, itemID: 'item-2', shortID: 'mem_2', text: 'The roses need shade' }],
+    missing: [],
+    after: null,
+  });
+
+  const rendered = ctx.open();
+
+  const pick = await rendered.findByRole('button', { name: 'Link a memory' });
+
+  await ctx.user.click(pick);
+
+  await ctx.user.type(
+    rendered.getByRole('textbox', { name: 'Words in the memory' }),
+    'garden{Enter}',
+  );
+
+  const found = await rendered.findByRole('list', { name: 'Memories found' });
+
+  const names = within(found)
+    .getAllByRole('listitem')
+    .map((one) => one.getAttribute('aria-label'));
+
+  await ctx.user.click(within(found).getByRole('button', { name: 'Link this memory' }));
+  await rendered.findByRole('button', { name: 'Link a memory' });
+
+  expect(names).toStrictEqual(['mem_2']);
+
+  expect(ctx.listInputs('moments.link')).toStrictEqual([
+    { momentID: 'moment-1', itemID: { type: 'memory.item', id: 'item-2' } },
+  ]);
+});
+
+test('it shows a linked memory with its words and a link to it, and removes the link', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue(
+    'moments.read',
+    buildMockMomentRead({ items: [{ type: 'memory.item', id: 'item-1' }] }),
+  );
+
+  ctx.stub.updateValue('memory.recall', {
+    kind: 'recalled',
+    items: [
+      {
+        itemID: 'item-1',
+        shortID: 'mem_1',
+        version: 1,
+        wordsVersion: 1,
+        state: 'active',
+        subject: 'owner',
+        provenance: 'owner',
+        text: 'Waters the ferns first',
+        gist: 'fern watering',
+        topic: 'garden',
+        triggers: [],
+        isPinned: false,
+        untilMs: null,
+        createdAtMs: 1,
+        editedAtMs: 1,
+        writtenBy: 'owner',
+        threadID: null,
+        model: null,
+        usage: 'never came up',
+        sources: [],
+      },
+    ],
+    missing: [],
+    after: null,
+  });
+
+  const rendered = ctx.open();
+
+  const linked = await rendered.findByRole('listitem', { name: 'mem_1' });
+
+  const href = within(linked).getByRole('link', { name: 'mem_1' }).getAttribute('href');
+
+  ctx.stub.updateValue('moments.read', buildMockMomentRead());
+
+  await ctx.user.click(within(linked).getByRole('button', { name: 'Remove the link' }));
+  await rendered.findByText('No memory links to this moment.');
+
+  expect(linked).toHaveTextContent('Waters the ferns first');
+  expect(href).toBe('/memory?item=item-1');
+
+  expect(ctx.listInputs('moments.unlink')).toStrictEqual([
+    { momentID: 'moment-1', itemID: { type: 'memory.item', id: 'item-1' } },
+  ]);
+});
+
+test('it leaves the linked memories out of a page whose session has no memory', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.open([momentsModule]);
+
+  await rendered.findByRole('heading', { name: 'How the garden gets watered' });
+
+  expect(rendered.queryByRole('region', { name: 'Linked memories' })).toBeNull();
+  expect(ctx.listInputs('memory.recall')).toStrictEqual([]);
+});
+
+test('it moves the edges to the messages that you mark', async () => {
+  const ctx = setupTest();
+  const atMs = Date.UTC(2026, 9, 1, 8);
+
+  ctx.stub.updateValue('threads.read', {
+    entries: [
+      { messageID: 'message-1', who: 'user', atMs, text: 'Which bed first?', isCut: false },
+      { messageID: 'message-2', who: 'assistant', atMs, text: 'The ferns.', isCut: false },
+      { messageID: 'message-3', who: 'user', atMs, text: 'And the roses?', isCut: false },
+    ],
+    next: null,
+  });
+
+  const rendered = ctx.open();
+
+  const move = await rendered.findByRole('button', { name: 'Move the edges' });
+
+  await ctx.user.click(move);
+
+  const roses = await rendered.findByText('And the roses?');
+
+  const row = roses.closest('li') ?? rendered.container;
+
+  await ctx.user.click(within(row).getByRole('radio', { name: 'Last' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Save the edges' }));
+  await rendered.findByRole('button', { name: 'Move the edges' });
+
+  expect(ctx.listInputs('moments.edit')).toStrictEqual([
+    {
+      momentID: 'moment-1',
+      version: 1,
+      first: { type: 'threads.message', id: 'message-1' },
+      last: { type: 'threads.message', id: 'message-3' },
+    },
+  ]);
+
+  expect(ctx.listInputs('threads.read')).toIncludeSameMembers([
+    {
+      threadID: 'conversation',
+      to: atMs,
+      newestFirst: true,
+      include: ['user', 'assistant', 'others'],
+      limit: 10,
+    },
+    {
+      threadID: 'conversation',
+      from: atMs,
+      include: ['user', 'assistant', 'others'],
+      limit: 50,
+    },
+  ]);
+});
+
+test('it lets you mark a message that a task sent as an edge, beside your words and those of nixie', async () => {
+  const ctx = setupTest();
+  const atMs = Date.UTC(2026, 9, 1, 8);
+
+  ctx.stub.updateValue('threads.read', {
+    entries: [
+      { messageID: 'message-1', who: 'user', atMs, text: 'Which bed first?', isCut: false },
+      { messageID: 'message-2', who: 'assistant', atMs, text: 'I will ask.', isCut: false },
+      {
+        messageID: 'message-3',
+        who: 'others',
+        sentBy: { feature: 'tasks' },
+        atMs,
+        text: 'The ferns are dry.',
+        isCut: false,
+      },
+    ],
+    next: null,
+  });
+
+  const rendered = ctx.open();
+
+  const move = await rendered.findByRole('button', { name: 'Move the edges' });
+
+  await ctx.user.click(move);
+
+  const picker = await rendered.findByRole('list', { name: 'Messages to pick from' });
+
+  const rows = within(picker).getAllByRole('listitem');
+  const report = rendered.getByText('The ferns are dry.').closest('li') ?? rendered.container;
+
+  await ctx.user.click(within(report).getByRole('radio', { name: 'Last' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Save the edges' }));
+  await rendered.findByRole('button', { name: 'Move the edges' });
+
+  // the stand-in gives both reads the same page, so the order here means nothing
+  expect(rows.map((row) => row.textContent)).toIncludeSameMembers([
+    expect.stringContaining('Which bed first?'),
+    expect.stringContaining('I will ask.'),
+    expect.stringContaining('The ferns are dry.'),
+  ]);
+
+  expect(ctx.listInputs('moments.edit')).toMatchObject([
+    { last: { type: 'threads.message', id: 'message-3' } },
+  ]);
+});
+
+test('it shows earlier and later messages to pick from when you ask', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('threads.read', {
+    entries: [{ messageID: 'message-1', who: 'user', atMs: 1, text: 'Which bed?', isCut: false }],
+    next: 'more',
+  });
+
+  const rendered = ctx.open();
+
+  const move = await rendered.findByRole('button', { name: 'Move the edges' });
+
+  await ctx.user.click(move);
+
+  const later = await rendered.findByRole('button', { name: 'Show later messages' });
+
+  ctx.stub.updateValue('threads.read', {
+    entries: [{ messageID: 'message-8', who: 'user', atMs: 9, text: 'Good night', isCut: false }],
+    next: null,
+  });
+
+  await ctx.user.click(later);
+  await rendered.findByText('Good night');
+
+  ctx.stub.updateValue('threads.read', {
+    entries: [{ messageID: 'message-0', who: 'user', atMs: 0, text: 'Good day', isCut: false }],
+    next: null,
+  });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Show earlier messages' }));
+  await rendered.findByText('Good day');
+
+  const picker = rendered.getByRole('list', { name: 'Messages to pick from' });
+
+  expect(picker.textContent).toMatch(/Good day.*Which bed\?.*Good night/u);
+  expect(rendered.queryByRole('button', { name: /^Show (?:earlier|later)/u })).toBeNull();
+});
+
+test('it holds the edges you marked when another device moves them', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('threads.read', {
+    entries: [
+      { messageID: 'message-1', who: 'user', atMs: 1, text: 'Which bed first?', isCut: false },
+      { messageID: 'message-3', who: 'user', atMs: 2, text: 'And the roses?', isCut: false },
+    ],
+    next: null,
+  });
+
+  const rendered = ctx.open();
+
+  const move = await rendered.findByRole('button', { name: 'Move the edges' });
+
+  await ctx.user.click(move);
+
+  const roses = await rendered.findByText('And the roses?');
+
+  const row = roses.closest('li') ?? rendered.container;
+
+  await ctx.user.click(within(row).getByRole('radio', { name: 'Last' }));
+
+  ctx.stub.updateValue(
+    'moments.read',
+    buildMockMomentRead({
+      version: 2,
+      last: { subject: { type: 'threads.message', id: 'message-1' }, atMs: 1 },
+    }),
+  );
+
+  await ctx.pushEvent('moments.moment-edited');
+  await rendered.findByRole('group', { name: 'The moment changed' });
+
+  expect(rendered.getByRole('button', { name: 'Save the edges' })).toBeDisabled();
+  expect(within(row).getByRole('radio', { name: 'Last' })).toBeChecked();
+});
+
+test('it forgets one message only after you confirm, and says which moments lose it', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.open();
+
+  const message = await rendered.findByText('Which bed gets water first?');
+
+  const row = message.closest('li') ?? rendered.container;
+
+  await ctx.user.click(within(row).getByRole('button', { name: 'Forget' }));
+
+  const asked = rendered.getByRole('group', { name: 'Forget this message' });
+
+  await within(asked).findByText(/^It is part of 1 moment/u);
+
+  const before = ctx.listInputs('kernel.forget');
+
+  await ctx.user.click(within(asked).getByRole('button', { name: 'Forget for good' }));
+
+  await waitFor(() => {
+    expect(ctx.listInputs('moments.read').length).toBeGreaterThan(1);
+  });
+
+  expect(before).toStrictEqual([]);
+
+  expect(ctx.listInputs('kernel.forget')).toStrictEqual([
+    { subject: { type: 'threads.message', id: 'message-1' } },
+  ]);
+});
+
+test('it shows what a forget of the moment takes, forgets the version it showed, and links back', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('moments.read', buildMockMomentRead({ version: 6 }));
+
+  const rendered = ctx.open();
+
+  const forget = await rendered.findByRole('button', { name: 'Forget this moment' });
+
+  await ctx.user.click(forget);
+
+  const asked = rendered.getByRole('group', { name: 'Forget this moment' });
+
+  await within(asked).findByText('The title: How the garden gets watered');
+
+  await ctx.user.click(within(asked).getByRole('button', { name: 'Forget for good' }));
+
+  await expect(rendered.findByRole('status')).resolves.toHaveTextContent(
+    'The moment is forgotten.',
+  );
+
+  expect(rendered.getByRole('link', { name: 'Back to the moments' })).toHaveAttribute(
+    'href',
+    '/moments',
+  );
+
+  expect(ctx.listInputs('moments.forget')).toStrictEqual([{ momentID: 'moment-1', version: 6 }]);
+});
+
+test('it forgets nothing when the moment changed after you read what goes', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('moments.forget', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'stale', version: 2 },
+    sentence: 'The moment changed since it was read, so nothing was done.',
+  });
+
+  const rendered = ctx.open();
+
+  const forget = await rendered.findByRole('button', { name: 'Forget this moment' });
+
+  await ctx.user.click(forget);
+
+  const asked = rendered.getByRole('group', { name: 'Forget this moment' });
+
+  await within(asked).findByText(/^The title: /u);
+
+  await ctx.user.click(within(asked).getByRole('button', { name: 'Forget for good' }));
+
+  await expect(within(asked).findByRole('alert')).resolves.toHaveTextContent(
+    'The forget did not finish. The moment changed since it was read, so nothing was done.',
+  );
+});
+
+test('it hides the moment once a read finds it forgotten elsewhere', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.open();
+
+  await rendered.findByRole('heading', { name: 'How the garden gets watered' });
+
+  ctx.stub.updateResult('moments.read', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'not-found' },
+    sentence: 'There is no moment with that ID.',
+  });
+
+  await ctx.pushEvent('moments.moment-forgotten');
+
+  await expect(rendered.findByRole('alert')).resolves.toHaveTextContent(
+    'The moment did not load. There is no moment with that ID.',
+  );
+
+  expect(rendered.queryByRole('heading', { name: 'How the garden gets watered' })).toBeNull();
+});
+
+test('it still offers to forget a moment that nixie cannot read', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('moments.read', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'damaged' },
+    sentence: 'nixie cannot read the moment. It can still be forgotten.',
+  });
+
+  const rendered = ctx.open();
+
+  await expect(
+    rendered.findByRole('button', { name: 'Forget this moment' }),
+  ).resolves.toBeInTheDocument();
+});
+
+test('it reads the memories of a moment with more links than memory looks up at once', async () => {
+  const ctx = setupTest();
+  const ids = Array.from({ length: 130 }, (_, index) => `item-${String(index)}`);
+
+  ctx.stub.updateValue(
+    'moments.read',
+    buildMockMomentRead({ items: ids.map((id) => ({ type: 'memory.item', id })) }),
+  );
+
+  ctx.open();
+
+  await waitFor(() => {
+    expect(ctx.listInputs('memory.recall')).toMatchObject([
+      { itemIDs: ids.slice(0, 100) },
+      { itemIDs: ids.slice(100) },
+    ]);
+  });
+});

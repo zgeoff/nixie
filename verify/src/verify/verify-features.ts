@@ -25,6 +25,7 @@ export const verifyFeatures = [
     area: 'Conversation',
   },
   { name: 'notebook', summary: 'Browse, retire and forget notes', area: 'Conversation' },
+  { name: 'moments', summary: 'Keep a stretch, read it back, and forget it', area: 'Conversation' },
   {
     name: 'reminders',
     summary: 'Set, change and forget a reminder, and see it come',

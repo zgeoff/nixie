@@ -18,11 +18,15 @@ export interface ContextReaderNeeds extends Omit<StatusContextOptions, 'version'
   // Which skills a thread has.
   readonly readListed: SkillsOptions['readListed'];
 
+  // How many moments the week has, for the conversation.
+  readonly readWeekLine: (wired: WiredRead) => Promise<string>;
+
   // What a task's thread was given to read.
   readonly readTaskContext: (wired: WiredRead, threadID: string) => Promise<TaskContext>;
 }
 
-// Reads the context sources of a thread: its status lines, then the skills it has, then memory. A task reads memory only when it was given it.
+// Reads the context sources of a thread: its status lines, then the skills it has, then memory, then the
+// week's count of moments. A task reads memory only when it was given it, and no count.
 export function makeContextReader(needs: ContextReaderNeeds): AgentOptions<never>['readContext'] {
   const status = { nowMs: needs.nowMs, ownerName: needs.ownerName };
 
@@ -45,11 +49,14 @@ export function makeContextReader(needs: ContextReaderNeeds): AgentOptions<never
       needs.skillCatalog({ ...query, listed }, signal);
 
     if (feature !== TASKS_FEATURE) {
+      const weekLine = await needs.readWeekLine(wired);
+
       return [
         makeStatusContext({ ...status, version: NIXIE_VERSION }),
         warnOfKey,
         readSkills,
         remember,
+        makeWeekSource(weekLine),
       ];
     }
 
@@ -58,5 +65,15 @@ export function makeContextReader(needs: ContextReaderNeeds): AgentOptions<never
     const opening = makeStatusContext({ ...status, version: null });
 
     return context.memory ? [opening, readSkills, remember] : [opening, readSkills];
+  };
+}
+
+// The week's count, as one more status line of a transcript that opens.
+function makeWeekSource(weekLine: string): ContextSource {
+  return (query) => {
+    const block = { title: 'Status', text: weekLine, sources: [], isStatus: true } as const;
+    const blocks = query.opening === null ? [] : [block];
+
+    return Promise.resolve(blocks);
   };
 }

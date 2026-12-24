@@ -5,6 +5,7 @@ import { addToolSearches } from './add-tool-searches.ts';
 import { buildCodeReplies } from './build-code-replies.ts';
 import { buildMandateReplies } from './build-mandate-replies.ts';
 import { buildMemoryReplies } from './build-memory-replies.ts';
+import { buildMomentReplies } from './build-moment-replies.ts';
 import { buildNotebookReplies } from './build-notebook-replies.ts';
 import { buildPromptReplies } from './build-prompt-replies.ts';
 import { buildReminderReplies } from './build-reminder-replies.ts';
@@ -38,6 +39,7 @@ export function buildScriptedReplies(
       : [{ toolUse: { name: 'rules_change', input: { kind: 'write', body: reply.ruleWrite } } }];
 
   const notebook = buildNotebookReplies(reply, forConversation);
+  const moments = buildMomentReplies(reply);
 
   const promptAppend =
     reply.promptAppend === undefined ? [] : buildPromptReplies(reply.promptAppend);
@@ -55,6 +57,7 @@ export function buildScriptedReplies(
     ...ruleCondition,
     ...ruleWrite,
     ...notebook,
+    ...moments,
     ...promptAppend,
     ...buildSkillReplies(reply),
     ...backup,

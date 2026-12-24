@@ -244,6 +244,16 @@ export const controlRoutes = {
       // calls of any tools, in order, before the reply. The text $message in an input stands for the ID
       // of the user's newest message.
       toolUses: z.array(toolUseSchema).min(1).optional(),
+
+      // a moment the model keeps before its reply, from that many of the newest messages
+      keepMoment: z
+        .strictObject({ title: z.string().min(1), messages: z.int().min(1).max(50).default(1) })
+        .optional(),
+
+      // the ID of a moment that the model reads, and what it then adds as its reflection
+      reflectMoment: z
+        .strictObject({ moment: z.string().min(1), text: z.string().min(1) })
+        .optional(),
     }),
     output: z.strictObject({ replies: z.int().positive() }),
   },

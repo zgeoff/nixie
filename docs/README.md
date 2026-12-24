@@ -31,6 +31,11 @@
 - [The design of v2](design/overview.md): the parts of the core that aren't built, a sketch of each
   feature, and the rules for building from them.
 
+## Guides
+
+- [Have nixie reflect on your moments](guides/reflect-on-moments.md): set up a task that writes a
+  reflection each night on the moments that have none.
+
 ## Runbooks
 
 - [Back up and restore a store](runbooks/backup-and-restore.md): copy the store, put a backup back

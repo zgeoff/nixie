@@ -6,6 +6,7 @@ export { healthModule } from '../features/health/health-module.ts';
 export { instructionsModule } from '../features/instructions/instructions-module.tsx';
 export { memoryModule } from '../features/memory/memory-module.tsx';
 export { modelsModule } from '../features/models/models-module.ts';
+export { momentsModule } from '../features/moments/moments-module.tsx';
 export { notebookModule } from '../features/notebook/notebook-module.tsx';
 export { remindersModule } from '../features/reminders/reminders-module.ts';
 export { rulesModule } from '../features/rules/rules-module.tsx';
