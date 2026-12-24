@@ -179,8 +179,9 @@ send: {
   retry: { kind: 'never' },
   startBeforeMs: (_intent, times) =>
     (times.approvedAtMs ?? times.queuedAtMs) + options.sendWithinMs,
-  waitMs: 5000,
-  attempt, // provider.sendText
+  waitMs: 60_000, // longer than an attempt, the time it settles in and the probe take together
+  attempt, // provider.sendText, for 15 seconds at most
+  settlesWithinMs: 10_000,
   probe, // one match is landed, and anything else is unknown, which asks you
   foundID: (sent) => sent.providerID, // so two sends never claim one text
   record, // appends texts.sent
@@ -193,6 +194,8 @@ send: {
   never answers `missing`, because nixie would then send the text again.
 - The provider's own refusal ends the send with its words. A rate limit, a server error or silence
   is an unknown outcome.
+- The caller hears that no answer came. With a wait of 5 seconds it heard that the text is still
+  going, because an attempt alone may take 15 seconds before nixie asks the provider about it.
 
 ### Hearing a text
 
