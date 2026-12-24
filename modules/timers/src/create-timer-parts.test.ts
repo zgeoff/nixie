@@ -877,6 +877,7 @@ test('it erases the retry reason it kept for a timer whose subject is forgotten'
     actionID: expect.any(String),
     value: { erasedEvents: 2, erasedResults: 0, withdrawnQuestions: 0, abandonedSends: 0 },
     sources: [],
+    changed: expect.any(String),
   });
 
   expect(timers).toStrictEqual({

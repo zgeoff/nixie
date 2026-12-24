@@ -8,8 +8,8 @@ import {
   createFolderStaging,
 } from '@heynixie/store-sqlite';
 import type { KeptFolder } from '@heynixie/store-sqlite';
-import type { NixieHostDeps } from './build-nixie.ts';
 import type { NixieSettings } from './pick-nixie-settings.ts';
+import type { NixieHostDeps } from './types.ts';
 
 export interface BackupPlaces {
   readonly dataPath: string;

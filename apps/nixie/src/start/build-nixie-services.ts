@@ -1,8 +1,8 @@
 import type { HealthCheck, Service } from '@heynixie/kernel';
 import { sandboxes } from '@heynixie/sandboxes';
 import type { GuestProxies, GuestScan, SandboxHost, SandboxesOptions } from '@heynixie/sandboxes';
+import type { ThreadsService } from '@heynixie/threads';
 import { timers } from '@heynixie/timers';
-import type { ZoneReads } from '../loop/build-nixie-assistant-features.ts';
 import type { NixieRuntime } from '../types.ts';
 
 interface NixieServices {
@@ -29,7 +29,7 @@ const NO_HOST: SandboxHost = { isReady: true, lastAnswerAtMs: null, reason: null
 // The services nixie turns on. The timers follow the user's zone. The sandboxes service runs
 // only with a runtime, which a start with a model has.
 export function buildNixieServices(
-  readZone: ZoneReads['readZone'],
+  readZone: ThreadsService['readZone'],
   own: NixieBoxes,
 ): NixieServices {
   const timing = timers.create({ readZone });

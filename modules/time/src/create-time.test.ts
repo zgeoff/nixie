@@ -838,6 +838,7 @@ test('#time.skip drops the next time alone, and returns it with the next 3', asy
           Date.parse('2027-06-04T09:00Z'),
         ],
       },
+      changed: '',
     },
     came: [
       `time.came {"dueAtMs":${String(Date.parse('2027-06-02T09:00Z'))},"isLate":false,"missed":0}`,
@@ -878,6 +879,7 @@ test('#time.postpone moves the next time alone, and returns the next 3', async (
           Date.parse('2027-06-03T09:00Z'),
         ],
       },
+      changed: '',
     },
     came: [
       `time.came {"dueAtMs":${String(Date.parse('2027-06-01T15:00Z'))},"isLate":false,"missed":0}`,

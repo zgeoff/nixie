@@ -33,7 +33,7 @@ test('it gives the edits of an approved action to its apply and to whoever reads
     applied: [{ text: 'Water the peas', edits }],
     answered: { kind: 'answered', result },
     read: result,
-    told: [result],
+    told: [{ ...result, changed: 'Water the peas' }],
   });
 });
 

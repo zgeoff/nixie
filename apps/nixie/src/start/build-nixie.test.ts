@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { defineFeature, done, field, listOperations } from '@heynixie/kernel';
-import { manualClock, startTestHost } from '@heynixie/kernel/test-utils';
+import { countCalls, manualClock, readOutside, startTestHost } from '@heynixie/kernel/test-utils';
 import { createFakeRuntime } from '@heynixie/sandboxes/test-utils';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
@@ -101,7 +101,7 @@ function setupTest() {
 
         // The rules tell the conversation about its mandates, through the threads.
         services: [nixie.built.signedIn, nixie.built.search, nixie.built.assistant.threads],
-        policy: nixie.policy,
+        policy: nixie.plan.policy,
         actors: Object.values(actors),
       });
 
@@ -115,39 +115,75 @@ function setupTest() {
   };
 }
 
+test('it builds the distribution with no file, process or network', () => {
+  const ctx = setupTest();
+  const before = readOutside();
+
+  const calls = countCalls(() => {
+    ctx.build();
+  });
+
+  const after = readOutside();
+
+  // A file that an earlier test left open can close meanwhile, so only what opened counts.
+  const opened = after.open.filter((file) => !before.open.includes(file));
+
+  expect({ opened, children: after.children, calls }).toStrictEqual({
+    opened: [],
+    children: before.children,
+    calls: 0,
+  });
+});
+
+test('it leaves out a part whose feature is off', () => {
+  const ctx = setupTest();
+  const withCode = ctx.build({ runtime: createFakeRuntime().runtime, image: 'nixie-code' });
+  const without = ctx.build();
+
+  const services = new Set(without.plan.services.map((service) => service.key));
+  const reached = new Set(without.capabilities.forKind('conversation'));
+
+  expect({
+    services: withCode.plan.services
+      .map((service) => service.key)
+      .filter((key) => !services.has(key)),
+    reached: withCode.capabilities.forKind('conversation').filter((name) => !reached.has(name)),
+  }).toStrictEqual({ services: ['sandboxes'], reached: ['code.run', 'code.send-file'] });
+});
+
 test("it reads a card's file line through the files service, so the card names the file", () => {
   const ctx = setupTest();
   const built = ctx.build();
 
-  expect(built.readFileFacts).toBe(built.built.files.readFileFacts);
+  expect(built.plan.readFileFacts).toBe(built.built.files.readFileFacts);
 });
 
 test('it scrubs every result through the vault, so a known secret never stays in what nixie keeps', () => {
   const ctx = setupTest();
   const built = ctx.build();
 
-  expect(built.scrubText).toBe(built.built.vault.scrubText);
+  expect(built.plan.scrubText).toBe(built.built.vault.scrubText);
 });
 
 test('it scrubs every payload through the vault, so no event holds a secret of the host', () => {
   const ctx = setupTest();
   const built = ctx.build();
 
-  expect(built.scrubPayload).toBe(built.built.vault.scrubPayload);
+  expect(built.plan.scrubPayload).toBe(built.built.vault.scrubPayload);
 });
 
 test('it keeps what each action returned for a year', () => {
   const ctx = setupTest();
   const built = ctx.build();
 
-  expect(built.resultsKeptMs).toBe(31_536_000_000);
+  expect(built.plan.resultsKeptMs).toBe(31_536_000_000);
 });
 
 test('it turns on the sandboxes service beside the others when a code image is set, so each code run gets a sandbox', () => {
   const ctx = setupTest();
   const built = ctx.build({ runtime: createFakeRuntime().runtime, image: 'nixie-code' });
 
-  expect(built.services.map((service) => service.key)).toStrictEqual([
+  expect(built.plan.services.map((service) => service.key)).toStrictEqual([
     'devices',
     'timers',
     'sandboxes',
@@ -163,7 +199,7 @@ test('it turns on the devices, the timers, search, the files, the secrets, the t
   const ctx = setupTest();
   const built = ctx.build();
 
-  expect(built.services.map((service) => service.key)).toStrictEqual([
+  expect(built.plan.services.map((service) => service.key)).toStrictEqual([
     'devices',
     'timers',
     'search',
@@ -179,7 +215,7 @@ test('it gives the conversation and a task the activity, and only you what a pas
   const built = ctx.build();
 
   const conversation = new Set(built.capabilities.forKind('conversation'));
-  const tasks = new Set(built.built.assistant.taskTools.map((tool) => tool.operation));
+  const tasks = new Set(built.built.assistant.listTaskTools().map((tool) => tool.operation));
 
   expect({
     conversation: ['kernel.activity', 'kernel.result'].map((operation) =>
@@ -196,7 +232,7 @@ test('it installs every operation the consent config waits 14 days on', () => {
   const ctx = setupTest();
   const built = ctx.build();
 
-  const installed = listOperations(built.features, built.services).map(
+  const installed = listOperations(built.plan.features, built.plan.services).map(
     (listed) => listed.operation,
   );
 
@@ -232,5 +268,6 @@ test('it lets a rule allow an action by the short ID of the thing it uses, on a 
     actionID: expect.any(String),
     value: { kind: 'unlocked' },
     sources: [],
+    changed: expect.any(String),
   });
 });

@@ -58,6 +58,7 @@ test('#kernel.forget erases a subject and the results drawn from it', async () =
     actionID: expect.any(String),
     value: { erasedEvents: 1, erasedResults: 1, withdrawnQuestions: 0, abandonedSends: 0 },
     sources: [],
+    changed: expect.any(String),
   });
 });
 
@@ -109,6 +110,7 @@ test('#kernel.forget erases nothing more the second time', async () => {
     actionID: expect.any(String),
     value: { erasedEvents: 0, erasedResults: 0, withdrawnQuestions: 0, abandonedSends: 0 },
     sources: [],
+    changed: expect.any(String),
   });
 });
 

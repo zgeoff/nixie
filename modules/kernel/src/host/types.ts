@@ -69,6 +69,11 @@ export type ActionResult<Output = unknown, Refusal = unknown, Sent = unknown> =
       readonly sources?: readonly SubjectRef[];
       readonly isPrivate?: true;
       readonly edits?: readonly UserEdit[];
+
+      // The words of what the action changed: its input's content fields, as it ran. Left out when
+      // it changed no data, when any of its words are private or forgotten, and in what kernel.answer
+      // and kernel.result return.
+      readonly changed?: string;
     }
   | {
       readonly kind: 'refused';

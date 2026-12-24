@@ -113,6 +113,7 @@ test('it connects a server, uses its tool from the conversation and disconnects 
       actionID: expect.any(String),
       sources: expect.any(Array),
       value: true,
+      changed: 'orchard',
     },
     after: expect.objectContaining({ kind: 'unreachable' }),
     tools: [],

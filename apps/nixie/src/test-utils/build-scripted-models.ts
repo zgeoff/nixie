@@ -1,5 +1,5 @@
 import { createDeploymentProvider } from '@heynixie/model-provider';
-import type { NixieModelDeps } from '../start/build-nixie-features.ts';
+import type { NixieModelDeps } from '../start/types.ts';
 
 // Two providers for a test whose harness answers from a script, so nothing is sent. Everything runs on
 // orchard-large at home, with no known price and every tool loaded, until the test chooses

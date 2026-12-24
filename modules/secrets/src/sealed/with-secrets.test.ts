@@ -244,7 +244,13 @@ test('it sends a secret under a pass to its bound place', async () => {
   const changed = await ctx.you.act('mail.change', { ref, urls: ['https://mail.test/read'] });
 
   expect({ changed, sent: ctx.sent }).toStrictEqual({
-    changed: { kind: 'done', actionID: expect.any(String), sources: [], value: ['fine'] },
+    changed: {
+      kind: 'done',
+      actionID: expect.any(String),
+      sources: [],
+      value: ['fine'],
+      changed: expect.any(String),
+    },
     sent: ['https://mail.test/read'],
   });
 });
@@ -574,6 +580,7 @@ test('it lets a request go on to a site that stays when another is taken away', 
     actionID: expect.any(String),
     sources: [],
     value: ['fine'],
+    changed: expect.any(String),
   });
 });
 

@@ -105,6 +105,7 @@ test('#act runs an allowed operation and projects its event', async () => {
     actionID: expect.any(String),
     value: { bedID: expect.any(String) },
     sources: [{ type: 'garden.bed', id: expect.any(String) }],
+    changed: 'north',
   });
 });
 

@@ -11,7 +11,6 @@ import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import type { NixieCodeRunner } from '../../code/build-code-feature.ts';
-import type { NixieModelDeps } from '../../start/build-nixie-features.ts';
 import { openNixieHost } from '../../start/open-nixie-host.ts';
 import type {
   NixieHost,
@@ -21,6 +20,7 @@ import type {
 } from '../../start/open-nixie-host.ts';
 import { startNixieHost } from '../../start/start-nixie-host.ts';
 import { systemIDs } from '../../start/system-ids.ts';
+import type { NixieModelDeps } from '../../start/types.ts';
 import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
 import { readInstalledStore } from '../../test-utils/read-installed-store.ts';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';

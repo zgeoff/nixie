@@ -635,18 +635,21 @@ test('it lets the assistant create a task, write a skill and retire a note in a 
         tools: expect.any(Array),
       },
       sources: expect.any(Array),
+      changed: expect.any(String),
     },
     skill: {
       kind: 'done',
       actionID: expect.any(String),
       value: { kind: 'applied', name: 'garden', version: expect.any(String) },
       sources: [],
+      changed: expect.any(String),
     },
     retired: {
       kind: 'done',
       actionID: expect.any(String),
       value: { kind: 'retired' },
       sources: [{ type: 'notebook.note', id: expect.any(String) }],
+      changed: expect.any(String),
     },
     questions: { kind: 'done', actionID: expect.any(String), value: [], sources: [] },
   });
@@ -905,6 +908,7 @@ test('it retires a skill of the assistant without asking, though that cannot be 
     actionID: expect.any(String),
     value: { kind: 'retired', name: 'garden' },
     sources: [],
+    changed: 'garden',
   });
 });
 

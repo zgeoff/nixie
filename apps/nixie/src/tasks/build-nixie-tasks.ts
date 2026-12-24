@@ -3,10 +3,7 @@ import { createTasks } from '@heynixie/tasks';
 import type { CreateTasksOptions, QuestionFamily } from '@heynixie/tasks';
 
 // The models feature's prices, read inside the caller's transaction.
-export type NixieTaskPrices = Pick<
-  ReturnType<typeof createModels<never>>,
-  'findPrice' | 'hasPrices'
->;
+type NixieTaskPrices = Pick<ReturnType<typeof createModels<never>>, 'findPrice' | 'hasPrices'>;
 
 export interface NixieTasksOptions extends Omit<
   CreateTasksOptions,

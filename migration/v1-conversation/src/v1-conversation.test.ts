@@ -611,6 +611,7 @@ test("it forgets an imported turn with its history record, and keeps the thread'
       actionID: expect.any(String),
       sources: [],
       value: { kind: 'forgotten', sources: [] },
+      changed: expect.any(String),
     },
     states: ['present', 'erased', 'present', 'present', 'present'],
   });

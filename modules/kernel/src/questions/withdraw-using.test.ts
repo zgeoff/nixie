@@ -268,6 +268,7 @@ test('#withdrawQuestions withdraws every open card that uses the thing, whoever 
     actionID: expect.any(String),
     value: { withdrawn: 2 },
     sources: [],
+    changed: 'north',
   });
 
   const changed = {

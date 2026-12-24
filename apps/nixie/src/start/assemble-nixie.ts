@@ -1,0 +1,48 @@
+import type { HostPlan } from '@heynixie/kernel';
+import { withSecrets } from '@heynixie/secrets';
+import { makeStarterRules } from '../rules/make-starter-rules.ts';
+import type { NixieFeatures } from './build-nixie-features.ts';
+import type { NixieTables } from './build-nixie-tables.ts';
+import { RESULTS_KEPT_MS } from './constants.ts';
+import type { Actors, NixieParts } from './types.ts';
+
+export type Nixie = ReturnType<typeof assembleNixie>;
+
+const POLICY_TIMEOUT_MS = 5000;
+
+// The host's plan over the features and the tables, under the policy that the rules build, which a
+// signed-out device never reaches.
+export function assembleNixie(
+  actors: Actors,
+  parts: Pick<NixieParts, 'network'>,
+  built: NixieFeatures,
+  tables: Pick<NixieTables, 'features' | 'capabilities'>,
+) {
+  const capabilities = tables.capabilities;
+  const services = built.services;
+
+  const plan: HostPlan<NixieTables['features'], typeof services> & {
+    readonly services: typeof services;
+  } = {
+    features: tables.features,
+    services,
+    capabilities,
+    policy: built.signedIn.guard(built.ruling.policy),
+    onAnswered: built.ruling.recordAnswer,
+    policyTimeoutMs: POLICY_TIMEOUT_MS,
+    you: actors.owner.id,
+    whenUnknown: { read: 'fail', change: 'ask' },
+    resultsKeptMs: RESULTS_KEPT_MS,
+    readFileFacts: built.files.readFileFacts,
+    scrubText: built.vault.scrubText,
+    scrubPayload: built.vault.scrubPayload,
+    outbox: built.assistant.threads.outbox,
+    log: built.log,
+    ports: built.ports,
+    ...(parts.network === undefined
+      ? {}
+      : { network: withSecrets(parts.network, built.vault.unsealing) }),
+  };
+
+  return { plan, capabilities, imports: [makeStarterRules(actors)], built };
+}

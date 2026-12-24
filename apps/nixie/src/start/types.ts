@@ -1,5 +1,17 @@
-import type { Actor, AnyScope, Feature } from '@heynixie/kernel';
+import type { Harness, Outage, WriteUpdate } from '@heynixie/agent';
+import type { BackupSource } from '@heynixie/backups';
+import type { FileStorage } from '@heynixie/files';
+import type { Actor, AnyScope, Clock, Feature, HealthCheck, IDSource, Log } from '@heynixie/kernel';
+import type { LogExportPorts } from '@heynixie/log-export';
+import type { ProviderProfile } from '@heynixie/model-provider';
+import type { ModelsOptions } from '@heynixie/models';
+import type { Network } from '@heynixie/network';
+import type { GuestProxies, PersistentKind } from '@heynixie/sandboxes';
+import type { Encoder } from '@heynixie/search';
+import type { NixieCodeRunner } from '../code/build-code-feature.ts';
+import type { NixieRuntime } from '../types.ts';
 import type { NIXIE_ROLES } from './constants.ts';
+import type { NetworkSettings } from './pick-network-settings.ts';
 
 export type NixieRole = keyof typeof NIXIE_ROLES;
 
@@ -22,4 +34,99 @@ export interface HostRefusal {
   readonly kind: 'refused';
   readonly reason: string;
   readonly detail: string;
+}
+
+// How a request to a model goes out, and what the deployment sets up until the user chooses a model.
+export interface NixieModelDeps extends Partial<ModelsOptions<ProviderProfile>> {
+  readonly harness: Harness<ProviderProfile>;
+
+  // The sandboxes the harness sends from. Left out for a harness that opens none.
+  readonly sandboxes?: { readonly kind: PersistentKind; readonly runtime: NixieRuntime };
+}
+
+// What a one-time import carries over into the task it creates next.
+interface CarriedTask {
+  // The time its wait counts from, so a time the import was running through still comes once.
+  readonly afterMs: number;
+
+  // The ID it takes, or null to make one.
+  readonly taskID: string | null;
+}
+
+export interface NixieHostDeps {
+  readonly clock: Clock;
+  readonly ids: IDSource;
+
+  // Where each line goes. The plan's own log cuts every secret the vault knows first.
+  readonly log: Log;
+
+  // The health of what the start opened, such as the store and its disk. Left out, health tells of
+  // failing work alone.
+  readonly checks?: readonly HealthCheck[];
+
+  // What backups reach the store and the disk through. Left out, backups are off.
+  readonly backups?: BackupSource;
+
+  // The deployment's model binding. Left out, each turn waits for one, as install and import need.
+  readonly model?: NixieModelDeps;
+
+  // What a one-time import carries over into each task it creates. A running start leaves it out.
+  readonly readCarriedTask?: () => CarriedTask | null;
+
+  // The time nixie was off before this start. Left out, it was not off for long.
+  readonly outage?: Outage;
+
+  // Where the model's code runs. Left out, every code run refuses and says nixie has no code image.
+  readonly code?: NixieCodeRunner;
+
+  // The model folder that search encodes meaning with. Left out, search runs on keywords alone, as
+  // install and import need.
+  readonly encoder?: Encoder;
+
+  // Gets each step of every thread's running turn, such as the previews the served live stream
+  // carries. Left out, nobody watches.
+  readonly onUpdate?: WriteUpdate;
+
+  // Where the files' sealed bytes go. Left out, the plan keeps no file, as a plan built only to be
+  // listed needs.
+  readonly fileStorage?: FileStorage;
+
+  // What the network a start opens may reach. Left out, it reaches every public address and no other.
+  readonly networkSettings?: NetworkSettings;
+
+  // Each secret the start read from a mounted file, for the vault to scrub. Left out, the vault knows
+  // only the secrets it keeps.
+  readonly mountedSecrets?: Set<string>;
+
+  // The address that browsers reach nixie at, such as https://nixie.example. Left out, nothing serves
+  // a browser, so nobody acts as you from one and nothing takes a passkey tap.
+  readonly origin?: string;
+
+  // The SHA-256 of each token that a dashboard or a probe reads with. Left out, nobody reads so.
+  readonly readerTokenDigests?: readonly string[];
+}
+
+export interface NixiePlanOptions {
+  // The IANA zone each time is in until a message of the user's carries one, such as
+  // Australia/Sydney.
+  readonly homeZone: string;
+
+  // The name the owner's messages show the model. Left out, it is v1's default.
+  readonly ownerName?: string;
+
+  // How long the conversation idles before the clock wakes it. Left out, the clock stays off.
+  readonly wakeAfterMs?: number;
+}
+
+export interface NixieParts extends NixiePlanOptions, NixieHostDeps {
+  // The one way out of nixie. Left out, no work reaches anything, as install and a plan built only to
+  // be listed need.
+  readonly network?: Network;
+
+  // What a sandbox on the public web leaves through. Left out, no kind of sandbox may reach it.
+  readonly guestProxies?: GuestProxies;
+
+  // What the export of the whole log reads and writes through. Left out, the export fails, as on
+  // install and a plan built only to be listed.
+  readonly logExport?: LogExportPorts;
 }

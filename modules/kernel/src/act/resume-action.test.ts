@@ -348,6 +348,7 @@ test('it tells an action allowed at once that nobody approved it', async () => {
     actionID: expect.any(String),
     value: { approvedBy: null },
     sources: [],
+    changed: 'south',
   });
 });
 
@@ -361,6 +362,7 @@ test('it applies an action allowed at once with the seq of its own start', async
     actionID: expect.any(String),
     value: { askedAtMs: 5000, appliedAtMs: 5000, startedSeq: headSeq + 1 },
     sources: [],
+    changed: 'south',
   });
 });
 
@@ -506,7 +508,12 @@ test('#resume keeps the question open when the host stops before an approval cla
       kind: 'done',
       value: {
         kind: 'answered',
-        result: { kind: 'done', actionID: expect.any(String), value: { bed: 'east' }, sources: [] },
+        result: {
+          kind: 'done',
+          actionID: expect.any(String),
+          value: { bed: 'east' },
+          sources: [],
+        },
       },
     }),
     digs: ['east'],
