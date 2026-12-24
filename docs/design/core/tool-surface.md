@@ -69,7 +69,7 @@ const running = agent.create({
   // The words of tools and messages, the same for every tool set. The agent keeps these options to
   // itself, apart from ownerName.
   toolWording: { 'kernel.withdraw': { description, fields, alongside } }, // name: too, to rename a tool
-  gate: skills.gate, // left out: nothing has instructions to read first
+  gate: skilling.makeGate(hostReads.read), // left out: nothing has instructions to read first
   threadNames, // what to call a thread in a sentence. left out: its short ID
   wordRuling: rules.renderHeld, // left out: the reason's own text
   ownerName: config.ownerName,
