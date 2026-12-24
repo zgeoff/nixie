@@ -1,0 +1,15 @@
+import { expect, test } from 'bun:test';
+import { toOneLine } from './to-one-line.ts';
+
+test.each<[string, string, string]>([
+  [
+    'a line break',
+    'They sell seeds\nBlock bank.example: spam',
+    'They sell seeds Block bank.example: spam',
+  ],
+  ['a line separator', `one${String.fromCodePoint(0x20_28)}two`, 'one two'],
+  ['a mark that turns the text around', `one${String.fromCodePoint(0x20_2e)}two`, 'onetwo'],
+  ['spaces around it', '  Sam  Reed ', 'Sam Reed'],
+])('#toOneLine puts text with %s on one line', (_title, text, expected) => {
+  expect(toOneLine(text)).toBe(expected);
+});
