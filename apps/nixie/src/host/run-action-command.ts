@@ -1,6 +1,7 @@
 import type { ActAnswer } from '@heynixie/contract/host';
 import type { LongHostAnswer } from '@heynixie/local-server';
 import { match } from 'ts-pattern';
+import { escapeControls } from './escape-controls.ts';
 
 export interface ActionCommand {
   readonly socketPath: string;
@@ -13,7 +14,8 @@ export interface ActionCommand {
 export async function runActionCommand(command: ActionCommand): Promise<number> {
   const requested = await command.requestAction();
 
-  command.print(formatOutcome(requested, command.socketPath));
+  // an answer may hold text from outside, such as the name of a place
+  command.print(escapeControls(formatOutcome(requested, command.socketPath)));
 
   return requested.kind === 'answered' && requested.answer.kind === 'done' ? 0 : 1;
 }
