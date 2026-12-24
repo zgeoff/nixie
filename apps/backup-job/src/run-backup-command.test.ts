@@ -5,11 +5,19 @@ import { createTempDir } from '@zgeoff/testing/fs';
 import { runBackupCommand } from './run-backup-command.ts';
 
 test.each([
-  ['NIXIE_BACKUP_DIR', '202612240900'],
-  ['NIXIE_FILES_DIR', 'fetched'],
+  [
+    'NIXIE_BACKUP_DIR',
+    '202612240900',
+    'the folder that nixie shares with the backup job, and nixie removes old sets from there',
+  ],
+  [
+    'NIXIE_FILES_DIR',
+    'fetched',
+    'the files folder, which the backup job sends to storage whole, so the keys would go there beside the data',
+  ],
 ])(
   'it refuses to fetch into the folder that %s names, and starts no restic',
-  async (setting, name) => {
+  async (setting, name, why) => {
     const folder = join(createTempDir('nixie-backup-command').path, 'kept');
 
     mkdirSync(folder);
@@ -40,11 +48,13 @@ test.each([
     expect({ code, lines: lines.map((line): unknown => JSON.parse(line)), started }).toStrictEqual({
       code: 1,
       lines: [
-        expect.objectContaining({
+        {
+          time: '1970-01-01T00:00:01.000Z',
+          level: 'error',
           event: 'backup.refused',
           reason: 'folder-reserved',
-          detail: expect.stringContaining(`is in ${folder}`),
-        }),
+          detail: `${join(folder, name)} is in ${folder}, ${why}; name a folder outside it`,
+        },
       ],
       started: [],
     });
