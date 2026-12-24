@@ -172,6 +172,15 @@ export function createVerifyRegistry(): Wringer {
       data: controlRoutes.backups.output,
       run: (_args, ctx) => postControl(ctx.drivers.http, controlRoutes.backups, {}),
     })
+    .action({
+      name: 'disk',
+      summary:
+        'Make nixie read its disk as 93% full with --state full, or as it is again with --state real. It fills no disk. It moves the clock a minute, so nixie checks at once',
+      effect: 'write',
+      input: controlRoutes.updateDisk.input,
+      data: controlRoutes.updateDisk.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updateDisk, input),
+    })
     .command({
       path: ['conversation', 'turn'],
       summary:

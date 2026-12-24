@@ -121,6 +121,14 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
 
       return { restored: restore.snapshot };
     },
+    updateDisk: async (disk) => {
+      await nixie.updateDisk(disk.state);
+
+      // nixie checks its disk twice a minute, so this makes it check now
+      nixie.advanceClock(60_000);
+
+      return disk;
+    },
     modelReceived: async (received) => ({
       requests: await countModelRequests(model, received.text),
     }),

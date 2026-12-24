@@ -229,6 +229,11 @@ export const controlRoutes = {
     }),
     output: z.strictObject({ restored: z.string() }),
   },
+  updateDisk: {
+    path: '/control/update-disk',
+    input: z.strictObject({ state: z.enum(['full', 'real']) }),
+    output: z.strictObject({ state: z.enum(['full', 'real']) }),
+  },
   modelReceived: {
     path: '/control/model-received',
     input: z.strictObject({ text: z.string().min(1) }),

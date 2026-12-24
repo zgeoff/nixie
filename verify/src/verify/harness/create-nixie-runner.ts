@@ -70,6 +70,9 @@ export interface NixieRunner {
   // Makes nixie's check of the sandbox host fail, or pass again. It holds until a reset.
   readonly updateSandboxHost: (state: 'on' | 'off') => Promise<void>;
 
+  // Makes nixie read its disk as nearly full, or as it is again. It holds until a reset.
+  readonly updateDisk: (state: 'full' | 'real') => Promise<void>;
+
   readonly stop: () => Promise<void>;
 }
 
@@ -89,6 +92,7 @@ export async function createNixieRunner(options: NixieRunnerOptions): Promise<Ni
   const env = nixieEnvSchema.parse(options.env);
   const folder = dirname(env.NIXIE_DATA_PATH);
   const sandboxHostOffPath = join(folder, 'sandbox-host-off');
+  const diskFullPath = join(folder, 'disk-full');
 
   // A store outlives this program, and nixie's clock must never run back on it. The file is written
   // last, so a folder without it holds no whole store.
@@ -113,6 +117,7 @@ export async function createNixieRunner(options: NixieRunnerOptions): Promise<Ni
         NIXIE_TEST_SKIPPED_MS: String(running.skippedMs),
         NIXIE_TEST_SANDBOX_HOST_OFF_PATH: sandboxHostOffPath,
         NIXIE_TEST_STAND_INS: JSON.stringify(options.standIns),
+        NIXIE_TEST_DISK_FULL_PATH: diskFullPath,
       },
 
       // the channel that moves nixie's clock
@@ -247,6 +252,8 @@ export async function createNixieRunner(options: NixieRunnerOptions): Promise<Ni
     },
     updateSandboxHost: (state) =>
       state === 'off' ? writeFile(sandboxHostOffPath, '') : rm(sandboxHostOffPath, { force: true }),
+    updateDisk: (state) =>
+      state === 'full' ? writeFile(diskFullPath, '') : rm(diskFullPath, { force: true }),
     stop: async () => {
       running.child?.kill('SIGTERM');
 

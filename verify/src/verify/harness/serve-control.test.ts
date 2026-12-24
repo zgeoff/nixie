@@ -28,6 +28,7 @@ function setupTest() {
     shipBackup: () => note('shipBackup', { published: [], failed: [] }),
     backups: () => note('backups', { backups: [] }),
     restoreBackup: () => note('restoreBackup', { restored: 'data-1' }),
+    updateDisk: (disk) => note('updateDisk', disk),
     modelReceived: () => note('modelReceived', { requests: 0 }),
     modelInput: () => note('modelInput', { text: '', system: '' }),
     tasks: () => note('tasks', { tasks: [] }),

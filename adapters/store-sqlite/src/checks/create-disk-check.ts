@@ -10,7 +10,10 @@ export interface DiskCheckOptions {
   readonly fullPercent: number;
 }
 
-type ReadVolume = (path: string) => Promise<{ readonly blocks: number; readonly bavail: number }>;
+// The size of the volume that holds a path, and what is free of it, in blocks. It throws as statfs does.
+export type ReadVolume = (
+  path: string,
+) => Promise<{ readonly blocks: number; readonly bavail: number }>;
 
 // Tells you before a volume that nixie writes to is full, by the fullest one.
 export function createDiskCheck(

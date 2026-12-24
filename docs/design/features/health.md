@@ -1,87 +1,137 @@
-# Health and logs
+# Health
 
-nixie says whether it is well in three places: an address that a deployment probes, a short section
-on a page, and one line in the log for each change. The person who runs nixie learns that the disk
-is filling or a backup is late before it costs them anything. You can ask the assistant what is
-wrong and get the same answer.
+nixie says whether it is well in three places. A page lists each part and what is wrong with it. Two
+addresses answer one word to whatever runs nixie, so a deployment can restart it or wait for it. The
+log gets one line when a part breaks and one when it recovers. You hear nothing while all is well.
 
-## Behaviours
-
-| What v1 does                                                                                              | v2      | Reason for a change                                                                                                 |
-| --------------------------------------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------- |
-| `/health/live` answers whether the process can query its database                                         | changed | It passes whenever nixie answers. nixie exits when the thread of its store ends, and the deployment starts it again |
-| `/health/ready` answers 503 when the database can't be used                                               | kept    |                                                                                                                     |
-| Answers 200 and `degraded` when something it depends on is down, so nixie stays reachable                 | kept    |                                                                                                                     |
-| Watches the disk, and warns at 90% full                                                                   | kept    |                                                                                                                     |
-| Watches backups, and warns when none was published in two intervals                                       | kept    |                                                                                                                     |
-| Watches the sandbox host and its images                                                                   | kept    |                                                                                                                     |
-| Watches the conversation's own sandbox, and whether its work has started                                  | kept    | The sandboxes service gives this check, with the host and the images. The agent's check is about failing turns      |
-| Counts a check that has not run yet as not ready                                                          | kept    | So does an answer older than three of its intervals                                                                 |
-| Reports failed conversation turns as advice, which never changes the status                               | kept    |                                                                                                                     |
-| Answers from the last disk and sandbox reports in memory, so a slow check never holds a probe up          | kept    |                                                                                                                     |
-| `nixie health` prints the report and exits 0 only when it is ready. `--live` asks about the process alone | kept    |                                                                                                                     |
-| Reports each part and its reason                                                                          | changed | The two public addresses answer the status word alone. The host command and the page give the rest                  |
-| Shows the last good backup and each plan's sign-in on a page                                              | kept    | A plan's sign-in is on the [Models page](models.md), beside the button that fixes it                                |
-| Reports the model gateway and the definitions sync                                                        | dropped | v2 has neither                                                                                                      |
-| Logs one JSON line per event, with a level when it isn't info                                             | kept    |                                                                                                                     |
-| Leaves out of a line any field that holds an object or a list                                             | kept    | An error gives its class and code, and never its message                                                            |
-| Logs a part when it breaks, again when its reason changes, and once when it recovers                      | kept    |                                                                                                                     |
-| Gives the assistant no tool that says what is wrong                                                       | changed | You can ask the assistant what is held and what keeps failing. A task can't look                                    |
-
-## In code
+## The whole feature in code
 
 ```ts
-// The distribution. Each check comes from the package that knows the answer.
+await act('health.read', {});
+// → { status: 'degraded', parts: [
+//     { part: 'disk', isReady: false, reason: 'the volume that holds nixie.db is 93% full' },
+//     { part: 'backups', isReady: true, note: 'backups are off' }, …] }
+```
+
+```text
+GET /health/live    200 ready       nixie answers, even in the middle of a long upgrade
+GET /health/ready   200 ready       every part that counts is well
+                    200 degraded    something nixie depends on is down, and the page still opens
+                    503 unready     the store can't be used, or nixie is still starting
+nixie health        the whole report on the host, with exit 0 only when it is ready
+```
+
+## What changes from v1, and why
+
+- **The page shows every part with its reason,** such as a disk that is nearly full.
+- **`/health/live` passes whenever nixie answers.** It doesn't ask the database. Instead, nixie
+  exits when the thread of its store ends, and the deployment starts it again.
+- **The checks of the model gateway and the definitions sync go**, because v2 has neither.
+
+Everything else stays as in v1. A builder could overlook these six:
+
+- A part that hasn't been checked yet counts as not ready, and so does an answer older than three of
+  its intervals. A check that died can't leave a green light on.
+- Failing turns and failing background work are advice. They show on the page and never change the
+  word.
+- The page shows the last good backup and how each model provider stands, as v1's does for plans.
+- The checks go on during a pause.
+- The assistant can't read this report. It can say what is paused and which work keeps failing, from
+  `kernel.status`.
+- Health sends no notification. A late backup sends its own, and so does a sign-in that ended.
+
+## The detail
+
+### How it's wired
+
+```ts
+// The app. Built. Each check comes from the package that knows the answer
 const health = createHealth({
-  clock, // the host's own, which tells how old a check's answer is
+  clock,
   checks: [
-    createStoreCheck(store), // required
-    createDiskCheck({ paths: [dataPath, filesDir, backupDir], fullPercent: 90 }), // dependency
-    createFilesCheck({ filesDir, listKept }), // dependency: files gone from the files folder
-    boxes.healthCheck, // dependency: the host, its images and the sandboxes that nixie keeps
-    backups.check, // dependency
-    running.healthCheck, // advice: failed turns
-    models.check, // advice: a key file that is missing or empty
-    createWorkCheck(ports.readStatus), // advice: failing work, refused places, features left out
+    createStoreCheck(store),
+    createDiskCheck({ paths, fullPercent: 90 }),
+    createFilesCheck(keptFolder), // files that are gone from their folder
+    boxes.healthCheck, // the sandbox host, its images and the sandboxes nixie keeps
+    backups.check,
+    assistant.agent.healthCheck, // turns that keep failing
+    modelChoice.check, // a key file that is missing or empty
+    createWorkCheck(ports.readStatus), // background work that keeps failing
   ],
 });
 ```
 
 ```ts
-// Your page, the assistant and nixie health all read this one report.
-await act('health.read', {});
-// → { status: 'degraded', parts: [{ part: 'disk', isReady: false, reason: 'the data volume is 93% full' }] }
+'health.read': ['you'], // who may call it, in the app's table
 ```
 
-```text
-GET /health/ready → 200 degraded
-
-{"time":"2027-03-02T10:15:00.000Z","event":"health.part_unready","level":"warn","part":"disk","reason":"the data volume is 93% full"}
+```ts
+// NEW: the web module, and the only part that is left
+export const healthModule: WebModule = {
+  name: 'health',
+  nav: [{ label: 'Health', to: '/health' }],
+  needs: ['health.read'],
+  routes,
+};
 ```
 
-- The assistant's prompt says: "Use it with `nixie_status` when the user asks why something has not
-  happened."
-- The page shows each part with its reason, a part that is off with its note, and a place that your
-  rules refuse on a line of its own. A refused place is your choice, and no fault.
-- The last good backup links to [backups](backups.md), and a sign-in that ended to the
-  [Models page](models.md).
-- Nobody gets a notice from health. A late backup and an ended sign-in each send their own.
-- A deployment watches the log for lines at `error`. nixie writes that level only for something a
-  person should look at.
+### The operation
 
-**The sandbox host goes silent in the night, while nixie is paused.** The checks go on in a pause.
-The host's part fails after its time limit, the log gets one line, and `/health/ready` answers 200
-and `degraded`, so you can still open the page. The reason stays the same, so no second line
-follows. nixie restarts, and each part counts as not ready until its first check ends. The host
-answers again, and one line says so.
+`health.read` takes `{}` and never refuses. It answers from the last checks in memory, so a slow
+part never holds it up. It changes nothing, so it has no card. The feature has no events and no
+tables, and a restart checks every part again.
 
-## Core designs it uses
+### The page
 
-- [Health and logs](../core/health-and-logs.md): the report, the two addresses, the log and its
-  rules. This feature adds a page.
-- [Sandboxes](../../architecture/sandboxes.md): the check of the sandbox host, its images and the
-  sandboxes that nixie keeps.
-- [Agent](../core/agent.md): the check of failed turns.
-- [Backup and restore](../core/backup-and-health.md): the check of late and failed backups.
-- [Kernel actions](../../architecture/actions.md): `readStatus`, with the failing work.
-- [Web server](../core/web-server.md): the two addresses, with no session.
+- The first line says how nixie is as a whole: that all is well, that something it needs isn't well,
+  or that it can't work. Advice never changes the word, so with failing advice alone the line says
+  that nixie works and that something needs a look. It says that all is well only when every part
+  is.
+- Parts that aren't ready come first, each with its reason. The others follow, each with its note
+  when it has one, such as that backups are off.
+- Each part has a plain name, such as "Disk" or "Sandbox host". A part with no name of its own shows
+  the name the check gave it, so a new check needs no change here.
+- The part for background work links to the page "What keeps failing" in the web shell. That page
+  gives the reasons and the places your rules refuse.
+- No event says that a part changed, so the page reads again each minute while its tab is visible,
+  as "What keeps failing" does.
+- Under the parts, the page says when the last good backup was, from `backups.read`. While a restore
+  waits for you, it says instead that nothing is backed up until you resume. It also says how each
+  model provider that you connected stands, from `models.read`, which doesn't tell a plan from a
+  key. Each line links to its own page, [Backups](backups.md) or [Models](models.md), when the app
+  has that page. The page hides a line when your session doesn't have the operation, as in an app
+  without that feature.
+- When nixie doesn't answer, the page says that, and never shows the last report as if it were now.
+  The web client tries a failed read again for minutes and keeps the old answer meanwhile, so the
+  page takes the report away at the first failed try, and when a read is still open a minute later.
+  "What keeps failing" treats its list the same way, because this page links to it.
+
+### What arrives in the middle
+
+- **The sandbox host goes silent at night, while nixie is paused.** Its check ends after two
+  seconds. The log gets one line, the address answers `degraded` with a 200, and the page names the
+  host. No second line follows while the reason stays the same. One line says when it is back.
+- **nixie restarts.** Each part shows as not checked yet, and the page fills in within a minute.
+- **The store's thread ends.** nixie logs `store.ended` and exits, and the deployment starts it
+  again.
+
+## How it's built
+
+The checks, the operation, both addresses, the host command and the log lines are built, with their
+tests. Only the web module, with its page, is left.
+
+Port `apps/web/src/admin/format-health.test.ts` from v1, for the parts that still exist.
+
+Give `bun verify` an action that makes nixie read its disk as 93% full, with no real disk filled.
+Let it also start nixie with a backup folder and no backup job, so that a backup is late once the
+clock moves.
+
+Prove it with these `bun verify` journeys:
+
+- You open Health, and `bun verify` fills the disk. The page names the disk and how full it is.
+- nixie keeps backups, and none is received for two intervals. The page says so under "Backups".
+- You open Health, and every part is ready. `bun verify` turns the sandbox host off. Within two
+  minutes the page names the host and its reason, and `/health/ready` answers `degraded`.
+  `bun verify` turns the host on, and every part is ready again.
+- You pause nixie and turn the host off. The page still names the host.
+- You follow the link to "What keeps failing" and come back.

@@ -101,5 +101,8 @@ function readNixieEnv(options: LocalNixieOptions, webDir: string) {
     NIXIE_IMPD_TOKEN_PATH: join(dataFolder, 'impd.token'),
     NIXIE_MODEL_IMAGE: `guest@sha256:${'a'.repeat(64)}`,
     ...(options.hasCode ? { NIXIE_CODE_IMAGE: TEST_IMAGE } : {}),
+
+    // beside the store, so a reset empties it too
+    ...(options.hasBackups ? { NIXIE_BACKUP_DIR: join(dataFolder, 'backups') } : {}),
   };
 }
