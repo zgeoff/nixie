@@ -125,7 +125,8 @@ async function readShownText(
     : readMessageWords(wired, message, options);
 }
 
-const CALL_STAYS = 'What nixie wrote to make this call, in its own record of the conversation';
+const CALL_STAYS =
+  'What nixie wrote to make this call, in its own record. What the call made stays too, such as a file.';
 
 // A result can be very long, so the card names the call.
 async function readCallFields(

@@ -106,7 +106,8 @@ test('it asks you first, on a card that names the tool and the time', async () =
         { label: 'Used', value: '2027-01-15T08:00:00.000Z' },
         {
           label: 'Stays',
-          value: 'What nixie wrote to make this call, in its own record of the conversation',
+          value:
+            'What nixie wrote to make this call, in its own record. What the call made stays too, such as a file.',
         },
       ],
     },
