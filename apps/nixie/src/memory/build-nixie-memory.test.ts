@@ -1,15 +1,23 @@
 import { expect, test } from 'bun:test';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
+import type { InputOf } from '@heynixie/kernel/test-utils';
 import { readRecalled } from '@heynixie/memory/test-utils';
+import type { RuleBody } from '@heynixie/rules';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
+import type { NixieOperations } from '../start/build-nixie-features.ts';
 
 interface Source {
   readonly type: 'threads.message' | 'threads.thread';
   readonly id: string;
 }
+
+type ForgottenItems = Extract<
+  InputOf<NixieOperations['memory.forget']>,
+  { readonly items: unknown }
+>['items'];
 
 async function setupTest(replies: readonly ScriptedReply[]) {
   const testHost = await startAssistantTestHost(replies);
@@ -53,6 +61,36 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
       return written.value;
     },
+    recallTopic: (topic: string) =>
+      ({ toolUses: [{ name: 'memory_recall', input: { topic } }], stop: 'tool_uses' }) as const,
+    forget: (items: ForgottenItems) => nixie.you.act('memory.forget', { items }),
+
+    // Leaves no rule that allows a change of memory, so each one asks and offers a rule.
+    retireAllowRule: async () => {
+      const listed = await nixie.you.act('rules.list', {});
+
+      invariant(listed.kind === 'done', `the rules list ended ${listed.kind}`);
+
+      const rule = listed.value.find(
+        (candidate) => candidate.body?.name === 'allow-undoable-changes',
+      );
+
+      invariant(rule !== undefined, 'the starter rule is there');
+
+      await nixie.you.act('rules.change', { kind: 'retire', rule: rule.rule, base: rule.version });
+    },
+    readCard: async () => {
+      const questions = await nixie.you.act('kernel.questions', { state: 'open' });
+
+      invariant(questions.kind === 'done', `the questions read ended ${questions.kind}`);
+
+      const [question] = questions.value;
+
+      invariant(question?.description.kind === 'drawn', 'one open question has its description');
+
+      return question;
+    },
+    writeRule: (body: RuleBody) => nixie.you.act('rules.change', { kind: 'write', body }),
     readItems: async () => {
       const recalled = await nixie.you.act('memory.recall', { includeRetired: true });
 
@@ -87,6 +125,90 @@ test('it says that a fact with any other source is not from your own words', asy
   const [item] = await ctx.readItems();
 
   expect(item).toMatchObject({ provenance: 'untrusted', sources: [{ words: null }] });
+});
+
+test('it shows the source on a card that also offers a rule to allow the change from now on', async () => {
+  const ctx = await setupTest([{ text: 'Noted.' }]);
+  const message = await ctx.post('The spare key is with Ola.');
+
+  await ctx.retireAllowRule();
+  await ctx.remember(CONVERSATION_THREAD_ID, 'Ola has the spare key', 'owner', message);
+
+  const card = await ctx.readCard();
+
+  expect(card).toMatchObject({
+    description: {
+      value: {
+        fields: expect.arrayContaining([{ label: 'Source', value: 'The spare key is with Ola.' }]),
+      },
+    },
+    reason: { reason: { detail: { always: { name: 'always memory.remember' } } } },
+  });
+});
+
+test('it never takes a fact from elsewhere as your own words, whatever rule allows it', async () => {
+  const ctx = await setupTest([{ text: 'Noted.' }]);
+  const wordless = await ctx.post('...');
+
+  const thread = { type: 'threads.thread' as const, id: CONVERSATION_THREAD_ID };
+
+  await ctx.retireAllowRule();
+
+  await ctx.writeRule({
+    name: 'always memory.remember',
+    ruling: 'allow',
+    effects: ['memory.remember', 'memory.change-owner'],
+  });
+
+  await ctx.remember(CONVERSATION_THREAD_ID, 'Ola has the spare key', 'owner', thread);
+  await ctx.remember(CONVERSATION_THREAD_ID, 'Ola lives next door', 'owner', wordless);
+
+  const items = await ctx.readItems();
+
+  expect(items).toMatchObject([
+    { text: 'Ola lives next door', provenance: 'untrusted' },
+    { text: 'Ola has the spare key', provenance: 'untrusted' },
+  ]);
+});
+
+test('it leaves no gist of a forgotten fact in an earlier answer that listed its topic', async () => {
+  const ctx = await setupTest([]);
+
+  const thread = { type: 'threads.thread' as const, id: CONVERSATION_THREAD_ID };
+
+  await ctx.rememberAsYou('Ola lives next door', thread);
+
+  const key = await ctx.rememberAsYou('Ola has the spare key', thread);
+
+  ctx.reply(ctx.recallTopic('Home'), { text: 'That is all.' }, { text: 'Forgotten.' });
+
+  await ctx.post('What do you know about home?');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(2);
+  });
+
+  await ctx.forget([{ itemID: key.itemID, version: 1, state: 'active' }]);
+  await ctx.post('And now?');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(3);
+  });
+
+  const holdsGist = ctx.requests.map((request) =>
+    JSON.stringify(request).includes('ola has the spare key'),
+  );
+
+  expect({
+    listed: ctx.requests[1]?.messages.at(-1),
+    holdsGist: holdsGist.slice(1),
+  }).toStrictEqual({
+    listed: expect.objectContaining({
+      name: 'memory_recall',
+      text: expect.stringContaining('ola has the spare key'),
+    }),
+    holdsGist: [true, false],
+  });
 });
 
 test('it refuses a task a note about the assistant itself, and lets the conversation write one', async () => {

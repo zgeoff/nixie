@@ -5,6 +5,9 @@ import type { MemoryOptions } from '@heynixie/memory';
 import { findAskingThread } from '@heynixie/threads';
 import type { ThreadsService } from '@heynixie/threads';
 import { z } from 'zod';
+import { isFromUser } from './is-from-user.ts';
+import { isOwnMessage } from './is-own-message.ts';
+import type { Message } from './types.ts';
 
 const MESSAGE_TYPE = 'threads.message';
 
@@ -31,7 +34,7 @@ export function buildNixieMemory(needs: NixieMemoryNeeds) {
         ...(threadID === null ? [] : [threadID]),
       ]);
 
-      return message !== null && isFromUser(message);
+      return message !== null && isOwnMessage(message);
     },
     describeRecord: async (wired, action, subject) => {
       if (subject.type !== MESSAGE_TYPE) {
@@ -54,8 +57,6 @@ export function buildNixieMemory(needs: NixieMemoryNeeds) {
   });
 }
 
-type Message = Awaited<ReturnType<ThreadsService['readRecord']>>[number];
-
 async function readMessage(
   needs: NixieMemoryNeeds,
   wired: WiredRead,
@@ -71,10 +72,6 @@ async function readMessage(
   }
 
   return null;
-}
-
-function isFromUser(message: Message): boolean {
-  return message.from.kind === 'user' || message.from.kind === 'heard';
 }
 
 const MAX_SHOWN_WORDS = 300;
