@@ -612,6 +612,51 @@ test.each([
   },
 );
 
+test('it loses an imported stream, and no file of its code run, once the user forgets the imported run whose file it read', async () => {
+  const ctx = await setupTest({
+    tasks: [],
+    results: [
+      {
+        sequence: 10,
+        thread: 'conversation',
+        files: [
+          { fileID: 'k3x9m2p7qa', path: 'out/beds.csv', text: 'pea,3', mediaType: 'text/csv' },
+        ],
+      },
+      {
+        sequence: 12,
+        thread: 'conversation',
+        call: { sequence: 11, files: [{ path: 'beds.csv', file: 'k3x9m2p7qa' }] },
+        files: [
+          { fileID: 'm8q2w4z1xb', path: 'out/rows.csv', text: 'bean', mediaType: 'text/csv' },
+          {
+            fileID: 'p4r6t8w2ya',
+            path: '',
+            text: 'peas',
+            mediaType: 'text/plain',
+            stream: 'stdout',
+          },
+        ],
+      },
+    ],
+    sends: [],
+  });
+
+  await ctx.runImport();
+
+  const nixie = await ctx.startNixie();
+  const beds = await nixie.resolveFile('k3x9m2p7qa');
+
+  invariant(beds !== null, 'the v1 file ID names the imported file');
+
+  await nixie.owner.act('code.forget', { run: await ctx.readRunID(beds) });
+
+  const stream = await nixie.resolveFile('p4r6t8w2ya');
+  const written = await nixie.resolveFile('m8q2w4z1xb');
+
+  expect({ stream, written }).toStrictEqual({ stream: null, written: expect.any(String) });
+});
+
 test.each([
   { name: 'forgotten', content: { kind: 'erased', erasedAtMs: 1 } },
   {

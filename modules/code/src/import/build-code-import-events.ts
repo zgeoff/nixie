@@ -69,8 +69,17 @@ export interface CodeImportEvents {
 export function buildCodeImportEvents(plan: CodeImportPlan, newID: () => string): CodeImportEvents {
   const contents: CodeImportContent[] = [];
 
+  const runIDs = new Map(
+    plan.runs.flatMap((run) => run.files.map((file) => [file.fileID, run.runID] as const)),
+  );
+
   const runs = plan.runs.flatMap((run) => {
     const runRef = { type: RUN_SUBJECT_TYPE, id: run.runID };
+
+    // A forget follows a copy one step only, so a stream copies the run that wrote an input too.
+    const writers = new Set(run.inputs.flatMap((target) => runIDs.get(target.id) ?? []));
+
+    const sources = [...run.inputs, ...[...writers].map((id) => ({ type: RUN_SUBJECT_TYPE, id }))];
     const copiedFrom = { role: 'copied-from', target: { type: 'event', id: run.sourceEventID } };
 
     const ran: ImportRecord = {
@@ -103,7 +112,7 @@ export function buildCodeImportEvents(plan: CodeImportPlan, newID: () => string)
           actorID: run.actorID,
           references: [
             { role: 'copies', target: runRef },
-            ...(file.isStream ? run.inputs.map((target) => ({ role: 'copies', target })) : []),
+            ...(file.isStream ? sources.map((target) => ({ role: 'copies', target })) : []),
             copiedFrom,
           ],
           ...(file.isStream ? { isListed: false } : {}),
@@ -118,10 +127,6 @@ export function buildCodeImportEvents(plan: CodeImportPlan, newID: () => string)
 
     return [ran, ...files];
   });
-
-  const runIDs = new Map(
-    plan.runs.flatMap((run) => run.files.map((file) => [file.fileID, run.runID] as const)),
-  );
 
   const sends = plan.sends.flatMap((send) => {
     const runID = runIDs.get(send.fileID);
