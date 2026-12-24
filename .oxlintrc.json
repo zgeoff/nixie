@@ -452,6 +452,7 @@
               "apps/nixie/src/release/",
               "apps/nixie/src/operation-types/",
               "apps/nixie/src/schema/print-revision-lines.ts",
+              "apps/nixie/src/config/print-config-schema.ts",
               "apps/nixie/src/image/run-image-check.ts",
               "apps/nixie/src/image/run-preview-check.ts",
               "apps/nixie/src/image/run-recipe-check.ts"

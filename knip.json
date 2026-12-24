@@ -34,6 +34,7 @@
         // the check of released migrations runs it by its path; knip calls this line redundant, but only
         // with it do the names it uses have a user in bun run boundaries
         "src/schema/print-revision-lines.ts!",
+        "src/config/print-config-schema.ts!",
         // the web client's build starts from this entry, by its path
         "web/main.ts!",
         "web/test-utils/start-garden-web.tsx",

@@ -1,0 +1,145 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "nixie's settings file",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "data_path": {
+      "description": "The file that holds the store.",
+      "type": ["string", "null"]
+    },
+    "root_key_path": {
+      "description": "The file that holds the root key.",
+      "type": ["string", "null"]
+    },
+    "owner_zone": {
+      "description": "The time zone nixie reads times in until a message of yours brings another, such as Europe/Lisbon. UTC by default.",
+      "type": ["string", "null"]
+    },
+    "owner_name": {
+      "description": "The name the model calls you.",
+      "type": ["string", "null"]
+    },
+    "wake_after": {
+      "description": "How long the conversation is idle before nixie wakes it, such as 15m.",
+      "type": ["string", "null"]
+    },
+    "log_level": {
+      "description": "debug, info, warn or error. info by default.",
+      "type": ["string", "null"]
+    },
+    "port": {
+      "description": "The port that serves the API and the web client.",
+      "type": ["integer", "null"]
+    },
+    "listen": {
+      "description": "The IP address to listen on. This machine alone by default.",
+      "type": ["string", "null"]
+    },
+    "origin": {
+      "description": "The address your browser opens: https, or http on localhost, with no path.",
+      "type": ["string", "null"]
+    },
+    "reader_tokens": {
+      "description": "The file that holds the tokens whose sessions can only read.",
+      "type": ["string", "null"]
+    },
+    "web_dir": {
+      "description": "The folder that holds the web client.",
+      "type": ["string", "null"]
+    },
+    "encoder_dir": {
+      "description": "The folder that holds the search model.",
+      "type": ["string", "null"]
+    },
+    "files_dir": {
+      "description": "The folder that nixie keeps files in.",
+      "type": ["string", "null"]
+    },
+    "backup_dir": {
+      "description": "The folder that nixie shares with the backup job.",
+      "type": ["string", "null"]
+    },
+    "backup_every": {
+      "description": "How often nixie backs itself up, such as 30m, or off. 1h by default.",
+      "type": ["string", "null"]
+    },
+    "request_copies_dir": {
+      "description": "The folder that keeps a copy of each request to the model.",
+      "type": ["string", "null"]
+    },
+    "model_api": {
+      "description": "The API that the first model speaks.",
+      "type": ["string", "null"]
+    },
+    "model": {
+      "description": "The name of the first model.",
+      "type": ["string", "null"]
+    },
+    "model_base_url": {
+      "description": "The address of the model's API.",
+      "type": ["string", "null"]
+    },
+    "model_effort": {
+      "description": "How hard the model thinks.",
+      "type": ["string", "null"]
+    },
+    "model_credential": {
+      "description": "The kind of credential the key file holds.",
+      "type": ["string", "null"]
+    },
+    "model_key_path": {
+      "description": "The file that holds the model's key.",
+      "type": ["string", "null"]
+    },
+    "model_context_window": {
+      "description": "The model's context window in tokens, for a model server of your own.",
+      "type": ["integer", "null"]
+    },
+    "model_within": {
+      "description": "The one private network that the model may answer from, such as 192.168.1.20/32.",
+      "type": ["string", "null"]
+    },
+    "model_sees_pictures": {
+      "description": "yes when the model reads images, or no.",
+      "type": ["string", "null"]
+    },
+    "impd_url": {
+      "description": "The address of the sandbox host. With none, nixie runs with no model.",
+      "type": ["string", "null"]
+    },
+    "impd_token_path": {
+      "description": "The file that holds the sandbox host's token.",
+      "type": ["string", "null"]
+    },
+    "model_image": {
+      "description": "The image that the model's guest runs in. The release sets it.",
+      "type": ["string", "null"]
+    },
+    "code_image": {
+      "description": "The image that the model's code runs in. The release sets it.",
+      "type": ["string", "null"]
+    },
+    "host_addresses": {
+      "description": "The host's own addresses, which nixie calls only for an origin in local_origins.",
+      "type": ["array", "null"],
+      "items": {
+        "type": "string"
+      }
+    },
+    "egress_deny": {
+      "description": "More addresses or networks that nixie never calls.",
+      "type": ["array", "null"],
+      "items": {
+        "type": "string"
+      }
+    },
+    "local_origins": {
+      "description": "The origins of servers on the host that nixie may call, such as http://localhost:11434.",
+      "type": ["array", "null"],
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

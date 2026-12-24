@@ -18,7 +18,7 @@ import type { CopyArgs } from './backup/parse-copy-args.ts';
 import { runBackup } from './backup/run-backup.ts';
 import { runRestore } from './backup/run-restore.ts';
 import { runStageBackup } from './backup/run-stage-backup.ts';
-import { readNixieSettings } from './config/read-nixie-settings.ts';
+import { readDeploymentSettings } from './config/read-deployment-settings.ts';
 import { formatSandboxManifest } from './deployment/format-sandbox-manifest.ts';
 import { parseExportArgs } from './export/parse-export-args.ts';
 import { runExport } from './export/run-export.ts';
@@ -90,7 +90,7 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
     return 2;
   }
 
-  const read = readNixieSettings(io.env);
+  const read = await readDeploymentSettings(io.env, io.readText);
 
   if (read.kind === 'refused') {
     // A deployment reads the one line that health prints, and the start already told of the setting.

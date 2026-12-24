@@ -1,6 +1,6 @@
 # Runs nixie and its backup job from the images of one release, on one host. Take this file from a
 # release, whose copy names each image by its version and digest: the images in the repository's copy
-# don't exist. The guide in docs/guides/compose.md has each step. You change nixie.env, backup.env,
+# don't exist. The guide in docs/guides/compose.md has each step. You change config.yaml, backup.env,
 # .env and the files in secrets/, and never this file, so an upgrade replaces it whole.
 name: nixie
 
@@ -61,8 +61,8 @@ services:
     depends_on:
       setup:
         condition: service_completed_successfully
-    env_file: nixie.env
     environment:
+      NIXIE_CONFIG_PATH: /etc/nixie/config.yaml
       NIXIE_PORT: '8080'
       NIXIE_LISTEN: 0.0.0.0
       NIXIE_FILES_DIR: /data/files
@@ -74,6 +74,7 @@ services:
     volumes:
       - data:/data
       - secrets:/run/secrets:ro
+      - ./config.yaml:/etc/nixie/config.yaml:ro
       - restore:/restore
     tmpfs:
       - /tmp:size=64m
