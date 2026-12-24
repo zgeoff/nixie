@@ -1,10 +1,11 @@
 import { EVENTS_OWNER } from '@heynixie/events';
 import invariant from 'tiny-invariant';
-import type { PayloadRead, ReadTransaction } from '../core-tier/types.ts';
+import type { EventEnvelope, PayloadRead, ReadTransaction } from '../core-tier/types.ts';
 import type { KernelContext } from '../kernel-parts.ts';
 
 export interface OpenedEvent {
-  readonly kind: string;
+  // Never sealed, so its subject, references and clear fields can hold words of their own.
+  readonly envelope: EventEnvelope;
 
   // The payload as JSON, then each attachment and each derived part, as the log's keys open them.
   readonly texts: readonly string[];
@@ -12,7 +13,7 @@ export interface OpenedEvent {
 
 const PAGE_SIZE = 500;
 
-// Every event of the log that still holds words, opened, in log order. Throws on a part that
+// Every event of the log, opened, in log order. A forgotten one has no texts. Throws on a part that
 // doesn't open, because nobody can say what it holds.
 export function readOpenedLog(context: KernelContext): Promise<readonly OpenedEvent[]> {
   return context.read(async (ktx) => {
@@ -23,15 +24,15 @@ export function readOpenedLog(context: KernelContext): Promise<readonly OpenedEv
       const page = await context.log.read(ktx.tx, { afterSeq, limit: PAGE_SIZE });
 
       for (const envelope of page) {
-        const texts = await readTexts(context, ktx.tx, envelope.eventID);
+        const texts = await readTexts(context, ktx.tx, envelope);
 
-        opened.push({ kind: envelope.kind, texts });
+        opened.push({ envelope, texts });
 
         afterSeq = envelope.seq;
       }
 
       if (page.length < PAGE_SIZE) {
-        return opened.filter((event) => event.texts.length > 0);
+        return opened;
       }
     }
   });
@@ -40,31 +41,24 @@ export function readOpenedLog(context: KernelContext): Promise<readonly OpenedEv
 async function readTexts(
   context: KernelContext,
   tx: ReadTransaction,
-  eventID: string,
+  envelope: EventEnvelope,
 ): Promise<readonly string[]> {
   const log = context.log;
-  const db = EVENTS_OWNER.toTables(tx);
+  const eventID = envelope.eventID;
 
   const payload = await log.readPayload(tx, eventID);
 
   const texts = [...toPayloadTexts(payload, eventID)];
 
-  const attachments = await db
-    .selectFrom('events_attachments')
-    .select('attachment_id')
-    .where('event_id', '=', eventID)
-    .orderBy('position')
-    .execute();
-
-  for (const row of attachments) {
-    const attachment = await log.readAttachment(tx, row.attachment_id);
+  for (const info of envelope.attachments) {
+    const attachment = await log.readAttachment(tx, info.attachmentID);
 
     invariant(attachment.kind === 'present', `an attachment of event ${eventID} does not open`);
 
     texts.push(toText(attachment.bytes));
   }
 
-  const derived = await db
+  const derived = await EVENTS_OWNER.toTables(tx)
     .selectFrom('events_derived')
     .select('name')
     .where('event_id', '=', eventID)

@@ -168,7 +168,7 @@ export interface TestHost<Ops extends OperationMap> {
   // The payload of each event of one kind, in log order, as the log keeps it.
   readonly readKindPayloads: (kind: string) => Promise<readonly PayloadRead[]>;
 
-  // Every event that still holds words, with each sealed part opened.
+  // Every event of the log, in log order, with each sealed part opened.
   readonly readOpenedLog: () => Promise<readonly OpenedEvent[]>;
   readonly read: <S extends Scope, T>(
     feature: Feature<S>,

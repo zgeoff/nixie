@@ -61,13 +61,8 @@ async function setupTest(options: { bytes?: number; known?: readonly string[] } 
   const act = (operation: string, input: object) =>
     testHost.capability().actByName(operation, input);
 
-  const readBody = async (requestID: string) => {
-    const read = await parts.models.copies?.readCopyBody(requestID, {
-      read: testHost.host.readPorts,
-    });
-
-    return read?.kind === 'read' ? new TextDecoder().decode(read.bytes) : (read?.kind ?? null);
-  };
+  const readCopy = (requestID: string) =>
+    parts.models.copies?.readCopyBody(requestID, { read: testHost.host.readPorts });
 
   return {
     testHost,
@@ -113,16 +108,22 @@ async function setupTest(options: { bytes?: number; known?: readonly string[] } 
         { read: testHost.host.readPorts, write: testHost.host.writePorts },
       );
     },
-    readBody,
+    readBody: async (requestID: string) => {
+      const read = await readCopy(requestID);
 
-    // The body of each copy in the storage, opened, under its request's ID.
+      return read?.kind === 'read' ? new TextDecoder().decode(read.bytes) : (read?.kind ?? null);
+    },
+
+    // The body of each copy in the storage, under its request's ID. Throws on one that doesn't open.
     readBodies: async () => {
       const bodies = new Map<string, string>();
 
       for (const requestID of outside.held.keys()) {
-        const body = await readBody(requestID);
+        const read = await readCopy(requestID);
 
-        bodies.set(requestID, body ?? '');
+        invariant(read?.kind === 'read', `the copy of ${requestID} stayed and does not open`);
+
+        bodies.set(requestID, new TextDecoder().decode(read.bytes));
       }
 
       return bodies;

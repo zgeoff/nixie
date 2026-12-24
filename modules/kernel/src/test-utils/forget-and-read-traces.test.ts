@@ -30,12 +30,12 @@ async function setupTest() {
   return {
     // Spread, as a feature's own host helper hands it on.
     testHost: { ...testHost },
-    writeGateNote: () =>
+    writeGateNote: (text: string) =>
       testHost.write(garden, (tx) =>
         tx.append({
           kind: 'garden.noted',
           subject: { type: 'garden.note', id: 'gate' },
-          payload: { text: 'The gate code is 4417.' },
+          payload: { text },
         }),
       ),
     writeCopy: (parts: Pick<NewEvent, 'references' | 'clear' | 'payload'>) =>
@@ -54,7 +54,7 @@ async function setupTest() {
 test('it finds the words nowhere after the forget when the copy names its source', async () => {
   const ctx = await setupTest();
 
-  await ctx.writeGateNote();
+  await ctx.writeGateNote('The gate code is 4417.');
 
   await ctx.writeCopy({
     references: [{ role: 'copies', target: { type: 'garden.note', id: 'gate' } }],
@@ -72,7 +72,7 @@ test('it finds the words nowhere after the forget when the copy names its source
 test('it finds the words that a copy naming no source leaves in a sealed payload', async () => {
   const ctx = await setupTest();
 
-  await ctx.writeGateNote();
+  await ctx.writeGateNote('The gate code is 4417.');
   await ctx.writeCopy({ payload: { text: 'On the sign: The gate code is 4417.' } });
 
   const traces = await forgetAndReadTraces(ctx.testHost, {
@@ -86,10 +86,10 @@ test('it finds the words that a copy naming no source leaves in a sealed payload
   });
 });
 
-test('it finds the words that a copy leaves unsealed in the store', async () => {
+test('it finds the words that a copy leaves unsealed in the log and the store', async () => {
   const ctx = await setupTest();
 
-  await ctx.writeGateNote();
+  await ctx.writeGateNote('The gate code is 4417.');
 
   await ctx.writeCopy({
     references: [{ role: 'copies', target: { type: 'garden.note', id: 'gate' } }],
@@ -101,18 +101,22 @@ test('it finds the words that a copy leaves unsealed in the store', async () => 
     forget: ctx.forgetGateNote,
   });
 
-  expect(traces).toStrictEqual({ before: ['log: garden.noted', 'store'], after: ['store'] });
+  expect(traces).toStrictEqual({
+    before: ['log: garden.noted', 'log: garden.copied', 'store'],
+    after: ['log: garden.copied', 'store'],
+  });
 });
 
-test('it finds the words in a file that stays beside the store', async () => {
+test('it finds the words in the text or the name of a file that stays beside the store', async () => {
   const ctx = await setupTest();
 
-  await ctx.writeGateNote();
+  await ctx.writeGateNote('The gate code is 4417.');
 
   const files = new Map([
     ['first', 'The gate code is 4417.'],
     ['second', 'The gate code is 4417.'],
     ['third', 'The path is wet.'],
+    ['gate code is 4417.txt', 'A sketch.'],
   ]);
 
   const traces = await forgetAndReadTraces(ctx.testHost, {
@@ -126,15 +130,29 @@ test('it finds the words in a file that stays beside the store', async () => {
   });
 
   expect(traces).toStrictEqual({
-    before: ['log: garden.noted', 'file: first', 'file: second'],
-    after: ['file: second'],
+    before: ['log: garden.noted', 'file: first', 'file: second', 'file: gate code is 4417.txt'],
+    after: ['file: second', 'file: gate code is 4417.txt'],
   });
+});
+
+test('it names each event that holds the words, also two of one kind', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeGateNote('The gate code is 4417.');
+  await ctx.writeGateNote('The gate code is 4417 again.');
+
+  const traces = await forgetAndReadTraces(ctx.testHost, {
+    words: 'gate code is 4417',
+    forget: ctx.forgetGateNote,
+  });
+
+  expect(traces).toStrictEqual({ before: ['log: garden.noted', 'log: garden.noted'], after: [] });
 });
 
 test('it throws, and forgets nothing, when the words are nowhere before the forget', async () => {
   const ctx = await setupTest();
 
-  await ctx.writeGateNote();
+  await ctx.writeGateNote('The gate code is 4417.');
 
   let forgets = 0;
 

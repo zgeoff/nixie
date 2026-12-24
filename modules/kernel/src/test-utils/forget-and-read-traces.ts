@@ -8,14 +8,16 @@ export interface ForgetCheck {
   // them by chance, and JSON writes them as they are.
   readonly words: string;
 
-  // Forgets the source, as the user would.
+  // Forgets the source, as the user would. Resolve only once the files that go with it are removed.
   readonly forget: () => Promise<unknown>;
 
-  // The text of each file that nixie keeps beside the store, opened, under the file's name.
+  // The text of each file that nixie keeps beside the store, opened, under the file's name. Throw on
+  // one that doesn't open, because it stayed behind and nobody can say what it holds.
   readonly readFiles?: () => Promise<ReadonlyMap<string, string>>;
 }
 
-// Where the words are, such as "log: garden.noted", "store" or "file: first".
+// Where the words are, with one entry for each event, such as "log: garden.noted", for the store and
+// for each file, such as "file: first".
 export interface ForgetTraces {
   readonly before: readonly string[];
   readonly after: readonly string[];
@@ -60,16 +62,16 @@ async function readTraces(
 
   const stored = Buffer.from(testHost.store.readBytes());
 
-  const kinds = events
-    .filter((event) => event.texts.some((text) => text.includes(check.words)))
-    .map((event) => event.kind);
+  const holding = events.filter((event) =>
+    [JSON.stringify(event.envelope), ...event.texts].some((text) => text.includes(check.words)),
+  );
 
   const names = [...(files ?? [])]
-    .filter(([, text]) => text.includes(check.words))
+    .filter((file) => file.some((text) => text.includes(check.words)))
     .map(([name]) => name);
 
   return [
-    ...[...new Set(kinds)].map((kind) => `log: ${kind}`),
+    ...holding.map((event) => `log: ${event.envelope.kind}`),
     ...(stored.includes(check.words) ? ['store'] : []),
     ...names.map((name) => `file: ${name}`),
   ];

@@ -73,13 +73,13 @@ test('it opens the payload, the attachments and the derived parts of an event', 
 
   expect(events).toStrictEqual([
     {
-      kind: 'garden.noted',
+      envelope: expect.objectContaining({ eventID: noted.eventID, kind: 'garden.noted' }),
       texts: ['{"text":"The gate is green."}', 'A sketch of the gate.', 'green gate'],
     },
   ]);
 });
 
-test('it leaves out an event whose words were forgotten', async () => {
+test('it lists a forgotten event with no texts', async () => {
   const ctx = await setupTest();
 
   await ctx.writeNote('gate', { payload: { text: 'The gate is green.' } });
@@ -88,9 +88,13 @@ test('it leaves out an event whose words were forgotten', async () => {
 
   const events = await ctx.readOpenedLog();
 
-  const notes = events.filter((event) => event.kind === 'garden.noted');
+  const read = events.map((event) => [event.envelope.kind, event.texts]);
 
-  expect(notes).toStrictEqual([{ kind: 'garden.noted', texts: ['{"text":"The path is wet."}'] }]);
+  expect(read).toStrictEqual([
+    ['garden.noted', []],
+    ['garden.noted', ['{"text":"The path is wet."}']],
+    ['events.erased', expect.toBeArray()],
+  ]);
 });
 
 test('it reads a log that is longer than one page to its end', async () => {
@@ -100,10 +104,9 @@ test('it reads a log that is longer than one page to its end', async () => {
 
   const events = await ctx.readOpenedLog();
 
-  expect({ count: events.length, last: events.at(-1)?.texts }).toStrictEqual({
-    count: 501,
-    last: ['{"index":500}'],
-  });
+  expect(events.map((event) => event.texts)).toStrictEqual(
+    Array.from({ length: 501 }, (_, index) => [`{"index":${index}}`]),
+  );
 });
 
 test('it throws on a payload that does not open', async () => {
