@@ -5,7 +5,7 @@
   "type": "module",
   "dependencies": {
     "@heynixie/wire": "workspace:*",
-    "@modelcontextprotocol/server": "2.4.0",
+    "@modelcontextprotocol/server": "2.5.0",
     "ts-pattern": "5.9.2",
     "zod": "4.6.7"
   },
