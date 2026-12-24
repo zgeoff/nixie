@@ -8,17 +8,18 @@ import { buildNoisePNG } from './test-utils/build-noise-png.ts';
 import { buildPNGHeader } from './test-utils/build-png-header.ts';
 import { encodeTestPicture } from './test-utils/encode-test-picture.ts';
 import { createOutsideStorage, createShed, startFilesHost } from './test-utils/index.ts';
+import type { FileStorage } from './types.ts';
 
 async function setupTest() {
   const assistant: Actor = { id: 'assistant', label: 'the assistant' };
   const outside = createOutsideStorage();
 
-  const createParts = () => {
+  const createParts = (storage: FileStorage | null = outside.storage) => {
     const shed = createShed();
 
     const services = [
       files.create({
-        storage: outside.storage,
+        storage,
         userID: 'user',
         threadType: 'desk.thread',
         scrubBytes: (bytes) => bytes,
@@ -45,6 +46,24 @@ async function setupTest() {
 
   return {
     outside,
+
+    // Paints on a nixie of its own that keeps no files.
+    paintWithNoStorage: async () => {
+      const parts = createParts(null);
+
+      const bare = await startTestHost({
+        features: [parts.shed.feature],
+        services: parts.services,
+        actors: [assistant],
+        workers: 'running',
+      });
+
+      const painted = await bare.host
+        .capability(assistant, ['shed.paint'], { cause: [{ type: 'desk.thread', id: 'home' }] })
+        .actByName('shed.paint', { subject: 'beans' });
+
+      return { painted, staged: await bare.readKindPayloads('files.staged') };
+    },
     paint: async () => {
       const painted = await home.actByName('shed.paint', { subject: 'beans' });
 
@@ -91,6 +110,20 @@ async function setupTest() {
     },
   };
 }
+
+test('it fails an action that makes a file, and notes nothing of it, with nowhere to keep bytes', async () => {
+  const ctx = await setupTest();
+  const tried = await ctx.paintWithNoStorage();
+
+  expect(tried).toStrictEqual({
+    painted: {
+      kind: 'failed',
+      actionID: expect.any(String),
+      reason: 'prepare failed: Invariant failed: this nixie keeps no files',
+    },
+    staged: [],
+  });
+});
 
 test('it removes the bytes of a forgotten file as soon as the forget commits', async () => {
   const ctx = await setupTest();

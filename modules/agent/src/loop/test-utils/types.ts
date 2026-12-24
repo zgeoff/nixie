@@ -47,6 +47,9 @@ export interface GardenOptions extends Partial<GardenStart> {
   // Answers the requests in place of the script.
   readonly provider?: ModelProvider;
 
+  // A nixie that runs no model, whatever the garden's is.
+  readonly runsNoModel?: true;
+
   // The sandboxes that the requests run in. Left out, they run in none.
   readonly guests?: FakeGuests;
 

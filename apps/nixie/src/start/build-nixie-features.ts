@@ -1,5 +1,6 @@
 import type { Harness } from '@heynixie/agent';
 import { createBackups } from '@heynixie/backups';
+import type { BackupSource } from '@heynixie/backups';
 import { SESSION_SUBJECT_TYPE, createDevices } from '@heynixie/devices';
 import { toKeylessPayload } from '@heynixie/files';
 import type { FileStorage } from '@heynixie/files';
@@ -35,8 +36,6 @@ import { MAX_MANDATE_HOURS, READER_KIND, TASKS_FEATURE, WEB_TRANSPORT } from './
 import { listSessionKinds } from './list-session-kinds.ts';
 import { makeFenceSource } from './make-fence-source.ts';
 import { makeSandboxLog } from './make-sandbox-log.ts';
-import { NO_BACKUPS } from './no-backups.ts';
-import type { NixieBackups } from './open-nixie-backups.ts';
 import { systemIDs } from './system-ids.ts';
 import type { Actors, UntypedFeature } from './types.ts';
 
@@ -84,8 +83,9 @@ export interface NixieFeatureOptions extends Omit<
   // Where each line goes, before the vault cuts the secrets it knows.
   readonly log: Log;
 
-  // What backups reach the store and the disk through.
-  readonly backups: NixieBackups;
+  // What backups reach the store and the disk through. null turns them off, as on install and in a
+  // plan that is only listed.
+  readonly backups: BackupSource | null;
 
   // The health of what the start opened. None on install and on a plan that is only listed.
   readonly checks: readonly HealthCheck[];
@@ -150,7 +150,7 @@ const NO_MODEL: NixieFeatureOptions = {
   readerTokenDigests: [],
   logExport: null,
   log: () => {},
-  backups: NO_BACKUPS,
+  backups: null,
   checks: [],
 };
 
@@ -332,7 +332,7 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
   });
 
   const backups = createBackups({
-    ...options.backups,
+    source: options.backups,
     clock: options.clock,
 
     // Files in the store are in every copy of it.

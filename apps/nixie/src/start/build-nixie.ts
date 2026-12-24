@@ -1,4 +1,5 @@
 import type { Outage, WriteUpdate } from '@heynixie/agent';
+import type { BackupSource } from '@heynixie/backups';
 import type { FileStorage } from '@heynixie/files';
 import type { Clock, HealthCheck, HostPlan, IDSource, Log } from '@heynixie/kernel';
 import type { LogExportPorts } from '@heynixie/log-export';
@@ -12,8 +13,6 @@ import type { NixieFeatureOptions, NixieModelDeps } from './build-nixie-features
 import { buildNixieFeatures } from './build-nixie-features.ts';
 import { RESULTS_KEPT_MS } from './constants.ts';
 import { makeFenceSource } from './make-fence-source.ts';
-import { NO_BACKUPS } from './no-backups.ts';
-import type { NixieBackups } from './open-nixie-backups.ts';
 import type { NetworkSettings } from './pick-network-settings.ts';
 import type { Actors } from './types.ts';
 
@@ -31,7 +30,7 @@ export interface NixieHostDeps {
   readonly checks?: readonly HealthCheck[];
 
   // What backups reach the store and the disk through. Left out, backups are off.
-  readonly backups?: NixieBackups;
+  readonly backups?: BackupSource;
 
   // The deployment's model binding. Left out, each turn waits for one, as install and import need.
   readonly model?: NixieModelDeps;
@@ -132,7 +131,7 @@ export function toFeatureOptions(parts: NixieParts): NixieFeatureOptions {
     origin: parts.origin ?? null,
     logExport: parts.logExport ?? null,
     log: parts.log,
-    backups: parts.backups ?? NO_BACKUPS,
+    backups: parts.backups ?? null,
     checks: parts.checks ?? [],
   };
 }
