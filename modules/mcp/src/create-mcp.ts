@@ -1,4 +1,5 @@
 import { defineFeature } from '@heynixie/kernel';
+import type { Clock } from '@heynixie/kernel';
 import { secrets } from '@heynixie/secrets';
 import { buildConnect } from './operations/build-connect.ts';
 import { buildDisconnect } from './operations/build-disconnect.ts';
@@ -8,6 +9,9 @@ import { createServerList } from './servers/create-server-list.ts';
 export interface MCPOptions {
   // Who may use the tools of the servers, by the caller names of the capabilities table.
   readonly usableBy: readonly string[];
+
+  // Times each listing.
+  readonly clock: Clock;
 }
 
 // The MCP servers that the user connected. Each is a feature that this one brings while nixie runs.
@@ -32,7 +36,7 @@ export function createMCP(options: MCPOptions) {
     features: list.features,
     usableBy: options.usableBy,
     inMemory: [list.projection],
-    workers: [kit.worker(buildToolLister(list, keys))],
+    workers: [kit.worker(buildToolLister(list, keys, options.clock))],
   });
 
   return { feature };

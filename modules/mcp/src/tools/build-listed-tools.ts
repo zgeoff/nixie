@@ -32,7 +32,7 @@ export function buildListedTools(listing: readonly JsonObject[]): readonly Liste
     throw new Error(`the server lists more than ${MAX_TOOLS} tools`);
   }
 
-  const names = listing.map((tool) => tool['name']);
+  const names = listing.map((tool) => tool['name']).filter((name) => typeof name === 'string');
 
   if (new Set(names).size !== names.length) {
     throw new Error('the server lists two tools with one name');

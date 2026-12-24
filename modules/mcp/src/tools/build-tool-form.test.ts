@@ -27,6 +27,12 @@ test('it drops each keyword that nixie would read as a mark of its own, and keep
   });
 });
 
+test('it keeps null where a keyword can hold it', () => {
+  const form = { properties: { row: { type: ['integer', 'null'], default: null } } };
+
+  expect(buildToolForm(form)).toStrictEqual(form);
+});
+
 test.each([
   ['a keyword that nixie cannot check', { not: { type: 'string' } }],
   ['an argument that must go in a header', { type: 'string', 'x-mcp-header': 'Row' }],

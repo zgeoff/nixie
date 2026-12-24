@@ -57,7 +57,7 @@ test.each([
 
     await expect(ctx.call()).rejects.toMatchObject({
       name: 'SendRefusedError',
-      message: 'Too wet.',
+      message: 'The server answered: Too wet.',
       mayHaveChanged: true,
     });
   },
@@ -73,19 +73,17 @@ test('it refuses a call that the server asks a question about', async () => {
 });
 
 test.each([
-  ['a wrong key', new Response('no', { status: 401 })],
+  ['a wrong key', new Response('no', { status: 401 }), false],
   [
     'another address',
     new Response(null, { status: 307, headers: { location: 'https://b.example' } }),
+    true,
   ],
-  ['a request that it does not take', new Response('no', { status: 404 })],
-])('it counts %s as a refusal that changed nothing', async (_name, response) => {
+  ['a request that it does not take', new Response('no', { status: 400 }), true],
+])('it refuses %s, and says whether something may have changed', async (_name, response, may) => {
   const ctx = setupTest(response);
 
-  await expect(ctx.call()).rejects.toMatchObject({
-    name: 'SendRefusedError',
-    mayHaveChanged: false,
-  });
+  await expect(ctx.call()).rejects.toMatchObject({ name: 'SendRefusedError', mayHaveChanged: may });
 });
 
 test.each([

@@ -32,6 +32,8 @@ test('it leaves out each tool that it cannot check, and keeps the rest', () => {
     { name: 'prune the tree', inputSchema },
     { name: 'water', inputSchema: { type: 'object', not: {} } },
     { name: 'count', inputSchema, annotations: { readOnlyHint: 'yes' } },
+    { inputSchema },
+    { inputSchema },
     { name: 'dig', inputSchema },
   ]);
 

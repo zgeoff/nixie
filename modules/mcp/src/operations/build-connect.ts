@@ -1,4 +1,4 @@
-import { done, refuse } from '@heynixie/kernel';
+import { RESERVED_NAMES, done, refuse } from '@heynixie/kernel';
 import type { Operation, WiredRead } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -16,7 +16,12 @@ const connectInput = z.strictObject({
     .regex(/^[a-z][a-z0-9]{0,31}$/u, 'use up to 32 lowercase letters and digits, a letter first')
     .describe('What to call the server, such as garden. Its tools are then named garden.<tool>.'),
   url: z.string().describe('The address of the server, such as https://garden.example/mcp.'),
-  key: z.string().trim().min(MIN_KEY_CHARS).describe('The key or token to paste.'),
+  key: z
+    .string()
+    .trim()
+    .min(MIN_KEY_CHARS)
+    .regex(/^[!-~]+$/u, 'paste the key alone, with no space or line break in it')
+    .describe('The key or token to paste.'),
 });
 
 const connectOutput = z.object({ server: z.string(), state: z.literal('listing') });
@@ -121,9 +126,11 @@ export function buildConnect(
 // Whether a part of nixie has the name, which every operation, subject type and piece of work starts
 // with.
 function isUsedName(name: string, installed: Installed): boolean {
-  return [
+  const used = [
     ...installed.operations.map((listed) => listed.operation),
     ...installed.subjectTypes,
     ...installed.works,
-  ].some((used) => used.startsWith(`${name}.`));
+  ];
+
+  return RESERVED_NAMES.has(name) || used.some((taken) => taken.startsWith(`${name}.`));
 }

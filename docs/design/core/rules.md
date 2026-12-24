@@ -257,6 +257,8 @@ standing rule. You answer with a tap from two minutes ago, and the policy refuse
   would.
 - A rule that can't be read asks about every action, and no `allow` gets past it.
 - When `readZone` throws, a condition that reads the time counts as failed.
+- Name a connected server's tool in `effects` as the server does, capitals and underscores included,
+  such as `garden.getSoil_v2`. The case has to match.
 - `price.atMost` and `price.over` judge one action. No rule adds amounts up.
 - The policy reads only the store. It never calls a model or the network.
 - An update of the CEL library gets its own pull request, and `renovate.json` keeps it from merging
@@ -297,8 +299,6 @@ standing rule. You answer with a tap from two minutes ago, and the policy refuse
   actor, as a read whose one destination is the place.
 - Its ask carries no offer, no tap and no end, because nobody will see it.
   [Background network](background-network.md) decides what an ask means there.
-- An effect takes a connected server's own name for a tool, capitals and underscores included, such
-  as `garden.getSoil_v2`. A pattern matches the case as written.
 - A rule can name the work as an effect, so `deny mail.poll` stops one poll and nothing else. The
   installed names include each work, so such a rule shows no issue.
 

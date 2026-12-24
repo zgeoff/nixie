@@ -86,7 +86,12 @@ function buildFacts(server: ConnectedServer, tool: ListedTool) {
     }),
     describe: (input: JsonObject) => ({
       sentence: `Run ${tool.name} on ${server.name}`,
-      fields: Object.entries(input).map(([label, value]) => ({ label, value: toText(value) })),
+
+      // The server chose the name, which must not pass for a line of nixie's own, such as Contacts.
+      fields: Object.entries(input).map(([name, value]) => ({
+        label: `Input ${name}`,
+        value: toText(value),
+      })),
       basis: server.connectionID,
     }),
   };

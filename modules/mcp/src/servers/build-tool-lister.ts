@@ -1,4 +1,5 @@
-import type { Worker } from '@heynixie/kernel';
+import type { Clock, Worker } from '@heynixie/kernel';
+import { toSettledResult } from '@zgeoff/std';
 import { MCP_KINDS, SERVER_SUBJECT_TYPE } from '../constants.ts';
 import type { Keys, MCPScope } from '../types.ts';
 import { listTools } from '../wire/list-tools.ts';
@@ -11,7 +12,11 @@ const BACK_OFF_MS = 60_000;
 
 // Lists the tools of each server once, after it is connected. The user's own action stands in for
 // their answer when the rules would ask about the place.
-export function buildToolLister(list: ServerList, keys: Pick<Keys, 'seal'>): Worker<MCPScope> {
+export function buildToolLister(
+  list: ServerList,
+  keys: Pick<Keys, 'seal'>,
+  clock: Clock,
+): Worker<MCPScope> {
   const collectUnlisted = () => list.list().filter((server) => server.tools === null);
 
   return {
@@ -39,7 +44,7 @@ export function buildToolLister(list: ServerList, keys: Pick<Keys, 'seal'>): Wor
             key: keys.seal(server.keyRef),
           };
 
-          const tools = await listTools(line, context.signal);
+          const tools = await withLimit(clock, context.signal, (signal) => listTools(line, signal));
 
           await context.write((tx) =>
             tx.append({
@@ -60,4 +65,33 @@ export function buildToolLister(list: ServerList, keys: Pick<Keys, 'seal'>): Wor
       }
     },
   };
+}
+
+// How long one server may take over all the pages of its listing.
+const LISTING_LIMIT_MS = 10_000;
+
+// Aborts the work once its time is over, and stops the wait when the work ends first.
+async function withLimit<T>(
+  clock: Clock,
+  ended: AbortSignal,
+  work: (signal: AbortSignal) => Promise<T>,
+): Promise<T> {
+  const done = new AbortController();
+  const late = new AbortController();
+
+  const abortLate = async () => {
+    await clock.sleep(LISTING_LIMIT_MS, AbortSignal.any([ended, done.signal]));
+
+    late.abort(new Error('the server took more than 10 seconds to list its tools'));
+  };
+
+  const waiting = toSettledResult(abortLate());
+
+  try {
+    return await work(AbortSignal.any([ended, late.signal]));
+  } finally {
+    done.abort();
+
+    await waiting;
+  }
 }

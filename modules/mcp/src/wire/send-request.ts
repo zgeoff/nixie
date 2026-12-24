@@ -22,7 +22,7 @@ export type Answer =
 const REQUEST_ID = 1;
 
 // One request to a server, in the protocol's form with no session. It throws a refusal when the
-// server did nothing, and any other error when nobody can tell what it did.
+// server said no, and any other error when nobody can tell what became of it.
 export async function sendRequest(line: ServerLine, request: ServerRequest): Promise<Answer> {
   const response = await line.network.fetch(line.url, {
     method: 'POST',
@@ -70,7 +70,8 @@ export async function sendRequest(line: ServerLine, request: ServerRequest): Pro
   return { kind: 'result', result: reply.result };
 }
 
-// Only a status that says the server didn't take the request counts as a refusal.
+// A server checks the key first, so a wrong one changed nothing. After any other refusal nobody can
+// tell, because a server can act before it says no.
 function buildStatusError(status: number): Error {
   return match(status)
     .when(
@@ -80,11 +81,16 @@ function buildStatusError(status: number): Error {
     .when(
       (code) => code >= 300 && code < 400,
       () =>
-        new SendRefusedError('the server sent nixie to another address, which it never follows'),
+        new SendRefusedError('the server sent nixie to another address, which it never follows', {
+          mayHaveChanged: true,
+        }),
     )
     .when(
       (code) => code >= 400 && code < 500,
-      (code) => new SendRefusedError(`the server refused the request with status ${code}`),
+      (code) =>
+        new SendRefusedError(`the server refused the request with status ${code}`, {
+          mayHaveChanged: true,
+        }),
     )
     .otherwise((code) => new Error(`the server answered with status ${code}`));
 }

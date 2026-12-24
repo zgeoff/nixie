@@ -36,3 +36,11 @@ test('it fails with no word of the server, because the person who runs nixie rea
     'the server answered the listing with an error',
   );
 });
+
+test('it takes no tools from an answer that asks for more first', async () => {
+  const server = buildServerLine([{ result: { resultType: 'input_required', tools: [] } }]);
+
+  await expect(listTools(server.line, new AbortController().signal)).rejects.toThrow(
+    "a listing that nixie can't read",
+  );
+});

@@ -46,6 +46,15 @@ test('it reads the reply from a stream that stays open, past a notice, and lets 
   });
 });
 
+test('it reads a stream that breaks its lines with a carriage return alone', async () => {
+  const ctx = setupTest();
+  const stream = ctx.openStream([`data: ${JSON.stringify(ctx.reply)}\r\r`]);
+
+  const reply = await readReply(stream.response, 1);
+
+  expect(reply).toStrictEqual(ctx.reply);
+});
+
 test.each([
   ['a reply to another request', '{"jsonrpc":"2.0","id":2,"result":{}}', 'application/json'],
   ['a body that is not JSON', 'twelve', 'application/json'],

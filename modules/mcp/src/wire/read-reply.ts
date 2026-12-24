@@ -58,11 +58,20 @@ async function* readEvents(body: ReadableStream<Uint8Array>): AsyncIterable<stri
   const decoder = new TextDecoder();
 
   let rest = '';
+  let endsInReturn = false;
   let data: string[] = [];
 
   for await (const chunk of body) {
-    // A carriage return at the end may be half of a line break, so it waits for the next chunk.
-    const lines = (rest + decoder.decode(chunk, { stream: true })).split(/\r\n|\n|\r(?!$)/u);
+    const decoded = decoder.decode(chunk, { stream: true });
+
+    // A line break of two characters can be split over two chunks, and its first half ended the line.
+    const text = endsInReturn && decoded.startsWith('\n') ? decoded.slice(1) : decoded;
+
+    if (decoded !== '') {
+      endsInReturn = decoded.endsWith('\r');
+    }
+
+    const lines = (rest + text).split(/\r\n|\n|\r/u);
 
     rest = lines.pop() ?? '';
 

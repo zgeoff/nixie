@@ -76,8 +76,9 @@ export function startStandInServer(options: StandInOptions): StandInServer {
 
     if (asked.method === 'tools/list') {
       const tools = options.tools.map((tool) => tool.listing);
+      const body = toEscapedJSON({ jsonrpc: '2.0', id: asked.id, result: { tools } });
 
-      return Response.json({ jsonrpc: '2.0', id: asked.id, result: { tools } });
+      return new Response(body, { headers: { 'content-type': 'application/json' } });
     }
 
     const tool = options.tools.find((candidate) => candidate.listing['name'] === name);
@@ -90,7 +91,7 @@ export function startStandInServer(options: StandInOptions): StandInServer {
     const notice = { jsonrpc: '2.0', method: 'notifications/message', params: {} };
 
     const events = [notice, { jsonrpc: '2.0', id: asked.id, ...reply }].map(
-      (event) => `event: message\ndata: ${JSON.stringify(event)}\n\n`,
+      (event) => `event: message\ndata: ${toEscapedJSON(event)}\n\n`,
     );
 
     return new Response(events.join(''), { headers: { 'content-type': 'text/event-stream' } });
@@ -103,4 +104,13 @@ export function startStandInServer(options: StandInOptions): StandInServer {
   const origin = `http://127.0.0.1:${String(site.port)}`;
 
   return { url: `${origin}/mcp`, origin, requests, countRefused: () => refused };
+}
+
+// JSON with each letter a as an escape, as a server may write it, so a value that a reader looks for in
+// the bytes is there in another form.
+function toEscapedJSON(value: unknown): string {
+  // 97 is the code of a.
+  const code = (97).toString(16).padStart(4, '0');
+
+  return JSON.stringify(value).replaceAll('a', `\\u${code}`);
 }

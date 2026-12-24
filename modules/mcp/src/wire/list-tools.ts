@@ -9,6 +9,8 @@ const MAX_PAGES = 20;
 const MAX_LISTING_BYTES = 1024 * 1024;
 
 const pageSchema = z.object({
+  // A server that asks for more first hasn't listed its tools yet.
+  resultType: z.literal('complete').optional(),
   tools: z.array(jsonObjectSchema),
   nextCursor: z.string().optional(),
 });

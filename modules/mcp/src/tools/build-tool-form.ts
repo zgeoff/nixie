@@ -19,34 +19,6 @@ const REFUSED: ReadonlySet<string> = new Set([
   'x-mcp-header',
 ]);
 
-// A server's form for a tool's input, with only the keywords nixie knows. Any other says nothing
-// about the input, and one such as field would pass for a mark of nixie's own. Null for a form that
-// nixie can't check. It leaves out each keyword in omitted too.
-export function buildToolForm(
-  form: JsonObject,
-  omitted: ReadonlySet<string> = new Set(),
-): JsonObject | null {
-  const entries: [string, JsonValue][] = [];
-
-  for (const [key, value] of Object.entries(form)) {
-    if (REFUSED.has(key)) {
-      return null;
-    }
-
-    const kept = omitted.has(key) ? undefined : buildKeyword(key, value, omitted);
-
-    if (kept === null) {
-      return null;
-    }
-
-    if (kept !== undefined) {
-      entries.push([key, kept]);
-    }
-  }
-
-  return Object.fromEntries(entries);
-}
-
 // Keywords whose value maps names to forms.
 const FORM_MAPS: ReadonlySet<string> = new Set(['properties', '$defs', 'definitions']);
 
@@ -87,21 +59,57 @@ const KEPT: ReadonlySet<string> = new Set([
   'multipleOf',
 ]);
 
-// Undefined for a keyword to drop.
-function buildKeyword(
-  key: string,
-  value: JsonValue,
-  omitted: ReadonlySet<string>,
-): JsonValue | null | undefined {
+// A server's form for a tool's input, with only the keywords nixie knows. Any other says nothing
+// about the input, and one such as field would pass for a mark of nixie's own. Null for a form that
+// nixie can't check. It leaves out each keyword in omitted too.
+export function buildToolForm(
+  form: JsonObject,
+  omitted: ReadonlySet<string> = new Set(),
+): JsonObject | null {
+  const entries: [string, JsonValue][] = [];
+
+  for (const [key, value] of Object.entries(form)) {
+    if (REFUSED.has(key)) {
+      return null;
+    }
+
+    const isKept = KEPT.has(key) || FORMS.has(key) || FORM_MAPS.has(key);
+
+    if (!isKept || omitted.has(key)) {
+      continue;
+    }
+
+    const kept = buildKeyword(key, value, omitted);
+
+    if (kept === null) {
+      return null;
+    }
+
+    entries.push([key, kept.value]);
+  }
+
+  return Object.fromEntries(entries);
+}
+
+// A value of its own, because null is a value that a keyword can have.
+interface Kept {
+  readonly value: JsonValue;
+}
+
+function buildKeyword(key: string, value: JsonValue, omitted: ReadonlySet<string>): Kept | null {
+  if (KEPT.has(key)) {
+    return { value };
+  }
+
   if (FORM_MAPS.has(key)) {
-    return isObject(value) ? buildFormMap(value, omitted) : null;
+    const map = isObject(value) ? buildFormMap(value, omitted) : null;
+
+    return map === null ? null : { value: map };
   }
 
-  if (FORMS.has(key)) {
-    return buildForms(value, omitted);
-  }
+  const forms = buildForms(value, omitted);
 
-  return KEPT.has(key) ? value : undefined;
+  return forms === null ? null : { value: forms };
 }
 
 function isObject(value: JsonValue): value is JsonObject {

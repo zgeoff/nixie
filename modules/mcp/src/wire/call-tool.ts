@@ -32,7 +32,9 @@ export async function callTool(line: ServerLine, call: ToolCall): Promise<string
   });
 
   if (answer.kind === 'error') {
-    throw new SendRefusedError(cutText(answer.message), { mayHaveChanged: true });
+    throw new SendRefusedError(`The server answered: ${cutText(answer.message)}`, {
+      mayHaveChanged: true,
+    });
   }
 
   const result = resultSchema.parse(answer.result);
@@ -49,7 +51,7 @@ export async function callTool(line: ServerLine, call: ToolCall): Promise<string
   const text = renderResult(result);
 
   if (result.isError === true) {
-    throw new SendRefusedError(text, { mayHaveChanged: true });
+    throw new SendRefusedError(`The server answered: ${text}`, { mayHaveChanged: true });
   }
 
   return text;

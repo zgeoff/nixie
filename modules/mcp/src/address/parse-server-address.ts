@@ -5,6 +5,9 @@ export type ParsedServerAddress =
   | { readonly kind: 'parsed'; readonly address: ServerAddress }
   | { readonly kind: 'invalid'; readonly reason: string };
 
+// A server on nixie's own machine, whose requests never leave it.
+const LOOPBACK = /^(?:localhost|127\.\d+\.\d+\.\d+|\[::1\])$/u;
+
 // The one reader of an address that the user typed. A reason never repeats a user name, a password or
 // a query, which can hold a secret.
 export function parseServerAddress(text: string): ParsedServerAddress {
@@ -19,6 +22,13 @@ export function parseServerAddress(text: string): ParsedServerAddress {
     return {
       kind: 'invalid',
       reason: 'write the address with no user name, password, query or fragment',
+    };
+  }
+
+  if (url.protocol === 'http:' && !LOOPBACK.test(url.hostname)) {
+    return {
+      kind: 'invalid',
+      reason: 'write an https address, because anyone on the way can read a key sent over http',
     };
   }
 

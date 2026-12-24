@@ -31,6 +31,19 @@ test("it leaves a server's pattern for the server to check, because one can keep
   expect(schema?.safeParse({ name: `${'a'.repeat(60)}!` }).success).toBe(true);
 });
 
+test('it adds no default of the server to a call, and still wants an argument that is required', () => {
+  const schema = toInputSchema({
+    type: 'object',
+    properties: { row: { type: 'integer', default: 3 }, depth: { type: 'integer', default: 20 } },
+    required: ['row'],
+  });
+
+  expect([schema?.safeParse({ row: 1 }).data, schema?.safeParse({}).success]).toStrictEqual([
+    { row: 1 },
+    false,
+  ]);
+});
+
 test.each([
   ['a form for something other than an object', { type: 'string' }],
   [

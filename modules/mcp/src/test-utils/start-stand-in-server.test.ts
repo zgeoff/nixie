@@ -16,7 +16,7 @@ test('it counts a request with a wrong key and keeps it from the tools', async (
   }).toStrictEqual({ status: 401, refused: 1, requests: [] });
 });
 
-test('it answers a call as an event stream, after a notice', async () => {
+test('it answers a call as an event stream, after a notice, with escapes in its text', async () => {
   const server = startStandInServer({
     key: 'pear-pear-pear-pear',
     tools: [
@@ -44,10 +44,16 @@ test('it answers a call as an event stream, after a notice', async () => {
 
   const text = await reply.text();
 
-  const events = text.split('\n').filter((line) => line.startsWith('data: '));
+  const events = text
+    .split('\n')
+    .filter((line) => line.startsWith('data: '))
+    .map((line): unknown => JSON.parse(line.slice('data: '.length)));
 
-  expect(events).toStrictEqual([
-    'data: {"jsonrpc":"2.0","method":"notifications/message","params":{}}',
-    String.raw`data: {"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"{\"tree\":\"pear\"}"}]}}`,
-  ]);
+  expect({ events, isPlain: text.includes('pear') }).toStrictEqual({
+    events: [
+      { jsonrpc: '2.0', method: 'notifications/message', params: {} },
+      { jsonrpc: '2.0', id: 1, result: { content: [{ type: 'text', text: '{"tree":"pear"}' }] } },
+    ],
+    isPlain: false,
+  });
 });
