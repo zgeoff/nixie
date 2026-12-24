@@ -1,9 +1,14 @@
 import { defineRig } from '@zgeoff/rig';
 
+const isCI = process.env['CI'] !== undefined;
+
 // One failed assertion can take the whole host: Bun 1.4 walks the page to print the diff of a DOM
-// node. A host runs several commands at once, and CI runs whole lanes, whose unit lane peaks near
-// 3.5 GB.
-const memory = process.env['CI'] === undefined ? '2G' : '6G';
+// node. A host runs several commands at once, and CI runs whole lanes.
+const memory = isCI ? '6G' : '2G';
+
+// rig reads this once it has read this file. Each unit worker uses more than one core, so as many
+// workers as cores slow every test down.
+process.env['TEST_WORKERS'] ??= isCI ? '3' : '2';
 
 export default defineRig({
   lanes: {
