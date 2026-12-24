@@ -1,0 +1,62 @@
+import type { Operation } from '@heynixie/kernel';
+import { done } from '@heynixie/kernel';
+import { z } from 'zod';
+import { PERSONA_NAME } from '../constants.ts';
+import { listPromptNames } from '../prompt/list-prompt-names.ts';
+import { listOutputSchema } from '../schema/constants.ts';
+import type { ListOutput } from '../schema/constants.ts';
+import { pickPromptName } from '../state/pick-prompt-name.ts';
+import { buildReadOutput } from './build-read-output.ts';
+import { READ_IMPACT } from './constants.ts';
+import { listReadableNames } from './list-readable-names.ts';
+import type { InstructionsParts, InstructionsScope } from './types.ts';
+
+// It holds no text, so it names no prompt as a source and a forget leaves it alone.
+export function buildList(
+  parts: InstructionsParts,
+): Operation<InstructionsScope, Record<string, never>, ListOutput> {
+  return {
+    toolName: 'instructions_list',
+    description: [
+      'Lists the prompts that say how you work, each with its version, whether the words {{ owner.name }} approved are in use, and what became of its safety part.',
+      'Use it to find the name of a prompt before you read it with instructions_read.',
+      'The persona is always there, so it is not in the list.',
+    ].join(' '),
+    input: z.strictObject({}),
+    output: listOutputSchema,
+    impact: () => READ_IMPACT,
+    describe: () => ({ sentence: 'List the prompts', fields: [] }),
+    apply: () => {
+      const here = listPromptNames(parts.registry);
+
+      const held = new Map(parts.listHeld().map((entry) => [pickPromptName(entry.body), entry]));
+
+      return done({
+        prompts: listReadableNames(parts)
+          .filter((prompt) => prompt !== PERSONA_NAME)
+          .flatMap((prompt) => {
+            const found = held.get(prompt);
+
+            const read = buildReadOutput(parts.registry, {
+              prompt,
+              version: found?.version ?? null,
+              body: found?.body ?? null,
+            });
+
+            return 'text' in read
+              ? []
+              : [
+                  {
+                    prompt,
+                    version: read.version,
+                    isHere: here.includes(prompt),
+                    isUsed: read.isUsed,
+                    safety: read.safety,
+                  },
+                ];
+          }),
+      });
+    },
+    sources: () => [],
+  };
+}
