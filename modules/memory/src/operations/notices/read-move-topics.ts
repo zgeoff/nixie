@@ -31,7 +31,7 @@ export async function readMoveTopics(
             [
               action.id,
               {
-                from: 'from' in parsed.data ? parsed.data.from.topic : null,
+                from: parsed.data.from?.topic ?? null,
                 to: pickTopicSpelling(parsed.data.to.topic, topics),
               },
             ],
