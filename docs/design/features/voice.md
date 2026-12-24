@@ -22,7 +22,9 @@ await act('recordings.ask', {
 // or a refusal: { kind: 'outside-file', durationMs: 95000 }
 
 // You, on the page
-await act('recordings.read', {}); // → { isConnected: true, listener: 'Gemini' }
+await act('recordings.read', {});
+// → { isConnected: true, listener: 'Gemini', origin, model, dollarsPerSecond, dollarsPerQuestion,
+//     leastDollarsPerQuestion }
 await act('recordings.connect', { key }); // again with another key, to replace it
 await act('recordings.change', { model: 'gemini-3.8-flash' }); // or a price
 await act('recordings.disconnect', {});
@@ -81,7 +83,7 @@ export function createRecordings(options: RecordingsOptions) {
     }),
     apply: chargeAndSend, // options.paid.charge and tx.send, in one commit
     send: {
-      intent: askIntent, // the file's ID, the question, the range and the key's ref
+      intent: askIntent, // the file's ID, the question, the range, the key's ref and the model
       retry: { kind: 'never' }, // a second request costs money
       waitMs: 280_000, // past the limit, so the call hears that no answer came
       timeLimitMs: 270_000,
@@ -220,14 +222,16 @@ which could quote the recording or carry an instruction.
 
 ### What is stored
 
-| Event                     | In clear                                      | Sealed |
-| ------------------------- | --------------------------------------------- | ------ |
-| `recordings.connected`    | the key's ref, and the action that brought it |        |
-| `recordings.disconnected` |                                               |        |
+| Event                         | In clear                                      | Sealed                      |
+| ----------------------------- | --------------------------------------------- | --------------------------- |
+| `recordings.connected`        | the key's ref, and the action that brought it |                             |
+| `recordings.disconnected`     |                                               |                             |
+| `recordings.settings-changed` | which settings changed                        | the new model or the prices |
 
-One table, `recordings_listener`, has one row that says whether a key is kept. The model and the
-prices are kept with the settings package. The question and the answer live in the action's own
-record. The file is among the result's sources, so forgetting the file erases both.
+One table, `recordings_listener`, has one row that says whether a key is kept. The settings package
+keeps the model and the prices, in the two tables that it gives each feature. The question and the
+answer live in the action's own record. The file is among the result's sources, so forgetting the
+file erases both.
 
 ### In your browser
 
