@@ -512,6 +512,34 @@ test('it keeps who wrote the words, and calls them yours only while v1 did', () 
   ]);
 });
 
+test('it keeps who wrote words that are lost, when the clock retired them', () => {
+  const ctx = setupTest();
+
+  const plan = collectMemoryPlan({
+    ...ctx.source,
+    items: [{ ...ctx.itemRow, state: 'retired' }],
+    versions: [
+      ctx.version({ source: 'untrusted' }),
+      ctx.version({ version: 2, change: 'retired', state: 'retired', origin: 'owner' }),
+    ],
+    texts: new Map([
+      [`${ctx.itemID}/1`, { kind: 'lost' }],
+      [
+        `${ctx.itemID}/2`,
+        {
+          kind: 'open',
+          value: { text: 'Prefers tea', evidenceQuote: null, intentQuote: null },
+        },
+      ],
+    ]),
+  });
+
+  expect(plan.items[0]?.versions.map((version) => version.words)).toStrictEqual([
+    { isByOwner: false, isOwn: false, model: null },
+    { isByOwner: false, isOwn: false, model: null },
+  ]);
+});
+
 test('it keeps who wrote the words that a v1 purge moved to a version of its own', () => {
   const ctx = setupTest();
 

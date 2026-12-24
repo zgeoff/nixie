@@ -152,7 +152,9 @@ function collectItem(
 
     const isBridge = source.bridges.has(`${item.item_id}/${String(row.version)}`);
     const openText = text?.kind === 'open' ? text.value.text : null;
-    const isKept = isBridge || (openText !== null && openText === last?.text);
+
+    // A retirement or a restore never changes the words, so it keeps them even when they are lost.
+    const isKept = isBridge || change !== null || (openText !== null && openText === last?.text);
     const kept: HeldWords | null = isKept ? last : null;
     const words = pickWords(row, kept);
 
