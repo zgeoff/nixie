@@ -433,7 +433,7 @@ kernel.send-attempt-started clear{attempt:number,key:string} payload{} reference
 kernel.send-outcome clear{by:null,confirmedBy:null,kind:string} payload{} references[copies:kernel.action] attachments[]
 kernel.send-queued clear{actionID:string,approvedAtMs:null,askedAtMs:null,broughtBy:string,operation:string,retry:{kind:string},whenUnknown:string} payload{intent:{actionID:string,input:{row:string},version:string}} references[about:kernel.action] attachments[]
 kernel.send-queued clear{actionID:string,approvedAtMs:null,askedAtMs:null,broughtBy:string,operation:string,retry:{kind:string},whenUnknown:string} payload{intent:{actionID:string,input:{tree:string},version:string}} references[about:kernel.action] attachments[]
-kernel.send-queued clear{actionID:string,approvedAtMs:null,askedAtMs:null,operation:string,retry:{kind:string},whenUnknown:string} payload{intent:{address:{origin:string,path:string,url:string,within:null},id:string}} references[about:kernel.action] attachments[]
+kernel.send-queued clear{actionID:string,approvedAtMs:null,askedAtMs:null,operation:string,retry:{kind:string},whenUnknown:string} payload{intent:{address:{origin:string,path:string,url:string,within:null},id:string,name:string}} references[about:kernel.action] attachments[]
 kernel.worker-failed clear{worker:string} payload{reason:string} references[] attachments[]
 kernel.worker-failing clear{sinceMs:number,worker:string} payload{reason:string} references[] attachments[]
 kernel.worker-recovered clear{sinceMs:number,worker:string} payload{} references[] attachments[]
