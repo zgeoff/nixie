@@ -1700,9 +1700,18 @@ test('it shows what starts loaded with the names a script passes, names the rest
 
   expect(seen.catalog).toStrictEqual({
     names: ['nixie.shed.look', 'nixie.shed.openDoor', 'nixie.yard.plant'],
-    text: expect.stringMatching(
-      /\nnixie\.shed\.look\(\{ at\?: string \}\) — .*\nHelp has more: nixie\.shed\.openDoor\.\n[^]*\nyard:/u,
-    ),
+    text: [
+      'You may call these functions, by area, each with its input.',
+      '',
+      'await nixie.scripts.help({ area }) gives every function of an area, with each field and what it returns.',
+      '',
+      'shed:',
+      'nixie.shed.look({ at?: string }) — Says when the shed was last open.',
+      'Help has more: nixie.shed.openDoor.',
+      '',
+      'These areas have functions too. Ask help for an area before you call one of its functions:',
+      'yard:',
+    ].join('\n'),
   });
 });
 

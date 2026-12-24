@@ -6,6 +6,7 @@ test.each([
   ['Lists the beds. dry says which need water.', 'Lists the beds.'],
   ['Waters 2.5 litres into a bed', 'Waters 2.5 litres into a bed'],
   ['Waters a bed\n  at dawn. Use it often.', 'Waters a bed at dawn.'],
+  [`Rakes${String.fromCodePoint(1).repeat(3)}a bed.`, 'Rakes a bed.'],
   ['', ''],
   ['x'.repeat(401), `${'x'.repeat(400)}…`],
 ])('it takes the first sentence of %j', (description, guidance) => {

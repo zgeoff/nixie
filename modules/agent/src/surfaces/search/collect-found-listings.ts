@@ -1,6 +1,6 @@
 import type { Listing } from '@heynixie/kernel';
 import { isRecord } from '@zgeoff/std';
-import { DEFAULT_SEARCH_LIMIT } from './constants.ts';
+import { DEFAULT_SEARCH_LIMIT, QUERY_LIMIT_CHARACTERS } from './constants.ts';
 import { pickSearchMatches } from './pick-search-matches.ts';
 
 export interface ListingSearch {
@@ -11,13 +11,13 @@ export interface ListingSearch {
 }
 
 // The listings that a search in words asks for, best match first. Every surface looks up what it left
-// out with this, so a model finds the same operations whichever one it uses.
+// out with this, in the words its own listings have.
 export function collectFoundListings(
   listings: readonly Listing[],
   asked: ListingSearch,
 ): readonly Listing[] {
   const names = pickSearchMatches(
-    asked.query,
+    asked.query.slice(0, QUERY_LIMIT_CHARACTERS),
     listings.map((listing) => toSearchable(listing)),
     asked.limit ?? DEFAULT_SEARCH_LIMIT,
   );

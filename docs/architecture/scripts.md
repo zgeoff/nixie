@@ -54,7 +54,9 @@ nothing for it, and a function can't be listed and then be missing. The small ap
 operation starts loaded, because it has few.
 
 Help gives every field of an area with its description, and what each function returns. For a word
-that names no area, help gives the functions that `tool_search` would find for it.
+that names no area, help also gives the functions that match it, by the search behind `tool_search`.
+That search reads the first 500 characters of a query, because it compares each word with every
+operation while the rest of nixie waits.
 
 An input whose sketch passes 400 characters shows as `see help`. The limit is about twice the
 longest sketch of an ordinary operation, and it holds back the few that would take a page. A

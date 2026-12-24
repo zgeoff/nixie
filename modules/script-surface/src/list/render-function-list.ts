@@ -89,6 +89,7 @@ function renderFunction(
 
 function renderInput(listing: Listing, view: HelpWords): string {
   const input = renderType(view.words.buildSchema(listing.input), false);
+  const shown = listing.isFromOutside ? renderOutsideLine(input) : input;
 
-  return input.length > TEXT_LIMIT_CHARACTERS ? 'see help' : input;
+  return shown.length > TEXT_LIMIT_CHARACTERS ? 'see help' : input;
 }
