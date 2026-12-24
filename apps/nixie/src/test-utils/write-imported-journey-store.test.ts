@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { startNixieHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
 import { buildJourneyClock } from './build-journey-clock.ts';
+import { buildSearchTurn } from './build-search-turn.ts';
 import { copyImportedJourneyStore } from './copy-imported-journey-store.ts';
 import { readJourneyStoreOrigin } from './read-journey-store-origin.ts';
 import { readModelRequestTexts } from './read-model-request-texts.ts';
@@ -249,6 +250,10 @@ test("it gives the model v1's pinned memory and every v1 item through recall on 
       found ?? '',
     )?.groups;
 
+    if (body.includes(question) && readModelToolResult(body, 'toolu_search') === null) {
+      return buildSearchTurn(['memory_retire'])(body);
+    }
+
     if (body.includes(question) && found === null) {
       return {
         blocks: [
@@ -419,6 +424,10 @@ test("it gives the model v1's public note, its own v1 reminders and, once you ap
       /"shortID":"(?<note>\w+)","state":"active","version":\d+,"title":"Garden plan 2027"/u.exec(
         notes ?? '',
       )?.groups;
+
+    if (body.includes(question) && readModelToolResult(body, 'toolu_search') === null) {
+      return buildSearchTurn(['notebook_list'])(body);
+    }
 
     if (body.includes(question) && notes === null) {
       return {
@@ -740,6 +749,10 @@ test("it keeps the memory the model cites your message and v1's imported note fo
       /\\"shortID\\":\\"(?<note>\w+)\\",\\"state\\":\\"active\\",\\"version\\":\d+,\\"title\\":\\"Garden plan 2027\\"/u.exec(
         body,
       )?.groups;
+
+    if (asked !== undefined && readModelToolResult(body, 'toolu_search') === null) {
+      return buildSearchTurn(['notebook_list'])(body);
+    }
 
     if (asked !== undefined && !body.includes('toolu_notes')) {
       return {

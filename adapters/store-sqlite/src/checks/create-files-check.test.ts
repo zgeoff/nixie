@@ -1,0 +1,81 @@
+import { expect, onTestFinished, test } from 'bun:test';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createFilesCheck } from './create-files-check.ts';
+
+function setupTest() {
+  const folder = mkdtempSync(join(tmpdir(), 'files-check-'));
+
+  onTestFinished(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  return {
+    folder,
+    readReport: (filesDir: string | null, kept: readonly string[]) =>
+      createFilesCheck({ filesDir, listKept: () => Promise.resolve(kept) }).check(
+        new AbortController().signal,
+      ),
+  };
+}
+
+test('it reports ready while the folder holds each kept file', async () => {
+  const ctx = setupTest();
+
+  writeFileSync(join(ctx.folder, 'beans'), 'a picture');
+
+  const report = await ctx.readReport(ctx.folder, ['beans']);
+
+  expect(report).toStrictEqual({ isReady: true });
+});
+
+test('it reports ready with no folder while nixie keeps no file', async () => {
+  const ctx = setupTest();
+
+  const report = await ctx.readReport(join(ctx.folder, 'not-yet'), []);
+
+  expect(report).toStrictEqual({ isReady: true });
+});
+
+test.each([
+  { state: 'lacks one', name: '.', missing: 1 },
+  { state: 'is gone', name: 'gone', missing: 2 },
+  { state: 'is a file', name: 'beans', missing: 2 },
+])('it says how many files are missing, and what to do, when the folder $state', async (row) => {
+  const ctx = setupTest();
+
+  writeFileSync(join(ctx.folder, 'beans'), 'a picture');
+
+  const report = await ctx.readReport(join(ctx.folder, row.name), ['beans', 'rain']);
+
+  expect(report).toStrictEqual({
+    isReady: false,
+    reason: `nixie can't find ${String(row.missing)} of the 2 files it keeps in the folder that NIXIE_FILES_DIR names; put that folder back, or fix the setting and start nixie again, or copy the files back from the files folder of a backup`,
+  });
+});
+
+test('it counts a file as missing when a folder has its name', async () => {
+  const ctx = setupTest();
+
+  mkdirSync(join(ctx.folder, 'beans'));
+
+  const report = await ctx.readReport(ctx.folder, ['beans']);
+
+  expect(report).toStrictEqual({
+    isReady: false,
+    reason: expect.stringMatching(/^nixie can't find 1 of the 1 files /u),
+  });
+});
+
+test('it says to set the folder when nixie keeps files in one and none is set', async () => {
+  const ctx = setupTest();
+
+  const report = await ctx.readReport(null, ['beans', 'rain']);
+
+  expect(report).toStrictEqual({
+    isReady: false,
+    reason:
+      'nixie keeps files in a folder (2), and NIXIE_FILES_DIR is unset; set it to that folder, then start nixie again',
+  });
+});

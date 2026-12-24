@@ -56,9 +56,11 @@ function setupTest() {
       outcome: 'done',
       sources: [],
       shownItems: [],
+      loads: [],
       isPrivate: false,
       isUntraced: false,
       endsTurn: false,
+      hasChanged: false,
     }),
     turnEnd: (turnID: string, omitted = false): RecordSpec => ({
       kind: 'turn-ended',

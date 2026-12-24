@@ -67,6 +67,7 @@ function setupTest() {
         input: sent,
         seen: [],
         seenItems: [],
+        loaded: null,
         signal: new AbortController().signal,
       });
 

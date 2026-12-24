@@ -28,7 +28,7 @@ import type { CodeWiring, NixieCodeRunner } from '../code/build-code-feature.ts'
 import { buildNixieNotebook } from '../notebook/build-nixie-notebook.ts';
 import type { Actors } from '../start/types.ts';
 import type { NixieTaskPrices } from '../tasks/build-nixie-tasks.ts';
-import { IDLE_WAKE_SENTENCE } from './constants.ts';
+import { IDLE_WAKE_SENTENCE, STARTS_LOADED } from './constants.ts';
 import { SESSION_PARTS } from './session-parts.ts';
 import { TOOL_WORDING } from './tool-wording.ts';
 
@@ -215,7 +215,7 @@ export function buildNixieAssistantFeatures(
   const buildSurface = (host: SurfaceHost, reads: SurfaceReads): AgentSurface =>
     createToolSurface(host, {
       gate: skilling.gate,
-      startsLoaded: 'all',
+      startsLoaded: STARTS_LOADED,
       tools: TOOL_WORDING,
       threadNames: async (wired, threadID) => {
         if (threadID === CONVERSATION_THREAD_ID) {

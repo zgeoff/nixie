@@ -27,7 +27,8 @@ function setupTest() {
     filesDir,
     data,
     keys,
-    stage: (set: number, logSeq: number) => writeStagedSet(backupDir, { set, logSeq }),
+    stage: (set: number, logSeq: number, lacksFiles = false) =>
+      writeStagedSet(backupDir, { set, logSeq, lacksFiles }),
     writeFloor: (set: number) => {
       writeFileSync(join(backupDir, 'floor.json'), JSON.stringify({ format: 1, set }));
     },
@@ -171,6 +172,42 @@ test('it removes only its own snapshots when a forget withdraws the set while it
     keys: ['keys-1'],
   });
 });
+
+test.each([
+  { lacksFiles: true, thinned: 0 },
+  { lacksFiles: false, thinned: 1 },
+])(
+  'it thins out the older data $thinned times when nixie staged the set with lacksFiles $lacksFiles, and removes the older keys either way',
+  async (row) => {
+    const ctx = setupTest();
+
+    ctx.stage(40, 100);
+
+    await ctx.run();
+
+    ctx.stage(41, 200, row.lacksFiles);
+
+    const calls: RepositoryCall[] = [];
+
+    ctx.data.setHook((call) => {
+      calls.push(call);
+    });
+
+    await ctx.run();
+
+    expect({
+      receipt: ctx.readReceipt(41),
+      thinned: calls.filter((call) => call === 'removeOldSnapshots').length,
+      data: ctx.data.readIDs(),
+      keys: ctx.keys.readIDs(),
+    }).toStrictEqual({
+      receipt: { format: 1, set: 41, outcome: 'published', publish: 2 },
+      thinned: row.thinned,
+      data: ['data-1-finished', 'data-2-finished'],
+      keys: ['keys-2'],
+    });
+  },
+);
 
 test('it still removes the older keys when the data fails, and says why the set failed', async () => {
   const ctx = setupTest();

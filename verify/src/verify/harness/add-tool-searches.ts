@@ -1,0 +1,39 @@
+import type { ScriptedReply } from './types.ts';
+
+// The scripted tools that no transcript holds until a search loads them.
+const WAITING_TOOLS: ReadonlySet<string> = new Set([
+  'code_run',
+  'file_send',
+  'notebook_forget',
+  'notebook_link',
+  'notebook_retire',
+  'rule_propose_mandate',
+  'tasks_create',
+]);
+
+// The replies with a search before the first use of each tool that waits for one, as a real model has
+// to make. A search of its name finds the tool first.
+export function addToolSearches(replies: readonly ScriptedReply[]): ScriptedReply[] {
+  const searched = new Set<string>();
+
+  return replies.flatMap((reply): ScriptedReply[] => {
+    if (!('toolUse' in reply)) {
+      return [reply];
+    }
+
+    const name = reply.toolUse.name;
+
+    if (!WAITING_TOOLS.has(name) || searched.has(name)) {
+      return [reply];
+    }
+
+    searched.add(name);
+
+    const search = {
+      toolUse: { name: 'tool_search', input: { query: name, limit: 1 } },
+      ...(reply.when === undefined ? {} : { when: reply.when }),
+    };
+
+    return [search, reply];
+  });
+}

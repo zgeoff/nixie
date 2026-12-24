@@ -2,13 +2,14 @@ import { expect, test } from 'bun:test';
 import { PlaceRefusedError, defineFeature } from '@heynixie/kernel';
 import type { Ruling } from '@heynixie/kernel';
 import { createTestPassNetwork, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
-import { buildBench, waitForAbort } from '../test-utils/index.ts';
+import { toSettledResult } from '@zgeoff/std';
+import { buildBench, buildYard, waitForAbort } from '../test-utils/index.ts';
 import type { BenchOptions } from '../test-utils/index.ts';
 import { threads } from '../threads.ts';
 
 async function setupTest() {
   const net = createTestPassNetwork();
-  const rules: { kind: Ruling['kind'] } = { kind: 'allow' };
+  const rules: { kind: Ruling['kind']; judging?: () => Promise<void> } = { kind: 'allow' };
   const seen: string[] = [];
 
   const script: { runStep: NonNullable<BenchOptions['runStep']> } = {
@@ -30,16 +31,31 @@ async function setupTest() {
 
   const post = kit.feature({ operations: {} });
 
+  // The signal of each dig, which goes on until it is called off.
+  const digs: AbortSignal[] = [];
+
+  const yard = buildYard({
+    dig: async (_bed, signal) => {
+      digs.push(signal);
+
+      await waitForAbort(signal);
+
+      return 'half dug';
+    },
+    fetch: () => Promise.resolve(''),
+    plant: () => {},
+  });
+
   const service = threads.create({
     actorID: 'assistant',
     userID: 'user',
-    operationsFor: () => [],
+    operationsFor: () => ['yard.dig'],
     isKindNamed: () => true,
     wakeLimit: { times: 4, tells: 'home' },
   });
 
   const testHost = await startTestHost({
-    features: [bench.feature, post],
+    features: [bench.feature, post, yard],
     services: [service],
     network: net.network,
     workers: 'running',
@@ -47,15 +63,17 @@ async function setupTest() {
       { id: 'user', label: 'User' },
       { id: 'assistant', label: 'Assistant' },
     ],
-    policy: (_wired, input) => {
+    policy: async (_wired, input) => {
       if (input.check.kind === 'reach') {
         seen.push(input.check.work);
+      } else {
+        await rules.judging?.();
       }
 
-      return Promise.resolve({
+      return {
         kind: input.check.kind === 'reach' ? rules.kind : 'allow',
         reason: { text: 'as the test says', credits: [] },
-      });
+      };
     },
   });
 
@@ -65,6 +83,7 @@ async function setupTest() {
     rules,
     seen,
     script,
+    digs,
 
     // Opens a socket in the step and keeps the step going until it is over.
     holdSocket: () => {
@@ -77,6 +96,27 @@ async function setupTest() {
         await waitForAbort(step.stopped);
       };
     },
+
+    ring: (key: string) =>
+      testHost.write(post, (tx) =>
+        kit.uses.messages.deliver(tx.wired, 'call', 'text', {
+          key,
+          value: { text: key },
+          copies: [],
+          wake: true,
+        }),
+      ),
+
+    ringAsUser: (key: string) =>
+      testHost.write(post, (tx) =>
+        kit.uses.messages.deliver(tx.wired, 'call', 'text', {
+          key,
+          value: { text: key },
+          copies: [],
+          wake: true,
+          from: { action: { id: 'action-1', actor: { id: 'user', label: 'User' }, cause: [] } },
+        }),
+      ),
 
     // Opens a thread and wakes it, and returns once nothing moves.
     call: async () => {
@@ -95,6 +135,17 @@ async function setupTest() {
 
       await waitForQuiet();
     },
+
+    // Begins a run of the thread that may dig once.
+    beginLimited: () =>
+      testHost.write(bench.feature, async (tx) => {
+        await bench.work.open(tx.wired, { id: 'call', cause: [] });
+
+        await bench.work.begin(tx.wired, 'call', {
+          run: { type: 'bench.job', id: 'job-1' },
+          maxActions: { 'yard.dig': 1 },
+        });
+      }),
     lookAgain: () => testHost.write(bench.feature, (tx) => bench.work.lookAgain(tx.wired, 'call')),
     stopJob: () =>
       testHost.write(bench.feature, (tx) => tx.stopCause({ type: 'bench.job', id: 'job-1' })),
@@ -229,4 +280,193 @@ test('it asks to be asked again when a step of the thread runs, which may have l
   const hasLooked = await ctx.lookAgain();
 
   expect(hasLooked).toBe(false);
+});
+
+test('it starts no step for a message behind a full turn until its time, and wakes for it once the turn ends', async () => {
+  const ctx = await setupTest();
+
+  const steps: string[] = [];
+
+  ctx.script.runStep = async (step) => {
+    const unread = await step.unread();
+
+    steps.push(
+      `${String(ctx.clock.now())}: ${unread.map((message) => JSON.stringify(message.value)).join(', ')}`,
+    );
+
+    if (steps.length === 1) {
+      await step.commit((tx) => tx.take(unread));
+    }
+
+    if (steps.length === 3) {
+      await step.commit((tx) => tx.take(unread));
+    }
+
+    return steps.length === 1
+      ? { nextAtMs: ctx.clock.now() + 60_000, isTurnOpen: true, isTurnFull: true }
+      : undefined;
+  };
+
+  await ctx.call();
+  await ctx.ring('again');
+
+  await waitForQuiet();
+
+  const waiting = [...steps];
+
+  ctx.clock.advance(60_000);
+
+  await waitForQuiet();
+
+  expect({ waiting, steps }).toStrictEqual({
+    waiting: ['0: {"text":"ring"}'],
+    steps: ['0: {"text":"ring"}', '60000: {"text":"again"}', '60000: {"text":"again"}'],
+  });
+});
+
+test('it stops the work of an action whose caller calls it off, and answers the step', async () => {
+  const ctx = await setupTest();
+
+  const off = new AbortController();
+
+  const results: string[] = [];
+
+  ctx.script.runStep = async (step) => {
+    const unread = await step.unread();
+
+    await step.commit((tx) => tx.take(unread));
+
+    const result = await step.act('call-1', 'yard.dig', { bed: 'north' }, { signal: off.signal });
+
+    results.push(result.kind);
+  };
+
+  await ctx.call();
+
+  off.abort();
+
+  await waitForQuiet();
+
+  expect({ results, digs: ctx.digs.map((signal) => signal.aborted) }).toStrictEqual({
+    results: ['stopped'],
+    digs: [true],
+  });
+});
+
+test("it tries a full turn again at once for the user's message, and waits again when it is still full", async () => {
+  const ctx = await setupTest();
+
+  const steps: number[] = [];
+
+  ctx.script.runStep = async (step) => {
+    const unread = await step.unread();
+
+    steps.push(unread.length);
+
+    if (steps.length === 1) {
+      await step.commit((tx) => tx.take(unread));
+    }
+
+    return { nextAtMs: ctx.clock.now() + 60_000, isTurnOpen: true, isTurnFull: true };
+  };
+
+  await ctx.call();
+  await ctx.ring('again');
+
+  await waitForQuiet();
+
+  const before = steps.length;
+
+  await ctx.ringAsUser('now');
+
+  await waitForQuiet();
+
+  expect({ before, steps }).toStrictEqual({ before: 1, steps: [1, 2] });
+});
+
+test('it gives back the place of an action that never began, though the step ended before the answer came', async () => {
+  const ctx = await setupTest();
+
+  const off = new AbortController();
+  const again = new AbortController();
+
+  const judging = Promise.withResolvers<void>();
+  const isJudged = Promise.withResolvers<void>();
+  const results: string[] = [];
+
+  ctx.rules.judging = () => {
+    isJudged.resolve();
+
+    return judging.promise;
+  };
+
+  ctx.script.runStep = async (step) => {
+    const unread = await step.unread();
+
+    await step.commit((tx) => tx.take(unread));
+
+    if (results.length === 0) {
+      results.push('called off');
+
+      void toSettledResult(
+        step.act('call-1', 'yard.dig', { bed: 'north' }, { signal: off.signal }),
+      );
+
+      await isJudged.promise;
+
+      off.abort();
+
+      return;
+    }
+
+    const result = await step.act('call-2', 'yard.dig', { bed: 'south' }, { signal: again.signal });
+
+    results.push(result.kind);
+  };
+
+  await ctx.beginLimited();
+  await ctx.ring('first');
+
+  await waitForQuiet();
+
+  delete ctx.rules.judging;
+  judging.resolve();
+
+  await waitForQuiet();
+
+  await ctx.ring('second');
+
+  await waitForQuiet();
+
+  again.abort();
+
+  await waitForQuiet();
+
+  expect({ results, digs: ctx.digs.length }).toStrictEqual({
+    results: ['called off', 'stopped'],
+    digs: 1,
+  });
+});
+
+test("it steps at once for the user's message that came as the step of a full turn ended", async () => {
+  const ctx = await setupTest();
+
+  const steps: number[] = [];
+
+  ctx.script.runStep = async (step) => {
+    const unread = await step.unread();
+
+    steps.push(unread.length);
+
+    if (steps.length === 1) {
+      await step.commit((tx) => tx.take(unread));
+      await ctx.ringAsUser('now');
+    }
+
+    return { nextAtMs: ctx.clock.now() + 60_000, isTurnOpen: true, isTurnFull: true };
+  };
+
+  await ctx.call();
+
+  expect(steps).toStrictEqual([1, 1]);
 });

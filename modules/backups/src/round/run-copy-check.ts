@@ -3,7 +3,7 @@ import { toErrorFields } from '@heynixie/logger';
 import { match } from 'ts-pattern';
 import { BACKUP_SET_SUBJECT_TYPE, CHECK_EVERY_MS, CHECK_RETRY_MS } from '../constants.ts';
 import type {
-  BackupsOptions,
+  BackupSource,
   BackupsScope,
   CheckOutcome,
   LastCheck,
@@ -116,7 +116,7 @@ async function readPairIssue(
 
 // A pair that makes the check throw opens nothing either, and a retry each minute would copy a whole
 // store each time.
-async function openPair(openCopy: BackupsOptions['openCopy'], folder: string): Promise<OpenedCopy> {
+async function openPair(openCopy: BackupSource['openCopy'], folder: string): Promise<OpenedCopy> {
   try {
     return await openCopy(folder);
   } catch (error) {

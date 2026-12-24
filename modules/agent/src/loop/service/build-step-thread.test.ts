@@ -42,7 +42,7 @@ async function setupTest(forStep: (step: ToolStep) => ToolSurface) {
   const refuse = () => Promise.reject(new Error(unused));
 
   const step: Step = {
-    thread: { id: 'thread-1', run: null },
+    thread: { id: 'thread-1', run: null, openedAtMs: 0 },
     capability,
     unread: refuse,
     readPast: refuse,
@@ -87,7 +87,7 @@ test('it keeps the short ID of the question that a use waits on, when the surfac
     };
 
     return {
-      readTools: () => Promise.resolve({ loaded: [] }),
+      readTools: () => Promise.resolve({ loaded: [], carried: [], groups: [] }),
       use: useTool,
       findOperation: () => null,
     };
@@ -102,6 +102,7 @@ test('it keeps the short ID of the question that a use waits on, when the surfac
     input: {},
     seen: [],
     seenItems: [],
+    loaded: null,
     signal: new AbortController().signal,
   });
 

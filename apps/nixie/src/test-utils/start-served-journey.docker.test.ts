@@ -7,6 +7,7 @@ import type { Clock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { buildJourneyClock } from './build-journey-clock.ts';
+import { buildSearchTurn } from './build-search-turn.ts';
 import { readModelRequestTexts } from './read-model-request-texts.ts';
 import { startServedJourney } from './start-served-journey.ts';
 import type { ServedJourney } from './start-served-journey.ts';
@@ -108,6 +109,7 @@ test("it runs the model's code in a code sandbox and shows you the file it sends
   const ctx = await setupTest();
 
   const model = await ctx.writeModel([
+    buildSearchTurn(['code_run', 'file_send']),
     () => ({
       blocks: [
         {
@@ -176,15 +178,15 @@ test("it runs the model's code in a code sandbox and shows you the file it sends
 
   expect({
     requests: model.requests.length,
-    hasCodeRun: (model.requests[0] ?? '').includes('"name":"code_run"'),
-    ran: ctx.readTexts(model.requests[1] ?? '{"messages":[]}'),
+    hasCodeRun: (model.requests[1] ?? '').includes('"name":"code_run"'),
+    ran: ctx.readTexts(model.requests[2] ?? '{"messages":[]}').at(-1),
     sent: { author: sent.author, text: sent.text, files: sent.files.length },
     opened: opened === null ? fetched.kind : { name: opened.name, text: await opened.text() },
     open: open.kind === 'done' ? open.value : open.kind,
   }).toStrictEqual({
-    requests: 3,
+    requests: 4,
     hasCodeRun: true,
-    ran: [expect.stringMatching(/^\{"kind":"ran","run":"\w+","exitCode":0,/u)],
+    ran: expect.stringMatching(/^\{"kind":"ran","run":"\w+","exitCode":0,/u),
     sent: {
       author: { kind: 'actor', actorID: expect.any(String) },
       text: 'The sowing plan',
@@ -199,6 +201,7 @@ test('it runs code the model started once, ends it and removes its sandbox when 
   const ctx = await setupTest();
 
   const model = await ctx.writeModel([
+    buildSearchTurn(['code_run']),
     () => ({
       blocks: [
         {
@@ -251,7 +254,7 @@ test('it runs code the model started once, ends it and removes its sandbox when 
     afterRestart: ctx.readCodeSandboxes('all'),
     requests: model.requests.length,
     timesTold:
-      (model.requests[1] ?? '').split(
+      (model.requests[2] ?? '').split(
         'This call was interrupted, and nixie does not know whether it ran. Check before you call.',
       ).length - 1,
     texts,
@@ -259,7 +262,7 @@ test('it runs code the model started once, ends it and removes its sandbox when 
     afterStop: [],
     sandboxesCreated: 1,
     afterRestart: [],
-    requests: 2,
+    requests: 3,
     timesTold: 1,
     texts: ['Run the watering job.', 'The run was cut off.'],
   });

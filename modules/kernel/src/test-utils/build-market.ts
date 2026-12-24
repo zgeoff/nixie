@@ -10,6 +10,13 @@ const stallSchema = z.object({
   words: z.array(z.string()),
   toolName: z.string().exactOptional(),
 
+  // what the stall says of itself, and of each of its operations
+  about: z.string().exactOptional(),
+  description: z.string().exactOptional(),
+
+  // the texts that each operation needs, by name
+  needs: z.array(z.string()).exactOptional(),
+
   // what each operation declares it may report; by default each reports its own name
   effects: z.array(effectSchema).exactOptional(),
 
@@ -81,12 +88,13 @@ export function buildStall(spec: StallSpec): Feature {
   });
 
   const effects: readonly Effect[] | undefined = spec.effects;
+  const needed = Object.fromEntries((spec.needs ?? []).map((name) => [name, z.string()]));
 
   const greet: AnyOperation = kit.operation({
-    description: 'Says hello.',
+    description: spec.description ?? 'Says hello.',
     ...(spec.toolName === undefined ? {} : { toolName: spec.toolName }),
     ...(effects === undefined ? {} : { effects }),
-    input: z.object({}),
+    input: z.object(needed),
     output: z.string(),
     impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),
     describe: () => ({ sentence: 'Say hello', fields: [] }),
@@ -111,7 +119,9 @@ export function buildStall(spec: StallSpec): Feature {
     spec.words.map((word) => [`${spec.name}.${word}`, operation]),
   );
 
+  const about = spec.about === undefined ? {} : { about: spec.about };
+
   return spec.extra === 'brings'
-    ? kit.feature({ operations, features: () => [], usableBy: ['you'] })
-    : kit.feature({ operations });
+    ? kit.feature({ ...about, operations, features: () => [], usableBy: ['you'] })
+    : kit.feature({ ...about, operations });
 }

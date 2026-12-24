@@ -95,6 +95,7 @@ export function createTasks(options: CreateTasksOptions) {
   };
 
   const feature = kit.feature({
+    about: 'work that runs on its own as a task, and the messages to and from a task.',
     operations: {
       'tasks.create': kit.operation(buildCreateTask(parts)),
       'tasks.end': kit.operation(buildEndTask()),

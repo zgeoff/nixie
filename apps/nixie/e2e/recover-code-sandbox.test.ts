@@ -102,7 +102,7 @@ test('it removes the sandbox that a kill left running, and never runs the progra
 
   expect(turn).toStrictEqual({
     texts: ['Water the beds.', 'The beds are watered.'],
-    toolUses: ['unknown'],
+    toolUses: ['done', 'unknown'],
   });
 
   await waitFor(async () => {
@@ -113,7 +113,7 @@ test('it removes the sandbox that a kill left running, and never runs the progra
 
   expect(ctx.countProgramRuns()).toBe(1);
   expect(ctx.listContainers()).toHaveLength(1);
-  expect(ctx.model.requests).toHaveLength(2);
+  expect(ctx.model.requests).toHaveLength(3);
 });
 
 // The event exists only once the program has ended, so its work ran before either kill.
@@ -142,11 +142,11 @@ test.each([
 
   expect({ ...turn, results }).toStrictEqual({
     texts: ['Water the beds.', 'The beds are watered.'],
-    toolUses: [row.call],
+    toolUses: ['done', row.call],
     results: [row.result],
   });
 
   expect(ctx.countProgramRuns()).toBe(1);
   expect(ctx.listContainers()).toHaveLength(1);
-  expect(ctx.model.requests).toHaveLength(2);
+  expect(ctx.model.requests).toHaveLength(3);
 });

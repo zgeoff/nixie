@@ -11,7 +11,6 @@ import { readThreadRecords } from '../state/read-thread-records.ts';
 import { removeGuests } from '../state/remove-guests.ts';
 import { removeTranscript } from '../state/remove-transcript.ts';
 import type { LoopRecord } from '../state/types.ts';
-import { buildSilentEndTool } from '../turn/build-silent-end-tool.ts';
 import { pickCurrentTranscript } from '../turn/pick-current-transcript.ts';
 import { pickRetry } from '../turn/pick-retry.ts';
 import { collectOpenTurn } from '../turn/pick-step.ts';
@@ -28,6 +27,12 @@ import { createWaitingThreads } from './create-waiting-threads.ts';
 import { openChosenProvider } from './open-chosen-provider.ts';
 import { runUntilHeard } from './run-until-heard.ts';
 import type { AgentOptions, AgentService, ChosenModel, MessageReader } from './types.ts';
+
+const NO_MODEL_WAIT: ModelWait = {
+  kind: 'model',
+  provider: null,
+  text: 'This nixie runs no model.',
+};
 
 // What the rules know a model's request by.
 const MODEL_WORK = 'models.step';
@@ -72,7 +77,8 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
   };
 
   const held: { reads: Reads | null } = { reads: null };
-  const contextOperations = options.contextOperations ?? [];
+  const listContextOperations = options.listContextOperations ?? (() => []);
+  const harness = options.harness;
 
   return {
     key: AGENT_SERVICE,
@@ -176,7 +182,7 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
 
         const built = buildStepThread(step, running.options, {
           forStep: surface.forStep,
-          hiddenOperations: contextOperations,
+          hiddenOperations: listContextOperations(),
           wordMessages: (messages) =>
             read(async (wired) => {
               const worded: ThreadMessage[] = [];
@@ -205,14 +211,18 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
           },
         };
 
-        const readChosen = (inTurn: ModelChoice | null) =>
-          read((wired) =>
-            options.readModel(wired, {
-              feature,
-              threadID,
-              ...(inTurn === null ? {} : { inTurn }),
-            }),
-          );
+        const readChosen = (
+          inTurn: ModelChoice | null,
+        ): Promise<ChosenModel<Profile> | ModelWait> =>
+          harness === null
+            ? Promise.resolve(NO_MODEL_WAIT)
+            : read((wired) =>
+                options.readModel(wired, {
+                  feature,
+                  threadID,
+                  ...(inTurn === null ? {} : { inTurn }),
+                }),
+              );
 
         const openProvider = async (
           chosen: ChosenModel<Profile>,
@@ -221,8 +231,10 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
           // Before the look at the rules, so a rule that changes meanwhile is heard.
           waiting.add(threadID, running.lookAgain);
 
+          invariant(harness !== null, 'a request goes out only on a model that is set');
+
           const opened = await openChosenProvider(chosen, {
-            harness: options.harness,
+            harness,
             openGuest: guests.open,
             openNetwork: () =>
               context.openNetwork({
@@ -262,6 +274,7 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
             provider: chosen.provider,
             model: chosen.model,
             contextWindow: chosen.contextWindow,
+            canLoadTools: chosen.canLoadTools ?? true,
           };
         };
 
@@ -288,26 +301,28 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
           },
 
           // Read for each turn, since a step may run several, and the user may change either between them.
-          readDefinitions: async () => {
+          readDefinitions: async (asked) => {
             const now = await read(async (wired) => {
               const system = await running.options.renderSystem(
                 running.binding.enterRead(wired),
                 threadID,
               );
 
-              return { system, list: await built.tools.readTools({ wired }) };
+              return { system, list: await built.tools.readTools({ wired, ...asked }) };
             });
 
             return {
               system: now.system,
-              tools: [...now.list.loaded, buildSilentEndTool(options.ownerName)],
+              loaded: now.list.loaded,
+              carried: now.list.carried,
+              groups: now.list.groups,
             };
           },
           context: started.sources,
 
           // Each read acts under a key of its own, so a rebuilt transcript never gets an old answer.
           actForContext: async (operation, input) => {
-            if (!contextOperations.includes(operation)) {
+            if (!listContextOperations().includes(operation)) {
               return { kind: 'unreachable', operation };
             }
 
@@ -331,7 +346,11 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
 
           return ended.nextAtMs === null
             ? undefined
-            : { nextAtMs: ended.nextAtMs, isTurnOpen: ended.isTurnOpen };
+            : {
+                nextAtMs: ended.nextAtMs,
+                isTurnOpen: ended.isTurnOpen,
+                ...(ended.isTurnFull ? { isTurnFull: true as const } : {}),
+              };
         } finally {
           await guests.close();
         }

@@ -16,6 +16,7 @@ export const AGENT_STORY: StoryPart = {
   dataKeys: [
     // What a tool takes, and what the model gave it, are the tool's own.
     'payload.tools.inputSchema.**',
+    'payload.loads.inputSchema.**',
     'payload.message.content.input.**',
     'payload.input.**',
   ],

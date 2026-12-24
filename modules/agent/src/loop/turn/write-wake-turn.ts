@@ -5,6 +5,7 @@ import { pickTurnScope } from './pick-turn-scope.ts';
 import { pickWords } from './pick-words.ts';
 import { sendUpdate } from './send-update.ts';
 import type { Moved, StepRun } from './types.ts';
+import { writeNews } from './write-news.ts';
 
 // No message to answer: a queued wake opens the turn.
 export async function writeWakeTurn(run: StepRun): Promise<Moved> {
@@ -14,12 +15,16 @@ export async function writeWakeTurn(run: StepRun): Promise<Moved> {
     return 'wait';
   }
 
+  const definitions = await run.readDefinitions();
+
   const turnID = await run.ctx.write(async (tx) => {
     if (run.thread.step.isInterrupted()) {
       return null;
     }
 
     const id = tx.newID();
+
+    await writeNews(tx, run, { turnID: id, messages: [] }, definitions);
 
     const opened = await tx.readPayloads(wakes.map((wake) => wake.eventID));
 

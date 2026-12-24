@@ -36,7 +36,8 @@ export async function readCurrentBlocks(
   return current;
 }
 
-async function readHasErased(
+// Whether any of the records was erased since it was read.
+export async function readHasErased(
   tx: ReadTx<LoopScope>,
   threadID: string,
   inputs: readonly LoopRecord[],

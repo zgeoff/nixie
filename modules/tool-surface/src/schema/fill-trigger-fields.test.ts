@@ -201,7 +201,9 @@ async function setupTest() {
   const readPlanSpec = async () => {
     const now = openTools(running.host);
 
-    const list = await running.host.host.readPorts((wired) => now.readTools({ wired }));
+    const list = await running.host.host.readPorts((wired) =>
+      now.readTools({ wired, canLoad: false, carried: [] }),
+    );
 
     return list.loaded.find((one) => one.name === 'home_plan');
   };
@@ -242,6 +244,7 @@ async function setupTest() {
         threadID: 'home/1',
         seen: [],
         seenItems: [],
+        loaded: null,
         signal: new AbortController().signal,
       }),
   };

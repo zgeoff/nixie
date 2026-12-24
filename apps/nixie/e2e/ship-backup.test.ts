@@ -187,6 +187,7 @@ test.skipIf(isResticMissing)(
 
       invariant(read.kind === 'done' && read.value.state === 'on', 'nixie makes backups');
       invariant(read.value.lastReceivedAtMs !== null, 'nixie has not seen the receipt yet');
+      invariant(read.value.forget !== 'unknown', 'the first look since the start is not over yet');
 
       return read;
     });

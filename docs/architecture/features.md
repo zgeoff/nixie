@@ -64,7 +64,8 @@ An operation needs `description`, `input`, `output`, `impact`, `describe` and `a
 - Read the actions of one of the feature's own operations, newest first, with
   `tx.readOwnActions(operation, { limit })`.
 - Read each hold on some work that was lifted since a time, such as a pause, with
-  `tx.readPastHolds`. For work that the user let through a pause, it gives the whole pause.
+  `tx.readPastHolds`. For work that the user let through a pause, it gives the whole pause. For the
+  hold of a restored store, it names the copy that the store came from.
 - Expect the kernel to count a subject as a source of a result when the operation wrote it, opened
   one of its payloads or attachments, whether one at a time or in a batch, or wrote or opened an
   event that copies it. It also counts each subject that an action read with `readOwnActions` drew
@@ -210,10 +211,11 @@ To install the feature:
 4. Add a row for each operation to the capabilities table in
    `apps/nixie/src/start/build-nixie-capabilities.ts`, such as `'water.log': ['you']`. The start
    refuses a table that misses an installed operation. To let the assistant run the operation, add
-   `conversation` to its row, and add `tasks` to let a task use it as a tool. Put the row where the
-   tool goes in the model's tool list, because the rows' order is the tools' order. Prove the model
-   gets the tool with `startAssistantTestHost` from `apps/nixie/src/loop/test-utils/`: post a
-   message, and check that the scripted model's first request lists the tool.
+   `conversation` to its row, and add `tasks` to let a task use it as a tool. The model finds the
+   tool with a search. To give it the tool from the start of each transcript, add the operation to
+   `STARTS_LOADED` in `apps/nixie/src/loop/constants.ts`. Prove the model gets the tool with
+   `startAssistantTestHost` from `apps/nixie/src/loop/test-utils/`: post a message, and check that
+   the scripted model's first request lists the tool.
 5. Add the feature's part of the story to `STORY_PARTS` in
    `apps/nixie/src/saved-stores/test-utils/`. The part runs each operation and worker that writes
    events, and names the operations that read them. For a kind that no story can write, give the

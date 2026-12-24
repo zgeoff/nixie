@@ -69,6 +69,7 @@ test('it gives the policy each operation as its listing', async () => {
     group: { name: 'garden', about: null },
     toolName: 'garden_sow',
     description: 'Sows a bed.',
+    isFromOutside: false,
     input: expect.objectContaining({ type: 'object' }),
     output: expect.objectContaining({ type: 'null' }),
     refusal: null,

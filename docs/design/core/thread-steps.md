@@ -64,19 +64,30 @@ interface RunnerOptions<S extends Scope> {
 
 // isTurnOpen: the time belongs to a turn that isn't finished. A pause under 'user' holds the others,
 // such as an idle wake.
-type StepEnd = { nextAtMs: number; isTurnOpen?: boolean };
+// isTurnFull: the open turn takes no more messages, so unread messages start no step before nextAtMs.
+// A message that you send meanwhile still starts one.
+type StepEnd = { nextAtMs: number; isTurnOpen?: boolean; isTurnFull?: true };
 ```
 
 ### What a step gains
 
 ```ts
 interface Step<S extends Scope> {
-  // …existing, with network from background-network.md. capability.listOffered replaces list
+  // …existing, with network from background-network.md. capability.listOffered replaces list, and
+  // thread gains openedAtMs
 
   // Aborts at the first forget after this place in the log, at once when one has already come. It
   // tells that something went, not what.
   forgotten: (sinceSeq: number) => AbortSignal;
-  act: (key: string, operation: string, input: unknown) => Promise<ActionResult | OverLimit>;
+
+  // signal: calls the action off, as an interrupt does. The step goes on, and what the action already
+  // committed or sent stands.
+  act: (
+    key: string,
+    operation: string,
+    input: unknown,
+    options?: { signal?: AbortSignal },
+  ) => Promise<ActionResult | OverLimit>;
 }
 type OverLimit = { kind: 'over-limit'; operation: string; max: number };
 
@@ -122,7 +133,7 @@ await kit.uses.runner.lookAgain(wired, threadID); // → true
 // On the threads service, for the distribution to hand to a feature as a port.
 threadsService.readRecord(wired, threadID, query); // any thread; the shape OwnThreads.readRecord has
 threadsService.wasTyped(wired, tx.action, 'https://shop.example/reset?key=…'); // → true
-threadsService.readZone(wired); // timers-and-zone.md
+threadsService.readZone(wired); // architecture/times.md
 type RecordedMessage = { /* …existing */ seq: number; isCutShort?: true }; // seq: its place in the log
 type RecordQuery = { /* …existing */ fromSeq?: number; toSeq?: number }; // both ends included
 ```
@@ -151,7 +162,8 @@ Steps:
 
 - A step that took at least one waking message may leave others unread. They wake the next step at
   once. A step that took none of them fails, as today, because it would step again for good. One
-  that finished what an earlier step left doesn't fail.
+  that finished what an earlier step left doesn't fail, and neither does one that ends with
+  `isTurnFull`.
 - A step that runs during a pause reads all that is unread, whoever sent it. It takes at most what
   its runner takes in one request.
 - A hold on one thread, or on a subject in its cause, stops that thread under every `runsWhileHeld`.
@@ -161,10 +173,10 @@ Limits on a task run:
 
 - An action counts from the moment `act` first takes its key. The same key again never counts.
 - An action that ends `invalid`, `unreachable`, `denied`, `refused` or `failed` inside `act` gives
-  its place back. So does one whose send ends `failed` there without `mayHaveGone`, and one that
-  ends `rejected` because you had said no before. Every other result keeps its place, even when you
-  then say no. An action that failed when a crash cut its step keeps its place too, because part of
-  it may have run.
+  its place back. So does one whose send ends `failed` there without `mayHaveGone`, one that ends
+  `rejected` because you had said no before, and one called off before it began. Every other result
+  keeps its place, even when you then say no. An action that failed when a crash cut its step keeps
+  its place too, because part of it may have run.
 - A limit names only operations the task run has, and is a whole number of 1 or more.
 - An action at the limit writes nothing and asks nothing. The task run goes on.
 

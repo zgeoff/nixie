@@ -1,13 +1,12 @@
 import type { ToolOutcome, ToolStep } from '@heynixie/agent';
 import type { Listing } from '@heynixie/kernel';
-import { isRecord } from '@zgeoff/std';
-import { fillOwnerText } from '../list/fill-owner-text.ts';
 import { readOffered } from '../list/read-offered.ts';
-import { renderToolForm } from '../render/render-tool-form.ts';
+import { renderListingForm } from '../render/render-listing-form.ts';
 import { buildInvalidOutcome } from '../results/build-invalid-outcome.ts';
-import { pickSearchMatches } from '../search/pick-search-matches.ts';
+import { collectFoundTools } from '../search/collect-found-tools.ts';
+import { FIXED_SEARCH_INPUT, INVALID_SEARCH_TEXT, NO_MATCH_TEXT } from '../search/constants.ts';
 import type { SurfaceParts } from '../types.ts';
-import { DEFAULT_SEARCH_LIMIT, TOOL_CALL_NAME, TOOL_SEARCH_INPUT } from './constants.ts';
+import { TOOL_CALL_NAME } from './constants.ts';
 
 export interface ToolSearch {
   readonly input: unknown;
@@ -22,59 +21,40 @@ export async function runToolSearch(
   step: ToolStep,
   asking: ToolSearch,
 ): Promise<ToolOutcome> {
-  const asked = TOOL_SEARCH_INPUT.safeParse(asking.input);
+  const asked = FIXED_SEARCH_INPUT.safeParse(asking.input);
 
   if (!asked.success) {
-    return buildInvalidOutcome('Give a query, and a limit of 1 or more or no limit.');
+    return buildInvalidOutcome(INVALID_SEARCH_TEXT);
   }
 
-  const tools = await parts.host.read((wired) => readOffered(parts, step, wired));
+  const offered = await parts.host.read((wired) => readOffered(parts, step, wired));
 
-  const offered = tools.map((tool) => tool.listing);
-
-  const names = pickSearchMatches(
-    asked.data.query,
-    offered.map((listing) => toSearchable(listing)),
-    asked.data.limit ?? DEFAULT_SEARCH_LIMIT,
-  );
-
-  const found = names.flatMap((name) => offered.find((listing) => listing.toolName === name) ?? []);
+  const found = collectFoundTools(offered, asked.data);
 
   return {
     kind: 'done',
-    text: fillOwnerText(renderFound(found, asking.held), parts.options.ownerName),
+    text: renderFound(parts, found, asking.held),
     isError: false,
     sources: [],
     isPrivate: false,
   };
 }
 
-function toSearchable(listing: Listing) {
-  const properties = listing.input['properties'];
-
-  return {
-    name: listing.toolName,
-    description: listing.description,
-    argumentNames: isRecord(properties) ? Object.keys(properties) : [],
-    about: listing.group.about,
-  };
-}
-
 // A tool whose form the model holds comes back as its name alone.
-function renderFound(found: readonly Listing[], held: ReadonlySet<string>): string {
+function renderFound(
+  parts: SurfaceParts,
+  found: readonly Listing[],
+  held: ReadonlySet<string>,
+): string {
   if (found.length === 0) {
-    return 'No tool matches. Search again with other words.';
+    return NO_MATCH_TEXT;
   }
 
   const isWaiting = (listing: Listing) => !held.has(listing.toolName);
 
   const forms = found.map((listing) =>
     isWaiting(listing)
-      ? renderToolForm({
-          name: listing.toolName,
-          description: listing.description,
-          input: listing.input,
-        })
+      ? renderListingForm(parts, listing)
       : `${listing.toolName}: you already have this tool. Call it by its own name.`,
   );
 

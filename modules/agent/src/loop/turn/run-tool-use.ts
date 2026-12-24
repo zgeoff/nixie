@@ -4,6 +4,7 @@ import type { LoopRecord, ToolUseRef } from '../state/types.ts';
 import type { LoopScope } from '../types.ts';
 import { buildToolUse } from './build-tool-use.ts';
 import { pickWords } from './pick-words.ts';
+import { readSentTools } from './read-sent-tools.ts';
 import { readToolUseInput } from './read-tool-use-input.ts';
 import { runKeyedToolUse } from './run-keyed-tool-use.ts';
 import { sendUpdate } from './send-update.ts';
@@ -16,9 +17,13 @@ export async function runToolUse(run: StepRun, turnID: string, ref: ToolUseRef):
     return runSilentEnd(run, turnID, ref);
   }
 
-  const input = await run.ctx.read((tx) => readToolUseInput(tx, run.records, ref.id));
+  const read = await run.ctx.read(async (tx) => {
+    const input = await readToolUseInput(tx, run.records, ref.id);
 
-  if (input === null) {
+    return input === null ? null : { input, loaded: await readSentTools(tx, run.records, ref.id) };
+  });
+
+  if (read === null) {
     await writeLoopEvent(run, LOOP_KINDS.toolUseEnded, {
       clear: { turnID, toolUseID: ref.id, outcome: 'invalid' },
       payload: { text: 'The call could not be opened, so it did not run.', isError: true },
@@ -36,7 +41,7 @@ export async function runToolUse(run: StepRun, turnID: string, ref: ToolUseRef):
 
   sendUpdate(run.runtime, { kind: 'call', threadID, turnID, name: ref.name });
 
-  return runKeyedToolUse(run, { turnID, ref, use: buildToolUse(run, ref, input) });
+  return runKeyedToolUse(run, { turnID, ref, use: buildToolUse(run, ref, read) });
 }
 
 // Ends the turn with nothing sent, unless the owner wrote in it: an owner's message gets a reply.

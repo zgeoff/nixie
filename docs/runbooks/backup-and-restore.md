@@ -26,7 +26,8 @@ and most refusals then say what to do. When `nixie start` refuses, read the same
 When nixie is running, it makes the copy itself, and works on meanwhile. A running nixie copies the
 files folder that `nixie start` has in `NIXIE_FILES_DIR`, and ignores the command's own
 `NIXIE_FILES_DIR`. When nixie is stopped, the command copies the store, and copies the files folder
-only when you set `NIXIE_FILES_DIR`.
+only when you set `NIXIE_FILES_DIR`. When nixie keeps files in a folder and you leave the setting
+out, the command refuses.
 
 The backup folder holds `nixie.db` and `keys.db`, and only the user who owns the store can open it.
 When the backup copies the files folder, the backup folder also holds `files`, with each whole file

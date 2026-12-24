@@ -23,9 +23,11 @@ test('it collects the sources and shown items of results that ran or a gate stop
     outcome,
     sources: [{ type: 'skill', id }],
     shownItems: [`skills:${id}@1`],
+    loads: [],
     isPrivate: false,
     isUntraced: false,
     endsTurn: false,
+    hasChanged: false,
   }));
 
   const compacted: LoopRecord = {
@@ -61,9 +63,11 @@ test('it drops the sources and shown items of results before the last renewal', 
       outcome: 'done',
       sources: [{ type: 'skill', id: 'before-renewal' }],
       shownItems: ['skills:before-renewal@1'],
+      loads: [],
       isPrivate: false,
       isUntraced: false,
       endsTurn: false,
+      hasChanged: false,
     },
     {
       seq: 2,
@@ -87,9 +91,11 @@ test('it drops the sources and shown items of results before the last renewal', 
       outcome: 'done',
       sources: [{ type: 'skill', id: 'after-renewal' }],
       shownItems: ['skills:after-renewal@1'],
+      loads: [],
       isPrivate: false,
       isUntraced: false,
       endsTurn: false,
+      hasChanged: false,
     },
   ];
 
@@ -112,9 +118,11 @@ test("it drops the sources and shown items of results in a quiet wake's turn, wh
       outcome: 'done',
       sources: [{ type: 'skill', id: 'in-quiet-wake' }],
       shownItems: ['skills:in-quiet-wake@1'],
+      loads: [],
       isPrivate: false,
       isUntraced: false,
       endsTurn: false,
+      hasChanged: false,
     },
     {
       seq: 2,

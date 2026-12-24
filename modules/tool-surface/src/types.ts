@@ -30,8 +30,8 @@ export interface ToolWording {
 }
 
 export interface ToolSurfaceOptions {
-  // The operations, by full name, whose tools a fixed list holds from the start. The regular list holds
-  // every offered tool. all leaves out only those that take a trigger.
+  // The operations, by full name, whose tools the model holds from the start. The rest wait for a
+  // search. all leaves out only those that take a trigger.
   readonly startsLoaded: readonly string[] | 'all';
 
   // By operation, for one that names no tool and has no words for this distribution's model, such as

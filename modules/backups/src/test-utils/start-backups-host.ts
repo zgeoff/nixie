@@ -4,7 +4,7 @@ import { startTestHost } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createBackups } from '../create-backups.ts';
-import type { BackupsOptions, OpenedCopy } from '../types.ts';
+import type { BackupSource, BackupsOptions, OpenedCopy } from '../types.ts';
 import { createTestStaging } from './create-test-staging.ts';
 
 const HOUR_MS = 3_600_000;
@@ -29,6 +29,9 @@ export async function startBackupsHost(options: BackupsHostOptions = {}) {
     readHeadSeq: () => Promise.resolve(0),
   };
 
+  // Whether the files folder lacks files that nixie keeps.
+  const folder = { lacksFiles: false };
+
   // What the newest pair in storage opens as, and which files nixie keeps.
   const pair: { opened: OpenedCopy; keptFiles: readonly string[] } = {
     opened: { kind: 'opens', takenAtMs: START_MS },
@@ -38,18 +41,23 @@ export async function startBackupsHost(options: BackupsHostOptions = {}) {
   // The host makes its clock as it starts, after the parts that read it.
   const time: { readNow: () => number } = { readNow: () => START_MS };
 
+  const source: BackupSource = {
+    everyMs: HOUR_MS,
+    staging,
+    copyStore: async (): Promise<CopyMark> => {
+      const logSeq = await store.readHeadSeq();
+
+      return { copyID: 'copy', logSeq, lines: [{ lineID: store.lineID, fromSeq: 0 }] };
+    },
+    probeLacksFiles: () => Promise.resolve(folder.lacksFiles),
+    readLineID: () => Promise.resolve(store.lineID),
+    openCopy: () => Promise.resolve(pair.opened),
+  };
+
   const createParts = () => {
     const parts: BackupsOptions = {
-      everyMs: HOUR_MS,
-      staging: options.isOff === true ? null : staging,
+      source: options.isOff === true ? null : source,
       clock: { now: () => time.readNow(), sleep: () => Promise.resolve() },
-      copyStore: async (): Promise<CopyMark> => {
-        const logSeq = await store.readHeadSeq();
-
-        return { copyID: 'copy', logSeq, lines: [{ lineID: store.lineID, fromSeq: 0 }] };
-      },
-      readLineID: () => Promise.resolve(store.lineID),
-      openCopy: () => Promise.resolve(pair.opened),
       listKeptFiles: () => Promise.resolve(pair.keptFiles),
     };
 
@@ -72,6 +80,11 @@ export async function startBackupsHost(options: BackupsHostOptions = {}) {
   time.readNow = started.clock.now;
   store.readHeadSeq = () => running.host.read(running.shed, (tx) => tx.readHeadSeq());
 
+  // A start's health asks each part at once, and the backups count their waits from then.
+  const askHealth = () => running.backups.check.check(new AbortController().signal);
+
+  await askHealth();
+
   const startNext = async (how: 'restart' | 'crash') => {
     const next = createParts();
 
@@ -79,12 +92,15 @@ export async function startBackupsHost(options: BackupsHostOptions = {}) {
 
     running.backups = next.backups;
     running.shed = next.shed;
+
+    await askHealth();
   };
 
   return {
     staging,
     store,
     pair,
+    folder,
     logged,
     startMs: START_MS,
     restart: () => startNext('restart'),
@@ -99,7 +115,7 @@ export async function startBackupsHost(options: BackupsHostOptions = {}) {
     readKind: (kind: string) => running.host.readKindPayloads(kind),
     readWaiting: () =>
       running.host.read(running.shed, (tx) => running.backups.waiting.read(tx.wired)),
-    readHealth: () => running.backups.check.check(new AbortController().signal),
+    readHealth: askHealth,
     read: async () => {
       const result = await running.host.capability().act('backups.read', {});
 

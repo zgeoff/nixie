@@ -1,14 +1,19 @@
-import type { BackupsOptions } from '@heynixie/backups';
+import type { BackupSource } from '@heynixie/backups';
 import type { KeyRing } from '@heynixie/kernel';
 import type { Store } from '@heynixie/storage';
-import { checkStoreCopy, copyStore, createFolderStaging } from '@heynixie/store-sqlite';
+import {
+  checkStoreCopy,
+  copyStore,
+  countMissingInFolder,
+  createFolderStaging,
+} from '@heynixie/store-sqlite';
+import type { KeptFolder } from '@heynixie/store-sqlite';
 import type { NixieHostDeps } from './build-nixie.ts';
 import type { NixieSettings } from './pick-nixie-settings.ts';
 
-export type NixieBackups = Omit<BackupsOptions, 'clock' | 'listKeptFiles'>;
-
 export interface BackupPlaces {
   readonly dataPath: string;
+  readonly keptFolder: KeptFolder;
   readonly backup: NonNullable<NixieSettings['backup']>;
 }
 
@@ -21,11 +26,16 @@ export function openNixieBackups(
   keyRing: KeyRing,
   places: BackupPlaces,
   deps: Pick<NixieHostDeps, 'clock' | 'ids' | 'log'>,
-): NixieBackups {
+): BackupSource {
   return {
     everyMs: places.backup.everyMs,
     staging: createFolderStaging({ folder: places.backup.folder }),
     copyStore: (folder) => copyStore(store, { folder, clock: deps.clock, ids: deps.ids }),
+    probeLacksFiles: async () => {
+      const counted = await countMissingInFolder(places.keptFolder);
+
+      return counted.missing > 0;
+    },
     readLineID: store.readLineID,
     openCopy: (folder) =>
       checkStoreCopy(folder, {

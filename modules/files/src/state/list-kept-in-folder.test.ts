@@ -1,0 +1,36 @@
+import { expect, test } from 'bun:test';
+import { createTestStore } from '@heynixie/storage/test-utils';
+import { createStoreStorage } from '../storage/create-store-storage.ts';
+import { startFilesHost } from '../test-utils/index.ts';
+import { listKeptInFolder } from './list-kept-in-folder.ts';
+
+test('it lists each saved file, and leaves out one that was forgotten', async () => {
+  const host = await startFilesHost();
+  const kept = await host.writeFile('home', {});
+  const forgotten = await host.writeFile('home', {});
+
+  await host.forgetFile(forgotten);
+
+  const listed = await listKeptInFolder(host.host.store);
+
+  expect(listed).toStrictEqual([kept]);
+});
+
+test("it leaves out a file whose bytes nixie's own store holds", async () => {
+  const host = await startFilesHost();
+  const outside = await host.writeFile('home', {});
+  const inside = await host.writeFile('home', {});
+
+  await createStoreStorage(host.host.store).write(inside, new Uint8Array([1, 2, 3]));
+
+  const listed = await listKeptInFolder(host.host.store);
+
+  expect(listed).toStrictEqual([outside]);
+});
+
+test('it lists none for a store that has no table of files yet', async () => {
+  const store = await createTestStore([]);
+  const listed = await listKeptInFolder(store);
+
+  expect(listed).toStrictEqual([]);
+});

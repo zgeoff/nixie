@@ -147,6 +147,9 @@ export interface LoopModel {
   // The model's name, which the model reads as its transcript opens. Another name opens a new transcript.
   readonly model: string;
   readonly contextWindow: number;
+
+  // Whether it takes a tool after the first request of a transcript.
+  readonly canLoadTools: boolean;
 }
 
 export interface InterruptInput {

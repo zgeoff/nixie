@@ -1,5 +1,6 @@
 import type { ActionResult, Scope, ShortIDs } from '@heynixie/kernel';
 import type { Message, OverLimit, Step } from '@heynixie/threads';
+import { findMessageType } from '@heynixie/threads';
 import { match } from 'ts-pattern';
 import { actOnce } from '../../act-once.ts';
 import type { RequestVerdict, ThreadMessage, ToolStep, ToolSurface, ToolUse } from '../../types.ts';
@@ -140,7 +141,13 @@ export function buildStepThread<S extends Scope>(
 
       action.state = 'running';
 
-      const result = await actOnce(step, use.toolUseID, operation, input);
+      const acting = {
+        findAction: step.findAction,
+        act: (key: string, name: string, given: unknown) =>
+          step.act(key, name, given, { signal: interrupted }),
+      };
+
+      const result = await actOnce(acting, use.toolUseID, operation, input);
 
       action.state = 'over';
 
@@ -210,9 +217,8 @@ export function buildStepThread<S extends Scope>(
     step: {
       start: parts.start,
       isLasting: run === null,
-
-      // A pause under 'user' holds every message but the user's.
-      runsWhileHeld: options.runsWhileHeld === true,
+      openedAtMs: step.thread.openedAtMs,
+      runsWhileHeld: options.runsWhileHeld ?? null,
       knownTurns: parts.knownTurns,
       readKept: async (key, toolName) => {
         const operation = tools.findOperation(toolName);
@@ -243,9 +249,19 @@ export function buildStepThread<S extends Scope>(
         const worded = await parts.wordMessages(unread);
 
         return worded.flatMap((message, index) => {
-          const wakesAtMs = unread[index]?.wakesAtMs;
+          const read = unread[index];
 
-          return wakesAtMs === undefined ? [] : [{ ...message, wakesAtMs }];
+          return read === undefined
+            ? []
+            : [
+                {
+                  ...message,
+                  wakesAtMs: read.wakesAtMs,
+                  seq: read.seq,
+                  isFromUser: read.from.kind === 'user',
+                  endsBatch: findMessageType(read)?.endsBatch === true,
+                },
+              ];
         });
       },
       readPast: async (afterMessageID, limit) => {

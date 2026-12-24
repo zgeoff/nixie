@@ -57,7 +57,9 @@ const TOOL_USE_OUTCOMES = [
   'revoked',
   'failed',
   'stopped',
+  'over-limit',
   'diverged',
+  'over-limit',
   'gated',
   'interrupted',
   'unknown',
@@ -94,6 +96,7 @@ const context = z.object({
   sources: z.array(subjectRef),
   shownItems,
   zone,
+  afterRequestID: z.string().exactOptional(),
 });
 
 const opened = z.object({
@@ -101,6 +104,7 @@ const opened = z.object({
   digest: z.string(),
   model: z.string(),
   provider: z.string(),
+  carried: z.array(z.string()),
   zone,
 });
 
@@ -141,10 +145,13 @@ const toolUseEnded = z.object({
   outcome: z.enum(TOOL_USE_OUTCOMES),
   sources: z.array(subjectRef).default([]),
   shownItems: shownItems.default([]),
+  loads: z.array(z.string()).default([]),
   private: z.boolean().default(false),
   untraced: z.boolean().default(false),
   endsTurn: z.boolean().default(false),
   questionShortID: z.string().exactOptional(),
+  hasChanged: z.boolean().default(false),
+  actionID: z.string().exactOptional(),
 });
 
 const requestEnded = z.object({
@@ -188,6 +195,7 @@ const news = z.object({
   persona: z.string(),
   outageToMs: z.number().nullable().default(null),
   zone,
+  restoredCopyID: z.string().nullable().default(null),
 });
 
 interface LoopEvent {
@@ -284,6 +292,8 @@ const messageInput = z.object({
   scopeID: z.string().exactOptional(),
   shownItems: shownItems.exactOptional(),
   zone,
+  wokeAtMs: z.number().exactOptional(),
+  endsBatch: z.literal(true).exactOptional(),
 });
 
 function parseInput(kind: typeof LOOP_KINDS.input, event: LoopEvent): LoopClear {

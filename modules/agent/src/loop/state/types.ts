@@ -73,6 +73,12 @@ export type LoopRecord = RecordBase &
 
         // The items the message showed the model, left out when it showed none.
         readonly shownItems?: readonly string[];
+
+        // When it was due to wake the thread, left out for the user's own and for one that wakes nothing.
+        readonly wokeAtMs?: number;
+
+        // The last message that its request takes, as nothing joins a task's brief.
+        readonly endsBatch?: true;
       } & ShownTime)
     | {
         readonly kind: 'input';
@@ -88,6 +94,10 @@ export type LoopRecord = RecordBase &
         readonly turnID: string;
         readonly sources: readonly SubjectRef[];
         readonly shownItems: readonly string[];
+
+        // The request whose answer's tools changed something, for what the sources gave after them. Left
+        // out for the context of the turn's messages.
+        readonly afterRequestID?: string;
       } & ShownTime)
 
     // The prompt, the tools and the status lines that every request of the transcript sends. It names no
@@ -104,6 +114,9 @@ export type LoopRecord = RecordBase &
 
         // The ID of the model's provider.
         readonly provider: string;
+
+        // The names of the tools it carried in from the transcript before.
+        readonly carried: readonly string[];
       } & ShownTime)
     | ({ readonly kind: 'heads-up'; readonly turnID: string } & ShownTime)
     | {
@@ -149,6 +162,9 @@ export type LoopRecord = RecordBase &
         // The items the result delivered, as namespace:id@version, while it stays in context.
         readonly shownItems: readonly string[];
 
+        // The names of the tools it loaded, which outlive their forms.
+        readonly loads: readonly string[];
+
         // The surface marked the tool use's words as the assistant's alone.
         readonly isPrivate: boolean;
 
@@ -160,6 +176,12 @@ export type LoopRecord = RecordBase &
 
         // The short ID of the question that the user was asked first, left out when none was.
         readonly questionShortID?: string;
+
+        // The record holds what the action changed.
+        readonly hasChanged: boolean;
+
+        // The action the tool use ran, left out when it ran none.
+        readonly actionID?: string;
       }
     | {
         readonly kind: 'request-ended';
@@ -210,6 +232,9 @@ export type LoopRecord = RecordBase &
 
         // When the newest outage told of ended, or null before any was.
         readonly outageToMs: number | null;
+
+        // The newest copy that the model was told nixie was restored from, or null before any was.
+        readonly restoredCopyID: string | null;
       } & ShownTime)
 
     // Where the turn's own actions stood once a restart had cut the turn.

@@ -88,16 +88,20 @@ type FailedRequest = {
 
 ```text
 clear part of each event, each field optional but zone
-  agent.input            zone, for a message, and the fields in agent-pictures.md
-  agent.context          zone, as in agent.news, agent.task-state, agent.heads-up and agent.renewed
+  agent.input            zone (for a message), wokeAtMs, endsBatch, and the fields in agent-pictures.md
+  agent.context          zone, as in agent.news, agent.task-state, agent.heads-up and agent.renewed.
+                         afterRequestID, on what the sources gave after a change
+  agent.news             restoredCopyID, the newest copy that the model was told of
   agent.opened           zone, provider, carried (the names of the tools carried in)
   agent.request-started  choice, the whole ModelChoice. The turn keeps the newest one
-  agent.tool-use-ended   actionID, loads (the names of the tools it loaded)
+  agent.tool-use-ended   actionID, hasChanged, loads (the names of the tools it loaded)
   agent.request-ended    cutBy 'restart' | 'forget' | 'user', retryAtMs
   agent.compacted        zone, null only in an import, cause 'threshold' | 'overflow', tokensBefore, tokensAfter
 sealed part
   agent.opened           tools, as built: the whole form of each tool that started loaded or was carried in
-  agent.tool-use-ended   changed
+  agent.opened           groups, each with its name, about, isFromOutside and waiting
+  agent.tool-use-ended   changed, loads (the whole form of each tool it loaded)
+  agent.input            changed, from a late result
 ```
 
 ### What a tool's result brings
@@ -119,7 +123,9 @@ type Changed = { operation: string; text: string };
 
 interface ToolUse {
   // …existing fields
-  loaded: readonly string[]; // what this transcript has loaded, by tool name
+  // the tools in the request that the answer came from, each in the form the model read. null when that
+  // request's opening has lost its words, so nixie can't tell
+  loaded: readonly ToolSpec[] | null;
 }
 ```
 
@@ -259,7 +265,8 @@ sent with.
   names outlive the words, so `readTools` gets them as `carried`. They carry over whenever a
   compaction, a changed prompt or model, an expiry or a forget opens a transcript. A fresh start
   carries none.
-- `ToolUse.loaded` names every tool in the request that the answer came from, and no later one.
+- `ToolUse.loaded` holds every tool in the request that the answer came from, and no later one. With
+  `null`, the use goes on, and the operation's own checks still stand.
 - A use of a tool that no request of this transcript held in full is refused, and says to search. A
   use in the same answer as the search that loads it is refused too.
 - The tool package decides on a use of a loaded tool that has changed since. It checks the input
@@ -267,6 +274,8 @@ sent with.
   that has gone is refused. The turn goes on.
 - Every request of a transcript sends the forms that its opening kept. At the start of a turn,
   `readTools` only shows whether `loaded` or the groups changed.
+- A group's line from outside nixie is on one line in quotes and says where it comes from.
+- When the model never sees a turn again, the news told in it is told once more.
 - With `canLoadTools: false`, every tool is in `loaded`, those with a trigger field too. Otherwise a
   tool with a trigger field is never in it.
 
@@ -278,14 +287,25 @@ sent with.
 - An action that waits for you, failed, or was private brings no `changed`.
 - All sources share 3 seconds. One that is late or fails adds nothing, says nothing to the model and
   is logged without its words. At a turn's start, a failed source still says so to the model.
-- The loop keeps a context record even when no source answered, so a restart doesn't ask again.
+- Forgetting what an action's result came from also erases each block given for its change, even a
+  block that names no source.
+- The loop keeps a context record even when no source answered, so a restart doesn't ask again. The
+  record names the request whose answer made the change. A message that joined the turn meanwhile
+  still gets a context of its own.
 - An action that you approve later brings its `changed` with the late result, and the sources get it
   with that turn's messages.
 
 ### Requests
 
 - A request takes at most 64 messages, and ends at a message whose type has `endsBatch`. What is
-  left unread opens the next turn.
+  left unread opens the next turn, even when it wakes nobody, and nothing that came after it joins
+  the turn that is open.
+- News and forgotten messages don't count toward the 64. News right behind a task's brief comes with
+  it.
+- A brief that wakes nobody waits for its task's time. The request then takes the messages up to the
+  one that wakes the thread, and ends there.
+- While a turn whose request is full waits to try its model again, the messages behind it start no
+  step. In the conversation, a message from you or Retry brings one try at once.
 - A request is measured before it is recorded. Past 64 MiB the turn ends once with the failure
   `request_too_large`, and nothing retries it.
 - The agent opens the network for each request itself, with `openNetwork`, the work `models.step`
@@ -296,8 +316,8 @@ sent with.
   new choice lets it go on.
 - A request that ends as `auth` ends no turn and counts as no try, in a task too. The hook that
   hears of the end runs in the same write, so the step's next `readModel` answers with the wait.
-- `ToolUse.signal` aborts when you interrupt the turn, and when the step ends. Today it is the
-  worker's signal, which an interrupt doesn't abort.
+- `ToolUse.signal` aborts when you interrupt the turn, and when the step ends. The action that the
+  tool runs hears the interrupt too.
 - A retry waits for the later of `retryAtMs` and the loop's own wait, also after a restart. nixie
   waits no longer than a day on a provider's word, and a new message or Retry in the conversation
   tries at once.
@@ -321,9 +341,10 @@ sent with.
   keeps one of its own.
 - The first turn after a resume says from when to when nixie was held, when that held back a message
   other than yours. A conversation that you talked to in the pause hears it too.
-- Under the hold of a restored store, each lasting thread's next turn says once when nixie was
-  restored, when the copy was made, and that nothing after the copy is known. It comes from the
-  hold, writes no message and wakes nobody.
+- After a restore, each lasting thread's next turn says once when nixie was restored, when the copy
+  was made, and that nothing after the copy is known. It says so even when you resumed before that
+  turn. It comes from the hold, writes no message and wakes nobody. A thread that opened after the
+  restore says nothing.
 - `healthCheck` isn't ready once the conversation's turn gives up, or at the first refused model
   credential. Its reason gives the count and the kind of failure. It is read from the log, so a
   restart keeps it, and the model's next answer clears it. Its weight is `advice`. The distribution
@@ -368,6 +389,16 @@ sent with.
   Before building, send two requests to each API, with a new tool loaded between them, and compare
   the cached tokens. If one loses its cache, nixie still loads tools and pays that once for each
   search that finds a new tool. Only an API that refuses such a tool gets `canLoadTools: false`.
+
+  | API                                       | Takes a tool loaded later | Cached tokens on the request after the load |
+  | ----------------------------------------- | ------------------------- | ------------------------------------------- |
+  | Anthropic Messages, on a Claude plan      | yes                       | kept: 26,494 read, 193 written              |
+  | OpenRouter, `anthropic/claude-haiku-5.5`  | yes                       | lost once: 25,828 written, then read        |
+  | OpenRouter, `openai/gpt-6-luna`           | yes                       | lost once: 17,637 written, then read        |
+  | OpenAI Responses, with a key or on a plan | not checked               | not checked                                 |
+
+  Every API that was checked took the tool, so none of their models sets `canLoadTools: false`. An
+  Anthropic key uses the same API as a Claude plan and was not checked by itself.
 
 ## Accepted risks
 

@@ -68,8 +68,8 @@ export interface CreateTasksOptions {
   readonly renderSystem: (wired: WiredRead, task: WorkFrame) => Promise<string>;
 
   // The operations a task's context sources run, such as the one that reads memory. A task keeps them
-  // whatever it was given.
-  readonly contextOperations?: readonly string[];
+  // whatever it was given. It is asked as a run opens, so the distribution may list them later.
+  readonly listContextOperations?: () => readonly string[];
 
   // The ID that the task an import creates next takes, so what the earlier system kept under that ID
   // stays with it, or null to make one. No task may hold it yet. A running nixie leaves it out.

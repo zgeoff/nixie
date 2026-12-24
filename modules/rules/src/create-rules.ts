@@ -384,6 +384,7 @@ export function createRules(options: RulesOptions) {
   ];
 
   const feature = kit.feature({
+    about: 'ask {{ owner.name }} to let you do more, such as allow a kind of action for a while.',
     operations,
     projections: [
       items.projection,

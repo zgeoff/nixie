@@ -1,5 +1,6 @@
 import type { z } from 'zod';
 import type { WaitClock } from '../types.ts';
+import { addToolSearches } from './add-tool-searches.ts';
 import { buildCodeReplies } from './build-code-replies.ts';
 import { buildMandateReplies } from './build-mandate-replies.ts';
 import { buildMemoryReplies } from './build-memory-replies.ts';
@@ -9,7 +10,7 @@ import type { ScriptedBody, ScriptedReply } from './types.ts';
 
 // The replies one `script-reply` queues. A started task's first turn asks the same model while the
 // conversation's next turn does, so each reply names the thread it answers: only the conversation
-// holds the task tool.
+// lists tasks.
 export function buildScriptedReplies(
   reply: z.output<typeof controlRoutes.addReply.input>,
   clock: Pick<WaitClock, 'nowMs'>,
@@ -40,7 +41,7 @@ export function buildScriptedReplies(
 
   const codeRun = reply.codeRun === undefined ? [] : buildCodeReplies(reply.codeRun);
 
-  return [
+  return addToolSearches([
     ...memory,
     ...reminder,
     ...ruleCondition,
@@ -50,7 +51,7 @@ export function buildScriptedReplies(
     ...(reply.task === undefined ? [] : [buildTaskStart(reply.task)]),
     { text: reply.text, ...forConversation },
     ...(reply.task === undefined ? [] : buildTaskTurn(reply.task)),
-  ];
+  ]);
 }
 
 type ReminderScript = NonNullable<z.output<typeof controlRoutes.addReply.input>['reminder']>;
@@ -88,7 +89,7 @@ function isTaskTurn(body: ScriptedBody): boolean {
   return !isConversationTurn(body);
 }
 
-// The conversation's turn alone offers the task tool.
+// The conversation's turn alone lists tasks.
 export function isConversationTurn(body: ScriptedBody): boolean {
-  return (body.tools ?? []).some((tool) => tool.name === 'tasks_create');
+  return (body.tools ?? []).some((tool) => tool.name === 'tasks_list');
 }

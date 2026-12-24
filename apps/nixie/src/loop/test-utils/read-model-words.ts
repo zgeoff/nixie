@@ -48,6 +48,7 @@ const LISTING: Listing = {
   group: { name: 'garden', about: 'the beds and what grows in them.' },
   toolName: 'garden_dig',
   description: "Digs a bed in {{ owner.name }}'s garden. {{ owner.nameAtSentenceStart }} sees it.",
+  isFromOutside: false,
   input: z.toJSONSchema(DIG, { io: 'input' }),
   output: z.toJSONSchema(DUG),
   refusal: z.toJSONSchema(REFUSAL),
@@ -431,6 +432,7 @@ function buildUse(input: unknown): ToolUse {
     input,
     seen: [],
     seenItems: [],
+    loaded: null,
     signal: new AbortController().signal,
   };
 }

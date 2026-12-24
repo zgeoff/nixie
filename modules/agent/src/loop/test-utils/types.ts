@@ -1,5 +1,6 @@
 import type { JsonObject, SubjectRef } from '@heynixie/kernel';
 import type {
+  Changed,
   ContextSource,
   IdleWake,
   ModelProvider,
@@ -46,6 +47,9 @@ export interface GardenOptions extends Partial<GardenStart> {
   // Answers the requests in place of the script.
   readonly provider?: ModelProvider;
 
+  // A nixie that runs no model, whatever the garden's is.
+  readonly runsNoModel?: true;
+
   // The sandboxes that the requests run in. Left out, they run in none.
   readonly guests?: FakeGuests;
 
@@ -71,7 +75,7 @@ export interface GardenHooks {
   // Before the use of a tool begins its action, and after the action is over.
   asking?: () => Promise<void>;
   acted?: (actionID: string) => Promise<void>;
-  digging?: () => Promise<void>;
+  digging?: (signal: AbortSignal) => Promise<void>;
 
   // As the model of an open turn is read.
   choosing?: () => Promise<void>;
@@ -79,6 +83,9 @@ export interface GardenHooks {
 
   // What each dig copies words from, as the sources of its result.
   quotes?: readonly SubjectRef[];
+
+  // What each message from the garden itself says that a late action changed.
+  changed?: Changed;
 
   // The items each message from the garden itself shows.
   shownItems?: readonly string[];
@@ -98,6 +105,9 @@ export interface GardenModel {
   // What each turn waits for in place of a model, or null.
   waitsFor: ModelWait | null;
   contextWindow: number;
+
+  // Whether it takes a tool after a transcript's first request.
+  canLoadTools: boolean;
 
   // The ID of the provider the model is at.
   provider: string;
