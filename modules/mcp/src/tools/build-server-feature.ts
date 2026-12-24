@@ -36,7 +36,12 @@ export function buildServerFeature(server: ConnectedServer, parts: ServerFeature
 
     return input === null
       ? []
-      : [[`${server.name}.${tool.name}`, kit.operation(buildTool(server, tool, input, parts))]];
+      : [
+          [
+            `${server.name}.${tool.name}`,
+            kit.operation(buildTool(server, tool, input, parts)),
+          ] as const,
+        ];
   });
 
   return kit.feature({

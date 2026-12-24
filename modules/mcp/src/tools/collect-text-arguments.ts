@@ -51,11 +51,11 @@ function resolveRef(form: Parts, parts: Parts): unknown {
 }
 
 function collectBranches(form: Parts): readonly unknown[] {
-  return ['anyOf', 'oneOf', 'allOf'].flatMap((key) => {
-    const listed = form[key];
+  return ['anyOf', 'oneOf', 'allOf'].flatMap((key) => toList(form[key]));
+}
 
-    return Array.isArray(listed) ? listed : [];
-  });
+function toList(value: unknown): readonly unknown[] {
+  return Array.isArray(value) ? value : [];
 }
 
 function canHoldText(form: unknown, parts: Parts): boolean {
@@ -97,9 +97,7 @@ function isTextual(value: unknown): boolean {
 }
 
 function canListHoldText(form: Parts, parts: Parts): boolean {
-  const listed = Array.isArray(form['prefixItems']) ? form['prefixItems'] : [];
-
-  return [...listed, form['items'] ?? true].some((item) =>
+  return [...toList(form['prefixItems']), form['items'] ?? true].some((item) =>
     [item].flat().some((one) => canHoldText(one, parts)),
   );
 }
