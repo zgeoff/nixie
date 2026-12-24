@@ -426,7 +426,7 @@ test('it holds an approval of held work, runs it once when the hold is lifted, a
   });
 });
 
-test('it erases a held approval, with what the user edited, once the item that the action wrote is forgotten', async () => {
+test('it erases what a held approval kept once the item that the action wrote is forgotten', async () => {
   const ctx = await setupTest();
 
   ctx.askAbout('pump.sow');
