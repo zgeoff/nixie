@@ -314,3 +314,21 @@ test.skipIf(COMPUTER_IMAGE === undefined)(
     expect(next).toMatchObject({ kind: 'stopped', reason: 'missing' });
   },
 );
+
+test.skipIf(COMPUTER_IMAGE === undefined)(
+  'it keeps the browser when its only tab closes',
+  async () => {
+    const ctx = await startTestComputer();
+
+    const bridge = ctx.openBridge();
+
+    await bridge.greet();
+    await bridge.ask({ kind: 'open', url: 'http://garden.example/', withPicture: false });
+    await bridge.ask({ kind: 'take-over' });
+    await bridge.ask({ kind: 'close', tab: 't1' });
+
+    const reply = await bridge.ask({ kind: 'hand-back' });
+
+    expect(reply).toMatchObject({ kind: 'handed-back', hasRestarted: false });
+  },
+);

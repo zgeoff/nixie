@@ -4,7 +4,7 @@ import { join } from 'node:path';
 const MARKER_NAME = '.nixie-disk-used';
 
 // Gives a function that answers true once for each disk. The marker is a file on the disk, and a
-// home that already holds a profile or a file reads as used, such as one copied from another disk.
+// home that already holds a browser's profile reads as used, such as one copied from another disk.
 export async function makeDiskMarker(home: string): Promise<() => Promise<boolean>> {
   const marker = join(home, MARKER_NAME);
 

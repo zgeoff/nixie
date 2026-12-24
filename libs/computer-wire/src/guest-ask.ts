@@ -101,6 +101,8 @@ export const guestAsk = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('read-landing'),
     ...onPage,
+
+    // The payment frames of the action. A frame of any other origin over the page is the bank's check.
     bankOrigins: names,
     timeLimitMs: z.number().int(),
   }),

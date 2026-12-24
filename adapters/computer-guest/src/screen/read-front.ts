@@ -1,9 +1,10 @@
 import type { Front } from '@heynixie/computer-wire';
+import type { Page } from 'playwright-core';
 import type { BrowserState, Tab } from '../browser/types.ts';
 import { evaluateIsolated } from './evaluate-isolated.ts';
 import { readFocusedTitle } from './read-focused-title.ts';
 import { resolveScreenTarget } from './resolve-screen-target.ts';
-import type { DesktopDriver, ScreenSelection, ScreenTarget } from './types.ts';
+import type { DesktopDriver, ScreenPage, ScreenSelection, ScreenTarget } from './types.ts';
 
 export interface Screen {
   readonly driver: DesktopDriver;
@@ -25,20 +26,40 @@ export async function readFront(screen: Screen): Promise<Front> {
   }
 }
 
-export function readTarget(screen: Screen, selection: ScreenSelection): Promise<ScreenTarget> {
-  const tabs = new Map(
-    [...(screen.findBrowser()?.tabs ?? [])].map(([id, tab]) => [
-      id,
-      {
-        page: {
-          url: () => tab.page.url(),
-          evaluate: (script: string) => evaluateIsolated(tab.page, script),
-        },
-      },
-    ]),
-  );
+// The window that an act lands on. A page that is no tab, such as a popup, is read beside the tabs,
+// so that one with a tab's title is never taken for that tab.
+export async function readTarget(
+  screen: Screen,
+  selection: ScreenSelection,
+): Promise<ScreenTarget> {
+  const browser = screen.findBrowser();
+  const tabs = [...(browser?.tabs.values() ?? [])];
 
-  return resolveScreenTarget(screen.driver, tabs, selection);
+  const named = new Set(tabs.map((tab) => tab.page));
+
+  const others = (browser?.context.pages() ?? []).filter((page) => !named.has(page));
+
+  const pages = new Map([
+    ...tabs.map((tab) => [tab.id, { page: toScreenPage(tab.page) }] as const),
+    ...others.map(
+      (page, index) => [`other-${String(index)}`, { page: toScreenPage(page) }] as const,
+    ),
+  ]);
+
+  const target = await resolveScreenTarget(screen.driver, pages, selection);
+
+  const id = target.binding.tab;
+
+  return id === undefined || browser?.tabs.has(id) === true
+    ? target
+    : { binding: { windowID: target.binding.windowID, kind: 'browser' }, pageTop: null };
+}
+
+function toScreenPage(page: Page): ScreenPage {
+  return {
+    url: () => page.url(),
+    evaluate: (script) => evaluateIsolated(page, script),
+  };
 }
 
 export async function describeFront(screen: Screen, target: ScreenTarget): Promise<Front> {

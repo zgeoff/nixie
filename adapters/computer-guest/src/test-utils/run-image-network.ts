@@ -19,7 +19,7 @@ for (const port of [8902, 8903]) {
   const server = createServer((request, response) => {
     const url = new URL(request.url ?? '/', 'http://proxy.example');
 
-    if (request.method === 'POST' && url.pathname === '/scan') {
+    if (port === 8903 && request.method === 'POST' && url.pathname === '/scan') {
       const chunks: Buffer[] = [];
 
       request.on('data', (chunk: Buffer) => chunks.push(chunk));

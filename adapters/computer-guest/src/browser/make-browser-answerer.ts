@@ -4,6 +4,7 @@ import { actOnControl } from './act-on-control.ts';
 import { awaitSettledPage } from './await-settled-page.ts';
 import type { TabReply } from './build-stop.ts';
 import { buildStop } from './build-stop.ts';
+import { closePage } from './close-page.ts';
 import { ACTION_LIMIT_MS } from './constants.ts';
 import type { WriteDownload } from './download-from-control.ts';
 import { downloadFromControl } from './download-from-control.ts';
@@ -100,7 +101,7 @@ function answerTab(
     .with({ kind: 'picture-control' }, (picture) => pictureControl(tab, picture))
     .with({ kind: 'scroll' }, (scroll) => scrollTab(tab, scroll))
     .with({ kind: 'close' }, async () => {
-      await tab.page.close();
+      await closePage(context.state, tab.page);
 
       return { kind: 'done' } as const;
     })

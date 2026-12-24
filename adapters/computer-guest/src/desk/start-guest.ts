@@ -75,9 +75,8 @@ export async function startGuest(start: GuestStart): Promise<void> {
 
     ending.hasBegun = true;
 
-    if (running.server === null) {
-      start.exit(ending.exitCode);
-    } else {
+    // a signal that comes while the desktop starts waits for the server, which ends in order
+    if (running.server !== null) {
       ignoreRejection(stopServer(running.server), 'the exit follows whatever failed');
     }
   };
@@ -222,7 +221,6 @@ export async function startGuest(start: GuestStart): Promise<void> {
     },
   });
 
-  // a signal that came while the desktop started found no server to stop
   if (ending.hasBegun) {
     await stopServer(running.server);
   }

@@ -238,7 +238,12 @@ test('it says where a tab landed, and which fields the page there shows', async 
   const ctx = await setupTest();
   const page = await ctx.open('/');
 
-  await ctx.ask({ kind: 'navigate', tab: 't1', url: `${ctx.shop}/account`, withPicture: false });
+  await ctx.ask({
+    kind: 'navigate',
+    tab: 't1',
+    url: `${ctx.shop}/account?note=tide#pool`,
+    withPicture: false,
+  });
 
   const reply = await ctx.ask({
     kind: 'read-landing',
@@ -257,4 +262,20 @@ test('it says where a tab landed, and which fields the page there shows', async 
     hasCardField: false,
     bankCheck: 'none',
   });
+});
+
+test('it takes a popup with the title of a tab for no tab', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/');
+
+  await ctx.listPages()[0]?.context().newPage();
+  await ctx.listPages()[1]?.goto(`${ctx.shop}/`);
+
+  const reply = await ctx.ask({
+    kind: 'screen-type',
+    typed: { kind: 'text', text: 'north bed' },
+    expect: { kind: 'browser', tab: 't1', page: 1, address: page.address },
+  });
+
+  expect(reply).toMatchObject({ kind: 'stopped', reason: 'moved', front: { kind: 'other' } });
 });

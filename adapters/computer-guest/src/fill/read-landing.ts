@@ -26,6 +26,9 @@ export async function readLanding(
   ask: Extract<GuestAsk, { kind: 'read-landing' }>,
   options: LandingOptions,
 ): Promise<TabReply> {
+  // a frame of the page's own site, or one that took the card, is no check of the bank's
+  const known = [toOrigin(tab.page.url()), ...ask.bankOrigins];
+
   const wait: BankCheckWait = {
     settleMs: options.settleMs,
     limitMs: ask.timeLimitMs,
@@ -33,7 +36,7 @@ export async function readLanding(
     signal: options.signal,
   };
 
-  const bankCheck = await awaitBankCheck(tab.page, ask.bankOrigins, wait);
+  const bankCheck = await awaitBankCheck(tab.page, known, wait);
 
   await awaitSettledPage(tab, QUIET_LIMIT_MS);
 
@@ -41,7 +44,8 @@ export async function readLanding(
     return buildStop('gone');
   }
 
-  const address = tab.page.url();
+  // a form can put a password after the ? or the #
+  const address = tab.page.url().replace(/[?#].*$/su, '');
   const origin = toOrigin(address);
 
   const frames = await readFrameFields(tab.page.frames());
