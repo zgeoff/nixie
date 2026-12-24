@@ -1802,7 +1802,7 @@ test('it shows the ID of your message in the request for a summary, and opens th
     asked: {
       role: 'user',
       text: expect.stringContaining(
-        'give the message ID of a longer passage, such as msg_4k7w, in place of a copy.',
+        'give the message ID of a longer passage, such as msg_4k7w, in place of a copy. Describe one that shows no message ID.',
       ),
     },
     opened: expect.stringContaining('Plant the garlic in March.'),
