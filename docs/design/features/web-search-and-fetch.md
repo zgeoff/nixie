@@ -278,7 +278,8 @@ interface Hit {
 
 // The port that adapters/search-kagi fills.
 interface SearchProvider {
-  host: string;
+  name: string; // such as Kagi, which the Web search page shows
+  address: string; // the one URL that takes a search and its key
   dollars: number;
 
   // reach holds the network, the sealed key and the signal
@@ -300,9 +301,9 @@ interface SearchProvider {
 ### The search key
 
 `web.connect` takes `{ key }` as a secret input, and `secrets.put` binds it to the provider's
-origin. It widens access. A second call replaces the key. `web.disconnect` takes the tool away. A
-small **Web search** page in the client shows the key's fingerprint, with a form to set or replace
-it and a button to remove it.
+address, its path included. It widens access. A second call replaces the key. `web.disconnect` takes
+the tool away. A small **Web search** page in the client shows the key's fingerprint, with a form to
+set or replace it and a button to remove it.
 
 ### What you see of a call
 
