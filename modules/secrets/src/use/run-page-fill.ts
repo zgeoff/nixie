@@ -66,7 +66,7 @@ async function readValues(
   for (const field of fill.fields) {
     const read = await field.use.source.read(signal);
 
-    if (read.kind === 'missing') {
+    if (read.kind !== 'present') {
       throw new SecretRefusedError('there is no secret to type', { why: 'missing' });
     }
 

@@ -4,7 +4,9 @@ import type { NixieClient } from '../types.ts';
 import { isUnanswered } from './is-unanswered.ts';
 
 export interface PressOptions {
-  readonly clientActionID: string;
+  // null for an operation whose answer nixie keeps no copy of, such as one that shows a secret. A
+  // repeat of it runs again.
+  readonly clientActionID: string | null;
 
   // the passkey tap that nixie asked for
   readonly tap?: ActRequestOptions['tap'];
@@ -40,7 +42,7 @@ export async function runPress<Name extends OperationName>(
       lapsed.promise,
       sendUntilAnswered(nixie, limit, options.onRetry, () =>
         nixie.client.act(name, input, {
-          clientActionID: options.clientActionID,
+          ...(options.clientActionID === null ? {} : { clientActionID: options.clientActionID }),
           ...(options.tap === undefined ? {} : { tap: options.tap }),
         }),
       ),

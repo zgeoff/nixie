@@ -27,7 +27,7 @@ export function writeSettled(
 }
 
 // How a done result is kept: whole, as its kind alone, or with a value whose secret fields are
-// digests. The caller still gets the whole result.
+// marked as not kept. The caller still gets the whole result.
 export type StoredForm =
   | { readonly kind: 'whole' }
   | { readonly kind: 'kind-only' }
@@ -93,7 +93,7 @@ export async function writeSettledAs(ktx: KernelWriteTx, settle: Settle): Promis
     payload: isRoutine ? { routine: true } : pickPayload(kept, settle.stored, ktx.scrubText),
   });
 
-  // The caller gets the secret output its operation declares whole; the log keeps only its digests.
+  // The caller gets the secret output its operation declares whole; the log keeps none of it.
   return settle.stored.kind === 'value' && kept.result.kind === 'done' ? result : kept.result;
 }
 

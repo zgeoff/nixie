@@ -204,6 +204,7 @@ function runOwnAction(
     once: once === undefined || !installed.storesResult ? null : buildOnceKey(feature, parts, once),
     waitForOutcomeMs: null,
     signal: own.signal,
+    onStarted: null,
   });
 }
 

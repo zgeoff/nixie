@@ -96,6 +96,10 @@ export interface ActRequest extends ActionAsker {
   readonly once: string | null;
   readonly waitForOutcomeMs: number | null;
   readonly signal: AbortSignal | null;
+
+  // Hears the action's ID in the write that starts it, before any of its work runs. A write that is
+  // tried again tells of another ID, and the last one counts.
+  readonly onStarted: ((actionID: ActionID) => void) | null;
 }
 
 export interface ActionsEnv {

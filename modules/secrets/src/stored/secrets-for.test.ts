@@ -18,7 +18,7 @@ async function setupTest() {
   const kit = defineFeature<LockerTables>()({
     name: 'locker',
     subjects: { secret: { shortIDPrefix: 'sec' } },
-    migrations: secrets.migrations,
+    migrations: [...secrets.migrations, secrets.locksMigration],
   });
 
   const add = kit.operation({
@@ -94,6 +94,8 @@ test('it creates a secret at version 1 and lists its label, never its value', as
       version: 1,
       isEnded: false,
       isTooShortToScrub: false,
+      lockID: null,
+      fingerprint: expect.stringMatching(/^[0-9a-f]{8}$/u),
     },
     list: [
       {
@@ -102,6 +104,8 @@ test('it creates a secret at version 1 and lists its label, never its value', as
         version: 1,
         isEnded: false,
         isTooShortToScrub: false,
+        lockID: null,
+        fingerprint: expect.stringMatching(/^[0-9a-f]{8}$/u),
       },
     ],
   });
@@ -255,7 +259,15 @@ test('it keeps the label of a secret across a replace', async () => {
   const list = await ctx.list();
 
   expect(list).toStrictEqual([
-    { ref: head.ref, label: 'seed shop', version: 2, isEnded: false, isTooShortToScrub: false },
+    {
+      ref: head.ref,
+      label: 'seed shop',
+      version: 2,
+      isEnded: false,
+      isTooShortToScrub: false,
+      lockID: null,
+      fingerprint: expect.stringMatching(/^[0-9a-f]{8}$/u),
+    },
   ]);
 });
 

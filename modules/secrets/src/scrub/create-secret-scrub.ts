@@ -8,9 +8,11 @@ import { scrubBytes } from './scrub-bytes.ts';
 import { scrubText } from './scrub-text.ts';
 import type { ValueForm } from './types.ts';
 
-// A mark that a later add may name.
+// A value with each form it is looked for in, and a mark that a later add may name.
 interface KnownMark {
   text: string;
+  forms: readonly ValueForm[];
+  hostForms: readonly ValueForm[];
 }
 
 interface HeldForms {
@@ -30,8 +32,8 @@ export function createSecretScrub(alsoKnown: ReadonlySet<string> = NONE): Secret
   const codes = new Map<string, KnownMark>();
 
   // one list that only grows, so each scrub compiles only the forms added since the last
-  const forms: ValueForm[] = [];
-  const hostForms: ValueForm[] = [];
+  let forms: ValueForm[] = [];
+  let hostForms: ValueForm[] = [];
 
   const held = new Map<symbol, HeldForms>();
 
@@ -55,15 +57,39 @@ export function createSecretScrub(alsoKnown: ReadonlySet<string> = NONE): Secret
     }
 
     const owner = known.sameAs === undefined ? undefined : values.get(known.sameAs);
-    const added = { text: known.mark ?? owner?.text ?? PLAIN_MARK.text };
+
+    const added: KnownMark = {
+      text: known.mark ?? owner?.text ?? PLAIN_MARK.text,
+      forms: [],
+      hostForms: [],
+    };
 
     listed.set(value, added);
 
     const cardPart = isCode ? known.cardPart : undefined;
     const built = buildValueForms(value, cardPart, added);
 
-    forms.push(...built);
-    hostForms.push(...buildHostForms(value, built));
+    added.forms = built;
+    added.hostForms = buildHostForms(value, built);
+
+    forms.push(...added.forms);
+    hostForms.push(...added.hostForms);
+  };
+
+  const remove = (value: string): void => {
+    if (alsoKnown.has(value)) {
+      return;
+    }
+
+    for (const listed of [values, codes]) {
+      const known = listed.get(value);
+
+      listed.delete(value);
+
+      // new lists, because each one compiles on the promise that it only grows
+      forms = forms.filter((form) => known?.forms.includes(form) !== true);
+      hostForms = hostForms.filter((form) => known?.hostForms.includes(form) !== true);
+    }
   };
 
   const addAlsoKnown = (): void => {
@@ -86,6 +112,7 @@ export function createSecretScrub(alsoKnown: ReadonlySet<string> = NONE): Secret
 
   return {
     add,
+    remove,
     buildForms,
     hold: (value, cardPart) => {
       if (value === '' || isTooShortToScrub(value, cardPart)) {

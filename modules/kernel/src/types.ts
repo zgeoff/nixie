@@ -411,8 +411,9 @@ interface OperationFields<
   // action read or wrote; by default it is all of them.
   readonly sources?: (output: Output, reads: readonly SubjectRef[]) => readonly SubjectRef[];
 
-  // Fields the kernel stores only as a keyed digest, the same digest WriteTx.fingerprint gives, so
-  // the log never keeps a token or a code. A script cannot call an operation with secret output.
+  // Fields that the log never keeps, such as a token or a code. An input field is stored as a keyed
+  // digest, the same digest WriteTx.fingerprint gives, and an output field as a mark. A script cannot
+  // call an operation with secret output.
   readonly secret?: {
     readonly input?: readonly (keyof Input & string)[];
     readonly output?: readonly (Output extends unknown ? keyof Output & string : never)[];

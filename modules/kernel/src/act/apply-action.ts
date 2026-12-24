@@ -13,7 +13,6 @@ import type {
   UserEdit,
 } from '../types.ts';
 import { buildActionOrigin } from './build-action-origin.ts';
-import { buildTextDigest } from './build-text-digest.ts';
 import { collectSources, collectTouched } from './collect-sources.ts';
 import type { Touched } from './collect-sources.ts';
 import { FORGOTTEN_REASON } from './constants.ts';
@@ -263,14 +262,11 @@ export async function applyAction(
 
   const result = buildAppliedResult(request.actionID, applied, sendID);
 
-  const digest = (text: string) =>
-    buildTextDigest(deps.env.fingerprint, request.installed.feature, text);
-
   return writeSettledAs(ktx, {
     actionID: request.actionID,
     result,
     reads,
-    stored: pickStoredForm(request.installed, result, digest),
+    stored: pickStoredForm(request.installed, result),
     ...(result.kind === 'sending' ? { reach: request.asker.reach } : {}),
   });
 }

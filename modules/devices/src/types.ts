@@ -204,6 +204,31 @@ export interface DevicesOptions {
 
   // Each runs in the write of a lock you press, and never for an idle lock.
   readonly onLockByHand?: readonly WiredPort<[sessionID: string], void>[];
+
+  // The next three are required, because something locked with a passkey would be lost unseen without
+  // them. Each of the first two runs in the write that adds or ends the passkey. A new passkey is told
+  // of after the end of each one it replaces.
+  readonly onPasskeyAdded: readonly WiredPort<[added: PasskeyAddition], void>[];
+  readonly onPasskeyEnd: readonly WiredPort<[passkeyID: string], void>[];
+
+  // What still needs the passkey, in words for the page, such as 2 locked secrets. Anything in it
+  // refuses the passkey's removal. null when nothing needs one.
+  readonly readPasskeyNeeds: WiredReadPort<[passkeyID: string], readonly string[]> | null;
+}
+
+// The new passkey's copy of a key that opens what is locked. The browser made it, and devices only
+// passes it on.
+interface PasskeyLockCopy {
+  readonly publicKeyDigest: string;
+  readonly copy: string;
+}
+
+export interface PasskeyAddition {
+  readonly passkeyID: string;
+
+  // The passkey whose tap allowed it, or null for a code from the host.
+  readonly allowedBy: string | null;
+  readonly lockCopy: PasskeyLockCopy | null;
 }
 
 export type CheckedSession =
@@ -295,6 +320,9 @@ export interface TapOptions {
   readonly timeout: number;
   readonly allowCredentials: Credential[];
   readonly userVerification: 'required';
+
+  // Asks for the key that the passkey derives from the salt, which stays in the browser.
+  readonly extensions?: { readonly prf: { readonly eval: { readonly first: string } } };
 }
 
 // What a browser makes a new passkey from, in WebAuthn's own names.
@@ -311,10 +339,24 @@ export interface PasskeyOptions {
     readonly userVerification: 'required';
   };
   readonly attestation: 'none';
+
+  // A passkey can derive keys later only when it is made with this.
+  readonly extensions: { readonly prf: { readonly eval?: { readonly first: string } } };
+}
+
+interface AskedPasskey {
+  readonly credentialID: string;
+  readonly passkeyID: string;
 }
 
 type AskedTap =
-  | { readonly kind: 'asked'; readonly options: TapOptions }
+  | {
+      readonly kind: 'asked';
+      readonly options: TapOptions;
+
+      // Which passkey each credential in the options is.
+      readonly passkeys: readonly AskedPasskey[];
+    }
   | { readonly kind: 'no-passkey' };
 
 type VerifiedTap =
@@ -334,13 +376,18 @@ interface TapRequest {
   readonly purpose: TapPurpose;
 }
 
+interface TapAsk extends TapRequest {
+  // What the passkey derives a key from, in base64url, for an act that opens something locked.
+  readonly salt?: string | null;
+}
+
 interface GivenTap extends TapRequest {
   // What the browser's passkey answered.
   readonly evidence: unknown;
 }
 
 export interface TapPort {
-  readonly ask: (request: TapRequest) => Promise<AskedTap>;
+  readonly ask: (request: TapAsk) => Promise<AskedTap>;
 
   // One try uses the options up, passed or failed.
   readonly verify: (request: GivenTap) => Promise<VerifiedTap>;
@@ -388,6 +435,9 @@ interface PasskeyRequest {
 
   // Ends every other passkey in the write that stores this one. It takes a host code.
   readonly endsOthers: boolean;
+
+  // What the new passkey derives a key from, in base64url.
+  readonly salt?: string | null;
 }
 
 type BegunPasskey =
@@ -401,6 +451,9 @@ interface MadePasskey {
 
   // Null names the passkey after the browser that adds it.
   readonly label: string | null;
+
+  // Left out or null, the passkey opens nothing locked.
+  readonly lockCopy?: PasskeyLockCopy | null;
 }
 
 export interface PasskeyPort {
@@ -479,6 +532,9 @@ export interface DevicesService extends Service<
 
   // These run in the caller's transaction.
   readonly isSessionLive: WiredReadPort<[sessionID: string], boolean>;
+
+  // Whether nixie holds the passkey and it has not ended.
+  readonly isPasskeyLive: WiredReadPort<[passkeyID: string], boolean>;
 
   // Whether the session is signed in and not locked now, for whatever only an open browser may get.
   readonly isSessionOpen: WiredReadPort<[sessionID: string], boolean>;

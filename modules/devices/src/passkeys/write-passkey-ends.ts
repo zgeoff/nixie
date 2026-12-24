@@ -1,6 +1,14 @@
-import type { WriteTx } from '@heynixie/kernel';
+import type { WiredPort, WriteTx } from '@heynixie/kernel';
 import { PASSKEY_SUBJECT_TYPE } from '../constants.ts';
 import type { DeviceScope, PasskeyRow } from '../types.ts';
+
+export interface PasskeyEndParts {
+  // Each runs in the write that ends a passkey.
+  readonly onPasskeyEnd: readonly WiredPort<[passkeyID: string], void>[];
+
+  // Hears of each passkey once its end has committed.
+  readonly onEnded: (passkeyID: string) => void;
+}
 
 interface PasskeyEnding {
   readonly passkeys: readonly Pick<PasskeyRow, 'passkey_id'>[];
@@ -8,13 +16,11 @@ interface PasskeyEnding {
 
   // The actor that revokes them, or the passkey that replaces them.
   readonly by: string;
-
-  // Hears of each passkey once its end has committed.
-  readonly onEnded: (passkeyID: string) => void;
 }
 
 export async function writePasskeyEnds(
   tx: WriteTx<DeviceScope>,
+  parts: PasskeyEndParts,
   ending: PasskeyEnding,
 ): Promise<void> {
   for (const passkey of ending.passkeys) {
@@ -24,8 +30,12 @@ export async function writePasskeyEnds(
       payload: { how: ending.how, by: ending.by },
     });
 
+    for (const onPasskeyEnd of parts.onPasskeyEnd) {
+      await onPasskeyEnd(tx.wired, passkey.passkey_id);
+    }
+
     tx.afterCommit(() => {
-      ending.onEnded(passkey.passkey_id);
+      parts.onEnded(passkey.passkey_id);
     });
   }
 }

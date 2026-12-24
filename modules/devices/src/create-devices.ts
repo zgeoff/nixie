@@ -34,6 +34,7 @@ import { isSessionLive } from './state/is-session-live.ts';
 import { readDeviceName } from './state/read-device-name.ts';
 import { readIsCodeUsable } from './state/read-is-code-usable.ts';
 import { readIsRefusalDue } from './state/read-is-refusal-due.ts';
+import { readPasskey } from './state/read-passkey.ts';
 import { readSessionStanding } from './state/read-session-standing.ts';
 import { readSession } from './state/read-session.ts';
 import { readTokenSession } from './state/read-token-session.ts';
@@ -75,6 +76,7 @@ export function createDevices(options: DevicesOptions): DevicesService {
 
   const address = options.origin === null ? null : parsePasskeyAddress(options.origin);
   const taps = createTaps({ kit, address, transport: options.transport, inputs, readContext });
+  const passkeyEndParts = { onPasskeyEnd: options.onPasskeyEnd, onEnded: taps.endPasskey };
 
   const passkeys = createPasskeys({
     kit,
@@ -83,7 +85,8 @@ export function createDevices(options: DevicesOptions): DevicesService {
     taps: taps.port,
     inputs,
     readContext,
-    onEnded: taps.endPasskey,
+    onPasskeyAdded: options.onPasskeyAdded,
+    endParts: passkeyEndParts,
   });
 
   const endParts = {
@@ -178,8 +181,12 @@ export function createDevices(options: DevicesOptions): DevicesService {
         'devices.revoke': buildRevoke(kit, endParts),
         'devices.sign-out': buildSignOut(kit, endParts),
         'devices.sign-out-all': buildSignOutAll(kit, endParts),
-        'devices.list-passkeys': buildListPasskeys(kit),
-        'devices.revoke-passkey': buildRevokePasskey(kit, taps.endPasskey),
+        'devices.list-passkeys': buildListPasskeys(kit, options.readPasskeyNeeds),
+        'devices.revoke-passkey': buildRevokePasskey(
+          kit,
+          passkeyEndParts,
+          options.readPasskeyNeeds,
+        ),
         'devices.read-lock': buildReadLock(kit, inputs),
         'devices.lock': buildLock(kit, {
           kinds,
@@ -350,6 +357,11 @@ export function createDevices(options: DevicesOptions): DevicesService {
     isPresent: makeIsPresent(options.transport),
     guard: makeGuard(kit, { kinds, transport: options.transport, inputs, canRunLocked }),
     isSessionLive: isLive,
+    isPasskeyLive: kit.readPort(async (tx, passkeyID: string) => {
+      const passkey = await readPasskey(tx, 'passkey_id', passkeyID);
+
+      return passkey?.ended_at_ms === null;
+    }),
     isSessionOpen: kit.readPort(async (tx, sessionID: string) => {
       const standing = await readSessionStanding(tx, inputs, sessionID);
 

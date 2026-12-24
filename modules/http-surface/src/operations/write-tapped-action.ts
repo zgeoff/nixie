@@ -1,5 +1,6 @@
-import type { ContractOutputs } from '@heynixie/contract';
-import type { Diverged, Presence, RequestSession } from '../types.ts';
+import type { ContractOutputs, WireActionResult } from '@heynixie/contract';
+import invariant from 'tiny-invariant';
+import type { ActOptions, Diverged, Presence, RequestSession } from '../types.ts';
 import { buildOnceKey } from './build-once-key.ts';
 import type { Turns } from './create-turns.ts';
 import { isNewAndDone } from './is-new-and-done.ts';
@@ -13,7 +14,12 @@ interface TappedScope extends ActScope {
 }
 
 interface TappedRequest extends ActRequest {
-  readonly tap?: { readonly evidence: unknown } | undefined;
+  readonly tap?:
+    | {
+        readonly evidence: unknown;
+        readonly key?: { readonly lockID: string; readonly key: string } | undefined;
+      }
+    | undefined;
 }
 
 type ActAnswer = ContractOutputs['operations']['act'] | Diverged;
@@ -55,9 +61,11 @@ async function runTappedAction(
     return tap;
   }
 
-  const result = await writeAction(scope, request, signal, tap.presence);
+  const result = await tap.run((onStarted) =>
+    writeAction(scope, request, signal, { presence: tap.presence, onStarted }),
+  );
 
-  if (result.kind === 'diverged') {
+  if (result.kind === 'diverged' || result.kind === 'tap-refused') {
     return result;
   }
 
@@ -74,10 +82,20 @@ async function runTappedAction(
       };
 }
 
+type OnStarted = NonNullable<ActOptions['onStarted']>;
+
+type Acted = Diverged | WireActionResult;
+
+// Runs the act, with the key that the tap brought held for it.
+type RunAct = (
+  act: (onStarted: OnStarted | null) => Promise<Acted>,
+) => Promise<Acted | Extract<ActAnswer, { kind: 'tap-refused' }>>;
+
 type TapRead =
   | {
       readonly kind: 'read';
       readonly presence: Presence | null;
+      readonly run: RunAct;
       readonly settle: (isNewAndDone: boolean) => Promise<void>;
     }
   | Extract<ActAnswer, { kind: 'invalid' | 'tap-refused' }>;
@@ -90,7 +108,12 @@ async function readTap(scope: TappedScope, request: TappedRequest): Promise<TapR
   if (request.tap === undefined) {
     const presence = await taps.readWindow(sessionID);
 
-    return { kind: 'read', presence, settle: () => Promise.resolve() };
+    return {
+      kind: 'read',
+      presence,
+      run: (act) => act(null),
+      settle: () => Promise.resolve(),
+    };
   }
 
   const digest = scope.capability.digest(request.operation, request.input);
@@ -105,7 +128,70 @@ async function readTap(scope: TappedScope, request: TappedRequest): Promise<TapR
     evidence: request.tap.evidence,
   });
 
-  return tap.kind === 'refused'
-    ? { kind: 'tap-refused', why: tap.why }
-    : { kind: 'read', presence: tap.presence, settle: tap.settle };
+  if (tap.kind === 'refused') {
+    return { kind: 'tap-refused', why: tap.why };
+  }
+
+  // Nothing reads the key before the tap counts.
+  const given = request.tap.key;
+
+  return {
+    kind: 'read',
+    presence: tap.presence,
+    run:
+      given === undefined
+        ? (act) => act(null)
+        : makeRunWithKey(
+            scope,
+            { operation: request.operation, input: digest.input },
+            { ...given, passkeyID: tap.passkeyID },
+          ),
+    settle: tap.settle,
+  };
+}
+
+interface GivenKey {
+  readonly lockID: string;
+  readonly key: string;
+  readonly passkeyID: string;
+}
+
+function makeRunWithKey(
+  scope: TappedScope,
+  request: Pick<TappedRequest, 'input' | 'operation'>,
+  given: GivenKey,
+): RunAct {
+  return async (act) => {
+    const locks = scope.ports.locks;
+
+    const needs = await locks?.readNeeds({
+      operation: request.operation,
+      input: request.input,
+    });
+
+    if (locks === null || needs?.opens?.lockID !== given.lockID) {
+      return { kind: 'tap-refused', why: 'wrong-key' };
+    }
+
+    const acted: { result: Acted | null } = { result: null };
+
+    const held = await locks.run(given, needs.for, async (noteAction) => {
+      const result = await act(noteAction);
+
+      acted.result = result;
+
+      return (
+        result.kind !== 'diverged' &&
+        isNewAndDone({ operation: request.operation, foundBefore: null, result })
+      );
+    });
+
+    if (held.kind === 'refused') {
+      return { kind: 'tap-refused', why: 'wrong-key' };
+    }
+
+    invariant(acted.result !== null, 'a key that is held runs its act');
+
+    return acted.result;
+  };
 }

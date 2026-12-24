@@ -82,6 +82,36 @@ test('it leaves words alone that hold a value shorter than the minimum', () => {
   );
 });
 
+test('it leaves a removed value alone in each of its forms, and scrubs the others', () => {
+  const scrub = createSecretScrub();
+
+  scrub.add('water/at+dawn');
+  scrub.add('sow-deep-7');
+  scrub.remove('water/at+dawn');
+
+  expect(scrub.scrubText('water/at+dawn water%2Fat%2Bdawn sow-deep-7')).toBe(
+    'water/at+dawn water%2Fat%2Bdawn [secret removed]',
+  );
+});
+
+test('it scrubs a removed value again once it is added again', () => {
+  const scrub = createSecretScrub();
+
+  scrub.add('sow-deep-7');
+  scrub.remove('sow-deep-7');
+  scrub.add('sow-deep-7');
+
+  expect(scrub.scrubText('a sow-deep-7')).toBe('a [secret removed]');
+});
+
+test('it goes on scrubbing a removed value that the distribution knows itself', () => {
+  const scrub = createSecretScrub(new Set(['sow-deep-7']));
+
+  scrub.remove('sow-deep-7');
+
+  expect(scrub.scrubText('a sow-deep-7')).toBe('a [secret removed]');
+});
+
 test('it scrubs a held value until it is released', () => {
   const scrub = createSecretScrub();
   const release = scrub.hold('beetroot-key');

@@ -80,6 +80,7 @@ function setupTest(options: Partial<Pick<HTTPTransportOptions, 'origin'>> = {}) 
     clock,
     sessionRecheckMs: 45_000,
     files: null,
+    locks: null,
     finishSignIn: null,
     connections: [
       {
