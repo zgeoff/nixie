@@ -12,7 +12,7 @@ export interface StandInRequest {
 
 type Reply = (request: StandInRequest) => Promise<Response> | Response;
 
-export interface StandInQuestion {
+interface StandInQuestion {
   readonly model: string;
   readonly prompt: string;
   readonly mediaType: string;

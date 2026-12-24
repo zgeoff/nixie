@@ -69,7 +69,7 @@ export interface PaidPort {
   readonly settle: WiredPort<[key: string, mayBeBilled: boolean], void>;
 }
 
-export interface ListenerRow {
+interface ListenerRow {
   // Always 1, so there is one row at most.
   id: number;
   subject_id: string;
