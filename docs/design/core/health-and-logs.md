@@ -170,7 +170,7 @@ toErrorFields(error); // → { error: 'TypeError', code: 'ECONNRESET' }, with no
 | Contract                                         | Owner                                                                           | Who relies on it                                  |
 | ------------------------------------------------ | ------------------------------------------------------------------------------- | ------------------------------------------------- |
 | `HealthCheck`, `PartReport`, `HealthPort`, `Log` | the kernel                                                                      | every package that gives a check or writes a line |
-| `ports.readStatus`                               | the [kernel's actions](kernel-actions.md)                                       | `createWorkCheck`                                 |
+| `ports.readStatus`                               | the [kernel's actions](../../architecture/actions.md)                           | `createWorkCheck`                                 |
 | `healthCheck` of the sandboxes service           | [sandboxes](../../architecture/sandboxes.md#what-the-user-and-the-log-are-told) | the distribution                                  |
 | `healthCheck` for failing turns                  | the [agent](agent.md)                                                           | the distribution                                  |
 | `backups.check`                                  | [backup and restore](backup-and-health.md)                                      | the distribution                                  |

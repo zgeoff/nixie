@@ -132,7 +132,7 @@ it on a card.
 ## Core designs it uses
 
 - [The agent](../core/agent.md): context sources, asked again with `changed`.
-- [Actions](../core/kernel-actions.md): `recordsUse`, and `holds` for a caller of a port.
+- [Actions](../../architecture/actions.md): `recordsUse`, and `holds` for a caller of a port.
 - [Files](../core/files.md): `files.look`, and the export as a file.
 - [Events and forgetting](../core/events-and-forgetting.md): `copies`, and a forget of many items.
 - [The web client](../core/web-client.md): `describeForget`, for the memories that cite a message.

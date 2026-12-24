@@ -46,7 +46,7 @@ You write: "Tell Sam that 10 still works on Saturday."
    the conversation's [thread](core/threads-and-triggers.md) and wakes it.
 2. The [agent](core/agent.md) builds a request from the thread and asks the model. The model asks
    for `mail.send` with a tool use.
-3. That becomes an [action](core/kernel-actions.md). Mail says what it would do: send to Sam's
+3. That becomes an [action](../architecture/actions.md). Mail says what it would do: send to Sam's
    address, through the mail service's site, with no way to undo it.
 4. Your [rules](core/rules.md) judge that. If one allows mail to Sam, the action goes on. If not,
    you see [a card](../architecture/cards-and-answers.md), where you can change the words before you
@@ -212,7 +212,7 @@ with nothing left to say is not a condition.
 
 | Area                     | Page                                                                 | What it settles                                           |
 | ------------------------ | -------------------------------------------------------------------- | --------------------------------------------------------- |
-| Acting                   | [Actions](core/kernel-actions.md)                                    | the path from a request to its result                     |
+| Acting                   | [Actions](../architecture/actions.md)                                | the path from a request to its result                     |
 |                          | [Cards and answers](../architecture/cards-and-answers.md)            | asking you, and hearing what you changed                  |
 |                          | [Rules](core/rules.md)                                               | what the rules judge, and which rulings win               |
 |                          | [Suggested rules and mandates](core/suggested-rules-and-mandates.md) | rules that nixie offers, and rules that end               |

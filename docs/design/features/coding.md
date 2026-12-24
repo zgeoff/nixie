@@ -191,7 +191,7 @@ neither holds words of yours.
 - [Sends](../core/sends.md): keys, probes, a pause, and a read that gets no answer.
 - [Outside access](../core/outside-access.md) and
   [background network](../core/background-network.md): contacts, and the trail that asks the rules.
-- [Kernel actions](../core/kernel-actions.md): `isOffered`, `recordsUse` and a worker's `once`.
+- [Kernel actions](../../architecture/actions.md): `isOffered`, `recordsUse` and a worker's `once`.
 - [Thread steps](../core/thread-steps.md): a runner with no model.
 - [Events and forgetting](../core/events-and-forgetting.md): `neverForgotten`, and the wake on a
   forget.

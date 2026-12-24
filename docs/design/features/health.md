@@ -82,5 +82,5 @@ answers again, and one line says so.
   sandboxes that nixie keeps.
 - [Agent](../core/agent.md): the check of failed turns.
 - [Backup and restore](../core/backup-and-health.md): the check of late and failed backups.
-- [Kernel actions](../core/kernel-actions.md): `readStatus`, with the failing work.
+- [Kernel actions](../../architecture/actions.md): `readStatus`, with the failing work.
 - [Web server](../core/web-server.md): the two addresses, with no session.

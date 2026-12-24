@@ -365,7 +365,7 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
 | `wakesOn.forgets`, `readLastForgetSeq`                       | [events and forgetting](events-and-forgetting.md) | the backups worker                                            |
 | The folder, its files and `pickPairIssue`                    | `libs/backup-set`                                 | the backups module, storage and its adapter, the job, recipes |
 | Bytes that never change under their ID, and `files.listKept` | [files](files.md)                                 | the job, and the 30-day check                                 |
-| `HealthCheck`, `Host.restoredFrom`                           | the [kernel](kernel-actions.md)                   | `backups.check`, and the start                                |
+| `HealthCheck`, `Host.restoredFrom`                           | the [kernel](../../architecture/actions.md)       | `backups.check`, and the start                                |
 | `WaitingSource`                                              | the module that notifies                          | `backups.waiting`, which has its shape and imports nothing    |
 | `devices.sign-out-all`                                       | [devices and taps](devices-and-taps.md)           | the start, after a restore                                    |
 | `threads.restored`, `threads.read-restored`                  | [threads](threads-and-triggers.md)                | the banner of a restored nixie                                |

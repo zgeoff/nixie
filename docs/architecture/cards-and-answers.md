@@ -20,10 +20,9 @@ A question is the record behind a card. The claim is the commit that takes an ap
 and `apply` are the two steps that an operation declares, the first outside the database and the
 second in the write that ends the action.
 
-[Features and operations](./features.md) says what a feature declares for its card. The designs of
-[actions](../design/core/kernel-actions.md), [sends](../design/core/sends.md) and
-[rules](../design/core/rules.md) own the path around a card, the questions that a send raises, and
-what asks.
+[Features and operations](./features.md) says what a feature declares for its card.
+[Actions](actions.md) own the path around a card. The designs of [sends](../design/core/sends.md)
+and [rules](../design/core/rules.md) own the questions that a send raises, and what asks.
 
 ## The card the user saw
 

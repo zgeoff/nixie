@@ -6,6 +6,8 @@
 
 - [Features and operations](architecture/features.md): the layers, what an operation declares, and a
   feature from its definition to the tool the model sees.
+- [Actions](architecture/actions.md): when a request may be made again, what a caller holds, and
+  what a forget, a stop or a crash does to an action under way.
 - [Code layout](architecture/code-layout.md): the workspace folders, what each package may import
   and the checks that hold each boundary.
 - [The event log](architecture/event-log.md): events, projections, erasure, the key ring and
