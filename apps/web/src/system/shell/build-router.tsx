@@ -4,6 +4,7 @@ import {
   createRootRouteWithContext,
   createRoute,
   createRouter,
+  useSearch,
 } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { ActivityPage } from '../activity/activity-page.tsx';
@@ -103,5 +104,7 @@ function Root(): ReactNode {
 }
 
 function ActivityRoute(): ReactNode {
-  return <ActivityPage actionID={activityRoute.useSearch().action ?? null} />;
+  return (
+    <ActivityPage actionID={readActivitySearch(useSearch({ strict: false })).action ?? null} />
+  );
 }

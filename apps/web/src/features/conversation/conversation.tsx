@@ -10,6 +10,7 @@ import { usePress } from '../../system/act/use-press.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { useShownThread } from '../../system/live/use-shown-thread.ts';
+import { useWorkingLine } from '../../system/live/use-working-line.ts';
 import { useModuleTimelineNotes } from '../../system/modules/use-module-timeline-notes.ts';
 import { HeldCallsNotice } from '../../system/shell/held-calls-notice.tsx';
 import { Composer } from './composer.tsx';
@@ -57,6 +58,7 @@ export function Conversation(): ReactNode {
   const outbox = useSharedOutbox();
   const notes = useModuleTimelineNotes();
   const actors = useActors();
+  const line = useWorkingLine(conversationThreadID);
   const [sends, setSends] = useState(0);
 
   useShownThread(conversationThreadID);
@@ -156,7 +158,7 @@ export function Conversation(): ReactNode {
           endedTurns={conversation.endedTurns}
           entries={outbox.entries}
           isWorking={working}
-          isWaiting={retryWait !== null}
+          line={retryWait === null ? line : null}
           messages={conversation.messages}
           notes={notes.sets}
           onDiscard={outbox.discard}
