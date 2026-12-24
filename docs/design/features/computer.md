@@ -194,7 +194,7 @@ const click = kit.operation({
     retry: { kind: 'never' },
     whenUnknown: 'fail', // the assistant reads the page to see what happened
     timeLimitMs: 60_000,
-    waitMs: 60_000, // so the call answers with the new view
+    waitMs: 70_000, // past the limit, so the call answers with the new view or that none came
     attempt: async (intent, context) => {
       const opening = await context.read(readLastOpening);
       await using desktop = await openDesktop(opening, context.signal); // below

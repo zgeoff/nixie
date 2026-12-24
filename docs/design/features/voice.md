@@ -83,7 +83,7 @@ export function createRecordings(options: RecordingsOptions) {
     send: {
       intent: askIntent, // the file's ID, the question, the range and the key's ref
       retry: { kind: 'never' }, // a second request costs money
-      waitMs: 275_000,
+      waitMs: 280_000, // past the limit, so the call hears that no answer came
       timeLimitMs: 270_000,
       attempt: async (intent, context) =>
         listener.ask(toAsked(intent, await kit.uses.files.readBytes(context, intent.fileID)), {

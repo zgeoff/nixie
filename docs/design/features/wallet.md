@@ -184,7 +184,7 @@ const pay = kit.operation({
     intent: payIntent,
     lane: (intent) => ({ name: intent.desktop, atOnce: 1 }), // shared with the browser's own acts
     timeLimitMs: 6 * 60_000, // a bank's check may take 5 minutes
-    waitMs: 6 * 60_000,
+    waitMs: 6 * 60_000 + 10_000, // past the limit, so the call hears that no answer came
     retry: { kind: 'never' },
     attempt: async (intent, context) => {
       const ready = await readReadyPayment(intent, context); // refuses a changed card or a new repeat

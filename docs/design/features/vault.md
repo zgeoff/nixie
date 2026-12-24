@@ -229,7 +229,7 @@ send: {
   retry: { kind: 'never' },
   whenUnknown: 'fail', // the assistant reads the page to see where it stands
   timeLimitMs: 60_000,
-  waitMs: 60_000, // so the call answers with the status
+  waitMs: 70_000, // past the limit, so the call answers with the status or that none came
   attempt: async (intent, context) => {
     const ready = await readReadyFill(intent, context); // the entry and the view, as approved
 
