@@ -98,21 +98,6 @@ Everything else stays as in v1. These are easy to overlook:
 - A model can be used on the day it comes out, before nixie's list has it.
 - You can have several models at home.
 - You can pin a model to one provider behind OpenRouter, for its price or its speed.
-
-### What comes across from v1
-
-The importer reads v1's config file, and makes each choice as you would. It brings no key.
-
-- The conversation's and the tasks' models come across. v1's activity model becomes the one for
-  small requests, because the activity line is one of those.
-- Each entry of v1's list becomes a task model with its description. It asks first where v1's `ask`
-  was set, and starts freely where it wasn't. A profile that nothing in v1 named becomes a task
-  model that asks first, because no task could use it.
-- A model that the shipped list lacks comes across first, as one that you typed in, with v1's
-  window, prices, pictures and effort. A listed one takes the list's facts. When two of v1's
-  profiles give one model different prices, no price comes across, and the report says so.
-- A role whose window in v1 is smaller than the model's sets `contextWindows`. One below 50,000
-  doesn't come across, and the report says so.
 - You can set how long the provider keeps the prompt cache.
 - The page shows a key's fingerprint and never the key.
 - The deployment can give a key in a file. nixie takes it again when the file changes, and never
@@ -128,6 +113,22 @@ The importer reads v1's config file, and makes each choice as you would. It brin
   program to install, back up and sign in to.
 
 The caps on all spending and all turns belong to [spending](./spending.md).
+
+### What comes across from v1
+
+The importer reads v1's config file, and makes each choice as you would. It brings no key.
+
+- The conversation's and the tasks' models come across. v1's activity model becomes the one for
+  small requests, because the activity line is one of those.
+- Each entry of v1's list becomes a task model with its description. It asks first where v1's `ask`
+  was set, and starts freely where it wasn't. A profile that nothing in v1 named becomes a task
+  model that asks first, because no task could use it.
+- A model that the shipped list lacks comes across before the choices that name it, as one that you
+  typed in, with v1's window, prices, pictures and effort. A listed one takes the list's facts. When
+  two of v1's profiles set different prices for one model, no price comes across, and the report
+  says so.
+- When a role's window in v1 is smaller than the model's, the importer puts the role's window in
+  `contextWindows`. A window below 50,000 doesn't come across, and the report says so.
 
 ## The detail a builder needs
 
@@ -270,18 +271,19 @@ listOffered(provider, added); // → OfferedModel[]. An entry takes the place of
 ### A key that ends soon, and a provider at its cap (NEW, in models)
 
 - `models.context` gives one line from `warnDays` ahead for the model that the conversation uses,
-  with the day and the page that fixes it. Otherwise it gives nothing. It says to tell you once,
-  unprompted. Only the conversation gets it, as in v1.
-- `noteRequestEnded` hears of each request that ends. One refused as `billing` or `quota` records
-  `models.cap-reached` for the provider, with the model and which of the two it was, once. The next
-  that succeeds on that model records `models.cap-ended`. A new key ends the cap too. A `rate_limit`
-  counts for nothing, because it passes by itself.
+  with the day and the page where you fix it. Otherwise it gives nothing. The line tells the
+  assistant to tell you once, unprompted. Only the conversation gets it, as in v1.
+- `noteRequestEnded` hears of each request that ends. For one refused as `billing` or `quota`, it
+  records `models.cap-reached` once for the provider, with the model and which of the two it was. At
+  the next success on that model, it records `models.cap-ended`. A new key ends the cap too. A
+  `rate_limit` counts for nothing, because it passes by itself.
 - Another model's success ends no cap. A plan can be used up for one model and still answer on a
-  smaller one, so each small request would end the cap and the next turn would alert you again.
+  smaller one. If that success ended the cap, each small request would end it, and the next turn
+  would alert you again.
 - A request that something cut off, or that went out before the cap or before the last key, changes
   nothing.
-- `readWaiting` gives an `urgent` item between the two, and the page says "No credit left" or "Your
-  plan is used up" at that provider. Both stop once no choice of yours names that model there.
+- While a cap lasts, `readWaiting` gives an `urgent` item, and the page says "No credit left" or
+  "Your plan is used up" at that provider. Both stop once no choice of yours names that model there.
   `models_providers` gains `capped_at_ms`, `capped_model` and `capped_by`, in a migration.
 
 ### The context window (NEW, in models)
