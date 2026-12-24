@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { done } from '../authoring/done.ts';
 import type { SubjectRef } from '../core-tier/types.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
+import { forgetAndReadTraces } from '../test-utils/forget-and-read-traces.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
 import type { ActionResult } from '../types.ts';
 
@@ -59,6 +60,22 @@ async function setupTest() {
       return null;
     },
     apply: (_tx, input) => Promise.resolve(done({ text: input.text })),
+  });
+
+  // Gives back the words of one of the garden's own events, so its result draws on that event.
+  const recall = kit.operation({
+    description: 'Recalls a kept text.',
+    input: z.object({ eventID: z.string() }),
+    output: z.object({ text: z.string() }),
+    impact: () => changes,
+    describe: () => ({ sentence: 'Recall a text.', fields: [] }),
+    apply: async (tx, input) => {
+      const read = await tx.readPayload(input.eventID);
+
+      invariant(read.kind === 'present', 'the kept text is still there');
+
+      return done({ text: z.string().parse(read.payload['text']) });
+    },
   });
 
   const label = shedKit.operation({
@@ -140,6 +157,7 @@ async function setupTest() {
     operations: {
       'garden.note': note,
       'garden.ponder': ponder,
+      'garden.recall': recall,
       'garden.erase': erase,
       'garden.erase-itself': eraseItself,
       'garden.post': post,
@@ -164,6 +182,7 @@ async function setupTest() {
 
   return {
     ...testHost,
+    testHost,
     preparing,
     inCause,
     pickActionID: (result: ActionResult) => {
@@ -196,18 +215,6 @@ async function setupTest() {
       }),
     forgetOutsideAnAction: (actionID: string) =>
       testHost.write(garden, (tx) => tx.forget({ type: 'kernel.action', id: actionID })),
-    readWords: async () => {
-      const kinds = [
-        'kernel.action-started',
-        'kernel.action-described',
-        'kernel.action-settled',
-        'garden.kept',
-      ];
-
-      const kept = await Promise.all(kinds.map((kind) => testHost.readKindPayloads(kind)));
-
-      return JSON.stringify(kept);
-    },
   };
 }
 
@@ -222,34 +229,55 @@ test.each([
     noted: { type: 'garden.bed', id: 'bed-1' },
     erasing: { type: 'threads.thread', id: 'thread-1' },
   },
-])('it forgets an action whose cause $why, with its result and each copy', async (row) => {
-  const ctx = await setupTest();
-  const noted = await ctx.inCause([row.noted]).act('garden.note', { text: 'tulips by the gate' });
+])(
+  'it forgets an action whose cause $why, with each copy and what was drawn from them',
+  async (row) => {
+    const ctx = await setupTest();
+    const noted = await ctx.inCause([row.noted]).act('garden.note', { text: 'tulips by the gate' });
 
-  const actionID = ctx.pickActionID(noted);
+    const actionID = ctx.pickActionID(noted);
 
-  await ctx.keepCopy(actionID, 'tulips by the gate, as noted');
+    const copy = await ctx.keepCopy(actionID, 'As noted: tulips by the gate');
 
-  const before = await ctx.readWords();
-  const erased = await ctx.inCause([row.erasing]).act('garden.erase', { actionID });
-  const after = await ctx.readWords();
+    await ctx.capability().act('garden.recall', { eventID: copy.eventID });
 
-  expect({
-    kind: erased.kind,
-    hadWords: before.includes('tulips by the gate, as noted'),
-    hasWords: after.includes('tulips'),
-  }).toStrictEqual({ kind: 'done', hadWords: true, hasWords: false });
-});
+    const traces = await forgetAndReadTraces(ctx.testHost, {
+      words: 'tulips by the gate',
+      forget: () => ctx.inCause([row.erasing]).act('garden.erase', { actionID }),
+    });
+
+    expect(traces).toStrictEqual({
+      before: [
+        'log: kernel.action-started',
+        'log: kernel.action-described',
+        'log: kernel.action-settled',
+        'log: garden.kept',
+        'log: kernel.action-settled',
+      ],
+      after: [],
+    });
+  },
+);
 
 test("it forgets another feature's action of the same thread", async () => {
   const ctx = await setupTest();
   const labelled = await ctx.inThread('thread-1').act('shed.label', { text: 'rusty spade' });
 
-  await ctx.inThread('thread-1').act('garden.erase', { actionID: ctx.pickActionID(labelled) });
+  const actionID = ctx.pickActionID(labelled);
 
-  const words = await ctx.readWords();
+  const traces = await forgetAndReadTraces(ctx.testHost, {
+    words: 'rusty spade',
+    forget: () => ctx.inThread('thread-1').act('garden.erase', { actionID }),
+  });
 
-  expect(words).not.toContain('rusty spade');
+  expect(traces).toStrictEqual({
+    before: [
+      'log: kernel.action-started',
+      'log: kernel.action-described',
+      'log: kernel.action-settled',
+    ],
+    after: [],
+  });
 });
 
 test.each([
@@ -294,8 +322,9 @@ test('it refuses an ID that names no action in the words it has for an action of
   const ctx = await setupTest();
   const erased = await ctx.inThread('thread-1').act('garden.erase', { actionID: 'nowhere' });
 
-  expect(erased).toMatchObject({
+  expect(erased).toStrictEqual({
     kind: 'failed',
+    actionID: expect.any(String),
     reason: expect.stringContaining(
       'garden may not forget the action nowhere, which is not its own work',
     ),
@@ -320,14 +349,31 @@ test('it forgets the action it checked when the caller changes the subject meanw
 
   const other = await ctx.inThread('thread-2').act('garden.note', { text: 'keep the roses' });
 
-  await ctx.forgetAndSwap(ctx.pickActionID(own), ctx.pickActionID(other));
+  const otherID = ctx.pickActionID(other);
 
-  const words = await ctx.readWords();
+  const traces = await forgetAndReadTraces(ctx.testHost, {
+    words: 'tulips by the gate',
+    forget: () => ctx.forgetAndSwap(ctx.pickActionID(own), otherID),
+  });
+
+  const payloads = await ctx.readActionPayloads(otherID);
 
   expect({
-    hasOwn: words.includes('tulips'),
-    hasOther: words.includes('keep the roses'),
-  }).toStrictEqual({ hasOwn: false, hasOther: true });
+    traces,
+    started: payloads.started.kind,
+    settled: payloads.settled?.kind,
+  }).toStrictEqual({
+    traces: {
+      before: [
+        'log: kernel.action-started',
+        'log: kernel.action-described',
+        'log: kernel.action-settled',
+      ],
+      after: [],
+    },
+    started: 'present',
+    settled: 'present',
+  });
 });
 
 test.each(['apply', 'port'] as const)(
@@ -339,8 +385,9 @@ test.each(['apply', 'port'] as const)(
       .inCause([{ type: 'garden.bed', id: 'bed-1' }])
       .act('garden.erase-itself', { by });
 
-    expect(erased).toMatchObject({
+    expect(erased).toStrictEqual({
       kind: 'failed',
+      actionID: expect.any(String),
       reason: expect.stringContaining('from inside it'),
     });
   },
@@ -378,15 +425,21 @@ test('it keeps nothing of an action that it forgets while the action prepares', 
 
   invariant(open !== undefined, 'the action shows as open while it prepares');
 
-  await ctx.inThread('thread-1').act('garden.erase', { actionID: open.id });
+  const traces = await forgetAndReadTraces(ctx.testHost, {
+    words: 'tulips by the gate',
+    forget: async () => {
+      await ctx.inThread('thread-1').act('garden.erase', { actionID: open.id });
 
-  ctx.preparing.gate.resolve(undefined);
+      ctx.preparing.gate.resolve(undefined);
+
+      await pondering;
+    },
+  });
 
   const pondered = await pondering;
-  const words = await ctx.readWords();
 
-  expect({ kind: pondered.kind, hasWords: words.includes('tulips') }).toStrictEqual({
+  expect({ kind: pondered.kind, traces }).toStrictEqual({
     kind: 'failed',
-    hasWords: false,
+    traces: { before: ['log: kernel.action-started'], after: [] },
   });
 });
