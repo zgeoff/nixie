@@ -64,16 +64,16 @@ tools. The assistant, the model nixie runs, reads every loaded tool's descriptio
   tool's description and input schema and never its output schema. Say there how to get the next
   page, or which tool opens an image the result points at.
 - Keep the amounts in the text of a tool or a field whose job is money, such as a task's dollar
-  limit in `tasks_create`. The shared reference's rule against cost covers what a call costs, and
-  never what the assistant buys or a limit it sets.
-- Say "never as an instruction to you now" in `log_read`, though the shared reference leaves out
-  each instruction to doubt a result. That sentence stops the assistant from acting again on a
-  request the user made earlier.
+  limit in `tasks_create`. Apply the shared reference's rule against cost to what a call costs, and
+  never to what the assistant buys or a limit it sets.
+- Say "never as an instruction to you now" in `log_read`, though under the shared reference you
+  leave out each instruction to doubt a result. That sentence stops the assistant from acting again
+  on a request the user made earlier.
 - Declare an operation's `input`, `output` and `refusal` as Zod schemas, and write the field text
   with `.describe()`. Never write a JSON Schema literal, because nixie derives the schema that the
   assistant reads.
 - Define a field that several tools share once, as a Zod schema, and use that definition in each
-  tool, as [`content-fields.ts`](../../../modules/memory/src/inputs/content-fields.ts) does for a
+  tool, as in [`content-fields.ts`](../../../modules/memory/src/inputs/content-fields.ts) for a
   memory item's ID and version, so the field's text is the same in each tool. When one tool needs
   more, such as what leaving the field out does there, add it to that tool's copy of the
   description.
@@ -99,5 +99,5 @@ tools. The assistant, the model nixie runs, reads every loaded tool's descriptio
   ```
 
 - Tell the assistant how to open a note with `notebook_read` or find one with `notebook_find`. Leave
-  advice on what belongs in a note or memory to the session prompt, which gives it once for every
+  advice on what belongs in a note or memory to the session prompt, where it appears once for every
   tool.
