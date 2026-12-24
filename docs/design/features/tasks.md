@@ -398,7 +398,12 @@ says. Without that, a task that starts when the conversation goes quiet would ne
 after a wait with no end.
 
 A task run that waits holds no slot, and the task shows as waiting from the end of its turn until
-the next turn opens. The agent service says whether a turn is open.
+the next turn opens. The agent service says whether a turn is open:
+
+```ts
+// NEW, in place of probeInterrupted, which answers only whether the last turn was interrupted
+work.readTurnState(wired, threadID); // 'open' | 'over' | 'interrupted' | null
+```
 
 A task run that finishes at its limit reports first, and then holds. `pickRunEnd` calls it done
 today. The assistant hears of the limit in a message of its own, because the report doesn't mention
