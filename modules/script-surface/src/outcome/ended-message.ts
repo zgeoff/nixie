@@ -37,7 +37,11 @@ function formatEnded(shown: Shown<Ended>): string {
     `A script that you started ${how}.`,
     ...(shown.isPrivate ? ['It read something private, so its words are left out here.'] : []),
     ...(shown.why === undefined ? [] : [`Why: ${shown.why}`]),
-    ...(shown.result === undefined ? [] : [`It returned: ${String(shown.result)}`]),
+    ...(shown.result === undefined ? [] : [`It returned: ${formatResult(shown.result)}`]),
     ...(actions.length === 0 ? [] : ['What it did:', ...actions]),
   ].join('\n');
+}
+
+function formatResult(result: unknown): string {
+  return typeof result === 'string' ? result : JSON.stringify(result);
 }

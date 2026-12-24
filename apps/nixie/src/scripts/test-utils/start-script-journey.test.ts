@@ -384,3 +384,24 @@ test('it refuses a script that reads back tool results, which a script has none 
   expect(read).toContain('nixie.agent.readResults');
   expect(read).toContain('"isError":true');
 });
+
+test('it tells the model the whole value that a script returned after the turn went on', async () => {
+  const code = `await nixie.notebook.write({ title: 'Beds', body: 'Three.' });
+    return { beds: ['pond', 'wall'] };`;
+
+  const ctx = await setupTest([
+    { toolUses: [{ name: 'execute', input: { code } }] },
+    { text: 'I asked you.' },
+    { text: 'Noted.' },
+  ]);
+
+  await ctx.writeRule('ask', 'notebook.write');
+  await ctx.act('conversation.post', { text: 'Note the beds.' });
+  await ctx.waitForReply('I asked you.');
+  await ctx.answer('approve');
+  await ctx.waitForReply('Noted.');
+
+  const read = await ctx.waitForRequest(3);
+
+  expect(read).toContain(String.raw`{\"beds\":[\"pond\",\"wall\"]}`);
+});

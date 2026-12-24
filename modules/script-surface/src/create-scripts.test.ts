@@ -1207,7 +1207,7 @@ test('it keeps nothing of an ended script once the action that asked for it is f
   const result = await ctx.act('scripts.result', { scriptID: script?.script_id });
   const told = await ctx.readPayloads('threads.delivered');
 
-  expect({ result, told: JSON.stringify(told) }).toStrictEqual({
+  expect({ result, isTold: JSON.stringify(told).includes('tulip') }).toStrictEqual({
     result: expect.objectContaining({
       value: {
         state: 'returned',
@@ -1217,7 +1217,7 @@ test('it keeps nothing of an ended script once the action that asked for it is f
         isPrivate: false,
       },
     }),
-    told: expect.not.stringContaining('tulip'),
+    isTold: false,
   });
 });
 
