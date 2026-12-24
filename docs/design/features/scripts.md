@@ -310,7 +310,8 @@ to tell a photo of yours from a picture that a program drew.
 There is no page for code runs. The activity page shows the program and its output, under the plain
 names "stdout" and "stderr", the [Files page](files.md) lists what it wrote, and a sent file shows
 in the conversation. Forgetting a file that a code run wrote forgets the whole code run, and the
-page says so first.
+page says so first. So does forgetting the code run where [its row](./activity.md#a-row) shows, on
+the activity page or in the conversation.
 
 Such a forget takes the files, what the program printed, and each message that sent one of the
 files. The confirmation is the same wherever you start the forget, and its own lines come before the

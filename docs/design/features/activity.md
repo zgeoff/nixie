@@ -129,6 +129,14 @@ No rule or grant names the working line, because nobody calls it.
   conversation opens a tool with the same part, so it gets the forget as well. An approval card
   shows the input alone, and offers no forget.
 - The confirmation is the web client's own, and asks each module what goes along.
+- Forgetting a code run from its row takes the whole code run, with each file it wrote, as it does
+  on the [Files page](./files.md). The files module reads the code run from the action's result, and
+  its `describeForget` gives `code.forget` as the action to run. No module owns the actions, so the
+  page takes the `forget` that a module gives for one, NEW in the web client. When two modules give
+  one, the page forgets nothing and says that it couldn't tell what to forget.
+- Once the result of a code run is gone, the page can't tell which code run it was. The forget then
+  takes the action alone. The confirmation says that the files and the full copy of a long output
+  stay, and that forgetting one of the files on the Files page takes the rest.
 - A link to `/activity?action=<actionID>` opens the page with that one row, already open, above a
   link to the whole list. When the action is unknown, the page says so. An answered card links
   there, where today it opens the whole list.

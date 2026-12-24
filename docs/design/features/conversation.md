@@ -203,8 +203,9 @@ apply: async (tx, input) => {
   wrote to make this call stays in its own record of the conversation." The line comes before the
   general one, which says that replies and memories can still repeat the text.
 - The card shows the words of a message. For a tool call it shows the tool's name and the time,
-  since the result can be very long. It says too that what nixie wrote to make the call stays,
-  because the card is all you see before you allow the forget.
+  since the result can be very long. It says too that what nixie wrote to make the call stays, and
+  so does anything that the call made, such as a file, because the card is all you see before you
+  allow the forget. To take a code run with its files, you forget it yourself.
 
 ### What the assistant is told
 
