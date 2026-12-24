@@ -1,5 +1,5 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
-import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readRecords } from '@heynixie/log/records';
@@ -85,26 +85,26 @@ test.skipIf(isModelMissing)(
 test.skipIf(isModelMissing || process.platform !== 'linux')(
   'it encodes on 2 threads, the calling one and 1 more, however many cores the host has',
   async () => {
-    const before = await readdir('/proc/self/task');
+    // the first encoder of a process also starts the runtime's own threads
+    await setupTest();
 
-    // stopped in the body, not by the setup, because a second stop throws
-    const encoder = await startONNXEncoder(
-      join(import.meta.dir, '../../../node_modules/.cache/nixie-encoder'),
-    );
+    const ownName = await readFile('/proc/self/comm', 'utf8');
 
-    const during = await readdir('/proc/self/task');
-
-    await encoder.stop();
-
-    const started = during.filter((id) => !before.includes(id));
+    onTestFinished(() => writeFile('/proc/self/comm', ownName));
 
     // Bun starts and ends threads of its own at any time, so a count of every thread is off by some.
-    // Only the encoder's threads start with it and end with it. Linux can list a thread for a moment
-    // after it ends.
-    await waitFor(async () => {
-      const after = await readdir('/proc/self/task');
+    // On Linux a new thread takes the name of the thread that starts it, and Bun renames its own.
+    await writeFile('/proc/self/comm', 'encoder-test');
+    await setupTest();
 
-      expect(started.filter((id) => !after.includes(id))).toHaveLength(1);
+    await waitFor(async () => {
+      const ids = await readdir('/proc/self/task');
+
+      const names = await Promise.all(
+        ids.map((id) => readFile(`/proc/self/task/${id}/comm`, 'utf8')),
+      );
+
+      expect(names.filter((name) => name === 'encoder-test\n')).toHaveLength(2);
     });
   },
 );
