@@ -143,9 +143,9 @@ covers every change but a forget. So the assistant's own forget asks you.
 
 "You" sees private notes only with `showPrivate: true`, which `list`, `find`, `read`, `versions` and
 `list-broken-links` take. Without it, private notes and the links to and from them are left out of
-every list and count, so an ordinary note never shows that a private one links to it. As in v1, the
-question before a forget is the exception. Any other caller always sees everything, and nixie
-ignores the field.
+every list and count, so an ordinary note never shows that a private one links to it. The question
+before a forget is the exception. Any other caller always sees everything, and nixie ignores the
+field.
 
 | Operation                     | Input                                                                         | Gives back                                                                                         | Refuses, in this order                                                                                                                     |
 | ----------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
