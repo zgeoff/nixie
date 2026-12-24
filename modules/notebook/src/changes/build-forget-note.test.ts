@@ -10,7 +10,7 @@ test.each([
     { noteID: 'n', version: 0 },
     {
       path: ['version'],
-      message: 'set version to the version notebook.read returned',
+      message: 'set version to the version notebook_read returned',
       code: 'too_small',
       origin: 'number',
       minimum: 1,
@@ -21,7 +21,7 @@ test.each([
     { noteID: 'n', version: 1.5 },
     {
       path: ['version'],
-      message: 'set version to the version notebook.read returned',
+      message: 'set version to the version notebook_read returned',
       code: 'invalid_type',
       expected: 'int',
     },

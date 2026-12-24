@@ -8,11 +8,10 @@ export const TOOL_WORDING = {
     description: [
       "Withdraws an open proposal of yours, so it leaves {{ owner.name }}'s list, and returns withdrawn, or closed when it was already answered, lapsed or withdrawn.",
       'Use it when a proposal no longer fits, such as after {{ owner.name }} changed the plan.',
-      'When a task of yours also backs the same proposal, it stays open for that task.',
       'You cannot withdraw a proposal that only another task made.',
     ].join(' '),
     fields: {
-      proposalID: 'The ID of the proposal, as proposal.list_pending shows it, such as p5k2m8x3qa.',
+      proposalID: 'The ID of the proposal, as proposal_list_pending shows it, such as qst_7k2m.',
     },
   },
   'kernel.activity': {
@@ -24,9 +23,10 @@ export const TOOL_WORDING = {
       'Records come in the order their results last changed, and a record shows again when its result changes.',
       'By default it lists the oldest first, after afterSeq; to read on, pass back nextAfterSeq.',
       'To see the latest first, pass newestFirst: true; to page back, pass back nextBeforeSeq as beforeSeq.',
+      "What {{ owner.name }} only looked at is left out, unless you pass that look's actionID.",
       'Each page holds at most limit records: 50 when you leave limit out, and never more than 200. hasMore says whether more records wait in that order.',
       'A query reads at most 5,000 actions in one call. When it stops there before the page is full, isStoppedEarly is true, and an empty page means nothing found yet, not nothing to find: read on with the cursor, as for the next page.',
-      'A record holds no input and no result value, and its summary is null when only whoever asked may read it.',
+      "A record holds no input and no result value, and its summary is null when it was forgotten, can't be read, or only whoever asked may read it.",
     ].join(' '),
     fields: {
       about:

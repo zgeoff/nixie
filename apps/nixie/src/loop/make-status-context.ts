@@ -53,7 +53,7 @@ function renderOpening(opening: Opening, ownerName: string): string {
     .with('forget', () => `Your context was rebuilt after a forget, ${LOST_CALLS} ${HISTORY}`)
     .with(
       'expiry',
-      () => `nixie cleared your transcript after something in it expired, ${LOST_CALLS}`,
+      () => `Your context was rebuilt after something in it expired, ${LOST_CALLS} ${HISTORY}`,
     )
     .with('import', () => 'nixie moved to a new version and kept this thread.')
     .with(

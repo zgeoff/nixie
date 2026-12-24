@@ -56,7 +56,7 @@ export async function runUnreadJoin(run: StepRun, open: OpenTurn): Promise<Joine
   return run.ctx.write(async (tx) => {
     // The user may have started afresh or interrupted the turn since its records were read, and then
     // these messages are for the next one.
-    const records = await readThreadRecords(tx, run.thread.threadID);
+    const records = await readThreadRecords(tx, run.thread.threadID, run.allRecords);
 
     const turn = collectOpenTurn(records)?.records ?? [];
 

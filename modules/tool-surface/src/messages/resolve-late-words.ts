@@ -79,7 +79,7 @@ async function resolveSettledWords(
 
   if (picked.kind === 'result') {
     return {
-      text: `Your call to ${late.operation} settled:\n${outcome.text}`,
+      text: `Your call to ${listing.toolName} settled:\n${outcome.text}`,
       messageType: 'outcome',
       ...carried,
       ...pictured,

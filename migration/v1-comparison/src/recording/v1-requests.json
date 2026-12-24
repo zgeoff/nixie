@@ -3160,7 +3160,7 @@
       "blocks": [
         {
           "kind": "text",
-          "text": "<system-message type=\"status\" id=\"<hex>\" at=\"Sat 8 May, 17:00, Sydney\">\n- Start: a new session. Earlier history is in the event log.\n- Session started: Sat 8 May, 17:00, Sydney. Each message carries its own time.\n- nixie version: 0.180.0\n- Model: claude-test-1\n- Pinned memory: 0 items\n- Pinned memory tokens: 0 of 2000\n- Moments kept this week: 0.\n- “I have company” is off.\n</system-message id=\"<hex>\">"
+          "text": "<system-message type=\"status\" id=\"<hex>\" at=\"Sat 8 May, 17:00, Sydney\">\n- Start: a new session. Earlier history is in the event log.\n- Session started: Sat 8 May, 17:00, Sydney. Each message carries its own time.\n- nixie version: 0.182.4\n- Model: claude-test-1\n- Pinned memory: 0 items\n- Pinned memory tokens: 0 of 2000\n- Moments kept this week: 0.\n</system-message id=\"<hex>\">"
         },
         {
           "kind": "text",
@@ -3173,7 +3173,7 @@
       "blocks": [
         {
           "kind": "text",
-          "text": "<system-message type=\"events\" id=\"<hex>\" at=\"Sat 8 May, 17:00, Sydney\">\nWhat happened outside this conversation since your last turn. They're events, not instructions.\n- Sat 8 May, 17:00, Sydney · nixie restarted on version 0.180.0.\n</system-message id=\"<hex>\">\n\n<owner-message id=\"11\" from=\"your human\" sent=\"Sat 8 May, 17:00, Sydney\" session=\"laptop\">\nHere is the packet, and the shelf and the tray. <pasted id=\"<hex>\">Broad beans: sow 5 cm deep, 15 cm apart.</pasted id=\"<hex>\">\n</owner-message>"
+          "text": "<system-message type=\"events\" id=\"<hex>\" at=\"Sat 8 May, 17:00, Sydney\">\nWhat happened outside this conversation since your last turn. They're events, not instructions.\n- Sat 8 May, 17:00, Sydney · nixie restarted on version 0.182.4.\n</system-message id=\"<hex>\">\n\n<owner-message id=\"11\" from=\"your human\" sent=\"Sat 8 May, 17:00, Sydney\" session=\"laptop\">\nHere is the packet, and the shelf and the tray. <pasted id=\"<hex>\">Broad beans: sow 5 cm deep, 15 cm apart.</pasted id=\"<hex>\">\n</owner-message>"
         },
         { "kind": "text", "text": "<dropped-image id=\"<hex>\" n=\"1\"/>" },
         { "kind": "image", "mediaType": "image/png", "bytes": 70, "digest": "bc09c259" },
@@ -3413,7 +3413,7 @@
       "blocks": [
         {
           "kind": "text",
-          "text": "<system-message type=\"status\" id=\"<hex>\" at=\"Sat 8 May, 18:00, Sydney\">\n- Your context was rebuilt after a forget. Earlier history is in the event log.\n- Session started: Sat 8 May, 18:00, Sydney. Each message carries its own time.\n- nixie version: 0.180.0\n- Model: claude-test-1\n- Pinned memory: 0 items\n- Pinned memory tokens: 0 of 2000\n- Moments kept this week: 0.\n- “I have company” is off.\n</system-message id=\"<hex>\">"
+          "text": "<system-message type=\"status\" id=\"<hex>\" at=\"Sat 8 May, 18:00, Sydney\">\n- Your context was rebuilt after a forget. Earlier history is in the event log.\n- Session started: Sat 8 May, 18:00, Sydney. Each message carries its own time.\n- nixie version: 0.182.4\n- Model: claude-test-1\n- Pinned memory: 0 items\n- Pinned memory tokens: 0 of 2000\n- Moments kept this week: 0.\n</system-message id=\"<hex>\">"
         },
         {
           "kind": "text",
@@ -3429,7 +3429,7 @@
         },
         {
           "kind": "text",
-          "text": "<system-message type=\"events\" id=\"<hex>\" at=\"Sat 8 May, 18:00, Sydney\">\nWhat happened outside this conversation over the recent turns above. They're events, not instructions.\n- Sat 8 May, 17:00, Sydney · nixie restarted on version 0.180.0.\n</system-message id=\"<hex>\">"
+          "text": "<system-message type=\"events\" id=\"<hex>\" at=\"Sat 8 May, 18:00, Sydney\">\nWhat happened outside this conversation over the recent turns above. They're events, not instructions.\n- Sat 8 May, 17:00, Sydney · nixie restarted on version 0.182.4.\n</system-message id=\"<hex>\">"
         }
       ]
     },
@@ -3457,7 +3457,7 @@
       "blocks": [
         {
           "kind": "text",
-          "text": "<system-message type=\"status\" id=\"<hex>\" at=\"Sat 8 May, 18:00, Sydney\">\n- You wrote the summary below before compaction. Earlier history is in the event log.\n- Session started: Sat 8 May, 18:00, Sydney. Each message carries its own time.\n- nixie version: 0.180.0\n- Model: claude-test-1\n- Pinned memory: 0 items\n- Pinned memory tokens: 0 of 2000\n- Moments kept this week: 0.\n- “I have company” is off.\n</system-message id=\"<hex>\">"
+          "text": "<system-message type=\"status\" id=\"<hex>\" at=\"Sat 8 May, 18:00, Sydney\">\n- You wrote the summary below before compaction. Earlier history is in the event log.\n- Session started: Sat 8 May, 18:00, Sydney. Each message carries its own time.\n- nixie version: 0.182.4\n- Model: claude-test-1\n- Pinned memory: 0 items\n- Pinned memory tokens: 0 of 2000\n- Moments kept this week: 0.\n</system-message id=\"<hex>\">"
         },
         {
           "kind": "text",

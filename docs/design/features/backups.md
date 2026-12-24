@@ -31,6 +31,7 @@ nothing, and hear about backups only when one is late.
 | Clears half-written and abandoned sets after a restart                                                                                                    | kept    |                                                                                                 |
 | Fetches a matching pair back by command, and refuses to restore an incomplete one                                                                         | kept    |                                                                                                 |
 | Backs up files inside the database                                                                                                                        | changed | Files may live in a folder. The job reads that folder itself, read-only, so a set holds no file |
+| Gives the assistant no tool for backups                                                                                                                   | changed | You can ask the assistant for a backup, and how the last ones went. A task can do neither       |
 
 ## In code
 

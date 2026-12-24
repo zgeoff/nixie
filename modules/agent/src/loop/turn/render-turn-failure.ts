@@ -32,6 +32,11 @@ export function renderTurnFailure(reason: FailureReason, facts: TurnFailureFacts
         `A message holds more pictures than one request to this model carries, which is ${renderPictureLimit(refused.limit)}, so nixie sent nothing. Send fewer or smaller pictures.`,
     )
     .with(
+      { kind: 'request-too-large' },
+      (request) =>
+        `This request holds ${String(request.bytes)} bytes, more than the ${String(request.limitBytes)} bytes that nixie sends a model at once, so nixie did not send it. Forget the longest message or result in it${facts.canWriteAgain ? ', or start fresh' : ''}.`,
+    )
+    .with(
       { kind: 'unanswered' },
       (unanswered) =>
         `nixie could not answer: ${facts.outOfMemory ?? `the model did not answer ${unanswered.count} requests in a row`}.${retry}`,

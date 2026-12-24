@@ -297,7 +297,10 @@ buildFieldSchema(type, 'input');
 ### Reads that record their own use
 
 - `impact` runs at every check of an action, so keep it cheap. Keeping one action takes about 15 ms
-  in memory, and 19 to 20 ms on disk on a quiet machine. The target is 20 ms.
+  in memory, and 19 to 20 ms on disk on a quiet machine. The target is 20 ms. On a busy machine it
+  took 28 to 30 ms, with the standard rules and with 200 more.
+- The first start of a release that changes the actions table reads every action again, once. On a
+  busy machine that took 28 seconds for a store of 42,598 events, where a plain start took 1.2.
 - An action whose impact says that it changes nothing may append only the kinds in `recordsUse`, and
   only of its own feature or, for `kernel.result`, of the kernel. Any other event fails it, as
   today.

@@ -154,6 +154,7 @@ async function resolveShownOutcome(
     const fence = parts.host.newFence();
 
     const rendered = renderToolResult(result, {
+      toolName: listing.toolName,
       value: shown?.value,
       names: collectSchemaNames(listing.input),
       sentInput: ask.sentInput,
