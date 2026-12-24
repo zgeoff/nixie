@@ -1659,6 +1659,47 @@ test('it gives a task the skills that are on, and shows it the one that covers a
   });
 });
 
+test('it gives a task the current skill list again in its second turn', async () => {
+  const ctx = await setupTest([]);
+
+  ctx.script(
+    { text: 'Compared.', when: ctx.isTaskRequest },
+    { text: 'Compared again.', when: ctx.isTaskRequest },
+  );
+
+  await ctx.writeSkill('notebook', []);
+
+  const taskID = await ctx.createOngoing('Compare kettles', 'Compare the kettles you hear about.');
+
+  await ctx.postToTask(taskID, 'Start with the blue one.');
+
+  await waitFor(async () => {
+    const task = await ctx.readTask('Compare kettles');
+
+    expect([ctx.readTaskRequests().length, task?.state]).toStrictEqual([1, 'waiting']);
+  });
+
+  await ctx.writeSkill('cellar', []);
+  await ctx.postToTask(taskID, 'Now the red one.');
+
+  await waitFor(() => {
+    expect(ctx.readTaskRequests()).toHaveLength(2);
+  });
+
+  const context = ctx.readContextTexts(ctx.readTaskRequests()[1]);
+
+  const listed = context.flatMap((text) =>
+    text.split('\n').filter((line) => line.includes(': How to keep the ')),
+  );
+
+  // The first turn's list, then the second's.
+  expect(listed).toStrictEqual([
+    '- notebook: How to keep the notebook.',
+    '- cellar: How to keep the cellar.',
+    '- notebook: How to keep the notebook.',
+  ]);
+});
+
 test("it brings your pinned memory into a task's turn under your rule that asks before every read of a task run", async () => {
   const ctx = await setupTest([
     { text: 'Compared.', when: (request) => request.system.includes('Compare kettles') },
