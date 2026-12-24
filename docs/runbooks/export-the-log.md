@@ -41,8 +41,6 @@ A refusal reads `refused <reason>:` and the cause. These need more from you:
 - `denied`: one of your rules denies the export. Change that rule on the rules page, then export
   again. When the rule is added while an export runs, the finished file stays until nixie stops, and
   nixie then deletes it. Delete it yourself if you don't want to wait.
-- `path-reserved`: nixie serves the folder you named, sends it to backup storage, or keeps the name
-  for itself. Name another file, as the cause says.
 - `path-exists` for a name that ends in `.partial`: an export that was killed can leave this file,
   which holds part of your log in clear text. Check that no export is running, delete the file, and
   export again.

@@ -104,9 +104,8 @@ starts with `the key repository holds the only keys to`. Choose one:
 - **To start afresh and keep those backups,** give the job a new address for each repository, then
   run `nixie stage-backup` and the job. Both addresses can be new folders in the same storage. Keep
   the old passwords and the old root key for as long as you keep the old backups.
-- **To start afresh and lose those backups,** delete everything at both addresses, then run
-  `nixie stage-backup` and the job. You can't undo this. Empty both, because the job refuses to
-  start a new key repository while the data repository holds backups.
+- **To start afresh and lose those backups,** which you can't undo, delete everything at both
+  addresses, then run `nixie stage-backup` and the job.
 
 To back up at once, run `nixie stage-backup`, then the job. nixie refuses with `set-waits` while an
 earlier copy still waits for the job.

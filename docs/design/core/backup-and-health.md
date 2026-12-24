@@ -270,9 +270,7 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
   the set, because they are the only keys to another nixie's backups. Two such stores can share the
   repositories when you install nixie again and start it before you restore, or when a second nixie
   has a copy of the settings. A restored store keeps its earlier lines, so its sets still replace
-  the keys. The job looks again before it removes older keys, in case another nixie wrote its first
-  keys meanwhile. Keys with no line in their tags count as another nixie's. The failure says to
-  restore the newest of those backups, or to give both repositories new addresses to start afresh.
+  the keys.
 - The keys of a removed snapshot count as gone only when storage holds no pack that the key
   repository's index leaves out, because restic reports success when storage refuses to delete a
   pack. Until the keys go, each set fails, and its forget stays open. Leftover bytes of the data
@@ -314,7 +312,6 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
   files folder in the same way, because the job would ship the backup's keys beside the data.
 - `nixie export` refuses a file inside the files folder with `path-reserved`, because the job would
   ship the log in clear text.
-- Each looks at the real path, with every link resolved, and writes to that same path.
 
 ### Restoring
 
