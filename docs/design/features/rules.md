@@ -303,7 +303,9 @@ installs:
 
 - It returns one sentence with each wrong name and its list, or null. nixie then refuses to start,
   with the reason `consent`, as it does today for the 14-day list.
-- A name whose feature isn't installed is no issue, so an app can leave a feature out.
+- A name whose feature isn't installed is no issue, so an app can leave a feature out. A name that
+  no feature could have is an issue, such as `Vault.add-site` in capitals, because nothing left out
+  explains it.
 - It lives in rules, because rules defines the lists, and every app with rules needs the check. It
   replaces the app's `find-consent-issue.ts`.
 - It comes before the first port that fills `alwaysAsk`.
@@ -332,7 +334,12 @@ The engine, its tables, events and workers are built. Seven steps are left:
 
 1. Addresses that match in any capitals. `is-places-match.ts` compares them exactly today, so a deny
    on `Sam@shop.example` has to catch `sam@shop.example` before a feature sends mail. A pattern such
-   as `*@Shop.example` ignores capitals too.
+   as `*@Shop.example` ignores capitals too. Rules puts both addresses in one form first: trimmed,
+   lower case, composed letters (NFC) and the domain in its own letters, so `xn--bcher-kva.example`
+   reads as `bücher.example`. The keeper of a list, such as `@blocked`, gets the address in that
+   form. A condition reads its `destinations` in that form too, and an address that it compares with
+   them takes the same form. Write a part of an address in a condition in lower case, such as
+   `place.startsWith('sam')`.
 2. `findNameIssue`, `rules.suggest` on the 14-day list, and `rules.waiting`.
 3. The new fields of `rules.list` and `rules.test`, everyone's mandates in `rules.list-standing`,
    and a policy that works out no problems.
