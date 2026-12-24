@@ -106,7 +106,7 @@ export function skills(options: SkillsOptions) {
   return {
     feature,
     catalog, // the agent: the list of skills that opens a transcript
-    gate, // the agent: shows a skill before the first use of a tool that the skill covers
+    makeGate, // NEW, in place of gate. The agent: shows a skill before the first use of a tool that the skill covers
     listShownItems, // the agent: which skills a result has shown
     pickNamed, // NEW. tasks: checks the names that a task is given
     readFolder, // NEW. code: every file of one skill, for a code run
@@ -127,18 +127,15 @@ const skilling = skills({
 });
 
 agent.create({
-  // NEW. The agent asks a gate with plain values, so the app reads the list first. readPorts is
-  // the host's, which the app has once the host is open.
-  gate: async (query, signal) => {
-    const listed = await readPorts((wired) => readListed(wired, query.threadID));
-
-    return skilling.gate({ ...query, listed }, signal);
-  },
+  // NEW. The agent asks a gate with plain values, so skills reads the thread's list by itself,
+  // through the host's reads
+  gate: skilling.makeGate(hostReads.read),
   listShownItems: skilling.listShownItems,
   …
 });
-// readContext has the reads of the thread's step
-skilling.catalog({ ...query, listed: await readListed(wired, threadID) }, signal); // NEW: listed
+// NEW: wired, for the list of the thread. The agent asks a context source after the read that listed
+// the sources has ended, so each ask takes a read of its own
+hostReads.read((wired) => skilling.catalog(wired, query, signal));
 createTasks({ pickSkills: skilling.pickNamed, … }); // NEW
 code({ readSkill: skilling.readFolder, … }); // NEW
 
@@ -184,9 +181,9 @@ readonly included: readonly { name: string; files: Readonly<Record<string, strin
 
 `'all'` is every skill in force that you haven't switched off. A list is those names alone. `null`,
 for a thread of any other feature, is none. `readFolder` and every operation with a name ask this
-one port. The catalog and the gate take its answer as `listed`, because the agent asks both with
-plain values. An operation finds its thread with `findAskingThread(tx.action.cause)`. When you ask
-yourself, there is no thread, and you have every skill in force.
+one port. The catalog and the gate ask it too, each through the reads that the app hands them. An
+operation finds its thread with `findAskingThread(tx.action.cause)`. When you ask yourself, there is
+no thread, and you have every skill in force.
 
 - A name off the list is refused as `not-listed`, before a card shows. A task may still write a
   skill under a name that no skill has.
@@ -256,9 +253,9 @@ yourself, there is no thread, and you have every skill in force.
 - **`skills.retire`** from the assistant refuses a skill of yours, one that isn't in force, and one
   whose words are yours. They are yours once you write a version of it, or change the text on its
   card, until the assistant writes it anew under a retired name. Your retirement and its undo change
-  no words, so they stay yours. An undo that puts your version back makes them yours again. A write
-  or an edit by the assistant can still replace them, and the line in the conversation shows it with
-  an undo.
+  no words, so they stay yours. An undo that puts your version back makes them yours again. As in
+  v1, a write or an edit by the assistant can still replace them with no card, and the line in the
+  conversation shows it with an undo.
 - **`skills.restore`** refuses when the last retirement was yours, an undo included, and when a
   skill of yours has the name.
 - **`skills.undo`** of a new skill retires it, of an edit puts back the version before, and of a
@@ -267,9 +264,9 @@ yourself, there is no thread, and you have every skill in force.
 - A write to a retired name of the assistant's makes two changes, a restore and an edit. It gives
   one notice, and its undo retires the skill again, so the old words don't come back into force.
   When the assistant writes the same text that the retired skill holds, nixie refuses the write and
-  names `skills.restore`, or says that the text can't come back while another skill has the name.
-  The write would only bring the skill back, with no new words for a line in the conversation to
-  show.
+  names `skills.restore`. When a skill of yours has the name, the refusal says instead that the text
+  can't come back while yours has it. The write would only bring the skill back, with no new words
+  for a line in the conversation to show.
 - **Impact.** Every change stays inside nixie and closes an older card for the same skill. For your
   rules, a write and an edit are `undoable: false`: `skills.undo` brings the text back, and not what
   the assistant did by it meanwhile. A retirement and a restore are `undoable: true`.
@@ -380,9 +377,9 @@ for the conversation, and versions. The steps left:
 1. Keep `files` a list, and take `isOwner`. Add the rest of `TextEdit` with the card, once
    `libs/text-edit` is built.
 2. Record `isUserWorded` and add the two refusals that rest on whose words they are and who retired.
-3. Take `readListed` in place of the conversation's thread, in the catalog and the operations, and
-   `listed` in the gate, and add `pickNamed`, `readFolder` and the missing names. The list of a task
-   joins once tasks has `readTaskSkills`.
+3. Take `readListed` in place of the conversation's thread, in the catalog and the operations, put
+   `makeGate` in place of `gate`, and add `pickNamed`, `readFolder` and the missing names. The list
+   of a task joins once tasks has `readTaskSkills`.
 4. Add `included`, and opening an included skill by its `name` with `skills.open`, with the first
    feature that brings a skill, which is [wall screens](wall-screens.md).
 5. Turn on undo, let you change the skill in force, and add `skills.open`, `skills.switch`,

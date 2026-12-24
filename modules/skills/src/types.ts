@@ -143,14 +143,18 @@ export interface SkillsOptions {
 
 // What the model loop asks the catalog, and the blocks it gives back.
 export interface CatalogQuery {
-  // the skills of the thread
-  readonly listed: ThreadSkills;
+  readonly threadID: string;
 
   // The context window in tokens of the model the next request goes to. The catalog gets 2% of it.
   readonly contextWindow: number;
 
   // the shown items of every block the model's next request still carries
   readonly givenItems: readonly string[];
+}
+
+// The query once the skills of its thread are read.
+export interface ListedCatalogQuery extends Omit<CatalogQuery, 'threadID'> {
+  readonly listed: ThreadSkills;
 }
 
 export interface CatalogBlock {
@@ -162,8 +166,7 @@ export interface CatalogBlock {
 
 // What the model loop asks the gate before a call runs, and the decision it gets back.
 export interface GateQuery {
-  // the skills of the thread
-  readonly listed: ThreadSkills;
+  readonly threadID: string;
 
   // the use as the model wrote it: a tool's name, or a function in a script
   readonly name: string;
@@ -174,6 +177,14 @@ export interface GateQuery {
   // the shown items of every result the model's next request still carries
   readonly seenItems: readonly string[];
 }
+
+// The query once the skills of its thread are read.
+export interface ListedGateQuery extends Omit<GateQuery, 'threadID'> {
+  readonly listed: ThreadSkills;
+}
+
+// Reads a thread's skills through the host, for a caller that holds no read of its own.
+export type HostRead = (work: (wired: WiredRead) => Promise<ThreadSkills>) => Promise<ThreadSkills>;
 
 export type GateDecision =
   | { readonly kind: 'run' }

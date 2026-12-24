@@ -1,5 +1,5 @@
 import { isListed } from '../lists/is-listed.ts';
-import type { CatalogBlock, CatalogQuery, ListedSkill } from '../types.ts';
+import type { CatalogBlock, ListedCatalogQuery, ListedSkill } from '../types.ts';
 import { buildShownCatalog } from './build-shown-catalog.ts';
 import { renderListedSkillCatalog } from './render-listed-skill-catalog.ts';
 
@@ -12,7 +12,7 @@ export interface SkillsContextOptions {
 // and again only when a compaction or a forget drops it, or when the skills change.
 export function skillsContext(
   options: SkillsContextOptions,
-): (query: CatalogQuery, signal: AbortSignal) => Promise<readonly CatalogBlock[]> {
+): (query: ListedCatalogQuery, signal: AbortSignal) => Promise<readonly CatalogBlock[]> {
   return (query) => Promise.resolve(collectCatalogBlocks(options, query));
 }
 
@@ -20,7 +20,7 @@ const CATALOG_SHARE = 0.02;
 
 function collectCatalogBlocks(
   options: SkillsContextOptions,
-  query: CatalogQuery,
+  query: ListedCatalogQuery,
 ): readonly CatalogBlock[] {
   const skills = options.list().filter((skill) => isListed(query.listed, skill));
   const missing = collectMissingNames(query.listed, skills);
@@ -52,7 +52,7 @@ function collectCatalogBlocks(
 
 // The names of a thread's own list that no skill has any more, once each, in name order.
 function collectMissingNames(
-  listed: CatalogQuery['listed'],
+  listed: ListedCatalogQuery['listed'],
   skills: readonly ListedSkill[],
 ): readonly string[] {
   if (listed === null || listed === 'all') {

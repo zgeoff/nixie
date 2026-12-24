@@ -364,8 +364,10 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     readContext: makeContextReader({
       nowMs: () => parts.clock.now(),
       ownerName,
-      readListed,
-      skillCatalog: skilling.catalog,
+
+      // The read that listed the sources has ended by the time the agent asks one.
+      readSkills: (query, signal) =>
+        hostReads.read((wired) => skilling.catalog(wired, query, signal)),
       readTaskContext: tasked.readTaskContext,
       readWeekLine: momentKeeping.readWeekLine,
     }),
@@ -376,13 +378,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     startsLoaded: STARTS_LOADED,
     surfaces,
     toolWording: TOOL_WORDING,
-
-    // The agent asks with plain values, so the list of the thread is read first.
-    gate: async (query, signal) => {
-      const listed = await hostReads.read((wired) => readListed(wired, query.threadID));
-
-      return skilling.gate({ ...query, listed }, signal);
-    },
+    gate: skilling.makeGate(hostReads.read),
     threadNames: makeThreadNames(tasked.readTaskName),
     wordRuling: renderHeld,
     triggers: threading.readTriggers,

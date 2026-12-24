@@ -1,3 +1,4 @@
+import type { WiredRead } from '@heynixie/kernel';
 import { skillsContext } from './context/skills-context.ts';
 import { defineSkillsKit } from './define-skills-kit.ts';
 import { skillsGate } from './gate/skills-gate.ts';
@@ -19,7 +20,17 @@ import { buildShownSkill } from './state/build-shown-skill.ts';
 import { createHeldSkills } from './state/create-held-skills.ts';
 import { createSkillVersions } from './state/create-skill-versions.ts';
 import { readWholeSkill } from './state/read-whole-skill.ts';
-import type { AskingTx, NamedSkills, SkillFolderRead, SkillsOptions } from './types.ts';
+import type {
+  AskingTx,
+  CatalogBlock,
+  CatalogQuery,
+  GateDecision,
+  GateQuery,
+  HostRead,
+  NamedSkills,
+  SkillFolderRead,
+  SkillsOptions,
+} from './types.ts';
 
 // The skills of both layers: the user's, and the assistant's own, which stand in for the user's of the
 // same name. A name means the skill in force, for everyone. Policy decides whether a change of the
@@ -62,6 +73,12 @@ export function skills(options: SkillsOptions) {
   });
 
   const listInForce = () => pickInForce(held.list());
+  const pickCatalog = skillsContext({ list: listInForce });
+
+  const pickDecision = skillsGate({
+    list: listInForce,
+    renderOutsideText: options.renderOutsideText,
+  });
 
   // The shown items a tool result gives the model: one for the instructions of a skill, so the gate knows
   // the model holds them, and none for a file or a miss.
@@ -82,8 +99,27 @@ export function skills(options: SkillsOptions) {
   return {
     feature,
     listShownItems,
-    gate: skillsGate({ list: listInForce, renderOutsideText: options.renderOutsideText }),
-    catalog: skillsContext({ list: listInForce }),
+
+    // The list of skills that a thread's model gets.
+    catalog: async (
+      wired: WiredRead,
+      query: CatalogQuery,
+      signal: AbortSignal,
+    ): Promise<readonly CatalogBlock[]> => {
+      const listed = await options.readListed(wired, query.threadID);
+
+      return pickCatalog({ ...query, listed }, signal);
+    },
+
+    // The gate that the model loop asks before a call runs. The loop asks with plain values, so the
+    // gate reads the thread's skills itself.
+    makeGate:
+      (read: HostRead) =>
+      async (query: GateQuery, signal: AbortSignal): Promise<GateDecision> => {
+        const listed = await read((wired) => options.readListed(wired, query.threadID));
+
+        return pickDecision({ ...query, listed }, signal);
+      },
 
     // Checks the names that an action gives something else, such as a new task.
     pickNamed: kit.readPort(

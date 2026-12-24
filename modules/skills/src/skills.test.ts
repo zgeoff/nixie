@@ -4,6 +4,7 @@ import { buildSubjectsService, startTestHost } from '@heynixie/kernel/test-utils
 import { isRecord } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { skills } from './skills.ts';
+import { startSkillsHost } from './test-utils/start-skills-host.ts';
 
 async function setupTest() {
   const options = {
@@ -91,9 +92,7 @@ async function setupTest() {
     restart: async () => {
       const fresh = skills(options);
 
-      await testHost.restart([fresh.feature]);
-
-      return fresh;
+      return { skilling: fresh, testHost: await testHost.restart([fresh.feature]) };
     },
   };
 }
@@ -532,6 +531,8 @@ test('it keeps a covered call waiting after a file read, and runs it once skills
     ],
   });
 
+  const gate = ctx.skilling.makeGate(ctx.testHost.host.readPorts);
+
   const signal = new AbortController().signal;
 
   const fileRead = await ctx.assistant.act('skills.read', {
@@ -542,9 +543,9 @@ test('it keeps a covered call waiting after a file read, and runs it once skills
   const fileValue = fileRead.kind === 'done' ? fileRead.value : null;
   const fileItems = ctx.skilling.listShownItems('skills.read', fileValue);
 
-  const afterFile = await ctx.skilling.gate(
+  const afterFile = await gate(
     {
-      listed: 'all',
+      threadID: 'conversation',
       name: 'notebook_write',
       toolName: 'notebook_write',
       seenItems: fileItems,
@@ -557,9 +558,9 @@ test('it keeps a covered call waiting after a file read, and runs it once skills
   const readValue = read.kind === 'done' ? read.value : null;
   const shownItems = ctx.skilling.listShownItems('skills.read', readValue);
 
-  const afterInstructions = await ctx.skilling.gate(
+  const afterInstructions = await gate(
     {
-      listed: 'all',
+      threadID: 'conversation',
       name: 'notebook_write',
       toolName: 'notebook_write',
       seenItems: [...fileItems, ...shownItems],
@@ -593,17 +594,19 @@ test("it lets a covered call run once the model holds the gate's own showing of 
     ],
   });
 
+  const gate = ctx.skilling.makeGate(ctx.testHost.host.readPorts);
+
   const signal = new AbortController().signal;
 
-  const first = await ctx.skilling.gate(
-    { listed: 'all', name: 'notebook_write', toolName: 'notebook_write', seenItems: [] },
+  const first = await gate(
+    { threadID: 'conversation', name: 'notebook_write', toolName: 'notebook_write', seenItems: [] },
     signal,
   );
 
   const seenItems = first.kind === 'stop' ? first.shownItems : [];
 
-  const second = await ctx.skilling.gate(
-    { listed: 'all', name: 'notebook_write', toolName: 'notebook_write', seenItems },
+  const second = await gate(
+    { threadID: 'conversation', name: 'notebook_write', toolName: 'notebook_write', seenItems },
     signal,
   );
 
@@ -666,9 +669,12 @@ test('it gives the catalog of the skills kept before a restart', async () => {
 
   const fresh = await ctx.restart();
 
-  const blocks = await fresh.catalog(
-    { listed: 'all', contextWindow: 200_000, givenItems: [] },
-    new AbortController().signal,
+  const blocks = await fresh.testHost.host.readPorts((wired) =>
+    fresh.skilling.catalog(
+      wired,
+      { threadID: 'conversation', contextWindow: 200_000, givenItems: [] },
+      new AbortController().signal,
+    ),
   );
 
   expect(blocks).toStrictEqual([
@@ -1142,4 +1148,59 @@ test("it writes an approved skill into the assistant's own layer", async () => {
     kind: 'done',
     value: { skills: [{ name: 'held-compost', layer: 'assistant', state: 'in-force' }] },
   });
+});
+
+test('it gives the catalog and the gate of each thread the skills of its own list', async () => {
+  const ctx = await startSkillsHost({ lists: { attic: ['cellar'], shed: null } });
+
+  await ctx.you().act('skills.write', {
+    name: 'garden',
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: garden\ndescription: Plans a bed.\ncovered-tools: [notebook_write]\n---\nWater.\n',
+      },
+    ],
+  });
+
+  const readPorts = ctx.testHost.host.readPorts;
+  const gate = ctx.skilling.makeGate(readPorts);
+
+  const signal = new AbortController().signal;
+
+  const readThread = async (threadID: string) => {
+    const blocks = await readPorts((wired) =>
+      ctx.skilling.catalog(wired, { threadID, contextWindow: 200_000, givenItems: [] }, signal),
+    );
+
+    const decision = await gate(
+      { threadID, name: 'notebook_write', toolName: 'notebook_write', seenItems: [] },
+      signal,
+    );
+
+    return { skills: blocks.map((block) => block.sources.length), gate: decision.kind };
+  };
+
+  const conversation = await readThread('conversation');
+  const attic = await readThread('attic');
+  const shed = await readThread('shed');
+
+  expect({ conversation, attic, shed }).toStrictEqual({
+    conversation: { skills: [1], gate: 'stop' },
+    attic: { skills: [0], gate: 'run' },
+    shed: { skills: [], gate: 'run' },
+  });
+});
+
+test("it answers no covered call when the read of the thread's skills fails", async () => {
+  const ctx = await setupTest();
+
+  const gate = ctx.skilling.makeGate(() => Promise.reject(new Error('the read failed')));
+
+  const decision = gate(
+    { threadID: 'conversation', name: 'notebook_write', toolName: 'notebook_write', seenItems: [] },
+    new AbortController().signal,
+  );
+
+  await expect(decision).rejects.toThrow();
 });
