@@ -293,11 +293,12 @@ test('it asks again after a restart dropped the key of a sign-in that waits', as
 
     const asked = open.kind === 'done' ? open.value.map((question) => question.id) : [];
 
-    expect({ answered: answered.kind, asked, typed: ctx.browser.typed }).toStrictEqual({
-      answered: 'done',
-      asked: [expect.not.stringMatching(approval.questionID)],
-      typed: [],
-    });
+    expect({
+      answered: answered.kind,
+      cards: asked.length,
+      isAnsweredOpen: asked.includes(approval.questionID),
+      typed: ctx.browser.typed,
+    }).toStrictEqual({ answered: 'done', cards: 1, isAnsweredOpen: false, typed: [] });
   });
 });
 
