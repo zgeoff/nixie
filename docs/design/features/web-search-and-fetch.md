@@ -316,13 +316,13 @@ set or replace it and a button to remove it.
 
 ### What you see of a call
 
-| Operation        | The card and the activity line show                                                                                           |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `web.fetch`      | the address, also when the assistant gave a link ID or a page ID. Once it is done, the address where it ended, without `www.` |
-| `web.search`     | the query, and the sites and the freshness when the call names them                                                           |
-| `web.connection` | whether web search is connected                                                                                               |
-| `web.connect`    | the provider that the key is for, and never the key                                                                           |
-| `web.disconnect` | the provider, and that web search stops                                                                                       |
+| Operation        | The card and the activity line show                                                                                               |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `web.fetch`      | the address that the call names, also when the assistant gave a link ID or a page ID. The result holds the address where it ended |
+| `web.search`     | the query, and the sites and the freshness when the call names them                                                               |
+| `web.connection` | whether web search is connected                                                                                                   |
+| `web.connect`    | the provider that the key is for, and never the key                                                                               |
+| `web.disconnect` | the provider, and that web search stops                                                                                           |
 
 The kernel keeps words only for an action that changes data or goes outside nixie. So a stored page
 that the assistant reads again by its page ID leaves an activity line with no address, and only a
