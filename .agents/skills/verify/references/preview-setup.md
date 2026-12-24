@@ -25,4 +25,7 @@ request's preview.
 
 - Judge the page alone. The link is the only way in, so you can run no command on the preview's
   machine and read no row of its database.
+- Expect `bun verify publish` to post your verdicts alone. It keeps the evidence on your machine,
+  because the evidence holds the preview's private address and the pull request is public. So
+  `data.local` counts files.
 - Check the enrol form on `local`, because each page you open on a preview signs you in.

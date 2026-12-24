@@ -58,7 +58,8 @@ export function createVerifyRegistry(): Wringer {
       },
     })
     .target('preview', {
-      evidence: 'upload',
+      // the pull request is public, and the evidence holds the preview's private address
+      evidence: 'local',
       mode: 'attach',
       access: 'read-write',
       refusalHint,
