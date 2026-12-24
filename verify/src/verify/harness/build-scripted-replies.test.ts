@@ -258,6 +258,42 @@ test('it retires the one note, and forgets the other at the version it read', ()
   ]);
 });
 
+test('it proposes the words for the end of a part, against the version it read', () => {
+  const replies = buildScriptedReplies(
+    {
+      text: 'The change waits for you.',
+      promptAppend: {
+        prompt: 'session',
+        part: 'conversation',
+        text: 'Name each bird in Latin.',
+        reason: 'Two birds share a name.',
+      },
+    },
+    { nowMs: () => 0 },
+  );
+
+  const body = buildScriptedBody([
+    { name: 'instructions_read', input: { prompt: 'session' }, result: '{"version":null}' },
+  ]);
+
+  expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
+    { name: 'tool_search', input: { query: 'instructions_read', limit: 1 } },
+    { name: 'instructions_read', input: { prompt: 'session' } },
+    { name: 'tool_search', input: { query: 'instructions_edit', limit: 1 } },
+    {
+      name: 'instructions_edit',
+      input: {
+        prompt: 'session',
+        part: 'conversation',
+        version: null,
+        append: 'Name each bird in Latin.',
+        reason: 'Two birds share a name.',
+      },
+    },
+    'The change waits for you.',
+  ]);
+});
+
 test('it reads each skill before the reply', () => {
   const replies = buildScriptedReplies(
     { text: 'I read both.', skillRead: { names: ['tide-tables', 'bird-log'] } },

@@ -12,6 +12,7 @@ export type {
   ModelThreads,
   ModelThreadsOptions,
   ModelTurnEnd,
+  SummaryTarget,
 } from './loop/service/types.ts';
 
 export type {
@@ -32,7 +33,7 @@ export { collectAreas } from './surfaces/list/collect-areas.ts';
 export { DEFAULT_SEARCH_LIMIT } from './surfaces/search/constants.ts';
 export { collectFoundListings } from './surfaces/search/collect-found-listings.ts';
 export { actOnce } from './act-once.ts';
-export { TOOL_SEARCH_NAME } from './constants.ts';
+export { COMPACTION_PROMPT, TOOL_SEARCH_NAME } from './constants.ts';
 export { OWN_TOOL_NAMES } from './loop/constants.ts';
 export { createModelWords } from './words/create-model-words.ts';
 export type { ModelWordsOptions } from './words/create-model-words.ts';

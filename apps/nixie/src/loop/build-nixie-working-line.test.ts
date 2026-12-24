@@ -45,7 +45,7 @@ async function setupTest() {
         small: { provider: 'shed', model: 'orchard-small', effort: 'low' },
       }),
     writePersona: (text: string) =>
-      you.act('instructions.change', { kind: 'persona', text, base: null }),
+      you.act('instructions.edit', { prompt: 'persona', version: null, body: text }),
     post: async (text: string) => {
       const posted = await you.act('conversation.post', { text });
 

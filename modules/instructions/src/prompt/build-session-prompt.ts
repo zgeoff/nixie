@@ -11,20 +11,22 @@ type SessionContext = PromptContexts['session'];
 
 const sessionPaths = ['persona', 'owner.name'] as const;
 
-// The prompt's own parts. A place under one of these names would take that part's words or its turn
+// The prompt's own parts. A placement under one of these names would take that part's words or its turn
 // in the order, so a distribution can't use them.
 const OWN_PARTS = ['persona', 'conversation', 'placement', 'output', 'safetyDelivered', 'safety'];
 
-export function buildSessionPrompt(options: InstructionsOptions): PromptEntry<SessionContext> {
-  const places = options.places ?? {};
-  const taken = Object.keys(places).find((name) => OWN_PARTS.includes(name));
+export function buildSessionPrompt(
+  options: Pick<InstructionsOptions, 'placements' | 'safetyDelivered'>,
+): PromptEntry<SessionContext> {
+  const placements = options.placements ?? {};
+  const taken = Object.keys(placements).find((name) => OWN_PARTS.includes(name));
 
   invariant(
     taken === undefined,
-    `the session prompt has its own part named ${taken}; give the place a name other than ${OWN_PARTS.join(', ')}`,
+    `the session prompt has its own part named ${taken}; give the placement a name other than ${OWN_PARTS.join(', ')}`,
   );
 
-  const placeSlots = Object.keys(places).map((name) => `{{ parts.${name} }}`);
+  const slots = Object.keys(placements).map((name) => `{{ parts.${name} }}`);
 
   return {
     paths: sessionPaths,
@@ -37,13 +39,13 @@ export function buildSessionPrompt(options: InstructionsOptions): PromptEntry<Se
       },
       conversation: { text: '', suffix: '\n\n' },
       ...Object.fromEntries(
-        Object.entries(places).map(([name, place]) => [name, buildFeaturePart(place)]),
+        Object.entries(placements).map(([name, placement]) => [name, buildFeaturePart(placement)]),
       ),
       placement: {
-        text: `Where you put things:${placeSlots.join('')}`,
+        text: `Where you put things:${slots.join('')}`,
         suffix: '\n\n',
         isShown: (context) =>
-          Object.values(places).some((place) => isReached(place, context.features)),
+          Object.values(placements).some((placement) => isReached(placement, context.features)),
       },
       output: {
         text: "Only text written outside a tool call is sent to {{ owner.name }}. Your thinking is never sent. Before you report a message as lost, check the log. Text written before or between tool calls in a turn is sent, as well as the final text. At any moment, {{ owner.name }} can interrupt a turn with a new message. A reply that {{ owner.name }}'s message cut off never reached {{ owner.name }}: answer the message, and finish the cut answer only if it still matters.",

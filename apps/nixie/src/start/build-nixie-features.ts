@@ -163,6 +163,7 @@ export function buildNixieFeatures(
       backups.check,
       assistant.agent.healthCheck,
       modelChoice.check,
+      assistant.instructions.healthCheck,
       createWorkCheck(ports.readStatus),
     ],
     clock: parts.clock,

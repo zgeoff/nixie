@@ -190,6 +190,11 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       }),
     approveOpenQuestion: () => answerOpenQuestion('approve'),
     rejectOpenQuestion: () => answerOpenQuestion('reject'),
+    editInstructions: async (input: Parameters<typeof nixie.you.act<'instructions.edit'>>[1]) => {
+      const edited = await readYou().act('instructions.edit', input);
+
+      invariant(edited.kind === 'done', `the edit ended ${edited.kind}`);
+    },
     writeNote: (title: string, body: string) => readYou().act('notebook.write', { title, body }),
     readSkillText: async () => {
       const read = await readYou().act('skills.read', { name: 'garden' });
@@ -715,7 +720,7 @@ A message that one of your tasks or a reminder delivers is never your human's ow
   );
 });
 
-test("it offers the model the skills, time, trigger and code tools, and keeps skills_list, instructions and the owner's code tools from it", async () => {
+test("it offers the model the skills, time, trigger and code tools, and keeps skills_list, the versions of instructions and the owner's code tools from it", async () => {
   const ctx = await setupTest([{ text: 'Noted.' }]);
 
   await ctx.post('Plant the garlic in March.');
@@ -733,6 +738,9 @@ test("it offers the model the skills, time, trigger and code tools, and keeps sk
   ).toStrictEqual([
     'code_run',
     'files_send',
+    'instructions_edit',
+    'instructions_list',
+    'instructions_read',
     'skills_edit',
     'skills_read',
     'skills_restore',
@@ -2452,4 +2460,94 @@ test('it reads at most 64 of the messages you sent as it answered, and the rest 
   );
 
   expect(newest).toStrictEqual([0, 64, 66]);
+});
+
+test('it asks you about a change that the assistant proposes to its prompt, and sends the next turn the words you approved', async () => {
+  const ctx = await setupTest([]);
+
+  const answer = await ctx.callTool('instructions_edit', {
+    prompt: 'session',
+    part: 'conversation',
+    version: null,
+    append: 'Name each plant in Latin.',
+    reason: 'Two plants share the name bluebell.',
+  });
+
+  const asked = await ctx.readAskedOperations();
+
+  ctx.reply({ text: 'Latin it is.' });
+
+  await ctx.approveOpenQuestion();
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(3);
+  });
+
+  expect({
+    asked,
+    answer,
+    before: ctx.requests[1]?.system.includes('Name each plant in Latin.'),
+    after: ctx.requests[2]?.system.includes('Name each plant in Latin.'),
+  }).toStrictEqual({
+    asked: ['instructions.edit'],
+    answer: expect.any(String),
+    before: false,
+    after: true,
+  });
+});
+
+test('it asks nothing about your own change to the persona, which opens the next turn', async () => {
+  const ctx = await setupTest([{ text: 'Hello.' }]);
+
+  await ctx.editInstructions({ prompt: 'persona', version: null, body: 'You are Wren.' });
+
+  const asked = await ctx.readAskedOperations();
+
+  await ctx.post('Good morning.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
+  });
+
+  expect({ asked, system: ctx.requests[0]?.system }).toStrictEqual({
+    asked: [],
+    system: expect.stringMatching(/^You are Wren\.\n\nWhere you put things:/u),
+  });
+});
+
+test('it asks for a summary in your words once you change that prompt', async () => {
+  const ctx = await setupTest([
+    {
+      text: 'Hello.',
+      usage: { inputTokens: 190_000, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 10 },
+    },
+    { text: 'They said hello.' },
+    { text: 'Hello again.' },
+  ]);
+
+  await ctx.editInstructions({
+    prompt: 'compaction',
+    part: 'instruction',
+    version: null,
+    body: 'Sum up for {{ owner.name }} in {{ summary.words }} words. {{ owner.nameAtSentenceStart }} is busy.',
+  });
+
+  await ctx.post('Good morning.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
+  });
+
+  await ctx.post('Good morning again.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(3);
+  });
+
+  expect(ctx.requests[1]?.messages.at(-1)).toStrictEqual({
+    role: 'user',
+    text: expect.stringMatching(
+      /^<system-message type="compaction"[^>]*>\nSum up for your human in \d+ words\. Your human is busy\.\n- State no fact about your human as settled/u,
+    ),
+  });
 });

@@ -5,6 +5,7 @@ import { buildCodeReplies } from './build-code-replies.ts';
 import { buildMandateReplies } from './build-mandate-replies.ts';
 import { buildMemoryReplies } from './build-memory-replies.ts';
 import { buildNotebookReplies } from './build-notebook-replies.ts';
+import { buildPromptReplies } from './build-prompt-replies.ts';
 import type { controlRoutes } from './control-routes.ts';
 import { isWorkingLineRequest } from './is-working-line-request.ts';
 import type { ScriptedBody, ScriptedReply } from './types.ts';
@@ -41,6 +42,9 @@ export function buildScriptedReplies(
 
   const notebook = buildNotebookReplies(reply, forConversation);
 
+  const promptAppend =
+    reply.promptAppend === undefined ? [] : buildPromptReplies(reply.promptAppend);
+
   const skillRead = (reply.skillRead?.names ?? []).map((name) => ({
     toolUse: { name: 'skills_read', input: { name } },
   }));
@@ -53,6 +57,7 @@ export function buildScriptedReplies(
     ...ruleCondition,
     ...ruleWrite,
     ...notebook,
+    ...promptAppend,
     ...skillRead,
     ...codeRun,
     ...(reply.task === undefined ? [] : [buildTaskStart(reply.task)]),
