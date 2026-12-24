@@ -185,6 +185,7 @@ export interface OpenedSurface {
 // other, and a distribution lists the ones it wants.
 export interface AgentSurface {
   // The operations that this surface alone shows, by full name. The others neither list nor run them.
+  // The first starts its work, and the rest are of no use without it.
   readonly operations: readonly string[];
   readonly open: (host: SurfaceHost) => OpenedSurface;
 }

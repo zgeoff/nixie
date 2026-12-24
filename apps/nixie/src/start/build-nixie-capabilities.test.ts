@@ -571,10 +571,11 @@ test('it gives the conversation and a task scripts only when scripts have a plac
         .filter((name) => name.startsWith('scripts.')),
     );
 
+  const reached = ['scripts.run', 'scripts.result', 'scripts.stop'];
   const yours = ['scripts.result', 'scripts.stop'];
 
   expect({ on: listScripts(true), off: listScripts(false) }).toStrictEqual({
-    on: [['scripts.run'], ['scripts.run'], yours],
+    on: [reached, reached, yours],
     off: [[], [], yours],
   });
 });
