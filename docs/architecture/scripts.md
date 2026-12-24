@@ -102,7 +102,9 @@ nixie tells a fault of the script from a fault of the sandbox. A program that ru
 too much memory or waits for something that never comes ends its script. A replay that dies is tried
 once more, and a second death with nothing new heard ends the script. A sandbox that can't open, or
 that stops answering, says nothing about any script, so its scripts wait and start again in the next
-one.
+one. The waits grow longer, so a host that stays silent never gets a stream of new sandboxes. A
+script can also break each sandbox it runs in, so one that meets nothing but silent sandboxes for
+about 2 hours ends.
 
 ## What the model hears
 
@@ -111,6 +113,10 @@ waits, the turn goes on, and one message brings the end. Either the turn or the 
 caller, never both: the commit that stores the outcome also settles which. After a restart no turn
 waits any more, so every end comes as a message. When the caller has ended, its own starter gets the
 message.
+
+nixie can stop a script after one of its actions ended and before the script heard of it, such as
+one that the user has just approved. The outcome lists that action too, so the caller knows not to
+do it again.
 
 An interrupt of the turn while it waits stops the script too: a step under way starts no further
 call, nixie calls off an action that the rules still judge, and open cards close. No message
@@ -132,6 +138,6 @@ whole outcome is, and the message gives the state and no words.
 The code copies the action that started the script, so a forget of that action takes the code, and
 the script ends. A forget of an answer that a script heard ends it as well, because no replay could
 reach the same place without it. The outcome goes with the action that started the script, with each
-action it heard and with each source of those answers. A forget of the message that asked for a
-script leaves the script, as it leaves any other action, because
+action it lists and with each source of the answers it heard. A forget of the message that asked for
+a script leaves the script, as it leaves any other action, because
 [a forget is narrow](../decisions/0072-forget-is-narrow.md).

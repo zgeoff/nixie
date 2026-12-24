@@ -5,6 +5,7 @@ import type { HoldChange } from '../holds/write-hold.ts';
 import type { FeatureTxScope, KernelContext, KernelParts } from '../kernel-parts.ts';
 import type { OpenQuestions, QuestionsAbout } from '../questions/types.ts';
 import type { KernelTables } from '../schema/kernel-tables.ts';
+import type { SendState } from '../sends/types.ts';
 import type { WiredRegistry } from '../transactions/create-wired-registry.ts';
 import type {
   ActionID,
@@ -61,6 +62,16 @@ export type ActionState =
   | 'asked'
   | 'preparing'
   | Exclude<ActionResult['kind'], 'asked' | 'invalid' | 'unreachable' | 'stopped' | 'diverged'>;
+
+export interface EndedAction {
+  readonly id: ActionID;
+  readonly operation: string;
+  readonly state: ActionState;
+
+  // How its send ended, or null for an action that sent nothing. An action of the state sent may have
+  // failed to go out.
+  readonly sendState: SendState | null;
+}
 
 export type ActionInput =
   | { readonly kind: 'present'; readonly value: unknown }

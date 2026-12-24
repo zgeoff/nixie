@@ -867,6 +867,7 @@ test('it stops at once when an answer that it heard is forgotten', async () => {
     value: expect.objectContaining({
       state: 'stopped',
       why: expect.stringContaining('something it relied on was forgotten'),
+      actions: [],
     }),
     questions: expect.objectContaining({ value: [] }),
   });
@@ -1089,6 +1090,144 @@ test('it gives up a sandbox in which nothing answers, and replays in a new one',
   expect({ opened: opened.length, text: outcome.text }).toStrictEqual({
     opened: 2,
     text: expect.stringContaining('"state":"returned"'),
+  });
+});
+
+test('it waits when the next sandbox is silent too, and goes on once one answers', async () => {
+  const ctx = await setupTest();
+
+  const opened: string[] = [];
+
+  ctx.runtime.at = (moment, id) => {
+    if (moment === 'create') {
+      opened.push(id);
+    }
+
+    return Promise.resolve();
+  };
+
+  ctx.nexts.push({ kind: 'broke', isSilent: true }, { kind: 'broke', isSilent: true });
+
+  await ctx.run(['return 7']);
+
+  const waits = await ctx.waitForOutcome();
+
+  ctx.turns.uses = [];
+
+  await ctx.settle();
+
+  const openedAtFirst = opened.length;
+
+  ctx.advance(5000);
+
+  const message = await ctx.waitForMessage();
+
+  expect({ waits: waits.text, openedAtFirst, value: message.value }).toStrictEqual({
+    waits: expect.stringMatching(/"state":"waits".*does not answer, and nixie tries again/su),
+    openedAtFirst: 2,
+    value: expect.objectContaining({ state: 'returned', result: 7 }),
+  });
+});
+
+test('it holds a silent sandbox not against a script whose engine then breaks once', async () => {
+  const ctx = await setupTest();
+
+  ctx.nexts.push({ kind: 'broke', isSilent: true }, { kind: 'broke' });
+
+  await ctx.run(['return 7']);
+
+  const outcome = await ctx.waitForOutcome();
+
+  expect(outcome.text).toContain('"state":"returned"');
+});
+
+test('it stops a script in whose sandbox nothing ever answers', async () => {
+  const ctx = await setupTest();
+
+  ctx.nexts.push(...Array.from({ length: 200 }, (): Next => ({ kind: 'broke', isSilent: true })));
+
+  await ctx.run(['return 7']);
+  await ctx.waitForOutcome();
+
+  ctx.turns.uses = [];
+
+  for (let round = 1; round < 30; round += 1) {
+    ctx.advance(5 * 60_000);
+
+    await ctx.settle();
+  }
+
+  const message = await ctx.waitForMessage();
+
+  expect({ value: message.value, replays: ctx.replays.count }).toStrictEqual({
+    value: expect.objectContaining({
+      state: 'stopped',
+      why: 'nothing answered in the sandbox that runs it, however often nixie tried',
+    }),
+    replays: 60,
+  });
+});
+
+test('it tells of an approved action that ran when the script stops before it hears', async () => {
+  const ctx = await setupTest();
+
+  await ctx.run(["return nixie.yard.plant({ seed: 'oak' })"]);
+  await ctx.waitForOutcome();
+
+  ctx.turns.uses = [];
+
+  ctx.nexts.push({ kind: 'broke' }, { kind: 'broke' });
+
+  await ctx.answer('approve');
+
+  const message = await ctx.waitForMessage();
+
+  expect({ planted: ctx.planted, value: message.value }).toStrictEqual({
+    planted: ['oak'],
+    value: expect.objectContaining({
+      state: 'stopped',
+      actions: [{ operation: 'yard.plant', became: 'done', times: 1 }],
+    }),
+  });
+});
+
+test('it tells of an action that ran when you stop the script before it hears', async () => {
+  const ctx = await setupTest();
+
+  await ctx.run(["return nixie.yard.plant({ seed: 'oak' })"]);
+  await ctx.waitForOutcome();
+
+  ctx.turns.uses = [];
+
+  const replaying = Promise.withResolvers<void>();
+  const goOn = Promise.withResolvers<void>();
+
+  ctx.moments.at = async (moment) => {
+    if (moment === 'replay') {
+      replaying.resolve();
+
+      await goOn.promise;
+    }
+  };
+
+  await ctx.answer('approve');
+
+  await replaying.promise;
+
+  const [script] = await ctx.readScripts();
+
+  await ctx.act('scripts.stop', { scriptID: script?.script_id });
+
+  goOn.resolve();
+
+  const message = await ctx.waitForMessage();
+
+  expect(message.value).toStrictEqual({
+    state: 'stopped',
+    why: 'it was stopped',
+    actions: [{ operation: 'yard.plant', became: 'done', times: 1 }],
+    pictures: [],
+    isPrivate: false,
   });
 });
 

@@ -43,6 +43,9 @@ export interface StepParts extends EndParts {
 
   // How often in a row the sandbox did not open, by script.
   readonly retries: Map<string, number>;
+
+  // How many steps in a row met only silent sandboxes, by script.
+  readonly silences: Map<string, number>;
 }
 
 // Goes on with a script: replays it with all that it heard, makes the calls it wants, keeps what they
@@ -180,6 +183,9 @@ interface HeldStep {
   readonly readFunctions: EngineParts['process']['readFunctions'];
 }
 
+// A script can break its own sandbox each time, so the tries end, after about 2 hours of waits.
+const SILENT_STEPS_LIMIT = 30;
+
 async function goOn(
   parts: StepParts,
   step: Step<ScriptsScope>,
@@ -232,7 +238,25 @@ async function goOn(
       return runRetry(parts, step, messages, next.why);
     }
 
+    if (next.kind === 'silent') {
+      const silences = (parts.silences.get(step.thread.id) ?? 0) + 1;
+
+      if (silences < SILENT_STEPS_LIMIT) {
+        parts.silences.set(step.thread.id, silences);
+
+        return runRetry(parts, step, messages, next.why);
+      }
+    }
+
     parts.retries.delete(step.thread.id);
+    parts.silences.delete(step.thread.id);
+
+    if (next.kind === 'silent') {
+      return runEnd(parts, step, {
+        state: 'stopped',
+        why: 'nothing answered in the sandbox that runs it, however often nixie tried',
+      });
+    }
 
     if (next.kind === 'ended') {
       return runEnd(parts, step, toScriptEnd(next.end));

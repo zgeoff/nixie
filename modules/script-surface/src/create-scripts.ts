@@ -81,6 +81,7 @@ export function createScripts(options: CreateScriptsOptions) {
     triggers: options.triggers ?? null,
     log: options.log,
     retries: new Map(),
+    silences: new Map(),
   };
 
   // Ends one that may have ended since it was listed.

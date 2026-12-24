@@ -148,4 +148,4 @@ export { isUseAllowed } from './authoring/is-use-allowed.ts';
 export { toBroughtReach } from './authoring/to-brought-reach.ts';
 export type { UseLimit } from './authoring/is-use-allowed.ts';
 export type { PastHold, RestoredCopy, StoreHold } from './holds/types.ts';
-export type { ActionState, OwnAction } from './act/types.ts';
+export type { ActionState, EndedAction, OwnAction } from './act/types.ts';

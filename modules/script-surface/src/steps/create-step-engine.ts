@@ -14,16 +14,22 @@ export interface EngineParts {
 }
 
 // unopened: no sandbox opens now, which says nothing about the script.
-type Replayed = Next | { readonly kind: 'unopened'; readonly why: string };
+// silent: nothing answered in one sandbox, nor in the next.
+type Replayed =
+  | Next
+  | { readonly kind: 'unopened'; readonly why: string }
+  | { readonly kind: 'silent'; readonly why: string };
 
 export interface StepEngine {
   readonly replay: (script: Script, heard: readonly Heard[]) => Promise<Replayed>;
   readonly close: () => Promise<void>;
 }
 
+const SILENT = 'the place where scripts run does not answer, and nixie tries again';
+
 // Replays one step's script in the sandbox that all scripts share, which it opens at the first replay.
-// A replay that breaks or runs out of time runs once more. One whose sandbox another step gave up runs
-// again and counts nothing.
+// A replay that breaks or runs out of time runs once more, and so does one whose sandbox is silent. The
+// two count apart, because a silent sandbox may say nothing about the script.
 export function createStepEngine(parts: EngineParts, step: Step<ScriptsScope>): StepEngine {
   const held: { sandbox: OpenSandbox | null } = { sandbox: null };
 
@@ -47,24 +53,21 @@ export function createStepEngine(parts: EngineParts, step: Step<ScriptsScope>): 
     return sandbox;
   };
 
-  const giveUp = async (sandboxID: string): Promise<boolean> => {
-    const isFirst = !parts.given.has(sandboxID);
-
-    if (isFirst) {
+  const giveUp = async (sandboxID: string): Promise<void> => {
+    if (!parts.given.has(sandboxID)) {
       parts.given.add(sandboxID);
 
       await step.commit((tx) => parts.sandboxes.remove(tx.wired, ENGINE_KEY));
     }
 
     await close();
-
-    return isFirst;
   };
 
   return {
     close,
     replay: async (script, heard) => {
       let misses = 0;
+      let silences = 0;
 
       while (true) {
         let sandbox: OpenSandbox;
@@ -83,16 +86,25 @@ export function createStepEngine(parts: EngineParts, step: Step<ScriptsScope>): 
 
         const next = await parts.process.replay(script, heard, step.stopped);
 
+        if (next.kind === 'broke' && next.isSilent === true) {
+          await giveUp(sandbox.sandboxID);
+
+          silences += 1;
+
+          if (silences === 2) {
+            return { kind: 'silent', why: SILENT };
+          }
+
+          continue;
+        }
+
         const isMissed = next.kind === 'broke' || (next.kind === 'limit' && next.limit === 'time');
 
         if (!isMissed) {
           return next;
         }
 
-        const isCounted =
-          next.kind === 'broke' && next.isSilent === true ? await giveUp(sandbox.sandboxID) : true;
-
-        misses += isCounted ? 1 : 0;
+        misses += 1;
 
         if (misses === 2) {
           return next;
@@ -104,6 +116,6 @@ export function createStepEngine(parts: EngineParts, step: Step<ScriptsScope>): 
 
 function formatUnopened(error: unknown): string {
   return error instanceof HostSilentError
-    ? 'the place where scripts run does not answer, and nixie tries again'
+    ? SILENT
     : 'the place where scripts run does not open, and nixie tries again';
 }
