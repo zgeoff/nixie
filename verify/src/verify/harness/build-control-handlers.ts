@@ -9,6 +9,7 @@ import { readLastModelInput, readLastSystemPrompt } from './read-last-model-inpu
 import { runDatabaseClient } from './run-database-client.ts';
 import type { ControlHandlers } from './serve-control.ts';
 import type { ModelAPI } from './start-model-api.ts';
+import type { SignInAPI } from './start-sign-in-api.ts';
 import type { ModelKind } from './types.ts';
 import type { SeenRecords } from './write-record-lines.ts';
 
@@ -21,6 +22,9 @@ export interface AppSession {
 export interface ControlParts {
   readonly nixie: NixieRunner;
   readonly model: ModelAPI;
+
+  // The stand-in for the provider that a code signs in to, or null where the real one answers.
+  readonly signIn: SignInAPI | null;
   readonly log: Log;
   readonly commit: string | null;
   readonly isNixieRunning: () => boolean;
@@ -82,6 +86,15 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
       nixie.advanceClock(60_000);
 
       return host;
+    },
+    updatePlanSignIn: (signIn) => {
+      if (parts.signIn === null) {
+        throw new Error('this target signs in at the real provider');
+      }
+
+      parts.signIn.update(signIn.state);
+
+      return signIn;
     },
     modelReceived: async (received) => ({
       requests: await countModelRequests(model, received.text),
