@@ -10,7 +10,7 @@ sign-ins.
 ```ts
 // Every read saves a view, and every act names the view it was decided on.
 const shop = await assistant.act('computer.browser-open', { url: 'https://tide.example' });
-// → { viewID: 'vue_3k9a', tabID: 't2', address, title, text, controls: [{ control: 'E4', … }] }
+// → { viewID: 'vue_3k9a', tabID: 't2', address, title, text: '… [E4 textbox "Search"] …', part, parts }
 
 await assistant.act('computer.browser-fill', {
   viewID,
@@ -80,6 +80,7 @@ const kit = defineFeature<ComputerTables>()({
   subjects: {
     desktop: { shortIDPrefix: 'dsk', neverForgotten: true },
     view: { shortIDPrefix: 'vue' },
+    clearing: { shortIDPrefix: 'clr', neverForgotten: true }, // nixie forgets it once the site is clear
   },
   migrations: COMPUTER_MIGRATIONS,
   uses: {
@@ -269,6 +270,10 @@ async function openDesktop(opening: DesktopOpening | null, signal): Promise<Open
 | `browser-click`      | `viewID`, `control`                                      | A link is plain when its address is in the page and no script handles it                                                                                                |
 | `browser-fill`       | `viewID`, `control`, `value`, `submit?: true`            | One field. An empty value clears it, and `submit` presses Enter in it. Refuses a value that holds a secret, and names `vault.sign-in` when the control takes a password |
 
+- The words mark each control in its place, as in v1, such as `[E4 textbox "Search"]`, and
+  `as: 'text'` leaves the marks out. When the page's own words hold `[E` and a digit, nixie takes
+  the bracket out.
+- nixie names a tab once and for all: a new guest counts on from the last tab that nixie knows.
 - Each of them answers with the page that follows. The view keeps the whole text, and a long one
   comes in parts: the result has `part` and `parts`, and `browser-read` gives the next.
 - When a site's bot protection answers in place of the page, `blocked` says why, and that trying
@@ -460,6 +465,7 @@ until it has. Any opening of the desktop does it first, so nobody meets a forgot
 | `computer.opened`, on the desktop                             | the action, whether the disk is new      | nothing                                 |
 | `computer.files-changed`, on the desktop                      | nothing                                  | nothing                                 |
 | `computer.taken-over`, `computer.handed-back`, on the desktop | the connection, how it ended             | the sites and tabs                      |
+| `computer.site-noted`, on the clearing                        | nothing                                  | the origins to clear                    |
 | `computer.asked`, `computer.ask-ended`, on the desktop        | the thread, when it lapses, how it ended | the reason                              |
 
 - The tables are `computer_views`, `computer_openings`, `computer_sites_to_clear` and
