@@ -11,4 +11,15 @@ process.exitCode = await runBackupCommand({
     console.log(line);
   },
   startRestic,
+  watchStop: () => {
+    const stop = new AbortController();
+
+    for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+      process.once(signal, () => {
+        stop.abort();
+      });
+    }
+
+    return stop.signal;
+  },
 });

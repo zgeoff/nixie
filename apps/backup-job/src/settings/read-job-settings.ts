@@ -14,6 +14,9 @@ export interface JobSettings {
 
   // The folder of nixie's files, or null when they live in the store.
   readonly filesDir: string | null;
+
+  // How long a loop waits between two looks.
+  readonly pollMs: number;
   readonly resticPath: string;
   readonly data: RepositorySettings;
   readonly keys: RepositorySettings;
@@ -72,6 +75,7 @@ export function readJobSettings(
     settings: {
       backupDir: given.NIXIE_BACKUP_DIR ?? null,
       filesDir: given.NIXIE_FILES_DIR ?? null,
+      pollMs: given.NIXIE_BACKUP_POLL_SECONDS * 1000,
       resticPath: given.NIXIE_BACKUP_RESTIC,
       data,
       keys,

@@ -1,12 +1,12 @@
 export type BackupArgs =
-  | { readonly command: 'run' }
+  | { readonly command: 'run' | 'loop' }
   | { readonly command: 'fetch'; readonly to: string; readonly dataSnapshotID: string | null };
 
 // The command line of nixie-backup, or null for one that it doesn't know.
 export function parseBackupArgs(argv: readonly string[]): BackupArgs | null {
   const [command, ...rest] = argv;
 
-  if (command === 'run') {
+  if (command === 'run' || command === 'loop') {
     return rest.length === 0 ? { command } : null;
   }
 

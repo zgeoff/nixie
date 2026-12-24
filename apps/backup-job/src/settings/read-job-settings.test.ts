@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { readJobSettings } from './read-job-settings.ts';
 
-test('it reads both repos, and keeps 24 hourly, 7 daily, 4 weekly and 6 monthly data snapshots by default', () => {
+test('it reads both repos, looks every minute, and keeps 24 hourly, 7 daily, 4 weekly and 6 monthly data snapshots by default', () => {
   const read = readJobSettings({
     NIXIE_BACKUP_DIR: '/backup',
     NIXIE_FILES_DIR: '/files',
@@ -19,6 +19,7 @@ test('it reads both repos, and keeps 24 hourly, 7 daily, 4 weekly and 6 monthly 
     settings: {
       backupDir: '/backup',
       filesDir: '/files',
+      pollMs: 60_000,
       resticPath: 'restic',
       data: { address: 's3:garden/data', password: 'data-word' },
       keys: { address: 's3:garden/keys', password: 'key-word' },
