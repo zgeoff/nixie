@@ -25,14 +25,27 @@ export async function runExecute(
     return step.runToolUse(use);
   }
 
-  const starting = parts.watch.addStarting(step.thread.id, parts.host.clock.now());
+  // Stands for the wait until the script's ID is known.
+  const starting: { close: () => void } = { close: () => {} };
 
   try {
     // The code that is checked is the code that runs.
     return await step.runToolUse(
       { ...use, input: { code } },
       {
-        check: () => readRefusal({ ...parts, readFunctions }, step, use, code),
+        check: async () => {
+          const refused = await readRefusal({ ...parts, readFunctions }, step, use, code);
+
+          // Only now, because the check takes a while, and another script of the thread that ended
+          // meanwhile would count on this turn to tell of its end.
+          if (refused === null) {
+            const entry = parts.watch.addStarting(step.thread.id, parts.host.clock.now());
+
+            starting.close = entry.close;
+          }
+
+          return refused;
+        },
         wordDone: async (done) => {
           const scriptID = started.parse(done.value).scriptID;
 

@@ -17,6 +17,7 @@ import type { AGENT_SERVICE } from '../../constants.ts';
 import type {
   AgentSurface,
   OpenedSurfaces,
+  ToolListOptions,
   WordingOptions,
   WordsHost,
 } from '../../surfaces/types.ts';
@@ -32,6 +33,8 @@ import type {
   RequestVerdict,
   SendOut,
   ThreadFiles,
+  ToolStep,
+  ToolSurface,
   TurnEnded,
   TurnFailure,
 } from '../../types.ts';
@@ -216,6 +219,10 @@ export interface AgentService extends Service<typeof AGENT_SERVICE, LoopFeature>
 
   // What the thread's open turn waits for before it can reach its model, or null.
   readonly readModelWait: (threadID: string) => ModelWait | null;
+
+  // The tools of one step for a feature that runs a model of its own, such as on a phone call, with
+  // the same instruction gate and words as any turn's.
+  readonly openTools: (step: ToolStep, options?: ToolListOptions) => ToolSurface;
 
   // What a new wait of the thread just missed, in the words that its message would have there. A read
   // that fails gives a sentence that says so, because the wait it came with stands either way.

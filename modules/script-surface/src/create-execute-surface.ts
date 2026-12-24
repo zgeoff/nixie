@@ -140,7 +140,6 @@ export function createExecuteSurface(options: CreateExecuteSurfaceOptions) {
   });
 
   const feature = kit.feature({
-    about: 'read how a script you started stands, or stop it.',
     operations: {
       'scripts.run': kit.operation(buildRunScript(ports)),
       'scripts.result': kit.operation(buildReadResult(ports)),

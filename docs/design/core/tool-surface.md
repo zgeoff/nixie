@@ -184,7 +184,7 @@ A phone call fixes its tools when it opens, so a search can't add one later. Its
 tools that start loaded, the search tool, and one tool that uses any other by name.
 
 ```ts
-const tools = surfaces.forStep(step, { list: 'fixed' }); // every tool set, joined by the agent
+const tools = running.openTools(step, { list: 'fixed' }); // every tool set, joined by the agent
 const { loaded } = await tools.readTools({ wired, canLoad: false, carried: [] });
 // → [memory_recall, web_search, …, tool_search, tool_call]
 

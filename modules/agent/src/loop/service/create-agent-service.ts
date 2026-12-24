@@ -85,7 +85,7 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
 
   type Reads = Pick<
     AgentService,
-    'readOpenTurnID' | 'readRetry' | 'wordForUser' | 'wordMessage'
+    'openTools' | 'readOpenTurnID' | 'readRetry' | 'wordForUser' | 'wordMessage'
   > & {
     readonly readTurnsReport: () => Promise<PartReport>;
   };
@@ -115,6 +115,11 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
       invariant(held.reads !== null, 'the agent has not started');
 
       return held.reads.readRetry(threadID);
+    },
+    openTools: (step, listOptions) => {
+      invariant(held.reads !== null, 'the agent has not started');
+
+      return held.reads.openTools(step, listOptions);
     },
     readModelWait: (threadID) => knownTurns.get(threadID)?.waitsFor ?? null,
     wordForUser: (wired, message, threadID) => {
@@ -199,6 +204,7 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
       };
 
       held.reads = {
+        openTools: surface.forStep,
         readOpenTurnID: (threadID) =>
           readTranscript(threadID, (records) => collectOpenTurn(records)?.turnID ?? null),
         readRetry: (threadID) =>

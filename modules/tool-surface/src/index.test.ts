@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { agent, createModelWords } from '@heynixie/agent';
-import { buildScriptedProvider } from '@heynixie/agent/test-utils';
+import { buildScriptedProvider, buildToolStep } from '@heynixie/agent/test-utils';
 import { defineFeature, done, field } from '@heynixie/kernel';
 import type { WiredTx } from '@heynixie/kernel';
 import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
@@ -139,6 +139,20 @@ async function setupTest() {
   const fence = /0{8}[0-9a-f]{4}/gu;
 
   return {
+    readFixedNames: async () => {
+      const step = buildToolStep({
+        threadID: 'bed',
+        capability: testHost.capability(['garden.read-labels']),
+      });
+
+      const list = await testHost.host.readPorts((wired) =>
+        running
+          .openTools(step, { list: 'fixed' })
+          .readTools({ wired, canLoad: false, carried: [] }),
+      );
+
+      return list.loaded.map((tool) => tool.name);
+    },
     script: scripted.push,
     labels,
     stickers,
@@ -258,3 +272,10 @@ test.each([
     ]);
   },
 );
+
+test('it gives a feature that runs a model of its own the tools of a step, in a list that never changes', async () => {
+  const ctx = await setupTest();
+  const names = await ctx.readFixedNames();
+
+  expect(names).toStrictEqual(['garden_read_labels', 'tool_search', 'tool_call']);
+});

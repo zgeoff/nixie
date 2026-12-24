@@ -48,7 +48,6 @@ export function pickTaskTools(facts: TaskToolFacts): readonly TaskTool[] {
         Object.keys(feature.operations).map((operation) => ({
           name: pickToolName(operation, feature.operations),
           operation,
-          covers: listCovers(operation, feature.operations),
           broughtBy: bringer.name,
           canRun: true,
         })),
@@ -69,7 +68,8 @@ function pickToolName(operation: string, operations: Feature['operations']): str
   return operations[operation]?.toolName ?? operation.replaceAll(/[.-]/gu, '_');
 }
 
-// The operations that a grant of this one brings with it.
+// The operations that a grant of this one brings with it. The kernel lets none that a feature brings
+// while nixie runs do so.
 function listCovers(operation: string, operations: Feature['operations']): readonly string[] {
   return Object.keys(operations).filter((name) => operations[name]?.grantedWith === operation);
 }
