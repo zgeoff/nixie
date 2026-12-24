@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { buildPlainSurface } from './build-plain-surface.ts';
 import { buildYard, createYardJobs } from './build-yard.ts';
 import { createTestConversation } from './create-test-conversation.ts';
+import type { TestConversationOptions } from './create-test-conversation.ts';
 import { pickDoneValue } from './pick-done-value.ts';
 
 const toolSchema = z.object({
@@ -20,7 +21,9 @@ const turnsSchema = z.array(turnSchema);
 
 // The conversation on a host whose workers run, with a scripted model that can dig, post letters and
 // ask to forget. A test restarts it or crashes it, and goes on with the same model and the same jobs.
-export async function startTalkHost(options: { readonly tellsForgets?: boolean } = {}) {
+export async function startTalkHost(
+  options: Pick<TestConversationOptions, 'tellsForgets' | 'renderCompaction'> = {},
+) {
   const owner = { id: 'owner', label: 'Owner' };
   const assistant = { id: 'assistant', label: 'Assistant' };
   const scripted = buildScriptedProvider();

@@ -37,6 +37,9 @@ export interface TestConversationOptions {
   // Whether the assistant reads a line about a forget. Left out, it does.
   readonly tellsForgets?: boolean;
 
+  // The words that ask for a summary. Left out, the agent's own.
+  readonly renderCompaction?: CreateConversationOptions['renderCompaction'];
+
   // The time a wait counts from, while an import sets it.
   readonly readCarriedAfterMs?: () => number | null;
 }
@@ -60,6 +63,9 @@ export function createTestConversation(options: TestConversationOptions) {
     readCalls: (wired, query) => running.readCalls(wired, query),
     readActionWork: options.readActionWork ?? (() => Promise.resolve(null)),
     tellsForgets: options.tellsForgets ?? true,
+    ...(options.renderCompaction === undefined
+      ? {}
+      : { renderCompaction: options.renderCompaction }),
   });
 
   const modelRead =
