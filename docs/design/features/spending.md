@@ -34,7 +34,7 @@ const room = await options.paid.charge(tx.wired, { key: tx.action.id, dollars: 0
   has no gateway.
 - **The page shows paid tools beside models.** v1 shows tools only through a command on the host.
 - **A second currency needs the wallet.** nixie shows your costs in another currency with the rate
-  that the [wallet](wallet.md) keeps. In an app with no wallet, you see dollars alone.
+  that the [wallet](wallet.md) already keeps. In an app with no wallet, you see dollars alone.
 - **You lose the answer that gives a charge back.** In v1 the card of an
   [unknown outcome](../core/sends.md) has **It did not happen**. The four paid tools never raise
   that card, because each ends as failed when no answer comes.
@@ -133,7 +133,8 @@ type Room =
       label: 'Web search',
       allowances: { day: 5, week: null, month: 50 },
       used: { day: 1.2, week: 4.4, month: 9 },
-      // { period: 'day', resetsOn: '2026-11-04' } once a period is used up
+      // { period: 'day', resetsOn: '2026-11-04', isAfterLoss: false } once a period is used up.
+      // isAfterLoss: the period waits, because it may hold a charge that nixie can't read
       full: null,
     },
   ],
@@ -152,6 +153,7 @@ type Room =
     currency: 'EUR', // or null, for dollars alone
     rate: { dollars: '1.084', date: '2026-11-03' }, // dollars for one euro. null with no rate
   },
+  lostThrough: null, // '2026-11-07' while an allowance waits after a charge that nixie can't read
   issues: [], // a sentence for each thing that nixie can't read, such as a damaged allowance
 }
 ```
@@ -161,11 +163,9 @@ limit.
 
 - 0 turns the tool's paid use off. On the page, **No limit** is a box of its own, so nobody types 0
   to mean no limit.
-- When you set an allowance below the period's use, nixie refuses the next call and takes back
-  nothing.
-- nixie refuses a tool that isn't in the app's list, and names the ones that are.
-- Setting an allowance changes data and doesn't widen access. It is your own action, so it raises no
-  card.
+- A lower allowance than the period's use stops the next call, and takes back nothing.
+- A tool that isn't in the app's list is refused, with the names that are.
+- It changes data and doesn't widen access. It is your own action, so it raises no card.
 - Its record names the tool and the period, and keeps the dollars private, because the assistant can
   read what you did in [Activity](activity.md).
 - The dollars are rounded up to a millionth once, as a charge is, and that number is kept, shown and
@@ -173,9 +173,8 @@ limit.
 
 **`spending.list-charges`** takes a tool and a period, and returns the charges of the day, week or
 month that runs now, oldest first: `{ charges: [{ key, dollars, atMs, isCredited }], isCut }`. The
-key names the action, or the call and its minute. The operation gives the newest 200, and `isCut` is
-true when there are more. No page shows one action by itself, so the charges link to
-[Activity](activity.md).
+key names the action, or the call and its minute. It gives the newest 200, and `isCut` says that
+there are more.
 
 **`spending.show-in`** takes a currency of three letters, or null. When the wallet has no rate for
 it, the page shows dollars alone and says why. An app with no wallet refuses it.
@@ -198,10 +197,12 @@ it, the page shows dollars alone and says why. An app with no wallet refuses it.
   every start. To go on without it, save an allowance. nixie then keeps the latest date that any
   zone has at that moment and adds 2 days, in case the clock is a little wrong. Each allowance
   counts from its first new day, week or month after that date, and waits until then. So the lost
-  charge never lets a tool past an allowance. One with no limit doesn't wait.
+  charge never lets a tool past an allowance. A tool with an allowance for the month can wait more
+  than a month. One with no limit doesn't wait, so choose **No limit** for the month to use it
+  sooner.
 - Once you have gone on past a damaged record of the charges or the allowances, nixie doesn't notice
-  a second one of the same kind. When a start reads them all again, the next charge ends this, and a
-  new loss stops the tools again.
+  a second one of the same kind. Once a start reads them all again, the next charge or save ends
+  this, and a new loss stops the tools again.
 - The day is the date in your zone when the charge is made. When the zone can't be read, it is the
   date in UTC, so a fault never lets a call go free. A week starts on Monday.
 - A tool's day never goes back past its newest charge. When you fly west, or write from a device in
@@ -218,18 +219,18 @@ it, the page shows dollars alone and says why. An app with no wallet refuses it.
 - A key whose charge was given back is charged again, and needs room again. Otherwise the second use
   would be free.
 - `mayBeBilled` is false only when the service said that it didn't bill, or nothing was sent. The
-  paid feature decides, because it knows its service. When a service says that it didn't bill and
-  bills anyway, the cost gets past the allowance, as in v1. The provider's cap still holds.
+  paid feature decides, because it knows its service. A service that says so and bills anyway gets
+  past the allowance, as in v1. The provider's cap still holds.
 - A paid read stays a read, because `charge` and `settle` name the events they write with
   `recordsUse`.
 - A call charges each minute before the minute starts. With no room, the [call](calls.md) ends.
-- The app picks the tool's name, so no paid feature can name the wrong allowance. The compiler
-  refuses a name that isn't in the app's list.
+- The app picks the tool's name, and the compiler refuses one that isn't in its list. So no paid
+  feature can name the wrong allowance.
 
 The assistant reads the tool and the day it works again, such as "Web search has used today's
 allowance. It works again on 4 November." With no such day, it reads "Web search has stopped, and a
-new day won't start it again. The Spending page says why and what to do." The assistant reads no
-figure, so it doesn't hold back while there is room. The words belong to the paid feature's refusal.
+new day won't start it again. The Spending page says why and what to do." It reads no figure, so it
+doesn't hold back while there is room. The words belong to the paid feature's refusal.
 
 You see the same sentence above the conversation, as in v1, until a later call ends some other way.
 Every paid feature refuses with `kind: 'no-room'`, and the conversation's part of the client looks
@@ -278,11 +279,11 @@ The page is `/spending`.
   allowance in a field with **No limit** and **Save**. Its charges open under it. A tool with none
   left says when it works again. When no new day helps, the page says why and what to do:
 
-  | Why the tool stopped                  | What the page tells you to do                                  |
-  | ------------------------------------- | -------------------------------------------------------------- |
-  | One use costs more than an allowance  | Raise that allowance                                           |
-  | nixie can't read an allowance you set | Set one again. The others then go back to the app's list       |
-  | nixie can't read every charge         | Restart nixie. When that doesn't help, save an allowance again |
+  | Why the tool stopped                  | What the page tells you to do                                                                        |
+  | ------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+  | One charge is more than an allowance  | Raise that allowance                                                                                 |
+  | nixie can't read an allowance you set | Set one again. The others then go back to the app's list                                             |
+  | nixie can't read every charge         | Restart nixie. When that doesn't help, save an allowance again. The tools then wait for a new period |
 
 - **Models** follow, by provider, each model with today and this month. A line says that these are
   list prices, and that a plan costs what you pay for the plan.
@@ -294,8 +295,9 @@ The page opens with one read, and reads again when a charge or a setting changes
 ## What comes across from v1
 
 The import turns each v1 budget of a paid tool into its allowance, through `spending.set-allowance`
-as you. When two budgets count the same tool and period, the lower one comes across. When v1 has a
-budget on all model spending, the report tells you to set it at your provider. What v1 charged stays
+as you. When two budgets count the same tool and period, the lower one comes across. For a period
+that v1 didn't limit, the tool keeps the allowance that the app starts it with. When v1 has a budget
+on all model spending, the report tells you to set it at your provider. What v1 charged stays
 behind, so each period starts from nothing.
 
 ## When something arrives in the middle
@@ -340,5 +342,5 @@ The tests cover two charges at once, a charge on each side of midnight, a repeat
 can't be read, and a throw in `recordRequest` that leaves the note of a refused key.
 
 With `bun verify`, use up the day's allowance, and see the assistant's search refused with the day
-it works again. Set the allowance to 0, and see the search refused. Raise it, ask again, and see the
-search go. Send a message and see its cost under the model.
+it works again. Set it to 0, and see the search stop, with the words that send you to the Spending
+page. Raise it and see the search go. Send a message and see its cost under the model.
