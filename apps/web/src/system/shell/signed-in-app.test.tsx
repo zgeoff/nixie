@@ -793,3 +793,51 @@ test('it shows the line of a module above every page', async () => {
 
   expect(rendered.getByText('The beds are dry.')).toBeInTheDocument();
 });
+
+test('it shows the line of a module again on the next page after it threw', async () => {
+  const user = userEvent.setup();
+  const logged = spyOn(console, 'error').mockImplementation(() => {});
+
+  onTestFinished(() => {
+    logged.mockRestore();
+  });
+
+  const stub = buildStubNixie({
+    'kernel.questions': [],
+    'kernel.status': { holds: [], failing: [], leftOut: [], refusedPlaces: [] },
+  });
+
+  const hose = { isOff: true };
+
+  const garden: WebModule = {
+    name: 'garden',
+    Notice: () => {
+      if (hose.isOff) {
+        throw new Error('the hose came off');
+      }
+
+      return <p>The beds are dry.</p>;
+    },
+  };
+
+  const rendered = render(
+    <SignedInApp
+      client={{ ...stub.nixie.client, follow: buildLiveStreams().clientFollow }}
+      lock={buildStubLock().lock}
+      modules={[garden]}
+      now={() => 600_000}
+      onSignedOut={() => {}}
+      sessionID="session-1"
+      you={{ id: 'actor-you', label: 'You' }}
+    />,
+  );
+
+  const link = await rendered.findByRole('link', { name: 'Approvals' });
+
+  hose.isOff = false;
+
+  await user.click(link);
+  await rendered.findByRole('heading', { name: 'Approvals' });
+
+  expect(rendered.getByText('The beds are dry.')).toBeInTheDocument();
+});
