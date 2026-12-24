@@ -320,9 +320,8 @@ Setting and ending:
 
 ## Accepted risks
 
-- **A text sent just before a wait was set, and polled just after, wakes nobody.** v1 does the same.
-  The window is one poll, and longer while a source fails. `recent` can't show it, because nixie
-  hasn't read it yet.
+- **A text sent just before a wait was set, and polled just after, wakes nobody.** The window is one
+  poll, and longer while a source fails. `recent` can't show it, because nixie hasn't read it yet.
 - **An ended wait costs a row for 7 days.**
 - **A wait that a task set for another thread stays when you pause or stop the task.** You see that
   thread wake, and `threads.stop-wait` ends the wait.
