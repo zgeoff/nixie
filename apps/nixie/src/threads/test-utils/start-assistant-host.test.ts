@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
-import type { Changed } from '@heynixie/agent';
+import type { Changed, ModelRequest } from '@heynixie/agent';
 import { toBroughtReach } from '@heynixie/kernel';
 import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { startAssistantHost } from './start-assistant-host.ts';
 import type { AssistantHostOptions } from './start-assistant-host.ts';
@@ -35,6 +36,20 @@ async function setupTest(options: AssistantHostOptions = {}) {
     ...host,
     readTexts,
     readOpenings,
+
+    // Whether the task named Seeds sent the request.
+    isSeeds: (request: ModelRequest) => request.system.startsWith('You are "Seeds"'),
+
+    // Changes a prompt as the user, and returns the item that holds it.
+    changePrompt: async (input: object) => {
+      const changed = await host.attempt('instructions.change', { ...input, base: null });
+
+      const item = changed.kind === 'done' ? changed.sources?.[0] : undefined;
+
+      invariant(item?.type === 'instructions.prompt', 'the change kept no prompt');
+
+      return item;
+    },
 
     // Holds nixie at the point that calls it, until open.
     hold: () => {
@@ -1951,5 +1966,104 @@ test('it erases what a source gave for two approved actions once what one of the
     after: [],
     hasMarigolds: false,
     hasBeans: true,
+  });
+});
+
+test.each([
+  { what: 'the persona', input: { kind: 'persona', text: 'You keep the key under the blue pot.' } },
+  {
+    what: 'the override of the session prompt',
+    input: {
+      kind: 'override',
+      prompt: 'session',
+      parts: { output: 'You keep the key under the blue pot.' },
+      template: null,
+    },
+  },
+])('it leaves no words of $what once it is forgotten, and opens a new transcript', async (row) => {
+  const ctx = await setupTest({ hasOwnPrompts: true, sendsBytes: true });
+  const item = await ctx.changePrompt(row.input);
+
+  await ctx.act('models.keep-copies', { forHours: 'always' });
+
+  ctx.script({ text: 'Hello.' }, { text: 'Hello again.' });
+
+  await ctx.post({ text: 'Water the beans.' });
+
+  const traces = await ctx.forgetAndReadTraces(item, 'under the blue pot');
+
+  await ctx.post({ text: 'And the peas.' });
+
+  const reasons = await ctx.readOpenings();
+
+  const [first, second] = ctx.requests;
+
+  expect({
+    traces,
+    reasons,
+    first: first?.system.includes('under the blue pot'),
+    second: second?.system.includes('under the blue pot'),
+    keepsMessages: JSON.stringify(second?.messages).includes('Water the beans.'),
+  }).toStrictEqual({
+    traces: {
+      before: [
+        'log: kernel.action-started',
+        'log: instructions.prompt-written',
+        'log: kernel.action-described',
+        'log: agent.opened',
+        'file: copy 1',
+      ],
+      after: [],
+    },
+    reasons: ['first', 'forget'],
+    first: true,
+    second: false,
+    keepsMessages: true,
+  });
+});
+
+test('it leaves no words of something forgotten in what a failed task tells the conversation', async () => {
+  const ctx = await setupTest({ hasOwnPrompts: true, sendsBytes: true });
+
+  await ctx.act('models.keep-copies', { forHours: 'always' });
+
+  ctx.script(
+    {
+      toolUses: [{ name: 'yard_plant', input: { seed: 'marigolds' } }],
+      when: ctx.isSeeds,
+    },
+    {
+      fail: { error: 'invalid_request', detail: 'cannot read "planted marigolds"' },
+      when: ctx.isSeeds,
+    },
+    { text: 'Noted.', when: (request) => !ctx.isSeeds(request) },
+  );
+
+  await ctx.act('tasks.create', {
+    name: 'Seeds',
+    brief: 'Sort the seed tins.',
+  });
+
+  const heard = JSON.stringify(ctx.requests.findLast((request) => !ctx.isSeeds(request))?.messages);
+
+  const traces = await ctx.forgetAndReadTraces(
+    { type: 'yard.seed', id: 'marigolds' },
+    'planted marigolds',
+  );
+
+  expect({ heard: heard.includes('planted marigolds'), traces }).toStrictEqual({
+    heard: true,
+    traces: {
+      before: [
+        'log: kernel.action-settled',
+        'log: agent.tool-use-ended',
+        'log: agent.request-ended',
+        'log: threads.delivered',
+        'log: agent.input',
+        'file: copy 2',
+        'file: copy 3',
+      ],
+      after: [],
+    },
   });
 });

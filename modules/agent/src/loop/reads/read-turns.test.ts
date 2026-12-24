@@ -71,6 +71,31 @@ test('it leaves out the turns that ended by the time, and keeps the one that is 
   });
 });
 
+test('it still tells of the turns before one whose error a forget erased', async () => {
+  const ctx = await setupTest();
+
+  ctx.script(
+    { text: 'Hello.' },
+    { fail: { error: 'invalid_request', detail: 'cannot read "the north bed"' } },
+  );
+
+  await ctx.say('Hi.');
+  await ctx.settle();
+
+  const messageID = await ctx.say('Dig the north bed.');
+
+  await ctx.settle();
+  await ctx.forget(messageID);
+  await ctx.settle();
+
+  const turns = await ctx.readTurns();
+
+  expect(turns).toMatchObject({
+    kind: 'done',
+    value: [{ outcome: 'finished' }, { outcome: 'failed' }],
+  });
+});
+
 test('it tells what the summary that a turn opened with left', async () => {
   const ctx = await setupTest({ contextWindow: 100_000 });
 

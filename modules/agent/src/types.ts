@@ -101,8 +101,9 @@ export interface TurnFailure {
   readonly text: string;
 
   // The provider's own words for the last request that failed, which come from outside nixie, or null
-  // when none are left or the text already gives them.
-  readonly lastError: string | null;
+  // when none are left or the text already gives them. They can repeat the request, so they quote all
+  // that it quoted. Copy each source wherever you keep the words.
+  readonly lastError: QuotingText | null;
 }
 
 export interface TurnEnded {

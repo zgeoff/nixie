@@ -6,7 +6,7 @@ import { renderLimitNotice } from '../../limits/render-limit-notice.ts';
 import type { TaskItemRow, TaskRunRow, TasksScope } from '../../types.ts';
 import { LIMIT_HOLD_REASON } from '../constants.ts';
 import { renderPriceNotice } from '../limits/render-price-notice.ts';
-import { cutLastError } from '../messages/cut-last-error.ts';
+import { buildToldError } from '../messages/build-told-error.ts';
 import { readRun } from '../state/read-run.ts';
 import { readTaskName } from '../state/read-task-name.ts';
 import type { TaskParts } from '../types.ts';
@@ -34,15 +34,15 @@ export async function writeRunHeld(
 
   const name = await readTaskName(tx, task);
 
-  const lastError = held.failure?.lastError ?? null;
+  const told = buildToldError(held.failure);
 
   await parts.messages.deliver(tx.wired, CONVERSATION_ID, 'limited', {
     key: `limited/${held.runID}/${tx.newID()}`,
     value: {
       text: renderHeldNotice(name, run, held.failure?.text ?? null),
-      lastError: lastError === null ? null : cutLastError(lastError),
+      lastError: told.lastError,
     },
-    copies: [{ type: TASK_SUBJECT_TYPE, id: task.task_id }],
+    copies: [{ type: TASK_SUBJECT_TYPE, id: task.task_id }, ...told.copies],
     wake: true,
   });
 }

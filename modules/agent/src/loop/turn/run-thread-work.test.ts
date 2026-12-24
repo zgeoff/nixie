@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { SubjectRef } from '@heynixie/kernel';
 import { z } from 'zod';
-import type { ContextSource, ModelEvent, ModelProvider, TurnFailure } from '../../types.ts';
+import type { ContextSource, ModelEvent, ModelProvider } from '../../types.ts';
 import { LOOP_KINDS } from '../constants.ts';
 import type { ScriptedReply } from '../test-utils/build-scripted-provider.ts';
 import { buildNoteTool } from '../test-utils/build-scripted-surface.ts';
@@ -385,7 +385,7 @@ test.each<{
   title: string;
   threadID: string;
   replies: readonly ScriptedReply[];
-  failure: TurnFailure;
+  failure: { text: string; lastError: string | null };
 }>([
   {
     title: 'the refused request with its error, on a thread that is there for good',
@@ -491,9 +491,13 @@ test.each<{
 
   await ctx.settle();
 
-  expect(ctx.turnEnds.map((end) => ({ outcome: end.outcome, failure: end.failure }))).toStrictEqual(
-    [{ outcome: 'failed', failure: row.failure }],
-  );
+  expect(
+    ctx.turnEnds.map((end) => ({
+      outcome: end.outcome,
+      text: end.failure?.text,
+      lastError: end.failure?.lastError?.text ?? null,
+    })),
+  ).toStrictEqual([{ outcome: 'failed', ...row.failure }]);
 });
 
 test('it tells the feature of no error before the last answer when restarts cut each request after it', async () => {

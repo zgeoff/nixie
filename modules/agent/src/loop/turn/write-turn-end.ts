@@ -1,6 +1,9 @@
-import type { TurnFailure } from '../../types.ts';
+import type { ReadTx } from '@heynixie/kernel';
+import type { QuotingText, TurnFailure } from '../../types.ts';
 import { LOOP_KINDS } from '../constants.ts';
+import { readQuotedSubjects } from '../state/read-quoted-subjects.ts';
 import type { LoopRecord } from '../state/types.ts';
+import type { LoopScope } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { buildRecordTally } from './build-record-tally.ts';
 import { dropOmittedTurns } from './drop-omitted-turns.ts';
@@ -22,9 +25,12 @@ import type { StepRun } from './types.ts';
 export async function writeTurnEnd(run: StepRun, turnID: string, end: TurnEnd): Promise<void> {
   const threadID = run.thread.threadID;
   const isSilent = end.outcome === 'finished' && end.silent === true;
-  const failure = end.outcome === 'failed' ? await readFailure(run, turnID, end.reason) : null;
 
   await run.ctx.write(async (tx) => {
+    // In the same transaction, so a forget can't take the error between the read and the feature's copy.
+    const failure =
+      end.outcome === 'failed' ? await readFailure(tx, run, turnID, end.reason) : null;
+
     await appendLoopEvent(tx, threadID, LOOP_KINDS.turnEnded, {
       clear: {
         turnID,
@@ -48,12 +54,13 @@ export async function writeTurnEnd(run: StepRun, turnID: string, end: TurnEnd): 
 }
 
 async function readFailure(
+  tx: ReadTx<LoopScope>,
   run: StepRun,
   turnID: string,
   reason: FailureReason,
 ): Promise<TurnFailure> {
   const limitKill = reason.kind === 'unanswered' ? findLimitKill(run, turnID) : null;
-  const outOfMemory = limitKill === null ? null : await readDetail(run, limitKill);
+  const outOfMemory = limitKill === null ? null : await readDetail(tx, limitKill);
 
   // Nobody can write again to a thread that works for a run.
   const canWriteAgain = run.thread.step.isLasting;
@@ -64,7 +71,7 @@ async function readFailure(
       canWriteAgain,
       pictures: pickHeldPictures(run),
     }),
-    lastError: outOfMemory === null ? await readLastError(run, turnID) : null,
+    lastError: outOfMemory === null ? await readLastError(tx, run, turnID) : null,
   };
 }
 
@@ -81,8 +88,8 @@ function findLimitKill(run: StepRun, turnID: string): LoopRecord | null {
 
 const REQUEST_ENDED_KIND: ReadonlySet<LoopRecord['kind']> = new Set(['request-ended']);
 
-async function readDetail(run: StepRun, ended: LoopRecord): Promise<string | null> {
-  const payloads = await run.ctx.read((tx) => readPayloads(tx, [ended], REQUEST_ENDED_KIND));
+async function readDetail(tx: ReadTx<LoopScope>, ended: LoopRecord): Promise<string | null> {
+  const payloads = await readPayloads(tx, [ended], REQUEST_ENDED_KIND);
 
   return pickWords(LOOP_KINDS.requestEnded, payloads.get(ended.eventID))?.detail ?? null;
 }
@@ -101,7 +108,11 @@ function pickHeldPictures(run: StepRun): TurnFailureFacts['pictures'] {
 
 // The detail of the newest request that failed since the turn's last answer, because the answer ended
 // any row of failures before it. A request that a restart cut has none.
-async function readLastError(run: StepRun, turnID: string): Promise<string | null> {
+async function readLastError(
+  tx: ReadTx<LoopScope>,
+  run: StepRun,
+  turnID: string,
+): Promise<QuotingText | null> {
   const answer = run.records.findLast((record) => record.kind === 'message');
 
   const last = run.records.findLast(
@@ -113,7 +124,21 @@ async function readLastError(run: StepRun, turnID: string): Promise<string | nul
       !isFailedCompaction(record),
   );
 
-  const detail = last === undefined ? null : await readDetail(run, last);
+  if (last === undefined) {
+    return null;
+  }
 
-  return detail === '' ? null : detail;
+  const detail = await readDetail(tx, last);
+
+  if (detail === null || detail === '') {
+    return null;
+  }
+
+  const sources = await readQuotedSubjects(tx, run.thread.threadID, {
+    records: new Set([last.eventID]),
+    files: [],
+    quoted: [],
+  });
+
+  return { text: detail, sources };
 }

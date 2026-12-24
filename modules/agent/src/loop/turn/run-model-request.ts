@@ -17,6 +17,7 @@ import { appendLoopEvent } from './append-loop-event.ts';
 import { endWhenSilent } from './end-when-silent.ts';
 import { isSandboxFailure } from './is-sandbox-failure.ts';
 import { probeRequestLost } from './probe-request-lost.ts';
+import { readKeptError } from './read-kept-error.ts';
 import type { BuiltRequest } from './read-model-request.ts';
 import { runUntilInterrupted } from './run-until-interrupted.ts';
 import { sendTurnRestarted } from './send-turn-restarted.ts';
@@ -188,6 +189,7 @@ async function runOpenedRequest(
     turnID,
     purpose: start.purpose,
     cacheKey: sending.built.request.cacheKey,
+    sentIDs: sending.built.sentIDs,
   };
 
   const ended = await readStream(run, {
@@ -322,6 +324,7 @@ interface RequestEnd extends StartedRequest {
   readonly turnID: string;
   readonly purpose: RequestPurpose;
   readonly cacheKey: string;
+  readonly sentIDs: SentIDs;
 
   // Why it failed, or null for one that was cut, which says by what.
   readonly error: FailureKind | null;
@@ -335,10 +338,17 @@ interface RequestEnd extends StartedRequest {
 async function writeRequestEnd(run: StepRun, end: RequestEnd): Promise<void> {
   const isGivenUp = isSandboxFailure(end.error);
 
+  // nixie words a cut and a sandbox's failure itself, so neither repeats the request.
+  const isOutsideWords = end.error !== null && !isGivenUp;
+
   await run.ctx.write(async (tx) => {
     if (isGivenUp) {
       await run.runtime.guests.giveUp(tx.wired, end.cacheKey);
     }
+
+    const kept = isOutsideWords
+      ? await readKeptError(tx, run, end)
+      : { payload: { detail: end.detail } };
 
     await appendLoopEvent(tx, run.thread.threadID, LOOP_KINDS.requestEnded, {
       clear: {
@@ -351,7 +361,7 @@ async function writeRequestEnd(run: StepRun, end: RequestEnd): Promise<void> {
         ...(end.retryAtMs === undefined ? {} : { retryAtMs: end.retryAtMs }),
         ...(end.usage === null ? {} : { usage: { ...end.usage } }),
       },
-      payload: { detail: end.detail },
+      ...kept,
     });
 
     await writeRequestVerdict(tx, run, {

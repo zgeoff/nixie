@@ -6,7 +6,7 @@ export function buildSendingHarness(provider: ModelProvider): Harness<unknown> {
     stream: async function* stream(request, signal) {
       await send('https://models.garden.test/v1', {
         method: 'POST',
-        body: JSON.stringify(request.messages),
+        body: JSON.stringify({ system: request.system, messages: request.messages }),
       });
 
       yield* provider.stream(request, signal);

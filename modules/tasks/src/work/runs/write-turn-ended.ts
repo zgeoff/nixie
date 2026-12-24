@@ -5,7 +5,7 @@ import { match } from 'ts-pattern';
 import { CONVERSATION_ID, RUN_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../../constants.ts';
 import { readEventWords } from '../../state/read-event-words.ts';
 import type { TaskItemRow, TaskRunRow, TasksScope } from '../../types.ts';
-import { cutLastError } from '../messages/cut-last-error.ts';
+import { buildToldError } from '../messages/build-told-error.ts';
 import { parseEndingPayload } from '../state/parse-ending-payload.ts';
 import { parseRepliedPayload } from '../state/parse-replied-payload.ts';
 import { readRun } from '../state/read-run.ts';
@@ -129,16 +129,16 @@ async function writeFailure(
   failed: FailedRun,
 ): Promise<void> {
   const failure = failed.failure;
-  const lastError = failure?.lastError ?? null;
+  const told = buildToldError(failure);
 
   await parts.messages.deliver(tx.wired, CONVERSATION_ID, 'failed', {
     key: `failed/${failed.run.run_id}`,
     value: {
       name: await readTaskName(tx, failed.task),
       text: failure?.text ?? 'nixie kept no reason.',
-      lastError: lastError === null ? null : cutLastError(lastError),
+      lastError: told.lastError,
     },
-    copies: [{ type: TASK_SUBJECT_TYPE, id: failed.task.task_id }],
+    copies: [{ type: TASK_SUBJECT_TYPE, id: failed.task.task_id }, ...told.copies],
     wake: true,
     from: { thread: failed.run.thread_id },
   });

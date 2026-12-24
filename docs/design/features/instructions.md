@@ -70,6 +70,21 @@ version is refused.
 Each rendered prompt names the persona and the override that it quotes. A forget of either erases
 every opening that holds its words, and the next request opens a new transcript without them.
 
+You lose these, and can't get them back from nixie:
+
+- **The persona or the override,** with every earlier version of it. The prompts go back to no
+  persona, or to the built-in words.
+- **The opening of each transcript that read it,** in the conversation and in tasks. The record no
+  longer shows which prompt, tools and status lines the assistant worked from.
+- **Each kept copy of a request that held it,** the whole copy, with the messages in it.
+- **The error of each failed request that held it,** and the message in which a failed task told the
+  conversation that error. The record still says what kind of failure it was.
+- **What the assistant had at hand.** The new transcript holds the latest summary and the newest
+  messages, up to 30,000 tokens. It leaves out tool results and older messages, which stay in the
+  log. A request that is out is cut, and its answer isn't kept.
+
+Your messages, the replies, the summaries and the memories stay, even where the persona shaped them.
+
 ## Prompt parts from features
 
 A feature's guidance lives in its tool descriptions, and the opening block lists the groups of

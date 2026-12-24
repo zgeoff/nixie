@@ -1,4 +1,5 @@
 export { buildScriptedProvider } from './build-scripted-provider.ts';
+export { buildSendingHarness } from './build-sending-harness.ts';
 
 export type {
   ScriptedToolUse,

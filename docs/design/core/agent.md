@@ -332,6 +332,12 @@ sent with.
 - `agent.opened` copies each source of its prompt. A forget of one erases the opening, so the next
   request opens another transcript. The forget also removes each
   [copy of a request](../../architecture/request-copies.md) that opened with those words.
+- A provider's error can repeat any words of the request, so `agent.request-ended` quotes all that
+  the failed request quoted. When one of those was forgotten before the write, it keeps nixie's own
+  words in place of the error. An error that nixie words itself, as for a sandbox or a cut, quotes
+  nothing.
+- `TurnFailure.lastError` is a `QuotingText`, so a feature that repeats the error copies each of its
+  sources. The `failed` and `limited` messages of a task do.
 - A turn keeps the choice it began with, and passes it as `inTurn`. A turn that waits for a model or
   a good key doesn't, so a new choice lets it go on.
 - A request that ends as `auth` ends no turn and counts as no try, in a task too. The hook that

@@ -3,7 +3,6 @@ import type { LoopRecord } from './types.ts';
 // These records copy nothing, so one of them loses its words only when the whole transcript is erased.
 const COPYLESS_KINDS: ReadonlySet<LoopRecord['kind']> = new Set([
   'request-started',
-  'request-ended',
   'turn-ended',
   'cursor',
   'interrupt',

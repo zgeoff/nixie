@@ -1,5 +1,6 @@
 import type { JsonObject, ReadTx, SubjectRef, WiredTx } from '@heynixie/kernel';
-import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
+import { forgetAndReadTraces, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
+import type { ForgetCheck } from '@heynixie/kernel/test-utils';
 import { threads } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -22,6 +23,7 @@ import type { ScriptedReply } from './build-scripted-provider.ts';
 import { buildScriptedSurface } from './build-scripted-surface.ts';
 import { pickConnectedSeq } from './pick-connected-seq.ts';
 import { pickGardenHarness } from './pick-garden-harness.ts';
+import { toModelOrigin } from './to-model-origin.ts';
 import type {
   GardenHooks,
   GardenModel,
@@ -142,7 +144,7 @@ export async function startGarden(options: GardenOptions = {}) {
           ...pickConnectedSeq(model.connectedSeqs, choice.provider),
           isPriced: true,
           ...(options.pictures === undefined ? {} : { pictures: options.pictures }),
-          reaches: [{ origin: toOrigin(choice.provider) }],
+          reaches: [{ origin: toModelOrigin(choice.provider) }],
           send: sendBytes,
         };
       },
@@ -465,6 +467,9 @@ export async function startGarden(options: GardenOptions = {}) {
       }),
     forget: (messageID: string, threadID = 'bed') =>
       write((wired) => parts.work.forgetMessage(wired, threadID, messageID)),
+
+    // Forgets a source, and says where its words were and where they still are.
+    forgetAndReadTraces: (check: ForgetCheck) => forgetAndReadTraces(testHost, check),
     forgetAction: (actionID: string) =>
       testHost
         .capability()
@@ -594,10 +599,4 @@ export async function startGarden(options: GardenOptions = {}) {
       return entries.flatMap((entry) => entry.text ?? []);
     },
   };
-}
-
-function toOrigin(provider: string): string {
-  return provider === 'greenhouse'
-    ? 'https://models.garden.test'
-    : `https://${provider}.garden.test`;
 }

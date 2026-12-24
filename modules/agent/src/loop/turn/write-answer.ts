@@ -11,6 +11,7 @@ import { pickCurrentTranscript } from './pick-current-transcript.ts';
 import { pickOpenedScope } from './pick-opened-scope.ts';
 import { pickUnkeptAnswer } from './pick-unkept-answer.ts';
 import { probeRequestLost } from './probe-request-lost.ts';
+import { readKeptError } from './read-kept-error.ts';
 import type { AnswerEvent } from './run-model-request.ts';
 import { sendTurnRestarted } from './send-turn-restarted.ts';
 import { sendUpdate } from './send-update.ts';
@@ -199,7 +200,14 @@ interface UnkeptAnswer {
 
 // The failure waits out the retry delay, so a receiver that keeps refusing isn't asked at once.
 async function writeUnkeptAnswer(run: StepRun, unkept: UnkeptAnswer): Promise<void> {
+  const error = unkept.error instanceof Error ? unkept.error.message : String(unkept.error);
+
   await run.ctx.write(async (tx) => {
+    const kept = await readKeptError(tx, run, {
+      sentIDs: unkept.answer.sentIDs,
+      detail: `the answer was not kept: ${error}`,
+    });
+
     await appendLoopEvent(tx, run.thread.threadID, LOOP_KINDS.requestEnded, {
       clear: {
         turnID: unkept.turnID,
@@ -211,9 +219,7 @@ async function writeUnkeptAnswer(run: StepRun, unkept: UnkeptAnswer): Promise<vo
           ? {}
           : { usage: { ...unkept.answer.event.usage } }),
       },
-      payload: {
-        detail: `the answer was not kept: ${unkept.error instanceof Error ? unkept.error.message : String(unkept.error)}`,
-      },
+      ...kept,
     });
 
     if (unkept.isRepeat) {

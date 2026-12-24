@@ -1,22 +1,25 @@
 import { agent, createModelWords } from '@heynixie/agent';
 import type { AgentService, ContextSource, Outage } from '@heynixie/agent';
-import { buildScriptedProvider } from '@heynixie/agent/test-utils';
+import { buildScriptedProvider, buildSendingHarness } from '@heynixie/agent/test-utils';
 import { createConversation } from '@heynixie/conversation';
 import { EVENTS_OWNER } from '@heynixie/events';
 import { seedDamagedClear } from '@heynixie/events/test-utils';
 import { files } from '@heynixie/files';
 import { createOutsideStorage, createShed, encodeTestPicture } from '@heynixie/files/test-utils';
-import { defineFeature, field, toBroughtReach } from '@heynixie/kernel';
+import { toBroughtReach } from '@heynixie/kernel';
 import type { Actor, OperationsOf, Policy, SubjectRef } from '@heynixie/kernel';
 import {
   buildMarket,
+  forgetAndReadTraces,
   listAllReach,
   startTestHost,
   waitForQuiet,
 } from '@heynixie/kernel/test-utils';
+import type { ForgetCheck } from '@heynixie/kernel/test-utils';
 import { createRules, renderHeld } from '@heynixie/rules';
 import { search } from '@heynixie/search';
 import { buildFakeEncoderSession, buildFakeKeywordIndex } from '@heynixie/search/test-utils';
+import { secrets } from '@heynixie/secrets';
 import { createTasks } from '@heynixie/tasks';
 import { threads } from '@heynixie/threads';
 import type { PastedSpan } from '@heynixie/threads';
@@ -32,6 +35,9 @@ import { RESULTS_KEPT_MS } from '../../start/constants.ts';
 import { makeFenceSource } from '../../start/make-fence-source.ts';
 import { systemIDs } from '../../start/system-ids.ts';
 import type { Actors } from '../../start/types.ts';
+import { buildCopiedModels } from './build-copied-models.ts';
+import { buildDevices } from './build-devices.ts';
+import { buildHostPrompts } from './build-host-prompts.ts';
 import { createFileReads } from './create-file-reads.ts';
 import { pickLastInput } from './pick-last-input.ts';
 
@@ -104,6 +110,12 @@ export interface AssistantHostOptions {
   // out, the model loads none, so a scripted answer may call any tool at once.
   readonly startsLoaded?: readonly string[];
 
+  // The model gets each request over HTTP, so nixie can keep copies of them. Left out, it gets none.
+  readonly sendsBytes?: true;
+
+  // Each prompt is the app's own, with your persona and overrides. Left out, a short one stands in.
+  readonly hasOwnPrompts?: true;
+
   // What brings the model context. Left out, nothing does.
   readonly contextSources?: readonly ContextSource[];
 }
@@ -118,6 +130,7 @@ interface Facts {
 export async function startAssistantHost(options: AssistantHostOptions = {}) {
   const scripted = buildScriptedProvider();
   const storage = createOutsideStorage().storage;
+  const copied = createOutsideStorage();
   const model = { contextWindow: 200_000 };
   const wakeLimit = options.wakeLimit ?? DEFAULT_WAKE_LIMIT;
 
@@ -147,8 +160,12 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       uploads: [{ types: ['image/png'], maxBytes: 1024 * 1024, maxPerMessage: 2 }],
     });
 
+    const vault = secrets.create({ alsoKnown: new Set() });
+    const models = buildCopiedModels(copied);
+    const prompts = buildHostPrompts(options.hasOwnPrompts === true);
+
     const chat = createConversation({
-      renderSystem: () => Promise.resolve({ text: 'You help your human.', sources: [] }),
+      renderSystem: prompts.renderSession,
       ownerName: 'your human',
       readZone,
       wordForUser: (wired, message) => {
@@ -209,8 +226,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
             canRun: true,
           })),
       ],
-      renderSystem: (_wired, task) =>
-        Promise.resolve({ text: `You are the task "${task.name}".`, sources: [] }),
+      renderSystem: prompts.renderTask,
       ownerName: 'your human',
       findPrice: () => Promise.resolve(prices.dollarsEach),
       hasPrices: () => Promise.resolve(prices.dollarsEach !== null),
@@ -233,7 +249,10 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     });
 
     const running = agent.create({
-      harness: () => scripted.provider,
+      harness:
+        options.sendsBytes === true
+          ? buildSendingHarness(scripted.provider)
+          : () => scripted.provider,
       watchedThreadID: 'conversation',
       files: fileReads.toAgentFiles(filing.readThreadFile),
       readModel: () =>
@@ -246,8 +265,8 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
           model: 'orchard-large',
           contextWindow: model.contextWindow,
           canLoadTools: options.startsLoaded !== undefined,
-          reaches: [{ origin: 'https://models.orchard.test' }],
-          send: () => Promise.reject(new Error('the scripted model sends nothing')),
+          reaches: [{ origin: 'https://models.garden.test' }],
+          send: () => Promise.resolve(new Response('{}')),
         }),
       buildSurface: (host) =>
         createToolSurface(host, {
@@ -276,6 +295,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       ownerName: 'your human',
       appVersion: '2.0.0',
       outage: facts.outage,
+      onRequestSent: models.keepCopy,
     });
 
     held.agent = running;
@@ -295,10 +315,13 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       chores,
       devices,
       filing,
+      models,
       outbox: service.outbox,
       rules,
       features: [
         chat.feature,
+        prompts.feature,
+        models.feature,
         time,
         shed.feature,
         yard,
@@ -308,7 +331,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
         rules.feature,
         market,
       ] as const,
-      services: [filing, timers.create({ readZone }), searching, service, running] as const,
+      services: [filing, timers.create({ readZone }), searching, service, running, vault] as const,
     };
   };
 
@@ -412,6 +435,14 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     // Every byte of the store, as text.
     readStoredText: () => Buffer.from(testHost.store.readBytes()).toString('latin1'),
 
+    // Forgets a subject as the user, and says where its words were and where they still are, in the kept
+    // copies of requests too.
+    forgetAndReadTraces: (subject: SubjectRef, words: ForgetCheck['words']) =>
+      forgetAndReadTraces(testHost, {
+        words,
+        forget: () => act('kernel.forget', { subject }),
+        readFiles: () => parts.models.readBodies(testHost.host.readPorts),
+      }),
     listTaskThreadIDs,
 
     // What the model read and wrote that the log can still open, for each thread of tasks in the order
@@ -569,23 +600,4 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       await waitForQuiet();
     },
   };
-}
-
-// Declares the session a user's action comes from, whose ID here is the device's name, and sends the
-// conversation words of its own, as a reminder does.
-function buildDevices() {
-  const nudge = threads.messages.type({
-    value: z.object({ atMs: field.time(), about: field.outsideText() }),
-    pickShownAs: () => 'reminder',
-    formatWords: (shown) => `It is ${String(shown.atMs)}. Remember: ${shown.about}`,
-  });
-
-  const kit = defineFeature<object>()({
-    name: 'devices',
-    subjects: { session: { shortIDPrefix: 'ses' } },
-    migrations: [],
-    uses: { messages: threads.messages.use({ nudge }) },
-  });
-
-  return { feature: kit.feature({ operations: {} }), messages: kit.uses.messages };
 }
