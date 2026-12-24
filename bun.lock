@@ -153,6 +153,18 @@
         "tiny-invariant": "catalog:",
       },
     },
+    "adapters/solver-capsolver": {
+      "name": "@heynixie/solver-capsolver",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/kernel": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+      },
+    },
     "adapters/store-sqlite": {
       "name": "@heynixie/store-sqlite",
       "version": "0.0.0",
@@ -683,6 +695,29 @@
       },
       "devDependencies": {
         "@heynixie/sandbox": "workspace:*",
+        "@zgeoff/testing": "catalog:",
+      },
+    },
+    "modules/computer": {
+      "name": "@heynixie/computer",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/computer-wire": "workspace:*",
+        "@heynixie/files": "workspace:*",
+        "@heynixie/http-surface": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/sandbox": "workspace:*",
+        "@heynixie/sandboxes": "workspace:*",
+        "@heynixie/secrets": "workspace:*",
+        "@heynixie/threads": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "kysely": "catalog:",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/storage": "workspace:*",
         "@zgeoff/testing": "catalog:",
       },
     },
@@ -1410,6 +1445,8 @@
 
     "@heynixie/code": ["@heynixie/code@workspace:modules/code"],
 
+    "@heynixie/computer": ["@heynixie/computer@workspace:modules/computer"],
+
     "@heynixie/computer-guest": ["@heynixie/computer-guest@workspace:adapters/computer-guest"],
 
     "@heynixie/computer-wire": ["@heynixie/computer-wire@workspace:libs/computer-wire"],
@@ -1483,6 +1520,8 @@
     "@heynixie/skills": ["@heynixie/skills@workspace:modules/skills"],
 
     "@heynixie/small": ["@heynixie/small@workspace:apps/small"],
+
+    "@heynixie/solver-capsolver": ["@heynixie/solver-capsolver@workspace:adapters/solver-capsolver"],
 
     "@heynixie/storage": ["@heynixie/storage@workspace:modules/storage"],
 

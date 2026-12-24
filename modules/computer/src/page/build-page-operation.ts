@@ -1,0 +1,109 @@
+import type { GuestAsk } from '@heynixie/computer-wire';
+import type { Files } from '@heynixie/files';
+import type { AttemptContext } from '@heynixie/kernel';
+import { buildActOperation } from '../act/build-act-operation.ts';
+import type { ActFields, ActOperation, Acted } from '../act/build-act-operation.ts';
+import { toActRefused } from '../act/to-act-refused.ts';
+import type { ActRefused } from '../act/types.ts';
+import { openDesktop } from '../session/open-desktop.ts';
+import type { DesktopPlan } from '../session/open-desktop.ts';
+import type { SavedPage } from '../state/read-view.ts';
+import type { ComputerScope } from '../types.ts';
+import { pageView } from './page-view.ts';
+import type { PageView } from './page-view.ts';
+import { runPageAsk } from './run-page-ask.ts';
+import type { PageAskPlan } from './run-page-ask.ts';
+import type { PageRead } from './types.ts';
+import { writePage } from './write-page.ts';
+
+export interface ActPlan extends PageAskPlan {
+  readonly desktop: DesktopPlan;
+  readonly files: Files;
+}
+
+export interface AskedPage {
+  readonly ask: GuestAsk;
+
+  // The view that the act was decided on, whose tab must still belong to the guest that opened it.
+  readonly view: SavedPage | null;
+
+  readonly saved?: never;
+
+  // One control to picture first. Its picture is the one that the answer shows.
+  readonly picture?: GuestAsk;
+}
+
+// Another part of a view that is saved already, which needs no desktop.
+export interface AskedSaved {
+  readonly saved: PageView;
+}
+
+export interface PageOperation<Input extends object> extends ActFields<Input> {
+  // Reads what to ask of the browser, or why not to.
+  readonly readAsk: (
+    context: AttemptContext<ComputerScope>,
+    input: Input,
+  ) => Promise<ActRefused | AskedPage | AskedSaved>;
+  readonly as?: (input: Input) => 'controls' | 'text';
+  readonly showsPicture?: true;
+}
+
+type PageValue = PageRead | { readonly kind: 'saved'; readonly view: PageView };
+
+// An act of the browser that answers with the page that follows it, saved as a view.
+export function buildPageOperation<Input extends object>(
+  plan: ActPlan,
+  spec: PageOperation<Input>,
+): ActOperation<Input, PageView, PageValue> {
+  return buildActOperation<Input, PageView, PageValue>(plan.files, {
+    ...spec,
+    output: pageView,
+    attempt: (context, input) => runPageAttempt(plan, spec, context, input),
+    write: (tx, written) => {
+      const value = written.value;
+
+      if (value.kind === 'saved') {
+        return Promise.resolve(value.view);
+      }
+
+      return writePage(tx, plan.files, {
+        by: written.by,
+        read: value,
+        as: spec.as?.(written.input) ?? 'controls',
+        showsPicture: spec.showsPicture === true,
+      });
+    },
+  });
+}
+
+async function runPageAttempt<Input extends object>(
+  plan: ActPlan,
+  spec: PageOperation<Input>,
+  context: AttemptContext<ComputerScope>,
+  input: Input,
+): Promise<ActRefused | Acted<PageValue>> {
+  const asked = await spec.readAsk(context, input);
+
+  if ('kind' in asked) {
+    return asked;
+  }
+
+  if (asked.saved !== undefined) {
+    return { kind: 'acted', value: { kind: 'saved', view: asked.saved } };
+  }
+
+  await using desktop = await openDesktop(plan.desktop, context, spec.opens);
+
+  if (asked.view !== null && asked.view.guest !== desktop.guest.guest) {
+    return toActRefused({ reason: 'gone', mayHaveActed: false });
+  }
+
+  const read = await runPageAsk(plan, context, {
+    desktop,
+    isOwn: spec.opens === 'own',
+    ask: asked.ask,
+    ...(asked.picture === undefined ? {} : { picture: asked.picture }),
+  });
+
+  return read.kind === 'refused' ? read : { kind: 'acted', value: read };
+}

@@ -1,0 +1,18 @@
+import { expect, test } from 'bun:test';
+import { CONTROL_CLOSE, CONTROL_OPEN } from '@heynixie/computer-wire';
+import { buildControl } from '../test-utils/build-control.ts';
+import { formatPageText } from './format-page-text.ts';
+
+test.each([
+  ['controls', String.raw`Tide [E4 textbox "Search" = "lamp"] and [E5 button "Say \"go\""]`],
+  ['text', 'Tide  and '],
+] as const)('it gives a page as %s', (as, expected) => {
+  const text = `Tide ${CONTROL_OPEN}E4${CONTROL_CLOSE} and ${CONTROL_OPEN}E5${CONTROL_CLOSE}`;
+
+  const controls = [
+    buildControl({ control: 'E4', role: 'textbox', name: 'Search', value: 'lamp' }),
+    buildControl({ control: 'E5', role: 'button', name: 'Say "go"' }),
+  ];
+
+  expect(formatPageText(text, controls, as)).toBe(expected);
+});

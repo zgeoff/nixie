@@ -10,7 +10,7 @@ sign-ins.
 ```ts
 // Every read saves a view, and every act names the view it was decided on.
 const shop = await assistant.act('computer.browser-open', { url: 'https://tide.example' });
-// → { viewID: 'vue_3k9a', tabID: 't2', address, title, text, controls: [{ control: 'E4', … }] }
+// → { viewID: 'vue_3k9a', tabID: 't2', address, title, text: '… [E4 textbox "Search"] …', part, parts }
 
 await assistant.act('computer.browser-fill', {
   viewID,
@@ -29,7 +29,7 @@ await assistant.act('computer.hand-over', { reason: 'The bank wants a code from 
 // You, on the Computer page.
 await you.act('computer.watch', {}); // opened as a live connection
 await you.act('computer.take-over', { connectionID });
-await you.act('computer.hand-back', {});
+await you.act('computer.hand-back', { connectionID });
 ```
 
 ## What changes from v1, and why
@@ -80,6 +80,7 @@ const kit = defineFeature<ComputerTables>()({
   subjects: {
     desktop: { shortIDPrefix: 'dsk', neverForgotten: true },
     view: { shortIDPrefix: 'vue' },
+    clearing: { shortIDPrefix: 'clr', neverForgotten: true }, // nixie forgets it once the site is clear
   },
   migrations: COMPUTER_MIGRATIONS,
   uses: {
@@ -93,14 +94,16 @@ const kit = defineFeature<ComputerTables>()({
       carryOver: copyDisk, // the profile and the files, without the browser's caches
     }),
     files: files.use(),
-    messages: threads.messages.use({/* handedBack, watchOpened, watchClosed, askLapsed */}),
-    timers: timers.use({ onDue: endWhenDue }), // an idle take-over, an ask that lapses
+    messages: threads.messages.use({/* watched, takenOver, handedBack, askLapsed */}),
   },
 });
 
 export interface ComputerOptions {
   readonly image: string;
   readonly limits: SandboxLimits;
+  readonly clock: Clock; // when the last input of a take-over was
+  readonly threadID: string; // hears of the desktop when no other thread asked: the conversation
+  readonly ownerName: string; // what the messages about the desktop call you
 
   // What a typed text or an address must not hold, and what the browser may let out of a page.
   readonly scanText: SecretsService['scanText']; // (text, { shapes }) => { rule } | null
@@ -122,6 +125,9 @@ export interface ComputerOptions {
 const computer = createComputer({
   image,
   limits,
+  clock,
+  threadID: CONVERSATION_ID,
+  ownerName: settings.ownerName,
   scanText: secretsService.scanText,
   pageChecks: secretsService.unsealing.pageChecks,
   wasTyped: threads.wasTyped,
@@ -142,15 +148,16 @@ neverStanding: ['computer.browser-click', 'computer.browser-fill'],
 { name: 'allow-solving', ruling: 'allow', effects: ['computer.fetch', 'computer.send'], impact: { destinations: [{ kind: 'host', in: [solver.host] }] } },
 ```
 
-| Operation, each `computer.…`                                                                       | Who may call it  | Counts as                                                                                 |
-| -------------------------------------------------------------------------------------------------- | ---------------- | ----------------------------------------------------------------------------------------- |
-| `browser-open`, `browser-navigate`, `browser-reload`, `browser-download`                           | threads          | `computer.fetch`, a read                                                                  |
-| `browser-read`, `browser-screenshot`, `browser-scroll`, `screenshot`, `screen-scroll`, `read-file` | threads          | a read                                                                                    |
-| `browser-click`, `browser-fill`                                                                    | threads          | a click on a plain link is `computer.fetch`, a read. Anything else is `computer.send` too |
-| `screen-click`, `screen-type`                                                                      | threads          | `computer.screen-act` in the browser, and `computer.window-act` in any other window       |
-| `run`, `write-file`, `export-file`, `browser-close`                                                | threads          | its own name                                                                              |
-| `hand-over`, `cancel-hand-over`, `take-back`                                                       | the conversation | its own name                                                                              |
-| `watch`, `take-over`, `hand-back`                                                                  | you alone        | its own name                                                                              |
+| Operation, each `computer.…`                                                                       | Who may call it  | Counts as                                                                           |
+| -------------------------------------------------------------------------------------------------- | ---------------- | ----------------------------------------------------------------------------------- |
+| `browser-open`, `browser-navigate`, `browser-reload`                                               | threads          | `computer.fetch`, a read                                                            |
+| `browser-read`, `browser-screenshot`, `browser-scroll`, `screenshot`, `screen-scroll`, `read-file` | threads          | a read                                                                              |
+| `browser-click`, `browser-fill`, `browser-download`                                                | threads          | a plain link is `computer.fetch`, a read. Any other control is `computer.send` too  |
+| `screen-click`, `screen-type`                                                                      | threads          | `computer.screen-act` in the browser, and `computer.window-act` in any other window |
+| `run`, `write-file`, `export-file`, `browser-close`                                                | threads          | its own name                                                                        |
+| `hand-over`, `cancel-hand-over`, `take-back`                                                       | the conversation | its own name                                                                        |
+| `watch`, `take-over`, `hand-back`                                                                  | you alone        | its own name                                                                        |
+| `read`, who holds the desktop and the open ask, for the page and the banner                        | you alone        | a read                                                                              |
 
 "Threads" means the conversation and the tasks. No starter rule covers `computer.window-act`, so an
 act on another window asks, as in v1.
@@ -208,8 +215,9 @@ const click = kit.operation({
   },
 });
 
-// opening: the newest finished action of this feature that said contacts: 'any' and that nobody
-// forgot, with the sites still to clear. An act reads it with context.read(readLastOpening).
+// openings: the finished actions of this feature that said contacts: 'any', the newest first, each
+// until its thread is forgotten. The first that may still open the desktop does. An action may not
+// once its answer is forgotten, such as when its view is, so the next one is tried.
 async function openDesktop(opening: DesktopOpening | null, signal): Promise<OpenSandbox> {
   if (opening === null) throw new SendRefusedError('no page is open. Open one first');
 
@@ -227,13 +235,15 @@ async function openDesktop(opening: DesktopOpening | null, signal): Promise<Open
 }
 ```
 
-| The action                                             | `destinations`                | `contacts` | Opens the desktop with |
-| ------------------------------------------------------ | ----------------------------- | ---------- | ---------------------- |
-| opens, navigates to or downloads from an address       | its host                      | `'any'`    | its own attempt        |
-| runs a command, or reads, writes or exports a file     | none                          | `'any'`    | its own attempt        |
-| watches or takes over                                  | none                          | `'any'`    | itself                 |
-| reads, pictures, scrolls, clicks or fills an open page | the page's host, and a link's | `[]`       | the last opening       |
-| acts on or pictures the whole screen                   | the host of the page in front | `[]`       | the last opening       |
+| The action                                             | `destinations`                | `contacts` | Opens the desktop with                               |
+| ------------------------------------------------------ | ----------------------------- | ---------- | ---------------------------------------------------- |
+| opens, navigates to or downloads from an address       | its host                      | `'any'`    | its own attempt                                      |
+| runs a command, or reads, writes or exports a file     | none                          | `'any'`    | its own attempt                                      |
+| watches                                                | none                          | `'any'`    | itself                                               |
+| takes over                                             | none                          | `'any'`    | the watch, open already                              |
+| hands or takes back                                    | none                          | `'any'`    | the watch, or the last opening once the page is gone |
+| reads, pictures, scrolls, clicks or fills an open page | the page's host, and a link's | `[]`       | the last opening                                     |
+| acts on or pictures the whole screen                   | the host of the page in front | `[]`       | the last opening                                     |
 
 - The desktop's own program, the guest, outlives the act that started it. The sandboxes service
   stops what an opening started once that opening closes, so the first act starts the guest as a
@@ -242,8 +252,8 @@ async function openDesktop(opening: DesktopOpening | null, signal): Promise<Open
   an earlier one is closed.
 - A page can load parts from any site, so opening one says `'any'`. The card says that too. A rule
   that denies a host still stops an address there, because the host is a destination.
-- Forgetting the conversation that opened a page takes its opening away. When none is left, the
-  assistant opens the page again.
+- Forgetting the conversation that opened a page takes its opening away, and so does forgetting the
+  view that the action answered with. When none is left, the assistant opens a page again.
 - While a restored copy of nixie is held, no opening counts and the desktop stays asleep.
 - `browser-download` also lists `computer.files-changed` in its `recordsUse`.
 - Every operation that waits or is refused while you hold the computer has `uses: [DESKTOP]`. The
@@ -262,10 +272,14 @@ async function openDesktop(opening: DesktopOpening | null, signal): Promise<Open
 | `browser-screenshot` | `tabID`, `control?`                                      | Saves a view. Refused while a filled card or a locked password is on the page, with that reason                                                                         |
 | `browser-scroll`     | `tabID`, `to: 'up', 'down' or a control`                 | Saves a view                                                                                                                                                            |
 | `browser-close`      | `tabID`                                                  |                                                                                                                                                                         |
-| `browser-download`   | `viewID`, `control`                                      | Saves the file in the desktop's folder, 25 MiB at most. The result gives its path                                                                                       |
+| `browser-download`   | `viewID`, `control`                                      | Saves the file in the desktop's folder, 25 MiB at most. The result gives its path. It presses the control, so a button counts as a click does                           |
 | `browser-click`      | `viewID`, `control`                                      | A link is plain when its address is in the page and no script handles it                                                                                                |
 | `browser-fill`       | `viewID`, `control`, `value`, `submit?: true`            | One field. An empty value clears it, and `submit` presses Enter in it. Refuses a value that holds a secret, and names `vault.sign-in` when the control takes a password |
 
+- The words mark each control in its place, such as `[E4 textbox "Search" = "lamp"]`, and
+  `as: 'text'` leaves the marks out. A list beside the words would give each name a second time,
+  with the marks around outside text once more.
+- nixie names a tab once and for all: a new guest counts on from the last tab that nixie knows.
 - Each of them answers with the page that follows. The view keeps the whole text, and a long one
   comes in parts: the result has `part` and `parts`, and `browser-read` gives the next.
 - When a site's bot protection answers in place of the page, `blocked` says why, and that trying
@@ -362,14 +376,16 @@ const takeOver = kit.operation({
   computer, and can watch.
 - **A hand-back** is a send too. It reads the open tabs, the window in front and the terminal's
   text. Its `record` releases the hold, however the send ended.
-- **It ends by itself** after 30 minutes with no input, or when nixie restarts. The assistant can
-  end it with `take-back`.
-- **An ask to take over** lapses after an hour. Your taking over answers it, and the assistant can
-  withdraw it.
-- **The assistant hears** when a watch opens or closes, when you take over, and what is open when
-  you hand back: the sites you visited, the tabs, the window in front and whether the browser
-  restarted. A message goes to the thread that asked, and otherwise to the conversation. It never
-  hears what you typed.
+- **It ends by itself** after 30 minutes with no input, or when nixie restarts. The worker
+  `stay-awake` ends it, and leaves out what the window in front says, because no rule judged that
+  page. The assistant can end it with `take-back`.
+- **An ask to take over** lapses after an hour, which the same worker sees to. Your taking over
+  answers it, and the assistant can withdraw it.
+- **The assistant hears** when you start and stop watching, when you take over, and what is open
+  when you hand back. The worker tells of a watch that closed at its next round, so a page that
+  loads again says nothing. A hand-back tells the sites you visited, the tabs, the window in front
+  and whether the browser restarted. A message goes to the thread that asked, and otherwise to the
+  conversation. It never hears what you typed.
 
 ### Staying awake
 
@@ -386,7 +402,9 @@ kit.worker({
   name: 'stay-awake',
   everyMs: 60_000,
   runsWhileHeld: true,
-  wakesOn: { kinds: ['computer.opened', 'computer.viewed', 'computer.taken-over'] },
+  wakesOn: {
+    kinds: ['computer.opened', 'computer.viewed', 'computer.taken-over', 'computer.asked'],
+  },
   work: async ({ read }) => {
     const cards = await read((tx) => tx.readOpenQuestions({ uses: DESKTOP })); // 72 hours at most
     const live = await read(readWatchAndTakeOver);
@@ -404,6 +422,7 @@ The distribution hands these to the vault and the wallet. Neither of them import
 ```ts
 interface BrowserView {
   readonly tab: string; // names the tab and the page it showed, as the guest does: 't2.7'
+  readonly guest: string; // a tab belongs to one guest, so a later one types nothing
   readonly opening: DesktopOpening | null; // as it stands when the view is read
   readonly origin: string; // 'https://shop.example'
   readonly host: string;
@@ -435,8 +454,8 @@ computer.readView; // WiredReadPort<[viewID], BrowserView | null>
 // The caller reads the view in its attempt, and hands it on. Each of the next three opens the desktop
 // with view.opening, and touches only view.tab.
 computer.fillPage; // (fill: OpenedFill, view) => Promise<FillReport>
-computer.readLanding; // (view, signal) => Promise<Landing>. Waits out a bank's check, 5 minutes at most
-computer.savePage; // (view, signal) => Promise<Uint8Array>, scrubbed, for a fill that failed
+computer.readLanding; // (view, { bankOrigins, signal }) => Promise<Landing>. Waits out a bank's check, 5 minutes at most
+computer.readPageCopy; // (view, signal) => Promise<Uint8Array>, scrubbed, for a fill that failed
 computer.clearSite; // WiredPort<[origins], void>. Notes the sites, which the next opening of any kind clears
 computer.readIsActing; // for the places page, which takes no change while the assistant acts
 computer.waiting; // the open ask to take over, for notifications: an alert, with wakesOn: ['computer.desktop']
@@ -456,6 +475,7 @@ until it has. Any opening of the desktop does it first, so nobody meets a forgot
 | `computer.opened`, on the desktop                             | the action, whether the disk is new      | nothing                                 |
 | `computer.files-changed`, on the desktop                      | nothing                                  | nothing                                 |
 | `computer.taken-over`, `computer.handed-back`, on the desktop | the connection, how it ended             | the sites and tabs                      |
+| `computer.site-noted`, on the clearing                        | nothing                                  | the origins to clear                    |
 | `computer.asked`, `computer.ask-ended`, on the desktop        | the thread, when it lapses, how it ended | the reason                              |
 
 - The tables are `computer_views`, `computer_openings`, `computer_sites_to_clear` and
@@ -500,6 +520,8 @@ until it has. Any opening of the desktop does it first, so nobody meets a forgot
   last connection closes, and the guest ends by itself 3 minutes later, or at once on a hangup or a
   stop signal. It handles the hangup itself before the display starts, because Playwright catches it
   while Chromium is open. It stops Xvfb first, because Xvfb never ends on a hangup.
+- **A move.** nixie ends the old desktop's guest before it copies the profile, so the browser writes
+  its sign-ins down and changes nothing during the copy.
 - **One nixie.** Each connection names the nixie that opened it. A guest that an earlier nixie
   started, such as one that a sandbox host froze and woke again, ends, and a new one starts.
 - **Start.** A new guest ends any earlier guest and every process of the three accounts before it
@@ -509,7 +531,7 @@ until it has. Any opening of the desktop does it first, so nobody meets a forgot
 
 | Arrives                     | What happens                                                                                                                                                           |
 | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| a forget of a view          | The page stays open. An act that names the view is refused, and the assistant reads the page again                                                                     |
+| a forget of a view          | The page stays open. An act that names the view is refused, and the assistant reads the page again, or opens it again when nixie holds no other view of it             |
 | a pause                     | An act under way ends, and queued ones wait. You can still watch, take over and hand back                                                                              |
 | a restart of nixie          | The desktop sleeps, so the tabs close. A take-over ends and the assistant hears of it. A click that was out ends as failed, and says that it may have happened         |
 | a silent guest              | The time limit ends the act the same way                                                                                                                               |

@@ -23,6 +23,9 @@ const helloSchema = z.strictObject({
   nixie: z.string(),
   timeZone: z.string(),
   locale: z.string().nullable(),
+
+  // The number of the first tab that a new guest opens, past every one that nixie knows.
+  firstTab: z.number().int(),
 });
 
 export type Hello = z.infer<typeof helloSchema>;

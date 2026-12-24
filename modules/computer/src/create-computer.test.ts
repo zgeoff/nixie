@@ -1,0 +1,464 @@
+import { expect, test } from 'bun:test';
+import { forgetAndReadTraces, waitForQuiet } from '@heynixie/kernel/test-utils';
+import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
+import { askToChange } from './test-utils/ask-to-change.ts';
+import { buildControl } from './test-utils/build-control.ts';
+import { denyHost } from './test-utils/deny-host.ts';
+import type { ComputerHostOptions } from './test-utils/start-computer-host.ts';
+import { USER, startComputerHost } from './test-utils/start-computer-host.ts';
+
+async function setupTest(options: ComputerHostOptions = {}) {
+  const shop = 'https://tide.example/shop';
+  const lamp = 'https://tide.example/lamp';
+
+  const host = await startComputerHost(options);
+
+  host.desktop.web.set(shop, {
+    title: 'Shop',
+    text: 'Find a \u{E000}E4\u{E001} or \u{E000}E7\u{E001}',
+    controls: [
+      buildControl({ control: 'E4', role: 'textbox', name: 'Search', value: '' }),
+      buildControl({ control: 'E7', role: 'link', name: 'Lamp', address: lamp, isPlainLink: true }),
+      buildControl({ control: 'E9', role: 'button', name: 'Buy' }),
+    ],
+    leadsTo: { E4: lamp, E7: lamp, E9: lamp },
+  });
+
+  host.desktop.web.set(lamp, { title: 'Lamp', text: 'A brass lamp' });
+
+  const open = async (url = shop) => {
+    const opened = await host.assistant.act('computer.browser-open', { url });
+
+    invariant(opened.kind === 'done', () => `the page did not open: ${JSON.stringify(opened)}`);
+
+    return opened.value;
+  };
+
+  return { ...host, shop, lamp, open };
+}
+
+test('it opens a page and answers with a view that marks each control', async () => {
+  const ctx = await setupTest();
+
+  const opened = await ctx.assistant.act('computer.browser-open', {
+    url: 'https://TIDE.example/shop',
+  });
+
+  expect(opened).toMatchObject({
+    kind: 'done',
+    value: {
+      tabID: 't1',
+      address: ctx.shop,
+      title: 'Shop',
+      text: 'Find a [E4 textbox "Search"] or [E7 link "Lamp"]',
+      part: 1,
+      parts: 1,
+      isNewDisk: true,
+    },
+  });
+});
+
+test('it finds the page of one act still open for the next', async () => {
+  const ctx = await setupTest();
+  const view = await ctx.open();
+
+  const clicked = await ctx.assistant.act('computer.browser-click', {
+    viewID: view.viewID,
+    control: 'E7',
+  });
+
+  expect(clicked).toMatchObject({
+    kind: 'done',
+    value: { tabID: 't1', address: ctx.lamp, text: 'A brass lamp' },
+  });
+});
+
+test('it fills a control and sends its form', async () => {
+  const ctx = await setupTest();
+  const view = await ctx.open();
+
+  const filled = await ctx.assistant.act('computer.browser-fill', {
+    viewID: view.viewID,
+    control: 'E4',
+    value: 'lamp',
+    submit: true,
+  });
+
+  expect(filled).toMatchObject({ kind: 'done', value: { address: ctx.lamp } });
+
+  expect(ctx.desktop.asked.at(-1)).toMatchObject({
+    kind: 'fill',
+    control: 'E4',
+    value: 'lamp',
+    isSubmitted: true,
+  });
+});
+
+test('it follows a plain link without asking, and asks before it presses a button', async () => {
+  const ctx = await setupTest({ policy: askToChange });
+  const view = await ctx.open();
+
+  const act = (control: string) =>
+    ctx.assistant.act('computer.browser-click', { viewID: view.viewID, control });
+
+  const pressed = await act('E9');
+  const followed = await act('E7');
+
+  expect([pressed.kind, followed.kind]).toStrictEqual(['asked', 'done']);
+});
+
+test('it counts a download by a button as a press of the button', async () => {
+  const ctx = await setupTest({ policy: askToChange });
+  const view = await ctx.open();
+
+  const act = (control: string) =>
+    ctx.assistant.act('computer.browser-download', { viewID: view.viewID, control });
+
+  const pressed = await act('E9');
+  const followed = await act('E7');
+
+  expect(pressed.kind).toBe('asked');
+
+  expect(followed).toMatchObject({
+    kind: 'done',
+    value: { savedTo: 'downloads/tides.csv', bytes: 12 },
+  });
+});
+
+test('it shows the control on the picture of the view that the act was decided on', async () => {
+  const ctx = await setupTest({ policy: askToChange });
+  const view = await ctx.open();
+
+  await ctx.assistant.act('computer.browser-click', { viewID: view.viewID, control: 'E9' });
+
+  const user = ctx.host.capability(USER, ['kernel.questions']);
+
+  const listed = await user.act('kernel.questions', { state: 'open' });
+
+  expect(listed).toMatchObject({
+    kind: 'done',
+    value: [
+      {
+        description: {
+          kind: 'drawn',
+          value: {
+            sentence: 'Click "Buy" on tide.example',
+            fields: [
+              { label: 'Page', value: ctx.shop },
+              { label: 'Control', value: 'button "Buy"' },
+              { label: 'Screen', file: { type: 'files.file' }, point: { x: 0.5, y: 0.5 } },
+            ],
+          },
+        },
+      },
+    ],
+  });
+});
+
+test('it refuses an act on a page that the tab has left, with a view of the page there now', async () => {
+  const ctx = await setupTest();
+  const view = await ctx.open();
+
+  await ctx.assistant.act('computer.browser-navigate', { tabID: 't1', url: ctx.lamp });
+
+  const clicked = await ctx.assistant.act('computer.browser-click', {
+    viewID: view.viewID,
+    control: 'E9',
+  });
+
+  expect(clicked).toMatchObject({
+    kind: 'refused',
+    refusal: { kind: 'page-changed', view: { tabID: 't1', address: ctx.lamp } },
+  });
+});
+
+test('it refuses an act on a tab of a browser that has restarted since', async () => {
+  const ctx = await setupTest();
+  const view = await ctx.open();
+
+  ctx.desktop.end();
+
+  await ctx.open(ctx.lamp);
+
+  const clicked = await ctx.assistant.act('computer.browser-click', {
+    viewID: view.viewID,
+    control: 'E9',
+  });
+
+  expect(clicked).toMatchObject({ kind: 'refused', refusal: { kind: 'tab-closed' } });
+});
+
+test('it never gives a tab the name of an earlier one', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.open();
+
+  ctx.desktop.end();
+
+  const second = await ctx.open();
+
+  expect([first.tabID, second.tabID]).toStrictEqual(['t1', 't2']);
+});
+
+test('it keeps a page of a denied site from the assistant, whoever opened it', async () => {
+  const ctx = await setupTest({ policy: denyHost('reef.example') });
+  const view = await ctx.open();
+
+  ctx.desktop.web.set('https://reef.example/', { text: 'kept from the assistant' });
+
+  const tab = ctx.desktop.tabs.get('t1');
+
+  invariant(tab !== undefined, 'the page is open');
+
+  tab.address = 'https://reef.example/';
+
+  const read = await ctx.assistant.act('computer.browser-read', { tabID: view.tabID });
+
+  expect(read).toMatchObject({
+    kind: 'refused',
+    refusal: { kind: 'site-denied', message: expect.stringContaining('you blocked reef.example') },
+  });
+
+  expect(JSON.stringify(read)).not.toContain('kept from');
+});
+
+test.each([
+  ['as it is', 'https://tide.example/?key=marlow-secret'],
+  ['in other letters', 'https://MARLOW-SECRET.example/'],
+  ['escaped', 'https://tide.example/%6Darlow-secret'],
+])('it refuses an address that holds a secret, %s', async (_case, url) => {
+  const ctx = await setupTest({
+    computer: {
+      scanText: (text) =>
+        decodeURIComponent(text).includes('marlow-secret') ? { rule: 'kept' } : null,
+    },
+  });
+
+  const opened = await ctx.assistant.act('computer.browser-open', { url });
+
+  expect(opened).toMatchObject({ kind: 'refused', refusal: { kind: 'holds-secret' } });
+  expect(ctx.desktop.asked).toBeEmpty();
+});
+
+test('it leaves out the shapes of keys for an address that the user typed', async () => {
+  const scanned: boolean[] = [];
+
+  const ctx = await setupTest({
+    computer: {
+      wasTyped: (_wired, _action, text) => Promise.resolve(text.endsWith('/shop')),
+      scanText: (_text, options) => {
+        scanned.push(options.shapes);
+
+        return null;
+      },
+    },
+  });
+
+  ctx.desktop.web.set(ctx.lamp, { title: 'Lamp' });
+
+  await ctx.open(ctx.shop);
+  await ctx.open(ctx.lamp);
+
+  expect(new Set(scanned.slice(0, 1))).toStrictEqual(new Set([false]));
+  expect(scanned.at(-1)).toBeTrue();
+});
+
+test('it refuses to type a secret, and to type into a password', async () => {
+  const ctx = await setupTest({
+    computer: { scanText: (text) => (text === 'marlow-secret' ? { rule: 'kept' } : null) },
+  });
+
+  ctx.desktop.web.set(ctx.shop, {
+    controls: [
+      buildControl({ control: 'E1', role: 'textbox', name: 'Search' }),
+      buildControl({ control: 'E2', role: 'textbox', name: 'Password', takesPassword: true }),
+    ],
+  });
+
+  const view = await ctx.open();
+
+  const fill = (control: string, value: string) =>
+    ctx.assistant.act('computer.browser-fill', { viewID: view.viewID, control, value });
+
+  const secret = await fill('E1', 'marlow-secret');
+  const password = await fill('E2', 'tide');
+
+  expect([secret, password]).toMatchObject([
+    { kind: 'refused', refusal: { kind: 'holds-secret' } },
+    {
+      kind: 'refused',
+      refusal: { kind: 'takes-password', message: expect.stringContaining('vault') },
+    },
+  ]);
+});
+
+test('it takes no picture and no click of a page that holds a card, and still reads it', async () => {
+  const held = new Set<string | null>();
+
+  const findHeld = (page: string | null) => (held.has(page) ? 'The page holds a card.' : null);
+
+  const ctx = await setupTest({
+    computer: {
+      pageChecks: {
+        findRequestRefusal: () => null,
+        findTabRefusal: findHeld,
+        findPictureRefusal: findHeld,
+      },
+    },
+  });
+
+  const view = await ctx.open();
+
+  held.add('t1.1');
+
+  const clicked = await ctx.assistant.act('computer.browser-click', {
+    viewID: view.viewID,
+    control: 'E9',
+  });
+
+  const pictured = await ctx.assistant.act('computer.browser-screenshot', { tabID: 't1' });
+  const read = await ctx.assistant.act('computer.browser-read', { tabID: 't1' });
+
+  expect([clicked, pictured, read]).toMatchObject([
+    { kind: 'refused', refusal: { kind: 'page-held' } },
+    { kind: 'refused', refusal: { kind: 'page-held' } },
+    { kind: 'done', value: { title: 'Shop' } },
+  ]);
+
+  expect(ctx.desktop.asked.at(-1)).toStrictEqual({ kind: 'read', tab: 't1', withPicture: false });
+});
+
+test('it asks the page checks before a request leaves a page', async () => {
+  const ctx = await setupTest({
+    computer: {
+      pageChecks: {
+        findRequestRefusal: (request) => (request.url.includes('reef') ? 'it holds a card' : null),
+        findTabRefusal: () => null,
+        findPictureRefusal: () => null,
+      },
+    },
+  });
+
+  const answers: unknown[] = [];
+
+  ctx.desktop.reply = async () => {
+    const answer = await ctx.desktop.question({
+      kind: 'check-request',
+      url: 'https://reef.example/',
+      text: '',
+    });
+
+    answers.push(answer);
+
+    return null;
+  };
+
+  await ctx.open();
+
+  expect(answers).toStrictEqual([{ kind: 'check-request', refusal: 'it holds a card' }]);
+});
+
+test('it gives each part of a long page as it was saved', async () => {
+  const ctx = await setupTest();
+
+  const line = `${'tide '.repeat(40)}\n`;
+
+  ctx.desktop.web.set(ctx.shop, { text: `${line.repeat(150)}the last words` });
+
+  const view = await ctx.open();
+
+  ctx.desktop.web.set(ctx.shop, { text: 'the page changed' });
+
+  const last = await ctx.assistant.act('computer.browser-read', {
+    viewID: view.viewID,
+    part: view.parts,
+  });
+
+  expect(view.parts).toBe(2);
+
+  expect(last).toMatchObject({
+    kind: 'done',
+    value: { viewID: view.viewID, part: 2, text: expect.stringContaining('the last words') },
+  });
+});
+
+test('it tells the caller of a silent desktop that no answer came', async () => {
+  const ctx = await setupTest();
+  const view = await ctx.open();
+
+  ctx.desktop.reply = (ask) => (ask.kind === 'click' ? new Promise(() => {}) : null);
+
+  const clicked = ctx.assistant.act('computer.browser-click', {
+    viewID: view.viewID,
+    control: 'E9',
+  });
+
+  await waitFor(() => {
+    expect(ctx.desktop.asked.at(-1)?.kind).toBe('click');
+  });
+
+  // The act has a minute, and the kernel gives it five seconds more to return.
+  ctx.clock.advance(60_000);
+
+  await waitFor(() => {
+    expect(ctx.desktop.gaveUp).toHaveLength(1);
+  });
+
+  await waitForQuiet();
+
+  ctx.clock.advance(5000);
+
+  const answered = await clicked;
+
+  expect(answered).toMatchObject({
+    kind: 'sent',
+    outcome: { kind: 'failed', mayHaveGone: true },
+  });
+});
+
+test('it opens nothing for an act once the work that opened the page is forgotten', async () => {
+  const ctx = await setupTest();
+  const view = await ctx.open();
+
+  const user = ctx.host.capability(USER, ['kernel.forget']);
+
+  await user.act('kernel.forget', { subject: { type: 'threads.thread', id: 'conversation' } });
+
+  const clicked = await ctx.elsewhere.act('computer.browser-click', {
+    viewID: view.viewID,
+    control: 'E9',
+  });
+
+  expect(clicked).toMatchObject({
+    kind: 'sent',
+    outcome: { kind: 'failed', reason: expect.stringContaining('no page is open') },
+  });
+});
+
+test('it forgets the words and the picture of a page with its view', async () => {
+  const ctx = await setupTest();
+
+  ctx.desktop.web.set(ctx.shop, { title: 'an odd brass lantern', text: 'nothing' });
+
+  const view = await ctx.open();
+
+  const user = ctx.host.capability(USER, ['kernel.forget']);
+
+  const traces = await forgetAndReadTraces(ctx, {
+    words: 'an odd brass lantern',
+    forget: () =>
+      user.act('kernel.forget', { subject: { type: 'computer.view', id: view.viewID } }),
+  });
+
+  expect(traces.after).toStrictEqual([]);
+});
+
+test('it closes a tab', async () => {
+  const ctx = await setupTest();
+  const view = await ctx.open();
+  const closed = await ctx.assistant.act('computer.browser-close', { tabID: view.tabID });
+  const read = await ctx.assistant.act('computer.browser-read', { tabID: view.tabID });
+
+  expect(closed.kind).toBe('done');
+  expect(read).toMatchObject({ kind: 'refused', refusal: { kind: 'tab-closed' } });
+});

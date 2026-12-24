@@ -1,0 +1,18 @@
+{
+  "name": "@heynixie/solver-capsolver",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the answers to a page that asks for proof of a person, bought from CapSolver",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/kernel": "workspace:*",
+    "@zgeoff/std": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@zgeoff/testing": "catalog:"
+  }
+}
