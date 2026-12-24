@@ -2377,17 +2377,17 @@ test('it erases the result of creating a task and of setting its time again once
     await ctx.act('kernel.result', { actionID: again.actionID }),
   ];
 
-  const erased = {
-    result: {
-      kind: 'failed',
-      actionID: expect.any(String),
-      reason: 'the record of this action was forgotten',
-    },
-    input: { kind: 'forgotten' },
-    card: null,
+  const result = {
+    kind: 'failed',
+    actionID: expect.any(String),
+    reason: 'the record of this action was forgotten',
   };
 
-  expect(results).toStrictEqual([erased, erased]);
+  // The second create wrote nothing of the task, so its input stays.
+  expect(results).toStrictEqual([
+    { result, input: { kind: 'forgotten' }, card: null },
+    { result, input: { kind: 'present', value: sow }, card: null },
+  ]);
 });
 
 test('it keeps the card, the words and the result of a task that waits for nothing after you forget another', async () => {
