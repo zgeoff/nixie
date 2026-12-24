@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import type { Changed } from '@heynixie/agent';
 import { toBroughtReach } from '@heynixie/kernel';
 import { waitFor } from '@zgeoff/testing';
 import { z } from 'zod';
@@ -1160,5 +1161,85 @@ test('it gives no new form with a refusal of a tool that is as it was loaded', a
   expect(ctx.requests[2]?.messages.at(-1)).toMatchObject({
     name: 'shed_paint',
     text: "data must have required property 'subject'",
+  });
+});
+
+test('it asks the context sources again with what a tool changed, and shows the model what they give before it answers', async () => {
+  const heard: Changed[] = [];
+
+  const ctx = await setupTest({
+    contextSources: [
+      (query) => {
+        heard.push(...query.changed);
+
+        return Promise.resolve(
+          query.changed.map((change) => ({
+            title: 'Earlier plantings',
+            text: `Earlier you grew ${change.text} by the north wall.`,
+            sources: [],
+          })),
+        );
+      },
+    ],
+  });
+
+  ctx.script(
+    {
+      toolUses: [
+        { name: 'yard_plant', input: { seed: 'beans' } },
+        { name: 'time_now', input: {} },
+      ],
+    },
+    { text: 'Planted.' },
+  );
+
+  await ctx.post({ text: 'Plant the beans.' });
+
+  expect({ heard, read: JSON.stringify(ctx.requests.at(-1)?.messages) }).toStrictEqual({
+    heard: [{ operation: 'yard.plant', text: 'beans' }],
+    read: expect.stringContaining('Earlier you grew beans by the north wall.'),
+  });
+});
+
+test('it asks the context sources with what an approved action changed, as its result comes', async () => {
+  const heard: Changed[] = [];
+
+  const ctx = await setupTest({
+    asks: ['yard.plant'],
+    contextSources: [
+      (query) => {
+        heard.push(...query.changed);
+
+        return Promise.resolve(
+          query.changed.map((change) => ({
+            title: 'Earlier plantings',
+            text: `Earlier you grew ${change.text} by the north wall.`,
+            sources: [],
+          })),
+        );
+      },
+    ],
+  });
+
+  ctx.script(
+    { toolUses: [{ name: 'yard_plant', input: { seed: 'beans' } }] },
+    { text: 'I asked you.' },
+    { text: 'Planted.' },
+  );
+
+  await ctx.post({ text: 'Plant the beans.' });
+
+  const heardBefore = [...heard];
+
+  await ctx.answer('approve');
+
+  expect({
+    heardBefore,
+    heard,
+    read: JSON.stringify(ctx.requests.at(-1)?.messages),
+  }).toStrictEqual({
+    heardBefore: [],
+    heard: [{ operation: 'yard.plant', text: 'beans' }],
+    read: expect.stringContaining('Earlier you grew beans by the north wall.'),
   });
 });

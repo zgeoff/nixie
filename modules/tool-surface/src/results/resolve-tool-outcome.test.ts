@@ -108,6 +108,44 @@ async function setupTest() {
   };
 }
 
+test('it says what the action changed, also when its result cannot be shown', async () => {
+  const ctx = await setupTest();
+
+  const done = {
+    kind: 'done',
+    actionID: toTagged<ActionID>('action-1'),
+    changed: 'Peas in the north bed',
+  } as const;
+
+  const shown = await ctx.readOutcome(z.string(), { ...done, value: 'sown' });
+
+  const readPicture = () =>
+    ctx.readOutcome(z.object({ picture: field.file() }), {
+      ...done,
+      value: { picture: '9f2c-file' },
+    });
+
+  ctx.failing.reads = 3;
+
+  await expect(readPicture()).rejects.toThrow();
+  await expect(readPicture()).rejects.toThrow();
+
+  const unshown = await readPicture();
+
+  const outcome = {
+    kind: 'done',
+    actionID: 'action-1',
+    sources: 'untraced',
+    isPrivate: false,
+    changed: { operation: 'garden.snap', text: 'Peas in the north bed' },
+  };
+
+  expect({ shown, unshown }).toStrictEqual<unknown>({
+    shown: { ...outcome, text: '"sown"', isError: false },
+    unshown: { ...outcome, text: expect.any(String), isError: true },
+  });
+});
+
 test('it shows a file the thread may open by its short ID, type and size, with its name fenced', async () => {
   const ctx = await setupTest();
 

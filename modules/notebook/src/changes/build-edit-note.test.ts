@@ -121,7 +121,11 @@ test('it applies an edit made from the current version', async () => {
 
 test.each([
   ['an edit that keeps the note as it was', { body: 'Oats and rye.' }, { isPrivate: true }],
-  ['an edit that makes the note public', { isPrivate: false, body: 'Oats and rye.' }, {}],
+  [
+    'an edit that makes the note public',
+    { isPrivate: false, body: 'Oats and rye.' },
+    { changed: 'Oats and rye.' },
+  ],
 ] as const)(
   'it names the note as the source of %s, marked private unless it makes the note public',
   async (_name, change, marked) => {

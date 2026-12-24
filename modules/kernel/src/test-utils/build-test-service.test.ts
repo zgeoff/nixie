@@ -226,6 +226,7 @@ test('it hands a service what its access picks of a feature transaction', async 
     actionID: expect.any(String),
     sources: [],
     value: 'function',
+    changed: '',
   });
 });
 
@@ -329,6 +330,7 @@ test("it runs a service that another service's owner uses in that owner's transa
     actionID: expect.any(String),
     sources: [{ type: 'post.letter', id: expect.any(String) }],
     value: 'post.stamped',
+    changed: '',
   });
 });
 
@@ -427,6 +429,7 @@ test("it hands a service the action's word on access with the transaction", asyn
     actionID: expect.any(String),
     sources: [],
     value: true,
+    changed: '',
   });
 });
 
@@ -564,7 +567,7 @@ test("it runs a service's worker as the service's owner", async () => {
   await testHost.runWorker('chime.ringer');
 
   expect(rang).toStrictEqual([
-    { kind: 'done', actionID: expect.any(String), sources: [], value: 'system/chime' },
+    { kind: 'done', actionID: expect.any(String), sources: [], value: 'system/chime', changed: '' },
   ]);
 });
 
@@ -612,7 +615,7 @@ test("it grants a service a capability from its worker's round", async () => {
   await testHost.runWorker('chime.ringer');
 
   expect(rang).toStrictEqual([
-    { kind: 'done', actionID: expect.any(String), sources: [], value: 'owner' },
+    { kind: 'done', actionID: expect.any(String), sources: [], value: 'owner', changed: '' },
   ]);
 });
 

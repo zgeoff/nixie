@@ -301,8 +301,9 @@ already began with input that reads differently, it answers what became of the f
   gives it at once.
 - `pictures` holds the first 4 files of fields marked `isShown`, and the text says how many were
   left out. For a picture that the thread may not open, the agent shows only its marker.
-- `changed` is set for an action that ended `done` and changes your data, unless it is private. Its
-  text joins the operation's `content` fields.
+- `changed` is set, on a late result too, when the kernel's result
+  [says what the action changed](kernel-actions.md#what-a-result-says-it-changed). The kernel writes
+  its text.
 - What you changed on a card is said with the result, from `edits` on the result. A private line
   says only that you changed it.
 - The error text of a request to an outside service loses every known secret, and is then cut to

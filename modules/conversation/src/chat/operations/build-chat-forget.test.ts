@@ -152,6 +152,7 @@ test('it keeps a forgotten message in place with no text, and erases its event',
       actionID: expect.any(String),
       sources: [],
       value: { kind: 'forgotten', sources: [] },
+      changed: expect.any(String),
     },
     messages: [
       {

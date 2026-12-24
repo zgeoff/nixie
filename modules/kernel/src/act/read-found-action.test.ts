@@ -71,7 +71,12 @@ test('it finds an action by its key after the input schema renamed the field it 
   const restarted = await ctx.restartWithTitle();
   const found = await restarted.capability().findAction('shed.label', 'thread-1/call-1');
 
-  expect(found).toStrictEqual(acted);
+  invariant(acted.kind === 'done', acted.kind);
+
+  // The input as it was stored fits the schema no more, so nothing says what the action ran on.
+  const { changed: _, ...kept } = acted;
+
+  expect(found).toStrictEqual(kept);
 });
 
 test('it waits for an action under the key that still runs, and finds what it became', async () => {
@@ -197,11 +202,12 @@ test('it finds an action whose operation a release removed, where nothing brings
   const unknown = await you.findAction('shed.dig', 'thread-1/call-2');
   const repeat = await you.actByName('shed.dig', { bed: 'north' }, { once: 'thread-1/call-1' });
 
-  expect({ found, unknown, repeat }).toStrictEqual({
-    found: acted,
-    unknown: null,
-    repeat: acted,
-  });
+  invariant(acted.kind === 'done', acted.kind);
+
+  // Nothing says any more which words of its input were private, so what it changed is left out.
+  const { changed: _, ...kept } = acted;
+
+  expect({ found, unknown, repeat }).toStrictEqual({ found: kept, unknown: null, repeat: kept });
 });
 
 test('it gives another actor nothing of an action whose operation has gone', async () => {

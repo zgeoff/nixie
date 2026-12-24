@@ -120,6 +120,27 @@ test('it fences all of a late result as outside text once no feature has its ope
   });
 });
 
+test('it says what a late action changed, for the context sources', async () => {
+  const ctx = await setupTest();
+
+  const words = await ctx.readWords(
+    {
+      kind: 'done',
+      actionID: toTagged('action-1'),
+      sources: [],
+      value: null,
+      changed: 'The seed swap moved to Sunday',
+    },
+    true,
+  );
+
+  expect(words).toStrictEqual({
+    text: expect.stringContaining('"status":"done"'),
+    messageType: 'outcome',
+    changed: { operation: 'garden.post', text: 'The seed swap moved to Sunday' },
+  });
+});
+
 test('it leaves a private late result out', async () => {
   const ctx = await setupTest();
 

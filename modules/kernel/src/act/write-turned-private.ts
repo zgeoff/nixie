@@ -40,6 +40,7 @@ export async function writeTurnedPrivate(ktx: KernelWriteTx, taken: TakenCard): 
     description: card.description,
     reads: card.reads,
     isPrivate: taken.installed.operation.isPrivate !== undefined,
+    changesData: false,
     touched: taken.uses,
   });
 }

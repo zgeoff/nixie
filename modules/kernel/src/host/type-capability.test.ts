@@ -57,6 +57,7 @@ test('#capability types act by the operations in its reach, with each input and 
     actionID: expect.any(String),
     value: { crop: 'bean' },
     sources: [],
+    changed: 'bean',
   });
 });
 
@@ -80,5 +81,6 @@ test('#capability narrows to a reach inside its own, typed by the narrower reach
     actionID: expect.any(String),
     value: 3,
     sources: [],
+    changed: '',
   });
 });

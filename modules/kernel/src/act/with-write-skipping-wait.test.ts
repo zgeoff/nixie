@@ -185,6 +185,7 @@ test('#act frees the writer when an apply hangs outside the database', async () 
     actionID: expect.any(String),
     value: { labelID: expect.any(String) },
     sources: [{ type: 'garden.label', id: expect.any(String) }],
+    changed: 'basil',
   });
 });
 

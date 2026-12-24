@@ -6,11 +6,12 @@ import { ACTION_SETTLED } from './constants.ts';
 import { parseActionPayload } from './parse-action-payload.ts';
 import { parseOrNull } from './parse-or-null.ts';
 import { readKeptEdits } from './read-kept-edits.ts';
+import { resolveChanged } from './resolve-changed.ts';
 import type { ActDeps } from './types.ts';
 
-// The latest settled result of an action, with what the user changed as they approved it. A forgotten
-// or expired result reads as failed, naming which, so a caller that replays the action never learns
-// what it returned.
+// The latest settled result of an action, with the user's edits and what the action changed. A
+// forgotten or expired result reads as failed, naming which, so a caller that replays the action
+// never learns what it returned.
 export async function readActionResult(
   deps: ActDeps,
   ktx: KernelReadTx | KernelWriteTx,
@@ -31,11 +32,13 @@ export async function readActionResult(
 
   const installed = deps.context.operations.get(row.operation);
 
-  return addEdits(pickSettledResult(actionID, read), edits, {
+  const result = addEdits(pickSettledResult(actionID, read), edits, {
     // Nothing says any more what a gone operation keeps private.
     mayBePrivate: installed === undefined || installed.operation.isPrivate !== undefined,
     scrubText: deps.context.scrubText,
   });
+
+  return result.kind === 'done' ? resolveChanged(deps, ktx, result) : result;
 }
 
 // v1's log says an entry's text went because it grew old, and that this is no error, apart from one

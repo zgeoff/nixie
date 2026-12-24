@@ -1,5 +1,5 @@
-import { isRecord } from '@zgeoff/std';
 import { isMatching, match } from 'ts-pattern';
+import { collectStrings } from '../../act/collect-strings.ts';
 import { ACTION_SETTLED } from '../../act/constants.ts';
 import { parseActionPayload } from '../../act/parse-action-payload.ts';
 import { parseOrNull } from '../../act/parse-or-null.ts';
@@ -89,20 +89,4 @@ function collectScrubbedText(result: ActionResult): string[] {
         .otherwise(() => []),
     )
     .otherwise(() => []);
-}
-
-function collectStrings(value: unknown): string[] {
-  if (typeof value === 'string') {
-    return [value];
-  }
-
-  if (Array.isArray(value)) {
-    return value.flatMap((item: unknown) => collectStrings(item));
-  }
-
-  if (isRecord(value)) {
-    return Object.values(value).flatMap((item) => collectStrings(item));
-  }
-
-  return [];
 }

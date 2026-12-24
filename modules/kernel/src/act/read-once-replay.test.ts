@@ -169,7 +169,13 @@ test('it acts for the first time under a key when nixie crashed before the prepa
 
   expect({ digsBefore, repeat, digs: ctx.outside.digs }).toStrictEqual({
     digsBefore: 0,
-    repeat: { kind: 'done', actionID: expect.any(String), value: 'dug', sources: [] },
+    repeat: {
+      kind: 'done',
+      actionID: expect.any(String),
+      value: 'dug',
+      sources: [],
+      changed: 'north',
+    },
     digs: 1,
   });
 });
