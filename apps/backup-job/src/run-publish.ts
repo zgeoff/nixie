@@ -1,6 +1,6 @@
 import { statSync } from 'node:fs';
 import { realpath } from 'node:fs/promises';
-import { join, relative } from 'node:path';
+import { join } from 'node:path';
 import { SHARED_FILES } from '@heynixie/backup-set';
 import type { FetchAnswer, Receipt } from '@heynixie/backup-set';
 import { withFileLock } from '@zgeoff/std/with-file-lock';
@@ -8,6 +8,7 @@ import { answerFetchRequest } from './fetch/answer-fetch-request.ts';
 import { publishSets } from './publish/publish-sets.ts';
 import type { PublishOptions } from './publish/publish-sets.ts';
 import type { Repositories } from './types.ts';
+import { isInside } from './utils/is-inside.ts';
 
 export type PublishEnd =
   | {
@@ -63,10 +64,4 @@ export async function runPublish(
   });
 
   return locked.kind === 'ran' ? { kind: 'ran', ...locked.value } : { kind: 'locked' };
-}
-
-function isInside(path: string, folder: string): boolean {
-  const way = relative(folder, path);
-
-  return way !== '..' && !way.startsWith('../');
 }

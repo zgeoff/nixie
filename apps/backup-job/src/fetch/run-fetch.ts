@@ -3,12 +3,19 @@ import { mkdir, rename, rm } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { toSettledResult } from '@zgeoff/std';
 import type { Repositories } from '../types.ts';
+import { isInside } from '../utils/is-inside.ts';
+import { resolveRealPath } from '../utils/resolve-real-path.ts';
 import { copyPair } from './copy-pair.ts';
 
 export interface FetchCommand {
   // Where the backup goes, as the operator typed it.
   readonly to: string;
   readonly dataSnapshotID: string | null;
+
+  // The folder that nixie shares with the job, and the folder of nixie's files. Each is null when its
+  // setting is unset.
+  readonly backupDir: string | null;
+  readonly filesDir: string | null;
 }
 
 export type FetchEnd =
@@ -34,10 +41,30 @@ export async function runFetch(
     return refusal;
   }
 
-  await mkdir(dirname(folder), { recursive: true });
+  // The fetch writes to the path that the checks looked at.
+  const realFolder = resolveRealPath(folder);
+  const realPartial = `${realFolder}.partial`;
+
+  if (command.backupDir !== null && isInside(realFolder, resolveRealPath(command.backupDir))) {
+    return {
+      kind: 'refused',
+      reason: 'folder-reserved',
+      detail: `${folder} is in ${command.backupDir}, the folder that nixie shares with the backup job, and nixie removes old sets from there; name a folder outside it`,
+    };
+  }
+
+  if (command.filesDir !== null && isInside(realFolder, resolveRealPath(command.filesDir))) {
+    return {
+      kind: 'refused',
+      reason: 'folder-reserved',
+      detail: `${folder} is in ${command.filesDir}, the files folder, which the backup job sends to storage whole, so the keys would go there beside the data; name a folder outside it`,
+    };
+  }
+
+  await mkdir(dirname(realFolder), { recursive: true });
 
   // Making the folder claims it, so of two fetches at once, one refuses.
-  const claimed = await toSettledResult(mkdir(partial, { mode: 0o700 }));
+  const claimed = await toSettledResult(mkdir(realPartial, { mode: 0o700 }));
 
   if (claimed.status === 'rejected') {
     const reason: unknown = claimed.reason;
@@ -54,25 +81,25 @@ export async function runFetch(
   }
 
   // Another fetch may have ended between the first look and the claim.
-  if (existsSync(folder)) {
-    await rm(partial, { recursive: true });
+  if (existsSync(realFolder)) {
+    await rm(realPartial, { recursive: true });
 
     return refusal;
   }
 
   const fetched = await copyPair(repositories, {
-    folder: partial,
+    folder: realPartial,
     dataSnapshotID: command.dataSnapshotID,
     files: 'copies',
   });
 
   if (fetched.kind === 'refused') {
-    await rm(partial, { recursive: true });
+    await rm(realPartial, { recursive: true });
 
     return fetched;
   }
 
-  await rename(partial, folder);
+  await rename(realPartial, realFolder);
 
   return { kind: 'fetched', folder, dataSnapshotID: fetched.dataSnapshotID };
 }

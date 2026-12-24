@@ -310,6 +310,8 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
 - `nixie backup` refuses a folder inside the shared folder with `folder-reserved`, because nixie
   removes sets from there, or does once you turn scheduled backups on. It refuses one inside the
   files folder in the same way, because the job would ship the backup's keys beside the data.
+- `nixie-backup fetch` refuses a folder inside either one in the same way, when its settings name
+  that one.
 - `nixie export` refuses a file inside the files folder with `path-reserved`, because the job would
   ship the log in clear text.
 

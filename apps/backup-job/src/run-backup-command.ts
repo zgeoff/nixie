@@ -19,7 +19,7 @@ export interface BackupCommandIO {
 }
 
 const usage =
-  "usage: nixie-backup run | nixie-backup fetch --to <folder> [--data-snapshot <id>], with NIXIE_BACKUP_DATA_REPOSITORY, NIXIE_BACKUP_DATA_PASSWORD, NIXIE_BACKUP_KEY_REPOSITORY and NIXIE_BACKUP_KEY_PASSWORD set; run also reads NIXIE_BACKUP_DIR, and NIXIE_FILES_DIR when nixie keeps its files there; NIXIE_BACKUP_RESTIC names the restic program, and NIXIE_BACKUP_KEEP_HOURLY, _DAILY, _WEEKLY and _MONTHLY how many backups stay; the storage's own variables go to restic";
+  "usage: nixie-backup run | nixie-backup fetch --to <folder> [--data-snapshot <id>], with NIXIE_BACKUP_DATA_REPOSITORY, NIXIE_BACKUP_DATA_PASSWORD, NIXIE_BACKUP_KEY_REPOSITORY and NIXIE_BACKUP_KEY_PASSWORD set; run also needs NIXIE_BACKUP_DIR, and NIXIE_FILES_DIR when nixie keeps its files there, and fetch refuses a folder inside either; NIXIE_BACKUP_RESTIC names the restic program, and NIXIE_BACKUP_KEEP_HOURLY, _DAILY, _WEEKLY and _MONTHLY how many backups stay; the storage's own variables go to restic";
 
 // Returns the process exit code: 0 done, 1 refused or failed, 2 a usage mistake.
 export async function runBackupCommand(io: BackupCommandIO): Promise<number> {
@@ -54,7 +54,16 @@ export async function runBackupCommand(io: BackupCommandIO): Promise<number> {
   try {
     return args.command === 'run'
       ? await runLoggedPublish(repositories, read.settings, log)
-      : await runLoggedFetch(repositories, args, log);
+      : await runLoggedFetch(
+          repositories,
+          {
+            to: args.to,
+            dataSnapshotID: args.dataSnapshotID,
+            backupDir: read.settings.backupDir,
+            filesDir: read.settings.filesDir,
+          },
+          log,
+        );
   } catch (error) {
     log('backup.failed', { ...toErrorFields(error) }, 'error');
 

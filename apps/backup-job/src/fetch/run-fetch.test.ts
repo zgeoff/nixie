@@ -1,5 +1,12 @@
 import { expect, test } from 'bun:test';
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { runPublish } from '../run-publish.ts';
@@ -22,6 +29,9 @@ function setupTest() {
 
   return {
     ...repositories,
+    folder,
+    backupDir,
+    filesDir,
     to,
     publish: async (set: number, logSeq: number) => {
       writeStagedSet(backupDir, { set, logSeq });
@@ -32,7 +42,15 @@ function setupTest() {
         retention: { hourly: 24, daily: 7, weekly: 4, monthly: 6 },
       });
     },
-    fetch: (dataSnapshotID: string | null = null) => runFetch(repositories, { to, dataSnapshotID }),
+    fetch: () =>
+      runFetch(repositories, { to, dataSnapshotID: null, backupDir: null, filesDir: null }),
+    runBeside: (name: string) =>
+      runFetch(repositories, {
+        to: join(folder, name),
+        dataSnapshotID: null,
+        backupDir,
+        filesDir,
+      }),
     readFetched: () => ({
       names: readdirSync(to).toSorted(),
       data: readFileSync(join(to, 'nixie.db'), 'utf8'),
@@ -166,4 +184,66 @@ test('it refuses a folder that is there already', async () => {
   const ended = await ctx.fetch();
 
   expect(ended).toMatchObject({ kind: 'refused', reason: 'folder-exists' });
+});
+
+test.each([
+  ['a date and time in the backup folder', 'backup/202612240900'],
+  ['a name of your own in the backup folder', 'backup/older/before-upgrade'],
+  ['a name in the backup folder, reached through a link', 'linked/202612240900'],
+])('it refuses to fetch into %s, which nixie clears', async (_case, name) => {
+  const ctx = setupTest();
+
+  await ctx.publish(1, 100);
+
+  symlinkSync(ctx.backupDir, join(ctx.folder, 'linked'));
+
+  const before = readdirSync(ctx.backupDir);
+
+  const ended = await ctx.runBeside(name);
+
+  expect({ ended, names: readdirSync(ctx.backupDir) }).toStrictEqual({
+    ended: {
+      kind: 'refused',
+      reason: 'folder-reserved',
+      detail: `${join(ctx.folder, name)} is in ${ctx.backupDir}, the folder that nixie shares with the backup job, and nixie removes old sets from there; name a folder outside it`,
+    },
+    names: before,
+  });
+});
+
+test.each([
+  ['the files folder', 'files/fetched'],
+  ['a new folder inside the files folder', 'files/older/fetched'],
+  ['the files folder, reached through a link', 'linked/older/fetched'],
+])('it refuses to fetch the keys into %s', async (_case, name) => {
+  const ctx = setupTest();
+
+  await ctx.publish(1, 100);
+
+  symlinkSync(ctx.filesDir, join(ctx.folder, 'linked'));
+
+  const ended = await ctx.runBeside(name);
+
+  expect({ ended, names: readdirSync(ctx.filesDir) }).toStrictEqual({
+    ended: {
+      kind: 'refused',
+      reason: 'folder-reserved',
+      detail: `${join(ctx.folder, name)} is in ${ctx.filesDir}, the files folder, which the backup job sends to storage whole, so the keys would go there beside the data; name a folder outside it`,
+    },
+    names: ['kettle'],
+  });
+});
+
+test('it fetches into a folder whose name only starts with that of the files folder', async () => {
+  const ctx = setupTest();
+
+  await ctx.publish(1, 100);
+
+  const ended = await ctx.runBeside('files-fetched');
+
+  expect(ended).toStrictEqual({
+    kind: 'fetched',
+    folder: join(ctx.folder, 'files-fetched'),
+    dataSnapshotID: 'data-1-finished',
+  });
 });
