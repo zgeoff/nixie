@@ -30,6 +30,9 @@ interface V1File {
   readonly path: string;
   readonly text: string;
   readonly mediaType: string;
+
+  // the stream of the program that the file keeps whole, which v1 left out of the result's files
+  readonly stream?: 'stdout';
 }
 
 interface V1Result {
@@ -99,7 +102,7 @@ async function setupTest(contents: V1Contents) {
 
   const runtime = createFakeCodeRuntime(runFakeLines);
 
-  const feature = code({
+  const coding = code({
     image: 'code-test',
     clock: manualClock(0),
     threadID: 'conversation',
@@ -114,7 +117,7 @@ async function setupTest(contents: V1Contents) {
   const clock = manualClock(1_000_000);
   const opening = { keyRing, clock, ids, roles: { owner: 'Owner', assistant: 'Assistant' } };
   const conversing = createTestConversation({ ownerID: owner.id, assistantID: assistant.id });
-  const features = [feature, ...conversing.features] as const;
+  const features = [coding.feature, ...conversing.features] as const;
 
   const store = await createTestStore(
     listOwnerSchemas([
@@ -195,7 +198,14 @@ async function setupTest(contents: V1Contents) {
               payload: {
                 fields: {
                   result: {
-                    files: result.files.map((file) => ({ file: file.fileID, path: file.path })),
+                    files: result.files
+                      .filter((file) => file.stream === undefined)
+                      .map((file) => ({ file: file.fileID, path: file.path })),
+                    ...Object.fromEntries(
+                      result.files.flatMap((file) =>
+                        file.stream === undefined ? [] : [[file.stream, { file: file.fileID }]],
+                      ),
+                    ),
                   },
                 },
                 payload: {},
@@ -280,7 +290,7 @@ async function setupTest(contents: V1Contents) {
     const inThread = (actorID: string, threadID: string) =>
       host.capability(
         { id: actorID, label: actorID },
-        ['code.run', 'code.send-file', 'code.forget', 'files.open'],
+        ['code.run', 'code.send-file', 'code.read-sent', 'code.forget', 'files.open', 'files.list'],
         { cause: [{ type: 'threads.thread', id: threadID }] },
       );
 
@@ -292,6 +302,8 @@ async function setupTest(contents: V1Contents) {
         return subject === null ? null : field.id('files.file').parse(subject.id);
       },
       owner: inThread(actors.ownerID, 'conversation'),
+      readIsCodeFile: (fileID: string) =>
+        host.readPorts((wired) => coding.isCodeFile(wired, fileID)),
       assistant: (threadID: string) => inThread(actors.assistantID, threadID),
 
       // As code in the thread prints the file.
@@ -429,7 +441,54 @@ test("it reads back an imported file's bytes under the ID v1 gave it, in the con
 
   expect({ opened, read }).toMatchObject({
     opened: { kind: 'done', value: { name: 'beds.csv', mediaType: 'text/csv', bytes: 5 } },
-    read: { kind: 'done', value: { kind: 'ran', stdout: 'pea,3' } },
+    read: { kind: 'done', value: { kind: 'ran', stdout: { text: 'pea,3' } } },
+  });
+});
+
+test('it lists the files v1 listed in the order of the result, marks the sent one, and refuses to send a kept stream', async () => {
+  const ctx = await setupTest({
+    tasks: [],
+    results: [
+      {
+        sequence: 10,
+        thread: 'conversation',
+        files: [
+          { fileID: 'k3x9m2p7qa', path: 'out/beds.csv', text: 'pea,3', mediaType: 'text/csv' },
+          { fileID: 'm8q2w4z1xb', path: 'out/rows.csv', text: 'bean', mediaType: 'text/csv' },
+          {
+            fileID: 'p4r6t8w2ya',
+            path: '',
+            text: 'peas',
+            mediaType: 'text/plain',
+            stream: 'stdout',
+          },
+        ],
+      },
+    ],
+    sends: [{ sequence: 13, fileID: 'm8q2w4z1xb', thread: 'conversation' }],
+  });
+
+  await ctx.runImport();
+
+  const nixie = await ctx.startNixie();
+  const beds = await nixie.resolveFile('k3x9m2p7qa');
+  const rows = await nixie.resolveFile('m8q2w4z1xb');
+  const stream = await nixie.resolveFile('p4r6t8w2ya');
+
+  invariant(beds !== null && rows !== null && stream !== null, 'the import kept each v1 ID');
+
+  const read = {
+    listed: await nixie.owner.actByName('files.list', { limit: 10 }),
+    sent: await nixie.owner.actByName('code.read-sent', { fileIDs: [beds, rows, stream] }),
+    refused: await nixie.owner.actByName('code.send-file', { fileID: stream }),
+    areCodeFiles: [await nixie.readIsCodeFile(beds), await nixie.readIsCodeFile(stream)],
+  };
+
+  expect(read).toMatchObject({
+    listed: { value: { files: [{ file: beds }, { file: rows }] } },
+    sent: { value: { sent: [rows] } },
+    refused: { kind: 'refused' },
+    areCodeFiles: [true, true],
   });
 });
 
@@ -465,7 +524,7 @@ test("it keeps a task's imported file to that task's thread", async () => {
   const inConversation = await nixie.assistant('conversation').act('code.run', input);
 
   expect({ inTask, inConversation }).toMatchObject({
-    inTask: { kind: 'done', value: { kind: 'ran', stdout: 'kale' } },
+    inTask: { kind: 'done', value: { kind: 'ran', stdout: { text: 'kale' } } },
     inConversation: { kind: 'invalid', issues: [{ path: ['files', 0, 'fileID'] }] },
   });
 });
@@ -496,7 +555,7 @@ test("it opens a task's file v1 sent to the conversation, and delivers nothing a
   const messages = await nixie.readConversation();
 
   expect({ read, messages }).toMatchObject({
-    read: { kind: 'done', value: { kind: 'ran', stdout: 'kale' } },
+    read: { kind: 'done', value: { kind: 'ran', stdout: { text: 'kale' } } },
     messages: { kind: 'done', value: [] },
   });
 });
@@ -645,7 +704,7 @@ test('it erases the v1 record a forgotten run came from, and keeps its send and 
     keptAttachment: { kind: 'present', bytes: new TextEncoder().encode('kale') },
     keptSend: { kind: 'present', payload: expect.any(Object) },
     forgottenFile: null,
-    keptRead: { kind: 'done', value: { kind: 'ran', stdout: 'kale' } },
+    keptRead: { kind: 'done', value: { kind: 'ran', stdout: { text: 'kale' } } },
   });
 });
 
@@ -921,6 +980,7 @@ test('#verify lists a copy with one byte that differs from the history attachmen
             fileID: '0b9e3f51-2d47-4c86-a1f0-5e7d8c3b6a29',
             shortID: 'k3x9m2p7qa',
             path: 'out/beds.csv',
+            isStream: false,
             mediaType: 'text/csv',
             content: new TextEncoder().encode('pea,4'),
           },
@@ -966,6 +1026,7 @@ test('#verify lists a copy open to another thread than the one v1 kept it in', a
             fileID: '0b9e3f51-2d47-4c86-a1f0-5e7d8c3b6a29',
             shortID: 'k3x9m2p7qa',
             path: 'out/beds.csv',
+            isStream: false,
             mediaType: 'text/csv',
             content: new TextEncoder().encode('pea,3'),
           },
@@ -1014,6 +1075,7 @@ test('#verify lists a send mark that no v1 send made', async () => {
             fileID: '0b9e3f51-2d47-4c86-a1f0-5e7d8c3b6a29',
             shortID: 'k3x9m2p7qa',
             path: 'out/beds.csv',
+            isStream: false,
             mediaType: 'text/csv',
             content: new TextEncoder().encode('pea,3'),
           },
@@ -1071,6 +1133,7 @@ test('#verify lists a v1 send that has no send mark', async () => {
             fileID: '0b9e3f51-2d47-4c86-a1f0-5e7d8c3b6a29',
             shortID: 'k3x9m2p7qa',
             path: 'out/beds.csv',
+            isStream: false,
             mediaType: 'text/csv',
             content: new TextEncoder().encode('pea,3'),
           },
@@ -1145,6 +1208,7 @@ test.each([
               fileID: '0b9e3f51-2d47-4c86-a1f0-5e7d8c3b6a29',
               shortID: 'k3x9m2p7qa',
               path: 'out/beds.csv',
+              isStream: false,
               mediaType: 'text/csv',
               content: new TextEncoder().encode('pea,3'),
             },
@@ -1232,7 +1296,7 @@ test.each(['discarded', 'lost'] as const)(
 
     const read = await nixie.catFile('conversation', fileID);
 
-    expect(read).toMatchObject({ kind: 'done', value: { kind: 'ran', stdout: 'pea,3' } });
+    expect(read).toMatchObject({ kind: 'done', value: { kind: 'ran', stdout: { text: 'pea,3' } } });
   },
 );
 
@@ -1342,6 +1406,7 @@ test('#verify lists a send mark in another thread than the one v1 sent the file 
             fileID: '0b9e3f51-2d47-4c86-a1f0-5e7d8c3b6a29',
             shortID: 'k3x9m2p7qa',
             path: 'out/beds.csv',
+            isStream: false,
             mediaType: 'text/csv',
             content: new TextEncoder().encode('pea,3'),
           },
