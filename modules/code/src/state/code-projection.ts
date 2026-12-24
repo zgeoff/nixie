@@ -8,7 +8,7 @@ import { parseRunClear } from './parse-run-clear.ts';
 
 // Reads only each event's clear fields, which a forget keeps, so a rebuild gives the same rows. The
 // rows of a code run stay after a forget, because its files can outlive its output. The row of a
-// sent file goes, because the message that showed it is gone too.
+// sent file goes with the code run that wrote it, or with the file when no code run did.
 export const codeProjection: Projection<CodeTables> = {
   name: 'runs',
   version: 7,

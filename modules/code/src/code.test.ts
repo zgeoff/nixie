@@ -23,7 +23,7 @@ import { code } from './code.ts';
 import { createFakeCodeRuntime } from './test-utils/create-fake-code-runtime.ts';
 import { runFakeLines } from './test-utils/run-fake-lines.ts';
 
-async function setupTest() {
+async function setupTest(image: string | null = 'code-test') {
   const writtenFile = z.object({ fileID: z.string() });
   const ranFiles = z.object({ run: z.string(), files: z.array(writtenFile) });
   const ranStream = z.object({ stdout: writtenFile });
@@ -64,7 +64,7 @@ async function setupTest() {
     const bench = buildBench({});
 
     const coding = code({
-      image: 'code-test',
+      image,
       clock,
       threadID: 'conversation',
       onFailure: () => {},
@@ -603,6 +603,20 @@ test('it looks at one corner of a photo that you sent to a task, and sends it to
     looked: { kind: 'done', value: { picture: { file: photo, region } } },
     corner: { kind: 'picture', width: 80, height: 32 },
     sent: 'done',
+    shown: [{ value: { fileIDs: [photo] } }],
+  });
+});
+
+test('it lets a task send you a file in a nixie with no code image', async () => {
+  const ctx = await setupTest(null);
+  const photo = await ctx.sendPhotoToTask('fence');
+  const sent = await ctx.task('fence').act('code.send-file', { fileID: photo });
+  const marked = await ctx.user.actByName('code.read-sent', { fileIDs: [photo] });
+  const shown = await ctx.readShown();
+
+  expect({ sent, marked, shown }).toMatchObject({
+    sent: { kind: 'done', value: { kind: 'sent', file: photo } },
+    marked: { kind: 'done', value: { sent: [photo] } },
     shown: [{ value: { fileIDs: [photo] } }],
   });
 });
