@@ -172,3 +172,9 @@ const rule = { ruling: 'allow', operations: ['wallet.pay'], price: { atMost: 30 
 - [Outside access](../core/outside-access.md): `contacts`.
 - [Rules](../core/rules.md): an unknown price, `alwaysAsk` and `tapLevels`.
 - [Files](../core/files.md): the picture of the checkout on the card, and the page of a failed fill.
+
+## Open choices
+
+- **Whether a deny or an ask on a website also covers a payment frame from that address.** It
+  should. Today it doesn't, and v1 never shows the frames to its rules. The cost is that denying a
+  payment company's site stops checkout in every shop that uses that company.
