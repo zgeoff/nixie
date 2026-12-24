@@ -5,6 +5,7 @@ import { hasStartedFresh } from './pick-current-transcript.ts';
 import type { OpenTurn } from './pick-step.ts';
 import { collectOpenTurn } from './pick-step.ts';
 import { pickTurnRoom } from './pick-turn-room.ts';
+import { probeNamesGone } from './probe-names-gone.ts';
 import { readCurrentWords } from './read-current-words.ts';
 import { readFittingFiles } from './read-fitting-files.ts';
 import type { StepRun, UnreadMessage } from './types.ts';
@@ -64,6 +65,13 @@ export async function runUnreadJoin(run: StepRun, open: OpenTurn): Promise<Joine
     const turn = collectOpenTurn(records)?.records ?? [];
 
     if (hasStartedFresh(turn) || turn.some((record) => record.kind === 'interrupt')) {
+      return { kind: 'joined' };
+    }
+
+    const isStale = await probeNamesGone(tx, run, unread);
+
+    // The next step reads the messages again, without the name.
+    if (isStale) {
       return { kind: 'joined' };
     }
 

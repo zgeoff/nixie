@@ -371,8 +371,8 @@ async function setupTest() {
     }).forStep;
 
   // A result as it reads outside the tool use it came from.
-  const readOutcome = (listing: Listing, result: ActionResult) =>
-    resolveToolOutcome(
+  const readOutcome = async (listing: Listing, result: ActionResult) => {
+    const worded = await resolveToolOutcome(
       {
         host: surfaceHost,
         options: surfaceOptions,
@@ -388,6 +388,9 @@ async function setupTest() {
         read: surfaceHost.read,
       },
     );
+
+    return worded.outcome;
+  };
 
   const buildUse = (name: string, input: unknown): ToolUse => ({
     threadID: 'thread-1',

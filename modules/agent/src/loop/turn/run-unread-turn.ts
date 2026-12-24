@@ -3,6 +3,7 @@ import { collectPendingWakes } from '../state/collect-pending-wakes.ts';
 import { isRunOver } from './is-run-over.ts';
 import { pickTurnGaps } from './pick-turn-gaps.ts';
 import { pickUnread } from './pick-unread.ts';
+import { probeNamesGone } from './probe-names-gone.ts';
 import { readCurrentWords } from './read-current-words.ts';
 import { readFittingFiles } from './read-fitting-files.ts';
 import { sendUpdate } from './send-update.ts';
@@ -33,6 +34,12 @@ export async function runUnreadTurn(run: StepRun): Promise<Moved> {
   const opened = await run.ctx.write(async (tx) => {
     if (step.isInterrupted()) {
       return { kind: 'none' } as const;
+    }
+
+    const isStale = await probeNamesGone(tx, run, unread);
+
+    if (isStale) {
+      return { kind: 'stale' } as const;
     }
 
     const messages = await readCurrentWords(tx, unread);
@@ -91,7 +98,8 @@ export async function runUnreadTurn(run: StepRun): Promise<Moved> {
     return writeWakeTurn(run);
   }
 
-  if (opened.kind === 'emptied') {
+  // A stale message is read again, now without the name.
+  if (opened.kind === 'stale' || opened.kind === 'emptied') {
     return 'owe-turn';
   }
 

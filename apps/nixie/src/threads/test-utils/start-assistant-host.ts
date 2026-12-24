@@ -32,6 +32,7 @@ import { RESULTS_KEPT_MS } from '../../start/constants.ts';
 import { makeFenceSource } from '../../start/make-fence-source.ts';
 import { systemIDs } from '../../start/system-ids.ts';
 import type { Actors } from '../../start/types.ts';
+import { createFileReads } from './create-file-reads.ts';
 
 const USER: Actor = { id: 'user', label: 'User' };
 const ASSISTANT: Actor = { id: 'assistant', label: 'Assistant' };
@@ -122,9 +123,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
 
   // A test holds the pictures that come by post until this resolves.
   const post = { arrives: Promise.resolve() };
-
-  // Whether each read of a file for words fails, and how many did.
-  const fileReads = { isBroken: false, failed: 0 };
+  const fileReads = createFileReads();
 
   // What each kind of thread may do, which a test changes as an update of nixie would.
   const columns = new Map(COLUMNS);
@@ -234,7 +233,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     const running = agent.create({
       harness: () => scripted.provider,
       watchedThreadID: 'conversation',
-      files: filing.readThreadFile,
+      files: fileReads.toAgentFiles(filing.readThreadFile),
       readModel: () =>
         Promise.resolve({
           kind: 'ready',
@@ -265,17 +264,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       readContext: () => Promise.resolve([]),
       words: createModelWords({
         readZone: () => Promise.resolve(zone.name),
-        files: {
-          readInfo: (threadID, fileID, wired) => {
-            if (fileReads.isBroken) {
-              fileReads.failed += 1;
-
-              return Promise.reject(new Error('the files table was busy'));
-            }
-
-            return filing.readThreadFile.readInfo(threadID, fileID, wired);
-          },
-        },
+        files: fileReads.toWordsFiles(filing.readThreadFile),
       }),
       newFence: makeFenceSource(systemIDs),
       ownerName: 'your human',

@@ -191,6 +191,11 @@ still name the file to look at it again.
   limit, so you know what to leave out.
 - A message whose pictures don't fit beside those of the turn ends the request's batch, as a full
   one does in [the agent](agent.md). It opens the next turn, with what came after it.
+- A result that shows a file holds its name, type and size, so the transcript keeps that result as a
+  copy of the file too. A forget of the file takes the whole result out of the transcript. A result
+  that came in a message is read again from the message, now with the file's ID alone.
+- When a file is forgotten between the read of a message that names it and the write that keeps it,
+  the step keeps nothing and reads the message again.
 - A forget of a file cuts a request that shows its picture or its name, as [the agent](agent.md)
   says. The transaction that keeps the answer looks for each file once more.
 - A message with a file and no words starts a turn, and context sources get an empty text.

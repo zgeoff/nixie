@@ -27,7 +27,23 @@ async function setupTest(options: AssistantHostOptions = {}) {
     return records.flatMap((record) => (record.kind === 'opened' ? [record.detail.reason] : []));
   };
 
-  return { ...host, readTexts, readOpenings };
+  const reached = Promise.withResolvers<void>();
+  const opened = Promise.withResolvers<void>();
+
+  return {
+    ...host,
+    readTexts,
+    readOpenings,
+
+    // Holds nixie at the point that calls it, until open.
+    hold: () => {
+      reached.resolve();
+
+      return opened.promise;
+    },
+    waitForHold: () => reached.promise,
+    open: opened.resolve,
+  };
 }
 
 test('it keeps what the user wrote and what the assistant said', async () => {
@@ -572,6 +588,365 @@ test('it takes the name of a forgotten file out of a result that listed its mess
     named: ctx.requests.map((request) => JSON.stringify(request.messages).includes('orchid-bed')),
     kinds: await ctx.readKindsHolding('orchid-bed'),
   }).toStrictEqual({ named: [false, true, false], kinds: [] });
+});
+
+test('it takes the name of a forgotten file out of a result that came once the user allowed the call', async () => {
+  const ctx = await setupTest({ asks: ['threads.read'] });
+  const file = await ctx.upload('orchid-bed.png');
+
+  ctx.script(
+    { toolUses: [{ name: 'log_read', input: {} }] },
+    { text: 'I asked you.' },
+    { text: 'A photo of a bed.' },
+    { text: 'Hello.' },
+  );
+
+  await ctx.post({ text: 'Look.', files: [file] });
+  await ctx.answer('approve');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(3);
+  });
+
+  await ctx.settle();
+  await ctx.act('kernel.forget', { subject: { type: 'files.file', id: file } });
+  await ctx.post({ text: 'Hi.' });
+
+  expect({
+    named: ctx.requests.map((request) => JSON.stringify(request.messages).includes('orchid-bed')),
+    last: ctx.requests
+      .at(-1)
+      ?.messages.some((message) => JSON.stringify(message).includes('Look.')),
+    kinds: await ctx.readKindsHolding('orchid-bed'),
+  }).toStrictEqual({ named: [false, false, true, false], last: true, kinds: [] });
+});
+
+test('it takes the name of a forgotten file out of a transcript that was rebuilt with it', async () => {
+  const ctx = await setupTest({ asks: ['threads.read'] });
+  const file = await ctx.upload('orchid-bed.png');
+
+  ctx.script(
+    { toolUses: [{ name: 'log_read', input: {} }] },
+    { text: 'I asked you.' },
+    { text: 'A photo of a bed.' },
+    { text: 'Noted.' },
+    { text: 'Rebuilt.' },
+    { text: 'Hello.' },
+  );
+
+  await ctx.post({ text: 'Look.', files: [file] });
+  await ctx.answer('approve');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(3);
+  });
+
+  await ctx.settle();
+
+  const later = await ctx.post({ text: 'The gate is open.' });
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(4);
+  });
+
+  await ctx.settle();
+  await ctx.act('kernel.forget', { subject: { type: 'threads.message', id: later } });
+  await ctx.post({ text: 'And now?' });
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(5);
+  });
+
+  await ctx.settle();
+  await ctx.act('kernel.forget', { subject: { type: 'files.file', id: file } });
+  await ctx.post({ text: 'Hi.' });
+
+  expect({
+    named: ctx.requests.map((request) => JSON.stringify(request.messages).includes('orchid-bed')),
+    kinds: await ctx.readKindsHolding('orchid-bed'),
+  }).toStrictEqual({ named: [false, false, true, true, true, false], kinds: [] });
+});
+
+test('it opens a turn on a late result with no name of a file that is forgotten before the turn keeps it', async () => {
+  const ctx = await setupTest({ asks: ['threads.read'] });
+  const file = await ctx.upload('orchid-bed.png');
+  const other = await ctx.upload('beans.png');
+
+  const thinking = Promise.withResolvers<void>();
+
+  ctx.script(
+    { toolUses: [{ name: 'log_read', input: {} }] },
+    { text: 'I asked you.', gate: thinking.promise },
+    { text: 'Two photos.' },
+  );
+
+  const posted = ctx.post({ text: 'Look.', files: [file] });
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(2);
+  });
+
+  const answered = ctx.answer('approve');
+  const postedToo = ctx.post({ text: 'And this.', files: [other] });
+
+  await waitFor(async () => {
+    const texts = await ctx.readTexts();
+    const questions = await ctx.readQuestions();
+
+    expect({ texts, questions }).toStrictEqual({
+      texts: ['Look.', 'And this.'],
+      questions: [],
+    });
+  });
+
+  // The step has read both new messages, and has yet to keep them.
+  ctx.fileReads.picturing = () => {
+    delete ctx.fileReads.picturing;
+
+    return ctx.hold();
+  };
+
+  thinking.resolve();
+
+  await ctx.waitForHold();
+
+  const forgotten = ctx.act('kernel.forget', { subject: { type: 'files.file', id: file } });
+
+  await waitFor(async () => {
+    const kinds = await ctx.readKindsHolding('orchid-bed');
+
+    expect(kinds).toBeEmpty();
+  });
+
+  ctx.open();
+
+  await Promise.all([posted, answered, postedToo, forgotten]);
+  await ctx.settle();
+
+  const last = JSON.stringify(ctx.requests.at(-1)?.messages);
+
+  expect({
+    count: ctx.requests.length,
+    hasResult: last.includes('An action settled'),
+    isNamed: last.includes('orchid-bed'),
+    kinds: await ctx.readKindsHolding('orchid-bed'),
+  }).toStrictEqual({ count: 3, hasResult: true, isNamed: false, kinds: [] });
+});
+
+test('it adds a late result to an open turn with no name of a file that is forgotten before the turn keeps it', async () => {
+  const ctx = await setupTest({ asks: ['threads.read'] });
+  const file = await ctx.upload('orchid-bed.png');
+  const other = await ctx.upload('beans.png');
+
+  const thinking = Promise.withResolvers<void>();
+
+  ctx.script(
+    { toolUses: [{ name: 'log_read', input: {} }] },
+    { toolUses: [{ name: 'time_now', input: {} }], gate: thinking.promise },
+    { text: 'Two photos.' },
+  );
+
+  const posted = ctx.post({ text: 'Look.', files: [file] });
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(2);
+  });
+
+  const answered = ctx.answer('approve');
+  const postedToo = ctx.post({ text: 'And this.', files: [other] });
+
+  await waitFor(async () => {
+    const texts = await ctx.readTexts();
+    const questions = await ctx.readQuestions();
+
+    expect({ texts, questions }).toStrictEqual({
+      texts: ['Look.', 'And this.'],
+      questions: [],
+    });
+  });
+
+  // The step has read both new messages, and has yet to keep them.
+  ctx.fileReads.picturing = () => {
+    delete ctx.fileReads.picturing;
+
+    return ctx.hold();
+  };
+
+  thinking.resolve();
+
+  await ctx.waitForHold();
+
+  const forgotten = ctx.act('kernel.forget', { subject: { type: 'files.file', id: file } });
+
+  await waitFor(async () => {
+    const kinds = await ctx.readKindsHolding('orchid-bed');
+
+    expect(kinds).toBeEmpty();
+  });
+
+  ctx.open();
+
+  await Promise.all([posted, answered, postedToo, forgotten]);
+  await ctx.settle();
+
+  const last = JSON.stringify(ctx.requests.at(-1)?.messages);
+
+  expect({
+    count: ctx.requests.length,
+    hasResult: last.includes('An action settled'),
+    isNamed: last.includes('orchid-bed'),
+    kinds: await ctx.readKindsHolding('orchid-bed'),
+  }).toStrictEqual({ count: 3, hasResult: true, isNamed: false, kinds: [] });
+});
+
+test('it tells an open turn again of a late result whose file the user forgets, with no name of the file', async () => {
+  const ctx = await setupTest({ asks: ['threads.read'] });
+  const file = await ctx.upload('orchid-bed.png');
+
+  const thinking = Promise.withResolvers<void>();
+
+  ctx.script(
+    { toolUses: [{ name: 'log_read', input: {} }] },
+    { toolUses: [{ name: 'time_now', input: {} }], gate: thinking.promise },
+    { text: 'An orchid.', gate: new Promise(() => {}) },
+    { text: 'It is gone.' },
+  );
+
+  const posted = ctx.post({ text: 'Look.', files: [file] });
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(2);
+  });
+
+  const answered = ctx.answer('approve');
+
+  await waitFor(async () => {
+    const questions = await ctx.readQuestions();
+
+    expect(questions).toBeEmpty();
+  });
+
+  thinking.resolve();
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(3);
+  });
+
+  await ctx.act('kernel.forget', { subject: { type: 'files.file', id: file } });
+  await Promise.all([posted, answered]);
+  await ctx.settle();
+
+  expect(
+    ctx.requests.slice(2).map((request) => {
+      const text = JSON.stringify(request.messages);
+
+      return {
+        hasResult: text.includes('An action settled'),
+        isNamed: text.includes('orchid-bed'),
+      };
+    }),
+  ).toStrictEqual([
+    { hasResult: true, isNamed: true },
+    { hasResult: true, isNamed: false },
+  ]);
+});
+
+test('it rebuilds a transcript with no name of a file that is forgotten as the step reads it back', async () => {
+  const ctx = await setupTest({ asks: ['threads.read'] });
+  const file = await ctx.upload('orchid-bed.png');
+
+  ctx.script(
+    { toolUses: [{ name: 'log_read', input: {} }] },
+    { text: 'I asked you.' },
+    { text: 'A photo of a bed.' },
+    { text: 'Noted.' },
+    { text: 'Rebuilt.' },
+  );
+
+  await ctx.post({ text: 'Look.', files: [file] });
+  await ctx.answer('approve');
+
+  const later = await ctx.post({ text: 'The gate is open.' });
+
+  await ctx.act('kernel.forget', { subject: { type: 'threads.message', id: later } });
+
+  // The step words the message with the file first, then the result that names it.
+  ctx.fileReads.reading = () => {
+    ctx.fileReads.reading = () => {
+      delete ctx.fileReads.reading;
+
+      return ctx.hold();
+    };
+
+    return Promise.resolve();
+  };
+
+  const posted = ctx.post({ text: 'And now?' });
+
+  await ctx.waitForHold();
+
+  // The result is read in a transaction, so the forget waits for it and commits just after.
+  const forgotten = ctx.act('kernel.forget', { subject: { type: 'files.file', id: file } });
+
+  ctx.open();
+
+  await Promise.all([posted, forgotten]);
+  await ctx.settle();
+
+  const rebuilt = JSON.stringify(ctx.requests.at(-1)?.messages);
+
+  expect({
+    count: ctx.requests.length,
+    hasResult: rebuilt.includes('log_read'),
+    isNamed: rebuilt.includes('orchid-bed'),
+    kinds: await ctx.readKindsHolding('orchid-bed'),
+  }).toStrictEqual({ count: 5, hasResult: true, isNamed: false, kinds: [] });
+});
+
+test('it cuts a request that carries a result as soon as the user forgets a file that the result names', async () => {
+  const ctx = await setupTest();
+  const file = await ctx.upload('orchid-bed.png');
+
+  ctx.script(
+    { toolUses: [{ name: 'log_read', input: {} }] },
+    { text: 'An orchid.', gate: new Promise(() => {}) },
+    { text: 'It is gone.' },
+  );
+
+  await ctx.post({ text: 'Look.', files: [file] });
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(2);
+  });
+
+  await ctx.act('kernel.forget', { subject: { type: 'files.file', id: file } });
+
+  await waitFor(async () => {
+    const texts = await ctx.readTexts();
+
+    expect(texts).toContain('It is gone.');
+  });
+
+  expect({
+    texts: await ctx.readTexts(),
+    named: ctx.requests.map((request) => JSON.stringify(request.messages).includes('orchid-bed')),
+  }).toStrictEqual({ texts: ['Look.', 'It is gone.'], named: [false, true, false] });
+});
+
+test('it keeps no name of a forgotten file from what the user listed and opened', async () => {
+  const ctx = await setupTest();
+  const file = await ctx.upload('orchid-bed.png');
+
+  ctx.script({ text: 'A bed.' });
+
+  await ctx.post({ text: 'Look.', files: [file] });
+  await ctx.act('files.list', { limit: 10 });
+  await ctx.act('files.open', { file });
+  await ctx.act('kernel.forget', { subject: { type: 'files.file', id: file } });
+
+  const kinds = await ctx.readKindsHolding('orchid-bed');
+
+  expect(kinds).toStrictEqual([]);
 });
 
 test('it answers a photo that comes with no words', async () => {

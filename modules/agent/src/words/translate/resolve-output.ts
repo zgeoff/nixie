@@ -68,6 +68,7 @@ export async function resolveOutput(
     files: files.replacements
       .filter((file) => isRecord(file.value))
       .map((file) => toShown(file.path)),
+    namedFiles: files.namedFiles,
     outside: [...outside, ...files.names].map((words) => ({
       path: toShown(words.path),
       value: words.value,

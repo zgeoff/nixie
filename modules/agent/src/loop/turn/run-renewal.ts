@@ -8,6 +8,7 @@ import type { KeptFiles, RenewalReason } from '../state/types.ts';
 import type { LoopScope } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { collectEarlierMessageIDs } from './collect-earlier-message-ids.ts';
+import { collectLostMessageIDs } from './collect-lost-message-ids.ts';
 import { collectReplayedNews } from './collect-replayed-news.ts';
 import { pickCacheKey } from './pick-cache-key.ts';
 import { pickDeviceFacts } from './pick-device-facts.ts';
@@ -15,9 +16,9 @@ import { pickHistoryAnchor } from './pick-history-anchor.ts';
 import { pickHistoryEnd } from './pick-history-end.ts';
 import { pickMessageTags } from './pick-message-tags.ts';
 import { pickRecentMessages } from './pick-recent-messages.ts';
-import type { HistoryEnd } from './pick-recent-messages.ts';
 import { collectLostRecords, collectOpenTurn } from './pick-step.ts';
 import { pickWords } from './pick-words.ts';
+import { probeNamesGone } from './probe-names-gone.ts';
 import { readCurrentWords } from './read-current-words.ts';
 import { readKeptFiles } from './read-kept-files.ts';
 import { toNewsWords } from './to-news-words.ts';
@@ -31,7 +32,11 @@ export async function runRenewal(run: StepRun, asked: RenewalReason): Promise<Mo
   const reason = asked === 'forget' ? await readLossReason(run) : asked;
   const anchor = pickHistoryAnchor(run.records);
   const end = pickHistoryEnd(run.records);
-  const read = end === null ? [] : await readThreadMessages(run, anchor, end);
+  const lostIDs = collectLostMessageIDs(run.records);
+
+  const read =
+    end === null ? [] : await readThreadMessages(run, anchor, [end.messageID, ...lostIDs]);
+
   const earlier = collectEarlierMessageIDs(run.records, run.allRecords);
 
   // The transcript tells of an event as news, and never as a message.
@@ -39,7 +44,11 @@ export async function runRenewal(run: StepRun, asked: RenewalReason): Promise<Mo
     (message) => !earlier.has(message.messageID) && message.messageType !== EVENTS_TYPE,
   );
 
-  const recent = pickRecentMessages(messages, end, run.runtime.settings.rebuildTokens);
+  const recent = pickRecentMessages(messages, {
+    end,
+    lostIDs,
+    budgetTokens: run.runtime.settings.rebuildTokens,
+  });
 
   const replayed = await readReplayedNews(run, recent[0]?.messageID);
 
@@ -53,11 +62,18 @@ export async function runRenewal(run: StepRun, asked: RenewalReason): Promise<Mo
 
   const oldKey = pickCacheKey(run.records, run.thread.threadID);
 
-  await run.ctx.write(async (tx) => {
+  const isKept = await run.ctx.write(async (tx) => {
+    const isStale = await probeNamesGone(tx, run, recent);
+
+    if (isStale) {
+      return false;
+    }
+
     const current = await readCurrentWords(tx, recent);
 
     const kept = current.filter((message) => message.text !== null);
     const sources = kept.map((message) => ({ type: message.source.type, id: message.source.id }));
+    const namedFiles = kept.flatMap((message) => message.namedFiles ?? []);
 
     const items = kept.map((message) =>
       toHistoryItem(message, files.get(message.messageID) ?? {}, () => tx.newID()),
@@ -75,12 +91,22 @@ export async function runRenewal(run: StepRun, asked: RenewalReason): Promise<Mo
         messages: items,
         ...(news.length === 0 ? {} : { news: news.map((item) => toNewsWords(item)) }),
       },
-      references: [...sources, ...newsSources].flatMap((target) => [
-        { role: 'copies', target },
-        { role: 'quotes', target },
-      ]),
+      references: [
+        ...[...sources, ...newsSources].flatMap((target) => [
+          { role: 'copies', target },
+          { role: 'quotes', target },
+        ]),
+        ...namedFiles.map((target) => ({ role: 'copies', target })),
+      ],
     });
+
+    return true;
   });
+
+  // The next step reads the messages again, without the name.
+  if (!isKept) {
+    return 'continue';
+  }
 
   await run.runtime.guests.close();
 
@@ -100,13 +126,16 @@ async function readLossReason(run: StepRun): Promise<RenewalReason> {
 
 const PAGE_LIMIT = 100;
 
-// Pages after the anchor until a page holds the end or the thread runs out.
+// Pages after the anchor until each wanted message is read or the thread runs out.
 async function readThreadMessages(
   run: StepRun,
   anchor: string | null,
-  end: HistoryEnd,
+  wantedIDs: readonly string[],
 ): Promise<ThreadMessage[]> {
   const messages: ThreadMessage[] = [];
+
+  const missing = new Set(wantedIDs);
+
   let after = anchor;
   let isDone = false;
 
@@ -115,13 +144,13 @@ async function readThreadMessages(
 
     messages.push(...page);
 
+    for (const message of page) {
+      missing.delete(message.messageID);
+    }
+
     const last = page.at(-1);
 
-    isDone =
-      last === undefined ||
-      page.length < PAGE_LIMIT ||
-      page.some((message) => message.messageID === end.messageID);
-
+    isDone = last === undefined || page.length < PAGE_LIMIT || missing.size === 0;
     after = last?.messageID ?? after;
   }
 

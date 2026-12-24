@@ -1,3 +1,4 @@
+import type { SubjectRef } from '@heynixie/kernel';
 import type { ThreadFileInfo } from '../../types.ts';
 import { FILE_SUBJECT_TYPE } from '../constants.ts';
 import type { BoundShortIDs, DamagedFile, OutsideWords } from '../types.ts';
@@ -16,6 +17,9 @@ export interface ShownFiles {
 
   // Each file's name, which came from outside nixie, so a model reads it fenced.
   readonly names: readonly OutsideWords[];
+
+  // Each file that the replacements name, once.
+  readonly namedFiles: readonly SubjectRef[];
 }
 
 // Each file a value names reads as its short ID, name, type and size, when the thread may open it. A
@@ -27,6 +31,8 @@ export async function resolveShownFiles(
 ): Promise<ShownFiles> {
   const replacements: Replacement[] = [];
   const names: OutsideWords[] = [];
+
+  const namedIDs = new Set<string>();
 
   for (const slot of collectFileSlots(schema, value)) {
     const fileID = slot.value;
@@ -55,8 +61,13 @@ export async function resolveShownFiles(
       });
 
       names.push({ path: [...slot.path, 'name'], value: file.name });
+      namedIDs.add(fileID);
     }
   }
 
-  return { replacements, names };
+  return {
+    replacements,
+    names,
+    namedFiles: Array.from(namedIDs, (id) => ({ type: FILE_SUBJECT_TYPE, id })),
+  };
 }

@@ -69,7 +69,7 @@ export async function runToolUse(
     };
   }
 
-  const outcome = await resolveToolOutcome(parts, {
+  const worded = await resolveToolOutcome(parts, {
     key: `${step.thread.id}/${use.toolUseID}`,
     listing: read.listing,
     result,
@@ -78,6 +78,8 @@ export async function runToolUse(
     zone: read.zone,
     read: host.read,
   });
+
+  const outcome = worded.outcome;
 
   // A step that runs again can read the result of a call that the user changed since.
   const edits = renderUserEdits(result);
