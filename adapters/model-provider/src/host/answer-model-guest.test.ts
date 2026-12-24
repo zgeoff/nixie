@@ -190,25 +190,39 @@ test.each([
 });
 
 test.each([
-  ['anthropic key', 'https://messages.example.test/v1/messages?beta=true'],
-  ['claude plan', 'https://messages.example.test/v1/messages?beta=true'],
-  ['openrouter', 'https://router.example.test/api/v1/messages?beta=true'],
-  ['openai key', 'https://responses.example.test/v1/responses'],
-  ['chatgpt plan', 'https://plan.example.test/codex/responses'],
-] as const)('it sends a plain request on the %s route to %s', async (name, url) => {
+  [
+    'anthropic key',
+    'https://messages.example.test/v1/messages?beta=true',
+    '{"model":"fern-1","messages":[{"role":"user","content":[{"type":"text","text":"Which fern?"}]}],"max_tokens":100,"stream":true}',
+  ],
+  [
+    'claude plan',
+    'https://messages.example.test/v1/messages?beta=true',
+    '{"model":"fern-1","messages":[{"role":"user","content":[{"type":"text","text":"Which fern?"}]}],"max_tokens":100,"stream":true}',
+  ],
+  [
+    'openrouter',
+    'https://router.example.test/api/v1/messages?beta=true',
+    '{"model":"fern-1","messages":[{"role":"user","content":[{"type":"text","text":"Which fern?"}]}],"max_tokens":100,"stream":true,"provider":{"order":["shady"],"allow_fallbacks":false}}',
+  ],
+  [
+    'openai key',
+    'https://responses.example.test/v1/responses',
+    '{"model":"fern-1","input":[{"role":"user","content":[{"type":"input_text","text":"Which fern?"}]}],"stream":true,"store":false}',
+  ],
+  [
+    'chatgpt plan',
+    'https://plan.example.test/codex/responses',
+    '{"model":"fern-1","input":[{"role":"user","content":[{"type":"input_text","text":"Which fern?"}]}],"stream":true,"store":false}',
+  ],
+] as const)('it sends a plain request on the %s route to %s', async (name, url, body) => {
   const ctx = setupTest();
 
   const answer = await ctx.ask(name, '');
 
   expect({ answer, sent: ctx.sent }).toStrictEqual({
     answer: { status: 200, text: '{}' },
-    sent: [
-      {
-        url,
-        headers: { 'content-type': 'application/json' },
-        body: expect.stringContaining('Which fern?'),
-      },
-    ],
+    sent: [{ url, headers: { 'content-type': 'application/json' }, body }],
   });
 });
 
@@ -415,11 +429,36 @@ test('it sends no header that no request of nixie has, and only the credential h
     'x-session-id': 'conversation',
   });
 
-  expect(ctx.sent[0]?.headers).toStrictEqual({
-    authorization: 'Bearer nixie-credential-stand-in',
-    'content-type': 'application/json',
-    'x-session-id': 'conversation',
+  expect(ctx.sent).toStrictEqual([
+    {
+      url: 'https://router.example.test/api/v1/messages?beta=true',
+      headers: {
+        authorization: 'Bearer nixie-credential-stand-in',
+        'content-type': 'application/json',
+        'x-session-id': 'conversation',
+      },
+      body: '{"model":"fern-1","messages":[{"role":"user","content":[{"type":"text","text":"Which fern?"}]}],"max_tokens":100,"stream":true,"provider":{"order":["shady"],"allow_fallbacks":false}}',
+    },
+  ]);
+});
+
+test('it sends the beta features that it checked, whatever the space between them', async () => {
+  const ctx = setupTest();
+
+  await ctx.ask('claude plan', '', {
+    'anthropic-beta': 'oauth-2025-04-20 ,\tclaude-code-20250219',
   });
+
+  expect(ctx.sent).toStrictEqual([
+    {
+      url: 'https://messages.example.test/v1/messages?beta=true',
+      headers: {
+        'anthropic-beta': 'oauth-2025-04-20,claude-code-20250219',
+        'content-type': 'application/json',
+      },
+      body: '{"model":"fern-1","messages":[{"role":"user","content":[{"type":"text","text":"Which fern?"}]}],"max_tokens":100,"stream":true}',
+    },
+  ]);
 });
 
 test.each(['anthropic key', 'claude plan', 'openrouter', 'openai key', 'chatgpt plan'] as const)(
