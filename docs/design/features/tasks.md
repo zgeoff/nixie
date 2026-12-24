@@ -156,6 +156,7 @@ await act('tasks.set-limits', { default: { turns: 30 }, max: { dollars: 5 } });
 await act('tasks.forget', { taskID });
 await act('tasks.notices', { limit: 50 }); // NEW. The assistant's changes, for the conversation
 await act('tasks.undo', { changeID }); // NEW
+await act('tasks.read-unwoken', { messageIDs }); // NEW. → { unwoken }, those that woke no reader
 await act('kernel.pause', { only: { type: 'tasks.task', id: taskID } }); // and kernel.resume
 await act('agent.interrupt', { threadID }); // ends the turn that works now
 ```
@@ -215,6 +216,7 @@ const tasked = createTasks({
 'tasks.forget': ['you'],
 'tasks.notices': ['you'], // NEW
 'tasks.undo': ['you'], // NEW
+'tasks.read-unwoken': ['you'], // NEW
 
 // The starter rule. What the task then does meets your rules by itself.
 { name: 'allow-tasks', ruling: 'allow', impact: { destinations: 'none' },
@@ -494,6 +496,10 @@ await parts.work.begin(tx.wired, threadID, {
 - `tasks_skipped` has a row for each `tasks.skipped` event, with its time and reason. Nothing reads
   that event today. `tasks_waits` keeps the ID of each wait a task has had, so its late times still
   show after the wait is replaced or ends.
+- When a message between tasks doesn't wake its reader, `tasks.message-unwoken` holds the ID of the
+  delivered message alone, in the same transaction. `tasks_unwoken` has a row for each, which goes
+  when a forget takes the message. A thread's own record of a message doesn't say whether it woke
+  anyone, so the page asks `tasks.read-unwoken` for the messages that it shows.
 - `tasks_asks` has a row for each open ask: the task run, whoever was asked, and since when.
 - The name, the brief and a report's words stay in sealed events, and the tables keep only their
   event IDs.
@@ -569,7 +575,7 @@ cleanup of old transcripts and a list page with a stop button. The steps left:
    hold a task run that reports at its limit.
 7. Add `tasks.change`, `tasks.read` and `tasks.runs`, with the new columns, and keep a message for a
    one-off's next start.
-8. Add `tasks.notices` and `tasks.undo`, and the line in the conversation.
+8. Add `tasks.notices`, `tasks.undo` and `tasks.read-unwoken`, and the line in the conversation.
 9. Build the three pages, with the region for other work, then the limits on `/tasks`.
 10. Add the list of tasks to check after a restore.
 11. Pass `renderCompaction` on.
