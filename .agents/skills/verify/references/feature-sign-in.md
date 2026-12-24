@@ -88,5 +88,5 @@ bun verify http request --path /control/devices
   `sign-in` or `enrol-code`. Run `bun verify browser reset` to drop the session. `sign-in --reset`
   drops it and signs in again, so it never shows the form.
 - The harness signs in too, as a device named `verify harness`, so find yours by its device name.
-- On `preview`, nothing lists the devices, so judge the page alone. The same device name can sign in
-  more than once.
+- Check this feature on `local`. A preview signs in each browser that opens a page, so it shows the
+  form only after "Sign out", until you load a page again.

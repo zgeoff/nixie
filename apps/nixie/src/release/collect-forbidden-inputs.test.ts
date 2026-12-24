@@ -7,6 +7,8 @@ test.each([
   ['a stop point', 'migration/v1-import/src/test-utils/stop-points/stop-at.ts'],
   ['a test file', 'modules/core/src/types.test.ts'],
   ['a testbed', 'testbeds/reminders/src/start-reminders.ts'],
+  ["the preview's sign-in", 'preview/serve-sign-in.ts'],
+  ["the preview's sign-in from another folder", '../../preview/serve-sign-in.ts'],
   [
     'the shared test package',
     'node_modules/.bun/@zgeoff+testing@0.5.8/node_modules/@zgeoff/testing/src/index.ts',

@@ -9,8 +9,7 @@ export interface PullRequestComment {
   readonly body: string;
 }
 
-export interface PullRequest {
-  readonly repo: string;
+interface PullRequest {
   readonly number: number;
   readonly comments: readonly PullRequestComment[];
 }
@@ -33,7 +32,6 @@ export async function readPullRequest(): Promise<PullRequest> {
   const repo = new URL(pullRequest.url).pathname.split('/').slice(1, 3).join('/');
 
   return {
-    repo,
     number: pullRequest.number,
     comments: await readComments(repo, pullRequest.number),
   };

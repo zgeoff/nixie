@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { refuseHarnessless } from './refuse-harnessless.ts';
 import { runEnrolForm } from './run-enrol-form.ts';
 
 const argsSchema = z.strictObject({
@@ -13,6 +14,9 @@ export const enrolCodeCommand = {
   timeoutMs: 60_000,
   args: argsSchema,
   data: z.strictObject({ device: z.string() }),
-  run: (args: z.output<typeof argsSchema>, ctx: Parameters<typeof runEnrolForm>[0]) =>
-    runEnrolForm(ctx, args),
+  run: (args: z.output<typeof argsSchema>, ctx: Parameters<typeof runEnrolForm>[0]) => {
+    refuseHarnessless(ctx.target, 'enrol-code');
+
+    return runEnrolForm(ctx, args);
+  },
 } as const;

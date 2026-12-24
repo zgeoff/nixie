@@ -1,6 +1,6 @@
 # The preview image: the test build of nixie that the end-to-end tests run, which runs the model's
-# guest as a process beside nixie, so a preview needs no sandbox host. It holds the tracked sources,
-# which the verify CLI compares with the commit, and is never a release image. Build it from the repository root:
+# guest as a process beside nixie, so a preview needs no sandbox host. It signs in every browser
+# that opens it, and is never a release image. Build it from the repository root:
 #   docker build -f preview/Dockerfile -t nixie-preview .
 
 FROM oven/bun:1.5.0@sha256:01967713f1169462f5d7a800801b3371a1061262bb44b9425a9049cee5d8eed8

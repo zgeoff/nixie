@@ -1,6 +1,7 @@
 # A throwaway nixie for one pull request: a test build that serves the web client too, and one origin
-# in front of it. Every start of a new project makes a fresh store and a fresh root key. Run it from
-# this folder:
+# in front of it. Every start of a new project makes a fresh store and a fresh root key. Whoever can
+# open the address is signed in, so keep it on a private network. The preview says which commit it runs
+# when you build it from a detached checkout. Run it from this folder:
 #   docker compose up --build --wait
 name: nixie-preview
 
@@ -81,7 +82,6 @@ services:
       timeout: 5s
       start_period: 60s
       retries: 24
-    # verify empties the preview with a restart; a docker compose stop still keeps it down
     restart: unless-stopped
     # longer than nixie's own grace, so a stop lets the steps in flight commit
     stop_grace_period: 45s
