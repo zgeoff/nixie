@@ -15,7 +15,7 @@ export interface HealthChecks {
 
   readonly advisory: Readonly<Record<AdvisoryPart, PartCheck>>;
 
-  readonly timeoutMs?: number;
+  readonly readinessTimeoutMs?: number;
 
   readonly clock?: Clock;
 
@@ -28,7 +28,7 @@ export interface HealthChecks {
 const livenessTimeoutMs = 8000;
 
 export function createHealthApp(checks: HealthChecks) {
-  const timeoutMs = checks.timeoutMs ?? 2000;
+  const readinessTimeoutMs = checks.readinessTimeoutMs ?? 2000;
   const clock = checks.clock ?? systemClock;
   const recordReport = makeHealthLog(checks.log);
 
@@ -46,9 +46,9 @@ export function createHealthApp(checks: HealthChecks) {
     })
     .get('/health/ready', async () => {
       const [report, dependencies, advisory] = await Promise.all([
-        checkParts(checks.readiness, timeoutMs, clock),
-        checkParts(checks.dependencies, timeoutMs, clock),
-        checkParts(checks.advisory, timeoutMs, clock),
+        checkParts(checks.readiness, readinessTimeoutMs, clock),
+        checkParts(checks.dependencies, readinessTimeoutMs, clock),
+        checkParts(checks.advisory, readinessTimeoutMs, clock),
       ]);
 
       // The container runtime takes a 503 endpoint out of routing, and nixie runs as the only

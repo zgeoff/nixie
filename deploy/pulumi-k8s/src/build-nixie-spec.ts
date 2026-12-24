@@ -112,6 +112,7 @@ function buildNixieContainer(image: Input<string>): types.input.core.v1.Containe
     startupProbe: {
       httpGet: { path: '/health/live', port: nixieAPIPort },
       periodSeconds: 5,
+      timeoutSeconds: 10,
       failureThreshold: 60,
     },
 

@@ -101,7 +101,7 @@ test('it answers readiness with 200 and the status degraded while a dependency c
     advisory: {
       conversation_turns: () => Promise.resolve({ isReady: true, reason: null }),
     },
-    timeoutMs: 2000,
+    readinessTimeoutMs: 2000,
     clock,
     log: () => {},
   });
