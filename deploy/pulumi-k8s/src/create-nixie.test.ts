@@ -444,6 +444,43 @@ test('it makes every resource, the component too, wait for the dependsOn it is g
   expect(recorded.all()).toSatisfyAll((urns: string[]) => urns.includes(prerequisiteURN));
 });
 
+test('it makes nixie wait for each entry of a list, and for its own install', async () => {
+  const ctx = await setupTest();
+
+  const volume = new core.v1.ConfigMap('volume');
+  const network = new core.v1.ConfigMap('network');
+
+  const [volumeURN, networkURN] = await Promise.all([readURN(volume), readURN(network)]);
+
+  const recorded = recordDependencies();
+
+  createNixie('nixie', { ...buildTestNixieArgs(), dependsOn: [volume, network] });
+
+  await ctx.stub.whenRegistered('kubernetes:batch/v1:CronJob::nixie-backup');
+
+  expect(recorded.of('kubernetes:apps/v1:StatefulSet', 'nixie')).toIncludeAllMembers([
+    buildChildURN('kubernetes:batch/v1:Job', 'nixie-install'),
+    volumeURN,
+    networkURN,
+  ]);
+});
+
+test('it makes the component wait for nothing when it is given no dependsOn', async () => {
+  const ctx = await setupTest();
+
+  const recorded = recordDependencies();
+
+  createNixie('nixie', buildTestNixieArgs());
+
+  await ctx.stub.whenRegistered('kubernetes:batch/v1:CronJob::nixie-backup');
+
+  expect(recorded.of('heynixie:k8s:Nixie', 'nixie')).toStrictEqual([]);
+
+  expect(recorded.of('kubernetes:apps/v1:StatefulSet', 'nixie')).toIncludeAllMembers([
+    buildChildURN('kubernetes:batch/v1:Job', 'nixie-install'),
+  ]);
+});
+
 test("it keeps a resource's own dependencies when the dependsOn it is given is unknown", async () => {
   const ctx = await setupTest();
 

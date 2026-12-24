@@ -67,7 +67,14 @@
           "provider-package": ["adapters/model-provider/src/guest/**"],
           "test-utils": ["**/test-utils", "**/test-utils/**"],
           // product code: every workspace file but a test or a test helper
-          "product": ["modules/**", "libs/**", "adapters/**", "apps/**", "migration/**"],
+          "product": [
+            "modules/**",
+            "libs/**",
+            "adapters/**",
+            "apps/**",
+            "migration/**",
+            "deploy/**"
+          ],
           // An import by name resolves to the package's bare folder, so a zone of named packages
           // matches the folder and the files in it.
           "lib": ["libs/**"],
@@ -96,6 +103,7 @@
           "web-entry": ["apps/{nixie,small}/web/**"],
           "migration": ["migration/**"],
           "verify": ["verify{,/**}"],
+          "deployment": ["deploy/**"],
           // only a relative import resolves to a file under src/ or web/
           "package-files": ["{modules,libs,adapters,apps,migration}/*/src/**", "apps/*/web/**"]
         },
@@ -250,6 +258,12 @@
             "reason": "the verify CLI checks nixie from outside, and starts it by its path, so it never depends on a feature or an app"
           },
           {
+            "name": "deployment",
+            "from": ["deployment"],
+            "allow": ["deployment"],
+            "reason": "a user's own program runs what deploy/ holds, with none of nixie's packages installed"
+          },
+          {
             "name": "by-path",
             "from": ["product", "verify"],
             "to": ["package-files"],
@@ -342,7 +356,8 @@
               "client",
               "backup-job",
               "distribution",
-              "migration"
+              "migration",
+              "deployment"
             ],
             "reason": "a package in no zone could import anything; a new app joins the distribution or the client zone, or gets a zone of its own"
           }
