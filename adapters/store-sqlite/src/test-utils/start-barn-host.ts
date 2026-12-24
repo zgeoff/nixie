@@ -1,8 +1,9 @@
 import { existsSync } from 'node:fs';
 import { EVENTS_OWNER, openLocalKeyRing } from '@heynixie/events';
 import { defineFeature, done } from '@heynixie/kernel';
-import type { AttemptContext, Clock, ProbeResult, RetryRule, Service } from '@heynixie/kernel';
+import type { AttemptContext, Clock, ProbeResult, Service } from '@heynixie/kernel';
 import { capabilityAllExcept, startInstalledHost } from '@heynixie/kernel/test-utils';
+import type { RetryRule } from '@heynixie/kernel/test-utils';
 import type { Migration, Store } from '@heynixie/storage';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';

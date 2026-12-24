@@ -18,7 +18,7 @@ function setupTest() {
   return { record };
 }
 
-test("it frames each message as the live transcript does: the owner's in v1's owner element with its short ID, a delivered one in a system element of its type", () => {
+test("it frames each message as the live transcript does: the owner's in an owner element with its short ID, a delivered one in a system element of its type", () => {
   const ctx = setupTest();
 
   const rendered = renderRenewal(

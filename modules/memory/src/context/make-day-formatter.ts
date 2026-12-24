@@ -1,6 +1,6 @@
 import invariant from 'tiny-invariant';
 
-// Formats a memory's day as v1 did, in the user's zone, with the year only when it is not the current one
+// Formats a memory's day in the user's zone, with the year only when it is not the current one
 // there: "8 May". It builds one Intl format for all the days, because building one is slow.
 export function makeDayFormatter(zone: string, nowMs: number): (atMs: number) => string {
   const format = new Intl.DateTimeFormat('en-US', {

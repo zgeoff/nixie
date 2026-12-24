@@ -10,7 +10,7 @@ export interface SkillShownText {
 const BATCH_CHARACTERS = 30_000;
 const MAX_SHOWN_CHARACTERS = 64_000;
 
-// v1's text for a call that waits on skills. It holds as many covering skills as fit in one batch,
+// The text for a call that waits on skills. It holds as many covering skills as fit in one batch,
 // and always the first unless that one alone is past the limit. Each skill goes in a fenced block.
 export function renderSkillShownText(
   tool: string,

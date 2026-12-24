@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
 import type { ModelRequest } from '@heynixie/agent';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
-import type { InputOf, SubjectRef } from '@heynixie/kernel';
+import type { SubjectRef } from '@heynixie/kernel';
+import type { InputOf } from '@heynixie/kernel/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';

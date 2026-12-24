@@ -25,13 +25,17 @@
       "entry": ["src/test-utils/run-restore-child.ts", "src/test-utils/run-upgrade-child.ts"]
     },
     // the image build downloads the encoder's model with this script, by its path
-    "adapters/encoder-onnx": { "entry": ["src/download/run-pinned-download.ts"] },
+    "adapters/encoder-onnx": { "entry": ["src/download/run-pinned-download.ts!"] },
     "apps/nixie": {
       "entry": [
+        // The ! marks what is no test, so that a kernel name it uses has a user.
         // the image build runs the release build by its path
-        "src/release/run-release-build.ts",
+        "src/release/run-release-build.ts!",
+        // the check of released migrations runs it by its path; knip calls this line redundant, but only
+        // with it do the names it uses have a user in bun run boundaries
+        "src/schema/print-revision-lines.ts!",
         // the web client's build starts from this entry, by its path
-        "web/main.ts",
+        "web/main.ts!",
         "web/test-utils/start-garden-web.tsx",
         "web/test-utils/start-shelf-web.tsx",
         // run by hand to measure what a message costs on a long thread

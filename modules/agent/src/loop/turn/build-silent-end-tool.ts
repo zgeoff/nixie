@@ -1,7 +1,7 @@
 import type { ToolSpec } from '../../types.ts';
 import { SILENT_END_NAME } from '../constants.ts';
 
-// v1's words for the tool, which every thread's model is offered.
+// The tool that ends a turn with no message, which every thread's model is offered.
 export function buildSilentEndTool(ownerName: string): ToolSpec {
   return {
     name: SILENT_END_NAME,

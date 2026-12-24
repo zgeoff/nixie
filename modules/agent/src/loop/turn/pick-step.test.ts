@@ -1465,7 +1465,7 @@ test('it sends the request after the heads-up, and no second heads-up in a later
   });
 });
 
-test('it sends no heads-up on a thread with a run, as v1 warned only the conversation', () => {
+test('it sends no heads-up on a thread that works for a run', () => {
   const ctx = setupTest();
 
   const records = ctx.build(

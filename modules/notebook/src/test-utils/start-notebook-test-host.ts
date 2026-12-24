@@ -4,17 +4,15 @@ import {
   seedDamagedPayload,
   seedStaleProjections,
 } from '@heynixie/events/test-utils';
+import type { Actor, OperationsOf, Policy } from '@heynixie/kernel';
+import { capabilityAllExcept, startTestHost } from '@heynixie/kernel/test-utils';
 import type {
-  Actor,
   InputOf,
-  OperationsOf,
   OutputOf,
-  Policy,
   QuestionID,
   ResultOf,
-} from '@heynixie/kernel';
-import { capabilityAllExcept, startTestHost } from '@heynixie/kernel/test-utils';
-import type { TestHost } from '@heynixie/kernel/test-utils';
+  TestHost,
+} from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { notebook } from '../notebook.ts';
 import type { NotebookFeature } from '../notebook.ts';

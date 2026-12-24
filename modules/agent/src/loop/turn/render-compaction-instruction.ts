@@ -9,8 +9,7 @@ export interface CompactionInstruction {
   readonly at: string;
 }
 
-// The instruction a compaction request ends with, from v1's compaction prompt, in v1's compaction
-// element.
+// The instruction a compaction request ends with, in a compaction element.
 export function renderCompactionInstruction(instruction: CompactionInstruction): string {
   const words = instruction.words;
   const owner = instruction.ownerName;
@@ -27,7 +26,7 @@ Write the summary to yourself, in your own words, in about ${words} words. Carry
 6. ${ownerAtSentenceStart}'s recurring jokes, nicknames and short phrases that set the tone, word for word.
 
 Rules:
-- Quote a short phrase directly, and describe a longer passage in place of a copy.
+- Quote a short phrase directly, and give the message ID of a longer passage, such as msg_4k7w, in place of a copy. Describe one that shows no message ID.
 - Mark what you are unsure of, such as whether something was a joke.
 - Give finished work one line.
 - Leave out small talk that is finished.

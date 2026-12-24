@@ -36,7 +36,7 @@ function setupTest() {
   return { frame, message, wake };
 }
 
-test("it frames the owner's message in v1's owner element with their name and the time they sent it", () => {
+test("it frames the owner's message in an owner element with their name and the time they sent it", () => {
   const ctx = setupTest();
 
   const rendered = renderInput(
@@ -50,7 +50,7 @@ test("it frames the owner's message in v1's owner element with their name and th
   );
 });
 
-test('it frames a delivered message in a system element of its v1 type, with a block ID from its event', () => {
+test('it frames a delivered message in a system element of its type, with a block ID from its event', () => {
   const ctx = setupTest();
 
   const rendered = renderInput(
@@ -86,7 +86,7 @@ test('it frames a delivered message with no type as a message', () => {
   );
 });
 
-test("it puts the owner's message's short ID in v1's owner element", () => {
+test("it puts the owner's message's short ID in its owner element", () => {
   const ctx = setupTest();
 
   const rendered = renderInput(

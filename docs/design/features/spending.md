@@ -149,8 +149,8 @@ A drawing costs 40 cents, and 50 cents of the day's allowance are left.
 - [Asks and reads](../../architecture/asks-and-reads.md): `onRequestPriced`.
 - [Model providers](../core/model-providers.md): `findPrice` and `noteRequestEnded`.
 - [Background network](../core/background-network.md): `reaches`, for the daily rate.
-- [Kernel actions](../core/kernel-actions.md): `impact.price`, which [rules](../core/rules.md) read
-  for one action. No rule adds prices up.
+- [Kernel actions](../../architecture/actions.md): `impact.price`, which [rules](../core/rules.md)
+  read for one action. No rule adds prices up.
 
 ## Open choices
 

@@ -54,7 +54,7 @@ export interface SkillsOptions {
   // surface's tag and a fresh fence each call.
   readonly renderOutsideText: (text: string) => string;
 
-  // v1 gave the skills to the conversation's model only; every other thread has none.
+  // Only this thread's model gets the skills.
   readonly conversationThreadID: string;
 }
 
@@ -62,8 +62,7 @@ export interface SkillsOptions {
 export interface CatalogQuery {
   readonly threadID: string;
 
-  // The context window in tokens of the model the next request goes to. The catalog gets 2% of it,
-  // as in v1.
+  // The context window in tokens of the model the next request goes to. The catalog gets 2% of it.
   readonly contextWindow: number;
 
   // the shown items of every block the model's next request still carries

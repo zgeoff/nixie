@@ -125,7 +125,7 @@ export interface NixiePlanOptions {
   // Australia/Sydney.
   readonly homeZone: string;
 
-  // The name the owner's messages show the model. Left out, it is v1's default.
+  // The name the owner's messages show the model. Left out, it is "your human".
   readonly ownerName?: string;
 
   // How long the conversation idles before the clock wakes it. Left out, the clock stays off.

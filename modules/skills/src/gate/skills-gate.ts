@@ -12,7 +12,7 @@ export interface SkillsGateOptions {
   readonly renderOutsideText: (text: string) => string;
 }
 
-// v1's first-use rule: a covered call waits until the model holds any version of the skill's
+// The first-use rule: a covered call waits until the model holds any version of the skill's
 // instructions. Only the gate's own text and skills_read's instructions give their shown item.
 export function skillsGate(
   options: SkillsGateOptions,

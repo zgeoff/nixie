@@ -99,7 +99,7 @@ function invalid(path: readonly (string | number)[], message: string): AnswerSte
   return { kind: 'invalid', issues: [{ path, message }] };
 }
 
-// v1's cap on how far ahead a question may be put off.
+// How far ahead a question may be put off.
 const LATER_LIMIT_MS = 30 * 24 * 60 * 60 * 1000;
 
 function pickLater(question: AnswerSnapshot, answer: AnswerChoice, nowMs: number): AnswerStep {

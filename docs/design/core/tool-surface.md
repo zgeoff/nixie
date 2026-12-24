@@ -181,7 +181,7 @@ kit.operation({
 ```
 
 The kernel owns `about`, `isOffered`, `capability.listOffered` and the `group` on a `Listing`, as
-[actions](./kernel-actions.md) says. A step passes `listOffered` on.
+[actions](../../architecture/actions.md) says. A step passes `listOffered` on.
 
 ### A runner that isn't the agent
 
@@ -306,8 +306,8 @@ already began with input that reads differently, it answers what became of the f
 - `pictures` holds the first 4 files of fields marked `isShown`, and the text says how many were
   left out. For a picture that the thread may not open, the agent shows only its marker.
 - `changed` is set, on a late result too, when the kernel's result
-  [says what the action changed](kernel-actions.md#what-a-result-says-it-changed). The kernel writes
-  its text.
+  [says what the action changed](../../architecture/actions.md#what-a-result-says-it-changed). The
+  kernel writes its text.
 - What you changed on a card is said with the result, from `edits` on the result. A private line
   says only that you changed it.
 - The error text of a request to an outside service loses every known secret, and is then cut to
@@ -374,15 +374,15 @@ compaction later opens with the new form.
 
 ## Contracts shared with other pieces
 
-| Contract                                                                                                   | Owner                                  | Who uses it                                            |
-| ---------------------------------------------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------ |
-| `ModelWords`, `createModelWords`, `SurfaceHost`, `ToolSurface`, `AssistantTools`, `ToolOutcome`, `actOnce` | [agent](./agent.md)                    | this package, [scripts](../../architecture/scripts.md) |
-| Keeping `loads` with a result, carrying them over, and the opening block's place                           | agent                                  | this package gives the words                           |
-| Sending a form that loads later without a new prompt                                                       | each model provider's adapter          | the agent                                              |
-| `listOffered`, `Listing.group`, `about`, `isOffered`, `edits`, `field.file({ isShown })`                   | [kernel](./kernel-actions.md)          | this package, scripts, the prompt                      |
-| `readZone`                                                                                                 | [threads](../../architecture/times.md) | `ModelWords`                                           |
-| `renderHeld`, for a held action and a denied one                                                           | [rules](./rules.md)                    | this package, as `wordRuling`                          |
-| `readInfo`, which answers `damaged`                                                                        | [files](./files.md)                    | `ModelWords`                                           |
+| Contract                                                                                                   | Owner                                   | Who uses it                                            |
+| ---------------------------------------------------------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------ |
+| `ModelWords`, `createModelWords`, `SurfaceHost`, `ToolSurface`, `AssistantTools`, `ToolOutcome`, `actOnce` | [agent](./agent.md)                     | this package, [scripts](../../architecture/scripts.md) |
+| Keeping `loads` with a result, carrying them over, and the opening block's place                           | agent                                   | this package gives the words                           |
+| Sending a form that loads later without a new prompt                                                       | each model provider's adapter           | the agent                                              |
+| `listOffered`, `Listing.group`, `about`, `isOffered`, `edits`, `field.file({ isShown })`                   | [kernel](../../architecture/actions.md) | this package, scripts, the prompt                      |
+| `readZone`                                                                                                 | [threads](../../architecture/times.md)  | `ModelWords`                                           |
+| `renderHeld`, for a held action and a denied one                                                           | [rules](./rules.md)                     | this package, as `wordRuling`                          |
+| `readInfo`, which answers `damaged`                                                                        | [files](./files.md)                     | `ModelWords`                                           |
 
 ## Designer's calls and assumptions
 

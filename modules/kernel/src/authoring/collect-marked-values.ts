@@ -8,7 +8,7 @@ import { linkedFieldSchemas } from './linked-field-schemas.ts';
 import { listSchemaNodes } from './list-schema-nodes.ts';
 import type { SchemaNode } from './types.ts';
 
-export type FieldMark =
+type FieldMark =
   | {
       readonly kind: 'file';
 

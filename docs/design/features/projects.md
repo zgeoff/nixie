@@ -81,4 +81,4 @@ A feature that hands out bytes this way decides who may have them, in its own op
 - [Files](../core/files.md): `stage`, `save` with `isListed`, and `readOwn`.
 - [Events and forgetting](../core/events-and-forgetting.md): `copies`, so a forget takes every
   revision.
-- [Actions](../core/kernel-actions.md): one key acts once.
+- [Actions](../../architecture/actions.md): one key acts once.

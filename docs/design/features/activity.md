@@ -122,7 +122,7 @@ A long turn reads your mail while your phone shows the thread, and the small mod
 
 ## Core designs it uses
 
-- [Actions](../core/kernel-actions.md) and
+- [Actions](../../architecture/actions.md) and
   [cards and answers](../../architecture/cards-and-answers.md): one activity record, private words
   and open cards.
 - [Asks and reads](../../architecture/asks-and-reads.md): the ask, and the calls of the open turn.

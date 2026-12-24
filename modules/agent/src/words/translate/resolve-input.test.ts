@@ -117,7 +117,7 @@ test("it resolves a file's short ID in the pair a union parses it as, whichever 
   });
 });
 
-test('it resolves an imported v1 short ID beside a short ID of the new shape', async () => {
+test('it resolves an imported short ID beside a short ID of the new shape', async () => {
   const ctx = setupTest({
     k3x9m2p7qa: { type: 'garden.plant', id: 'plant-1' },
     plt_3k9a: { type: 'garden.plant', id: 'plant-2' },

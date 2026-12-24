@@ -293,7 +293,7 @@ Setting and ending:
 | `OfferOptions`, `Firing`, `setForAsker`, `endForAsker`, `stopForAsker` | threads                                             | mail, Google, texts, MCP, time, the conversation |
 | `threads.wait-broken`                                                  | threads                                             | the assistant's tools, which word it             |
 | `copies`, a forget that ends a wait within a minute                    | [events and forgetting](./events-and-forgetting.md) | every wait                                       |
-| `ActionOrigin`                                                         | [kernel actions](./kernel-actions.md)               | `mayStop`                                        |
+| `ActionOrigin`                                                         | [kernel actions](../../architecture/actions.md)     | `mayStop`                                        |
 | `wordMessage`, for `wordRecent`                                        | [the agent](./agent.md)                             | threads, wired by the distribution as a function |
 
 ## Decisions

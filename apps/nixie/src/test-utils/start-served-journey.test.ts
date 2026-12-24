@@ -51,6 +51,15 @@ async function setupTest() {
 
       return last?.state === 'present' ? last.text : null;
     },
+
+    // the whole conversation as you read it, with null for a message that is gone
+    readConversation: async (journey: MemoryJourney) => {
+      const read = await journey.you.act('conversation.read', {});
+
+      return read.kind === 'done'
+        ? read.value.map((message) => (message.state === 'present' ? message.text : null))
+        : [];
+    },
     startInMemory: (model: JourneyModel) => startMemoryJourney(store, { model, clock }),
 
     // A model whose sandbox host answers until the test silences it.
@@ -173,7 +182,7 @@ async function setupTest() {
     },
 
     // The starter rules allow this one, so a test of an approval writes the rule that asks.
-    askBefore: async (you: ReturnType<ServedJourney['client']>, operation: string) => {
+    askBefore: async (you: MemoryJourney['you'], operation: string) => {
       const written = await you.act('rules.change', {
         kind: 'write',
         body: { name: `ask before ${operation}`, ruling: 'ask', effects: [operation] },
@@ -328,35 +337,24 @@ test("it keeps the model's held notebook_retire open across a restart, runs it o
     () => ({ blocks: [{ type: 'text', text: 'Noted.' }], stopReason: 'end_turn' }),
   ]);
 
-  const first = await ctx.start(0, { model });
-  const laptop = await first.enrol('Laptop');
+  const first = await ctx.startInMemory(model);
 
-  const readTexts = async (served: ServedJourney) => {
-    const read = await served.client(laptop.token).act('conversation.read', {});
+  await ctx.askBefore(first.you, 'notebook.retire');
 
-    return read.kind === 'done'
-      ? read.value.map((message) => (message.state === 'present' ? message.text : null))
-      : [];
-  };
-
-  await ctx.askBefore(first.client(laptop.token), 'notebook.retire');
-
-  await first.client(laptop.token).act('conversation.post', {
+  await first.you.act('conversation.post', {
     text: 'Note the onion sets, then retire it.',
   });
 
   await waitFor(async () => {
-    const texts = await readTexts(first);
+    const texts = await ctx.readConversation(first);
 
     expect(texts.at(-1)).toBe('The retire waits for your approval.');
   });
 
-  await first.stop();
-
-  const second = await ctx.start(first.port, { model });
+  const second = await first.restart();
 
   const question = await waitFor(async () => {
-    const open = await second.client(laptop.token).act('kernel.questions', { state: 'open' });
+    const open = await second.you.act('kernel.questions', { state: 'open' });
 
     const [held] = open.kind === 'done' ? open.value : [];
 
@@ -368,31 +366,31 @@ test("it keeps the model's held notebook_retire open across a restart, runs it o
     return { ...held, description: held.description };
   });
 
-  const listedBefore = await second.client(laptop.token).act('notebook.list', { include: 'all' });
+  const listedBefore = await second.you.act('notebook.list', { include: 'all' });
 
-  const answered = await second.client(laptop.token).act('kernel.answer', {
+  const answered = await second.you.act('kernel.answer', {
     questionID: question.id,
     choice: 'approve',
     seenDescriptionVersion: question.description.version,
   });
 
   await waitFor(async () => {
-    const texts = await readTexts(second);
+    const texts = await ctx.readConversation(second);
 
     expect(texts.at(-1)).toBe('The onion note is retired.');
   });
 
-  await second.client(laptop.token).act('conversation.post', { text: 'Thanks.' });
+  await second.you.act('conversation.post', { text: 'Thanks.' });
 
   const conversation = await waitFor(async () => {
-    const texts = await readTexts(second);
+    const texts = await ctx.readConversation(second);
 
     expect(texts.at(-1)).toBe('Noted.');
 
     return texts;
   });
 
-  const listedAfter = await second.client(laptop.token).act('notebook.list', { include: 'all' });
+  const listedAfter = await second.you.act('notebook.list', { include: 'all' });
 
   const notice = 'Approved by your human, ';
 

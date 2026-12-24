@@ -23,8 +23,8 @@ is the thread whose model wrote the script. The outcome is what the model reads 
 state, what the program returned or why it stopped, and one line for each operation it used.
 
 [Threads and triggers](../design/core/threads-and-triggers.md) own the thread that a script runs on.
-[Sandboxes](./sandboxes.md) own the sandbox that replays it, and
-[actions](../design/core/kernel-actions.md) own each call. The
+[Sandboxes](./sandboxes.md) own the sandbox that replays it, and [actions](actions.md) own each
+call. The
 [choice of scripts beside regular tools](../decisions/0070-a-distribution-chooses-the-model-tools.md)
 belongs to a distribution.
 

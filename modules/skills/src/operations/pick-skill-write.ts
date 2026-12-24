@@ -23,7 +23,7 @@ export type SkillWriteStep =
   | { readonly kind: 'refused'; readonly refusal: WriteRefusal };
 
 // Whether the write can still change the skill. A call held for the owner runs later, so a skill that
-// changed in between makes the write stale, as v1 lapsed it.
+// changed in between makes the write stale.
 export function pickSkillWrite(
   skills: readonly ListedSkill[],
   layer: SkillLayer,

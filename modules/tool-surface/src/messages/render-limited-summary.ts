@@ -10,7 +10,7 @@ export interface LimitedMessages {
   readonly canReplyWake: boolean;
 }
 
-// What a thread reads before the messages that came past the wake limit, in v1's words.
+// What a thread reads before the messages that came past the wake limit.
 export function renderLimitedSummary(limited: LimitedMessages): string {
   const arrival =
     limited.count === 1

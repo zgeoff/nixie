@@ -6,7 +6,8 @@ import type { ScriptedReply, ScriptedToolUse } from '@heynixie/agent/test-utils'
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { seedDamagedPayload } from '@heynixie/events/test-utils';
-import type { ActionID, JsonObject, QuestionID, SubjectID } from '@heynixie/kernel';
+import type { ActionID, JsonObject, SubjectID } from '@heynixie/kernel';
+import type { QuestionID } from '@heynixie/kernel/test-utils';
 import type { RuleBody } from '@heynixie/rules';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
@@ -1755,6 +1756,58 @@ test('it remembers a fact from your message and a note it wrote, citing both by 
       ],
     },
   ]);
+});
+
+test('it shows the ID of your message in the request for a summary, and opens the message by that ID after it', async () => {
+  const ctx = await setupTest([
+    {
+      text: 'Noted.',
+      usage: { inputTokens: 900_000, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 10 },
+    },
+    { text: 'We settled when to plant the garlic.' },
+    { text: 'It has.' },
+  ]);
+
+  await ctx.post('Plant the garlic in March.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
+  });
+
+  await ctx.post('Has the rain stopped?');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(3);
+  });
+
+  const messages = ctx.requests[1]?.messages ?? [];
+
+  const shortIDs = messages.flatMap((message) => {
+    const text = 'text' in message ? message.text : '';
+
+    const shortID = /<owner-message id="(?<shortID>msg_[a-z0-9]{4})"/u.exec(text)?.groups?.[
+      'shortID'
+    ];
+
+    return shortID === undefined ? [] : [shortID];
+  });
+
+  const [shortID] = shortIDs;
+
+  invariant(shortID !== undefined, 'the request for a summary shows the ID of a message');
+
+  const opened = await ctx.callTool('log_read', { message: shortID });
+
+  expect({ shown: shortIDs.length, asked: messages.at(-1), opened }).toStrictEqual({
+    shown: 2,
+    asked: {
+      role: 'user',
+      text: expect.stringContaining(
+        'give the message ID of a longer passage, such as msg_4k7w, in place of a copy. Describe one that shows no message ID.',
+      ),
+    },
+    opened: expect.stringContaining('Plant the garlic in March.'),
+  });
 });
 
 test('it adds a note to the sources a memory keeps, citing the note by short ID in an edit', async () => {

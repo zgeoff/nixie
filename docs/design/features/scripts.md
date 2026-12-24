@@ -127,7 +127,7 @@ A script asks `code.run` for a chart of a note. The sandbox is open when somethi
 
 - [Scripts](../../architecture/scripts.md): the replay, the waits and what the model hears.
 - The `tool-surface` design: what `scripts.addTo` adds to.
-- [Kernel actions](../core/kernel-actions.md): `holds`, and an action cut off in `prepare`.
+- [Kernel actions](../../architecture/actions.md): `holds`, and an action cut off in `prepare`.
 - [Files](../core/files.md) and [pictures](../core/agent-pictures.md): staged files, and pictures in
   a result.
 - [Sandboxes](../../architecture/sandboxes.md) and

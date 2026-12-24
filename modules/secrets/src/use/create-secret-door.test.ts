@@ -208,10 +208,10 @@ test.each([
   expect(text).toBe(row.expected);
 });
 
-// v1's leak tests, each row named after the v1 test it ports. Each row gives what the caller saw.
+// Each row gives what the caller saw.
 test.each([
   {
-    v1: 'create-credential-store: it refuses a request to an origin the caller did not pass, and sends nothing',
+    title: 'refuses a request to an origin the caller did not pass, and sends nothing',
     read: (ctx: ReturnType<typeof setupTest>) => ctx.readReply('https://elsewhere.test/v1'),
     expected: new SecretRefusedError(
       "the bound fetch refused a request to https://elsewhere.test/v1, outside the binding's origins and paths",
@@ -219,7 +219,7 @@ test.each([
     sends: 0,
   },
   {
-    v1: 'create-credential-store: it refuses http for a service that is not the deployment own',
+    title: 'refuses http for a service that is not the deployment own',
     read: (ctx: ReturnType<typeof setupTest>) => ctx.readReply('http://model.test/v1'),
     expected: new SecretRefusedError(
       "the bound fetch refused a request to http://model.test/v1, outside the binding's origins and paths",
@@ -227,7 +227,7 @@ test.each([
     sends: 0,
   },
   {
-    v1: 'create-credential-store: it refuses a request that sets the Authorization header',
+    title: 'refuses a request that sets the Authorization header',
     read: (ctx: ReturnType<typeof setupTest>) =>
       ctx.readReply('https://model.test/v1', { headers: { Authorization: 'x' } }),
     expected: new SecretRefusedError(
@@ -236,7 +236,7 @@ test.each([
     sends: 0,
   },
   {
-    v1: 'create-credential-store: it refuses a request that sets the Cookie header',
+    title: 'refuses a request that sets the Cookie header',
     read: (ctx: ReturnType<typeof setupTest>) =>
       ctx.readReply('https://model.test/v1', { headers: { Cookie: 'x' } }),
     expected: new SecretRefusedError(
@@ -245,7 +245,7 @@ test.each([
     sends: 0,
   },
   {
-    v1: 'create-credential-store: it refuses a URL that holds a user name or a password',
+    title: 'refuses a URL that holds a user name or a password',
     read: (ctx: ReturnType<typeof setupTest>) => ctx.readReply('https://wren:pw@model.test/v1'),
     expected: new SecretRefusedError(
       'the bound fetch refused a request whose URL holds a user name or password',
@@ -253,14 +253,14 @@ test.each([
     sends: 0,
   },
   {
-    v1: 'create-credential-socket-opener: it refuses a URL that is not wss',
+    title: 'refuses a URL that is not wss',
     read: (ctx: ReturnType<typeof setupTest>) =>
       ctx.connectTo('ws://model.test/live', new Error('connected')),
     expected: expect.any(SecretRefusedError),
     sends: 0,
   },
   {
-    v1: 'create-credential-socket-opener: it refuses a URL that holds a user name',
+    title: 'refuses a URL that holds a user name',
     read: (ctx: ReturnType<typeof setupTest>) =>
       ctx.connectTo('wss://wren@model.test/live', new Error('connected')),
     expected: new SecretRefusedError(
@@ -269,7 +269,7 @@ test.each([
     sends: 0,
   },
   {
-    v1: 'create-credential-socket-opener: it refuses an origin the caller did not pass',
+    title: 'refuses an origin the caller did not pass',
     read: (ctx: ReturnType<typeof setupTest>) =>
       ctx.connectTo('wss://elsewhere.test/live', new Error('connected')),
     expected: new SecretRefusedError(
@@ -278,7 +278,7 @@ test.each([
     sends: 0,
   },
   {
-    v1: 'create-credential-socket-opener: it rejects an answer that is not an upgrade, with no key in the error',
+    title: 'rejects an answer that is not an upgrade, with no key in the error',
     read: (ctx: ReturnType<typeof setupTest>) =>
       ctx.connectTo('wss://model.test/live', new Error('200 OK for Bearer garden-secret-value')),
     expected: expect.objectContaining({
@@ -287,7 +287,7 @@ test.each([
     }),
     sends: 0,
   },
-])('it refuses or scrubs as v1 did: $v1', async (row) => {
+])('it $title', async (row) => {
   const ctx = setupTest();
 
   const [settled] = await Promise.allSettled([row.read(ctx)]);
@@ -301,8 +301,7 @@ test.each([
 // The same for what reaches the caller or the provider when nixie lets a request go.
 test.each([
   {
-    // v2 follows no redirect for a request that carries a secret, and hands it back to the caller.
-    v1: 'create-credential-store: it refuses a redirect to an origin the caller did not pass',
+    title: 'hands back a redirect to an origin the caller did not pass, and does not follow it',
     read: async (ctx: ReturnType<typeof setupTest>) => {
       const reply = await ctx.readReply(
         'https://model.test/v1',
@@ -315,7 +314,7 @@ test.each([
     expected: '302 https://elsewhere.test/',
   },
   {
-    v1: 'create-credential-store: it removes a mixed-case value from the name of a response header',
+    title: 'removes a mixed-case value from the name of a response header',
     read: async (ctx: ReturnType<typeof setupTest>) => {
       const reply = await ctx.readReply(
         'https://model.test/v1',
@@ -328,7 +327,7 @@ test.each([
     expected: '[]',
   },
   {
-    v1: 'create-held-credentials: it revokes the refresh token once with the client secret in the body and no header',
+    title: 'revokes the refresh token once with the client secret in the body and no header',
     read: async (ctx: ReturnType<typeof setupTest>) => {
       const told = await ctx.revoke();
 
@@ -346,7 +345,7 @@ test.each([
       auth: [null],
     }),
   },
-])('it keeps the secret where v1 kept it: $v1', async (row) => {
+])('it $title', async (row) => {
   const ctx = setupTest();
 
   const seen = await row.read(ctx);

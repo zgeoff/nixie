@@ -234,7 +234,7 @@ await kit.uses.triggers.fire(tx.wired, 'arrived', {
 - [Outside access](../core/outside-access.md) and
   [the network of background work](../core/background-network.md): `contacts`, and the poll.
 - [Threads and triggers](../core/threads-and-triggers.md): `threads.wait`, and the wait for a reply.
-- [Kernel actions](../core/kernel-actions.md): `isOffered` and `recordsUse`.
+- [Kernel actions](../../architecture/actions.md): `isOffered` and `recordsUse`.
 - [Cards and answers](../../architecture/cards-and-answers.md): the asker reads what you changed on
   a card.
 - [Rules](../core/rules.md): `placeLists`, which the [places feature](places.md) also fills.

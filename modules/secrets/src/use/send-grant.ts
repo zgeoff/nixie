@@ -161,7 +161,7 @@ async function readClient(
   return { client_id: grant.clientID, client_secret: client.value };
 }
 
-// How long a provider has to answer a token request, as v1 gave it.
+// How long a provider has to answer a token request.
 const GRANT_TIMEOUT_MS = 30_000;
 
 async function abortWhenLate(
