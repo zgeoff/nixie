@@ -1,23 +1,16 @@
 import type { StageBackupAnswer } from '@heynixie/contract/host';
+import type { LongHostAnswer } from '@heynixie/local-server';
 import { match } from 'ts-pattern';
-import { HOST_STAGE_TIMEOUT_MS } from '../host/constants.ts';
-import { runLongHostCall } from '../host/run-long-host-call.ts';
-import type { LongHostAnswer } from '../host/run-long-host-call.ts';
 
 export interface StageBackupCommand {
   readonly socketPath: string;
-  readonly send: typeof fetch;
+  readonly requestStagedBackup: () => Promise<LongHostAnswer<StageBackupAnswer>>;
   readonly print: (line: string) => void;
 }
 
 // Asks the running nixie for a backup now, and prints what came of it. Returns the exit code.
 export async function runStageBackup(command: StageBackupCommand): Promise<number> {
-  const requested = await runLongHostCall({
-    socketPath: command.socketPath,
-    send: command.send,
-    deadlineMs: HOST_STAGE_TIMEOUT_MS,
-    call: (client, signal) => client.stageBackup({}, { signal }),
-  });
+  const requested = await command.requestStagedBackup();
 
   command.print(formatOutcome(requested, command.socketPath));
 

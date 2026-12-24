@@ -18,6 +18,7 @@ import { buildNixieClient, clientHeaderName } from '@heynixie/contract';
 import { seedRecordedVersion } from '@heynixie/events/test-utils';
 import { createFolderStorage } from '@heynixie/files';
 import { encodeTestPicture } from '@heynixie/files/test-utils';
+import { requestBackup } from '@heynixie/local-server';
 import { parseLogLines } from '@heynixie/logger';
 import { startImpRuntime } from '@heynixie/sandbox-imp';
 import { startHostImpd } from '@heynixie/sandbox-imp/test-utils';
@@ -38,7 +39,6 @@ import { waitFor } from '@zgeoff/testing';
 import { claimFreePorts } from '@zgeoff/testing/process';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { requestHostBackup } from './host/request-host-backup.ts';
 import { runNixieCommand } from './run-nixie-command.ts';
 import type { CommandIO } from './run-nixie-command.ts';
 import { createNixieInstallation } from './start/install-nixie-host.ts';
@@ -804,7 +804,7 @@ test("it refuses a host backup into a relative folder, so the host's working fol
   await ctx.writeInstalledStore();
   await ctx.startRunning();
 
-  const answer = await requestHostBackup(ctx.socketPath, fetch, 'saved', 60_000);
+  const answer = await requestBackup(ctx.socketPath, fetch, 'saved', 60_000);
 
   expect({ answer }).toStrictEqual({
     answer: {

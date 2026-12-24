@@ -1,18 +1,16 @@
 import { resolve } from 'node:path';
 import type { ExportAnswer } from '@heynixie/contract/host';
+import type { LongHostAnswer } from '@heynixie/local-server';
 import { match } from 'ts-pattern';
-import { runLongHostCall } from '../host/run-long-host-call.ts';
-import type { LongHostAnswer } from '../host/run-long-host-call.ts';
 
 export interface ExportCommand {
   // The file the operator named, which may be relative to where the command runs.
   readonly to: string;
   readonly socketPath: string;
-  readonly send: typeof fetch;
   readonly print: (line: string) => void;
 
-  // How long a running nixie that answered its ping gets to finish the export.
-  readonly hostDeadlineMs: number;
+  // Asks the nixie that runs beside the socket to write the file, by its absolute path.
+  readonly requestExport: (path: string) => Promise<LongHostAnswer<ExportAnswer>>;
 }
 
 // Asks the running nixie to export the whole log to a new file, and prints what came of it. It never
@@ -21,12 +19,7 @@ export interface ExportCommand {
 export async function runExport(command: ExportCommand): Promise<number> {
   const path = resolve(command.to);
 
-  const requested = await runLongHostCall({
-    socketPath: command.socketPath,
-    send: command.send,
-    deadlineMs: command.hostDeadlineMs,
-    call: (client, signal) => client.exportLog({ path }, { signal }),
-  });
+  const requested = await command.requestExport(path);
 
   for (const line of formatOutcome(requested, path, command.socketPath)) {
     command.print(line);

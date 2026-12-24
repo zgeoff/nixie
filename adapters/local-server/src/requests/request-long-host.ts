@@ -27,7 +27,7 @@ export type LongHostAnswer<Answer> =
 // Asks the running host for work that takes long: a ping with a short deadline, then the work with
 // the long one the caller gives. A missing socket means no nixie answers, and an error the host sends
 // back means it answered and failed.
-export async function runLongHostCall<Answer>(
+export async function requestLongHost<Answer>(
   request: LongHostCall<Answer>,
 ): Promise<LongHostAnswer<Answer>> {
   if (!existsSync(request.socketPath)) {
