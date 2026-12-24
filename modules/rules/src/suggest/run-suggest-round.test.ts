@@ -168,7 +168,7 @@ test.each([
   ['was approved', 'approve'],
   ['was rejected', 'reject'],
 ] as const)(
-  'it erases the words of a suggestion that %s with an approval that you forget',
+  'it keeps the words of a suggestion that %s once you forget an approval it counts',
   async (_title, choice) => {
     const ctx = await setupTest();
     const first = await ctx.approveRuns();
@@ -186,8 +186,8 @@ test.each([
     const asked = await ctx.desk.testHost.readActionPayloads(card.actionID);
 
     expect([...made.map((one) => one.kind), asked.started.kind]).toStrictEqual([
-      'erased',
-      'erased',
+      'present',
+      'present',
     ]);
   },
 );

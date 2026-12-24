@@ -128,7 +128,10 @@ function buildToolUseEnd(turnID: string, toolUseID: string, used: EndedUse, kept
       ...(loads.length > 0 ? { loads: loads.map((tool) => toStoredTool(tool)) } : {}),
     },
     references: [
-      ...sources.map((target) => ({ role: 'copies', target })),
+      ...sources.flatMap((target) => [
+        { role: 'copies', target },
+        { role: 'quotes', target },
+      ]),
       ...(outcome.actionID === undefined
         ? []
         : [{ role: 'quotes', target: { type: 'kernel.action', id: outcome.actionID } }]),

@@ -188,7 +188,7 @@ test('it refuses an edit of a retired note', async () => {
   });
 });
 
-test('it erases the record of a stale edit, with the words it carried, when the note is forgotten', async () => {
+test('it erases what a stale edit was told when the note is forgotten, and keeps the edit it asked for', async () => {
   const ctx = await setupTest();
   const written = await ctx.asAssistant('notebook.write', { title: 'Shed', body: 'Rake.' });
 
@@ -211,7 +211,7 @@ test('it erases the record of a stale edit, with the words it carried, when the 
       .filter((event) => event.subjectID === stale.actionID)
       .map((event) => [event.kind, event.isErased]),
   ).toStrictEqual([
-    ['kernel.action-started', true],
+    ['kernel.action-started', false],
     ['kernel.action-settled', true],
     ['events.erased', false],
   ]);
