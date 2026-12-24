@@ -30,6 +30,7 @@
   doing
 - [models](feature-models.md): Connect a model provider, and choose a model
 - [servers](feature-servers.md): Connect an outside tool server, and use its tools
+- [spending](feature-spending.md): Read what tools and models cost, and set an allowance
 - [pause](feature-pause.md): Pause nixie from any page, and resume it
 - [backups](feature-backups.md): See how the backups are, back up now, and go back to an earlier
   hour

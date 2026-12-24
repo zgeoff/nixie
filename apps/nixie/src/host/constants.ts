@@ -1,5 +1,5 @@
-// The operations behind the host commands that act on a running nixie, for when no browser can sign
-// in. The host socket runs no other by name.
+// The operations behind the host commands, for when no browser can sign in. The host socket runs no
+// other by name.
 export const HOST_ACTIONS = [
   'kernel.pause',
   'kernel.resume',
@@ -7,6 +7,8 @@ export const HOST_ACTIONS = [
   'tasks.list',
   'tasks.stop',
   'tasks.raise-limits',
+  'spending.read',
+  'spending.list-charges',
 ] as const;
 
 // A backup of a large store runs long while vacuum into copies it, so a host that answered its ping

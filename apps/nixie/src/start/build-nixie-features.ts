@@ -14,6 +14,7 @@ import { createRules } from '@heynixie/rules';
 import type { RuledTask } from '@heynixie/rules';
 import { secrets } from '@heynixie/secrets';
 import type { SecretsService } from '@heynixie/secrets';
+import { createSpending } from '@heynixie/spending';
 import { createVault } from '@heynixie/vault';
 import type { Vault } from '@heynixie/vault';
 import invariant from 'tiny-invariant';
@@ -28,6 +29,7 @@ import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
 import {
   MAX_MANDATE_HOURS,
+  PAID_TOOLS,
   READER_KIND,
   REQUEST_COPY_BYTES,
   REQUEST_COPY_DAYS,
@@ -143,11 +145,18 @@ export function buildNixieFeatures(
     returnURL,
   });
 
+  const spending = createSpending({
+    allowances: PAID_TOOLS,
+    findPrice: modelChoice.findPrice,
+    readZone,
+  });
+
   const assistant = buildNixieAssistant(actors, parts, {
     files,
     secretsService,
     ruling,
     modelChoice,
+    onRequestPriced: spending.recordRequest,
     readDeviceName: signedIn.readDeviceName,
     readWaitingQuestions: ports.readWaitingQuestions,
     readActionWork: ports.readActionWork,
@@ -197,12 +206,14 @@ export function buildNixieFeatures(
     search: searching,
     ruling,
     modelChoice,
+    spending,
     assistant,
     health,
     features: [
       ruling.feature,
       modelChoice.feature,
       mcp.feature,
+      spending.feature,
       logExport,
       health.feature,
       backups.feature,

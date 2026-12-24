@@ -95,6 +95,13 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
       nixie.host
         .capability(nixie.actors.owner, ['models.choose'])
         .act('models.choose', { task: { provider: 'shed', model: 'orchard-small' } }),
+    readSearchAllowances: async () => {
+      const read = await nixie.you.act('spending.read', {});
+
+      invariant(read.kind === 'done', `the read ended ${read.kind}`);
+
+      return read.value.tools.find((tool) => tool.tool === 'web.search')?.allowances;
+    },
     readLimits: () =>
       nixie.host.capability(nixie.actors.owner, ['tasks.limits']).act('tasks.limits', {}),
     listServers: () =>
@@ -346,6 +353,7 @@ test('it writes the starter rules first, then converts the models, the task sche
     'starter rules',
     'reminders',
     'models',
+    'spending',
     'tasks',
     'rules',
     'mcp',
@@ -374,6 +382,24 @@ test('it brings a v1 tool server with your description of it, which then waits f
         },
       ],
     },
+  });
+});
+
+test("it keeps v1's limit on web search as its allowance, and names it in the report", async () => {
+  const ctx = await setupTest();
+
+  expect(ctx.fixture.budgets).toStrictEqual([
+    { id: 'web.search-day', counts: 'tool:web.search', micros: 2_500_000, period: 'day' },
+  ]);
+
+  invariant(ctx.outcome.kind === 'imported', () => `no import: ${JSON.stringify(ctx.outcome)}`);
+
+  expect({
+    allowances: await ctx.readSearchAllowances(),
+    applied: ctx.outcome.manifest.conversions['spending']?.applied,
+  }).toStrictEqual({
+    allowances: { day: 2.5, week: null, month: 50 },
+    applied: [{ what: 'budgets.web.search-day', detail: 'the allowance of web.search for a day' }],
   });
 });
 
@@ -1810,6 +1836,10 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'skills.open',
     'skills.switch',
     'skills.undo',
+    'spending.list-charges',
+    'spending.read',
+    'spending.set-allowance',
+    'spending.show-in',
     'tasks.end',
     'tasks.forget',
     'tasks.limits',

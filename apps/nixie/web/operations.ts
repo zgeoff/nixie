@@ -6435,6 +6435,105 @@ declare module '@heynixie/contract' {
           };
     };
 
+    // Lists the newest 200 charges of a paid tool in the day, week or month that runs now, oldest first.
+    // effects: spending.list-charges
+    readonly 'spending.list-charges': {
+      readonly input: {
+        readonly tool: string;
+        readonly period: 'day' | 'week' | 'month';
+      };
+      readonly output: {
+        readonly charges: readonly {
+          readonly key: string;
+          readonly dollars: number;
+
+          // field: time
+          readonly atMs: number;
+          readonly isCredited: boolean;
+        }[];
+        readonly isCut: boolean;
+      };
+      readonly refusal: {
+        readonly kind: 'no-tool';
+        readonly tool: string;
+        readonly tools: readonly string[];
+      };
+    };
+
+    // Reads what each paid tool used of its allowances, and what each model cost today and this month, in dollars.
+    // effects: spending.read
+    readonly 'spending.read': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly day: string;
+        readonly tools: readonly {
+          readonly tool: string;
+          readonly label: string;
+          readonly allowances: {
+            readonly day: number | null;
+            readonly week: number | null;
+            readonly month: number | null;
+          };
+          readonly used: {
+            readonly day: number;
+            readonly week: number;
+            readonly month: number;
+          };
+          readonly full: {
+            readonly period: 'day' | 'week' | 'month';
+            readonly resetsOn: string | null;
+            readonly isAfterLoss: boolean;
+          } | null;
+        }[];
+        readonly models: readonly {
+          readonly provider: string;
+          readonly model: string;
+          readonly today: number;
+          readonly thisMonth: number;
+          readonly unpricedToday: number;
+          readonly unpricedThisMonth: number;
+        }[];
+        readonly shown: {
+          readonly currency: string | null;
+          readonly rate: {
+            readonly dollars: string;
+            readonly date: string;
+          } | null;
+        } | null;
+        readonly lostThrough: string | null;
+        readonly issues: readonly string[];
+      };
+      readonly refusal: never;
+    };
+
+    // Sets what a paid tool may cost in a day, a week or a month.
+    // effects: spending.set-allowance
+    readonly 'spending.set-allowance': {
+      readonly input: {
+        readonly tool: string;
+        readonly period: 'day' | 'week' | 'month';
+        readonly dollars: number | null;
+      };
+      readonly output: null;
+      readonly refusal: {
+        readonly kind: 'no-tool';
+        readonly tool: string;
+        readonly tools: readonly string[];
+      };
+    };
+
+    // Shows each figure of spending in a second currency too, or stops.
+    // effects: spending.show-in
+    readonly 'spending.show-in': {
+      readonly input: {
+        readonly currency: string | null;
+      };
+      readonly output: null;
+      readonly refusal: {
+        readonly kind: 'no-rates';
+      };
+    };
+
     // Changes a task that has not ended, and keeps its ID, its thread and all that you leave out. Use it to give a task a new brief, another time or trigger, other tools or limits, or another way to report. An ongoing task gets a new brief as a message and works by it from then on. A task that starts fresh each time works by it from its next start. New limits hold from the next run. When the result lists rule changes, the task would ask {{ owner.name }} at each run, so call rules_grant_task to offer the rules on one card. To give a task one more piece of work, use tasks_message.
     // effects: tasks.change, tasks.use-guarded-model, tasks.give-own-note
     readonly 'tasks.change': {

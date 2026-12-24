@@ -107,6 +107,7 @@ test.each([
   'Kernel.Pause',
   'kernel.pause ',
   'conversation.post',
+  'spending.set-allowance',
 ])('it runs nothing for %p, which no host command names', async (operation) => {
   const ctx = await setupTest();
   const ran = await ctx.act(operation);

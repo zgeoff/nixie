@@ -5,6 +5,9 @@ const NO_SEND =
 
 const ENDED_SIGN_IN = 'nixie drops the words of a sign-in through your browser as it ends';
 
+const NO_PAID_TOOL =
+  'the standard distribution has no feature yet that costs money for every use, and the part of the first one writes it';
+
 // Remove a kind from here when a story part starts to write it.
 export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'agent.ask-ended': 'no feature of the story asks a model a question yet',
@@ -45,6 +48,8 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'secrets.sign-in-ended': ENDED_SIGN_IN,
   'secrets.sign-in-sent': ENDED_SIGN_IN,
   'skills.skill-flagged': 'no operation, worker or import of skills flags a skill',
+  'spending.charged': NO_PAID_TOOL,
+  'spending.credited': NO_PAID_TOOL,
   'tasks.model-taken':
     'only a run whose model has gone writes it, and the standard distribution lets a task name no model yet',
   'tasks.tool-gone':

@@ -67,6 +67,11 @@ export const verifyFeatures = [
   },
   { name: 'models', summary: 'Connect a model provider, and choose a model', area: 'Work' },
   { name: 'servers', summary: 'Connect an outside tool server, and use its tools', area: 'Work' },
+  {
+    name: 'spending',
+    summary: 'Read what tools and models cost, and set an allowance',
+    area: 'Work',
+  },
   { name: 'pause', summary: 'Pause nixie from any page, and resume it', area: 'Work' },
   {
     name: 'backups',

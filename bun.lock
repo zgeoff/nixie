@@ -219,6 +219,7 @@
         "@heynixie/search": "workspace:*",
         "@heynixie/secrets": "workspace:*",
         "@heynixie/skills": "workspace:*",
+        "@heynixie/spending": "workspace:*",
         "@heynixie/storage": "workspace:*",
         "@heynixie/store-sqlite": "workspace:*",
         "@heynixie/tasks": "workspace:*",
@@ -423,6 +424,7 @@
         "@heynixie/v1-notebook": "workspace:*",
         "@heynixie/v1-reminders": "workspace:*",
         "@heynixie/v1-rules": "workspace:*",
+        "@heynixie/v1-spending": "workspace:*",
         "@heynixie/v1-tasks": "workspace:*",
         "@zgeoff/std": "catalog:",
       },
@@ -645,6 +647,15 @@
       },
       "devDependencies": {
         "@heynixie/kernel": "workspace:*",
+        "zod": "catalog:",
+      },
+    },
+    "migration/v1-spending": {
+      "name": "@heynixie/v1-spending",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/v1-import": "workspace:*",
+        "ts-pattern": "catalog:",
         "zod": "catalog:",
       },
     },
@@ -1079,6 +1090,23 @@
         "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
         "zod": "catalog:",
+      },
+    },
+    "modules/spending": {
+      "name": "@heynixie/spending",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/agent": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/settings": "workspace:*",
+        "kysely": "catalog:",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/events": "workspace:*",
+        "@heynixie/storage": "workspace:*",
       },
     },
     "modules/storage": {
@@ -1571,6 +1599,8 @@
 
     "@heynixie/small": ["@heynixie/small@workspace:apps/small"],
 
+    "@heynixie/spending": ["@heynixie/spending@workspace:modules/spending"],
+
     "@heynixie/storage": ["@heynixie/storage@workspace:modules/storage"],
 
     "@heynixie/store-sqlite": ["@heynixie/store-sqlite@workspace:adapters/store-sqlite"],
@@ -1614,6 +1644,8 @@
     "@heynixie/v1-reminders": ["@heynixie/v1-reminders@workspace:migration/v1-reminders"],
 
     "@heynixie/v1-rules": ["@heynixie/v1-rules@workspace:migration/v1-rules"],
+
+    "@heynixie/v1-spending": ["@heynixie/v1-spending@workspace:migration/v1-spending"],
 
     "@heynixie/v1-tasks": ["@heynixie/v1-tasks@workspace:migration/v1-tasks"],
 

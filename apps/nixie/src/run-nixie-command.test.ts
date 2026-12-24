@@ -20,7 +20,7 @@ import { buildNixieClient, clientHeaderName } from '@heynixie/contract';
 import { seedRecordedVersion } from '@heynixie/events/test-utils';
 import { createFolderStorage } from '@heynixie/files';
 import { encodeTestPicture } from '@heynixie/files/test-utils';
-import { requestBackup } from '@heynixie/local-server';
+import { requestAction, requestBackup } from '@heynixie/local-server';
 import { parseLogLines } from '@heynixie/logger';
 import { startImpRuntime } from '@heynixie/sandbox-imp';
 import { startHostImpd } from '@heynixie/sandbox-imp/test-utils';
@@ -770,7 +770,7 @@ test('it refuses an operator code as not-running when a crashed nixie left its s
   });
 });
 
-test('it names backup, restore, export and health with their flags in the usage line', async () => {
+test('it names backup, restore, export, health and spending with their flags in the usage line', async () => {
   const ctx = setupTest();
 
   await ctx.run([]);
@@ -801,6 +801,48 @@ test('it backs up a running nixie through its host, which says how long the copy
     ],
     files: ['keys.db', 'nixie.db'],
   });
+});
+
+test('it prints what nixie spent as one JSON line, and the charges of one tool', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+  await ctx.startRunning();
+
+  const printed: string[] = [];
+
+  const print = (line: string) => {
+    printed.push(line);
+  };
+
+  const codes = [
+    await ctx.run(['spending'], {}, { print }),
+    await ctx.run(['spending', '--charges', 'web.search', '--period', 'month'], {}, { print }),
+    await ctx.run(['spending', '--charges', 'stall.search'], {}, { print }),
+  ];
+
+  expect({ codes, printed }).toStrictEqual({
+    codes: [0, 0, 1],
+    printed: [
+      expect.stringMatching(/^\{"day":"\d{4}-\d{2}-\d{2}","tools":\[\{"tool":"web\.search",.*\}$/u),
+      expect.stringMatching(/^\{.*"charges":\[\].*\}$/u),
+      expect.stringMatching(/^refused: .*It has web\.search, images\.draw/u),
+    ],
+  });
+});
+
+test('it sets no allowance for a caller of the host socket', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+  await ctx.startRunning();
+
+  const asked = await requestAction(ctx.socketPath, fetch, {
+    operation: 'spending.set-allowance',
+    input: { tool: 'web.search', period: 'day', dollars: 5 },
+  });
+
+  expect(asked).toStrictEqual({ kind: 'failed', detail: 'this nixie has no such command' });
 });
 
 test('it lets no other user open the host socket, which hands out sign-in codes, even when new files are open to all', async () => {
@@ -2888,7 +2930,7 @@ test.each([[['health', '--now']], [['health', '--live', '--live']]])(
       code: 2,
       lines: [
         expect.stringMatching(
-          /^usage: .* \| nixie health \[--live\] \| .* \| nixie sandbox-manifest \| .* \[--dollars <n>\], with /u,
+          /^usage: .* \| nixie health \[--live\] \| .* \| nixie sandbox-manifest \| .* \[--dollars <n>\] \| nixie spending .*, with /u,
         ),
       ],
     });
