@@ -32,7 +32,8 @@ export interface TaskRuleChanges {
   readonly changes: readonly TaskRuleChange[];
 
   // Operations that may still ask: a rule left as it is reads their arguments, impact or condition, they
-  // always ask, or no standing rule may cover them. A deny that reads places alone refuses and never asks.
+  // always ask, or no standing rule may cover them. A deny of places alone, such as the ones you blocked,
+  // isn't named here, because it says nothing about the operation itself.
   readonly mayStillAsk: readonly string[];
 
   // operations a deny refuses in every run, which a yes to the task leaves refused
@@ -220,12 +221,13 @@ function buildAllowRule(input: TaskRuleInput, operations: readonly TaskOperation
   };
 }
 
-// A deny that reads places alone refuses an action by where it goes, and stops nothing that stays inside
-// nixie. So it says nothing about what a run may still ask.
+// A deny that names places alone refuses an action by where it goes, and stops nothing that stays inside
+// nixie. So it says nothing about what a run may still ask. A deny on 'none' stops what stays inside.
 function isPlaceDeny(body: RuleBody): boolean {
   return (
     body.ruling === 'deny' &&
     body.impact?.destinations !== undefined &&
+    body.impact.destinations !== 'none' &&
     isFixedRule({ ...body, impact: undefined })
   );
 }

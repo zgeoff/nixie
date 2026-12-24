@@ -142,7 +142,29 @@ test('it lists an operation that a deny or a rule on impact may still stop, and 
   ).toStrictEqual({ changes: [], mayStillAsk: ['mail.send'], refused: [] });
 });
 
-test('it lists nothing for a deny that reads places alone, because that rule refuses and never asks', () => {
+test('it lists an operation that a deny on what stays inside nixie stops', () => {
+  const deny = buildMockStoredRule({
+    name: 'no-quiet-writes',
+    ruling: 'deny',
+    impact: { destinations: 'none' },
+  });
+
+  const allow = buildMockStoredRule({ name: 'allow-all', ruling: 'allow' });
+
+  expect(
+    collectTaskRuleChanges({
+      consent: { alwaysAsk: [], neverStanding: [] },
+      rules: [deny, allow],
+      task: { type: 'tasks.task', id: 'weekly-mail' },
+      runType: 'tasks.run',
+      actorID: 'assistant',
+      operations: [{ operation: 'notebook.write', effects: ['notebook.write'] }],
+      atMs: 0,
+    }),
+  ).toStrictEqual({ changes: [], mayStillAsk: ['notebook.write'], refused: [] });
+});
+
+test('it lists nothing for a deny that names places alone', () => {
   const deny = buildMockStoredRule({
     name: 'deny-blocked',
     ruling: 'deny',
