@@ -1,17 +1,19 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
+import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../act/build-operation-query.ts';
 import { useActors } from '../actors/use-actors.ts';
 import { describeCallError } from '../errors/describe-call-error.ts';
 import { pageStyles } from '../shell/page-styles.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { ActionRow } from './action-row.tsx';
-import { collectLatestRecords } from './collect-latest-records.ts';
 
 export interface LinkedActionProps {
   readonly actionID: string;
 }
+
+const list = css({ fontSize: 'sm' });
 
 // The one action that a link names, already open, above a link to the whole list.
 export function LinkedAction(props: LinkedActionProps): ReactNode {
@@ -19,10 +21,10 @@ export function LinkedAction(props: LinkedActionProps): ReactNode {
   const actors = useActors();
 
   const activity = useQuery(
-    buildOperationQuery(nixie, 'kernel.activity', { actionID: props.actionID, newestFirst: true }),
+    buildOperationQuery(nixie, 'kernel.activity', { actionID: props.actionID }),
   );
 
-  const [record] = collectLatestRecords(activity.data?.records ?? []);
+  const record = activity.data?.records[0];
 
   return (
     <>
@@ -44,7 +46,7 @@ export function LinkedAction(props: LinkedActionProps): ReactNode {
         <p role="status">nixie has no record of this action.</p>
       ) : null}
       {record === undefined ? null : (
-        <ol aria-label="Activity" className={pageStyles.list}>
+        <ol aria-label="Activity" className={list}>
           <ActionRow actors={actors} isOpenAtFirst key={record.id} record={record} />
         </ol>
       )}

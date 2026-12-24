@@ -328,7 +328,7 @@ test('it shows the one action a link names, already open, above a link to the wh
   }).toStrictEqual({
     result: 'nine\nten',
     rows: 1,
-    asked: [{ actionID: 'action-1', newestFirst: true }],
+    asked: [{ actionID: 'action-1' }],
     link: '/activity',
   });
 });

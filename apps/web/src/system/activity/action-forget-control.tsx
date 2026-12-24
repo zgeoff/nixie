@@ -49,7 +49,7 @@ export function ActionForgetControl(props: ActionForgetControlProps): ReactNode 
         void queryClient.resetQueries({ queryKey: PRIVATE_WORDS_KEY });
         void readAgain(queryClient, buildOperationKey('kernel.activity'));
       }}
-      question="Forget this action for good? nixie erases what it was given and what came back. An action that has not happened yet never will."
+      question="Forget this action for good? nixie erases its record of what the action was given and what came back. An action that has not happened yet never will."
       shownBy="kernel.result"
       subject={{ type: ACTION_SUBJECT_TYPE, id: props.actionID }}
     />
