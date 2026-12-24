@@ -409,7 +409,8 @@ picture always stays.
   assistant draws or imports one."
 - A closed part holds the settings: each provider with a field for its key, **Save** and
   **Disconnect**, and each profile with its provider, its model, a price for each size and whether
-  it is the default. It is open while no provider is connected.
+  it is the default. It opens by itself while no provider is connected, and your first key leaves it
+  open for a second one.
 - A picture that the assistant draws, names or pins shows by itself. The web module, `imagesModule`,
   has the entry Images in the navigation, needs `images.list` and `images.read`, and watches
   `images.` and `events.erased`.
