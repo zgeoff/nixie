@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { toSettledResult } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { createTestLockClient } from './lock/cipher/test-utils/create-test-lock-client.ts';
 import { startGateHost } from './test-utils/start-gate-host.ts';
@@ -1104,6 +1105,39 @@ test.each([
     kept: 'failed',
     isStored: false,
   });
+});
+
+test('it refuses to keep a new key pair under the lock of another, and keeps none open', async () => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern');
+
+  await ctx.setUp(ctx.client, 'fern', 'code-moss');
+
+  const ref = await ctx.put('sow-deep-at-dawn');
+
+  await ctx.lock([ref]);
+
+  const actionID = await ctx.askUnlock(ref);
+
+  await ctx.holdKey(ctx.client, 'fern', actionID, ref);
+
+  const put = await toSettledResult(
+    ctx.testHost.host.writePorts((wired) =>
+      ctx.vault.entries.put(
+        { wired, action: { id: actionID, widensAccess: false } },
+        { make: 'key-pair', label: 'gate' },
+        ref,
+      ),
+    ),
+  );
+
+  const list = await ctx.testHost.host.readPorts((wired) => ctx.vault.entries.list({ wired }));
+
+  expect({
+    put: put.status,
+    kept: list.kept.map((kept) => ({ label: kept.label, isLocked: kept.keyID !== null })),
+  }).toStrictEqual({ put: 'rejected', kept: [{ label: 'shed', isLocked: true }] });
 });
 
 test('it refuses to change a secret under the lock of another', async () => {
