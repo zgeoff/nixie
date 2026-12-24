@@ -167,7 +167,7 @@ is `stale` with the current version. An unknown or forgotten moment is `not-foun
   short ID. It sees the ID of each message sent to it, and never the ID of its own reply or of a
   tool use. The tool's description points it at `log_read` for a message and at `actions_list` for a
   tool use. A tool use's place comes from `readCalls({ threadID, limit: 1, actionID })`.
-- `itemID`, and each of `itemIDs` in a read, is a `field.subject`, because `linksTo` can name more
+- `itemID`, and each of `items` in a read, is a `field.subject`, because `linksTo` can name more
   than one type.
 - Memory's `damaged` refusal is here too, for a moment whose words no longer open. It can still be
   forgotten.
@@ -208,7 +208,7 @@ interface MomentPage {
   note: { text: string; atMs: number } | null; // on the first page
   // text is marked as text from outside, since a task may have written it
   reflections: { reflectionID: string; model: string; text: string; atMs: number }[];
-  itemIDs: SubjectRef[]; // the linked memories
+  items: SubjectRef[]; // the linked memories
   entries: (Said | PassedOn | ToolUse)[];
   next: string | null;
 }
