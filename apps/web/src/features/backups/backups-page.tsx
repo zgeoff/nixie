@@ -64,7 +64,7 @@ function BackupsState(props: BackupsStateProps): ReactNode {
         ) : (
           <p>
             {backups.lastReceivedAtMs === null ? (
-              'Storage has received no backup yet.'
+              'nixie knows of no backup in storage yet.'
             ) : (
               <>
                 Storage last received a backup on <ShownTime atMs={backups.lastReceivedAtMs} />.
