@@ -35,8 +35,9 @@ bun verify browser snapshot --until-text 'Check the bees'
 bun verify db query "select short_id from events_short_ids where subject_type = 'reminders.reminder'"
 ```
 
-Change it by that ID, each with a message to answer. A snooze must land after the next time and
-before the one after it, counted in minutes from now:
+Change it by that ID. After you queue each reply, send a message for it to answer. Snooze to a time
+after the reminder's next time and before the one that follows, and give `inMinutes` counted from
+now:
 
 ```wringer
 bun verify action script-reply --edit-reminder '{"reminderID":"rem_4k2p","note":"Feed the bees"}' --text 'I changed it.'
@@ -58,6 +59,6 @@ bun verify browser snapshot --until-text 'Time to look at the bees.'
 
 - A reminder is due on nixie's clock, which each `advance-clock` moves ahead of the real time. One
   call takes a day at most, so a weekly repeat can take 7 calls.
-- A schedule reads in the user's zone, which nixie takes from the browser.
+- nixie reads a schedule's times in the user's zone, which it takes from the browser.
 - To forget the message that a reminder put into the conversation, press its own "Forget", as the
   [chat map](feature-chat.md) says. A forget on the reminders page erases that message too.
