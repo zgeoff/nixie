@@ -39,13 +39,15 @@ async function setupTest() {
       {
         readModel: () => Promise.resolve(chosen),
         wakesOn: ['models.provider'],
-        onRequestPriced: () => Promise.resolve(),
+        noteRequestEnded: () => Promise.resolve(),
+        runRecorder: () => Promise.resolve(null),
         onRequestSent: null,
       },
       {
         tasks: { feature: 'tasks', needsPrice: () => Promise.resolve(task.hasLimit) },
         readSandboxHost: () => ({ isReady: isHostReady }),
         alsoWakesOn: ['rules.rule'],
+        log: () => {},
       },
     );
 
