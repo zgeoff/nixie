@@ -8,6 +8,7 @@ import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
 import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
 import { render } from '../test-utils/render.tsx';
 import { FailuresPage } from './failures-page.tsx';
+import { ReopenedFailuresPage } from './test-utils/reopened-failures-page.tsx';
 
 test('it says what each kind of failure means for you', async () => {
   const stub = buildStubNixie({
@@ -129,6 +130,48 @@ test('it takes the list away when nixie does not answer, and shows the next one 
     silent: { alert: expect.stringContaining('nixie doesn’t answer'), list: null },
     row: expect.stringContaining('kernel.due keeps failing'),
     alert: null,
+  });
+});
+
+test('it shows no list that was read before the page opened, and says when nixie stays silent', async () => {
+  const user = userEvent.setup();
+  const timer = buildStubTimer();
+
+  const stub = buildStubNixie({
+    'kernel.status': {
+      holds: [],
+      failing: [
+        { worker: 'kernel.due', times: 2, sinceMs: 1_800_000_000_000, reason: 'the disk is full' },
+      ],
+      leftOut: [],
+      refusedPlaces: [],
+    },
+  });
+
+  const rendered = render(<ReopenedFailuresPage />, {
+    nixie: { ...stub.nixie, startTimer: timer.startTimer },
+  });
+
+  await rendered.findByText(/the disk is full/u);
+
+  stub.hold('kernel.status');
+
+  await user.click(rendered.getByRole('button', { name: 'Open it again' }));
+
+  const opened = {
+    loading: rendered.queryByText('Loading what keeps failing…') !== null,
+    list: rendered.queryByText(/the disk is full/u),
+  };
+
+  act(() => {
+    timer.advance(60_000);
+  });
+
+  const alert = await rendered.findByRole('alert');
+
+  expect({ opened, alert: alert.textContent }).toStrictEqual({
+    opened: { loading: true, list: null },
+    alert: expect.stringContaining('nixie doesn’t answer'),
   });
 });
 

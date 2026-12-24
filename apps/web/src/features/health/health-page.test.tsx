@@ -43,11 +43,17 @@ function setupTest(
   return {
     stub,
     page,
+    timer,
     rendered,
     user: userEvent.setup(),
     passMinute: () => {
       act(() => {
         timer.advance(60_000);
+      });
+    },
+    passTime: (durationMs: number) => {
+      act(() => {
+        timer.advance(durationMs);
       });
     },
     readRows: (name: string) =>
@@ -155,6 +161,12 @@ test('it takes the last report away when a read stays open for a minute', async 
 
   ctx.stub.hold('health.read');
   ctx.passMinute();
+
+  // one timer for the next minute, and one for the read that is open
+  await waitFor(() => {
+    expect(ctx.timer.countPending()).toBe(2);
+  });
+
   ctx.passMinute();
 
   await ctx.rendered.findByRole('alert');
@@ -352,6 +364,7 @@ test('it keeps the report while a read that began a moment ago is open as the mi
   await ctx.rendered.findByText('The disk was swept.');
 
   ctx.stub.hold('health.read');
+  ctx.passTime(30_000);
 
   // you come back to the window, which reads at once
   onTestFinished(() => {
@@ -366,7 +379,7 @@ test('it keeps the report while a read that began a moment ago is open as the mi
     expect(ctx.stub.calls.filter((call) => call.operation === 'health.read')).toHaveLength(3);
   });
 
-  ctx.passMinute();
+  ctx.passTime(30_000);
 
   expect(ctx.rendered.queryByText('The disk was swept.')).toBeInTheDocument();
 });
