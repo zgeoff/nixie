@@ -62,6 +62,12 @@ async function setupTest(options: Partial<RulesOptions> = {}) {
       await desk.answer(asked, 'approve');
     },
 
+    approveRunIn: async (folder: string) => {
+      const asked = await desk.assistant.act('desk.run', { command: 'git status', folder });
+
+      await desk.answer(asked, 'approve');
+    },
+
     // Kills nixie between the suggestion's own record and its card.
     crashAsItAsks: async () => {
       const crashed = Promise.withResolvers<Promise<void>>();
@@ -595,4 +601,26 @@ test('it keeps a suggestion open when a rule covers only one exact command of th
   const ends = await ctx.readEnds();
 
   expect(ends).toStrictEqual([null]);
+});
+
+test('it suggests a rule past an ask rule whose condition let each approval by', async () => {
+  const ctx = await setupTest();
+
+  await ctx.desk.writeRule({
+    name: 'system folder',
+    ruling: 'ask',
+    effects: ['desk.run'],
+    condition: 'args.folder == "/etc"',
+    note: 'Ask in the system folder.',
+  });
+
+  await ctx.approveRunIn('/srv/garden');
+  await ctx.approveRunIn('/srv/garden');
+  await ctx.approveRunIn('/srv/garden');
+
+  // Each is kept only because no rule decided it.
+  const kept = await ctx.desk.testHost.readKindPayloads('rules.answer-kept');
+  const suggested = await ctx.readSuggested();
+
+  expect([kept.length, suggested.length]).toStrictEqual([3, 1]);
 });
