@@ -254,6 +254,9 @@ type FetchRefusal =
 - **Size:** the attempt reads a body as a stream, stops at the limit and sets `isTruncated`. It
   gives the network a higher `maxBytes`, because the network fails a reply that passes its own. A
   picture past its limit comes back as `isTruncated` with no picture.
+- **Tags:** nixie alone writes them. A bracket in the page's own text that reads like a tag shows as
+  `(`. One text gets at most 5,000 tags, whose addresses take at most 1 MiB together. A link after
+  those keeps its words and gets no ID.
 - **Limits:** 2 MiB for a page, 5 MiB for a picture, 15 seconds, 5 redirects, 20,000 bytes of text
   in a part, 24 characters of a link's path in its tag, and 20 MiB of pages in a transcript. These,
   the pause times, the 5 minutes of a stored copy and the 200 searches a day are fields of
