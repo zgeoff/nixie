@@ -7,19 +7,24 @@ export interface BeforeInputFields {
   readonly selectionStart: number;
 }
 
-// An input method and a spelling fix take words that stand in the box as their selection, pasted ones too,
-// and give them back changed.
-const rewritingInputTypes = new Set(['insertCompositionText', 'insertReplacementText']);
+// These select a word that stands in the box, a pasted one too, and give it back changed. Safari ends a
+// composition in two steps.
+const rewrites = new Map<string, PendingInput['rewrite']>([
+  ['insertCompositionText', 'over'],
+  ['insertReplacementText', 'over'],
+  ['deleteByComposition', 'take-out'],
+  ['deleteCompositionText', 'take-out'],
+  ['insertFromComposition', 'put-back'],
+]);
 
 export function buildPendingInput(fields: BeforeInputFields): PendingInput {
   return {
-    selection: rewritingInputTypes.has(fields.inputType)
-      ? null
-      : {
-          backward: fields.inputType.endsWith('Backward'),
-          end: fields.selectionEnd,
-          start: fields.selectionStart,
-        },
+    selection: {
+      backward: fields.inputType.endsWith('Backward'),
+      end: fields.selectionEnd,
+      start: fields.selectionStart,
+    },
+    rewrite: rewrites.get(fields.inputType) ?? null,
     source: pickSpanSource(fields.inputType),
   };
 }

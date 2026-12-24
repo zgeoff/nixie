@@ -19,6 +19,9 @@ export interface MarkedText {
 export interface SpanState extends MarkedText {
   // Whether pasted or dropped text was ever in the box. An undo can bring it back, also after a send.
   readonly hadOthersWords: boolean;
+
+  // Set while an input method has a marked part out of the box, which it puts back changed.
+  readonly hasTakenOthersWords?: true;
 }
 
 // What the browser said it is about to do, just before the text changed.
@@ -26,8 +29,11 @@ export interface PendingInput {
   // restored for an undo or a redo, which brings back typed and pasted text alike
   readonly source: SpanSource | 'restored';
 
-  // null for a rewrite of text that stands in the box, which selects more than it changes
-  readonly selection: InputSelection | null;
+  readonly selection: InputSelection;
+
+  // How an input method or a spelling fix goes about it: over the word that stands there, or by taking
+  // the word out first and then putting it back.
+  readonly rewrite: 'over' | 'take-out' | 'put-back' | null;
 }
 
 export interface InputSelection {

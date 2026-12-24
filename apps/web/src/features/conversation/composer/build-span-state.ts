@@ -10,8 +10,9 @@ export function buildSpanState(
 ): SpanState {
   const source = pending?.source ?? 'restored';
   const hadOthersWords = state.hadOthersWords || source === 'pasted' || source === 'dropped';
-  const picked = pickEdit(state.text, text, pending?.selection ?? null);
+  const picked = pickEdit(state, text, pending);
   const edit = picked.edit;
+  const takesOthersWords = hasOthersWords(state.spans, edit);
   const spans = state.spans.flatMap((span) => splitSpan(span, edit));
 
   if (edit.inserted > 0) {
@@ -19,13 +20,20 @@ export function buildSpanState(
       end: edit.at + edit.inserted,
       source: pickInsertedSource(source, {
         hadOthersWords,
-        hidesOthersWords: !picked.isAtSelection && hasOthersWords(state.spans, edit),
+        hidesOthersWords:
+          (!picked.isOwnText && takesOthersWords) ||
+          (pending?.rewrite === 'put-back' && state.hasTakenOthersWords === true),
       }),
       start: edit.at,
     });
   }
 
-  return { spans: mergeSpans(spans), text, hadOthersWords };
+  return {
+    spans: mergeSpans(spans),
+    text,
+    hadOthersWords,
+    ...(pending?.rewrite === 'take-out' && takesOthersWords ? { hasTakenOthersWords: true } : {}),
+  };
 }
 
 interface Edit {
@@ -36,15 +44,22 @@ interface Edit {
 
 interface PickedEdit {
   readonly edit: Edit;
-  readonly isAtSelection: boolean;
+
+  // you wrote all of it over what was selected, so nothing that was there still stands in it
+  readonly isOwnText: boolean;
 }
 
-function pickEdit(before: string, after: string, selection: InputSelection | null): PickedEdit {
-  const edit = planEdit(before, after, selection);
+function pickEdit(state: SpanState, after: string, pending: PendingInput | undefined): PickedEdit {
+  const before = state.text;
+  const edit = planEdit(before, after, pending?.selection ?? null);
 
-  return selection !== null && isEditAtSelection(edit, selection)
-    ? { edit, isAtSelection: true }
-    : { edit: planEdit(before, after, null), isAtSelection: false };
+  if (pending === undefined || !isEditAtSelection(edit, pending.selection)) {
+    return { edit: planEdit(before, after, null), isOwnText: false };
+  }
+
+  return pending.rewrite === 'over' && hasOthersWords(state.spans, edit)
+    ? { edit: planEditWithin(before, after, edit), isOwnText: false }
+    : { edit, isOwnText: true };
 }
 
 function planEdit(before: string, after: string, selection: InputSelection | null): Edit {
@@ -124,6 +139,27 @@ function isEditAtSelection(edit: Edit, selection: InputSelection): boolean {
   );
 }
 
+function hasOthersWords(spans: readonly Span[], edit: Edit): boolean {
+  return spans.some(
+    (span) =>
+      edit.removed > 0 &&
+      span.source !== 'typed' &&
+      span.start < edit.at + edit.removed &&
+      span.end > edit.at,
+  );
+}
+
+// The letters that a rewrite changed, among those it selected.
+function planEditWithin(before: string, after: string, edit: Edit): Edit {
+  const inner = planEdit(
+    before.slice(edit.at, edit.at + edit.removed),
+    after.slice(edit.at, edit.at + edit.inserted),
+    null,
+  );
+
+  return { ...inner, at: edit.at + inner.at };
+}
+
 function splitSpan(span: Readonly<Span>, edit: Edit): Span[] {
   const removedEnd = edit.at + edit.removed;
   const shift = edit.inserted - edit.removed;
@@ -159,12 +195,6 @@ function pickInsertedSource(source: PendingInput['source'], others: OthersWords)
   }
 
   return source === 'typed' && others.hidesOthersWords ? 'pasted' : source;
-}
-
-function hasOthersWords(spans: readonly Span[], edit: Edit): boolean {
-  return spans.some(
-    (span) => span.source !== 'typed' && span.start < edit.at + edit.removed && span.end > edit.at,
-  );
 }
 
 function mergeSpans(spans: readonly Span[]): Span[] {

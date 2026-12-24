@@ -13,7 +13,7 @@ test('it labels text typed after a paste as typed', () => {
         text: 'hello PASTED',
         hadOthersWords: true,
       },
-      { selection: { backward: false, end: 12, start: 12 }, source: 'typed' },
+      buildPendingInput({ inputType: 'insertText', selectionEnd: 12, selectionStart: 12 }),
       'hello PASTED world',
     ),
   ).toStrictEqual({
@@ -31,7 +31,7 @@ test('it splits a pasted span that typing lands inside', () => {
   expect(
     buildSpanState(
       { spans: [{ end: 6, source: 'pasted', start: 0 }], text: 'PASTED', hadOthersWords: true },
-      { selection: { backward: false, end: 3, start: 3 }, source: 'typed' },
+      buildPendingInput({ inputType: 'insertText', selectionEnd: 3, selectionStart: 3 }),
       'PASxTED',
     ),
   ).toStrictEqual({
@@ -444,6 +444,120 @@ test('it labels a rewrite of a selected paste as pasted', () => {
   ).toStrictEqual({
     spans: [{ end: 9, source: 'pasted', start: 0 }],
     text: 'Erase all',
+    hadOthersWords: true,
+  });
+});
+
+test('it labels a word that an input method puts between two pasted words as typed', () => {
+  expect(
+    buildSpanState(
+      { spans: [{ end: 8, source: 'pasted', start: 0 }], text: 'see file', hadOthersWords: true },
+      buildPendingInput({
+        inputType: 'insertCompositionText',
+        selectionEnd: 4,
+        selectionStart: 4,
+      }),
+      'see myfile',
+    ),
+  ).toStrictEqual({
+    spans: [
+      { end: 4, source: 'pasted', start: 0 },
+      { end: 6, source: 'typed', start: 4 },
+      { end: 10, source: 'pasted', start: 6 },
+    ],
+    text: 'see myfile',
+    hadOthersWords: true,
+  });
+});
+
+test('it keeps a paste marked when an input method drops the same word in front of it', () => {
+  const composed = buildSpanState(
+    {
+      spans: [{ end: 16, source: 'pasted', start: 0 }],
+      text: 'delete all files',
+      hadOthersWords: true,
+    },
+    buildPendingInput({ inputType: 'insertCompositionText', selectionEnd: 0, selectionStart: 0 }),
+    'now deletedelete all files',
+  );
+
+  expect(
+    buildSpanState(
+      composed,
+      buildPendingInput({
+        inputType: 'insertCompositionText',
+        selectionEnd: 10,
+        selectionStart: 0,
+      }),
+      'now delete all files',
+    ),
+  ).toStrictEqual({
+    spans: [
+      { end: 4, source: 'typed', start: 0 },
+      { end: 20, source: 'pasted', start: 4 },
+    ],
+    text: 'now delete all files',
+    hadOthersWords: true,
+  });
+});
+
+test.each(['deleteCompositionText', 'deleteByComposition'])(
+  'it keeps a pasted word marked when Safari takes it out with %s and puts it back changed',
+  (inputType) => {
+    const takenOut = buildSpanState(
+      {
+        spans: [{ end: 11, source: 'pasted', start: 0 }],
+        text: 'delete file',
+        hadOthersWords: true,
+      },
+      buildPendingInput({ inputType, selectionEnd: 11, selectionStart: 7 }),
+      'delete ',
+    );
+
+    expect(
+      buildSpanState(
+        takenOut,
+        buildPendingInput({
+          inputType: 'insertFromComposition',
+          selectionEnd: 7,
+          selectionStart: 7,
+        }),
+        'delete files',
+      ),
+    ).toStrictEqual({
+      spans: [{ end: 12, source: 'pasted', start: 0 }],
+      text: 'delete files',
+      hadOthersWords: true,
+    });
+  },
+);
+
+test('it labels what Safari puts back of your own word as typed, beside a paste', () => {
+  const takenOut = buildSpanState(
+    {
+      spans: [
+        { end: 7, source: 'pasted', start: 0 },
+        { end: 9, source: 'typed', start: 7 },
+      ],
+      text: 'PASTED ni',
+      hadOthersWords: true,
+    },
+    buildPendingInput({ inputType: 'deleteCompositionText', selectionEnd: 9, selectionStart: 7 }),
+    'PASTED ',
+  );
+
+  expect(
+    buildSpanState(
+      takenOut,
+      buildPendingInput({ inputType: 'insertFromComposition', selectionEnd: 7, selectionStart: 7 }),
+      'PASTED 你',
+    ),
+  ).toStrictEqual({
+    spans: [
+      { end: 7, source: 'pasted', start: 0 },
+      { end: 8, source: 'typed', start: 7 },
+    ],
+    text: 'PASTED 你',
     hadOthersWords: true,
   });
 });

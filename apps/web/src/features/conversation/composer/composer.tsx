@@ -132,7 +132,10 @@ export function Composer(props: ComposerProps): ReactNode {
 
             pendingInput.current = undefined;
 
-            props.onDraftChange((draft) => ({ ...draft, ...buildSpanState(draft, pending, text) }));
+            props.onDraftChange((draft) => ({
+              files: draft.files,
+              ...buildSpanState(draft, pending, text),
+            }));
           }}
           onKeyDown={handleKeyDown}
           onPaste={(event) => {
