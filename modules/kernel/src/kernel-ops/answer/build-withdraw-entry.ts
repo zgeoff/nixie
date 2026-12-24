@@ -16,6 +16,7 @@ const NOT_WITHDRAWABLE = 'that proposal cannot be withdrawn';
 export function buildWithdrawEntry(kit: KernelOpsKit): KernelOperationEntry {
   const operation: KernelOperations['kernel.withdraw'] = {
     description: DESCRIPTION,
+    toolName: 'proposal_withdraw',
     input: KERNEL_OP_SCHEMAS.withdrawRequest,
     output: KERNEL_OP_SCHEMAS.withdrawResult,
     refusal: KERNEL_OP_SCHEMAS.withdrawRefusal,

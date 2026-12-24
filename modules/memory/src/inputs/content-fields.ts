@@ -33,7 +33,7 @@ export const contentFields = {
     .time()
     .nullable()
     .describe(
-      'When the fact stops being true. After it, the item leaves search and turns. null keeps the item with no end.',
+      'When the fact stops being true. After it, the item leaves search and turns. null gives the item no end. Leave it out for a new item with no end, or to keep the end an item has.',
     ),
   gist: z
     .string()

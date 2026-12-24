@@ -31,7 +31,7 @@ export function buildListReminders(
 > {
   return {
     description:
-      'Lists reminders, each with its ID, text, due time and state. Use it to answer what reminders {{ owner.name }} has, or to find the ID to change one.',
+      'Lists reminders, each with its ID, text, due time and state. Use it to answer what reminders {{ owner.name }} has, or to find the ID to change one. To move one, use reminders_reschedule; to drop one, use reminders_cancel.',
     toolName: 'reminders_list',
     input: listRemindersInput,
     output: listRemindersOutput,

@@ -392,14 +392,14 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool memory_remember",
-          "digest": "b73e79896b17",
+          "digest": "5e0897d4cc6e",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool memory_edit",
-          "digest": "38c5e754575d",
+          "digest": "f3937391950c",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -715,14 +715,14 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool reminders_set",
-          "digest": "b1ebf295e362",
+          "digest": "6651a192c359",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool reminders_list",
-          "digest": "96eede3d233f",
+          "digest": "73b9bdc2d6ce",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1173,14 +1173,14 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool reminders_set",
-          "digest": "b1ebf295e362",
+          "digest": "6651a192c359",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool reminders_list",
-          "digest": "96eede3d233f",
+          "digest": "73b9bdc2d6ce",
           "steps": [6]
         },
         {
@@ -1201,14 +1201,14 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool memory_remember",
-          "digest": "b73e79896b17",
+          "digest": "5e0897d4cc6e",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool memory_edit",
-          "digest": "38c5e754575d",
+          "digest": "f3937391950c",
           "steps": [6]
         },
         {

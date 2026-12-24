@@ -4,7 +4,6 @@ import type { ToolSurfaceOptions } from '@heynixie/tool-surface';
 // no conversation or task.
 export const TOOL_WORDING = {
   'kernel.withdraw': {
-    name: 'proposal_withdraw',
     description: [
       "Withdraws an open proposal of yours, so it leaves {{ owner.name }}'s list, and returns withdrawn, or closed when it was already answered, lapsed or withdrawn.",
       'Use it when a proposal no longer fits, such as after {{ owner.name }} changed the plan.',

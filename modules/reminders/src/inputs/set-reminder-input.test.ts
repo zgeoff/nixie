@@ -38,7 +38,7 @@ test.each(['repeat', 'recurrence', 'rrule', 'every', 'interval', 'schedule'])(
     expect(parsed.error?.issues).toMatchObject([
       {
         path: [],
-        message: `a reminder comes once; drop ${field}, and for something that repeats, use a tool that takes a when`,
+        message: `a reminder comes once; drop ${field}, and for something that repeats, use threads_wait`,
       },
     ]);
   },

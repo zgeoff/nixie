@@ -65,3 +65,19 @@ test('it names the user, and each tool that a script calls by the function it st
     "// Waters your human's bed. To dig it, use nixie.yard.dig. To look it up, use results_read.\n",
   );
 });
+
+test('it never names a function of an outside server in the words of nixie', () => {
+  const ctx = setupTest();
+
+  const picked = pickFunctions(
+    [
+      { ...ctx.listing('garden.water'), description: 'Waters a bed. To dig it, use yard_dig.' },
+      { ...ctx.listing('yard.dig'), toolName: 'yard_dig', isFromOutside: true },
+    ],
+    [],
+  );
+
+  expect(renderHelp(picked, 'garden', ctx)).toStartWith(
+    '// Waters a bed. To dig it, use yard_dig.\n',
+  );
+});

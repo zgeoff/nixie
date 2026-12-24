@@ -3438,7 +3438,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Lists reminders, each with its ID, text, due time and state. Use it to answer what reminders {{ owner.name }} has, or to find the ID to change one.
+    // Lists reminders, each with its ID, text, due time and state. Use it to answer what reminders {{ owner.name }} has, or to find the ID to change one. To move one, use reminders_reschedule; to drop one, use reminders_cancel.
     // effects: reminders.list
     readonly 'reminders.list': {
       readonly input: {
@@ -3503,7 +3503,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Sets a one-time reminder and returns its ID. When it comes due, you receive its text in the conversation. Use it to remind {{ owner.name }}, resume something you intend to do, or revisit a thought at a better time. A reminder comes once, so for something that repeats, use a tool that takes a when. A time that has passed comes back as in-the-past, with the time now.
+    // Sets a one-time reminder and returns its ID. When it comes due, you receive its text in the conversation. Use it to remind {{ owner.name }}, resume something you intend to do, or revisit a thought at a better time. A reminder comes once, so for something that repeats, use threads_wait. A time that has passed comes back as in-the-past, with the time now.
     // effects: reminders.set
     readonly 'reminders.set': {
       readonly input: {
@@ -4576,7 +4576,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Reads how a script that you started with execute stands: whether it still runs or waits, what it returned, and what it did. Use it only to look sooner, because a message comes by itself when the script ends.
+    // Reads how a script that you started with execute stands: whether it still runs or waits, what it returned, and what it did. Use it only to look sooner, because a message comes by itself when the script ends. To end a script early, use scripts_stop.
     // effects: scripts.result
     readonly 'scripts.result': {
       readonly input: {

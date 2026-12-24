@@ -26,7 +26,7 @@ export function buildReadResult(
 ): Operation<ScriptsScope, ResultInput, ResultOutput> {
   return {
     description:
-      'Reads how a script that you started with execute stands: whether it still runs or waits, what it returned, and what it did. Use it only to look sooner, because a message comes by itself when the script ends.',
+      'Reads how a script that you started with execute stands: whether it still runs or waits, what it returned, and what it did. Use it only to look sooner, because a message comes by itself when the script ends. To end a script early, use scripts_stop.',
     input: resultInput,
     output: resultOutput,
     isPrivate: (_input, output) => output.isPrivate,
