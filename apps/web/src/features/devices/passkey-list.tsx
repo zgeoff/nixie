@@ -20,7 +20,10 @@ export function PasskeyList(): ReactNode {
   const queryClient = useQueryClient();
   const modules = useWebModules();
   const listed = useQuery(buildOperationQuery(nixie, 'devices.list-passkeys', {}));
-  const hasLocksPage = modules.some((module) => module.needs?.includes('vault.set-up-lock'));
+
+  const hasLocksPage = modules.some(
+    (module) => module.needs?.includes('vault.set-up-lock') === true,
+  );
 
   // the dialog says what goes wrong, so only its end counts here
   const add = useMutation({

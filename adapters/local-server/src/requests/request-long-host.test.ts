@@ -21,6 +21,13 @@ function setupTest() {
           ping: implementer.ping.handler(() => ({})),
           backup: implementer.backup.handler(() => ({ kind: 'written', copyID: '', copyMs: 0 })),
           stageBackup: implementer.stageBackup.handler(() => ({ kind: 'staging' })),
+          listSessions: implementer.listSessions.handler(() => ({ kind: 'done', value: [] })),
+          renameSession: implementer.renameSession.handler(() => ({ kind: 'done', value: null })),
+          listPasskeys: implementer.listPasskeys.handler(() => ({ kind: 'done', value: [] })),
+          revokePasskey: implementer.revokePasskey.handler(() => ({
+            kind: 'done',
+            value: { endedAtMs: 0 },
+          })),
           exportLog: implementer.exportLog.handler(answerExport),
           act: implementer.act.handler(() => ({ kind: 'asked' })),
         }),

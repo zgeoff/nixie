@@ -71,6 +71,74 @@ const hostAction = z.object({ operation: z.string(), input: z.record(z.string(),
 
 export type HostAction = z.output<typeof hostAction>;
 
+// Your rules ask first, so nixie does nothing until you approve it.
+const askedCommand = z.object({ kind: z.literal('asked') });
+const refusalReason = z.enum(['not-found', 'needed', 'invalid', 'denied', 'failed']);
+
+const refusedCommand = z.object({
+  kind: z.literal('refused'),
+  reason: refusalReason,
+  detail: z.string(),
+});
+
+const nullableText = z.string().nullable();
+const nullableTimeMs = z.int().nullable();
+
+const listedSession = z.object({
+  sessionID: z.string(),
+  sessionKind: z.string(),
+
+  // Null when nixie can't read the sealed name.
+  deviceName: nullableText,
+  createdAtMs: z.int(),
+  lastUsedAtMs: z.int(),
+
+  // The session whose code signed this one in, or null for a code from the host.
+  issuedOn: nullableText,
+  lock: z.enum(['open', 'by-user', 'idle']),
+});
+
+const listedSessions = z.object({ kind: z.literal('done'), value: z.array(listedSession) });
+const sessionsAnswer = z.discriminatedUnion('kind', [listedSessions, askedCommand, refusedCommand]);
+
+export type SessionsAnswer = z.output<typeof sessionsAnswer>;
+
+const renamedSession = z.object({ kind: z.literal('done'), value: z.null() });
+const renameAnswer = z.discriminatedUnion('kind', [renamedSession, askedCommand, refusedCommand]);
+
+export type RenameAnswer = z.output<typeof renameAnswer>;
+
+const listedPasskey = z.object({
+  passkeyID: z.string(),
+
+  // Null when nixie can't read the sealed label.
+  label: nullableText,
+  isSynced: z.boolean(),
+  allowedBy: z.enum(['host-code', 'passkey']),
+  addedAtMs: z.int(),
+  lastUsedAtMs: nullableTimeMs,
+  endedAtMs: nullableTimeMs,
+
+  // What only this passkey opens. While it names anything, the passkey can't be removed.
+  neededFor: z.array(z.string()),
+});
+
+const listedPasskeys = z.object({ kind: z.literal('done'), value: z.array(listedPasskey) });
+const passkeysAnswer = z.discriminatedUnion('kind', [listedPasskeys, askedCommand, refusedCommand]);
+
+export type PasskeysAnswer = z.output<typeof passkeysAnswer>;
+
+const endedPasskey = z.object({ endedAtMs: z.int() });
+const revokedPasskey = z.object({ kind: z.literal('done'), value: endedPasskey });
+
+const revokePasskeyAnswer = z.discriminatedUnion('kind', [
+  revokedPasskey,
+  askedCommand,
+  refusedCommand,
+]);
+
+export type RevokePasskeyAnswer = z.output<typeof revokePasskeyAnswer>;
+
 const operatorCode = z.object({ code: z.string(), expiresAtMs: z.int() });
 
 export type OperatorCode = z.output<typeof operatorCode>;
@@ -126,4 +194,18 @@ export const hostContract = {
   // One of the few operations that a distribution lends its host commands, such as a pause. Any other
   // name answers UNSUPPORTED. The rules judge it like any other action.
   act: optionalCall.input(hostAction).output(actAnswer),
+
+  // The signed-in browsers, oldest first.
+  listSessions: optionalCall.input(z.object({})).output(sessionsAnswer),
+  renameSession: optionalCall
+    .input(z.object({ sessionID: z.string(), deviceName: z.string() }))
+    .output(renameAnswer),
+
+  // Every passkey, removed ones too, oldest first.
+  listPasskeys: optionalCall.input(z.object({})).output(passkeysAnswer),
+
+  // Takes no tap, so it works once every passkey is lost.
+  revokePasskey: optionalCall
+    .input(z.object({ passkeyID: z.string() }))
+    .output(revokePasskeyAnswer),
 };

@@ -341,6 +341,249 @@
       }
     }
   },
+  "listPasskeys": {
+    "input": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      }
+    ],
+    "output": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "done"
+              },
+              "value": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "passkeyID": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": ["string", "null"]
+                    },
+                    "isSynced": {
+                      "type": "boolean"
+                    },
+                    "allowedBy": {
+                      "type": "string",
+                      "enum": ["host-code", "passkey"]
+                    },
+                    "addedAtMs": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "lastUsedAtMs": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "endedAtMs": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "neededFor": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "passkeyID",
+                    "label",
+                    "isSynced",
+                    "allowedBy",
+                    "addedAtMs",
+                    "lastUsedAtMs",
+                    "endedAtMs",
+                    "neededFor"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["kind", "value"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "asked"
+              }
+            },
+            "required": ["kind"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "refused"
+              },
+              "reason": {
+                "type": "string",
+                "enum": ["not-found", "needed", "invalid", "denied", "failed"]
+              },
+              "detail": {
+                "type": "string"
+              }
+            },
+            "required": ["kind", "reason", "detail"],
+            "additionalProperties": false
+          }
+        ]
+      }
+    ],
+    "errors": {
+      "STARTING": {
+        "status": null,
+        "data": null
+      },
+      "UNSUPPORTED": {
+        "status": null,
+        "data": null
+      }
+    }
+  },
+  "listSessions": {
+    "input": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      }
+    ],
+    "output": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "done"
+              },
+              "value": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "sessionID": {
+                      "type": "string"
+                    },
+                    "sessionKind": {
+                      "type": "string"
+                    },
+                    "deviceName": {
+                      "type": ["string", "null"]
+                    },
+                    "createdAtMs": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "lastUsedAtMs": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "issuedOn": {
+                      "type": ["string", "null"]
+                    },
+                    "lock": {
+                      "type": "string",
+                      "enum": ["open", "by-user", "idle"]
+                    }
+                  },
+                  "required": [
+                    "sessionID",
+                    "sessionKind",
+                    "deviceName",
+                    "createdAtMs",
+                    "lastUsedAtMs",
+                    "issuedOn",
+                    "lock"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["kind", "value"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "asked"
+              }
+            },
+            "required": ["kind"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "refused"
+              },
+              "reason": {
+                "type": "string",
+                "enum": ["not-found", "needed", "invalid", "denied", "failed"]
+              },
+              "detail": {
+                "type": "string"
+              }
+            },
+            "required": ["kind", "reason", "detail"],
+            "additionalProperties": false
+          }
+        ]
+      }
+    ],
+    "errors": {
+      "STARTING": {
+        "status": null,
+        "data": null
+      },
+      "UNSUPPORTED": {
+        "status": null,
+        "data": null
+      }
+    }
+  },
   "ping": {
     "input": [
       {
@@ -359,6 +602,166 @@
     ],
     "errors": {
       "STARTING": {
+        "status": null,
+        "data": null
+      }
+    }
+  },
+  "renameSession": {
+    "input": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "sessionID": {
+            "type": "string"
+          },
+          "deviceName": {
+            "type": "string"
+          }
+        },
+        "required": ["sessionID", "deviceName"]
+      }
+    ],
+    "output": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "done"
+              },
+              "value": {
+                "type": "null"
+              }
+            },
+            "required": ["kind", "value"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "asked"
+              }
+            },
+            "required": ["kind"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "refused"
+              },
+              "reason": {
+                "type": "string",
+                "enum": ["not-found", "needed", "invalid", "denied", "failed"]
+              },
+              "detail": {
+                "type": "string"
+              }
+            },
+            "required": ["kind", "reason", "detail"],
+            "additionalProperties": false
+          }
+        ]
+      }
+    ],
+    "errors": {
+      "STARTING": {
+        "status": null,
+        "data": null
+      },
+      "UNSUPPORTED": {
+        "status": null,
+        "data": null
+      }
+    }
+  },
+  "revokePasskey": {
+    "input": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "passkeyID": {
+            "type": "string"
+          }
+        },
+        "required": ["passkeyID"]
+      }
+    ],
+    "output": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "done"
+              },
+              "value": {
+                "type": "object",
+                "properties": {
+                  "endedAtMs": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": ["endedAtMs"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["kind", "value"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "asked"
+              }
+            },
+            "required": ["kind"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "refused"
+              },
+              "reason": {
+                "type": "string",
+                "enum": ["not-found", "needed", "invalid", "denied", "failed"]
+              },
+              "detail": {
+                "type": "string"
+              }
+            },
+            "required": ["kind", "reason", "detail"],
+            "additionalProperties": false
+          }
+        ]
+      }
+    ],
+    "errors": {
+      "STARTING": {
+        "status": null,
+        "data": null
+      },
+      "UNSUPPORTED": {
         "status": null,
         "data": null
       }

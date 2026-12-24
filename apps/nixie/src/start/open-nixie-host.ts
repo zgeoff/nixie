@@ -54,6 +54,14 @@ export type { NixieOperations } from './build-nixie-features.ts';
 // and the export of the log.
 type HostCommandOperation = 'devices.issue-operator-code' | 'devices.sign-out-all' | 'log.export';
 
+// What the host commands share with you.
+type SharedHostOperation =
+  | 'backups.stage'
+  | 'devices.list'
+  | 'devices.rename'
+  | 'devices.list-passkeys'
+  | 'devices.revoke-passkey';
+
 // A thread's own, and what only the host commands and sign-in reach.
 type NotYoursOperation =
   | HostCommandOperation
@@ -106,9 +114,9 @@ export interface NixieHost {
   readonly health: Pick<Health, 'status' | 'readReport'>;
 
   // The host commands', which issue a sign-in code while nobody is signed in, sign every device out,
-  // export the log, ask for a backup, and run the operations that a host command names.
+  // export the log, ask for a backup, and list and change the browsers and passkeys.
   readonly hostCommands: Capability<
-    Pick<NixieOperations, HostCommandOperation | 'backups.stage' | (typeof HOST_ACTIONS)[number]>
+    Pick<NixieOperations, HostCommandOperation | SharedHostOperation | (typeof HOST_ACTIONS)[number]>
   >;
   readonly stop: Host<NixieOperations>['stop'];
 

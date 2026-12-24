@@ -9,5 +9,9 @@ export {
   type HealthAnswer,
   type HostAction,
   type OperatorCode,
+  type PasskeysAnswer,
+  type RenameAnswer,
+  type RevokePasskeyAnswer,
+  type SessionsAnswer,
   type StageBackupAnswer,
 } from './host-contract.ts';

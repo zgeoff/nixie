@@ -1,6 +1,7 @@
 import type { BackupAnswer } from '@heynixie/contract/host';
 import type { HostCommands } from '@heynixie/local-server';
 import { runStageOperation } from '../backup/run-stage-operation.ts';
+import { openDevicesCommands } from '../devices/open-devices-commands.ts';
 import type { NixieHost } from '../start/open-nixie-host.ts';
 import { runHostAction } from './run-host-action.ts';
 import { runLogExport } from './run-log-export.ts';
@@ -27,6 +28,7 @@ export function openHostCommands(
     backup,
     stageBackup: () => runStageOperation(hostCommands),
     exportLog: (path) => runLogExport(hostCommands, path),
+    ...openDevicesCommands(hostCommands),
     act: (action) => runHostAction(hostCommands, action),
   };
 }
