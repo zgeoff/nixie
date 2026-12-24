@@ -245,7 +245,7 @@ interface ToolUse {
 await tx.append({
   kind: 'moments.tool-use-kept',
   subject: tx.newSubject('moments.tool-use'),
-  clear: { momentID, seq, atMs, actionID, name, outcome }, // stays after a forget of the words
+  clear: { momentID, seq, position, atMs, actionID, name, outcome }, // stays after a forget of the words
   payload: { input, result },
   references: [
     { role: 'copies', target: moment },
@@ -340,7 +340,10 @@ first. These steps are left, in order:
 3. The two messages to the conversation, the status line and `placementMoment`.
 4. The web module, with the export.
 5. The importer, `migration/v1-moments`. It writes the copies of the tool uses too, because v1 only
-   points at them.
+   points at them. The conversation importer gives the messages new places in the log, one after the
+   other, with no room between them. So an imported tool use takes the place of a message, and its
+   `position` orders it there: below 0 before the message, above 0 after it. A tool use that v2 kept
+   has a place of its own, and position 0.
 6. The example task that reflects on up to 3 moments a day, from v1's
    `docs/guides/examples/moment-reflection/`, as a guide. It uses `moments.reflect`.
 
