@@ -72,7 +72,7 @@ export interface CodeText {
 
 // Null when it is unknown, forgotten, damaged or not the action's to read, which the feature that
 // owns it decides.
-export type ReadCodeText = WiredReadPort<
+type ReadCodeText = WiredReadPort<
   [action: ActionOrigin, id: string],
   CodeText | 'not-allowed' | null
 >;
@@ -92,7 +92,7 @@ export interface CodeTextPort {
 }
 
 // Null for a name that is not on the action's skill list.
-export type ReadCodeSkill = WiredReadPort<[action: ActionOrigin, name: string], CodeSkill | null>;
+type ReadCodeSkill = WiredReadPort<[action: ActionOrigin, name: string], CodeSkill | null>;
 
 // The inputs that other features own. One left out is no input of code.run, and nothing the
 // assistant reads names it.
@@ -179,14 +179,14 @@ export interface StreamEnding {
   readonly isCut: boolean;
 }
 
-export type CodeRunLimitKind = 'wall_time' | 'memory' | 'killed' | 'output' | 'files';
+type CodeRunLimitKind = 'wall_time' | 'memory' | 'killed' | 'output' | 'files';
 
 export interface CodeRunLimitHit {
   readonly kind: CodeRunLimitKind;
   readonly sentence: string;
 }
 
-export interface RunEnding {
+interface RunEnding {
   readonly exitCode: number | null;
   readonly signal: string | null;
   readonly stdout: StreamEnding;
