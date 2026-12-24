@@ -31,11 +31,11 @@ distribution.
 
 ## What the model can call
 
-`execute` ends with what a script can call. The app says once which operations start loaded, and the
-regular tools and `execute` both follow that. The regular tools send a definition for each of those
-operations, and `tool_search` finds the rest. `execute` lists each of them as a function, with a
-sketch of its input and the first sentence of its description, and `nixie.scripts.help({ area })`
-finds the rest:
+The description of `execute` ends with a list of what a script can call. The distribution says once
+which operations start loaded, and the regular tools and `execute` both follow that. The regular
+tools send a definition for each operation that starts loaded, and `tool_search` finds the rest.
+`execute` lists each one that starts loaded as a function, with a sketch of its input and the first
+sentence of its description, and `nixie.scripts.help({ area })` gives the rest:
 
 ```text
 reminders: set and change reminders for anything owed by a time.
@@ -46,32 +46,30 @@ These areas have functions too. Call nixie.scripts.help for an area before you c
 backups: take a backup now, and read how the backups are.
 ```
 
-With the list, a model can act in its first script. Without it, the model spends one or more scripts
-on finding out what there is. The list names the other functions of an area that it opens, because a
-model would otherwise take the ones it sees for all there are. nixie builds the list from what each
-operation already has, by the same code that checks a script's calls, so a feature author writes
-nothing for it, and a function can't be listed and then be missing. The small app says that every
-operation starts loaded, because it has few.
+The list lets a model act in its first script, where it would otherwise spend one or more scripts on
+finding out what there is. When the list shows some functions of an area, it names the others too,
+because a model would otherwise take the ones it sees for all there are. nixie builds the list from
+what each operation already has, so a feature author writes nothing for it. The code that picks the
+functions for the list also picks them for the check of a script's calls, so the two agree on which
+operations are functions.
 
 Help gives every field of an area with its description, and what each function returns. For a word
 that names no area, help also gives the functions that match it, by the search behind `tool_search`.
-That search reads the first 500 characters of a query, because it compares each word with every
-operation while the rest of nixie waits.
 
 An input whose sketch passes 400 characters shows as `see help`. The limit is about twice the
 longest sketch of an ordinary operation, and it holds back the few that would take a page. A
 sentence is cut at the same length, because a connected server's description can be any length.
 
-A transcript keeps the list it opened with, because a changed tool opens a new transcript, and the
-model would lose what it read. When functions come or go, such as when a server connects, the turn's
-news names them, and the next transcript lists them. Help and the calls themselves always use what
-is there now. A function whose input changed in an upgrade keeps its old sketch until the next
-transcript.
+A transcript keeps the list it opened with. A change to the list opens no new transcript, because
+the model would lose what it read. When functions come or go, such as when a server connects, the
+turn's news names them, and the next transcript opens with the new list. Help and each new script go
+by the functions that are there now. A function whose input changed in an upgrade keeps its old
+sketch until the next transcript.
 
 A connected server writes the names of its fields as well as its descriptions. The list and help put
-all of a server's words in quotes on the line of their area or function, with each quote and line
-break escaped, so no server can write a line that passes for one of nixie's. A line of nixie's own
-says that the words come from outside.
+both in quotes on the line of their area or function, with each quote and line break escaped, so no
+server can write a line that passes for one of nixie's. A line of nixie's own says that the words
+come from outside.
 
 ## The same path each time
 
@@ -123,8 +121,8 @@ crashes its parser.
 
 Two operations can read as one function, because names go to camel case. A script gets neither,
 since either guess could act in the wrong place. The regular tools offer both under their own names.
-Nor does a script get a tool of a connected server whose name can't stand after a dot in JavaScript,
-such as `2fa`.
+A script doesn't get a connected server's tool whose name can't stand after a dot in JavaScript,
+such as `2fa`, and the regular tools offer that one too.
 
 ## Answers
 

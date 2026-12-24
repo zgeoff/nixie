@@ -261,10 +261,10 @@ already began with input that reads differently, it answers what became of the f
 
 ### The list
 
-- The app says once what starts loaded, in `startsLoaded`, and it holds for every tool set. Each
-  tool set decides only how a shown operation looks, and how a model finds the rest: a tool with
-  `tool_search`, or a function in `execute` with `nixie.scripts.help`. A third tool set gets the
-  same marks, and changes neither.
+- The distribution says once what starts loaded, in `startsLoaded`, and it holds for every tool set.
+  Each tool set decides only how a shown operation looks, and how a model finds the rest. The
+  regular tools show a tool, and `tool_search` finds the rest. `execute` shows a function, and
+  `nixie.scripts.help` gives the rest.
 - A tool shows when the thread may use its operation and `isOffered` answers true.
 - `isOffered` only hides. The operation checks for itself, because a loaded tool stays callable
   after the answer turns false. One that throws counts as true and is reported.

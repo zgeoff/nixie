@@ -265,7 +265,7 @@ sent with.
 ### Tools on demand
 
 - The digest that opens a new transcript covers the prompt and `loaded`, never `carried`, `groups`
-  or the `catalog` of a tool, which holds the names of what the tool can call.
+  or the `catalog` of a tool, which lists what the tool can call.
 - The groups follow the opening's status lines. Later, the turn's news names the tools that came and
   went, and the names that a `catalog` gained or lost.
 - A result's `loads` are sent as it first held them, byte for byte, until its record goes. Their
