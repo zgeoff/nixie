@@ -19,7 +19,7 @@ const v1MemoryTables = [
   `CREATE TABLE memory_item_keys (key_id TEXT PRIMARY KEY, item_id TEXT, kind TEXT, version INTEGER,
     sealed_evidence_quote TEXT, sealed_intent_quote TEXT, from_sequence INTEGER,
     removed_sequence INTEGER)`,
-  'CREATE TABLE memory_evidence_purges (item_id TEXT, purged_sequence INTEGER)',
+  'CREATE TABLE memory_evidence_purges (item_id TEXT, purged_sequence INTEGER, bridge_version INTEGER)',
   'CREATE TABLE memory_proposals (proposal_id TEXT, resolved_sequence INTEGER)',
   'CREATE TABLE memory_proposal_merges (merge_id TEXT)',
   'CREATE TABLE memory_notice_entries (entry_key TEXT)',

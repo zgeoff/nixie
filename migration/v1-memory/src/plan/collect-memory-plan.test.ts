@@ -68,6 +68,7 @@ function setupTest() {
     ],
     openProposals: 0,
     openPurges: 0,
+    bridges: new Set(),
     texts: new Map([
       [
         `${itemID}/1`,
@@ -509,4 +510,31 @@ test('it keeps who wrote the words, and calls them yours only while v1 did', () 
     { isByOwner: true, isOwn: true, model: null },
     { isByOwner: true, isOwn: false, model: null },
   ]);
+});
+
+test('it keeps who wrote the words that a v1 purge moved to a version of its own', () => {
+  const ctx = setupTest();
+
+  const plan = collectMemoryPlan({
+    ...ctx.source,
+    versions: [
+      ctx.version({}),
+      ctx.version({ version: 2, change: 'edited', origin: 'owner', source: 'owner' }),
+    ],
+    bridges: new Set([`${ctx.itemID}/2`]),
+    texts: new Map([
+      [`${ctx.itemID}/1`, { kind: 'purged' }],
+      [
+        `${ctx.itemID}/2`,
+        {
+          kind: 'open',
+          value: { text: 'Prefers tea', evidenceQuote: null, intentQuote: null },
+        },
+      ],
+    ]),
+  });
+
+  expect(
+    plan.items[0]?.versions.map((version) => [version.version, version.madeBy, version.words]),
+  ).toStrictEqual([[2, 'system', { isByOwner: false, isOwn: true, model: null }]]);
 });

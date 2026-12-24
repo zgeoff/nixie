@@ -93,6 +93,9 @@ export interface V1MemoryRows {
   // the items with an evidence purge v1 has not finished
   readonly purgingItemIDs: ReadonlySet<string>;
 
+  // the versions a finished purge wrote to keep an item's words, by '<itemID>/<version>'
+  readonly bridges: ReadonlySet<string>;
+
   // the key ID of each quoted record, by sequence; null when the record has none
   readonly quotedKeyIDs: ReadonlyMap<number, string | null>;
 
@@ -112,6 +115,10 @@ export interface V1MemorySource {
   // proposals v1 has not settled, and evidence purges it has not finished
   readonly openProposals: number;
   readonly openPurges: number;
+
+  // the versions a purge wrote to keep an item's words, which v1 calls the user's, by
+  // '<itemID>/<version>'
+  readonly bridges: ReadonlySet<string>;
 
   // each version's opened text, by '<itemID>/<version>'
   readonly texts: ReadonlyMap<string, Opened<VersionText>>;

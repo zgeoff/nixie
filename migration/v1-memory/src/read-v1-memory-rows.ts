@@ -103,6 +103,13 @@ export function readV1MemoryRows(source: V1Source): V1MemoryRows {
         .all('SELECT DISTINCT item_id FROM memory_evidence_purges WHERE purged_sequence IS NULL')
         .map((row) => readText(row, 'item_id')),
     ),
+    bridges: new Set(
+      source
+        .all(
+          'SELECT item_id, bridge_version FROM memory_evidence_purges WHERE purged_sequence IS NOT NULL AND bridge_version IS NOT NULL',
+        )
+        .map((row) => `${readText(row, 'item_id')}/${String(readInteger(row, 'bridge_version'))}`),
+    ),
     quotedKeyIDs: new Map(
       quotedSequences.map((sequence) => [
         sequence,

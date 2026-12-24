@@ -82,6 +82,12 @@ interface SubjectMark {
 
 const ITEM_STATES = new Set(['active', 'retired', 'forgotten', 'forgetting']);
 
+interface HeldWords {
+  // the words, or null for ones that no longer open
+  readonly text: string | null;
+  readonly words: ImportedVersion['words'];
+}
+
 function collectItem(
   item: V1ItemRow,
   source: V1MemorySource,
@@ -115,6 +121,9 @@ function collectItem(
 
   let skippedVersions = 0;
 
+  // the version before, also one that arrives missing
+  let last: HeldWords | null = null;
+
   // v1 showed a quote's record apart from the sources, on the quoting version only. Recall shows only
   // cited events, which an edit keeps, so each version cites every record quoted up to it.
   const quoted = new Set<number>();
@@ -140,6 +149,14 @@ function collectItem(
     if (change !== null) {
       changes.push(change);
     }
+
+    const isBridge = source.bridges.has(`${item.item_id}/${String(row.version)}`);
+    const openText = text?.kind === 'open' ? text.value.text : null;
+    const isKept = isBridge || (openText !== null && openText === last?.text);
+    const kept: HeldWords | null = isKept ? last : null;
+    const words = pickWords(row, kept);
+
+    last = { text: openText, words };
 
     // A purge removed the oldest versions on purpose, so they arrive missing. A later version a
     // purge removed keeps its place, erased.
@@ -173,8 +190,8 @@ function collectItem(
       version: row.version,
       sequence: row.sequence,
       atMs: row.recorded_at,
-      madeBy: pickMaker(row.origin),
-      words: pickWords(row, content, versions.at(-1)),
+      madeBy: isBridge ? 'system' : pickMaker(row.origin),
+      words,
       subject: pickSubject(marks, nextSequence),
       untilMs: row.until,
       citedSequences: [...new Set([...parseVersionSources(row.sources), ...quoted])],
@@ -260,6 +277,18 @@ function collectStateChange(row: V1VersionRow): ImportedStateChange | null | 'un
     : 'unknown';
 }
 
+// v1 gives a version of its own to a retirement, to a purge and to other changes that leave the words
+// alone, so those keep who wrote them. A v1 source says whose words they are, and its origin who wrote
+// them.
+function pickWords(row: V1VersionRow, kept: HeldWords | null): ImportedVersion['words'] {
+  const isOwn = row.source === 'owner';
+
+  // v1 calls each retirement by its clock the user's, so a later row can only take the claim away.
+  return kept === null
+    ? { isByOwner: row.origin === 'owner', isOwn, model: row.model }
+    : { ...kept.words, isOwn: isOwn && kept.words.isOwn };
+}
+
 // The records a version quoted, from its plain evidence columns, whether or not the quote opens.
 function collectEvidenceSequences(row: V1VersionRow): number[] {
   return [parseQuoteEvidence(row.evidence), parseQuoteEvidence(row.intent_evidence)].flatMap(
@@ -340,26 +369,6 @@ function pickMaker(origin: string): ImportedVersion['madeBy'] {
     .with('owner', () => 'owner' as const)
     .with('lapse', () => 'system' as const)
     .otherwise(() => 'assistant' as const);
-}
-
-// v1 gives a version of its own to a retirement and to other changes that leave the words alone, so
-// those keep who wrote them. A v1 source says whose words they are, and its origin who wrote them.
-function pickWords(
-  row: V1VersionRow,
-  content: ImportedVersion['content'],
-  before: ImportedVersion | undefined,
-): ImportedVersion['words'] {
-  const isSame =
-    content.kind === 'present' &&
-    before?.content.kind === 'present' &&
-    before.content.text === content.text;
-
-  const isOwn = row.source === 'owner';
-
-  // v1 calls each retirement by its clock the user's, so a later row can only take the claim away.
-  return isSame
-    ? { ...before.words, isOwn: isOwn && before.words.isOwn }
-    : { isByOwner: row.origin === 'owner', isOwn, model: row.model };
 }
 
 // The subject in effect when the next version began, so a mark written just after its version

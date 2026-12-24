@@ -95,6 +95,7 @@ function setupTest() {
     ],
     openProposals: 0,
     purgingItemIDs: new Set(),
+    bridges: new Set(),
     quotedKeyIDs: new Map([[4, 'record-key-4']]),
     forgettingSequences: new Set(),
   };
