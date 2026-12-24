@@ -237,9 +237,9 @@ A task compares prices each Monday at 09:00, with a limit of 50 cents.
 6. **A forget of the task.** Its brief, transcript and reports go, and its trigger stops firing at
    once. The task ends, and an open ask of its own closes. You can still read the result of creating
    another task, though `tasks.create` opened this task to compare the names. When the other task
-   has a `when`, nixie also opens this task to draw the other task's card. So for that other task
-   you lose a card that still waits, the line in the activity, and the result if nixie asked you
-   first.
+   has a `when`, nixie also opens this task to draw the other task's card. So when you forget this
+   task, nixie closes that card if it still waits, and erases the words of the other task's line in
+   the activity. If nixie asked you before it created the other task, it erases that result too.
 7. **The trigger goes.** After an hour with nobody to offer it, `onWaitBroken` tells the assistant
    once. The wait goes on by itself when the trigger is back.
 
