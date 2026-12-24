@@ -136,7 +136,7 @@ calls them by name in `execute`. Neither way of acting needs a line for MCP.
 | `mcp.find-sign-in` | `server`                                                                                              | `site`, the host you sign in at                     | A read and a send to the server's origin                                                                                      |
 | `mcp.sign-in`      | `server`                                                                                              | `authorizeURL`, a secret output, and `expiresAtMs`  | Widens access. Contacts the server's origin with its range, the token site, and the site that ends a sign-in, if there is one |
 | `mcp.disconnect`   | `server`                                                                                              | whether it was connected                            | Changes data, can't be undone, stays inside nixie                                                                             |
-| `mcp.list-servers` | nothing                                                                                               | each server, as below                               | A read inside nixie                                                                                                           |
+| `mcp.list-servers` | nothing                                                                                               | each server and `returnURL`, as below               | A read inside nixie                                                                                                           |
 
 `mcp.connect` and `mcp.disconnect` are built. `mcp.connect` gains four fields:
 
@@ -158,12 +158,19 @@ with a key. `mcp.sign-in` refuses `no-site` when no site was found, and `no-addr
 no web address of its own.
 
 ```ts
-// mcp.list-servers, for each server. The page and the assistant read the same.
+// mcp.list-servers. The page and the assistant read the same.
+interface ListServersOutput {
+  servers: ListedServer[];
+  returnURL: string | null; // the page shows it, and it reads nothing but this operation
+}
+
 interface ListedServer {
   name: string;
   about: string | null;
   url: string;
+  within: string | null;
   access: 'key' | 'signed-in' | 'needs-sign-in';
+  signIn: { clientID: string; scopes: string[]; isEnded: boolean } | null; // null for a key
   trouble: { reason: string; nextTryAtMs: number } | null; // nixie's words. null while listings work
   isUnhealthy: boolean; // the third failure in a row, until a listing works
   tools: { name: string; isReadOnly: boolean }[] | null; // null until the first listing
