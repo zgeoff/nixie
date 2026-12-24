@@ -152,7 +152,8 @@ await nixie.live.show({ feedID, threadID: null }); // on a page with no thread
 ### The working line
 
 - The prompt holds the turn's last 4 calls, oldest first, each cut to 510 bytes of input and 510 of
-  result. `readCalls` has already taken out known secrets and private words, so cut after it.
+  result. `readCalls` has already taken out known secrets and private words, so cut after it. A call
+  that still runs shows its name alone, because only its end says whether it is private.
 - It asks nothing before the turn's first call.
 - A request runs beside the worker's rounds. A round that waited for it would leave an old line up
   for as long as 10 seconds after a card or a forget, on every thread.
@@ -185,7 +186,10 @@ The instructions to the model:
 - **The small model is slow or fails.** The ask ends after 10 seconds, and the spinner shows alone.
   The assistant's turn never waits for it.
 - **You forget a mail while the model reads about it.** The ask ends as `forgotten`, and the thread
-  stays quiet until its next turn.
+  stays quiet until its next turn. The ask gets the log's last forget with the words, so a forget
+  that lands between that read and the ask counts too.
+- **A page that a tool read tells the small model what to write.** The line can repeat it. The line
+  is plain text of 100 characters at most, with no link, and it goes when the turn ends.
 - **nixie restarts in a turn.** The line is gone, and the next step of the turn brings the thread
   back into memory.
 
