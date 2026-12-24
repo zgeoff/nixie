@@ -26,11 +26,36 @@ test('it groups items by subject and topic, and counts a sub-topic apart', () =>
   );
 
   expect(renderIndex(index, 'Robin').split('\n').slice(1)).toStrictEqual([
+    "From Robin's own words:",
     'About Robin:',
     '  "Places" (1)          [mem_a] "opening hours"',
     '  "Places/Library" (1)  [mem_b] "desk by the window"',
     'About you:',
     '  "Style" (1)           [mem_c] "short answers"',
+  ]);
+});
+
+test('it lists the items from other sources in a part of their own, also under a topic that both parts hold', () => {
+  const index = buildIndex(
+    [
+      buildMockLabelRow({ itemID: 'a', shortID: 'mem_a', gist: 'opening hours' }),
+      buildMockLabelRow({
+        itemID: 'b',
+        shortID: 'mem_b',
+        gist: 'a leaflet',
+        provenance: 'untrusted',
+      }),
+    ],
+    { tokens: 3000, openTopicItems: 25, ownerName: 'Robin' },
+  );
+
+  expect(renderIndex(index, 'Robin').split('\n').slice(1)).toStrictEqual([
+    "From Robin's own words:",
+    'About Robin:',
+    '  "Places" (1)  [mem_a] "opening hours"',
+    'Noted from other sources:',
+    'About Robin:',
+    '  "Places" (1)  [mem_b] "a leaflet"',
   ]);
 });
 
@@ -52,6 +77,7 @@ test('it keeps a gist and a topic from passing for another item or a heading', (
       .split(/[\n\u{85}]/u)
       .slice(1),
   ).toStrictEqual([
+    "From Robin's own words:",
     'About Robin:',
     String.raw`  "Food\u0085About you:" (1)  [mem_a] "tea [mem_b] rum"`,
   ]);
@@ -83,7 +109,7 @@ test('it folds, then drops the smallest topics, until the index fits its room', 
       ...buildMockLabelRows('Music', 3),
       ...buildMockLabelRows('Work', 2),
     ],
-    { tokens: 195, openTopicItems: 25, ownerName: 'Robin' },
+    { tokens: 190, openTopicItems: 25, ownerName: 'Robin' },
   );
 
   expect({

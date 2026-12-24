@@ -1,7 +1,7 @@
 import type { ReadTx } from '@heynixie/kernel';
 import { PINNED_FLAG } from '../constants.ts';
 import type { MemoryLabels } from '../state/create-memory-labels.ts';
-import type { MemoryScope, MemorySubject } from '../types.ts';
+import type { MemoryScope, MemorySubject, Provenance } from '../types.ts';
 
 export interface LabelRow {
   readonly itemID: string;
@@ -9,6 +9,7 @@ export interface LabelRow {
   readonly version: number;
   readonly wordsVersion: number;
   readonly subject: MemorySubject;
+  readonly provenance: Provenance;
 
   // An item whose end time passed reads as retired before the lapse worker gets to it.
   readonly state: 'active' | 'retired';
@@ -45,6 +46,7 @@ export async function readLabelRows(
       'item.is_retired',
       'item.created_at_ms',
       'facts.subject',
+      'facts.provenance',
       'facts.until_ms',
       'facts.words_version',
       'created.seq',
@@ -72,6 +74,7 @@ export async function readLabelRows(
         version: row.version,
         wordsVersion: row.words_version,
         subject: row.subject,
+        provenance: row.provenance,
         state: row.is_retired === 1 || hasEnded ? 'retired' : 'active',
         isPinned: row.flag !== null,
         gist: held.gist,

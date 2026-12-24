@@ -8,6 +8,7 @@ export function buildMockLabelRow(overrides: Partial<LabelRow> = {}): LabelRow {
     version: 1,
     wordsVersion: 1,
     subject: 'owner',
+    provenance: 'owner',
     state: 'active',
     isPinned: false,
     gist: 'a note',

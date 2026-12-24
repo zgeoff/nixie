@@ -257,6 +257,7 @@ test('it opens a topic as one line for each item, its sub-topics too, and lists 
         {
           itemID: cafe.itemID,
           shortID: cafe.shortID,
+          provenance: 'owner',
           gist: 'cafe hours',
           topic: 'Places/Cafe',
           subject: 'owner',
@@ -270,8 +271,8 @@ test('it opens a topic as one line for each item, its sub-topics too, and lists 
     {
       kind: 'topics',
       topics: [
-        { topic: 'Places/Cafe', subject: 'owner', count: 1 },
-        { topic: 'Misc', subject: 'shared', count: 1 },
+        { topic: 'Places/Cafe', subject: 'owner', provenance: 'owner', count: 1 },
+        { topic: 'Misc', subject: 'shared', provenance: 'owner', count: 1 },
       ],
       total: 2,
       after: null,

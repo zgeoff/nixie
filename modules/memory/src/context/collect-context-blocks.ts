@@ -8,6 +8,7 @@ import { formatItemCount } from './format-item-count.ts';
 import { formatMemoryLine } from './format-memory-line.ts';
 import type { MemoryLineView } from './format-memory-line.ts';
 import { renderNews } from './render-news.ts';
+import { renderParts } from './render-parts.ts';
 import { toShownMemory } from './to-shown-memory.ts';
 import { toShownPin } from './to-shown-pin.ts';
 import { toShownUnreadPin } from './to-shown-unread-pin.ts';
@@ -94,8 +95,8 @@ function renderPins(items: ContextItems, view: ContextView): string {
 
   return [
     `From your memory, things you always keep in mind, as they stood when this session opened. ${MEMORIES_LINE}`,
-    ...items.pinned.map((item) => formatMemoryLine(item, view)),
     ...items.unread.map((item) => formatUnread(item.shortID)),
+    ...renderParts(items.pinned, view.ownerName, (item) => formatMemoryLine(item, view)),
   ].join('\n');
 }
 
@@ -112,13 +113,13 @@ function renderPinChanges(
   const toldIDs = new Set(told.filter((pin) => pin.version > 0).map((pin) => pin.itemID));
 
   const lines = [
-    ...items.pinned.map((item) => {
+    ...items.unread.map((item) => formatUnread(item.shortID)),
+    ...items.unpinned.map((item) => `- ${item.isEnded ? 'Ended' : 'Unpinned'} [${item.shortID}]`),
+    ...renderParts(items.pinned, view.ownerName, (item) => {
       const change = toldIDs.has(item.itemID) ? 'Changed' : 'Pinned';
 
       return `- ${change} [${item.shortID}]:\n  ${formatMemoryLine(item, view)}`;
     }),
-    ...items.unread.map((item) => formatUnread(item.shortID)),
-    ...items.unpinned.map((item) => `- ${item.isEnded ? 'Ended' : 'Unpinned'} [${item.shortID}]`),
   ];
 
   if (lines.length === 0) {
@@ -184,7 +185,10 @@ function buildItemsBlock(
     : [
         {
           title,
-          text: [MEMORIES_LINE, ...items.map((item) => formatMemoryLine(item, view))].join('\n'),
+          text: [
+            MEMORIES_LINE,
+            ...renderParts(items, view.ownerName, (item) => formatMemoryLine(item, view)),
+          ].join('\n'),
           sources: toSources(items),
           shownItems: items.map((item) => toShownMemory(item.itemID, item.wordsVersion)),
         },
