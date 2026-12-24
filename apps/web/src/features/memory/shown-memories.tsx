@@ -39,6 +39,7 @@ export function ShownMemories(props: ShownMemoriesProps): ReactNode {
         {isOpen ? 'Hide memories' : 'View memories'}
       </button>
       {isOpen ? <ShownWords versions={props.versions.slice(0, MAX_VERSIONS)} /> : null}
+      {isOpen && count > MAX_VERSIONS ? <p>These are the first {MAX_VERSIONS}.</p> : null}
     </li>
   );
 }

@@ -301,3 +301,64 @@ test('it saves no export once this browser is locked', async () => {
     'The export saved nothing. This browser locked before it was ready.',
   );
 });
+
+test('it closes an open confirmation when you untick an item, so the item stays', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'memory.recall': {
+      kind: 'topic',
+      lines: ['item-1', 'item-2'].map((itemID, index) => ({
+        itemID,
+        shortID: `m-${String(index + 1)}`,
+        gist: `bean row ${String(index + 1)}`,
+        topic: 'Garden',
+        subject: 'owner',
+        isPinned: false,
+        version: 1,
+      })),
+      total: 2,
+      after: null,
+    },
+    'memory.forget': { kind: 'forgotten', itemIDs: ['item-1'] },
+  });
+
+  const rendered = renderWithRouter(
+    <MemoryPage onSearch={() => {}} search={{ topic: 'Garden' }} />,
+    { nixie: stub.nixie },
+  );
+
+  const pressForget = () =>
+    user.click(
+      within(rendered.getByRole('group', { name: 'Change the picked items' })).getByRole('button', {
+        name: 'Forget',
+      }),
+    );
+
+  const first = await rendered.findByRole('checkbox', { name: 'Pick m-1' });
+
+  await user.click(first);
+  await user.click(rendered.getByRole('checkbox', { name: 'Pick m-2' }));
+
+  await pressForget();
+
+  await user.click(rendered.getByRole('checkbox', { name: 'Pick m-2' }));
+
+  const open = rendered.queryAllByRole('button', { name: 'Forget for good' }).length;
+
+  await pressForget();
+
+  await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
+
+  await waitFor(() => {
+    expect({
+      open,
+      forgets: stub.calls
+        .filter((call) => call.operation === 'memory.forget')
+        .map((call) => call.input),
+    }).toStrictEqual({
+      open: 0,
+      forgets: [{ items: [{ itemID: 'item-1', version: 1, state: 'active' }] }],
+    });
+  });
+});

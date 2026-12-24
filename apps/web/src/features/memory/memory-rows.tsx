@@ -28,8 +28,10 @@ export function MemoryRows(props: MemoryRowsProps): ReactNode {
   return (
     <>
       {props.rows.length === 0 ? <p className={pageStyles.muted}>{props.empty}</p> : null}
+      {/* A tick or an untick closes an open confirmation, which speaks of the items ticked before it. */}
       {ticked.length === 0 ? null : (
         <MemoryBulkActions
+          key={[...tickedIDs].join(' ')}
           onDone={() => {
             setTickedIDs(new Set());
           }}
