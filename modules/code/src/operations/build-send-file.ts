@@ -120,6 +120,8 @@ export function buildSendFile(
         } as const);
       }
 
+      // It copies what the message copies, so a forget of the code run or the file takes the mark on
+      // the Files page too.
       await tx.append({
         kind: CODE_KINDS.fileSent,
         subject: tx.newSubject(SEND_SUBJECT_TYPE),
