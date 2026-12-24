@@ -121,6 +121,7 @@ const requestStarted = z.object({
   cutBy: z.string().exactOptional(),
   contextWindow: z.number(),
   choice,
+  connectedBy: z.string().exactOptional(),
 });
 
 const toolUseRef = z.object({ id: z.string(), name: z.string() });

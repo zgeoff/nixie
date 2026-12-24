@@ -138,6 +138,7 @@ test.each([
       cutBy: 'm-1',
       contextWindow: 9000,
       choice: { provider: 'orchard', model: 'fern', effort: 'high' },
+      connectedBy: 'a-1',
     },
     {
       kind: 'request-started',
@@ -147,6 +148,7 @@ test.each([
       cutBy: 'm-1',
       contextWindow: 9000,
       choice: { provider: 'orchard', model: 'fern', effort: 'high' },
+      connectedBy: 'a-1',
     },
   ],
   [

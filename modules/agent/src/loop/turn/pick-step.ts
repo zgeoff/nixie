@@ -10,6 +10,9 @@ import type { LoopSettings } from '../types.ts';
 import { collectUnmatchedInputs } from './collect-unmatched-inputs.ts';
 import { findContextTokens } from './find-context-tokens.ts';
 import { findHeadsUp } from './find-heads-up.ts';
+import { findRefusedUntilMs } from './find-refused-until-ms.ts';
+import type { RefusalFacts } from './find-refused-until-ms.ts';
+import { findRequestStart } from './find-request-start.ts';
 import { findUnaskedChange } from './find-unasked-change.ts';
 import { isSandboxFailure } from './is-sandbox-failure.ts';
 import { pickOpening } from './pick-opening.ts';
@@ -72,7 +75,7 @@ export type Step =
   | { readonly kind: 'request'; readonly turnID: string; readonly cutBy: string | null }
   | { readonly kind: 'end-turn'; readonly turnID: string; readonly end: TurnEnd };
 
-export interface StepFacts extends OpeningFacts {
+export interface StepFacts extends OpeningFacts, Pick<RefusalFacts, 'sendsOn'> {
   readonly settings: Pick<
     LoopSettings,
     | 'contextWindow'
@@ -427,10 +430,24 @@ function pickRequestStep(
     return { kind: 'wait', untilMs: refusedUntilMs };
   }
 
+  // A provider's failures hold up no request to another one.
+  const endsHere = ends.filter((record) => {
+    const start = findRequestStart(turn, record);
+
+    return (
+      start === null ||
+      facts.sendsOn === null ||
+      start.choice.provider === facts.sendsOn.choice.provider
+    );
+  });
+
   const retryAtMs =
-    lastEnd?.kind === 'request-ended' && lastEnd.error !== null && lastEnd.error !== 'overflow'
+    lastEnd?.kind === 'request-ended' &&
+    lastEnd.error !== null &&
+    lastEnd.error !== 'overflow' &&
+    endsHere.includes(lastEnd)
       ? Math.max(
-          lastEnd.atMs + pickRetryDelayMs(ends, facts),
+          lastEnd.atMs + pickRetryDelayMs(endsHere, facts),
           Math.min(lastEnd.retryAtMs ?? 0, lastEnd.atMs + LONGEST_PROVIDER_WAIT_MS),
         )
       : null;
@@ -562,31 +579,6 @@ function countTurnFailures(sinceAnswer: readonly LoopRecord[]): number {
   }
 
   return errors + Math.max(cuts - 1, 0);
-}
-
-// The first refused key asks for the model again at once, because the user may have connected a new
-// one since the request began. Refusals in a row then wait a little longer each time, so a thread
-// whose feature marks no refusal never sends without a pause.
-function findRefusedUntilMs(turn: readonly LoopRecord[], facts: StepFacts): number | null {
-  const ends = turn.filter(
-    (record) => record.kind === 'request-ended' || record.kind === 'message',
-  );
-
-  const lastOther = ends.findLastIndex(
-    (record) => record.kind !== 'request-ended' || record.error !== 'auth',
-  );
-
-  const refusals = ends.slice(lastOther + 1);
-  const last = refusals.at(-1);
-
-  if (last === undefined || refusals.length < 2) {
-    return null;
-  }
-
-  const settings = facts.settings;
-  const delayMs = settings.minRecheckMs * 2 ** (refusals.length - 2);
-
-  return last.atMs + Math.min(delayMs, settings.maxRetryDelayMs);
 }
 
 // A thread that keeps retrying backs off, doubling up to the longest wait; any other waits the same

@@ -130,6 +130,9 @@ export type LoopRecord = RecordBase &
 
         // What the user chose for it.
         readonly choice: ModelChoice;
+
+        // The action that connected its provider, left out when no action of the user's did.
+        readonly connectedBy?: string;
       }
     | {
         readonly kind: 'message';

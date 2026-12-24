@@ -259,6 +259,8 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
             kind: 'ready',
             openProvider: (signal) => openProvider(chosen, signal),
             choice: chosen.choice,
+            connectedBy:
+              chosen.reaches.find((reach) => reach.coveredBy !== undefined)?.coveredBy ?? null,
             provider: chosen.provider,
             model: chosen.model,
             contextWindow: chosen.contextWindow,

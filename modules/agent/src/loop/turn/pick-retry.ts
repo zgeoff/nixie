@@ -21,6 +21,7 @@ export function pickRetry(records: readonly LoopRecord[], nowMs: number): ModelR
     // Whatever opens the transcript comes after the wait.
     model: null,
     provider: null,
+    sendsOn: null,
     digest: null,
   });
 

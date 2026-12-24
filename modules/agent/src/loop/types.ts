@@ -141,6 +141,9 @@ export interface LoopModel {
   // The user's choice, which the turn keeps with each request.
   readonly choice: ModelChoice;
 
+  // The action that connected the provider, or null when no action of the user's did.
+  readonly connectedBy: string | null;
+
   // The provider's ID. Another one opens a new transcript, even for a model of the same name.
   readonly provider: string;
 

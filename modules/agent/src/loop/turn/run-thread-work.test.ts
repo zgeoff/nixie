@@ -1653,6 +1653,91 @@ test.each([
   },
 );
 
+test("it goes on within a second once the user connects the provider again, in a run's turn and after nixie restarted in the night", async () => {
+  const ctx = await setupTest();
+
+  const hourlyTries = 9;
+
+  await ctx.plant('tide');
+
+  ctx.script({ fail: { error: 'auth', detail: 'the reply was a 401' } });
+
+  await ctx.sayTo('tide', 'When is high tide?');
+  await ctx.settle();
+
+  for (let hour = 1; hour <= hourlyTries; hour += 1) {
+    ctx.script({ fail: { error: 'auth', detail: 'the reply was a 401' } });
+
+    await ctx.restart();
+
+    ctx.model.refused.delete('greenhouse');
+    ctx.clock.advance(60 * 60_000);
+
+    await ctx.settle();
+  }
+
+  await ctx.restart();
+
+  const refused = ctx.requests.length;
+
+  ctx.script({ text: 'High tide is at noon.' });
+
+  await ctx.connect('greenhouse');
+  await ctx.settle();
+
+  ctx.clock.advance(1000);
+
+  await ctx.settle();
+
+  expect({
+    refused,
+    requests: ctx.requests.length,
+    ends: ctx.turnEnds.map((end) => end.outcome),
+  }).toStrictEqual({
+    refused: 1 + hourlyTries,
+    requests: 2 + hourlyTries,
+    ends: ['finished'],
+  });
+});
+
+test('it asks for the summary within a second once the user connects the provider again, after a night of hourly tries', async () => {
+  const ctx = await setupTest({ contextWindow: 1000 });
+
+  const hourlyTries = 9;
+  const usage = { inputTokens: 900, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 };
+
+  ctx.script({ text: 'Hello.', usage }, { fail: { error: 'auth', detail: 'the reply was a 401' } });
+
+  await ctx.say('Hi.');
+  await ctx.settle();
+  await ctx.say('Again.');
+  await ctx.settle();
+
+  for (let hour = 1; hour <= hourlyTries; hour += 1) {
+    ctx.script({ fail: { error: 'auth', detail: 'the reply was a 401' } });
+    ctx.model.refused.delete('greenhouse');
+    ctx.clock.advance(60 * 60_000);
+
+    await ctx.settle();
+  }
+
+  const refused = ctx.priced.filter((end) => end.error === 'auth').map((end) => end.purpose);
+
+  ctx.script({ text: 'We said hello.' }, { text: 'Again to you.' });
+
+  await ctx.connect('greenhouse');
+  await ctx.settle();
+
+  ctx.clock.advance(1000);
+
+  await ctx.settle();
+
+  expect({ refused, log: await ctx.readLog() }).toStrictEqual({
+    refused: Array.from({ length: 1 + hourlyTries }, () => 'compaction'),
+    log: ['said: Hello.', 'turn finished', 'said: Again to you.', 'turn finished'],
+  });
+});
+
 test('it keeps a turn on the model it began with, and opens the next one on the new choice', async () => {
   const ctx = await setupTest({ tools: [buildNoteTool()] });
 

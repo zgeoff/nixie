@@ -131,6 +131,7 @@ export async function runThreadWork(
     const facts: StepFacts = {
       model: model?.model ?? null,
       provider: model?.provider ?? null,
+      sendsOn: model,
       digest: turn === null ? null : await readTurnDigest(ctx, turn, readDefinitions),
       settings: stepRuntime.settings,
       hasContext: runtime.context.length > 0,

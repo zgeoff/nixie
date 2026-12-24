@@ -94,6 +94,7 @@ clear part of each event, each field optional but zone
   agent.news             restoredCopyID, the newest copy that the model was told of
   agent.opened           zone, provider, carried (the names of the tools carried in)
   agent.request-started  choice, the whole ModelChoice. The turn keeps the newest one
+                         connectedBy, the coveredBy of the model's reaches, left out when there is none
   agent.tool-use-ended   actionID, hasChanged, loads (the names of the tools it loaded)
   agent.request-ended    cutBy 'restart' | 'forget' | 'user', retryAtMs
   agent.compacted        zone, null only in an import, cause 'threshold' | 'overflow', tokensBefore, tokensAfter
@@ -310,6 +311,11 @@ sent with.
   new choice lets it go on.
 - A request that ends as `auth` ends no turn and counts as no try, in a task too. The hook that
   hears of the end runs in the same write, so the step's next `readModel` answers with the wait.
+- When a model comes back ready after a refused key, its request goes out at once. Only refusals in
+  a row, given to the same `choice` and `connectedBy`, make the loop wait, from half a second up to
+  5 minutes. A row ends at a pause of more than 10 minutes. After you connect again or choose
+  another model, the loop counts from zero, also after a restart.
+- A provider's `retryAtMs` and the loop's own waits hold up no request to another provider.
 - `ToolUse.signal` aborts when you interrupt the turn, and when the step ends. The action that the
   tool runs hears the interrupt too.
 - A retry waits for the later of `retryAtMs` and the loop's own wait, also after a restart. nixie
