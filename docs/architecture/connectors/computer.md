@@ -33,12 +33,14 @@ exchanges so the connector can assign replies and scan refusals to the active ca
 
 The connector can start the guest on demand for a watch or tool call. Keep the sandbox awake during
 watches, take-overs and time-limited holds for prepared browser or screen acts. With memory
-suspension, nixie stops the guest and closes its tabs before putting the idle sandbox to sleep. The
-connector invalidates tab references when the guest stops and reports when a tab closed because of
-sleep. After a broken exchange with no reported memory kill, discard the guest so the connector
-cannot mistake a late reply for the next call's reply. When the sandbox reports a memory kill during
-a command exchange, keep a surviving guest because the terminal has its own memory limit. For other
-calls, discard the guest because the browser can be gone.
+suspension, nixie stops the guest and closes its tabs before putting the idle sandbox to sleep. A
+restart of the sandbox host cuts the guest's connection before nixie can stop the guest, so a guest
+that loses its connection ends its desktop and exits. A starting guest first ends any guest and
+desktop left running. The connector invalidates tab references when the guest stops and reports when
+a tab closed because of sleep. After a broken exchange with no reported memory kill, discard the
+guest so the connector cannot mistake a late reply for the next call's reply. When the sandbox
+reports a memory kill during a command exchange, keep a surviving guest because the terminal has its
+own memory limit. For other calls, discard the guest because the browser can be gone.
 
 Keep the profile and working files together when replacing a desktop disk. The connector checks the
 copies before removing their sources and refuses to use the disk while the move is unfinished.

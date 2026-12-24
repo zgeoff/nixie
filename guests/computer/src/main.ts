@@ -2,10 +2,12 @@ import { chmod, chown, mkdir, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { makeAddressCheck, resolveHostAddresses, startSocketProxy } from '@heynixie/egress/address';
 import { runComputerGuest } from '@heynixie/wire/computer';
-import { ignoreRejection } from '@zgeoff/std';
+import { ignoreRejection, systemClock } from '@zgeoff/std';
 import { makeBrowserHandler } from './browser/make-browser-handler';
 import { buildDesktopProcesses } from './desktop/build-desktop-processes';
 import { buildDiskEntries } from './desktop/build-disk-entries';
+import { collectDesktopPIDs } from './desktop/collect-desktop-pids';
+import { collectLeftoverPIDs } from './desktop/collect-leftover-pids';
 import {
   chromeAccount,
   chromiumLauncherPath,
@@ -22,7 +24,9 @@ import {
 } from './desktop/constants';
 import { createTerminalCgroup } from './desktop/create-terminal-cgroup';
 import { prepareDisk } from './desktop/prepare-disk';
+import { removeProcesses } from './desktop/remove-processes';
 import { startDesktop } from './desktop/start-desktop';
+import type { Desktop } from './desktop/types';
 import { makeComputerHandler } from './make-computer-handler';
 import { makeDiskMarker } from './make-disk-marker';
 import { makeScanChannel } from './make-scan-channel';
@@ -58,6 +62,14 @@ const deniedRanges = (process.env['NIXIE_DENIED_RANGES'] ?? '')
 const maxVNCStreams = 4;
 const channel = makeScanChannel();
 
+// before the terminal's cgroup, because an earlier guest that still runs starts its terminal again
+const desktopUIDs = [chromeAccount.uid, screenAccount.uid];
+
+await removeProcesses(
+  (processes) => collectLeftoverPIDs(processes, { pid: process.pid, desktopUIDs }),
+  systemClock,
+);
+
 const cgroup = await createTerminalCgroup(
   '/sys/fs/cgroup',
   terminalCgroupName,
@@ -69,6 +81,15 @@ const account = makeSeparateAccount({
   gid: terminalAccount.gid,
   cgroupProcsPath: cgroup.procsPath,
 });
+
+const running: { desktop: Desktop | null } = { desktop: null };
+
+process.on('SIGTERM', handleStop);
+process.on('SIGINT', handleStop);
+
+// The sandbox host hangs up when the connection to nixie closes. Playwright catches the signal while
+// Chromium is open and does not exit, so the guest exits by itself.
+process.on('SIGHUP', handleStop);
 
 await prepareDisk(buildDiskEntries(home));
 await mkdir(downloadsPath, { recursive: true });
@@ -122,7 +143,7 @@ const baseEnv = Object.fromEntries(inheritedEntries.map(([name, value]) => [name
 const terminalBaseEnv = { ...baseEnv, HOME: home, USER: terminalAccount.name };
 const bridgeURL = `http://127.0.0.1:${String(bridgePort)}`;
 
-await startDesktop({
+running.desktop = await startDesktop({
   locations: { display, vncSocketPath, tmpFolder: '/tmp' },
   processes: buildDesktopProcesses({
     terminal: account,
@@ -140,9 +161,6 @@ await startDesktop({
   },
   restoreFolder: restoreFilesFolder,
 });
-
-process.on('SIGTERM', handleStop);
-process.on('SIGINT', handleStop);
 
 const browser = makeBrowserHandler({
   home,
@@ -172,23 +190,30 @@ const shell = makeShellHandler({
   takeIsDiskNew: makeDiskMarker(home),
 });
 
-await runComputerGuest(
-  {
-    input: Bun.stdin.stream(),
-    write: makeStdoutWriter(),
-  },
-  makeComputerHandler({ browser, shell }),
-  40 * 1024 * 1024,
-  {
-    onReady: channel.bind,
-    onVNCFrame: makeVNCRelay({
-      connect: (events) => connectVNC({ path: vncSocketPath, waitMs: vncConnectWaitMs }, events),
-      maxStreams: maxVNCStreams,
-    }),
-  },
-);
+try {
+  await runComputerGuest(
+    {
+      input: Bun.stdin.stream(),
+      write: makeStdoutWriter(),
+    },
+    makeComputerHandler({ browser, shell }),
+    40 * 1024 * 1024,
+    {
+      onReady: channel.bind,
+      onVNCFrame: makeVNCRelay({
+        connect: (events) => connectVNC({ path: vncSocketPath, waitMs: vncConnectWaitMs }, events),
+        maxStreams: maxVNCStreams,
+      }),
+    },
+  );
+} catch (error) {
+  // a reply that meets the closed connection fails the call, and the desktop still has to end
+  process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
 
-await cgroup.kill();
+  await stopGuest(1);
+}
+
+await stopGuest(0);
 
 function stopForDisplay(): void {
   process.stderr.write('the display exited\n');
@@ -203,11 +228,18 @@ async function restoreFilesFolder(folder: string): Promise<void> {
 }
 
 function handleStop(): void {
-  ignoreRejection(stopTerminal(), 'a failed kill is dropped inside, and the exit always follows');
+  ignoreRejection(stopGuest(0), 'the exit always follows');
 }
 
-async function stopTerminal(): Promise<void> {
-  await cgroup.kill();
+// Xvfb resets on a hangup in place of ending, so the guest ends its desktop before it exits.
+async function stopGuest(exitCode: number): Promise<void> {
+  try {
+    running.desktop?.stop();
 
-  process.exit(0);
+    await cgroup.kill();
+
+    await removeProcesses((processes) => collectDesktopPIDs(processes, desktopUIDs), systemClock);
+  } finally {
+    process.exit(exitCode);
+  }
 }
