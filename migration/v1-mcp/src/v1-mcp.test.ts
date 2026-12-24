@@ -95,6 +95,39 @@ test('it finds a server that the store lacks', async () => {
   ]);
 });
 
+test('it finds a server that the store holds twice', async () => {
+  const ctx = await setupTest([{ serverID: 'orchard' }]);
+
+  await ctx.importer.run(ctx.source, ctx.target);
+  await ctx.importer.run(ctx.source, ctx.target);
+
+  const mismatches = await ctx.importer.verify(ctx.source, ctx.target);
+
+  expect(mismatches.map((mismatch) => mismatch.what)).toStrictEqual(['MCP server orchard']);
+});
+
+test('it finds a server that the store holds and v1 lacks', async () => {
+  const ctx = await setupTest([{ serverID: 'orchard' }]);
+  const empty = await setupTest([]);
+
+  await ctx.importer.run(ctx.source, ctx.target);
+
+  const mismatches = await ctx.importer.verify(empty.source, ctx.target);
+
+  expect(mismatches.map((mismatch) => mismatch.what)).toStrictEqual(['MCP server orchard']);
+});
+
+test('it finds a server that the store holds with another address', async () => {
+  const ctx = await setupTest([{ serverID: 'orchard', url: 'https://orchard.example/mcp' }]);
+  const other = await setupTest([{ serverID: 'orchard', url: 'https://meadow.example/mcp' }]);
+
+  await ctx.importer.run(ctx.source, ctx.target);
+
+  const mismatches = await ctx.importer.verify(other.source, ctx.target);
+
+  expect(mismatches.map((mismatch) => mismatch.what)).toStrictEqual(['MCP server orchard']);
+});
+
 test('it lists a sign-in that waits for you for each server that came over', async () => {
   const ctx = await setupTest([{ serverID: 'orchard' }, { serverID: 'time' }]);
 

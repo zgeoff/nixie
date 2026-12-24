@@ -155,10 +155,8 @@ async function readMismatches(
 
   const events = buildEvents(plan, target.actors.ownerID, () => SERVER_SHORT_ID_PREFIX);
 
-  const expected = new Map(
-    events.records.flatMap((record) =>
-      record.content.kind === 'present' ? [readNamed(record.content.payload)] : [],
-    ),
+  const expected = events.records.flatMap((record) =>
+    record.content.kind === 'present' ? [record.content.payload] : [],
   );
 
   const stored = await target.read(async (tx, log) => {
@@ -168,25 +166,27 @@ async function readMismatches(
 
     const payloads = await log.readPayloads(tx, eventIDs);
 
-    return new Map(
-      [...payloads.values()].flatMap((read) =>
-        read.kind === 'present' ? [readNamed(read.payload)] : [],
-      ),
+    return [...payloads.values()].flatMap((read) =>
+      read.kind === 'present' ? [read.payload] : [],
     );
   });
 
-  return [...new Set([...expected.keys(), ...stored.keys()])]
-    .filter((name) => !Bun.deepEquals(expected.get(name), stored.get(name)))
+  // Each server as often as the plan or the store has it, so one that is there twice shows.
+  const names = new Set([...expected, ...stored].map((payload) => parseName(payload)));
+
+  return [...names]
+    .filter((name) => {
+      const isNamed = (payload: unknown) => parseName(payload) === name;
+
+      return !Bun.deepEquals(
+        expected.filter((payload) => isNamed(payload)),
+        stored.filter((payload) => isNamed(payload)),
+      );
+    })
     .map((name) => ({
       what: `MCP server ${name}`,
       detail: 'what the store holds of it differs from what v1 held',
     }));
-}
-
-const namedSchema = z.object({ name: z.string() });
-
-function readNamed<Payload>(payload: Payload): readonly [string, Payload] {
-  return [namedSchema.parse(payload).name, payload];
 }
 
 const PAGE_SIZE = 500;
@@ -211,4 +211,10 @@ async function readConnected(
 
     afterSeq = last.seq;
   }
+}
+
+const namedSchema = z.object({ name: z.string() });
+
+function parseName(payload: unknown): string {
+  return namedSchema.parse(payload).name;
 }
