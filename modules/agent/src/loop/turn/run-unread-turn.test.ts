@@ -255,7 +255,7 @@ test('it tries a full turn again at once when the user writes, and once for each
 });
 
 test('it starts no turn in a pause for a mail that 64 messages kept out of the turn before', async () => {
-  const ctx = await setupTest({ runsWhileHeld: 'user' });
+  const ctx = await setupTest();
 
   const held = ctx.scriptHeld({ text: 'One.' });
 
