@@ -225,17 +225,24 @@ type NewSignInEvents = {
 
 ### Ending it
 
+- Removing a sign-in asks the provider to end it, unless a kept sign-in shares its grant or the
+  provider has no revoke address.
 - Two sign-ins share a grant when their issuer, client and subject are the same, whichever feature
   holds them. Removing one then tells the provider nothing. With no account known, it is told.
 - A sign-in to an account whose removal is still being told waits for that answer, 30 seconds at
   most, and then ends as `removal-under-way`.
-- Forgetting the action that connected an account keeps the account. Only removing it ends it.
+- Forgetting the stored secret of a sign-in erases the secret only in nixie. Unless a renewal is
+  under way, nixie doesn't ask the provider to end the sign-in, which stays live there. nixie can't
+  end it afterwards, so you end it at the provider.
+- After a forget of the stored secret, a request under way goes on. nixie uses a short-lived token
+  that it holds until the token is due for renewal or a site refuses it.
+- Forgetting the action that connected an account keeps the account.
 
 ### What arrives in the middle
 
 | Arrives                | A sign-in                                                                   | A renewal or a removal                                                                                                                                   |
 | ---------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| a forget               | of the asking action: the pending sign-in goes, and a return is `not-found` | of the secret: requests are cut off, the provider is told, then the value goes                                                                           |
+| a forget               | of the asking action: the pending sign-in goes, and a return is `not-found` | of the secret, during a renewal: the same as for a disconnected account                                                                                  |
 | a pause                | finishes, because you are doing it                                          | goes on, so no sign-in is lost to a long pause                                                                                                           |
 | a restore              | A pending one has passed its 10 minutes                                     | Both wait until you resume, and only a renewal that a request waits for goes on. An old token may be dead. The first renewal finds out, and says `ended` |
 | a crash or restart     | goes on, unless the code had gone out                                       | A renewal runs again. A removal may tell the provider twice                                                                                              |
@@ -243,7 +250,7 @@ type NewSignInEvents = {
 | the same request twice | The second return is `not-found`                                            | One renewal serves all that wait                                                                                                                         |
 | an older store         | has none                                                                    | A missing field reads as working, with no account and no resource                                                                                        |
 | a rule that now denies | The token request is refused, and it ends as `provider-unreachable`         | A failure with the reason `denied`                                                                                                                       |
-| a disconnected account | A sign-in that replaces it is refused at its return                         | The renewal's answer is dropped, and its token revoked, unless a kept sign-in shares the grant                                                           |
+| a disconnected account | A sign-in that replaces it is refused at its return                         | nixie drops the renewal's answer, and asks the provider to end its token on the same terms as a removal                                                  |
 
 ## Contracts shared with other pieces
 
