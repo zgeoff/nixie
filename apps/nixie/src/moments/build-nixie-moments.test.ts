@@ -172,7 +172,8 @@ test('it reflects each night with the tools that the guide gives the task, under
   );
 
   const asked = /```text\n(?<text>[^`]+)```/u.exec(guide)?.groups?.['text'] ?? '';
-  const [, brief = ''] = asked.replaceAll(/\s+/gu, ' ').trim().split('this brief: ');
+  const [ask = '', brief = ''] = asked.replaceAll(/\s+/gu, ' ').trim().split('this brief: ');
+  const actions = [...ask.matchAll(/\b(?:moments|log)_[a-z]+/gu)].map((match) => match[0]);
 
   const ctx = await setupTest();
 
@@ -195,7 +196,7 @@ test('it reflects each night with the tools that the guide gives the task, under
   await ctx.you.act('tasks.create', {
     name: 'Reflect on moments',
     brief,
-    actions: ['moments', 'log_read'],
+    actions,
     when: {
       on: 'time.repeats',
       match: { schedule: { repeat: { frequency: 'daily', at: ['04:00'] } } },
@@ -236,5 +237,7 @@ test('it reflects each night with the tools that the guide gives the task, under
     reflections: [{ text: 'They burn by noon.', model: ctx.usedModels.at(-1) }],
   });
 
-  expect(offered).toIncludeAllMembers([...new Set(brief.match(/\b(?:moments|log)_[a-z]+/gu))]);
+  expect(
+    offered.filter((name) => name.startsWith('moments_') || name === 'log_read'),
+  ).toIncludeSameMembers(['moments_find', 'moments_read', 'moments_reflect', 'log_read']);
 });
