@@ -13,9 +13,9 @@ export interface V1ModelsOptions {
   readonly v1ConfigFile: string | null;
 }
 
-// Converts v1's model profiles and roles through models.choose, as the owner. Its prices don't come
-// over, because nixie's own list prices each model. v1
-// kept them in its config file, not its store, so the importer claims no table.
+// Converts v1's model profiles and roles as the owner. A model of nixie's own list keeps the list's
+// prices, and any other brings v1's. v1 kept them in its config file, not its store, so the importer
+// claims no table.
 export function v1Models(options: V1ModelsOptions): FeatureImporter {
   return {
     name: 'models',
@@ -68,7 +68,7 @@ async function runModelsConversion(
   const toConnect = new Set<string>();
 
   for (const change of conversion.changes) {
-    const result = await session.act('owner', 'models.choose', change.input);
+    const result = await session.act('owner', change.operation, change.input);
 
     match(result)
       .with({ kind: 'done' }, () => {

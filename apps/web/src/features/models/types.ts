@@ -14,7 +14,7 @@ export type OwnModel = NonNullable<InputOf<'models.set-model'>['model']>;
 
 export type ShownChoice = NonNullable<ModelsRead['conversation']['choice']>;
 
-export type Effort = (typeof EFFORTS)[number];
+type Effort = (typeof EFFORTS)[number];
 
 export type OwnRates = Omit<NonNullable<OwnModel['prices']>, 'longPrompt'>;
 

@@ -1,9 +1,18 @@
 import type { ConversionItem } from '@heynixie/v1-import/extension';
 import { isRecord } from '@zgeoff/std';
+import { collectOwnModels } from './collect-own-models.ts';
+import { collectWindowChanges } from './collect-window-changes.ts';
 import { pickProfileChoice } from './pick-profile-choice.ts';
 import type { ModelChange, ModelsConversion } from './types.ts';
 
-// What of v1's models section v2 can hold, as inputs of models.choose, and what it can't, each named
+// v1 applied its limits whether or not the file wrote them, so they are always listed.
+const V1_LIMITS: ConversionItem = {
+  what: 'models.limits',
+  detail:
+    "v1's day and month turn limits, unanswered request limit and model calls per turn, written or default, don't come over: v2 has no setting for them. Its task run limits convert through the tasks importer",
+};
+
+// What of v1's models section v2 can hold, as the owner's own changes, and what it can't, each named
 // by its v1 key and never by its value. No credential reference is read, so the user connects each
 // provider again.
 export function collectModelsConversion(models: unknown): ModelsConversion {
@@ -51,12 +60,22 @@ export function collectModelsConversion(models: unknown): ModelsConversion {
       return;
     }
 
-    changes.push({ what, input: buildInput(picked.choice), provider: picked.provider });
+    changes.push({
+      what,
+      operation: 'models.choose',
+      input: buildInput(picked.choice),
+      provider: picked.provider,
+    });
   };
 
-  for (const role of ['conversation', 'task'] as const) {
-    if (roles[role] !== undefined) {
-      addUse(`models.roles.${role}`, roles[role], (choice) => ({ [role]: choice }));
+  // v1's activity line is one of the small requests.
+  for (const [v1Role, role] of [
+    ['conversation', 'conversation'],
+    ['task', 'task'],
+    ['activity', 'small'],
+  ] as const) {
+    if (roles[v1Role] !== undefined) {
+      addUse(`models.roles.${v1Role}`, roles[v1Role], (choice) => ({ [role]: choice }));
     }
   }
 
@@ -68,11 +87,11 @@ export function collectModelsConversion(models: unknown): ModelsConversion {
     const about = typeof description === 'string' ? description : '';
 
     addUse(`models.selectable.${name}`, selected['profile'], (choice) => ({
-      taskModels: { [name]: { choice, about, asksFirst: true } },
+      taskModels: { [name]: { choice, about, asksFirst: selected['ask'] === true } },
     }));
   }
 
-  // A profile that nothing names stays one that a task can be given, and asks first.
+  // No task could use a profile that nothing names, so it asks first.
   for (const profileID of Object.keys(profiles).filter((id) => !named.has(id))) {
     addUse(`models.profiles.${profileID}`, profileID, (choice) => ({
       taskModels: {
@@ -85,28 +104,10 @@ export function collectModelsConversion(models: unknown): ModelsConversion {
     unrepresentable.push({ what: `models.profiles.${profileID}`, detail });
   }
 
-  return { changes, unrepresentable: [...unrepresentable, ...collectGaps(roles)] };
-}
+  const windows = collectWindowChanges(profiles, roles);
 
-function collectGaps(roles: Readonly<Record<string, unknown>>): ConversionItem[] {
-  const activity =
-    roles['activity'] === undefined
-      ? []
-      : [
-          {
-            what: 'models.roles.activity',
-            detail: 'v2 has no activity role, so no activity call runs on a model',
-          },
-        ];
-
-  return [
-    ...activity,
-
-    // v1 applied its limits whether or not the file wrote them, so they are always listed.
-    {
-      what: 'models.limits',
-      detail:
-        "v1's day and month turn limits, unanswered request limit and model calls per turn, written or default, don't come over: v2 has no setting for them. Its task run limits convert through the tasks importer",
-    },
-  ];
+  return {
+    changes: [...collectOwnModels(profiles), ...changes, ...windows.changes],
+    unrepresentable: [...unrepresentable, ...windows.unrepresentable, V1_LIMITS],
+  };
 }

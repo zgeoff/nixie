@@ -63,14 +63,16 @@ models:
       api: anthropic-messages
       base_url: https://api.anthropic.com
       credential: deployment:orchard
-      model: orchard-large
+      model: claude-haiku-5-5
       effort: high
+      context_window: 1000000
     quick:
       api: openai-responses
       base_url: https://api.openai.com/v1
       credential: deployment:orchard
-      model: orchard-small
+      model: gpt-4.1-mini
       effort: low
+      context_window: 1047576
   roles:
     conversation: daily
     task: quick
@@ -109,7 +111,7 @@ test.each([
   },
   {
     name: 'is refused',
-    result: { kind: 'refused', detail: 'Claude, with an API key offers no orchard-large.' },
+    result: { kind: 'refused', detail: 'Claude, with an API key offers no claude-haiku-5-5.' },
     pending: [],
     unrepresentable: ['models.limits', 'spendStop', 'models.roles.conversation'],
   },
@@ -125,8 +127,9 @@ models:
       api: anthropic-messages
       base_url: https://api.anthropic.com
       credential: deployment:orchard
-      model: orchard-large
+      model: claude-haiku-5-5
       effort: high
+      context_window: 1000000
   roles:
     conversation: daily
 `);
@@ -158,7 +161,7 @@ models:
       api: anthropic-messages
       base_url: https://api.anthropic.com
       credential: deployment:plum-orchard-reference
-      model: orchard-large
+      model: claude-haiku-5-5
       effort: high
       context_window: 200000
   roles:

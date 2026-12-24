@@ -11,14 +11,16 @@ function setupTest() {
     daily: {
       api: 'anthropic-messages',
       base_url: 'https://api.anthropic.com',
-      model: 'orchard-large',
+      model: 'claude-haiku-5-5',
       effort: 'high',
+      context_window: 1_000_000,
     },
     quick: {
       api: 'openai-responses',
       base_url: 'https://api.openai.com/v1',
-      model: 'orchard-small',
+      model: 'gpt-4.1-mini',
       effort: 'low',
+      context_window: 1_047_576,
     },
   };
 }
@@ -28,33 +30,58 @@ test('it turns the roles, each selectable model and a profile that nothing names
 
   const conversion = collectModelsConversion({
     profiles: { daily: ctx.daily, quick: ctx.quick, spare: ctx.quick },
-    roles: { conversation: 'daily', task: 'quick' },
-    selectable: { deep: { profile: 'daily', description: 'The deep model' } },
+    roles: { conversation: 'daily', task: 'quick', activity: 'quick' },
+    selectable: {
+      deep: { profile: 'daily', description: 'The deep model' },
+      deepest: { profile: 'daily', description: 'The dear one', ask: true },
+    },
   });
 
-  const large = { provider: 'anthropic-key', model: 'orchard-large', effort: 'high' };
-  const small = { provider: 'openai-key', model: 'orchard-small', effort: 'low' };
+  const large = { provider: 'anthropic-key', model: 'claude-haiku-5-5', effort: 'high' };
+  const small = { provider: 'openai-key', model: 'gpt-4.1-mini', effort: 'low' };
 
   expect(conversion).toStrictEqual({
     changes: [
       {
         what: 'models.roles.conversation',
+        operation: 'models.choose',
         input: { conversation: large },
         provider: 'anthropic-key',
       },
-      { what: 'models.roles.task', input: { task: small }, provider: 'openai-key' },
+      {
+        what: 'models.roles.task',
+        operation: 'models.choose',
+        input: { task: small },
+        provider: 'openai-key',
+      },
+      {
+        what: 'models.roles.activity',
+        operation: 'models.choose',
+        input: { small },
+        provider: 'openai-key',
+      },
       {
         what: 'models.selectable.deep',
+        operation: 'models.choose',
         input: {
-          taskModels: { deep: { choice: large, about: 'The deep model', asksFirst: true } },
+          taskModels: { deep: { choice: large, about: 'The deep model', asksFirst: false } },
+        },
+        provider: 'anthropic-key',
+      },
+      {
+        what: 'models.selectable.deepest',
+        operation: 'models.choose',
+        input: {
+          taskModels: { deepest: { choice: large, about: 'The dear one', asksFirst: true } },
         },
         provider: 'anthropic-key',
       },
       {
         what: 'models.profiles.spare',
+        operation: 'models.choose',
         input: {
           taskModels: {
-            spare: { choice: small, about: 'orchard-small, from v1.', asksFirst: true },
+            spare: { choice: small, about: 'gpt-4.1-mini, from v1.', asksFirst: true },
           },
         },
         provider: 'openai-key',
@@ -87,7 +114,7 @@ test('it reports a profile with an address of its own once, and each role that n
   });
 });
 
-test('it reports the activity role, and a role whose profile the config lacks', () => {
+test('it reports each role whose profile the config lacks', () => {
   const ctx = setupTest();
 
   const conversion = collectModelsConversion({
@@ -101,7 +128,7 @@ test('it reports the activity role, and a role whose profile the config lacks', 
       { what: 'models.roles.conversation', detail: 'the profile it names is not in the config' },
       {
         what: 'models.roles.activity',
-        detail: 'v2 has no activity role, so no activity call runs on a model',
+        detail: 'the profile it names is not in the config',
       },
       ctx.limits,
     ],
@@ -115,4 +142,135 @@ test('it reads nothing from a config with no models section', () => {
       { what: 'models', detail: 'the v1 config has no models section, so nothing was read' },
     ],
   });
+});
+
+test('it types in a model that the list lacks before it chooses it, with what every profile says of it', () => {
+  const ctx = setupTest();
+
+  const own = {
+    ...ctx.daily,
+    model: 'thistle-2',
+    context_window: 256_000,
+    images: { count: 20, bytes: 1_000_000 },
+    tool_search: false,
+  };
+
+  const prices = {
+    input: 3,
+    output: 15,
+    cached_input: 0.3,
+    cache_write: 3.75,
+    cache_write_1h: 6,
+  };
+
+  const conversion = collectModelsConversion({
+    profiles: {
+      daily: { ...own, effort: 'high' },
+      light: {
+        ...own,
+        effort: 'low',
+        context_window: 128_000,
+        prices: { ...prices, long_prompt: { ...prices, input: 6, over_tokens: 200_000 } },
+      },
+    },
+    roles: { conversation: 'daily', task: 'light' },
+  });
+
+  const ownPrices = {
+    input: 3,
+    output: 15,
+    cachedInput: 0.3,
+    cacheWrite: 3.75,
+    cacheWrite1h: 6,
+  };
+
+  const choice = { provider: 'anthropic-key', model: 'thistle-2' };
+
+  expect(conversion.changes).toStrictEqual([
+    {
+      what: 'models.profiles.daily.model',
+      operation: 'models.set-model',
+      input: {
+        provider: 'anthropic-key',
+        id: 'thistle-2',
+        model: {
+          contextWindow: 256_000,
+          efforts: ['high', 'low'],
+          prices: { ...ownPrices, longPrompt: { ...ownPrices, input: 6, overTokens: 200_000 } },
+          pictures: { count: 20, bytes: 1_000_000 },
+          canLoadTools: false,
+        },
+      },
+      provider: 'anthropic-key',
+    },
+    {
+      what: 'models.roles.conversation',
+      operation: 'models.choose',
+      input: { conversation: { ...choice, effort: 'high' } },
+      provider: 'anthropic-key',
+    },
+    {
+      what: 'models.roles.task',
+      operation: 'models.choose',
+      input: { task: { ...choice, effort: 'low' } },
+      provider: 'anthropic-key',
+    },
+    {
+      what: 'models.roles.task.context_window',
+      operation: 'models.choose',
+      input: { contextWindows: { task: 128_000 } },
+      provider: 'anthropic-key',
+    },
+  ]);
+});
+
+test('it takes the numbers that v1 used where a profile wrote none', () => {
+  const ctx = setupTest();
+
+  const conversion = collectModelsConversion({
+    profiles: { daily: { ...ctx.daily, model: 'thistle-2', context_window: 256_000 } },
+    roles: { conversation: 'daily' },
+  });
+
+  expect(conversion.changes[0]?.input).toStrictEqual({
+    provider: 'anthropic-key',
+    id: 'thistle-2',
+    model: {
+      contextWindow: 256_000,
+      efforts: ['high'],
+      pictures: { count: 100, bytes: 25_165_824 },
+      canLoadTools: true,
+    },
+  });
+});
+
+test('it gives tasks the smaller window of the conversation, whose model they ran on', () => {
+  const ctx = setupTest();
+
+  const conversion = collectModelsConversion({
+    profiles: { daily: { ...ctx.daily, context_window: 200_000 } },
+    roles: { conversation: 'daily' },
+  });
+
+  expect(conversion.changes.slice(1).map((change) => change.input)).toStrictEqual([
+    { contextWindows: { conversation: 200_000 } },
+    { contextWindows: { task: 200_000 } },
+  ]);
+});
+
+test('it reports a window that is too small for v2', () => {
+  const ctx = setupTest();
+
+  const conversion = collectModelsConversion({
+    profiles: { daily: ctx.daily, quick: { ...ctx.quick, context_window: 40_000 } },
+    roles: { conversation: 'daily', task: 'quick' },
+  });
+
+  expect(conversion.unrepresentable).toStrictEqual([
+    {
+      what: 'models.roles.task.context_window',
+      detail: 'v2 takes no window below 50,000 tokens',
+    },
+    ctx.limits,
+  ]);
 });

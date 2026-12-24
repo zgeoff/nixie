@@ -20,7 +20,7 @@ interface Rates {
   readonly cacheWrite1h?: number;
 }
 
-export interface Prices extends Rates {
+interface Prices extends Rates {
   // Past overTokens, the whole request takes these.
   readonly longPrompt?: Rates & { readonly overTokens: number };
 }
