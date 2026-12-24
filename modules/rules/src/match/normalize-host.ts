@@ -10,7 +10,9 @@ export function normalizeHost(host: string): string {
     return URL.parse(`https://${lower}`)?.hostname ?? lower;
   }
 
-  const ascii = /[\s\p{Cc}/\\?#@%:[\]]/u.test(lower) ? '' : domainToASCII(lower);
+  // Punycode mixes the letters of a label, so a * inside one would stand for other names.
+  const hasOpenLabel = lower.split('.').some((label) => /\*/u.test(label) && /[^ -~]/u.test(label));
+  const ascii = hasOpenLabel || /[\s\p{Cc}/\\?#@%:[\]]/u.test(lower) ? '' : domainToASCII(lower);
 
   return ascii === '' ? lower : ascii.replace(/\.$/u, '');
 }

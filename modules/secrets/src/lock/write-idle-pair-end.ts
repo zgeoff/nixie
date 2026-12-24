@@ -2,7 +2,8 @@ import type { LocksWriteTx } from './types.ts';
 import { writeLockPartEnd } from './write-lock-part-end.ts';
 
 // Forgets the key pair and its recovery copy once nothing is locked and no passkey has a copy. While
-// anything is locked they stay, because the recovery code opens it.
+// anything is locked they stay, because the recovery code opens it. They stay too while a projection
+// lacks an event, because what seems gone may come back at the next start.
 export async function writeIdlePairEnd(tx: LocksWriteTx): Promise<void> {
   const locked = await tx.db
     .selectFrom('secrets_secret_current')
@@ -15,7 +16,9 @@ export async function writeIdlePairEnd(tx: LocksWriteTx): Promise<void> {
     .select('passkey_id')
     .executeTakeFirst();
 
-  if (locked !== undefined || copy !== undefined) {
+  const isWhole = await tx.readIsWhole();
+
+  if (locked !== undefined || copy !== undefined || !isWhole) {
     return;
   }
 

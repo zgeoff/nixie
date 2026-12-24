@@ -173,6 +173,10 @@ export interface ReadTx<S extends Scope> {
   // doesn't move it.
   readonly readLastForgetSeq: () => Promise<number>;
 
+  // Whether this feature's projections hold every event of their kinds. While one doesn't, a row that
+  // isn't there may come back at the next start, so nothing is ended for good because it is missing.
+  readonly readIsWhole: () => Promise<boolean>;
+
   // Those of this feature's own events whose words went because a result they quote grew too old, and
   // not because someone forgot it.
   readonly readExpired: (eventIDs: readonly EventID[]) => Promise<ReadonlySet<EventID>>;

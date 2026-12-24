@@ -93,6 +93,31 @@ test('it erases past a projection whose forget throws, and marks it with its oth
   });
 });
 
+test('it reads an owner as whole again once a start rebuilt the projection that skipped an event', async () => {
+  const ctx = await setupTest();
+
+  const log = ctx.openLog({
+    ...ctx.notes,
+    forget: () => Promise.reject(new Error('no row for the note')),
+  });
+
+  const before = await ctx.store.withReadTransaction((tx) => log.readIsWhole(tx, 'notes'));
+
+  const during = await ctx.store.withWriteTransaction(async (tx) => {
+    await log.erase(tx, { eventID: 'e-1' }, ctx.by);
+
+    return log.readIsWhole(tx, 'notes');
+  });
+
+  const after = await ctx.store.withWriteTransaction(async (tx) => {
+    await ctx.log.syncProjections(tx);
+
+    return ctx.log.readIsWhole(tx, 'notes');
+  });
+
+  expect({ before, during, after }).toStrictEqual({ before: true, during: false, after: true });
+});
+
 test('it erases past a projection that breaks a constraint of its own table', async () => {
   const ctx = await setupTest();
 

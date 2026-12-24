@@ -12,6 +12,7 @@ import { secrets } from '../service/secrets.ts';
 import type { FillPage } from '../use/types.ts';
 import { createStandInBrowser } from './create-stand-in-browser.ts';
 import type { StandInFill } from './create-stand-in-browser.ts';
+import { seedSkippedLocks } from './seed-skipped-locks.ts';
 
 const REF = z.object({ ref: z.string() });
 const NEW = z.object({ value: z.string(), label: z.string(), lockWith: z.string().optional() });
@@ -373,6 +374,20 @@ export async function startLockHost(options: LockHostOptions = {}) {
 
     // The last forget in the log, which makes a backup due when it moves.
     readLastForgetSeq: () => testHost.read(safe.feature, (tx) => tx.readLastForgetSeq()),
+
+    // Leaves the store as a rebuild that skipped each locked secret does, until a start rebuilds it.
+    skipLockedSecrets: () => seedSkippedLocks(testHost.store),
+
+    // How many secrets the store holds as locked.
+    readLockedCount: async () => {
+      const read = await testHost.store.withReadTransaction((tx) =>
+        sql`select ref from secrets_secret_current where lock_id is not null`.execute(
+          EVENTS_OWNER.toTables(tx),
+        ),
+      );
+
+      return read.rows.length;
+    },
 
     // How many parts of the locks the store holds.
     readLockRows: async () => {

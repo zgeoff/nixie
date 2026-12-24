@@ -218,6 +218,9 @@ attempt, the key is gone. The fill types nothing, and the card asks for your pas
   wakes a worker, which checks both conditions and ends the pair and its copy in one write. The
   worker waits in a pause and in a restored store. `set-up-lock` ends a pair that nothing needs
   itself, so you can set up locks again without waiting for the worker.
+- While a projection of secrets lacks an event, no lock's key and no pair ends, because a secret
+  that seems gone may still be locked. The worker ends them after the start that rebuilds the
+  projection.
 - `add-lock-copy` takes a copy only for a live passkey. It and `replace-recovery-copy` name the
   public key's digest, and the second also names the version it replaces. A stale one changes
   nothing.

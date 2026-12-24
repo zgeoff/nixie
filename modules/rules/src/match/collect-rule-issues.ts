@@ -4,6 +4,7 @@ import { PLACE_LIST_NAME } from '../constants.ts';
 import type { InstalledNames, MatchFields, RuleBody } from '../types.ts';
 import { isPatternMatch } from './is-pattern-match.ts';
 import { normalizeHost } from './normalize-host.ts';
+import { normalizeOrigin } from './normalize-origin.ts';
 
 // What the client shows about a rule: each effect name no installed feature has, which matches no
 // action until one is installed, each cause type that nothing installed has, each list of places
@@ -118,6 +119,12 @@ function isHostName(name: string): boolean {
 function isOriginName(name: string): boolean {
   return (
     PLACE_LIST_NAME.test(name) ||
-    ['x', '1'].some((text) => parseContact(name.replaceAll('*', text)).kind === 'parsed')
+    ['x', '1'].some((text) => {
+      const plain = normalizeOrigin({ name, within: undefined })
+        .origin.replace(/:[\d*]*\*[\d*]*$/u, ':1')
+        .replaceAll('*', text);
+
+      return /^[ -~]+$/u.test(plain) && parseContact(plain).kind === 'parsed';
+    })
   );
 }

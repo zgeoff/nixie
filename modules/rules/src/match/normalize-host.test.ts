@@ -14,6 +14,7 @@ test.each([
   ['192.168.*', '192.168.*'],
   ['ｓhop.example', 'shop.example'],
   ['shop.example。', 'shop.example'],
+  ['*ücher.example', '*ücher.example'],
   ['shop.example/pay', 'shop.example/pay'],
   ['bücher.example/pay', 'bücher.example/pay'],
   ['good.example@shop.example', 'good.example@shop.example'],

@@ -4,7 +4,9 @@ import { normalizeOrigin } from './normalize-origin.ts';
 test.each([
   ['https://Shop.example:443', undefined, 'https://shop.example', null],
   ['https://*.Shop.example:8443', undefined, 'https://*.shop.example:8443', null],
-  ['https://*.shop.example:443', undefined, 'https://*.shop.example', null],
+  ['https://*.shop.example:443', undefined, 'https://*.shop.example:443', null],
+  ['wss://*.Shop.example', undefined, 'https://*.shop.example', null],
+  ['ws://*.shop.example:8080', undefined, 'http://*.shop.example:8080', null],
   ['https://*.bücher.example', undefined, 'https://*.xn--bcher-kva.example', null],
   ['https://shop.*:443', undefined, 'https://shop.*:443', null],
   ['https://*:*', undefined, 'https://*:*', null],

@@ -39,6 +39,7 @@ export function buildFeatureReadTx(tx: ReadTransaction, scope: FeatureTxScope): 
     readIsErased: (subject, afterSeq) => scope.log.readIsErased(tx, subject, afterSeq),
     readHeadSeq: () => scope.log.readHeadSeq(tx),
     readLastForgetSeq: () => scope.log.readLastForgetSeq(tx),
+    readIsWhole: () => scope.log.readIsWhole(tx, scope.feature),
     readExpired: (eventIDs) => readExpired(tx, scope, eventIDs),
     readSubjectState: (subject) => scope.log.readSubjectState(tx, subject),
     derived: { read: (eventID, name) => readOwnDerived(tx, scope, eventID, name) },

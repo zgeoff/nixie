@@ -86,21 +86,37 @@ function isListed(entry: Entry, id: string, lists: readonly HeldList[] | undefin
     entry.in === undefined ||
     entry.in.some((name) => {
       const pattern = toPattern(entry, name);
+      const named = isOriginEntry(entry) && hasPort(pattern) ? toPortedID(id) : id;
 
       return PLACE_LIST_NAME.test(name)
         ? lists?.some((list) => list.name === name) === true
-        : isPatternMatch(pattern, id);
+        : isPatternMatch(pattern, named);
     })
   );
 }
 
-// A payment frame is named by its origin, so a rule may write one in the same ways.
 function toPattern(entry: Entry, name: string): string {
-  if (entry.kind === 'origin' || entry.kind === PAYMENT_FRAME) {
+  if (isOriginEntry(entry)) {
     return normalizeOrigin({ name, within: undefined }).origin;
   }
 
   return entry.kind === 'host' ? normalizeHost(name) : name;
+}
+
+// A payment frame is named by its origin, so a rule may write one in the same ways.
+function isOriginEntry(entry: Entry): boolean {
+  return entry.kind === 'origin' || entry.kind === PAYMENT_FRAME;
+}
+
+function hasPort(pattern: string): boolean {
+  return /:[\d*]+$/u.test(pattern);
+}
+
+// An origin leaves out its usual port, which a pattern with a port has to meet.
+function toPortedID(id: string): string {
+  const url = URL.parse(id);
+
+  return url === null || url.port !== '' ? id : `${id}:${url.protocol === 'https:' ? '443' : '80'}`;
 }
 
 function toOrigin(place: RuledPlace): string {

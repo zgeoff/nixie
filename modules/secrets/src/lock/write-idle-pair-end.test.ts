@@ -316,3 +316,33 @@ test('it keeps the pair of a restored store whose secret is still locked, once y
 
   expect(rows).toStrictEqual({ pairs: 1, recovery: 1, copies: 0, locks: 1 });
 });
+
+test('it keeps what a locked secret needs while the store lacks its row, which the next start brings back', async () => {
+  const host = await startLockHost();
+
+  host.live.add('fern');
+
+  await host.setUp(createTestLockClient(), 'fern', 'code-moss');
+
+  const ref = await host.put('sow-deep-at-dawn');
+
+  await host.lock([ref]);
+  await host.skipLockedSecrets();
+  await host.endPasskey('fern');
+  await host.testHost.runWorker('secrets.end-idle-locks');
+
+  host.live.add('reed');
+
+  const again = await host.setUp(createTestLockClient(), 'reed', 'code-reed');
+
+  await host.restart();
+
+  const rows = await host.readLockRows();
+  const locked = await host.readLockedCount();
+
+  expect({ again: again.kind, rows, locked }).toStrictEqual({
+    again: 'refused',
+    rows: { pairs: 1, recovery: 1, copies: 0, locks: 1 },
+    locked: 1,
+  });
+});

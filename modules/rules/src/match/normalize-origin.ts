@@ -24,8 +24,10 @@ export function normalizeOrigin(written: WrittenOrigin): ContactPlace {
   };
 }
 
-const PATTERN = /^(?<scheme>https?):\/\/(?<host>[^/\s:]+)(?::(?<port>[\d*]+))?$/u;
+const PATTERN = /^(?<scheme>https?|wss?):\/\/(?<host>[^/\s:]+)(?<port>:[\d*]+)?$/u;
 
+// A pattern keeps its port, also the usual one, because without it a host that ends in * would match
+// every port.
 function normalizePattern(name: string): string {
   const lower = name.toLowerCase();
   const parts = name.includes('*') ? PATTERN.exec(lower)?.groups : undefined;
@@ -34,12 +36,7 @@ function normalizePattern(name: string): string {
     return lower;
   }
 
-  const port = parts['port'];
+  const scheme = (parts['scheme'] ?? '').replace(/^ws/u, 'http');
 
-  // Without its port, a host that ends in * would match every port.
-  const isOpenEnded = parts['host']?.endsWith('*') === true;
-  const usual = parts['scheme'] === 'https' ? '443' : '80';
-  const site = `${parts['scheme']}://${normalizeHost(parts['host'] ?? '')}`;
-
-  return port === undefined || (port === usual && !isOpenEnded) ? site : `${site}:${port}`;
+  return `${scheme}://${normalizeHost(parts['host'] ?? '')}${parts['port'] ?? ''}`;
 }
