@@ -11,6 +11,11 @@ test.each([
   ['a quote outside the first plane', 'tea\u{1F677}', 'teaU+1F677'],
   ['2 single quotes that look like one', 'tea\u{2019}\u{2019}', 'teaU+2019U+2019'],
   ['2 different single quotes in a row', "tea'\u{2019}", 'teaU+0027U+2019'],
+  [
+    '2 single quotes with an unseen mark between them',
+    'tea\u{2019}\u{200B}\u{2019}',
+    'teaU+2019U+200BU+2019',
+  ],
   ['a mark that turns the text', 'tea\u{202E}', 'teaU+202E'],
   ['a line separator', 'tea\u{2028}', 'teaU+2028'],
 ])('it writes the code of %s', (_name, text, shown) => {

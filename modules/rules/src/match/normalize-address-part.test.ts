@@ -6,6 +6,7 @@ test.each([
   ['@Shop.', '@shop.'],
   ['@163', '@163'],
   ['kim@163.C', 'kim@163.c'],
+  ['@\u{FF11}\u{FF16}\u{FF13}.com', '@163.com'],
   ['@10.0', '@10.0'],
   ['@BÜCHER.ex', '@bücher.ex'],
   ['@xn--bcher-kva.', '@bücher.'],

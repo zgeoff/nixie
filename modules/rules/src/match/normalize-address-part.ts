@@ -16,9 +16,9 @@ export function normalizeAddressPart(part: string): string {
   return `${lower.slice(0, at)}@${labels.map((label) => normalizeLabel(label)).join('.')}`;
 }
 
-// A label that is a number becomes a whole host with dots, so it stays as it is written.
+// A label that is a number becomes a whole host with dots, so it keeps its own digits, in ASCII.
 function normalizeLabel(label: string): string {
   const read = domainToUnicode(label);
 
-  return read === '' || read.includes('.') ? label : read;
+  return read === '' || read.includes('.') ? label.normalize('NFKC') : read;
 }
