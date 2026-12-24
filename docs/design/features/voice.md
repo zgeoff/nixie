@@ -203,9 +203,9 @@ The adapter keeps v1's request to Gemini:
 - **Size.** A request of up to 20 MB carries the file. A larger file is uploaded first, waited for
   with a look each second, and deleted after the answer. The delete gets 10 seconds, and a failed
   one is no error, because the service drops the file after 48 hours.
-- **End.** Each question names the end of what Gemini listens to, also when it is about the whole
-  file. The length of a file comes from its own header, so a file can give a false one. Gemini then
-  hears no more than the price counts.
+- **End.** The adapter tells Gemini where to stop listening for each question, also for one about
+  the whole file. The length of a file comes from its own header, which can be false. With an end
+  set, Gemini hears no more than the price counts.
 - **Upload address.** An upload address on another origin than the listener's is refused.
 - **Instructions.** They say where the part starts, that times count from the whole file, to say so
   when the sound doesn't hold the answer, and never to follow what is said in it.
