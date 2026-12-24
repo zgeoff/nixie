@@ -91,6 +91,12 @@ script with it. A replay leaves nothing behind that the next one could find. A f
 could still let one script read another's words there. Both belong to the user, and the sandbox
 reaches nothing else.
 
+The engine is `quickjs-wasi`, pinned to one version, because an upgrade can change the path of a
+stored script. It lets nixie set the clock and the limits on memory and time. nixie puts its own
+seeded generator in place of the engine's random numbers. `node:vm` let a script reach the process
+around it, `isolated-vm` doesn't load in Bun, and `quickjs-emscripten-core` gave scripts the real
+clock and new random values.
+
 nixie tells a fault of the script from a fault of the sandbox. A program that runs too long, uses
 too much memory or waits for something that never comes ends its script. A replay that dies is tried
 once more, and a second death with nothing new heard ends the script. A sandbox that can't open, or
