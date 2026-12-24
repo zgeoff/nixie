@@ -321,7 +321,7 @@ test.each([
   {
     name: 'a code run',
     operation: 'code.run',
-    text: 'The program stays, and so does the caption of each file it sent.',
+    text: "The program stays in nixie's own record of the conversation, and the caption of each file it sent stays too.",
   },
 ])('it says what stays of $name before you forget it, ahead of what may repeat it', async (row) => {
   const ctx = setupTest();

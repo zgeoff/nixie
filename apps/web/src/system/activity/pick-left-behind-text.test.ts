@@ -18,7 +18,7 @@ test.each([
       actorID: 'assistant',
       cause: [{ type: 'threads.thread', id: 'conversation' }],
     },
-    text: 'The program stays, and so does the caption of each file it sent.',
+    text: "The program stays in nixie's own record of the conversation, and the caption of each file it sent stays too.",
   },
   {
     name: 'an action it could not read',

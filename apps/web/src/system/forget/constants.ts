@@ -8,7 +8,7 @@ export const CALL_STAYS_TEXT =
   'What nixie wrote to make this call stays in its own record of the conversation.';
 
 export const PROGRAM_STAYS_TEXT =
-  'The program stays, and so does the caption of each file it sent.';
+  "The program stays in nixie's own record of the conversation, and the caption of each file it sent stays too.";
 
 export const DAMAGED_MAY_LEAVE_QUOTES_TEXT =
   'One of its records was damaged, so a message that quotes it may stay.';
