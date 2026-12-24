@@ -41,6 +41,13 @@ export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
       note: 'A host command issues a code when nobody is signed in to answer, such as for the first device or after every device is lost.',
     },
     {
+      name: 'allow-host-tasks',
+      ruling: 'allow',
+      actors: [actors.host.id],
+      effects: ['tasks.stop', 'tasks.raise-limits'],
+      note: "Stopping a task or raising its limits from a command on nixie's own machine never asks, because it may run when no browser can sign in.",
+    },
+    {
       name: 'allow-log-export',
       ruling: 'allow',
       actors: [actors.host.id],
