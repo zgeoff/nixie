@@ -22,6 +22,9 @@ export interface ForgetConfirmationProps {
   // asks, and says what goes, such as: Forget this message for good? nixie erases its text.
   readonly question: string;
 
+  // what stays of the subject itself, ahead of the text elsewhere that may repeat it
+  readonly stays?: string | null;
+
   // the read that showed the subject, which keeps the forget off while it may be old
   readonly shownBy: OperationName;
   readonly onClosed: () => void;
@@ -48,7 +51,8 @@ export function ForgetConfirmation(props: ForgetConfirmationProps): ReactNode {
   return (
     <div aria-label={props.label} className={pageStyles.confirmation} role="group">
       <span>
-        {props.question} {REPEATS_KEEP_FORGOTTEN_TEXT} {BACKUPS_KEEP_FORGOTTEN_TEXT}
+        {props.question} {typeof props.stays === 'string' ? `${props.stays} ` : null}
+        {REPEATS_KEEP_FORGOTTEN_TEXT} {BACKUPS_KEEP_FORGOTTEN_TEXT}
       </span>
       <ForgetLines plan={plan} />
       <button

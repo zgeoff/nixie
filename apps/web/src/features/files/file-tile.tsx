@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { Thumbnail } from '../../system/files/thumbnail.tsx';
+import { PROGRAM_STAYS_TEXT } from '../../system/forget/constants.ts';
 import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -35,8 +36,6 @@ const tile = css({
   padding: '2',
 });
 
-const QUESTION = 'Forget this file for good? nixie erases its name and its bytes.';
-const RUN_LEAVES_TEXT = 'The program stays, and so does the caption of each file it sent.';
 const nameLine = css({ fontWeight: 'semibold' });
 
 // One file of the list. Its bytes load only once you open or download it.
@@ -77,8 +76,9 @@ export function FileTile(props: FileTileProps): ReactNode {
             props.onForgotten(mayLeaveQuotes);
             void queryClient.invalidateQueries({ queryKey: buildOperationKey('files.list') });
           }}
-          question={isFromRun ? `${QUESTION} ${RUN_LEAVES_TEXT}` : QUESTION}
+          question="Forget this file for good? nixie erases its name and its bytes."
           shownBy="files.list"
+          stays={isFromRun ? PROGRAM_STAYS_TEXT : null}
           subject={{ type: FILE_SUBJECT_TYPE, id: file.file }}
         />
       ) : (
