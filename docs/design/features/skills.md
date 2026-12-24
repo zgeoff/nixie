@@ -136,6 +136,8 @@ agent.create({
   listShownItems: skilling.listShownItems,
   …
 });
+// readContext has the reads of the thread's step
+skilling.catalog({ ...query, listed: await readListed(wired, threadID) }, signal); // NEW: listed
 createTasks({ pickSkills: skilling.pickNamed, … }); // NEW
 code({ readSkill: skilling.readFolder, … }); // NEW
 
@@ -180,10 +182,10 @@ readonly included: readonly { name: string; files: Readonly<Record<string, strin
 ```
 
 `'all'` is every skill in force that you haven't switched off. A list is those names alone. `null`,
-for a thread of any other feature, is none. The catalog, `readFolder` and every operation with a
-name ask this one port, and the gate takes its answer as `listed`. An operation finds its thread
-with `findAskingThread(tx.action.cause)`. When you ask yourself, there is no thread, and you have
-every skill in force.
+for a thread of any other feature, is none. `readFolder` and every operation with a name ask this
+one port. The catalog and the gate take its answer as `listed`, because the agent asks both with
+plain values. An operation finds its thread with `findAskingThread(tx.action.cause)`. When you ask
+yourself, there is no thread, and you have every skill in force.
 
 - A name off the list is refused as `not-listed`, before a card shows. A task may still write a
   skill under a name that no skill has.
