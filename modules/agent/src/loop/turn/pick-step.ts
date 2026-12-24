@@ -10,6 +10,7 @@ import type { LoopSettings } from '../types.ts';
 import { collectUnmatchedInputs } from './collect-unmatched-inputs.ts';
 import { findContextTokens } from './find-context-tokens.ts';
 import { findHeadsUp } from './find-heads-up.ts';
+import { findRefusedUntilMs } from './find-refused-until-ms.ts';
 import { findUnaskedChange } from './find-unasked-change.ts';
 import { isSandboxFailure } from './is-sandbox-failure.ts';
 import { pickOpening } from './pick-opening.ts';
@@ -102,6 +103,9 @@ export interface StepFacts extends OpeningFacts {
   // The run the thread works for now, or null; a turn opened under another one stops, so a run's work
   // never joins a turn that isn't its own.
   readonly scopeID: string | null;
+
+  // The log's place of the last connect of the model's provider, or null when there is none.
+  readonly connectedSeq: number | null;
 
   readonly nowMs: number;
 }
@@ -562,31 +566,6 @@ function countTurnFailures(sinceAnswer: readonly LoopRecord[]): number {
   }
 
   return errors + Math.max(cuts - 1, 0);
-}
-
-// The first refused key asks for the model again at once, because the user may have connected a new
-// one since the request began. Refusals in a row then wait a little longer each time, so a thread
-// whose feature marks no refusal never sends without a pause.
-function findRefusedUntilMs(turn: readonly LoopRecord[], facts: StepFacts): number | null {
-  const ends = turn.filter(
-    (record) => record.kind === 'request-ended' || record.kind === 'message',
-  );
-
-  const lastOther = ends.findLastIndex(
-    (record) => record.kind !== 'request-ended' || record.error !== 'auth',
-  );
-
-  const refusals = ends.slice(lastOther + 1);
-  const last = refusals.at(-1);
-
-  if (last === undefined || refusals.length < 2) {
-    return null;
-  }
-
-  const settings = facts.settings;
-  const delayMs = settings.minRecheckMs * 2 ** (refusals.length - 2);
-
-  return last.atMs + Math.min(delayMs, settings.maxRetryDelayMs);
 }
 
 // A thread that keeps retrying backs off, doubling up to the longest wait; any other waits the same

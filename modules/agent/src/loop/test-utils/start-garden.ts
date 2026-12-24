@@ -7,7 +7,7 @@ import { AGENT_THREAD_TYPE } from '../../constants.ts';
 import type { PricedRequest } from '../../types.ts';
 import { createModelWords } from '../../words/create-model-words.ts';
 import { agent } from '../service/agent.ts';
-import type { ModelRequestEnd, ModelTurnEnd } from '../service/types.ts';
+import type { ChosenModel, ModelRequestEnd, ModelTurnEnd } from '../service/types.ts';
 import { readThreadRecords } from '../state/read-thread-records.ts';
 import type { LoopRecord } from '../state/types.ts';
 import type { LoopScope, LoopUpdate } from '../types.ts';
@@ -50,6 +50,7 @@ export async function startGarden(options: GardenOptions = {}) {
     canLoadTools: true,
     provider: 'greenhouse',
     refused: new Set(),
+    connectedSeqs: new Map(),
     isAllowed: true,
   };
 
@@ -121,6 +122,7 @@ export async function startGarden(options: GardenOptions = {}) {
           model: choice.model,
           contextWindow: model.contextWindow,
           canLoadTools: model.canLoadTools,
+          ...pickConnectedSeq(model, choice.provider),
           isPriced: true,
           reaches: [{ origin: toOrigin(choice.provider) }],
           send: () => Promise.reject(new Error('the scripted model sends nothing')),
@@ -318,6 +320,10 @@ export async function startGarden(options: GardenOptions = {}) {
 
       return testHost.write(parts.feature, async (tx) => {
         await tx.append({ kind: 'garden.opened', subject: tx.newSubject('garden.gate') });
+
+        const connectedSeq = await tx.readHeadSeq();
+
+        model.connectedSeqs.set(provider, connectedSeq);
       });
     },
 
@@ -485,6 +491,15 @@ export async function startGarden(options: GardenOptions = {}) {
       return entries.flatMap((entry) => entry.text ?? []);
     },
   };
+}
+
+function pickConnectedSeq(
+  model: GardenModel,
+  provider: string,
+): Pick<ChosenModel<null>, 'connectedSeq'> {
+  const connectedSeq = model.connectedSeqs.get(provider);
+
+  return connectedSeq === undefined ? {} : { connectedSeq };
 }
 
 function toOrigin(provider: string): string {

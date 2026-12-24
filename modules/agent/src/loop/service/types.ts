@@ -90,7 +90,7 @@ export interface AssistantTools extends AgentSurface {
 // What a request goes out on now.
 export interface ChosenModel<Profile> extends Pick<
   LoopModel,
-  'kind' | 'provider' | 'choice' | 'model' | 'contextWindow'
+  'kind' | 'provider' | 'choice' | 'model' | 'contextWindow' | 'connectedSeq'
 > {
   readonly profile: Profile;
 

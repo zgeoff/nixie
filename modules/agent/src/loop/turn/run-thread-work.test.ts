@@ -1608,6 +1608,51 @@ test.each([
   },
 );
 
+test.each([
+  { title: 'connects the provider again', provider: 'greenhouse' },
+  { title: 'chooses another provider', provider: 'orchard' },
+])(
+  'it goes on within a second once the user $title, after a night of hourly tries with a refused key',
+  async (row) => {
+    const ctx = await setupTest();
+
+    const hourlyTries = 9;
+
+    ctx.script({ fail: { error: 'auth', detail: 'the reply was a 401' } });
+
+    await ctx.say('When is high tide?');
+    await ctx.settle();
+
+    for (let hour = 1; hour <= hourlyTries; hour += 1) {
+      ctx.script({ fail: { error: 'auth', detail: 'the reply was a 401' } });
+
+      // A refusal stands for an hour, and then the key is tried again.
+      ctx.model.refused.delete('greenhouse');
+      ctx.clock.advance(60 * 60_000);
+
+      await ctx.settle();
+    }
+
+    const refused = ctx.requests.length;
+
+    ctx.script({ text: 'High tide is at noon.' });
+
+    ctx.model.provider = row.provider;
+
+    await ctx.connect(row.provider);
+    await ctx.settle();
+
+    ctx.clock.advance(1000);
+
+    await ctx.settle();
+
+    expect({ refused, log: await ctx.readLog() }).toStrictEqual({
+      refused: 1 + hourlyTries,
+      log: ['said: High tide is at noon.', 'turn finished'],
+    });
+  },
+);
+
 test('it keeps a turn on the model it began with, and opens the next one on the new choice', async () => {
   const ctx = await setupTest({ tools: [buildNoteTool()] });
 

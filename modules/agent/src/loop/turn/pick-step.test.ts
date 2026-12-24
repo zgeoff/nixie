@@ -29,6 +29,7 @@ function setupTest(hasContext = false) {
     nowMs: 1_000_000,
     model: null,
     provider: null,
+    connectedSeq: null,
     digest: null,
   };
 
@@ -358,6 +359,23 @@ test('it counts no refused key as a try, and waits a little longer after each on
     { kind: 'wait', untilMs: 207 },
     { kind: 'request', turnID: 't-1', cutBy: null },
   ]);
+});
+
+test.each([
+  { name: 'waits out the pause while the key is the same', connectedSeq: 1, kind: 'wait' },
+  { name: 'sends at once with a key connected since', connectedSeq: 8, kind: 'request' },
+])('it $name, after 3 refusals in a row', (row) => {
+  const ctx = setupTest();
+
+  const refusals = [1, 2, 3].flatMap((count) => [
+    ctx.started(`r-${String(count)}`),
+    ctx.failed(`r-${String(count)}`, 'auth'),
+  ]);
+
+  const records = ctx.build(ctx.input(), ...refusals);
+  const step = pickStep(records, { ...ctx.facts, connectedSeq: row.connectedSeq, nowMs: 8 });
+
+  expect(step.kind).toBe(row.kind);
 });
 
 test.each([

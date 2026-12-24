@@ -275,6 +275,7 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
             model: chosen.model,
             contextWindow: chosen.contextWindow,
             canLoadTools: chosen.canLoadTools ?? true,
+            ...(chosen.connectedSeq === undefined ? {} : { connectedSeq: chosen.connectedSeq }),
           };
         };
 
