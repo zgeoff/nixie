@@ -104,7 +104,8 @@ tables, and a restart checks every part again.
 - When nixie doesn't answer, the page says that, and never shows the last report as if it were now.
   The web client tries a failed read again for minutes and keeps the old answer meanwhile, so the
   page takes the report away at the first failed try, and when a read is still open a minute later.
-  "What keeps failing" treats its list the same way, because this page links to it.
+  It also leaves out an answer that the browser held from before you opened the page. "What keeps
+  failing" treats its list the same way, because this page links to it.
 
 ### What arrives in the middle
 
