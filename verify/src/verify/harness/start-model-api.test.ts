@@ -1,0 +1,103 @@
+import { expect, onTestFinished, test } from 'bun:test';
+import { startModelAPI } from './start-model-api.ts';
+
+function setupTest() {
+  const asked: string[] = [];
+  const refused: string[] = [];
+
+  // the real model's API, behind a path of its own, which answers in gzip
+  const real = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    routes: {
+      '/orchard/v1/messages': async (request) => {
+        asked.push(`${request.headers.get('authorization') ?? ''} ${await request.text()}`);
+
+        return new Response(Bun.gzipSync('the plums are ripe'), {
+          status: 201,
+          headers: { 'content-encoding': 'gzip', 'x-request': 'plum' },
+        });
+      },
+    },
+  });
+
+  onTestFinished(() => real.stop(true));
+
+  const model = startModelAPI({
+    model: 'real',
+    realURL: new URL('/orchard', real.url).href,
+    onRefused: (reason) => {
+      refused.push(reason);
+    },
+  });
+
+  onTestFinished(model.stop);
+
+  return {
+    asked,
+    refused,
+    model,
+    ask: () =>
+      fetch(`${model.url}/v1/messages`, {
+        method: 'POST',
+        headers: { authorization: 'Bearer placeholder' },
+        body: '{"messages":[{"role":"user","content":"Are the plums ripe?"}]}',
+      }),
+  };
+}
+
+test('it keeps a request, and passes it to the real model and the answer back', async () => {
+  const ctx = setupTest();
+
+  const answer = await ctx.ask();
+
+  expect({
+    status: answer.status,
+    header: answer.headers.get('x-request'),
+    text: await answer.text(),
+    asked: ctx.asked,
+    kept: ctx.model.requests,
+  }).toStrictEqual({
+    status: 201,
+    header: 'plum',
+    text: 'the plums are ripe',
+    asked: ['Bearer placeholder {"messages":[{"role":"user","content":"Are the plums ripe?"}]}'],
+    kept: [{ messages: [{ role: 'user', content: 'Are the plums ripe?' }] }],
+  });
+});
+
+test('it answers from the script after a reset to the scripted model, and asks the real one nothing', async () => {
+  const ctx = setupTest();
+
+  ctx.model.reset('scripted');
+  ctx.model.addReplies({ text: 'Pick them on Friday.' });
+
+  const answer = await ctx.ask();
+  const text = await answer.text();
+
+  expect(text).toContain('Pick them on Friday.');
+  expect(ctx.asked).toStrictEqual([]);
+});
+
+test('it forgets the requests and the waiting replies at a reset', async () => {
+  const ctx = setupTest();
+
+  ctx.model.reset('scripted');
+  ctx.model.addReplies({ text: 'Pick them on Friday.' }, { text: 'Never sent.' });
+
+  await ctx.ask();
+
+  ctx.model.reset('scripted');
+
+  const answer = await ctx.ask();
+
+  expect({
+    status: answer.status,
+    kept: ctx.model.requests.length,
+    refused: ctx.refused,
+  }).toStrictEqual({
+    status: 400,
+    kept: 1,
+    refused: ['the scripted model has no reply left'],
+  });
+});

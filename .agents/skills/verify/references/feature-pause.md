@@ -43,4 +43,3 @@ bun verify db query "select reason, since_ms from kernel_holds where subject_id 
 - The conversation still answers a message you send while nixie is paused, and takes the next plain
   reply in the queue. Send none while a reply waits for the task's report.
 - Resume nixie before you check another feature: a paused nixie takes no task step.
-- On `preview`, judge the banner alone, because `db query` and `task` run on `local` only.

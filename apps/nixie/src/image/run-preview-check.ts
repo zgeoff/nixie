@@ -50,7 +50,8 @@ async function runPreviewCheck(url: string): Promise<number> {
 
 // The command a person runs for a code, on the container that is up.
 function readPreviewCode(): string {
-  const printed = runCompose(['exec', '-T', 'nixie', '/app/preview/run-preview.sh', 'enrol-code']);
+  const nixie = '/app/apps/nixie/dist/fault-build/run-fault-nixie.js';
+  const printed = runCompose(['exec', '-T', 'nixie', 'bun', nixie, 'enrol-code']);
 
   return parseOperatorCode(printed.stdout.toString() + printed.stderr.toString());
 }

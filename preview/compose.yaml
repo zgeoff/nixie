@@ -1,6 +1,9 @@
 # A throwaway nixie for one pull request: a test build that serves the web client too, and one origin
-# in front of it. Every start of a new project makes a fresh store and a fresh root key. Run it from
-# this folder:
+# in front of it. Every start of a new project makes a fresh store and a fresh root key. Whoever can
+# open the address is signed in and can empty the store, so keep it on a private network, and serve it over https anywhere but
+# on localhost, because a browser drops the session cookie elsewhere. The preview says which commit it
+# runs when you build it from a clone with that commit checked out detached, never from a linked
+# worktree. Run it from this folder:
 #   docker compose up --build --wait
 name: nixie-preview
 
@@ -53,13 +56,12 @@ services:
       NIXIE_MODEL_CONTEXT_WINDOW: '1000000'
       NIXIE_MODEL_SEES_PICTURES: 'yes'
       # a host that counts each preview's model spend names the route its model gateway holds for
-      # this preview, which goes in front of every model API path; empty, the calls take none
+      # this preview, which goes in front of every model API path; empty, the calls take none. The
+      # program that runs nixie stands between the two, so `bun verify` can read each call
       NIXIE_MODEL_BASE_URL: http://127.0.0.1:8082${PREVIEW_MODEL_ROUTE:+/$PREVIEW_MODEL_ROUTE}
       # a placeholder that the host's credential broker replaces in the authorization header on the
       # way out; claude_plan sends it in that header
       NIXIE_MODEL_CREDENTIAL: claude_plan
-      # the proxy service passes the model calls on
-      NIXIE_LOCAL_ORIGINS: http://127.0.0.1:8082
       NIXIE_MODEL_KEY_PATH: /data/placeholder
       # nixie refuses a model without these three, and the test build uses none of them, because it
       # runs the model's guest as a process
@@ -69,19 +71,20 @@ services:
     volumes:
       - data:/data
     healthcheck:
-      # nixie answers 503 until it is ready
+      # nixie answers 503 until it is ready, and the program that runs it refuses the connection until
+      # it can sign a browser in
       test:
         - CMD
         - bun
         - -e
         - |
           const response = await fetch('http://127.0.0.1:8081/health/ready', { signal: AbortSignal.timeout(3000) });
+          await fetch('http://127.0.0.1:8083/', { signal: AbortSignal.timeout(3000) });
           process.exit(response.ok ? 0 : 1);
       interval: 5s
       timeout: 5s
       start_period: 60s
       retries: 24
-    # verify empties the preview with a restart; a docker compose stop still keeps it down
     restart: unless-stopped
     # longer than nixie's own grace, so a stop lets the steps in flight commit
     stop_grace_period: 45s

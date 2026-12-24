@@ -1,30 +1,32 @@
 import { ignoreRejection } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
+import { readLines } from './read-lines.ts';
 
-// the closing quote shows that the whole address has arrived
 const servingLine = /"event":"nixie\.serving","url":"(?<url>[^"]+)"/u;
 
-// Reads the child's output until nixie prints where it serves, then keeps draining it, so a full
-// pipe never blocks nixie.
+// Hands on each line that nixie prints until it exits, so a full pipe never blocks nixie. Returns
+// where nixie serves once it says so.
 export async function waitForServing(
-  child: Pick<Bun.Subprocess<'ignore' | undefined, 'pipe', 'inherit'>, 'stdout'>,
+  stdout: ReadableStream<Uint8Array<ArrayBuffer>>,
+  onLine: (line: string) => void,
 ): Promise<string> {
-  const reader = child.stdout.pipeThrough(new TextDecoderStream()).getReader();
-  const seen = { text: '' };
+  const lines = readLines(stdout);
+  const seen: string[] = [];
 
   for (;;) {
-    const chunk = await reader.read();
+    const read = await lines.next();
 
-    invariant(!chunk.done, `nixie start ended before it served: ${seen.text}`);
+    invariant(read.done !== true, `nixie start ended before it served: ${seen.join('\n')}`);
+    onLine(read.value);
 
-    seen.text += chunk.value;
+    seen.push(read.value);
 
-    const url = servingLine.exec(seen.text)?.groups?.['url'];
+    const url = servingLine.exec(read.value)?.groups?.['url'];
 
     if (url !== undefined) {
       ignoreRejection(
-        drain(reader),
-        'the exit of nixie, which the harness waits for, ends its output',
+        writeLinesOn(lines, onLine),
+        'the exit of nixie, which the program waits for, ends its output',
       );
 
       return url;
@@ -32,16 +34,11 @@ export async function waitForServing(
   }
 }
 
-interface DrainedReader {
-  readonly read: () => Promise<{ readonly done: boolean }>;
-}
-
-async function drain(reader: DrainedReader): Promise<void> {
-  for (;;) {
-    const chunk = await reader.read();
-
-    if (chunk.done) {
-      return;
-    }
+async function writeLinesOn(
+  lines: AsyncIterable<string>,
+  onLine: (line: string) => void,
+): Promise<void> {
+  for await (const line of lines) {
+    onLine(line);
   }
 }

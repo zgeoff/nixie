@@ -1,0 +1,132 @@
+import type { AppClient } from './app-client.ts';
+import { buildScriptedReplies } from './build-scripted-replies.ts';
+import { collectListedTasks } from './collect-listed-tasks.ts';
+import type { Log } from './create-log.ts';
+import type { NixieRunner } from './create-nixie-runner.ts';
+import { hasText } from './has-text.ts';
+import { pickTaskMove } from './pick-task-move.ts';
+import { readLastModelInput, readLastSystemPrompt } from './read-last-model-input.ts';
+import { runDatabaseClient } from './run-database-client.ts';
+import type { ControlHandlers } from './serve-control.ts';
+import type { ModelAPI } from './start-model-api.ts';
+import type { ModelKind } from './types.ts';
+import type { SeenRecords } from './write-record-lines.ts';
+
+// The program's own signed-in client of one store, and what it has seen there.
+export interface AppSession {
+  readonly app: AppClient;
+  readonly seen: SeenRecords;
+}
+
+export interface ControlParts {
+  readonly nixie: NixieRunner;
+  readonly model: ModelAPI;
+  readonly log: Log;
+  readonly commit: string | null;
+  readonly isNixieRunning: () => boolean;
+  readonly readSession: () => AppSession;
+  readonly runReset: (model: ModelKind | undefined) => Promise<ModelKind>;
+}
+
+// What each control route does. The verify CLI and this program share the routes, so one command
+// works on every target that runs this.
+export function buildControlHandlers(parts: ControlParts): ControlHandlers {
+  const nixie = parts.nixie;
+  const model = parts.model;
+  const readNowMs = () => Date.now() + nixie.readSkippedMs();
+
+  return {
+    health: () => ({
+      isNixieRunning: parts.isNixieRunning(),
+      commit: parts.commit,
+      model: nixie.readModel(),
+    }),
+    resetData: async (reset) => ({ model: await parts.runReset(reset.model) }),
+    logs: parts.log.readAfter,
+    query: (query) => runDatabaseClient(nixie.dataPath, query.script),
+    addReply: (reply) => {
+      if (nixie.readModel() === 'real') {
+        throw new Error(
+          'the real model answers nixie, so no scripted reply would be used: run `action reset-data --model scripted` first',
+        );
+      }
+
+      const replies = buildScriptedReplies(reply, { nowMs: readNowMs });
+
+      model.addReplies(...replies);
+
+      return { replies: replies.length };
+    },
+    advanceClock: (advance) => {
+      nixie.advanceClock(advance.minutes * 60_000);
+
+      return { minutes: advance.minutes };
+    },
+    advanceToTask: async (task) => {
+      const tasks = await parts.readSession().app.readTasks();
+
+      const move = pickTaskMove(tasks, task.name, readNowMs());
+
+      if (move === null) {
+        return { dueAt: null };
+      }
+
+      nixie.advanceClock(move.skipMs);
+
+      return { dueAt: new Date(move.dueAtMs).toISOString() };
+    },
+    updateSandboxHost: async (host) => {
+      await nixie.updateSandboxHost(host.state);
+
+      // nixie asks the host about once a minute, so this makes it ask now
+      nixie.advanceClock(60_000);
+
+      return host;
+    },
+    modelReceived: async (received) => ({
+      requests: await countModelRequests(model, received.text),
+    }),
+    modelInput: () => ({
+      text: readLastModelInput(model.requests),
+      system: readLastSystemPrompt(model.requests),
+    }),
+    tasks: async () => {
+      const session = parts.readSession();
+
+      const tasks = await session.app.readTasks();
+
+      return { tasks: collectListedTasks(tasks, session.seen.events) };
+    },
+    actionProposals: async () => {
+      const held = await parts.readSession().app.readHeldActions();
+
+      return {
+        proposals: held.map((action) => ({ proposalID: action.shortID, tool: action.operation })),
+      };
+    },
+    devices: async () => {
+      const names = await parts.readSession().app.readDeviceNames();
+
+      return { devices: names.map((name) => ({ name })) };
+    },
+  };
+}
+
+// how long a check waits for the model to receive text
+const modelWaitMs = 10_000;
+
+// A request that the model has not received yet counts too once it arrives, so the wait is for the
+// turn that a record wakes.
+async function countModelRequests(model: ModelAPI, text: string): Promise<number> {
+  const deadlineMs = Date.now() + modelWaitMs;
+
+  for (;;) {
+    const count = model.requests.filter((body) => hasText(body, text)).length;
+
+    if (count > 0 || Date.now() >= deadlineMs) {
+      return count;
+    }
+
+    await Bun.sleep(100);
+  }
+}

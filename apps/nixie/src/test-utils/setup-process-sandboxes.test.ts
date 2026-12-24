@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test';
 import { tmpdir } from 'node:os';
 import type { RuntimeSpec } from '@heynixie/sandbox';
+import { startProcessSandboxes } from '@heynixie/sandbox/test-utils';
 import invariant from 'tiny-invariant';
 import { setupProcessSandboxes } from './setup-process-sandboxes.ts';
-import { startProcessSandboxes } from './start-process-sandboxes.ts';
 
 function setupTest() {
   const spec: RuntimeSpec = {

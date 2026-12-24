@@ -8,6 +8,7 @@ import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { encodeTestPicture } from '@heynixie/files/test-utils';
 import { buildMarket } from '@heynixie/kernel/test-utils';
 import { createScriptProcess } from '@heynixie/script-process';
+import { readScriptGuest } from '@heynixie/script-process/test-utils';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
@@ -21,7 +22,6 @@ import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
 import { setupProcessSandboxes } from '../../test-utils/setup-process-sandboxes.ts';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 import { createPostOffice } from './create-post-office.ts';
-import { readScriptGuest } from './read-script-guest.ts';
 
 // The standard distribution on a model that answers from the script, with the program that replays
 // scripts in a process sandbox, a service that answers when the test says, and a market that brings

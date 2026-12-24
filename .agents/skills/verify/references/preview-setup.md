@@ -3,32 +3,39 @@
 Push your commits and open the pull request first. The preview builds only the pull request's head
 commit.
 
-The preview service comments a link on each pull request. Your first `bun verify attach` opens that
-link, and opening it starts a build of the head commit in an imp, a small VM, on the preview
-machine. The preview keeps one imp per pull request, so you share its data only with whoever else
-opens this pull request's preview. The image runs on an x64 machine only.
-
-## Set it up
-
-Ask your caller for these two values, and pass both to every `bun verify` command, such as by an
-`export` in the same shell call. Without them, report the preview check as blocked.
-
-| Variable                 | Holds                                                                                                              | Example             |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------ | ------------------- |
-| `NIXIE_PREVIEW_SSH`      | the SSH destination of the preview machine                                                                         | `ops@imp-host.test` |
-| `NIXIE_PREVIEW_IMP_EXEC` | the words that start a command in an imp, without the imp's name; `bun verify` adds the name, `--` and its command | `impctl exec`       |
+The preview service comments a link on each pull request, and that link is all you need. Your first
+`bun verify attach` opens it, which starts a build of the head commit on the preview machine. The
+preview signs in every browser that opens it. You share its data with whoever else opens this pull
+request's preview.
 
 ## Attach
 
 1. Run `bun verify use --target preview`.
 2. Run `bun verify attach`. Expect: `ok: true`.
-3. When `attach` fails with `error.code` `environment`, read its message:
-   - When there is no preview comment yet, or its link is not ready, the preview is building. Run
-     `attach` again each minute. After 15 minutes from the first `attach`, tell your caller the
-     preview never built.
-   - When a variable is missing, go back to [Set it up](#set-it-up).
+3. When `attach` fails with `error.code` `environment`, the preview is building, or has no comment
+   yet. Run `attach` again each minute. After 15 minutes from the first `attach`, tell your caller
+   the preview never built.
 4. Run `bun verify doctor`. Expect: `data.passed: true`.
 5. When `doctor` says the preview serves another commit than `HEAD`, push `HEAD` if you have not,
    and run `bun verify attach --restart`, which opens the link again and so builds `HEAD`. Repeat it
-   as step 3 says until it passes, then run `doctor` again. Without `--restart`, `attach` never
-   opens the link again while you are attached.
+   each minute until it passes, for up to 15 minutes as in step 3, then run `doctor` again. Without
+   `--restart`, `attach` never opens the link again while you are attached.
+
+## Check a feature there
+
+The commands of the maps work on a preview as they do on `local`, with these differences.
+
+- To follow a map that queues replies, run `action reset-data --model scripted`, then `sign-in`. The
+  preview starts with the real model, and refuses `action script-reply` until then.
+- Run `action reset-data` only when nobody else is using the preview, because it deletes everything
+  they made there. Run it again with no `--model` when you finish, so the next person finds the real
+  model.
+- On the real model, wait for a turn to end with
+  `browser snapshot --wait-ms 60000 --until-no-text 'button "Stop"'`. When no reply stands under
+  your message yet, run the command again. Judge the reply by reading it.
+- Use `local` to check an edit you have not pushed, the enrol form, how nixie recovers from a kill,
+  and a program that the model runs.
+- Expect `bun verify publish` to post your verdicts and the list of commands, and to count files in
+  `data.local`. It keeps the evidence on your machine, because the evidence holds the preview's
+  private address and the pull request is public.
+- Leave the preview's address out of the text you give `done`, because `publish` posts that text.

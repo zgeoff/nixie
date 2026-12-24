@@ -17,7 +17,7 @@ function setupTest() {
     request: () => Promise.resolve({ status: 200, headers: {}, body: '', json: listed }),
   };
 
-  return { ctx: { target: 'local', drivers: { http } } };
+  return { ctx: { drivers: { http } } };
 }
 
 test('it reads the task with the name that changed last when another task shares it', async () => {

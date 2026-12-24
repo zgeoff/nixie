@@ -10,7 +10,7 @@ const argsSchema = z.strictObject({
 export const signInCommand = {
   path: ['sign-in'],
   summary:
-    'Sign the browser in through the enrol form with a code from `nixie enrol-code`, as the device --device (hallway tablet by default). A signed-in browser keeps its session, unless --reset first clears the browser to no cookies, storage or tabs',
+    'Sign the browser in through the enrol form with a code from `nixie enrol-code`, as the device --device (hallway tablet by default). A preview signs the browser in by itself, so there it only opens nixie and checks that. A signed-in browser keeps its session, unless --reset first clears the browser to no cookies, storage or tabs',
   effect: 'write',
   countsAsDrive: false,
   timeoutMs: 60_000,

@@ -28,6 +28,7 @@ export function buildNixieConsent(actors: Actors, taps: TapSource): ConsentOptio
     alwaysAsk: [],
     neverAsk: CONTEXT_OPERATIONS,
     neverStanding: [],
+    neverNamed: ['tasks.run'],
     tapLevels: taps.canTap ? TAP_LEVELS : 'none',
     isPresent: taps.isPresent,
     latestWordWins: true,

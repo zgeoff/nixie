@@ -1,6 +1,6 @@
 import type { SandboxRuntime } from '@heynixie/sandbox';
+import type { ProcessSandboxes } from '@heynixie/sandbox/test-utils';
 import type { NixieSandboxImages } from '../start/open-nixie-model.ts';
-import type { ProcessSandboxes } from './start-process-sandboxes.ts';
 
 export interface SplitRuntimePlan {
   // Runs the model's sandboxes, which need no Docker.

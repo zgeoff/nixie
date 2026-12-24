@@ -55,6 +55,7 @@ export async function startLendingHost() {
       alwaysAsk: [],
       neverAsk: [],
       neverStanding: [],
+      neverNamed: [],
       tapLevels: {},
       isPresent: (presence, level) => presence.evidence === level,
       latestWordWins: true,

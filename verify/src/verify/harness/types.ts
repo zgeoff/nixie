@@ -38,3 +38,8 @@ export interface FollowedEvent {
   // the tool that a call names, or how the call or the turn ended
   readonly note: string | null;
 }
+
+// the model that answers nixie: the provider's own, or the script of a check
+export type ModelKind = 'real' | 'scripted';
+
+export type RouteHandler = (request: Request) => Response | Promise<Response>;

@@ -12,14 +12,13 @@ import { secrets } from '../service/secrets.ts';
 import type { FillPage } from '../use/types.ts';
 import { createStandInBrowser } from './create-stand-in-browser.ts';
 import type { StandInFill } from './create-stand-in-browser.ts';
+import { readStoreRows } from './read-store-rows.ts';
 import { seedSkippedLocks } from './seed-skipped-locks.ts';
 
 const REF = z.object({ ref: z.string() });
 const NEW = z.object({ value: z.string(), label: z.string(), lockWith: z.string().optional() });
 const REFS = z.object({ refs: z.array(z.string()) });
 const VERSION = z.object({ secret: REF });
-const TABLES = z.array(z.object({ name: z.string() }));
-const ROWS = z.array(z.record(z.string(), z.unknown()));
 const task = { type: 'safe.task', id: 'task-1' } as const;
 
 interface AskedAct {
@@ -412,25 +411,11 @@ export async function startLockHost(options: LockHostOptions = {}) {
 
     // Every row of the store, and every payload that nixie can open.
     readEverything: async () => {
-      const rows = await testHost.store.withReadTransaction(async (tx) => {
-        const db = EVENTS_OWNER.toTables(tx);
+      const tables = await readStoreRows(testHost.store);
 
-        const tables = await sql`select name from sqlite_master where type = 'table'`.execute(db);
-
-        const texts: string[] = [];
-
-        for (const table of TABLES.parse(tables.rows)) {
-          const read = await sql`select * from ${sql.table(table.name)}`.execute(db);
-
-          texts.push(
-            ...ROWS.parse(read.rows).flatMap((row) =>
-              Object.values(row).map((cell) => formatCell(cell)),
-            ),
-          );
-        }
-
-        return texts;
-      });
+      const rows = tables
+        .flatMap((table) => table.rows)
+        .flatMap((row) => Object.values(row).map((cell) => formatCell(cell)));
 
       const kinds = await testHost.store.withReadTransaction((tx) =>
         EVENTS_OWNER.toTables(tx).selectFrom('events_log').select('kind').distinct().execute(),

@@ -37,7 +37,6 @@
         // run by hand to measure what a kept reminder costs
         "src/reminders/test-utils/measure-write-cost.ts",
         "src/sandboxes/test-utils/run-sandboxes-child.ts",
-        "src/test-utils/route-guest-fetch.ts",
         // rig.config.ts names the test build and its entry by path
         "src/test-utils/recover/run-fault-nixie.ts",
         "src/test-utils/recover/write-fault-build.ts",
@@ -45,18 +44,20 @@
         "src/test-utils/recover/run-send-program.ts"
       ]
     },
+    // each process sandbox preloads this file by its path
+    "libs/sandbox": { "entry": ["src/test-utils/route-guest-fetch.ts"] },
     // the test of what the server prints starts this program by its path
     "adapters/local-server": { "entry": ["src/test-utils/run-faulty-server.ts"] },
     // the verify CLI launches the harness by its path
     "verify": { "entry": ["src/verify/harness/run-verify-harness.ts"] },
     // rig and chex load their configs by path, rig loads the imp lane's start hook by path, and the
-    // preview doctor runs the source lister by its path
+    // preview's image bundles its program by its path
     ".": {
       "entry": [
         "rig.config.ts",
         "chex.config.ts",
         "scripts/test-utils/prepare-imp-lane.ts",
-        "preview/write-source-blobs.ts"
+        "preview/run-preview.ts"
       ]
     }
   }
