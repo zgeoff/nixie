@@ -184,9 +184,17 @@ Before you confirm, copy out any set in the warning that you want to keep.
    device out, so a device that you signed out after the backup can't get back in.
 6. Check that this is the time you want. Soon after you resume, nixie sends a backup whose keys
    replace the ones in storage, and the backups from after the one you restored can never be opened
-   again. To go to one of those, stop nixie, move the store at `NIXIE_DATA_PATH` somewhere else, and
-   restore the backup now. nixie refuses a later backup while the restored store is in place, so the
-   move comes first. Anything you forgot after the newest backup in storage then comes back.
+   again. To go to one of those, do this before you resume:
+
+   1. [Fetch it from storage](#fetch-a-backup-from-storage).
+   2. Stop nixie, and move aside the store at `NIXIE_DATA_PATH`, with every file beside it whose
+      name starts with the store's. nixie refuses a later backup while the restored store is in
+      place.
+   3. Restore the backup, as step 3 says. Anything you forgot after the newest backup in storage
+      comes back.
+   4. Delete the files that you moved aside once nixie runs on the backup you wanted. They hold the
+      keys beside the data.
+
 7. To run the held work again, press **Resume nixie** in the banner the web client shows on every
    page.
 
@@ -210,9 +218,9 @@ When `nixie start` refuses a store because of the release you changed to, read h
   2. Start the release you had. Unless you had paused nixie, it runs its work again at once, and a
      send that waited goes out once.
 
-When the restore's last line says that nixie starts held, nixie ran or was restored after it took
-the copy, or had not started since an earlier restore. Start the release you had, then resume nixie
-as step 7 of [Restore](#restore) says.
+When the restore says that nixie starts held, nixie ran or was restored after it took the copy, or
+had not started since an earlier restore. Start the release you had, then check the time and resume
+nixie, as steps 6 and 7 of [Restore](#restore) say.
 
 ## After a forget
 
