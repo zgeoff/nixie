@@ -1,20 +1,23 @@
 # files
 
 A file that a code run made stays in nixie, and the assistant sends it into the conversation. The
-user opens an image there, and downloads any other file.
+user opens an image there, and downloads any other file. The Files page lists every file nixie
+keeps.
 
 ## Sub-features
 
 - download: a file that is no image shows as a button with its name and size, which downloads it.
 - image: a PNG, JPEG, GIF or WebP image shows inline. A click opens it full size, in the middle of
   the page under a "Close" button.
-- forget: the user forgets the message that holds the file. The file itself goes with the code run,
-  as the [code map](feature-code.md) says.
+- forget: the user forgets a file on the Files page. For a file that a code run wrote, nixie names
+  what goes with it, and forgets the whole code run.
 
 ## How a user reaches it
 
 - Ask in the conversation for a file, such as a table or a chart. It comes in a message of its own,
   above the reply.
+- Open the "Files" page, at `/files`. Press "Open" on a file to see it, or "Forget", then "Forget
+  for good".
 
 ## How to drive it
 
@@ -38,8 +41,21 @@ bun verify browser click --role button --name 'Open dot.png full size'
 bun verify browser snapshot
 ```
 
+To forget the code run that wrote a file, find the file's "Forget" on the Files page. Read the code
+runs before and after:
+
+```wringer
+bun verify db query "select run_id from code_runs"
+bun verify browser goto /files
+bun verify browser click --role button --name Forget
+bun verify browser snapshot --until-text 'A code run wrote this file'
+bun verify browser click --role button --name 'Forget for good'
+bun verify db query "select run_id from code_runs"
+```
+
 ## Gotchas
 
+- When the Files page lists more than one file, press the file's "Forget" by its ref.
 - `send` sends the first file the program wrote. When the program writes none, the turn fails. Read
   why in the `scripted-model.refused` record.
 - `browser click` shows that the download started with no error on the page. `bun verify` can't open

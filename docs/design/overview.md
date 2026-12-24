@@ -84,8 +84,10 @@ export function createReminders(options: ReminderOptions) {
   const set = kit.operation({
     description: 'Sets a one-time reminder and returns its ID. …', // what the assistant reads
     input: setReminderInput,
+    check: refusePastTime, // refuses what can no longer work, so no card shows for it
     impact: () => CHANGES_REMINDER, // what the rules judge
     describe: describeReminder, // what a card shows, and which parts you can change
+    expiresAtMs: (input) => input.dueAtMs, // when a card about it closes by itself
     apply: async (tx, input) => {
       const reminder = tx.newSubject('reminders.reminder');
       const payload = toPayload(tx, reminder, input);
@@ -109,6 +111,25 @@ export function createReminders(options: ReminderOptions) {
 From that one operation, nixie gets a tool for the assistant, an action for the page, a function for
 scripts, a card, a record and a forget. The distribution adds the feature to its list, says who may
 run each operation, and gives it the thread that hears a reminder.
+
+Never show a card whose action can do nothing. Do this for each operation that you write or bring
+across from v1:
+
+- Refuse the action in `check` when it would do nothing, such as a cancel of a reminder that already
+  came. No card goes up. Test for it again in `apply`, because things can change up to that point.
+- Name in the `uses` of the impact each thing that `check` depends on, such as the reminder. In each
+  commit that changes one, call `tx.withdrawQuestions` for it, which closes the cards that name it.
+  A forget closes them with no call.
+- Name a subject of the feature's own as well when `check` depends on another feature's thing,
+  because a feature can close only the cards that name its own subjects. A card that skips a time
+  names both the wait, which the threads service owns, and its timer.
+- Return the time from `expiresAtMs` when the action works only until then, such as a reminder's due
+  time.
+- Name in `uses` only a thing that has a short ID, which it gets with its first event. The rule that
+  "Always allow" offers names each thing the action uses by that ID, so a card that names one
+  without an ID offers no rule. When no such thing stands for what may change, leave the test to
+  `check`. A card for a backup does this: it stays when another backup starts to wait, and your yes
+  is then refused.
 
 ## When the designs don't answer
 
