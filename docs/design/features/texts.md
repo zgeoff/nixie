@@ -94,7 +94,7 @@ export function createTexts(options: TextsOptions) {
 
   const feature = kit.feature({ about, operations, projections, workers: [poll] });
 
-  return { feature, readOwnPlaces, check };
+  return { feature, readOwnPlaces };
 }
 
 interface TextsOptions {
@@ -146,7 +146,6 @@ const texts = createTexts({
   sendWithinMs: 24 * HOUR_MS,
 });
 createPlaces({ own: [texts.readOwnPlaces, …] }); // so @owner covers the assistant's number
-createHealth({ checks: [texts.check, …] });
 ```
 
 ### Operations
@@ -234,7 +233,8 @@ await kit.uses.triggers.fire(tx.wired, 'arrived', {
   `failures`, because a worker's `backOffMs` holds it asleep also when you connect a new key. So the
   new key is tried at once. It uses `runsWhileHeld: 'paused'`, so it goes on in a pause and waits in
   a restored store. Its `reaches` is the provider, `coveredBy` the action that connected the number.
-  New texts, their firings and the poll's place are one commit.
+  New texts, their firings and the poll's place are one commit. The health page shows a poll that
+  keeps failing, as it shows each worker that does, so texts has no check of its own.
 - **For a sign-up code**, the tools' own words tell the assistant to set the wait first with a short
   window, type the code, then forget the text. When a site refuses the number, it asks you to take
   over.
