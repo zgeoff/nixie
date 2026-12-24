@@ -9,6 +9,13 @@ export interface HeldToo {
 // by the v2 operation a v1 tool became, once the rule's tools and effects matched it
 export const V1_TOOL_HOLDS_TOO: ReadonlyMap<string, HeldToo> = new Map([
   [
+    'memory.edit',
+    {
+      operations: ['memory.move-topic'],
+      reason: 'v1 judged a move to another topic by a rule on memory.edit too',
+    },
+  ],
+  [
     'notebook.find',
     { operations: ['notebook.list'], reason: "v1's notebook.find listed notes without a query" },
   ],

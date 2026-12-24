@@ -109,8 +109,8 @@ test('it keeps each version with its number, text, labels, subject, sources and 
             version: 1,
             sequence: 10,
             atMs: 1000,
-            isByOwner: true,
-            model: null,
+            madeBy: 'assistant',
+            words: { isByOwner: false, isOwn: true, model: null },
             subject: 'self',
             untilMs: null,
             citedSequences: [4],
@@ -127,8 +127,8 @@ test('it keeps each version with its number, text, labels, subject, sources and 
             version: 2,
             sequence: 20,
             atMs: 2000,
-            isByOwner: false,
-            model: null,
+            madeBy: 'assistant',
+            words: { isByOwner: false, isOwn: false, model: null },
             subject: 'self',
             untilMs: null,
             citedSequences: [4],
@@ -226,9 +226,16 @@ test('it keeps a retire as a version of the same text, and a lapse retire as one
   });
 
   expect([
-    plan.items[0]?.versions.map((version) => version.version),
+    plan.items[0]?.versions.map((version) => [version.madeBy, version.words.isOwn]),
     plan.items[0]?.retired,
-  ]).toStrictEqual([[1, 2, 3], { sequence: 40, atMs: 1000, isByOwner: true, isLapse: true }]);
+  ]).toStrictEqual([
+    [
+      ['assistant', true],
+      ['assistant', false],
+      ['system', false],
+    ],
+    { sequence: 40, atMs: 1000, isByOwner: false, isLapse: true },
+  ]);
 });
 
 test('it imports a forgotten item with no content, retire or pin', () => {

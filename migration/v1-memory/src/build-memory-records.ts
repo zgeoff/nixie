@@ -109,12 +109,16 @@ function collectImportItem(item: ImportedItem, identity: RecordIdentity): Collec
     return {
       eventID,
       atMs: version.atMs,
-      actorID: pickActorID(version.isByOwner),
+      actorID: identity.actors[`${version.madeBy}ID`],
       subject: version.subject,
-      provenance: version.isByOwner ? 'owner' : 'untrusted',
+      provenance: version.words.isOwn ? 'owner' : 'untrusted',
       untilMs: version.untilMs,
       sources,
-      writer: { byOwner: version.isByOwner, threadID: null, model: version.model },
+      writer: {
+        byOwner: version.words.isByOwner,
+        threadID: null,
+        model: version.words.model,
+      },
       content: pickContent(version, identity),
     };
   };
@@ -163,8 +167,8 @@ function pickContent(
     };
   }
 
-  // The words of the message that the fact came from lead the version's quotes.
-  const quote = version.quotes.at(0);
+  // v1 can hold the words that the fact came from and those that asked for it.
+  const quote = [...new Set(version.quotes.map((copy) => copy.quote))].join('\n');
 
   return {
     kind: 'present',
@@ -172,7 +176,7 @@ function pickContent(
     gist: content.gist,
     topic: content.topic,
     triggers: content.triggers,
-    ...(quote === undefined ? {} : { quote: quote.quote }),
+    ...(quote === '' ? {} : { quote }),
   };
 }
 

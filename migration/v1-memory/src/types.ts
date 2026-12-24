@@ -126,12 +126,21 @@ interface QuoteCopy {
   readonly quote: string;
 }
 
+// Who first wrote the words of a version, and whether they are the user's own.
+export interface ImportedWords {
+  readonly isByOwner: boolean;
+  readonly isOwn: boolean;
+  readonly model: string | null;
+}
+
 export interface ImportedVersion {
   readonly version: number;
   readonly sequence: number;
   readonly atMs: number;
-  readonly isByOwner: boolean;
-  readonly model: string | null;
+
+  // who made the change, which is nixie's clock for a lapse
+  readonly madeBy: 'owner' | 'assistant' | 'system';
+  readonly words: ImportedWords;
   readonly subject: MemorySubject;
   readonly untilMs: number | null;
   readonly citedSequences: readonly number[];

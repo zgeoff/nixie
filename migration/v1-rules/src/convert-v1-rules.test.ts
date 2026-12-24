@@ -1059,3 +1059,24 @@ test('it allows creating a task for a v1 rule that allowed both starting and sch
     { input: { body: { ruling: 'allow', effects: ['tasks.create'] } } },
   ]);
 });
+
+test('it holds every edit for a v1 deny on the subject of an edit, which v2 lets a call leave out', () => {
+  const source = buildMockV1RuleSource([
+    {
+      id: 'no-self-edit',
+      outcome: 'deny',
+      tools: ['memory.edit'],
+      checks: [{ arg: 'subject', op: 'eq', value: 'self' }],
+    },
+  ]);
+
+  const context = buildMockConversionContext({ effects: new Map([['memory.edit', []]]) });
+  const [change] = convertV1Rules(source, context).changes;
+
+  expect(change).toMatchObject({
+    input: { body: { ruling: 'deny', effects: ['memory.edit'] } },
+    attention: [expect.stringContaining('reads a subject that a v2 edit can leave out')],
+  });
+
+  expect(change?.input).not.toHaveProperty('body.checks');
+});

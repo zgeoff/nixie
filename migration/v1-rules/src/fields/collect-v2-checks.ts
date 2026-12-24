@@ -31,6 +31,12 @@ export function collectV2Checks(
       !records.includes(check) && !isTakenByV2(check['arg'], operations, context.arguments),
   );
 
+  // v1 read the subject of the item when an edit named none, and v2 reads what the edit names.
+  const partial =
+    role === 'hold' && (operations ?? ['memory.edit']).includes('memory.edit')
+      ? checks.filter((check) => check['arg'] === 'subject' && !missing.includes(check))
+      : [];
+
   const reasons = [
     ...describeArguments(records, 'names records by their v1 IDs, which v2 gives new IDs'),
     ...describeArguments(missing, "is an argument v2's tool no longer takes"),
@@ -40,17 +46,18 @@ export function collectV2Checks(
     return { kind: 'unrepresentable', reason: `it checks ${reasons.join('; ')}` };
   }
 
-  const kept = checks.filter((check) => !records.includes(check) && !missing.includes(check));
+  const kept = checks.filter((check) => ![...records, ...missing, ...partial].includes(check));
 
   const attention = [
     ...describeLost(records, 'names records by their v1 IDs, which v2 does not keep'),
     ...describeLost(missing, "reads an argument v2's tool no longer takes"),
+    ...describeLost(partial, 'reads a subject that a v2 edit can leave out'),
   ];
 
   return {
     kind: 'checks',
     checks: kept.map((check) => pick(check, ['arg', 'op', 'value'])),
-    isBroadened: records.length + missing.length > 0,
+    isBroadened: records.length + missing.length + partial.length > 0,
     attention,
   };
 }
