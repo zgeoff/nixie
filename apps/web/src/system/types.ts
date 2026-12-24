@@ -6,6 +6,7 @@ import type {
 import type { OpenSocket } from './connections/types.ts';
 import type { PasskeyAnswer } from './passkeys/create-passkey-desk.ts';
 import type { PasskeyPrompts, TapOpener } from './passkeys/types.ts';
+import type { LaterSettings } from './questions/build-later-times.ts';
 import type { TabStorage } from './unsent/types.ts';
 import type { StartTimer } from './utils/start-platform-timer.ts';
 
@@ -27,6 +28,9 @@ export interface NixieClient {
   readonly startTimer: StartTimer;
   readonly openSocket: OpenSocket;
   readonly storage: TabStorage;
+
+  // The times to put a card off to, when the app sets its own.
+  readonly laterTimes?: LaterSettings;
   readonly passkeys: {
     readonly prompts: PasskeyPrompts;
 

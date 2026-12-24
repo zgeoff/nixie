@@ -1,5 +1,6 @@
 import type {
   AnsweredAsk,
+  KernelPorts,
   PolicyInput,
   ReadTx,
   SubjectRef,
@@ -13,11 +14,18 @@ import { versioned } from '@heynixie/versions';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { buildChangeRule } from './change/build-change-rule.ts';
+import { createRuleItems } from './change/create-rule-items.ts';
 import { readForgetWidens } from './change/read-forget-widens.ts';
 import { READ_IMPACT } from './constants.ts';
 import { buildTestRules } from './draft/build-test-rules.ts';
 import { buildGrantTask } from './grant/build-grant-task.ts';
+import { buildTakeBackTask } from './grant/build-take-back-task.ts';
+import { collectWiderPlaces } from './grant/collect-wider-places.ts';
+import { TASK_OFFERED_KIND } from './grant/constants.ts';
 import { createTaskGrants } from './grant/create-task-grants.ts';
+import { createTaskOffers } from './grant/create-task-offers.ts';
+import { parseTaskPlaces } from './grant/parse-task-places.ts';
+import { runOfferRound } from './grant/run-offer-round.ts';
 import type { RuledTask } from './grant/types.ts';
 import { buildLapseWorker } from './lapse/build-lapse-worker.ts';
 import { buildEndMandate } from './mandate/build-end-mandate.ts';
@@ -26,18 +34,23 @@ import { buildProposeMandate } from './mandate/build-propose-mandate.ts';
 import { MANDATE_OPENED_KIND } from './mandate/constants.ts';
 import { createMandates } from './mandate/create-mandates.ts';
 import { mandateNews } from './mandate/mandate-news.ts';
+import { readRuleMandates } from './mandate/read-rule-mandates.ts';
 import { toMandateMoment } from './mandate/to-mandate-moment.ts';
+import { toRuleWords } from './mandate/to-rule-words.ts';
 import { collectRuleIssues } from './match/collect-rule-issues.ts';
 import { isLooserUse } from './match/is-looser-use.ts';
 import { pickRuling } from './match/pick-ruling.ts';
 import { buildOfferedAsk } from './policy/build-offered-ask.ts';
 import { collectRulesSince } from './policy/collect-rules-since.ts';
+import { findNameIssue } from './policy/find-name-issue.ts';
+import type { InstalledParts } from './policy/find-name-issue.ts';
 import { pickConsent } from './policy/pick-consent.ts';
 import { readCardOffers } from './policy/read-card-offers.ts';
 import { readConditionZone } from './policy/read-condition-zone.ts';
 import { readContacts } from './policy/read-contacts.ts';
 import { readPlaces } from './policy/read-places.ts';
 import { readUses } from './policy/read-uses.ts';
+import { readWordsZone } from './policy/read-words-zone.ts';
 import { toConditionInput, toRuledAction } from './policy/to-ruled-action.ts';
 import type { CardOffer, ConsentOptions, ListKeeper } from './policy/types.ts';
 import { collectArgumentNames } from './propose/collect-argument-names.ts';
@@ -51,6 +64,9 @@ import { buildMandatesMigration } from './schema/build-mandates-migration.ts';
 import { buildMandatesProjection } from './schema/build-mandates-projection.ts';
 import { buildSuggestionsMigration } from './schema/build-suggestions-migration.ts';
 import { buildSuggestionsProjection } from './schema/build-suggestions-projection.ts';
+import { buildTaskOffersMigration } from './schema/build-task-offers-migration.ts';
+import { buildTaskOffersProjection } from './schema/build-task-offers-projection.ts';
+import { buildTaskRuleCardsMigration } from './schema/build-task-rule-cards-migration.ts';
 import { buildTaskRulesMigration } from './schema/build-task-rules-migration.ts';
 import { buildTaskRulesProjection } from './schema/build-task-rules-projection.ts';
 import {
@@ -72,8 +88,15 @@ import { readEffects } from './tables/read-effects.ts';
 import { readListed } from './tables/read-listed.ts';
 import { readRuleRef } from './tables/read-rule-ref.ts';
 import type { InstalledNames, RuleBody, StoredRule } from './types.ts';
+import { pickWaiting } from './waiting/pick-waiting.ts';
+import type { WaitingRead } from './waiting/pick-waiting.ts';
 
-type ListedRule = StoredRule & { readonly state: 'active' | 'retired' };
+type ListedRule = StoredRule & {
+  readonly state: 'active' | 'retired';
+
+  // why the rule can't be read, or null
+  readonly damage: string | null;
+};
 
 export interface RulesOptions {
   // the longest a mandate may last
@@ -96,6 +119,13 @@ export interface RulesOptions {
   // when several alike approvals suggest a rule; left out, nixie suggests none
   readonly suggest?: SuggestOptions;
 
+  // how the feature reads the cards that wait, and the operations whose cards never count, such as the
+  // one that would tell you of them; left out, nothing waits
+  readonly waiting?: {
+    readonly readQuestions: KernelPorts['readWaitingQuestions'];
+    readonly leavesOut: readonly string[];
+  };
+
   // the thread that hears when a mandate starts and ends; left out, nobody does
   readonly news?: { readonly threadID: string };
 }
@@ -109,12 +139,14 @@ export function createRules(options: RulesOptions) {
   const readZone = options.readZone;
   const news = options.news ?? null;
 
-  const items = versioned<RulesTables>()({
+  const core = versioned<RulesTables>()({
     owner: 'rules',
     type: 'rule',
     body: ruleBodySchema,
     undo: false,
   });
+
+  const items = createRuleItems(core);
 
   const kit = defineFeature<RulesTables>()({
     name: 'rules',
@@ -123,14 +155,17 @@ export function createRules(options: RulesOptions) {
       answer: { shortIDPrefix: 'ans' },
       suggestion: { shortIDPrefix: 'sug' },
       mandate: { shortIDPrefix: 'man' },
+      'task-offer': { shortIDPrefix: 'ofr' },
     },
     migrations: [
-      ...items.migrations,
+      ...core.migrations,
       buildLapsesMigration(),
       buildMandateRulesMigration(),
       buildTaskRulesMigration(),
       buildSuggestionsMigration(),
       buildMandatesMigration(),
+      buildTaskRuleCardsMigration(),
+      buildTaskOffersMigration(),
     ],
     uses: news === null ? {} : { messages: threads.messages.use({ 'mandate-news': mandateNews }) },
   });
@@ -158,12 +193,11 @@ export function createRules(options: RulesOptions) {
     tx: ReadTx<RulesScope>,
     state: 'active' | 'retired' | 'any',
   ): Promise<readonly ListedRule[]> => {
-    const installed = readNames(tx.wired);
     const stored: ListedRule[] = [];
 
     const heads = await items.list(tx, { state });
 
-    const reads = await items.readMany(
+    const reads = await core.readMany(
       tx,
       heads.map((head) => head.item),
     );
@@ -181,24 +215,20 @@ export function createRules(options: RulesOptions) {
       };
 
       if (read.kind === 'found') {
-        const issues = collectRuleIssues(read.item.body, installed);
-
         stored.push({
           ...base,
           atMs: read.item.atMs,
           changedSeq: head.changedSeq,
           body: read.item.body,
-          issues,
+          damage: null,
         });
       } else if (read.kind === 'damaged') {
-        const issue = `it can't be read (${read.detail}), so every action asks`;
-
         stored.push({
           ...base,
           atMs: head.changedAtMs,
           changedSeq: head.changedSeq,
           body: null,
-          issues: [issue],
+          damage: read.detail,
         });
       }
     }
@@ -218,12 +248,14 @@ export function createRules(options: RulesOptions) {
   const grants = createTaskGrants({
     consent,
     items,
+    placeLists,
     readActiveRules: (tx) => readStoredRules(tx, 'active'),
     readEffects,
     readZone,
     writeRule,
   });
 
+  const taskOffers = createTaskOffers(grants);
   const messages = 'messages' in kit.uses ? kit.uses.messages : null;
 
   const mandates = createMandates({
@@ -290,13 +322,19 @@ export function createRules(options: RulesOptions) {
       // Only the user lists every rule, and the assistant's own list has the shorter name.
       toolName: 'rules_list_all',
       description:
-        "Lists the rules that decide which actions run, ask or are refused, with each rule's version and anything that keeps it from being checked.",
+        'Lists the rules that decide which actions run, ask or are refused, with each rule in words, its version, when it last decided an action and anything that keeps it from being checked.',
       input: listInputSchema,
       output: listOutputSchema,
       impact: () => READ_IMPACT,
       describe: () => ({ sentence: 'List the rules', fields: [] }),
       apply: async (tx, input) => {
         const stored = await readStoredRules(tx, input.state ?? 'active');
+        const zone = await readWordsZone(readZone, tx.wired);
+
+        const names = readNames(tx.wired);
+
+        const mandateIDs = await readRuleMandates(tx, stored);
+        const lastDecided = await tx.readLastCredited(stored.map((rule) => rule.item));
 
         return done(
           stored.map((rule) => ({
@@ -306,7 +344,13 @@ export function createRules(options: RulesOptions) {
             state: rule.state,
             atMs: rule.atMs,
             body: rule.body,
-            issues: [...rule.issues],
+            issues:
+              rule.body === null
+                ? [`it can't be read (${rule.damage ?? 'damaged'}), so every action asks`]
+                : [...collectRuleIssues(rule.body, names)],
+            words: rule.body === null ? null : toRuleWords(rule.body, zone),
+            lastDecidedAtMs: lastDecided.get(rule.item.id) ?? null,
+            mandateID: mandateIDs.get(rule.item.id) ?? null,
           })),
         );
       },
@@ -341,7 +385,7 @@ export function createRules(options: RulesOptions) {
     }),
 
     'rules.change': kit.operation(
-      buildChangeRule({ items, writeEmptyEnded: mandates.writeEmptyEnded }),
+      buildChangeRule({ items, writeEmptyEnded: mandates.writeEmptyEnded, readZone }),
     ),
 
     'rules.grant-task': kit.operation(
@@ -351,6 +395,10 @@ export function createRules(options: RulesOptions) {
         writeChange: grants.writeChange,
         readZone,
       }),
+    ),
+
+    'rules.take-back-task': kit.operation(
+      buildTakeBackTask({ writeTakenBack: grants.writeTakenBack }),
     ),
 
     'rules.test': kit.operation(
@@ -387,19 +435,26 @@ export function createRules(options: RulesOptions) {
       wakesOn: { kinds: [ANSWER_KEPT_KIND] },
       work: (context) => runSuggestRound(suggesting, context),
     }),
+    kit.worker({
+      name: 'task-offers',
+      everyMs: DAY_MS,
+      wakesOn: { kinds: [TASK_OFFERED_KIND] },
+      work: runOfferRound,
+    }),
   ];
 
   const feature = kit.feature({
     about: 'ask {{ owner.name }} to let you do more, such as allow a kind of action for a while.',
     operations,
     projections: [
-      items.projection,
+      core.projection,
       buildLapsesProjection(),
       buildMandateRulesProjection(),
       buildTaskRulesProjection(),
       buildAnswersProjection(),
       buildSuggestionsProjection(),
       buildMandatesProjection(),
+      buildTaskOffersProjection(),
     ],
     workers,
     forgetWidens: (tx, subject) => readForgetWidens(items, tx, subject),
@@ -446,6 +501,26 @@ export function createRules(options: RulesOptions) {
     feature,
     policy,
 
+    // Each wrong name in the consent options, against what the app installs, or null. The app refuses to
+    // start on one.
+    findNameIssue: (installed: InstalledParts) => findNameIssue(consent, installed),
+
+    // Each card that waits for you, in the shape that notifications read.
+    waiting: {
+      wakesOn: ['kernel.question'],
+      read: kit.readPort(async (tx): Promise<WaitingRead> => {
+        const waiting = options.waiting;
+
+        return waiting === undefined
+          ? { items: [], nextAtMs: null }
+          : pickWaiting({
+              nowMs: tx.nowMs,
+              questions: await waiting.readQuestions(tx.wired),
+              leavesOut: waiting.leavesOut,
+            });
+      }),
+    },
+
     // Whether nixie would let more through for some action that uses the second thing in place of the
     // first, so moving something from one group to the other widens access.
     isWider: kit.policyPort(async (tx, from: SubjectRef, to: SubjectRef) => {
@@ -466,10 +541,22 @@ export function createRules(options: RulesOptions) {
     // may suggest a rule.
     recordAnswer: kit.port((tx, answered: AnsweredAsk) => writeAnswer(suggesting, tx, answered)),
 
-    // The rules that would let the task run without asking now, in words. It writes none of them.
-    readTaskProposal: kit.readPort(grants.readProposal),
+    // Has nixie open a card with the rules that would let the task run without asking, and gives them in
+    // words, or null when no rule is due. It writes none of the rules.
+    offerTaskRules: kit.port(taskOffers.writeOffer),
 
-    // Takes back what a yes to the task's card added, once the task has ended.
-    takeBackTask: kit.port(grants.writeTakenBack),
+    // Takes back what a yes to the task's card added, once the task ended or was given more, and closes a
+    // card that still waits.
+    takeBackTask: kit.port(async (tx, task: SubjectRef) => {
+      await taskOffers.writeOffersClosed(tx, task);
+      await grants.writeTakenBack(tx, { task });
+    }),
+
+    // Each place that a task asks for, in the one form that rules compare, or why one is no place.
+    parseTaskPlaces: (lines: readonly string[]) =>
+      parseTaskPlaces(lines, new Set(Object.keys(placeLists))),
+
+    // The places asked for that a starter's own places don't cover, both as parseTaskPlaces gives them.
+    collectWiderPlaces,
   };
 }

@@ -2,8 +2,8 @@ import type { ApplyTx } from '@heynixie/kernel';
 import type { z } from 'zod';
 import { TASK_SUBJECT_TYPE } from '../../constants.ts';
 import type { TasksScope } from '../../types.ts';
-import { readOfferedRules } from '../grant/read-offered-rules.ts';
-import type { offeredRules } from '../grant/read-offered-rules.ts';
+import { writeRulesOffered } from '../grant/write-rules-offered.ts';
+import type { offeredRules } from '../grant/write-rules-offered.ts';
 import { writeModelsTaken } from '../runs/write-models-taken.ts';
 import { writePricesFound } from '../runs/write-prices-found.ts';
 import { writeTaskWait } from '../triggers/write-task-wait.ts';
@@ -79,6 +79,6 @@ export async function writeTaskChanged(
   return {
     kind: 'changed',
     firstAtMs: wait?.nextAtMs ?? null,
-    rules: await readOfferedRules(tx, parts, task),
+    rules: await writeRulesOffered(tx, parts, task),
   };
 }

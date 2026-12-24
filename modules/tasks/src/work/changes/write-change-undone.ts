@@ -9,8 +9,8 @@ import type { TaskChangeRow, TasksScope } from '../../types.ts';
 import { TASK_KINDS } from '../constants.ts';
 import { collectChangedFields } from '../definition/collect-changed-fields.ts';
 import { writeTaskChanged } from '../definition/write-task-changed.ts';
-import { readOfferedRules } from '../grant/read-offered-rules.ts';
-import type { offeredRules } from '../grant/read-offered-rules.ts';
+import { writeRulesOffered } from '../grant/write-rules-offered.ts';
+import type { offeredRules } from '../grant/write-rules-offered.ts';
 import type { versionForgottenRefusal } from '../operations/change-refusal.ts';
 import type { nameTakenRefusal, waitRefusal } from '../operations/create-refusal.ts';
 import { writeFirstThread } from '../runs/write-first-thread.ts';
@@ -185,5 +185,5 @@ async function writeReopened(
 
   await writeFirstThread(tx, parts, reopened);
 
-  return { kind: 'undone', rules: await readOfferedRules(tx, parts, reopened) };
+  return { kind: 'undone', rules: await writeRulesOffered(tx, parts, reopened) };
 }

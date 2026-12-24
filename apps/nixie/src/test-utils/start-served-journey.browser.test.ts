@@ -68,10 +68,6 @@ async function setupTest() {
     writeModel: (turns: readonly JourneyTurn[]) => writeJourneyModel(folder, turns),
     readTexts: readModelRequestTexts,
 
-    // The draft of a rule that allows the effects, as the rule's page takes it.
-    buildRuleDraft: (effects: readonly string[]) =>
-      JSON.stringify({ name: 'ferns', ruling: 'allow', effects }),
-
     // Puts a server in front of nixie that counts the live streams a browser holds.
     countStreams: (served: ServedJourney): StreamCounter => {
       const counter = startStreamCounter(served.url);
@@ -464,6 +460,7 @@ test('it brings why an approval was refused into view, on a card taller than a p
 
   await page.signIn();
   await page.view.navigate(`${served.url}/approvals`);
+  await page.openCards();
   await page.waitForSelector('button[name=approve]:enabled');
 
   await page.replaceReplies('kernel.answer', {
@@ -528,6 +525,7 @@ test('it runs a read that a rule asks about once you approve its card', async ()
   await laptop.act('conversation.post', { text: 'Remind me to water the ferns, then list it.' });
   await page.signIn();
   await page.view.navigate(`${served.url}/approvals`);
+  await page.openCards();
   await page.waitForText('List upcoming reminders');
   await page.waitForSelector('button[name=approve]:enabled');
   await page.view.click('button[name=approve]');
@@ -590,8 +588,17 @@ test.each([
   });
 
   await laptop.act('conversation.post', { text: 'Note when to water each bed.' });
+
+  // both wait before the page opens, because a later card stands in a part of its own
+  await waitFor(async () => {
+    const open = await laptop.act('kernel.questions', { state: 'open' });
+
+    invariant(open.kind === 'done' && open.value.length === 2, 'both questions do not wait yet');
+  });
+
   await page.signIn();
   await page.view.navigate(`${served.url}/approvals`);
+  await page.openCards();
   await page.waitForSelector('section:nth-of-type(2) button[name=approve]:enabled');
   await page.replaceReplies('kernel.answer', row.reply);
 
@@ -898,6 +905,7 @@ test('it lets you press an old approval or forget old words only after a tab you
   const approvals = await openBrowserPage(served.url, served.issueCode);
 
   await approvals.view.navigate(`${served.url}/approvals`);
+  await approvals.openCards();
   await approvals.waitForSelector('button[name=approve]:enabled');
 
   const label = await approvals.view.evaluate<string>(
@@ -1291,17 +1299,14 @@ test('it takes one passkey tap for the rules you widen in ten minutes, for the s
   await laptop.clickButton('Add a passkey');
   await laptop.waitForSelector('body:not(:has([role=dialog]))');
   await laptop.view.navigate(`${served.url}/rules/${rule}`);
-  await laptop.waitForSelector('textarea[aria-label=Draft]');
+  await laptop.waitForSelector('main textarea');
   await laptop.countSheets();
-  await laptop.writeField('textarea[aria-label=Draft]', ctx.buildRuleDraft(['notebook.write']));
+  await laptop.updateOption('main select', 'allow');
   await laptop.clickButton('Save');
   await laptop.waitForText('Saved as version 2.');
 
-  await laptop.writeField(
-    'textarea[aria-label=Draft]',
-    ctx.buildRuleDraft(['notebook.write', 'notebook.retire']),
-  );
-
+  // the first box of the form names the actions, one a line
+  await laptop.writeField('main textarea', 'notebook.write\nnotebook.retire');
   await laptop.clickButton('Save');
   await laptop.waitForText('Saved as version 3.');
 
@@ -1311,14 +1316,9 @@ test('it takes one passkey tap for the rules you widen in ten minutes, for the s
   await laptop.view.cdp('Network.clearBrowserCookies');
   await laptop.signIn();
   await laptop.view.navigate(`${served.url}/rules/${rule}`);
-  await laptop.waitForSelector('textarea[aria-label=Draft]');
+  await laptop.waitForSelector('main textarea');
   await laptop.countSheets();
-
-  await laptop.writeField(
-    'textarea[aria-label=Draft]',
-    ctx.buildRuleDraft(['notebook.write', 'notebook.retire', 'memory.forget']),
-  );
-
+  await laptop.writeField('main textarea', 'notebook.write\nnotebook.retire\nmemory.forget');
   await laptop.clickButton('Save');
   await laptop.waitForText('Saved as version 4.');
 

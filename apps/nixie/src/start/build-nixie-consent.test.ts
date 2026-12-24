@@ -179,6 +179,12 @@ test('it gives a question about restoring a skill as long as one about retiring 
   });
 });
 
+test('it gives a suggested rule 14 days to wait for an answer', async () => {
+  const ctx = await setupTest();
+
+  expect(ctx.questionLimitsMs?.['rules.suggest']).toBe(14 * 24 * 60 * 60 * 1000);
+});
+
 test('it gives a question about a rule change 14 days to wait for an answer', async () => {
   const ctx = await setupTest();
 

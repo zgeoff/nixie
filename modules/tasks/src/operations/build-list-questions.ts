@@ -25,7 +25,7 @@ const listQuestionsInput = z.strictObject({
     .string()
     .exactOptional()
     .describe(
-      'Only proposals to run one tool, by its name, such as rules_grant_task. Leave it out for every tool.',
+      'Only proposals to run one tool, by its name, such as rules_change. Leave it out for every tool.',
     ),
 });
 

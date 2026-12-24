@@ -7,7 +7,7 @@ import { GUARDED_MODEL_EFFECT, OWN_NOTES_EFFECT } from '../constants.ts';
 import { SETTING_LABELS } from '../definition/constants.ts';
 import { formatSetting } from '../definition/format-setting.ts';
 import { writeTaskChanged } from '../definition/write-task-changed.ts';
-import { offeredRules } from '../grant/read-offered-rules.ts';
+import { offeredRules } from '../grant/write-rules-offered.ts';
 import { changeTaskInput } from '../inputs/change-task-input.ts';
 import type { ChangeTaskInput } from '../inputs/change-task-input.ts';
 import type { DefinitionWords } from '../state/parse-definition-words.ts';
@@ -27,7 +27,7 @@ const DESCRIPTION = [
   'Changes a task that has not ended, and keeps its ID, its thread and all that you leave out.',
   'Use it to give a task a new brief, another time or trigger, other tools or limits, or another way to report.',
   'An ongoing task gets a new brief as a message and works by it from then on. A task that starts fresh each time works by it from its next start. New limits hold from the next run.',
-  'When the result lists rule changes, the task would ask {{ owner.name }} at each run, so call rules_grant_task to offer the rules on one card.',
+  "When the result lists rule changes, nixie shows {{ owner.name }} one card for all of them, so don't ask for them yourself.",
   'To give a task one more piece of work, use tasks_message.',
 ].join(' ');
 

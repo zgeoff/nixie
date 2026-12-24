@@ -1438,6 +1438,7 @@ test('it asks the model for a readable time only in the fields that carry a time
     'notebook_list',
     'reminders_reschedule',
     'reminders_set',
+    'rules_change',
     'rules_propose_mandate',
     'tasks_change',
     'tasks_create',
