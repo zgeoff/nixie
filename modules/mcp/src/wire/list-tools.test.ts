@@ -19,6 +19,27 @@ test('it reads each page of a listing', async () => {
   });
 });
 
+test('it gives each page of an older session a request ID of its own', async () => {
+  const server = buildServerLine([
+    new Response('no', { status: 400 }),
+    { result: { protocolVersion: '2025-06-18' } },
+    new Response(null, { status: 202 }),
+    { result: { tools: [], nextCursor: 'p2' } },
+    { result: { tools: [], nextCursor: 'p3' } },
+    { result: { tools: [] } },
+  ]);
+
+  await listTools(server.line, 'orchard', new AbortController().signal);
+
+  expect(server.sent.slice(1)).toStrictEqual([
+    expect.objectContaining({ id: 1, method: 'initialize' }),
+    expect.objectContaining({ method: 'notifications/initialized' }),
+    expect.objectContaining({ id: 2, params: {} }),
+    expect.objectContaining({ id: 3, params: { cursor: 'p2' } }),
+    expect.objectContaining({ id: 4, params: { cursor: 'p3' } }),
+  ]);
+});
+
 test('it gives up on a listing of more than 20 pages', async () => {
   const pages = Array.from({ length: 21 }, () => ({ result: { tools: [], nextCursor: 'next' } }));
   const server = buildServerLine(pages);

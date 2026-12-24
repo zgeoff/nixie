@@ -14,13 +14,23 @@ async function setupTest(options: Pick<StandInOptions, 'speaks' | 'tools'>) {
   const judged = new Map<string, unknown>();
 
   // Takes the place of the server's own answer to a call, once a test sets it.
-  const outside: { answer: ((request: Request) => Promise<Response>) | null } = { answer: null };
+  const outside: {
+    answer: ((request: Request) => Promise<Response>) | null;
+
+    // Answers nothing at all.
+    isSilent: boolean;
+  } = { answer: null, isSilent: false };
 
   const ctx = await startOrchardHost({
-    findSite: () => (request) =>
-      request.headers.get('mcp-method') === 'tools/call' && outside.answer !== null
+    findSite: () => (request) => {
+      if (outside.isSilent) {
+        return new Promise(() => {});
+      }
+
+      return request.headers.get('mcp-method') === 'tools/call' && outside.answer !== null
         ? outside.answer(request)
-        : server.answerRequest(request),
+        : server.answerRequest(request);
+    },
     policy: (_wired, input) => {
       if (input.operation.startsWith('orchard.')) {
         judged.set(input.operation, input.impact);
@@ -66,6 +76,39 @@ test('it saves each picture of an answer as a file, and returns the texts beside
     },
     saved: [{ kind: 'present', payload: { name: 'paint-1.png' } }],
   });
+});
+
+test('it returns the rest of an answer whose picture it can not store, and counts the picture', async () => {
+  const ctx = await setupTest({ tools: [buildPaintingTool()] });
+
+  ctx.breakStorage();
+
+  const painted = await ctx.you().actByName('orchard.paint', {});
+
+  expect(painted).toMatchObject({
+    kind: 'done',
+    value: {
+      text: 'The orchard at noon.\n\n[nixie left out 1 part of the answer]',
+      pictures: [],
+    },
+  });
+});
+
+test('it says that nothing changed when an older server is silent through the handshake', async () => {
+  const ctx = await setupTest({ tools: [buildTool()], speaks: 'older' });
+
+  ctx.outside.isSilent = true;
+
+  const pruning = ctx.you().actByName('orchard.prune', { tree: 'pear' });
+
+  await waitForQuiet();
+
+  await ctx.advance(60_000);
+
+  const pruned = await pruning;
+
+  expect(pruned).toMatchObject({ kind: 'sent', outcome: { kind: 'failed' } });
+  expect(pruned).not.toHaveProperty('outcome.mayHaveGone');
 });
 
 test('it loses the pictures of a call that is forgotten', async () => {

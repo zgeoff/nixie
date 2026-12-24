@@ -24,7 +24,7 @@ test('it returns what the tool answers', async () => {
 
   const reply = await ctx.call();
 
-  expect(reply).toStrictEqual({ kind: 'done', text: 'Dug.', pictures: [] });
+  expect(reply).toStrictEqual({ kind: 'done', text: 'Dug.', pictures: [], leftOut: 0 });
 });
 
 test.each([

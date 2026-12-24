@@ -1,3 +1,4 @@
+import { SendRefusedError } from '@heynixie/kernel';
 import type { Clock } from '@heynixie/kernel';
 import { toSettledResult } from '@zgeoff/std';
 import { ServerFaultError } from '../server-fault-error.ts';
@@ -33,8 +34,13 @@ export async function withLimit<T>(
   try {
     return await work(AbortSignal.any([limit.signal, late.signal]));
   } catch (error) {
-    // A request says only that it was cut off.
-    if (late.signal.aborted && !limit.signal.aborted && !done.signal.aborted) {
+    // A request says only that it was cut off, and a refusal says that nothing changed.
+    if (
+      late.signal.aborted &&
+      !limit.signal.aborted &&
+      !done.signal.aborted &&
+      !(error instanceof SendRefusedError)
+    ) {
       throw late.signal.reason;
     }
 

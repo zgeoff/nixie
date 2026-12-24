@@ -37,6 +37,7 @@ export async function callTool(line: ServerLine, call: ToolCall): Promise<DoneRe
     maxBytes: MAX_REPLY_BYTES,
     signal: call.signal,
     session,
+    index: 0,
   });
 
   if (answer.kind === 'status' && answer.status >= 500) {

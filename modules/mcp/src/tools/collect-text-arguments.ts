@@ -1,62 +1,25 @@
 import type { JsonObject } from '@heynixie/kernel';
 import { isRecord } from '@zgeoff/std';
+import { collectArgumentForms } from './collect-argument-forms.ts';
+import { isOpenForm } from './is-open-form.ts';
 
-// Each argument at the top of a tool's form that can hold text, inside an object, a list or a reference
-// too. A rule may read every other, such as a number. An argument with no type counts as text. The form
-// is one that nixie can check, so its references end.
-export function collectTextArguments(form: JsonObject): readonly string[] {
+// Each argument that can hold free text, at any depth, or null for a form that takes arguments it doesn't
+// name. A rule may read every other, such as a number or one of a few words that the form lists. An
+// argument with no type counts as text. The form's references end, because nixie can check it.
+export function collectTextArguments(form: JsonObject): readonly string[] | null {
+  if (isOpenForm(form)) {
+    return null;
+  }
+
   const parts = form['$defs'] ?? form['definitions'];
   const known = isRecord(parts) ? parts : {};
 
-  return [...collectArguments(form, known)].flatMap(([name, forms]) =>
+  return [...collectArgumentForms(form)].flatMap(([name, forms]) =>
     forms.some((one) => canHoldText(one, known)) ? [name] : [],
   );
 }
 
 type Parts = Readonly<Record<string, unknown>>;
-
-// The forms of each argument, from every part of the whole form that names arguments.
-function collectArguments(form: unknown, parts: Parts): ReadonlyMap<string, readonly unknown[]> {
-  const found = new Map<string, readonly unknown[]>();
-
-  const add = (name: string, forms: readonly unknown[]) => {
-    found.set(name, [...(found.get(name) ?? []), ...forms]);
-  };
-
-  if (!isRecord(form)) {
-    return found;
-  }
-
-  if (isRecord(form['properties'])) {
-    for (const [name, one] of Object.entries(form['properties'])) {
-      add(name, [one]);
-    }
-  }
-
-  const joined = [resolveRef(form, parts), ...collectBranches(form)];
-
-  for (const branch of joined) {
-    for (const [name, forms] of collectArguments(branch, parts)) {
-      add(name, forms);
-    }
-  }
-
-  return found;
-}
-
-function resolveRef(form: Parts, parts: Parts): unknown {
-  const ref = form['$ref'];
-
-  return typeof ref === 'string' ? parts[ref.slice(ref.lastIndexOf('/') + 1)] : undefined;
-}
-
-function collectBranches(form: Parts): readonly unknown[] {
-  return ['anyOf', 'oneOf', 'allOf'].flatMap((key) => toList(form[key]));
-}
-
-function toList(value: unknown): readonly unknown[] {
-  return Array.isArray(value) ? value : [];
-}
 
 function canHoldText(form: unknown, parts: Parts): boolean {
   if (!isRecord(form)) {
@@ -68,11 +31,11 @@ function canHoldText(form: unknown, parts: Parts): boolean {
   }
 
   if (Array.isArray(form['enum'])) {
-    return form['enum'].some((value) => isTextual(value));
+    return form['enum'].some((value) => isNested(value));
   }
 
   if ('const' in form) {
-    return isTextual(form['const']);
+    return isNested(form['const']);
   }
 
   const types = [form['type']].flat();
@@ -92,8 +55,23 @@ function canHoldText(form: unknown, parts: Parts): boolean {
   });
 }
 
-function isTextual(value: unknown): boolean {
-  return typeof value === 'string' || (typeof value === 'object' && value !== null);
+function resolveRef(form: Parts, parts: Parts): unknown {
+  const ref = form['$ref'];
+
+  return typeof ref === 'string' ? parts[ref.slice(ref.lastIndexOf('/') + 1)] : undefined;
+}
+
+// A list or an object that the form spells out. No rule can compare one.
+function isNested(value: unknown): boolean {
+  return typeof value === 'object' && value !== null;
+}
+
+function collectBranches(form: Parts): readonly unknown[] {
+  return ['anyOf', 'oneOf', 'allOf'].flatMap((key) => toList(form[key]));
+}
+
+function toList(value: unknown): readonly unknown[] {
+  return Array.isArray(value) ? value : [];
 }
 
 function canListHoldText(form: Parts, parts: Parts): boolean {

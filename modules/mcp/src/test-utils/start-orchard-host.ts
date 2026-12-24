@@ -34,6 +34,7 @@ export async function startOrchardHost(options: OrchardOptions) {
   // The thread of each step that ran, in order.
   const steps: string[] = [];
   const latest: { service: SecretsService | null } = { service: null };
+  const storage = createMemoryStorage();
 
   const createParts = () => {
     const service = secrets.create({
@@ -58,7 +59,7 @@ export async function startOrchardHost(options: OrchardOptions) {
     });
 
     const filesService = files.create({
-      storage: createMemoryStorage(),
+      storage,
       userID: 'owner',
       threadType: THREAD_SUBJECT_TYPE,
       opensUploads: () => false,
@@ -166,6 +167,9 @@ export async function startOrchardHost(options: OrchardOptions) {
   return {
     you,
     steps,
+
+    // Lets no file be stored from now on.
+    breakStorage: storage.break,
     inBrowser,
     openThread,
     get host() {
@@ -234,6 +238,34 @@ export async function startOrchardHost(options: OrchardOptions) {
   };
 }
 
+function createMemoryStorage() {
+  const kept = new Map<string, Uint8Array>();
+
+  const state = { isBroken: false };
+
+  return {
+    isInStore: false,
+    break: () => {
+      state.isBroken = true;
+    },
+    write: (key: string, bytes: Uint8Array) => {
+      if (state.isBroken) {
+        return Promise.reject(new Error('the disk is full'));
+      }
+
+      kept.set(key, bytes);
+
+      return Promise.resolve();
+    },
+    read: (key: string) => Promise.resolve(kept.get(key) ?? null),
+    remove: (key: string) => {
+      kept.delete(key);
+
+      return Promise.resolve();
+    },
+  };
+}
+
 interface YardScope extends Scope {
   readonly name: 'yard';
   readonly tables: object;
@@ -259,23 +291,4 @@ function createYard(steps: string[]) {
   });
 
   return { feature: kit.feature({ operations: {} }), work: kit.uses.work };
-}
-
-function createMemoryStorage() {
-  const kept = new Map<string, Uint8Array>();
-
-  return {
-    isInStore: false,
-    write: (key: string, bytes: Uint8Array) => {
-      kept.set(key, bytes);
-
-      return Promise.resolve();
-    },
-    read: (key: string) => Promise.resolve(kept.get(key) ?? null),
-    remove: (key: string) => {
-      kept.delete(key);
-
-      return Promise.resolve();
-    },
-  };
 }

@@ -18,6 +18,9 @@ export interface ServerRequest {
 
   // The handshake that this request follows, or null for the current form, which has none.
   readonly session: OlderSession | null;
+
+  // Which request of its listing or its call this is, from 0. A session takes each ID once.
+  readonly index: number;
 }
 
 export type Answer =
@@ -27,8 +30,8 @@ export type Answer =
   // The status was no success. The body may still hold an error of the protocol.
   | { readonly kind: 'status'; readonly status: number; readonly error: ReplyError | null };
 
-// The handshake takes the first.
-const REQUEST_ID = 2;
+// The handshake takes the one before.
+const FIRST_ID = 2;
 
 const META = {
   'io.modelcontextprotocol/protocolVersion': PROTOCOL_VERSION,
@@ -39,12 +42,14 @@ const META = {
 // One request to a server, in the form that its session says. It throws when nobody can tell what
 // became of the request.
 export async function sendRequest(line: ServerLine, request: ServerRequest): Promise<Answer> {
+  const id = FIRST_ID + request.index;
+
   const response = await line.network.fetch(line.url, {
     method: 'POST',
     headers: { ...JSON_HEADERS, ...buildHeaders(request) },
     body: JSON.stringify({
       jsonrpc: '2.0',
-      id: REQUEST_ID,
+      id,
       method: request.method,
       params: request.session === null ? { ...request.params, _meta: META } : request.params,
     }),
@@ -59,7 +64,7 @@ export async function sendRequest(line: ServerLine, request: ServerRequest): Pro
     return { kind: 'status', status: response.status, error: parseErrorBody(text) };
   }
 
-  const reply = await readReply(response, REQUEST_ID);
+  const reply = await readReply(response, id);
 
   if (reply?.error !== undefined) {
     return { kind: 'error', error: reply.error };

@@ -27,21 +27,22 @@ export async function listTools(
   let cursor: string | undefined;
   let session: OlderSession | null = null;
 
-  const sendPage = (): Promise<Answer> =>
+  const sendPage = (index: number): Promise<Answer> =>
     sendRequest(line, {
       method: 'tools/list',
       params: cursor === undefined ? {} : { cursor },
       maxBytes: MAX_LISTING_BYTES,
       signal,
       session,
+      index,
     });
 
   for (let page = 0; page < MAX_PAGES; page += 1) {
-    let answer = await sendPage();
+    let answer = await sendPage(page);
 
     if (page === 0 && isOlderServer(answer)) {
       session = await openSession(line, signal);
-      answer = await sendPage();
+      answer = await sendPage(page);
     }
 
     const parsed = parsePage(answer, line.access);

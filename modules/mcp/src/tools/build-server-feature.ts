@@ -1,8 +1,10 @@
 import type { Files } from '@heynixie/files';
 import { SendRefusedError, defineFeature, done, field, refuse } from '@heynixie/kernel';
 import type { Clock, Feature, JsonObject, JsonValue, Operation, Scope } from '@heynixie/kernel';
+import { toSettledResult } from '@zgeoff/std';
 import { z } from 'zod';
 import { toServerContact } from '../address/to-server-contact.ts';
+import { addLeftOutLine } from '../call/add-left-out-line.ts';
 import type { Picture } from '../call/build-reply.ts';
 import type { PictureType } from '../call/pick-picture-type.ts';
 import { withLimit } from '../limit/with-limit.ts';
@@ -167,16 +169,23 @@ function buildTool(
         for (const [index, picture] of reply.pictures.entries()) {
           const name = buildPictureName(tool.name, index, picture);
 
-          const one = await parts.files.stage(
-            { name, mediaType: picture.mediaType, bytes: picture.bytes },
-            context,
+          // The tool has done its work by now, so a picture that nixie can't store costs only itself.
+          const one = await toSettledResult(
+            parts.files.stage(
+              { name, mediaType: picture.mediaType, bytes: picture.bytes },
+              context,
+            ),
           );
 
-          staged.push(one.staged);
+          if (one.status === 'fulfilled') {
+            staged.push(one.value.staged);
+          }
         }
 
+        const lost = reply.pictures.length - staged.length;
+
         return {
-          text: reply.text,
+          text: addLeftOutLine(reply.text, reply.leftOut + lost),
           ...(reply.data === undefined ? {} : { data: reply.data }),
           staged,
         };
@@ -193,11 +202,13 @@ function buildTool(
 }
 
 function buildFacts(server: ConnectedServer, tool: ListedTool, version: string) {
+  const content = collectTextArguments(tool.inputSchema);
+
   return {
     description: tool.description,
 
-    // A rule may read every argument but these, such as a number.
-    content: collectTextArguments(tool.inputSchema),
+    // A rule may read every argument but these, such as a number, and none when it is left out.
+    ...(content === null ? {} : { content }),
     impact: () => ({
       changesData: !tool.isReadOnly,
       undoable: tool.isUndoable,

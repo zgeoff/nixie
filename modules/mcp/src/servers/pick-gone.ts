@@ -1,6 +1,9 @@
 import type { ConnectedServer, Listing } from '../types.ts';
 
-// Each tool that the server listed once and lists no more, the longest gone first.
+// So a server that keeps renaming its tools can't fill the list.
+const MAX_GONE = 50;
+
+// The tools that the server listed once and lists no more, the longest gone first.
 export function pickGone(
   before: Pick<ConnectedServer, 'gone' | 'listing'>,
   listing: Listing,
@@ -12,5 +15,5 @@ export function pickGone(
     ...(before.listing?.tools ?? []).map((tool) => tool.name),
   ]);
 
-  return [...known].filter((name) => !listed.has(name));
+  return [...known].filter((name) => !listed.has(name)).slice(-MAX_GONE);
 }

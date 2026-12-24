@@ -11,8 +11,8 @@ export function toOutputSchema(form: JsonObject): z.ZodType<JsonValue> | null {
     return null;
   }
 
-  const shown = toInlinedForm(form);
-  const schema = z.unknown().pipe(checked).pipe(z.json());
+  const shown = toInlinedForm(checked.form);
+  const schema = z.unknown().pipe(checked.schema).pipe(z.json());
 
   // oxlint-disable-next-line eslint/no-underscore-dangle -- Zod keeps this hook there
   schema._zod.toJSONSchema = () => ({ ...shown, field: 'outside-text' });
@@ -21,7 +21,8 @@ export function toOutputSchema(form: JsonObject): z.ZodType<JsonValue> | null {
 }
 
 // The form with each reference replaced by what it names, because the data is one field of a larger
-// form, where a reference would lead elsewhere. The form's check already refused one with no end.
+// form, where a reference would lead elsewhere. It takes only a form whose references end soon, because
+// the work doubles with each part that names the next one twice.
 function toInlinedForm(form: JsonObject): JsonObject {
   const { $defs, definitions, ...root } = form;
   const parts = $defs ?? definitions;

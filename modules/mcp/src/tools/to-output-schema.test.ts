@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { toOutputSchema } from './to-output-schema.ts';
 
@@ -30,4 +31,24 @@ test('it returns nothing for a form that points at a part it does not have', () 
   const schema = toOutputSchema({ type: 'object', properties: { tree: { $ref: '#/$defs/no' } } });
 
   expect(schema).toBeNull();
+});
+
+test('it shows a form whose example or default points at a part over and over, without either', () => {
+  const parts = Object.fromEntries(
+    Array.from({ length: 40 }, (_, index) => {
+      const next = { $ref: `#/$defs/d${index + 1}` };
+
+      return [`d${index}`, { type: 'string', default: [next, next], examples: [next, next] }];
+    }),
+  );
+
+  const schema = toOutputSchema({
+    type: 'object',
+    properties: { tree: { $ref: '#/$defs/d0' } },
+    $defs: parts,
+  });
+
+  invariant(schema);
+
+  expect(z.toJSONSchema(schema)).toMatchObject({ properties: { tree: { type: 'string' } } });
 });

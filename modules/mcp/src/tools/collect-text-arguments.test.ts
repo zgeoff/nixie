@@ -31,9 +31,10 @@ test.each([
     [],
   ],
   ['an object that says nothing of its other keys', { any: { type: 'object' } }, ['any']],
-  ['words to choose from', { color: { enum: ['red', 'blue'] } }, ['color']],
+  ['words to choose from', { color: { enum: ['red', 'blue'] } }, []],
+  ['objects to choose from', { color: { enum: [{ name: 'red' }] } }, ['color']],
   ['numbers to choose from', { size: { enum: [1, 2] } }, []],
-  ['one fixed word', { mode: { const: 'fast' } }, ['mode']],
+  ['one fixed word', { mode: { const: 'fast' } }, []],
   ['one fixed number', { mode: { const: 1 } }, []],
   ['an argument with no type', { thing: {} }, ['thing']],
 ])('it finds the arguments that can hold text for %s', (_name, properties, names) => {
@@ -62,4 +63,17 @@ test('it finds an argument that another part of the form names', () => {
 
 test('it finds nothing in a form with no arguments', () => {
   expect(collectTextArguments({ type: 'object' })).toStrictEqual([]);
+});
+
+test.each([
+  ['any other argument', true],
+  ['any other argument of one form', { type: 'integer' }],
+])('it returns null for a form that takes %s, because nobody can name them all', (_name, other) => {
+  const form = {
+    type: 'object',
+    properties: { row: { type: 'integer' } },
+    additionalProperties: other,
+  };
+
+  expect(collectTextArguments(form)).toBeNull();
 });

@@ -70,8 +70,8 @@ export function buildToolLister(parts: ToolListerParts): Worker<MCPScope> {
     await context.write(async (tx) => {
       const current = list.findByID(server.id);
 
-      // It can be gone, or be at another address, by the time that it answered.
-      if (current?.address.url === server.address.url && !signal.aborted) {
+      // A change of any server ends the round, so what answered is still at this address.
+      if (current !== null && !signal.aborted) {
         await writeListing(tx, parts.news, current, listing);
       }
     });

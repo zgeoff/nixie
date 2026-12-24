@@ -53,6 +53,14 @@ test('it adds no default of the server to a call, and still wants an argument th
 test.each([
   ['a form for something other than an object', { type: 'string' }],
   [
+    'a form whose arguments are behind a reference',
+    { type: 'object', $ref: '#/$defs/row', $defs: { row: { properties: {} } } },
+  ],
+  [
+    'a form with a branch behind a reference',
+    { type: 'object', allOf: [{ $ref: '#/$defs/row' }], $defs: { row: { properties: {} } } },
+  ],
+  [
     'a form that points at a part it does not have',
     { type: 'object', properties: { row: { $ref: '#/$defs/row' } } },
   ],
@@ -62,4 +70,24 @@ test.each([
   ],
 ])('it returns null for %s', (_name, form) => {
   expect(toInputSchema(form)).toBeNull();
+});
+
+test.each([
+  ['an argument that the form names', { row: 2 }, true],
+  ['an argument that a branch of the form names', { depth: 2 }, true],
+  ['one that the form names nowhere', { row: 2, note: 'pear' }, false],
+])('it answers whether a call may hold %s', (_name, input, fits) => {
+  const schema = toInputSchema({
+    type: 'object',
+    properties: { row: { type: 'integer' } },
+    anyOf: [{ properties: { depth: { type: 'integer' } } }, { required: ['row'] }],
+  });
+
+  expect(schema?.safeParse(input).success).toBe(fits);
+});
+
+test('it takes any other argument when the form says so', () => {
+  const schema = toInputSchema({ type: 'object', additionalProperties: { type: 'string' } });
+
+  expect(schema?.safeParse({ note: 'pear' }).success).toBe(true);
 });

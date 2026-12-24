@@ -7,8 +7,15 @@ import { isBoundedForm } from './is-bounded-form.ts';
 // that nobody saw, and an example is no part of the check.
 const UNCHECKED: ReadonlySet<string> = new Set(['pattern', 'default', 'examples']);
 
+interface Checked {
+  readonly schema: z.ZodType;
+
+  // The part of the form that the schema checks, whose references end soon.
+  readonly form: JsonObject;
+}
+
 // The schema that checks a value against a server's form, or null when nixie can't build one.
-export function toCheckedSchema(form: JsonObject): z.ZodType | null {
+export function toCheckedSchema(form: JsonObject): Checked | null {
   const checked = buildToolForm(form, UNCHECKED);
 
   if (checked === null || !isBoundedForm(checked)) {
@@ -16,7 +23,7 @@ export function toCheckedSchema(form: JsonObject): z.ZodType | null {
   }
 
   try {
-    return z.fromJSONSchema(checked);
+    return { schema: z.fromJSONSchema(checked), form: checked };
   } catch {
     return null;
   }

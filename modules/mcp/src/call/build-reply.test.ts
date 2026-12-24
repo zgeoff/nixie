@@ -24,10 +24,10 @@ test('it joins the texts with a blank line between them', () => {
     ctx.plain,
   );
 
-  expect(reply).toStrictEqual({ kind: 'done', text: 'one\n\ntwo', pictures: [] });
+  expect(reply).toStrictEqual({ kind: 'done', text: 'one\n\ntwo', pictures: [], leftOut: 0 });
 });
 
-test('it gives each picture by the type of its bytes, and counts every other part in a last line', () => {
+test('it gives each picture by the type of its bytes, and counts every other part', () => {
   const ctx = setupTest();
 
   const reply = buildReply(
@@ -45,8 +45,9 @@ test('it gives each picture by the type of its bytes, and counts every other par
 
   expect(reply).toStrictEqual({
     kind: 'done',
-    text: 'one\n\n[nixie left out 3 parts of the answer]',
+    text: 'one',
     pictures: [{ mediaType: 'image/png', bytes: ctx.picture }],
+    leftOut: 3,
   });
 });
 
@@ -56,7 +57,7 @@ test('it counts only the words of the server against the limit', () => {
     { data: null, textChars: 4 },
   );
 
-  expect(reply).toMatchObject({ text: 'abcd\n\n[nixie left out 1 part of the answer]' });
+  expect(reply).toStrictEqual({ kind: 'done', text: 'abcd', pictures: [], leftOut: 1 });
 });
 
 test.each([
@@ -66,7 +67,7 @@ test.each([
   const ctx = setupTest();
   const reply = buildReply({ content, structuredContent: { count: 3 } }, ctx.plain);
 
-  expect(reply).toStrictEqual({ kind: 'done', text, pictures: [] });
+  expect(reply).toStrictEqual({ kind: 'done', text, pictures: [], leftOut: 0 });
 });
 
 test('it gives the whole data of a tool that lists an output form, and no text', () => {
@@ -78,7 +79,13 @@ test('it gives the whole data of a tool that lists an output form, and no text',
     ctx.counting,
   );
 
-  expect(reply).toStrictEqual({ kind: 'done', text: '', data: structuredContent, pictures: [] });
+  expect(reply).toStrictEqual({
+    kind: 'done',
+    text: '',
+    data: structuredContent,
+    pictures: [],
+    leftOut: 0,
+  });
 });
 
 test.each([

@@ -25,3 +25,11 @@ test('it counts a tool that is listed and left out as one that is there', () => 
 
   expect(pickGone(before, ctx.buildListing([], ['prune']))).toStrictEqual([]);
 });
+
+test('it keeps the 50 tools that were dropped last', () => {
+  const ctx = setupTest();
+  const older = Array.from({ length: 50 }, (_, index) => `old${index}`);
+  const before = { gone: older, listing: ctx.buildListing(['prune']) };
+
+  expect(pickGone(before, ctx.buildListing([]))).toStrictEqual([...older.slice(1), 'prune']);
+});

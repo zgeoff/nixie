@@ -24,6 +24,9 @@ export type ToolReply =
       // Set only for a tool that lists an output form, as the server sent it.
       readonly data?: JsonValue;
       readonly pictures: readonly Picture[];
+
+      // How many parts of the answer it holds nothing of.
+      readonly leftOut: number;
     }
 
   // The tool may have changed something before it failed.
@@ -67,7 +70,7 @@ export function buildReply(result: unknown, plan: ReplyPlan): ToolReply {
   if (plan.data !== null) {
     return parsed.structuredContent !== undefined &&
       plan.data.safeParse(parsed.structuredContent).success
-      ? { kind: 'done', text: '', data: parsed.structuredContent, pictures }
+      ? { kind: 'done', text: '', data: parsed.structuredContent, pictures, leftOut: 0 }
       : { kind: 'refused', reason: "the server's data doesn't fit the form that it lists" };
   }
 
@@ -79,12 +82,7 @@ export function buildReply(result: unknown, plan: ReplyPlan): ToolReply {
       ? JSON.stringify(parsed.structuredContent)
       : texts.join('\n\n');
 
-  const lines = [
-    cutText(body, plan.textChars),
-    ...(leftOut === 0 ? [] : [`[nixie left out ${formatParts(leftOut)} of the answer]`]),
-  ];
-
-  return { kind: 'done', text: lines.filter((line) => line !== '').join('\n\n'), pictures };
+  return { kind: 'done', text: cutText(body, plan.textChars), pictures, leftOut };
 }
 
 function parsePicture(data: string | undefined): Picture | null {
@@ -101,8 +99,4 @@ function parsePicture(data: string | undefined): Picture | null {
   } catch {
     return null;
   }
-}
-
-function formatParts(count: number): string {
-  return count === 1 ? '1 part' : `${count} parts`;
 }
