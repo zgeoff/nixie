@@ -171,7 +171,8 @@ interface ListedServer {
   url: string;
   within: string | null;
   access: 'key' | 'signed-in' | 'needs-sign-in';
-  signIn: { clientID: string; scopes: string[]; isEnded: boolean } | null; // null for a key
+  // null for a key. isEnded: you were signed in before, and have to sign in again
+  signIn: { clientID: string; scopes: string[]; isEnded: boolean } | null;
   trouble: { reason: string; nextTryAtMs: number } | null; // nixie's words. null while listings work
   isUnhealthy: boolean; // the third failure in a row, until a listing works
   tools: { name: string; isReadOnly: boolean }[] | null; // null until the first listing
