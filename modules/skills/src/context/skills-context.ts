@@ -1,27 +1,19 @@
+import { isListed } from '../lists/is-listed.ts';
 import type { CatalogBlock, CatalogQuery, ListedSkill } from '../types.ts';
 import { buildShownCatalog } from './build-shown-catalog.ts';
-import { renderSkillCatalog } from './render-skill-catalog.ts';
+import { renderListedSkillCatalog } from './render-listed-skill-catalog.ts';
 
 export interface SkillsContextOptions {
-  readonly conversationThreadID: string;
-
-  // the assistant's skills, from the committed state
+  // the skills in force, from the committed state
   readonly list: () => readonly ListedSkill[];
 }
 
-// The model loop's context reader for the skill catalog. It gives the conversation's model the
-// catalog once, and again only when a compaction or a forget drops it, or when the skills change.
+// The model loop's context reader for the skill catalog. It gives a thread's model the catalog once,
+// and again only when a compaction or a forget drops it, or when the skills change.
 export function skillsContext(
   options: SkillsContextOptions,
 ): (query: CatalogQuery, signal: AbortSignal) => Promise<readonly CatalogBlock[]> {
-  return (query) => {
-    const blocks =
-      query.threadID === options.conversationThreadID
-        ? collectCatalogBlocks(options, query, query.contextWindow)
-        : [];
-
-    return Promise.resolve(blocks);
-  };
+  return (query) => Promise.resolve(collectCatalogBlocks(options, query));
 }
 
 const CATALOG_SHARE = 0.02;
@@ -29,16 +21,21 @@ const CATALOG_SHARE = 0.02;
 function collectCatalogBlocks(
   options: SkillsContextOptions,
   query: CatalogQuery,
-  contextWindow: number,
 ): readonly CatalogBlock[] {
-  const skills = options.list();
-  const catalog = renderSkillCatalog(skills, Math.floor(contextWindow * CATALOG_SHARE));
+  const skills = options.list().filter((skill) => isListed(query.listed, skill));
+  const missing = collectMissingNames(query.listed, skills);
+
+  const catalog = renderListedSkillCatalog(
+    skills,
+    missing,
+    Math.floor(query.contextWindow * CATALOG_SHARE),
+  );
 
   if (catalog === null) {
     return [];
   }
 
-  const shownItem = buildShownCatalog(skills);
+  const shownItem = buildShownCatalog(skills, missing);
   const isGiven = query.givenItems.includes(shownItem);
 
   return isGiven
@@ -51,4 +48,18 @@ function collectCatalogBlocks(
           shownItems: [shownItem],
         },
       ];
+}
+
+// The names of a thread's own list that no skill has any more, once each, in name order.
+function collectMissingNames(
+  listed: CatalogQuery['listed'],
+  skills: readonly ListedSkill[],
+): readonly string[] {
+  if (listed === null || listed === 'all') {
+    return [];
+  }
+
+  const found = new Set(skills.map((skill) => skill.name));
+
+  return [...new Set(listed)].filter((name) => !found.has(name)).toSorted();
 }

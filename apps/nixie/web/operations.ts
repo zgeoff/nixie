@@ -4645,14 +4645,19 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Edits one file of a skill, and returns the new version. Use it to correct or extend a file you read with skills_read. To create a skill or replace all its files, use skills_write. Each file can hold up to 1 MiB and the skill up to 10 MiB.
-    // effects: skills.edit
+    // Edits one file of a skill, and returns the new version. Use it to correct or extend a file you read with skills_read. Give changes to replace passages, append to add at the end, or body to replace all the text. To create a skill or replace all its files, use skills_write. Each file can hold up to 1 MiB and the skill up to 10 MiB.
+    // effects: skills.edit, skills.write
     readonly 'skills.edit': {
       readonly input: {
         readonly name: string;
         readonly version: string;
         readonly path?: string;
         readonly body?: string;
+        readonly changes?: readonly {
+          readonly find: string;
+          readonly replace: string;
+          readonly all?: boolean;
+        }[];
         readonly append?: string;
       };
       readonly output: {
@@ -4678,24 +4683,113 @@ declare module '@heynixie/contract' {
         | {
             readonly kind: 'not-listed';
             readonly skill: string;
+          }
+        | {
+            readonly kind: 'no-match';
+            readonly change: number;
+          }
+        | {
+            readonly kind: 'many-matches';
+            readonly change: number;
+            readonly count: number;
+          }
+        | {
+            readonly kind: 'too-long';
           };
     };
 
-    // Returns the active skills you work on, each with its version and files.
+    // Returns every skill, retired ones too, each with its version, its files and whether it is on.
     // effects: skills.list
     readonly 'skills.list': {
       readonly input: Readonly<Record<string, never>>;
       readonly output: {
         readonly skills: readonly {
+          readonly skillID: string;
           readonly name: string;
-          readonly layer: 'owner' | 'assistant';
+          readonly layer: 'yours' | 'assistant';
+          readonly state: 'in-force' | 'stood-in-for' | 'retired';
+          readonly isOn: boolean;
           readonly description: string;
           readonly version: string;
+          readonly number: number;
           readonly coveredTools: readonly string[];
           readonly files: readonly string[];
         }[];
       };
       readonly refusal: never;
+    };
+
+    // Lists the versions of skills that the assistant saved with no question to you, newest first, each with whether you can still undo it.
+    // effects: skills.notices
+    readonly 'skills.notices': {
+      readonly input: {
+        readonly limit?: number;
+      };
+      readonly output: readonly {
+        readonly changeID: string;
+        readonly actionID: string;
+        readonly skillID: string;
+        readonly name: string;
+
+        // field: time
+        readonly atMs: number;
+        readonly version: string;
+        readonly number: number;
+        readonly isNew: boolean;
+        readonly hasYours: boolean;
+        readonly undo: 'available' | 'undone' | 'changed-since';
+      }[];
+      readonly refusal: never;
+    };
+
+    // Opens a skill at any version, with its files, what was in force before that version, and its history.
+    // effects: skills.open
+    readonly 'skills.open': {
+      readonly input: {
+        // field: id of skills.skill
+        readonly skillID: string;
+        readonly version?: number;
+      };
+      readonly output: {
+        readonly skillID: string;
+        readonly name: string;
+        readonly layer: 'yours' | 'assistant';
+        readonly state: 'in-force' | 'stood-in-for' | 'retired';
+        readonly isOn: boolean;
+        readonly description: string;
+        readonly version: string;
+        readonly number: number;
+        readonly coveredTools: readonly string[];
+        readonly files: readonly string[];
+        readonly contents: readonly {
+          readonly path: string;
+          readonly text: string;
+        }[];
+        readonly before:
+          | readonly {
+              readonly path: string;
+              readonly text: string;
+            }[]
+          | null;
+        readonly yours:
+          | readonly {
+              readonly path: string;
+              readonly text: string;
+            }[]
+          | null;
+        readonly history: readonly {
+          readonly changeID: string;
+          readonly kind: 'write' | 'edit' | 'retire' | 'restore';
+          readonly version: number;
+
+          // field: time
+          readonly atMs: number;
+          readonly actorID: string;
+        }[];
+      };
+      readonly refusal: {
+        readonly kind: 'not-found';
+      };
     };
 
     // Reads a skill on your list, and returns its version with its instructions and the names of its other files, or one of those files. Use it before you start work that matches a skill's description, and follow what it says. A skill grants nothing, so each action it describes is an ordinary tool call.
@@ -4736,8 +4830,8 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Restores a skill you retired, with its files, to your skill list. Use it when you follow its procedure again. It refuses while another skill on your list has the name.
-    // effects: skills.restore
+    // Restores a skill you retired, with its files, to your skill list. Use it when you follow its procedure again. It refuses while another skill on your list has the name, and for a skill that {{ owner.name }} retired.
+    // effects: skills.restore, skills.write
     readonly 'skills.restore': {
       readonly input: {
         readonly name: string;
@@ -4751,14 +4845,19 @@ declare module '@heynixie/contract' {
             readonly kind: 'restored';
             readonly name: string;
           };
-      readonly refusal: {
-        readonly kind: 'refused';
-        readonly reason: string;
-      };
+      readonly refusal:
+        | {
+            readonly kind: 'refused';
+            readonly reason: string;
+          }
+        | {
+            readonly kind: 'not-listed';
+            readonly skill: string;
+          };
     };
 
-    // Retires a skill you wrote. Use it to take a procedure you no longer follow off your skill list without losing its files. To bring it back, use skills_restore. You can't retire a skill from the definitions folder, because you didn't write it.
-    // effects: skills.retire
+    // Retires a skill you wrote. Use it to take a procedure you no longer follow off your skill list without losing its files. To bring it back, use skills_restore. You can't retire a skill that {{ owner.name }} wrote, or changed the words of.
+    // effects: skills.retire, skills.write
     readonly 'skills.retire': {
       readonly input: {
         readonly name: string;
@@ -4772,10 +4871,51 @@ declare module '@heynixie/contract' {
             readonly kind: 'restored';
             readonly name: string;
           };
-      readonly refusal: {
-        readonly kind: 'refused';
-        readonly reason: string;
+      readonly refusal:
+        | {
+            readonly kind: 'refused';
+            readonly reason: string;
+          }
+        | {
+            readonly kind: 'not-listed';
+            readonly skill: string;
+          };
+    };
+
+    // Switches a skill on or off for the conversation, and for each task with no skill list of its own.
+    // effects: skills.switch
+    readonly 'skills.switch': {
+      readonly input: {
+        readonly name: string;
+        readonly isOn: boolean;
       };
+      readonly output: {
+        readonly isOn: boolean;
+      };
+      readonly refusal: {
+        readonly kind: 'not-found';
+      };
+    };
+
+    // Undoes the latest change of a skill, and returns whether the skill is in force. An undo of a new skill retires it, of an edit puts back the version before, and of a retirement brings the skill back.
+    // effects: skills.undo
+    readonly 'skills.undo': {
+      readonly input: {
+        readonly changeID: string;
+      };
+      readonly output: {
+        readonly state: 'in-force' | 'retired';
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'not-found';
+          }
+        | {
+            readonly kind: 'changed-since';
+          }
+        | {
+            readonly kind: 'version-forgotten';
+          };
     };
 
     // Creates a skill, or replaces one with all its files, and returns its version. Use it to save steps that work for a recurring job. To change one file, use skills_edit. Each file can hold up to 1 MiB and the whole skill up to 10 MiB.
@@ -4808,6 +4948,10 @@ declare module '@heynixie/contract' {
         | {
             readonly kind: 'refused';
             readonly problems: readonly string[];
+          }
+        | {
+            readonly kind: 'not-listed';
+            readonly skill: string;
           };
     };
 

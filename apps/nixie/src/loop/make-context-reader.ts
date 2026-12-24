@@ -2,21 +2,26 @@ import type { AgentOptions, ContextSource } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { WiredRead } from '@heynixie/kernel';
 import { makeMemoryContext } from '@heynixie/memory';
+import type { SkillsOptions, skills } from '@heynixie/skills';
 import type { TaskContext } from '@heynixie/tasks';
 import { NIXIE_VERSION } from '../nixie-version.ts';
 import { TASKS_FEATURE } from '../start/constants.ts';
 import { makeStatusContext } from './make-status-context.ts';
 import type { StatusContextOptions } from './make-status-context.ts';
 
+type SkillCatalog = ReturnType<typeof skills>['catalog'];
+
 export interface ContextReaderNeeds extends Omit<StatusContextOptions, 'version'> {
-  readonly skillCatalog: ContextSource;
+  readonly skillCatalog: SkillCatalog;
+
+  // Which skills a thread has.
+  readonly readListed: SkillsOptions['readListed'];
 
   // What a task's thread was given to read.
   readonly readTaskContext: (wired: WiredRead, threadID: string) => Promise<TaskContext>;
 }
 
-// Reads the context sources of a thread: its status lines, then the skills for the conversation, then
-// memory. A task reads memory only when it was given it.
+// Reads the context sources of a thread: its status lines, then the skills it has, then memory. A task reads memory only when it was given it.
 export function makeContextReader(needs: ContextReaderNeeds): AgentOptions<never>['readContext'] {
   const status = { nowMs: needs.nowMs, ownerName: needs.ownerName };
 
@@ -28,18 +33,19 @@ export function makeContextReader(needs: ContextReaderNeeds): AgentOptions<never
   });
 
   return async (wired, feature, threadID) => {
+    const listed = await needs.readListed(wired, threadID);
+
+    const readSkills: ContextSource = (query, signal) =>
+      needs.skillCatalog({ ...query, listed }, signal);
+
     if (feature !== TASKS_FEATURE) {
-      return [
-        makeStatusContext({ ...status, version: NIXIE_VERSION }),
-        needs.skillCatalog,
-        remember,
-      ];
+      return [makeStatusContext({ ...status, version: NIXIE_VERSION }), readSkills, remember];
     }
 
     const context = await needs.readTaskContext(wired, threadID);
 
     const opening = makeStatusContext({ ...status, version: null });
 
-    return context.memory ? [opening, remember] : [opening];
+    return context.memory ? [opening, readSkills, remember] : [opening, readSkills];
   };
 }
