@@ -204,6 +204,7 @@ const codeRunOutput = z.object({
   isPrivate: z.boolean(),
 });
 
+// Only when the app wires readNote
 isPrivate: (_input, output) => output.isPrivate,
 ```
 
@@ -217,6 +218,10 @@ isPrivate: (_input, output) => output.isPrivate,
 - `isPrivate` is true when any note among the inputs is private. The activity page then keeps the
   output closed until you open it, as it does for a read of that note. This doesn't cover the files
   that the program wrote, or a later code run that reads them.
+- `code.run` declares `isPrivate` only when the app wires `readNote`. The kernel can't tell whether
+  a refused, failed or waiting call would have been private, so it closes every one of them on the
+  activity page for an operation that declares it. With notes, you therefore open a refused or
+  failed code run to read why, even when it read no note.
 
 ### The card
 
