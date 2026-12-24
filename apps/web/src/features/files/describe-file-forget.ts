@@ -23,7 +23,7 @@ export async function describeFileForget(
   read: ReadAct,
 
   // what came back from the action, when you opened its private words on the page
-  openedResult: ActionResult = null,
+  openedPrivateResult: ActionResult = null,
 ): Promise<ForgetDescription | null> {
   if (subject.type === FILE_SUBJECT_TYPE) {
     const file = await readFile(subject.id, read);
@@ -32,7 +32,7 @@ export async function describeFileForget(
   }
 
   if (subject.type === ACTION_SUBJECT_TYPE) {
-    return describeCodeRunAction(subject.id, openedResult, read);
+    return describeCodeRunAction(subject.id, openedPrivateResult, read);
   }
 
   return subject.type === MESSAGE_SUBJECT_TYPE ? describeMessageFiles(subject.id, read) : null;
@@ -131,11 +131,11 @@ function formatName(file: Pick<FileFacts, 'name'>): string {
 // one, takes nothing more with it.
 async function describeCodeRunAction(
   actionID: string,
-  openedResult: ActionResult,
+  openedPrivateResult: ActionResult,
   read: ReadAct,
 ): Promise<ForgetDescription | null> {
   // You can open private words before the code run ends, so an opened result may name no code run.
-  const openedRun = pickRunID(openedResult);
+  const openedRun = pickRunID(openedPrivateResult);
 
   const [activity, contents] = await Promise.all([
     read('kernel.activity', { actionID }),

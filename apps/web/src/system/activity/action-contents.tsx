@@ -87,7 +87,7 @@ export function ActionContents(props: ActionContentsProps): ReactNode {
             <ActionForgetControl
               actionID={props.actionID}
               onForgotten={setMayLeaveQuotes}
-              openedResult={opened?.result ?? null}
+              openedPrivateResult={opened?.result ?? null}
             />
           )}
           {mayLeaveQuotes ? <p role="status">{DAMAGED_MAY_LEAVE_QUOTES_TEXT}</p> : null}

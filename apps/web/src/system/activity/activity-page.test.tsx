@@ -424,9 +424,9 @@ test('it hands a private result that you opened to the forget, reads it once, an
     modules: [
       {
         name: 'shed',
-        describeForget: (_subject, _read, openedResult) =>
+        describeForget: (_subject, _read, openedPrivateResult) =>
           Promise.resolve({
-            lines: [{ sentence: `Opened: ${JSON.stringify(openedResult)}`, items: [] }],
+            lines: [{ sentence: `Opened: ${JSON.stringify(openedPrivateResult)}`, items: [] }],
           }),
       },
     ],

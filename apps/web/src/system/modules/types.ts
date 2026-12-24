@@ -114,13 +114,13 @@ export interface WebModule {
   // kernel.forget.
   readonly forgets?: (subject: SubjectRef) => ForgetCall;
 
-  // What this module's feature keeps that quotes, links to or holds the subject, of any type. null
-  // for nothing. openedResult is what came back from the action when you opened its private words on
-  // the page, and null otherwise. nixie notes each opening, so never open the words to read them here.
+  // What this module's feature keeps that quotes or holds the subject, or null. openedPrivateResult
+  // is null unless you opened an action's private result on the page. A module reads a public one
+  // itself, and never opens a private one, because nixie notes each opening.
   readonly describeForget?: (
     subject: SubjectRef,
     read: ReadAct,
-    openedResult: ActionResult,
+    openedPrivateResult: ActionResult,
   ) => Promise<ForgetDescription | null>;
 
   // What this module can say of where a file came from. null for nothing.

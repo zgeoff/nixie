@@ -67,12 +67,13 @@ interface WebModule {
   forgets?: (subject: SubjectRef) => ForgetCall;
 
   // What this module's feature keeps that quotes, links to or holds the subject. null for nothing.
-  // openedResult is what came back from an action, once you opened its private result on this page,
-  // and null otherwise. nixie notes each opening, so a module never opens the result by itself.
+  // openedPrivateResult is the private result of an action that you have open on this page, or null.
+  // A module reads a public result itself, and never opens a private one, because nixie notes each
+  // opening.
   describeForget?: (
     subject: SubjectRef,
     read: ReadAct,
-    openedResult: OutputOf<'kernel.result'>['result'],
+    openedPrivateResult: OutputOf<'kernel.result'>['result'],
   ) => Promise<ForgetDescription | null>;
 
   // What this module can say of where a file came from. The page asks every module, and shows each

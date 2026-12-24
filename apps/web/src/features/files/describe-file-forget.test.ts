@@ -40,8 +40,11 @@ function setupTest(files: readonly Pick<FileFacts, 'name' | 'madeWith'>[], next:
   return {
     read,
     calls: stub.calls,
-    describe: (type: string, id: string, openedResult?: OutputOf<'kernel.result'>['result']) =>
-      describeFileForget({ type, id }, read, openedResult),
+    describe: (
+      type: string,
+      id: string,
+      openedPrivateResult?: OutputOf<'kernel.result'>['result'],
+    ) => describeFileForget({ type, id }, read, openedPrivateResult),
 
     // Sets the one action that nixie knows, and what came back from it.
     setAction: (

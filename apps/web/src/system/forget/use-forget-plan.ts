@@ -10,14 +10,14 @@ import type { ForgetPlan } from './types.ts';
 // when you open or hide private words meanwhile.
 export function useForgetPlan(
   subject: SubjectRef,
-  openedResult: ActionResult = null,
+  openedPrivateResult: ActionResult = null,
 ): UseQueryResult<ForgetPlan> {
   const nixie = useNixieClient();
   const modules = useWebModules();
 
   return useQuery({
-    queryKey: ['forget-plan', subject.type, subject.id, openedResult !== null],
-    queryFn: () => readForgetPlan(nixie, modules, subject, openedResult),
+    queryKey: ['forget-plan', subject.type, subject.id, openedPrivateResult !== null],
+    queryFn: () => readForgetPlan(nixie, modules, subject, openedPrivateResult),
     staleTime: Number.POSITIVE_INFINITY,
     gcTime: 0,
 
