@@ -7,7 +7,7 @@ import type { LiveScreens } from './live/types.ts';
 import type { TapLimits } from './taps/create-tap-limits.ts';
 import type { WidgetVersions } from './widgets/create-widget-versions.ts';
 
-export interface ScreensOwnTables {
+interface ScreensOwnTables {
   // One row for each session that ever opened a connection, until its screen is removed.
   screens_screens: {
     screen_id: string;
@@ -143,7 +143,7 @@ export interface ScreensParts {
 // How a session ended, as devices tells it.
 export type SessionEnd = 'signed-out' | 'lapsed' | 'restored';
 
-export interface SecretScan {
+interface SecretScan {
   readonly shapes: boolean;
   readonly isAddress?: boolean;
 }

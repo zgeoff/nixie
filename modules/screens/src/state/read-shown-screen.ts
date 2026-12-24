@@ -16,7 +16,7 @@ export interface ShownRegion extends GridRegion {
   readonly page: RegionPage | null;
 }
 
-export interface ShownLayout extends Pick<GridPayload, 'columns' | 'rows'> {
+interface ShownLayout extends Pick<GridPayload, 'columns' | 'rows'> {
   readonly regions: readonly ShownRegion[];
 }
 

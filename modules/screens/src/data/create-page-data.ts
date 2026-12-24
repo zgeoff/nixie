@@ -1,4 +1,4 @@
-export type SourceReply =
+type SourceReply =
   | {
       readonly kind: 'whole';
       readonly status: number;

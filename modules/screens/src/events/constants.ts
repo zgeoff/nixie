@@ -8,7 +8,6 @@ export const connectedClear = z.object({ sessionID: id, isWall: z.boolean() });
 export const switchedClear = z.object({ isOn: z.boolean() });
 
 // nixie's own copy of a picture that a screen shows, which goes with the file it was made from.
-export const pictureKeptClear = z.object({ fileID: id, isPhoto: z.boolean() });
 export const pictureKeptPayload = z.object({ originalID: id });
 
 export const shownClear = z.object({
@@ -98,13 +97,6 @@ export const tappedClear = z.object({
   hasWoken: z.boolean(),
 });
 
-// The region's name, and what the page sent. The data is its JSON, or null for none.
-export const tappedPayload = z.object({
-  region: z.string(),
-  name: z.string(),
-  data: z.string().nullable(),
-});
-
 export const instanceClear = z.object({ widgetID: id });
 
 export const instancePayload = z.object({
@@ -134,12 +126,6 @@ export const packageClear = z.object({
   bytes: z.int(),
   sha512: z.string(),
   paths: z.array(z.string()),
-});
-
-export const packagePayload = z.object({
-  name: z.string(),
-  version: z.string(),
-  publisher: z.string().nullable(),
 });
 
 export const wokeTimes = z.array(atMs);

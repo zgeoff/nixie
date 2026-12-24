@@ -2,7 +2,7 @@ import type { PageMessage, ScreenMessage } from '@heynixie/screen-page';
 
 export type SizeReport = Omit<Extract<PageMessage, { readonly kind: 'size' }>, 'kind'>;
 
-export type ViewReport = Extract<PageMessage, { readonly kind: 'views' }>['views'][number];
+type ViewReport = Extract<PageMessage, { readonly kind: 'views' }>['views'][number];
 
 // One open tab.
 export interface LiveTab {

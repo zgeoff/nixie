@@ -1,7 +1,7 @@
 import { BACKGROUND_NAMES, LAYOUT_LIMITS, background } from '@heynixie/screen-page';
 import type { GridPayload, GridRegion } from '../events/constants.ts';
 
-export interface RegionInput {
+interface RegionInput {
   readonly region: string;
   readonly column: number;
   readonly row: number;
@@ -16,7 +16,7 @@ export interface GridInput {
   readonly regions: readonly RegionInput[];
 }
 
-export type PlacedRegion = Omit<GridRegion, 'regionID'>;
+type PlacedRegion = Omit<GridRegion, 'regionID'>;
 
 export type ParsedGrid =
   | {

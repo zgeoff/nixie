@@ -1,11 +1,9 @@
 import type { Impact } from '@heynixie/kernel';
-import { LAYOUT_LIMITS } from '@heynixie/screen-page';
 
 export const SCREEN_TYPE = 'screens.screen';
 export const LAYOUT_TYPE = 'screens.layout';
 export const WIDGET_TYPE = 'screens.widget';
 export const INSTANCE_TYPE = 'screens.instance';
-export const PACKAGE_TYPE = 'screens.package';
 
 export const SCREEN_KINDS = {
   connected: 'screens.connected',
@@ -61,7 +59,6 @@ export const IDLE_BLOCKS = 8;
 // How often a screen's taps may start a turn of the assistant.
 export const WAKES = { count: 6, withinMs: 60 * MINUTE_MS } as const;
 export const PAGE_MEMORY = { views: 16, errors: 20 } as const;
-export const REGION_COUNT = LAYOUT_LIMITS.regions;
 
 export const READ_IMPACT: Impact = {
   changesData: false,
