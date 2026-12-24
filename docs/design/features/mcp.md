@@ -217,7 +217,8 @@ Built, apart from the lines marked `NEW`, which are all mcp's own:
   call again, and sends nothing.
 - `content` names each top-level argument whose form can hold free text, inside an object, a list or
   a reference too. A rule's condition can then read the numbers, the yes-or-no arguments and the
-  words that the form gives to choose from, and "allow from now on" holds a call to them.
+  words that the form gives to choose from. A rule from "allow from now on" covers only calls with
+  the same ones, whatever the free text is.
 - A call with an argument that the form doesn't name is refused, because no rule could tell what it
   holds. A form that says it takes other arguments has no `content`. Every argument is then hidden,
   and a condition such as `has(args.force)` is false when the argument was given.
@@ -420,8 +421,9 @@ with a text reply. No app has it yet.
 **A server that somebody else wrote, in CI.** Today that test is skipped unless a variable names a
 running server, and nothing sets it. It moves to `apps/nixie/e2e/`, which runs after each merge, and
 starts the server from the third choice. It lists, calls a text tool and a picture tool, and
-disconnects, in the current form and in the older one. The first thing to check is that the package
-serves both, and runs under Bun. When it serves only one, the stand-in server covers the other.
+disconnects, in the current form and in the older one. The package, at 2.5.0, serves both forms and
+runs under Bun. It never changes its tools on demand, so the stand-in server covers a change of
+tools.
 
 **Tests to carry over from v1,** in `modules/mcp/src/` on v1:
 
@@ -447,5 +449,5 @@ never probes for the protocol's form.
 
 **Journeys in `bun verify`:** connect a server with a key and see its tools; ask the assistant to
 use one that reads, and one that asks first; change the server's tools and read the line in the
-conversation; stop the server and see its trouble and the next try; sign in to a server, end the
-sign-in there, and sign in again; disconnect.
+conversation; stop the server and see its trouble and the next try; disconnect. A sign-in needs a
+site on https, which the test build can't have, so `bun verify` stops at its form.
