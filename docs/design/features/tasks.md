@@ -460,7 +460,9 @@ await context.act('rules.grant-task', { taskID }, { once: offerID }); // NEW: fr
 - Your yes covers every start until the task ends. A new brief, time or model keeps it. New tools,
   places or accounts end it. nixie then closes a card that still waits, and opens a new one.
 - The card names the tools that may still ask, such as one that always asks, and those that your
-  rules refuse.
+  rules refuse. A rule that refuses places alone isn't named beside each tool. When it refuses one
+  of the task's places, such as one that you blocked, or every place of a kind, such as every site,
+  the card says so once.
 - When you say no, the task stays and asks you about each action. Its page has a button that opens
   the card again.
 - A start that comes before your answer goes ahead, and asks you as it goes.
