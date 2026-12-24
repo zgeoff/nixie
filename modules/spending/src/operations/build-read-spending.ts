@@ -1,6 +1,7 @@
 import { done } from '@heynixie/kernel';
 import type { Operation, ReadTx, WiredReadPort } from '@heynixie/kernel';
 import { z } from 'zod';
+import { readChargingDay } from '../charge/read-charging-day.ts';
 import { readRoom } from '../charge/read-room.ts';
 import { readUsed } from '../charge/read-used.ts';
 import { PERIODS, READS_SPENDING } from '../constants.ts';
@@ -8,6 +9,7 @@ import { toDollars } from '../money/to-dollars.ts';
 import { getPeriodBounds } from '../period/get-period-bounds.ts';
 import { readToday } from '../period/read-today.ts';
 import { CHARGES_PROJECTION } from '../projections/charges-projection.ts';
+import { REQUESTS_PROJECTION } from '../projections/requests-projection.ts';
 import { readLimits } from '../settings/read-limits.ts';
 import { spendingSettings } from '../settings/spending-settings.ts';
 import type { Limits, Rate, SpendingDeps, SpendingScope } from '../types.ts';
@@ -30,7 +32,7 @@ const readTool = z.strictObject({
   used: readUse,
 
   // The period that keeps the tool from its next call, and the date it works again, or null when the
-  // tool waits until its allowance is raised.
+  // tool waits until its allowance is raised. null with an issue, which says why every tool waits.
   full: fullPeriod.nullable(),
 });
 
@@ -71,6 +73,9 @@ const LIMITS_ISSUE =
 const CHARGES_ISSUE =
   "nixie can't read every charge, so every paid tool waits. It reads them all again when it next starts.";
 
+const REQUESTS_ISSUE =
+  "nixie can't read every model request, so the models may have cost more than this. It reads them all again when it next starts.";
+
 export function buildReadSpending(
   deps: ReadSpendingDeps,
 ): Operation<SpendingScope, z.infer<typeof readInput>, SpendingRead> {
@@ -84,15 +89,18 @@ export function buildReadSpending(
     apply: async (tx) => {
       const today = await readToday(tx, deps.readZone);
       const limits = await readLimits(tx);
-      const isWhole = await tx.readIsWhole([CHARGES_PROJECTION.name]);
+      const hasCharges = await tx.readIsWhole([CHARGES_PROJECTION.name]);
+      const hasRequests = await tx.readIsWhole([REQUESTS_PROJECTION.name]);
 
+      const isKnown = limits.isKnown && hasCharges;
       const tools: SpendingRead['tools'] = [];
 
       for (const tool of deps.tools) {
-        const used = await readUsed(tx, tool.tool, today);
+        const chargingDay = await readChargingDay(tx, deps.readZone, tool.tool);
+        const used = await readUsed(tx, tool.tool, chargingDay);
 
         // The smallest charge that there is.
-        const room = await readRoom(tx, tool, { micros: 1, today });
+        const room = await readRoom(tx, tool, { micros: 1, today: chargingDay });
 
         tools.push({
           tool: tool.tool,
@@ -103,7 +111,10 @@ export function buildReadSpending(
             week: toDollars(used.week),
             month: toDollars(used.month),
           },
-          full: room.kind === 'room' ? null : { period: room.period, resetsOn: room.resetsOn },
+          full:
+            isKnown && room.kind === 'no-room'
+              ? { period: room.period, resetsOn: room.resetsOn }
+              : null,
         });
       }
 
@@ -112,7 +123,11 @@ export function buildReadSpending(
         tools,
         models: await readModelCosts(tx, today),
         shown: await readShown(tx, deps.readRate),
-        issues: [...(limits.isKnown ? [] : [LIMITS_ISSUE]), ...(isWhole ? [] : [CHARGES_ISSUE])],
+        issues: [
+          ...(limits.isKnown ? [] : [LIMITS_ISSUE]),
+          ...(hasCharges ? [] : [CHARGES_ISSUE]),
+          ...(hasRequests ? [] : [REQUESTS_ISSUE]),
+        ],
       });
     },
   };

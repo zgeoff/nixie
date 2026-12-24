@@ -2,6 +2,7 @@ import type { PricedRequest } from '@heynixie/agent';
 import { defineFeature } from '@heynixie/kernel';
 import type { WiredReadPort } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
+import { readChargingDay } from './charge/read-charging-day.ts';
 import { readRoom } from './charge/read-room.ts';
 import { writeCharge } from './charge/write-charge.ts';
 import { writeSettled } from './charge/write-settled.ts';
@@ -11,7 +12,6 @@ import { buildListCharges } from './operations/build-list-charges.ts';
 import { buildReadSpending } from './operations/build-read-spending.ts';
 import { buildSetAllowance } from './operations/build-set-allowance.ts';
 import { buildShowIn } from './operations/build-show-in.ts';
-import { readToday } from './period/read-today.ts';
 import { CHARGES_PROJECTION } from './projections/charges-projection.ts';
 import { REQUESTS_PROJECTION } from './projections/requests-projection.ts';
 import { writeRequestCost } from './requests/write-request-cost.ts';
@@ -81,7 +81,9 @@ export function createSpending<const Tool extends string>(options: SpendingOptio
   const readToolRoom = kit.readPort(async (tx, tool: PaidTool, dollars: number) => {
     const micros = toMicrosUp(dollars);
 
-    return readRoom(tx, tool, { micros, today: await readToday(tx, readZone) });
+    const today = await readChargingDay(tx, readZone, tool.tool);
+
+    return readRoom(tx, tool, { micros, today });
   });
 
   const charge = kit.port(

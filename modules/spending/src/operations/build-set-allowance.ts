@@ -1,7 +1,9 @@
 import { done, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
-import { CHANGES_SPENDING, MICROS_IN_DOLLAR, MOST_DOLLARS } from '../constants.ts';
+import { CHANGES_SPENDING, MOST_DOLLARS } from '../constants.ts';
+import { toDollars } from '../money/to-dollars.ts';
+import { toMicrosUp } from '../money/to-micros-up.ts';
 import { spendingSettings } from '../settings/spending-settings.ts';
 import type { PaidTool, SpendingScope } from '../types.ts';
 import { NO_TOOL, PERIOD_FIELD, TOOL_FIELD, buildNoTool, describeNoTool } from './tool-field.ts';
@@ -40,7 +42,7 @@ export function buildSetAllowance(
       fields: [
         {
           label: 'Dollars',
-          value: input.dollars === null ? 'No limit' : String(input.dollars),
+          value: input.dollars === null ? 'No limit' : String(toDollars(toMicrosUp(input.dollars))),
           isPrivate: true,
         },
       ],
@@ -50,8 +52,8 @@ export function buildSetAllowance(
         return refuse(buildNoTool(tools, input.tool));
       }
 
-      // Rounded here once, so what is kept is what the page shows and what a charge is held to.
-      const micros = input.dollars === null ? null : Math.round(input.dollars * MICROS_IN_DOLLAR);
+      // Rounded up as a charge is, so no amount but 0 turns the tool off.
+      const micros = input.dollars === null ? null : toMicrosUp(input.dollars);
 
       const read = await spendingSettings.read(tx);
 
