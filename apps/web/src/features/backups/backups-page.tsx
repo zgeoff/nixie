@@ -107,12 +107,12 @@ function ReceivedSentence(props: BackupsStateProps): ReactNode {
     );
   }
 
-  return backups.restoredCopyAtMs === null ? (
+  return backups.restoredCopyTakenAtMs === null ? (
     'Storage has received no backup yet.'
   ) : (
     <>
       Storage has received no backup since nixie was restored. nixie was restored from a backup
-      taken on <ShownTime atMs={backups.restoredCopyAtMs} />.
+      taken on <ShownTime atMs={backups.restoredCopyTakenAtMs} />.
     </>
   );
 }
@@ -167,7 +167,7 @@ function CheckSentence(props: BackupsStateProps): ReactNode {
   const check = props.backups.lastCheck;
 
   if (check === null) {
-    return props.backups.restoredCopyAtMs === null
+    return props.backups.restoredCopyTakenAtMs === null
       ? 'nixie has checked no stored backup yet. It checks the newest one every 30 days.'
       : 'nixie has checked no stored backup since it was restored. It checks the newest one every 30 days.';
   }

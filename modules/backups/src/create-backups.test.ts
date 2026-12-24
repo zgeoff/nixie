@@ -78,7 +78,7 @@ test('it stages a scheduled set at once while no set waits', async () => {
     failure: null,
     lastCheck: null,
     forget: 'complete',
-    restoredCopyAtMs: null,
+    restoredCopyTakenAtMs: null,
     waitsForResume: false,
     notice: null,
   });
@@ -213,7 +213,7 @@ test('it records a set whose start crashed after the marker, with the receipt th
       failure: null,
       lastCheck: null,
       forget: 'complete',
-      restoredCopyAtMs: null,
+      restoredCopyTakenAtMs: null,
       waitsForResume: false,
       notice: null,
     },
@@ -417,11 +417,11 @@ test('it sets aside the last backup and the last check after each restore, and n
     {
       lastReceivedAtMs: ctx.startMs,
       lastCheck: { outcome: 'opens', atMs: ctx.startMs },
-      restoredCopyAtMs: null,
+      restoredCopyTakenAtMs: null,
     },
-    { lastReceivedAtMs: null, lastCheck: null, restoredCopyAtMs: ctx.startMs },
-    { lastReceivedAtMs: nextMs, lastCheck: null, restoredCopyAtMs: ctx.startMs },
-    { lastReceivedAtMs: null, lastCheck: null, restoredCopyAtMs: nextMs },
+    { lastReceivedAtMs: null, lastCheck: null, restoredCopyTakenAtMs: ctx.startMs },
+    { lastReceivedAtMs: nextMs, lastCheck: null, restoredCopyTakenAtMs: ctx.startMs },
+    { lastReceivedAtMs: null, lastCheck: null, restoredCopyTakenAtMs: nextMs },
   ]);
 });
 

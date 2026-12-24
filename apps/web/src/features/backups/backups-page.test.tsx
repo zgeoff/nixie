@@ -106,7 +106,7 @@ test('it says of a new nixie that storage has received no backup, and none was c
 });
 
 test('it says after a resume which copy nixie came back from, and that nothing was stored or checked since', async () => {
-  const restored = { lastReceivedAtMs: null, restoredCopyAtMs: 1_800_000_000_000 };
+  const restored = { lastReceivedAtMs: null, restoredCopyTakenAtMs: 1_800_000_000_000 };
   const ctx = setupTest(buildMockBackups({ ...restored, waitsForResume: true }));
 
   await ctx.rendered.findByText('Nothing is backed up until you resume nixie after the restore.');
@@ -134,7 +134,7 @@ test('it gives the time of the first backup after a restore, and no longer names
   const ctx = setupTest(
     buildMockBackups({
       lastReceivedAtMs: 1_800_000_000_000,
-      restoredCopyAtMs: 1_700_000_000_000,
+      restoredCopyTakenAtMs: 1_700_000_000_000,
     }),
   );
 

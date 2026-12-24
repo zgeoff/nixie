@@ -93,7 +93,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Returns how the backups are: when one was last stored, whether one waits to be sent, why the newest failed, and how the last check of a stored backup went. Use it when {{ owner.name }} asks about the backups, or to see how one you asked for with backups_stage went. state is off when backups are turned off. forget says whether what was last forgotten is gone from every backup: complete when it is, pending until the next backup, failed when that backup failed, and unknown when the backup folder can't be read. restoredCopyAtMs is when the backup that nixie was last restored from was taken, and null if nixie was never restored. After a restore, lastReceivedAtMs is null until storage receives a new backup, and lastCheck is null until nixie checks one. waitsForResume is true when nothing is backed up until {{ owner.name }} resumes nixie after a restore. notice is null while all is well, and otherwise says since when the newest backups failed, none was stored in time (late), or a stored one didn't open (check).
+    // Returns how the backups are: when one was last stored, whether one waits to be sent, why the newest failed, and how the last check of a stored backup went. Use it when {{ owner.name }} asks about the backups, or to see how one you asked for with backups_stage went. state is off when backups are turned off. forget says whether what was last forgotten is gone from every backup: complete when it is, pending until the next backup, failed when that backup failed, and unknown when the backup folder can't be read. restoredCopyTakenAtMs is when the backup that nixie was last restored from was taken, and null if nixie was never restored. After a restore, lastReceivedAtMs is null until storage receives a new backup, and lastCheck is null until nixie checks one. waitsForResume is true when nothing is backed up until {{ owner.name }} resumes nixie after a restore. notice is null while all is well, and otherwise says since when the newest backups failed, none was stored in time (late), or a stored one didn't open (check).
     // effects: backups.read
     readonly 'backups.read': {
       readonly input: Readonly<Record<string, never>>;
@@ -118,7 +118,7 @@ declare module '@heynixie/contract' {
               readonly atMs: number;
             } | null;
             readonly forget: 'pending' | 'failed' | 'complete' | 'unknown';
-            readonly restoredCopyAtMs: number | null;
+            readonly restoredCopyTakenAtMs: number | null;
             readonly waitsForResume: boolean;
             readonly notice: {
               readonly cause: 'failed' | 'late' | 'check';

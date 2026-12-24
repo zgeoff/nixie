@@ -43,7 +43,7 @@ const onOutput = z.object({
 
   // When the copy that nixie was last restored from was taken, or null when it never was. A
   // store put back after a failed upgrade is no restored copy.
-  restoredCopyAtMs: field.time().nullable(),
+  restoredCopyTakenAtMs: field.time().nullable(),
 
   // Whether a restore holds every copy back until the user resumes nixie.
   waitsForResume: z.boolean(),
@@ -69,7 +69,7 @@ export function buildReadBackups(
 ): Operation<BackupsScope, z.infer<typeof readInput>, z.infer<typeof readOutput>> {
   return {
     description:
-      "Returns how the backups are: when one was last stored, whether one waits to be sent, why the newest failed, and how the last check of a stored backup went. Use it when {{ owner.name }} asks about the backups, or to see how one you asked for with backups_stage went. state is off when backups are turned off. forget says whether what was last forgotten is gone from every backup: complete when it is, pending until the next backup, failed when that backup failed, and unknown when the backup folder can't be read. restoredCopyAtMs is when the backup that nixie was last restored from was taken, and null if nixie was never restored. After a restore, lastReceivedAtMs is null until storage receives a new backup, and lastCheck is null until nixie checks one. waitsForResume is true when nothing is backed up until {{ owner.name }} resumes nixie after a restore. notice is null while all is well, and otherwise says since when the newest backups failed, none was stored in time (late), or a stored one didn't open (check).",
+      "Returns how the backups are: when one was last stored, whether one waits to be sent, why the newest failed, and how the last check of a stored backup went. Use it when {{ owner.name }} asks about the backups, or to see how one you asked for with backups_stage went. state is off when backups are turned off. forget says whether what was last forgotten is gone from every backup: complete when it is, pending until the next backup, failed when that backup failed, and unknown when the backup folder can't be read. restoredCopyTakenAtMs is when the backup that nixie was last restored from was taken, and null if nixie was never restored. After a restore, lastReceivedAtMs is null until storage receives a new backup, and lastCheck is null until nixie checks one. waitsForResume is true when nothing is backed up until {{ owner.name }} resumes nixie after a restore. notice is null while all is well, and otherwise says since when the newest backups failed, none was stored in time (late), or a stored one didn't open (check).",
     toolName: 'backups_read',
     input: readInput,
     output: readOutput,
@@ -114,7 +114,7 @@ export function buildReadBackups(
         failure,
         lastCheck: check === null ? null : { outcome: check.outcome, atMs: check.atMs },
         forget,
-        restoredCopyAtMs: copyTakenAtMs === 0 ? null : copyTakenAtMs,
+        restoredCopyTakenAtMs: copyTakenAtMs === 0 ? null : copyTakenAtMs,
         waitsForResume: await readIsRestored(tx),
         notice: notice === null ? null : { cause: notice.cause, sinceMs: notice.sinceMs },
       } as const);
