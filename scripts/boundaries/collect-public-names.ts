@@ -314,7 +314,6 @@ function pickReturned(node: SyntaxNode): unknown {
   );
 }
 
-// The zod calls whose first argument holds the keys of the values that a schema takes
 const keyedCalls = new Set(['object', 'strictObject', 'looseObject', 'extend', 'safeExtend']);
 
 // The parts that hold the keys of a zod schema that a chain of calls on z builds, such as
@@ -335,19 +334,13 @@ function pickSchemaParts(node: SyntaxNode): readonly unknown[] {
     return [from, ...taken.slice(0, 1)];
   }
 
-  if (from['type'] === 'CallExpression') {
-    return [from];
-  }
+  const parts = taken.flatMap((part) =>
+    isRecord(part) && part['type'] === 'ArrayExpression' ? part['elements'] : [part],
+  );
 
-  // a call on z itself, such as z.array or z.union, takes the schemas of its parts
-  return taken
-    .flatMap((part) =>
-      isRecord(part) && part['type'] === 'ArrayExpression' ? part['elements'] : [part],
-    )
-    .filter((part) => isRecord(part) && part['type'] !== 'ObjectExpression');
+  return [from, ...parts.filter((part) => isRecord(part) && isZodChain(part))];
 }
 
-// Whether a node is z, or a chain of calls that starts at z.
 function isZodChain(node: SyntaxNode): boolean {
   if (node['type'] === 'Identifier') {
     return node['name'] === 'z';

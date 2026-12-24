@@ -194,6 +194,17 @@ test.each([
     members: ['field.off', 'field.on', 'field.on.atMs'],
   },
   {
+    title: 'the keys of a schema that a later call takes',
+    source: 'export const field = z.object({ on: z.string() }).or(z.object({ off: z.string() }));',
+    members: ['field.off', 'field.on'],
+  },
+  {
+    title: 'no key that a function inside a schema gives',
+    source:
+      'export const field = z.preprocess(() => ({ hidden: 1 }), z.object({ on: z.string() }));',
+    members: ['field.on'],
+  },
+  {
     title: 'the keys that a schema adds to another',
     source:
       'export const field = z.object({ on: z.string() }).extend({ off: z.string() }).optional();',

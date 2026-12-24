@@ -174,7 +174,7 @@ Run each check from the repo root. CI runs every one of them on each pull reques
   members of the types those names reach, one to a line, so that a pull request shows every new one.
   For a zod schema, the list holds the keys written in the chain of calls on `z`, such as
   `field.trigger.match`. It leaves out the keys of a named schema that a call takes or starts from,
-  as in `z.array(line)` or `line.optional()`.
+  as in `z.array(line)` or `line.optional()`, and the keys that only a function in the chain gives.
 
 `bun run typecheck` refuses an import of a path that a package's `exports` map doesn't list.
 
