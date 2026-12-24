@@ -135,6 +135,10 @@ export interface WebModule {
   // State the module keeps above every page, such as words the owner has not sent yet.
   readonly Provider?: ComponentType<ModuleProviderProps>;
 
+  // A line above every page, with the shell's own, such as a backup that is late. It draws nothing
+  // while it has nothing to say.
+  readonly Notice?: ComponentType;
+
   // What a lock that you press would end in any tab of this browser, such as "Your call ends." The
   // page asks before it locks. null for nothing.
   readonly describeLock?: (read: ReadAct) => Promise<string | null>;

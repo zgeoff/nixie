@@ -7,6 +7,7 @@ import { describeCallError } from '../errors/describe-call-error.ts';
 import { FailureNotice } from '../failures/failure-notice.tsx';
 import { LockNotice } from '../lock/lock-notice.tsx';
 import { LockNow } from '../lock/lock-now.tsx';
+import { ModuleNotices } from '../modules/module-notices.tsx';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import { RetryNotice } from '../session/retry-notice.tsx';
 import { describeLostMessages } from '../unsent/describe-lost-messages.ts';
@@ -222,6 +223,7 @@ export function AppShell(props: AppShellProps): ReactNode {
       <div>
         <PauseBanner />
         <FailureNotice />
+        <ModuleNotices />
         <RetryNotice />
         <LockNotice className={alert} />
         {isAsking && lost > 0 ? (
