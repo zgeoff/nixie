@@ -1,6 +1,7 @@
 import type { InputOf } from '@heynixie/contract';
 import type { TaskDraft } from './build-task-draft.ts';
 import { buildTaskDraft } from './build-task-draft.ts';
+import { NOTHING_WORD } from './constants.ts';
 import { parseMeterText } from './parse-meter-text.ts';
 import type { WholeTask } from './types.ts';
 
@@ -112,9 +113,13 @@ function collectNames(text: string): readonly string[] {
     .filter((line) => line !== '');
 }
 
-// An empty list gives everything a task may use.
+// An empty box gives everything a task may use, and the word for nothing gives nothing.
 function pickNamesOrAll(text: string): readonly string[] | null {
   const names = collectNames(text);
 
-  return names.length === 0 ? null : names;
+  if (names.length === 0) {
+    return null;
+  }
+
+  return names.length === 1 && names[0] === NOTHING_WORD ? [] : names;
 }

@@ -40,6 +40,11 @@ export function TaskLimitForm(props: TaskLimitFormProps): ReactNode {
     onSettled: refresh,
   });
 
+  // A run with no limit of its own is held for another reason, which its problem says.
+  if (run.limits.turns === null && run.limits.dollars === null) {
+    return null;
+  }
+
   return (
     <form
       aria-label="Raise its limit"

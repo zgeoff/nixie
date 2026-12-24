@@ -5,3 +5,6 @@ export const TASK_READS = ['tasks.list', 'tasks.read', 'tasks.runs', 'tasks.noti
 
 // What the page of a task reads of its thread.
 export const THREAD_READS = ['threads.read', 'agent.turns'] as const;
+
+// What the change form shows for a list with no names in it.
+export const NOTHING_WORD = 'nothing';

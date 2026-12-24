@@ -23,5 +23,8 @@ function hasBegun(record: ActionRecord): boolean {
     return false;
   }
 
-  return record.sends.length === 0 || record.sends.some((send) => send.state !== 'queued');
+  return (
+    record.sends.length === 0 ||
+    record.sends.some((send) => send.state !== 'queued' && send.state !== 'waiting-answer')
+  );
 }

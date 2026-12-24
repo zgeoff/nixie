@@ -18,6 +18,12 @@ function setupTest() {
   };
 }
 
+test('it shows a list with nothing in it apart from no list', () => {
+  const draft = buildTaskDraft(buildMockWholeTask({ actions: [], skills: null }));
+
+  expect([draft.actions, draft.skills]).toStrictEqual(['nothing', '']);
+});
+
 test('it changes nothing when you edit nothing', () => {
   const ctx = setupTest();
 
@@ -32,6 +38,7 @@ test.each<{ edits: Partial<TaskDraft>; fields: object }>([
     fields: { when: { on: 'time.repeats', match: { every: 'week' } } },
   },
   { edits: { actions: '' }, fields: { actions: null } },
+  { edits: { actions: ' nothing ' }, fields: { actions: [] } },
   { edits: { actions: 'notebook\n\n shed_dig ' }, fields: { actions: ['notebook', 'shed_dig'] } },
   { edits: { turns: '', dollars: '1.5' }, fields: { limits: { turns: null, dollars: 1.5 } } },
   { edits: { uses: '' }, fields: { limits: { uses: null } } },

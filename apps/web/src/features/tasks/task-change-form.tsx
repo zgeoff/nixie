@@ -43,12 +43,20 @@ const TEXT_FIELDS: readonly {
   { name: 'brief', label: 'Brief', rows: 6 },
   { name: 'startsOn', label: 'The trigger that starts it, or empty for none', rows: 1 },
   { name: 'match', label: 'What the trigger matches, as JSON', rows: 4 },
-  { name: 'actions', label: 'Tools and areas, one on each line. Empty gives everything', rows: 3 },
+  {
+    name: 'actions',
+    label: 'Tools and areas, one on each line. Empty gives everything, "nothing" gives none',
+    rows: 3,
+  },
   { name: 'turns', label: 'Most turns for each run. Empty takes the usual limit', rows: 1 },
   { name: 'dollars', label: 'Most dollars for each run. Empty takes the usual limit', rows: 1 },
   { name: 'uses', label: 'Most uses of a tool in a run, such as notebook_write: 5', rows: 2 },
   { name: 'model', label: 'Model. Empty is the usual one', rows: 1 },
-  { name: 'skills', label: 'Skills, one on each line. Empty gives every skill', rows: 2 },
+  {
+    name: 'skills',
+    label: 'Skills, one on each line. Empty gives every skill, "nothing" gives none',
+    rows: 2,
+  },
   { name: 'accounts', label: 'Connected accounts, one on each line', rows: 2 },
 ];
 
