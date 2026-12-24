@@ -6,7 +6,7 @@ export type AreaSize = Omit<Extract<PageMessage, { readonly kind: 'size' }>, 'ki
 export type PageView = Extract<PageMessage, { readonly kind: 'views' }>['views'][number];
 
 // connecting: also while the connection is away and opens again by itself.
-export type ScreenConnection = 'connecting' | 'open' | 'refused';
+type ScreenConnection = 'connecting' | 'open' | 'refused';
 
 export interface ScreenState {
   readonly connection: ScreenConnection;

@@ -62,7 +62,11 @@ function setupTest() {
       pushAll({ kind: 'scene', scene });
     },
 
-    // What nixie was sent on the newest socket, without the reports of open pages.
+    // What nixie was sent on the newest socket.
+    listAllSent: (): readonly PageMessage[] =>
+      getSocket().sent.map((text) => pageMessage.parse(JSON.parse(String(text)))),
+
+    // The same, without the reports of open pages.
     listSent: (): readonly PageMessage[] =>
       getSocket()
         .sent.map((text) => pageMessage.parse(JSON.parse(String(text))))
@@ -113,7 +117,7 @@ test('it tells nixie its size and its open pages again after a drop', async () =
 
   ctx.open();
 
-  expect(ctx.getSocket().sent.map((text) => JSON.parse(String(text)))).toStrictEqual([
+  expect(ctx.listAllSent()).toStrictEqual([
     { kind: 'size', ...ctx.size, isDrawn: true },
     {
       kind: 'views',
@@ -209,7 +213,11 @@ test('it passes a notice on to whoever listens, and ignores what it does not kno
   const ctx = setupTest();
   const heard: unknown[] = [];
 
-  onTestFinished(ctx.feed.subscribeToNotices((notice) => heard.push(notice)));
+  const stop = ctx.feed.subscribeToNotices((notice) => {
+    heard.push(notice);
+  });
+
+  onTestFinished(stop);
 
   ctx.open();
   ctx.getSocket().push(JSON.stringify({ kind: 'balloons' }));

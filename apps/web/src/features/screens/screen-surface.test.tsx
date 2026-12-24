@@ -1,4 +1,4 @@
-import { expect, jest, onTestFinished, test } from 'bun:test';
+import { expect, jest, onTestFinished, spyOn, test } from 'bun:test';
 import type { Scene } from '@heynixie/screen-page';
 import { act, waitFor } from '@testing-library/react';
 import { useEffect, useState } from 'react';
@@ -24,7 +24,7 @@ function setupTest() {
   // The test's DOM loads no frame, so each frame gets a window that keeps what is posted to it.
   const windows = new WeakMap<
     HTMLIFrameElement,
-    { readonly heard: unknown[]; readonly target: Window }
+    { readonly heard: unknown[]; readonly target: MessagePort }
   >();
 
   const pickWindow = (frame: HTMLIFrameElement) => {
@@ -36,10 +36,10 @@ function setupTest() {
 
     const heard: unknown[] = [];
 
-    const target = Object.assign(Object.create(globalThis.window), {
-      postMessage: (data: unknown) => {
-        heard.push(data);
-      },
+    const target = new MessageChannel().port1;
+
+    spyOn(target, 'postMessage').mockImplementation((data: unknown) => {
+      heard.push(data);
     });
 
     const made = { heard, target };
