@@ -18,7 +18,7 @@ each file that the model sends, as the [files map](feature-files.md) says.
   printed.
 - forget: the user forgets a code run that wrote a file on the Files page, as the
   [files map](feature-files.md) says.
-- note, page and skill inputs. Can't be driven: the app lends a program none of them yet.
+- note, page and skill inputs. Can't be driven: the app can't give a program any of them yet.
 
 ## How a user reaches it
 
@@ -38,7 +38,7 @@ bun verify model received --text '42 herons'
 ```
 
 To check that the model sees a picture, queue the image of the [files map](feature-files.md) without
-its `send`. The input of the turn's next model request holds the picture beside the result:
+its `send`. Then find the picture beside the result in the input of the turn's next model request:
 
 ```wringer
 bun verify model input
