@@ -62,7 +62,8 @@ Everything else stays as in v1. These behaviours are easy to miss:
   descriptions don't fit, it gives names alone.
 - When a skill covers a tool, the first call of that tool shows the skill and doesn't run. It
   happens again after a compaction, in a task and inside a script. Reading the skill first counts.
-- What a skill says reaches the model marked as text from outside, and gives no right to act.
+- A skill's instructions and files reach the model marked as text from outside, and give no right to
+  act. Its description keeps to one line of the list, and can't close the list.
 - A rule that asks about `skills.write`, or denies it, covers an edit, a retirement and a restore
   too.
 
