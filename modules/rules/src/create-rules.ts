@@ -32,6 +32,8 @@ import { isLooserUse } from './match/is-looser-use.ts';
 import { pickRuling } from './match/pick-ruling.ts';
 import { buildOfferedAsk } from './policy/build-offered-ask.ts';
 import { collectRulesSince } from './policy/collect-rules-since.ts';
+import { findNameIssue } from './policy/find-name-issue.ts';
+import type { InstalledParts } from './policy/find-name-issue.ts';
 import { pickConsent } from './policy/pick-consent.ts';
 import { readCardOffers } from './policy/read-card-offers.ts';
 import { readConditionZone } from './policy/read-condition-zone.ts';
@@ -445,6 +447,10 @@ export function createRules(options: RulesOptions) {
   return {
     feature,
     policy,
+
+    // Each wrong name in the consent options, against what the app installs, or null. The app refuses to
+    // start on one.
+    findNameIssue: (installed: InstalledParts) => findNameIssue(consent, installed),
 
     // Whether nixie would let more through for some action that uses the second thing in place of the
     // first, so moving something from one group to the other widens access.
