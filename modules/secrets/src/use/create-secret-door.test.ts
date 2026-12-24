@@ -23,6 +23,7 @@ function setupTest() {
   const door = createSecretDoor({
     clock: manualClock(0),
     scrub: createSecretScrub(),
+    openLocked: () => Promise.resolve(new Map()),
   });
 
   const work = { mayGoPlain: false, signal: new AbortController().signal };
@@ -30,7 +31,7 @@ function setupTest() {
   const use: SecretUse = {
     ref: parseSecretRef('garden/token/1'),
     source: { read: () => Promise.resolve({ kind: 'present', value: 'garden-secret-value' }) },
-    binding: {
+    sites: {
       origins: ['https://model.test'],
       methods: ['GET'],
       placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },

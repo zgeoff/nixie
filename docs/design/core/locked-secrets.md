@@ -23,18 +23,18 @@ flowchart LR
 
 ## Behaviours
 
-| What v1 does                                                    | v2      | v1 test to carry across, or the reason for a change                                                                                                                                                                                                             |
-| --------------------------------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Locks an entry so that only your passkey opens it               | kept    | `it leaves no key store row that opens the secret without the entry key`                                                                                                                                                                                        |
-| Refuses to end the last passkey that opens a locked entry       | kept    | Secrets answers devices in the write that ends it. A host code may still end them all, because the recovery code opens the lock                                                                                                                                 |
-| Opens the lock with a recovery code, and replaces that code     | kept    | `it opens a recovery copy with the code and the salt that wrapped it`, `#replaceRecoveryCode replaces the recovery copy and destroys the old one`, `#replaceRecoveryCode refuses the second of 2 replacements whose challenges returned the same recovery copy` |
-| Gives a new passkey its copy as it is added                     | kept    | `#register keeps one copy and one key when the same registration is sent twice`                                                                                                                                                                                 |
-| Removes the key pair with its last copy, when nothing is locked | kept    | `#revoke of the last copy removes the public key and the recovery copy while no entry is sealed`                                                                                                                                                                |
-| Holds the key of a tap for one action, for 2 minutes, in memory | kept    | `it gives the key back to the action it was held for and to no other`, `it finds no key once the tap lifetime has passed`                                                                                                                                       |
-| Drops that key on a pause, a stop and a refusal                 | kept    | `it drops the key of an action whose task paused and resumed before the sweep read it`, `it drops the key of an action that a stop cancelled`                                                                                                                   |
-| Makes a backup due when a lock changes                          | kept    | `it writes the record that makes a backup due, with the cause lock`                                                                                                                                                                                             |
-| Types a card at the shop you approved                           | changed | The card names each payment frame's site, and a fill into any other is refused                                                                                                                                                                                  |
-| Forgets the old password once the site's page moves on          | changed | Both stay until a sign-in with the new one works. A site can also move on after it refused                                                                                                                                                                      |
+| What v1 does                                                    | v2                 | v1 test to carry across, or the reason for a change                                                                                                                                                                                                             |
+| --------------------------------------------------------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Locks an entry so that only your passkey opens it               | kept, built        | `it leaves no key store row that opens the secret without the entry key`                                                                                                                                                                                        |
+| Refuses to end the last passkey that opens a locked entry       | kept, built        | Secrets answers devices in the write that ends it. A host code may still end them all, because the recovery code opens the lock                                                                                                                                 |
+| Opens the lock with a recovery code, and replaces that code     | kept, built        | `it opens a recovery copy with the code and the salt that wrapped it`, `#replaceRecoveryCode replaces the recovery copy and destroys the old one`, `#replaceRecoveryCode refuses the second of 2 replacements whose challenges returned the same recovery copy` |
+| Gives a new passkey its copy as it is added                     | kept, built        | `#register keeps one copy and one key when the same registration is sent twice`                                                                                                                                                                                 |
+| Removes the key pair with its last copy, when nothing is locked | kept, built        | `#revoke of the last copy removes the public key and the recovery copy while no entry is sealed`                                                                                                                                                                |
+| Holds the key of a tap for one action, for 2 minutes, in memory | kept, built        | `it gives the key back to the action it was held for and to no other`, `it finds no key once the tap lifetime has passed`                                                                                                                                       |
+| Drops that key on a pause, a stop and a refusal                 | kept, built        | `it drops the key of an action whose task paused and resumed before the sweep read it`, `it drops the key of an action that a stop cancelled`                                                                                                                   |
+| Makes a backup due when a lock changes                          | kept, built        | `it writes the record that makes a backup due, with the cause lock`                                                                                                                                                                                             |
+| Types a card at the shop you approved                           | changed, built     | The card names each payment frame's site, and a fill into any other is refused                                                                                                                                                                                  |
+| Forgets the old password once the site's page moves on          | changed, not built | Both stay until a sign-in with the new one works. A site can also move on after it refused                                                                                                                                                                      |
 
 ## Contracts
 
@@ -73,7 +73,7 @@ secrets.create({
   locks: {
     // Left out, nothing can be locked.
     isPasskeyLive: signedIn.isPasskeyLive,
-    readAskedAction: ports.readAskedAction, // finds the action behind a card
+    readAskedAction: ports.readAskedAction, // finds an action, or the one behind a card
     readActionWork: ports.readActionWork, // says whether an action ended, and what it works for
     opens: { 'wallet.pay': wallet.readRefsToOpen }, // WiredReadPort<[input: unknown], readonly string[]>
   },
@@ -121,22 +121,41 @@ const after = await ports.fill({
 ```
 
 ```ts
-// The secrets module. The feature that drives the browser gives FillPage, and gets the values.
-type FillReport<Page> =
-  | { kind: 'filled'; hasFilled: true; page: Page }
+// The secrets module. The feature that drives the browser gives FillPage.
+type FillReport =
+  | { kind: 'filled'; hasFilled: true; page: { text: string } }
   | {
       kind: 'stopped';
       hasFilled: boolean; // true from the first key typed, so what follows may have happened
       at: { kind: 'site' | 'control' | 'expect' | 'submit' | 'changed'; control?: string };
-      page: Page | null;
+      page: { text: string } | null;
     };
 
-// The browser reports, for each field, the tab's top origin, the origin of the frame that holds it, and
-// whether that frame sits directly in the top page. It checks them again as it types each field and
-// before the submit, and stops with 'changed' when the document or the control is no longer the one it
-// found.
-// OpenedFill: the request above, with each value and the origins it may go to, and the signal.
-type FillPage<Page> = (request: OpenedFill) => Promise<FillReport<Page>>; // Page is plain data
+type FillPage = (fill: OpenedFill) => Promise<FillReport>;
+
+interface OpenedFill {
+  tab: string;
+  values: { control: string; value: string }[]; // the ones that aren't secret
+  fields: string[]; // the controls that take a secret
+  expect: { control: string; text: string }[];
+  submit: string;
+  signal: AbortSignal;
+
+  // Called once, when every control is found and every expected text matches. The browser says what it
+  // found. Secrets checks that, and gives the values, or the reason to stop.
+  open(page: {
+    origin: string; // of the tab's top page
+    controls: { control: string; origin: string; depth: number }[]; // the frame of each field. The top page has depth 0
+    left: Promise<unknown>; // settles when the tab leaves this page or closes
+    cardGone: Promise<unknown>; // settles when no card field holds a typed value
+  }): Promise<
+    | { kind: 'opened'; values: { control: string; value: string }[] }
+    | { kind: 'stopped'; at: FillReport['at'] }
+  >;
+}
+
+// As the browser types each field and before the submit, it reads the frames and the controls again. It
+// stops with 'changed' when the document or a control is no longer the one it found.
 
 // The distribution joins the two, and hands ports.fill to a feature such as the wallet.
 const fill = (request) => vault.unsealing.fillPage(request, computer.fill);
@@ -215,7 +234,8 @@ attempt, the key is gone. The fill types nothing, and the card asks for your pas
 - Locking forgets the value that nixie could open, and takes it off the scrub's list.
 - An operation opens one lock at most. When its refs have two, it is refused.
 - A tap's key opens one lock, for one action, in one fill, within 2 minutes. `apply` may use it
-  first.
+  first. A fill opens only the secrets that the action's line in `opens` names, and refuses any
+  other under the same lock.
 - The key is dropped when the action isn't approved or ends, when its secret changes, when its
   passkey ends, on a pause of the work, on a stop, and at a restart. A resume doesn't bring it back.
 - Each held key carries the passkey of its tap, which the web server takes from the verified
@@ -240,7 +260,7 @@ attempt, the key is gone. The fill types nothing, and the card asks for your pas
 - `attempt` must be one that the kernel started and has not ended.
 - The tab's top address is `https`. For a password, its origin and the origin of the field's frame
   are both in the binding. For a card, it has the host of the action's one `host` destination, on
-  any port.
+  any port. A card with sites of its own must match those too.
 - A card field sits in the top page, or in an `https` frame directly under it whose origin the
   action names. A frame that changed since stops the fill with `changed`, and paying again asks you
   again.
@@ -248,8 +268,12 @@ attempt, the key is gone. The fill types nothing, and the card asks for your pas
 - A fill of a locked secret with no key throws `NeedsUserError` before it types, and the question
   takes a fresh tap.
 - While a card field holds a typed value, the tab gives no picture and takes no click, scroll or
-  download. That ends when its card fields are empty or the tab leaves the page. A typed password
-  stops none of these.
+  download. That ends when its card fields are empty or the tab leaves the page.
+- While a tab holds a locked password that nixie typed, it gives no picture until it leaves the
+  page, because the page can show the password on a button press. A typed password that isn't locked
+  stops no picture, click, scroll or download.
+- When the browser reports before the opening it asked for is done, the opening gives nothing and
+  leaves the key.
 - What a page sends is searched for each value typed in it, until the tab leaves the page.
 
 ### What arrives in the middle
@@ -299,6 +323,11 @@ attempt, the key is gone. The fill types nothing, and the card asks for your pas
 
 ## Accepted risks
 
+- **A fill asks which secrets its action opens again, after your tap.** When a feature's own record
+  changed in between, the fill can open another secret under the same lock. It still goes only to
+  its own site, or to the shop you approved.
+- **A card's expiry date isn't scrubbed,** because it reads like any other date. It pays for nothing
+  without the number and the code.
 - **A locked value isn't scrubbed from text while its lock is closed.** nixie can't know it. You see
   it only if a site echoes it later.
 - **A picture may show part of a card number once the page has emptied its card fields** and the tab

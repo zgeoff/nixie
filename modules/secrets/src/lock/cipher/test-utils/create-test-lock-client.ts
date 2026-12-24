@@ -11,7 +11,7 @@ import {
 // Whoever can open a copy of the private half. A passkey's ID stands for what it derives.
 type CopyHolder =
   | { readonly kind: 'passkey'; readonly passkeyID: string }
-  | { readonly kind: 'recovery'; readonly code: string };
+  | { readonly kind: 'recovery'; readonly code: string | Uint8Array };
 
 export interface TestLockClient {
   // SubjectPublicKeyInfo, as base64url
@@ -89,11 +89,11 @@ export function createTestLockClient(modulusBits = 3072): TestLockClient {
 }
 
 function deriveWrapKey(holder: CopyHolder, salt: string): Uint8Array {
-  const text = holder.kind === 'passkey' ? holder.passkeyID : holder.code;
+  const material = holder.kind === 'passkey' ? holder.passkeyID : holder.code;
   const info = holder.kind === 'passkey' ? 'nixie vault lock copy' : 'nixie vault recovery';
 
   return new Uint8Array(
-    hkdfSync('sha256', Buffer.from(text), Buffer.from(salt, 'base64url'), info, 32),
+    hkdfSync('sha256', Buffer.from(material), Buffer.from(salt, 'base64url'), info, 32),
   );
 }
 

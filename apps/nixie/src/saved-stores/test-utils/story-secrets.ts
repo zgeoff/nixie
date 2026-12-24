@@ -148,6 +148,30 @@ export const STORY_SECRETS: ReadonlyMap<string, PutSecret> = new Map<string, Put
       account: { issuer: STORY_ACCOUNTS, subject: `${STORY_MARK}-meadow-keeper` },
     }),
   ],
+  [
+    'greenhouse-key',
+    { make: 'key-pair', label: `${STORY_MARK} Greenhouse key`, shortID: 'key_5t8w' },
+  ],
+  ['cold-frame-key', { make: 'key-pair', label: `${STORY_MARK} Cold frame key` }],
+  [
+    'nursery-login',
+    {
+      make: { maxLength: 24 },
+      label: `${STORY_MARK} Nursery login`,
+      sites: [
+        { origins: [SITE], methods: [], placement: { kind: 'typed' } },
+        { origins: [STORY_ACCOUNTS], methods: [], placement: { kind: 'typed' } },
+      ],
+    },
+  ],
+  [
+    'bank-card',
+    {
+      value: `${STORY_MARK}-bank-card-teasel`,
+      label: `${STORY_MARK} Bank card`,
+      sites: { approvedByAction: true, placement: { kind: 'typed', cardPart: 'number' } },
+    },
+  ],
   ['marsh-account', buildAccount('Marsh account', buildSignIn('/ends'))],
   ['hill-account', buildAccount('Hill account', buildSignIn('/keeps', '/agrees'))],
   ['pond-account', buildAccount('Pond account', buildSignIn('/keeps', '/refuses'))],

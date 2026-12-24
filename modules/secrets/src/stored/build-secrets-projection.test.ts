@@ -109,6 +109,7 @@ test('it reads the sealed value and label after a restart', async () => {
         isEnded: false,
         isTooShortToScrub: false,
         lockID: null,
+        isKeyPair: false,
         fingerprint: expect.stringMatching(/^[0-9a-f]{8}$/u),
       },
     ],
@@ -154,6 +155,7 @@ test('it lists a secret whose payload is damaged with no label', async () => {
       isEnded: false,
       isTooShortToScrub: false,
       lockID: null,
+      isKeyPair: false,
       fingerprint: null,
     },
   ]);
@@ -193,6 +195,7 @@ test('it lists 4 secrets, and adds them to the scrub, in as many statements as 1
       isEnded: false,
       isTooShortToScrub: false,
       lockID: null,
+      isKeyPair: false,
       fingerprint: expect.stringMatching(/^[0-9a-f]{8}$/u),
     },
     {
@@ -202,6 +205,7 @@ test('it lists 4 secrets, and adds them to the scrub, in as many statements as 1
       isEnded: false,
       isTooShortToScrub: false,
       lockID: null,
+      isKeyPair: false,
       fingerprint: expect.stringMatching(/^[0-9a-f]{8}$/u),
     },
     {
@@ -211,6 +215,7 @@ test('it lists 4 secrets, and adds them to the scrub, in as many statements as 1
       isEnded: false,
       isTooShortToScrub: false,
       lockID: null,
+      isKeyPair: false,
       fingerprint: expect.stringMatching(/^[0-9a-f]{8}$/u),
     },
     {
@@ -220,6 +225,7 @@ test('it lists 4 secrets, and adds them to the scrub, in as many statements as 1
       isEnded: false,
       isTooShortToScrub: false,
       lockID: null,
+      isKeyPair: false,
       fingerprint: expect.stringMatching(/^[0-9a-f]{8}$/u),
     },
   ]);
@@ -295,6 +301,7 @@ test('it replaces a secret whose current payload is damaged, with no label, and 
         isEnded: false,
         isTooShortToScrub: false,
         lockID: null,
+        isKeyPair: false,
         fingerprint: expect.stringMatching(/^[0-9a-f]{8}$/u),
       },
     ],
@@ -369,6 +376,7 @@ test('it reads the current value after a replace, a restart and a rebuild', asyn
         isEnded: false,
         isTooShortToScrub: false,
         lockID: null,
+        isKeyPair: false,
         fingerprint: expect.stringMatching(/^[0-9a-f]{8}$/u),
       },
     ],

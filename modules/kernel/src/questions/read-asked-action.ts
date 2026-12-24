@@ -1,6 +1,6 @@
 import { parseActInput } from '../act/parse-act-input.ts';
 import type { InstalledOperations, KernelParts, KernelReadTx } from '../kernel-parts.ts';
-import type { AskedAction, QuestionID } from '../types.ts';
+import type { AskedAction, AskedFrom } from '../types.ts';
 import { QUESTION_SCHEMAS } from './question-schemas.ts';
 
 interface AskedActionParts {
@@ -8,19 +8,26 @@ interface AskedActionParts {
   readonly operations: Pick<InstalledOperations, 'get'>;
 }
 
-// The action behind a question, with its input as the operation reads it. null for an unknown question, and for an
-// action whose input was forgotten or can't be read, or whose operation has gone.
+// An action, or the one behind a question, with its input as the operation reads it. null for an
+// unknown one, and for an action whose input was forgotten or can't be read, or whose operation has
+// gone.
 export async function readAskedAction(
   ktx: KernelReadTx,
   held: AskedActionParts,
-  questionID: QuestionID,
+  from: AskedFrom,
 ): Promise<AskedAction | null> {
-  const row = await ktx.db
-    .selectFrom('kernel_questions')
-    .innerJoin('kernel_actions', 'kernel_actions.action_id', 'kernel_questions.action_id')
-    .select(['kernel_actions.action_id', 'kernel_actions.operation'])
-    .where('question_id', '=', questionID)
-    .executeTakeFirst();
+  const actions = ktx.db.selectFrom('kernel_actions').select(['action_id', 'operation']);
+
+  const row = await (
+    'actionID' in from
+      ? actions.where('action_id', '=', from.actionID)
+      : actions.where('action_id', '=', (query) =>
+          query
+            .selectFrom('kernel_questions')
+            .select('kernel_questions.action_id')
+            .where('question_id', '=', from.questionID),
+        )
+  ).executeTakeFirst();
 
   if (row === undefined) {
     return null;

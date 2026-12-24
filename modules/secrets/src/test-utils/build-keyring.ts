@@ -2,12 +2,16 @@ import { defineFeature, done } from '@heynixie/kernel';
 import type { Impact, JsonObject } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
+import { listBindings } from '../binding/list-bindings.ts';
 import { SHORTEST_SCRUBBED_LENGTH } from '../scrub/constants.ts';
-import type { RemovedSecret, Sites } from '../service/attach-use.ts';
+import type { RemovedSecret } from '../service/attach-use.ts';
 import { secrets } from '../service/secrets.ts';
+import type { Binding } from '../types.ts';
+import type { StandInFill } from './create-stand-in-browser.ts';
 
 const SITE = z.object({ ref: z.string(), site: z.string() });
 const REF = z.object({ ref: z.string() });
+const TAB = REF.extend({ tab: z.string() });
 const ANY_REF = z.object({ ref: z.unknown() });
 const LEAK = REF.extend({ into: z.enum(['result', 'event']) });
 const LINE = z.object({ line: z.string() });
@@ -17,7 +21,7 @@ const INSIDE: Impact = { changesData: true, undoable: true, destinations: [], wi
 
 // Holds a password for each site, as a vault does, and a sign-in for each server, as MCP does.
 // Neither use has a default, because each secret goes somewhere else.
-export function buildKeyring() {
+export function buildKeyring(fill: StandInFill) {
   const kit = defineFeature<object>()({
     name: 'keyring',
     subjects: { leak: { shortIDPrefix: 'lea' }, server: { shortIDPrefix: 'srv' } },
@@ -41,7 +45,8 @@ export function buildKeyring() {
       apply: async (tx, input) => {
         const list = await passwords.list(tx);
 
-        const origins = list.kept.find((entry) => entry.ref === input.ref)?.sites?.origins ?? [];
+        const sites = list.kept.find((entry) => entry.ref === input.ref)?.sites;
+        const origins = listBindings(sites ?? []).flatMap((binding) => binding.origins);
 
         await passwords.put(tx, {
           ref: input.ref,
@@ -157,6 +162,38 @@ export function buildKeyring() {
             },
           },
         }),
+        'keyring.sign-in': kit.operation({
+          description: 'Signs in at a page in a tab.',
+          input: TAB,
+          output: LINE,
+          impact: (input) => ({
+            ...INSIDE,
+            undoable: false,
+            destinations: [{ kind: 'host', id: `${input.tab}.test` }],
+          }),
+          describe: () => ({ sentence: 'Sign in at a page', fields: [] }),
+          apply: (tx, input) => tx.send(input),
+          send: {
+            intent: TAB,
+            retry: { kind: 'never' },
+            waitMs: 10_000,
+            attempt: async (intent, context) => {
+              const report = await fill({
+                attempt: context,
+                tab: intent.tab,
+                fields: [{ control: 'E1', secret: passwords.seal(intent.ref) }],
+                submit: 'E2',
+              });
+
+              return report.kind === 'filled' ? 'filled' : `stopped at the ${report.at.kind}`;
+            },
+            record: (_tx, _intent, outcome) => {
+              const answer = outcome.kind === 'done' ? done({ line: outcome.sent }) : undefined;
+
+              return Promise.resolve(answer);
+            },
+          },
+        }),
         'keyring.disconnect': kit.operation({
           description: 'Disconnects a server.',
           input: REF,
@@ -196,7 +233,7 @@ function toPayload(sealed: object): JsonObject {
   return Object.assign(payload, { sealed });
 }
 
-export function buildPasswordSites(origins: readonly string[]): Sites {
+export function buildPasswordSites(origins: readonly string[]): Binding {
   return { origins, methods: [], placement: { kind: 'typed' } };
 }
 

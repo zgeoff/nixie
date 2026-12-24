@@ -54,6 +54,7 @@ export type {
   AnyScope,
   ApplyTx,
   AskedAction,
+  AskedFrom,
   AskedNetwork,
   AttemptContext,
   Capability,

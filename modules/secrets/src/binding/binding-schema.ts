@@ -55,4 +55,8 @@ export const bindingSchema = z
       binding.placement.kind !== 'typed' ||
       binding.origins.every((site) => /^(?:https|wss):/u.test(site)),
     'a secret that is typed goes only to a page at https://host',
+  )
+  .refine(
+    (binding) => binding.placement.kind !== 'typed' || binding.hostSuffixes === undefined,
+    'a secret that is typed names each page’s site in full',
   );

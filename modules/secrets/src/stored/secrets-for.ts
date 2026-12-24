@@ -7,6 +7,7 @@ import { buildSecretsMigration } from './build-secrets-migration.ts';
 import { buildSecretsProjection } from './build-secrets-projection.ts';
 import { findSecretPayload } from './find-secret-payload.ts';
 import { readCurrentRow, readSecretValue, readSecretVersion } from './read-secret-value.ts';
+import { readSigningKey } from './read-signing-key.ts';
 import type {
   SecretAuditRow,
   SecretRef,
@@ -16,6 +17,7 @@ import type {
   StoredSecrets,
   TableShape,
 } from './types.ts';
+import { writeKeyPair } from './write-key-pair.ts';
 import { writeRenewalMark } from './write-renewal-mark.ts';
 import {
   writeLockedVersion,
@@ -102,6 +104,7 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
           isEnded: false,
           isTooShortToScrub: isTooShortToScrub(value),
           lockID: null,
+          isKeyPair: false,
           fingerprint: buildFingerprint(tx, value),
         };
       },
@@ -117,6 +120,19 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
 
         return ref;
       },
+      createKeyPair: async (tx, privateKey, meta) => {
+        const ref = parseSecretRef(`${meta.prefix ?? ''}${tx.newID()}`);
+
+        await writeKeyPair(
+          tx,
+          context,
+          { signingKey: privateKey, label: meta.label, shortID: meta.shortID ?? null },
+          ref,
+        );
+
+        return ref;
+      },
+      readSigningKey: (tx, ref) => readSigningKey(tx, context, ref),
       replace: (tx, ref, value, options) =>
         writeSecretReplace(tx, context, { ref, value, base: options.base, old: 'forgotten' }),
       lock: (tx, ref, lockID, locked) => writeSecretLock(tx, context, { ref, lockID, locked }),
@@ -133,7 +149,7 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
               change: 'unlocked',
             });
       },
-      listLocked: async (tx, lockID) => {
+      listLocked: async (tx, only) => {
         const all = toTableReader<SecretRow>(tx.db)
           .selectFrom(names.current)
           .select(['ref', 'event_id', 'lock_id'])
@@ -141,7 +157,9 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
           .orderBy('seq');
 
         const rows = await (
-          lockID === undefined ? all : all.where('lock_id', '=', lockID)
+          'refs' in only
+            ? all.where('ref', 'in', [...only.refs])
+            : all.where('lock_id', '=', only.lockID)
         ).execute();
 
         const payloads = await tx.readPayloads(rows.map((row) => row.event_id));
@@ -180,6 +198,7 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
             isTooShortToScrub:
               row.lock_id === null ? value !== null && isTooShortToScrub(value) : null,
             lockID: row.lock_id,
+            isKeyPair: sealed !== null && sealed.signingKey !== null,
             fingerprint: value === null ? null : buildFingerprint(tx, value),
           };
         });

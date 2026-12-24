@@ -2,8 +2,8 @@ import type {
   ActionID,
   ActionWork,
   AskedAction,
+  AskedFrom,
   FeatureKit,
-  QuestionID,
   ReadTx,
   WiredReadPort,
   WriteTx,
@@ -35,7 +35,7 @@ export interface LockOptions {
   readonly isPasskeyLive: WiredReadPort<[passkeyID: string], boolean>;
 
   // Both are the kernel's own ports.
-  readonly readAskedAction: WiredReadPort<[questionID: QuestionID], AskedAction | null>;
+  readonly readAskedAction: WiredReadPort<[from: AskedFrom], AskedAction | null>;
   readonly readActionWork: WiredReadPort<[actionID: ActionID], ActionWork | null>;
 
   // The secrets that each operation opens, by its name. One that is left out opens nothing.
