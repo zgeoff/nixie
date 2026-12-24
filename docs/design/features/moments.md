@@ -282,9 +282,11 @@ edges, when it was kept and the number of reflections), `moments_tool_uses` and 
   pick.
 - The linked memories are left out when the session lacks `memory.recall`, as in an app without
   memory.
-- "Move the edges" reads the conversation around the moment with `threads.read`, using the times of
-  `first` and `last` for `from` and `to` and widening them when you ask for more. You mark the first
-  message and the last.
+- "Move the edges" reads the thread with `threads.read`, forward and back from the time of `first`.
+  `from` reads forward, and `to` with `newestFirst` reads back. `include` names all three kinds of
+  speaker, because a moment holds what tasks and features said too. When you ask for more, the page
+  reads the next messages on that side, however far off in time they are. You mark the first message
+  and the last.
 - **Export** reads every moment page by page, the retired ones too, and saves one JSON file from the
   browser. It holds the note, the reflections, the links and the whole stretch, with the rule
   decision beside each tool use from `kernel.activity`. Locking the browser stops it, and a
