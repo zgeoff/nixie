@@ -120,9 +120,9 @@ Everything else stays as in v1. These are easy to miss:
 
 1. **When does the page say that a fact is "from your own words"?** My pick is when all its sources
    are your messages, because you can check that by opening them. A message that you only pasted or
-   forwarded doesn't count, because its words are somebody else's. That holds once the conversation
-   marks what you pasted, which it doesn't do yet. v1 also asks that the step which wrote the fact
-   had read nothing from outside, which shows nowhere.
+   forwarded doesn't count, because its words are somebody else's. The
+   [conversation](conversation.md) marks what you pasted. v1 also asks that the step which wrote the
+   fact had read nothing from outside, which shows nowhere.
 
 ## How the app wires it
 
@@ -145,7 +145,7 @@ const remembering = memory({
   // port, and its page has the type.
   describeRecord, // (wired, action, subject) => words or null. action is null on a card
   // Whether a source is a message of yours that the asking thread or your conversation holds, with
-  // words that you typed or said. One that you pasted in full is not yours
+  // some words in it that you typed or said
   probeOwnMessage: (wired, action, messageID) => boolean,
   readTranscript: running.readTranscript, // built: where the thread's transcript opened
   readOwnNotesGrant: tasked.readOwnNotesGrant, // whether a task may write the assistant's own notes
@@ -294,8 +294,10 @@ interface Recall {
 - Each write reports as effects its own name and the subject of each fact it touches:
   `memory.change-owner`, `memory.change-shared` or `memory.change-self`. `impact` reads the subject
   from the fact. A rule can then allow edits, and still ask about the assistant's own notes.
-- `sourceIDs` counts as content, like the text, so no rule pins it. Every fact must cite something,
-  and a rule can't pin a list. Without this, "allow from now on" could never cover a memory write.
+- `sourceIDs` counts as content, like the text, so no rule pins it, because a rule can't pin a list.
+- A write names each source in its `uses`. So "allow from now on" on a card covers later facts from
+  the same sources alone, and the card shows those sources beside the offer. To allow more, such as
+  every fact under a topic, write the rule yourself.
 - Before a rule judges a write, a move or a recall, its topic takes the spelling that a fact already
   has. Otherwise a rule on `Health` misses `health`, and nixie still files the fact under `Health`.
   When no fact has the whole topic, the part before the first slash takes the spelling of a topic
