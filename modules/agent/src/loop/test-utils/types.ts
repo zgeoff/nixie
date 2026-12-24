@@ -106,6 +106,9 @@ export interface GardenModel {
   waitsFor: ModelWait | null;
   contextWindow: number;
 
+  // Whether it takes a tool after a transcript's first request.
+  canLoadTools: boolean;
+
   // The ID of the provider the model is at.
   provider: string;
 

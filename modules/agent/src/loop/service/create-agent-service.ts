@@ -11,7 +11,6 @@ import { readThreadRecords } from '../state/read-thread-records.ts';
 import { removeGuests } from '../state/remove-guests.ts';
 import { removeTranscript } from '../state/remove-transcript.ts';
 import type { LoopRecord } from '../state/types.ts';
-import { buildSilentEndTool } from '../turn/build-silent-end-tool.ts';
 import { pickCurrentTranscript } from '../turn/pick-current-transcript.ts';
 import { pickRetry } from '../turn/pick-retry.ts';
 import { collectOpenTurn } from '../turn/pick-step.ts';
@@ -275,6 +274,7 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
             provider: chosen.provider,
             model: chosen.model,
             contextWindow: chosen.contextWindow,
+            canLoadTools: chosen.canLoadTools ?? true,
           };
         };
 
@@ -301,19 +301,21 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
           },
 
           // Read for each turn, since a step may run several, and the user may change either between them.
-          readDefinitions: async () => {
+          readDefinitions: async (asked) => {
             const now = await read(async (wired) => {
               const system = await running.options.renderSystem(
                 running.binding.enterRead(wired),
                 threadID,
               );
 
-              return { system, list: await built.tools.readTools({ wired }) };
+              return { system, list: await built.tools.readTools({ wired, ...asked }) };
             });
 
             return {
               system: now.system,
-              tools: [...now.list.loaded, buildSilentEndTool(options.ownerName)],
+              loaded: now.list.loaded,
+              carried: now.list.carried,
+              groups: now.list.groups,
             };
           },
           context: started.sources,

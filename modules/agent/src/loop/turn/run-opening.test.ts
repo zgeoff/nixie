@@ -404,6 +404,7 @@ test.each([
         digest: opened.digest,
         model: opened.model,
         provider: opened.provider,
+        carried: [...opened.carried],
         zone: opened.zone,
       },
       payload: {},

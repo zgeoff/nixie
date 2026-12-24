@@ -40,6 +40,7 @@ export function memory(options: MemoryOptions) {
   };
 
   return kit.feature({
+    about: 'store, change and retire the facts you keep in memory.',
     operations: {
       'memory.remember': kit.operation(buildRemember(parts)),
       'memory.edit': kit.operation(buildEdit(parts)),

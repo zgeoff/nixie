@@ -1,11 +1,12 @@
 import type { JsonObject } from '@heynixie/kernel';
-import type { AnswerMessage, ModelMessage, ModelRequest } from '../../types.ts';
+import type { AnswerMessage, ModelMessage, ModelRequest, ToolSpec } from '../../types.ts';
 import { FORGOTTEN_RESULT_TEXT, LOOP_KINDS } from '../constants.ts';
 import { frameSystemMessage } from '../render/frame-system-message.ts';
 import type { InputFrame } from '../render/render-input.ts';
 import { renderInput } from '../render/render-input.ts';
 import { renderNews } from '../render/render-news.ts';
 import { renderRenewal } from '../render/render-renewal.ts';
+import { renderToolGroups } from '../render/render-tool-groups.ts';
 import { toBlockID } from '../render/to-block-id.ts';
 import type { LoopRecord, ZonedRecord } from '../state/types.ts';
 import { formatMessageTime } from '../time/format-message-time.ts';
@@ -17,8 +18,9 @@ import { findOpened } from './find-opened.ts';
 import { isKeptInCompaction } from './is-kept-in-compaction.ts';
 import { parseOpened } from './parse-opened.ts';
 import { pickCacheKey } from './pick-cache-key.ts';
+import { pickNewLoads } from './pick-new-loads.ts';
 import { pickWords } from './pick-words.ts';
-import type { Definitions, Opened, OpenedPayloads } from './types.ts';
+import type { Opened, OpenedPayloads, SentDefinitions } from './types.ts';
 
 // What a request takes beside its records and its prompt.
 export interface RequestLayout extends InputFrame {
@@ -26,7 +28,7 @@ export interface RequestLayout extends InputFrame {
   readonly settings: Pick<LoopSettings, 'recentTokens'>;
 }
 
-export interface RequestPlan extends RequestLayout, Definitions {
+export interface RequestPlan extends RequestLayout, SentDefinitions {
   // The zone the transcript opened in, for a summary that keeps none of its own.
   readonly zone: string;
 }
@@ -218,14 +220,16 @@ function renderReplayedNews(opening: RenewedRecord, payloads: OpenedPayloads): s
   return body === null ? null : frameRecord(opening, 'events', body);
 }
 
-// What the transcript opened with, in one message as v1 sent it: the status lines, then each block that
-// opens it, from the context that the request sends.
+// What the transcript opened with, in one message: the status lines, the groups of tools, then each block
+// that opens it, from the context that the request sends.
 function buildLead(
   records: readonly LoopRecord[],
   sent: readonly LoopRecord[],
   payloads: OpenedPayloads,
 ): ModelMessage[] {
-  const status = renderStatus(findOpened(records), payloads);
+  const opened = findOpened(records);
+  const status = renderStatus(opened, payloads);
+  const tools = renderGroups(opened, payloads);
 
   const blocks = sent
     .filter((record) => record.kind === 'context')
@@ -235,7 +239,11 @@ function buildLead(
       ),
     );
 
-  const parts = [...(status === null ? [] : [status]), ...blocks];
+  const parts = [
+    ...(status === null ? [] : [status]),
+    ...(tools === null ? [] : [tools]),
+    ...blocks,
+  ];
 
   return parts.length === 0 ? [] : [{ role: 'user', text: parts.join('\n\n') }];
 }
@@ -257,6 +265,18 @@ function renderStatus(opened: ZonedRecord | undefined, payloads: OpenedPayloads)
   return frameRecord(opened, 'status', lines.join('\n'));
 }
 
+// The groups of tools as the transcript opened, or null when it had none.
+function renderGroups(opened: ZonedRecord | undefined, payloads: OpenedPayloads): string | null {
+  if (opened === undefined) {
+    return null;
+  }
+
+  const groups = pickWords(LOOP_KINDS.opened, payloads.get(opened.eventID))?.groups ?? [];
+  const text = renderToolGroups(groups);
+
+  return text === null ? null : frameRecord(opened, 'tools', text);
+}
+
 function collectBlocks(opened: Opened | undefined) {
   return pickWords(LOOP_KINDS.context, opened)?.blocks ?? [];
 }
@@ -270,6 +290,7 @@ function collectMessages(
   const messages: ModelMessage[] = [];
 
   const toolUseNames = new Map<string, string>();
+  const sentTools = new Set(plan.tools.map((tool) => tool.name));
 
   for (const record of collectSentOrder(records)) {
     const opened = payloads.get(record.eventID);
@@ -337,7 +358,16 @@ function collectMessages(
       const name = toolUseNames.get(record.toolUseID);
 
       if (name !== undefined) {
-        messages.push(buildResult(record.toolUseID, name, opened));
+        const loads = pickNewLoads(
+          pickWords(LOOP_KINDS.toolUseEnded, opened)?.loads ?? [],
+          sentTools,
+        );
+
+        messages.push(buildResult({ toolUseID: record.toolUseID, name, loads }, opened));
+
+        for (const tool of loads) {
+          sentTools.add(tool.name);
+        }
       }
     }
   }
@@ -374,7 +404,17 @@ function restoreToolUseInputs(
   };
 }
 
-function buildResult(toolUseID: string, name: string, opened: Opened | undefined): ModelMessage {
+interface ResultFacts {
+  readonly toolUseID: string;
+  readonly name: string;
+
+  // The tools that the request holds from this result on.
+  readonly loads: readonly ToolSpec[];
+}
+
+function buildResult(facts: ResultFacts, opened: Opened | undefined): ModelMessage {
+  const toolUseID = facts.toolUseID;
+  const name = facts.name;
   const result = parseOpened(LOOP_KINDS.toolUseEnded, opened);
 
   if (result?.kind === 'present') {
@@ -384,6 +424,7 @@ function buildResult(toolUseID: string, name: string, opened: Opened | undefined
       name,
       text: result.payload.text,
       isError: result.payload.isError,
+      ...(facts.loads.length === 0 ? {} : { loads: facts.loads }),
     };
   }
 

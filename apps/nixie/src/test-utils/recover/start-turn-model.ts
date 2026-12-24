@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { buildMessagesStream, buildScriptedFetch } from '@heynixie/model-provider/test-utils';
 import { startStubServer } from '@zgeoff/testing/server';
 import type { StubServer } from '@zgeoff/testing/server';
+import { z } from 'zod';
 import { readModelToolResult } from '../read-model-tool-result.ts';
 
 export interface ToolCall {
@@ -30,15 +31,16 @@ export interface TurnModelOptions {
 }
 
 const CALL_ID = 'toolu_1';
+const SEARCH_ID = 'toolu_search';
 
 interface Hold {
   readonly arrived: PromiseWithResolvers<void>;
   readonly gate: PromiseWithResolvers<void>;
 }
 
-// Serves the model's API for turns of one tool call, and refuses any other request. It answers by
-// whether a request holds the call's result, so a turn that nixie repeats after a restart gets the
-// same answers. It writes the key files in folder.
+// Serves the model's API for turns of one tool call, after a search when the tool waits for one. It
+// answers by the results that a request holds, so a turn repeated after a restart gets the same answers.
+// It refuses any other request, and writes the key files in folder.
 export async function startTurnModel(
   folder: string,
   call: ToolCall,
@@ -77,12 +79,16 @@ export async function startTurnModel(
 
     const isAnswered = hasResult || !body.includes(options.callsFor ?? '');
 
+    const isSearchDue =
+      isToolWaiting(body, call.name) && readModelToolResult(body, SEARCH_ID) === null;
+
+    const next = isSearchDue
+      ? { id: SEARCH_ID, name: 'tool_search', input: { query: call.name, limit: 1 } }
+      : { id: CALL_ID, ...call };
+
     const answer = isAnswered
       ? { blocks: [{ type: 'text' as const, text: lastAnswer }], stopReason: 'end_turn' }
-      : {
-          blocks: [{ type: 'tool_use' as const, id: CALL_ID, ...call }],
-          stopReason: 'tool_use',
-        };
+      : { blocks: [{ type: 'tool_use' as const, ...next }], stopReason: 'tool_use' };
 
     return buildScriptedFetch([buildMessagesStream(answer)]).send(request.url, {
       method: 'POST',
@@ -116,4 +122,17 @@ export async function startTurnModel(
       return { arrived: held.arrived.promise, release: held.gate.resolve };
     },
   };
+}
+
+const toolSchema = z.object({ name: z.string() });
+const offerSchema = z.object({ tools: z.array(toolSchema).default([]) });
+
+// Whether the request offers a search, and not the tool itself.
+function isToolWaiting(body: string, name: string): boolean {
+  const parsed: unknown = JSON.parse(body);
+  const tools = offerSchema.parse(parsed).tools;
+
+  const offered = new Set(tools.map((tool) => tool.name));
+
+  return offered.has('tool_search') && !offered.has(name);
 }

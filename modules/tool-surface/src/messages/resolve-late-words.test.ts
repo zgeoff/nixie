@@ -23,6 +23,7 @@ async function setupTest() {
     group: { name: 'garden', about: null },
     toolName: 'garden_post',
     description: 'Posts a note to the gardening club and returns its reply.',
+    isFromOutside: false,
     input: {},
     output: z.toJSONSchema(reply),
     refusal: null,

@@ -29,6 +29,7 @@ export function notebook(options: NotebookOptions) {
   };
 
   return kit.feature({
+    about: 'write notes for research, a long thought, or a page you work from.',
     operations: {
       'notebook.write': buildWriteNote(context),
       'notebook.edit': buildEditNote(context),

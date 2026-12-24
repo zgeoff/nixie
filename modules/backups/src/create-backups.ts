@@ -43,6 +43,7 @@ export function createBackups(options: BackupsOptions) {
   });
 
   const feature = kit.feature({
+    about: 'take a backup now, and read how the backups are.',
     operations: {
       'backups.stage': kit.operation(buildStageBackup(source !== null)),
       'backups.read': kit.operation(buildReadBackups(seen)),

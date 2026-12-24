@@ -1,9 +1,9 @@
 import { createDeploymentProvider } from '@heynixie/model-provider';
 import type { NixieModelDeps } from '../start/build-nixie-features.ts';
 
-// Two providers for a test whose harness answers from a script, so nothing reaches either address and
-// neither takes a key. Everything runs on orchard-large at home, whose price nobody knows, until the
-// test chooses orchard-small in the shed, which has one.
+// Two providers for a test whose harness answers from a script, so nothing is sent. Everything runs on
+// orchard-large at home, with no known price and every tool loaded, until the test chooses
+// orchard-small in the shed, which has a price and loads tools by search.
 export function buildScriptedModels(): Required<Pick<NixieModelDeps, 'providers' | 'first'>> {
   const home = createDeploymentProvider({
     profile: {
@@ -31,7 +31,14 @@ export function buildScriptedModels(): Required<Pick<NixieModelDeps, 'providers'
   });
 
   return {
-    providers: [home, { ...shed, id: 'shed', name: 'The shed' }],
+    providers: [
+      { ...home, models: home.models.map((model) => toFullyLoaded(model)) },
+      { ...shed, id: 'shed', name: 'The shed' },
+    ],
     first: { choice: { provider: 'home', model: 'orchard-large', effort: 'medium' } },
   };
+}
+
+function toFullyLoaded<Model extends object>(model: Model) {
+  return { ...model, canLoadTools: false };
 }

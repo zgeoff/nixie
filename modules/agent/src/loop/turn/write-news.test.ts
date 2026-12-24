@@ -568,3 +568,42 @@ test('it tells a thread that was opened before the restore and had said nothing 
     ],
   ]);
 });
+
+test('it tells the next turn once of a tool that came, on the transcript it has', async () => {
+  const shed = { isOpen: false };
+
+  const rake = {
+    name: 'shed_rake',
+    description: 'Rakes the leaves.',
+    inputSchema: {},
+    isWaiting: true as const,
+    offers: () => shed.isOpen,
+    answer: () => Promise.reject(new Error('nothing calls it')),
+  };
+
+  const ctx = await setupTest({ tools: [rake] });
+
+  ctx.script({ text: 'One.' }, { text: 'Two.' }, { text: 'Three.' });
+
+  await ctx.say('Hi.');
+  await ctx.settle();
+
+  shed.isOpen = true;
+
+  await ctx.say('What is new?');
+  await ctx.settle();
+  await ctx.say('And now?');
+  await ctx.settle();
+
+  const line = 'New tools: shed_rake.';
+
+  const records = await ctx.readRecords();
+
+  expect({
+    told: ctx
+      .readEvents(2)
+      .flat()
+      .filter((text) => text.endsWith(line)).length,
+    openings: records.filter((record) => record.kind === 'opened').length,
+  }).toStrictEqual({ told: 1, openings: 1 });
+});

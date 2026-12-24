@@ -260,7 +260,7 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
     fixed.set(name, {
       name,
       feature: 'kernel',
-      about: null,
+      about: 'look up what nixie did and why, and what is held or keeps failing.',
       operation: entry.operation,
       effects: entry.operation.effects ?? [name],
       outside: entry.outside,

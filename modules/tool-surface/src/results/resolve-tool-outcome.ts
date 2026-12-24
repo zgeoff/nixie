@@ -1,3 +1,4 @@
+import { renderOutsideText } from '@heynixie/agent';
 import type { ShownOutput, SurfaceHost, ToolOutcome } from '@heynixie/agent';
 import type { ActionResult, Listing, WiredRead } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
@@ -126,13 +127,14 @@ async function resolveShownOutcome(
   return wordOrRefuse(() => {
     const schema = result.kind === 'refused' ? listing.refusal : listing.output;
     const isOutside = isOutsideText(schema);
+    const fence = parts.host.newFence();
 
     const rendered = renderToolResult(result, {
       value: shown?.value,
       names: collectSchemaNames(listing.input),
       sentInput: ask.sentInput,
       inputSchema: words.buildSchema(listing.input),
-      fence: parts.host.newFence(),
+      fence,
       isOutside,
       outside: isOutside ? [] : (shown?.outside ?? []),
       wordRuling: parts.options.wordRuling ?? (() => null),
@@ -143,7 +145,13 @@ async function resolveShownOutcome(
         ? (parts.options.listShownItems?.(listing.operation, result.value) ?? [])
         : [];
 
-    return { ...rendered, ...(shownItems.length === 0 ? {} : { shownItems }) };
+    // It names fields of the schema, which a server wrote.
+    const text =
+      result.kind === 'invalid' && listing.isFromOutside
+        ? `The input doesn't fit this tool from outside nixie:\n${renderOutsideText(rendered.text, fence)}`
+        : rendered.text;
+
+    return { ...rendered, text, ...(shownItems.length === 0 ? {} : { shownItems }) };
   });
 }
 

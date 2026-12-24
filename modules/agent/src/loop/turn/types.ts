@@ -8,9 +8,11 @@ import type {
   RequestEnded,
   RequestVerdict,
   ThreadMessage,
+  ToolList,
   ToolOutcome,
   ToolSpec,
   ToolUse,
+  ToolsAsk,
   TurnEnded,
 } from '../../types.ts';
 import type { KeptAction } from '../render/render-task-state.ts';
@@ -27,9 +29,14 @@ export type Opened =
 export type OpenedPayloads = ReadonlyMap<string, Opened>;
 
 // What every request of a transcript sends ahead of its messages.
-export interface Definitions {
+export interface SentDefinitions {
   readonly system: string;
   readonly tools: readonly ToolSpec[];
+}
+
+// A thread's prompt and tools as they are now.
+export interface Definitions extends ToolList {
+  readonly system: string;
 }
 
 export interface LoopRuntime {
@@ -41,7 +48,7 @@ export interface LoopRuntime {
   readonly guests: Pick<GuestHolder, 'giveUp' | 'close'>;
 
   // The thread's prompt and tools now, read outside any transaction.
-  readonly readDefinitions: () => Promise<Definitions>;
+  readonly readDefinitions: (asked: Omit<ToolsAsk, 'wired'>) => Promise<Definitions>;
   readonly context: readonly ContextSource[];
 
   // How a context source acts for the thread, through a capability of its own.

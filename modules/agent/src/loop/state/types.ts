@@ -114,6 +114,9 @@ export type LoopRecord = RecordBase &
 
         // The ID of the model's provider.
         readonly provider: string;
+
+        // The names of the tools it carried in from the transcript before.
+        readonly carried: readonly string[];
       } & ShownTime)
     | ({ readonly kind: 'heads-up'; readonly turnID: string } & ShownTime)
     | {
@@ -158,6 +161,9 @@ export type LoopRecord = RecordBase &
 
         // The items the result delivered, as namespace:id@version, while it stays in context.
         readonly shownItems: readonly string[];
+
+        // The names of the tools it loaded, which outlive their forms.
+        readonly loads: readonly string[];
 
         // The surface marked the tool use's words as the assistant's alone.
         readonly isPrivate: boolean;

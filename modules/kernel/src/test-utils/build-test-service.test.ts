@@ -635,6 +635,7 @@ test('it finds an installed operation for a service as a model has it', async ()
     group: { name: 'market', about: null },
     toolName: 'market_open',
     description: 'Opens a stall.',
+    isFromOutside: false,
     input: expect.any(Object),
     output: expect.any(Object),
     refusal: null,
