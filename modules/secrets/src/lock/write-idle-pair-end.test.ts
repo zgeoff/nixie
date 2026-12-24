@@ -22,13 +22,25 @@ test('it lets you set up locks again once you forgot the last locked secret and 
   await host.endPasskey('fern');
 
   const forgotten = await host.you.act('kernel.forget', { subject });
+  const view = await host.readView();
 
   host.live.add('reed');
 
   const again = await host.setUp(createTestLockClient(), 'reed', 'code-reed');
 
-  expect({ forgotten: forgotten.kind, again: again.kind }).toStrictEqual({
+  const refusal = again.kind === 'refused' ? again.refusal : null;
+
+  expect({
+    forgotten: forgotten.kind,
+    locked: view.locked,
+    copies: view.copies,
+    again: again.kind,
+    refusal,
+  }).toStrictEqual({
     forgotten: 'done',
+    locked: 0,
+    copies: [],
     again: 'done',
+    refusal: null,
   });
 });
