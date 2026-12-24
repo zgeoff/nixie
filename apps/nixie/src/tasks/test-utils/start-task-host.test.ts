@@ -295,6 +295,112 @@ test('it gives each firing of a one-off a clean thread, with its brief first', a
   });
 });
 
+test('it starts a one-off at each later time of its repeat, though a run of it set a wait with no end', async () => {
+  const ctx = await startTaskHost();
+
+  const isSow = ctx.isFor('Sow');
+
+  ctx.script(
+    {
+      toolUses: [
+        {
+          name: 'threads_wait',
+          input: {
+            when: {
+              on: 'time.repeats',
+              match: {
+                schedule: { repeat: { frequency: 'weekly', byDay: ['mon'], at: ['07:00'] } },
+              },
+            },
+          },
+        },
+      ],
+      when: isSow,
+    },
+    { text: 'Sown one row.', when: isSow },
+    { text: 'Noted.', when: ctx.isForConversation },
+    { text: 'Sown two rows.', when: isSow },
+    { text: 'Noted.', when: ctx.isForConversation },
+    { text: 'Sown three rows.', when: isSow },
+    { text: 'Noted.', when: ctx.isForConversation },
+  );
+
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', when: ctx.daily });
+
+  await ctx.pass(3_600_000);
+
+  // The run read that its wait was set before it reported.
+  const [, second] = ctx.requests.filter(isSow);
+  const set = second?.messages.at(-1);
+
+  await ctx.pass(86_400_000);
+  await ctx.pass(86_400_000);
+
+  expect({
+    set,
+    requests: ctx.countTaskRequests('Sow'),
+    inputs: ctx.readTaskInputs('Sow'),
+    task: await ctx.readTask(taskID),
+  }).toStrictEqual({
+    set: expect.objectContaining({
+      role: 'result',
+      isError: false,
+      text: expect.stringContaining('"isNew":true'),
+    }),
+    requests: 4,
+    inputs: [
+      expect.stringContaining('Sow peas.'),
+      expect.stringContaining('2027-03-04T19:00:00+00:00'),
+    ],
+    task: expect.objectContaining({ state: 'waiting', report: 'Sown three rows.' }),
+  });
+});
+
+test('it keeps the time that comes while a run of a one-off waits for your answer, and gives it a clean thread after', async () => {
+  const ctx = await startTaskHost({ asks: ['yard.plant'] });
+
+  const isSow = ctx.isFor('Sow');
+
+  ctx.script(
+    { toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: isSow },
+    { text: 'Asked.', when: isSow },
+    { text: 'Sown one row.', when: isSow },
+    { text: 'Noted.', when: ctx.isForConversation },
+    { text: 'Sown two rows.', when: isSow },
+    { text: 'Noted.', when: ctx.isForConversation },
+  );
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    actions: ['yard.plant'],
+    when: { on: 'time.repeats', match: { schedule: { repeat: { frequency: 'hourly' } } } },
+  });
+
+  await ctx.pass(3_600_000);
+  await ctx.pass(3_600_000);
+
+  const during = ctx.countTaskRequests('Sow');
+
+  await ctx.answer('approve');
+  await ctx.pass(600_000);
+
+  expect({
+    during,
+    after: ctx.countTaskRequests('Sow'),
+    inputs: ctx.readTaskInputs('Sow'),
+    task: await ctx.readTask(taskID),
+  }).toStrictEqual({
+    during: 2,
+    after: 4,
+    inputs: [
+      expect.stringContaining('Sow peas.'),
+      expect.stringContaining('2027-03-02T20:00:00+00:00'),
+    ],
+    task: expect.objectContaining({ state: 'waiting', report: 'Sown two rows.' }),
+  });
+});
+
 test('it keeps one thread for an ongoing task, with what its earlier runs said', async () => {
   const ctx = await startTaskHost();
 
@@ -404,7 +510,7 @@ test('it refuses a message to a task that has ended', async () => {
 
   await ctx.act('tasks.stop', { taskID });
 
-  const said = await ctx.attempt('tasks.message', { to: taskID, text: 'Hello?' });
+  const said = await ctx.attempt('tasks.post', { to: taskID, text: 'Hello?' });
 
   expect(said).toMatchObject({
     kind: 'refused',
@@ -1110,7 +1216,7 @@ test('it brings the conversation a picture that came after the run ended, which 
   const answered = ctx.answer('approve');
 
   await ctx.settle();
-  await ctx.act('tasks.message', { to: taskID, text: 'Finish up.' });
+  await ctx.act('tasks.post', { to: taskID, text: 'Finish up.' });
 
   const ended = await ctx.readTask(taskID);
 
@@ -1307,8 +1413,7 @@ test('it offers no rules for a task that was given everything a task may use', a
 test.each([
   {
     cause: 'a message from your human',
-    wake: (ctx: TaskHost, taskID: string) =>
-      ctx.act('tasks.message', { to: taskID, text: 'Go on.' }),
+    wake: (ctx: TaskHost, taskID: string) => ctx.act('tasks.post', { to: taskID, text: 'Go on.' }),
   },
   { cause: 'an outside event', wake: (ctx: TaskHost) => ctx.pass(3_600_000) },
 ])(
@@ -1346,7 +1451,7 @@ test.each([
       { text: 'Fine.', when: ctx.isForConversation },
     );
 
-    await ctx.act('tasks.message', { to: taskID, text: 'Start.' });
+    await ctx.act('tasks.post', { to: taskID, text: 'Start.' });
 
     const before = ctx.countTaskRequests('Peas');
 
@@ -1470,7 +1575,7 @@ test('it keeps an interrupted task waiting, and goes on with your next message',
 
   const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', ongoing: true });
 
-  await ctx.act('tasks.message', { to: taskID, text: 'Start.' });
+  await ctx.act('tasks.post', { to: taskID, text: 'Start.' });
   await ctx.act('agent.interrupt', { threadID: `tasks/${taskID}` });
 
   const interrupted = await ctx.readTask(taskID);
@@ -1482,7 +1587,7 @@ test('it keeps an interrupted task waiting, and goes on with your next message',
     { text: 'Good.', when: ctx.isForConversation },
   );
 
-  await ctx.act('tasks.message', { to: taskID, text: 'Go on.' });
+  await ctx.act('tasks.post', { to: taskID, text: 'Go on.' });
 
   const after = await ctx.readTask(taskID);
 
@@ -1509,9 +1614,9 @@ test('it shows an interrupted task at work again as soon as it reads your next m
 
   const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', ongoing: true });
 
-  await ctx.act('tasks.message', { to: taskID, text: 'Start.' });
+  await ctx.act('tasks.post', { to: taskID, text: 'Start.' });
   await ctx.act('agent.interrupt', { threadID: `tasks/${taskID}` });
-  await ctx.act('tasks.message', { to: taskID, text: 'Go on.' });
+  await ctx.act('tasks.post', { to: taskID, text: 'Go on.' });
 
   const task = await ctx.readTask(taskID);
 
@@ -1532,7 +1637,7 @@ test('it goes on with an interrupted task when its next time comes', async () =>
     when: ctx.daily,
   });
 
-  await ctx.act('tasks.message', { to: taskID, text: 'Start.' });
+  await ctx.act('tasks.post', { to: taskID, text: 'Start.' });
   await ctx.act('agent.interrupt', { threadID: `tasks/${taskID}` });
 
   ctx.script(
@@ -1625,7 +1730,7 @@ test('it starts an ongoing task that missed its only start with a message, which
   await ctx.act('kernel.pause', { only });
   await ctx.pass(3_600_000);
   await ctx.act('kernel.resume', { only });
-  await ctx.act('tasks.message', { to: taskID, text: 'Start now.' });
+  await ctx.act('tasks.post', { to: taskID, text: 'Start now.' });
 
   const task = await ctx.readTask(taskID);
 
@@ -1650,7 +1755,7 @@ test('it keeps the problem of a missed start through a message that wakes nothin
 
   await ctx.act('kernel.pause', { only: { type: 'tasks.task', id: taskID } });
   await ctx.pass(3_600_000);
-  await ctx.act('tasks.message', { to: taskID, text: 'Use the old seed.', wake: false });
+  await ctx.act('tasks.post', { to: taskID, text: 'Use the old seed.', wake: false });
 
   const task = await ctx.readTask(taskID);
 
@@ -1695,7 +1800,7 @@ test('it says nothing of a missed start when a message that starts the task alre
   });
 
   await ctx.act('kernel.pause', { only: { type: 'tasks.task', id: taskID } });
-  await ctx.act('tasks.message', { to: taskID, text: 'Start once you can.' });
+  await ctx.act('tasks.post', { to: taskID, text: 'Start once you can.' });
   await ctx.pass(3_600_000);
 
   const task = await ctx.readTask(taskID);
@@ -1723,7 +1828,7 @@ test('it says that an ongoing task at its limit missed its only start', async ()
     limits: { turns: 1 },
   });
 
-  await ctx.act('tasks.message', { to: taskID, text: 'Start.' });
+  await ctx.act('tasks.post', { to: taskID, text: 'Start.' });
   await ctx.pass(3_600_000);
 
   const task = await ctx.readTask(taskID);
@@ -1753,7 +1858,7 @@ test('it drops the problem of a missed start once a raised limit wakes the task'
     limits: { turns: 1 },
   });
 
-  await ctx.act('tasks.message', { to: taskID, text: 'Start.' });
+  await ctx.act('tasks.post', { to: taskID, text: 'Start.' });
   await ctx.pass(3_600_000);
   await ctx.act('tasks.raise-limits', { taskID, turns: 5 });
 
@@ -2116,7 +2221,7 @@ test('it keeps the name of a forgotten task out of every data file', async () =>
   });
 
   await ctx.act('tasks.stop', { taskID });
-  await ctx.attempt('tasks.message', { to: taskID, text: 'Hello?' });
+  await ctx.attempt('tasks.post', { to: taskID, text: 'Hello?' });
   await ctx.act('tasks.forget', { taskID });
 
   const tasks = await ctx.readTasks();

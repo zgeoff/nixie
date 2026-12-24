@@ -27,7 +27,7 @@ export function checkScheduleShape(schedule: RepeatSchedule): ScheduleRefusal | 
     return {
       code: 'AT_REQUIRED',
       path: 'repeat.at',
-      sentence: `A ${repeat.frequency} schedule needs the times of day it fires: add repeat.at, such as ["09:00"].`,
+      sentence: `A ${repeat.frequency} schedule needs the times of day it fires: add repeat.at, such as 09:00.`,
     };
   }
 
@@ -80,7 +80,7 @@ function checkStartsRequired(repeat: RepeatSchedule['repeat']): ScheduleRefusal 
   return {
     code: 'STARTS_REQUIRED',
     path: 'repeat.starts',
-    sentence: `${reason}: add repeat.starts, such as "2026-11-23".`,
+    sentence: `${reason}: add repeat.starts, such as 2026-11-23.`,
   };
 }
 
