@@ -5,6 +5,7 @@ import { secrets } from '@heynixie/secrets';
 import { threads } from '@heynixie/threads';
 import { toolsChanged } from './changes/tools-changed.ts';
 import { toolsListed } from './changes/tools-listed.ts';
+import { SERVER_SHORT_ID_PREFIX } from './constants.ts';
 import { buildConnect } from './operations/build-connect.ts';
 import { buildDisconnect } from './operations/build-disconnect.ts';
 import { buildFindSignIn } from './operations/build-find-sign-in.ts';
@@ -47,7 +48,7 @@ export function createMCP(options: MCPOptions) {
     name: 'mcp',
 
     // A forget would leave the key behind, so a server is disconnected instead.
-    subjects: { server: { shortIDPrefix: 'mcp', neverForgotten: true } },
+    subjects: { server: { shortIDPrefix: SERVER_SHORT_ID_PREFIX, neverForgotten: true } },
     migrations: [],
     uses: {
       keys: secrets.use({ type: 'key' }),

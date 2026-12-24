@@ -1,6 +1,7 @@
 // One subject for each server that you connect. It keeps its ID through each change, and a server that is
 // connected again is a new one.
 export const SERVER_SUBJECT_TYPE = 'mcp.server';
+export const SERVER_SHORT_ID_PREFIX = 'mcp';
 
 export const MCP_KINDS = {
   connected: 'mcp.connected',
