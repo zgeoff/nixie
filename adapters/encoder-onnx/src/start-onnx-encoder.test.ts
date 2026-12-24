@@ -88,13 +88,13 @@ test.skipIf(isModelMissing || process.platform !== 'linux')(
     // the first encoder of a process also starts the runtime's own threads
     await setupTest();
 
-    const before = await readMainNamedThreads();
+    const threadsBefore = await readMainNamedThreads();
 
     await setupTest();
 
-    const after = await readMainNamedThreads();
+    const threadsAfter = await readMainNamedThreads();
 
-    expect(after.difference(before).size).toBe(1);
+    expect(threadsAfter.difference(threadsBefore).size).toBe(1);
   },
 );
 
