@@ -16,7 +16,8 @@ wrong.
 - forget: the confirmation of a forget says that backups in storage hold the text until the next one
   goes out.
 - restore: the user picks a backup by its time, and nixie comes back as it was then, paused. The
-  page and the notice then say that nixie makes no backup until the user resumes it.
+  page then says that nothing is backed up until the user resumes nixie. The notice says so too once
+  a backup is an hour late.
 
 ## How a user reaches it
 
