@@ -23,7 +23,7 @@ request's preview.
 
 ## Check a feature there
 
-The commands of the maps work on a preview as they do on `local`, apart from the ones below.
+The commands of the maps work on a preview as they do on `local`, with these differences.
 
 - To follow a map that queues replies, run `action reset-data --model scripted`, then `sign-in`. The
   preview starts with the real model, and refuses `action script-reply` until then.
@@ -33,8 +33,8 @@ The commands of the maps work on a preview as they do on `local`, apart from the
 - On the real model, wait for a turn to end with
   `browser snapshot --wait-ms 60000 --until-no-text 'button "Stop"'`. When no reply stands under
   your message yet, run the command again. Judge the reply by reading it.
-- Check these on `local`: an edit you have not pushed, the enrol form, a nixie that is killed, and a
-  program that the model runs.
+- Use `local` to check an edit you have not pushed, the enrol form, how nixie recovers from a kill,
+  and a program that the model runs.
 - Expect `bun verify publish` to post your verdicts and the list of commands, and to count files in
   `data.local`. It keeps the evidence on your machine, because the evidence holds the preview's
   private address and the pull request is public.

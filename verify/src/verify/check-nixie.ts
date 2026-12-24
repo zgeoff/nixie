@@ -4,7 +4,6 @@ import { $ } from 'bun';
 import { controlRoutes } from './harness/control-routes.ts';
 import { postControl } from './post-control.ts';
 import { pickCommitRefusal } from './preview/pick-commit-refusal.ts';
-import { readServedCommit } from './preview/read-served-commit.ts';
 
 // Checks that nixie runs, and that a preview was built from the commit that this tree is at.
 export async function checkNixie(
@@ -24,7 +23,8 @@ export async function checkNixie(
     return { commit: 'worktree', model: health.model };
   }
 
-  const served = await readServedCommit(http);
+  const served = health.commit ?? 'no commit';
+
   const head = await $`git rev-parse HEAD`.quiet().text();
 
   const refusal = pickCommitRefusal(served, head);

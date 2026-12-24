@@ -77,7 +77,9 @@ test('it keeps the store, the model and the moved clock for the next start of th
   await writeFile(ctx.dataPath, 'a conversation');
 
   await first.start();
-  await first.advanceClock(60_000);
+
+  first.advanceClock(60_000);
+
   await first.stop();
 
   const next = await ctx.createRunner();
@@ -100,7 +102,9 @@ test('it installs an empty store on the real time at a reset, and keeps nothing 
   const runner = await ctx.createRunner();
 
   await runner.start();
-  await runner.advanceClock(60_000);
+
+  runner.advanceClock(60_000);
+
   await runner.updateSandboxHost('off');
 
   await writeFile(ctx.dataPath, 'a conversation');
@@ -135,4 +139,20 @@ test('it installs again when the last install never ended', async () => {
   const store = await Bun.file(ctx.dataPath).text();
 
   expect(store).toBe('empty');
+});
+
+test('it moves no clock, and keeps no move, while nixie is down', async () => {
+  const ctx = await setupTest();
+  const runner = await ctx.createRunner();
+
+  await runner.start();
+  await runner.stop();
+
+  expect(() => {
+    runner.advanceClock(60_000);
+  }).toThrow();
+
+  const kept: unknown = await Bun.file(join(ctx.dataPath, '..', 'kept.json')).json();
+
+  expect(kept).toStrictEqual({ model: 'real', skippedMs: 0 });
 });

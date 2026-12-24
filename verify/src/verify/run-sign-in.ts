@@ -73,7 +73,7 @@ async function readSignInPage(
 
     if (performance.now() >= deadlineMs) {
       throw new WringerError('check-failed', {
-        message: `the page at ${read.url} showed none of: ${accepted.join(', ')}`,
+        message: `the page showed none of: ${accepted.join(', ')}`,
       });
     }
 

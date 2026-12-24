@@ -57,8 +57,8 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
 
       return { replies: replies.length };
     },
-    advanceClock: async (advance) => {
-      await nixie.advanceClock(advance.minutes * 60_000);
+    advanceClock: (advance) => {
+      nixie.advanceClock(advance.minutes * 60_000);
 
       return { minutes: advance.minutes };
     },
@@ -71,7 +71,7 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
         return { dueAt: null };
       }
 
-      await nixie.advanceClock(move.skipMs);
+      nixie.advanceClock(move.skipMs);
 
       return { dueAt: new Date(move.dueAtMs).toISOString() };
     },
@@ -79,7 +79,7 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
       await nixie.updateSandboxHost(host.state);
 
       // nixie asks the host about once a minute, so this makes it ask now
-      await nixie.advanceClock(60_000);
+      nixie.advanceClock(60_000);
 
       return host;
     },

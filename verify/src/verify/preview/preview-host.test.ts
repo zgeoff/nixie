@@ -71,6 +71,28 @@ test('#run keeps the address out of the error when the preview does not answer',
   });
 });
 
+test('#run follows no redirect away from the preview', async () => {
+  const ctx = setupTest();
+
+  const redirecting = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    fetch: () => Response.redirect(new URL('/control/query', ctx.origin).href, 307),
+  });
+
+  onTestFinished(() => redirecting.stop(true));
+
+  const ran = previewHost.run({
+    argv: ['preview-sqlite3', redirecting.url.origin],
+    access: 'read-write',
+    stdin: 'select 1;',
+  });
+
+  await expect(ran).rejects.toMatchObject({ code: 'environment' });
+
+  expect(ctx.asked).toStrictEqual([]);
+});
+
 test('#follow hands on each line, and asks for the lines after them next', async () => {
   const ctx = setupTest();
   const lines: string[] = [];

@@ -1,3 +1,4 @@
+import { renameSync, writeFileSync } from 'node:fs';
 import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { ignoreRejection, readOptionalText } from '@zgeoff/std';
@@ -52,7 +53,7 @@ export interface NixieRunner {
 
   // how far nixie's clock runs ahead of the real one
   readonly readSkippedMs: () => number;
-  readonly advanceClock: (skipMs: number) => Promise<void>;
+  readonly advanceClock: (skipMs: number) => void;
 
   // Makes nixie's check of the sandbox host fail, or pass again. It holds until a reset.
   readonly updateSandboxHost: (state: 'on' | 'off') => Promise<void>;
@@ -125,8 +126,11 @@ export async function createNixieRunner(options: NixieRunnerOptions): Promise<Ni
     return printed;
   };
 
-  const writeKept = () =>
-    writeFile(keptPath, JSON.stringify({ model: running.model, skippedMs: running.skippedMs }));
+  // It replaces the file whole, so a kill in the middle leaves the last one.
+  const writeKept = (skippedMs: number): void => {
+    writeFileSync(`${keptPath}.next`, JSON.stringify({ model: running.model, skippedMs }));
+    renameSync(`${keptPath}.next`, keptPath);
+  };
 
   const reset = async (model: ModelKind) => {
     await mkdir(folder, { recursive: true });
@@ -147,7 +151,8 @@ export async function createNixieRunner(options: NixieRunnerOptions): Promise<Ni
     });
 
     await runCommand('install');
-    await writeKept();
+
+    writeKept(0);
   };
 
   const kept = await readOptionalText(keptPath);
@@ -187,10 +192,12 @@ export async function createNixieRunner(options: NixieRunnerOptions): Promise<Ni
       return code;
     },
     readSkippedMs: () => running.skippedMs,
-    advanceClock: async (skipMs) => {
-      advanceNixieClock(running, skipMs);
+    advanceClock: (skipMs) => {
+      invariant(running.child?.exitCode === null, 'nixie is starting, so its clock stays');
 
-      await writeKept();
+      // The file comes first, because nixie writes at the later time as soon as it hears of it.
+      writeKept(running.skippedMs + skipMs);
+      advanceNixieClock(running, skipMs);
     },
     updateSandboxHost: (state) =>
       state === 'off' ? writeFile(sandboxHostOffPath, '') : rm(sandboxHostOffPath, { force: true }),

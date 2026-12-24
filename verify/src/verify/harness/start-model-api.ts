@@ -152,20 +152,12 @@ function parseBody(text: string): ScriptedBody {
   }
 }
 
-// what belongs to one connection, and never to the next
-const connectionHeaders = ['host', 'connection', 'content-length', 'transfer-encoding'];
-
 async function sendToReal(request: Request, text: string, realURL: string): Promise<Response> {
   const asked = new URL(request.url);
-  const headers = new Headers(request.headers);
-
-  for (const name of connectionHeaders) {
-    headers.delete(name);
-  }
 
   const answer = await fetch(new URL(`${asked.pathname}${asked.search}`, realURL), {
     method: request.method,
-    headers,
+    headers: collectPassedHeaders(request.headers),
     signal: request.signal,
     redirect: 'manual',
 
@@ -174,11 +166,15 @@ async function sendToReal(request: Request, text: string, realURL: string): Prom
     ...(text === '' ? {} : { body: text }),
   });
 
-  const answered = new Headers(answer.headers);
+  return new Response(answer.body, {
+    status: answer.status,
+    headers: collectPassedHeaders(answer.headers),
+  });
+}
 
-  for (const name of connectionHeaders) {
-    answered.delete(name);
-  }
+// what belongs to one connection, and never to the next
+const connectionHeaders = new Set(['host', 'connection', 'content-length', 'transfer-encoding']);
 
-  return new Response(answer.body, { status: answer.status, headers: answered });
+function collectPassedHeaders(headers: Headers): [string, string][] {
+  return [...headers].filter(([name]) => !connectionHeaders.has(name));
 }
