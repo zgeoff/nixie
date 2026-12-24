@@ -853,6 +853,25 @@
         "@heynixie/events": "workspace:*",
       },
     },
+    "modules/notifications": {
+      "name": "@heynixie/notifications",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/secrets": "workspace:*",
+        "@heynixie/settings": "workspace:*",
+        "@heynixie/timers": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "kysely": "catalog:",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/storage": "workspace:*",
+        "@zgeoff/testing": "catalog:",
+      },
+    },
     "modules/reminders": {
       "name": "@heynixie/reminders",
       "version": "0.0.0",
@@ -1436,6 +1455,8 @@
     "@heynixie/nixie": ["@heynixie/nixie@workspace:apps/nixie"],
 
     "@heynixie/notebook": ["@heynixie/notebook@workspace:modules/notebook"],
+
+    "@heynixie/notifications": ["@heynixie/notifications@workspace:modules/notifications"],
 
     "@heynixie/reminders": ["@heynixie/reminders@workspace:modules/reminders"],
 

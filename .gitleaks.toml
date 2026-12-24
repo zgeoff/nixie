@@ -25,3 +25,13 @@ keywords = [".ts.net"]
 description = "the public key patterns that the secrets service scans for"
 targetRules = ["aws-amazon-bedrock-api-key-short-lived", "sourcegraph-access-token"]
 paths = ['''modules/secrets/src/scan/public-rules\.generated\.ts''']
+
+# the browser's secret in the worked example that RFC 8291 prints, which the test of the web push
+# cipher checks nixie against; it opens nothing
+[[allowlists]]
+description = "the example secret of RFC 8291"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''modules/notifications/src/push/cipher/encrypt-push\.test\.ts''']
+regexTarget = "match"
+regexes = ['''BTBZMqHH6r4Tts7J_aSIgg''']

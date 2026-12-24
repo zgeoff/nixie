@@ -1,0 +1,292 @@
+import { defineFeature } from '@heynixie/kernel';
+import type { SubjectRef } from '@heynixie/kernel';
+import { createTestPassNetwork, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
+import { secrets } from '@heynixie/secrets';
+import { createNotifications } from '../create-notifications.ts';
+import type { CallPorts, Ring, WaitingItem } from '../types.ts';
+import { createTestBrowser } from './create-test-browser.ts';
+
+export const PUSH_ORIGIN = 'https://push.example.test';
+export const NIXIE_ORIGIN = 'https://nixie.example.org';
+const START_MS = Date.parse('2031-03-05T12:00:00Z');
+
+export interface NotificationsHostOptions {
+  readonly startMs?: number;
+  readonly origin?: null;
+
+  // Whether a push asks the user first. By default it goes out.
+  readonly asksForPush?: true;
+}
+
+interface Bed extends WaitingItem {
+  readonly page: string;
+}
+
+// What the test decides, and what the calls heard.
+interface World {
+  // What waits, each on one of the two pages.
+  beds: Bed[];
+  nextAtMs: number | null;
+  shownAtMs: number | null;
+  readonly endedSessions: Set<string>;
+  readonly lockedSessions: Set<string>;
+  isCallLive: boolean;
+  isRinging: boolean;
+  readonly rung: { readonly cause: SubjectRef; readonly reached: number }[];
+
+  // What the push service waits for before its answer arrives.
+  beforeAnswer: () => Promise<void>;
+}
+
+interface NewBed {
+  readonly id: string;
+  readonly level?: WaitingItem['level'];
+  readonly sinceMs?: number;
+  readonly page?: string;
+}
+
+type TestBrowser = ReturnType<typeof createTestBrowser>;
+
+// The feature on the real kernel with its worker running, two gardens whose beds wait, and a push
+// service that records what reaches it.
+export async function startNotificationsHost(options: NotificationsHostOptions = {}) {
+  const passNetwork = createTestPassNetwork();
+  const posted: { url: string; body: Uint8Array; headers: Headers }[] = [];
+  const lines: string[] = [];
+
+  const world: World = {
+    beds: [],
+    nextAtMs: null,
+    shownAtMs: null,
+    endedSessions: new Set(),
+    lockedSessions: new Set(),
+    isCallLive: false,
+    isRinging: true,
+    rung: [],
+    beforeAnswer: () => Promise.resolve(),
+  };
+
+  const calls: CallPorts = {
+    isLive: () => Promise.resolve(world.isCallLive),
+    isRinging: () => Promise.resolve(world.isRinging),
+    onRung: (_wired, rung) => {
+      world.rung.push(rung);
+
+      return Promise.resolve();
+    },
+  };
+
+  const buildSource = (label: string, page: string) => ({
+    label,
+    page,
+    wakesOn: ['garden.bed'],
+    read: () =>
+      Promise.resolve({
+        items: world.beds.filter((bed) => bed.page === page),
+        nextAtMs: world.nextAtMs,
+      }),
+  });
+
+  const createParts = () => ({
+    garden: buildGarden(),
+    secretsService: secrets.create({ alsoKnown: new Set() }),
+    notifications: createNotifications({
+      sources: [buildSource('Beds', '/beds'), buildSource('Paths', '/paths')],
+      origin: options.origin === null ? null : NIXIE_ORIGIN,
+      readZone: () => Promise.resolve('UTC'),
+      pickSessionID: (cause) => cause.find((one) => one.type === 'garden.session')?.id ?? null,
+      isSessionLive: (_wired, sessionID) => Promise.resolve(!world.endedSessions.has(sessionID)),
+      hasLock: (_wired, sessionID) => Promise.resolve(world.lockedSessions.has(sessionID)),
+      readLastShownAtMs: () => world.shownAtMs,
+      calls,
+    }),
+  });
+
+  const first = createParts();
+
+  const running = {
+    ...first,
+    host: await startTestHost({
+      features: [first.notifications.feature, first.garden],
+      services: [first.secretsService],
+      startMs: options.startMs ?? START_MS,
+      workers: 'running',
+      network: {
+        fetch: async (pass, url, init) => {
+          const reply = await passNetwork.network.fetch(pass, url, init);
+
+          posted.push({
+            url,
+            body: init?.body instanceof Uint8Array ? init.body : new Uint8Array(),
+            headers: new Headers(init?.headers),
+          });
+
+          await world.beforeAnswer();
+
+          return reply;
+        },
+        connect: passNetwork.network.connect,
+      },
+      log: (event, fields) => {
+        lines.push(JSON.stringify([event, fields]));
+      },
+      policy: (_wired, input) =>
+        Promise.resolve({
+          kind:
+            options.asksForPush === true &&
+            input.operation === 'notifications.push' &&
+            input.check.kind === 'new'
+              ? 'ask'
+              : 'allow',
+          reason: { text: 'the garden rules', credits: [] },
+        }),
+    }),
+  };
+
+  await waitForQuiet();
+
+  const touchBeds = async () => {
+    await running.host.write(running.garden, (tx) =>
+      tx.append({ kind: 'garden.bed-changed', subject: tx.newSubject('garden.bed') }),
+    );
+
+    await waitForQuiet();
+  };
+
+  const startNext = async (how: 'crash' | 'restart') => {
+    const next = createParts();
+
+    running.host = await running.host[how](
+      [next.notifications.feature, next.garden],
+      [next.secretsService],
+    );
+
+    Object.assign(running, next);
+
+    await waitForQuiet();
+  };
+
+  const actAs = async (sessionID: string | null, operation: string, input: object) => {
+    const cause = sessionID === null ? [] : [{ type: 'garden.session', id: sessionID }];
+
+    const result = await running.host.capability(undefined, { cause }).actByName(operation, input);
+
+    await waitForQuiet();
+
+    return result;
+  };
+
+  return {
+    world,
+    lines,
+    posted,
+
+    // How the push service answers each request, 201 by default.
+    answers: passNetwork.answers,
+    crash: () => startNext('crash'),
+    restart: () => startNext('restart'),
+    actAs,
+    createBrowser: () => createTestBrowser(PUSH_ORIGIN),
+    turnOn: (sessionID: string, browser: TestBrowser) =>
+      actAs(sessionID, 'notifications.turn-on', browser.registration),
+    read: async (sessionID: string | null) => {
+      const result = await actAs(sessionID, 'notifications.read', {});
+
+      return result.kind === 'done' ? result.value : result;
+    },
+
+    // Has one more thing wait, since now unless the test says when.
+    addBed: async (bed: NewBed) => {
+      world.beds.push({
+        subject: { type: 'garden.bed', id: bed.id },
+        sinceMs: bed.sinceMs ?? running.host.clock.now(),
+        level: bed.level ?? 'alert',
+        page: bed.page ?? '/beds',
+      });
+
+      await touchBeds();
+    },
+    removeBed: async (id: string) => {
+      world.beds = world.beds.filter((bed) => bed.subject.id !== id);
+
+      await touchBeds();
+    },
+    touchBeds,
+
+    // Moves the clock a second at a time, so each worker wakes at its own time.
+    pass: async (seconds: number) => {
+      for (let second = 0; second < seconds; second += 1) {
+        running.host.clock.advance(1000);
+
+        await waitForQuiet();
+      }
+    },
+
+    // Moves the clock in one step, for a long stretch in which nothing is due.
+    skip: async (durationMs: number) => {
+      running.host.clock.advance(durationMs);
+
+      await waitForQuiet();
+    },
+    now: () => running.host.clock.now(),
+    listReceived: (browser: TestBrowser) =>
+      posted
+        .filter((one) => one.url === browser.registration.endpoint)
+        .map((one) => browser.readPush(one.body)),
+    endSession: async (sessionID: string) => {
+      world.endedSessions.add(sessionID);
+
+      await running.host.write(running.garden, (tx) =>
+        running.notifications.handleSessionEnd(tx.wired, sessionID),
+      );
+
+      await waitForQuiet();
+    },
+    ring: async (ring: Pick<Ring, 'endsAtMs' | 'link'>) => {
+      await running.host.write(running.garden, (tx) =>
+        running.notifications.ring(tx.wired, {
+          ...ring,
+          cause: { type: 'garden.call', id: 'call-1' },
+        }),
+      );
+
+      await waitForQuiet();
+    },
+    countRingable: () =>
+      running.host.read(running.garden, (tx) => running.notifications.countRingable(tx.wired)),
+    readQuietEndMs: () =>
+      running.host.read(running.garden, (tx) => running.notifications.readQuietEndMs(tx.wired)),
+    readOpenedLog: () => running.host.readOpenedLog(),
+    readActionPayloads: (actionID: string) => running.host.readActionPayloads(actionID),
+    readPushes: () =>
+      running.host.read(running.notifications.feature, (tx) =>
+        tx.db.selectFrom('notifications_pushes').select('state').orderBy('notice_seq').execute(),
+      ),
+  };
+}
+
+function buildGarden() {
+  const kit = defineFeature<object>()({
+    name: 'garden',
+    subjects: {
+      bed: { shortIDPrefix: 'bed' },
+      session: { shortIDPrefix: 'gse' },
+      call: { shortIDPrefix: 'gca' },
+    },
+    migrations: [],
+  });
+
+  return kit.feature({
+    operations: {},
+    projections: [
+      kit.projection({
+        name: 'beds',
+        version: 1,
+        kinds: ['garden.bed-changed'],
+        reset: () => Promise.resolve(),
+        apply: () => Promise.resolve(),
+        forget: () => Promise.resolve(),
+      }),
+    ],
+  });
+}
