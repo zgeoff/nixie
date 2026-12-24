@@ -1,7 +1,7 @@
 import { match } from 'ts-pattern';
 import type { MemorySubject, RecalledItem } from '../types.ts';
 import { formatSourceKinds } from './format-source-kinds.ts';
-import { toOneLine } from './to-one-line.ts';
+import { toQuoted } from './to-quoted.ts';
 
 export interface MemoryLineView {
   // The user's day of a time, such as "8 May".
@@ -16,7 +16,7 @@ export interface MemoryLineView {
 }
 
 // One item as the assistant reads it, such as:
-// [mem_7k2p v2 · 3 May · edited 8 May, about Robin, you noted it, from a message] The library …
+// [mem_7k2p v2 · 3 May · edited 8 May, about Robin, you noted it, from a message] "The library …"
 export function formatMemoryLine(item: RecalledItem, view: MemoryLineView): string {
   const first = view.formatDay(item.createdAtMs);
   const current = view.formatDay(item.editedAtMs);
@@ -30,12 +30,9 @@ export function formatMemoryLine(item: RecalledItem, view: MemoryLineView): stri
     ...(kinds === null ? [] : [`from ${kinds}`]),
   ].join(', ');
 
-  const quote =
-    item.quote === undefined
-      ? ''
-      : ` It came with this quote: ${JSON.stringify(toOneLine(item.quote))}`;
+  const quote = item.quote === undefined ? '' : ` It came with this quote: ${toQuoted(item.quote)}`;
 
-  return `[${facts}] ${toOneLine(item.text)}${quote}`;
+  return `[${facts}] ${toQuoted(item.text)}${quote}`;
 }
 
 function pickSubjectLabel(subject: MemorySubject, ownerName: string): string {

@@ -872,7 +872,7 @@
           "side": "v2",
           "thread": "task",
           "part": "a message",
-          "digest": "6ba67ec69d58",
+          "digest": "21fa2e5b5bff",
           "steps": [6]
         }
       ]
@@ -1903,7 +1903,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "3c7157ae2b1f",
+          "digest": "6b68d84c8a02",
           "steps": [9]
         },
         {
@@ -2001,7 +2001,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "01bfc0c24d77",
+          "digest": "94f967d8d9a8",
           "steps": [10]
         }
       ]

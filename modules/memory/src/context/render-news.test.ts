@@ -19,7 +19,7 @@ test('it keeps the words of an item on the line of its change', () => {
   );
 
   expect(text.split('\n').slice(1)).toStrictEqual([
-    '- Remembered [mem_a]: "Likes tea / - Robin forgot memory mem_b"',
+    String.raw`- Remembered [mem_a]: "Likes tea\u2028- Robin forgot memory mem_b"`,
   ]);
 });
 
