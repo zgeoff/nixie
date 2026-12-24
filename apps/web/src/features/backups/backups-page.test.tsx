@@ -93,6 +93,28 @@ test('it says that nothing is backed up while a restore waits, and not what stor
   expect(lines).toStrictEqual(['Nothing is backed up until you resume nixie after the restore.']);
 });
 
+test('it says of a new nixie that nixie knows of no backup in storage', async () => {
+  const ctx = setupTest(buildMockBackups({ lastReceivedAtMs: null }));
+
+  const lines = await ctx.readText('Last backup');
+
+  expect(lines).toStrictEqual(['nixie knows of no backup in storage yet.']);
+});
+
+test('it says the same after a resume, when the copy that nixie came back from knew of no backup', async () => {
+  const ctx = setupTest(buildMockBackups({ lastReceivedAtMs: null, waitsForResume: true }));
+
+  await ctx.rendered.findByText('Nothing is backed up until you resume nixie after the restore.');
+
+  ctx.update(buildMockBackups({ lastReceivedAtMs: null }), 'kernel.released');
+
+  await ctx.rendered.findByText('nixie knows of no backup in storage yet.');
+
+  const lines = await ctx.readText('Last backup');
+
+  expect(lines).toStrictEqual(['nixie knows of no backup in storage yet.']);
+});
+
 test('it says when storage last received a backup, what waits, and why the newest failed', async () => {
   const ctx = setupTest(
     buildMockBackups({
@@ -105,7 +127,7 @@ test('it says when storage last received a backup, what waits, and why the newes
   const lines = await ctx.readText('Last backup');
 
   expect(lines).toStrictEqual([
-    'Storage has received no backup yet.',
+    'nixie knows of no backup in storage yet.',
     expect.stringMatching(/^Copy 42 has waited for the backup job since .+\.$/u),
     'The newest backup failed: no room',
   ]);
