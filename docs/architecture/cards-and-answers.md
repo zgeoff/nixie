@@ -79,17 +79,16 @@ notice. The sentence of a card is always shown, so a feature keeps private words
 
 A line can turn private while its card waits. From then on the kernel goes by the card as it reads
 now, and activity still shows the words it kept when the action asked. An error in the code of an
-action with a private line can quote the line, so its reason is private at every step, from the
-check of an edited card to the answer from outside. An action whose card can't be drawn counts as
-one with a private line. A feature chooses the words of a refusal, so it keeps private words out of
-them.
+action with a private line can quote the line, so the reason the error gives is private at every
+step, from the check of an edited card to the outside service's reply. An action whose card can't be
+drawn counts as one with a private line.
 
 The user opens private words with `kernel.result` and `showPrivate`, and no other operation returns
-them. When an answer runs nothing, the answer's own record keeps the private reason for that read.
-nixie's health says only that a reason is private. Each opening is one event, so a feature can tell
-the assistant when the user last read something the assistant kept private. A forgotten action has
-no words to open, so nothing is noted. Only the user's own client may open private words. Marking a
-line private doesn't guard it from someone at the user's unlocked browser.
+them. When an answer runs nothing, the answer's own record keeps the private reason for the user to
+open. nixie's health says only that a reason is private. Each opening is one event, so a feature can
+tell the assistant when the user last read something the assistant kept private. A forgotten action
+has no words to open, so nothing is noted. Only the user's own client may open private words.
+Marking a line private doesn't guard it from someone at the user's unlocked browser.
 
 The rules never judge private words. When an operation names the arguments that hold content, each
 editable private line has to take its edit inside one of them, or the card fails to draw. An
@@ -126,10 +125,9 @@ A feature asks which cards wait by the work they came from, or by one of its own
 waiting actions would use. It can also ask by a subject in the cause of the action it is running,
 even one that another feature owns.
 
-The kernel gives the distribution every open question, with the time a put-off card returns. A card
-is put off only while that time is ahead, and from then on it waits like any other card. No event
-marks the return, so whatever tells the user of cards compares the time with the clock, and looks
-again at the earliest of those times.
+The kernel gives the distribution every open question, with the time a put-off card returns. No
+event marks that return, so whatever tells the user of cards looks again at the earliest of those
+times.
 
 A closed question names the first subject in the cause of its answer, such as the browser session
 that gave it, so a card answered on one device can say so on another.

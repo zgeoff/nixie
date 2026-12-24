@@ -83,10 +83,10 @@ An operation needs `description`, `input`, `output`, `impact`, `describe` and `a
   approves something they didn't see. Set `basis` for a change that no field shows. Return words for
   an item that is gone, because activity keeps a new drawing if `apply` forgets one `describe` read.
 - Mark a line of `describe` with `isPrivate` to show its label alone until the user opens it, and
-  keep the line's words out of the card's sentence and out of a refusal. Name the argument behind an
-  editable private line in `content` when the operation declares `content`. Read what the user
-  changed on the card from `tx.action.edits`, and when they last opened private words about one of
-  the feature's own subjects with `tx.readPrivateOpenedAtMs`.
+  keep the line's words out of the card's sentence. Name the argument behind an editable private
+  line in `content` when the operation declares `content`. Read what the user changed on the card
+  from `tx.action.edits`, and when they last opened private words about one of the feature's own
+  subjects with `tx.readPrivateOpenedAtMs`.
 - Write state only by appending the feature's own events, from an operation's `apply`, a port or a
   worker. A projection turns them into the feature's tables in the same transaction, so a rebuild
   from the log gives the same rows.
