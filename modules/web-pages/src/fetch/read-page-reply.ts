@@ -18,7 +18,9 @@ export async function readPageReply(
   const kind = pickBodyKind(reply.contentType);
 
   if (reply.status >= 500) {
-    return { kind: 'failed', reason: `${url} answered ${String(reply.status)}` };
+    const why = reply.blocked === null ? '' : `, ${reply.blocked}`;
+
+    return { kind: 'failed', reason: `${url} answered ${String(reply.status)}${why}` };
   }
 
   const head = {

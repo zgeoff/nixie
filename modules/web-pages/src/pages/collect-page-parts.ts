@@ -74,17 +74,22 @@ function findLastBreak(
   start: number,
   end: number,
 ): number | null {
-  let position = linked.text.lastIndexOf(character, end - 1);
+  // The search stays in the part: a page with no break would make each part search the whole text.
+  let left = linked.text.slice(start, end);
 
-  while (position >= start) {
+  for (;;) {
+    const position = start + left.lastIndexOf(character);
+
+    if (position < start) {
+      return null;
+    }
+
     const tag = findTagAt(linked.tags, position);
 
     if (tag === null) {
       return position + 1;
     }
 
-    position = linked.text.lastIndexOf(character, tag.start - 1);
+    left = left.slice(0, Math.max(0, tag.start - start));
   }
-
-  return null;
 }

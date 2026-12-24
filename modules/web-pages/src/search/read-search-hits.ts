@@ -45,6 +45,9 @@ export async function readSearchHits(
     freshness: intent.freshness,
   };
 
+  // The attempt before may have made all its tries, under the same charge.
+  const mostTries = context.attempt > 1 ? 1 : MOST_TRIES;
+
   for (let tried = 1; ; tried += 1) {
     const reply = await readReply(deps, input, { key, context, limit: limit.signal });
 
@@ -52,7 +55,7 @@ export async function readSearchHits(
 
     const waitMs = pickWaitMs(reply, tried);
 
-    if (tried === MOST_TRIES || waitMs === null || waitMs > deps.settings.pauseWaitMs) {
+    if (tried === mostTries || waitMs === null || waitMs > deps.settings.pauseWaitMs) {
       return { reply: reply.kind === 'not-sent' ? { kind: 'no-answer' } : reply, mayBeBilled };
     }
 
@@ -109,7 +112,7 @@ const RETRY_WAIT_MS = 1000;
 
 // How long to wait before another try, or null when none would help.
 function pickWaitMs(reply: Reply, tried: number): number | null {
-  if (reply.kind === 'hits' || reply.kind === 'refused') {
+  if (reply.kind === 'hits' || reply.kind === 'refused' || reply.kind === 'unreadable') {
     return null;
   }
 

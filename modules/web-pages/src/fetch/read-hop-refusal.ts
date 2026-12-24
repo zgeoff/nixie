@@ -40,7 +40,7 @@ export async function readHopRefusal(
     host,
     reason:
       ruling.kind === 'ask'
-        ? `${from} redirected to ${host}, and a rule asks the user before nixie goes there. Fetch ${host} itself, and nixie asks them.`
+        ? `${from} redirected to ${host}, where a rule asks before nixie goes. Fetch ${host} itself, and the question goes out.`
         : `${from} redirected to ${host}, where nixie may not go: ${ruling.reason}`,
   };
 }

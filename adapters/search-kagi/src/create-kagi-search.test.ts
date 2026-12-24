@@ -112,7 +112,7 @@ test.each([
     'no results that it can read',
     200,
     { data: null },
-    { kind: 'failed', detail: 'Kagi answered with results that nixie cannot read' },
+    { kind: 'unreadable', detail: 'Kagi answered with results that nixie cannot read' },
   ],
 ] as const)('it reads %s', async (_, status, body, expected) => {
   const ctx = setupTest();

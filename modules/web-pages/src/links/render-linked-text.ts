@@ -1,4 +1,5 @@
 import type { MarkedTextPart } from '@heynixie/page-text';
+import { escapeLinkTags } from './escape-link-tags.ts';
 
 export interface PageLinks {
   // The page's final URL, whose host a link on the same site leaves out, or null for a text that is on
@@ -31,6 +32,10 @@ export interface LinkedText {
   readonly tags: readonly TagSpan[];
 }
 
+// The most tags of one text. A tag is far longer than the link that a page writes, so without a limit
+// one page could fill the store.
+const MOST_TAGS = 5000;
+
 // A tag longer than one part shows as its ID alone, and an ID longer than one part shows nothing,
 // so every tag fits in a part and the cut into parts always ends.
 export function renderLinkedText(
@@ -43,19 +48,38 @@ export function renderLinkedText(
   const pieces: string[] = [];
   const tags: TagSpan[] = [];
   let length = 0;
+  let plain = '';
 
-  for (const part of parts) {
-    const piece =
-      typeof part === 'string' ? part : pickFittingTag(part.link, page, context, limits.textBytes);
-
-    if (typeof part !== 'string' && piece !== '') {
-      tags.push({ start: length, end: length + piece.length });
-    }
-
+  const addPiece = (piece: string): void => {
     pieces.push(piece);
 
     length += piece.length;
+  };
+
+  for (const part of parts) {
+    if (typeof part === 'string') {
+      plain += part;
+      continue;
+    }
+
+    const tag =
+      tags.length < MOST_TAGS ? pickFittingTag(part.link, page, context, limits.textBytes) : '';
+
+    // The text on both sides of a link that shows nothing is one text.
+    if (tag === '') {
+      continue;
+    }
+
+    addPiece(escapeLinkTags(plain));
+
+    plain = '';
+
+    tags.push({ start: length, end: length + tag.length });
+
+    addPiece(tag);
   }
+
+  addPiece(escapeLinkTags(plain));
 
   return { text: pieces.join(''), tags };
 }

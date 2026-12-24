@@ -37,7 +37,10 @@ export type KagiReply =
       readonly retryAfterMs: number | null;
       readonly detail: string | null;
     }
-  | { readonly kind: 'refused' | 'failed'; readonly detail: string | null };
+  | { readonly kind: 'refused' | 'failed'; readonly detail: string | null }
+
+  // an answer that holds no results that nixie can read
+  | { readonly kind: 'unreadable'; readonly detail: string };
 
 export interface KagiSearch {
   readonly name: string;

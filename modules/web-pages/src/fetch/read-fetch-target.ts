@@ -78,7 +78,7 @@ export async function readFetchTarget(
   const rewritten = parsed?.kind === 'address' ? parsed.address : null;
 
   const recent =
-    input.fresh === true || deps.settings.copyMs === 0
+    input.fresh === true
       ? null
       : await readRecentPage(tx, {
           transcriptID: transcript.id,

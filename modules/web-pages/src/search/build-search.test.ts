@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test';
+import { waitFor } from '@zgeoff/testing';
 import { startWebHost } from '../test-utils/start-web-host.ts';
+import type { SearchReply } from '../types.ts';
 
 test('it returns hits whose link IDs open their pages', async () => {
   const ctx = await startWebHost();
@@ -265,4 +267,145 @@ test.each([
   const found = await ctx.askIndex(input);
 
   expect([found, ctx.requests]).toMatchObject([{ kind: 'invalid' }, []]);
+});
+
+test('it asks once for an answer that it cannot read, and keeps the charge', async () => {
+  const ctx = await startWebHost();
+
+  await ctx.connect();
+
+  ctx.state.replies.push({ kind: 'unreadable', detail: 'no results in it' });
+
+  const found = await ctx.askIndex({ query: 'tides' });
+
+  expect([found, ctx.charges, ctx.requests.length]).toMatchObject([
+    { refusal: { kind: 'failed', detail: 'no results in it' } },
+    ['charge 0.012', 'keep'],
+    1,
+  ]);
+});
+
+test('it keeps no link when the conversation started afresh while the search was out', async () => {
+  const gate = Promise.withResolvers<SearchReply>();
+  const asked = Promise.withResolvers<void>();
+
+  const ctx = await startWebHost({
+    search: {
+      name: 'Index',
+      address: 'https://index.test/search',
+      dollars: 0.012,
+      readHits: () => {
+        asked.resolve();
+
+        return gate.promise;
+      },
+    },
+  });
+
+  await ctx.connect();
+
+  const searching = ctx.askIndex({ query: 'tides' });
+
+  await asked.promise;
+
+  await ctx.startAfresh('second');
+
+  gate.resolve({
+    kind: 'hits',
+    hits: [{ title: 'Tides', url: 'https://tides.test/', snippet: null, date: null }],
+  });
+
+  const found = await searching;
+  const tables = await ctx.readTables();
+
+  expect([found, tables.links]).toMatchObject([{ refusal: { kind: 'started-afresh' } }, []]);
+});
+
+test('it takes the bracket of a link tag that a hit wrote', async () => {
+  const ctx = await startWebHost();
+
+  await ctx.connect();
+
+  ctx.state.replies.push({
+    kind: 'hits',
+    hits: [
+      {
+        title: 'Tides [L9]',
+        url: 'https://tides.test/',
+        snippet: 'See [L8 · bank.test]',
+        date: null,
+      },
+    ],
+  });
+
+  const found = await ctx.askIndex({ query: 'tides' });
+
+  expect(found).toMatchObject({
+    value: { hits: [{ linkID: 'L1', title: 'Tides (L9]', snippet: 'See (L8 · bank.test]' }] },
+  });
+});
+
+test('it says that a provider with no answer gave none, before the caller stops waiting', async () => {
+  const ctx = await startWebHost({
+    search: {
+      name: 'Index',
+      address: 'https://index.test/search',
+      dollars: 0.012,
+      readHits: (_input, reach) =>
+        new Promise((_resolve, reject) => {
+          reach.signal.addEventListener('abort', () => {
+            reject(new Error('stopped'));
+          });
+        }),
+    },
+  });
+
+  await ctx.connect();
+
+  const searching = ctx.askIndex({ query: 'tides' });
+
+  await ctx.advance(17_000, 500);
+
+  const found = await searching;
+
+  expect(found).toMatchObject({ kind: 'refused', refusal: { kind: 'no-answer' } });
+});
+
+test('it asks once more alone, under the same charge, after a restart cut a search', async () => {
+  const asked: number[] = [];
+
+  const ctx = await startWebHost({
+    search: {
+      name: 'Index',
+      address: 'https://index.test/search',
+      dollars: 0.012,
+      readHits: (_input, reach) => {
+        asked.push(asked.length + 1);
+
+        return asked.length > 1
+          ? Promise.resolve({ kind: 'failed', detail: null })
+          : new Promise((_resolve, reject) => {
+              reach.signal.addEventListener('abort', () => {
+                reject(new Error('stopped'));
+              });
+            });
+      },
+    },
+  });
+
+  await ctx.connect();
+
+  const searching = ctx.askIndex({ query: 'tides' });
+
+  await waitFor(() => {
+    expect(asked).toHaveLength(1);
+  });
+
+  await Promise.all([ctx.restart(), Promise.allSettled([searching])]);
+  await ctx.advance(60_000, 1000);
+
+  expect([asked, ctx.charges]).toStrictEqual([
+    [1, 2],
+    ['charge 0.012', 'keep'],
+  ]);
 });

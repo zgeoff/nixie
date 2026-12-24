@@ -71,6 +71,9 @@ export function buildFetchPage(
 
       return tx.send({
         asked: target.asked,
+        addresses: [target.rewritten, target.given].flatMap((address) =>
+          address === null ? [] : [{ ...address, origins: [...address.origins] }],
+        ),
         view: target.view,
         cause: tx.action.cause.map((subject) => ({ type: subject.type, id: subject.id })),
         transcriptID: target.transcriptID,
@@ -83,7 +86,7 @@ export function buildFetchPage(
       waitMs: 30_000,
       timeLimitMs: ATTEMPT_LIMIT_MS,
       lane: () => ({ name: 'pages', atOnce: 3 }),
-      attempt: (intent, context) => readSitePage(deps, intent.asked, context),
+      attempt: (intent, context) => readSitePage(deps, intent, context),
       record: (tx, intent, outcome) =>
         outcome.kind === 'done' && outcome.sent !== null
           ? writeFetchEnd(deps, tx, intent, outcome.sent)

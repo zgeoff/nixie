@@ -14,10 +14,11 @@ export interface SearchDay {
 
 const DAY_MS = 24 * 60 * 60_000;
 
-// The user's day so far. With no zone that can be read it is the day in UTC, so a search always has a
-// day to count in.
+// The user's day so far.
 export async function readSearchDay(tx: ReadTx<WebScope>, readZone: ReadZone): Promise<SearchDay> {
-  const date = await readDate(tx, readZone);
+  const zone = await readZone(tx.wired);
+
+  const date = toZonedDate(tx.nowMs, zone);
 
   const row = await tx.db
     .selectFrom('web_search_days')
@@ -32,14 +33,4 @@ export async function readSearchDay(tx: ReadTx<WebScope>, readZone: ReadZone): P
     count: row?.count ?? 0,
     nextDate: new Date(nextMs).toISOString().slice(0, 'YYYY-MM-DD'.length),
   };
-}
-
-async function readDate(tx: ReadTx<WebScope>, readZone: ReadZone): Promise<string> {
-  try {
-    const zone = await readZone(tx.wired);
-
-    return toZonedDate(tx.nowMs, zone);
-  } catch {
-    return toZonedDate(tx.nowMs, 'UTC');
-  }
 }
