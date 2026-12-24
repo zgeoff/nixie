@@ -165,7 +165,7 @@ test("#kernel.answer gives the held action's impact the actor that asked, at its
     seenDescriptionVersion: held.version,
   });
 
-  expect(ctx.view.impactActors).toStrictEqual(Array.from({ length: 8 }, () => 'helper'));
+  expect(ctx.view.impactActors).toStrictEqual(Array.from({ length: 9 }, () => 'helper'));
 });
 
 test('#kernel.answer judges the answer as new, then the answered action twice at its answer check', async () => {

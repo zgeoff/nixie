@@ -82,7 +82,7 @@ test('it names each part of a repeat that it did not change, and sets the time a
   });
 });
 
-test('it says nothing of a repeat that gives what the task has', async () => {
+test('it refuses a repeat with no when as a task that is already open', async () => {
   const ctx = await startTaskHost();
 
   const sow = {
@@ -95,19 +95,34 @@ test('it says nothing of a repeat that gives what the task has', async () => {
   };
 
   const taskID = await ctx.createTask(sow);
-  const same = await ctx.act('tasks.create', { ...sow, actions: ['yard.plant'] });
-  const less = await ctx.act('tasks.create', { name: 'Sow', brief: 'Sow peas.' });
+  const same = await ctx.attempt('tasks.create', { ...sow, actions: ['yard.plant'] });
+  const less = await ctx.attempt('tasks.create', { name: 'Sow', brief: 'Sow peas.' });
+  const more = await ctx.attempt('tasks.create', { ...sow, limits: { dollars: 9 } });
 
-  const repeat = {
-    kind: 'created',
-    taskID,
-    isRepeat: true,
-    tools: ['yard_plant'],
-    firstAtMs: null,
-    rules: expect.any(Object),
-  };
+  const kept = 'This task was already there, and it goes on as it was.';
 
-  expect({ same, less }).toStrictEqual({ same: repeat, less: repeat });
+  expect({ same, less, more }).toStrictEqual({
+    same: {
+      kind: 'refused',
+      actionID: expect.any(String),
+      refusal: { kind: 'already-open', taskID, sentence: kept },
+    },
+    less: {
+      kind: 'refused',
+      actionID: expect.any(String),
+      refusal: { kind: 'already-open', taskID, sentence: kept },
+    },
+    more: {
+      kind: 'refused',
+      actionID: expect.any(String),
+      refusal: {
+        kind: 'already-open',
+        taskID,
+        sentence:
+          'This task was already there, and this call did not change its dollar limit. To change that, stop the task with tasks_stop, then create it again.',
+      },
+    },
+  });
 });
 
 test('it refuses a taken name before it asks you, and again once you say yes', async () => {
@@ -170,6 +185,61 @@ test('it checks a new wait of a task against the tools the task was given, befor
 
   expect({ again: again.kind, asked: await ctx.readQuestions() }).toStrictEqual({
     again: 'invalid',
+    asked: [],
+  });
+});
+
+test('it closes the cards that would stop or message a task once the task ends, and asks about neither again', async () => {
+  const ctx = await startTaskHost({ asks: ['tasks.stop', 'tasks.message'] });
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    ongoing: true,
+    when: ctx.daily,
+  });
+
+  const to = await ctx.readShortID({ type: 'tasks.task', id: taskID });
+
+  const message = {
+    toolUses: [{ name: 'tasks_message', input: { to, text: 'Use the long bed.' } }],
+  };
+
+  ctx.script(message, { text: 'I asked you.' });
+
+  await ctx.attempt('tasks.stop', { taskID });
+  await ctx.post({ text: 'Tell it to use the long bed.' });
+  await ctx.attempt('tasks.stop', { taskID });
+
+  const before = await ctx.readQuestions();
+
+  ctx.script({ text: 'It ended.' });
+
+  await ctx.answer('approve');
+
+  const after = await ctx.readQuestions();
+  const stopped = await ctx.attempt('tasks.stop', { taskID });
+
+  ctx.script(message, { text: 'It takes no messages now.' });
+
+  await ctx.post({ text: 'Tell it again.' });
+
+  const told = ctx.requests.at(-1)?.messages.at(-1);
+
+  expect({
+    before: before.map((card) => card.operation),
+    after,
+    stopped: stopped.kind,
+    told,
+    asked: await ctx.readQuestions(),
+  }).toStrictEqual({
+    before: ['tasks.stop', 'tasks.message', 'tasks.stop'],
+    after: [],
+    stopped: 'refused',
+    told: expect.objectContaining({
+      name: 'tasks_message',
+      text: expect.stringContaining('That task has ended and takes no messages'),
+    }),
     asked: [],
   });
 });
@@ -1344,6 +1414,39 @@ test('it offers one card for the rules of a task, and takes them back once the t
       refusal: expect.objectContaining({ code: 'nothing_to_change' }),
     }),
     left: [expect.objectContaining({ body: own })],
+  });
+});
+
+test('it closes the other card for the rules of a task once one of two is approved', async () => {
+  const ctx = await startTaskHost({ isRuled: true });
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: ctx.daily,
+    actions: ['yard_plant'],
+  });
+
+  const shortID = await ctx.readShortID({ type: 'tasks.task', id: taskID });
+
+  const offer = { toolUses: [{ name: 'rules_grant_task', input: { taskID: shortID } }] };
+
+  ctx.script(offer, { text: 'I offered them.' }, offer, { text: 'I offered them again.' });
+
+  await ctx.post({ text: 'Let it.' });
+  await ctx.post({ text: 'Let it.' });
+
+  const before = await ctx.readQuestions();
+
+  ctx.script({ text: 'Thanks.' });
+
+  await ctx.answer('approve');
+
+  const after = await ctx.readQuestions();
+
+  expect({ before: before.map((card) => card.operation), after }).toStrictEqual({
+    before: ['rules.grant-task', 'rules.grant-task'],
+    after: [],
   });
 });
 

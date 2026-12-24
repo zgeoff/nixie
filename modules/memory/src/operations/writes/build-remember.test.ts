@@ -92,6 +92,40 @@ test('it names the invisible character and its position in the refusal', async (
   });
 });
 
+test('it asks nobody to remember an item whose end time has passed', async () => {
+  const ctx = await startMemoryHost({ startMs: 1_000_000, asksBeforeAssistantChanges: true });
+
+  const written = await ctx.assistant.act('memory.remember', {
+    text: 'The plumber comes on Friday',
+    subject: 'owner',
+    until: 1_000_000,
+  });
+
+  expect(written).toStrictEqual({
+    kind: 'refused',
+    actionID: expect.any(String),
+    refusal: { code: 'UNTIL_PASSED', message: expect.any(String) },
+  });
+});
+
+test('it closes the card of a held memory once the end time of the item passes', async () => {
+  const ctx = await startMemoryHost({ startMs: 1_000_000, asksBeforeAssistantChanges: true });
+
+  await ctx.assistant.act('memory.remember', {
+    text: 'The plumber comes on Friday',
+    subject: 'owner',
+    until: 1_030_000,
+  });
+
+  ctx.clock.advance(30_000);
+
+  await ctx.runWorker('kernel.due');
+
+  const open = await ctx.owner.act('kernel.questions', { state: 'open' });
+
+  expect(readDone(open)).toStrictEqual([]);
+});
+
 test('it refuses an end time that has already passed', async () => {
   const ctx = await setupTest();
 

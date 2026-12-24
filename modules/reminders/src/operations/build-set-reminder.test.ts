@@ -188,7 +188,7 @@ test('it arms no timer when the owner approves after the due time has passed', a
   expect(timers).toStrictEqual([]);
 });
 
-test('it refuses the reminder as in the past when the owner approves it with a due time already gone', async () => {
+test('it sets no reminder and leaves the card open when the owner approves it with a due time already gone', async () => {
   const ctx = await setupTest();
 
   const asked = await ctx.owner.act('reminders.set', {
@@ -208,12 +208,11 @@ test('it refuses the reminder as in the past when the owner approves it with a d
     kind: 'done',
     actionID: expect.any(String),
     value: {
-      kind: 'answered',
+      kind: 'not-run',
       result: {
         kind: 'refused',
         actionID: asked.actionID,
         refusal: { kind: 'in-the-past', nowMs: Date.parse('2026-12-16T09:00:00.000Z') },
-        edits: [{ path: ['dueAtMs'], label: 'Due', value: Date.parse('2026-12-16T08:00:00.000Z') }],
       },
     },
     sources: expect.any(Array),

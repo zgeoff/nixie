@@ -1,18 +1,20 @@
 import { done, refuse } from '@heynixie/kernel';
-import type { Operation } from '@heynixie/kernel';
+import type { Operation, ReadTx } from '@heynixie/kernel';
+import type { Versioned } from '@heynixie/versions';
 import type { z } from 'zod';
-import { CHANGES_MEMORY, PINNED_FLAG } from '../../constants.ts';
+import { CHANGES_MEMORY, MEMORY_ITEM_TYPE, PINNED_FLAG } from '../../constants.ts';
 import { pinInput } from '../../inputs/item-version-input.ts';
 import type { PinInput } from '../../inputs/item-version-input.ts';
+import type { StoredBody } from '../../items/build-memory-items.ts';
 import { pickItemRefusal } from '../../items/pick-item-refusal.ts';
 import { readMemoryItem } from '../../items/read-memory-item.ts';
 import { readPinnedCoreRefusal } from '../../items/read-pinned-core-refusal.ts';
-import type { MemoryScope } from '../../types.ts';
+import type { MemoryRefusal, MemoryScope } from '../../types.ts';
 import type { MemoryParts } from '../types.ts';
 import { memoryRefusal, writtenOutput } from '../written-output.ts';
 import { buildChangeOptions, buildWritten, pickWriteOutcome } from './pick-write-outcome.ts';
 
-// A pinned item goes into every turn. Pinning an item that is already pinned writes nothing.
+// A pinned item goes into every turn. Pinning an item that is already pinned is refused.
 export function buildPin(
   parts: MemoryParts,
 ): Operation<MemoryScope, PinInput, z.infer<typeof writtenOutput>, z.infer<typeof memoryRefusal>> {
@@ -23,46 +25,25 @@ export function buildPin(
     input: pinInput,
     output: writtenOutput,
     refusal: memoryRefusal,
-    impact: () => CHANGES_MEMORY,
+    check: async (input, tx) => {
+      const found = await readPinnable(tx, parts, input);
+
+      return found.kind === 'refused' ? found : undefined;
+    },
+    impact: (input) => ({ ...CHANGES_MEMORY, uses: [{ type: MEMORY_ITEM_TYPE, id: input.item }] }),
     describe: (input) => ({
       sentence: input.isPinned ? 'Pin a memory item' : 'Unpin a memory item',
       fields: [],
     }),
     sources: () => [],
     apply: async (tx, input) => {
-      const lookup = await readMemoryItem(tx, parts.items, input.item);
+      const found = await readPinnable(tx, parts, input);
 
-      const stale = pickItemRefusal(input.item, lookup, input.version);
-
-      if (stale !== null || lookup.kind !== 'found') {
-        return refuse(stale ?? { code: 'NOT_FOUND', message: `no item ${input.item}` });
+      if (found.kind === 'refused') {
+        return found;
       }
 
-      const item = lookup.item;
-
-      if (item.state !== 'active') {
-        return refuse({
-          code: 'NOT_ACTIVE',
-          message: `item ${item.shortID} is retired; restore it before you pin it`,
-        });
-      }
-
-      if (item.flags.includes(PINNED_FLAG) === input.isPinned) {
-        return done(buildWritten(item));
-      }
-
-      const refusal = input.isPinned
-        ? await readPinnedCoreRefusal(tx, parts.items, {
-            budgetTokens: parts.pinnedCoreTokens,
-            itemID: item.item.id,
-            text: item.body.text,
-          })
-        : null;
-
-      if (refusal !== null) {
-        return refuse(refusal);
-      }
-
+      const item = found.item;
       const flag = { base: input.version, name: PINNED_FLAG, on: input.isPinned } as const;
       const options = buildChangeOptions(parts.isOwner(tx.action.actor));
 
@@ -70,7 +51,57 @@ export function buildPin(
 
       const pinned = pickWriteOutcome(flagged, item.shortID);
 
-      return pinned.kind === 'refused' ? refuse(pinned.refusal) : done(buildWritten(pinned.item));
+      if (pinned.kind === 'refused') {
+        return refuse(pinned.refusal);
+      }
+
+      await tx.withdrawQuestions({ type: MEMORY_ITEM_TYPE, id: item.item.id });
+
+      return done(buildWritten(pinned.item));
     },
   };
+}
+
+type Pinnable =
+  | { readonly kind: 'found'; readonly item: Versioned<StoredBody> }
+  | { readonly kind: 'refused'; readonly refusal: MemoryRefusal };
+
+async function readPinnable(
+  tx: ReadTx<MemoryScope>,
+  parts: MemoryParts,
+  input: PinInput,
+): Promise<Pinnable> {
+  const lookup = await readMemoryItem(tx, parts.items, input.item);
+
+  const stale = pickItemRefusal(input.item, lookup, input.version);
+
+  if (stale !== null || lookup.kind !== 'found') {
+    return refuse(stale ?? { code: 'NOT_FOUND', message: `no item ${input.item}` });
+  }
+
+  const item = lookup.item;
+
+  if (item.state !== 'active') {
+    return refuse({
+      code: 'NOT_ACTIVE',
+      message: `item ${item.shortID} is retired; restore it before you pin it`,
+    });
+  }
+
+  if (item.flags.includes(PINNED_FLAG) === input.isPinned) {
+    return refuse({
+      code: 'UNCHANGED',
+      message: `item ${item.shortID} is ${input.isPinned ? 'pinned already' : 'not pinned'}, so nothing changed`,
+    });
+  }
+
+  const refusal = input.isPinned
+    ? await readPinnedCoreRefusal(tx, parts.items, {
+        budgetTokens: parts.pinnedCoreTokens,
+        itemID: item.item.id,
+        text: item.body.text,
+      })
+    : null;
+
+  return refusal === null ? { kind: 'found', item } : refuse(refusal);
 }

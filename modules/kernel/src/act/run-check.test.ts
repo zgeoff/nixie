@@ -4,12 +4,13 @@ import { z } from 'zod';
 import { done } from '../authoring/done.ts';
 import { invalid } from '../authoring/invalid.ts';
 import { refuse } from '../authoring/refuse.ts';
+import type { SubjectRef } from '../core-tier/types.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
 import type { ActionResult, PolicyInput } from '../types.ts';
 
 interface GardenTables {
-  readonly garden_beds: { name: string; is_full: number };
+  readonly garden_beds: { name: string; bed_id: string; is_full: number };
 }
 
 async function setupTest() {
@@ -29,6 +30,7 @@ async function setupTest() {
           db.schema
             .createTable('garden_beds')
             .addColumn('name', 'text', (column) => column.primaryKey())
+            .addColumn('bed_id', 'text', (column) => column.notNull())
             .addColumn('is_full', 'integer', (column) => column.notNull())
             .execute(),
       },
@@ -79,7 +81,21 @@ async function setupTest() {
         ...(input.seeds === 0 ? [invalid(['seeds'], 'sow at least one seed')] : []),
       ];
     },
-    impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
+    impact: async (input, tx) => {
+      const bed = await tx.db
+        .selectFrom('garden_beds')
+        .select('bed_id')
+        .where('name', '=', input.bed)
+        .executeTakeFirst();
+
+      return {
+        changesData: true,
+        undoable: true,
+        destinations: [],
+        widensAccess: false,
+        uses: bed === undefined ? [] : [{ type: 'garden.bed', id: bed.bed_id }],
+      };
+    },
     describe: (input) => ({
       sentence: 'Sow seeds',
       fields: [{ label: 'Bed', value: input.bed, edit: { path: ['bed'], kind: 'text' } }],
@@ -118,9 +134,11 @@ async function setupTest() {
 
       await db
         .insertInto('garden_beds')
-        .values({ name: dug.name, is_full: dug.isFull ? 1 : 0 })
+        .values({ name: dug.name, bed_id: event.subject.id, is_full: dug.isFull ? 1 : 0 })
         .onConflict((conflict) =>
-          conflict.column('name').doUpdateSet({ is_full: dug.isFull ? 1 : 0 }),
+          conflict
+            .column('name')
+            .doUpdateSet({ bed_id: event.subject.id, is_full: dug.isFull ? 1 : 0 }),
         )
         .execute();
     },
@@ -169,6 +187,18 @@ async function setupTest() {
           clear: { name, isFull: true },
         }),
       ),
+
+    // Digs the bed again in another place, and returns the new bed.
+    move: (name: string) =>
+      testHost.write(garden, async (tx) => {
+        const subject = tx.newSubject('garden.bed');
+
+        await tx.append({ kind: 'garden.bed-dug', subject, clear: { name, isFull: false } });
+
+        return subject;
+      }),
+    closeCards: (bed: SubjectRef & { readonly type: 'garden.bed' }) =>
+      testHost.write(garden, (tx) => tx.withdrawQuestions(bed)),
     readPayloads: (result: ActionResult) => {
       invariant('actionID' in result, 'only a recorded action has records');
 
@@ -299,6 +329,35 @@ test('it refuses an action that stops being able to work while the rules decide,
     result: { kind: 'refused', actionID: expect.any(String), refusal: { kind: 'full' } },
     open: [],
   });
+});
+
+test('it closes a card by what the action uses as the card goes up, when that changed while the rules decided', async () => {
+  const ctx = await setupTest();
+
+  await ctx.dig('north', false);
+
+  const deciding = Promise.withResolvers<void>();
+  const decided = Promise.withResolvers<void>();
+
+  ctx.ruling.during = () => {
+    deciding.resolve();
+
+    return decided.promise;
+  };
+
+  const sowing = ctx.capability.act('garden.sow', { bed: 'north', seeds: 3 });
+
+  await deciding.promise;
+
+  const moving = ctx.move('north');
+
+  decided.resolve();
+
+  const moved = await moving;
+  const asked = await sowing;
+  const closed = await ctx.closeCards(moved);
+
+  expect({ asked: asked.kind, closed }).toStrictEqual({ asked: 'asked', closed: 1 });
 });
 
 test('it gives the check who acts, as the call is made and as its card goes up', async () => {

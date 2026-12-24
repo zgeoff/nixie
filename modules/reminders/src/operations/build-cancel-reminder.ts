@@ -1,12 +1,14 @@
 import { done, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
+import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { CANCELS_REMINDER, REMINDER_SUBJECT_TYPE } from '../constants.ts';
 import { reminderIDInput } from '../inputs/reminder-id-input.ts';
-import type { ReminderOptions, ReminderTimers, RemindersScope } from '../types.ts';
+import type { ReminderOptions, ReminderRow, ReminderTimers, RemindersScope } from '../types.ts';
 import { buildReminderTimer } from './build-reminder-timer.ts';
 import { readReminderFields } from './read-reminder-fields.ts';
 import { readVisibleReminder } from './read-visible-reminder.ts';
+import type { ActorTx } from './read-visible-reminder.ts';
 
 const cancelReminderOutput = z.object({ kind: z.literal('cancelled') });
 
@@ -34,25 +36,28 @@ export function buildCancelReminder(
     input: reminderIDInput,
     output: cancelReminderOutput,
     refusal: cancelRefusal,
-    impact: () => CANCELS_REMINDER,
+    check: async (input, tx) => {
+      const found = await readCancellable(tx, input.reminderID, seesAll);
+
+      return found.kind === 'refused' ? found : undefined;
+    },
+    impact: (input) => ({
+      ...CANCELS_REMINDER,
+      uses: [{ type: REMINDER_SUBJECT_TYPE, id: input.reminderID }],
+    }),
     describe: async (input, tx) => ({
       sentence: 'Cancel a reminder',
       fields: await readReminderFields(tx, input.reminderID),
     }),
     apply: async (tx, input) => {
-      const row = await readVisibleReminder(tx, input.reminderID, seesAll);
+      const found = await readCancellable(tx, input.reminderID, seesAll);
 
-      if (row === undefined) {
-        return refuse({ kind: 'not-found' } as const);
+      if (found.kind === 'refused') {
+        return found;
       }
 
-      if (row.state === 'delivered') {
-        return refuse({ kind: 'delivered' } as const);
-      }
-
-      if (row.state === 'cancelled') {
-        return refuse({ kind: 'already-cancelled' } as const);
-      }
+      const row = found.row;
+      const subject = { type: REMINDER_SUBJECT_TYPE, id: row.reminder_id } as const;
 
       await timers.cancel(
         tx.wired,
@@ -65,11 +70,36 @@ export function buildCancelReminder(
 
       await tx.append({
         kind: 'reminders.cancelled',
-        subject: { type: REMINDER_SUBJECT_TYPE, id: row.reminder_id },
+        subject,
         payload: { occurrenceID: row.occurrence_id },
       });
+
+      await tx.withdrawQuestions(subject);
 
       return done({ kind: 'cancelled' } as const);
     },
   };
+}
+
+type Cancellable =
+  | { readonly kind: 'found'; readonly row: ReminderRow }
+  | { readonly kind: 'refused'; readonly refusal: z.infer<typeof cancelRefusal> };
+
+async function readCancellable(
+  tx: ActorTx,
+  reminderID: string,
+  seesAll: ReminderOptions['seesAll'],
+): Promise<Cancellable> {
+  const row = await readVisibleReminder(tx, reminderID, seesAll);
+
+  if (row === undefined) {
+    return refuse({ kind: 'not-found' });
+  }
+
+  return match(row.state)
+    .returnType<Cancellable>()
+    .with('scheduled', () => ({ kind: 'found', row }))
+    .with('delivered', () => refuse({ kind: 'delivered' }))
+    .with('cancelled', () => refuse({ kind: 'already-cancelled' }))
+    .exhaustive();
 }

@@ -1,9 +1,10 @@
 import { done, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import type { z } from 'zod';
-import { CHANGES_TASKS } from '../../constants.ts';
 import { messageTaskInput } from '../../inputs/message-task-input.ts';
 import type { TasksScope } from '../../types.ts';
+import { readMessageImpact } from '../messages/read-message-impact.ts';
+import { readMessageReceiver } from '../messages/read-message-receiver.ts';
 import { writeTaskMessage } from '../messages/write-task-message.ts';
 import type { TaskParts } from '../types.ts';
 import { messageRefusal } from './message-refusal.ts';
@@ -30,7 +31,12 @@ export function buildMessageTask(
     output: messageSent,
     refusal: messageRefusal,
     describeRefusal: (refusal) => refusal.sentence,
-    impact: () => CHANGES_TASKS,
+    check: async (input, tx) => {
+      const receiver = await readMessageReceiver(tx, { from: null, to: input.to });
+
+      return receiver.kind === 'refused' ? receiver : undefined;
+    },
+    impact: (input, tx) => readMessageImpact(tx, input.to),
     describe: async (input, tx) => ({
       sentence: 'Message a task',
       fields: [

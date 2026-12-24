@@ -67,11 +67,11 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
       nixie.host
         .capability(nixie.actors.assistant, ['notebook.write'], { cause })
         .act('notebook.write', { title, body: 'Sow in rows.' }),
-    writeSkill: (text: string) =>
+    writeSkill: (text: string, name = 'garden') =>
       nixie.host
         .capability(nixie.actors.assistant, ['skills.write'], { cause })
         .act('skills.write', {
-          name: 'garden',
+          name,
           files: [{ path: 'SKILL.md', text }],
         }),
     ownerWriteSkill: (text: string) =>
@@ -257,11 +257,11 @@ test('it holds a skill the model writes under your ask rule, and runs its read i
         {
           name: 'skills_write',
           input: {
-            name: 'garden',
+            name: 'pruning',
             files: [
               {
                 path: 'SKILL.md',
-                text: '---\nname: garden\ndescription: Times the watering.\n---\nWater before nine.\n',
+                text: '---\nname: pruning\ndescription: Times the pruning.\n---\nPrune before spring.\n',
               },
             ],
           },
@@ -270,7 +270,7 @@ test('it holds a skill the model writes under your ask rule, and runs its read i
       ],
       stop: 'tool_uses',
     },
-    { text: 'I asked you about the new version.' },
+    { text: 'I asked you about the new skill.' },
   ]);
 
   const written = await ctx.ownerWriteSkill(
@@ -280,7 +280,7 @@ test('it holds a skill the model writes under your ask rule, and runs its read i
   invariant(written.kind === 'done', `the owner's skill write ended ${written.kind}`);
 
   await ctx.writeRule({ name: 'ask skills', ruling: 'ask', effects: ['skills.write'] });
-  await ctx.post('Change the garden skill to water before nine.');
+  await ctx.post('Write a skill for the pruning.');
 
   await waitFor(() => {
     expect(ctx.requests).toHaveLength(2);
@@ -320,7 +320,8 @@ test('it runs a call you approve after you wrote a deny rule for it while it wai
   const approved = await ctx.approveOpenQuestion();
 
   const next = await ctx.writeSkill(
-    '---\nname: garden\ndescription: Times the watering.\n---\nWater after six.\n',
+    '---\nname: pruning\ndescription: Times the pruning.\n---\nPrune before spring.\n',
+    'pruning',
   );
 
   expect({ approved, next }).toMatchObject({

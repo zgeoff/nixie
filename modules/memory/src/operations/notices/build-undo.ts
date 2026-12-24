@@ -83,7 +83,13 @@ export function buildUndo(
 
       const undone = pickWriteOutcome(result, lookup.item.shortID);
 
-      return undone.kind === 'refused' ? refuse(undone.refusal) : done(buildWritten(undone.item));
+      if (undone.kind === 'refused') {
+        return refuse(undone.refusal);
+      }
+
+      await tx.withdrawQuestions({ type: MEMORY_ITEM_TYPE, id: lookup.item.item.id });
+
+      return done(buildWritten(undone.item));
     },
   };
 }

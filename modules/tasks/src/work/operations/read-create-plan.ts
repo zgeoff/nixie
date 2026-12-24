@@ -15,12 +15,13 @@ import type { CreateTaskInput } from '../inputs/create-task-input.ts';
 import { readTaskTools } from '../read-task-tools.ts';
 import { readNamedTask } from '../state/read-named-task.ts';
 import type { TaskAction, TaskParts } from '../types.ts';
-import type { nameTakenRefusal, overLimitRefusal } from './create-refusal.ts';
+import type { alreadyOpenRefusal, nameTakenRefusal, overLimitRefusal } from './create-refusal.ts';
 import { pickRepeatSentence } from './pick-repeat-sentence.ts';
 
 type CreateRefusal =
   | z.infer<typeof unknownToolsRefusal>
   | z.infer<typeof nameTakenRefusal>
+  | z.infer<typeof alreadyOpenRefusal>
   | z.infer<typeof overLimitRefusal>;
 
 export type CreatePlan =
@@ -107,6 +108,17 @@ export async function readCreatePlan(
     persona: input.context?.persona,
     memory: input.context?.memory,
   });
+
+  if (input.when === undefined) {
+    return {
+      kind: 'refused',
+      refusal: {
+        kind: 'already-open',
+        taskID: toSubjectID(named.task.task_id, TASK_SUBJECT_TYPE),
+        sentence: sentence ?? 'This task was already there, and it goes on as it was.',
+      },
+    };
+  }
 
   return { kind: 'repeat', task: named.task, sentence };
 }

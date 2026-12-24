@@ -35,6 +35,10 @@ export function buildSetReminder(
     input: setReminderInput,
     output: setReminderOutput,
     refusal: inThePast,
+    check: (input, tx) =>
+      isInThePast(input.dueAtMs, tx.nowMs)
+        ? refuse({ kind: 'in-the-past', nowMs: tx.nowMs } as const)
+        : undefined,
     impact: () => CHANGES_REMINDER,
     describe: (input) => ({
       sentence: 'Set a reminder',

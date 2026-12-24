@@ -51,7 +51,7 @@ await skills.write(tx, body, { clear: { isUserWorded } });
 
 - `skills.retire` from the assistant refuses when the current version is user-worded. It refuses to
   restore a skill that you undid or retired.
-- An edit approved late refuses as `stale` when the skill has changed since the assistant read it.
+- The card of an edit closes when the skill changes, and the assistant hears why.
 - `skills.retire` says that it can be undone, because a restore undoes it.
 
 ## Who sees which skills

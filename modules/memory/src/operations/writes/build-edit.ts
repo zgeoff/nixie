@@ -1,5 +1,6 @@
 import { done, refuse } from '@heynixie/kernel';
-import type { Operation } from '@heynixie/kernel';
+import type { Operation, ReadTx } from '@heynixie/kernel';
+import type { Versioned } from '@heynixie/versions';
 import type { z } from 'zod';
 import { CHANGES_MEMORY, MEMORY_ITEM_TYPE, PINNED_FLAG } from '../../constants.ts';
 import { editInput } from '../../inputs/edit-input.ts';
@@ -9,7 +10,7 @@ import { collectUniqueSources } from '../../items/collect-unique-sources.ts';
 import { pickItemRefusal } from '../../items/pick-item-refusal.ts';
 import { readContentRefusal } from '../../items/read-content-refusal.ts';
 import { readMemoryItem } from '../../items/read-memory-item.ts';
-import type { MemoryScope } from '../../types.ts';
+import type { MemoryRefusal, MemoryScope } from '../../types.ts';
 import type { MemoryParts } from '../types.ts';
 import { memoryRefusal, writtenOutput } from '../written-output.ts';
 import {
@@ -33,7 +34,20 @@ export function buildEdit(
     output: writtenOutput,
     refusal: memoryRefusal,
     content: ['text', 'gist', 'topic', 'triggers'],
-    impact: () => CHANGES_MEMORY,
+    check: async (input, tx) => {
+      const found = await readEditable(tx, parts, input);
+
+      return found.kind === 'refused' ? found : undefined;
+    },
+    impact: (input) => ({
+      ...CHANGES_MEMORY,
+      uses: [{ type: MEMORY_ITEM_TYPE, id: input.item }, ...(input.from ?? [])],
+    }),
+    expiresAtMs: async (input, tx) => {
+      const found = await readEditable(tx, parts, input);
+
+      return found.kind === 'found' ? found.next.untilMs : null;
+    },
     describe: (input) => ({
       sentence: 'Edit a memory item',
       fields:
@@ -43,29 +57,15 @@ export function buildEdit(
     }),
     sources: (output) => [{ type: MEMORY_ITEM_TYPE, id: output.itemID }],
     apply: async (tx, input) => {
-      const lookup = await readMemoryItem(tx, parts.items, input.item);
+      const found = await readEditable(tx, parts, input);
 
-      const stale = pickItemRefusal(input.item, lookup, input.version);
-
-      if (stale !== null || lookup.kind !== 'found') {
-        return refuse(stale ?? { code: 'NOT_FOUND', message: `no item ${input.item}` });
+      if (found.kind === 'refused') {
+        return found;
       }
 
-      const item = lookup.item;
-      const next = buildEditedBody(item.body, input);
+      const item = found.item;
+      const next = found.next;
       const byOwner = parts.isOwner(tx.action.actor);
-      const isPinnedCore = item.flags.includes(PINNED_FLAG) && item.state === 'active';
-
-      const refusal = await readContentRefusal(tx, parts.items, {
-        body: next,
-        sources: input.from ?? [],
-        core: isPinnedCore ? { budgetTokens: parts.pinnedCoreTokens, itemID: item.item.id } : null,
-      });
-
-      if (refusal !== null) {
-        return refuse(refusal);
-      }
-
       const options = buildContentOptions(next, toProvenance(byOwner), byOwner);
 
       const result = await parts.items.edit(
@@ -77,12 +77,63 @@ export function buildEdit(
 
       const edited = pickWriteOutcome(result, item.shortID);
 
-      return edited.kind === 'refused' ? refuse(edited.refusal) : done(buildWritten(edited.item));
+      if (edited.kind === 'refused') {
+        return refuse(edited.refusal);
+      }
+
+      await tx.withdrawQuestions({ type: MEMORY_ITEM_TYPE, id: item.item.id });
+
+      return done(buildWritten(edited.item));
     },
   };
 }
 
-function buildEditedBody(current: StoredBody, input: EditInput): StoredBody {
+type Editable =
+  | {
+      readonly kind: 'found';
+      readonly item: Versioned<StoredBody>;
+      readonly next: StoredBody;
+    }
+  | { readonly kind: 'refused'; readonly refusal: MemoryRefusal };
+
+async function readEditable(
+  tx: ReadTx<MemoryScope>,
+  parts: MemoryParts,
+  input: EditInput,
+): Promise<Editable> {
+  const lookup = await readMemoryItem(tx, parts.items, input.item);
+
+  const stale = pickItemRefusal(input.item, lookup, input.version);
+
+  if (stale !== null || lookup.kind !== 'found') {
+    return refuse(stale ?? { code: 'NOT_FOUND', message: `no item ${input.item}` });
+  }
+
+  const item = lookup.item;
+  const next = buildEditedBody(item.body, input);
+
+  if (isSameBody(next, item.body)) {
+    return refuse({
+      code: 'UNCHANGED',
+      message: `item ${item.shortID} says that already, so nothing changed`,
+    });
+  }
+
+  const isPinnedCore = item.flags.includes(PINNED_FLAG) && item.state === 'active';
+
+  const refusal = await readContentRefusal(tx, parts.items, {
+    body: next,
+    sources: input.from ?? [],
+    core: isPinnedCore ? { budgetTokens: parts.pinnedCoreTokens, itemID: item.item.id } : null,
+  });
+
+  return refusal === null ? { kind: 'found', item, next } : refuse(refusal);
+}
+
+function buildEditedBody(
+  current: StoredBody,
+  input: Omit<EditInput, 'item' | 'version'>,
+): StoredBody {
   return {
     text: input.text ?? current.text,
     gist: input.gist ?? current.gist,
@@ -92,4 +143,9 @@ function buildEditedBody(current: StoredBody, input: EditInput): StoredBody {
     untilMs: input.until === undefined ? current.untilMs : input.until,
     sources: collectUniqueSources([...current.sources, ...(input.from ?? [])]),
   };
+}
+
+// Both bodies are built the same way, so their fields come in one order.
+function isSameBody(next: StoredBody, current: StoredBody): boolean {
+  return JSON.stringify(next) === JSON.stringify(buildEditedBody(current, {}));
 }

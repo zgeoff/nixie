@@ -53,7 +53,7 @@ export function buildSendFile(
     input: sendFileInput,
     output: sendFileOutput,
     refusal: codeRefused,
-    impact: () => KEEPS_RUN,
+    impact: (input) => ({ ...KEEPS_RUN, uses: [{ type: FILE_SUBJECT_TYPE, id: input.file }] }),
     describe: (input) => {
       const caption = input.caption ?? '';
 

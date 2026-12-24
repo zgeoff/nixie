@@ -67,6 +67,21 @@ async function setupTest() {
       testHost.host.capability({ id: 'assistant', label: 'Assistant' }, ['skills.write'], {
         cause: [{ type: 'agent.thread', id: threadID }],
       }),
+    approveOpenQuestion: async () => {
+      const read = await testHost.capability().act('kernel.questions', { state: 'open' });
+
+      invariant(read.kind === 'done', 'the questions were not read');
+
+      const [question] = read.value;
+
+      invariant(question?.description.kind === 'drawn', 'the held write has a question');
+
+      await testHost.capability().act('kernel.answer', {
+        questionID: question.id,
+        choice: 'approve',
+        seenDescriptionVersion: question.description.version,
+      });
+    },
     readQuestionStates: async () => {
       const read = await testHost.capability().act('kernel.questions', {});
 
@@ -260,9 +275,10 @@ test("it refuses the assistant's retirement of the owner's skill", async () => {
 
   const retired = await ctx.assistant.act('skills.retire', { name: 'garden' });
 
-  expect(retired).toMatchObject({
-    kind: 'done',
-    value: { kind: 'refused', reason: 'You can only retire an active skill you wrote yourself.' },
+  expect(retired).toStrictEqual({
+    kind: 'refused',
+    actionID: expect.any(String),
+    refusal: { kind: 'refused', reason: 'You can only retire an active skill you wrote yourself.' },
   });
 });
 
@@ -293,9 +309,10 @@ test("it refuses to restore the assistant's retired skill while the owner holds 
 
   const restored = await ctx.assistant.act('skills.retire', { name: 'compost', retired: false });
 
-  expect(restored).toMatchObject({
-    kind: 'done',
-    value: {
+  expect(restored).toStrictEqual({
+    kind: 'refused',
+    actionID: expect.any(String),
+    refusal: {
       kind: 'refused',
       reason: 'You can only restore a skill you retired, and only while its name is free.',
     },
@@ -319,7 +336,7 @@ test('it refuses a write against a version another write replaced, and names the
 
   const version = first.kind === 'done' && first.value.kind === 'skill' ? first.value.version : '';
 
-  await ctx.assistant.act('skills.write', {
+  const replaced = await ctx.assistant.act('skills.write', {
     name: 'compost',
     version,
     files: [
@@ -341,11 +358,12 @@ test('it refuses a write against a version another write replaced, and names the
     ],
   });
 
-  const anotherVersion: unknown = expect.not.stringMatching(version);
+  invariant(replaced.kind === 'done', 'the skill was written again');
 
-  expect(stale).toMatchObject({
-    kind: 'done',
-    value: { kind: 'stale', name: 'compost', version: anotherVersion },
+  expect(stale).toStrictEqual({
+    kind: 'refused',
+    actionID: expect.any(String),
+    refusal: { kind: 'stale', name: 'compost', version: replaced.value.version },
   });
 });
 
@@ -363,7 +381,7 @@ test("it refuses the assistant's write as stale once the owner changed the owner
 
   const version = first.kind === 'done' && first.value.kind === 'skill' ? first.value.version : '';
 
-  await ctx.owner.act('skills.write', {
+  const replaced = await ctx.owner.act('skills.write', {
     name: 'garden',
     version,
     files: [
@@ -385,7 +403,13 @@ test("it refuses the assistant's write as stale once the owner changed the owner
     ],
   });
 
-  expect(stale).toMatchObject({ kind: 'done', value: { kind: 'stale', name: 'garden' } });
+  invariant(replaced.kind === 'done', 'the skill was written again');
+
+  expect(stale).toStrictEqual({
+    kind: 'refused',
+    actionID: expect.any(String),
+    refusal: { kind: 'stale', name: 'garden', version: replaced.value.version },
+  });
 });
 
 test('it answers unchanged for a write of the files the skill holds', async () => {
@@ -416,7 +440,11 @@ test('it answers unchanged for a write of the files the skill holds', async () =
     ],
   });
 
-  expect(again).toMatchObject({ kind: 'done', value: { kind: 'unchanged', version } });
+  expect(again).toStrictEqual({
+    kind: 'refused',
+    actionID: expect.any(String),
+    refusal: { kind: 'unchanged', name: 'compost', version },
+  });
 });
 
 test('it refuses a skill whose SKILL.md has no frontmatter, and says why', async () => {
@@ -427,9 +455,10 @@ test('it refuses a skill whose SKILL.md has no frontmatter, and says why', async
     files: [{ path: 'SKILL.md', text: 'Turn it.\n' }],
   });
 
-  expect(written).toMatchObject({
-    kind: 'done',
-    value: {
+  expect(written).toStrictEqual({
+    kind: 'refused',
+    actionID: expect.any(String),
+    refusal: {
       kind: 'refused',
       problems: [
         'skills/compost/SKILL.md: the file does not open with YAML frontmatter between --- lines',
@@ -704,9 +733,11 @@ test('it writes one skill and answers stale for the other of two writes of a new
     }),
   ]);
 
-  const kinds = results.map((result) => (result.kind === 'done' ? result.value.kind : result.kind));
+  const kinds = results.map((result) =>
+    result.kind === 'refused' ? result.refusal.kind : result.kind,
+  );
 
-  expect(kinds.toSorted()).toStrictEqual(['applied', 'stale']);
+  expect(kinds.toSorted()).toStrictEqual(['done', 'stale']);
 });
 
 test("it holds the assistant's skill for the owner, and lists nothing until the owner answers", async () => {
@@ -835,7 +866,7 @@ test.each([
   },
 );
 
-test("it gives the assistant's held write the same impact at its check, its approval and its attempt, though the owner wrote the same name meanwhile", async () => {
+test("it gives the assistant's held write the same impact at its check, its approval and its attempt", async () => {
   const ctx = await setupTest();
 
   const files = [
@@ -846,7 +877,6 @@ test("it gives the assistant's held write the same impact at its check, its appr
   ];
 
   await ctx.assistant.act('skills.write', { name: 'held-compost', files });
-  await ctx.owner.act('skills.write', { name: 'held-compost', files });
 
   const questions = await ctx.owner.act('kernel.questions', { state: 'open' });
 
@@ -867,6 +897,183 @@ test("it gives the assistant's held write the same impact at its check, its appr
     ['answer', uses],
     ['answer', uses],
   ]);
+});
+
+test("it closes the assistant's held write once the owner writes a skill of that name", async () => {
+  const ctx = await setupTest();
+
+  const files = [
+    {
+      path: 'SKILL.md',
+      text: '---\nname: held-compost\ndescription: Turns the heap.\n---\nTurn it.\n',
+    },
+  ];
+
+  await ctx.assistant.act('skills.write', { name: 'held-compost', files });
+  await ctx.owner.act('skills.write', { name: 'held-compost', files });
+
+  const states = await ctx.readQuestionStates();
+
+  expect(states).toStrictEqual(['withdrawn']);
+});
+
+test("it closes the assistant's held write over the owner's skill once the owner changes that skill, though the assistant retired one of that name", async () => {
+  const ctx = await setupTest();
+
+  await ctx.assistant.act('skills.write', {
+    name: 'held-compost',
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: held-compost\ndescription: Turns the heap.\n---\nTurn it.\n',
+      },
+    ],
+  });
+
+  await ctx.approveOpenQuestion();
+  await ctx.assistant.act('skills.retire', { name: 'held-compost' });
+
+  const owned = await ctx.owner.act('skills.write', {
+    name: 'held-compost',
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: held-compost\ndescription: Turns the heap.\n---\nFeed it.\n',
+      },
+    ],
+  });
+
+  invariant(owned.kind === 'done', "the owner's skill was written");
+
+  const version = owned.value.version;
+
+  const held = await ctx.assistant.act('skills.write', {
+    name: 'held-compost',
+    version,
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: held-compost\ndescription: Turns the heap.\n---\nFeed it weekly.\n',
+      },
+    ],
+  });
+
+  await ctx.owner.act('skills.write', {
+    name: 'held-compost',
+    version,
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: held-compost\ndescription: Turns the heap.\n---\nFeed it daily.\n',
+      },
+    ],
+  });
+
+  const states = await ctx.readQuestionStates();
+
+  expect({ held: held.kind, states }).toStrictEqual({
+    held: 'asked',
+    states: expect.toIncludeSameMembers(['answered', 'withdrawn']),
+  });
+});
+
+test("it closes the card of a held write once the assistant's own skill of that name is forgotten", async () => {
+  const ctx = await setupTest();
+
+  const files = [
+    {
+      path: 'SKILL.md',
+      text: '---\nname: held-compost\ndescription: Turns the heap.\n---\nTurn it.\n',
+    },
+  ];
+
+  await ctx.assistant.act('skills.write', { name: 'held-compost', files });
+  await ctx.approveOpenQuestion();
+
+  const read = await ctx.assistant.act('skills.read', { name: 'held-compost' });
+
+  invariant(read.kind === 'done' && read.value.kind === 'skill', 'the skill was read');
+
+  const held = await ctx.assistant.act('skills.write', {
+    name: 'held-compost',
+    version: read.value.version,
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: held-compost\ndescription: Turns the heap.\n---\nTurn it weekly.\n',
+      },
+    ],
+  });
+
+  const [skill = { type: 'skills.skill', id: '' }] = read.sources ?? [];
+
+  await ctx.owner.act('kernel.forget', { subject: skill });
+
+  const states = await ctx.readQuestionStates();
+
+  expect({ held: held.kind, states }).toStrictEqual({
+    held: 'asked',
+    states: expect.toIncludeSameMembers(['answered', 'withdrawn']),
+  });
+});
+
+test('it erases a refusal that names a skill once the skill is forgotten', async () => {
+  const ctx = await setupTest();
+
+  const written = await ctx.owner.act('skills.write', {
+    name: 'garden',
+    files: [
+      { path: 'SKILL.md', text: '---\nname: garden\ndescription: Plans a bed.\n---\nWater.\n' },
+    ],
+  });
+
+  invariant(written.kind === 'done', 'the skill was written');
+
+  const read = await ctx.owner.act('skills.read', { name: 'garden' });
+
+  const refused = await ctx.assistant.act('skills.edit', {
+    name: 'garden',
+    version: 'v-1',
+    append: 'Prune.',
+  });
+
+  invariant(read.kind === 'done' && refused.kind === 'refused', 'the edit was refused');
+
+  const [skill = { type: 'skills.skill', id: '' }] = read.sources ?? [];
+
+  await ctx.owner.act('kernel.forget', { subject: skill });
+
+  const payloads = await ctx.testHost.readActionPayloads(refused.actionID);
+
+  expect(payloads.settled).toStrictEqual({
+    kind: 'erased',
+    erasedAtMs: expect.any(Number),
+    why: 'forget',
+  });
+});
+
+test('it asks nobody about a write from a version the skill never had', async () => {
+  const ctx = await setupTest();
+
+  const refused = await ctx.assistant.act('skills.write', {
+    name: 'held-compost',
+    version: 'v-1',
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: held-compost\ndescription: Turns the heap.\n---\nTurn it.\n',
+      },
+    ],
+  });
+
+  expect({ refused, judged: ctx.assistantWrites }).toStrictEqual({
+    refused: {
+      kind: 'refused',
+      actionID: expect.any(String),
+      refusal: { kind: 'stale', name: 'held-compost', version: null },
+    },
+    judged: [],
+  });
 });
 
 test("it writes an approved skill into the assistant's own layer, where the owner's list leaves it out", async () => {

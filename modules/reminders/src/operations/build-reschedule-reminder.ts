@@ -3,11 +3,12 @@ import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
 import { CHANGES_REMINDER, REMINDER_SUBJECT_TYPE } from '../constants.ts';
 import { rescheduleReminderInput } from '../inputs/reschedule-reminder-input.ts';
-import type { ReminderOptions, ReminderTimers, RemindersScope } from '../types.ts';
+import type { ReminderOptions, ReminderRow, ReminderTimers, RemindersScope } from '../types.ts';
 import { buildReminderTimer } from './build-reminder-timer.ts';
 import { isInThePast } from './is-in-the-past.ts';
 import { readReminderFields } from './read-reminder-fields.ts';
 import { readVisibleReminder } from './read-visible-reminder.ts';
+import type { ActorTx } from './read-visible-reminder.ts';
 import { toReminderID } from './to-reminder-id.ts';
 
 const rescheduleReminderOutput = z.object({
@@ -45,7 +46,15 @@ export function buildRescheduleReminder(
     input: rescheduleReminderInput,
     output: rescheduleReminderOutput,
     refusal: rescheduleRefusal,
-    impact: () => CHANGES_REMINDER,
+    check: async (input, tx) => {
+      const found = await readMovable(tx, input, tx.nowMs, seesAll);
+
+      return found.kind === 'refused' ? found : undefined;
+    },
+    impact: (input) => ({
+      ...CHANGES_REMINDER,
+      uses: [{ type: REMINDER_SUBJECT_TYPE, id: input.reminderID }],
+    }),
     describe: async (input, tx) => ({
       sentence: 'Move a reminder',
       fields: [
@@ -59,27 +68,22 @@ export function buildRescheduleReminder(
     }),
     expiresAtMs: (input) => input.dueAtMs,
     apply: async (tx, input) => {
-      const row = await readVisibleReminder(tx, input.reminderID, seesAll);
+      const found = await readMovable(tx, input, tx.action.appliedAtMs, seesAll);
 
-      if (row === undefined) {
-        return refuse({ kind: 'not-found' } as const);
+      if (found.kind === 'refused') {
+        return found;
       }
 
-      const nowMs = tx.action.appliedAtMs;
-
-      if (row.state === 'delivered' || row.state === 'cancelled') {
-        return refuse<RescheduleRefusal>({ kind: row.state });
-      }
-
-      if (isInThePast(input.dueAtMs, nowMs)) {
-        return refuse<RescheduleRefusal>({ kind: 'in-the-past', nowMs });
-      }
+      const row = found.row;
+      const subject = { type: REMINDER_SUBJECT_TYPE, id: row.reminder_id } as const;
 
       await tx.append({
         kind: 'reminders.rescheduled',
-        subject: { type: REMINDER_SUBJECT_TYPE, id: row.reminder_id },
+        subject,
         payload: { occurrenceID: row.occurrence_id, dueAtMs: input.dueAtMs },
       });
+
+      await tx.withdrawQuestions(subject);
 
       await timers.at(
         tx.wired,
@@ -98,4 +102,29 @@ export function buildRescheduleReminder(
       });
     },
   };
+}
+
+type Movable =
+  | { readonly kind: 'found'; readonly row: ReminderRow }
+  | { readonly kind: 'refused'; readonly refusal: RescheduleRefusal };
+
+async function readMovable(
+  tx: ActorTx,
+  input: z.infer<typeof rescheduleReminderInput>,
+  nowMs: number,
+  seesAll: ReminderOptions['seesAll'],
+): Promise<Movable> {
+  const row = await readVisibleReminder(tx, input.reminderID, seesAll);
+
+  if (row === undefined) {
+    return refuse({ kind: 'not-found' });
+  }
+
+  if (row.state === 'delivered' || row.state === 'cancelled') {
+    return refuse({ kind: row.state });
+  }
+
+  return isInThePast(input.dueAtMs, nowMs)
+    ? refuse({ kind: 'in-the-past', nowMs })
+    : { kind: 'found', row };
 }
