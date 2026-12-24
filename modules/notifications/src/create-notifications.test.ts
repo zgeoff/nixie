@@ -809,6 +809,38 @@ test('it rings every browser at once, through quiet hours and a page on screen, 
   ]);
 });
 
+test.each([
+  {
+    title: 'in quiet hours',
+    startMs: Date.parse('2031-03-05T23:00:00Z'),
+    quietHours: { from: '22:00', until: '07:00' },
+    isShown: false,
+  },
+  {
+    title: 'while a page is on screen',
+    startMs: Date.parse('2031-03-05T12:00:00Z'),
+    quietHours: null,
+    isShown: true,
+  },
+])('it rings $title, and holds a count there', async (row) => {
+  const ctx = await startNotificationsHost({ startMs: row.startMs });
+
+  const phone = ctx.createBrowser();
+
+  await ctx.turnOn('phone', phone);
+  await ctx.actAs('phone', 'notifications.change-settings', { quietHours: row.quietHours });
+
+  ctx.world.shownAtMs = row.isShown ? ctx.now() : null;
+
+  await ctx.addBed({ id: 'roses' });
+  await ctx.pass(40);
+  await ctx.ring({ link: '/call?ring=cq4t7w', endsAtMs: ctx.now() + 25_000 });
+
+  expect(ctx.listReceived(phone)).toStrictEqual([
+    { text: 'nixie is calling', link: `${NIXIE_ORIGIN}/call?ring=cq4t7w`, isLoud: true },
+  ]);
+});
+
 test('it completes a ring whose browser the push service refuses, with one try', async () => {
   const ctx = await startNotificationsHost();
 
