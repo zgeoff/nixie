@@ -1035,7 +1035,7 @@ test('it undoes the rules that an approved card gave a task, and names each rule
     },
   ]);
 
-  const rendered = render(
+  const rendered = renderWithRouter(
     <QuestionCard
       areNamesSettled
       onSettled={() => {}}
@@ -1052,7 +1052,9 @@ test('it undoes the rules that an approved card gave a task, and names each rule
     { nixie: ctx.nixie },
   );
 
-  await ctx.user.click(rendered.getByRole('button', { name: 'Undo' }));
+  const undo = await rendered.findByRole('button', { name: 'Undo' });
+
+  await ctx.user.click(undo);
   await rendered.findByText('seed shops');
 
   const undone = ctx.calls.filter((call) => call.operation === 'rules.take-back-task');
@@ -1066,7 +1068,7 @@ test('it says that nothing was taken back when every rule of the card changed si
   ctx.updateValue('rules.take-back-task', { takenBack: [], left: ['rul_2'] });
   ctx.updateValue('rules.list', []);
 
-  const rendered = render(
+  const rendered = renderWithRouter(
     <QuestionCard
       areNamesSettled
       onSettled={() => {}}
@@ -1083,15 +1085,17 @@ test('it says that nothing was taken back when every rule of the card changed si
     { nixie: ctx.nixie },
   );
 
-  await ctx.user.click(rendered.getByRole('button', { name: 'Undo' }));
+  const undo = await rendered.findByRole('button', { name: 'Undo' });
+
+  await ctx.user.click(undo);
 
   await expect(rendered.findByText('Nothing was taken back.')).resolves.toBeInTheDocument();
 });
 
-test('it offers no Undo on an approved card of another action', () => {
+test('it offers no Undo on an approved card of another action', async () => {
   const ctx = setupTest();
 
-  const rendered = render(
+  const rendered = renderWithRouter(
     <QuestionCard
       areNamesSettled
       onSettled={() => {}}
@@ -1104,6 +1108,8 @@ test('it offers no Undo on an approved card of another action', () => {
     />,
     { nixie: ctx.nixie },
   );
+
+  await rendered.findByRole('link', { name: 'See it in Activity.' });
 
   expect(rendered.queryByRole('button', { name: 'Undo' })).toBeNull();
 });
