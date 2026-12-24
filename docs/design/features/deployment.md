@@ -22,8 +22,8 @@ const nixie = createNixie('nixie', {
   origin: 'https://nixie.example.com',
   rootKey, // a Pulumi secret, mounted as a file
   storageClassName, // a local filesystem, because nixie refuses a network one
-  settings: { NIXIE_OWNER_ZONE: 'Europe/Lisbon', NIXIE_IMPD_URL: impd.url },
-  secretFiles: { NIXIE_IMPD_TOKEN_PATH: impd.token }, // mounted, and the setting gets the path
+  settings: { owner_zone: 'Europe/Lisbon', impd_url: impd.url }, // written into a config.yaml
+  secretFiles: { impd_token_path: impd.token }, // mounted, and the setting gets the path
   backup: { environment }, // every five minutes
 });
 nixie.service; // your ingress points here, at port 8080
@@ -84,9 +84,10 @@ Everything else stays as in v1. A builder could overlook these seven:
   `config.yaml`, with a schema that an editor can check. v2 as built reads variables. My pick is one
   small file with a schema, for only what describes the machine, because it keeps the settings
   together with your comments, and you can check it before you deploy.
-  - The file needs a loader in nixie and a mount in both recipes. `config.yaml` then takes the place
-    of `nixie.env`, and the Pulumi component writes its `settings` into one.
-  - Variables need nothing more, so this page shows them. They cost you one long flat list.
+  - The file needs a loader in nixie and a mount in both recipes. This page shows it: `config.yaml`
+    in the Compose folder, and one that the Pulumi component writes from its `settings`.
+  - Variables need nothing more, and nixie still reads each one. They cost you one long flat list.
+    To choose them, put `nixie.env` back in place of the file.
   - Either way, you connect a mailbox or a tool server only in the app.
 - **Which host commands come back?** v1 has a command on the host for nearly everything. My pick is
   `pause`, `resume`, `recovery` and the `task-` commands, because you may need them when no browser
@@ -122,6 +123,14 @@ One rule holds for every feature:
   `nixie-code`.
 - Today nixie refuses `NIXIE_CODE_IMAGE` when the sandbox host's settings are unset. That refusal
   goes, because the image always sets it. With no `NIXIE_IMPD_URL`, nixie runs with no model.
+- `NIXIE_CONFIG_PATH` names the settings file, a YAML mapping, and both recipes set it. Each key is
+  a setting's name in lower case without `NIXIE_`, so `owner_zone` is `NIXIE_OWNER_ZONE`. A key wins
+  over the variable, because the image and the recipes set their defaults as variables. A setting
+  that takes several values takes a list.
+- nixie refuses a settings file that is missing, that isn't a mapping, or that holds a key it
+  doesn't know or a value it can't read. It names the setting, and never prints the value.
+- `config.schema.json` describes the file for your editor. A release attaches it, and compares it
+  with the last release's to list each setting that came or went.
 - nixie refuses to start on a `NIXIE_` name that it doesn't know, and names it.
 - The backup image sets `NIXIE_BACKUP_DIR=/backup` and `NIXIE_FILES_DIR=/files`, where both recipes
   mount the two folders. The job refuses a `NIXIE_` name that it doesn't know, too.
@@ -143,14 +152,17 @@ services:
   nixie:
     image: ghcr.io/zgeoff/nixie:<version>@<digest>
     depends_on: { setup: { condition: service_completed_successfully } }
-    env_file: nixie.env # your settings, such as NIXIE_ORIGIN, the address your browser opens
     environment:
+      NIXIE_CONFIG_PATH: /etc/nixie/config.yaml # your settings, such as origin
       NIXIE_PORT: '8080'
       NIXIE_LISTEN: 0.0.0.0 # inside the container; refused without an origin
       NIXIE_FILES_DIR: /data/files
       NIXIE_BACKUP_DIR: /data/backup
     ports: ['${NIXIE_BIND:-127.0.0.1}:${NIXIE_PORT:-8080}:8080'] # your own HTTPS proxy goes in front
-    volumes: [data:/data, secrets:/run/secrets:ro] # holds nixie-root-key, which the image looks for
+    volumes:
+      - data:/data
+      - secrets:/run/secrets:ro # holds nixie-root-key, which the image looks for
+      - ./config.yaml:/etc/nixie/config.yaml:ro
     healthcheck: { test: [CMD, nixie, health] } # passes once every part it depends on is well
     restart: unless-stopped # nixie exits when its store's thread ends
     stop_grace_period: 45s
@@ -165,11 +177,13 @@ services:
       - restore:/restore # nixie mounts it too, so it can restore what the job fetches here
 ```
 
-- The folder holds `compose.yaml`, `.env`, `nixie.env`, `backup.env` and `secrets/`. You never edit
-  `compose.yaml`, so an upgrade replaces it whole.
-- `nixie.env` holds nixie's own settings, and comes with `NIXIE_ORIGIN=http://localhost:8080`.
-  `.env` holds the two that only Compose reads: `NIXIE_BIND` and `NIXIE_PORT`, the address and port
-  on the host. When you change the port, change the origin with it.
+- The folder holds `compose.yaml`, `.env`, `config.yaml`, `backup.env` and `secrets/`. You never
+  edit `compose.yaml`, so an upgrade replaces it whole.
+- `config.yaml` holds nixie's own settings, and comes with `origin: http://localhost:8080`. After
+  you change it or a secret, run `docker compose up --detach --force-recreate --wait`, because
+  Compose doesn't see a change inside either. `.env` holds the two that only Compose reads:
+  `NIXIE_BIND` and `NIXIE_PORT`, the address and port on the host. When you change the port, change
+  the origin with it.
 - `setup` is the only service that runs as root. It has no network and keeps two capabilities,
   `CHOWN` and `DAC_READ_SEARCH`, because the files in `secrets/` belong to your own user on the
   host.
@@ -182,11 +196,11 @@ services:
 - `setup` runs beside a nixie that is up, such as when you change a secret. So it changes a folder
   only when nixie's user doesn't own it yet, and replaces each secret in one rename.
 - `nixie install` refuses when a store is already there, and changes nothing.
-- For any address but `localhost`, put a proxy that ends HTTPS in front, and set `NIXIE_ORIGIN` in
-  `nixie.env`. The proxy has to pass a request that upgrades to a socket. It also has to speak
+- For any address but `localhost`, put a proxy that ends HTTPS in front, and set `origin` in
+  `config.yaml`. The proxy has to pass a request that upgrades to a socket. It also has to speak
   HTTP/2, because a browser opens only six connections to an HTTP/1.1 address, and each nixie window
   holds one.
-- nixie reads its address from `NIXIE_ORIGIN` alone, and trusts no forwarded header.
+- nixie reads its address from `origin` alone, and trusts no forwarded header.
 
 ### The Pulumi component
 
