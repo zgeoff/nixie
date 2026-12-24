@@ -6,12 +6,14 @@ import { CREDENTIAL_STAND_IN } from '@heynixie/wire';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock, runClockUntil } from '@zgeoff/testing/clock';
 import { runModelGuest } from '../guest/run-model-guest.ts';
+import { HOST_FRAME_LIMIT_BYTES } from '../protocol/constants.ts';
 import { buildMessagesStream } from '../test-utils/build-messages-stream.ts';
 import { buildResponsesStream } from '../test-utils/build-responses-stream.ts';
 import { buildScriptedFetch } from '../test-utils/build-scripted-fetch.ts';
 import type { ScriptedAnswer } from '../test-utils/build-scripted-fetch.ts';
 import type { ModelEvent, ModelRequest, ProviderProfile } from '../types.ts';
 import { createSandboxHarness } from './create-sandbox-harness.ts';
+import { toGuestProfile } from './to-guest-profile.ts';
 
 interface WayOut {
   readonly profile: ProviderProfile;
@@ -147,6 +149,42 @@ test('it runs its guests with no network, in the limits v1 gave them', () => {
     answer: expect.any(Function),
     carryOver: null,
   });
+});
+
+test('it carries a request of 64 MiB at most', () => {
+  const ctx = setupTest();
+  const north = ctx.createProvider('north', []);
+
+  const provider = ctx.built.harness(north.profile, north.send, () =>
+    Promise.reject(new Error('the test opens no sandbox')),
+  );
+
+  expect(provider.maxRequestBytes).toBe(67_108_864);
+});
+
+test('it carries a smaller request beside a long profile, so the guest still reads both in one frame', () => {
+  const ctx = setupTest();
+  const north = ctx.createProvider('north', []);
+
+  // The guest reads the path percent-encoded, which takes 3 times the bytes.
+  const path = 'é'.repeat(200_000);
+  const profile = { ...north.profile, baseURL: `${north.profile.baseURL}/${path}` };
+
+  const provider = ctx.built.harness(profile, north.send, () =>
+    Promise.reject(new Error('the test opens no sandbox')),
+  );
+
+  const frame = JSON.stringify({
+    type: 'request',
+    request: 0,
+    profile: toGuestProfile(profile, '3f0c9a52-7d1e-4b86-a2c4-91d05e7b6f38'),
+    body: null,
+  });
+
+  // How much of a frame a request at the limit leaves unused.
+  const spare = HOST_FRAME_LIMIT_BYTES - Buffer.byteLength(frame) - (provider.maxRequestBytes ?? 0);
+
+  expect(spare).toBe(0);
 });
 
 test('it sends two requests at once in one sandbox each to its own provider, with its own credential', async () => {

@@ -34,6 +34,8 @@
         "web/main.ts",
         "web/test-utils/start-garden-web.tsx",
         "web/test-utils/start-shelf-web.tsx",
+        // run by hand to measure what a message costs on a long thread
+        "src/loop/test-utils/measure-long-thread.ts",
         // run by hand to measure what a kept reminder costs
         "src/reminders/test-utils/measure-write-cost.ts",
         "src/sandboxes/test-utils/run-sandboxes-child.ts",

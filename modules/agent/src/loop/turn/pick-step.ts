@@ -11,6 +11,7 @@ import { collectEndsInUse } from './collect-ends-in-use.ts';
 import { collectUnmatchedInputs } from './collect-unmatched-inputs.ts';
 import { findContextTokens } from './find-context-tokens.ts';
 import { findHeadsUp } from './find-heads-up.ts';
+import type { Oversize } from './find-oversize.ts';
 import { findRefusedUntilMs } from './find-refused-until-ms.ts';
 import { findUnaskedChange } from './find-unasked-change.ts';
 import { hasTooManyPictures } from './has-too-many-pictures.ts';
@@ -27,6 +28,9 @@ export type FailureReason =
 
   // One message holds more pictures than a request carries, so nothing was sent.
   | { readonly kind: 'too-many-pictures'; readonly limit: PictureLimit }
+
+  // The request takes more bytes than its provider carries, so nothing was sent.
+  | ({ readonly kind: 'request-too-large' } & Oversize)
 
   // contextWindow: the window of the model that refused the request, which may not be the thread's now.
   | { readonly kind: 'overflow-after-rebuild'; readonly contextWindow: number };

@@ -26,6 +26,7 @@ wrong and get the same answer.
 | Logs one JSON line per event, with a level when it isn't info                                             | kept    |                                                                                                                     |
 | Leaves out of a line any field that holds an object or a list                                             | kept    | An error gives its class and code, and never its message                                                            |
 | Logs a part when it breaks, again when its reason changes, and once when it recovers                      | kept    |                                                                                                                     |
+| Gives the assistant no tool that says what is wrong                                                       | changed | You can ask the assistant what is held and what keeps failing. A task can't look                                    |
 
 ## In code
 

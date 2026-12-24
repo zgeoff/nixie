@@ -76,6 +76,21 @@ test('it sends on the network of the request', async () => {
   });
 });
 
+test('it keeps the most bytes that the provider carries in one request', async () => {
+  const ctx = setupTest(() => Promise.resolve(new Response('')));
+
+  const opened = await ctx.open(() => ({
+    maxRequestBytes: 6000,
+    stream: () => new ReadableStream<ModelEvent>(),
+  }));
+
+  expect(opened).toStrictEqual({
+    kind: 'open',
+    provider: { maxRequestBytes: 6000, stream: expect.any(Function) },
+    close: expect.any(Function),
+  });
+});
+
 test('it closes the network and opens no provider when the rules refuse the place', async () => {
   const ctx = setupTest(
     () => Promise.resolve(new Response('')),

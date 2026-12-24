@@ -359,9 +359,9 @@ for `renewal-failed`. So each adapter reports `auth` with no knowledge of secret
 - A plan's requests are priced as if you paid by the token, so a dollar limit on a task holds there
   too.
 - A dollar limit needs a price. A task with one on a model without one holds, and says: "It has a
-  dollar limit, and nixie doesn't know what its model costs. Choose a model with a known price to
-  let it go on." When you choose such a model while the task works, its next request waits the same
-  way.
+  dollar limit, and nixie doesn't know what its model costs. It goes on once the owner chooses a
+  model with a known price." When you choose such a model while the task works, its next request
+  waits the same way.
 
 ### From v1 and the deployment's settings
 

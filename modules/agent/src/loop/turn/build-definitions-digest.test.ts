@@ -4,16 +4,24 @@ import { buildDefinitionsDigest } from './build-definitions-digest.ts';
 
 function setupTest() {
   return {
-    buildDigest: (inputSchema: JsonObject) =>
+    buildDigest: (inputSchema: JsonObject, description = 'Digs a bed.') =>
       buildDefinitionsDigest(
         { fingerprint: (value) => value },
         {
           system: 'You tend a garden.',
-          tools: [{ name: 'garden_dig', description: 'Digs a bed.', inputSchema }],
+          tools: [{ name: 'garden_dig', description, inputSchema }],
         },
       ),
   };
 }
+
+test('it gives another digest for 2 tool lists that differ in a description', () => {
+  const ctx = setupTest();
+  const first = ctx.buildDigest({}, 'Digs one bed.');
+  const second = ctx.buildDigest({}, 'Digs every bed.');
+
+  expect(second).not.toBe(first);
+});
 
 test('it gives the same digest when a schema lists its keys in another order', () => {
   const ctx = setupTest();

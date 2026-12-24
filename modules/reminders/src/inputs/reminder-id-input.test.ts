@@ -24,7 +24,7 @@ test.each([
   expect(reminderIDInput.safeParse(input).error?.issues).toMatchObject([
     {
       path: ['reminderID'],
-      message: 'set reminderID to the ID that reminders.set or reminders.list returned',
+      message: 'set reminderID to the ID that reminders_set or reminders_list returned',
     },
   ]);
 });

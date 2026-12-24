@@ -990,7 +990,7 @@ test("it keeps v1's dollar limit and holds the task's run with one notice when i
         (message) =>
           message.state === 'present' &&
           message.text ===
-            `The task "Meter" is held: it has a dollar limit, and nixie doesn't know what its model costs. Choose a model with a known price to let it go on.`,
+            `The task "Meter" is held: it has a dollar limit, and nixie doesn't know what its model costs. It goes on once the owner chooses a model with a known price.`,
       ),
       'no notice yet',
     );
@@ -1006,7 +1006,7 @@ test("it keeps v1's dollar limit and holds the task's run with one notice when i
       (message) =>
         message.state === 'present' &&
         message.text ===
-          `The task "Meter" is held: it has a dollar limit, and nixie doesn't know what its model costs. Choose a model with a known price to let it go on.`,
+          `The task "Meter" is held: it has a dollar limit, and nixie doesn't know what its model costs. It goes on once the owner chooses a model with a known price.`,
     ).length,
     limits,
     tasks,
@@ -1042,7 +1042,7 @@ test("it runs the held task metered, after a restart, once prices are set, and s
           (message) =>
             message.state === 'present' &&
             message.text ===
-              `The task "Meter" is held: it has a dollar limit, and nixie doesn't know what its model costs. Choose a model with a known price to let it go on.`,
+              `The task "Meter" is held: it has a dollar limit, and nixie doesn't know what its model costs. It goes on once the owner chooses a model with a known price.`,
         ),
       'no notice yet',
     );
@@ -1086,7 +1086,7 @@ test("it runs the held task metered, after a restart, once prices are set, and s
       (message) =>
         message.state === 'present' &&
         message.text ===
-          `The task "Meter" is held: it has a dollar limit, and nixie doesn't know what its model costs. Choose a model with a known price to let it go on.`,
+          `The task "Meter" is held: it has a dollar limit, and nixie doesn't know what its model costs. It goes on once the owner chooses a model with a known price.`,
     ).length,
   }).toStrictEqual({
     tasks: [

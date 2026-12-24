@@ -211,6 +211,10 @@ export interface ThreadStep {
 
   // By thread, kept for as long as the process runs.
   readonly knownTurns: Map<string, KnownTurn>;
+
+  // The records of each lasting thread as its last step read them, so the next one reads what came
+  // since. A thread that works for a run is short, and keeps none.
+  readonly knownRecords: Map<string, readonly LoopRecord[]>;
 }
 
 // The start of the process that runs the thread, for what it tells the model of itself.

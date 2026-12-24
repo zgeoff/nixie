@@ -128,7 +128,7 @@ test.each<[string, ActionResult, string, boolean]>([
         { subject: { type: 'kernel.all', id: 'everything' }, reason: 'kernel.paused', sinceMs: 1 },
       ],
     },
-    'No answer yet, because nixie is paused. You get it in a message when it comes, so do not make this call again.',
+    'No answer yet, because nixie is paused. nixie goes on with it once that ends, and you get the answer in a message when it comes, so do not make this call again.',
     false,
   ],
   [
@@ -210,7 +210,7 @@ test.each<[string, ActionResult, string, boolean]>([
   [
     'unreachable',
     { kind: 'unreachable', operation: 'garden.dig' },
-    'You may not call garden.dig.',
+    'You may not call garden_dig.',
     true,
   ],
   [
@@ -234,6 +234,7 @@ test.each<[string, ActionResult, string, boolean]>([
 ])('it renders a result that is %s', (_, result, text, isError) => {
   expect(
     renderToolResult(result, {
+      toolName: 'garden_dig',
       value: { litres: 2 },
       names: new Set(['plantID']),
       sentInput: { plantID: 'plt_3k9a' },
@@ -253,6 +254,7 @@ test('it says only that a result that gave nothing back is done', () => {
   const rendered = renderToolResult(
     { kind: 'done', actionID: toTagged<ActionID>('a1'), value: undefined },
     {
+      toolName: 'garden_dig',
       value: undefined,
       names: new Set(),
       sentInput: {},
@@ -271,6 +273,7 @@ test('it fences the value of a result that holds outside text', () => {
   const rendered = renderToolResult(
     { kind: 'done', actionID: toTagged<ActionID>('a1'), value: { text: 'Sow in spring' } },
     {
+      toolName: 'garden_dig',
       value: { text: 'Sow in spring' },
       names: new Set(),
       sentInput: {},
@@ -293,6 +296,7 @@ test('it refuses a diverged result, which a regular tool use never makes', () =>
     renderToolResult(
       { kind: 'diverged', operation: 'garden.dig', once: 'thread-1/call-1' },
       {
+        toolName: 'garden_dig',
         value: undefined,
         names: new Set(),
         sentInput: {},
@@ -329,6 +333,7 @@ test.each<[string, ActionResult, string]>([
   ],
 ])('it gives the words for why an action was %s from whoever ruled on it', (_, result, text) => {
   const rendered = renderToolResult(result, {
+    toolName: 'garden_dig',
     value: undefined,
     names: new Set(),
     sentInput: {},

@@ -71,6 +71,7 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
   );
 
   const knownTurns = new Map<string, KnownTurn>();
+  const knownRecords = new Map<string, readonly LoopRecord[]>();
 
   const waiting = createWaitingThreads();
 
@@ -219,6 +220,7 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
           readShortID: context.shortIDs.readShortID,
           start: processStart,
           knownTurns,
+          knownRecords,
         });
 
         const ctx: WorkContext = {
