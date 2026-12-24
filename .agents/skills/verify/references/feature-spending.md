@@ -9,7 +9,8 @@ day, a week or a month. The page is `/spending`.
   none left works again. "Show the charges" opens each charge of the day, the week or the month.
 - set an allowance: a field with "Save" for each period, and "No limit". 0 turns the tool off.
 - a refused call: at its allowance a paid tool refuses, and a notice above the composer says so
-  until a later call ends some other way. Can't be driven: nixie has no paid tool yet.
+  until a later call ends some other way. Can't be driven: the page lists 4 paid tools, and nixie
+  has none of the features that use them yet.
 - models: what each model cost today and this month, by provider. A cost that nixie can't tell shows
   as "at least" an amount, or as "cost not known".
 - a second currency: "Also show in". Can't be driven: nixie keeps no exchange rates yet, so the page
@@ -46,5 +47,5 @@ bun verify db query "select date, provider, model, micros, unpriced from spendin
 ## Gotchas
 
 - The scripted model has no price until you type one in, as the [models map](feature-models.md)
-  says, so its cost shows as not known.
+  says. Its cost shows as not known, or as "at least" an amount once some requests have a price.
 - The day starts at midnight in the user's zone, so `action advance-clock` past it starts a new day.

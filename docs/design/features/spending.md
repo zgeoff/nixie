@@ -34,7 +34,7 @@ const room = await options.paid.charge(tx.wired, { key: tx.action.id, dollars: 0
   has no gateway.
 - **The page shows paid tools beside models.** v1 shows tools only through a command on the host.
 - **A second currency needs the wallet.** nixie shows your costs in another currency with the rate
-  that the [wallet](wallet.md) already keeps. In an app with no wallet, you see dollars alone.
+  that the [wallet](wallet.md) keeps. In an app with no wallet, you see dollars alone.
 - **You lose the answer that gives a charge back.** In v1 the card of an
   [unknown outcome](../core/sends.md) has **It did not happen**. The four paid tools never raise
   that card, because each ends as failed when no answer comes.
@@ -67,7 +67,7 @@ In v1 you raise one in a file on the host, and then approve the change.
 ## The wiring
 
 ```ts
-// modules/spending, NEW. Every name in it is new.
+// modules/spending, built
 const spending = createSpending({
   // The paid tools of this app, and the dollars each starts with. A week can be set too
   allowances: {
@@ -87,7 +87,7 @@ createImages({ paid: spending.paidFor('images.draw') /* … */ }); // a name fro
 // The app also passes each priced model request on
 modelChoice.buildAgentModel({
   // …existing options
-  onRequestPriced: spending.recordRequest, // NEW option, from models, called after its own write
+  onRequestPriced: spending.recordRequest, // from models, called after its own write
 });
 
 // The capabilities table. The assistant has none of these.
@@ -161,9 +161,11 @@ limit.
 
 - 0 turns the tool's paid use off. On the page, **No limit** is a box of its own, so nobody types 0
   to mean no limit.
-- A lower allowance than the period's use stops the next call, and takes back nothing.
-- A tool that isn't in the app's list is refused, with the names that are.
-- It changes data and doesn't widen access. It is your own action, so it raises no card.
+- When you set an allowance below the period's use, nixie refuses the next call and takes back
+  nothing.
+- nixie refuses a tool that isn't in the app's list, and names the ones that are.
+- Setting an allowance changes data and doesn't widen access. It is your own action, so it raises no
+  card.
 - Its record names the tool and the period, and keeps the dollars private, because the assistant can
   read what you did in [Activity](activity.md).
 - The dollars are rounded up to a millionth once, as a charge is, and that number is kept, shown and
@@ -171,8 +173,9 @@ limit.
 
 **`spending.list-charges`** takes a tool and a period, and returns the charges of the day, week or
 month that runs now, oldest first: `{ charges: [{ key, dollars, atMs, isCredited }], isCut }`. The
-key names the action, or the call and its minute. It gives the newest 200, and `isCut` says that
-there are more. No page shows one action by itself, so the charges link to [Activity](activity.md).
+key names the action, or the call and its minute. The operation gives the newest 200, and `isCut` is
+true when there are more. No page shows one action by itself, so the charges link to
+[Activity](activity.md).
 
 **`spending.show-in`** takes a currency of three letters, or null. When the wallet has no rate for
 it, the page shows dollars alone and says why. An app with no wallet refuses it.
@@ -193,8 +196,8 @@ it, the page shows dollars alone and says why. An app with no wallet refuses it.
   date in UTC, so a fault never lets a call go free. A week starts on Monday.
 - A tool's day never goes back past its newest charge. When you fly west, or write from a device in
   another zone, the day it already used stays used. When the host's clock was set far ahead and is
-  put right, every charge until that far date counts as one day. Raising the allowance buys that
-  much more, and only the real date ends it.
+  put right, every charge until that far date counts in the same day. Until then, raising the
+  allowance gives you only the amount you add.
 - A key that was charged already returns `room` and charges nothing. So a send that tries again has
   one charge.
 - A key belongs to its tool, so one paid feature never rides on the charge of another.
@@ -203,13 +206,13 @@ it, the page shows dollars alone and says why. An app with no wallet refuses it.
 - A key whose charge was given back is charged again, and needs room again. Otherwise the second use
   would be free.
 - `mayBeBilled` is false only when the service said that it didn't bill, or nothing was sent. The
-  paid feature decides, because it knows its service. A service that says so and bills anyway gets
-  past the allowance, as in v1. The provider's cap still holds.
+  paid feature decides, because it knows its service. When a service says that it didn't bill and
+  bills anyway, the cost gets past the allowance, as in v1. The provider's cap still holds.
 - A paid read stays a read, because `charge` and `settle` name the events they write with
   `recordsUse`.
 - A call charges each minute before the minute starts. With no room, the [call](calls.md) ends.
-- The app picks the tool's name, and the compiler refuses one that isn't in its list. So no paid
-  feature can name the wrong allowance.
+- The app picks the tool's name, so no paid feature can name the wrong allowance. The compiler
+  refuses a name that isn't in the app's list.
 
 The assistant reads the tool and the day it works again, such as "Web search has used today's
 allowance. It works again on 4 November." With no such day, it reads "Web search has stopped. The
@@ -273,9 +276,9 @@ The page opens with one read, and reads again when a charge or a setting changes
 ## What comes across from v1
 
 The import turns each v1 budget of a paid tool into its allowance, through `spending.set-allowance`
-as you. When two budgets count the same tool and period, the lower one comes across. The report
-names a budget on all model spending as one to set at your provider. What v1 charged stays behind,
-so each period starts from nothing.
+as you. When two budgets count the same tool and period, the lower one comes across. When v1 has a
+budget on all model spending, the report tells you to set it at your provider. What v1 charged stays
+behind, so each period starts from nothing.
 
 ## When something arrives in the middle
 
@@ -318,6 +321,6 @@ Carry these v1 tests across:
 The tests cover two charges at once, a charge on each side of midnight, a repeated key, a zone that
 can't be read, and a throw in `recordRequest` that leaves the note of a refused key.
 
-With `bun verify`, add a map for spending. Use up the day's allowance, and see the assistant's
-search refused with the day it works again. Set it to 0, and see the search wait until you raise it.
-Raise it and see the search go. Send a message and see its cost under the model.
+With `bun verify`, use up the day's allowance, and see the assistant's search refused with the day
+it works again. Set the allowance to 0, and see the search refused. Raise it, ask again, and see the
+search go. Send a message and see its cost under the model.
