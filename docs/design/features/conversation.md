@@ -321,19 +321,25 @@ outbox: chatting.guardOutbox(threads.outbox), // NEW: drops the late notice of a
   decides.
 - It reads from the browser's input events what you pasted and what you dropped, and moves each span
   as you edit around it.
-- An undo, a redo or a Mac's Control-Y can bring back text that you pasted, and the browser doesn't
-  say which text it was. Once the box has held a paste or a drop, what they bring back counts as
-  pasted, your own words included. In a box that never held one, it counts as typed.
-- When an edit arrives with no event, or lands away from the cursor, as an autocorrect can, the page
-  finds it by the letters that changed. The marks around it stay. After a paste or a drop, the
-  changed letters count as pasted when no event came, and when they take the place of a marked part.
-  So a fault can mark your word as pasted, and never pasted text as yours.
+- An undo or a redo can bring back text that you pasted, also after you sent it, and the browser
+  doesn't say which text it was. Once the box has held a paste or a drop, what they bring back
+  counts as pasted, your own words included. In a box that never held one, it counts as typed.
+- What a Mac's Control-Y brings back always counts as pasted, because you may have cut it in another
+  box.
+- When an edit arrives with no event, or lands away from the cursor, the page finds it by the
+  letters that changed. It does the same when an autocorrect or an input method takes a pasted word
+  and gives it back changed. The marks around those letters stay. After a paste or a drop, the
+  letters themselves count as pasted when no event came, and when they take the place of a marked
+  part. So a fault can mark your word as pasted, and never pasted text as yours.
+- What you put in with the clipboard button of a phone's keyboard counts as typed, because the
+  browser reports it as typed text and the page can't tell the two apart.
 - Sending trims the blank space you typed at either end, and moves the spans to match. It leaves the
   space inside a pasted or dropped part alone.
 - An unsent message, with its files, is still there after a reload. One older than 2 minutes goes
   out only when you press Send.
 - An unsent message keeps its spans beside its text and files, so a paste is still marked when it
-  goes out later. The [web client](../core/web-client.md) owns that record.
+  goes out later. When the page can't read the spans, all of the text counts as pasted. The
+  [web client](../core/web-client.md) owns that record.
 
 ### Turns on the page
 
