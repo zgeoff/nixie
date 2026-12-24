@@ -10,12 +10,13 @@ moves, pins, retires, restores, forgets and exports facts there.
 - notice: a turn that changed memory shows a line such as "Remembered 1 fact". "View" opens it, with
   "Undo". A move of many facts is one line with one undo.
 - in-view: a line such as "Had 2 memories in view" opens with "View memories" to the facts the model
-  had before it in that turn.
+  had before it in that turn. Each shows its short ID and first line, and opens to its whole text.
 - memory-page: `/memory` opens with the pinned facts, what is new this week and the topics. Links
   open the lists: nixie's self-notes, ending soon, unused, retired and forgotten.
 - item: an opened fact shows its words, its sources and who wrote it, a form to correct it, and a
   "History" group with the words that changed.
 - several: a tick on each fact opens the buttons that move, retire, restore or forget them together.
+  A tick or an untick closes a confirmation that is open.
 - forget-everything: asks once more before it forgets all the facts.
 - export: "Export" saves a file from the browser. Can't be driven: the page says that it saved the
   file, and no command reads the download.
@@ -68,6 +69,9 @@ bun verify model received '--text=Changed in memory by'
 - To see a related fact, queue `script-reply` with `--reminder`, as the
   [reminders map](feature-reminders.md) shows. Word the reminder to match a fact that the transcript
   doesn't hold yet. The request after the reminder's result holds the fact.
+- To move facts of different kinds, tick them, press "Move" and type the new topic. Then choose
+  whose they are: click the combobox "Whose it is", and press `ArrowDown` and `Enter` with
+  `browser press`. "Move them" stays off until you do.
 - To see a forget, tick a fact and press "Forget". Read its events before and after, with the query
   in [Drive this app](../SKILL.md#drive-this-app).
 
