@@ -134,8 +134,8 @@ Each acts for the browser whose session asks. All but `push` run from the page.
   is, with the count it shows, and records that it registered again.
 - When `turn-on` adds the first browser, it records what already waits as covered. Your phone then
   doesn't buzz for old cards.
-- A page on screen says so once a minute, and nixie counts each word of it for 90 seconds. So a
-  shorter `presenceSeconds` would alert you while you look at nixie.
+- A page on screen says so once a minute, and nixie counts each report for 90 seconds. So a shorter
+  `presenceSeconds` could alert you while you look at nixie.
 - If you delete the rule for `push`, a push raises a card: "Send one of your browsers a
   notification", with the push service's host.
 
@@ -180,11 +180,12 @@ const push = kit.operation({
 });
 ```
 
-`postWebPush` encrypts the payload with `node:crypto`, as RFC 8291 says, and a test holds it to the
-RFC's own example. It pads each payload to 1 KiB, because the length of a push would tell the push
-service which page the notice links. v1 uses the `web-push` package, which also wants the private
-key to sign with, and secrets never gives one out. What nixie would still take from it is one
-function, so the package stays out.
+`postWebPush` encrypts the payload with `node:crypto`, as RFC 8291 says, with a new key pair and a
+new salt for each push. A test holds it to the RFC's own example. It pads each payload to 1 KiB,
+because the length of a push would tell the push service which page the notice links to. v1 uses the
+`web-push` package, which also wants the private key to sign the token with, and secrets never gives
+one out. nixie would take one function from it, so v2 doesn't add the package. It builds the signed
+token itself.
 
 | The push service answers  | The attempt                                                                                                          |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------- |
@@ -231,19 +232,19 @@ feature's own events. Each round does this, in order:
 - A held round appends nothing, so the next one starts from what waits then.
 - When only some browsers are held, the others get their silent notification. That notice leaves the
   new items out of what it covers, so a held browser still hears of them.
-- A browser was told a count once a notice went to it, also when the push then failed. So a push
-  service that refuses a push hears from nixie again only at the next change. A push that was held,
-  or that had nothing to say, told it nothing.
-- The attempt asks the same questions as step 6, because it can come long after the notice: a push
-  that waits for a busy service, or that a crash left for the next start. When a call is live, a
-  page is on screen or your quiet hours began, the push ends as `held`. A notice that reached no
-  browser, and had a push held, covers nothing, so its items are new again.
+- A browser was told a count once a notice went to it, even when the push then failed. It hears from
+  nixie again at the next change, and until then it can show the old count. A push that was held, or
+  that had nothing to say, told it nothing.
+- For a count, the attempt asks the questions of step 6 again, because it can come long after the
+  notice: a push can wait for a busy service, or for the next start after a crash. When one of them
+  holds it, the push ends as `held`. A notice that reached no browser, and had a push held, covers
+  nothing, so its items are new again.
 - An alert ends as `nothing` when its attempt counts zero, and so does a push when there is a later
   count for the same browser.
 - When something else changes while an alert still waits for a busy push service, and no browser has
   got it, the next notice is an alert again and brings the same items. A silent count would take the
   alert's place, and your phone would never sound.
-- A push that nixie's stop cut short before it went keeps no outcome, so the next start sends it.
+- A push that nixie's stop cut short before it went records no outcome, so the next start sends it.
 - Quiet hours hold while the next `until` comes before the next `from`. `pickNextFire` of the timers
   package gives both, clock changes included.
 
@@ -334,9 +335,9 @@ The page is **Notifications**, at `/notifications`. It shows one of these:
 
 - Above that, it says when nixie sends a notification, that automatic locking hides the count, and
   what a tap opens. When turning on fails, it says "Notifications did not turn on. Try again."
-- Below, it shows your quiet hours as two times, with **Save** and **Clear**, and the two waits in
-  seconds. It also shows what waits, which is each source's label and count, linked to its page.
-  When nothing waits, it says "Nothing waits for you now."
+- Below, it shows your quiet hours as two times, with **Save** and **Clear**, the two waits in
+  seconds, and what waits: each source's label and count, linked to its page. When nothing waits, it
+  says "Nothing waits for you now."
 - When the browser fails to answer, it says "This browser did not say whether notifications are on.
   Load the page again."
 - On each visit, the page sends nixie the registration that the browser holds. It says "on" only
@@ -345,7 +346,7 @@ The page is **Notifications**, at `/notifications`. It shows one of these:
   from `publicKey`, as in a browser that used v1 at the same address, the page ends it and shows
   **Turn on**.
 - **Turn off** ends the browser's own registration first, then nixie's. When nixie doesn't answer,
-  the page says that nixie does not know that this browser is off. A push to it then finds no
+  the page says that nixie doesn't know yet that this browser is off. The next push to it finds no
   registration, and nixie forgets the browser.
 
 The service worker is v1's file, in `apps/web/public`. It shows each push under one tag, so a new
@@ -369,8 +370,8 @@ rings.
 
 ```ts
 notifications.countRingable; // WiredReadPort<[], number>. How many browsers are on
-notifications.ring; // WiredPort<[{ link, endsAtMs, cause }], void>. In the commit that starts the call.
 // link is a path of nixie, such as /call?ring=cq4t7w. cause names the call
+notifications.ring; // WiredPort<[{ link, endsAtMs, cause }], void>. In the commit that starts the call
 notifications.readQuietEndMs; // WiredReadPort<[], number | null>. null outside quiet hours
 
 calls: {
@@ -380,7 +381,7 @@ calls: {
 }
 ```
 
-A link that resolves outside nixie fails the commit that starts the call, because a tap opens it.
+A link that leads outside nixie fails the commit that starts the call, because a tap opens it.
 
 A ring goes out through quiet hours and while you look at nixie. The calls feature decides whether
 to ring at all.
