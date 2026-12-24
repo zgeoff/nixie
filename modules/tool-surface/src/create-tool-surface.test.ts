@@ -703,6 +703,7 @@ test('it asks the gate by the operation and the tool name, with what the thread 
       threadID: 'thread-1',
       operation: 'garden.dig',
       name: 'garden_dig',
+      toolName: 'garden_dig',
       seen: [{ type: 'garden.plant', id: 'plant-seen' }],
       seenItems: ['garden:bed-seen@2'],
     },

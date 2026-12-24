@@ -5,14 +5,15 @@
 - **Read with:** [scripts](../../architecture/scripts.md), the other way to give a model the same
   operations, and [sends](sends.md), whose outcomes this piece words
 
-A tool set is one way for a model to use nixie's operations. The tool package is the tool set that
-gives a model each operation as a tool, with a search for the rest. It is `@heynixie/tool-surface`,
-so that any distribution can use it. [Scripts](../../architecture/scripts.md) are another tool set.
-The agent runs each tool use and words what became of it, whichever tool set the model used, so this
-page holds those rules too. Before this design, that code sat inside the standard distribution, put
-every form in each prompt, and opened a new transcript when that list changed. When a read failed
-for a moment, it stored "could not show the result" for good. This design settles those, and gives a
-runner with no agent the same tools.
+A tool set is one way for a model to use nixie's operations, and an `AgentSurface` in the code. The
+tool package is the tool set of the regular tools: each operation is a tool, some start loaded, and
+a search finds the rest. It is `@heynixie/tool-surface`, so that any distribution can use it.
+[Scripts](../../architecture/scripts.md) are another tool set. The agent runs each tool use and
+words what became of it, whichever tool set the model used, so this page holds those rules too.
+Before this design, that code sat inside the standard distribution, put every form in each prompt,
+and opened a new transcript when that list changed. When a read failed for a moment, it stored
+"could not show the result" for good. This design settles those, and gives a runner with no agent
+the same tools.
 
 ## Shape
 
@@ -65,7 +66,8 @@ const running = agent.create({
     createToolSurface({ startsLoaded: ['memory.recall', 'web.search'] }), // the rest wait for a search
     execute.surface, // from createExecuteSurface(), whose feature joins the features
   ],
-  // The words of tools and messages, whichever surface shows them. No surface sees any of it.
+  // The words of tools and messages, the same for every tool set. The agent keeps these options to
+  // itself, apart from ownerName.
   toolWording: { 'kernel.withdraw': { description, fields } }, // name: too, to rename a tool
   gate: skills.gate, // left out: nothing has instructions to read first
   threadNames, // what to call a thread in a sentence. left out: its short ID
@@ -83,13 +85,13 @@ function createToolSurface(options: { startsLoaded: readonly string[] | 'all' })
 
 ### What the agent gives and takes
 
-The agent owns the types that every tool set shares, the run of a tool use, the instruction gate,
-and the words of results and messages. This package owns the search and what starts loaded.
+The agent owns the types that every tool set shares. It runs each tool use, asks the instruction
+gate first, and words results and messages. This package owns the search and what starts loaded.
 
 ```ts
 // The agent module. ModelWords is in the agent design.
 interface AgentSurface {
-  operations: readonly string[]; // those that this surface alone shows, such as scripts.run
+  operations: readonly string[]; // those that this tool set alone shows, such as scripts.run
   open: (host: SurfaceHost) => OpenedSurface; // once, as nixie starts
 }
 
@@ -109,8 +111,8 @@ interface SurfaceHost {
   renderForm: (listing: Listing) => string; // a tool's form as text
 }
 
-// What the thread may use, without what another surface keeps to itself. It holds no way to act but
-// runToolUse.
+// What the thread may use, without what another tool set keeps to itself. runToolUse is its only way
+// to act.
 interface SurfaceStep {
   thread: ToolStep['thread'];
   stopped: AbortSignal;
@@ -123,11 +125,11 @@ interface SurfaceStep {
 
 interface ToolRunOptions {
   check?: () => Promise<ToolOutcome | null>; // after the tool's own instructions, before its action
-  wordDone?: (done: DoneResult) => Promise<ToolOutcome>; // for a surface that says more than the result
+  wordDone?: (done: Extract<ActionResult, { kind: 'done' }>) => Promise<ToolOutcome>; // for a tool set that says more than the result
 }
 
 interface ToolSurface {
-  has: (name: string) => boolean; // whether a use of this name is this surface's to answer
+  has: (name: string) => boolean; // whether this tool set answers a use of this name
   readTools: (asked: {
     wired: WiredRead;
     canLoad: boolean;
@@ -182,7 +184,7 @@ A phone call fixes its tools when it opens, so a search can't add one later. Its
 tools that start loaded, the search tool, and one tool that uses any other by name.
 
 ```ts
-const tools = surfaces.forStep(step, { list: 'fixed' }); // every surface, joined by the agent
+const tools = surfaces.forStep(step, { list: 'fixed' }); // every tool set, joined by the agent
 const { loaded } = await tools.readTools({ wired, canLoad: false, carried: [] });
 // → [memory_recall, web_search, …, tool_search, tool_call]
 
@@ -209,8 +211,8 @@ already began with input that reads differently, it answers what became of the f
 - An operation that one tool set keeps to itself is absent from every other: from its list, its
   search, its groups and what it runs. The start refuses a tool set whose feature isn't installed,
   and a feature whose tool set isn't listed, and says which.
-- Each tool set acts through `runToolUse` alone, so no tool set has a way past the instruction gate,
-  the thread's grant or your rules.
+- Each tool set acts only through `runToolUse`, so none gets past the instruction gate, the thread's
+  grant or your rules.
 - Of two tools with one name on two tool sets, the model gets the one of the tool set listed first.
   The first tool set also answers a name that none has.
 - The translation of IDs, times and files, the markers around text from outside, and `actOnce` move
@@ -218,7 +220,7 @@ already began with input that reads differently, it answers what became of the f
   from files to the kernel, beside `field`. So the agent needs no edge to files.
 - `pick-name-leaks.ts` lets the agent write `files`, because a message carries files, and `time`
   where it words a field that holds a time. It lets this package write `agent`.
-- No tool set package imports another, and a lint edge holds this. A distribution that adds a third
+- No tool set package imports another, and lint edges hold this. A distribution that adds a third
   tool set changes neither of the two.
 - The agent's words name no conversation, task or rule. Those words come from `threadNames` and
   `wordRuling`. Two of v1's texts stay: the type `task-limit` of the message that says two threads
@@ -243,9 +245,9 @@ already began with input that reads differently, it answers what became of the f
   starts loaded, these too, and a trigger that comes or goes opens a transcript at the next turn.
 - Two tools with one name stop the start when both come from features, and leave the later one out
   when either is brought. The report names both operations.
-- A name in `tools` belongs to its operation. Another operation whose tool has that name is left out
-  and reported. The start refuses `tools` with an operation that isn't installed, a field that the
-  operation lacks, a name that a model API refuses, or one name twice.
+- A name in `toolWording` belongs to its operation. Another operation whose tool has that name is
+  left out and reported. The start refuses `toolWording` with an operation that isn't installed, a
+  field that the operation lacks, a name that a model API refuses, or one name twice.
 
 ### On demand
 
@@ -442,7 +444,7 @@ The builder writes these tests first:
 - The standard distribution uses the package and holds none of its code.
 - The words for each kind of answer match the recorded ones, and each difference is one that this
   design names.
-- A second, small distribution uses it with other thread names, no rules, no files and no gate.
+- A test gives the small distribution the regular tools alone, with no rules, no files and no gate.
 - One distribution offers the regular tools and [scripts](../../architecture/scripts.md) together.
 - Mail hides its tools until it has a mailbox, and a connected server brings a group.
 - Each v1 test in the table passes on the new package.

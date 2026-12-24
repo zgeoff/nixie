@@ -100,7 +100,7 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
     listTools: (): readonly TaskTool[] => pickTaskTools(capabilities, features),
     rules: { readProposal: rules.readTaskProposal, takeBack: rules.takeBackTask },
   });
-  const running = agent.create({ buildSurface /* …, below */ });
+  const running = agent.create({ surfaces /* …, below */ });
 
   const services = [
     signedIn,
@@ -195,7 +195,7 @@ says.
 ### The tool sets a model uses
 
 ```ts
-// Both use the same operations of the thread's capability, so no feature writes a line for either.
+// Both tool sets use the same operations of the thread's capability, so no feature writes a line for either.
 const execute = createExecuteSurface({ process, words, ownerName, readZone, clock, … });
 
 agent.create({
@@ -204,16 +204,17 @@ agent.create({
 });
 ```
 
-Each tool set stands by itself, and none knows of another. Take a line out, and that way to use
-nixie is gone. `execute.feature` joins the features, and the two go together: nixie refuses to start
-with the feature and without the tool set, or the other way round, and says why.
+A tool set is one way for a model to use nixie's operations: the regular tools, or `execute` for
+scripts. Each stands by itself, and none knows of another. To remove one, take it out of `surfaces`.
+For `execute`, add `execute.feature` to the features and `execute.surface` to `surfaces`. nixie
+refuses to start with only one of the two, and says which is missing.
 
-`execute` starts a script, `execute_result` reads one and `execute_stop` stops one. The execute tool
-set alone shows them, always loaded, and the regular tools and their search never do. Give a thread
-one row, `scripts.run`. The two others come with it, because they declare
-`grantedWith: 'scripts.run'`. Rules, cards and the log keep the names `scripts.run`,
-`scripts.result` and `scripts.stop`. A script reaches what the thread that started it reaches. The
-`tool-surface` design and [scripts](../../architecture/scripts.md) own the tool sets.
+`execute` starts a script, `execute_result` reads one and `execute_stop` stops one. Only the execute
+tool set shows them, always loaded, so the search of the regular tools never finds them. To give a
+thread all three, add it to one row of the capabilities table, `scripts.run`. The two others come
+with it, because they declare `grantedWith: 'scripts.run'`. Rules, cards and the log keep the names
+`scripts.run`, `scripts.result` and `scripts.stop`. A script reaches what the thread that started it
+reaches. The `tool-surface` design and [scripts](../../architecture/scripts.md) own the tool sets.
 
 The standard distribution lists both, because it shows everything that nixie can do. The small one
 lists `execute` alone. A test starts each app with the regular tools alone, with `execute` alone,
@@ -224,7 +225,7 @@ with both, and with a third tool set beside them.
 ```text
 apps/small/
   src/build-small.ts      the one function, with no rules feature
-  src/surfaces/           the ways a model uses it: execute alone
+  src/surfaces/           its tool sets: execute alone
   src/parcels/            a feature of its own: it reads a carrier's page and books a redirect with a key
   src/decide.ts           its policy, in about 20 lines
   src/main.ts             install, start, enrol-code
@@ -342,7 +343,7 @@ program in `src/main.ts` passes neither, so each turn there waits for a model.
 - **The distribution is the switch for a feature.** You turn a feature on by wiring it in.
   [0057](../../decisions/0057-every-optional-feature-has-a-switch.md)
 - **The standard distribution offers the regular tools and `execute`, from the same operations, and
-  the small one offers `execute` alone.** Neither writes much for it.
+  the small one offers `execute` alone.** Neither distribution writes much for it.
   [0070](../../decisions/0070-a-distribution-chooses-the-model-tools.md)
 - **A distribution is configuration and wiring.** It may be long, as long as it is thin.
 - **A second distribution proves the architecture.**

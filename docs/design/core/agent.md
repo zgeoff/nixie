@@ -142,8 +142,8 @@ interface ToolUse {
 ```
 
 `ToolSurface.findOperation` gives the operation behind a tool's name, so a turn that a restart cut
-can read what became of each use. The tool package owns `readTools` and `ToolGroup`. The agent calls
-`readTools` as each turn begins and as a transcript opens:
+can read what became of each use. The agent calls `readTools` as each turn begins and as a
+transcript opens:
 
 ```ts
 const surface = tools.forStep(step); // one for each step
@@ -180,14 +180,14 @@ scripts. The agent package exports these types, `createModelWords` and `actOnce`
 ```ts
 const words = createModelWords({ readZone: threading.readZone, files }); // files: null shows IDs alone
 
-// Each way for a model to use nixie's operations, in order. tool-surface.md holds the contract of a
-// surface, and of the step it gets.
+// The tool sets, in order. Each is one way for a model to use nixie's operations. tool-surface.md
+// holds the contract of AgentSurface, and of the step it gets.
 interface AgentOptions<Profile> {
   // …existing fields
   surfaces: readonly AgentSurface[];
 }
 
-// A feature that brings a surface ties the two, so nixie refuses to start with one and not the other.
+// A feature that brings a tool set names it here, so nixie refuses to start with only one of the two.
 defineFeature()({ name: 'scripts', uses: { surface: agent.surfaces.use(surface) } /* … */ });
 
 interface ModelWords {
@@ -402,7 +402,7 @@ sent with.
 | Contract                                                                   | Owner                      | Who else must keep to it                 |
 | -------------------------------------------------------------------------- | -------------------------- | ---------------------------------------- |
 | `ToolOutcome`, `ModelRequest`, `ModelWords`, `AgentSurface`, `SurfaceStep` | agent                      | tool package, scripts, provider adapters |
-| `readTools`, `ToolGroup`, the search                                       | tool package               | agent                                    |
+| the search, and what starts loaded                                         | tool package               | agent                                    |
 | `ChosenModel`, its `reaches`, `send`, and the wait's text                  | model providers            | agent                                    |
 | `cutBy`, `retryAtMs`, `ModelWait`                                          | agent                      | model providers                          |
 | `readZone`                                                                 | threads                    | agent, through `ModelWords`              |

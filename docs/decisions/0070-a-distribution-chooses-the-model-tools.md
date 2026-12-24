@@ -7,13 +7,15 @@
 
 ## Decision
 
-A tool set is one way for a model to use nixie's operations: the regular tools, or `execute` and the
-two tools that go with it, for scripts. Each tool set stands by itself, and none knows of another. A
-distribution lists the ones it wants, and a tool set that it leaves out leaves nothing behind.
+A tool set is one way for a model to use nixie's operations: the regular tools, one for each
+operation, or `execute` and the two tools that go with it, for scripts. Each tool set stands by
+itself, and none knows of another. A distribution lists the ones it wants, and a tool set that it
+leaves out leaves nothing behind.
 
 The standard distribution lists both, because it shows everything that nixie can do. The small
-distribution lists `execute` alone. The regular tools alone stay as a test. Each of the three passes
-the assistant journeys in both apps, and a third tool set needs no change to either.
+distribution lists `execute` alone. The regular tools alone stay as a test. Each of these three
+choices passes the assistant journeys in both apps, and adding another tool set changes neither the
+regular tools nor `execute`.
 
 ## Why
 

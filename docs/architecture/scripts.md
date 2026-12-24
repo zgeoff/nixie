@@ -24,7 +24,8 @@ state, what the program returned or why it stopped, and one line for each operat
 
 [Threads and triggers](../design/core/threads-and-triggers.md) own the thread that a script runs on.
 [Sandboxes](./sandboxes.md) own the sandbox that replays it, and [actions](actions.md) own each
-call. A script and the regular tools are two tool sets, and neither knows of the other. The
+call. A tool set is one way for a model to use nixie's operations. `execute` and the tools that read
+and stop a script are one, the regular tools are another, and neither knows of the other. The
 [choice of tool sets](../decisions/0070-a-distribution-chooses-the-model-tools.md) belongs to a
 distribution.
 
@@ -60,12 +61,12 @@ the starter's limits, and it ends with the starter's work, so a task gets no way
 writing a program. The operations of scripts themselves, and those that only fill the model's
 context, are never functions, so no script starts another. Neither is the one that reads back what a
 thread's tools returned, because a script's thread keeps no such record. Only the user and the
-starter may read or stop a script. Whoever may start one may read and stop it too, with no grant of
-their own, because a script that its starter can't stop would be of no use.
+starter may read or stop a script. A thread that may start scripts may read and stop its own with no
+further grant, because a script that its starter can't stop would be of no use.
 
-A call that asks for "this conversation" or for the caller's own proposals means the starter's,
-never the script's own thread, which nobody writes to. When a script is stopped while its starter
-goes on, what the script set stays, such as a wait or the schedule of a task.
+When a script's call asks for "this conversation" or for the caller's own proposals, nixie answers
+for the starter, because nobody writes to the script's own thread. When a script is stopped while
+its starter goes on, what the script set stays, such as a wait or the schedule of a task.
 
 nixie reads the program's syntax before it stores a script. It refuses a function that isn't there
 and any use of `nixie` that hides which function is called, so the operations a script names are
@@ -77,7 +78,7 @@ has read them. The check parses in a process of its own, because a program that 
 crashes its parser.
 
 Two operations can read as one function, because names go to camel case. A script gets neither,
-since either guess could act in the wrong place. Both stay regular tools.
+since either guess could act in the wrong place. The regular tools offer both under their own names.
 
 ## Answers
 
