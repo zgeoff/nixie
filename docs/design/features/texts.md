@@ -229,11 +229,12 @@ await kit.uses.triggers.fire(tx.wired, 'arrived', {
 - `checkWait` refuses a wait while no number is connected. A wait names a sender and words, never a
   text, so forgetting a text ends none.
 - A task needs no tool to read the text that woke it, because the message holds the words.
-- **The poll** is a worker with `everyMs: options.pollEveryMs` and
-  `backOffMs: { first: 60_000, longest: 3_600_000 }`, or as long as the provider asks. It uses
-  `runsWhileHeld: 'paused'`, so it goes on in a pause and waits in a restored store. Its `reaches`
-  is the provider, `coveredBy` the action that connected the number. New texts, their firings and
-  the poll's place are one commit.
+- **The poll** is a worker that asks every `options.pollEveryMs`. After a failure it waits a minute,
+  then twice as long each time, up to an hour. It keeps that wait itself and hands the kernel its
+  `failures`, because a worker's `backOffMs` holds it asleep also when you connect a new key. So the
+  new key is tried at once. It uses `runsWhileHeld: 'paused'`, so it goes on in a pause and waits in
+  a restored store. Its `reaches` is the provider, `coveredBy` the action that connected the number.
+  New texts, their firings and the poll's place are one commit.
 - **For a sign-up code**, the tools' own words tell the assistant to set the wait first with a short
   window, type the code, then forget the text. When a site refuses the number, it asks you to take
   over.
