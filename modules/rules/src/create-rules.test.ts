@@ -2631,6 +2631,15 @@ test.each<{ readonly title: string; readonly body: RuleBody }>([
     },
   },
   {
+    title: 'a condition in capitals',
+    body: {
+      name: 'never',
+      ruling: 'deny',
+      condition: "'Sam@Shop.example' in destinations",
+      note: 'Never write to Sam.',
+    },
+  },
+  {
     title: 'a condition',
     body: {
       name: 'never',
