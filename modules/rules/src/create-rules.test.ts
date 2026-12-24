@@ -2320,21 +2320,30 @@ test('it offers no standing rule for an effect that never gets one', async () =>
 });
 
 test('it offers a rule that leaves out a thing that comes and goes', async () => {
-  const desk = await startDeskHost({ consent: { neverNamed: ['desk.account'] } });
+  const desk = await startDeskHost({ consent: { neverNamed: ['desk.line'] } });
   const from = await desk.addAccount();
-  const asked = await desk.assistant.act('desk.mail', { from, to: 'kim@mail.example' });
+
+  const asked = await desk.assistant.act('desk.mail', {
+    from,
+    to: 'kim@mail.example',
+    line: 'line-1',
+  });
 
   invariant(asked.kind === 'asked' && isRecord(asked.reason?.detail), asked.kind);
 
-  const offered = ruleBodySchema.parse(asked.reason.detail['always']);
-
-  expect(offered).toStrictEqual({
+  expect(ruleBodySchema.parse(asked.reason.detail['always'])).toStrictEqual({
     name: 'always desk.mail',
     ruling: 'allow',
     effects: ['desk.mail'],
     actors: ['assistant'],
-    checks: expect.toBeArray(),
-    impact: expect.toBeObject(),
+    checks: [{ arg: 'to', op: 'eq', value: 'kim@mail.example' }],
+    uses: [{ type: 'desk.account', in: [expect.stringMatching(/^acc_/u)] }],
+    impact: {
+      destinations: [
+        { kind: 'address', in: ['kim@mail.example'] },
+        { kind: 'host', in: ['api.post.example'] },
+      ],
+    },
   });
 });
 

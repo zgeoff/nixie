@@ -47,8 +47,9 @@ export interface ConsentOptions {
   // No card offers a standing rule for these effects, and no suggestion covers them.
   readonly neverStanding: readonly Effect[];
 
-  // The types of thing that come and go, such as one run of a task. An action that uses one is judged
-  // by it, and no offered or suggested rule names it, so the rule lasts longer than the thing.
+  // The types of thing that come and go, such as one run of a task. nixie counts them when it judges
+  // an action, but leaves them out of each rule it offers or suggests, so the rule outlasts them. A
+  // rule that would then name nothing the action uses keeps them.
   readonly neverNamed: readonly string[];
 
   // The tap that approving an action takes, and that doing it yourself takes, by an effect or an

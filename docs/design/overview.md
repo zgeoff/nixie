@@ -135,7 +135,8 @@ across from v1:
   for a thing without one. A card that is already up then stays, and `apply` refuses your yes. A
   backup works this way: its card stays while an earlier backup waits to be sent.
 - When a thing in `uses` comes and goes, such as one run of a task, add its type to `neverNamed` in
-  the distribution. An "Always allow" rule then leaves it out, and still covers the next one.
+  the distribution. nixie then leaves the thing out of an "Always allow" rule, so the rule still
+  covers the next one.
 
 ## When the designs don't answer
 
