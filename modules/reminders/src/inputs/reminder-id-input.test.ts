@@ -20,7 +20,7 @@ test.each([
   ['a missing reminder ID', {}],
   ['a numeric reminder ID', { reminderID: 7 }],
   ['an empty reminder ID', { reminderID: '' }],
-])('it refuses %s with the words v1 used', (_name, input) => {
+])('it refuses %s, and says what to pass', (_name, input) => {
   expect(reminderIDInput.safeParse(input).error?.issues).toMatchObject([
     {
       path: ['reminderID'],

@@ -55,7 +55,8 @@ export interface CollectedNews {
   readonly restoredCopyID: string | null;
 }
 
-// What happened outside the conversation since the model last heard, oldest first, in v1's words.
+// What happened outside the conversation since the model last heard, oldest first, after any
+// restore.
 export function collectNews(facts: NewsFacts): CollectedNews {
   const outage = pickOutage(facts);
   const spans = collectHeldSpans({ ...facts, outage });

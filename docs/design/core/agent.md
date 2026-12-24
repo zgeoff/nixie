@@ -395,7 +395,9 @@ sent with.
   | 2,000               | 485 ms                     | 302   | 74     |
 
   The model was scripted, the store was a file on disk, and the machine was busy, which moves the
-  time more than the turns do. Keeping one action took 28 to 30 ms there.
+  time more than the turns do. Keeping one action took 28 to 30 ms there, with the standard rules
+  and with 200 more. On a quiet machine it takes 19 to 20 ms on disk, and about 15 ms in memory. The
+  target is 20 ms.
 
 - The agent binds the host's short IDs as it starts. A call of `ModelWords` before that throws.
 - The agent declares `ThreadFiles` itself, and finds files, IDs and times in a value with the

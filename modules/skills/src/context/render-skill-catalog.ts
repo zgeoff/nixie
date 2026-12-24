@@ -1,6 +1,6 @@
 import type { ListedSkill } from '../types.ts';
 
-// v1's catalog: a line for each skill with its description, in name order. Past the cap, the last
+// The catalog: a line for each skill with its description, in name order. Past the cap, the last
 // skills lose their descriptions and keep only their names.
 export function renderSkillCatalog(
   skills: readonly ListedSkill[],

@@ -19,15 +19,15 @@ const nixiePlugin = {
 
 export default nixiePlugin;
 
-// v2 is unaware of v1: everything that knows v1 lives in migration/. Comments and tests may say
-// where a behaviour came from, so the rule reads the identifiers and strings of product code only.
+// v2 is unaware of v1: everything that knows v1 lives in migration/. The rule reads the
+// identifiers, strings and comments of product code. A test may import from v1, so it may say so.
 function buildNoV1Names() {
   return {
     meta: {
       type: 'problem',
       messages: {
         banned:
-          'v2 names no v1 concept outside migration/ (found `{{text}}`). Move the v1 knowledge into migration/, where the import converts it once, or name the thing by what it is in v2.',
+          'v2 names no v1 concept outside migration/ (found `{{text}}`). Move the v1 knowledge into migration/, where the import converts it once, or say what the thing is or does in v2.',
       },
       schema: [],
     },
@@ -43,6 +43,11 @@ function buildNoV1Names() {
       };
 
       return {
+        Program: () => {
+          for (const comment of context.sourceCode.getAllComments()) {
+            check(comment, comment.value);
+          }
+        },
         Identifier: (node) => {
           check(node, node.name);
         },
@@ -70,7 +75,7 @@ function buildNoV1Names() {
 const migrationName = /(?:@heynixie\/|migration\/)v1-[a-z-]+/gu;
 
 function holdsV1Word(text) {
-  const plain = text.replaceAll(migrationName, ' ').replaceAll(/\/v1(?=\/|$)/gu, '/');
+  const plain = text.replaceAll(migrationName, ' ').replaceAll(/\/v1(?![\w-]|\.\w)/gu, '/');
 
   return splitWords(plain).some((word) => word.toLowerCase() === 'v1');
 }

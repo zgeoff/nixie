@@ -541,7 +541,7 @@ test('it says that a task paused at its turn limit and that its message is too l
   });
 });
 
-test("it sends a task's requests to the conversation's profile while you have chosen no task model, as v1 did", async () => {
+test("it sends a task's requests to the conversation's profile while you have chosen no task model", async () => {
   const ctx = await setupTest([
     {
       text: 'The kettles are compared.',
@@ -830,7 +830,7 @@ test("it gives a task the regular tools and a way back to its starter, and the c
   });
 });
 
-test("it passes a task's message for the conversation on without asking, under the starter rule allow-tasks, as v1 did", async () => {
+test("it passes a task's message for the conversation on without asking, under the starter rule allow-tasks", async () => {
   const ctx = await setupTest([
     {
       toolUses: [
@@ -899,7 +899,7 @@ test('it lets a task find an earlier action by a word of its result alone, throu
   });
 });
 
-test('it starts a task with any turn limit while you have set no maximum, as v1 did', async () => {
+test('it starts a task with any turn limit while you have set no maximum', async () => {
   const ctx = await setupTest([{ text: 'The kettles are compared.' }]);
   const started = await ctx.startLimited({ turns: 100_000 });
 

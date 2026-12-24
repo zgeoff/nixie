@@ -67,7 +67,7 @@ test('it gives the catalog again when the model holds only an older one', async 
   expect(blocks.map((block) => block.title)).toStrictEqual(['Skills']);
 });
 
-test("it gives a task's thread no catalog, as v1 gave a task without a skill list none", async () => {
+test("it gives a task's thread no catalog", async () => {
   const ctx = setupTest();
 
   const blocks = await ctx.catalog(

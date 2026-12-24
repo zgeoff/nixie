@@ -188,7 +188,7 @@ update.", and "nixie is calling".
 - [Sends](../core/sends.md) and [outside access](../core/outside-access.md): the push itself.
 - [Secrets](../core/secrets.md): the key pair, and a signature made with it.
 - [Cards and answers](../../architecture/cards-and-answers.md): the cards that wait.
-- [Actions](../core/kernel-actions.md): the worker's `act`, with a cause and a key.
+- [Actions](../../architecture/actions.md): the worker's `act`, with a cause and a key.
 - [Devices and taps](../core/devices-and-taps.md): the session and its end.
 - [The web server](../core/web-server.md): when a page last said that it was on screen.
 - [The browser lock](../core/browser-lock.md): what a locked browser may show.

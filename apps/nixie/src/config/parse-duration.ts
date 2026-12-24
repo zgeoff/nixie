@@ -8,8 +8,8 @@ const unitMilliseconds: ReadonlyMap<string, number> = new Map([
   ['d', 86_400_000],
 ]);
 
-// Reads a duration such as 500ms, 5s, 10m, 24h or 7d, as v1's settings did, and returns null for any
-// other text or for one that no safe integer of milliseconds holds.
+// Reads a duration such as 500ms, 5s, 10m, 24h or 7d, and returns null for any other text or for
+// one that no safe integer of milliseconds holds.
 export function parseDuration(text: string): number | null {
   const groups = durationPattern.exec(text)?.groups;
   const amount = groups?.['amount'];

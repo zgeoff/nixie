@@ -219,7 +219,7 @@ await kit.uses.triggers.fire(tx.wired, 'mail-arrived', {
   recipients apart from Google's own sites.
 - [The network of background work](../core/background-network.md): the poll and the daily check.
 - [Threads and triggers](../core/threads-and-triggers.md): waits, held to the waiter's accounts.
-- [Kernel actions](../core/kernel-actions.md): `onlyUses` and `isOffered`.
+- [Kernel actions](../../architecture/actions.md): `onlyUses` and `isOffered`.
 - [Cards and answers](../../architecture/cards-and-answers.md): the edits, for `apply` and for
   whoever asked.
 - The `tool-surface` design: about 25 tools, loaded by a search.

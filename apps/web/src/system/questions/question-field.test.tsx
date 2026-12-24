@@ -51,7 +51,7 @@ test.each<[string, Field, string | null, RegExp]>([
     null,
     /^A stored file$/u,
   ],
-])('it shows %s as v1 showed that line', (_name, field, draft, expected) => {
+])('it shows %s in words', (_name, field, draft, expected) => {
   const markup = renderToStaticMarkup(
     <QuestionField draft={draft} field={field} isReadOnly={false} onDraft={() => {}} />,
   );

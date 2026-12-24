@@ -133,7 +133,7 @@ test.each([
     { shortID: 'q7', untilMs: 5000, isBack: true },
     'The deferred proposal `q7` is waiting for an answer again.',
   ],
-] as const)('it words a question the owner %s in v1 words', (_title, later, expected) => {
+] as const)('it words a question the owner %s', (_title, later, expected) => {
   const ctx = setupTest();
 
   expect(ctx.pickText(buildLateResult('asked'), { later })).toStrictEqual({

@@ -342,9 +342,7 @@ test('it keeps no secret that has nowhere to go', async () => {
   await expect(adding).rejects.toThrow('say where this password may go');
 });
 
-// v1: create-vault-procedures, it saves a 1-character password, says nixie cannot redact it, and
-// lists the warning
-test('it lists a value too short to scrub, so the feature can warn in v1’s words', async () => {
+test('it lists a value too short to scrub, so the feature can warn about it', async () => {
   const ctx = await setupTest();
 
   await ctx.host.host.writePorts((wired) =>

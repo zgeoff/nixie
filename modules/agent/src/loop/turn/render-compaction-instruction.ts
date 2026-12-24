@@ -9,8 +9,7 @@ export interface CompactionInstruction {
   readonly at: string;
 }
 
-// The instruction a compaction request ends with, from v1's compaction prompt, in v1's compaction
-// element.
+// The instruction a compaction request ends with, in a compaction element.
 export function renderCompactionInstruction(instruction: CompactionInstruction): string {
   const words = instruction.words;
   const owner = instruction.ownerName;

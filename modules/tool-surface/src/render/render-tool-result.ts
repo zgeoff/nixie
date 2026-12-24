@@ -127,7 +127,7 @@ function renderValue(view: ResultView): string {
     : renderOutsideFields(value, view.outside, view.fence);
 }
 
-// v1's words for a call that waits, which name the question so the model can withdraw it.
+// The words for a call that waits, which name the question so the model can withdraw it.
 function renderAsked(asked: Extract<ActionResult, { kind: 'asked' }>, view: ResultView): string {
   const waiting = `Waiting for approval as \`${asked.shortID}\`. You can keep working; you will hear the answer in your inbox.`;
 

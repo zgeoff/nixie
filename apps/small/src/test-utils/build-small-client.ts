@@ -1,6 +1,7 @@
 import { buildRPCLink } from '@heynixie/contract';
 import type { ContractClient, ContractInputs, NixieLinkOptions } from '@heynixie/contract';
-import type { InputOf, OperationsOf, ResultOf } from '@heynixie/kernel';
+import type { OperationsOf } from '@heynixie/kernel';
+import type { InputOf, ResultOf } from '@heynixie/kernel/test-utils';
 import { createORPCClient } from '@orpc/client';
 import type { buildSmall } from '../build-small.ts';
 

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { renderCompactionInstruction } from './render-compaction-instruction.ts';
 
-test("it frames the instruction in v1's compaction element, with the owner's name and a word target", () => {
+test("it frames the instruction in a compaction element, with the owner's name and a word target", () => {
   const rendered = renderCompactionInstruction({
     body: null,
     words: 1400,

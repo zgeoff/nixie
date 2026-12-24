@@ -1,7 +1,7 @@
 import { formatTurnGaps } from './format-turn-gaps.ts';
 import type { TurnGaps } from './format-turn-gaps.ts';
 
-// v1's element for text nixie writes into a turn, such as a summary or a delivered notice. The
+// The element for text nixie writes into a turn, such as a summary or a delivered notice. The
 // random ID only stops the body from closing the element early; the system prompt's position rule
 // tells the model which elements come from nixie.
 export interface SystemMessage {

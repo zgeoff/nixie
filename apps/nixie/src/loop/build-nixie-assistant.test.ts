@@ -6,7 +6,8 @@ import type { ScriptedReply, ScriptedToolUse } from '@heynixie/agent/test-utils'
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { seedDamagedPayload } from '@heynixie/events/test-utils';
-import type { ActionID, JsonObject, QuestionID, SubjectID } from '@heynixie/kernel';
+import type { ActionID, JsonObject, SubjectID } from '@heynixie/kernel';
+import type { QuestionID } from '@heynixie/kernel/test-utils';
 import type { RuleBody } from '@heynixie/rules';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';

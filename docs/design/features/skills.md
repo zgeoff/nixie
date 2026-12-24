@@ -104,7 +104,7 @@ refused by name, before a sandbox opens.
 ## Core designs it uses
 
 - [Cards and answers](../../architecture/cards-and-answers.md): `tx.action.edits`.
-- [Actions](../core/kernel-actions.md): `holds` for a caller of a port.
+- [Actions](../../architecture/actions.md): `holds` for a caller of a port.
 - The `tool-surface` design: the `gate` before a tool's first use, in a script too.
 - [The agent](../core/agent.md): the catalog as a context source, and `changed` for related
   memories.

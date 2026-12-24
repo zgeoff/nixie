@@ -1,6 +1,7 @@
 import { EVENTS_OWNER } from '@heynixie/events';
-import type { InputOf, OutputOf, WiredTx } from '@heynixie/kernel';
+import type { WiredTx } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
+import type { InputOf, OutputOf } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { SESSION_SUBJECT_TYPE } from '../constants.ts';
 import { createDevices } from '../create-devices.ts';

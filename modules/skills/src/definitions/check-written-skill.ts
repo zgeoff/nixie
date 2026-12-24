@@ -7,8 +7,8 @@ export type CheckedWrittenSkill =
   | { readonly kind: 'checked'; readonly skill: Skill }
   | { readonly kind: 'refused'; readonly problems: readonly string[] };
 
-// The checks v1 made of a skill the assistant wrote: its paths, the folder checks of a definitions
-// skill, and the limit on its files in all.
+// The checks of a skill the assistant wrote: its paths, the folder checks of a definitions skill,
+// and the limit on its files in all.
 export function checkWrittenSkill(
   name: string,
   files: Readonly<Record<string, string>>,

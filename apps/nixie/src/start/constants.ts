@@ -54,7 +54,7 @@ export const MODEL_WAKES = [
   'rules.rule',
 ] as const satisfies readonly `${NixieFeatureName | 'secrets'}.${string}`[];
 
-// How many messages in a row threads may wake each other with before one waits for you, v1's limit.
+// How many messages in a row threads may wake each other with before one waits for you.
 export const WAKE_LIMIT = 20;
 
 // What a host command does, as a rule's effects: issue the codes that sign a device in while
@@ -64,19 +64,17 @@ export const HOST_CODE_OPERATIONS = ['devices.issue-operator-code'] as const;
 // What sign-in does, as a rule's effects, before a client has a session.
 export const SIGN_IN_OPERATIONS = ['devices.enrol'] as const;
 
-// The longest a mandate the conversation proposes may last, v1's default for
-// policy.mandates.maxHours.
+// The longest a mandate the conversation proposes may last.
 export const MAX_MANDATE_HOURS = 24;
 
 // Three alike approvals in 30 days suggest a rule, and a rejected or lapsed one stays away for 30.
 export const SUGGEST_RULES = { approvals: 3, windowDays: 30, quietDays: 30 } as const;
 
-// How long a copy of a model request stays, and the room all of them may take, as in v1.
+// How long a copy of a model request stays, and the room all of them may take.
 export const REQUEST_COPY_DAYS = 7;
 export const REQUEST_COPY_BYTES = 2 * 1024 ** 3;
 
-// A change to what the assistant knows or may do waits two weeks for your answer, as v1's skill,
-// rule change, prompt and server proposals did.
+// A change to what the assistant knows or may do waits two weeks for your answer.
 export const LONG_QUESTION_OPERATIONS = [
   'skills.write',
   'skills.edit',

@@ -9,8 +9,8 @@ interface KeptRefs {
   readonly refs: readonly string[];
 }
 
-// Keeps every secret of an earlier nixie in a new installation, or none. Only the import from v1
-// calls it, in a write of its own before the install finishes.
+// Keeps every secret of an earlier nixie in a new installation, or none. Only the import calls it, in
+// a write of its own before the install finishes.
 export async function importKept(
   tx: WriteTransaction,
   log: EventLog,

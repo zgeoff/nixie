@@ -41,7 +41,7 @@ export interface TaskTool {
   readonly canRun: boolean;
 }
 
-// The kind of question the assistant lists, in v1's words for a proposal's family.
+// The kind of question the assistant lists.
 export type QuestionFamily = 'action' | 'skill' | 'rule_change' | 'mcp' | 'prompt';
 
 // unpriced: a dollar-limited run's request that the prices couldn't cover, or whose answer did not

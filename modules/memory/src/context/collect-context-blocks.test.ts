@@ -48,7 +48,7 @@ function setupTest() {
   };
 }
 
-test("it opens with every pinned item in v1's words, and gives a match a block of its own, each line with its days", () => {
+test('it opens with every pinned item, and gives a match a block of its own, each line with its days', () => {
   const ctx = setupTest();
 
   const blocks = collectContextBlocks(
@@ -114,7 +114,7 @@ test('it names a pinned item that would not open, and never says that nothing is
   });
 });
 
-test("it says in v1's words what was pinned, changed and unpinned since the thread was told", () => {
+test('it says what was pinned, changed and unpinned since the thread was told', () => {
   const ctx = setupTest();
 
   const blocks = collectContextBlocks(

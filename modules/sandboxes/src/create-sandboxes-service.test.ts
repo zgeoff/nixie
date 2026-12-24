@@ -24,7 +24,7 @@ interface KindRow {
   readonly carriesOver?: boolean;
 }
 
-// Each kind of sandbox that v1 made, on the stand-in runtime, as one feature's only kind.
+// Each kind of sandbox that a feature makes, on the stand-in runtime, as one feature's only kind.
 function setupTest() {
   const fake = createFakeRuntime();
   const proxies = createFakeProxies();
@@ -264,7 +264,7 @@ test.each<{ name: string; row: KindRow; heldWhileThreeAsked: number }>([
   { name: 'render', row: { network: 'none' }, heldWhileThreeAsked: 3 },
   { name: 'activity', row: { network: 'none' }, heldWhileThreeAsked: 3 },
   { name: 'fetch', row: { network: 'public' }, heldWhileThreeAsked: 3 },
-])("it gives v1's $name its own sandbox for each use, and destroys it after", async (entry) => {
+])('it gives a $name its own sandbox for each use, and destroys it after', async (entry) => {
   const ctx = setupTest();
 
   const runs = await ctx.startDisposable(entry.row);
@@ -361,7 +361,7 @@ test.each<{
     carriedWhile: [['kind:1 awake', 'kind:2 awake']],
   },
 ])(
-  "it keeps v1's $name across uses and restarts, and replaces it when its image changes",
+  'it keeps a $name across uses and restarts, and replaces it when its image changes',
   async (entry) => {
     const ctx = setupTest();
 
@@ -425,7 +425,7 @@ test.each<{
 test.each<{ name: string; row: KindRow; lifetime: 'disposable' | 'persistent' }>([
   { name: 'fetch', row: { network: 'public' }, lifetime: 'disposable' },
   { name: 'computer', row: { network: 'public', carriesOver: true }, lifetime: 'persistent' },
-])("it refuses to start v1's $name on a runtime that enforces no public network", async (entry) => {
+])('it refuses to start a $name on a runtime that enforces no public network', async (entry) => {
   const ctx = setupTest();
 
   const refusal = await ctx.readStartRefusal(entry.row, entry.lifetime);

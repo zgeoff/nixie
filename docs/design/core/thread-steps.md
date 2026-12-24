@@ -238,8 +238,8 @@ After a restore:
 | `OverLimit`                                                               | threads                                                      | the agent passes it on, and the assistant's tools word it                     |
 | `step.network`                                                            | the kernel, in [background network](./background-network.md) | runners                                                                       |
 | `readLastForgetSeq`                                                       | [events and forgetting](./events-and-forgetting.md)          | `forgotten`                                                                   |
-| `Host.restoredFrom`, `host.stop({ graceMs })`, `capability.listOffered`   | [kernel actions](./kernel-actions.md)                        | threads                                                                       |
-| `onRestored`, `readOpenActionCounts`, a restored hold that names its copy | [kernel actions](./kernel-actions.md)                        | `threads.read-restored`                                                       |
+| `Host.restoredFrom`, `host.stop({ graceMs })`, `capability.listOffered`   | [kernel actions](../../architecture/actions.md)              | threads                                                                       |
+| `onRestored`, `readOpenActionCounts`, a restored hold that names its copy | [kernel actions](../../architecture/actions.md)              | `threads.read-restored`                                                       |
 | `threads.read-restored`                                                   | threads                                                      | the page that shows a restore, in [backup and health](./backup-and-health.md) |
 
 ## Designer's calls and assumptions

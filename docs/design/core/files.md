@@ -342,7 +342,7 @@ No part of this service calls an outside service.
 | Contract                                              | Owner                                                      | Who uses it                                                                            |
 | ----------------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | `ThreadFiles`                                         | [agent](./agent.md), which plans the pictures of a request | files fits it                                                                          |
-| `isShown`, and the walk of a value beside its schema  | [kernel](./kernel-actions.md)                              | files, the agent, and the tool package, which passes `{ fileID, region? }` on          |
+| `isShown`, and the walk of a value beside its schema  | [kernel](../../architecture/actions.md)                    | files, the agent, and the tool package, which passes `{ fileID, region? }` on          |
 | `writeUpload`, `readOpened`, `readThumbnail`          | files                                                      | [web server](./web-server.md), which owns the routes and puts the session in the cause |
 | `describeFile`, and `describeForget` for a `madeWith` | [web client](./web-client.md)                              | the files page, and each module whose records make files                               |
 | `listKept`                                            | files                                                      | [backup](./backup-and-health.md)                                                       |

@@ -65,7 +65,7 @@ const dropped = await tx.dropWords(page); // → 1, how many events lost their w
 ```
 
 ```ts
-// The kernel module. tx.forget is built, and also takes an action as kernel-actions.md says.
+// The kernel module. tx.forget is built, and also takes an action as actions.md says.
 interface WriteTx<S extends Scope> {
   // …existing members
   // Erases the words of the subject's own events. Not a forget: results, copies and quotes stay, no
@@ -248,14 +248,14 @@ A drop behaves as a forget does here, except that it cuts off no work.
 
 ## Contracts shared with other pieces
 
-| Contract                                           | Owner                              | Who uses it                                                                                                        |
-| -------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `tx.forget` of an action in the feature's own work | [actions](kernel-actions.md)       | the conversation and tasks                                                                                         |
-| `tx.dropWords`, `wakesOn.forgets`                  | the kernel                         | the web feature, secrets and backup                                                                                |
-| `readLastForgetSeq`                                | the kernel                         | backup compares it with the position a set was copied at. A page compares it after any feature's forget            |
-| `step.forgotten(sinceSeq)`                         | [threads](threads-and-triggers.md) | a phone call or a turn that must stop at a forget. It takes a position from `readLastForgetSeq`                    |
-| `describeForget(subject, read)`                    | [the web client](web-client.md)    | gives the lines to show, and `forget: { operation, input }` when another action must run in place of the plain one |
-| A send that a forget reaches                       | [sends](sends.md)                  | says what happens to one that is out, or may have gone                                                             |
+| Contract                                           | Owner                                    | Who uses it                                                                                                        |
+| -------------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `tx.forget` of an action in the feature's own work | [actions](../../architecture/actions.md) | the conversation and tasks                                                                                         |
+| `tx.dropWords`, `wakesOn.forgets`                  | the kernel                               | the web feature, secrets and backup                                                                                |
+| `readLastForgetSeq`                                | the kernel                               | backup compares it with the position a set was copied at. A page compares it after any feature's forget            |
+| `step.forgotten(sinceSeq)`                         | [threads](threads-and-triggers.md)       | a phone call or a turn that must stop at a forget. It takes a position from `readLastForgetSeq`                    |
+| `describeForget(subject, read)`                    | [the web client](web-client.md)          | gives the lines to show, and `forget: { operation, input }` when another action must run in place of the plain one |
+| A send that a forget reaches                       | [sends](sends.md)                        | says what happens to one that is out, or may have gone                                                             |
 
 **A file that a code run made.** The file's event copies the code run. A forget of the code run
 takes the file too, and a forget of the file alone leaves the code run and its result. So

@@ -240,7 +240,7 @@ both tools at any place, so neither asks until you write a deny.
 - [Sends](../core/sends.md) and [outside access](../core/outside-access.md): the attempt, its lane
   and its network, and `checkDestination` for a redirect.
 - [A sandbox's network](../../architecture/sandbox-network.md): `open` for an attempt, and `answer`.
-- [Kernel actions](../core/kernel-actions.md): a read that records its own use.
+- [Kernel actions](../../architecture/actions.md): a read that records its own use.
 - [Events and forgetting](../core/events-and-forgetting.md): `dropWords`.
 - [Asks and reads](../../architecture/asks-and-reads.md): `readTranscript` and `onTranscriptOpened`.
 - [Thread steps](../core/thread-steps.md): `wasTyped`.

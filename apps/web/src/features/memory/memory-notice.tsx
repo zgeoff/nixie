@@ -23,8 +23,7 @@ const quiet = css({ color: 'textMuted', fontSize: 'sm' });
 const entries = css({ display: 'flex', flexDirection: 'column', gap: '2', marginTop: '2' });
 const toggle = css({ color: 'link', textDecoration: 'underline' });
 
-// One line under a turn for the memory changes nixie made in it, which opens to undo each one, as
-// v1 showed them.
+// One line under a turn for the memory changes nixie made in it, which opens to undo each one.
 export function MemoryNotice(props: MemoryNoticeProps): ReactNode {
   const [isOpen, setOpen] = useState(false);
   const summary = formatNoticeSummary(props.notices);

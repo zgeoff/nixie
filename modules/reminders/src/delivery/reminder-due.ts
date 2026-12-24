@@ -2,7 +2,7 @@ import { field } from '@heynixie/kernel';
 import { threads } from '@heynixie/threads';
 import { z } from 'zod';
 
-// What a reminder says when it comes, with v1's words under it for one that comes late.
+// What a reminder says when it comes, with a line under it for one that comes late.
 export const reminderDue = threads.messages.type({
   value: z.object({ text: field.ownerText(), late: z.string().nullable() }),
   pickShownAs: () => 'reminder',
