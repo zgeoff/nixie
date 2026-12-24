@@ -293,6 +293,13 @@ test.each<{ name: string; result: OutputOf<'kernel.result'>['result']; sentence:
 );
 
 test.each([
+  {
+    name: 'a code run that waits for an answer',
+    operation: 'code.run',
+    result: 'asked' as const,
+  },
+  { name: 'a code run that failed', operation: 'code.run', result: 'failed' as const },
+  { name: 'a code run that was refused', operation: 'code.run', result: 'refused' as const },
   { name: 'a code run that never ran', operation: 'code.run', result: 'denied' as const },
   { name: 'another action', operation: 'garden.water', result: 'done' as const },
 ])('it says nothing of $name', async (row) => {
@@ -318,6 +325,31 @@ test('it says what stays when a code run finishes while you decide', async () =>
       {
         sentence:
           'This code run is still going. If it finishes before you forget it, any file it wrote and any full copy of a long output stay. To take them too, choose Keep, and forget it once it has finished.',
+        items: [],
+      },
+    ],
+  });
+});
+
+test('it says that files may stay when nixie cannot read what came back from a code run', async () => {
+  const ctx = setupTest([], null);
+
+  ctx.setAction(
+    { operation: 'code.run', result: 'done' },
+    { kind: 'done', actionID: 'action-1', value: { kind: 'ran', run: 'run-1' } },
+  );
+
+  const described = await describeFileForget(
+    { type: 'kernel.action', id: 'action-1' },
+    (name, input) =>
+      name === 'kernel.result' ? Promise.reject(new Error('no answer')) : ctx.read(name, input),
+  );
+
+  expect(described).toStrictEqual({
+    lines: [
+      {
+        sentence:
+          "nixie couldn't check what this run wrote, so its files may stay. You can forget them on the Files page.",
         items: [],
       },
     ],

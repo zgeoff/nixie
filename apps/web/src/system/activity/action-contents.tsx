@@ -13,12 +13,14 @@ import { ActionForgetControl } from './action-forget-control.tsx';
 import type { Contents } from './format-action-contents.ts';
 import { formatActionContents } from './format-action-contents.ts';
 import { hasPrivateContents } from './has-private-contents.ts';
+import type { ActionRecord } from './types.ts';
 
 export interface ActionContentsProps {
   readonly actionID: string;
 
-  // An approval card shows the input alone, since the card says how the action ended.
-  readonly shows: 'input' | 'input-and-result';
+  // The action's row, which shows its result and lets you forget it. It is null on an approval card,
+  // which shows the input alone, since the card says how the action ended.
+  readonly record: ActionRecord | null;
 }
 
 const contents = css({ display: 'flex', flexDirection: 'column', gap: '3', minWidth: '0' });
@@ -79,11 +81,11 @@ export function ActionContents(props: ActionContentsProps): ReactNode {
     <div className={contents}>
       {isPrivate ? <PrivateWordsControl words={words} /> : null}
       <ContentsSection contents={shown.input} title="Input" />
-      {props.shows === 'input' ? null : (
+      {props.record === null ? null : (
         <>
           <ContentsSection contents={shown.result} title="Result" />
           {read.data.input.kind === 'forgotten' ? null : (
-            <ActionForgetControl actionID={props.actionID} onForgotten={setMayLeaveQuotes} />
+            <ActionForgetControl onForgotten={setMayLeaveQuotes} record={props.record} />
           )}
           {mayLeaveQuotes ? <p role="status">{DAMAGED_MAY_LEAVE_QUOTES_TEXT}</p> : null}
         </>

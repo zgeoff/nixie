@@ -361,7 +361,7 @@ test.each([
   );
 });
 
-test('it says that the files of a code run may stay when nixie cannot check them', async () => {
+test('it says that the files of a code run may stay when nixie cannot check them or read the action again', async () => {
   const ctx = setupTest();
 
   ctx.stub.updateValue('kernel.activity', {
@@ -392,6 +392,14 @@ test('it says that the files of a code run may stay when nixie cannot check them
   const opener = await rendered.findByRole('button', { name: /^Run a program/u });
 
   await ctx.user.click(opener);
+
+  ctx.stub.updateValue('kernel.activity', {
+    records: [],
+    nextAfterSeq: 1,
+    nextBeforeSeq: null,
+    hasMore: false,
+    isStoppedEarly: false,
+  });
 
   const forget = await rendered.findByRole('button', { name: 'Forget' });
 

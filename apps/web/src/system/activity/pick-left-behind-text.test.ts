@@ -21,11 +21,6 @@ test.each([
     text: "The program stays in nixie's own record, and the caption of each file it sent stays too.",
   },
   {
-    name: 'an action it could not read',
-    record: null,
-    text: 'What nixie wrote to make this call stays in its own record.',
-  },
-  {
     name: 'your own action in a thread',
     record: {
       operation: 'conversation.post',

@@ -123,15 +123,15 @@ function formatName(file: Pick<FileFacts, 'name'>): string {
   return file.name ?? 'a file with a damaged record';
 }
 
-// The run is named in what came back from the action, and nowhere else. An action that is no code
-// run, or never became one, takes nothing more with it.
+// Only what came back from the action names the run. An action that is no code run, or never became
+// one, takes nothing more with it.
 async function describeCodeRunAction(
   actionID: string,
   read: ReadAct,
 ): Promise<ForgetDescription | null> {
   const [activity, contents] = await Promise.all([
     read('kernel.activity', { actionID }),
-    read('kernel.result', { actionID }),
+    toSettledResult(read('kernel.result', { actionID })),
   ]);
 
   const [record] = activity.records;
@@ -141,34 +141,29 @@ async function describeCodeRunAction(
   }
 
   if (record.result === 'preparing') {
-    return {
-      lines: [
-        {
-          sentence:
-            'This code run is still going. If it finishes before you forget it, any file it wrote and any full copy of a long output stay. To take them too, choose Keep, and forget it once it has finished.',
-          items: [],
-        },
-      ],
-    };
+    return describeActionAlone(
+      'This code run is still going. If it finishes before you forget it, any file it wrote and any full copy of a long output stay. To take them too, choose Keep, and forget it once it has finished.',
+    );
   }
 
   if (record.result !== 'done') {
     return null;
   }
 
-  const ran = contents.result;
+  if (contents.status === 'rejected') {
+    return describeActionAlone(
+      "nixie couldn't check what this run wrote, so its files may stay. You can forget them on the Files page.",
+    );
+  }
+
+  const ran = contents.value.result;
 
   if (!isMatching({ kind: 'done', value: { kind: 'ran', run: P.string } }, ran)) {
     const state = isMatching({ isPrivate: true }, ran) ? 'private' : 'gone already';
 
-    return {
-      lines: [
-        {
-          sentence: `The result of this run is ${state}, so nixie forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a long output. If the run wrote a file, forget that file on the Files page to take those too.`,
-          items: [],
-        },
-      ],
-    };
+    return describeActionAlone(
+      `The result of this run is ${state}, so nixie forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a long output. If the run wrote a file, forget that file on the Files page to take those too.`,
+    );
   }
 
   return describeWholeRun(
@@ -176,6 +171,10 @@ async function describeCodeRunAction(
     'nixie forgets the whole code run: its output, each message that sent one of its files, and every file it wrote:',
     read,
   );
+}
+
+function describeActionAlone(sentence: string): ForgetDescription {
+  return { lines: [{ sentence, items: [] }] };
 }
 
 async function describeMessageFiles(
