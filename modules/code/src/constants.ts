@@ -54,15 +54,15 @@ export const CODE_KINDS = {
 
   // a run copied once from an earlier system's history, never run again
   runImported: 'code.run-imported',
-
-  // a file that the user was sent
   fileSent: 'code.file-sent',
 } as const;
 
 export const RUN_SUBJECT_TYPE = 'code.run';
 export const RUN_SHORT_ID_PREFIX = 'exe';
+
+// One sending of a file to the user.
 export const SEND_SUBJECT_TYPE = 'code.send';
-export const SEND_SHORT_ID_PREFIX = 'snd';
+export const SEND_SHORT_ID_PREFIX = 'snt';
 export const CODE_RUN_SANDBOX_LIMITS = { vcpus: 1, memoryMiB: 512, diskMiB: 1024 } as const;
 
 // A run and each file it wrote stay inside nixie, and the user can forget them.
@@ -73,5 +73,5 @@ export const KEEPS_RUN: Impact = {
   widensAccess: false,
 };
 
+export const READS_SENT: Impact = { ...KEEPS_RUN, changesData: false };
 export const ERASES_RUN: Impact = { ...KEEPS_RUN, undoable: false };
-export const READS_SENDS: Impact = { ...KEEPS_RUN, changesData: false };

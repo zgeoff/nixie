@@ -1,17 +1,16 @@
-import { parseStored } from '@heynixie/kernel';
 import type { EventEnvelope, Projection } from '@heynixie/kernel';
 import type { Transaction } from 'kysely';
-import { z } from 'zod';
 import { CODE_KINDS } from '../constants.ts';
 import type { CodeTables } from '../types.ts';
 import { parseRunClear } from './parse-run-clear.ts';
+import { parseSentClear } from './parse-sent-clear.ts';
 
 // Reads only each event's clear fields, which a forget keeps, so a rebuild gives the same rows. The
-// rows of a code run stay after a forget, because its files can outlive its output. The row of a
-// sent file goes with the code run that wrote it, or with the file when no code run did.
+// rows of a run stay after a forget, because its files can outlive its output. The row of a sent file
+// goes.
 export const codeProjection: Projection<CodeTables> = {
   name: 'runs',
-  version: 7,
+  version: 8,
   kinds: [CODE_KINDS.ran, CODE_KINDS.runImported, CODE_KINDS.fileSent],
   reset: async (db) => {
     await db.deleteFrom('code_runs').execute();
@@ -19,17 +18,22 @@ export const codeProjection: Projection<CodeTables> = {
     await db.deleteFrom('code_sends').execute();
   },
   apply: (db, event) =>
-    event.kind === CODE_KINDS.fileSent ? insertSend(db, event) : insertRun(db, event),
-  forget: (db, event) =>
-    event.kind === CODE_KINDS.fileSent ? removeSend(db, event) : insertRun(db, event),
+    event.kind === CODE_KINDS.fileSent ? writeSent(db, event) : writeRun(db, event),
+  forget: async (db, event) => {
+    if (event.kind === CODE_KINDS.fileSent) {
+      await db.deleteFrom('code_sends').where('event_id', '=', event.eventID).execute();
+
+      return;
+    }
+
+    await writeRun(db, event);
+  },
 };
 
 type CodeDb = Transaction<CodeTables>;
 
-const storedSend = z.object({ file: z.string() });
-
-async function insertSend(db: CodeDb, event: EventEnvelope): Promise<void> {
-  const clear = parseStored(event.kind, storedSend, event.clear);
+async function writeSent(db: CodeDb, event: EventEnvelope): Promise<void> {
+  const clear = parseSentClear(event.kind, event.clear);
 
   await db
     .insertInto('code_sends')
@@ -38,7 +42,7 @@ async function insertSend(db: CodeDb, event: EventEnvelope): Promise<void> {
     .execute();
 }
 
-async function insertRun(db: CodeDb, event: EventEnvelope): Promise<void> {
+async function writeRun(db: CodeDb, event: EventEnvelope): Promise<void> {
   const clear = parseRunClear(event.kind, event.clear);
 
   const streams = new Set(clear.streams);
@@ -61,8 +65,4 @@ async function insertRun(db: CodeDb, event: EventEnvelope): Promise<void> {
       .onConflict((conflict) => conflict.doNothing())
       .execute();
   }
-}
-
-async function removeSend(db: CodeDb, event: EventEnvelope): Promise<void> {
-  await db.deleteFrom('code_sends').where('event_id', '=', event.eventID).execute();
 }
