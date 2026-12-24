@@ -269,7 +269,7 @@ test('it removes a value that the service sends split across stream chunks', asy
   expect(text).toBe('before [secret removed] after');
 });
 
-test('it renews a token once for two requests that wait for it together', async () => {
+test('it runs one refresh per credential at a time', async () => {
   const ctx = await setupTest();
   const account = await ctx.connect();
 

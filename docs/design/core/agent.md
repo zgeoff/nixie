@@ -81,14 +81,14 @@ type ModelEvent = /* …existing */ { kind: 'failed'; /* …existing */ retryAtM
 ```
 
 ```text
-clear part of each event, each field optional
-  agent.input            zone, and the fields in agent-pictures.md
+clear part of each event, each field optional but zone
+  agent.input            zone, for a message, and the fields in agent-pictures.md
   agent.context          zone, as in agent.news, agent.task-state, agent.heads-up and agent.renewed
   agent.opened           zone, provider, carried (the names of the tools carried in)
   agent.turn-started     choice, the whole ModelChoice
   agent.tool-use-ended   actionID, loads (the names of the tools it loaded)
   agent.request-ended    cutBy 'restart' | 'forget' | 'user', retryAtMs
-  agent.compacted        zone, cause 'threshold' | 'overflow', tokensBefore, tokensAfter
+  agent.compacted        zone, null only in an import, cause 'threshold' | 'overflow', tokensBefore, tokensAfter
 sealed part
   agent.opened           tools, as built: the whole form of each tool that started loaded or was carried in
   agent.tool-use-ended   changed
@@ -117,8 +117,9 @@ interface ToolUse {
 }
 ```
 
-The tool package owns `readTools` and `ToolGroup`. The agent calls it as each turn begins and as a
-transcript opens:
+`ToolSurface.findOperation` gives the operation behind a tool's name, so a turn that a restart cut
+can read what became of each use. The tool package owns `readTools` and `ToolGroup`. The agent calls
+`readTools` as each turn begins and as a transcript opens:
 
 ```ts
 const surface = tools.forStep(step); // one for each step
@@ -199,7 +200,6 @@ interface AgentOptions<Profile> {
   // …existing fields. zone goes, because words read it
   words: ModelWords;
   newFence: () => string; // for SurfaceHost
-  homeZone: string; // from the settings, for a record with no zone
 }
 
 interface AgentService {
@@ -234,10 +234,12 @@ after the results, and the model replies.
 | Context after a change | A block that quotes what was forgotten is dropped                                                                     | The turn's next step asks                                 | No context record yet, so the sources are asked again                         | After 3 seconds, nothing is added                                                                                                                    | A context record already there stops a second ask             |
 
 **An older store.** An opening with no provider counts as the same provider. A tool use with no
-`actionID` in clear reads it from its reference. A record with no zone reads in the home zone from
-the settings, as it did before. A request that ended with no `cutBy` and no error counts as cut by a
-restart. The digest of an older opening covers every tool, so each open transcript is followed by a
-new one, once.
+`actionID` in clear reads it from its reference. A request that ended with no `cutBy` and no error
+counts as cut by a restart. The digest of an older opening covers every tool, so each open
+transcript is followed by a new one, once.
+
+**An imported summary.** It has a null zone, and shows its time in the zone of the opening it is
+sent with.
 
 ## Constraints
 

@@ -59,7 +59,7 @@ test('it places the summary after a cursor at the message it covers, copying its
       actorID: 'actor-system',
       kind: 'agent.compacted',
       subject,
-      clear: { turnID: null, requestID: null },
+      clear: { turnID: null, requestID: null, zone: null },
       references: [{ role: 'copied-from', target: { type: 'event', id: 'h-4' } }],
       content: { kind: 'present', payload: { summary: 'Robin asked about the market.' } },
     },
@@ -99,7 +99,7 @@ test('it writes one cursor when the summary covers the newest message', () => {
 
   expect(records.map((record) => [record.kind, record.clear])).toStrictEqual([
     ['agent.cursor', { messageID: 'm-3' }],
-    ['agent.compacted', { turnID: null, requestID: null }],
+    ['agent.compacted', { turnID: null, requestID: null, zone: null }],
     ['agent.cleared', { reason: 'import' }],
   ]);
 });
@@ -121,7 +121,7 @@ test('it writes no summary cursor for a summary that covers no imported message'
   );
 
   expect(records.map((record) => [record.kind, record.clear])).toStrictEqual([
-    ['agent.compacted', { turnID: null, requestID: null }],
+    ['agent.compacted', { turnID: null, requestID: null, zone: null }],
     ['agent.cursor', { messageID: 'm-2' }],
     ['agent.cleared', { reason: 'import' }],
   ]);

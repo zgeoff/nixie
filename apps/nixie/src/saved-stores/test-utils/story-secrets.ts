@@ -128,7 +128,23 @@ export const STORY_SECRETS: ReadonlyMap<string, PutSecret> = new Map<string, Put
       },
     },
   ],
-  ['meadow-account', buildAccount('Meadow account', buildSignIn('/keeps'))],
+  [
+    'market-client',
+    {
+      value: `${STORY_MARK}-market-client-secret`,
+      label: `${STORY_MARK} Market client`,
+      sites: { origins: [STORY_ACCOUNTS], methods: ['POST'], placement: { kind: 'client' } },
+    },
+  ],
+  [
+    'meadow-account',
+    buildAccount('Meadow account', {
+      ...buildSignIn('/keeps'),
+      resource: 'https://meadow.orchard.test/feed',
+      within: '192.168.7.0/24',
+      account: { issuer: STORY_ACCOUNTS, subject: `${STORY_MARK}-meadow-keeper` },
+    }),
+  ],
   ['marsh-account', buildAccount('Marsh account', buildSignIn('/ends'))],
   ['hill-account', buildAccount('Hill account', buildSignIn('/keeps', '/agrees'))],
   ['pond-account', buildAccount('Pond account', buildSignIn('/keeps', '/refuses'))],

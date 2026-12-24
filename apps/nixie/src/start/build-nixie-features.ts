@@ -1,9 +1,10 @@
 import type { Harness } from '@heynixie/agent';
 import { createBackups } from '@heynixie/backups';
-import { createDevices } from '@heynixie/devices';
+import { SESSION_SUBJECT_TYPE, createDevices } from '@heynixie/devices';
 import { toKeylessPayload } from '@heynixie/files';
 import type { FileStorage } from '@heynixie/files';
 import { createHealth, createWorkCheck } from '@heynixie/health';
+import { buildSignInReturnURL } from '@heynixie/http-surface';
 import { createKernelPorts } from '@heynixie/kernel';
 import type { Feature, HealthCheck, Log, OperationsOf, WiredReadPort } from '@heynixie/kernel';
 import { createLogExport } from '@heynixie/log-export';
@@ -300,7 +301,16 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
   });
 
   const modelChoice = buildNixieModels(options.model?.bootstrap ?? null);
-  const vault = secrets.create({ alsoKnown: options.mountedSecrets });
+
+  const vault = secrets.create({
+    alsoKnown: options.mountedSecrets,
+    browsers: {
+      isSessionOpen: signedIn.isSessionOpen,
+      sessionType: SESSION_SUBJECT_TYPE,
+      returnURL: options.origin === null ? null : buildSignInReturnURL(options.origin),
+    },
+  });
+
   const files = buildNixieFiles(actors, options.fileStorage, vault.scrubBytes);
   const log = scrubLog(options.log, vault.scrubText);
   const sandboxLog = makeSandboxLog(log);

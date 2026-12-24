@@ -36,6 +36,7 @@ function setupTest() {
     clock,
     sessionRecheckMs: 60_000,
     files: null,
+    finishSignIn: null,
     connections: [],
     framePages: [],
     origin: null,

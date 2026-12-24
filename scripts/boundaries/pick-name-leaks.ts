@@ -89,6 +89,18 @@ const exceptions = [
     reason: 'a code is what you type to sign a device in',
   },
   {
+    where: 'modules/http-surface/src/returns',
+    names: ['code'],
+    reason:
+      'a code is what an outside service sends your browser back with, to be traded for a token',
+  },
+  {
+    where: 'modules/secrets/src/sign-in',
+    names: ['code'],
+    reason:
+      'a code is what an outside service sends your browser back with, to be traded for a token',
+  },
+  {
     where: 'modules/agent/src',
     names: ['threads'],
     reason: "the agent runs threads, as the design's table allows",

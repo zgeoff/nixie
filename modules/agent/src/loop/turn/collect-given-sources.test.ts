@@ -21,6 +21,7 @@ function setupTest() {
       ),
     input: (turnID: string): RecordSpec => ({
       kind: 'input',
+      zone: 'UTC',
       turnID,
       wake: false,
       messageID: `m-${turnID}`,
@@ -29,6 +30,7 @@ function setupTest() {
     }),
     context: (turnID: string, itemID: string, version: number): RecordSpec => ({
       kind: 'context',
+      zone: 'UTC',
       turnID,
       sources: [{ type: 'memory.item', id: itemID }],
       shownItems: [`memory:${itemID}@${String(version)}`],
@@ -86,7 +88,7 @@ test("it keeps the compacting turn's context and drops what came before the summ
     ctx.ended('t-1'),
     ctx.input('t-2'),
     ctx.context('t-2', 'pin', 1),
-    { kind: 'compacted', turnID: 't-2', requestID: 'r-1' },
+    { kind: 'compacted', zone: 'UTC', turnID: 't-2', requestID: 'r-1' },
     ctx.context('t-2', 'after', 1),
   );
 
@@ -102,7 +104,7 @@ test('it keeps only the context that came after a renewal', () => {
     ctx.ended('t-1'),
     ctx.input('t-2'),
     ctx.context('t-2', 'pin', 1),
-    { kind: 'renewed', reason: 'forget', afterMessageID: null, sources: [] },
+    { kind: 'renewed', zone: 'UTC', reason: 'forget', afterMessageID: null, sources: [] },
     ctx.context('t-2', 'after', 1),
   );
 

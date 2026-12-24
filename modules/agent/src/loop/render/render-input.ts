@@ -10,8 +10,6 @@ import { frameSystemMessage } from './frame-system-message.ts';
 import { toBlockID } from './to-block-id.ts';
 
 export interface InputFrame {
-  // The zone of a record that names none of its own.
-  readonly homeZone: string;
   readonly ownerName: string;
 }
 
@@ -39,7 +37,7 @@ export function renderInput(
     return text;
   }
 
-  const zone = record.zone ?? frame.homeZone;
+  const zone = record.zone;
 
   const gaps = {
     ...(record.sinceTurnMs === undefined ? {} : { sinceTurnMs: record.sinceTurnMs }),

@@ -1,6 +1,7 @@
 import type { EventEnvelope, ScrubPayload, SealedSecret, Service } from '@heynixie/kernel';
 import type { ScanOptions, SecretMatch } from '../scan/types.ts';
 import type { Unsealing } from '../sealed/types.ts';
+import type { FinishSignIn, SignInBrowsers } from '../sign-in/types.ts';
 import type { SecretScrub } from '../types.ts';
 import type { SECRETS_SERVICE } from './attach-use.ts';
 import type { MountedSecret } from './build-mounted-use.ts';
@@ -10,6 +11,9 @@ export interface SecretsOptions {
   // add one while nixie runs, such as a token that was replaced, and never takes one out. Nothing
   // stores them.
   readonly alsoKnown: ReadonlySet<string>;
+
+  // The browsers you sign in with. Left out, nixie refuses to start a feature with a browser sign-in.
+  readonly browsers?: SignInBrowsers;
 }
 
 // The plan's scrubText and the files service's scrubBytes cut out every secret nixie knows.
@@ -31,4 +35,7 @@ export interface SecretsService
 
   // Whether an event's payload holds a secret, or may hold one, for whoever copies the log.
   readonly canHoldSecret: (event: Pick<EventEnvelope, 'clear' | 'kind'>) => boolean;
+
+  // For the web server's return page.
+  readonly finishSignIn: FinishSignIn;
 }

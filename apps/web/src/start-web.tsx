@@ -7,6 +7,7 @@ import { subscribeToBrowserEvents } from './system/lock/subscribe-to-browser-eve
 import type { WebModule } from './system/modules/types.ts';
 import { documentBody } from './system/shell/document-body.ts';
 import { WebApp } from './system/shell/web-app.tsx';
+import { takeSignInReturn } from './system/sign-in/take-sign-in-return.ts';
 import { themeStorageKey } from './system/theme/theme-storage-key.ts';
 import { updateDocumentTheme } from './system/theme/update-document-theme.ts';
 import { browserTabStorage } from './system/unsent/browser-tab-storage.ts';
@@ -20,6 +21,15 @@ export interface WebOptions {
 // Starts the web client in the page that the build made. A distribution's web entry calls it once.
 export function startWeb(options: WebOptions): void {
   updateDocumentTheme(themeStorageKey);
+
+  // before anything else reads the address
+  const signInReturn = takeSignInReturn({
+    pathname: globalThis.location.pathname,
+    hash: globalThis.location.hash,
+    replace: (path) => {
+      globalThis.history.replaceState(null, '', path);
+    },
+  });
 
   const root = globalThis.document.querySelector('#root');
 
@@ -40,7 +50,13 @@ export function startWeb(options: WebOptions): void {
 
   createRoot(root).render(
     <StrictMode>
-      <WebApp client={client} lock={lock} modules={options.modules} now={readNow} />
+      <WebApp
+        client={client}
+        lock={lock}
+        modules={options.modules}
+        now={readNow}
+        signInReturn={signInReturn}
+      />
     </StrictMode>,
   );
 }

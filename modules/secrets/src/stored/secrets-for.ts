@@ -178,6 +178,7 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
           }
         }
       },
+      readValue: (tx, ref) => readSecretValue(tx, context, ref),
       source: (ref, read) => ({
         read: () => read((tx) => readSecretValue(tx, context, ref)),
       }),

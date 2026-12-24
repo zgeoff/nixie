@@ -1,6 +1,12 @@
 import { expect, onTestFinished, test } from 'bun:test';
+import { buildNixieClient, clientHeaderName } from '@heynixie/contract';
 import { waitFor } from '@zgeoff/testing';
 import { startGardenSmall } from './start-garden-small.ts';
+
+interface GardenReturn {
+  readonly state: string;
+  readonly iss: string;
+}
 
 async function setupTest() {
   const garden = await startGardenSmall(() => ({
@@ -12,6 +18,30 @@ async function setupTest() {
 
   return {
     ...garden,
+
+    // Comes back from the garden service as a page does, on the session of the token.
+    finish: async (token: string, given: GardenReturn) => {
+      const query = new URLSearchParams({ ...given, code: 'code-foxglove' });
+
+      const back = await fetch(`${garden.origin}/sign-in/return?${query.toString()}`, {
+        redirect: 'manual',
+      });
+
+      const fragment = new URLSearchParams(back.headers.get('location')?.split('#')[1]);
+
+      const client = buildNixieClient({
+        baseURL: garden.origin,
+        fetch: (url, init) => fetch(url, init),
+        headers: { [clientHeaderName]: 'test', authorization: `Bearer ${token}` },
+      });
+
+      return client.session.finishSignIn({
+        state: fragment.get('state') ?? '',
+        code: fragment.get('code'),
+        error: fragment.get('error'),
+        issuer: fragment.get('iss'),
+      });
+    },
 
     // Opens a connection as a script does, and keeps what comes back.
     connect: (token: string) => {
@@ -150,4 +180,51 @@ test('it stops serving the page of a ticket once its session is signed out', asy
   const body = await response.text();
 
   expect([response.status, body]).toStrictEqual([404, 'not found']);
+});
+
+test('it takes the return of a sign-in from the screen that started it, and from no other session', async () => {
+  const ctx = await setupTest();
+  const screen = await ctx.signIn('screen');
+  const other = await ctx.signIn('app');
+  const state = await screen.connect();
+
+  const given = { state, iss: 'https://accounts.garden.test' };
+
+  const elsewhere = await ctx.finish(other.token, given);
+
+  const askedBefore = ctx.asked.length;
+
+  const finished = await ctx.finish(screen.token, given);
+
+  expect({
+    elsewhere,
+    askedBefore,
+    finished,
+    codes: ctx.asked.map(([path, form]) => [path, form.get('code')]),
+    signIns: ctx.signIns,
+  }).toStrictEqual({
+    elsewhere: { kind: 'refused', reason: 'other-session' },
+    askedBefore: 0,
+    finished: { kind: 'finished', to: '/garden' },
+    codes: [['/token', 'code-foxglove']],
+    signIns: { kept: 1, failed: [] },
+  });
+});
+
+test('it logs no code of a return, finished or refused', async () => {
+  const ctx = await setupTest();
+  const screen = await ctx.signIn('screen');
+  const kept = await screen.connect();
+
+  await ctx.finish(screen.token, { state: kept, iss: 'https://accounts.garden.test' });
+
+  const wrong = await screen.connect();
+
+  const refused = await ctx.finish(screen.token, {
+    state: wrong,
+    iss: 'https://elsewhere.garden.test',
+  });
+
+  expect(refused).toStrictEqual({ kind: 'refused', reason: 'wrong-issuer' });
+  expect(ctx.lines.join('\n')).not.toContain('code-foxglove');
 });

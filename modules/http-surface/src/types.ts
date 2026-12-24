@@ -223,6 +223,11 @@ export interface SessionPort {
   readonly canRunLocked: (operation: string, lockedBy: Exclude<LockedBy, 'open'>) => boolean;
 }
 
+// Finishes a sign-in to an outside service, for the session that started it. The secrets service has it.
+export type FinishSignIn = (
+  asked: ContractInputs['session']['finishSignIn'] & { readonly sessionID: string },
+) => Promise<SessionOutputs['finishSignIn']>;
+
 // Who sent a request, as the distribution picks a capability by.
 export type Caller =
   | SessionCaller
@@ -415,6 +420,9 @@ export interface HTTPTransportOptions {
 
   // The bytes of uploads and opened files, or null for a nixie that takes no files.
   readonly files: FilesPort | null;
+
+  // Or null for a nixie where no feature signs in through your browser.
+  readonly finishSignIn: FinishSignIn | null;
 
   // The connections and the framed pages of the features that this nixie has.
   readonly connections: readonly LiveConnection[];

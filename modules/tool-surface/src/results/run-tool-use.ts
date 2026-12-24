@@ -6,7 +6,7 @@ import type {
   ToolUse,
   TranslatedInput,
 } from '@heynixie/agent';
-import type { ActionResult } from '@heynixie/kernel';
+import type { ActionResult, Listing } from '@heynixie/kernel';
 import type { OverLimit } from '@heynixie/threads';
 import { readShownZone } from '../read-shown-zone.ts';
 import { fillListing } from '../schema/fill-listing.ts';
@@ -23,13 +23,13 @@ export async function runToolUse(
 ): Promise<ToolOutcome> {
   const host = parts.host;
   const options = parts.options;
-  const found = step.capability.findListing(use.name);
+  const found = parts.tools.findTool(step.capability, use.name);
 
   if (found === null) {
     return buildInvalidOutcome(`You have no tool named ${use.name}.`);
   }
 
-  const decision = await readDecision(parts, use, found.operation);
+  const decision = await readDecision(parts, use, found);
 
   if (decision.kind === 'stop') {
     return {
@@ -79,11 +79,12 @@ export async function runToolUse(
   });
 }
 
-function readDecision(parts: SurfaceParts, use: ToolUse, operation: string): Promise<GateDecision> {
+// The gate reads the tool's own name, because a model may also call a tool by its operation's.
+function readDecision(parts: SurfaceParts, use: ToolUse, found: Listing): Promise<GateDecision> {
   const query = {
     threadID: use.threadID,
-    operation,
-    name: use.name,
+    operation: found.operation,
+    name: found.toolName,
     seen: use.seen,
     seenItems: use.seenItems,
   };

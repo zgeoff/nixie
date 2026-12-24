@@ -1,4 +1,5 @@
 import type { EventEnvelope } from '@heynixie/kernel';
+import { SIGN_IN_KINDS } from '../sign-in/sign-in-kinds.ts';
 import { SECRETS_SERVICE } from './attach-use.ts';
 import { SITES_KINDS } from './sites-projection.ts';
 
@@ -6,6 +7,9 @@ import { SITES_KINDS } from './sites-projection.ts';
 const HARMLESS_KINDS: ReadonlySet<string> = new Set([
   SITES_KINDS.removed,
   SITES_KINDS.signedIn,
+  SIGN_IN_KINDS.sent,
+  SIGN_IN_KINDS.ended,
+  SIGN_IN_KINDS.troubleChanged,
   `${SECRETS_SERVICE}.secret-renewal`,
 ]);
 

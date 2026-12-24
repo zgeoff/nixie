@@ -5,6 +5,7 @@ import { renderRenewal } from './render-renewal.ts';
 function setupTest() {
   const record: LoopRecord = {
     kind: 'renewed',
+    zone: 'Australia/Sydney',
     reason: 'forget',
     afterMessageID: null,
     sources: [],
@@ -44,7 +45,7 @@ test("it frames each message as the live transcript does: the owner's in v1's ow
         ],
       },
     },
-    { homeZone: 'Australia/Sydney', ownerName: 'Robin' },
+    { ownerName: 'Robin' },
   );
 
   expect(rendered).toBe(
@@ -76,7 +77,7 @@ test('it frames a delivered message with no type as a message', () => {
         ],
       },
     },
-    { homeZone: 'Australia/Sydney', ownerName: 'Robin' },
+    { ownerName: 'Robin' },
   );
 
   expect(rendered).toEndWith(
@@ -102,7 +103,7 @@ test('it marks what the owner said aloud as spoken', () => {
         ],
       },
     },
-    { homeZone: 'Australia/Sydney', ownerName: 'Robin' },
+    { ownerName: 'Robin' },
   );
 
   expect(rendered).toEndWith(
@@ -113,9 +114,7 @@ test('it marks what the owner said aloud as spoken', () => {
 test('it renders nothing for an erased renewal', () => {
   const ctx = setupTest();
 
-  expect(
-    renderRenewal(ctx.record, { kind: 'erased' }, { homeZone: 'UTC', ownerName: 'Robin' }),
-  ).toBeNull();
+  expect(renderRenewal(ctx.record, { kind: 'erased' }, { ownerName: 'Robin' })).toBeNull();
 });
 
 test.each([
@@ -127,7 +126,7 @@ test.each([
   const rendered = renderRenewal(
     ctx.record,
     { kind: 'present', payload: { messages } },
-    { homeZone: 'Australia/Sydney', ownerName: 'Robin' },
+    { ownerName: 'Robin' },
   );
 
   expect(rendered).toBeNull();

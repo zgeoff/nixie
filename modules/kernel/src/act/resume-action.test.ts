@@ -46,6 +46,16 @@ async function setupTest() {
     },
   });
 
+  const sign = kit.operation({
+    description: 'Signs a bed with whose answer approved it.',
+    input: z.object({ name: z.string() }),
+    output: z.object({ approvedBy: z.unknown() }),
+    impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
+    describe: (input) => ({ sentence: `Sign ${input.name}.`, fields: [] }),
+    apply: (tx) =>
+      Promise.resolve(done({ approvedBy: tx.action.approvedBy && [...tx.action.approvedBy] })),
+  });
+
   const digs: string[] = [];
 
   // Each runs as the dig's description is drawn, as when a claim checks it is current.
@@ -80,7 +90,12 @@ async function setupTest() {
   const stops: Promise<unknown>[] = [];
 
   const garden = kit.feature({
-    operations: { 'garden.stamp': stamp, 'garden.copy': copy, 'garden.dig': dig },
+    operations: {
+      'garden.stamp': stamp,
+      'garden.copy': copy,
+      'garden.sign': sign,
+      'garden.dig': dig,
+    },
     projections: [
       kit.projection({
         name: 'waterings',
@@ -285,6 +300,54 @@ test('it applies an answered action with the seq of its own start, before a chan
       ],
     },
     isWateredLater: true,
+  });
+});
+
+test('it tells an approved action the cause of the answer', async () => {
+  const ctx = await setupTest();
+
+  const gate = ctx.capability(undefined, { cause: [{ type: 'garden.bed', id: 'gate' }] });
+
+  await gate.act('garden.sign', { name: 'north' });
+
+  const session = { type: 'garden.bed', id: 'your-session' };
+
+  const answer = await ctx.readOpenAnswer(gate);
+  const answered = await ctx.answer(ctx.capability(undefined, { cause: [session] }), answer);
+
+  expect(answered).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    value: {
+      kind: 'answered',
+      result: {
+        kind: 'done',
+        actionID: expect.any(String),
+        value: { approvedBy: [session] },
+        sources: [],
+      },
+    },
+    sources: [
+      { type: 'kernel.question', id: expect.any(String) },
+      { type: 'kernel.action', id: expect.any(String) },
+    ],
+  });
+});
+
+test('it tells an action allowed at once that nobody approved it', async () => {
+  const ctx = await setupTest();
+
+  const gate = ctx.capability(undefined, { cause: [{ type: 'garden.bed', id: 'gate' }] });
+
+  await gate.act('garden.sign', { name: 'north' });
+
+  const signed = await gate.act('garden.sign', { name: 'south' });
+
+  expect(signed).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    value: { approvedBy: null },
+    sources: [],
   });
 });
 

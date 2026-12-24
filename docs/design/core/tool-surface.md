@@ -60,6 +60,7 @@ const running = agent.create({
   buildSurface: (host) =>
     createToolSurface(host, {
       startsLoaded: ['memory.recall', 'web.search'], // the rest wait for a search
+      tools: { 'kernel.withdraw': { name: 'proposal_withdraw', description, fields } },
       gate: skills.gate,
       threadNames, // what to call a thread in a sentence
       wordRuling: rules.renderHeld,
@@ -76,6 +77,7 @@ function createToolSurface(host: SurfaceHost, options: ToolSurfaceOptions): Assi
 
 interface ToolSurfaceOptions {
   startsLoaded: readonly string[] | 'all'; // operations, by full name
+  tools?: Record<string, ToolWording>; // left out: each operation's own words
   gate?: InstructionGate; // left out: nothing has instructions to read first
   threadNames: (wired: WiredRead, threadID: string) => Promise<ThreadNames>;
   // null or left out: reason.text, as it is
@@ -84,6 +86,12 @@ interface ToolSurfaceOptions {
   triggers?: ReadTriggers; // as built
   listShownItems?: ListShownItems; // which items a result showed the model
   log: Log; // each fault gives the operation and the error's class, and no words
+}
+
+interface ToolWording {
+  name?: string;
+  description?: string;
+  fields?: Record<string, string>; // the description of a field of the input, by its name
 }
 
 interface ThreadNames {
@@ -129,6 +137,7 @@ interface ToolSurface {
     carried: readonly string[]; // the tool names that the last transcript held as loaded
   }) => Promise<ToolList>;
   use: (use: ToolUse) => Promise<ToolOutcome>; // ToolUse gains loaded: the names this transcript loaded
+  findOperation: (name: string) => string | null; // the operation behind a tool's name
 }
 
 // The model reads loaded, then carried.
@@ -229,6 +238,9 @@ already began with input that reads differently, it answers what became of the f
   starts loaded, these too, and a trigger that comes or goes opens a transcript at the next turn.
 - Two tools with one name stop the start when both come from features, and leave the later one out
   when either is brought. The report names both operations.
+- A name in `tools` belongs to its operation. Another operation whose tool has that name is left out
+  and reported. The start refuses `tools` with an operation that isn't installed, a field that the
+  operation lacks, a name that a model API refuses, or one name twice.
 
 ### On demand
 
@@ -362,8 +374,8 @@ compaction later opens with the new form.
   with v1 settles it.
 - **The distribution says what starts loaded.** Turned down: a flag on the operation, because one
   feature can't see the others.
-- **An operation declares its tool's name.** Turned down: a distribution that renames one, because
-  no distribution needs to.
+- **A feature's operation declares its tool's name, and the distribution words the kernel's.** The
+  kernel knows no conversation or task, so its words can't name one.
 - **Assumes each model API takes a tool form late and keeps its cache.** One provider documents it.
   [Agent](agent.md#designers-calls-and-assumptions) says how the builder checks each API. A provider
   that refuses such a form sets `canLoadTools: false`. One that only loses its cache doesn't.

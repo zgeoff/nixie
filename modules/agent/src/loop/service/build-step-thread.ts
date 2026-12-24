@@ -215,13 +215,13 @@ export function buildStepThread<S extends Scope>(
       runsWhileHeld: options.runsWhileHeld === true,
       knownTurns: parts.knownTurns,
       readKept: async (key, toolName) => {
-        const listing = step.capability.findListing(toolName);
+        const operation = tools.findOperation(toolName);
 
-        if (listing === null) {
+        if (operation === null) {
           return null;
         }
 
-        const result = await step.findAction(key, listing.operation);
+        const result = await step.findAction(key, operation);
 
         if (result === null) {
           return null;
@@ -229,7 +229,7 @@ export function buildStepThread<S extends Scope>(
 
         const shortID = await readActionID(result, parts.readShortID);
 
-        return { operation: listing.operation, result, shortID };
+        return { operation, result, shortID };
       },
       isInterrupted: () => step.interrupted.aborted,
       readUnread: async () => {

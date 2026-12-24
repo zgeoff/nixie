@@ -6,6 +6,7 @@ import { threads } from '@heynixie/threads';
 import type { Message } from '@heynixie/threads';
 import { buildBench, buildDesk } from '@heynixie/threads/test-utils';
 import { createWordingFaults } from '../create-wording-faults.ts';
+import { createToolWords } from '../list/create-tool-words.ts';
 import { makeMessageWording } from './make-message-wording.ts';
 
 async function setupTest() {
@@ -57,6 +58,7 @@ async function setupTest() {
       log: () => {},
     },
     faults: createWordingFaults(() => {}),
+    tools: createToolWords({ findOperation: () => null }, { log: () => {} }),
   });
 
   const reader = { threadID: 'call', findOperation: () => null };

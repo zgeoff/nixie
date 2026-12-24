@@ -18,6 +18,7 @@ function setupTest() {
       ),
     input: (turnID: string, atMs: number): RecordSpec => ({
       kind: 'input',
+      zone: 'UTC',
       turnID,
       wake: false,
       messageID: `m-${turnID}`,

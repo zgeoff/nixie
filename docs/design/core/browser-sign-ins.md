@@ -43,7 +43,7 @@ flowchart LR
 | Renews once for requests that arrive together                                      | kept, built | `it runs one refresh per credential at a time`                                                                                           |
 | Marks a sign-in failing after 3 renewals that fail, and working once one works     | kept        | `it marks the credential failing after 3 failed refreshes in a row`, `it returns a failing credential to active when a refresh succeeds` |
 | Asks for a new sign-in after a crash during a renewal                              | changed     | v2 tries again, and asks only when the provider refuses                                                                                  |
-| Tells the provider when a sign-in is removed                                       | kept, built | `it answers refused with the provider error when the revoke endpoint answers 400`                                                        |
+| Tells the provider when a sign-in is removed, and keeps what it answered           | changed     | v2 keeps the outcome without the provider's words. `it records a removal as $outcome when the revoke endpoint answers $status`           |
 
 ## Contracts
 
@@ -86,7 +86,7 @@ interface SignIn {
   account?: { issuer: string; subject: string };
 }
 
-// Each hook runs as its feature, with the asking action as its cause. It has no tx.action and no tx.send.
+// Each hook runs as its feature, in the same commit as the change it reports. It has no tx.action and no tx.send.
 interface SignInOptions<S extends Scope> {
   type: string;
 
@@ -120,7 +120,8 @@ type SignInFailure =
   | 'nothing-lasting'
   | 'removal-under-way'
   | 'provider-refused'
-  | 'provider-unreachable';
+  | 'provider-unreachable'
+  | 'not-kept'; // the browser locked or signed out before the token was saved, onSignedIn threw, or the sign-in to renew was narrowed
 
 // These three change nothing and call no hook. try-again: the code never left nixie.
 type SignInRefusal = 'not-found' | 'other-session' | 'try-again' | SignInFailure;
@@ -142,8 +143,16 @@ type FinishSignIn = (asked: {
 
 ```ts
 type NewSignInEvents = {
-  'secrets.sign-in-asked': { expiresAtMs: number; sessionID: string }; // sealed: verifier, provider, client, returnTo
-  'secrets.sign-in-ended': { outcome: 'signed-in' | SignInFailure };
+  // holder is the feature and its type. Sealed: verifier, provider, client, sites, returnTo
+  'secrets.sign-in-asked': {
+    holder: string;
+    sessionID: string;
+    stateDigest: string;
+    expiresAtMs: number;
+  };
+  // Written before the code goes, and again with false when it never left.
+  'secrets.sign-in-sent': { mayHaveLeft: boolean };
+  'secrets.sign-in-ended': { outcome: 'signed-in' | 'replaced' | SignInFailure };
   'secrets.trouble-changed': {
     ref: string;
     version: number;
@@ -158,7 +167,8 @@ type NewSignInEvents = {
 ### Asking and returning
 
 - `begin` belongs to the session in its action's cause. For an action that waited on a card, that is
-  the session that approved it. The tap is taken by that action.
+  the session that approved it, which the action names in `approvedBy`. The tap is taken by that
+  action.
 - The state is 32 random bytes, kept as a digest. The verifier is kept sealed. PKCE is always S256.
 - A sign-in lasts 10 minutes. A return after that is refused as `expired`. Nothing watches for the
   end: the page works it out from `expiresAtMs`.
@@ -169,16 +179,26 @@ type NewSignInEvents = {
   that names any issuer but `issuer` is always refused, also when the provider gave none. A return
   that names none is refused unless the provider says `namesNoIssuer`.
 - A feature sets `namesNoIssuer` only for a provider that its own code names, never from what a
-  server says about itself.
+  server says about itself. The feature takes an `issuer` only from its own code, or from metadata
+  that the issuer's own address served. Otherwise a server could name another provider's issuer, and
+  be handed that provider's codes.
+- `begin` refuses an `authorizeURL` or a `params` that sets a parameter only nixie may set, such as
+  `state` or `response_mode`.
 - The state is marked used just before the code is sent. When nothing could be sent, the answer is
-  `try-again`, and the state still works.
+  `try-again`, and the state still works. It still works after a lock too: a browser that locks as
+  the return comes in gets `try-again`, and one that was locked already gets the browser lock's own
+  refusal.
 - Once the code may have left, a silent provider or a crash ends the sign-in as
-  `provider-unreachable`. A code is never sent twice.
+  `provider-unreachable`. A connection that neither opens nor fails in 30 seconds counts as silent.
+  A code is never sent twice.
 - The account comes only from an ID token that the token site itself returned, after its issuer,
   audience and end date are checked.
-- With `replaces`, the new token takes the old ref, so bindings and rules stay. Another account is
-  refused.
+- With `replaces`, the new token takes the old ref, so bindings and rules stay. The records of the
+  earlier sign-in actions stay too. Another account is refused.
+- A return widens where a kept sign-in may go only when the action that asked says that it widens
+  access. Without that, a return for a sign-in that was narrowed in the meantime ends as `not-kept`.
 - A token that is refused after it arrived is revoked, unless a kept sign-in uses the same account.
+  With no account known, it isn't revoked while the sign-in that it was to renew is still kept.
 - The write that saves the token checks that this sign-in is still pending and that the session is
   live and unlocked. Otherwise the token is revoked.
 - The sites were approved with the asking action, so keeping the token asks nothing more.
@@ -189,9 +209,10 @@ type NewSignInEvents = {
   only the host that you named, and always over https.
 - Secrets keeps the ref behind `client.secret`, and reads it at each renewal, so a new client secret
   counts at once. A client secret has the placement `{ kind: 'client' }` and the token site as its
-  only origin. Removing one makes its sign-ins fail, and ends none.
+  only origin. Removing one, or moving it to another site, makes its sign-ins fail, and ends none.
 - Only a `4xx` that says the grant is gone ends a sign-in. Any other answer, or none, counts as a
-  failure, and the next try waits from 30 seconds up to 5 minutes.
+  failure, and nixie's own next try waits from 30 seconds up to 5 minutes. A request that needs the
+  token tries at once.
 - The third failure in a row, each at least 30 seconds after the last, says `failing`, whoever
   started the renewal. A failing sign-in still seals and sends. One renewal that works says
   `working`. The count is in memory, so a restart begins it again.
@@ -212,17 +233,17 @@ type NewSignInEvents = {
 
 ### What arrives in the middle
 
-| Arrives                | A sign-in                                                                   | A renewal or a removal                                                                         |
-| ---------------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| a forget               | of the asking action: the pending sign-in goes, and a return is `not-found` | of the secret: requests are cut off, the provider is told, then the value goes                 |
-| a pause                | finishes, because you are doing it                                          | goes on, so no sign-in is lost to a long pause                                                 |
-| a restore              | A pending one has passed its 10 minutes                                     | An old token may be dead. The first renewal finds out, and says `ended`                        |
-| a crash or restart     | goes on, unless the code had gone out                                       | A renewal runs again. A removal may tell the provider twice                                    |
-| a silent service       | ends as `provider-unreachable` after 30 seconds                             | counts as a failure. A removal records `unknown`                                               |
-| the same request twice | The second return is `not-found`                                            | One renewal serves all that wait                                                               |
-| an older store         | has none                                                                    | A missing field reads as working, with no account and no resource                              |
-| a rule that now denies | The token request is refused, and it ends as `provider-unreachable`         | A failure with the reason `denied`                                                             |
-| a disconnected account | A sign-in that replaces it is refused at its return                         | The renewal's answer is dropped, and its token revoked, unless a kept sign-in shares the grant |
+| Arrives                | A sign-in                                                                   | A renewal or a removal                                                                                                                                   |
+| ---------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| a forget               | of the asking action: the pending sign-in goes, and a return is `not-found` | of the secret: requests are cut off, the provider is told, then the value goes                                                                           |
+| a pause                | finishes, because you are doing it                                          | goes on, so no sign-in is lost to a long pause                                                                                                           |
+| a restore              | A pending one has passed its 10 minutes                                     | Both wait until you resume, and only a renewal that a request waits for goes on. An old token may be dead. The first renewal finds out, and says `ended` |
+| a crash or restart     | goes on, unless the code had gone out                                       | A renewal runs again. A removal may tell the provider twice                                                                                              |
+| a silent service       | ends as `provider-unreachable` after 30 seconds                             | counts as a failure. A removal records `unknown`                                                                                                         |
+| the same request twice | The second return is `not-found`                                            | One renewal serves all that wait                                                                                                                         |
+| an older store         | has none                                                                    | A missing field reads as working, with no account and no resource                                                                                        |
+| a rule that now denies | The token request is refused, and it ends as `provider-unreachable`         | A failure with the reason `denied`                                                                                                                       |
+| a disconnected account | A sign-in that replaces it is refused at its return                         | The renewal's answer is dropped, and its token revoked, unless a kept sign-in shares the grant                                                           |
 
 ## Contracts shared with other pieces
 
@@ -245,6 +266,8 @@ type NewSignInEvents = {
 - **A provider may be told twice that a sign-in ended,** after a crash. The second is refused there.
 - **A sign-in is lost when nixie stops between the provider's answer and the commit.** The page says
   that it failed, and you sign in again.
+- **With no ID token, removing one of two sign-ins to an account can end the other.** nixie can't
+  tell that they share a grant. The other then shows as ended, and you sign in again.
 - **Signing in again with no ID token may bring another account.** nixie can't tell, and the page
   says so.
 

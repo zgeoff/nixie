@@ -32,6 +32,7 @@ const placement = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('query'), name: z.string().min(1) }),
   z.strictObject({ kind: z.literal('basic'), user: z.string() }),
   z.strictObject({ kind: z.literal('typed'), cardPart }),
+  z.strictObject({ kind: z.literal('client') }),
   z.strictObject({ kind: z.literal('stand-in'), header, standIn: z.string().min(1), scheme }),
 ]);
 

@@ -103,6 +103,32 @@ const unlockedSchema = z.discriminatedUnion('kind', [
 
 // The devices that were signed out, by name, this one among them.
 const signedOutSchema = z.object({ ended: z.array(z.string().nullable()) });
+
+const finishedSignInSchema = z.discriminatedUnion('kind', [
+  // The page of nixie to open next.
+  z.object({ kind: z.literal('finished'), to: z.string() }),
+  z.object({
+    kind: z.literal('refused'),
+    reason: z.enum([
+      // These three changed nothing, and the last one can be asked again.
+      'not-found',
+      'other-session',
+      'try-again',
+
+      // These ended the sign-in.
+      'refused-by-you',
+      'expired',
+      'wrong-issuer',
+      'other-account',
+      'nothing-lasting',
+      'removal-under-way',
+      'provider-refused',
+      'provider-unreachable',
+      'not-kept',
+    ]),
+  }),
+]);
+
 const listedSchema = z.object({ operations: z.array(wireListing).readonly() });
 
 // The whole hand-written contract. Every feature is reached through operations.act, so adding an
@@ -166,6 +192,19 @@ export const contract = {
         }),
       )
       .output(addedPasskeySchema),
+
+    // Finishes a sign-in to an outside service that this session started, with what the service sent
+    // the browser back with. issuer is the return's iss.
+    finishSignIn: signedIn
+      .input(
+        z.object({
+          state: z.string().min(1).max(200),
+          code: z.string().max(8000).nullable(),
+          error: z.string().max(1000).nullable(),
+          issuer: z.string().max(2000).nullable(),
+        }),
+      )
+      .output(finishedSignInSchema),
   },
   operations: {
     list: signedIn.input(z.object({})).output(listedSchema),

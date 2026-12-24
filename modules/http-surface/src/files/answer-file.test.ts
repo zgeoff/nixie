@@ -128,6 +128,7 @@ function setupTest() {
     clock,
     sessionRecheckMs: 60_000,
     files: web,
+    finishSignIn: null,
     connections: [],
     framePages: [],
     origin: null,

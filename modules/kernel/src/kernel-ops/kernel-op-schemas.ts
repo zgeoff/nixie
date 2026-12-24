@@ -389,7 +389,7 @@ export const KERNEL_OP_SCHEMAS = {
       about: field
         .subject()
         .describe(
-          'Lists only the actions done for this one thing, such as a task, and those that read or drew on it.',
+          'Lists only the actions done for this one thing, and those that read or drew on it.',
         )
         .exactOptional(),
       query: z
@@ -428,9 +428,7 @@ export const KERNEL_OP_SCHEMAS = {
       ),
   }) satisfies z.ZodType<ActivityPage>,
   withdrawRequest: z.strictObject({
-    proposalID: z
-      .string()
-      .describe('The ID of the proposal, as proposal.list_pending shows it, such as p5k2m8x3qa.'),
+    proposalID: z.string().describe('The short ID of the question.'),
   }),
   withdrawResult: z.object({ status: z.enum(['withdrawn', 'closed']) }),
   withdrawRefusal: z.object({

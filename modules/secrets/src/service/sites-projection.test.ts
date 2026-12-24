@@ -77,7 +77,7 @@ async function setupTest() {
     const head = await stored.create(tx, value, { label: 'mail', prefix: 'mail/account/' });
 
     if (value.startsWith('refresh-')) {
-      await writeOwnSites(tx, head.ref, { sites, signIn });
+      await writeOwnSites(tx, head.ref, { sites, signIn }, { kind: 'default' });
     }
 
     return head.ref;

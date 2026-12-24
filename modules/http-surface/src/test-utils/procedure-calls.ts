@@ -20,6 +20,8 @@ export const procedureCalls: Readonly<
     client.session.beginPasskey({ by: { kind: 'sign-in-code' }, endsOthers: false }),
   'session.finishPasskey': (client) =>
     client.session.finishPasskey({ clientActionID: 'press-1', response: {}, label: null }),
+  'session.finishSignIn': (client) =>
+    client.session.finishSignIn({ state: 's1', code: 'c1', error: null, issuer: null }),
   'operations.list': (client) => client.operations.list({}),
   'operations.act': (client) =>
     client.operations.act({ operation: 'example.write', input: { text: 'hi' } }),

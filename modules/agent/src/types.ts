@@ -265,6 +265,10 @@ export interface ToolsAsk {
 export interface ToolSurface {
   readonly readTools: (asked: ToolsAsk) => Promise<ToolList>;
   readonly use: (use: ToolUse) => Promise<ToolOutcome>;
+
+  // The operation behind a tool's name, or null when the thread has no such tool, or the tool runs no
+  // operation of its own.
+  readonly findOperation: (name: string) => string | null;
 }
 
 // The model provider. A provider streams deltas, then ends with exactly one answer or failure.

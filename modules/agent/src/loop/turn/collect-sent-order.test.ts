@@ -13,12 +13,19 @@ function setupTest() {
         .with('input', () => ({
           ...base,
           kind: 'input',
+          zone: 'UTC',
           wake: false,
           messageID: eventID,
           source: { type: 'chat.message', id: eventID },
           sentAtMs: 1,
         }))
-        .with('context', () => ({ ...base, kind: 'context', sources: [], shownItems: [] }))
+        .with('context', () => ({
+          ...base,
+          kind: 'context',
+          zone: 'UTC',
+          sources: [],
+          shownItems: [],
+        }))
         .otherwise(() => ({
           ...base,
           kind: 'message',

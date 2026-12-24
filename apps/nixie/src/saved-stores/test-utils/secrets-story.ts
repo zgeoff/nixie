@@ -12,6 +12,7 @@ const KEPT = [
   'gift-card',
   'workbench',
   'potting-bench',
+  'market-client',
   'orchard-account',
   'meadow-account',
   'marsh-account',

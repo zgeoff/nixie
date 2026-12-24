@@ -5,6 +5,7 @@ import { act, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createBrowserLock } from '../lock/create-browser-lock.ts';
 import { subscribeToBrowserEvents } from '../lock/subscribe-to-browser-events.ts';
+import type { SignInReturn } from '../sign-in/types.ts';
 import { buildLiveStreams } from '../test-utils/build-live-streams.ts';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
 import { browserTabStorage } from '../unsent/browser-tab-storage.ts';
@@ -33,7 +34,12 @@ function setupTest() {
 
   const gardenModule = {
     name: 'garden',
-    nav: [{ label: 'Garden', to: '/garden' }],
+    nav: [
+      { label: 'Garden', to: '/garden' },
+
+      // the test's browser keeps no address, so a link stands for the one that a service sent you to
+      { label: 'Return', to: '/sign-in/finish' },
+    ],
     routes: (root: AnyRoute): readonly AnyRoute[] => [
       createRoute({
         getParentRoute: () => root,
@@ -58,7 +64,16 @@ function setupTest() {
     stub,
     lock,
     user: userEvent.setup(),
-    show: () => render(<WebApp client={client} lock={lock} modules={[gardenModule]} now={now} />),
+    show: (signInReturn: SignInReturn | null = null) =>
+      render(
+        <WebApp
+          client={client}
+          lock={lock}
+          modules={[gardenModule]}
+          now={now}
+          signInReturn={signInReturn}
+        />,
+      ),
     leave: () => {
       act(() => {
         globalThis.dispatchEvent(new Event('pagehide'));
@@ -200,4 +215,30 @@ test('it goes to the sign-in form when you sign out of a locked browser', async 
   });
 
   expect(ctx.stub.signOuts.count).toBe(1);
+});
+
+test('it finishes a sign-in that came back to a locked browser once you open it, and then opens its page', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateLock({ isLocked: true, lockNumber: 1 });
+  ctx.stub.updateFinishedSignIn({ kind: 'finished', to: '/garden' });
+
+  const returned = { state: 's1', code: 'c1', error: null, issuer: 'https://accounts.example' };
+  const rendered = ctx.show(returned);
+
+  await rendered.findByRole('button', { name: 'Open with your passkey' });
+
+  const before = ctx.stub.returns.length;
+
+  // as another tab does with your passkey
+  await ctx.stub.nixie.client.session.unlock({ lockNumber: 1, evidence: null });
+
+  ctx.lock.check();
+
+  const link = await rendered.findByRole('link', { name: 'Return' });
+
+  await ctx.user.click(link);
+  await rendered.findByRole('textbox', { name: 'What the koi eat' });
+
+  expect({ before, returns: ctx.stub.returns }).toStrictEqual({ before: 0, returns: [returned] });
 });

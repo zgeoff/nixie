@@ -1,4 +1,5 @@
 import { nameLog } from '@heynixie/logger';
+import { match } from 'ts-pattern';
 import { systemActor } from '../../authoring/system-actor.ts';
 import type { SubjectRef } from '../../core-tier/types.ts';
 import { cutSilentRequests } from '../../network/cut-silent-requests.ts';
@@ -53,7 +54,7 @@ export function buildFeatureLoops(
       work: async (atMs, signals) => {
         const signal = signals.signal;
 
-        if (worker.runsWhileHeld !== true && parts.opened.context.allHeld.isHeld) {
+        if (parts.opened.context.allHeld.isHeld && !canRunHeld(worker, parts)) {
           return { nextAtMs: null, isWaiting: true };
         }
 
@@ -109,6 +110,15 @@ export function buildFeatureLoops(
       },
     };
   });
+}
+
+// A restored store lets no round reach anything, so a worker that needs its network waits there.
+function canRunHeld(worker: Worker<AnyScope>, parts: FeatureLoopParts): boolean {
+  return match(worker.runsWhileHeld)
+    .with(true, () => true)
+    .with('paused', () => parts.opened.context.restored.copyID === null)
+    .with(undefined, () => false)
+    .exhaustive();
 }
 
 // A round reads its places afresh, and notes in sources what it read them from.

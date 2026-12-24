@@ -56,6 +56,13 @@ export interface StubNixie {
   // Answers this lock from the next call on. It starts open, and never locks itself.
   readonly updateLock: (lock: Partial<LockAnswer>) => void;
 
+  // Answers a page that finishes an outside sign-in with this from the next call on. It starts as
+  // not-found.
+  readonly updateFinishedSignIn: (answer: ContractOutputs['session']['finishSignIn']) => void;
+
+  // What the page came back from an outside sign-in with, for each time it asked, in order.
+  readonly returns: readonly unknown[];
+
   // The lock number of each input the page sent, in order. nixie answers null to an older one.
   readonly inputs: readonly unknown[];
 
@@ -71,11 +78,13 @@ export interface StubNixie {
   // Holds each answer of the operation until the test resolves the gate, or loses it, as an
   // unreachable nixie does, once the test rejects the gate.
   readonly hold: (
-    name: OperationName | 'operations.find' | 'session.current',
+    name: OperationName | 'operations.find' | 'session.current' | 'session.finishSignIn',
   ) => PromiseWithResolvers<void>;
 
   // Answers the operation at once from the next call on, as before a hold.
-  readonly release: (name: OperationName | 'operations.find' | 'session.current') => void;
+  readonly release: (
+    name: OperationName | 'operations.find' | 'session.current' | 'session.finishSignIn',
+  ) => void;
 }
 
 // The real client on a stand-in for the browser's fetch, which answers each named operation as done
@@ -100,6 +109,8 @@ export function buildStubNixie(
   const askedTaps: unknown[] = [];
   const tapAnswer: { current: unknown } = { current: null };
   const finds: unknown[] = [];
+  const returns: unknown[] = [];
+  const finished: { answer: unknown } = { answer: { kind: 'refused', reason: 'not-found' } };
 
   const losing = new Set<unknown>();
 
@@ -159,6 +170,14 @@ export function buildStubNixie(
         await gates.get('operations.find');
 
         return Response.json({ json: found });
+      }
+
+      if (new URL(url).pathname.endsWith('/session/finishSignIn')) {
+        returns.push(body);
+
+        await gates.get('session.finishSignIn');
+
+        return Response.json({ json: finished.answer });
       }
 
       if (new URL(url).pathname.endsWith('/session/askTap')) {
@@ -243,6 +262,10 @@ export function buildStubNixie(
     uploads,
     finds,
     askedTaps,
+    returns,
+    updateFinishedSignIn: (answer) => {
+      finished.answer = answer;
+    },
     loseAnswer: (name) => {
       losing.add(name);
     },

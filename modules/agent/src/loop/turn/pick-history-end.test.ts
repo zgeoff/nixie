@@ -34,6 +34,7 @@ test("it ends just before the open turn's message that a clear kept", () => {
     { kind: 'cursor', messageID: 'm-2', erased: false },
     {
       kind: 'input',
+      zone: 'UTC',
       wake: false,
       turnID: 't-1',
       messageID: 'm-3',
@@ -52,6 +53,7 @@ test('it ends at the newest message read when the clear took the open turn too',
   const records = ctx.build(
     {
       kind: 'input',
+      zone: 'UTC',
       wake: false,
       turnID: 't-1',
       messageID: 'm-3',

@@ -327,6 +327,7 @@ async function writeAtCommit(
     asker: action.request,
     askedAtMs: action.askedAtMs,
     startedSeq: commit.started.startedSeq,
+    approvedBy: null,
     value: action.value,
     impact: judged.impact,
     cardContacts: judged.cardContacts,

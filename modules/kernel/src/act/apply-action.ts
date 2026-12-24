@@ -28,6 +28,9 @@ export interface ApplyRequest {
   readonly asker: ActionAsker;
   readonly askedAtMs: number;
   readonly startedSeq: number;
+
+  // the cause of the answer that approved it, or null when nobody was asked
+  readonly approvedBy: readonly SubjectRef[] | null;
   readonly value: unknown;
   readonly impact: JudgedImpact;
 
@@ -377,6 +380,7 @@ function buildApplyTx(deps: ActDeps, scope: ApplyScope): ApplyTx<AnyScope, unkno
       widensAccess: request.impact.widensAccess,
       appliedAtMs: ktx.nowMs,
       startedSeq: request.startedSeq,
+      approvedBy: request.approvedBy,
     },
     send: (intent) => {
       // Abandoned work can still run; a send it collected would wait in memory for no commit.

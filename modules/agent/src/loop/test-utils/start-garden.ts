@@ -112,7 +112,6 @@ export async function startGarden(options: GardenOptions = {}) {
       contextOperations: ['garden.look'],
       words: createModelWords({ readZone: () => Promise.resolve(zone.name), files: null }),
       newFence: () => 'c0ffee123456',
-      homeZone: 'UTC',
       ownerName: 'Robin',
       onUpdate: (update) => {
         updates.push(update);

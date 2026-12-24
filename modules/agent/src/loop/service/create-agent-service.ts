@@ -233,7 +233,6 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
           onUpdate: options.onUpdate ?? (() => {}),
           settings: DEFAULT_LOOP_SETTINGS,
           timeZone: zone,
-          homeZone: options.homeZone,
           ownerName: options.ownerName,
           active,
         };

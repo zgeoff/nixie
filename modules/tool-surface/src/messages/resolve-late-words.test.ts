@@ -6,6 +6,7 @@ import { startTestHost } from '@heynixie/kernel/test-utils';
 import { toTagged } from '@zgeoff/std';
 import { z } from 'zod';
 import { createWordingFaults } from '../create-wording-faults.ts';
+import { createToolWords } from '../list/create-tool-words.ts';
 import { resolveLateWords } from './resolve-late-words.ts';
 
 async function setupTest() {
@@ -51,6 +52,7 @@ async function setupTest() {
               nowMs: Date.parse('2027-06-01T09:00Z'),
             }),
             faults: createWordingFaults(() => {}),
+            tools: createToolWords({ findOperation: () => null }, { log: () => {} }),
             options: {
               startsLoaded: 'all',
               threadNames: () => Promise.reject(new Error('a late result names no thread')),

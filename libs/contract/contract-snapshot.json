@@ -3019,6 +3019,122 @@
       }
     }
   },
+  "session.finishSignIn": {
+    "input": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 8000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "issuer": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["state", "code", "error", "issuer"]
+      }
+    ],
+    "output": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "finished"
+              },
+              "to": {
+                "type": "string"
+              }
+            },
+            "required": ["kind", "to"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "refused"
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "not-found",
+                  "other-session",
+                  "try-again",
+                  "refused-by-you",
+                  "expired",
+                  "wrong-issuer",
+                  "other-account",
+                  "nothing-lasting",
+                  "removal-under-way",
+                  "provider-refused",
+                  "provider-unreachable",
+                  "not-kept"
+                ]
+              }
+            },
+            "required": ["kind", "reason"],
+            "additionalProperties": false
+          }
+        ]
+      }
+    ],
+    "errors": {
+      "FORBIDDEN": {
+        "status": null,
+        "data": null
+      },
+      "SESSION_LOCKED": {
+        "status": null,
+        "data": null
+      },
+      "STOPPED": {
+        "status": null,
+        "data": null
+      },
+      "UNAUTHORIZED": {
+        "status": null,
+        "data": null
+      }
+    }
+  },
   "session.recordInput": {
     "input": [
       {
