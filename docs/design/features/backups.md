@@ -172,6 +172,8 @@ From top to bottom, the page shows:
 - It shows while `waitsForResume` is `true` too, with the warning before a resume. The banner with
   the **Resume** button is on every page, so the warning stands straight under the banner, above
   every other notice, and you read it before you press.
+- With backups on, `nixie restore` prints the warning too, after the line that says nixie starts
+  held. So does `nixie stage-backup`, when it refuses because a restore waits.
 - The web shell draws each module's `Notice` (NEW) with its own lines above the page. A module's
   `Provider` sits outside the shell instead. A line there would push the box where you write below
   the edge of the window, and its link would load the whole app again.
