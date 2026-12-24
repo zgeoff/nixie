@@ -122,11 +122,11 @@ function isHostName(name: string): boolean {
 // Whether an IP address with a * writes a part in octal or hex. A request carries plain numbers, so it
 // meets none, and with a letter for the * it would pass as the name of a site.
 function isOtherNotation(host: string): boolean {
-  const parts = host.toLowerCase().split('.');
+  const parts = normalizeHost(host).split('.');
 
   return (
     host.includes('*') &&
-    parts.every((part) => /^(?:[\d*]+|0x[\da-f]*)$/u.test(part)) &&
+    parts.every((part) => /^(?:[\d*]+|0x[\da-f*]*)$/u.test(part)) &&
     parts.some((part) => /^0[\dx]/u.test(part))
   );
 }

@@ -102,6 +102,8 @@ test('it flags each name that no host can have, and never a pattern or another w
               '192.*.1.5',
               '192.168.001.*',
               '0x7f.*',
+              '0x7f.*.',
+              '0x7*.*',
               '*.007.example',
               'Bücher.example',
               '2130706433',
@@ -119,6 +121,8 @@ test('it flags each name that no host can have, and never a pattern or another w
     'it names the host %73hop.example, and a host has no scheme, port or path, so that name matches no place',
     'it names the host 192.168.001.*, and an IP address with a * takes each part as a plain number, such as 192.168.1.*, so that name matches no place',
     'it names the host 0x7f.*, and an IP address with a * takes each part as a plain number, such as 192.168.1.*, so that name matches no place',
+    'it names the host 0x7f.*., and an IP address with a * takes each part as a plain number, such as 192.168.1.*, so that name matches no place',
+    'it names the host 0x7*.*, and an IP address with a * takes each part as a plain number, such as 192.168.1.*, so that name matches no place',
   ]);
 });
 
@@ -152,6 +156,7 @@ test('it flags a payment frame that is no origin, and never one in capitals or a
               'https://*.skim.example:7*0000',
               'https://*.skim.example:*08080',
               'https://0x7f.*',
+              'https://0x*.*:443',
               'https://192.168.001.*:*',
               'https://10.*.1:8080',
               'https://*.1.20',
@@ -178,6 +183,7 @@ test('it flags a payment frame that is no origin, and never one in capitals or a
     'it names the payment frame https://*.skim.example:7*0000, and a payment frame is https and a host, such as https://pay.example, so that name matches no frame',
     'it names the payment frame https://*.skim.example:*08080, and a payment frame is https and a host, such as https://pay.example, so that name matches no frame',
     'it names the payment frame https://0x7f.*, and an IP address with a * takes each part as a plain number, such as 192.168.1.*, so that name matches no frame',
+    'it names the payment frame https://0x*.*:443, and an IP address with a * takes each part as a plain number, such as 192.168.1.*, so that name matches no frame',
     'it names the payment frame https://192.168.001.*:*, and an IP address with a * takes each part as a plain number, such as 192.168.1.*, so that name matches no frame',
   ]);
 });
