@@ -282,10 +282,7 @@ export function createLiveFeeds(options: LiveFeedsOptions): LiveFeeds {
           },
           end: (end) => {
             endEntry(entry, end);
-
-            if (end !== 'stopped') {
-              clearSession(sessionID);
-            }
+            clearSession(sessionID);
           },
           readEnd: () => entry.end,
         };

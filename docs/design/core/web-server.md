@@ -277,9 +277,8 @@ type WirePreview =
 - Each time a feed opens, it gets what holds now, such as the running turn, before any event.
 - An open feed never counts as you being there. Only `live.show` does, for 90 seconds. It adds no
   event, and is refused for a feed of another session.
-- `live.show` checks its token as an open feed does, which doesn't count as a use. So a page that
-  nobody touches can't keep its session from lapsing, and a page on screen never puts off the
-  browser's own lock.
+- `live.show` checks its token as an open feed does, which doesn't count as a use. So the call every
+  60 seconds keeps no session from lapsing.
 - A preview is never kept. One of kind `feature` holds at most 4 KB, and a larger one is dropped
   with a warning.
 

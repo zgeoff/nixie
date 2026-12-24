@@ -15,7 +15,7 @@ interface LiveSubscription {
   readonly leave: () => void;
 
   // Ends the feed, and wakes it so it ends now. The first reason stays.
-  readonly end: (end: FeedEnd) => void;
+  readonly end: (end: Exclude<FeedEnd, 'stopped'>) => void;
 
   // Null while the feed goes on.
   readonly readEnd: () => FeedEnd | null;

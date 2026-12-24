@@ -1,6 +1,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { waitFor } from '@zgeoff/testing';
 import type { LockState } from '../lock/types.ts';
+import { buildStubLock } from '../test-utils/build-stub-lock.ts';
 import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
 import type { ShownPage } from './create-show-sender.ts';
 import { createShowSender } from './create-show-sender.ts';
@@ -9,9 +10,10 @@ function setupTest() {
   const timer = buildStubTimer();
   const sent: (ShownPage & { readonly atMs: number })[] = [];
   const answers: (() => Promise<unknown>)[] = [];
-  const locks: { state: LockState } = { state: { kind: 'open', refusal: null } };
+  const lock = buildStubLock();
 
-  const lockListeners = new Set<() => void>();
+  // the delay of each timer that the sender started, in order
+  const delays: number[] = [];
 
   const sender = createShowSender({
     show: (page, signal) => {
@@ -25,17 +27,12 @@ function setupTest() {
 
       return Promise.race([answers.shift()?.() ?? Promise.resolve({}), aborted]);
     },
-    startTimer: timer.startTimer,
-    lock: {
-      readState: () => locks.state,
-      subscribe: (onChange) => {
-        lockListeners.add(onChange);
+    startTimer: (onTimeout, delayMs) => {
+      delays.push(delayMs);
 
-        return () => {
-          lockListeners.delete(onChange);
-        };
-      },
+      return timer.startTimer(onTimeout, delayMs);
     },
+    lock: lock.lock,
   });
 
   const stop = sender.start();
@@ -55,24 +52,15 @@ function setupTest() {
     answerNext: (answer: () => Promise<unknown>) => {
       answers.push(answer);
     },
-    updateLock: (state: LockState) => {
-      locks.state = state;
-
-      for (const listener of lockListeners) {
-        listener();
-      }
-    },
+    updateLock: lock.update,
 
     // Resolves once that many calls went out and the last one's wait for the next has begun.
     waitForSent: async (count: number) => {
       await waitFor(() => {
         expect(sent).toHaveLength(count);
-        expect(timer.countPending()).toBe(1);
-      });
 
-      // the wait of the call itself gives way to the wait for the next one
-      await new Promise<void>((resolve) => {
-        setImmediate(resolve);
+        // while a call is out, the last timer is its limit of 10 seconds
+        expect(delays.at(-1)).not.toBe(10_000);
       });
     },
   };
@@ -131,7 +119,9 @@ test('it holds a change of thread until nixie answered the call before it', asyn
   ctx.sender.updateFeed('feed-1');
   ctx.sender.addThread('shed');
 
-  await ctx.waitForSent(1);
+  await waitFor(() => {
+    expect(ctx.sent).toHaveLength(1);
+  });
 
   const whileWaiting = ctx.sent.length;
 
@@ -175,7 +165,9 @@ test('it gives up a call that nixie never answers after 10 seconds, and tries ag
   ctx.answerNext(() => new Promise(() => {}));
   ctx.sender.updateFeed('feed-1');
 
-  await ctx.waitForSent(1);
+  await waitFor(() => {
+    expect(ctx.sent).toHaveLength(1);
+  });
 
   ctx.timer.advance(10_000);
 

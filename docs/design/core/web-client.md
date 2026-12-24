@@ -208,8 +208,7 @@ type UnsentState =
 - A page opens a feed when it comes on screen and closes it when hidden. While on screen it calls
   `live.show` once each feed has opened, on each change of thread and every 60 seconds.
 - A page under the lock's cover sends no `live.show`, and sends one at once when the cover lifts.
-- Each `live.show` waits for the last one to end, so an old thread never overtakes a new one. The
-  page gives a call up after 10 seconds, and after a failure it tries again with growing pauses.
+- Each `live.show` waits for the last one to end, so an old thread never overtakes a new one.
 - `/sign-in/finish` clears the address's fragment, waits for an unlock, and then calls
   `session.finishSignIn`. It opens `to` when the sign-in finished. A refusal shows its reason and
   the way on.

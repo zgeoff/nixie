@@ -15,8 +15,8 @@ export interface ShowSenderOptions {
   readonly show: (page: ShownPage, signal: AbortSignal) => Promise<unknown>;
   readonly startTimer: StartTimer;
 
-  // nobody sees a page under the cover, or null where no lock is
-  readonly lock: Pick<BrowserLock, 'readState' | 'subscribe'> | null;
+  // nobody sees a page under the cover
+  readonly lock: Pick<BrowserLock, 'readState' | 'subscribe'>;
 }
 
 export interface ShowSender {
@@ -92,7 +92,7 @@ export function createShowSender(options: ShowSenderOptions): ShowSender {
   };
 
   const look = (): void => {
-    const isCovered = options.lock !== null && options.lock.readState().kind !== 'open';
+    const isCovered = options.lock.readState().kind !== 'open';
 
     if (state.feedID === null || isCovered) {
       stopSending();
@@ -129,6 +129,6 @@ export function createShowSender(options: ShowSenderOptions): ShowSender {
         state.waiting.abort();
       };
     },
-    start: () => options.lock?.subscribe(look) ?? (() => {}),
+    start: () => options.lock.subscribe(look),
   };
 }

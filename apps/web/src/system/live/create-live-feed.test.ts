@@ -3,6 +3,7 @@ import { ORPCError } from '@orpc/client';
 import { waitFor } from '@zgeoff/testing';
 import { buildLiveStreams } from '../test-utils/build-live-streams.ts';
 import { buildMockWireEvent } from '../test-utils/build-mock-wire-event.ts';
+import { buildStubLock } from '../test-utils/build-stub-lock.ts';
 import { buildStubPage } from '../test-utils/build-stub-page.ts';
 import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
 import type { LiveEvent } from '../types.ts';
@@ -31,7 +32,7 @@ function setupTest(isShownFirst = true) {
 
       return Promise.resolve({});
     },
-    lock: null,
+    lock: buildStubLock().lock,
     startTimer: timer.startTimer,
     readers: [
       {
