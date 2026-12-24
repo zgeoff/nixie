@@ -57,8 +57,11 @@ export function instructions(options: InstructionsOptions = {}) {
 
   const current = createCurrentBodies('instructions.prompt', parsePromptBody);
 
-  const readStored = async (tx: ReadTx<InstructionsScope>): Promise<readonly StoredPrompt[]> => {
-    const heads = await prompts.list(tx, { state: 'any' });
+  const readStored = async (
+    tx: ReadTx<InstructionsScope>,
+    state: 'any' | 'active',
+  ): Promise<readonly StoredPrompt[]> => {
+    const heads = await prompts.list(tx, { state });
 
     const reads = await prompts.readMany(
       tx,
@@ -82,7 +85,7 @@ export function instructions(options: InstructionsOptions = {}) {
       describe: () => ({ sentence: 'Read the persona and prompt overrides', fields: [] }),
       apply: async (tx) => {
         // This names each prompt as a source, so a forget reaches the answer too.
-        const stored = await readStored(tx);
+        const stored = await readStored(tx, 'any');
 
         const held = new Map(current.list().map((entry) => [entry.itemID, entry]));
 
@@ -109,7 +112,7 @@ export function instructions(options: InstructionsOptions = {}) {
         const body = toPromptBody(input);
         const key = pickPromptKey(body);
 
-        const stored = await readStored(tx);
+        const stored = await readStored(tx, 'any');
 
         const existing = stored.find((entry) => pickPromptKey(entry.body) === key);
 
@@ -200,6 +203,15 @@ export function instructions(options: InstructionsOptions = {}) {
       return renderPrompt(registry, 'task', { ...shown, persona }, held.overrides);
     },
     readOverrides: (): PromptOverrides => collectHeld().overrides,
+
+    // The persona alone, for a small request in the assistant's voice. Empty when there is none.
+    readPersona: kit.readPort(async (tx): Promise<string> => {
+      const stored = await readStored(tx, 'active');
+
+      const bodies = stored.map((entry) => entry.body);
+
+      return bodies.find((body) => body.kind === 'persona')?.text ?? '';
+    }),
   };
 }
 

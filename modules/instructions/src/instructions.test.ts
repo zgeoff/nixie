@@ -157,6 +157,38 @@ test('it reads the persona and each override with the version a change names', a
   });
 });
 
+test('#readPersona reads the persona in the transaction of its caller', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('instructions.change', { kind: 'persona', text: 'Be brief.', base: null });
+
+  const persona = await ctx.testHost.read(ctx.instructing.feature, (tx) =>
+    ctx.instructing.readPersona(tx.wired),
+  );
+
+  expect(persona).toBe('Be brief.');
+});
+
+test('#readPersona reads a forgotten persona as empty', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('instructions.change', { kind: 'persona', text: 'Be brief.', base: null });
+
+  const read = await ctx.owner.act('instructions.read', {});
+
+  invariant(read.kind === 'done', 'the owner can read the prompts');
+
+  await ctx.testHost.write(ctx.instructing.feature, (tx) =>
+    tx.forget({ type: 'instructions.prompt', id: read.sources?.[0]?.id ?? '' }),
+  );
+
+  const persona = await ctx.testHost.read(ctx.instructing.feature, (tx) =>
+    ctx.instructing.readPersona(tx.wired),
+  );
+
+  expect(persona).toBe('');
+});
+
 test('it reads 3 prompts, one of them damaged, in as many reads as 1', async () => {
   const ctx = await setupTest();
 

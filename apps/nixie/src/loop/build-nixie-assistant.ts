@@ -10,7 +10,7 @@ import { CONVERSATION_THREAD_ID, createConversation } from '@heynixie/conversati
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import type { FilesService } from '@heynixie/files';
 import { DEFAULT_OWNER_NAME, instructions } from '@heynixie/instructions';
-import type { Actor, Feature, Log, SubjectRef, WiredRead } from '@heynixie/kernel';
+import type { Actor, Feature, KernelPorts, Log, SubjectRef, WiredRead } from '@heynixie/kernel';
 import { memory } from '@heynixie/memory';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { createModels } from '@heynixie/models';
@@ -37,6 +37,7 @@ import {
 import type { Actors, NixieParts } from '../start/types.ts';
 import { buildNixieTasks } from '../tasks/build-nixie-tasks.ts';
 import { pickTaskTools } from '../tasks/pick-task-tools.ts';
+import { buildNixieWorkingLine } from './build-nixie-working-line.ts';
 import { collectFeatureNames } from './collect-feature-names.ts';
 import { IDLE_WAKE_SENTENCE, STARTS_LOADED } from './constants.ts';
 import type { NixieExecute } from './list-nixie-surfaces.ts';
@@ -68,6 +69,9 @@ export interface NixieAssistantNeeds {
 
   // The name of the device that a session signed in on, or null for a session nixie does not know.
   readonly readDeviceName: (wired: WiredRead, sessionID: string) => Promise<string | null>;
+
+  // Each card that waits for the user.
+  readonly readWaitingQuestions: KernelPorts['readWaitingQuestions'];
 
   // How the host of the model's sandbox is. While it isn't ready, each turn waits for it.
   readonly readSandboxHost: () => SandboxHost;
@@ -225,6 +229,12 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       : { readCarriedTaskID: () => readCarriedTask()?.taskID ?? null }),
   });
 
+  const workingLine = buildNixieWorkingLine(parts, {
+    readCalls: (wired, query) => running.readCalls(wired, query),
+    readWaitingQuestions: needs.readWaitingQuestions,
+    readPersona: instructing.readPersona,
+  });
+
   const guest = parts.model?.sandboxes?.kind;
 
   // With no model the service still owns the transcript and agent.thread, which install and import
@@ -249,7 +259,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     listContextOperations,
     words,
     ownerName,
-    ...(parts.onUpdate === undefined ? {} : { onUpdate: parts.onUpdate }),
+    onUpdate: workingLine.onUpdate,
     startsLoaded: STARTS_LOADED,
     surfaces,
     toolWording: TOOL_WORDING,
@@ -286,6 +296,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       coding,
       execute.feature,
       tasked.feature,
+      workingLine.feature,
     ] as const,
   };
 }

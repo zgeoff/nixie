@@ -28,6 +28,11 @@ export const verifyFeatures = [
     summary: 'Start a task at a time, on a schedule or when it is quiet',
     area: 'Work',
   },
+  {
+    name: 'activity',
+    summary: 'Read why an action ran, forget it, and see what a long turn is doing',
+    area: 'Work',
+  },
   { name: 'models', summary: 'Connect a model provider, and choose a model', area: 'Work' },
   { name: 'pause', summary: 'Pause nixie from any page, and resume it', area: 'Work' },
   { name: 'failures', summary: 'See what keeps failing, and that it recovered', area: 'Work' },

@@ -225,6 +225,7 @@
         "@heynixie/timers": "workspace:*",
         "@heynixie/tool-surface": "workspace:*",
         "@heynixie/vault": "workspace:*",
+        "@heynixie/working-line": "workspace:*",
         "@orpc/client": "catalog:",
         "@orpc/server": "catalog:",
         "@zgeoff/std": "catalog:",
@@ -1121,6 +1122,22 @@
         "@heynixie/storage": "workspace:*",
       },
     },
+    "modules/working-line": {
+      "name": "@heynixie/working-line",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/agent": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/logger": "workspace:*",
+        "@heynixie/threads": "workspace:*",
+        "ts-pattern": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+        "tiny-invariant": "catalog:",
+        "zod": "catalog:",
+      },
+    },
     "verify": {
       "name": "@heynixie/verify",
       "version": "0.0.0",
@@ -1507,6 +1524,8 @@
     "@heynixie/web": ["@heynixie/web@workspace:apps/web"],
 
     "@heynixie/wire": ["@heynixie/wire@workspace:libs/wire"],
+
+    "@heynixie/working-line": ["@heynixie/working-line@workspace:modules/working-line"],
 
     "@huggingface/tokenizers": ["@huggingface/tokenizers@0.2.0", "", {}, "sha512-LidMHe1FpcSYH4vcSjXooda34pC0M8m1gmDOv7SQi6Iv+ib1zX7J3sHBCC9/3FPCkn2k1b55FneVqMRxrr99pg=="],
 

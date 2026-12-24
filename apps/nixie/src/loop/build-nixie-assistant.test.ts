@@ -294,6 +294,18 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     forgetSubject: (type: string, id: string) =>
       readYou().act('kernel.forget', { subject: { type, id } }),
 
+    readNewestAction: async (operation: string) => {
+      const read = await readYou().act('kernel.activity', { newestFirst: true, limit: 50 });
+
+      invariant(read.kind === 'done', `the activity read ended ${read.kind}`);
+
+      const action = read.value.records.find((record) => record.operation === operation);
+
+      invariant(action !== undefined, `an action ran ${operation}`);
+
+      return action;
+    },
+
     // The words of the last result the model reads, in a turn that makes the one call.
     callTool: async (name: string, input: JsonObject) => {
       const count = testHost.scripted.requests.length + 2;
@@ -943,6 +955,47 @@ test('it tells the model to check again after a forget takes the calls of the tu
     { role: 'user', text: expect.stringContaining('What time is it?') },
     { role: 'user', text: expect.stringContaining('Your human forgot message ') },
   ]);
+});
+
+test('it keeps the words of a forgotten action out of its row and what the model reads next', async () => {
+  const ctx = await setupTest([
+    {
+      toolUses: [
+        { name: 'notebook_write', input: { title: 'Ferns', body: 'The ferns need shade.' } },
+      ],
+    },
+    { text: 'Written.' },
+    { text: 'It is late.' },
+  ]);
+
+  await ctx.post('Write that down.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(2);
+  });
+
+  const written = await ctx.readNewestAction('notebook.write');
+
+  await ctx.forgetSubject('kernel.action', written.id);
+  await ctx.post('What time is it?');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(3);
+  });
+
+  const row = await ctx.readNewestAction('notebook.write');
+
+  expect({
+    before: written.summary?.sentence,
+    after: row.summary,
+    rowID: row.id,
+    inRequest: JSON.stringify(ctx.requests[2]).includes('The ferns need shade.'),
+  }).toStrictEqual({
+    before: 'Write a note',
+    after: null,
+    rowID: written.id,
+    inRequest: false,
+  });
 });
 
 test('it tells the model to check again when the opening of its transcript would not open in the middle of a turn', async () => {
