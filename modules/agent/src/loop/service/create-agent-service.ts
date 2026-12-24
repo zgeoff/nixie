@@ -2,6 +2,7 @@ import type { PartReport, Scope, WiredRead, WiredTx } from '@heynixie/kernel';
 import type { Message, Step } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
 import { AGENT_SERVICE } from '../../constants.ts';
+import { hideOperations } from '../../surfaces/hide-operations.ts';
 import type { MessageReader } from '../../surfaces/types.ts';
 import type { ModelChoice, ThreadMessage } from '../../types.ts';
 import { bindShortIDs } from '../../words/bind-short-ids.ts';
@@ -204,7 +205,9 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
       };
 
       held.reads = {
-        openTools: surface.forStep,
+        // Without what only the model's context reads, as in a turn.
+        openTools: (step, listOptions) =>
+          surface.forStep(hideOperations(step, listContextOperations()), listOptions),
         readOpenTurnID: (threadID) =>
           readTranscript(threadID, (records) => collectOpenTurn(records)?.turnID ?? null),
         readRetry: (threadID) =>

@@ -1,3 +1,4 @@
+export { listGrantedWith } from './host/list-granted-with.ts';
 export { listOwnerSchemas } from './host/list-owner-schemas.ts';
 export { startHost } from './host/start-host.ts';
 export { RESERVED_NAMES } from './host/collect-features.ts';

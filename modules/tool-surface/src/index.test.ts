@@ -69,8 +69,21 @@ async function setupTest() {
     apply: () => done({ count: Object.keys(stickers).length, stickers: { ...stickers } }),
   });
 
+  // For the model's context alone, never as a tool.
+  const readSeason = kit.operation({
+    ...plain,
+    description: 'Reads the season.',
+    input: z.strictObject({}),
+    output: z.strictObject({ season: z.string() }),
+    apply: () => done({ season: 'spring' }),
+  });
+
   const garden = kit.feature({
-    operations: { 'garden.read-labels': readLabels, 'garden.read-stickers': readStickers },
+    operations: {
+      'garden.read-labels': readLabels,
+      'garden.read-stickers': readStickers,
+      'garden.read-season': readSeason,
+    },
   });
 
   const service = threads.create({
@@ -84,6 +97,7 @@ async function setupTest() {
   const choice = { provider: 'greenhouse', model: 'greenhouse-1', effort: 'high' };
 
   const running = agent.create({
+    listContextOperations: () => ['garden.read-season'],
     harness: () => scripted.provider,
     model: {
       readModel: () =>
@@ -142,7 +156,7 @@ async function setupTest() {
     readFixedNames: async () => {
       const step = buildToolStep({
         threadID: 'bed',
-        capability: testHost.capability(['garden.read-labels']),
+        capability: testHost.capability(['garden.read-labels', 'garden.read-season']),
       });
 
       const list = await testHost.host.readPorts((wired) =>

@@ -1,3 +1,4 @@
+import { listGrantedWith } from '@heynixie/kernel';
 import type { Feature } from '@heynixie/kernel';
 import type { TaskTool } from '@heynixie/tasks';
 import { NIXIE_TRIGGERS, TASKS_FEATURE } from '../start/constants.ts';
@@ -37,7 +38,7 @@ export function pickTaskTools(facts: TaskToolFacts): readonly TaskTool[] {
       name: pickToolName(operation, facts.operations),
       operation,
       broughtBy: null,
-      covers: listCovers(operation, facts.operations),
+      covers: listGrantedWith(facts.operations, operation),
       canRun: facts.usable.includes(operation),
     }));
 
@@ -66,10 +67,4 @@ function isBroughtReach(name: string): boolean {
 // operation names its own.
 function pickToolName(operation: string, operations: Feature['operations']): string {
   return operations[operation]?.toolName ?? operation.replaceAll(/[.-]/gu, '_');
-}
-
-// The operations that a grant of this one brings with it. The kernel lets none that a feature brings
-// while nixie runs do so.
-function listCovers(operation: string, operations: Feature['operations']): readonly string[] {
-  return Object.keys(operations).filter((name) => operations[name]?.grantedWith === operation);
 }
