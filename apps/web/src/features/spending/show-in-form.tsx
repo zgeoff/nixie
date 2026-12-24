@@ -9,6 +9,7 @@ import { useSpendingChange } from './use-spending-change.ts';
 
 export interface ShowInFormProps {
   readonly shown: NonNullable<Shown>;
+  readonly today: string;
 }
 
 // Sets the second currency that each figure shows in.
@@ -72,7 +73,7 @@ export function ShowInForm(props: ShowInFormProps): ReactNode {
         <p>There is no rate for {currency}, so figures show in dollars alone.</p>
       ) : null}
       {rate === null ? null : (
-        <p className={pageStyles.muted}>At the rate of {formatDate(rate.date)}.</p>
+        <p className={pageStyles.muted}>At the rate of {formatDate(rate.date, props.today)}.</p>
       )}
       <PressWait press={saving.press} />
       {saving.error === null ? null : (

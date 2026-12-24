@@ -11,6 +11,7 @@ import type { Shown, ShownTool } from './types.ts';
 export interface PaidToolProps {
   readonly tool: ShownTool;
   readonly shown: Shown;
+  readonly today: string;
 }
 
 const heading = css({ fontWeight: 'semibold' });
@@ -24,7 +25,7 @@ export function PaidTool(props: PaidToolProps): ReactNode {
     <li aria-label={tool.label} className={pageStyles.row}>
       <h3 className={heading}>{tool.label}</h3>
       {tool.full === null ? null : (
-        <p>{formatFull({ allowances: tool.allowances, full: tool.full })}</p>
+        <p>{formatFull({ allowances: tool.allowances, full: tool.full, today: props.today })}</p>
       )}
       {PERIOD_LABELS.map((row) => (
         <AllowanceField

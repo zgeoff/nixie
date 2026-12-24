@@ -59,6 +59,20 @@
             },
             "required": ["kind", "detail"],
             "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "unfinished"
+              },
+              "detail": {
+                "type": "string"
+              }
+            },
+            "required": ["kind", "detail"],
+            "additionalProperties": false
           }
         ]
       }
