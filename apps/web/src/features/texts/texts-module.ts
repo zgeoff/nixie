@@ -8,7 +8,9 @@ import { TextsPage } from './texts-page.tsx';
 export const textsModule: WebModule = {
   name: 'texts',
   nav: [{ label: 'Texts', to: '/texts' }],
-  needs: ['texts.list'],
+
+  // nixie offers no other operation of this feature until a number is connected
+  needs: ['texts.connect'],
   routes: (root: AnyRoute) => [
     createRoute({ getParentRoute: () => root, path: '/texts', component: TextsPage }),
   ],

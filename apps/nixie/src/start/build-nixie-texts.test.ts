@@ -67,6 +67,17 @@ async function setupTest() {
     assistant,
     connect,
     you: nixie.you,
+
+    // the texts operations that nixie shows your browser now
+    listOffered: async () => {
+      const listed = await nixie.listOffered({
+        kind: 'session',
+        sessionID: 'session-1',
+        sessionKind: 'app',
+      });
+
+      return listed.map((one) => one.operation).filter((name) => name.startsWith('texts.'));
+    },
     send: (to: string) => assistant.act('texts.send', { to, body: 'Running 10 minutes late' }),
     listSent: () =>
       twilio.messages
@@ -226,4 +237,14 @@ test('it lets the assistant forget a text without asking', async () => {
   const forgotten = await ctx.assistant.act('texts.forget', { textID });
 
   expect(forgotten.kind).toBe('done');
+});
+
+test('it shows your browser how to connect a number while none is connected, and nothing to read', async () => {
+  const ctx = await setupTest();
+
+  await ctx.you.act('texts.disconnect', {});
+
+  const offered = await ctx.listOffered();
+
+  expect(offered).toIncludeSameMembers(['texts.connect', 'texts.disconnect']);
 });
