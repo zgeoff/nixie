@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import type { AgentSurface } from '@heynixie/agent';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
-import type { Feature } from '@heynixie/kernel';
+import type { Feature, PolicyInput, Ruling } from '@heynixie/kernel';
 import { createTestIDs, manualClock } from '@heynixie/kernel/test-utils';
 import { createFakeRuntime } from '@heynixie/sandboxes/test-utils';
 import { openTestProcess } from '@heynixie/script-replay/test-utils';
@@ -24,6 +24,10 @@ export interface PickedSmall {
 
   // Takes scripts out, as whoever wants no execute does.
   readonly hasScripts: boolean;
+
+  // What you rule on an action, ahead of the small distribution's own policy, or null to leave it to
+  // that. It has no rules feature, so whoever wants a rule of their own writes it into the policy.
+  readonly rule?: (input: PolicyInput) => Ruling | null;
 
   // A row that the capabilities table lacks, though its operation is installed.
   readonly missingRow?: string;
@@ -94,6 +98,11 @@ export async function startPickedSmall(picked: PickedSmall) {
         plan: {
           ...small.plan,
           features: features.filter((feature) => isKept(feature.name)),
+          policy: (wired, input) => {
+            const ruling = picked.rule?.(input) ?? null;
+
+            return ruling === null ? small.plan.policy(wired, input) : Promise.resolve(ruling);
+          },
           capabilities: {
             ...small.capabilities,
             rows: small.capabilities.rows.filter((row) => isKept(row) && row !== picked.missingRow),
@@ -116,7 +125,16 @@ export async function startPickedSmall(picked: PickedSmall) {
       'conversation.post',
       'kernel.answer',
       'kernel.questions',
+      'reminders.list',
     ]);
+
+    const listQuestions = async () => {
+      const open = await you.act('kernel.questions', { state: 'open' });
+
+      invariant(open.kind === 'done', `the questions read ended ${open.kind}`);
+
+      return open.value;
+    };
 
     return {
       script: (...replies: readonly ScriptedReply[]) => {
@@ -134,13 +152,27 @@ export async function startPickedSmall(picked: PickedSmall) {
         });
       },
 
+      // The sentence of each open card.
+      listCards: async () => {
+        const open = await listQuestions();
+
+        return open.map((one) =>
+          one.description.kind === 'drawn' ? one.description.value.sentence : one.description.kind,
+        );
+      },
+      listReminders: async () => {
+        const read = await you.actByName('reminders.list', {});
+
+        invariant(read.kind === 'done', `the reminders read ended ${read.kind}`);
+
+        return read.value;
+      },
+
       // Presses approve on the open card that starts with these words, and waits until the script has no answer left.
       approve: async (sentence: string): Promise<void> => {
-        const open = await you.act('kernel.questions', { state: 'open' });
+        const open = await listQuestions();
 
-        invariant(open.kind === 'done', `the questions read ended ${open.kind}`);
-
-        const question = open.value.find(
+        const question = open.find(
           (one) => one.description.kind === 'drawn' && one.description.value.sentence === sentence,
         );
 
