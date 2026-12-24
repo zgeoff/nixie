@@ -240,11 +240,17 @@ It installs the conversation, reminders, backups, scripts, health and `parcels`,
 secrets, sandboxes, timers, threads and agent services, with the web server. It leaves out rules,
 tasks, memory, the notebook, skills, search, files and code.
 
-**The first hour, as one test.** Install it on an empty folder and sign in with a code. Ask for a
-reminder, and it arrives. Ask to redirect a parcel, and approve the card. The carrier's stand-in
-gets the key, and the model never does. Do the same through `execute`. Stop nixie before the carrier
-answers, start it again, and one redirect went out. Forget the message that asked. Back up, restore,
-and resume.
+Pass the model in when you start it, with the sandboxes that the model and its scripts run in. The
+program in `src/main.ts` passes neither, so each turn there waits for a model.
+
+**The first hour, as tests.** Each of these starts on an empty folder and signs in with a code:
+
+- Ask for a reminder, and it arrives. Ask to redirect a parcel, and approve the card. The carrier's
+  stand-in gets the key, and the model never does. Forget the message that asked. Back up, restore,
+  and resume.
+- Ask for the redirect through `execute`, and approve one card for the script and one for the
+  redirect that it makes. Stop nixie before the carrier answers, start it again, and one redirect
+  went out.
 
 ## Constraints
 
