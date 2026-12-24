@@ -339,11 +339,9 @@ One context source reads `memory.context` for the thread, and its blocks come in
   of the fact: `[mem_7k2p v2 · 3 May, about Robin, you noted it] "The library …"`. nixie writes the
   words as a JSON string, with each kind of line break escaped, so nothing in them can start a line
   of its own or close the straight quotes. The same holds for a quote, a gist and a topic, and each
-  block opens with a line that says so. **This isn't enough yet.** In a check on two models, a
-  stranger's words that copied nixie's own mark, after a curly quote, passed for a second fact that
-  you wrote. Before memory ships, compare other ways to write a fact on real models, such as an
-  element of its own with an ID that the words can't know. Keep the shortest one whose answers name
-  the right source as often as for a text without a copied mark.
+  block opens with a line that says so. **The form isn't settled.** Before memory ships, compare it
+  on real models with other forms, such as an element for each fact, or a block of its own for facts
+  from outside. Keep the shortest one whose answers name the right source.
 - **The index** groups unpinned active facts by subject, then topic, newest first. A topic with more
   than 25 facts opens folded. To fit `index.tokens`, fold the biggest open sub-topic, then the
   biggest topic, and then drop the smallest topics into a last line, "and 6 more topics with 11
