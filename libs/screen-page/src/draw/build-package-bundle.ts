@@ -1,4 +1,7 @@
-import type { PackageFile } from './types.ts';
+export interface PackageFile {
+  readonly path: string;
+  readonly bytes: Uint8Array;
+}
 
 const LENGTH_BYTES = 4;
 

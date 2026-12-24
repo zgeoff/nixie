@@ -65,6 +65,12 @@ export const refusals = {
   listChanged: z.object({ kind: z.literal('list-changed') }),
   notShownNow: z.object({ kind: z.literal('not-shown-now') }),
   tooMany: z.object({ kind: z.literal('too-many') }),
+  notExact: z.object({ kind: z.literal('not-exact') }),
+  noRenderer: z.object({ kind: z.literal('no-renderer') }),
+  alreadyAdded: z.object({ kind: z.literal('already-added') }),
+  tooBig: z.object({ kind: z.literal('too-big') }),
+  badPackage: z.object({ kind: z.literal('bad-package'), reason: z.string() }),
+  registryUnavailable: z.object({ kind: z.literal('registry-unavailable') }),
   notDeclared: z.object({ kind: z.literal('not-declared'), problems: words }),
 } as const;
 

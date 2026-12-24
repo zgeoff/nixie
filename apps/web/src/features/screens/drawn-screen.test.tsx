@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import invariant from 'tiny-invariant';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../system/test-utils/render.tsx';
-import { ScreenSurface } from './screen-surface.tsx';
+import { DrawnScreen } from './drawn-screen.tsx';
 import {
   buildMockScene,
   buildMockScenePage,
@@ -89,7 +89,7 @@ function setupTest() {
     }, [onMount]);
 
     return (
-      <ScreenSurface
+      <DrawnScreen
         feed={screen.feed}
         onTouch={() => {
           touches.count += 1;

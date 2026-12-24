@@ -80,6 +80,9 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'screens.send-to-page': ['you', ...threads],
     'screens.list-widgets': ['you', ...threads],
     'screens.read-widget': ['you', ...threads],
+    'screens.preview': ['you', ...threads],
+    'screens.preview-widget': ['you', ...threads],
+    'screens.add-package': ['you', ...threads],
     'screens.retire': ['you', ...threads],
     'screens.restore': ['you', ...threads],
 

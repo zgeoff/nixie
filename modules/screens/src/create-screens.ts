@@ -1,6 +1,9 @@
 import { buildPageDataWorker } from './data/build-page-data-worker.ts';
 import { createPageData } from './data/create-page-data.ts';
 import { defineScreensKit } from './define-screens-kit.ts';
+import { buildPreviewWidget } from './draw/build-preview-widget.ts';
+import { buildPreview } from './draw/build-preview.ts';
+import { createDrawSandboxes } from './draw/create-draw-sandboxes.ts';
 import { buildAddInstance } from './instances/build-add-instance.ts';
 import { buildSendToPage } from './instances/build-send-to-page.ts';
 import { buildSetInputs } from './instances/build-set-inputs.ts';
@@ -18,6 +21,7 @@ import { buildShow } from './operations/build-show.ts';
 import { buildSwitch } from './operations/build-switch.ts';
 import { buildView } from './operations/build-view.ts';
 import { writeRemoved } from './operations/write-removed.ts';
+import { buildAddPackage } from './packages/build-add-package.ts';
 import { answerPage } from './serve/answer-page.ts';
 import { createTickets } from './serve/create-tickets.ts';
 import { followScreen } from './serve/follow-screen.ts';
@@ -45,7 +49,9 @@ import { createWidgetVersions } from './widgets/create-widget-versions.ts';
 // that come back.
 export function createScreens(options: ScreensOptions) {
   const versions = createWidgetVersions();
-  const kit = defineScreensKit(versions);
+  const drawing = options.drawing;
+  const drawSandboxes = drawing === null ? null : createDrawSandboxes(drawing.image);
+  const kit = defineScreensKit(versions, drawSandboxes);
 
   const parts: ScreensParts = {
     options,
@@ -54,6 +60,10 @@ export function createScreens(options: ScreensOptions) {
     files: kit.uses.files,
     taps: createTapLimits(),
     data: createPageData(),
+    drawing:
+      drawing === null || drawSandboxes === null
+        ? null
+        : { sandboxes: drawSandboxes, clock: drawing.clock, readPage: drawing.readPage },
     deliver: kit.uses.messages.deliver,
     fire: kit.uses.triggers.fire,
   };
@@ -80,6 +90,9 @@ export function createScreens(options: ScreensOptions) {
         'screens.restore-layout': buildRestoreLayout(kit, parts),
         'screens.remove-layout': buildRemoveLayout(kit),
         'screens.remove': buildRemove(kit, parts),
+        'screens.preview': buildPreview(kit, parts),
+        'screens.preview-widget': buildPreviewWidget(kit, parts),
+        'screens.add-package': buildAddPackage(kit, parts),
         'screens.write-widget': buildWriteWidget(kit, parts),
         'screens.edit-widget': buildEditWidget(kit, parts),
         'screens.publish-widget': buildPublishWidget(kit, parts),

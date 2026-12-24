@@ -1,19 +1,10 @@
 import { buildEventProblems } from '@heynixie/screen-page';
-import type { ScenePage } from '@heynixie/screen-page';
 import { ignoreRejection } from '@zgeoff/std';
 import { useRef } from 'react';
 import { runPress } from '../../system/act/run-press.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { canSendTap } from './can-send-tap.ts';
-import type { ScreenFeed } from './types.ts';
-
-export interface PageTap {
-  readonly region: string;
-  readonly page: ScenePage;
-  readonly name: string;
-  readonly data: unknown;
-  readonly wantsWake: boolean;
-}
+import type { PageTap, ScreenFeed } from './types.ts';
 
 const MINUTE_MS = 60_000;
 

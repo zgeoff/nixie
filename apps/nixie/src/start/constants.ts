@@ -85,6 +85,8 @@ export const SCREEN_CHANGES = [
   'screens.place',
   'screens.save-layout',
   'screens.restore-layout',
+  'screens.preview',
+  'screens.preview-widget',
   'screens.write-widget',
   'screens.edit-widget',
   'screens.publish-widget',

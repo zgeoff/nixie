@@ -1,30 +1,41 @@
 import type { FrameAnswer } from '@heynixie/http-surface';
-import { buildPageDocument } from '@heynixie/screen-page';
-import { readBundledFile } from '../packages/read-bundled-file.ts';
+import { buildPageDocument, parsePackageBundle } from '@heynixie/screen-page';
 import { readPackages } from '../packages/read-packages.ts';
 import { pickMediaType } from '../project/pick-media-type.ts';
-import { readInstanceRows } from '../state/read-instance-rows.ts';
+import type { ScreensParts } from '../types.ts';
 import type { WidgetBody } from '../widgets/constants.ts';
 import { DEFAULT_ENTRY } from '../widgets/read-page-source.ts';
 import { readRevision } from '../widgets/read-revision.ts';
 import { readFileAnswer } from './read-file-answer.ts';
-import type { ServeParts, TicketTarget } from './types.ts';
+import type { ReadScreens } from './types.ts';
 
-type PageTarget = Extract<TicketTarget, { readonly kind: 'page' }>;
+export interface FrameFileParts {
+  readonly screens: Pick<ScreensParts, 'files' | 'versions'>;
+  readonly read: ReadScreens;
+}
 
-const PICTURES = 'pictures/';
-const PACKAGES = 'packages/';
+// The page of one revision of a widget, with the inputs of whoever shows it.
+export interface PageSource {
+  readonly widgetID: string;
+  readonly revision: number;
+
+  // Null once they are gone.
+  readonly readInputs: () => Promise<Readonly<Record<string, unknown>> | null>;
+}
+
+export const PICTURES = 'pictures/';
+export const PACKAGES = 'packages/';
 
 // One file that the page of a widget may load: the widget's own first, then a declared picture, then a
 // file of a declared package.
 export async function readFrameFile(
-  parts: ServeParts,
-  target: PageTarget,
+  parts: FrameFileParts,
+  source: PageSource,
   path: string,
   origin: string,
 ): Promise<FrameAnswer | null> {
   const revision = await parts.read((tx) =>
-    readRevision(tx, parts.screens.versions, target.widgetID, target.revision),
+    readRevision(tx, parts.screens.versions, source.widgetID, source.revision),
   );
 
   if (revision === null) {
@@ -39,7 +50,7 @@ export async function readFrameFile(
 
     return answer === null || path !== (body.manifest.entry ?? DEFAULT_ENTRY)
       ? answer
-      : readEntry(parts, target, body, { answer, origin });
+      : readEntry(source, body, { answer, origin });
   }
 
   if (path.startsWith(PICTURES)) {
@@ -59,16 +70,13 @@ interface Entry {
 }
 
 async function readEntry(
-  parts: ServeParts,
-  target: PageTarget,
+  source: PageSource,
   body: WidgetBody,
   entry: Entry,
 ): Promise<FrameAnswer | null> {
-  const [instance] = await parts.read((tx) =>
-    readInstanceRows(tx, { instanceIDs: [target.instanceID] }),
-  );
+  const inputs = await source.readInputs();
 
-  if (instance === undefined) {
+  if (inputs === null) {
     return null;
   }
 
@@ -82,9 +90,9 @@ async function readEntry(
   return {
     body: buildPageDocument({
       html: typeof html === 'string' ? html : new TextDecoder().decode(html),
-      inputs: instance.inputs,
+      inputs,
       pictures: Object.fromEntries(pictures),
-      sources: (body.manifest.sources ?? []).map((source) => source.url),
+      sources: (body.manifest.sources ?? []).map((declared) => declared.url),
     }),
     mediaType: 'text/html; charset=utf-8',
 
@@ -99,7 +107,7 @@ async function readEntry(
 }
 
 async function readPackageAnswer(
-  parts: ServeParts,
+  parts: FrameFileParts,
   body: WidgetBody,
   path: string,
 ): Promise<FrameAnswer | null> {
@@ -121,7 +129,8 @@ async function readPackageAnswer(
 
   const bundle = await parts.screens.files.readOwn({ read: parts.read }, held.fileID);
 
-  const bytes = bundle.kind === 'read' ? readBundledFile(bundle.bytes, inner) : null;
+  const files = bundle.kind === 'read' ? parsePackageBundle(bundle.bytes) : null;
+  const file = files?.find((one) => one.path === inner);
 
-  return bytes === null ? null : { body: bytes, mediaType: pickMediaType(inner) };
+  return file === undefined ? null : { body: file.bytes, mediaType: pickMediaType(inner) };
 }

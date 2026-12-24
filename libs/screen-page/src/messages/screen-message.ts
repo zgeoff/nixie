@@ -46,7 +46,7 @@ const tracks = z.array(text);
 const sceneLayout = z.object({ columns: tracks, rows: tracks, regions: z.array(sceneRegion) });
 const sceneShow = z.object({ shownID: text, block: sceneBlock });
 
-const scene = z.object({
+export const scene = z.object({
   screenID: text,
   name: text,
   isOn: z.boolean(),

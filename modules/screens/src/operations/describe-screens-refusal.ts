@@ -49,6 +49,21 @@ export function describeScreensRefusal(refusal: ScreensRefusal): string {
     .with({ kind: 'list-changed' }, () => 'The widget changed since you looked. Look again.')
     .with({ kind: 'not-shown-now' }, () => 'The screen shows something else by now.')
     .with({ kind: 'too-many' }, () => 'The page sent too many events.')
+    .with(
+      { kind: 'not-exact' },
+      () => 'Give the npm name of a package and one exact version, such as chart.js and 4.4.6.',
+    )
+    .with({ kind: 'no-renderer' }, () => 'This nixie has no renderer, so it takes no package.')
+    .with({ kind: 'already-added' }, () => 'nixie has that package already.')
+    .with({ kind: 'too-big' }, () => 'The package is over 5 MiB unpacked.')
+    .with(
+      { kind: 'bad-package' },
+      (it) => `nixie took nothing of the package, because ${it.reason}.`,
+    )
+    .with(
+      { kind: 'registry-unavailable' },
+      () => 'The registry gave no answer that nixie can use. Try again later.',
+    )
     .with({ kind: 'not-declared' }, (it) => it.problems.join('\n'))
     .exhaustive();
 }

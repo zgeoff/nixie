@@ -4,6 +4,7 @@ export const SCREEN_TYPE = 'screens.screen';
 export const LAYOUT_TYPE = 'screens.layout';
 export const WIDGET_TYPE = 'screens.widget';
 export const INSTANCE_TYPE = 'screens.instance';
+export const PACKAGE_TYPE = 'screens.package';
 
 export const SCREEN_KINDS = {
   connected: 'screens.connected',

@@ -4622,6 +4622,45 @@ declare module '@heynixie/contract' {
           };
     };
 
+    // Adds one npm package at an exact version, for the pages of widgets to load, and returns the paths of its files. Use it when a page needs a library, such as one for charts. Then name it in the packages of the manifest, such as chart.js@4.4.6, and load a file of it as packages/chart.js@4.4.6/dist/chart.umd.js. nixie checks the hash that the registry lists. It takes no package over 5 MiB unpacked.
+    // effects: screens.add-package
+    readonly 'screens.add-package': {
+      readonly input: {
+        readonly name: string;
+        readonly version: string;
+      };
+      readonly output: {
+        readonly publisher: string | null;
+        readonly bytes: number;
+        readonly sha512: string;
+        readonly paths: readonly string[];
+        readonly fileCount: number;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'not-exact';
+          }
+        | {
+            readonly kind: 'no-renderer';
+          }
+        | {
+            readonly kind: 'already-added';
+          }
+        | {
+            readonly kind: 'missing';
+          }
+        | {
+            readonly kind: 'too-big';
+          }
+        | {
+            readonly kind: 'bad-package';
+            readonly reason: string;
+          }
+        | {
+            readonly kind: 'registry-unavailable';
+          };
+    };
+
     // Changes parts of a widget, and returns the new revision. Use it to replace a passage of a file, or to add, move or remove one. To replace every file, use screens_write_widget. Screens keep the published revision until you publish the new one with screens_publish_widget.
     // effects: screens.edit-widget
     readonly 'screens.edit-widget': {
@@ -4748,7 +4787,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Returns every screen: your wall screens and the browsers that show a screen page, with whether each is on and online, its size, what it shows and its saved layouts. Call it first to pick a screen, because no other tool has a default one. sentLastMessage marks the browser that wrote last.
+    // Returns every screen: your wall screens and the browsers that show a screen page, with whether each is on and online, its size, what it shows and its saved layouts. Call it first to pick a screen, because no other tool has a default one. sentLastMessage marks the browser that wrote last. To see a screen as a picture, use screens_preview.
     // effects: screens.list
     readonly 'screens.list': {
       readonly input: Readonly<Record<string, never>>;
@@ -4878,6 +4917,76 @@ declare module '@heynixie/contract' {
         | {
             readonly kind: 'has-secret';
             readonly url: string;
+          };
+    };
+
+    // Draws a picture of a screen at its size, from what it shows now, and returns the picture as a file with the last errors that its pages reported. Use it after screens_place or screens_set_layout to check how the whole screen looks. To see one widget that is on no screen, use screens_preview_widget. The picture is drawn fresh, so it leaves out what somebody did on the page, such as an open menu. An offline screen gives its errors and no picture.
+    // effects: screens.preview
+    readonly 'screens.preview': {
+      readonly input: {
+        // field: id of screens.screen
+        readonly screenID: string;
+      };
+      readonly output: {
+        readonly picture: string | null;
+        readonly reason: string | null;
+        readonly width: number | null;
+        readonly height: number | null;
+        readonly pixelRatio: number | null;
+        readonly errors: readonly {
+          readonly region: string | null;
+
+          // field: outside-text
+          readonly message: string;
+        }[];
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'no-screen';
+          }
+        | {
+            readonly kind: 'screen-off';
+          };
+    };
+
+    // Draws a picture of one widget, published or not, and returns it as a file with everything that is wrong with the page. Give a widgetID with inputs to try, or an instanceID to use its own. Use it before screens_publish_widget. To see a whole screen, use screens_preview. It fetches nothing, so nixie.data answers with an error in it.
+    // effects: screens.preview-widget
+    readonly 'screens.preview-widget': {
+      readonly input: {
+        // field: id of screens.widget
+        readonly widgetID?: string;
+
+        // field: id of screens.instance
+        readonly instanceID?: string;
+        readonly revision?: number;
+        readonly inputs?: Readonly<Record<string, unknown>>;
+        readonly width?: number;
+        readonly height?: number;
+        readonly theme?: 'light' | 'dark';
+      };
+      readonly output: {
+        readonly picture: string | null;
+        readonly reason: string | null;
+        readonly width: number | null;
+        readonly height: number | null;
+        readonly pixelRatio: number | null;
+        readonly errors: readonly {
+          readonly region: string | null;
+
+          // field: outside-text
+          readonly message: string;
+        }[];
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'missing';
+          }
+        | {
+            readonly kind: 'inputs-do-not-fit';
+            readonly instances: readonly {
+              readonly name: string;
+              readonly problems: readonly string[];
+            }[];
           };
     };
 

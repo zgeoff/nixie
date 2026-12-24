@@ -1,0 +1,274 @@
+import { expect, test } from 'bun:test';
+import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
+import { startScreensHost } from '../test-utils/start-screens-host.ts';
+import type { TestTab } from '../test-utils/start-screens-host.ts';
+
+async function setupTest() {
+  const ctx = await startScreensHost();
+
+  return {
+    ...ctx,
+
+    // A browser of a tablet's size, over the whole of its window.
+    reportSize: (tab: TestTab) => {
+      tab.report({
+        kind: 'size',
+        width: 2000,
+        height: 1200,
+        pixelRatio: 2,
+        theme: 'dark',
+        zone: 'Australia/Sydney',
+        isDrawn: true,
+      });
+    },
+  };
+}
+
+test('it draws the pages that a screen shows, at the size of the screen', async () => {
+  const ctx = await setupTest();
+  const tab = await ctx.openTab('ses-desk');
+
+  ctx.reportSize(tab);
+
+  const widget = await ctx.addWidget({ html: '<p>High tide</p>' });
+
+  await ctx.fillScreen(tab.screenID, widget.instanceID);
+
+  const drawn = await ctx.conversation.act('screens.preview', { screenID: tab.screenID });
+
+  const [sent] = ctx.renderer.sent;
+  const page = sent?.drawing.scene.layout?.regions[0]?.page;
+
+  invariant(page, 'the picture has the page');
+
+  expect(drawn).toMatchObject({
+    kind: 'done',
+    value: {
+      picture: expect.any(String),
+      reason: null,
+      width: 2000,
+      height: 1200,
+      pixelRatio: 2,
+      errors: [],
+    },
+  });
+
+  expect({
+    request: sent?.request,
+    theme: sent?.drawing.theme,
+    html: sent?.pickText(`/rpc/pages/screens/${page.path}`),
+  }).toMatchObject({
+    request: { width: 2000, height: 1200, pixelRatio: 2, zone: 'Australia/Sydney' },
+    theme: 'dark',
+    html: expect.stringContaining('High tide'),
+  });
+});
+
+test('it runs the program as a plain account, in a sandbox that is gone afterwards', async () => {
+  const ctx = await setupTest();
+  const tab = await ctx.openTab('ses-desk');
+
+  ctx.reportSize(tab);
+
+  await ctx.conversation.run('screens.preview', { screenID: tab.screenID });
+
+  expect({
+    command: ctx.renderer.commands.at(-1),
+    held: ctx.renderer.held.size,
+  }).toStrictEqual({
+    command: [
+      'setpriv',
+      '--reuid=1000',
+      '--regid=1000',
+      '--clear-groups',
+      '--',
+      'bun',
+      '/app/draw.js',
+      'draw',
+    ],
+    held: 0,
+  });
+});
+
+test('it says that an offline screen has no picture, and gives the errors of its pages', async () => {
+  const ctx = await setupTest();
+  const tab = await ctx.openTab('ses-desk');
+
+  ctx.reportSize(tab);
+
+  const widget = await ctx.addWidget();
+
+  await ctx.fillScreen(tab.screenID, widget.instanceID);
+
+  const scene = await tab.waitForScene(
+    (one) => one.layout?.regions[0]?.page?.shownID !== undefined,
+  );
+
+  const shownID = scene.layout?.regions[0]?.page?.shownID;
+
+  invariant(shownID !== undefined, 'the region shows a page');
+
+  tab.report({ kind: 'error', shownID, message: 'tide is not defined' });
+  tab.close();
+  ctx.advance(60 * 60_000);
+
+  const drawn = await ctx.conversation.act('screens.preview', { screenID: tab.screenID });
+
+  expect(drawn).toMatchObject({
+    kind: 'done',
+    value: {
+      picture: null,
+      reason: 'The screen is offline. Try again once it is back.',
+      errors: [{ region: 'main', message: 'tide is not defined' }],
+    },
+  });
+
+  expect(ctx.renderer.sent).toBeArrayOfSize(0);
+});
+
+test('it gives what the pages reported while they were drawn, by their region', async () => {
+  const ctx = await setupTest();
+  const tab = await ctx.openTab('ses-desk');
+
+  ctx.reportSize(tab);
+
+  const widget = await ctx.addWidget();
+
+  await ctx.fillScreen(tab.screenID, widget.instanceID);
+
+  ctx.renderer.draw = () => {
+    const page = ctx.renderer.sent[0]?.drawing.scene.layout?.regions[0]?.page;
+
+    invariant(page, 'the picture has the page');
+
+    return Promise.resolve({
+      kind: 'drawn',
+      errors: [{ shownID: page.shownID, message: 'chart is not defined' }],
+    });
+  };
+
+  const drawn = await ctx.conversation.act('screens.preview', { screenID: tab.screenID });
+
+  expect(drawn).toMatchObject({
+    kind: 'done',
+    value: { errors: [{ region: 'main', message: 'chart is not defined' }] },
+  });
+});
+
+test('it draws a covering text alone, without the pages under it', async () => {
+  const ctx = await setupTest();
+  const tab = await ctx.openTab('ses-desk');
+
+  ctx.reportSize(tab);
+
+  const widget = await ctx.addWidget();
+
+  const screenID = tab.screenID;
+
+  await ctx.fillScreen(screenID, widget.instanceID);
+  await ctx.conversation.run('screens.show', { screenID, markdown: '# Dinner', minutes: 5 });
+  await ctx.conversation.run('screens.preview', { screenID });
+
+  const [sent] = ctx.renderer.sent;
+
+  expect({
+    layout: sent?.drawing.scene.layout,
+    block: sent?.drawing.scene.show?.block,
+    addresses: sent?.request.files.map((file) => file.address),
+  }).toStrictEqual({
+    layout: null,
+    block: { kind: 'markdown', text: '# Dinner' },
+    addresses: ['/index.html', '/drawing.js', '/drawing.css'],
+  });
+});
+
+test('it keeps no picture of a widget that was forgotten while it was drawn', async () => {
+  const ctx = await setupTest();
+  const tab = await ctx.openTab('ses-desk');
+
+  ctx.reportSize(tab);
+
+  const widget = await ctx.addWidget();
+
+  await ctx.fillScreen(tab.screenID, widget.instanceID);
+
+  ctx.renderer.draw = async () => {
+    await ctx.desk.run('kernel.forget', {
+      subject: { type: 'screens.widget', id: widget.widgetID },
+    });
+
+    return { kind: 'drawn', errors: [] };
+  };
+
+  const drawn = await ctx.conversation.act('screens.preview', { screenID: tab.screenID });
+
+  expect(drawn).toMatchObject({
+    kind: 'failed',
+    reason: 'A forget came during this action, so nixie kept nothing from it.',
+  });
+});
+
+test('it forgets the picture with the widget that it shows', async () => {
+  const ctx = await setupTest();
+  const tab = await ctx.openTab('ses-desk');
+
+  ctx.reportSize(tab);
+
+  const widget = await ctx.addWidget();
+
+  await ctx.fillScreen(tab.screenID, widget.instanceID);
+
+  const fileID = await ctx.previewScreen(tab.screenID);
+
+  await ctx.desk.run('kernel.forget', { subject: { type: 'screens.widget', id: widget.widgetID } });
+
+  const opened = await ctx.desk.act('files.open', { file: fileID });
+
+  expect(opened).toMatchObject({ kind: 'refused', refusal: { kind: 'no-file' } });
+});
+
+test('it gives up on a renderer that never answers', async () => {
+  const ctx = await setupTest();
+  const tab = await ctx.openTab('ses-desk');
+
+  ctx.reportSize(tab);
+
+  ctx.renderer.draw = (signal) =>
+    new Promise((_resolve, reject) => {
+      signal?.addEventListener('abort', () => {
+        reject(new Error('stopped'));
+      });
+    });
+
+  const drawing = ctx.conversation.act('screens.preview', { screenID: tab.screenID });
+
+  await waitFor(() => {
+    invariant(ctx.renderer.sent.length === 1, 'it draws');
+  });
+
+  ctx.advance(60_000);
+
+  const drawn = await drawing;
+
+  expect(drawn).toMatchObject({
+    kind: 'done',
+    value: { picture: null, reason: 'The renderer did not finish. Try the preview again.' },
+  });
+});
+
+test('it takes no bytes that are no picture', async () => {
+  const ctx = await setupTest();
+  const tab = await ctx.openTab('ses-desk');
+
+  ctx.reportSize(tab);
+
+  ctx.renderer.picture = new TextEncoder().encode('<script>');
+
+  const drawn = await ctx.conversation.act('screens.preview', { screenID: tab.screenID });
+
+  expect(drawn).toMatchObject({
+    kind: 'done',
+    value: { picture: null, reason: 'The renderer gave no picture. Try the preview again.' },
+  });
+});

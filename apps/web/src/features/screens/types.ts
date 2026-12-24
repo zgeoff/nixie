@@ -1,5 +1,5 @@
 import type { OutputOf } from '@heynixie/contract';
-import type { PageMessage, Scene, ScreenMessage } from '@heynixie/screen-page';
+import type { PageMessage, Scene, ScenePage, ScreenMessage } from '@heynixie/screen-page';
 
 export type AreaSize = Omit<Extract<PageMessage, { readonly kind: 'size' }>, 'kind' | 'isDrawn'>;
 
@@ -46,6 +46,15 @@ export interface ScreenFeed {
 
   // The last reply that nixie holds for an address the page declared.
   readonly readData: (shownID: string, url: string) => Promise<DataAnswer>;
+}
+
+// What the page of a widget sent.
+export interface PageTap {
+  readonly region: string;
+  readonly page: ScenePage;
+  readonly name: string;
+  readonly data: unknown;
+  readonly wantsWake: boolean;
 }
 
 export type ListedScreen = OutputOf<'screens.list'>[number];

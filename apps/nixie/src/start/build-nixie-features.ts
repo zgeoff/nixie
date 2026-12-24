@@ -161,6 +161,14 @@ export function buildNixieFeatures(
       readActionWork: ports.readActionWork,
     }),
     library: null,
+    drawing:
+      parts.render === undefined
+        ? null
+        : {
+            image: parts.render.image,
+            clock: parts.clock,
+            readPage: parts.readDrawingPage ?? (() => Promise.resolve(null)),
+          },
     limits: WIDGET_FILE_LIMITS,
     scanText: secretsService.scanText,
   });
@@ -231,15 +239,18 @@ export function buildNixieFeatures(
 // The one service runs the sandboxes of the model, of its code and of its scripts, so all name one
 // runtime.
 function pickSandboxRuntime(
-  parts: Pick<NixieParts, 'model' | 'code' | 'scripts'>,
+  parts: Pick<NixieParts, 'model' | 'code' | 'render' | 'scripts'>,
 ): NixieRuntime | null {
-  const named = [parts.model?.sandboxes, parts.code, parts.scripts].flatMap((user) =>
+  const named = [parts.model?.sandboxes, parts.code, parts.render, parts.scripts].flatMap((user) =>
     user === undefined ? [] : [user.runtime],
   );
 
   const runtimes = new Set(named);
 
-  invariant(runtimes.size <= 1, 'the model, its code and its scripts run on one sandbox runtime');
+  invariant(
+    runtimes.size <= 1,
+    'the model, its code, its scripts and the previews run on one sandbox runtime',
+  );
 
   return named[0] ?? null;
 }

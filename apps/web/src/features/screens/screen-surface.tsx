@@ -5,12 +5,12 @@ import { LayoutGrid } from './layout-grid.tsx';
 import { PageRegion } from './page-region.tsx';
 import { pickSurface } from './pick-surface.ts';
 import { SceneBlocks } from './scene-blocks.tsx';
-import type { ScreenFeed } from './types.ts';
-import { useSendTap } from './use-send-tap.ts';
+import type { PageTap, ScreenFeed } from './types.ts';
 
 export interface ScreenSurfaceProps {
   readonly scene: Scene;
   readonly feed: ScreenFeed;
+  readonly onTap: (tap: PageTap) => void;
   readonly onTouch?: () => void;
 }
 
@@ -29,7 +29,6 @@ export function ScreenSurface(props: ScreenSurfaceProps): ReactNode {
   const feed = props.feed;
   const scene = props.scene;
   const surface = pickSurface(scene);
-  const sendTap = useSendTap(feed);
 
   return (
     <div className={area}>
@@ -42,7 +41,7 @@ export function ScreenSurface(props: ScreenSurfaceProps): ReactNode {
                 feed={feed}
                 key={`${page.shownID}/${page.path}`}
                 onSend={(event) => {
-                  sendTap({
+                  props.onTap({
                     region,
                     page,
                     name: event.name,

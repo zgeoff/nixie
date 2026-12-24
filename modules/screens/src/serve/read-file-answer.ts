@@ -1,9 +1,9 @@
 import type { FrameAnswer } from '@heynixie/http-surface';
-import type { ServeParts } from './types.ts';
+import type { FrameFileParts } from './read-frame-file.ts';
 
 // The bytes of one of the feature's own files, or null once it is gone.
 export async function readFileAnswer(
-  parts: Pick<ServeParts, 'read' | 'screens'>,
+  parts: FrameFileParts,
   fileID: string,
   mediaType?: string,
 ): Promise<FrameAnswer | null> {

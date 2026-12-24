@@ -1,8 +1,8 @@
+import { SCREEN_FILES_PATH } from '@heynixie/screen-page';
 import type { SceneBlock } from '@heynixie/screen-page';
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
 import { ReplyText } from '../../system/text/reply-text.tsx';
-import { SCREEN_FILES_PATH } from './constants.ts';
 
 export interface SceneBlocksProps {
   readonly blocks: readonly SceneBlock[];

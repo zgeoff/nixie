@@ -1,4 +1,5 @@
 import type { FrameAnswer } from '@heynixie/http-surface';
+import { readInstanceInputs } from '../state/read-instance-inputs.ts';
 import { readScreenRow } from '../state/read-screen-row.ts';
 import { readShownScreen } from '../state/read-shown-screen.ts';
 import type { ShownScreen } from '../state/read-shown-screen.ts';
@@ -33,7 +34,18 @@ export async function answerPage(
     return asked.path === null ? readFileAnswer(parts, target.fileID) : null;
   }
 
-  return asked.path === null ? null : readFrameFile(parts, target, asked.path, origin);
+  return asked.path === null
+    ? null
+    : readFrameFile(
+        parts,
+        {
+          widgetID: target.widgetID,
+          revision: target.revision,
+          readInputs: () => readInstanceInputs(parts.read, target.instanceID),
+        },
+        asked.path,
+        origin,
+      );
 }
 
 function probeTicket(parts: ServeParts, ticket: Ticket): Promise<boolean> {

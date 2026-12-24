@@ -16,6 +16,7 @@ import type { ProviderProfile } from '@heynixie/model-provider';
 import type { ModelsOptions } from '@heynixie/models';
 import type { Network } from '@heynixie/network';
 import type { GuestProxies, PersistentKind } from '@heynixie/sandboxes';
+import type { DrawingPage } from '@heynixie/screens';
 import type { ScriptProcess } from '@heynixie/script-replay';
 import type { Encoder } from '@heynixie/search';
 import type { Store } from '@heynixie/storage';
@@ -79,6 +80,12 @@ export interface NixieScripts {
   readonly process: ScriptProcess;
 }
 
+// The runtime of the sandbox that draws, which holds the image under its name.
+interface NixieRenderer {
+  readonly runtime: NixieRuntime;
+  readonly image: string;
+}
+
 export interface NixieHostDeps {
   readonly clock: Clock;
   readonly ids: IDSource;
@@ -104,6 +111,13 @@ export interface NixieHostDeps {
 
   // Where the model's code runs. Left out, every code run refuses and says nixie has no code image.
   readonly code?: NixieCodeRunner;
+
+  // Where previews of your screens are drawn and the packages of widgets are unpacked. Left out, nixie
+  // draws none and takes none.
+  readonly render?: NixieRenderer;
+
+  // The page that draws a preview, as the web build makes it, or null when the build has none.
+  readonly readDrawingPage?: () => Promise<DrawingPage | null>;
 
   // Where the model's scripts replay. Left out, the model gets no execute.
   readonly scripts?: NixieScripts;

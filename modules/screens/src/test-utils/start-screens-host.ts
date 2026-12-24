@@ -1,12 +1,14 @@
 import { files } from '@heynixie/files';
 import { createOutsideStorage, createShed } from '@heynixie/files/test-utils';
 import { allowAll } from '@heynixie/kernel';
-import type { Actor, SubjectRef } from '@heynixie/kernel';
+import type { Actor, Clock, SubjectRef } from '@heynixie/kernel';
 import {
   buildSubjectsService,
   createTestPassNetwork,
   startTestHost,
 } from '@heynixie/kernel/test-utils';
+import { sandboxes } from '@heynixie/sandboxes';
+import type { SandboxesOptions } from '@heynixie/sandboxes';
 import type { PageMessage, Scene, ScreenMessage } from '@heynixie/screen-page';
 import { screenMessage } from '@heynixie/screen-page';
 import { threads } from '@heynixie/threads';
@@ -16,8 +18,10 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { MIB } from '../constants.ts';
 import { createScreens } from '../create-screens.ts';
+import type { DrawingOptions } from '../draw/types.ts';
 import { viewOutput } from '../operations/build-view.ts';
 import type { ScreensLimits, SessionEnd } from '../types.ts';
+import { createFakeRenderer } from './create-fake-renderer.ts';
 
 const painted = z.object({ picture: z.string() });
 const written = z.object({ widgetID: z.string() });
@@ -44,6 +48,9 @@ const REACH = [
   'screens.send-to-page',
   'screens.list-widgets',
   'screens.read-widget',
+  'screens.preview',
+  'screens.preview-widget',
+  'screens.add-package',
   'screens.retire',
   'screens.restore',
   'screens.forget-widget',
@@ -61,6 +68,14 @@ interface TestSession {
 export interface ScreensHostOptions {
   readonly limits?: ScreensLimits;
   readonly startMs?: number;
+
+  // false for a nixie with no image that draws
+  readonly hasRenderer?: boolean;
+
+  // a real runtime, image and page to draw with
+  readonly realRenderer?: Pick<DrawingOptions, 'image' | 'readPage'> & {
+    readonly runtime: SandboxesOptions['runtime'];
+  };
 }
 
 export interface TestWidget {
@@ -101,6 +116,21 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
     ['ses-desk', { name: 'Desk browser', isLive: true, isOpen: true }],
   ]);
 
+  const renderer = createFakeRenderer();
+  const clocks: { host: Clock | null } = { host: null };
+
+  const readClock = (): Clock => {
+    invariant(clocks.host, 'the host runs');
+
+    return clocks.host;
+  };
+
+  // The parts come before the host, so they reach its clock through this one.
+  const clock: Clock = {
+    now: () => readClock().now(),
+    sleep: (delayMs, signal) => readClock().sleep(delayMs, signal),
+  };
+
   // Fresh instances for each host, since each use binds to one running service.
   const createParts = () => {
     const filing = files.create({
@@ -130,6 +160,16 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
       readDeviceName: (_wired, id) => Promise.resolve(sessions.get(id)?.name ?? null),
       readLastWriter: () => Promise.resolve(last.writer),
       library: { isPhoto: () => Promise.resolve(true) },
+      drawing:
+        options.hasRenderer === false
+          ? null
+          : {
+              image: options.realRenderer?.image ?? 'render:1',
+              clock,
+              readPage:
+                options.realRenderer?.readPage ??
+                (() => Promise.resolve({ script: 'draw()', styles: 'p {}' })),
+            },
       limits: options.limits ?? { projectBytes: 64 * MIB, totalBytes: 256 * MIB },
 
       // Stands in for the secrets service, which reads an address in its coded form too.
@@ -139,13 +179,19 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
 
     const bench = buildBench({});
     const shed = createShed();
+
+    const drawing = sandboxes.create({
+      runtime: options.realRenderer?.runtime ?? renderer.runtime,
+      onFailure: () => {},
+    });
+
     const devices = buildSubjectsService('devices', ['session']);
 
     return {
       bench,
       screens,
       features: [screens.feature, bench.feature, shed.feature],
-      services: [filing, threading, devices],
+      services: [filing, threading, devices, drawing],
     };
   };
 
@@ -170,6 +216,8 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
   });
 
   const running = { host: testHost, parts: first };
+
+  clocks.host = testHost.clock;
 
   await testHost.host.writePorts((wired) =>
     first.bench.work.open(wired, { id: 'conversation', cause: [] }),
@@ -246,6 +294,18 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
     };
   };
 
+  const writeDraft = async (widget: TestWidget) => {
+    const name = widget.name ?? 'Tides';
+
+    const draft = await conversation.run('screens.write-widget', {
+      name,
+      manifest: widget.manifest ?? {},
+      put: [{ path: 'index.html', text: widget.html ?? '<p>Tides</p>' }],
+    });
+
+    return { name, widgetID: written.parse(draft).widgetID };
+  };
+
   return {
     hall,
     desk,
@@ -259,6 +319,9 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
 
     // the sites that the pages fetch from
     outside,
+
+    // the program that draws previews and unpacks packages
+    renderer,
     openTab,
     advance: (durationMs: number) => {
       running.host.clock.advance(durationMs);
@@ -276,23 +339,24 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
       return painted.parse(value).picture;
     },
 
+    // Writes the first revision of a widget with one page, which nobody published, and gives its ID.
+    addDraft: async (widget: TestWidget = {}): Promise<string> => {
+      const draft = await writeDraft(widget);
+
+      return draft.widgetID;
+    },
+
     // Writes a widget with one page, publishes it, and makes one instance of it.
     addWidget: async (widget: TestWidget = {}) => {
-      const name = widget.name ?? 'Tides';
+      const draft = await writeDraft(widget);
 
-      const draft = await conversation.run('screens.write-widget', {
-        name,
-        manifest: widget.manifest ?? {},
-        put: [{ path: 'index.html', text: widget.html ?? '<p>Tides</p>' }],
-      });
-
-      const widgetID = written.parse(draft).widgetID;
+      const widgetID = draft.widgetID;
 
       await conversation.run('screens.publish-widget', { widgetID, revision: 1 });
 
       const instance = await conversation.run('screens.add-instance', {
         widgetID,
-        name: `${name} one`,
+        name: `${draft.name} one`,
         inputs: widget.inputs ?? {},
       });
 
@@ -309,6 +373,13 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
       });
 
       await conversation.run('screens.place', { screenID, region: 'main', instanceID });
+    },
+
+    // Draws a screen, and gives the file of its picture.
+    previewScreen: async (screenID: string): Promise<string> => {
+      const value = await conversation.run('screens.preview', { screenID });
+
+      return painted.parse(value).picture;
     },
 
     // Forgets a file and what nixie made from it.
@@ -343,6 +414,7 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
       running.host = await running.host.restart(parts.features, parts.services);
 
       running.parts = parts;
+      clocks.host = running.host.clock;
       serving.served = serve();
     },
   };

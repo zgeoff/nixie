@@ -3,6 +3,7 @@ import type { ReadTx, SubjectRef, WiredRead, WiredReadPort, WriteTx } from '@hey
 import type { VersionsTables } from '@heynixie/versions';
 import type { PageData } from './data/create-page-data.ts';
 import type { ScreensKit } from './define-screens-kit.ts';
+import type { DrawingOptions, DrawingParts } from './draw/types.ts';
 import type { LiveScreens } from './live/types.ts';
 import type { TapLimits } from './taps/create-tap-limits.ts';
 import type { WidgetVersions } from './widgets/create-widget-versions.ts';
@@ -136,6 +137,7 @@ export interface ScreensParts {
   readonly files: Files;
   readonly taps: TapLimits;
   readonly data: PageData;
+  readonly drawing: DrawingParts | null;
   readonly deliver: ScreensKit['uses']['messages']['deliver'];
   readonly fire: ScreensKit['uses']['triggers']['fire'];
 }
@@ -167,6 +169,9 @@ export interface ScreensOptions {
   // Null in a nixie without images, where no picture counts as a photo.
   readonly library: PictureLibrary | null;
   readonly limits: ScreensLimits;
+
+  // Null in a nixie that draws no previews, which takes no packages either.
+  readonly drawing: DrawingOptions | null;
 
   // Finds a secret in an address, or null.
   readonly scanText: (text: string, scan: SecretScan) => unknown;

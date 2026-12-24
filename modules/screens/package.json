@@ -5,12 +5,14 @@
   "description": "the wall screens: what each one shows, the widgets the assistant writes for them with their files and revisions, and the taps that come back",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./test-utils": "./src/test-utils/index.ts"
   },
   "dependencies": {
     "@heynixie/files": "workspace:*",
     "@heynixie/http-surface": "workspace:*",
     "@heynixie/kernel": "workspace:*",
+    "@heynixie/sandboxes": "workspace:*",
     "@heynixie/screen-page": "workspace:*",
     "@heynixie/text-edit": "workspace:*",
     "@heynixie/threads": "workspace:*",

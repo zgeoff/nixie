@@ -31,3 +31,6 @@ export const VIEW_TIMES = { reportMs: 40_000, forgetMs: 120_000 } as const;
 
 // The longest text of an error that a page reports.
 export const PAGE_ERROR_CHARS = 1000;
+
+// Where the pages and the pictures of a screen are, on nixie's own origin.
+export const SCREEN_FILES_PATH = '/rpc/pages/screens/';
