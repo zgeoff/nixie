@@ -41,6 +41,11 @@ function setupTest() {
       output:
         '{"time":"0","event":"nixie.start_refused","level":"error","reason":"missing-root"}\n',
     },
+    sandboxManifest: {
+      exitCode: 0,
+      output: `{"model":"oven/bun:1.5.0-slim@sha256:${'a'.repeat(64)}","code":"garden/code@sha256:b2"}\n`,
+    },
+    codeImage: 'garden/code@sha256:b2',
     encoderCheck: {
       exitCode: 0,
       output:
@@ -143,6 +148,11 @@ test.each<[string, Partial<ImageObservations>, string]>([
       },
     },
     'restart exited 0, not 0 after running and stopping: {"time":"0","event":"nixie.running","dataPath":"/tmp/nixie.db"}\n{"time":"1","event":"nixie.stopped"}\n',
+  ],
+  [
+    'names no code image',
+    { sandboxManifest: { exitCode: 0, output: '{"model":"oven/bun:1.5.0-slim"}' } },
+    'sandbox-manifest exited 0, not 0 naming the Bun image and garden/code@sha256:b2: {"model":"oven/bun:1.5.0-slim"}',
   ],
   [
     'fails its encoder check',

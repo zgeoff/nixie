@@ -77,17 +77,21 @@ export function pickModelSettings(settings: NixieEnvSettings): PickedModelSettin
   };
 
   if (api === undefined) {
-    const canRun = SANDBOX_REQUIRED.every((name) => settings[name] !== undefined);
+    const unset = SANDBOX_REQUIRED.filter((name) => settings[name] === undefined);
 
-    if (canRun) {
-      return { kind: 'set', settings: { choice: null, home: null, keyPath: null, ...sandbox } };
+    const hasHost =
+      settings.NIXIE_IMPD_URL !== undefined || settings.NIXIE_IMPD_TOKEN_PATH !== undefined;
+
+    // A release's image names both sandbox images itself, so an image alone asks for no model.
+    if (!hasHost) {
+      return { kind: 'none' };
     }
 
-    return codeImage === null
-      ? { kind: 'none' }
+    return unset.length === 0
+      ? { kind: 'set', settings: { choice: null, home: null, keyPath: null, ...sandbox } }
       : {
           kind: 'invalid',
-          issue: `NIXIE_CODE_IMAGE runs the model's code, so set ${SANDBOX_REQUIRED.join(', ')} too, or unset NIXIE_CODE_IMAGE`,
+          issue: `a sandbox host needs all of ${SANDBOX_REQUIRED.join(', ')}, so set ${unset.join(', ')} too`,
         };
   }
 

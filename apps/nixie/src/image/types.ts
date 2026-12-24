@@ -35,6 +35,11 @@ export interface ImageObservations {
   readonly wrongKey: RunResult;
   readonly missingKey: RunResult;
 
+  // nixie sandbox-manifest in the image, and the code image that the build was given, or empty for
+  // none.
+  readonly sandboxManifest: RunResult;
+  readonly codeImage: string;
+
   // nixie check-encoder in the image, on the encoder it carries.
   readonly encoderCheck: RunResult;
 

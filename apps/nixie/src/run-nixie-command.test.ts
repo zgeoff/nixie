@@ -775,7 +775,7 @@ test('it names backup, restore, export and health with their flags in the usage 
 
   expect(ctx.lines).toStrictEqual([
     expect.stringMatching(
-      /^usage: nixie install \| nixie start \| nixie enrol-code \| nixie backup --to <folder> \| nixie stage-backup \| nixie restore --from <folder> --yes \| nixie export --to <file> \| nixie health \[--live\], /u,
+      /^usage: nixie install \| nixie start \| nixie enrol-code \| nixie backup --to <folder> \| nixie stage-backup \| nixie restore --from <folder> --yes \| nixie export --to <file> \| nixie health \[--live\] \| nixie sandbox-manifest, /u,
     ),
   ]);
 });
@@ -2777,7 +2777,11 @@ test.each([[['health', '--now']], [['health', '--live', '--live']]])(
 
     expect({ code, lines: ctx.lines }).toStrictEqual({
       code: 2,
-      lines: [expect.stringMatching(/^usage: .* \| nixie health \[--live\], with /u)],
+      lines: [
+        expect.stringMatching(
+          /^usage: .* \| nixie health \[--live\] \| nixie sandbox-manifest, with /u,
+        ),
+      ],
     });
   },
 );
@@ -2825,5 +2829,21 @@ test('it prints one line from health while another setting is refused', async ()
   expect({ code, lines: ctx.lines }).toStrictEqual({
     code: 1,
     lines: [`refused not-running: no nixie answers at ${ctx.socketPath}; run nixie start first`],
+  });
+});
+
+test('it prints the images its sandboxes run from, with no store and no root key', async () => {
+  const ctx = setupTest();
+
+  const code = await ctx.run(['sandbox-manifest'], {
+    NIXIE_DATA_PATH: '',
+    NIXIE_ROOT_KEY_PATH: '',
+    NIXIE_MODEL_IMAGE: 'bun@sha256:a1',
+    NIXIE_CODE_IMAGE: 'code@sha256:b2',
+  });
+
+  expect({ code, lines: ctx.lines }).toStrictEqual({
+    code: 0,
+    lines: ['{"model":"bun@sha256:a1","code":"code@sha256:b2"}'],
   });
 });
