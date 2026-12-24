@@ -21,7 +21,7 @@ export async function readSitePage(
     const reply = await readAddress(deps, address, intent.asked, { context, limit });
 
     if (index === intent.addresses.length - 1 || !shouldTryAsGiven(reply)) {
-      return finishFetch(deps, address, reply, context);
+      return await finishFetch(deps, address, reply, context);
     }
   }
 
