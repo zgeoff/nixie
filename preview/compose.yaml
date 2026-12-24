@@ -23,6 +23,13 @@ services:
     # every interface by default, so the preview host's proxy reaches it; a PC run sets 127.0.0.1
     ports:
       - ${NIXIE_PREVIEW_BIND:-0.0.0.0}:${NIXIE_PREVIEW_PORT:-8080}:8080
+    healthcheck:
+      # both listeners, with no request: one to the preview's origin would fail until nixie is up,
+      # and one to the way to the model would leave the host
+      test: ['CMD-SHELL', 'nc -z 127.0.0.1 8080 && nc -z 127.0.0.1 8082']
+      interval: 5s
+      timeout: 5s
+      retries: 6
     restart: unless-stopped
 
   nixie:

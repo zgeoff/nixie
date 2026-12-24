@@ -254,16 +254,14 @@ jobs:
           NIXIE_CODE_IMAGE: localhost:5000/nixie-code@${{ steps.code.outputs.digest }}
         run: bun run --silent ci:images:check-code-image
 
-  # Starts the preview recipe as a preview's host starts it, waits until nixie reports ready, then
-  # checks it through the preview's one origin: its health, its client's page, a sign-in and the
-  # operations it lists. The preview has no model credential here, and the check asks for no turn.
+  # Starts the preview recipe as a preview's host starts it, waits until each service is healthy,
+  # then checks nixie through the preview's one origin: its health, its client's page, a sign-in and
+  # the operations it lists. The preview has no model credential here, and the check asks for no turn.
   preview:
     needs: [pick-tests, checks]
     if: ${{ fromJSON(needs.pick-tests.outputs.runs)['preview'] }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      LEFTHOOK: 0
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
