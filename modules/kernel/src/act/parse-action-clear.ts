@@ -2,6 +2,7 @@ import { parseStored } from '@heynixie/events';
 import { z } from 'zod';
 import {
   ACTION_DESCRIBED,
+  ACTION_EDITED,
   ACTION_RULED,
   ACTION_SETTLED,
   ACTION_STARTED,
@@ -71,7 +72,15 @@ const settledClear = z.object({
 });
 
 // The operation may keep its result from everyone but the actor who asked, so its summary too.
-const describedClear = z.object({ isPrivate: z.boolean().optional() });
+const describedClear = z.object({
+  isPrivate: z.boolean().optional(),
+  hasPrivateLine: z.literal(true).optional(),
+
+  // What the action used or wrote, for one with private words.
+  touched: z.array(subjectRef).optional(),
+});
+
+const editedClear = z.object({ hasPrivateLine: z.literal(true).optional() });
 
 const stoppedClear = z.object({
   cause: subjectRef,
@@ -83,6 +92,7 @@ const clears = {
   [ACTION_RULED]: ruledClear,
   [ACTION_SETTLED]: settledClear,
   [ACTION_DESCRIBED]: describedClear,
+  [ACTION_EDITED]: editedClear,
   [CAUSE_STOPPED]: stoppedClear,
 };
 
@@ -92,8 +102,7 @@ export type ActionClears = {
 
 const readers: { readonly [Kind in keyof ActionClears]: z.ZodType<ActionClears[Kind]> } = clears;
 
-// The one reader of the clear fields of each action event, and of a stopped cause. An edit keeps none
-// that a reader needs.
+// The one reader of the clear fields of each action event, and of a stopped cause.
 export function parseActionClear<Kind extends keyof ActionClears>(
   kind: Kind,
   clear: unknown,

@@ -630,7 +630,7 @@ test.each([
   expect(asked).toInclude(row.question);
 });
 
-test('it says that older backups keep the text when it offers to forget the code run that sent a message you forgot', async () => {
+test('it says that a code run goes with the file it sent, then forgets the run, its files and the message', async () => {
   const ctx = await setupTest();
 
   const model = await ctx.writeCodeModel([
@@ -671,14 +671,31 @@ test('it says that older backups keep the text when it offers to forget the code
   await page.signIn();
   await page.send('Make me a sowing plan file.');
   await page.waitForText('I sent you the plan.');
-  await page.view.click('li:has([aria-label="File plan.csv"]) > button');
+  await page.view.click('a[href="/files"]');
+  await page.waitForText('A code run wrote it');
+  await page.clickButton('Forget');
+
+  const asked = await page.waitForText('every file it wrote:');
+
+  await page.waitForSelector('[aria-label="Forget this file"] button:enabled');
   await page.clickButton('Forget for good');
 
-  const offered = await page.waitForText('Forget the code run');
+  const listed = await page.waitForText('nixie keeps no files.');
 
-  expect(offered).toInclude(
-    "A code run sent this message. Forget the run as well? Its output, its files and every message that sent one go for good. Other text that repeats it stays, such as replies, memories, notes and summaries. Backups you've already made keep it until you delete them.",
+  await page.view.click('a[href="/"]');
+
+  const conversation = await page.waitForText('I sent you the plan.');
+
+  expect(asked).toInclude(
+    "Forget this file for good? nixie erases its name and its bytes. Other text that repeats it stays, such as replies, memories, notes and summaries. Backups you've already made keep it until you delete them.",
   );
+
+  expect(asked).toInclude(
+    'A code run wrote this file, so nixie forgets the whole run: its output, each message that sent one of its files, and every file it wrote:',
+  );
+
+  expect(listed).not.toInclude('plan.csv');
+  expect(conversation).not.toInclude('The sowing plan');
 });
 
 test('it says that a turn waits for its model, after a reload too, and tries at once when you press Retry', async () => {

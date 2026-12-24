@@ -184,3 +184,33 @@ test('it gives questions raised in the same millisecond in the order they were r
     second.actionID,
   ]);
 });
+
+test('it gives a question the user put off with the time it returns, and still once that passed with no event', async () => {
+  const ctx = await setupTest();
+
+  ctx.rule.asks = true;
+
+  const asked = await ctx.mail();
+
+  invariant(asked.kind === 'asked', asked.kind);
+
+  await ctx.you.act('kernel.answer', {
+    questionID: asked.questionID,
+    choice: 'later',
+    seenDescriptionVersion: null,
+    laterUntilMs: 30_000,
+  });
+
+  ctx.clock.advance(30_001);
+
+  const waiting = await ctx.readWaiting();
+
+  const nowMs = ctx.clock.now();
+
+  expect(
+    waiting.map((question) => ({
+      id: question.questionID,
+      isBack: question.laterUntilMs !== null && question.laterUntilMs < nowMs,
+    })),
+  ).toStrictEqual([{ id: asked.questionID, isBack: true }]);
+});

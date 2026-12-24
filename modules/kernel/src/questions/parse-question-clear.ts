@@ -26,6 +26,9 @@ const clears = {
     byActorID: z.string(),
     presenceJSON: z.string(),
 
+    // What the work that answered was done in, such as a session. Left out for work with no cause.
+    from: subjectRef.exactOptional(),
+
     // When the user gave the answer, for one that was held until its work went on. Left out for an
     // answer that was recorded as the user gave it.
     givenAtMs: z.number().exactOptional(),

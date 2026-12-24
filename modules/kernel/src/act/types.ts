@@ -2,13 +2,8 @@ import type { UseLimit } from '../authoring/is-use-allowed.ts';
 import type { ReadTransaction, SubjectRef, WriteTransaction } from '../core-tier/types.ts';
 import type { StoreHold } from '../holds/types.ts';
 import type { HoldChange } from '../holds/write-hold.ts';
-import type {
-  FeatureTxScope,
-  ForgetRequest,
-  KernelContext,
-  KernelParts,
-  OpenQuestions,
-} from '../kernel-parts.ts';
+import type { FeatureTxScope, ForgetRequest, KernelContext, KernelParts } from '../kernel-parts.ts';
+import type { OpenQuestions, QuestionsAbout } from '../questions/types.ts';
 import type { KernelTables } from '../schema/kernel-tables.ts';
 import type { WiredRegistry } from '../transactions/create-wired-registry.ts';
 import type {
@@ -113,7 +108,10 @@ export interface ActionsEnv {
     tx: WriteTransaction,
     request: Omit<ForgetRequest, 'actionID'>,
   ) => Promise<number>;
-  readonly readOpenQuestions: (tx: ReadTransaction, cause: SubjectRef) => Promise<OpenQuestions>;
+  readonly readOpenQuestions: (
+    tx: ReadTransaction,
+    about: QuestionsAbout,
+  ) => Promise<OpenQuestions>;
   readonly readActions: (tx: ReadTransaction, request: ActionsRequest) => Promise<ReadActions>;
   readonly stopCause: (tx: WriteTransaction, request: StopRequest) => Promise<CauseStopped>;
   readonly withdrawQuestions: (tx: WriteTransaction, request: ChangeRequest) => Promise<number>;
@@ -140,13 +138,13 @@ interface StopRequest {
 }
 
 // A step of a commit that runs code outside the kernel. A write that waited outside the database
-// runs once more, skipping the step that waited.
-export type WaitStage = 'impact' | 'policy' | 'apply';
+// runs again, skipping each step that waited.
+export type WaitStage = 'impact' | 'policy' | 'apply' | 'answered';
 
 export interface WaitMarks {
   // The step running now. It stops changing once the transaction is abandoned.
   current: WaitStage | null;
-  readonly waited: WaitStage | null;
+  readonly waited: ReadonlySet<WaitStage>;
   readonly signal: AbortSignal;
 }
 

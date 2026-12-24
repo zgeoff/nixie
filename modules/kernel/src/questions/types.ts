@@ -1,5 +1,18 @@
-import type { Answerer, CheckAgain, Claim } from '../kernel-parts.ts';
-import type { Answer, Description, Issue, QuestionState } from '../types.ts';
+import type { SubjectRef } from '../core-tier/types.ts';
+import type { Answerer, CheckAgain, DrawnCard } from '../kernel-parts.ts';
+import type {
+  ActionID,
+  Answer,
+  ChoiceSpec,
+  Description,
+  Hold,
+  Issue,
+  Question,
+  QuestionID,
+  QuestionReason,
+  QuestionState,
+  ReadTx,
+} from '../types.ts';
 import type { AnswerStep } from './decisions/pick-answer-step.ts';
 
 export interface QuestionsTables {
@@ -21,6 +34,9 @@ export interface QuestionsTables {
     expiry_source: 'operation' | 'policy' | null;
     answered_by: string | null;
     answered_presence_json: string | null;
+
+    // The first subject in the cause of the work that answered, such as a session, as JSON.
+    answered_from: string | null;
     choice: string | null;
     withdrawn_by_json: string | null;
     closed_at_ms: number | null;
@@ -60,6 +76,55 @@ export interface ClaimInput {
   readonly heldAtMs: number | null;
 }
 
+export interface QuestionDraft {
+  readonly actionID: ActionID;
+  readonly reason: QuestionReason;
+  readonly choices: readonly ChoiceSpec<string>[];
+  readonly description: Question['description'];
+  readonly expiry: { readonly operationAtMs: number | null; readonly policyAtMs: number | null };
+
+  // The subjects the held action uses, as its impact named them.
+  readonly uses?: readonly SubjectRef[];
+
+  // The subjects the description was drawn from, so a forget of one erases it here too.
+  readonly copies?: readonly SubjectRef[];
+}
+
+export interface ClaimRequest {
+  readonly questionID: QuestionID;
+  readonly answerer: Answerer;
+  readonly answer: Answer;
+
+  // The input the action runs with: the stored input, or the edited input once re-parsed.
+  readonly input: unknown;
+
+  // When a held answer was given; null for an answer given now.
+  readonly heldAtMs: number | null;
+}
+
+export type Claim =
+  | ClaimedQuestion
+  | { readonly kind: 'held'; readonly by: readonly Hold[] }
+  | { readonly kind: 'stale'; readonly current: Description }
+  | { readonly kind: 'closed'; readonly state: Exclude<QuestionState<string>, { kind: 'open' }> };
+
+// A question the answer has just closed.
+interface ClaimedQuestion {
+  readonly kind: 'claimed';
+  readonly row: QuestionRow;
+
+  // The card as it read when the answer took it, or null when nothing was drawn.
+  readonly card: DrawnCard | null;
+
+  // The subjects the approved card was drawn from, or none for an answer that approves no card.
+  readonly reads: readonly SubjectRef[];
+}
+
+// A subject in the cause of the actions asked about, or one that they use.
+export type QuestionsAbout = SubjectRef | { readonly uses: SubjectRef };
+
+export type OpenQuestions = Awaited<ReturnType<ReadTx<never>['readOpenQuestions']>>;
+
 export type ClosedState = Extract<Claim, { kind: 'closed' }>['state'];
 
 type RouteStep = Extract<
@@ -70,7 +135,7 @@ type RouteStep = Extract<
 >;
 
 export type WriterClaim =
-  | { readonly kind: 'claimed'; readonly step: RouteStep; readonly row: QuestionRow }
+  | (ClaimedQuestion & { readonly step: RouteStep })
   | { readonly kind: 'closed'; readonly state: ClosedState; readonly row: QuestionRow }
   | { readonly kind: 'stale'; readonly current: Description }
   | { readonly kind: 'invalid'; readonly issues: readonly Issue[] }

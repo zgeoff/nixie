@@ -159,6 +159,7 @@ async function setupTest() {
       neverForgotten: new Set(),
       inputChecks: [],
       outbox: () => Promise.reject(new Error('these tests deliver no notice')),
+      onAnswered: null,
       readFileFacts: () => Promise.resolve(null),
       signal: stopping.signal,
       grants: createCauseGrants(),

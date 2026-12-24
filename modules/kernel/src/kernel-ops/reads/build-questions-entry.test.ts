@@ -55,6 +55,7 @@ test('#kernel.questions lists the question an asked action raised', async () => 
           version: expect.any(String),
         },
         raisedAtMs: 1_000_000,
+        askedAtMs: 1_000_000,
         expiry: null,
         laterUntilMs: null,
         state: { kind: 'open' },

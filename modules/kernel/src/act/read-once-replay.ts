@@ -1,4 +1,4 @@
-import { toTagged } from '@zgeoff/std';
+import { pick, toTagged } from '@zgeoff/std';
 import type { KernelReadTx, KernelWriteTx } from '../kernel-parts.ts';
 import type { ActionID, ActionResult } from '../types.ts';
 import { ACTION_SETTLED } from './constants.ts';
@@ -65,6 +65,14 @@ export async function readOnceReplay(
 
   // The log keeps only digests of a secret output, which would read as the real value.
   return result.kind === 'done' && (isDigested || secretFields.length > 0)
-    ? { kind: 'result', result: { kind: 'failed', actionID, reason: SECRET_RESULT_REASON } }
+    ? {
+        kind: 'result',
+        result: {
+          kind: 'failed',
+          actionID,
+          reason: SECRET_RESULT_REASON,
+          ...pick(result, ['edits']),
+        },
+      }
     : { kind: 'result', result };
 }

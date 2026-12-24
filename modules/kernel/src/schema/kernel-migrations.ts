@@ -34,6 +34,8 @@ export const KERNEL_MIGRATIONS: readonly Migration[] = [
   { name: 'create-reach-rulings', up: createReachTables },
   { name: 'add-action-reach-and-credits', up: addActionReachAndCredits },
   { name: 'add-restored-taken-at', up: addRestoredTakenAt },
+  { name: 'add-private-openings', up: addPrivateOpenings },
+  { name: 'add-question-answered-from', up: addQuestionAnsweredFrom },
 ];
 
 async function createActionTables(db: Kysely<unknown>): Promise<void> {
@@ -257,4 +259,34 @@ async function addActionReachAndCredits(db: Kysely<unknown>): Promise<void> {
     .addColumn('last_at_ms', 'integer', (column) => column.notNull())
     .addPrimaryKeyConstraint('kernel_credits_key', ['subject_type', 'subject_id'])
     .execute();
+}
+
+// The projection's new version fills them for every action at the next start.
+async function addPrivateOpenings(db: Kysely<unknown>): Promise<void> {
+  await db.schema
+    .alterTable('kernel_actions')
+    .addColumn('private_opened_at_ms', 'integer')
+    .execute();
+
+  await db.schema
+    .alterTable('kernel_actions')
+    .addColumn('has_private_line', 'integer', (column) => column.notNull().defaultTo(0))
+    .execute();
+
+  await db.schema
+    .createTable('kernel_private_subjects')
+    .addColumn('action_id', 'text', (column) => column.notNull())
+    .addColumn('subject_type', 'text', (column) => column.notNull())
+    .addColumn('subject_id', 'text', (column) => column.notNull())
+    .addPrimaryKeyConstraint('kernel_private_subjects_key', [
+      'subject_type',
+      'subject_id',
+      'action_id',
+    ])
+    .execute();
+}
+
+// The projection's new version fills it for every question at the next start.
+async function addQuestionAnsweredFrom(db: Kysely<unknown>): Promise<void> {
+  await db.schema.alterTable('kernel_questions').addColumn('answered_from', 'text').execute();
 }

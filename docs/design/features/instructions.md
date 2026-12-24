@@ -85,7 +85,7 @@ instructions({
 
 - [The agent](../core/agent.md): one prompt for each transcript, and the opening block.
 - [Asks and reads](../core/agent-asks-and-reads.md): `renderCompaction` takes the summary prompt.
-- [Cards and answers](../core/cards-and-answers.md): the editable lines of the card.
+- [Cards and answers](../../architecture/cards-and-answers.md): the editable lines of the card.
 - The `tool-surface` design: the groups and their lines.
 - [Settings and versions](../../architecture/settings-and-versions.md): versions, which keep every
   text whole.

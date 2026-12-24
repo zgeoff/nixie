@@ -16,4 +16,7 @@ export interface WorkFailure {
   // What a line of the log may say of it.
   readonly error: ErrorFields;
   readonly send?: WaitingSend;
+
+  // Nothing tries the work again.
+  readonly notRetried?: true;
 }

@@ -34,16 +34,39 @@ export interface TimelineNotes {
   readonly render: (notes: readonly TimelineNote[]) => ReactNode;
 }
 
-// A record that words came from, such as the run that sent a file, which a forget may also offer to
-// forget.
-export interface SourceRef {
-  readonly sender: string;
-  readonly type: string;
-  readonly id: string;
+// One operation that erases something for good, with its input.
+export type ForgetCall = {
+  readonly [Name in OperationName]: { readonly operation: Name; readonly input: InputOf<Name> };
+}[OperationName];
+
+export interface ForgetLine {
+  // such as: 1 note links to it, and stays:
+  readonly sentence: string;
+  readonly items: readonly string[];
 }
 
-export interface SourceOfferProps {
-  readonly sources: readonly SourceRef[];
+export interface ForgetDescription {
+  readonly lines: readonly ForgetLine[];
+
+  // The action to run in place of a plain forget, when what you forget was made together with more,
+  // such as the code run that made a file. Only the module that owns the subject gives it.
+  readonly forget?: ForgetCall;
+}
+
+// A file as the page that lists them shows it.
+export interface ListedFile {
+  readonly file: string;
+
+  // null when its record is damaged
+  readonly name: string | null;
+  readonly threadID: string | null;
+  readonly madeWith: SubjectRef | null;
+}
+
+// Where a file came from, such as: From the task “Seed order”
+export interface FileOrigin {
+  readonly label: string;
+  readonly to?: string;
 }
 
 interface ModuleProviderProps {
@@ -81,6 +104,20 @@ export interface WebModule {
   // answer credits, as a noun phrase: the task “Seed order”.
   readonly subjects?: SubjectNamer;
 
+  // This module's own forget of a subject whose type its subjects name. Left out, the page runs
+  // kernel.forget.
+  readonly forgets?: (subject: SubjectRef) => ForgetCall;
+
+  // What this module's feature keeps that quotes, links to or holds the subject, of any type. null
+  // for nothing.
+  readonly describeForget?: (
+    subject: SubjectRef,
+    read: ReadAct,
+  ) => Promise<ForgetDescription | null>;
+
+  // What this module can say of where a file came from. null for nothing.
+  readonly describeFile?: (file: ListedFile, read: ReadAct) => Promise<FileOrigin | null>;
+
   // The operations of this module's feature that erase the user's text for good. The card that asks
   // about one says that backups made before it keep the text.
   readonly erasingOperations?: readonly OperationName[];
@@ -106,5 +143,4 @@ export interface WebModule {
 
   readonly useTimelineNotes?: () => TimelineNotes;
   readonly FileView?: ComponentType<{ readonly file: string }>;
-  readonly SourceOffer?: ComponentType<SourceOfferProps>;
 }

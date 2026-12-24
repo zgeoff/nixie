@@ -1,14 +1,17 @@
-import type { SubjectRef } from '../core-tier/types.ts';
-import type { KernelParts, KernelReadTx, OpenQuestions } from '../kernel-parts.ts';
+import type { KernelParts, KernelReadTx } from '../kernel-parts.ts';
+import type { OpenQuestions, QuestionsAbout } from './types.ts';
 
-// The open questions whose held action names the subject in its cause, oldest first, each with when
-// a client first showed its card.
+// The open questions whose held action names the subject in its cause, or uses it, oldest first, each
+// with when a client first showed its card.
 export async function readOpenQuestions(
   ktx: KernelReadTx,
   parts: KernelParts,
-  cause: SubjectRef,
+  about: QuestionsAbout,
 ): Promise<OpenQuestions> {
-  const questions = await parts().questions.read(ktx, { state: 'open', cause });
+  const questions = await parts().questions.read(ktx, {
+    state: 'open',
+    ...('uses' in about ? { uses: about.uses } : { cause: about }),
+  });
 
   const rows = await ktx.db
     .selectFrom('kernel_questions')

@@ -31,12 +31,20 @@ import type {
   SentOf,
   Service,
   WhenUnknown,
+  WiredPort,
   WiredRead,
   WiredReadPort,
   WiredTx,
 } from '../types.ts';
 import type { ActivityPage, ActivityRequest } from './activity/types.ts';
-import type { Answer, Question, QuestionState, WithdrawnBy } from './asks/types.ts';
+import type {
+  Answer,
+  AnsweredAsk,
+  Question,
+  QuestionState,
+  UserEdit,
+  WithdrawnBy,
+} from './asks/types.ts';
 import type { Status } from './health/types.ts';
 import type { Outbox } from './outbox/types.ts';
 import type { ScrubPayload, TableFacts } from './plan/types.ts';
@@ -51,7 +59,8 @@ export type * from './policy/types.ts';
 export type * from './ports/types.ts';
 
 // ---------------------------------------------------------------------------------------------
-// Action results. One shape for every surface.
+// Action results. One shape for every surface. edits holds what the user changed as they approved the
+// action, on each kind that ends or sends it, and is left out when they changed nothing.
 export type ActionResult<Output = unknown, Refusal = unknown, Sent = unknown> =
   | {
       readonly kind: 'done';
@@ -59,6 +68,7 @@ export type ActionResult<Output = unknown, Refusal = unknown, Sent = unknown> =
       readonly value: Output;
       readonly sources?: readonly SubjectRef[];
       readonly isPrivate?: true;
+      readonly edits?: readonly UserEdit[];
     }
   | {
       readonly kind: 'refused';
@@ -66,6 +76,7 @@ export type ActionResult<Output = unknown, Refusal = unknown, Sent = unknown> =
       readonly refusal: Refusal;
       readonly sentence?: string;
       readonly isPrivate?: true;
+      readonly edits?: readonly UserEdit[];
     }
   | {
       readonly kind: 'denied';
@@ -74,6 +85,7 @@ export type ActionResult<Output = unknown, Refusal = unknown, Sent = unknown> =
 
       // The same request may go through under the same key, once better evidence comes with it.
       readonly canRetry?: true;
+      readonly edits?: readonly UserEdit[];
     }
   | {
       readonly kind: 'rejected';
@@ -106,6 +118,7 @@ export type ActionResult<Output = unknown, Refusal = unknown, Sent = unknown> =
 
       // What keeps it waiting as this reply is made, which no record keeps.
       readonly heldBy?: readonly Hold[];
+      readonly edits?: readonly UserEdit[];
     }
   | {
       readonly kind: 'sent';
@@ -113,15 +126,21 @@ export type ActionResult<Output = unknown, Refusal = unknown, Sent = unknown> =
       readonly outcome: Outcome<Sent>;
       readonly sources?: readonly SubjectRef[];
       readonly isPrivate?: true;
+      readonly edits?: readonly UserEdit[];
     }
   | { readonly kind: 'invalid'; readonly issues: readonly Issue[] }
   | { readonly kind: 'unreachable'; readonly operation: string }
-  | { readonly kind: 'revoked'; readonly cause: SubjectRef }
+  | {
+      readonly kind: 'revoked';
+      readonly cause: SubjectRef;
+      readonly edits?: readonly UserEdit[];
+    }
   | {
       readonly kind: 'failed';
       readonly actionID: ActionID;
       readonly reason: string;
       readonly isPrivate?: true;
+      readonly edits?: readonly UserEdit[];
     }
 
   // The host stopped the action before it committed. hasBegun is true once prepare had started,
@@ -174,9 +193,17 @@ export type KernelOperations = {
   readonly 'kernel.activity': Operation<KernelScope, ActivityRequest, ActivityPage>;
   readonly 'kernel.result': Operation<
     KernelScope,
-    { readonly actionID: ActionID },
+    {
+      readonly actionID: ActionID;
+
+      // The user presses to see the private words, and nixie notes when they did.
+      readonly showPrivate?: true;
+    },
     {
       readonly result: ActionResult | null;
+
+      // The card that waits, private lines and all. Null without showPrivate, or when none waits.
+      readonly card: Description | null;
 
       // What the action was given, with the user's edit when there was one.
       readonly input:
@@ -216,6 +243,8 @@ export interface InstalledActor {
 }
 
 export interface QuestionsFilter {
+  // One question alone, whatever became of it.
+  readonly questionID?: QuestionID;
   readonly cause?: SubjectRef;
   readonly state?: QuestionState<string>['kind'];
 }
@@ -377,6 +406,10 @@ export interface HostPlan<
   // The name and type of a file a card shows, or null when nothing holds it. Left out, a card shows
   // no file's name.
   readonly readFileFacts?: ReadFileFacts;
+
+  // Hears each approval and rejection of a card that the rules raised, once, in the commit that takes
+  // it. What it throws rolls back its own writes alone, and the answer stands.
+  readonly onAnswered?: WiredPort<[AnsweredAsk], void>;
 
   // The ports createKernelPorts made for this distribution, which read this host from its start until
   // it stops.

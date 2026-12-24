@@ -178,6 +178,8 @@ await act('files.list', { kind: 'image', limit: 30 });
 interface FilesList {
   kind?: 'image' | 'other'; // left out, every file
   feature?: string;
+  file?: string; // this one file alone
+  madeWith?: SubjectRef; // the files made with this one thing, such as a code run
   limit: number; // up to 100
   after?: number; // the next of the page before
 }

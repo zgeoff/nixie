@@ -36,6 +36,7 @@ test('it keeps the card of a question answered elsewhere with what nixie said', 
       choice: 'reject',
       atMs: 1_800_000_000_500,
       presence: null,
+      answeredFrom: null,
     },
     result: { kind: 'rejected', actionID: 'action-1', byActorID: 'actor-owner' },
   } as const;
@@ -82,6 +83,20 @@ test('it asks again when the drawing whose approval nixie held has changed', () 
       [{ question: approved, answer: { kind: 'answered', answer, choice: 'approve' } }],
     ),
   ).toStrictEqual([{ question: redrawn, outcome: null }]);
+});
+
+test('it asks again when nixie dropped the approval it held of a card that reads the same', () => {
+  const approved = buildMockQuestion({ askedAtMs: 1_800_000_000_000 });
+  const reopened = buildMockQuestion({ askedAtMs: 1_800_000_900_000 });
+  const answer = { kind: 'held', by: [] } as const;
+
+  expect(
+    pickQuestionCards(
+      [reopened],
+      [approved],
+      [{ question: approved, answer: { kind: 'answered', answer, choice: 'approve' } }],
+    ),
+  ).toStrictEqual([{ question: reopened, outcome: null }]);
 });
 
 test('it takes the new time to answer of a question that asks again, once nixie starts it', () => {

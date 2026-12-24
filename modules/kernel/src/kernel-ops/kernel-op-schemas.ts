@@ -60,20 +60,31 @@ const outcome = z.discriminatedUnion('kind', [
 const hold = z.object({ subject: subjectRef, reason: z.string(), sinceMs: field.time() });
 const optionalReason = rulingReason.exactOptional();
 
+const userEdit = z.object({
+  path,
+  label: z.string(),
+  value: z.json().exactOptional(),
+  isPrivate,
+});
+
+const edits = z.array(userEdit).exactOptional();
+
 const actionResult = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('done'), actionID, value: z.unknown(), sources, isPrivate }),
+  z.object({ kind: z.literal('done'), actionID, value: z.unknown(), sources, isPrivate, edits }),
   z.object({
     kind: z.literal('refused'),
     actionID,
     refusal: z.unknown(),
     sentence: z.string().exactOptional(),
     isPrivate,
+    edits,
   }),
   z.object({
     kind: z.literal('denied'),
     actionID,
     reason: rulingReason,
     canRetry: z.literal(true).exactOptional(),
+    edits,
   }),
   z.object({
     kind: z.literal('rejected'),
@@ -98,6 +109,7 @@ const actionResult = z.discriminatedUnion('kind', [
     sources,
     isPrivate,
     heldBy: z.array(hold).exactOptional(),
+    edits,
   }),
   z.object({
     kind: z.literal('sent'),
@@ -105,11 +117,12 @@ const actionResult = z.discriminatedUnion('kind', [
     outcome,
     sources,
     isPrivate,
+    edits,
   }),
   z.object({ kind: z.literal('invalid'), issues }),
   z.object({ kind: z.literal('unreachable'), operation: z.string() }),
-  z.object({ kind: z.literal('revoked'), cause: subjectRef }),
-  z.object({ kind: z.literal('failed'), actionID, reason: z.string(), isPrivate }),
+  z.object({ kind: z.literal('revoked'), cause: subjectRef, edits }),
+  z.object({ kind: z.literal('failed'), actionID, reason: z.string(), isPrivate, edits }),
   z.object({ kind: z.literal('stopped'), hasBegun: z.boolean() }),
   z.object({ kind: z.literal('diverged'), operation: z.string(), once: z.string() }),
 ]) satisfies z.ZodType<ActionResult>;
@@ -128,15 +141,17 @@ const point = z.object({ x: z.number(), y: z.number() });
 const fileFacts = z.object({ name: z.string(), type: z.string() });
 
 const descriptionField = z.union([
-  z.object({ label, value: z.string(), edit: fieldEdit.exactOptional() }),
-  z.object({ label, edit: fieldEdit }),
-  z.object({ label, html: z.string() }),
+  z.object({ label, value: z.string(), edit: fieldEdit.exactOptional(), isPrivate }),
+  z.object({ label, edit: fieldEdit, isPrivate }),
+  z.object({ label, html: z.string(), isPrivate }),
   z.object({
     label,
     file: subjectRef,
     point: point.exactOptional(),
     facts: fileFacts.exactOptional(),
+    isPrivate,
   }),
+  z.object({ label, isPrivate: z.literal(true) }),
 ]);
 
 const description = z.object({
@@ -162,6 +177,7 @@ const failingWorker = z.object({
     .exactOptional(),
   untilRestart: z.literal(true).exactOptional(),
   needsRebuild: z.literal(true).exactOptional(),
+  notRetried: z.literal(true).exactOptional(),
 });
 
 const closedState = z.discriminatedUnion('kind', [
@@ -171,6 +187,7 @@ const closedState = z.discriminatedUnion('kind', [
     choice: z.string(),
     atMs,
     presence: presence.nullable(),
+    answeredFrom: subjectRef.nullable(),
   }),
   z.object({ kind: z.literal('withdrawn'), by: withdrawnBy, atMs }),
   z.object({ kind: z.literal('expired'), source: expirySource, atMs }),
@@ -230,6 +247,7 @@ const question = z.object({
   choices: z.array(choice),
   description: questionDescription,
   raisedAtMs: z.number(),
+  askedAtMs: z.number(),
   expiry,
   laterUntilMs: z.number().nullable(),
   state: questionState,
@@ -255,7 +273,11 @@ const recordRuling = z.object({
   atMs,
 });
 
-const summaryField = z.object({ label: field.outsideText(), value: field.outsideText() });
+const summaryField = z.union([
+  z.object({ label: field.outsideText(), value: field.outsideText() }),
+  z.object({ label: field.outsideText(), isPrivate: z.literal(true) }),
+]);
+
 const summary = z.object({ sentence: field.outsideText(), fields: z.array(summaryField) });
 
 const resultKind = z.enum([
@@ -359,6 +381,7 @@ export const KERNEL_OP_SCHEMAS = {
     z.object({ kind: z.literal('unknown'), questionID }),
   ]) satisfies z.ZodType<AnswerResult>,
   questionsFilter: z.strictObject({
+    questionID: questionID.exactOptional(),
     cause: subjectRef.exactOptional(),
     state: z.enum(['open', 'answered', 'withdrawn', 'expired']).exactOptional(),
   }) satisfies z.ZodType<QuestionsFilter>,
@@ -410,10 +433,11 @@ export const KERNEL_OP_SCHEMAS = {
     .refine((request) => request.actionID === undefined || Object.keys(request).length === 1, {
       error: 'actionID names one record, so pass no other field with it',
     }) satisfies z.ZodType<ActivityRequest>,
-  resultRequest: z.strictObject({ actionID }),
+  resultRequest: z.strictObject({ actionID, showPrivate: z.literal(true).exactOptional() }),
   resultOutput: z.object({
     result: actionResult.nullable(),
     input: shownInput,
+    card: description.nullable(),
   }),
   resultRefusal: z.object({ code: z.literal('unknown-action') }),
   activityPage: z.object({

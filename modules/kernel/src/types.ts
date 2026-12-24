@@ -22,7 +22,14 @@ import type {
 import type { Declined } from './feature-kit/declined.ts';
 import type { KitHandle, kitKey } from './feature-kit/kit-key.ts';
 import type { PastHold, StoreHold } from './holds/types.ts';
-import type { OperationMap, Policy, PolicyInput, Question, Ruling } from './host/types.ts';
+import type {
+  OperationMap,
+  Policy,
+  PolicyInput,
+  Question,
+  Ruling,
+  UserEdit,
+} from './host/types.ts';
 import type { Worker } from './host/workers/types.ts';
 import type { ForgetResult } from './kernel-ops/forget/types.ts';
 import type { Send } from './sends/types.ts';
@@ -184,12 +191,16 @@ export interface ReadTx<S extends Scope> {
   // Pass it to another feature's read port, which reads in this same transaction.
   readonly wired: WiredRead;
 
-  // The open questions on actions whose cause names the subject, oldest first, each with when a
-  // client first showed its card, or null. The subject is one of this feature's own, or one in the
-  // cause of the action that reads.
+  // The open questions on actions whose cause names the subject, or that use the subject, oldest
+  // first, each with when a client first showed its card, or null. The subject is one of this
+  // feature's own, and a cause may also be one in the cause of the action that reads.
   readonly readOpenQuestions: (
-    cause: SubjectRef,
+    about: SubjectRef | { readonly uses: SubjectRef },
   ) => Promise<readonly (Question & { readonly seenAtMs: number | null })[]>;
+
+  // When the user last opened the private words of an action that read, wrote or used the subject, or
+  // null. Another owner's subject throws.
+  readonly readPrivateOpenedAtMs: (subject: SubjectRef) => Promise<number | null>;
 
   // The newest actions of one of this feature's own operations first, at most limit of them, each
   // with what its record holds. Another owner's operation throws.
@@ -286,6 +297,10 @@ export interface ApplyTx<S extends Scope, Intent> extends WriteTx<S> {
     // The cause of the answer that approved the action, such as your session, or null for one that
     // waited on no card.
     readonly approvedBy: readonly SubjectRef[] | null;
+
+    // What the user changed as they approved the action, the words of a private line too. Empty when
+    // they changed nothing.
+    readonly edits: readonly UserEdit[];
   };
   readonly send: [Intent] extends [NoIntent] ? undefined : (intent: Intent) => Sending;
 }

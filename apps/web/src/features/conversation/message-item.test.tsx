@@ -3,6 +3,7 @@ import { userEvent } from '@testing-library/user-event';
 import { CatchUpContext } from '../../system/live/catch-up-context.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../system/test-utils/render.tsx';
+import { conversationModule } from './conversation-module.ts';
 import { MessageItem } from './message-item.tsx';
 
 test("it shows the last error in a failed task's message without the marks for the model", () => {
@@ -95,7 +96,7 @@ test('it says a message that quotes a forgotten one may stay when a record of it
       }}
       onForgotten={() => {}}
     />,
-    { nixie: stub.nixie },
+    { nixie: stub.nixie, modules: [conversationModule] },
   );
 
   await user.click(rendered.getByRole('button', { name: 'Forget' }));

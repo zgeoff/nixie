@@ -10,6 +10,8 @@ import {
   BACKUPS_KEEP_FORGOTTEN_TEXT,
   REPEATS_KEEP_FORGOTTEN_TEXT,
 } from '../../system/forget/constants.ts';
+import { ForgetLines } from '../../system/forget/forget-lines.tsx';
+import { useForgetPlan } from '../../system/forget/use-forget-plan.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 
@@ -27,6 +29,7 @@ export function NoteForgetConfirmation(props: NoteForgetConfirmationProps): Reac
   const press = usePress('notebook.forget', props.version);
   const isCatchingUp = useCatchingUp('notebook.read');
   const queryClient = useQueryClient();
+  const plan = useForgetPlan({ type: 'notebook.note', id: props.noteID }).data;
 
   const forget = useMutation({
     mutationFn: (version: number) => runForValue(press, { noteID: props.noteID, version }),
@@ -51,8 +54,9 @@ export function NoteForgetConfirmation(props: NoteForgetConfirmationProps): Reac
         Forget this note for good at version {props.version}? It goes with all its versions and
         links. {REPEATS_KEEP_FORGOTTEN_TEXT} {BACKUPS_KEEP_FORGOTTEN_TEXT}
       </span>
+      <ForgetLines plan={plan} />
       <button
-        disabled={isCatchingUp || forget.isPending}
+        disabled={plan === undefined || isCatchingUp || forget.isPending}
         onClick={() => {
           forget.mutate(props.version);
         }}
