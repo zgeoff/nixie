@@ -24,20 +24,37 @@ export function buildChangedChecklist(
   const added: number[] = [];
 
   for (const change of changes) {
-    if ('add' in change) {
-      items.push(buildItem({ text: change.add, detail: change.detail, section: change.section }));
-      added.push(items.length);
-      continue;
+    const missing = match(change)
+      .returnType<number | null>()
+      .with({ add: P.string }, (add) => {
+        items.push(buildItem({ text: add.add, detail: add.detail, section: add.section }));
+        added.push(items.length);
+
+        return null;
+      })
+      .with(
+        { check: P.number },
+        { uncheck: P.number },
+        { edit: P.number },
+        { move: P.number },
+        (itemChange) => {
+          const number = getItemNumber(itemChange);
+          const item = items[number - 1];
+
+          if (item === undefined) {
+            return number;
+          }
+
+          items[number - 1] = buildChangedItem(item, itemChange);
+
+          return null;
+        },
+      )
+      .exhaustive();
+
+    if (missing !== null) {
+      return { kind: 'no-item', item: missing };
     }
-
-    const number = getItemNumber(change);
-    const item = items[number - 1];
-
-    if (item === undefined) {
-      return { kind: 'no-item', item: number };
-    }
-
-    items[number - 1] = buildChangedItem(item, change);
   }
 
   return { kind: 'changed', items, added };

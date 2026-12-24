@@ -130,5 +130,7 @@ test('it finds again after a restart', async () => {
 
   const found = await ctx.asAssistant('notebook.find', { query: 'glass' });
 
-  expect(found.notes).toHaveLength(1);
+  const titles = found.notes.map((note) => (note.kind === 'note' ? note.title : null));
+
+  expect(titles).toStrictEqual(['Beds']);
 });
