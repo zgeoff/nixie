@@ -825,20 +825,19 @@ test('it keeps Retry off while the read of how the last turn ended fails, and tu
     expect(streams.opened).toHaveLength(2);
   });
 
-  const pendingBefore = timer.countPending();
-
   streams.opened[1]?.push({ kind: 'opened', headSeq: 1, feedID: 'feed-1' });
 
-  // the open stream has ended the wait for it
+  // the open stream has ended the wait for it, and only the calls that say what the page shows wait
   await waitFor(() => {
-    expect(timer.countPending()).toBeLessThan(pendingBefore);
+    expect(stub.shows).toHaveLength(1);
+    expect(timer.countPending()).toBe(1);
   });
 
   failing.reject(new TypeError('Failed to fetch'));
 
   // the wait before the next try has begun
   await waitFor(() => {
-    expect(timer.countPending()).toBe(pendingBefore);
+    expect(timer.countPending()).toBe(2);
   });
 
   const isOffAfterFailure = rendered
@@ -1176,4 +1175,41 @@ test('it stops a later turn under a new ID after a stop that got no answer', asy
       names: 2,
     });
   });
+});
+
+test('it tells nixie that you look at the conversation', async () => {
+  const streams = buildLiveStreams();
+
+  const stub = buildStubNixie({
+    'conversation.read': [],
+    'agent.transcript': [],
+    'kernel.actors': [],
+    'kernel.questions': [],
+  });
+
+  render(
+    <LiveProvider onRefused={() => {}}>
+      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
+        <OutboxProvider>
+          <Conversation />
+        </OutboxProvider>
+      </UnsentProvider>
+    </LiveProvider>,
+    {
+      modules: [conversationModule],
+      nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } },
+    },
+  );
+
+  await waitFor(() => {
+    expect(streams.opened).toHaveLength(1);
+  });
+
+  streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'feed-1' });
+
+  await waitFor(() => {
+    expect(stub.shows).toHaveLength(1);
+  });
+
+  expect(stub.shows).toStrictEqual([{ feedID: 'feed-1', threadID: 'conversation' }]);
 });

@@ -3,10 +3,12 @@ import type { HTTPTransportOptions, SignIn } from '../types.ts';
 import { pickSessionToken } from './pick-session-token.ts';
 
 // How the request's session token checks. A request without a token, or one the sessions refuse,
-// is signed out; a stopping host or a failed check leaves the session as it was.
+// is signed out; a stopping host or a failed check leaves the session as it was. With open, the
+// request is no use of the session.
 export async function readSignIn(
   request: Request,
   ports: Pick<HTTPTransportOptions, 'log' | 'signedIn'>,
+  use: 'call' | 'open' = 'call',
 ): Promise<SignIn> {
   const presented = pickSessionToken(request.headers);
 
@@ -14,7 +16,7 @@ export async function readSignIn(
     return { kind: 'signed-out' };
   }
 
-  const checked = await ports.signedIn.sessions.check(presented.token, { for: 'call' });
+  const checked = await ports.signedIn.sessions.check(presented.token, { for: use });
 
   if (checked.kind === 'refused') {
     await writeRefusal(ports, checked.sessionID);

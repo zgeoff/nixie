@@ -229,7 +229,8 @@ type WirePreview =
 - A locked session may run `session.current`, `session.askTap` for an unlock, `session.unlock` and
   sign out, and run each operation that `signedIn.canRunLocked` allows. Anything else answers
   `SESSION_LOCKED` with 423.
-- A lock closes the session's feeds and clears what its pages showed.
+- A lock closes the session's feeds and clears what its pages showed. So does the end of a session,
+  because nobody looks at nixie on a browser that is signed out.
 
 ### Taps
 
@@ -281,6 +282,8 @@ type WirePreview =
 - Each time a feed opens, it gets what holds now, such as the running turn, before any event.
 - An open feed never counts as you being there. Only `live.show` does, for 90 seconds. It adds no
   event, and is refused for a feed of another session.
+- `live.show` checks its token as an open feed does, which doesn't count as a use. So the call every
+  60 seconds keeps no session from lapsing.
 - A preview is never kept. One of kind `feature` holds at most 4 KB, and a larger one is dropped
   with a warning.
 

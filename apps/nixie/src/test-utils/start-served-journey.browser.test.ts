@@ -1510,3 +1510,55 @@ test('it answers the message that waited once you connect the first model on the
     keys: ['a-shed-key'],
   });
 });
+
+test('it counts a tab as watching the conversation only while the conversation is open and on screen', async () => {
+  const ctx = await setupTest();
+  const fresh = await ctx.startNew('Sow the peas in March.');
+  const first = await openBrowserPage(fresh.url, fresh.issueCode);
+  const second = await openBrowserPage(fresh.url, fresh.issueCode);
+
+  const waitForWatchers = (count: number) =>
+    waitFor(() => {
+      expect(fresh.live?.watchers.read('conversation')).toBe(count);
+    });
+
+  await first.signIn();
+
+  await waitForWatchers(1);
+
+  const lastShownAtMs = fresh.live?.readLastShownAtMs();
+
+  await second.signIn();
+
+  await waitForWatchers(2);
+
+  second.view.close();
+
+  await waitForWatchers(1);
+
+  // a move inside the page keeps its feed, and shows no thread
+  await first.view.click('a[href="/approvals"]');
+
+  await waitForWatchers(0);
+
+  await first.view.click('a[href="/"]');
+
+  await waitForWatchers(1);
+
+  await first.hide();
+
+  await waitForWatchers(0);
+
+  await first.show();
+
+  await waitForWatchers(1);
+
+  await first.clickButton('Sign out');
+
+  await waitForWatchers(0);
+
+  expect({ lastShownAtMs, afterSignOut: fresh.live?.readLastShownAtMs() }).toStrictEqual({
+    lastShownAtMs: expect.any(Number),
+    afterSignOut: null,
+  });
+});

@@ -117,7 +117,8 @@ export type CheckedSession =
   | FailedCheck;
 
 interface CheckOptions {
-  // open is for a feed or a file still being sent, which is no use of the session.
+  // open is for a feed, a page that says it is on screen, or a file still being sent. None of them is
+  // a use of the session.
   readonly for: 'call' | 'open';
 }
 

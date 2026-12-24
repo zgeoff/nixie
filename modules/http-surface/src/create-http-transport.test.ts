@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, onTestFinished, spyOn, test } from 'bun:test';
 import { buildRPCLink, clientHeaderName, readErrorStatus } from '@heynixie/contract';
 import type { ContractClient, ContractInputs } from '@heynixie/contract';
 import { createORPCClient } from '@orpc/client';
@@ -1316,6 +1316,76 @@ test('#live.show counts a browser as gone after it is unlocked too, until its pa
     unlocked: unlocked.kind,
     lastShownAtMs: ctx.live.readLastShownAtMs(),
   }).toStrictEqual({ unlocked: 'open', lastShownAtMs: null });
+});
+
+test('#live.show counts a browser as gone once it signs out after its feed closed, and keeps nothing of it', async () => {
+  const ctx = setupTest();
+
+  const phone = await ctx.signIn('code-1');
+  const feed = await ctx.follow(phone.client, {});
+
+  await waitFor(() => {
+    expect(feed.events).toHaveLength(1);
+  });
+
+  await phone.client.live.show({ feedID: 'feed-1', threadID: 'thread-1' });
+  await feed.leave();
+
+  const beforeEnd = ctx.live.readLastShownAtMs();
+
+  ctx.sessions.revoke(phone.sessionID);
+
+  const afterEnd = ctx.live.readLastShownAtMs();
+
+  await waitFor(() => {
+    expect(ctx.sessions.countWaits()).toBe(0);
+  });
+
+  expect({ beforeEnd, afterEnd, later: ctx.live.readLastShownAtMs() }).toStrictEqual({
+    beforeEnd: 1000,
+    afterEnd: null,
+    later: null,
+  });
+});
+
+test.each([
+  { path: '/rpc/live/show', status: 200, use: 'open' },
+  { path: '/rpc/live/%73how', status: 200, use: 'call' },
+  { path: '/rpc/operations/list', status: 200, use: 'call' },
+])('it checks the token of a request to $path as $use', async (row) => {
+  const ctx = setupTest();
+
+  ctx.sessions.issueCode('code-1', 'app');
+
+  const enrolled = await ctx.buildClient(null).session.enrol({
+    clientActionID: 'enrol-code-1',
+    code: 'code-1',
+    deviceName: 'Laptop',
+    tokenDelivery: 'bearer',
+  });
+
+  const feed = await ctx.follow(ctx.buildClient(enrolled.token ?? ''), {});
+
+  await waitFor(() => {
+    expect(feed.events).toHaveLength(1);
+  });
+
+  const check = spyOn(ctx.sessions.sessions, 'check');
+
+  const response = await ctx.send(`${ctx.baseURL}${row.path}`, {
+    method: 'POST',
+    headers: {
+      [clientHeaderName]: 'test',
+      authorization: `Bearer ${enrolled.token ?? ''}`,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({ json: { feedID: 'feed-1', threadID: null } }),
+  });
+
+  expect({
+    status: response.status,
+    uses: check.mock.calls.map(([, options]) => options.for),
+  }).toStrictEqual({ status: row.status, uses: [row.use] });
 });
 
 test('#createHTTPTransport gives up its wait for the lock of a shown page when it stops, and logs nothing', async () => {
