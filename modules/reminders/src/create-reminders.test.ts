@@ -7,7 +7,7 @@ import { threads } from '@heynixie/threads';
 import { buildBench } from '@heynixie/threads/test-utils';
 import { buildTimerBench } from '@heynixie/timers/test-utils';
 import invariant from 'tiny-invariant';
-import type { z } from 'zod';
+import { z } from 'zod';
 import { createReminders } from './create-reminders.ts';
 import { reminderDue } from './delivery/reminder-due.ts';
 import type { editReminderInput } from './inputs/edit-reminder-input.ts';
@@ -156,9 +156,7 @@ async function setupTest() {
 
       invariant(result.kind === 'done', 'the reminder was set');
 
-      return reminderIDInput.parse({
-        reminderID: Object.getOwnPropertyDescriptor(result.value, 'reminderID')?.value,
-      }).reminderID;
+      return z.object(reminderIDInput.shape).parse(result.value).reminderID;
     },
     edit: (input: z.input<typeof editReminderInput>) =>
       running.owner.actByName('reminders.edit', input),

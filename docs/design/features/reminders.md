@@ -314,8 +314,8 @@ hourly repeat on its start date. What is left:
 3. Import v1's repeats, in `migration/v1-reminders`. Today one that still waits stops
    [the whole import](import-from-v1.md). Bring over the name, the note, the schedule and the last 3
    times it came. Then set its timer as you, with one `reminders.edit` that starts from the time v1
-   last handled. The timers never start later than now, so when v1 skipped a time that is still to
-   come, skip each time up to it with `reminders.skip`. Then move a snoozed time with
+   last handled. The timers count from now when that time is still to come, as it is after a skip in
+   v1, so skip each time up to it with `reminders.skip`. Then move a snoozed time with
    `reminders.snooze`. Your activity shows these actions for each repeat. A snooze that ended after
    v1 stopped stops the import, because a snooze refuses a past time. The refusal says to start v1
    and let the reminder come.
