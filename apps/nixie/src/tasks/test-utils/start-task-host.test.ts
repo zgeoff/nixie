@@ -199,29 +199,47 @@ test('it closes the cards that would stop or message a task once the task ends, 
     when: ctx.daily,
   });
 
+  const to = await ctx.readShortID({ type: 'tasks.task', id: taskID });
+
+  const message = {
+    toolUses: [{ name: 'tasks_message', input: { to, text: 'Use the long bed.' } }],
+  };
+
+  ctx.script(message, { text: 'I asked you.' });
+
   await ctx.attempt('tasks.stop', { taskID });
-  await ctx.attempt('tasks.message', { to: taskID, text: 'Use the long bed.' });
+  await ctx.post({ text: 'Tell it to use the long bed.' });
   await ctx.attempt('tasks.stop', { taskID });
 
   const before = await ctx.readQuestions();
+
+  ctx.script({ text: 'It ended.' });
 
   await ctx.answer('approve');
 
   const after = await ctx.readQuestions();
   const stopped = await ctx.attempt('tasks.stop', { taskID });
-  const messaged = await ctx.attempt('tasks.message', { to: taskID, text: 'Use the long bed.' });
+
+  ctx.script(message, { text: 'It takes no messages now.' });
+
+  await ctx.post({ text: 'Tell it again.' });
+
+  const told = ctx.requests.at(-1)?.messages.at(-1);
 
   expect({
     before: before.map((card) => card.operation),
     after,
     stopped: stopped.kind,
-    messaged: messaged.kind,
+    told,
     asked: await ctx.readQuestions(),
   }).toStrictEqual({
     before: ['tasks.stop', 'tasks.message', 'tasks.stop'],
     after: [],
     stopped: 'refused',
-    messaged: 'refused',
+    told: expect.objectContaining({
+      name: 'tasks_message',
+      text: expect.stringContaining('That task has ended and takes no messages'),
+    }),
     asked: [],
   });
 });
