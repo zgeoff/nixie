@@ -214,15 +214,15 @@ type Listed = {
 that has passed, an edit that passes none of its three fields, and what `checkSchedule` refuses, in
 its own sentence. The other refusals carry a `kind` and a `sentence`, as `time.skip` does:
 
-| Kind                           | When                                                                 |
-| ------------------------------ | -------------------------------------------------------------------- |
-| `not-found`                    | no reminder has the ID                                               |
-| `delivered`, `cancelled`       | it came, or was cancelled, so nothing but a forget works on it       |
-| `comes-once`                   | a skip or a snooze of a one-time reminder. Edit or cancel it         |
-| `past`, `not-later`, `too-far` | a snooze, by `checkPostpone`. The last two name the time in the way  |
-| `past`                         | a set or an edit that you approve after its time                     |
-| `no-next-time`                 | a skip or a snooze of a repeat with no time left                     |
-| `unreadable`                   | an edit of a reminder whose words can't be read. Cancel or forget it |
+| Kind                           | When                                                                                     |
+| ------------------------------ | ---------------------------------------------------------------------------------------- |
+| `not-found`                    | no reminder has the ID                                                                   |
+| `delivered`, `cancelled`       | it came, or was cancelled, so nothing but a forget works on it                           |
+| `comes-once`                   | a skip or a snooze of a one-time reminder. Edit or cancel it                             |
+| `past`, `not-later`, `too-far` | a snooze, by `checkPostpone`. The last two name the time in the way                      |
+| `past`                         | a set or an edit that you approve after its time                                         |
+| `no-next-time`                 | a skip or a snooze of a repeat with no time left                                         |
+| `unreadable`                   | an edit, a skip or a snooze of a reminder whose words can't be read. Cancel or forget it |
 
 **Cards.** Each shows the name, the note, the time in words and the next time. On a set or an edit
 you can change the name, the note and a single time, and a schedule shows in words only. A card for
@@ -313,9 +313,12 @@ hourly repeat on its start date. What is left:
    `snooze`.
 3. Import v1's repeats, in `migration/v1-reminders`. Today one that still waits stops
    [the whole import](import-from-v1.md). Bring over the name, the note, the schedule and the last 3
-   times it came, and pass the time v1 last handled as `afterMs`, which covers a skipped time too.
-   Then move a snoozed time with `postpone`. A snooze that ended after v1 stopped stops the import,
-   because `postpone` refuses a past time. The refusal says to start v1 and let the reminder come.
+   times it came. Then set its timer as you, with one `reminders.edit` that starts from the time v1
+   last handled. The timers never start later than now, so when v1 skipped a time that is still to
+   come, skip each time up to it with `reminders.skip`. Then move a snoozed time with
+   `reminders.snooze`. Your activity shows these actions for each repeat. A snooze that ended after
+   v1 stopped stops the import, because a snooze refuses a past time. The refusal says to start v1
+   and let the reminder come.
 4. Change the grants, the starter rule and the tools' words in `apps/nixie`, and the grants in
    `apps/small`. Take `seesAll` out of both.
 5. Finish the page. Take the two entries on reminders out of `expected-differences.json` in
