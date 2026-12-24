@@ -14,6 +14,11 @@ test.each<[string, string, string]>([
     `one${String.fromCodePoint(0x28_00)}${String.fromCodePoint(0x31_64)}two`,
     'one two',
   ],
+  [
+    'marks that do not show between spaces',
+    `one ${String.fromCodePoint(0x20_0b)} ${String.fromCodePoint(0xfe_0f)} two`,
+    'one two',
+  ],
   ['spaces around it', '  Sam  Reed ', 'Sam Reed'],
 ])('#toOneLine puts text with %s on one line', (_title, text, expected) => {
   expect(toOneLine(text)).toBe(expected);

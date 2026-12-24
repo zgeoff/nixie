@@ -84,6 +84,7 @@ test.each<[string, string]>([
   ['a number with no country', '0420 000 000'],
   ['bare digits, which a browser reads as an IP address', '0420000000'],
   ['a number with dashes and no country', '07700-900123'],
+  ['the same number with a long dash', `07700${String.fromCodePoint(0x20_13)}900123`],
   ['a number that is too short', '+12345'],
   ['a number that is too long', '+1234567890123456'],
   ['the subdomains of an IP address', '*.10.0.0.1'],
