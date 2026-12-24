@@ -1,192 +1,287 @@
 # Texts
 
 The assistant has a phone number of its own. It texts people from that number, reads what comes in,
-and can wait for a text, such as a sign-up code. nixie polls the phone provider, so it needs no
-address that the internet can reach. A received text is outside content: the assistant reads it, and
-never takes it as your words.
+and can wait for a text, such as a sign-up code. Your rules decide whom it may text, and a text to
+anyone else asks you first. Every text that arrives is kept, and wakes nobody unless something waits
+for it. A received text is outside content, so the assistant never takes it as your words. Texts
+means SMS here, and calls belong to [calls](calls.md).
 
-## Behaviours
-
-| What v1 does                                                                                                                                    | v2      | Reason                                                                                                                           |
-| ----------------------------------------------------------------------------------------------------------------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Sends one text of 1 to 640 characters to one E.164 number, and refuses bad input before asking                                                  | Kept    |                                                                                                                                  |
-| Shows the number as the send's destination, so a rule can allow one number with any words                                                       | Kept    |                                                                                                                                  |
-| Returns the sent text's ID when it finishes in a few seconds, and the action's ID otherwise                                                     | Kept    |                                                                                                                                  |
-| After an unknown send, looks for one unclaimed match with the same number and words, sent since the attempt began, with no twin send still open | Kept    |                                                                                                                                  |
-| Asks you when the lookup settles nothing, and never sends again alone                                                                           | Kept    |                                                                                                                                  |
-| Sends an approved text however long a pause held it, and lets an unanswered card lapse after 3 days                                             | Changed | nixie drops a text that hasn't gone within 24 hours of your yes, because a late one misleads. The card still lapses after 3 days |
-| Polls every 20 seconds and backs off from 1 minute to 1 hour while the provider fails                                                           | Kept    |                                                                                                                                  |
-| Starts at the first poll with no old texts, then looks back up to a day for late ones                                                           | Kept    |                                                                                                                                  |
-| Stores every text, and wakes nobody unless something waits for it                                                                               | Kept    |                                                                                                                                  |
-| Offers only texts up to an hour old after an outage, and stores the rest                                                                        | Kept    |                                                                                                                                  |
-| Wakes the conversation or a task on a sender, a phrase, or both, ignoring case                                                                  | Kept    |                                                                                                                                  |
-| Matches a text sent in the same second as the wait was set, because the provider's clock is that coarse                                         | Kept    |                                                                                                                                  |
-| Returns the last 10 minutes of matching texts when a wait is set                                                                                | Kept    |                                                                                                                                  |
-| Lets the conversation set, list and cancel a wait for a task as well as its own                                                                 | Kept    |                                                                                                                                  |
-| Wakes at once on the first match, then at most once in each window, 15 minutes by default                                                       | Changed | Each text arrives as its own message at once and can be read. The window holds only the wake                                     |
-| Forgets a text with every wake and copy, and never reads it back in from the provider                                                           | Kept    |                                                                                                                                  |
-| Keeps the sender out of clear storage                                                                                                           | Kept    |                                                                                                                                  |
-| Reads the number and the account from deployment files                                                                                          | Changed | The user connects the number in the app, and the token goes to the secrets service                                               |
-| Replaces a wait with the same match in place, and keeps when it started                                                                         | Kept    |                                                                                                                                  |
-| Lists 1 to 50 texts, 20 by default, and pages back from a given text                                                                            | Kept    |                                                                                                                                  |
-| Gives the provider's own reason when it refuses a text, and treats a rate limit as an unknown outcome                                           | Kept    |                                                                                                                                  |
-
-## The feature in code
+## The whole feature in code
 
 ```ts
-// What the assistant calls
-await act('texts.send', { to: '+15550100001', body: 'Running 10 minutes late' });
-// → { kind: 'done', value: { textID: 'txt_4k2p' } }
-await act('texts.list', { from: '+15550100001', limit: 20 });
+// The app
+const texts = createTexts({ provider: createTwilioTexts({ origin }), … });
+
+// The assistant, in the conversation
+await act('texts.send', { to: '+15550100001', body: 'Running 10 minutes late' }); // → { textID }
+await act('texts.list', { from: '+15550100001' });
 // → { number, texts: [{ textID, from, body, atMs }], next }
-await act('texts.read', { textID });
+await act('texts.read', { textID }); // → { from, body, atMs }
 await act('texts.forget', { textID });
 await act('threads.wait', {
   when: { on: 'texts.arrived', match: { body: 'garden' } },
-  until,
   windowMinutes: 1,
-});
-// → { triggerID, isNew: true, recent: [{ atMs, text }] }
+}); // → { triggerID, isNew: true, recent: [the matching texts of the last 10 minutes] }
 
-// What you call
-await act('texts.connect', { number: '+15550100002', account: 'AC…', keyID: 'SK…', keySecret });
-await act('texts.disconnect', {});
+// You, on the page
+await you.act('texts.connect', {
+  number: '+15550100002',
+  accountID: 'AC…',
+  keyID: 'SK…',
+  keySecret,
+});
+await you.act('texts.disconnect', {});
 ```
 
-`from` and `body` are `field.outsideText()`, so the model reads them as outside text. `content` on
-`texts.send` is `['body']`. `texts.connect` lists `keySecret` under `secret.input`, names the
-provider in `contacts` and widens access. An API key can be revoked alone, where the account's main
-token opens everything.
+## What changes from v1, and why
+
+- **An approved text that hasn't gone 24 hours after your yes is dropped**, and whoever asked hears
+  so. A late text misleads. v1 had no such limit. The time counts from the request when no card was
+  needed.
+- **Each text arrives as a message of its own**, at once, and the window holds back only the wake.
+  Forgetting one then removes only that one. v1 joined the later ones into one text.
+- **The three wake tools are the ones that every trigger shares.**
+- **The message that wakes the assistant shows the text, and not which wait matched.** v1 names each
+  one, with what it matches and when it ends. The assistant finds the wait with `triggers_list`.
+- **A task given only some tools names `texts.arrived` among them to hear texts.** [Tasks](tasks.md)
+  takes a trigger's name there, as it takes a tool's.
+- **A task needs a rule before it can text a stranger unasked.** In v1 a task's definition can list
+  numbers for that. In v2 a rule for that task names them, as [tasks](tasks.md) says.
+- **The app's code sets the poll time and the provider's address.** v1 had both in the deployment's
+  settings.
+- **You connect the number on a page.** v1 read it from the deployment's files, and in v2 only the
+  secrets service holds a key.
+- **An addition: the same page lists the texts that came in, so you can forget one.** v1 has no page
+  for texts. The mail page [asks you about its own list](mail.md#choices-only-you-can-make), and
+  this one follows your answer.
+
+Everything else stays as in v1. These are easy to miss:
+
+- The first poll reads no old texts. Each later one looks back a day, because a provider can list a
+  text late.
+- After an outage, a text that is over an hour old is kept and wakes nobody.
+- The assistant may forget a text without asking. The provider keeps its own copy, and the next poll
+  doesn't bring the text back.
+
+## Choices only you can make
+
+- **Are the assistant's tools called `texts_…` or `phone_…`?** v1 says `phone_send`. I'd say
+  `texts_send`, because `phone` reads like calls, which are another feature.
+
+## The detail a builder needs
+
+### The feature and its wiring
 
 ```ts
-const PROVIDER = 'https://api.twilio.com';
-
-interface TextsOptions {
-  provider: TextProvider;
-  sendWithinMs: number; // 24 hours
-}
-
+// modules/texts. Everything on this page is NEW unless a comment names its owner.
 export function createTexts(options: TextsOptions) {
   const kit = defineFeature<TextsTables>()({
     name: 'texts',
-    subjects: { text: { shortIDPrefix: 'txt' }, number: { shortIDPrefix: 'num' } },
-    migrations: TEXT_MIGRATIONS,
+    subjects: {
+      text: { shortIDPrefix: 'txt' },
+      number: { shortIDPrefix: 'num', neverForgotten: true }, // texts.disconnect ends it
+    },
+    migrations: TEXTS_MIGRATIONS,
     uses: {
       messages: threads.messages.use({ arrived: textArrived }),
-      arrivals: threads.triggers.offer<TextsScope, typeof TEXT_TRIGGERS>({
-        offers: TEXT_TRIGGERS,
-        checkWait: refuseWithNoNumber,
-        readRecent: readRecentTexts, // → [{ atMs, name: 'arrived', value: { textID }, copies }]
+      triggers: threads.triggers.offer({
+        offers: { arrived: arrivedTrigger },
+        checkWait,
+        readRecent, // the last 10 minutes, up to 20
       }),
-      token: secrets.use({ type: 'provider-token' }),
+      keys: secrets.use({ type: 'provider-key' }),
     },
   });
 
-  const send = kit.operation({
-    // …description, input, output, describe
-    impact: (input) => ({
-      changesData: true,
-      undoable: false,
-      destinations: [{ kind: 'phone-number', id: input.to }], // who the card and the rules name
-      contacts: [PROVIDER], // where the request goes
-      widensAccess: false,
-    }),
-    apply: (tx, input) => tx.send(input),
-    send: {
-      intent: sendIntent,
-      retry: { kind: 'never' },
-      startBeforeMs: (_intent, times) =>
-        (times.approvedAtMs ?? times.queuedAtMs) + options.sendWithinMs,
-      waitMs: 5000,
-      attempt: (intent, context) => options.provider.sendText(intent, context),
-      probe: (intent, context) => findSentText(intent, context),
-      foundID: (sent) => sent.providerID,
-      record: writeSentText,
-    },
-  });
+  const feature = kit.feature({ about, operations, projections, workers: [poll] });
 
-  const poll = kit.worker({
-    name: 'poll',
-    everyMs: 20_000,
-    backOffMs: { first: 60_000, longest: 3_600_000 },
-    runsWhileHeld: true,
-    reaches: (tx) => readNumberPlace(tx), // → [{ origin: PROVIDER, coveredBy: connectedBy }]
-    work: async (context) => {
-      const page = await options.provider.listTexts(context, await context.read(readPlace));
-      await context.write((tx) => writeArrivals(tx, kit.uses.arrivals, page));
-    },
-  });
+  return { feature, readOwnPlaces, check };
 }
+
+interface TextsOptions {
+  provider: TextProvider;
+  pollEveryMs: number; // 20 seconds
+  sendWithinMs: number; // 24 hours
+}
+
+// The port. Its one adapter is adapters/texts-twilio, and tests bring one that lives in memory.
+interface TextProvider {
+  origin: string; // as the app gave it
+  placeKey: (keyID: string) => Placement; // HTTP Basic, with the key's ID as the user
+  sendText: (out: Outside, text: OutgoingText) => Promise<{ providerID: string }>;
+  findSentTexts: (out: Outside, text: OutgoingText, sinceMs: number) => Promise<SentText[]>;
+  listArrived: (out: Outside, sinceMs: number) => Promise<ArrivedText[]>; // every page
+}
+
+type Outside = Pick<AttemptContext, 'network' | 'signal'> & {
+  secret: SealedSecret;
+  accountID: string;
+};
 ```
 
-The probe answers `landed` for one match and `unknown` for anything else. It never answers
-`missing`, because a text that isn't listed may still have gone, and `missing` sends again. It
-answers `unknown` while another open send could match. `foundID` stops two sends from taking one
-text. After a restore it always answers `unknown`, because the copy doesn't know which texts later
-sends took.
+```ts
+// apps/nixie, the capabilities table. threads is the conversation and tasks.
+'texts.connect': ['you'],
+'texts.disconnect': ['you'],
+'texts.send': threads,
+'texts.list': ['you', ...threads],
+'texts.read': ['you', ...threads],
+'texts.forget': ['you', ...threads],
+'texts.arrived': threads, // the trigger, which NIXIE_TRIGGERS lists too
+
+// The starter rules. The existing allow-reads covers list and read.
+{
+  name: 'allow-text-forget',
+  ruling: 'allow',
+  effects: ['texts.forget'],
+  impact: { destinations: 'none' },
+  note: 'Forgetting a text that came in, such as a used code, never asks.',
+},
+// A text to a number you know goes at once by allow-sends-to-known, on the places page. Texts adds
+// its effect texts.send to it
+
+// apps/nixie, build-nixie-features.ts
+const texts = createTexts({
+  provider: createTwilioTexts({ origin: 'https://api.twilio.com' }),
+  pollEveryMs: 20_000,
+  sendWithinMs: 24 * HOUR_MS,
+});
+createPlaces({ own: [texts.readOwnPlaces, …] }); // so @owner covers the assistant's number
+createHealth({ checks: [texts.check, …] });
+```
+
+### Operations
+
+| Operation          | Input                                                                                                              | Refused when                                                                             |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| `texts.send`       | `to`: one number such as `+15550100001` (`^\+[1-9]\d{6,14}$`). `body`: 1 to 640 characters as a reader counts them | no number is connected, a bad number, or too long, all before a card                     |
+| `texts.list`       | `from`: a whole number or sender name, in any case. `limit`: 1 to 50 (20). `before`: the last `next`               | the text that `before` names is unknown                                                  |
+| `texts.read`       | `textID`                                                                                                           | the text is unknown or forgotten                                                         |
+| `texts.forget`     | `textID`                                                                                                           | the text is unknown or forgotten                                                         |
+| `texts.connect`    | the number, the account's ID, and an API key's ID and secret                                                       | a malformed one, or another number is connected. The same number again takes the new key |
+| `texts.disconnect` | none                                                                                                               | no number is connected                                                                   |
+
+- **Sending** has the number as its one destination, of the kind `phone-number`, and the provider as
+  its contact. The card shows the number and the words, and you can edit the words. `content` is
+  `['body']`.
+- **Connecting** widens access, takes `keySecret` as a secret input and names the provider in
+  `contacts`. It asks for an API key, which you can revoke alone, where the account's main token
+  opens everything.
+- **Forgetting** says `undoable: false` and erases the text's words, the messages that woke for it
+  and the results that opened it. The provider's ID stays, so the poll knows the text.
+- `isOffered` hides the assistant's four tools until a number is connected. After a disconnect,
+  `texts.list` and `texts.read` stay for the texts that are kept.
+
+### Sending once
 
 ```ts
-export const TEXT_TRIGGERS = {
-  arrived: {
-    description:
-      'A text arrives on your own number. Anyone can use any sender name, so it proves nothing.',
-    match: z.strictObject({
-      from: z.array(z.string().min(1)).min(1).optional(),
-      body: z.string().min(1).optional(),
-    }),
-    whileRunning: 'count',
-    message: textArrived,
-  },
+send: {
+  intent: sendIntent,
+  retry: { kind: 'never' },
+  startBeforeMs: (_intent, times) =>
+    (times.approvedAtMs ?? times.queuedAtMs) + options.sendWithinMs,
+  waitMs: 5000,
+  attempt, // provider.sendText
+  probe, // one match is landed, and anything else is unknown, which asks you
+  foundID: (sent) => sent.providerID, // so two sends never claim one text
+  record, // appends texts.sent
+},
+```
+
+- The provider can't mark a text with nixie's own key. So the probe looks for a text to the same
+  number with the same words, sent since the attempt began. It answers `unknown` for none or
+  several, while another open send has the same number and words, and always in a restored store. It
+  never answers `missing`, because nixie would then send the text again.
+- The provider's own refusal ends the send with its words. A rate limit, a server error or silence
+  is an unknown outcome.
+
+### Hearing a text
+
+```ts
+const arrivedTrigger = {
+  match: z.strictObject({
+    from: z.array(z.string().min(1)).min(1).optional(), // a whole number or name, in any case
+    body: z.string().min(1).optional(), // part of the words, in any case
+  }),
+  whileRunning: 'count',
+  formatMatch, // threads' new option: "a text with 'garden' in it", for the lists and the cards
+  message: textArrived, // { textID, from, body }, both texts as outside text
 };
 
-await kit.uses.arrivals.fire(tx.wired, 'arrived', {
-  fromMs: text.sentAtMs, // the provider's time is whole seconds
-  atMs: text.sentAtMs + 999,
+await kit.uses.triggers.fire(tx.wired, 'arrived', {
+  fromMs: text.receivedAtMs, // the provider's clock counts whole seconds
+  atMs: text.receivedAtMs + 999, // so a wait set in the same second still hears it
+  uses: [number],
   isMatch: (match) => isTextMatch(match, text),
   message: {
     key: text.providerID,
-    value: { textID },
+    value: { textID, from, body },
     copies: [{ type: 'texts.text', id: textID }],
   },
 });
 ```
 
-The feature keeps these events, and its tables come from them:
+- A sender chooses the name on a text, so a match on a name proves nothing. The trigger's words say
+  so.
+- `checkWait` refuses a wait while no number is connected. A wait names a sender and words, never a
+  text, so forgetting a text ends none.
+- A task needs no tool to read the text that woke it, because the message holds the words.
+- **The poll** is a worker with `everyMs: options.pollEveryMs` and
+  `backOffMs: { first: 60_000, longest: 3_600_000 }`, or as long as the provider asks. It uses
+  `runsWhileHeld: 'paused'`, so it goes on in a pause and waits in a restored store. Its `reaches`
+  is the provider, `coveredBy` the action that connected the number. New texts, their firings and
+  the poll's place are one commit.
+- **For a sign-up code**, the tools' own words tell the assistant to set the wait first with a short
+  window, type the code, then forget the text. When a site refuses the number, it asks you to take
+  over.
 
-| Event             | Clear                                            | Sealed                     |
-| ----------------- | ------------------------------------------------ | -------------------------- |
-| `texts.connected` | the place the poll starts                        | the number and the account |
-| `texts.arrived`   | provider ID, time                                | sender, words              |
-| `texts.polled`    | the poll's new place, written only when it moves |                            |
-| `texts.sent`      | provider ID, time                                | number, words              |
+### Events and tables
 
-- A forget erases the sealed half and keeps the provider ID, so the next poll skips the text. The
-  message it woke and the results that listed it go too.
-- The poll goes on through a pause. A text that arrives in one wakes its waiter at the resume.
-- When the provider names a time to wait, the round throws an error that carries it as
-  `retryAfterMs`, and nixie waits at least that long.
-- While the feature is left out of a release, its queued sends wait at the step they are at.
-- `texts.readOwnPlaces` gives nixie's number to the [places feature](places.md).
-- A text sent before a wait ended reaches it, even when a slow poll reads it afterwards. A text over
-  an hour old when it is read is stored and fires nothing.
-- The arrivals and the poll's place are one commit. A crash or a failed poll leaves the place where
-  it was, so the next poll reads what was missed and nothing twice.
-- A silent provider ends a send's attempt at a minute. The probe looks a minute later, and nixie
-  asks you when it settles nothing.
-- When `sendWithinMs` has passed since your yes, during a pause too, nixie starts no attempt. It
-  drops the text and tells whoever asked.
-- A disconnect removes the token, stops the poll and keeps the texts and the waits.
+| Event                                   | Subject | Clear                                         | Sealed                  |
+| --------------------------------------- | ------- | --------------------------------------------- | ----------------------- |
+| `texts.connected`, `texts.disconnected` | number  | secret ref, action, and where the poll starts | the number, the account |
+| `texts.arrived`                         | text    | provider's ID, time                           | sender, words           |
+| `texts.sent`                            | text    | provider's ID, time                           | number, words           |
+| `texts.polled`                          | number  | the poll's place, when it moves               |                         |
 
-The assistant's tool descriptions carry the advice for a sign-up: give the site this number, set the
-wait first with a short window, type the code that arrives, then forget it. When a site refuses the
-number, ask the user to take over.
+The tables are `texts_number` (one row, with the poll's place) and `texts_texts` (provider's ID,
+direction, time). A sender is sealed, so a list from one sender opens the texts to filter them.
 
-## Core designs it uses
+The page is `/texts`, a `WebModule` that needs `texts.list`. It has the form to connect a number, or
+the connected number with the button to disconnect it, and the texts that came in, each with a
+button to forget it.
 
-- [Sends](../core/sends.md): the end time, the attempt, the probe and `foundID`.
-- [Outside access](../core/outside-access.md): `contacts` apart from the phone number.
-- [Background network](../core/background-network.md): the poll, its back-off and `coveredBy`.
-- [Threads and triggers](../core/threads-and-triggers.md): `threads.wait`, late news and
-  `readRecent`.
-- [Rules](../core/rules.md): the time a card waits, and a rule on one number.
-- [Secrets](../core/secrets.md): the provider's key.
+### What arrives in the middle
+
+| Arrives                           | What happens                                                                             |
+| --------------------------------- | ---------------------------------------------------------------------------------------- |
+| a pause                           | A text waits, and its 24 hours go on counting. Arrivals are kept, and wake at the resume |
+| a crash during a poll             | The place didn't move, so the next poll reads the same texts, and keeps each once        |
+| you disconnect while a text waits | It ends unsent, and whoever asked hears why. The texts and the waits stay                |
+| a wait ends while a poll is slow  | A text sent before the end still reaches it                                              |
+
+## How it's built
+
+Nothing is built yet, and the core has what the feature needs, apart from a trigger's `formatMatch`.
+The rule for numbers you know waits for [places](places.md). Build it in this order:
+
+1. `modules/texts` with the in-memory provider: sending, the poll, the trigger and the reads.
+2. `adapters/texts-twilio`, from v1's `adapters/phone-twilio`.
+3. The page and the wiring.
+
+These v1 tests move over with their cases:
+
+- `modules/phone/src/source`, for the poll's place, late listings and the hour;
+- `modules/phone/src/store` and `modules/phone/src/tool/build-phone-tools`;
+- the settlement and erasure tests in `modules/phone/src`;
+- `adapters/phone-twilio/src/build-twilio-phone.test.ts`, with its mocked replies.
+
+New tests cover the 24 hours, a second text with the same words while the first is unsettled, and a
+wait with no number connected.
+
+These journeys in `bun verify` prove it, with the in-memory provider. The action `deliver-text` is
+NEW in v2:
+
+- wait for a number, deliver a text from it, and see the wake with the code;
+- deliver a text from another number, and see that it is kept and wakes nobody;
+- send a text, find the number on the card, and approve it.
