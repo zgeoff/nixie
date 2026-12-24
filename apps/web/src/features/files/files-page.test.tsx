@@ -71,6 +71,22 @@ test('it says that the whole code run goes before you forget its file, then forg
   ]);
 });
 
+test('it says what stays of a code run before it says what a forget leaves in general', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  const forget = await ctx.rendered.findByRole('button', { name: 'Forget' });
+
+  await user.click(forget);
+  await ctx.rendered.findByText('The program stays, and so does the caption of each file it sent.');
+
+  const dialog = ctx.rendered.getByRole('group', { name: 'Forget this file' });
+
+  expect(dialog.textContent).toMatch(
+    /The program stays, and so does the caption of each file it sent\..*Other text that repeats it stays/u,
+  );
+});
+
 test('it says when a forget may have left a quote of the file behind', async () => {
   const user = userEvent.setup();
   const ctx = setupTest();
