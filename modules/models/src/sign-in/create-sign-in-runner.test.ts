@@ -10,6 +10,7 @@ import {
 } from '@heynixie/kernel/test-utils';
 import { secrets, withSecrets } from '@heynixie/secrets';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { createModels } from '../create-models.ts';
 import { buildCodeProvider } from '../test-utils/build-code-provider.ts';
 
@@ -150,7 +151,10 @@ async function setupTest(policy: Policy = allowAll) {
           .execute(),
       );
 
-      return rows.map((row) => ({ kind: row.kind, clear: JSON.parse(row.clear) }));
+      return rows.map((row) => ({
+        kind: row.kind,
+        clear: z.record(z.string(), z.json()).parse(JSON.parse(row.clear)),
+      }));
     },
     canHoldSecret: (event: Parameters<typeof built.vault.canHoldSecret>[0]) =>
       built.vault.canHoldSecret(event),
