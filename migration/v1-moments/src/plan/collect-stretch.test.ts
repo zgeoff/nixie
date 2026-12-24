@@ -162,39 +162,92 @@ test("it counts the messages of a task's thread, which v2 has nowhere to show", 
 });
 
 test.each([
-  ['done', { result: { body: 'Sent.' } }, 'done', '{"body":"Sent."}'],
-  ['failed', { message: 'The bed is locked.' }, 'failed', 'The bed is locked.'],
-])(
-  'it takes what the action came to, over the result that said it waits, for one that is %s',
-  (status, fields, outcome, result) => {
-    const ctx = setupTest();
-
-    const stretch = collectStretch(
-      [
-        ctx.called(1),
-        buildMockThreadRecord({
-          sequence: 2,
-          kind: 'tool_result',
-          callSequence: 1,
-          payload: { outcome: 'queued' },
-          content: { kind: 'open', fields: { message: 'Waiting for a yes.' } },
-        }),
-        buildMockThreadRecord({
-          sequence: 3,
-          kind: 'action.outcome',
-          callSequence: 1,
-          payload: { status },
-          content: { kind: 'open', fields },
-        }),
-      ],
-      { thread: 'conversation', firstSequence: 1, lastSequence: 2 },
-    );
-
-    expect(stretch.toolUses.map((use) => [use.outcome, use.result])).toStrictEqual([
-      [outcome, result],
-    ]);
+  {
+    name: 'done after a wait',
+    first: 'queued',
+    status: 'done',
+    reason: null,
+    fields: { result: { body: 'Sent.' } },
+    outcome: 'done',
+    result: '{"body":"Sent."}',
   },
-);
+  {
+    name: 'failed after a wait',
+    first: 'queued',
+    status: 'failed',
+    reason: 'connector_failed',
+    fields: { message: 'The bed is locked.' },
+    outcome: 'failed',
+    result: 'The bed is locked.',
+  },
+  {
+    name: 'declined',
+    first: 'queued',
+    status: 'failed',
+    reason: 'declined',
+    fields: {},
+    outcome: 'failed',
+    result: 'declined',
+  },
+  {
+    name: 'settled after nobody could tell',
+    first: 'unknown',
+    status: 'done',
+    reason: null,
+    fields: { result: { body: 'Sent.' } },
+    outcome: 'done',
+    result: '{"body":"Sent."}',
+  },
+])('it takes what the action came to over an earlier result, for one $name', (row) => {
+  const ctx = setupTest();
+
+  const stretch = collectStretch(
+    [
+      ctx.called(1),
+      buildMockThreadRecord({
+        sequence: 2,
+        kind: 'tool_result',
+        callSequence: 1,
+        payload: { outcome: row.first },
+        content: { kind: 'open', fields: { message: 'Not settled yet.' } },
+      }),
+      buildMockThreadRecord({
+        sequence: 3,
+        kind: 'action.outcome',
+        callSequence: 1,
+        payload: { status: row.status, reason: row.reason },
+        content: { kind: 'open', fields: row.fields },
+      }),
+    ],
+    { thread: 'conversation', firstSequence: 1, lastSequence: 2 },
+  );
+
+  expect(stretch.toolUses.map((use) => [use.outcome, use.result])).toStrictEqual([
+    [row.outcome, row.result],
+  ]);
+});
+
+test('it takes the words of the result that an outcome names', () => {
+  const ctx = setupTest();
+
+  const stretch = collectStretch(
+    [
+      ctx.called(1),
+      ctx.returned(2, 1),
+      buildMockThreadRecord({
+        sequence: 3,
+        kind: 'action.outcome',
+        callSequence: 1,
+        payload: { status: 'done', resultSequence: 2 },
+      }),
+    ],
+    { thread: 'conversation', firstSequence: 1, lastSequence: 3 },
+  );
+
+  expect(stretch.toolUses.map((use) => [use.outcome, use.result])).toStrictEqual([
+    ['done', '{"body":"Dry."}'],
+  ]);
+});
 
 test('it counts what was said on a phone call, which no thread of v2 holds', () => {
   const stretch = collectStretch(

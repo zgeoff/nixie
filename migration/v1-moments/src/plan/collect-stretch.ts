@@ -126,21 +126,27 @@ const OUTCOMES: ReadonlyMap<string, string> = new Map([
 function buildUse(first: V1ThreadRecord, records: readonly V1ThreadRecord[]): Use {
   const called = records.find((record) => record.kind === CALLED_KIND);
 
-  // A call that waited has a result for the wait. What it came to is a later result, or the outcome of
-  // its action.
-  const result = records.findLast((record) => record.kind === RESULT_KIND);
-  const settled = records.findLast((record) => record.kind === ACTION_KIND);
-  const waited = result === undefined || result.payload['outcome'] === 'queued';
-  const end = waited ? (settled ?? result) : result;
-  const name = called?.payload['tool'] ?? settled?.payload['tool'];
+  // A call that waited, or that nobody could tell the end of, has a result that says so, and then a
+  // later one or the outcome of its action. An outcome that names a result keeps its words there.
+  const end = records.findLast(
+    (record) =>
+      record.kind === RESULT_KIND ||
+      (record.kind === ACTION_KIND && record.payload['resultSequence'] === undefined),
+  );
+
+  const name = called?.payload['tool'] ?? end?.payload['tool'];
   const outcome = end?.payload['outcome'] ?? end?.payload['status'];
+  const reason = end?.payload['reason'];
 
   return {
     atMs: (called ?? first).atMs,
     name: typeof name === 'string' ? name : 'unknown',
     outcome: typeof outcome === 'string' ? (OUTCOMES.get(outcome) ?? outcome) : null,
     input: formatField(called, 'input'),
-    result: formatField(end, 'result') ?? formatField(end, 'message'),
+    result:
+      formatField(end, 'result') ??
+      formatField(end, 'message') ??
+      (typeof reason === 'string' ? reason : null),
   };
 }
 
