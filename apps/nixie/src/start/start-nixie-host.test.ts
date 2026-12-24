@@ -553,13 +553,23 @@ test('it warns you that the rules never decide your own action when you test a d
   });
 });
 
-test.each(['notebook', 'memory', 'reminders', 'skills', 'instructions'])(
-  'it starts with the feature %s left out of the distribution',
-  async (name) => {
-    const ctx = setupTest();
+// Leaving out rules, models or the conversation is a type error, because other parts call them.
+test.each([
+  'log',
+  'health',
+  'backups',
+  'skills',
+  'notebook',
+  'memory',
+  'instructions',
+  'time',
+  'reminders',
+  'code',
+  'tasks',
+])('it starts with the feature %s left out of the distribution', async (name) => {
+  const ctx = setupTest();
 
-    const started = await ctx.startLeavingOut(name);
+  const started = await ctx.startLeavingOut(name);
 
-    expect(started).toMatchObject({ kind: 'started' });
-  },
-);
+  expect(started).toMatchObject({ kind: 'started' });
+});

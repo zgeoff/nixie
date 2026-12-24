@@ -1,3 +1,5 @@
+import type { NixieOperations } from './build-nixie-features.ts';
+
 // The roles every installation stores an actor for, each with its label. The host runs the commands
 // typed on the host, sign-in signs a browser in before it has a session, and a reader is a
 // dashboard or a probe that holds a token of the settings.
@@ -62,7 +64,7 @@ export const LONG_QUESTION_OPERATIONS = [
   'rules.change',
   'rules.grant-task',
   'instructions.change',
-] as const;
+] as const satisfies readonly (keyof NixieOperations)[];
 
 // The transport that your own client's capability takes, and that every passkey tap names.
 export const WEB_TRANSPORT = 'http';

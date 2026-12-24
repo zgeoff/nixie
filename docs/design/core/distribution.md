@@ -269,8 +269,10 @@ and resume.
 - `apps/nixie` holds settings, wiring, the starter rules, prompt texts and the commands' arguments.
   It opens no file, socket or process itself, except in its own entry point, `src/main.ts`, which
   passes in what the app's other code needs. The lint rule `nixie/open-in-entry` refuses an open
-  anywhere else in the app. The rule leaves out the programs that build or check the app and never
-  run in it: the release build, the lists that CI compares, and CI's checks of the image.
+  anywhere else in the app. It goes by names, so it misses an open that code reaches through a
+  value, such as one that a function returns. The rule leaves out the programs that build or check
+  the app and never run in it: the release build, the lists that CI compares, and CI's checks of the
+  image.
 - A second distribution never copies a file of the first. When it would have to, the file moves to a
   package.
 
@@ -292,6 +294,7 @@ and resume.
 | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | An operation with no row, or a row for no operation                                            | a type error                                                                     |
 | A feature's port left out                                                                      | a type error                                                                     |
+| A 14-day wait set for an operation that its installed feature doesn't have                     | a type error, and the start refuses and names the operation                      |
 | A port called while the parts are made                                                         | an error in the first test that builds the distribution                          |
 | Two features with one name, a tool name used twice for one caller, a wake on a type nobody has | the start refuses, and names both                                                |
 | An older store whose feature was left out                                                      | nothing. Its events stay, its waits go on when it is back, and a forget finishes |

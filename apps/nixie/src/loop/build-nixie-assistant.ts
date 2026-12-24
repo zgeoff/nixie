@@ -53,7 +53,10 @@ export interface NixieReach {
 
 export interface NixieAssistantNeeds {
   readonly files: FilesService;
-  readonly ruling: Pick<ReturnType<typeof createRules>, 'readTaskProposal' | 'takeBackTask'>;
+  readonly ruling: Pick<
+    ReturnType<typeof createRules>,
+    'feature' | 'readTaskProposal' | 'takeBackTask'
+  >;
   readonly modelChoice: ReturnType<typeof createModels<ProviderProfile>>;
 
   // The name of the device that a session signed in on, or null for a session nixie does not know.
@@ -206,7 +209,9 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       needsPrice: tasked.needsPrice,
     }),
     watchedThreadID: CONVERSATION_THREAD_ID,
-    modelWakesOn: ['models.provider', 'models.settings', 'secrets.secret', 'rules.rule'],
+
+    // Named through the features that own them, so leaving one out is a type error here.
+    modelWakesOn: [...needs.modelChoice.readWaiting.wakesOn, `${needs.ruling.feature.name}.rule`],
     onRequestPriced: needs.modelChoice.noteRequestEnded,
     readContext: makeContextReader({
       nowMs: () => parts.clock.now(),

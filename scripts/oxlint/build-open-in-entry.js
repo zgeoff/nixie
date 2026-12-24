@@ -23,8 +23,13 @@ const openingParts = [
   ['globalThis', openingGlobals],
 ];
 
-// An app wires packages and opens nothing itself: each file, socket and process belongs to an
-// adapter, or to the entry point that passes it in. Test code is exempt.
+// The shared helpers that open a file. The rest open nothing, so a new one that does goes here.
+const stdPackage = '@zgeoff/std';
+const openingStdNames = new Set(['readOptionalText']);
+
+// An app opens nothing itself: that is for an adapter, or the entry point. The rule follows no value,
+// so it misses an opening global that a function returns or an array holds, process or globalThis
+// passed on whole, and a package other than @zgeoff/std that opens something for its caller.
 export function buildOpenInEntry() {
   return {
     meta: {
@@ -72,13 +77,41 @@ export function buildOpenInEntry() {
         }
       };
 
-      // A global that opens something, passed on or kept under another name.
+      // A global that opens something, passed on or kept under another name. Bun hides which part of it
+      // is used.
       const checkValue = (node) => {
-        if (
-          node?.type === 'Identifier' &&
+        if (isGlobal(node, 'Bun')) {
+          report(node, 'Bun');
+        } else if (
+          node.type === 'Identifier' &&
           (openingGlobals.has(node.name) || node.name === 'require')
         ) {
           report(node, node.name);
+        }
+      };
+
+      // A value kept under a name, or taken apart by a pattern.
+      const checkKept = (pattern, value) => {
+        for (const [owner, names] of openingParts) {
+          if (isGlobal(value, owner)) {
+            for (const name of pickTakenNames(pattern).filter((taken) => names.has(taken))) {
+              report(value, name);
+            }
+          }
+        }
+
+        checkValue(value);
+      };
+
+      // The names an import or an export takes from the shared helpers. Every name at once, as a
+      // namespace takes, holds the ones that open a file.
+      const checkStdNames = (node, names) => {
+        for (const name of names) {
+          if (name === null) {
+            report(node, stdPackage);
+          } else if (openingStdNames.has(name)) {
+            report(node, name);
+          }
         }
       };
 
@@ -87,15 +120,27 @@ export function buildOpenInEntry() {
           if (!isTypeOnly(node, node.importKind, 'importKind') && !isPureOfBun(node)) {
             checkSource(node, node.source.value);
           }
+
+          if (node.source.value === stdPackage && node.importKind !== 'type') {
+            checkStdNames(node, pickImportedNames(node.specifiers));
+          }
         },
         ExportNamedDeclaration: (node) => {
           if (node.source !== null && !isTypeOnly(node, node.exportKind, 'exportKind')) {
             checkSource(node, node.source.value);
           }
+
+          if (node.source?.value === stdPackage && node.exportKind !== 'type') {
+            checkStdNames(node, pickPassedOnNames(node.specifiers));
+          }
         },
         ExportAllDeclaration: (node) => {
           if (node.exportKind !== 'type') {
             checkSource(node, node.source.value);
+
+            if (node.source.value === stdPackage) {
+              checkStdNames(node, [null]);
+            }
           }
         },
         ImportExpression: (node) => {
@@ -125,25 +170,23 @@ export function buildOpenInEntry() {
           }
         },
 
-        // Bun taken apart, or kept under another name, hides which part of it is used.
         VariableDeclarator: (node) => {
-          if (node.init === null) {
-            return;
+          if (node.init !== null) {
+            checkKept(node.id, node.init);
           }
+        },
+        AssignmentExpression: (node) => {
+          checkKept(node.left, node.right);
+        },
 
-          if (isGlobal(node.init, 'Bun')) {
-            report(node, 'Bun');
-          }
+        // The default of a parameter or of a name taken out of an object.
+        AssignmentPattern: (node) => {
+          checkKept(node.left, node.right);
+        },
 
-          for (const [owner, names] of openingParts) {
-            if (isGlobal(node.init, owner)) {
-              for (const name of pickTakenNames(node.id).filter((taken) => names.has(taken))) {
-                report(node, name);
-              }
-            }
-          }
-
-          checkValue(node.init);
+        // The default after a ??, as in given ?? fetch.
+        LogicalExpression: (node) => {
+          checkValue(node.right);
         },
         Property: (node) => {
           if (node.parent?.type !== 'ObjectPattern') {
@@ -197,6 +240,10 @@ const pureModules = new Set([
 ]);
 
 function isOpeningModule(source) {
+  if (source === `${stdPackage}/with-file-lock`) {
+    return true;
+  }
+
   const isRuntimes = /^(?:node|bun):/u.test(source) || source === 'bun' || isBuiltin(source);
 
   return isRuntimes && !pureModules.has(source.replace(/^node:/u, ''));
@@ -211,6 +258,15 @@ function pickText(node) {
   return node.type === 'TemplateLiteral' && node.expressions.length === 0
     ? node.quasis[0].value.cooked
     : null;
+}
+
+// The names that a pattern takes out of an object, or none for a plain name.
+function pickTakenNames(pattern) {
+  return pattern.type === 'ObjectPattern'
+    ? pattern.properties.flatMap((property) =>
+        property.type === 'Property' && !property.computed ? [pickName(property.key)] : [],
+      )
+    : [];
 }
 
 // Whether an import or an export names types alone, by its own mark or by one on each name.
@@ -234,11 +290,17 @@ function isPureOfBun(node) {
   );
 }
 
-// The names that a pattern takes out of an object, or none for a plain name.
-function pickTakenNames(pattern) {
-  return pattern.type === 'ObjectPattern'
-    ? pattern.properties.flatMap((property) =>
-        property.type === 'Property' && !property.computed ? [pickName(property.key)] : [],
-      )
-    : [];
+// The names an import takes, apart from its types, with null for a namespace.
+function pickImportedNames(specifiers) {
+  return specifiers
+    .filter((specifier) => specifier.importKind !== 'type')
+    .map((specifier) =>
+      specifier.type === 'ImportSpecifier' ? pickName(specifier.imported) : null,
+    );
+}
+
+function pickPassedOnNames(specifiers) {
+  return specifiers
+    .filter((specifier) => specifier.exportKind !== 'type')
+    .map((specifier) => pickName(specifier.local));
 }
