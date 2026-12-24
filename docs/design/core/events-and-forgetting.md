@@ -241,12 +241,20 @@ A drop behaves as a forget does here, except that it cuts off no work.
 
 ### What a forget leaves on purpose
 
-- The envelope: the kind, time, actor, references, short ID and `clear`. No personal words go there.
+- The envelope, which is the kind, time, actor, references, short ID and `clear`. No personal words
+  go there.
 - The fact that an action ran or a send left, with its tool name and outcome in `clear`.
 - A short ID that nothing else ever takes, and that resolves to "not found".
 - Words the model wrote itself, such as a summary, a script or the input of an action that only
   opened the item, and what a model provider or a website holds.
 - What a send was to say.
+- The input of an action that wrote nothing to the item, such as an edit of a note that was refused
+  or still waits, also when you typed it. Its card and its result go.
+- The words that a prompt was built from, such as your persona, in the transcripts that opened with
+  it and in the kept copies of their requests. A turn under way keeps its prompt to its end. The
+  next turn opens a new transcript, with a prompt that leaves the words out.
+- The name of a file in a tool result that listed a message with the file, when you forget the file
+  alone.
 - A copy of a copy, such as a message in which nixie sent back a photo that another message brought.
   The photo goes with the message that brought it, and the second message stays without it.
 - A copy that you kept of a result, such as a moment's.
@@ -268,8 +276,8 @@ A drop behaves as a forget does here, except that it cuts off no work.
 | A send that a forget reaches                       | [sends](sends.md)                        | says what happens to one that is out, or may have gone                                                             |
 
 **A file that a code run made.** The file's event copies the code run. A forget of the code run
-takes the file too, and a forget of the file alone leaves the code run. So `describeForget` answers
-with the action that forgets the code run.
+takes the file too, and a forget of the file alone leaves the code run. For such a file,
+`describeForget` answers with the action that forgets the code run.
 
 **A file that a code run read.** The code run's event quotes each file that it read, so a forget of
 such a file, or of the code run that made it, takes what this code run printed. The files that the

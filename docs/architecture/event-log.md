@@ -80,7 +80,8 @@ never moves. A worker with `wakesOn.forgets` wakes on that forget.
 The kernel finds what a forget reaches with `log.traceCopies`. The trace reads only the stored
 references, so it passes through a link whose own words are gone or damaged. It follows `copies` one
 step, so a copy of a copy stays, and follows `quotes` to their end. It goes on from a subject only
-when it reached every event of that subject, because a quote may repeat only an event that stays.
+when it reached every event of that subject, because the words that a quote repeats can come from an
+event that stays.
 
 An action that wrote the item loses its whole record, because its input holds the item's own words.
 An action that opened the item or a copy loses its result, its card and the outcome of its send, and

@@ -546,3 +546,60 @@ test.each([
     }).toStrictEqual({ before: 1, after: 0, sent: [true, false] });
   },
 );
+
+test('it renders the prompt of now once a status line of the opening is forgotten during a turn, and brings back no older prompt', async () => {
+  const quoted: { type: string; id: string }[] = [];
+
+  const ctx = await setupTest({
+    readContext: () => [
+      (query) => {
+        const line = {
+          title: 'Status',
+          text: 'Open.',
+          sources: [...quoted],
+          isStatus: true,
+        } as const;
+
+        const lines = query.opening === null ? [] : [line];
+
+        return Promise.resolve(lines);
+      },
+    ],
+  });
+
+  ctx.hooks.persona = 'Use a copper tray.';
+
+  ctx.script({ text: 'Ready.' });
+
+  const told = await ctx.tell('The gate code is 4417.');
+
+  await ctx.settle();
+
+  quoted.push({ type: 'threads.message', id: told });
+
+  ctx.hooks.persona = 'Use the amber crate.';
+
+  const held = ctx.scriptHeld({ text: 'Done.' });
+
+  ctx.script({ text: 'Ready again.' });
+
+  await ctx.say('Go on.');
+
+  await held.entered;
+
+  quoted.pop();
+
+  ctx.hooks.persona = 'Use a canvas bag.';
+
+  await ctx.forget(told);
+
+  held.release();
+
+  await ctx.settle();
+
+  expect(ctx.requests.map((request) => request.system)).toStrictEqual([
+    'Use a copper tray.',
+    'Use the amber crate.',
+    'Use a canvas bag.',
+  ]);
+});

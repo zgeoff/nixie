@@ -84,7 +84,7 @@ export async function writeScriptEnd(
               key: outcome.id,
               value: { ...value, pictures },
 
-              // It repeats the outcome, so it copies what the outcome does.
+              // It repeats the outcome, so a forget of what the outcome came from takes it too.
               copies: [outcome, ...references.map((reference) => reference.target)],
               wake: true,
               givenBy: starterID,

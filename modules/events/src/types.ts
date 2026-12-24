@@ -225,6 +225,10 @@ export interface CopyTrace {
 
   // The subject given, and each whose every event is reached or already erased.
   readonly subjects: readonly SubjectRef[];
+
+  // Those of the subjects that no quote led to. A subject that only quotes the item is no copy of it,
+  // such as a code run that read a file.
+  readonly copied: readonly SubjectRef[];
 }
 
 export interface EraseResult {

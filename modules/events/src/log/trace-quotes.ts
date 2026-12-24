@@ -27,6 +27,8 @@ export async function traceQuotes(tx: ReadTransaction, reached: Reached): Promis
 
   await addWholeSubjects(reached.events);
 
+  const copied = [...subjects.values()];
+
   // A map's loop also visits what is added while it runs.
   for (const subject of subjects.values()) {
     const quoting = await readLinkedEvents(tx, { kind: 'quotes', subject });
@@ -46,7 +48,7 @@ export async function traceQuotes(tx: ReadTransaction, reached: Reached): Promis
       subject: event.subject,
     }));
 
-  return { events, subjects: [...subjects.values()] };
+  return { events, copied, subjects: [...subjects.values()] };
 }
 
 function toKey(subject: SubjectRef): string {

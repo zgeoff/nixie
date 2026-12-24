@@ -156,7 +156,7 @@ test('it asks you about a redirect from a restored backup that the carrier does 
   });
 });
 
-test('it leaves the address of a redirect nowhere once you forget the redirect', async () => {
+test('it leaves the address of a redirect only in what the send was to say once you forget the redirect', async () => {
   const ctx = await setupTest();
 
   await ctx.you.act('parcels.connect', { carrier: ctx.carrier.origin, key: 'key-foxglove' });
@@ -183,7 +183,7 @@ test('it leaves the address of a redirect nowhere once you forget the redirect',
       'log: kernel.action-described',
       'log: kernel.send-queued',
     ],
-    after: [],
+    after: ['log: kernel.send-queued'],
   });
 });
 

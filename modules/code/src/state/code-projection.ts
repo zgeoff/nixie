@@ -15,7 +15,8 @@ export const codeProjection: Projection<CodeTables> = {
     await db.deleteFrom('code_outputs').execute();
   },
   apply: (db, event) => applyCodeEvent(db, event),
-  forget: (db, event) => applyCodeEvent(db, event),
+  forget: (db, event) =>
+    event.isClearLost === true ? removeCodeRows(db, event) : applyCodeEvent(db, event),
 };
 
 type CodeDb = Transaction<CodeTables>;
@@ -36,4 +37,10 @@ async function applyCodeEvent(db: CodeDb, event: EventEnvelope): Promise<void> {
       .onConflict((conflict) => conflict.doNothing())
       .execute();
   }
+}
+
+// Nothing says which files a run with a lost clear part wrote, so no row can be rebuilt from it.
+async function removeCodeRows(db: CodeDb, event: EventEnvelope): Promise<void> {
+  await db.deleteFrom('code_runs').where('event_id', '=', event.eventID).execute();
+  await db.deleteFrom('code_outputs').where('event_id', '=', event.eventID).execute();
 }

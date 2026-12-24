@@ -1,3 +1,4 @@
+import { toTagged } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import type { SubjectRef } from '../core-tier/types.ts';
 import type { InstalledOperation, KernelWriteTx } from '../kernel-parts.ts';
@@ -24,6 +25,7 @@ import { markWaitStage } from './mark-wait-stage.ts';
 import { pickRefusalSentence } from './pick-refusal-sentence.ts';
 import { pickStoredForm } from './pick-stored-form.ts';
 import { readActionPrivacy } from './read-action-privacy.ts';
+import { readIsActionForgotten } from './read-is-action-forgotten.ts';
 import { readStoppedCause } from './read-stopped-cause.ts';
 import { readUseIssue } from './read-use-issue.ts';
 import { readWrittenSubjects } from './read-written-subjects.ts';
@@ -464,7 +466,9 @@ async function readHasErased(
   subjects: readonly SubjectRef[],
 ): Promise<boolean> {
   for (const subject of subjects) {
-    const isErased = await deps.context.log.readIsErased(ktx.tx, subject);
+    const isErased = await (subject.type === 'kernel.action'
+      ? readIsActionForgotten(deps.context.log, ktx, toTagged<ActionID>(subject.id))
+      : deps.context.log.readIsErased(ktx.tx, subject));
 
     if (isErased) {
       return true;

@@ -1318,3 +1318,28 @@ test('it erases what asked for a forgotten run, and keeps what asked to send one
     sent: [sentPayloads.started?.kind, sentPayloads.settled?.kind],
   }).toStrictEqual({ ran: ['erased', 'erased'], sent: ['present', 'erased'] });
 });
+
+test('it keeps the record of a send of a file that a run made, once the user forgets a file the run read', async () => {
+  const ctx = await setupTest();
+  const input = await ctx.writeFile('out/greens.txt', 'kale');
+
+  const ran = await ctx.conversation.act('code.run', {
+    language: 'bash',
+    program: 'write out/copy.txt copy',
+    files: [{ path: 'greens.txt', file: input }],
+  });
+
+  invariant(ran.kind === 'done', `the run ended ${ran.kind}`);
+
+  const [copy = ''] = ctx.readRanFiles(ran.value);
+
+  const sent = await ctx.conversation.act('code.send-file', { file: copy });
+
+  invariant('actionID' in sent, 'the send is recorded');
+
+  await ctx.forget({ type: 'files.file', id: input });
+
+  const payloads = await ctx.readActionPayloads(sent.actionID);
+
+  expect([payloads.started?.kind, payloads.settled?.kind]).toStrictEqual(['present', 'present']);
+});

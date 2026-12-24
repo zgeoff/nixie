@@ -19,10 +19,11 @@ export interface PumpOutside {
 export interface PumpScope extends Scope {
   readonly name: 'pump';
   readonly tables: object;
-  readonly subjects: 'pump.job' | 'pump.engine';
+  readonly subjects: 'pump.job' | 'pump.engine' | 'pump.bed';
 }
 
 const BED = z.object({ bed: z.string() });
+const SOWN = z.object({ bedID: z.string() });
 const ENGINE = { type: 'pump.engine', id: 'engine-1' } as const;
 
 // Waters through a send, and sows inside nixie after a prepare. Both use the garden's one pump. Its
@@ -30,7 +31,11 @@ const ENGINE = { type: 'pump.engine', id: 'engine-1' } as const;
 export function buildTestPump(outside: PumpOutside) {
   const kit = defineFeature<object>()({
     name: 'pump',
-    subjects: { job: { shortIDPrefix: 'job' }, engine: { shortIDPrefix: 'eng' } },
+    subjects: {
+      job: { shortIDPrefix: 'job' },
+      engine: { shortIDPrefix: 'eng' },
+      bed: { shortIDPrefix: 'bed' },
+    },
     migrations: [],
   });
 
@@ -39,7 +44,7 @@ export function buildTestPump(outside: PumpOutside) {
       kit.projection({
         name: 'jobs',
         version: 1,
-        kinds: ['pump.job-opened'],
+        kinds: ['pump.job-opened', 'pump.bed-sown'],
         reset: () => Promise.resolve(),
         apply: () => Promise.resolve(),
         forget: () => Promise.resolve(),
@@ -92,7 +97,7 @@ export function buildTestPump(outside: PumpOutside) {
       'pump.sow': kit.operation({
         description: 'Sows a bed.',
         input: BED,
-        output: z.string(),
+        output: SOWN,
         impact: () => ({
           changesData: true,
           undoable: true,
@@ -107,10 +112,14 @@ export function buildTestPump(outside: PumpOutside) {
 
           return 'ready';
         },
-        apply: (_tx, input) => {
+        apply: async (tx, input) => {
+          const bed = tx.newSubject('pump.bed');
+
+          await tx.append({ kind: 'pump.bed-sown', subject: bed, payload: { bed: input.bed } });
+
           outside.sown.push(input.bed);
 
-          return Promise.resolve(done(`sowed ${input.bed}`));
+          return done({ bedID: bed.id });
         },
       }),
     },

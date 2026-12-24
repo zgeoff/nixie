@@ -70,8 +70,9 @@ await describeForget({ type: 'files.file', id: 'fle_8d1c' }, read);
   that brought it stays.
 - When the file came from anything but an upload or a code run, the page forgets the file alone and
   says that what it came from stays.
-- When a code run read the file, the page says that the run loses what it printed, and that the
-  files it wrote stay and may still hold the words.
+- The page says that a code run which read the file loses what it printed, and that the files which
+  that run wrote stay and may still hold the words. It says so for every file, because it can't tell
+  which files a code run read.
 - A message in which nixie sent back a file stays when you forget the message that brought the file.
   It shows without the file.
 - A file that a message or a note still names shows there as forgotten.

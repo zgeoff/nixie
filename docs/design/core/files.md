@@ -288,7 +288,7 @@ holds the photo, so it uploads again and sends the same message.
 ### Uploads
 
 - The name of an upload reaches nixie with its bytes. No action's input, card or activity row holds
-  it, so a forget of the file leaves no name behind.
+  it. A tool result that listed the file keeps the name after a forget of the file alone.
 - A name keeps the part after its last slash or backslash. Each control character becomes a space,
   and the rest is cut to 255 characters. An empty name becomes `file`. The same holds for a file a
   feature stages.

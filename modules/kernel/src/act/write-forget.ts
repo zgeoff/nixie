@@ -32,13 +32,13 @@ export async function writeForget(
 
   const drawn = await readDrawnActions(deps, ktx, {
     item: request.subject,
-    subjects: item.subjects,
+    copied: item.copied,
     namedIDs,
   });
 
   const drawnIDs = [...drawn.keys()];
 
-  const readerIDs = await readReadingActions(ktx, item.subjects);
+  const readerIDs = await readReadingActions(ktx, item.copied);
   const first = await eraseReached(deps, ktx, request, drawn);
 
   if (first.eventIDs.length === 0) {
@@ -90,14 +90,14 @@ type DrawnActions = ReadonlyMap<ActionID, DrawnLink>;
 interface ReachedItem {
   readonly item: SubjectRef;
 
-  // The item, and each subject that the trace reached whole.
-  readonly subjects: readonly SubjectRef[];
+  // The item, and each subject that wholly copies it.
+  readonly copied: readonly SubjectRef[];
 
   // Actions among those, which the trace erases by themselves.
   readonly namedIDs: readonly ActionID[];
 }
 
-// The actions that wrote the item, or opened it or another of the subjects, and each answer that approved one of those,
+// The actions that wrote the item, or opened it or a copy of it, and each answer that approved one of those,
 // because an answer holds a copy of the result and of what the user edited. What only read such a
 // result stays.
 async function readDrawnActions(
@@ -107,7 +107,7 @@ async function readDrawnActions(
 ): Promise<DrawnActions> {
   const drawn = new Map<ActionID, DrawnLink>();
 
-  for (const subject of reached.subjects) {
+  for (const subject of reached.copied) {
     for (const actionID of await readSourcedActions(ktx, subject)) {
       if (!drawn.has(actionID)) {
         const hasWritten = await readHasWritten(deps, ktx, actionID, reached.item);
@@ -251,7 +251,7 @@ async function eraseReached(
   return { eventIDs, itemEvents: item.erasedEventIDs.length, results, mayLeaveQuotes };
 }
 
-const RECORD_KINDS = /^kernel\.(?:action|question)-/u;
+const RECORD_KINDS = /^kernel\.(?:action-|question-|answer-held$|notice-|send-answered$)/u;
 
 const RESULT_KINDS: ReadonlySet<string> = new Set([
   ACTION_SETTLED,

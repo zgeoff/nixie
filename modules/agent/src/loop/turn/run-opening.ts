@@ -117,10 +117,7 @@ async function readOpeningDefinitions(run: StepRun, canLoadTools: boolean): Prom
 
   const turn = collectOpenTurn(run.records)?.records ?? [];
   const isSent = turn.some((record) => record.kind === 'request-started');
-
-  const last = isSent
-    ? run.records.findLast((record) => record.kind === 'opened' && !record.erased)
-    : undefined;
+  const last = isSent ? run.records.findLast((record) => record.kind === 'opened') : undefined;
 
   if (last?.kind !== 'opened') {
     return now;

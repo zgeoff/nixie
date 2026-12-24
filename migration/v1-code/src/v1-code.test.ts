@@ -586,7 +586,7 @@ test('it imports nothing more when the import runs again, and the copy still ver
   });
 });
 
-test('it erases the v1 records a forgotten run and its send came from, and keeps another run of the same thread', async () => {
+test('it erases the v1 record a forgotten run came from, and keeps its send and another run of the same thread', async () => {
   const ctx = await setupTest({
     tasks: [],
     results: [
@@ -635,7 +635,7 @@ test('it erases the v1 records a forgotten run and its send came from, and keeps
 
   expect(after).toMatchObject({
     forgottenRun: { kind: 'erased', erasedAtMs: expect.any(Number) },
-    forgottenSend: { kind: 'erased', erasedAtMs: expect.any(Number) },
+    forgottenSend: { kind: 'present', payload: { payload: {} } },
     keptRun: { kind: 'present', payload: expect.any(Object) },
     keptAttachment: { kind: 'present', bytes: new TextEncoder().encode('kale') },
     keptSend: { kind: 'present', payload: expect.any(Object) },
