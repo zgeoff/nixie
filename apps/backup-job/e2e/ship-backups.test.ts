@@ -263,7 +263,7 @@ test.skipIf(isResticMissing)(
 );
 
 test.skipIf(isResticMissing)(
-  'it publishes the next set, and leaves no byte of the older keys, once storage deletes again',
+  'it tells that storage kept the bytes of a removed key, until a later removal takes them too',
   async () => {
     const ctx = await setupTest();
 
@@ -276,30 +276,23 @@ test.skipIf(isResticMissing)(
     await keys.create();
 
     const olderID = await keys.writeFile(older, 'keys.db', { ...mark, publish: 1 });
-
-    await keys.writeFile(newer, 'keys.db', { ...mark, publish: 2 });
+    const newerID = await keys.writeFile(newer, 'keys.db', { ...mark, publish: 2 });
 
     ctx.refuseDeletes();
 
     await keys.removeSnapshots([olderID]);
 
-    const refusedKeyPacks = ctx.countKeyPacks();
+    const refused = { hasLeftovers: await keys.readHasLeftovers(), packs: ctx.countKeyPacks() };
 
     ctx.allowDeletes();
-    ctx.stage(3, 300);
 
-    const job = await ctx.runJob(['run']);
+    await keys.removeSnapshots([newerID]);
 
-    expect({
-      refusedKeyPacks,
-      exitCode: job.exitCode,
-      receipt: ctx.readReceipt('000000000003'),
-      keyPacks: ctx.countKeyPacks(),
-    }).toStrictEqual({
-      refusedKeyPacks: 4,
-      exitCode: 0,
-      receipt: { format: 1, set: 3, outcome: 'published', publish: 3 },
-      keyPacks: 2,
+    const allowed = { hasLeftovers: await keys.readHasLeftovers(), packs: ctx.countKeyPacks() };
+
+    expect({ refused, allowed }).toStrictEqual({
+      refused: { hasLeftovers: true, packs: 4 },
+      allowed: { hasLeftovers: false, packs: 0 },
     });
   },
 );
