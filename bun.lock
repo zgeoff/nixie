@@ -40,6 +40,27 @@
         "@zgeoff/testing": "catalog:",
       },
     },
+    "adapters/image-gemini": {
+      "name": "@heynixie/image-gemini",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/secrets": "workspace:*",
+        "zod": "catalog:",
+      },
+    },
+    "adapters/image-openai": {
+      "name": "@heynixie/image-openai",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/secrets": "workspace:*",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "tiny-invariant": "catalog:",
+      },
+    },
     "adapters/local-server": {
       "name": "@heynixie/local-server",
       "version": "0.0.0",
@@ -196,6 +217,9 @@
         "@heynixie/files": "workspace:*",
         "@heynixie/health": "workspace:*",
         "@heynixie/http-surface": "workspace:*",
+        "@heynixie/image-gemini": "workspace:*",
+        "@heynixie/image-openai": "workspace:*",
+        "@heynixie/images": "workspace:*",
         "@heynixie/instructions": "workspace:*",
         "@heynixie/kernel": "workspace:*",
         "@heynixie/local-server": "workspace:*",
@@ -1450,6 +1474,10 @@
     "@heynixie/health": ["@heynixie/health@workspace:modules/health"],
 
     "@heynixie/http-surface": ["@heynixie/http-surface@workspace:modules/http-surface"],
+
+    "@heynixie/image-gemini": ["@heynixie/image-gemini@workspace:adapters/image-gemini"],
+
+    "@heynixie/image-openai": ["@heynixie/image-openai@workspace:adapters/image-openai"],
 
     "@heynixie/images": ["@heynixie/images@workspace:modules/images"],
 
