@@ -121,7 +121,7 @@ test('it says after a resume which copy nixie came back from, and that nothing w
   expect({ received, checked }).toStrictEqual({
     received: [
       expect.stringMatching(
-        /^Storage has received no backup since nixie was restored\. nixie came back from a copy taken on .*2027.*\.$/u,
+        /^Storage has received no backup since nixie was restored\. nixie was restored from a backup taken on .*2027.*\.$/u,
       ),
     ],
     checked: [

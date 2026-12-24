@@ -111,8 +111,8 @@ function ReceivedSentence(props: BackupsStateProps): ReactNode {
     'Storage has received no backup yet.'
   ) : (
     <>
-      Storage has received no backup since nixie was restored. nixie came back from a copy taken on{' '}
-      <ShownTime atMs={backups.restoredCopyAtMs} />.
+      Storage has received no backup since nixie was restored. nixie was restored from a backup
+      taken on <ShownTime atMs={backups.restoredCopyAtMs} />.
     </>
   );
 }

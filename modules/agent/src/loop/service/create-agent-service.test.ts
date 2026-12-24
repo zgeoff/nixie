@@ -6,6 +6,8 @@ import type { ModelRequest } from '../../types.ts';
 import { startGarden } from '../test-utils/start-garden.ts';
 import type { GardenOptions } from '../test-utils/types.ts';
 
+type Garden = Awaited<ReturnType<typeof startGarden>>;
+
 async function setupTest(options: GardenOptions = {}) {
   const garden = await startGarden(options);
 
@@ -323,6 +325,63 @@ test('it only looks up a cut use once the user has ended the turn, and says so w
     dug: ['north'],
     results: ['The north bed is dug.', 'This call did not run: Robin interrupted the turn.'],
   });
+});
+
+test.each<{
+  title: string;
+  end: (garden: Garden) => Promise<unknown>;
+  isAborted: boolean;
+}>([
+  {
+    title: 'as interrupted once the user has ended the turn',
+    end: (garden) => garden.interrupt(),
+    isAborted: true,
+  },
+  {
+    title: 'as one that goes on while the turn is open',
+    end: () => Promise.resolve(),
+    isAborted: false,
+  },
+])('it hands on a use that a crash cut $title', async (row) => {
+  const heard: boolean[] = [];
+
+  const ctx = await setupTest({
+    tools: [
+      {
+        name: 'watch_gate',
+        description: 'Watches the gate until somebody opens it.',
+        inputSchema: {},
+        answer: async (use) => {
+          heard.push(use.signal.aborted);
+
+          await ctx.hooks.acted?.('none');
+
+          return {
+            kind: 'done',
+            text: 'It opened.',
+            isError: false,
+            sources: [],
+            isPrivate: false,
+          };
+        },
+      },
+    ],
+  });
+
+  ctx.script({ toolUses: [{ name: 'watch_gate', input: {} }] }, { text: 'It is open.' });
+
+  ctx.hooks.acted = async () => {
+    delete ctx.hooks.acted;
+
+    await row.end(ctx);
+    await ctx.crash();
+  };
+
+  await ctx.say('Watch the gate.');
+  await ctx.settle();
+  await ctx.waitForStart();
+
+  expect(heard).toStrictEqual([false, row.isAborted]);
 });
 
 test('it keeps nothing of a final answer that a crash cut inside its commit, and all of it once after', async () => {
