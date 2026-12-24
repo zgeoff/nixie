@@ -521,7 +521,7 @@ function ProgramPart(props: ProgramPartProps): ReactNode {
       }}
     >
       <summary>What nixie will run</summary>
-      {isOpen ? <ActionContents actionID={props.actionID} record={null} /> : null}
+      {isOpen ? <ActionContents actionID={props.actionID} shows="input" /> : null}
     </details>
   );
 }
