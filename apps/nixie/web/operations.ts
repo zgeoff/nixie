@@ -93,7 +93,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Returns how the backups are: when one was last stored, whether one waits to be sent, why the newest failed, and how the last check of a stored backup went. Use it when {{ owner.name }} asks about the backups, or to see how one you asked for with backups_stage went. state is off when backups are turned off. forget says whether what was last forgotten is gone from every backup: complete when it is, pending until the next backup, failed when that backup failed, and unknown when the backup folder can't be read.
+    // Returns how the backups are: when one was last stored, whether one waits to be sent, why the newest failed, and how the last check of a stored backup went. Use it when {{ owner.name }} asks about the backups, or to see how one you asked for with backups_stage went. state is off when backups are turned off. forget says whether what was last forgotten is gone from every backup: complete when it is, pending until the next backup, failed when that backup failed, and unknown when the backup folder can't be read. waitsForResume is true when nothing is backed up until {{ owner.name }} resumes nixie after a restore.
     // effects: backups.read
     readonly 'backups.read': {
       readonly input: Readonly<Record<string, never>>;
@@ -118,6 +118,7 @@ declare module '@heynixie/contract' {
               readonly atMs: number;
             } | null;
             readonly forget: 'pending' | 'failed' | 'complete' | 'unknown';
+            readonly waitsForResume: boolean;
           };
       readonly refusal: never;
     };

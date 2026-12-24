@@ -6,6 +6,7 @@ import { pickForgetInBackups } from '../reads/pick-forget-in-backups.ts';
 import type { ForgetInBackups } from '../reads/pick-forget-in-backups.ts';
 import type { BackupsMemory } from '../round/types.ts';
 import { parseBackupEvent } from '../state/parse-backup-event.ts';
+import { readIsRestored } from '../state/read-is-restored.ts';
 import { readLastCheck } from '../state/read-last-check.ts';
 import { readSet } from '../state/read-set.ts';
 import type { BackupsScope, NumberedSet } from '../types.ts';
@@ -29,6 +30,9 @@ const onOutput = z.object({
   failure: z.string().nullable(),
   lastCheck: checkOutput.nullable(),
   forget: z.enum(['pending', 'failed', 'complete', 'unknown']),
+
+  // Whether a restore holds every copy back until the user resumes nixie.
+  waitsForResume: z.boolean(),
 });
 
 const offOutput = z.object({ state: z.literal('off') });
@@ -40,7 +44,7 @@ export function buildReadBackups(
 ): Operation<BackupsScope, z.infer<typeof readInput>, z.infer<typeof readOutput>> {
   return {
     description:
-      "Returns how the backups are: when one was last stored, whether one waits to be sent, why the newest failed, and how the last check of a stored backup went. Use it when {{ owner.name }} asks about the backups, or to see how one you asked for with backups_stage went. state is off when backups are turned off. forget says whether what was last forgotten is gone from every backup: complete when it is, pending until the next backup, failed when that backup failed, and unknown when the backup folder can't be read.",
+      "Returns how the backups are: when one was last stored, whether one waits to be sent, why the newest failed, and how the last check of a stored backup went. Use it when {{ owner.name }} asks about the backups, or to see how one you asked for with backups_stage went. state is off when backups are turned off. forget says whether what was last forgotten is gone from every backup: complete when it is, pending until the next backup, failed when that backup failed, and unknown when the backup folder can't be read. waitsForResume is true when nothing is backed up until {{ owner.name }} resumes nixie after a restore.",
     toolName: 'backups_read',
     input: readInput,
     output: readOutput,
@@ -66,6 +70,7 @@ export function buildReadBackups(
         failure,
         lastCheck: check === null ? null : { outcome: check.outcome, atMs: check.atMs },
         forget,
+        waitsForResume: await readIsRestored(tx),
       } as const);
     },
   };

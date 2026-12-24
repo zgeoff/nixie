@@ -71,6 +71,7 @@ test('it stages a scheduled set at once while no set waits', async () => {
     failure: null,
     lastCheck: null,
     forget: 'complete',
+    waitsForResume: false,
   });
 });
 
@@ -203,6 +204,7 @@ test('it records a set whose start crashed after the marker, with the receipt th
       failure: null,
       lastCheck: null,
       forget: 'complete',
+      waitsForResume: false,
     },
   });
 });
@@ -316,13 +318,17 @@ test('it stages nothing after a restore until the resume, then what is due', asy
   await ctx.round();
 
   const answer = await ctx.stage();
+  const read = await ctx.read();
 
   const held = ctx.staging.readShared().sets;
 
   await ctx.resume();
   await ctx.round();
 
+  const resumed = await ctx.read();
+
   expect({ held, resumed: ctx.readWhy() }).toStrictEqual({ held: [], resumed: ['forget'] });
+  expect([read, resumed]).toMatchObject([{ waitsForResume: true }, { waitsForResume: false }]);
   expect(answer).toMatchObject({ kind: 'refused', refusal: { code: 'restore-waits' } });
 });
 
