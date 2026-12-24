@@ -1,4 +1,8 @@
 import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
+import { z } from 'zod';
+import { done } from '../authoring/done.ts';
+import { defineFeature } from '../feature-kit/define-feature.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
 import { buildTestShed } from './test-utils/build-test-shed.ts';
 import type { ShedOutside } from './test-utils/build-test-shed.ts';
@@ -246,5 +250,63 @@ test('it answers stopped to a caller that gave up while prepare ran, and records
       reason: 'this was called off while it ran, so part of it may have happened',
     },
     digs: 1,
+  });
+});
+
+test('it still names what the user changed when it repeats a secret result', async () => {
+  const kit = defineFeature<object>()({
+    name: 'gate',
+    subjects: { code: { shortIDPrefix: 'cod' } },
+    migrations: [],
+  });
+
+  const open = kit.operation({
+    description: 'Opens a gate.',
+    input: z.object({ gate: z.string() }),
+    output: z.object({ code: z.string() }),
+    secret: { output: ['code'] },
+    impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
+    describe: (input) => ({
+      sentence: 'Open a gate',
+      fields: [{ label: 'Gate', value: input.gate, edit: { path: ['gate'], kind: 'text' } }],
+    }),
+    apply: () => done({ code: 'larkspur' }),
+  });
+
+  const testHost = await startTestHost({
+    features: [kit.feature({ operations: { 'gate.open': open } })],
+    policy: (_wired, input) =>
+      Promise.resolve({
+        kind: input.operation === 'gate.open' && input.check.kind === 'new' ? 'ask' : 'allow',
+        reason: { text: 'ruled', credits: [] },
+      }),
+  });
+
+  const you = testHost.capability();
+
+  await you.act('gate.open', { gate: 'north' }, { once: 'thread-1/call-1' });
+
+  const listed = await you.act('kernel.questions', { state: 'open' });
+
+  invariant(listed.kind === 'done', listed.kind);
+
+  const [question] = listed.value;
+
+  invariant(question?.description.kind === 'drawn', 'one card waits, drawn');
+
+  await you.act('kernel.answer', {
+    questionID: question.id,
+    seenDescriptionVersion: question.description.version,
+    choice: 'approve',
+    edits: [{ path: ['gate'], value: 'south' }],
+  });
+
+  const repeat = await you.act('gate.open', { gate: 'north' }, { once: 'thread-1/call-1' });
+
+  expect(repeat).toStrictEqual({
+    kind: 'failed',
+    actionID: expect.any(String),
+    reason: 'this ran, and nixie keeps no copy of its secret result',
+    edits: [{ path: ['gate'], label: 'Gate', value: 'south' }],
   });
 });

@@ -3,6 +3,7 @@ import type { SubjectRef } from '../../core-tier/types.ts';
 import type {
   KernelOperationEntry,
   KernelOpsKit,
+  KernelReadTx,
   OutsideAction,
   OutsideResult,
 } from '../../kernel-parts.ts';
@@ -36,7 +37,7 @@ export function buildAnswerEntry(kit: KernelOpsKit): KernelOperationEntry {
     content: ['edits'],
     output: KERNEL_OP_SCHEMAS.answerResult,
     impact: () => ANSWER_ONLY_IMPACT,
-    describe: (answer, tx) => describeAnswer(answer, tx),
+    describe: (answer, tx) => describeAnswer(kit, answer, tx),
     apply: () => {
       throw new Error('kernel.answer runs as outside work, never in apply');
     },
@@ -46,19 +47,31 @@ export function buildAnswerEntry(kit: KernelOpsKit): KernelOperationEntry {
     operation,
     outside: (value, action) => runAnswer(kit, value, action),
     impact: (ktx, value, reads) => readAnswerImpact(kit, ktx, value, reads),
+    readQuoted: (ktx, value) => readAnswered(ktx, KERNEL_OP_SCHEMAS.answer.parse(value).questionID),
   };
 }
 
-async function describeAnswer(answer: Answer, tx: ReadTx<KernelScope>) {
+// The words of an edit on a private line, or on a line the card doesn't show, stay private in the
+// answer's own record too.
+async function describeAnswer(kit: KernelOpsKit, answer: Answer, tx: ReadTx<KernelScope>) {
   const row = await tx.db
     .selectFrom('kernel_questions')
     .select(['short_id'])
     .where('question_id', '=', answer.questionID)
     .executeTakeFirst();
 
+  const edits = answer.edits ?? [];
+
+  const isPrivate = await kit
+    .parts()
+    .questions.readHasPrivateEdit(kit.enterRead(tx), answer.questionID, edits);
+
   return {
     sentence: `Answer the question ${row?.short_id ?? answer.questionID} with ${answer.choice}.`,
-    fields: [{ label: 'Choice', value: answer.choice }],
+    fields: [
+      { label: 'Choice', value: answer.choice },
+      ...(isPrivate ? [{ label: 'Changes', isPrivate: true as const }] : []),
+    ],
   };
 }
 
@@ -69,20 +82,10 @@ async function runAnswer(
 ): Promise<OutsideResult> {
   const answer = KERNEL_OP_SCHEMAS.answer.parse(value);
 
-  const sources = await kit.context.read(async (ktx): Promise<SubjectRef[]> => {
-    const row = await ktx.db
-      .selectFrom('kernel_questions')
-      .select(['action_id'])
-      .where('question_id', '=', answer.questionID)
-      .executeTakeFirst();
+  const answered = await kit.context.read((ktx) => readAnswered(ktx, answer.questionID));
 
-    return row === undefined
-      ? []
-      : [
-          { type: 'kernel.question', id: answer.questionID },
-          { type: 'kernel.action', id: row.action_id },
-        ];
-  });
+  const sources =
+    answered.length === 0 ? [] : [{ type: 'kernel.question', id: answer.questionID }, ...answered];
 
   const result = await kit
     .parts()
@@ -103,6 +106,21 @@ async function runAnswer(
     sources: [...sources, ...drawnOn],
     ...(canRetry ? { canRetry } : {}),
   };
+}
+
+// The action that the question is about, or none for an ID that names no question. Its answer holds
+// the words the user changed.
+async function readAnswered(
+  ktx: KernelReadTx,
+  questionID: Answer['questionID'],
+): Promise<readonly SubjectRef[]> {
+  const row = await ktx.db
+    .selectFrom('kernel_questions')
+    .select('action_id')
+    .where('question_id', '=', questionID)
+    .executeTakeFirst();
+
+  return row === undefined ? [] : [{ type: 'kernel.action', id: row.action_id }];
 }
 
 function readCardSources(

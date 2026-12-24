@@ -8,9 +8,8 @@ import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts'
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';
 import { ReplyText } from '../../system/text/reply-text.tsx';
-import type { ForgottenMessage } from './forget-confirmation.tsx';
-import { ForgetControl } from './forget-control.tsx';
 import { FreshStartLine } from './fresh-start-line.tsx';
+import { MessageForgetControl } from './message-forget-control.tsx';
 import type { Message } from './types.ts';
 
 export interface MessageItemProps {
@@ -29,9 +28,8 @@ export function MessageItem(props: MessageItemProps): ReactNode {
   const isYours = message.author.kind === 'actor' && message.author.actorID === props.actors.youID;
   const fileView = modules.find((module) => module.FileView !== undefined)?.FileView;
 
-  // the records the owner just forgot a message from, and whether a quote may stay, kept past the
-  // forget that drops its words
-  const [left, setLeft] = useState<ForgottenMessage>({ sources: [], mayLeaveQuotes: false });
+  // kept past the forget that drops its words
+  const [mayLeaveQuotes, setMayLeaveQuotes] = useState(false);
 
   if (message.state === 'fresh-start') {
     return <FreshStartLine atMs={message.atMs} />;
@@ -61,12 +59,12 @@ export function MessageItem(props: MessageItemProps): ReactNode {
                   }
                 />
               )}
-              <ForgetControl
+              <MessageForgetControl
                 messageID={present.messageID}
-                onForgotten={(messageID, forgotten) => {
-                  setLeft(forgotten);
+                onForgotten={(mayQuotesStay) => {
+                  setMayLeaveQuotes(mayQuotesStay);
 
-                  props.onForgotten(messageID);
+                  props.onForgotten(present.messageID);
                 }}
               />
               {(present.files ?? []).map((file) =>
@@ -82,20 +80,11 @@ export function MessageItem(props: MessageItemProps): ReactNode {
           );
         })
         .exhaustive()}
-      {left.mayLeaveQuotes ? (
+      {mayLeaveQuotes ? (
         <p className={muted} role="status">
           {DAMAGED_MAY_LEAVE_QUOTES_TEXT}
         </p>
       ) : null}
-      {left.sources.length === 0
-        ? null
-        : modules.map((module) => {
-            const SourceOffer = module.SourceOffer;
-
-            return SourceOffer === undefined ? null : (
-              <SourceOffer key={module.name} sources={left.sources} />
-            );
-          })}
     </li>
   );
 }

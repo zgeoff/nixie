@@ -61,6 +61,7 @@ export interface KernelOpening {
   readonly scrubPayload: ScrubPayload;
   readonly failures: FailureRecorder;
   readonly outbox: Outbox;
+  readonly onAnswered: KernelContext['onAnswered'];
   readonly readFileFacts: ReadFileFacts | null;
   readonly operations: ReadonlyMap<string, InstalledOperation>;
   readonly inputChecks: KernelContext['inputChecks'];
@@ -144,6 +145,7 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
     neverForgotten: opening.neverForgotten,
     inputChecks: opening.inputChecks,
     outbox: opening.outbox,
+    onAnswered: opening.onAnswered,
     readFileFacts: (ktx, file) => {
       const read = opening.readFileFacts;
 
@@ -216,10 +218,10 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
     },
     readHolds: (tx) =>
       readStoreHolds(buildKernelReadTx(tx, { owner: KERNEL_OWNER, nowMs: opening.clock.now() })),
-    readOpenQuestions: (tx, cause) =>
+    readOpenQuestions: (tx, about) =>
       parts().questions.readOpen(
         buildKernelReadTx(tx, { owner: KERNEL_OWNER, nowMs: opening.clock.now() }),
-        cause,
+        about,
       ),
     readActions: (tx, request) =>
       readActions(
@@ -263,6 +265,7 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
       effects: entry.operation.effects ?? [name],
       outside: entry.outside,
       kernelImpact: entry.impact,
+      ...(entry.readQuoted === undefined ? {} : { readQuoted: entry.readQuoted }),
       storesResult: entry.storesResult !== false,
       ...(entry.isLook === true ? { isLook: true } : {}),
       broughtBy: null,

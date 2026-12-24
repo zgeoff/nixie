@@ -148,8 +148,8 @@ Rules reaches no outside service, so a silent one can't stop it.
 
 - [Rules](../core/rules.md), and
   [suggested rules and mandates](../core/suggested-rules-and-mandates.md).
-- [Cards and answers](../core/cards-and-answers.md): `onAnswered`, edits, and which cards wait. The
-  assistant's tools word your edits, and a held action through `renderHeld`.
+- [Cards and answers](../../architecture/cards-and-answers.md): `onAnswered`, edits, and which cards
+  wait. The assistant's tools word your edits, and a held action through `renderHeld`.
 - [Devices and taps](../core/devices-and-taps.md): the guard, the window after a tap, and
   `isPresent`.
 - [Threads and triggers](../core/threads-and-triggers.md): the news of a mandate, and `readZone`.

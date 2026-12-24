@@ -1,13 +1,13 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
+import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
-import type { ForgottenMessage } from './forget-confirmation.tsx';
-import { ForgetConfirmation } from './forget-confirmation.tsx';
+import { MESSAGE_SUBJECT_TYPE } from './constants.ts';
 
-export interface ForgetControlProps {
+export interface MessageForgetControlProps {
   readonly messageID: string;
-  readonly onForgotten: (messageID: string, forgotten: ForgottenMessage) => void;
+  readonly onForgotten: (mayLeaveQuotes: boolean) => void;
 }
 
 const control = css({
@@ -18,7 +18,7 @@ const control = css({
   _disabled: { cursor: 'default', opacity: 0.5 },
 });
 
-export function ForgetControl(props: ForgetControlProps): ReactNode {
+export function MessageForgetControl(props: MessageForgetControlProps): ReactNode {
   const isCatchingUp = useCatchingUp('conversation.read');
   const [isOpen, setOpen] = useState(false);
 
@@ -39,11 +39,14 @@ export function ForgetControl(props: ForgetControlProps): ReactNode {
 
   return (
     <ForgetConfirmation
-      messageID={props.messageID}
+      label="Forget this message"
       onClosed={() => {
         setOpen(false);
       }}
       onForgotten={props.onForgotten}
+      question="Forget this message for good? nixie erases its text."
+      shownBy="conversation.read"
+      subject={{ type: MESSAGE_SUBJECT_TYPE, id: props.messageID }}
     />
   );
 }

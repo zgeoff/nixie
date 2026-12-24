@@ -60,6 +60,7 @@ async function writeQuestionEvent(
           expiry_source: clear.expirySource,
           answered_by: null,
           answered_presence_json: null,
+          answered_from: null,
           choice: null,
           withdrawn_by_json: null,
           closed_at_ms: null,
@@ -83,6 +84,7 @@ async function writeQuestionEvent(
           choice: clear.choice,
           answered_by: clear.byActorID,
           answered_presence_json: clear.presenceJSON,
+          answered_from: clear.from === undefined ? null : JSON.stringify(clear.from),
           closed_at_ms: event.atMs,
         })
         .where('question_id', '=', questionID)

@@ -23,3 +23,10 @@ test('it names only operations of this distribution as what each page needs', as
 
   expect(names).toIncludeAllMembers(webModules.flatMap((module) => module.needs ?? []));
 });
+
+test('it gives each type of subject one owner, whose forget the page runs', () => {
+  const types = webModules.flatMap((module) => module.subjects?.types ?? []);
+  const shared = types.filter((type, index) => types.indexOf(type) !== index);
+
+  expect(shared).toStrictEqual([]);
+});

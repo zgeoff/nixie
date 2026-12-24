@@ -20,11 +20,14 @@ const label = z.string();
 const point = z.object({ x: z.number(), y: z.number() }).exactOptional();
 
 // A kept file line holds only the file and its point: its name and type are read in on each list.
+const isPrivate = z.literal(true).exactOptional();
+
 const field = z.union([
-  z.object({ label, value: z.string(), edit: fieldEdit.exactOptional() }),
-  z.object({ label, edit: fieldEdit }),
-  z.object({ label, html: z.string() }),
-  z.object({ label, file: subjectRef, point }),
+  z.object({ label, value: z.string(), edit: fieldEdit.exactOptional(), isPrivate }),
+  z.object({ label, edit: fieldEdit, isPrivate }),
+  z.object({ label, html: z.string(), isPrivate }),
+  z.object({ label, file: subjectRef, point, isPrivate }),
+  z.object({ label, isPrivate: z.literal(true) }),
 ]);
 
 const unknownReason = z.enum([
@@ -53,6 +56,7 @@ export const QUESTION_SCHEMAS = {
   actionID: z.custom<ActionID>(isNonEmptyString),
   questionID: z.custom<QuestionID>(isNonEmptyString),
   uses: z.array(subjectRef),
+  answeredFrom: subjectRef,
   sendID,
 
   // The part of a reason that holds only IDs, versions and counts, kept in the clear so it outlives

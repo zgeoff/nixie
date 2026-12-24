@@ -7,9 +7,9 @@ type ReadAction = OutputOf<'kernel.result'>;
 function setupTest() {
   return {
     formatInput: (input: ReadAction['input']) =>
-      formatActionContents({ result: null, input }).input,
+      formatActionContents({ result: null, input, card: null }, false).input,
     formatResult: (result: ReadAction['result']) =>
-      formatActionContents({ result, input: { kind: 'forgotten' } }).result,
+      formatActionContents({ result, input: { kind: 'forgotten' }, card: null }, false).result,
   };
 }
 
@@ -84,7 +84,10 @@ test.each([
     result: { kind: 'refused', actionID: 'action-1', refusal: {}, sentence: 'Diary is locked.' },
   },
 ] as const)('it keeps the reason of a private action that nixie $name closed', (row) => {
-  const contents = formatActionContents({ result: row.result, input: { kind: 'private' } });
+  const contents = formatActionContents(
+    { result: row.result, input: { kind: 'private' }, card: null },
+    false,
+  );
 
   expect(contents.result).toStrictEqual({
     kind: 'sentence',
@@ -93,14 +96,34 @@ test.each([
 });
 
 test('it says how a private action ended when the ending quotes nothing', () => {
-  const contents = formatActionContents({
-    result: { kind: 'rejected', actionID: 'action-1', byActorID: 'actor-1' },
-    input: { kind: 'private' },
-  });
+  const contents = formatActionContents(
+    {
+      result: { kind: 'rejected', actionID: 'action-1', byActorID: 'actor-1' },
+      input: { kind: 'private' },
+      card: null,
+    },
+    false,
+  );
 
   expect(contents.result).toStrictEqual({
     kind: 'sentence',
     text: 'You rejected it, so nothing ran.',
+  });
+});
+
+test('it gives a private result as it came once you opened it', () => {
+  const contents = formatActionContents(
+    {
+      result: { kind: 'done', actionID: 'action-1', value: { title: 'Diary' }, isPrivate: true },
+      input: { kind: 'forgotten' },
+      card: null,
+    },
+    true,
+  );
+
+  expect(contents.result).toStrictEqual({
+    kind: 'parts',
+    parts: [{ label: 'title', text: 'Diary' }],
   });
 });
 

@@ -4,7 +4,16 @@ import { parseActionPayload } from './parse-action-payload.ts';
 
 test.each([
   ['kernel.action-started', { input: { bed: 'north' }, actor: { id: 'owner', label: 'Owner' } }],
-  ['kernel.action-edited', { input: { bed: 'south' } }],
+  [
+    'kernel.action-edited',
+    {
+      input: { bed: 'south' },
+      edits: [
+        { path: ['bed'], label: 'Bed', value: 'south' },
+        { path: ['why'], label: 'Why', value: 'It is dry.', isPrivate: true },
+      ],
+    },
+  ],
   [
     'kernel.action-ruled',
     {
@@ -28,7 +37,13 @@ test.each([
   ],
   [
     'kernel.action-described',
-    { sentence: 'Plant a bed', fields: [{ label: 'Bed', value: 'north' }] },
+    {
+      sentence: 'Plant a bed',
+      fields: [
+        { label: 'Bed', value: 'north' },
+        { label: 'Why', isPrivate: true },
+      ],
+    },
   ],
   ['kernel.action-settled', { result: { kind: 'done', actionID: 'action-1', value: null } }],
   ['kernel.action-settled', { routine: true }],

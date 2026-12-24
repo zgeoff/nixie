@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
@@ -37,6 +38,10 @@ test('it says that older backups keep the text when you ask to forget a note, be
   await user.click(forget);
 
   const asked = rendered.getByRole('group', { name: 'Forget this note' });
+
+  await waitFor(() => {
+    expect(within(asked).getByRole('button', { name: 'Forget for good' })).toBeEnabled();
+  });
 
   expect(asked.textContent).toBe(
     "Forget this note for good at version 1? It goes with all its versions and links. Other text that repeats it stays, such as replies, memories, notes and summaries. Backups you've already made keep it until you delete them.Forget for goodKeep",

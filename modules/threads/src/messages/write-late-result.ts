@@ -1,9 +1,9 @@
-import type { ActionResult, JsonValue, LateNotice, OutboxReceipt, WriteTx } from '@heynixie/kernel';
-import { match } from 'ts-pattern';
+import type { JsonValue, LateNotice, OutboxReceipt, WriteTx } from '@heynixie/kernel';
 import { z } from 'zod';
 import { MESSAGE_SUBJECT_TYPE, THREADS_SERVICE, THREAD_SUBJECT_TYPE } from '../constants.ts';
 import { readThreadRow } from '../state/read-thread-row.ts';
 import type { ThreadsScope } from '../types.ts';
+import { buildSharedResult } from './build-shared-result.ts';
 import { writeDelivery } from './write-delivery.ts';
 import type { DeliveryFacts } from './write-delivery.ts';
 
@@ -61,7 +61,7 @@ export async function writeLateResult(
       value: {
         key: isActed ? stepKey : null,
         operation: notice.operation,
-        result: toPlain(toSharedResult(result)),
+        result: toPlain(buildSharedResult(result)),
         ...(question === undefined ? {} : { question: toPlain(question) }),
         ...(later === undefined ? {} : { later: toPlain(later) }),
       },
@@ -100,31 +100,6 @@ async function readIsAwaited(tx: WriteTx<ThreadsScope>, notice: LateNotice): Pro
 
 function toPlain(value: unknown): JsonValue {
   return z.json().parse(structuredClone(value));
-}
-
-const PRIVATE_REASON = 'The reason is private.';
-
-// The result as the message keeps it, without what a private one returned or why it failed.
-function toSharedResult(result: ActionResult): ActionResult {
-  return match(result)
-    .returnType<ActionResult>()
-    .with({ kind: 'done', isPrivate: true }, (done) => ({ ...done, value: null }))
-    .with({ kind: 'sent', isPrivate: true, outcome: { kind: 'done' } }, (sent) => ({
-      ...sent,
-      outcome: { ...sent.outcome, sent: null },
-    }))
-    .with({ kind: 'sent', isPrivate: true, outcome: { kind: 'failed' } }, (sent) => ({
-      ...sent,
-      outcome: { ...sent.outcome, reason: PRIVATE_REASON },
-    }))
-    .with({ kind: 'refused', isPrivate: true }, (refused) => ({
-      kind: 'refused',
-      actionID: refused.actionID,
-      refusal: null,
-      isPrivate: true,
-    }))
-    .with({ kind: 'failed', isPrivate: true }, (failed) => ({ ...failed, reason: PRIVATE_REASON }))
-    .otherwise(() => result);
 }
 
 interface ResultHandover {

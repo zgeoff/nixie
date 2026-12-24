@@ -3,6 +3,7 @@ import { createRoute, useNavigate, useParams, useSearch } from '@tanstack/react-
 import type { ReactNode } from 'react';
 import invariant from 'tiny-invariant';
 import type { WebModule } from '../../system/modules/types.ts';
+import { describeNoteLinks } from './describe-note-links.ts';
 import { NotePage } from './note-page.tsx';
 import { NotebookPage } from './notebook-page.tsx';
 import { readNotebookSearch } from './read-notebook-search.ts';
@@ -18,6 +19,7 @@ export const notebookModule: WebModule = {
       operations: ['notebook.list', 'notebook.find', 'notebook.read', 'notebook.versions'],
     },
   ],
+  describeForget: describeNoteLinks,
   erasingOperations: ['notebook.forget'],
 };
 

@@ -23,6 +23,7 @@ export async function readFileFacts(
         file: field.file,
         ...(field.point === undefined ? {} : { point: field.point }),
         ...(facts === null ? {} : { facts }),
+        ...(field.isPrivate === undefined ? {} : { isPrivate: field.isPrivate }),
       });
     } else {
       fields.push(field);

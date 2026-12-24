@@ -144,8 +144,7 @@ test('it keeps the card of a question that ended elsewhere, with no buttons and 
     buttons: rendered.queryAllByRole('button'),
   }).toStrictEqual({
     height: '',
-    words:
-      'This no longer waits: it was answered elsewhere, withdrawn, or it expired. Activity shows which.',
+    words: 'This no longer waits for you. See Activity for how it ended.',
     link: '/activity',
     buttons: [],
   });
@@ -662,4 +661,89 @@ test('it keeps the names a card showed when its buttons came on, when later read
 
   expect(first).toHaveTextContent(/Asked by an unknown actor.*It came from garden\.bed bed-1\./u);
   expect(approve).toBeEnabled();
+});
+
+test('it approves every routine question with one press, each by its own answer, and leaves the rest', async () => {
+  const ctx = setupTest();
+
+  const reason = {
+    kind: 'ruling',
+    reason: { text: 'asks', credits: [], detail: { answerTakes: 'none' } },
+    sendID: null,
+  } as const;
+
+  ctx.stub.updateValue('kernel.questions', [
+    buildMockQuestion({ id: 'question-1', reason }),
+    buildMockQuestion({ id: 'question-2' }),
+    buildMockQuestion({ id: 'question-3', reason }),
+  ]);
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <QuestionsPage />
+    </LiveProvider>,
+    { nixie: ctx.nixie },
+  );
+
+  const approve = await rendered.findByRole('button', { name: 'Approve all 2 routine' });
+
+  await waitFor(() => {
+    expect(approve).toBeEnabled();
+  });
+
+  await ctx.user.click(approve);
+
+  await waitFor(() => {
+    expect(rendered.getAllByText('Approved. nixie ran it.')).toHaveLength(2);
+  });
+
+  expect({
+    answers: ctx.readAnswers(),
+    waiting: rendered.getAllByRole('button', { name: 'Water' }).length,
+  }).toStrictEqual({
+    answers: [
+      { questionID: 'question-1', choice: 'approve', seenDescriptionVersion: 'version-1' },
+      { questionID: 'question-3', choice: 'approve', seenDescriptionVersion: 'version-1' },
+    ],
+    waiting: 1,
+  });
+});
+
+test('it leaves a routine card out of the press while you edit it', async () => {
+  const ctx = setupTest();
+
+  const reason = {
+    kind: 'ruling',
+    reason: { text: 'asks', credits: [], detail: { answerTakes: 'none' } },
+    sendID: null,
+  } as const;
+
+  ctx.stub.updateValue('kernel.questions', [
+    buildMockQuestion({
+      id: 'question-1',
+      reason,
+      description: {
+        kind: 'drawn',
+        value: {
+          sentence: 'Water the tomato bed',
+          fields: [{ label: 'Bed', value: 'Tomatoes', edit: { path: ['bed'], kind: 'text' } }],
+        },
+        version: 'version-1',
+      },
+    }),
+    buildMockQuestion({ id: 'question-2', reason }),
+    buildMockQuestion({ id: 'question-3', reason }),
+  ]);
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <QuestionsPage />
+    </LiveProvider>,
+    { nixie: ctx.nixie },
+  );
+
+  await rendered.findByRole('button', { name: 'Approve all 3 routine' });
+  await ctx.user.click(rendered.getByRole('button', { name: 'Edit' }));
+
+  expect(rendered.getByRole('button', { name: 'Approve all 2 routine' })).toBeInTheDocument();
 });

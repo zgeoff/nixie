@@ -3,6 +3,7 @@ import { field } from '@heynixie/kernel';
 import type { ActionResult, LateNotice, Listing } from '@heynixie/kernel';
 import { z } from 'zod';
 import { UNKNOWN_SEND_TEXT } from '../constants.ts';
+import { renderUserEdits } from '../render/render-user-edits.ts';
 import { resolveToolOutcome } from '../results/resolve-tool-outcome.ts';
 import type { PlacedReader, SurfaceParts } from '../types.ts';
 import { pickLateNoticeText } from './pick-late-notice-text.ts';
@@ -24,10 +25,25 @@ export interface LateReader extends PlacedReader {
   readonly listing: Listing | null;
 }
 
+// What a thread reads when an action it started settles after the call returned, with what the user
+// changed on its card.
+export async function resolveLateWords(
+  parts: SurfaceParts,
+  late: LateAnswer,
+  reader: LateReader,
+): Promise<MessageWords> {
+  const words = await resolveSettledWords(parts, late, reader);
+
+  const edits = renderUserEdits(late.result);
+
+  return words.text === null || edits === null
+    ? words
+    : { ...words, text: `${words.text}\n${edits}` };
+}
+
 const PRIVATE_TEXT = 'Its result is private, so this message leaves it out.';
 
-// What a thread reads when an action it started settles after the call returned.
-export async function resolveLateWords(
+async function resolveSettledWords(
   parts: SurfaceParts,
   late: LateAnswer,
   reader: LateReader,

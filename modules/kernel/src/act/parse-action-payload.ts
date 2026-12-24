@@ -16,7 +16,17 @@ const startedPayload = z.object({
   actor: z.object({ id: z.string(), label: z.string() }),
 });
 
-const editedPayload = z.object({ input: z.unknown() });
+const pathPart = z.union([z.string(), z.number()]);
+
+const userEdit = z.object({
+  path: z.array(pathPart),
+  label: z.string(),
+  value: z.json().exactOptional(),
+  isPrivate: z.literal(true).exactOptional(),
+});
+
+// The input an approval edited the action to, and what the user changed, words and all.
+const editedPayload = z.object({ input: z.unknown(), edits: z.array(userEdit) });
 
 // Only the ruling of a place that an attempt found keeps a destination.
 const ruledPayload = z.object({
@@ -26,7 +36,12 @@ const ruledPayload = z.object({
   destination: z.object({ kind: z.string(), id: z.string() }).exactOptional(),
 });
 
-const summaryField = z.object({ label: z.string(), value: z.string() });
+// A private field keeps its label alone.
+const summaryField = z.union([
+  z.object({ label: z.string(), value: z.string() }),
+  z.object({ label: z.string(), isPrivate: z.literal(true) }),
+]);
+
 const describedPayload = z.object({ sentence: z.string(), fields: z.array(summaryField) });
 
 // A routine read keeps no result, and an action whose operation keeps its results to itself holds

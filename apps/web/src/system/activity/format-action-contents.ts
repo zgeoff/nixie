@@ -1,5 +1,5 @@
 import type { OutputOf } from '@heynixie/contract';
-import { P, match } from 'ts-pattern';
+import { P, isMatching, match } from 'ts-pattern';
 import { describeUnfinished } from '../errors/describe-call-error.ts';
 import { formatSentenceStart } from '../utils/format-sentence-start.ts';
 
@@ -18,7 +18,11 @@ export type Contents =
 const MAY_BE_PRIVATE = 'This may hold words that the assistant marked private.';
 
 // What an action was given and what came back, each as its text or as the reason it can't be shown.
-export function formatActionContents(read: ReadAction): {
+// isOpened says that you opened the private words the read holds.
+export function formatActionContents(
+  read: ReadAction,
+  isOpened: boolean,
+): {
   readonly input: Contents;
   readonly result: Contents;
 } {
@@ -27,7 +31,7 @@ export function formatActionContents(read: ReadAction): {
     result:
       read.input.kind === 'private' && canQuoteInput(read.result)
         ? toSentence(MAY_BE_PRIVATE)
-        : formatResult(read.result),
+        : formatResult(read.result, isOpened),
   };
 }
 
@@ -90,13 +94,16 @@ function canQuoteInput(result: ReadAction['result']): boolean {
 
 // A result that is gone reads as failed, with the reason it is gone, so that reason stands alone and
 // never as what went wrong when the action ran.
-function formatResult(result: ReadAction['result']): Contents {
+function formatResult(result: ReadAction['result'], isOpened: boolean): Contents {
   if (result === null) {
     return toSentence('This has not finished.');
   }
 
+  if (!isOpened && isMatching({ kind: P.union('done', 'sent'), isPrivate: true }, result)) {
+    return toSentence(MAY_BE_PRIVATE);
+  }
+
   return match(result)
-    .with({ kind: P.union('done', 'sent'), isPrivate: true }, () => toSentence(MAY_BE_PRIVATE))
     .with({ kind: 'done' }, (done) => formatValue(done.value))
     .with({ kind: 'sent' }, (sent) =>
       match(sent.outcome)

@@ -1,6 +1,7 @@
 import { toTagged } from '@zgeoff/std';
 import { match } from 'ts-pattern';
-import type { KernelWriteTx, QuestionDraft } from '../../kernel-parts.ts';
+import type { KernelWriteTx } from '../../kernel-parts.ts';
+import type { QuestionDraft } from '../../questions/types.ts';
 import type { ActionID, DescriptionField, Question, Ruling, SendID } from '../../types.ts';
 import { askChoices, attemptChoices } from '../constants.ts';
 import { parseSendUses } from '../parse-send-uses.ts';
