@@ -14,15 +14,15 @@ export function renderChange(
 ): Description {
   const held = change === null || change.kind === 'write' ? null : change.before;
   const shortID = input.kind === 'write' ? '' : input.rule;
-  const name = held === null ? shortID : renderNamed(held.name, held.ruling);
+  const rule = held === null ? `the rule ${shortID}` : renderRule(held.name, held.ruling);
 
   return match(input)
     .with({ kind: 'write' }, (write) => ({
-      sentence: `Add the rule ${renderNamed(write.body.name, write.body.ruling)}`,
+      sentence: `Add ${renderRule(write.body.name, write.body.ruling)}`,
       fields: buildRuleFields('Rule', write.body, zone),
     }))
     .with({ kind: 'edit' }, (edit) => ({
-      sentence: `Change the rule ${held === null ? shortID : renderNamed(held.name, edit.body.ruling)}`,
+      sentence: `Change ${held === null ? rule : renderRule(held.name, held.ruling, edit.body.ruling)}`,
       fields: [
         ...(held === null ? [] : buildRuleFields('Before', held, zone)),
         ...(held === null || held.name === edit.body.name
@@ -32,26 +32,46 @@ export function renderChange(
       ],
     }))
     .with({ kind: 'retire' }, () => ({
-      sentence: `Retire the rule ${name}`,
+      sentence: `Retire ${rule}`,
       fields: held === null ? [] : buildRuleFields('Rule', held, zone),
     }))
     .with({ kind: 'restore' }, () => ({
-      sentence: `Restore the rule ${name}`,
+      sentence: `Restore ${rule}`,
       fields: held === null ? [] : buildRuleFields('Rule', held, zone),
     }))
     .exhaustive();
 }
 
-// Whoever asks for the change writes the name, so the sentence says beside it what the rule does, and a
-// quote or a line break in the name can't end it.
-function renderNamed(name: string, ruling: RuleBody['ruling']): string {
-  const does = match(ruling)
-    .with('allow', () => 'which lets nixie act')
-    .with('ask', () => 'which asks you first')
-    .with('deny', () => 'which refuses')
-    .exhaustive();
+// Whoever asks for the change writes the name, so what the rule does comes before it. next is the kind of
+// rule that an edit makes of it.
+function renderRule(
+  name: string,
+  ruling: RuleBody['ruling'],
+  next: RuleBody['ruling'] = ruling,
+): string {
+  const change = next === ruling ? '' : ` into one that ${renderEffect(next)}`;
 
-  return `${JSON.stringify(name)}, ${does}`;
+  return `a rule that ${renderEffect(ruling)}${change}: ${renderQuoted(name)}`;
+}
+
+function renderEffect(ruling: RuleBody['ruling']): string {
+  return match(ruling)
+    .with('allow', () => 'lets nixie act without asking')
+    .with('ask', () => 'makes nixie ask you first')
+    .with('deny', () => 'stops nixie from acting')
+    .exhaustive();
+}
+
+// The characters that turn the direction of the text around them or start a new line, which JSON leaves
+// as they are.
+const TURNING = /[\p{Bidi_Control}\p{Zl}\p{Zp}]/gu;
+
+// A name in quotes that nothing in it can close, and that shows in the order it was written.
+function renderQuoted(name: string): string {
+  return JSON.stringify(name).replaceAll(
+    TURNING,
+    (mark) => `U+${(mark.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0')}`,
+  );
 }
 
 function buildRuleFields(label: string, body: RuleBody, zone: string): Description['fields'] {

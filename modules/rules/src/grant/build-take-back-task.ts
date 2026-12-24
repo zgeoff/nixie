@@ -23,7 +23,7 @@ export function buildTakeBackTask(
     output: takeBackTaskOutputSchema,
     refusal: missingSchema,
     impact: () => ({ changesData: true, undoable: false, destinations: [], widensAccess: false }),
-    describe: () => ({ sentence: 'Take back the rules that a card gave a task', fields: [] }),
+    describe: () => ({ sentence: 'Take back the rules that an approval gave a task', fields: [] }),
     apply: async (tx, input) => {
       const undone = await deps.writeTakenBack(tx, { actionID: input.grantActionID });
 
