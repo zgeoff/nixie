@@ -1417,7 +1417,7 @@ test('it offers one card for the rules of a task, and takes them back once the t
   });
 });
 
-test('it keeps one card for the rules of a task when they are offered twice', async () => {
+test('it closes the other card for the rules of a task once one of two is approved', async () => {
   const ctx = await startTaskHost({ isRuled: true });
 
   const taskID = await ctx.createTask({
@@ -1436,9 +1436,18 @@ test('it keeps one card for the rules of a task when they are offered twice', as
   await ctx.post({ text: 'Let it.' });
   await ctx.post({ text: 'Let it.' });
 
-  const cards = await ctx.readQuestions();
+  const before = await ctx.readQuestions();
 
-  expect(cards).toStrictEqual([expect.objectContaining({ operation: 'rules.grant-task' })]);
+  ctx.script({ text: 'Thanks.' });
+
+  await ctx.answer('approve');
+
+  const after = await ctx.readQuestions();
+
+  expect({ before: before.map((card) => card.operation), after }).toStrictEqual({
+    before: ['rules.grant-task', 'rules.grant-task'],
+    after: [],
+  });
 });
 
 test('it gives the card for the rules of a task 14 days to wait for an answer', async () => {

@@ -973,6 +973,81 @@ test("it closes the assistant's held write over the owner's skill once the owner
   });
 });
 
+test("it closes the card of a held write once the assistant's own skill of that name is forgotten", async () => {
+  const ctx = await setupTest();
+
+  const files = [
+    {
+      path: 'SKILL.md',
+      text: '---\nname: held-compost\ndescription: Turns the heap.\n---\nTurn it.\n',
+    },
+  ];
+
+  await ctx.assistant.act('skills.write', { name: 'held-compost', files });
+  await ctx.approveOpenQuestion();
+
+  const read = await ctx.assistant.act('skills.read', { name: 'held-compost' });
+
+  invariant(read.kind === 'done' && read.value.kind === 'skill', 'the skill was read');
+
+  const held = await ctx.assistant.act('skills.write', {
+    name: 'held-compost',
+    version: read.value.version,
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: held-compost\ndescription: Turns the heap.\n---\nTurn it weekly.\n',
+      },
+    ],
+  });
+
+  const [skill = { type: 'skills.skill', id: '' }] = read.sources ?? [];
+
+  await ctx.owner.act('kernel.forget', { subject: skill });
+
+  const states = await ctx.readQuestionStates();
+
+  expect({ held: held.kind, states }).toStrictEqual({
+    held: 'asked',
+    states: expect.toIncludeSameMembers(['answered', 'withdrawn']),
+  });
+});
+
+test('it erases a refusal that names a skill once the skill is forgotten', async () => {
+  const ctx = await setupTest();
+
+  const written = await ctx.owner.act('skills.write', {
+    name: 'garden',
+    files: [
+      { path: 'SKILL.md', text: '---\nname: garden\ndescription: Plans a bed.\n---\nWater.\n' },
+    ],
+  });
+
+  invariant(written.kind === 'done', 'the skill was written');
+
+  const read = await ctx.owner.act('skills.read', { name: 'garden' });
+
+  const refused = await ctx.assistant.act('skills.edit', {
+    name: 'garden',
+    version: 'v-1',
+    append: 'Prune.',
+  });
+
+  invariant(read.kind === 'done' && refused.kind === 'refused', 'the edit was refused');
+
+  const [skill = { type: 'skills.skill', id: '' }] = read.sources ?? [];
+
+  await ctx.owner.act('kernel.forget', { subject: skill });
+
+  const payloads = await ctx.testHost.readActionPayloads(refused.actionID);
+
+  expect(payloads.settled).toStrictEqual({
+    kind: 'erased',
+    erasedAtMs: expect.any(Number),
+    why: 'forget',
+  });
+});
+
 test('it asks nobody about a write from a version the skill never had', async () => {
   const ctx = await setupTest();
 

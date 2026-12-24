@@ -1,4 +1,4 @@
-import type { ApplyTx, SubjectRef } from '@heynixie/kernel';
+import type { ApplyTx, ReadTx, SubjectRef } from '@heynixie/kernel';
 import { TASK_SUBJECT_TYPE } from '../../constants.ts';
 import type { TaskItemRow, TasksScope } from '../../types.ts';
 import { THREAD_SUBJECT_TYPE } from '../constants.ts';
@@ -74,16 +74,13 @@ export async function writeTaskMessage(
 
   const isHeld = message.wake && !delivered.wakes;
 
-  const to =
-    receiver.task === undefined ? 'the conversation' : `"${await readTaskName(tx, receiver.task)}"`;
-
   return {
     kind: 'sent',
     messageID: delivered.messageID,
     woke: delivered.wakes,
     note: isHeld
       ? renderHeldNote({
-          to,
+          to: await readReceiverName(tx, receiver.task),
           times: parts.options.wakeLimit,
           ownerName: parts.options.ownerName,
         })
@@ -93,4 +90,11 @@ export async function writeTaskMessage(
 
 function toTaskRef(taskID: string | undefined): readonly SubjectRef[] {
   return taskID === undefined ? [] : [{ type: TASK_SUBJECT_TYPE, id: taskID }];
+}
+
+async function readReceiverName(
+  tx: ReadTx<TasksScope>,
+  task: TaskItemRow | undefined,
+): Promise<string> {
+  return task === undefined ? 'the conversation' : `"${await readTaskName(tx, task)}"`;
 }

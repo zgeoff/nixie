@@ -910,6 +910,29 @@ test.each([
   expect({ held: held.kind, cards }).toStrictEqual({ held: 'asked', cards: 0 });
 });
 
+test('it closes the card to move a next time once the wait takes another schedule', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  const choreID = await ctx.create('time.repeats', {
+    schedule: { repeat: { frequency: 'daily', at: ['09:00'] } },
+  });
+
+  const waitID = await ctx.readWaitID(choreID);
+  const held = await ctx.hold('time.skip', { waitID });
+
+  await ctx.act('chores.change', {
+    choreID,
+    when: {
+      on: 'time.repeats',
+      match: { schedule: { repeat: { frequency: 'daily', at: ['10:00'] } } },
+    },
+  });
+
+  const cards = await ctx.countOpenCards();
+
+  expect({ held: held.kind, cards }).toStrictEqual({ held: 'asked', cards: 0 });
+});
+
 test('#time.postpone moves the next time alone, and returns the next 3', async () => {
   const ctx = await setupTest('2027-06-01T00:00Z');
 

@@ -101,6 +101,7 @@ export function createTime(options: CreateTimeOptions) {
 
     if (row !== undefined) {
       await kit.uses.due.cancel(tx.wired, row.timer_key);
+      await tx.withdrawQuestions({ type: TIMER_SUBJECT_TYPE, id: waitID });
     }
 
     await tx.append({

@@ -58,7 +58,13 @@ export function buildChangeState(
     },
     impact: (input) => ({ ...CHANGES_MEMORY, uses: [{ type: MEMORY_ITEM_TYPE, id: input.item }] }),
     describe: () => ({ sentence: words.sentence, fields: [] }),
+
+    // An item past its end time can't come back, but it can still be retired.
     expiresAtMs: async (input, tx) => {
+      if (change === 'retire') {
+        return null;
+      }
+
       const found = await readChangeable(tx, parts, change, input);
 
       return found.kind === 'found' ? found.item.body.untilMs : null;

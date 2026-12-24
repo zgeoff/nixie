@@ -66,14 +66,43 @@ export function skills(options: SkillsOptions) {
   const pickLayer = (actorID: string): SkillLayer =>
     actorID === options.assistantActorID ? 'assistant' : 'owner';
 
-  const pickWriteStep = (input: WriteInput, actorID: string): SkillWriteStep =>
-    pickSkillWrite(held.list(), pickLayer(actorID), {
+  const listNamed = (name: string) => held.list().filter((skill) => skill.name === name);
+
+  // The write to make, or a refusal. It reads each skill that a refusal names, so a forget of one erases
+  // the refusal too.
+  const readWriteStep = async (
+    tx: ReadTx<SkillsScope>,
+    input: WriteInput,
+    actorID: string,
+  ): Promise<SkillWriteStep> => {
+    const step = pickSkillWrite(held.list(), pickLayer(actorID), {
       name: input.name,
       base: input.version ?? null,
       files: Object.fromEntries(input.files.map((entry) => [entry.path, entry.text])),
     });
 
+    if (step.kind === 'refused') {
+      await readEach(tx, versions, listNamed(input.name));
+    }
+
+    return step;
+  };
+
   const readEditStep = async (
+    tx: ReadTx<SkillsScope>,
+    input: EditInput,
+    actorID: string,
+  ): Promise<EditStep> => {
+    const step = await readEditChoice(tx, input, actorID);
+
+    if (step.kind === 'refused') {
+      await readEach(tx, versions, listNamed(input.name));
+    }
+
+    return step;
+  };
+
+  const readEditChoice = async (
     tx: ReadTx<SkillsScope>,
     input: EditInput,
     actorID: string,
@@ -161,18 +190,18 @@ export function skills(options: SkillsOptions) {
       input: writeInputSchema,
       output: writeOutputSchema,
       refusal: writeRefusalSchema,
-      check: (input, tx) => {
-        const step = pickWriteStep(input, tx.action.actor.id);
+      check: async (input, tx) => {
+        const step = await readWriteStep(tx, input, tx.action.actor.id);
 
         return step.kind === 'refused' ? step : undefined;
       },
-      impact: (input) => toChangeImpact(input.name),
+      impact: (input) => toChangeImpact(input.name, listNamed(input.name)),
       describe: (input) => ({
         sentence: `Write the skill ${input.name}`,
         fields: input.files.map((entry) => ({ label: entry.path, value: entry.text })),
       }),
       apply: async (tx, input) => {
-        const step = pickWriteStep(input, tx.action.actor.id);
+        const step = await readWriteStep(tx, input, tx.action.actor.id);
 
         if (step.kind === 'refused') {
           return step;
@@ -201,7 +230,7 @@ export function skills(options: SkillsOptions) {
 
         return step.kind === 'refused' ? step : undefined;
       },
-      impact: (input) => toChangeImpact(input.name),
+      impact: (input) => toChangeImpact(input.name, listNamed(input.name)),
       describe: (input) => ({
         sentence: `Edit ${input.path ?? 'the instructions'} of the skill ${input.name}`,
         fields: [{ label: 'Text', value: input.body ?? input.append ?? '' }],
@@ -235,7 +264,7 @@ export function skills(options: SkillsOptions) {
 
         return step.kind === 'refused' ? refuse(step) : undefined;
       },
-      impact: (input) => toChangeImpact(input.name),
+      impact: (input) => toChangeImpact(input.name, listNamed(input.name)),
       describe: (input) => ({
         sentence:
           input.retired === false
@@ -297,6 +326,16 @@ export function skills(options: SkillsOptions) {
       list: listAssistantSkills,
     }),
   };
+}
+
+async function readEach(
+  tx: ReadTx<SkillsScope>,
+  versions: SkillVersions,
+  listed: readonly ListedSkill[],
+): Promise<void> {
+  for (const skill of listed) {
+    await versions.read(tx, skill.item);
+  }
 }
 
 async function readWholeSkill(
@@ -361,12 +400,13 @@ const CHANGE_IMPACT = {
   widensAccess: false,
 } as const;
 
-// A newer proposal for a skill closes the older one's card. It names the skill by its name, because a
-// change to the owner's skill of that name can end a change to the assistant's.
-function toChangeImpact(name: string): Impact {
+// A newer proposal for a skill closes the older one's card. It uses the name, because a change to the
+// owner's skill of that name can end a change to the assistant's, and each skill that has the name, so a
+// forget of one closes the card.
+function toChangeImpact(name: string, named: readonly ListedSkill[]): Impact {
   return {
     ...CHANGE_IMPACT,
-    uses: [{ type: SKILL_SUBJECT_TYPE, id: name }],
+    uses: [{ type: SKILL_SUBJECT_TYPE, id: name }, ...named.map((skill) => skill.item)],
     replacesOlder: true,
   };
 }
