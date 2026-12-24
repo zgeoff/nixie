@@ -8,7 +8,7 @@ const isCI = process.env['CI'] !== undefined;
 const memory = isCI ? '6G' : '2G';
 
 // rig reads this once it has read this file. Each unit worker uses more than one core, so as many
-// workers as cores slow every test down. Under 4 GB, rig picks one worker and a longer limit.
+// workers as cores slow every test down. On a host under 4 GB, rig picks one worker.
 if (totalmem() >= 4 * 1024 ** 3) {
   process.env['TEST_WORKERS'] ??= isCI ? '3' : '2';
 }
