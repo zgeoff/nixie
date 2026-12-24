@@ -6,15 +6,18 @@ import { pageStyles } from '../shell/page-styles.ts';
 import { useEachMinute } from '../utils/use-each-minute.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { FailureSentence } from './failure-sentence.tsx';
+import { RefusedPlaceSentence } from './refused-place-sentence.tsx';
 
 // Each thing nixie does in the background that keeps failing, whether or not it has failed for long
-// enough to show on every page.
+// enough to show on every page, and each place that background work is kept from.
 export function FailuresPage(): ReactNode {
   const nixie = useNixieClient();
   const status = useQuery(buildOperationQuery(nixie, 'kernel.status', {}));
   const failing = status.data?.failing ?? [];
+  const refusedPlaces = status.data?.refusedPlaces ?? [];
 
-  // A try that fails for a new reason writes no event, so the page in view reads the list again.
+  // A try that fails for a new reason writes no event, and nor does a place that its work no longer
+  // names, so the page in view reads both lists again.
   useEachMinute(() => {
     if (globalThis.document.visibilityState === 'visible') {
       void status.refetch();
@@ -51,6 +54,18 @@ export function FailuresPage(): ReactNode {
           </li>
         ))}
       </ul>
+      {refusedPlaces.length === 0 ? null : (
+        <section className={pageStyles.stack}>
+          <h2 className={pageStyles.subheading}>Refused places</h2>
+          <ul aria-label="Refused places" className={pageStyles.list}>
+            {refusedPlaces.map((place, index) => (
+              <li className={pageStyles.row} key={index}>
+                <RefusedPlaceSentence place={place} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </main>
   );
 }
