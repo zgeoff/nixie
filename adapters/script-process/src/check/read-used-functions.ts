@@ -9,7 +9,9 @@ const usedFunctions: z.ZodType<UsedFunctions> = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('refused'), message: z.string() }),
 ]);
 
-const READ_LIMIT_MS = 5000;
+// A read takes well under a second. A crash can take longer than this to end, while the host keeps
+// a dump of it.
+const READ_LIMIT_MS = 3000;
 
 // Reads a script's syntax in a process of its own, with nothing of nixie's environment. A script that
 // nests deep enough overflows the parser's stack, which ends the whole process that it runs in.
