@@ -39,7 +39,7 @@ function renderWayOn(meter: LimitMeter): string {
     .with(
       'unpriced',
       () =>
-        'It keeps its work, and goes on once the owner raises its limits. If the model has no price, the owner must first choose one with a known price.',
+        'It keeps its work, and goes on once the owner raises its limits. If the model has no price, the owner must also choose one with a known price.',
     )
     .with(
       'turns',

@@ -46,7 +46,7 @@ function renderMeter(meter: RunMeter): string {
     .with(
       'unpriced',
       () =>
-        `It has a dollar limit, and nixie couldn't count what its last request cost: its model has no price, or it ended without saying what it used. It goes on once the owner raises the limit. If the model has no price, the owner must first choose one with a known price. ${AT_MAXIMUM}`,
+        `It has a dollar limit, and nixie couldn't count what its last request cost: its model has no price, or it ended without saying what it used. It goes on once the owner raises the limit. If the model has no price, the owner must also choose one with a known price. ${AT_MAXIMUM}`,
     )
     .with(
       'no-price',

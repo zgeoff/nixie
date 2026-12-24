@@ -785,10 +785,10 @@ test('it holds a run with a dollar limit at an answer that has no price, says so
     held: expect.objectContaining({
       state: 'limited',
       problem:
-        "It has a dollar limit, and nixie couldn't count what its last request cost: its model has no price, or it ended without saying what it used. It goes on once the owner raises the limit. If the model has no price, the owner must first choose one with a known price. If the limit is at the maximum for all tasks, the owner must raise the maximum first.",
+        "It has a dollar limit, and nixie couldn't count what its last request cost: its model has no price, or it ended without saying what it used. It goes on once the owner raises the limit. If the model has no price, the owner must also choose one with a known price. If the limit is at the maximum for all tasks, the owner must raise the maximum first.",
     }),
     heard: expect.stringContaining(
-      'The task "Sow" paused: it has a dollar limit, and nixie couldn\'t count what its last request cost: its model has no price, or it ended without saying what it used. It keeps its work, and goes on once the owner raises its limits. If the model has no price, the owner must first choose one with a known price. A limit at the maximum for all tasks needs that maximum raised first.',
+      'The task "Sow" paused: it has a dollar limit, and nixie couldn\'t count what its last request cost: its model has no price, or it ended without saying what it used. It keeps its work, and goes on once the owner raises its limits. If the model has no price, the owner must also choose one with a known price. A limit at the maximum for all tasks needs that maximum raised first.',
     ),
     requests: 1,
     early: 'refused',

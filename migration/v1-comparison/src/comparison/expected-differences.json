@@ -50,7 +50,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the system prompt",
-          "digest": "24251bb7dd88",
+          "digest": "20f6c15a3182",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
