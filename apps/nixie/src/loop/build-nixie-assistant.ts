@@ -62,7 +62,7 @@ export interface NixieReach {
 
 export interface NixieAssistantNeeds {
   readonly files: FilesService;
-  readonly vault: Pick<SecretsService, 'scrubText' | 'scanText'>;
+  readonly secretsService: Pick<SecretsService, 'scrubText' | 'scanText'>;
   readonly ruling: Pick<ReturnType<typeof createRules>, 'readTaskProposal' | 'takeBackTask'>;
   readonly modelChoice: ReturnType<typeof createModels<ProviderProfile>>;
 
@@ -184,6 +184,8 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     log: needs.log,
   });
 
+  const surfaces = needs.listSurfaces(execute);
+
   const listTools = () => {
     const features = reach.listFeatures();
 
@@ -194,6 +196,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
         [...features, threading.owner].flatMap((feature) => Object.entries(feature.operations)),
       ),
       features,
+      surfaces,
     });
   };
 
@@ -234,7 +237,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       readSandboxHost: needs.readSandboxHost,
       alsoWakesOn: ['rules.rule'],
     }),
-    vault: needs.vault,
+    scrubber: needs.secretsService,
     watchedThreadID: CONVERSATION_THREAD_ID,
     readContext: makeContextReader({
       nowMs: () => parts.clock.now(),
@@ -246,7 +249,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     words,
     ownerName,
     ...(parts.onUpdate === undefined ? {} : { onUpdate: parts.onUpdate }),
-    surfaces: needs.listSurfaces(execute),
+    surfaces,
     toolWording: TOOL_WORDING,
     gate: skilling.gate,
     threadNames: makeThreadNames(tasked.readTaskName),

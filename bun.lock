@@ -224,6 +224,7 @@
         "@heynixie/time": "workspace:*",
         "@heynixie/timers": "workspace:*",
         "@heynixie/tool-surface": "workspace:*",
+        "@heynixie/vault": "workspace:*",
         "@orpc/client": "catalog:",
         "@orpc/server": "catalog:",
         "@zgeoff/std": "catalog:",
@@ -1077,6 +1078,24 @@
         "@zgeoff/testing": "catalog:",
       },
     },
+    "modules/vault": {
+      "name": "@heynixie/vault",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/events": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/secrets": "workspace:*",
+        "@heynixie/storage": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "kysely": "catalog:",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+      },
+    },
     "modules/versions": {
       "name": "@heynixie/versions",
       "version": "0.0.0",
@@ -1467,6 +1486,8 @@
     "@heynixie/v1-rules": ["@heynixie/v1-rules@workspace:migration/v1-rules"],
 
     "@heynixie/v1-tasks": ["@heynixie/v1-tasks@workspace:migration/v1-tasks"],
+
+    "@heynixie/vault": ["@heynixie/vault@workspace:modules/vault"],
 
     "@heynixie/verify": ["@heynixie/verify@workspace:verify"],
 

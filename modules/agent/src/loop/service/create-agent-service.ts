@@ -71,7 +71,7 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
       return false;
     },
     guest,
-    options.vault.scrubText,
+    options.scrubber.scrubText,
   );
 
   const knownTurns = new Map<string, KnownTurn>();
@@ -133,7 +133,7 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
 
       return held.reads.wordMessage(wired, recent, threadID);
     },
-    ...createAgentReads(loop, options.vault.scrubText),
+    ...createAgentReads(loop, options.scrubber.scrubText),
     access: 'feature-code',
     ...(options.findUsesIssue === undefined ? {} : { check: options.findUsesIssue }),
     start: (uses, context) => {
@@ -376,7 +376,7 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
                 words: wordCount,
               });
 
-              return options.vault.scrubText(body);
+              return options.scrubber.scrubText(body);
             }),
 
           // Read for each turn, since a step may run several, and the user may change either between them.

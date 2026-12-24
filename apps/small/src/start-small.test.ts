@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { defineFeature } from '@heynixie/kernel';
 import type { LogFields } from '@heynixie/kernel';
 import { createTestIDs, manualClock } from '@heynixie/kernel/test-utils';
+import { readStoreRows } from '@heynixie/secrets/test-utils';
 import { openInstalledStore, restoreBackup, writeBackup } from '@heynixie/store-sqlite';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -57,6 +58,7 @@ async function setupTest(rootKey = crypto.getRandomValues(new Uint8Array(32))) {
 
     return {
       log: small.log,
+      operations: small.capabilities.rows,
       stop: () => small.host.stop({ graceMs: 0 }),
       checkToken: (token: string) => small.signedIn.sessions.check(token, { for: 'call' }),
       signIn: async () => {
@@ -119,6 +121,19 @@ async function setupTest(rootKey = crypto.getRandomValues(new Uint8Array(32))) {
     start,
     startUpgraded,
     lines,
+
+    // The name of every table in the store of the stopped distribution.
+    readTableNames: async () => {
+      const opened = await openInstalledStore(files, io);
+
+      invariant(opened.kind === 'opened', 'the installed store did not open');
+
+      const tables = await readStoreRows(opened.store);
+
+      await opened.store.close();
+
+      return tables.map((entry) => entry.table);
+    },
     readRootKey: () => readFileSync(files.rootKeyPath),
 
     // Each upgrade copy beside the store, with the files it holds.
@@ -170,6 +185,21 @@ test('it ends every session of a restored store before it hands the host over', 
   const checked = await restored.checkToken(token);
 
   expect(checked.kind).toBe('refused');
+});
+
+test('it runs with no table and no operation of the vault that it leaves out', async () => {
+  const ctx = await setupTest();
+  const small = await ctx.start();
+
+  await small.stop();
+
+  const tables = await ctx.readTableNames();
+
+  expect(tables).toContain('secrets_secret_current');
+
+  expect([...tables, ...small.operations]).not.toSatisfyAny((name: string) =>
+    name.startsWith('vault'),
+  );
 });
 
 test('it copies the store before an upgrade, and takes the keys out of the copy once it runs', async () => {

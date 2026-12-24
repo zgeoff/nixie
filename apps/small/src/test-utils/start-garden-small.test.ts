@@ -70,6 +70,21 @@ async function setupTest() {
   };
 }
 
+test('it answers that nothing can be locked, because it leaves the vault out', async () => {
+  const ctx = await setupTest();
+  const tablet = await ctx.signIn('app');
+
+  const client = buildNixieClient({
+    baseURL: ctx.origin,
+    fetch: (url, init) => fetch(url, init),
+    headers: { [clientHeaderName]: 'test', authorization: `Bearer ${tablet.token}` },
+  });
+
+  const locks = await client.session.readLock({});
+
+  expect(locks).toBeNull();
+});
+
 test('it opens a connection for a screen, with the result of its operation first', async () => {
   const ctx = await setupTest();
   const screen = await ctx.signIn('screen');

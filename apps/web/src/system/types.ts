@@ -4,7 +4,7 @@ import type {
   WireLiveEvent,
 } from '@heynixie/contract';
 import type { PasskeyAnswer } from './passkeys/create-passkey-desk.ts';
-import type { PasskeyPrompts } from './passkeys/types.ts';
+import type { PasskeyPrompts, TapOpener } from './passkeys/types.ts';
 import type { TabStorage } from './unsent/types.ts';
 import type { StartTimer } from './utils/start-platform-timer.ts';
 
@@ -30,6 +30,10 @@ export interface NixieClient {
 
     // opens the page that adds a passkey, and answers once you are through it
     readonly request: () => Promise<PasskeyAnswer>;
+
+    // What the module that keeps things locked adds to a tap. Left out when this build or this session
+    // has no such module.
+    readonly tapOpener?: TapOpener;
   };
 }
 

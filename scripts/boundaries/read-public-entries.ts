@@ -1,33 +1,24 @@
 import { join } from 'node:path';
 import { readOxcParser } from '@zgeoff/chex/src/test-layout/read-oxc-parser.ts';
-import { isRecord } from '@zgeoff/std';
+import { readExportsMap } from './read-exports-map.ts';
 import type { PublicEntry } from './types.ts';
 
 // Each file that the package's exports map opens to other packages.
 export async function readPublicEntries(root: string, folder: string): Promise<PublicEntry[]> {
   const parser = await readOxcParser();
-  const manifest: unknown = await Bun.file(join(root, folder, 'package.json')).json();
-
-  const exportsMap = isRecord(manifest) ? manifest['exports'] : undefined;
-  const entries = isRecord(exportsMap) ? Object.entries(exportsMap) : [];
+  const entries = await readExportsMap(root, folder);
 
   return Promise.all(
-    entries.map(async ([key, path]) => {
-      if (typeof path !== 'string') {
-        throw new TypeError(`${folder}/package.json gives ${key} more than one file`);
-      }
+    entries.map(async (entry) => {
+      const source = await Bun.file(join(root, entry.file)).text();
 
-      const file = join(folder, path);
-
-      const source = await Bun.file(join(root, file)).text();
-
-      const parsed = parser.parseSync(file, source);
+      const parsed = parser.parseSync(entry.file, source);
 
       return {
-        file,
-        isForTests: key === './test-utils',
+        file: entry.file,
+        isForTests: entry.key === './test-utils',
         hasStar: parsed.module.staticExports.some((statement) =>
-          statement.entries.some((entry) => entry.importName.kind.startsWith('All')),
+          statement.entries.some((exported) => exported.importName.kind.startsWith('All')),
         ),
 
         // knip reads a tag only in a JSDoc block, whose text starts with the second star

@@ -1,45 +1,35 @@
 import { expect, test } from 'bun:test';
-import { defineFeature, done } from '@heynixie/kernel';
-import { z } from 'zod';
 import { pickTaskTools } from './pick-task-tools.ts';
 
 function setupTest() {
-  const kit = defineFeature()({ name: 'shed', subjects: {}, migrations: [] });
-
-  const plain = {
-    description: 'Works the kettle.',
-    input: z.strictObject({}),
-    output: z.null(),
-    impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
-    describe: () => ({ sentence: 'Work the kettle', fields: [] }),
-    apply: () => done(null),
+  return {
+    pick: (grantable: readonly string[]) =>
+      pickTaskTools({
+        grantable,
+        usable: grantable,
+        operations: {},
+        features: [],
+        surfaces: [
+          { operations: [] },
+          { operations: ['shed.boil', 'shed.read-heat', 'shed.stop-boil'] },
+        ],
+      }).map((tool) => [tool.name, tool.covers]),
   };
-
-  return kit.feature({
-    operations: {
-      'shed.boil': kit.operation(plain),
-      'shed.stop-boil': kit.operation({ ...plain, grantedWith: 'shed.boil' }),
-    },
-  });
 }
 
-test('it lists the operations that come with a tool under that tool', () => {
-  const shed = setupTest();
-
-  const tools = pickTaskTools({
-    grantable: ['shed.boil'],
-    usable: ['shed.boil'],
-    operations: shed.operations,
-    features: [],
-  });
+test('it lists what a surface keeps to itself as one tool, which brings the rest', () => {
+  const ctx = setupTest();
+  const tools = ctx.pick(['shed.boil', 'shed.read-heat', 'shed.stop-boil', 'shed.sweep']);
 
   expect(tools).toStrictEqual([
-    {
-      name: 'shed_boil',
-      operation: 'shed.boil',
-      covers: ['shed.stop-boil'],
-      broughtBy: null,
-      canRun: true,
-    },
+    ['shed_boil', ['shed.read-heat', 'shed.stop-boil']],
+    ['shed_sweep', []],
   ]);
+});
+
+test('it brings no operation that the column of tasks leaves out', () => {
+  const ctx = setupTest();
+  const tools = ctx.pick(['shed.boil', 'shed.stop-boil']);
+
+  expect(tools).toStrictEqual([['shed_boil', ['shed.stop-boil']]]);
 });

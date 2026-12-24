@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { Children, useState } from 'react';
 import { css } from '../../styled-system/css';
+import { useWebModules } from '../modules/use-web-modules.ts';
 import { pageStyles } from '../shell/page-styles.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import type { PasskeyAnswer } from './create-passkey-desk.ts';
+import { readPasskeyNotes } from './read-passkey-notes.ts';
 import { useAddPasskey } from './use-add-passkey.ts';
 import type { AddStep } from './use-add-passkey.ts';
 
@@ -54,15 +56,18 @@ const field = css({
 // Adds a passkey to this browser, with the host's code that signed it in or with one you type.
 export function AddPasskeyDialog(props: AddPasskeyDialogProps): ReactNode {
   const nixie = useNixieClient();
+  const modules = useWebModules();
 
-  // whether the new passkey is stored but opens none of your locked secrets
-  const [isWithoutCopy, setWithoutCopy] = useState(false);
+  // what the modules say to do next, once the new passkey is stored
+  const [notes, setNotes] = useState<readonly ReactNode[]>([]);
 
-  const adding = useAddPasskey(nixie, (opensLocks) => {
-    if (opensLocks) {
+  const adding = useAddPasskey(nixie, async () => {
+    const read = await readPasskeyNotes(modules, nixie);
+
+    if (read.length === 0) {
       props.onEnd('added');
     } else {
-      setWithoutCopy(true);
+      setNotes(read);
     }
   });
 
@@ -70,15 +75,12 @@ export function AddPasskeyDialog(props: AddPasskeyDialogProps): ReactNode {
   const [label, setLabel] = useState('');
   const [endsOthers, setEndsOthers] = useState(false);
 
-  if (isWithoutCopy) {
+  if (notes.length > 0) {
     return (
       <div className={cover}>
         <div aria-label="Passkey added" aria-modal="true" className={box} role="dialog">
           <h2 className={pageStyles.subheading}>Passkey added</h2>
-          <p>
-            This passkey opens no locked secret yet. Give it a copy of the key with your recovery
-            code on the page <a href="/locked-secrets">Locked secrets</a>.
-          </p>
+          {Children.toArray(notes)}
           <div className={pageStyles.actions}>
             <button
               className={pageStyles.button}

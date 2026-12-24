@@ -87,9 +87,9 @@ const rules = createRules({
       'devices.revoke-passkey': 'fresh',
       'devices.set-auto-lock': 'fresh',
       'secrets.reveal': 'fresh',
-      'secrets.set-up-lock': 'fresh',
-      'secrets.add-lock-copy': 'fresh',
-      'secrets.replace-recovery-copy': 'fresh',
+      'vault.set-up-lock': 'fresh',
+      'vault.add-lock-copy': 'fresh',
+      'vault.replace-recovery-copy': 'fresh',
       'vault.open-locked': 'fresh', // and each other effect that opens or unlocks a locked secret
     },
     isPresent: signedIn.isPresent, // from devices

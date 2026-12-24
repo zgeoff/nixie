@@ -176,7 +176,7 @@ test('it refuses a token that impd refuses, and reads the file again at the next
   ]);
 });
 
-test('it adds each token it reads to the secrets that the vault scrubs', async () => {
+test('it adds each token it reads to the secrets that the secrets service scrubs', async () => {
   const ctx = await setupTest();
 
   ctx.impd.fail('system/info', { status: 503, body: {} });

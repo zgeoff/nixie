@@ -18,7 +18,7 @@ const refusalSchema = z.discriminatedUnion('kind', [
 export function buildRevokePasskey(
   kit: DeviceKit,
   endParts: PasskeyEndParts,
-  readPasskeyNeeds: DevicesOptions['readPasskeyNeeds'],
+  hooks: DevicesOptions['passkeyHooks'],
 ) {
   return kit.operation({
     description:
@@ -43,7 +43,7 @@ export function buildRevokePasskey(
         return done({ endedAtMs: passkey.ended_at_ms });
       }
 
-      const neededFor = await readPasskeyNeeds?.(tx.wired, passkey.passkey_id);
+      const neededFor = await hooks?.readNeeds(tx.wired, passkey.passkey_id);
 
       if (neededFor !== undefined && neededFor.length > 0) {
         return refuse({ kind: 'needed', neededFor });

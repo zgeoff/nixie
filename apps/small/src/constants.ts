@@ -60,10 +60,8 @@ export const CALLERS = {
 
   // A script reaches what the thread that started it reaches, so it has no column.
   'scripts.run': ['conversation'],
-
-  // Whoever may run one may read its result and stop it too, with no row for that.
-  'scripts.result': ['you'],
-  'scripts.stop': ['you'],
+  'scripts.result': ['you', 'conversation'],
+  'scripts.stop': ['you', 'conversation'],
   'backups.stage': ['you', 'host'],
   'backups.read': ['you'],
   'threads.wait': ['you', 'conversation'],
@@ -75,10 +73,7 @@ export const CALLERS = {
   'agent.turns': ['you'],
   'agent.read-results': ['conversation'],
 
-  // It locks no secret, so nobody reaches these.
-  'secrets.set-up-lock': [],
-  'secrets.add-lock-copy': [],
-  'secrets.replace-recovery-copy': [],
+  // No feature of it keeps a secret that you may see.
   'secrets.reveal': [],
   'devices.issue-code': ['you'],
   'devices.list': ['you'],

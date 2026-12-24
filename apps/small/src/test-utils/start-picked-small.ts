@@ -28,6 +28,9 @@ export interface PickedSmall {
   // What you rule on an action, ahead of the small distribution's own policy, or null to leave it to
   // that. It has no rules feature, so whoever wants a rule of their own writes it into the policy.
   readonly rule?: (input: PolicyInput) => Ruling | null;
+
+  // A row that the capabilities table lacks, though its operation is installed.
+  readonly missingRow?: string;
 }
 
 // The small distribution as someone else might ship it, with a scripted model. Disposing of it stops
@@ -102,7 +105,7 @@ export async function startPickedSmall(picked: PickedSmall) {
           },
           capabilities: {
             ...small.capabilities,
-            rows: small.capabilities.rows.filter((row) => isKept(row)),
+            rows: small.capabilities.rows.filter((row) => isKept(row) && row !== picked.missingRow),
           },
         },
       };

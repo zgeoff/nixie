@@ -1,6 +1,8 @@
 import type { InputOf, OperationName, OutputOf } from '@heynixie/contract';
 import type { AnyRoute } from '@tanstack/react-router';
 import type { ComponentType, ReactNode } from 'react';
+import type { TapOpener } from '../passkeys/types.ts';
+import type { NixieClient } from '../types.ts';
 import type { MessageSend } from '../unsent/build-message-send.ts';
 
 export interface SubjectRef {
@@ -140,6 +142,12 @@ export interface WebModule {
   // What the cover still offers while the browser is locked, such as a call's "Hang up". It shows
   // outside the module's Provider, because a lock drops everything that shows what nixie holds.
   readonly OnCover?: ComponentType;
+
+  // Opens what this module keeps locked, when the tap of a press allows it. One module at most.
+  readonly tapOpener?: TapOpener;
+
+  // What you may do next, once this browser added a passkey. null for nothing.
+  readonly readPasskeyNote?: (nixie: NixieClient) => Promise<ReactNode>;
 
   readonly useTimelineNotes?: () => TimelineNotes;
   readonly FileView?: ComponentType<{ readonly file: string }>;

@@ -39,7 +39,7 @@ function setupTest() {
       }),
 
     // Starts the host on the real network it opens with the settings, with a probe whose site is the
-    // address 93.184.216.34, so the vault's renewal there finds no name to look up.
+    // address 93.184.216.34, so the secrets service's renewal there finds no name to look up.
     startOnOwnNetwork: async (settings: Parameters<typeof pickNetworkSettings>[0]) =>
       startSecretProbeHost({
         store: await writeInstalledStore(folder),
@@ -98,7 +98,7 @@ test('it refuses a renewal to a name that resolves into the deny list, before an
   });
 });
 
-test("it refuses the vault's renewal to an address on the deny list, on the network a start opens", async () => {
+test("it refuses the secrets service's renewal to an address on the deny list, on the network a start opens", async () => {
   const ctx = setupTest();
 
   const probe = await ctx.startOnOwnNetwork({ NIXIE_EGRESS_DENY: ['93.184.216.0/24'] });

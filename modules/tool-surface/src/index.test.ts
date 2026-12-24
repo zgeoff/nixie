@@ -115,7 +115,7 @@ async function setupTest() {
         }),
     },
     watchedThreadID: 'bed',
-    vault: { scrubText: (text) => text, scanText: () => null },
+    scrubber: { scrubText: (text) => text, scanText: () => null },
     surfaces: [createToolSurface({ startsLoaded: 'all' })],
     threadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
     readContext: () => Promise.resolve([]),

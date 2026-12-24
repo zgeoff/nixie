@@ -29,12 +29,12 @@ async function setupTest() {
     readZone: () => Promise.resolve('UTC'),
   });
 
-  const vault = secrets.create({ alsoKnown: new Set() });
-  const purse = buildSkimmedPurse(vault);
+  const secretsService = secrets.create({ alsoKnown: new Set() });
+  const purse = buildSkimmedPurse(secretsService);
 
   const testHost = await startTestHost({
     features: [ruling.feature, purse.feature],
-    services: [vault],
+    services: [secretsService],
     policy: ruling.policy,
     actors: Object.values(actors),
   });

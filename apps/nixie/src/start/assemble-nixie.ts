@@ -34,14 +34,17 @@ export function assembleNixie(
     whenUnknown: { read: 'fail', change: 'ask' },
     resultsKeptMs: RESULTS_KEPT_MS,
     readFileFacts: built.files.readFileFacts,
-    scrubText: built.vault.scrubText,
-    scrubPayload: built.vault.scrubPayload,
+    scrubText: built.secretsService.scrubText,
+
+    // An event of the vault holds a part of a lock on purpose, which opens nothing once a piece is cut.
+    scrubPayload: (event) =>
+      built.vault.canHoldSecret(event) ? event.payload : built.secretsService.scrubPayload(event),
     outbox: built.assistant.threads.outbox,
     log: built.log,
     ports: built.ports,
     ...(parts.network === undefined
       ? {}
-      : { network: withSecrets(parts.network, built.vault.unsealing) }),
+      : { network: withSecrets(parts.network, built.secretsService.unsealing) }),
   };
 
   return { plan, capabilities, imports: [makeStarterRules(actors)], built };

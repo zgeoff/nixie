@@ -10,6 +10,7 @@ import type {
   DownloadPort,
   FinishSignIn,
   HTTPTransportOptions,
+  LocksPort,
   OpenCapability,
 } from '@heynixie/http-surface';
 import type {
@@ -85,7 +86,7 @@ export interface NixieHost {
   readonly signedIn: DevicesService;
 
   // Whatever is locked with a passkey, for the page.
-  readonly locks: NonNullable<HTTPTransportOptions['locks']>;
+  readonly locks: LocksPort;
 
   // Finishes a sign-in to an outside service, for the session that started it.
   readonly finishSignIn: FinishSignIn;
@@ -108,7 +109,7 @@ export interface NixieHost {
   readonly hostCommands: Capability<Pick<NixieOperations, HostCommandOperation | 'backups.stage'>>;
   readonly stop: Host<NixieOperations>['stop'];
 
-  // Cuts every secret the vault knows from each line.
+  // Cuts every secret the secrets service knows from each line.
   readonly log: Log;
 }
 
@@ -120,7 +121,7 @@ export type OpenedHost =
 export interface NixieOpening {
   readonly keyRing: KeyRing;
 
-  // The root key in each form that a text writes it, which the vault scrubs.
+  // The root key in each form that a text writes it, which the secrets service scrubs.
   readonly rootKeyTexts: readonly string[];
 
   // Runs once before an upgrade changes the store, such as to copy it. null keeps no copy.
@@ -344,11 +345,12 @@ async function startNixie(
       listOffered: (caller) => host.readPorts((wired) => pickCapability(caller).listOffered(wired)),
       signedIn: nixie.built.signedIn,
       locks: {
-        readNeeds: nixie.built.vault.readLockNeeds,
-        run: nixie.built.vault.runWithTapKey,
-        read: nixie.built.vault.readLock,
+        readNeeds: (act) => host.readPorts((wired) => nixie.built.vault.readLockNeeds(wired, act)),
+        run: (given, keyFor, work) =>
+          nixie.built.vault.runWithTapKey(host.readPorts, given, keyFor, work),
+        read: () => host.readPorts(nixie.built.vault.readLock),
       },
-      finishSignIn: nixie.built.vault.finishSignIn,
+      finishSignIn: nixie.built.secretsService.finishSignIn,
       files: nixie.built.files.web,
       downloads:
         copies === null

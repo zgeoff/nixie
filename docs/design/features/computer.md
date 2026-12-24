@@ -252,7 +252,7 @@ kit.worker({
 - [Cards and answers](../../architecture/cards-and-answers.md): `readOpenQuestions` by what a card
   uses.
 - [Rules](../core/rules.md): `neverStanding`, and the starter rule for reads.
-- [Locked secrets](../core/locked-secrets.md) and [secrets](../core/secrets.md): page fills and
+- [Page fills](../core/page-fills.md) and [secrets](../core/secrets.md): typing a secret, and
   `scanText`.
 - [Pictures for the model](../core/agent-pictures.md) and [files](../core/files.md): pictures in
   results.

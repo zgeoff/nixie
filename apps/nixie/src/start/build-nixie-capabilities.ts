@@ -66,10 +66,8 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     // A script reaches what the thread that started it reaches, so it has no column. You start none,
     // because a script works for a thread.
     'scripts.run': scripters,
-
-    // Whoever may run one may read its result and stop it too, with no row for that.
-    'scripts.result': ['you'],
-    'scripts.stop': ['you'],
+    'scripts.result': ['you', ...scripters],
+    'scripts.stop': ['you', ...scripters],
     'tasks.create': ['you', 'conversation'],
     'tasks.list': ['you', 'conversation', 'reader'],
     'tasks.stop': ['you', 'conversation'],
@@ -138,10 +136,10 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'devices.read-lock': ['you'],
     'devices.lock': ['you'],
     'devices.set-auto-lock': ['you'],
-    'secrets.set-up-lock': ['you'],
-    'secrets.add-lock-copy': ['you'],
-    'secrets.replace-recovery-copy': ['you'],
     'secrets.reveal': ['you'],
+    'vault.set-up-lock': ['you'],
+    'vault.add-lock-copy': ['you'],
+    'vault.replace-recovery-copy': ['you'],
     'models.read': ['you'],
     'models.read-sign-in': ['you'],
     'models.connect': ['you'],

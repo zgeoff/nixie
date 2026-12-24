@@ -43,14 +43,27 @@ import { writeRefusal } from './state/write-refusal.ts';
 import { writeSessionUse } from './state/write-session-use.ts';
 import { createTaps } from './taps/create-taps.ts';
 import { makeIsPresent } from './taps/make-is-present.ts';
-import type { CheckedSession, DeviceTables, DevicesOptions, DevicesService } from './types.ts';
+import type {
+  CheckedSession,
+  DeviceTables,
+  DevicesOptions,
+  DevicesService,
+  PasskeyHooks,
+  PasskeyReads,
+} from './types.ts';
 import { parsePasskeyAddress } from './webauthn/parse-passkey-address.ts';
 
 const LAPSE_EVERY_MS = 60 * 60 * 1000;
 
 // The devices service: who is signed in, on what device, and as which kind of session. It owns the
 // sign-in codes, the sessions with their tokens, the passkeys and their taps, and the end of each.
-export function createDevices(options: DevicesOptions): DevicesService {
+export function createDevices(
+  options: DevicesOptions & { readonly passkeyHooks: PasskeyHooks },
+): DevicesService & PasskeyReads;
+
+export function createDevices(options: DevicesOptions): DevicesService;
+
+export function createDevices(options: DevicesOptions): DevicesService & PasskeyReads {
   const kinds = resolveSessionKinds(options);
   const waits = createSessionWaits();
   const inputs = createInputTimes();
@@ -76,7 +89,7 @@ export function createDevices(options: DevicesOptions): DevicesService {
 
   const address = options.origin === null ? null : parsePasskeyAddress(options.origin);
   const taps = createTaps({ kit, address, transport: options.transport, inputs, readContext });
-  const passkeyEndParts = { onPasskeyEnd: options.onPasskeyEnd, onEnded: taps.endPasskey };
+  const passkeyEndParts = { hooks: options.passkeyHooks, onEnded: taps.endPasskey };
 
   const passkeys = createPasskeys({
     kit,
@@ -85,7 +98,6 @@ export function createDevices(options: DevicesOptions): DevicesService {
     taps: taps.port,
     inputs,
     readContext,
-    onPasskeyAdded: options.onPasskeyAdded,
     endParts: passkeyEndParts,
   });
 
@@ -181,12 +193,8 @@ export function createDevices(options: DevicesOptions): DevicesService {
         'devices.revoke': buildRevoke(kit, endParts),
         'devices.sign-out': buildSignOut(kit, endParts),
         'devices.sign-out-all': buildSignOutAll(kit, endParts),
-        'devices.list-passkeys': buildListPasskeys(kit, options.readPasskeyNeeds),
-        'devices.revoke-passkey': buildRevokePasskey(
-          kit,
-          passkeyEndParts,
-          options.readPasskeyNeeds,
-        ),
+        'devices.list-passkeys': buildListPasskeys(kit, options.passkeyHooks),
+        'devices.revoke-passkey': buildRevokePasskey(kit, passkeyEndParts, options.passkeyHooks),
         'devices.read-lock': buildReadLock(kit, inputs),
         'devices.lock': buildLock(kit, {
           kinds,
@@ -361,6 +369,11 @@ export function createDevices(options: DevicesOptions): DevicesService {
       const passkey = await readPasskey(tx, 'passkey_id', passkeyID);
 
       return passkey?.ended_at_ms === null;
+    }),
+    hasPasskeyEnded: kit.readPort(async (tx, passkeyID: string) => {
+      const passkey = await readPasskey(tx, 'passkey_id', passkeyID);
+
+      return passkey !== undefined && passkey.ended_at_ms !== null;
     }),
     isSessionOpen: kit.readPort(async (tx, sessionID: string) => {
       const standing = await readSessionStanding(tx, inputs, sessionID);

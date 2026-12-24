@@ -9,18 +9,18 @@ const textOrNone = z
   .optional()
   .transform((text) => (typeof text === 'string' ? text : null));
 
-const lockedValueSchema = z.object({ sealed: z.string(), boundTo: z.string() });
+const sealedValueSchema = z.object({ text: z.string(), boundTo: z.string() });
 
-const lockedOrNone = z
+const sealedOrNone = z
   .unknown()
   .optional()
-  .transform((locked) => lockedValueSchema.safeParse(locked).data ?? null);
+  .transform((sealed) => sealedValueSchema.safeParse(sealed).data ?? null);
 
 const secretPayloadSchema = z.object({
   value: textOrNone,
   label: textOrNone,
   shortID: textOrNone,
-  locked: lockedOrNone,
+  sealed: sealedOrNone,
   signingKey: textOrNone,
 });
 

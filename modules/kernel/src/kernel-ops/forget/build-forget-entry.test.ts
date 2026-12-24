@@ -4,9 +4,10 @@ import type { SubjectRef } from '../../core-tier/types.ts';
 import { startTestHost } from '../../test-utils/start-test-host.ts';
 import type { PolicyInput, Ruling } from '../../types.ts';
 import { buildTestGarden } from '../test-utils/build-test-garden.ts';
+import type { GardenView } from '../test-utils/build-test-garden.ts';
 
-async function setupTest() {
-  const garden = buildTestGarden({ label: 'a bed' });
+async function setupTest(view: Pick<GardenView, 'isBedEnded'> = {}) {
+  const garden = buildTestGarden({ label: 'a bed', ...view });
   const judged: PolicyInput[] = [];
   const rulings: { forget: Ruling['kind'] } = { forget: 'allow' };
 
@@ -30,6 +31,11 @@ async function setupTest() {
     actFor: (cause: readonly SubjectRef[]) => host.capability(['garden.plant'], { cause }),
     restartWithEndedBeds: async () => {
       const restarted = await host.restart([buildTestGarden({ label: 'a bed', isBedEnded: true })]);
+
+      return restarted.capability();
+    },
+    restartWithNoGarden: async () => {
+      const restarted = await host.restart([]);
 
       return restarted.capability();
     },
@@ -184,6 +190,18 @@ test('#kernel.forget takes a subject that only the cause of an action names', as
     planted: 'done',
     forgotten: 'done',
   });
+});
+
+test('it forgets a subject that must be ended once its feature is left out, so nobody keeps it for good', async () => {
+  const ctx = await setupTest({ isBedEnded: true });
+  const planted = await ctx.plant('herbs');
+  const without = await ctx.restartWithNoGarden();
+
+  const forgotten = await without.act('kernel.forget', {
+    subject: { type: 'garden.bed', id: planted.value.bedID },
+  });
+
+  expect(forgotten.kind).toBe('done');
 });
 
 test('it refuses at run time what became unremovable after the ask, with the same sentence', async () => {

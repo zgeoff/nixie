@@ -1881,7 +1881,7 @@ test('it refuses a model whose impd token file is missing, naming the settings t
   });
 });
 
-test('it reads the sandbox host token into the secrets that the vault scrubs', async () => {
+test('it reads the sandbox host token into the secrets that the secrets service scrubs', async () => {
   const ctx = setupTest();
 
   const imp = await startHostImpd();

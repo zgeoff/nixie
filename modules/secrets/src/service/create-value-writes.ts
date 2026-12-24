@@ -1,10 +1,7 @@
-import type { ActionID, WiredRead, WriteTx } from '@heynixie/kernel';
-import { sealLockedValue } from '../lock/cipher/seal-locked-value.ts';
-import type { Locks } from '../lock/create-locks.ts';
-import type { LocksKit, Stored } from '../lock/types.ts';
-import { writeIdleLockEnd } from '../lock/write-idle-lock-end.ts';
-import { writeLock } from '../lock/write-lock.ts';
-import { writeUnlock } from '../lock/write-unlock.ts';
+import type { WiredRead, WriteTx } from '@heynixie/kernel';
+import { openSealedValue } from '../key-holder/open-sealed-value.ts';
+import { sealValue } from '../key-holder/seal-value.ts';
+import type { SecretsKit, Stored, ValueKey } from '../key-holder/types.ts';
 import { createKeyPair } from '../made/create-key-pair.ts';
 import { signBytes } from '../made/sign-bytes.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
@@ -16,14 +13,13 @@ import type { SitesRead } from './own-sites.ts';
 import type { Running } from './service-parts.ts';
 
 export interface ValueWritesPlan {
-  readonly kit: LocksKit;
+  readonly kit: SecretsKit;
   readonly stored: Stored;
   readonly scrub: Pick<SecretScrub, 'remove'>;
-  readonly locks: Pick<Locks, 'dropLock' | 'readKey'>;
   readonly getRunning: () => Running;
 
-  // Why a secret with these sites of its own can't be locked, or null.
-  readonly findLockRefusal: (ref: SecretRef, own: SitesRead) => string | null;
+  // Why a secret with these sites of its own can't be sealed, or null.
+  readonly findSealRefusal: (ref: SecretRef, own: SitesRead) => string | null;
 
   // Adds the kept value to the scrub as a start would.
   readonly readKeptIntoScrub: (wired: WiredRead, ref: SecretRef) => Promise<void>;
@@ -34,9 +30,8 @@ interface NewValue {
   readonly label: string;
   readonly shortID?: string | null | undefined;
 
-  // The secret whose lock it takes, and the action whose tap brought that lock's key.
-  readonly lockWith?: SecretRef | undefined;
-  readonly actionID?: ActionID | undefined;
+  // What seals it from the start, or nothing for a value that nixie can open.
+  readonly key?: ValueKey | undefined;
 }
 
 interface KeyPairLabel {
@@ -44,11 +39,10 @@ interface KeyPairLabel {
   readonly shortID?: string | null | undefined;
 }
 
-// Everything that keeps, changes, locks, opens or removes a value, each in its caller's transaction.
+// Everything that keeps, changes, seals, opens or removes a value, each in its caller's transaction.
 export function createValueWrites(plan: ValueWritesPlan) {
   const kit = plan.kit;
   const stored = plan.stored;
-  const locks = plan.locks;
   const getRunning = plan.getRunning;
 
   // Takes each value off the scrub's list once the write commits, but for one that nixie still holds
@@ -73,9 +67,9 @@ export function createValueWrites(plan: ValueWritesPlan) {
     });
   };
 
-  const lockSecrets = kit.port(async (tx, refs: readonly SecretRef[]) => {
+  const sealSecrets = kit.port(async (tx, refs: readonly SecretRef[], key: ValueKey) => {
     if (refs.length === 0) {
-      throw new SecretRefusedError('name at least one secret to lock');
+      throw new SecretRefusedError('name at least one secret to seal');
     }
 
     const secrets: { ref: SecretRef; value: string }[] = [];
@@ -83,7 +77,7 @@ export function createValueWrites(plan: ValueWritesPlan) {
     for (const ref of refs) {
       const own = await readOwnSites(tx, ref);
 
-      const refusal = plan.findLockRefusal(ref, own);
+      const refusal = plan.findSealRefusal(ref, own);
 
       if (refusal !== null) {
         throw new SecretRefusedError(refusal);
@@ -95,18 +89,29 @@ export function createValueWrites(plan: ValueWritesPlan) {
         throw new SecretRefusedError('that secret is gone', { why: 'missing' });
       }
 
-      if (read.kind === 'locked') {
-        throw new SecretRefusedError('that secret is locked already');
+      if (read.kind === 'sealed') {
+        throw new SecretRefusedError('that secret is sealed already');
       }
 
       if (read.kind === 'key-pair') {
-        throw new SecretRefusedError('a key pair can’t be locked, because nixie signs with it');
+        throw new SecretRefusedError('a key pair can’t be sealed, because nixie signs with it');
       }
 
       secrets.push({ ref, value: read.value });
     }
 
-    const lockID = await writeLock(tx, stored, secrets);
+    for (const secret of secrets) {
+      const sealed = await stored.seal(
+        tx,
+        secret.ref,
+        key.keyID,
+        sealValue(key.key, secret.ref, secret.value),
+      );
+
+      if (sealed.kind !== 'applied') {
+        throw new SecretRefusedError('that secret is gone', { why: 'missing' });
+      }
+    }
 
     await unscrub(
       tx,
@@ -118,30 +123,51 @@ export function createValueWrites(plan: ValueWritesPlan) {
         getRunning().door.cut(ref);
       }
     });
-
-    return { lockID };
   });
 
-  const unlockSecrets = kit.port(async (tx, ref: SecretRef, actionID: ActionID | undefined) => {
-    const lockID = await stored.readLockID(tx, ref);
+  // Opens every secret that the key seals, of this holder alone.
+  const openSecrets = kit.port(async (tx, prefix: string, key: ValueKey) => {
+    const secrets = await stored.listSealed(tx, { keyID: key.keyID });
 
-    if (lockID === null) {
-      throw new SecretRefusedError('that secret is not locked');
+    for (const secret of secrets) {
+      const value =
+        secret.sealed === null || !secret.ref.startsWith(prefix)
+          ? null
+          : openSealedValue(key.key, secret.sealed);
+
+      if (value === null) {
+        throw new SecretRefusedError('that key does not open what is sealed');
+      }
+
+      await stored.open(tx, secret.ref, value);
+      await plan.readKeptIntoScrub(tx.wired, secret.ref);
     }
-
-    const key = await locks.readKey(tx, actionID, lockID);
-    const refs = await writeUnlock(tx, stored, { lockID, key });
-
-    for (const opened of refs) {
-      await plan.readKeptIntoScrub(tx.wired, opened);
-    }
-
-    tx.afterCommit(() => {
-      locks.dropLock(lockID);
-    });
   });
 
-  const readLockID = kit.readPort((tx, ref: SecretRef) => stored.readLockID(tx, ref));
+  const readDoesOpen = kit.readPort(async (tx, prefix: string, key: ValueKey) => {
+    const secrets = await stored.listSealed(tx, { keyID: key.keyID });
+
+    return (
+      secrets.length > 0 &&
+      secrets.every(
+        (secret) =>
+          secret.ref.startsWith(prefix) &&
+          secret.sealed !== null &&
+          openSealedValue(key.key, secret.sealed) !== null,
+      )
+    );
+  });
+
+  const listSealed = kit.readPort(async (tx, prefix: string) => {
+    const all = await stored.listKeyIDs(tx);
+
+    return {
+      isWhole: await tx.readIsWhole([stored.projection.name]),
+      sealed: all.filter((secret) => secret.ref.startsWith(prefix)),
+    };
+  });
+
+  const readKeyID = kit.readPort((tx, ref: SecretRef) => stored.readKeyID(tx, ref));
 
   const addKeyPair = kit.port(async (tx, prefix: string, given: KeyPairLabel) => {
     const pair = createKeyPair();
@@ -174,23 +200,19 @@ export function createValueWrites(plan: ValueWritesPlan) {
 
   const add = kit.port(async (tx, prefix: string, given: NewValue) => {
     const meta = { label: given.label, shortID: given.shortID, prefix };
+    const key = given.key;
 
-    const lockID =
-      given.lockWith === undefined ? null : await stored.readLockID(tx, given.lockWith);
-
-    if (lockID === null) {
+    if (key === undefined) {
       const head = await stored.create(tx, given.value, meta);
 
       return head.ref;
     }
 
-    const key = await locks.readKey(tx, given.actionID, lockID);
-
-    return stored.createLocked(tx, lockID, meta, (ref) => sealLockedValue(key, ref, given.value));
+    return stored.createSealed(tx, key.keyID, meta, (ref) => sealValue(key.key, ref, given.value));
   });
 
   const writeValue = kit.port(
-    async (tx, ref: SecretRef, value: string | undefined, actionID?: ActionID) => {
+    async (tx, ref: SecretRef, value: string | undefined, key?: ValueKey) => {
       const base = await stored.readKeptVersion(tx, ref);
 
       if (base === null) {
@@ -198,19 +220,21 @@ export function createValueWrites(plan: ValueWritesPlan) {
       }
 
       if (value !== undefined) {
-        const lockID = await stored.readLockID(tx, ref);
+        const keyID = await stored.readKeyID(tx, ref);
 
-        if (lockID === null) {
-          await stored.replace(tx, ref, value, { base });
-        } else {
-          const key = await locks.readKey(tx, actionID, lockID);
-
-          await stored.lock(tx, ref, lockID, sealLockedValue(key, ref, value));
-
-          tx.afterCommit(() => {
-            locks.dropLock(lockID);
-          });
+        if (keyID !== null && key === undefined) {
+          throw new SecretRefusedError(
+            'that secret is sealed, so nothing replaces it without its key',
+          );
         }
+
+        if (keyID !== (key?.keyID ?? null)) {
+          throw new SecretRefusedError('that secret is not under this key');
+        }
+
+        await (key === undefined
+          ? stored.replace(tx, ref, value, { base })
+          : stored.seal(tx, ref, key.keyID, sealValue(key.key, ref, value)));
 
         // A live token came from the value before.
         tx.afterCommit(() => {
@@ -221,37 +245,30 @@ export function createValueWrites(plan: ValueWritesPlan) {
   );
 
   const writeRemoval = kit.port(async (tx, ref: SecretRef) => {
-    const lockID = await stored.readLockID(tx, ref);
     const withdrawn = await stored.withdraw(tx, ref);
 
     if (withdrawn.kind !== 'applied') {
       return false;
     }
 
-    if (lockID !== null) {
-      await writeIdleLockEnd(tx, lockID);
-    }
-
     tx.afterCommit(() => {
       getRunning().door.cutRemoved(ref);
-
-      if (lockID !== null) {
-        locks.dropLock(lockID);
-      }
     });
 
     return true;
   });
 
   return {
-    readLockID,
+    readKeyID,
+    readDoesOpen,
+    listSealed,
     readIsKeyPair,
     readSignature,
     add,
     addKeyPair,
     write: writeValue,
     remove: writeRemoval,
-    lock: lockSecrets,
-    unlock: unlockSecrets,
+    seal: sealSecrets,
+    open: openSecrets,
   };
 }

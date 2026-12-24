@@ -95,8 +95,8 @@ await session.act('owner', 'models.choose', { conversation, taskModels });
   once.
 - Nothing fires, sends or asks during the import. A reminder that came due while nixie was off says
   that it is late.
-- Kept secrets and locks come in through `secrets.importKept`. A locked entry with no recovery copy
-  stops the import, by name.
+- Kept secrets come in through `secrets.importKept`, and locks through the vault's `importLocks`. A
+  locked entry with no recovery copy stops the import, by name.
 - IDs stay, so a link in an old message still opens what it names.
 - A trial on a copy of a real v1 store comes before the move. It shows records with no key, and
   kinds of record that the import does not know. An early trial refused the store for records with
@@ -115,7 +115,7 @@ start accepts it. You delete it and run the import again. The v1 folder is as it
 - [Events and forgetting](../core/events-and-forgetting.md): old events with their own times, on a
   fresh store alone.
 - [Model providers](../core/model-providers.md): which provider each v1 profile becomes.
-- [Locked secrets](../core/locked-secrets.md): a locked password opens in v2 with its recovery code.
+- [The vault's locks](vault-locks.md): a locked password opens in v2 with its recovery code.
 
 ## Open choices
 

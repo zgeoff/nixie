@@ -132,7 +132,7 @@ function buildProbeFeature(origin: string) {
           placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
         },
 
-        // The vault renews the grant before the read uses it.
+        // The secrets service renews the grant before the read uses it.
         signIn: { tokenURL: `${origin}/token`, origins: [origin], clientID: 'nixie-shed' },
       }),
     },

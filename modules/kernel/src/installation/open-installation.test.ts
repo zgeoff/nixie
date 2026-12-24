@@ -591,7 +591,7 @@ test.each([
       kind: 'refused',
       reason: 'installation',
       detail:
-        'the plan leaves the root key in what it scrubs: give rootKeyTexts to the vault, and pass its scrubText and scrubPayload in the plan',
+        'the plan leaves the root key in what it scrubs: give rootKeyTexts to the secrets service, and pass its scrubText and scrubPayload in the plan',
     });
   },
 );
@@ -655,12 +655,12 @@ test('#startHost closes the store when it refuses a plan that leaves the root ke
     buildTestPlan({
       features: [ctx.orchard],
       scrubText: () => {
-        throw new Error('the vault is broken');
+        throw new Error('the secrets service is broken');
       },
     }),
   );
 
-  await expect(starting).rejects.toThrow('the vault is broken');
+  await expect(starting).rejects.toThrow('the secrets service is broken');
 
   expect(closed).toStrictEqual(['refused', 'thrown']);
 });

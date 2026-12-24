@@ -167,7 +167,9 @@ item, its own copies and the results that opened it hold.
   that result.
 - `kernel.forget` refuses a subject the log doesn't hold, and a subject of the kernel's own other
   than an action. It also refuses a subject that is `neverForgotten`, and names the feature that can
-  end it. It checks before it asks and again when it runs, and says the same both times.
+  end it. A start that leaves that feature out doesn't know of the rule, so you can then forget each
+  record that the feature left behind. It checks before it asks and again when it runs, and says the
+  same both times.
 - A forget takes a tap only when it widens access, which the feature that owns the subject says in
   `forgetWidens`. Only the [rules](rules.md) say so today.
 - A thread's wait for something that was forgotten ends within a minute, and
@@ -222,8 +224,8 @@ item, its own copies and the results that opened it hold.
   words left, makes it read as erased.
 - The feature says that dropped words were removed for room, and never that they were forgotten.
 - The secrets service drops the old value when it renews a sign-in by itself. It forgets the old
-  value when you change, lock, unlock or remove a secret, make a new recovery copy, or remove a
-  passkey's copy of the lock.
+  value when you change, seal, unseal or remove a secret. The vault forgets the old copy when you
+  make a new recovery copy or remove a passkey's copy of the lock.
 - `readLastForgetSeq` and `wakesOn.forgets` ignore an expiry and a drop. `readLastForgetSeq` reads
   one row, however long the log is.
 
