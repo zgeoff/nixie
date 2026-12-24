@@ -1,10 +1,8 @@
 import { done } from '@heynixie/kernel';
 import type { Operation, ReadTx, WiredReadPort } from '@heynixie/kernel';
-import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { readChargingDay } from '../charge/read-charging-day.ts';
 import { readLostCharges } from '../charge/read-lost-charges.ts';
-import type { LostCharges } from '../charge/read-lost-charges.ts';
 import { readRoom } from '../charge/read-room.ts';
 import { readUsed } from '../charge/read-used.ts';
 import { PERIODS, READS_SPENDING } from '../constants.ts';
@@ -25,7 +23,14 @@ const readAllowances = z.strictObject({
 });
 
 const readUse = z.strictObject({ day: z.number(), week: z.number(), month: z.number() });
-const fullPeriod = z.strictObject({ period: z.enum(PERIODS), resetsOn: z.string().nullable() });
+
+const fullPeriod = z.strictObject({
+  period: z.enum(PERIODS),
+  resetsOn: z.string().nullable(),
+
+  // Whether the period waits because it may hold a charge that nixie can't read.
+  isAfterLoss: z.boolean(),
+});
 
 const readTool = z.strictObject({
   tool: z.string(),
@@ -59,6 +64,10 @@ const readOutput = z.strictObject({
   tools: z.array(readTool),
   models: z.array(readModel),
   shown: readShownOutput.nullable(),
+
+  // The last date that a charge nixie can't read may carry, while an allowance still waits for a new
+  // day, week or month after it.
+  lostThrough: z.string().nullable(),
   issues: z.array(z.string()),
 });
 
@@ -71,7 +80,10 @@ export interface ReadSpendingDeps extends SpendingDeps {
 
 // The page shows the app's own amounts while it says this, so the user sees them before they save.
 const LIMITS_ISSUE =
-  "nixie can't read the allowances you set, so every paid tool has stopped. Set one again to start them. The others then go back to this app's own, which you see here, so a tool that you turned off can start again.";
+  "nixie can't read the allowances you set, so every paid tool has stopped. To start them again, save one allowance. All the others then go back to the amounts this app came with, which you see here, so a tool that you turned off can start again.";
+
+const CHARGES_ISSUE =
+  "nixie can't read every charge, so every paid tool has stopped. Restart nixie, and it reads them all again. If this line is still here after that, save an allowance. Each allowance then waits for a new day, week or month before its tool works again. That can take up to 4 days for a day, and more than a month for a month. An allowance with No limit doesn't wait.";
 
 const REQUESTS_ISSUE =
   "nixie can't read every model request, so the models may have cost more than this. It reads them all again when it next starts.";
@@ -113,7 +125,13 @@ export function buildReadSpending(
           },
           full:
             isKnown && room.kind === 'no-room'
-              ? { period: room.period, resetsOn: room.resetsOn }
+              ? {
+                  period: room.period,
+                  resetsOn: room.resetsOn,
+                  isAfterLoss:
+                    lost.kind === 'through' &&
+                    lost.date >= getPeriodBounds(chargingDay, room.period).from,
+                }
               : null,
         });
       }
@@ -123,9 +141,10 @@ export function buildReadSpending(
         tools,
         models: await readModelCosts(tx, today),
         shown: await readShown(tx, deps.readRate),
+        lostThrough: lost.kind === 'through' ? pickLostThrough(lost.date, today) : null,
         issues: [
           ...(limits.isKnown ? [] : [LIMITS_ISSUE]),
-          ...collectLostIssues(lost, today),
+          ...(lost.kind === 'unknown' ? [CHARGES_ISSUE] : []),
           ...(hasRequests ? [] : [REQUESTS_ISSUE]),
         ],
       });
@@ -203,22 +222,8 @@ async function readShown(
   };
 }
 
-const CHARGES_ISSUE =
-  "nixie can't read every charge, so every paid tool has stopped. Restart nixie, which reads them all again. If this line is still here after that, save an allowance. Each allowance then starts from its next new day, week or month, and one with no limit doesn't wait.";
-
-// Once a week and a month have started after the last charge that nixie can't read, no total misses it.
-function collectLostIssues(lost: LostCharges, today: string): readonly string[] {
-  return match(lost)
-    .with({ kind: 'none' }, () => [])
-    .with({ kind: 'unknown' }, () => [CHARGES_ISSUE])
-    .with({ kind: 'through' }, (through) =>
-      PERIODS.every((period) => through.date < getPeriodBounds(today, period).from)
-        ? []
-        : [formatLostIssue(through.date)],
-    )
-    .exhaustive();
-}
-
-function formatLostIssue(date: string): string {
-  return `nixie can't read every charge up to ${date}, so each allowance starts from its first new day, week or month after that. Press No limit on one to stop waiting for it.`;
+// null once a new day, week and month have all started after the date, because no total then misses a
+// charge.
+function pickLostThrough(date: string, today: string): string | null {
+  return PERIODS.every((period) => date < getPeriodBounds(today, period).from) ? null : date;
 }

@@ -309,6 +309,30 @@ test('it never holds a day for a charge that a wrong clock dated far ahead', asy
   ]);
 });
 
+test('it has the whole allowance of today after a clock 3 years ahead is put right', async () => {
+  const ctx = await setupTest();
+
+  const threeYearsMs = 3 * 365 * 24 * 60 * 60_000;
+
+  ctx.testHost.clock.advance(threeYearsMs);
+
+  await ctx.charge({ key: 'call-1', dollars: 5 });
+
+  ctx.testHost.clock.setBack(threeYearsMs);
+
+  const whole = await ctx.charge({ key: 'call-2', dollars: 5 });
+
+  ctx.testHost.clock.advance(threeYearsMs);
+
+  // the charge still counts on its own date
+  const ahead = await ctx.charge({ key: 'call-3', dollars: 0.01 });
+
+  expect([whole, ahead]).toStrictEqual([
+    { kind: 'room' },
+    { kind: 'no-room', period: 'day', resetsOn: '2029-11-04' },
+  ]);
+});
+
 test('it gives one more allowance while a clock is set far back, and none once it is right again', async () => {
   const ctx = await setupTest();
 
@@ -566,7 +590,7 @@ test("it shows the app's own allowances before you set one again in place of a d
     stopped: { kind: 'no-room', period: 'day', resetsOn: null },
     before: {
       issues: [
-        "nixie can't read the allowances you set, so every paid tool has stopped. Set one again to start them. The others then go back to this app's own, which you see here, so a tool that you turned off can start again.",
+        "nixie can't read the allowances you set, so every paid tool has stopped. To start them again, save one allowance. All the others then go back to the amounts this app came with, which you see here, so a tool that you turned off can start again.",
       ],
       days: [5, 2],
     },
@@ -610,7 +634,7 @@ test('it stays stopped at each restart with a charge that is damaged for good, a
   expect({ room, issues: read.issues }).toStrictEqual({
     room: { kind: 'no-room', period: 'day', resetsOn: null },
     issues: [
-      "nixie can't read every charge, so every paid tool has stopped. Restart nixie, which reads them all again. If this line is still here after that, save an allowance. Each allowance then starts from its next new day, week or month, and one with no limit doesn't wait.",
+      "nixie can't read every charge, so every paid tool has stopped. Restart nixie, and it reads them all again. If this line is still here after that, save an allowance. Each allowance then waits for a new day, week or month before its tool works again. That can take up to 4 days for a day, and more than a month for a month. An allowance with No limit doesn't wait.",
     ],
   });
 });
@@ -641,14 +665,62 @@ test('it goes on past a charge that is damaged for good in the first new month a
   const over = await next.charge({ key: 'call-3', dollars: 0.01 });
   const read = await next.read();
 
-  expect({ now, said: during.issues, later, over, issues: read.issues }).toStrictEqual({
+  expect({
+    now,
+    waits: during.lostThrough,
+    later,
+    over,
+    waitsStill: read.lostThrough,
+  }).toStrictEqual({
     now: { kind: 'no-room', period: 'month', resetsOn: '2026-12-01' },
-    said: [
-      "nixie can't read every charge up to 2026-11-07, so each allowance starts from its first new day, week or month after that. Press No limit on one to stop waiting for it.",
-    ],
+    waits: '2026-11-07',
     later: { kind: 'room' },
     over: { kind: 'no-room', period: 'day', resetsOn: '2026-12-02' },
-    issues: [],
+    waitsStill: null,
+  });
+});
+
+test('it works again on the first new day after a loss once you choose no limit for the month', async () => {
+  const ctx = await setupTest();
+
+  const dayMs = 24 * 60 * 60_000;
+  const search = { tool: 'orchard.search' } as const;
+
+  await ctx.charge({ key: 'call-1', dollars: 5 });
+
+  await seedDamagedEvent(ctx.testHost.store, { kind: 'spending.charged', projection: 'charges' });
+
+  const next = await ctx.restart();
+
+  await next.you.act('spending.set-allowance', { ...search, period: 'day', dollars: 5 });
+
+  const saved = await next.read();
+
+  await next.you.act('spending.set-allowance', { ...search, period: 'month', dollars: null });
+
+  const unlimited = await next.read();
+
+  ctx.testHost.clock.advance(3 * dayMs);
+
+  const lastDay = await next.charge({ key: 'call-2', dollars: 5 });
+
+  ctx.testHost.clock.advance(dayMs);
+
+  const firstDay = await next.charge({ key: 'call-2', dollars: 5 });
+  const over = await next.charge({ key: 'call-3', dollars: 0.01 });
+
+  expect({
+    saved: saved.tools[0]?.full,
+    unlimited: unlimited.tools[0]?.full,
+    lastDay,
+    firstDay,
+    over,
+  }).toStrictEqual({
+    saved: { period: 'month', resetsOn: '2026-12-01', isAfterLoss: true },
+    unlimited: { period: 'day', resetsOn: '2026-11-08', isAfterLoss: true },
+    lastDay: { kind: 'no-room', period: 'day', resetsOn: '2026-11-08' },
+    firstDay: { kind: 'room' },
+    over: { kind: 'no-room', period: 'day', resetsOn: '2026-11-09' },
   });
 });
 
@@ -801,15 +873,11 @@ test('it says why the tools wait until a new week and a new month have both star
   const past = await next.read();
 
   expect([
-    [within.day, within.issues, within.tools[0]?.full],
-    [past.day, past.issues, past.tools[0]?.full],
+    [within.day, within.lostThrough, within.tools[0]?.full],
+    [past.day, past.lostThrough, past.tools[0]?.full],
   ]).toStrictEqual([
-    [
-      '2027-01-02',
-      [expect.stringContaining('up to 2026-12-31')],
-      { period: 'week', resetsOn: '2027-01-04' },
-    ],
-    ['2027-01-04', [], null],
+    ['2027-01-02', '2026-12-31', { period: 'week', resetsOn: '2027-01-04', isAfterLoss: true }],
+    ['2027-01-04', null, null],
   ]);
 });
 
