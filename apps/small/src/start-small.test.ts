@@ -38,7 +38,7 @@ async function setupTest() {
   const start = async () => {
     const small = await startSmall(parts);
 
-    invariant(small.kind === 'started', `the start ended ${JSON.stringify(small)}`);
+    invariant(small.kind === 'started', () => `the start ended ${JSON.stringify(small)}`);
 
     onTestFinished(async () => {
       await small.host.stop({ graceMs: 0 });

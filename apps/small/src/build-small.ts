@@ -121,7 +121,7 @@ export function buildSmall(actors: Actors, options: SmallOptions) {
   const words = createModelWords({ readZone, files: null });
 
   const chatting = createConversation({
-    renderSystem: () => Promise.resolve(SYSTEM_PROMPT),
+    renderSystem: () => Promise.resolve({ text: SYSTEM_PROMPT, sources: [] }),
     ownerName: OWNER_NAME,
     readZone,
     wordForUser: (wired, message): Promise<string | null> =>
@@ -160,7 +160,7 @@ export function buildSmall(actors: Actors, options: SmallOptions) {
       scripting.addTo(
         createToolSurface(host, {
           startsLoaded: STARTS_LOADED,
-          threadNames: () => Promise.resolve({ other: 'the conversation' }),
+          threadNames: () => Promise.resolve({ other: 'the conversation', sources: [] }),
           ownerName: OWNER_NAME,
           triggers: readTriggers,
           log,

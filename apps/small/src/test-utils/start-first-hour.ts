@@ -118,7 +118,7 @@ export async function startFirstHour(startMs: number) {
 
       const small = await startSmall(buildParts(origin));
 
-      invariant(small.kind === 'started', `the start ended ${JSON.stringify(small)}`);
+      invariant(small.kind === 'started', () => `the start ended ${JSON.stringify(small)}`);
 
       listening.attach({
         web: serveSmall(small, io),

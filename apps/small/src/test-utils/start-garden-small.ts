@@ -121,7 +121,7 @@ export async function startGardenSmall(page: (origin: string) => FrameAnswer) {
       },
     );
 
-    invariant(started.kind === 'started', `the start ended ${JSON.stringify(started)}`);
+    invariant(started.kind === 'started', () => `the start ended ${JSON.stringify(started)}`);
 
     const host = started.host;
     const actors = started.actors;
