@@ -226,14 +226,15 @@ await entries.readDoesOpen(tx, { keyID, key }); // → whether the key opens wha
 
 - `importKept` refuses a store whose install has finished. It keeps every entry in one commit, or
   none.
-- A sealed secret arrives sealed, and nixie never opens it. `boundTo` is the ID that the earlier
-  nixie bound the value to. [The vault's import](../features/vault-locks.md#bringing-in-a-lock)
-  brings the locks in first, in the same write, and gives each `keyID`.
+- `importKept` keeps a sealed secret sealed, and never opens it. `boundTo` is the ID that the
+  earlier nixie bound the value to.
+  [The vault's import](../features/vault-locks.md#bringing-in-a-lock) brings the locks in first, in
+  the same write, and gives each `keyID`.
 
 ### A sealed value
 
 - Secrets keeps the ID of a key, and never its bytes. It seals the value with the secret's own ref,
-  so a value moved to another secret opens nothing.
+  so a value moved to another secret can't be opened.
 - Only a secret that is typed into a page can be sealed, and never one that a sign-in renews.
 - Secrets asks for a key only to show one value to you or to type it into a page. It uses the key up
   as it types the value.

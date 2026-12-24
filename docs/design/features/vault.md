@@ -28,7 +28,7 @@ any page it reads back ever shows them.
 | The standard rules sign in at once. They sign up at once on a site you know or a task names, and ask elsewhere. They ask before changing the password of an account you made                                          | Kept. An entry says who made it, and a change to one of yours has an effect of its own for the rule                                                                     |
 | A group that holds entries, or is the default, can't be removed                                                                                                                                                       | Kept                                                                                                                                                                    |
 | The key a tap opens lives 2 minutes in memory, and goes on a pause, a stop, a denial or a restart                                                                                                                     | Kept. A resume doesn't bring it back                                                                                                                                    |
-| With the vault off, a passkey that holds a copy of a lock or an entry's key can't be removed                                                                                                                          | Changed: an app without the vault has no trace of a lock, so it gives no warning. The recovery code still opens what is locked                                          |
+| With the vault off, a passkey that holds a copy of a lock or an entry's key can't be removed                                                                                                                          | Changed: an app without the vault knows nothing of passkey copies, so it gives no warning. The recovery code still opens what is locked                                 |
 
 ## The feature in code
 
@@ -135,7 +135,8 @@ createRules({
 - **After a restart.** A sign-in that may have gone out has no probe: nixie asks, because a wrong
   guess can lock an account. A locked fill that hadn't started asks for your passkey again.
 
-[The vault's locks](vault-locks.md) holds the design of locks, recovery and the tap that opens one.
+The design of locks, recovery and the tap that opens a lock is in
+[the vault's locks](vault-locks.md).
 
 ## The core designs it uses
 

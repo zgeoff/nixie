@@ -7,9 +7,9 @@
   keeps the sealed values, and [devices and taps](../core/devices-and-taps.md), which owns the
   passkeys
 
-You can lock a password or a card so that nixie can't open it without your passkey. Losing every
-passkey loses nothing while you have the recovery code. The vault makes the locks and holds their
-keys. An app that leaves the vault out has no table, operation, worker or page of a lock.
+You can lock a password or a card so that nixie can't open it without your passkey. If you lose
+every passkey, the recovery code still opens what you locked. The vault makes the locks and holds
+their keys. An app that leaves the vault out has no table, operation, worker or page of a lock.
 
 ## Shape
 
@@ -43,8 +43,8 @@ flowchart LR
 
 Your browser makes one key pair for all of nixie, RSA of 3072 bits. It encrypts the private half
 once for your passkey and once for a recovery code. nixie keeps those copies and the public half.
-Locking makes a new key for those secrets, seals the values under it, and seals that key to the
-public half.
+When you lock secrets, nixie makes a new key for them, seals the values under it, and seals that key
+to the public half.
 
 ```ts
 await vault.entries.lock(tx, [numberRef, expiryRef, codeRef]); // → { lockID }. One tap then opens all three
@@ -168,9 +168,10 @@ types nothing, and the card asks for your passkey again.
 - When a passkey ends, its copy goes in the same write. When it ended while the app left the vault
   out, its copy counts for nothing once the vault is back, and a worker forgets it. A passkey that
   nixie holds no record of keeps its copy, because the record may come back. You can't end the last
-  one with a copy while anything is locked. A host code can, with `endsOthers`.
+  one with a copy while anything is locked. You can with a host code and `endsOthers`.
 - A session gets the copies only when it is unlocked and of the first kind. Every copy is encrypted.
-- The salt is made once and kept with the key pair, so a change of nixie's own keys closes no lock.
+- The salt is made once and kept with the key pair, so you can still open each lock after nixie's
+  own keys change.
 
 ### Locking and opening
 
@@ -231,8 +232,8 @@ types nothing, and the card asks for your passkey again.
 - With the vault left out, a store that already holds a locked secret keeps it. nixie refuses to
   show it, to type it, and to forget any part of its lock. It opens the secret again once the vault
   is back.
-- With the vault left out, nixie removes the last passkey that opens a lock without a warning. The
-  recovery code still opens the lock.
+- With the vault left out, nixie gives no warning when you remove the last passkey that opens a
+  lock. The recovery code still opens the lock.
 - The distribution keeps each event of the vault out of the scrub and out of an export of the log,
   because a part of a lock opens nothing once a piece is cut.
 
@@ -303,8 +304,8 @@ types nothing, and the card asks for your passkey again.
   it only if a site echoes it later.
 - **A backup from before a lock still opens the secret** until that backup is pruned. The page says
   so, and you change the password if it matters.
-- **Losing every passkey and the recovery code loses what is locked.** The page says so at the first
-  lock. You reset those passwords at their sites.
+- **If you lose every passkey and the recovery code, you lose what is locked.** The page says so at
+  the first lock. You reset those passwords at their sites.
 - **An opened value stays in nixie's memory until its tab leaves the page or closes,** also after
   the attempt ends. The page holds the same value for as long.
 
@@ -314,8 +315,8 @@ types nothing, and the card asks for your passkey again.
 2. `lock`, `unlock`, and the key of a tap.
 3. A [locked fill](../core/page-fills.md), last.
 
-First test, before any other about locks: lock a password, end every passkey with a host code, add a
-new one, type the recovery code, and open the password.
+Write this test before any other about locks: lock a password, end every passkey with a host code,
+add a new one, type the recovery code, and open the password.
 
 ## Done when
 

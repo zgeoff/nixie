@@ -37,6 +37,7 @@ async function setupTest() {
             keys,
             reader: 'attempt',
             options: {
+              isPasskeyLive: () => Promise.resolve(true),
               readActionWork: () => {
                 pending.pop()?.();
 

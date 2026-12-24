@@ -106,8 +106,8 @@ destinations: [
 - Secrets compares the shop and the frames as the action wrote them. The rules judged that same
   text, and the card showed it.
 - A card field sits in the top page, or in an `https` frame directly under it whose origin the
-  action names. A frame that changed since stops the fill with `changed`, and paying again asks you
-  again.
+  action names. When a frame has changed since, the fill stops with `changed`, and nixie asks you
+  again before it pays.
 - Everything is checked before the first key, and nothing is opened when a check fails.
 - A fill of a sealed secret asks the [key holder](secrets.md#a-value-that-only-its-key-opens) for
   the key. With none, it throws `NeedsUserError` before it types.
@@ -152,8 +152,8 @@ each does to the key of a locked secret is in
   without the number and the code.
 - **A picture may show part of a card number once the page has emptied its card fields** and the tab
   hasn't left it. The page's text is still scrubbed.
-- **A feature's mistake can type the wrong one of its own unlocked cards at the shop you approved.**
-  You see it on the card's statement.
+- **By mistake, a feature can type the wrong one of its own unlocked cards at the shop you
+  approved.** You see it on the card's statement.
 - **An opened value stays in nixie's memory until its tab leaves the page or closes,** also after
   the attempt ends. The page holds the same value for as long.
 

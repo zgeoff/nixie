@@ -22,8 +22,7 @@ two.
 
 - Secrets serves every feature, and an app can have no vault.
 - A core service that knows of passkeys must change with each way to open a value.
-- Secrets still opens every value and checks where it goes, so there stays one place to check where
-  a value goes.
+- Secrets still opens every value, and stays the one place that checks where a value goes.
 
 ## Rejected alternatives
 

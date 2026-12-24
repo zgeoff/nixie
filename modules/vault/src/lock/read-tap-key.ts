@@ -5,7 +5,7 @@ import type { LockOptions, LocksReadTx } from './types.ts';
 
 interface HeldKeys {
   readonly keys: Pick<TapKeys, 'findKey'>;
-  readonly options: Pick<LockOptions, 'readActionWork'>;
+  readonly options: Pick<LockOptions, 'isPasskeyLive' | 'readActionWork'>;
 
   // The work that asks for the key: the action's own apply, or an attempt of its send, which waits in
   // each hold.
@@ -34,7 +34,9 @@ export async function readTapKey(
     .where('passkey_id', '=', entry.passkeyID)
     .executeTakeFirst();
 
-  if (copy === undefined) {
+  const isLive = await held.options.isPasskeyLive(tx.wired, entry.passkeyID);
+
+  if (copy === undefined || !isLive) {
     return null;
   }
 

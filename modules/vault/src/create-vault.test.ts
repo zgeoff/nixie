@@ -473,6 +473,26 @@ test('it opens nothing with a key whose passkey ended after the tap', async () =
   await expect(ctx.unlockAs(actionID, ref)).rejects.toThrow('that secret is locked');
 });
 
+test('it opens nothing with a key whose passkey ended unheard after the tap', async () => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern');
+
+  await ctx.setUp(ctx.client, 'fern', 'code-moss');
+
+  const ref = await ctx.put('sow-deep-at-dawn');
+
+  await ctx.lock([ref]);
+
+  const actionID = await ctx.askUnlock(ref);
+
+  await ctx.holdKey(ctx.client, 'fern', actionID, ref);
+
+  ctx.live.delete('fern');
+
+  await expect(ctx.unlockAs(actionID, ref)).rejects.toThrow('that secret is locked');
+});
+
 test('it gives each of several reveals at once the key of its own tap alone', async () => {
   const ctx = await setupTest();
 
