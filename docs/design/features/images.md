@@ -76,8 +76,13 @@ Everything else stays as in v1. These behaviours are easy to miss:
 export function createImages(options: ImagesOptions) {
   const kit = defineFeature<ImagesTables>()({
     name: 'images',
-    subjects: { image: { shortIDPrefix: 'img' } },
-    migrations: IMAGES_MIGRATIONS,
+    subjects: {
+      image: { shortIDPrefix: 'img' },
+      // A setting and a connection hold no words of yours, and a forget would leave a key behind.
+      settings: { shortIDPrefix: 'ims', neverForgotten: true },
+      connection: { shortIDPrefix: 'imc', neverForgotten: true },
+    },
+    migrations: [...imagesSettings.migrations, ...IMAGES_MIGRATIONS],
     uses: { files: files.use(), keys: secrets.use({ type: 'provider-key' }) },
   });
 
