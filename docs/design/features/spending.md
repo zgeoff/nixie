@@ -199,9 +199,9 @@ it, the page shows dollars alone and says why. An app with no wallet refuses it.
   feature can name the wrong allowance.
 
 The assistant reads the tool and the day it works again, such as "Web search has used today's
-allowance. It works again on 4 November." With no such day, it reads "Web search waits until its
-allowance is raised." It reads no figure, so it doesn't hold back while there is room. The words
-belong to the paid feature's refusal.
+allowance. It works again on 4 November." With no such day, it reads "Web search has stopped, and a
+new day won't start it again. The Spending page says why and what to do." It reads no figure, so it
+doesn't hold back while there is room. The words belong to the paid feature's refusal.
 
 You see the same sentence above the conversation, as in v1, until a later call ends some other way.
 Every paid feature refuses with `kind: 'no-room'`, and the conversation's part of the client looks
@@ -248,7 +248,14 @@ The page is `/spending`.
 
 - **Paid tools** come first. Each has its name, a bar of the use against each allowance, and each
   allowance in a field with **No limit** and **Save**. Its charges open under it. A tool with none
-  left says when it works again.
+  left says when it works again. When no new day helps, the page says why and what to do:
+
+  | Why the tool stopped                  | What the page tells you to do                                |
+  | ------------------------------------- | ------------------------------------------------------------ |
+  | One charge is more than an allowance  | Raise that allowance                                         |
+  | nixie can't read an allowance you set | Set it again. The other tools then start from the app's list |
+  | nixie can't read every charge         | Restart nixie, which reads them all again                    |
+
 - **Models** follow, by provider, each model with today and this month. A line says that these are
   list prices, and that a plan costs what you pay for the plan.
 - **Also show in** sets the currency. Each figure then reads "$14.10, about €13.01", with the date
@@ -297,5 +304,6 @@ The tests cover two charges at once, a charge on each side of midnight, a repeat
 can't be read, and a throw in `recordRequest` that leaves the note of a refused key.
 
 With `bun verify`, add a map for spending. Use up the day's allowance, and see the assistant's
-search refused with the day it works again. Set it to 0, and see the search wait until you raise it.
-Raise it and see the search go. Send a message and see its cost under the model.
+search refused with the day it works again. Set it to 0, and see the search stop, with the words
+that send you to the Spending page. Raise it and see the search go. Send a message and see its cost
+under the model.
