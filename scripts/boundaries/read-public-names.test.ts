@@ -177,9 +177,27 @@ test('it lists a type exported under another name by that name', async () => {
 
 test.each([
   {
-    title: 'the keys of an exported object, and no key inside a call',
+    title: 'the keys of an exported object, and no key inside a call that builds no schema',
     source: 'export const field = { time: () => build({ hidden: 1 }), "own-text": 1 } as const;',
     members: ['field.time', "field['own-text']"],
+  },
+  {
+    title: 'the keys of a schema that a function returns, and no option of its other calls',
+    source:
+      'export const field = () => z.object({ on: z.string({ error: "hidden" }) }).refine(check, { hidden: 1 }).meta({ hidden: 2 });',
+    members: ['field.on'],
+  },
+  {
+    title: 'the keys of the schemas inside a schema',
+    source:
+      'export const field = z.array(z.union([z.object({ on: z.strictObject({ atMs: z.int() }) }), z.looseObject({ off: z.int() })]));',
+    members: ['field.off', 'field.on', 'field.on.atMs'],
+  },
+  {
+    title: 'the keys that a schema adds to another',
+    source:
+      'export const field = z.object({ on: z.string() }).extend({ off: z.string() }).optional();',
+    members: ['field.off', 'field.on'],
   },
   {
     title: 'what an annotation says of a value, in place of the value',

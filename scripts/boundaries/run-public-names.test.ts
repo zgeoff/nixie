@@ -28,7 +28,7 @@ async function setupTest() {
   const fieldFile = Bun.file(join(root, 'modules/kernel/src/authoring/field.ts'));
 
   return {
-    renameInField: async (from: string, to: string) => {
+    changeField: async (from: string, to: string) => {
       const source = await fieldFile.text();
 
       invariant(source.includes(from));
@@ -40,15 +40,49 @@ async function setupTest() {
 }
 
 test.each([
-  { title: 'a field builder', from: 'trigger: () =>', to: 'wake: () =>' },
-  { title: 'a key of a trigger', from: 'match: z.json()', to: 'filter: z.json()' },
-  { title: 'a key of a subject', from: 'id: z.string().min(1)', to: 'recordID: z.string().min(1)' },
-])('it refuses the list when a change renames $title', async (row) => {
+  {
+    title: 'renames a key of a trigger',
+    from: 'match: z.json()',
+    to: 'filter: z.json()',
+    added: ['field.trigger.filter'],
+    removed: ['field.trigger.match'],
+  },
+  {
+    title: 'renames a key of a subject',
+    from: 'id: z.string().min(1)',
+    to: 'recordID: z.string().min(1)',
+    added: ['field.subject.recordID'],
+    removed: ['field.subject.id'],
+  },
+  {
+    title: 'adds a key to a limit',
+    from: 'spent: z.number(),',
+    to: 'spent: z.number(), unit: z.string(),',
+    added: ['field.limit.unit'],
+    removed: [],
+  },
+  {
+    title: 'removes a key of a limit',
+    from: 'spent: z.number(),',
+    to: '',
+    added: [],
+    removed: ['field.limit.spent'],
+  },
+])('it refuses the list, and says how to write it, when a change $title', async (row) => {
   const ctx = await setupTest();
 
-  await ctx.renameInField(row.from, row.to);
+  await ctx.changeField(row.from, row.to);
 
   const names = await ctx.readPublicNames();
 
-  expect(collectNameListFaults(PUBLIC_NAMES_PATH, names)).not.toBeEmpty();
+  expect(collectNameListFaults(PUBLIC_NAMES_PATH, names)).toStrictEqual([
+    ...row.added.map(
+      (name) =>
+        `modules/kernel/public-names.txt lacks the public name @heynixie/kernel ${name}. Run \`bun run public-names\`, and commit the list`,
+    ),
+    ...row.removed.map(
+      (name) =>
+        `modules/kernel/public-names.txt lists @heynixie/kernel ${name}, which is no public name of the package. Run \`bun run public-names\`, and commit the list`,
+    ),
+  ]);
 });
