@@ -70,10 +70,11 @@ version is refused.
 ## Prompt parts from features
 
 A feature's guidance lives in its tool descriptions, and the opening block lists the groups of
-tools. So the prompt names no tool, and doesn't say that every tool is loaded. The distribution
-words what spans features through `places` and `safetyDelivered`, which exist. A part shows only
-when the capabilities table gives the thread one of its features, so a loaded tool or a new server
-never changes the prompt:
+tools. So the prompt doesn't say that every tool is loaded. It names one tool alone, `tasks_list`,
+and says that the task names and reports it returns are data. The distribution words what spans
+features through `places` and `safetyDelivered`, which exist. A part shows only when the
+capabilities table gives the thread one of its features, so a loaded tool or a new server never
+changes the prompt:
 
 ```ts
 instructions({

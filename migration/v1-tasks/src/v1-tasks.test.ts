@@ -256,6 +256,8 @@ test('it carries an armed v1 schedule over through tasks.create as its definer, 
 });
 
 test('it says once that reports come sooner than v1 sent them, for the tasks that set no time for theirs', async () => {
+  // v1 handled each the day before, so no long run of past times is walked.
+  const after = Date.parse('2026-03-01T12:00:00Z');
   const form = '{"name":"Digest","brief":"Sum up the mail."}';
 
   const ctx = await setupTest(
@@ -269,8 +271,8 @@ test('it says once that reports come sooner than v1 sent them, for the tasks tha
         }),
       ],
       triggers: [
-        buildMockV1TaskTriggerRow(),
-        buildMockV1TaskTriggerRow({ definition_id: 'tides', definition_hash: 'h2' }),
+        buildMockV1TaskTriggerRow({ after }),
+        buildMockV1TaskTriggerRow({ definition_id: 'tides', definition_hash: 'h2', after }),
       ],
     }),
     { kind: 'done', value: { taskID: 'task-1' } },
@@ -682,6 +684,9 @@ test('it gives a v1 schedule with no tools a task with none, never every task to
 });
 
 test('it lists a schedule whose name an earlier one took as unrepresentable, and leaves the earlier task its times', async () => {
+  // v1 handled each the day before, so no long run of past times is walked.
+  const after = Date.parse('2026-03-01T12:00:00Z');
+
   const ctx = await setupTest(
     buildMockV1TaskSource({
       versions: [
@@ -689,10 +694,11 @@ test('it lists a schedule whose name an earlier one took as unrepresentable, and
         buildMockV1VersionRow({ definition_hash: 'h2', definition_id: 'evening-digest' }),
       ],
       triggers: [
-        buildMockV1TaskTriggerRow(),
+        buildMockV1TaskTriggerRow({ after }),
         buildMockV1TaskTriggerRow({
           definition_id: 'evening-digest',
           definition_hash: 'h2',
+          after,
           trigger: '{"schedule":{"every":"day","at":"19:00","zone":"UTC","catchUp":"once"}}',
         }),
       ],
