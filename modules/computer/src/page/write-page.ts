@@ -1,0 +1,86 @@
+import type { Files } from '@heynixie/files';
+import type { WriteTx } from '@heynixie/kernel';
+import { COMPUTER_KINDS, PART_CHARACTERS, VIEW_SUBJECT_TYPE } from '../constants.ts';
+import type { ViewPayload } from '../state/view-payload.ts';
+import { writeOpened } from '../state/write-opened.ts';
+import type { ComputerScope } from '../types.ts';
+import type { ActIntent } from './act-intent.ts';
+import { collectTextParts } from './collect-text-parts.ts';
+import { formatPageText } from './format-page-text.ts';
+import type { PageView } from './page-view.ts';
+import type { PageRead } from './types.ts';
+
+export interface PageWrite {
+  readonly by: ActIntent;
+  readonly read: PageRead;
+  readonly as: 'controls' | 'text';
+  readonly showsPicture: boolean;
+}
+
+// Saves the page that an act read as a view, and answers with it.
+export async function writePage(
+  tx: WriteTx<ComputerScope>,
+  files: Pick<Files, 'save'>,
+  write: PageWrite,
+): Promise<PageView> {
+  const opened = write.read.opened;
+  const staged = write.read.staged;
+  const page = staged.page;
+
+  if (opened.isOwn) {
+    await writeOpened(tx, { ...write.by, isNewDisk: opened.isNewDisk });
+  }
+
+  const payload: ViewPayload = {
+    kind: 'page',
+    address: page.address,
+    title: page.title,
+    controls: page.controls,
+    fields: page.fields,
+    total: page.total,
+  };
+
+  const view = tx.newSubject(VIEW_SUBJECT_TYPE);
+
+  await tx.append({
+    kind: COMPUTER_KINDS.viewed,
+    subject: view,
+    clear: {
+      kind: 'page',
+      guest: opened.guest,
+      tab: page.tab,
+      page: page.page,
+      text: staged.files.text?.staged ?? null,
+      picture: staged.files.picture?.staged ?? null,
+    },
+    payload,
+  });
+
+  const shown = write.read.shown ?? staged.files.picture;
+
+  for (const file of new Set([staged.files.text, staged.files.picture, shown])) {
+    if (file !== null) {
+      await files.save(tx.wired, file, { copies: [view], isListed: false });
+    }
+  }
+
+  const parts = collectTextParts(staged.text, PART_CHARACTERS);
+
+  return {
+    viewID: view.id,
+    tabID: page.tab,
+    address: page.address,
+    title: page.title,
+    text: formatPageText(parts[0] ?? '', page.controls, write.as),
+    part: 1,
+    parts: parts.length,
+    ...(opened.isNewDisk ? { isNewDisk: true as const } : {}),
+    ...(page.blocked === null ? {} : { blocked: page.blocked }),
+    ...(write.read.challenge === null ? {} : { challenge: write.read.challenge }),
+    ...(write.read.isAtEnd === null ? {} : { isAtEnd: write.read.isAtEnd }),
+    ...(write.showsPicture && shown !== null ? { picture: shown.staged } : {}),
+    ...(write.read.saved === undefined
+      ? {}
+      : { savedTo: write.read.saved.path, bytes: write.read.saved.bytes }),
+  };
+}

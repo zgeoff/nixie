@@ -1,0 +1,115 @@
+import type { ActionOrigin, Clock, WiredReadPort } from '@heynixie/kernel';
+import type { SandboxLimits } from '@heynixie/sandbox';
+import type { SecretsService } from '@heynixie/secrets';
+import type { ChallengeSolver } from './challenge/types.ts';
+
+export type PageChecks = SecretsService['unsealing']['pageChecks'];
+
+export interface ComputerOptions {
+  // The computer image's name in the sandbox runtime.
+  readonly image: string;
+  readonly limits: SandboxLimits;
+
+  // Says when the last input of a take-over was, and when a view was opened.
+  readonly clock: Clock;
+
+  // The thread that hears of the desktop when no other asked, such as the conversation's.
+  readonly threadID: string;
+
+  // What a typed text or an address must not hold, and what the browser may let out of a page.
+  readonly scanText: SecretsService['scanText'];
+  readonly pageChecks: PageChecks;
+
+  // Whether the user typed the text themselves, in the thread that asks.
+  readonly wasTyped: WiredReadPort<[action: Pick<ActionOrigin, 'cause'>, text: string], boolean>;
+
+  // Null hands every challenge over to the user.
+  readonly solver: ChallengeSolver | null;
+
+  // The language that sites see. Left out, the browser's own.
+  readonly locale?: string;
+  readonly timeZone: () => string;
+
+  // How long a take-over lasts with no input. 30 minutes when left out.
+  readonly handBackAfterMs?: number;
+
+  // How long an ask to take over stands. An hour when left out.
+  readonly handOverLapsesAfterMs?: number;
+}
+
+// State. The tables hold IDs, times and names of tabs. What a page said stays in sealed events and in
+// files.
+interface ViewsTable {
+  view_id: string;
+  event_id: string;
+  seq: number;
+  kind: 'page' | 'screen';
+
+  // the guest whose tab it showed
+  guest: string;
+
+  // null for a view of the screen with no browser in front
+  tab: string | null;
+  tab_number: number;
+  page: number | null;
+
+  // the files with its words and its picture
+  text_id: string | null;
+  picture_id: string | null;
+  viewed_at_ms: number;
+}
+
+// Each finished action that opened the desktop by itself, until it is forgotten.
+interface OpeningsTable {
+  action_id: string;
+  event_id: string;
+  seq: number;
+  opened_at_ms: number;
+}
+
+// Sites whose sign-ins are to go from the browser. A row goes once they have.
+interface SitesToClearTable {
+  clearing_id: string;
+  event_id: string;
+}
+
+// One row for the one desktop.
+interface ControlTable {
+  desktop_id: string;
+
+  // the log's seq of the newest event that says files may have changed, or 0
+  files_changed_seq: number;
+
+  // the open page of the user that holds the desktop, or null
+  held_by: string | null;
+  held_since_ms: number | null;
+
+  // of the newest take-over or hand-back, or 0
+  held_seq: number;
+
+  // the newest hand-back, until its words are forgotten
+  handed_back_event_id: string | null;
+  ask_event_id: string | null;
+  ask_thread: string | null;
+  ask_lapses_at_ms: number | null;
+
+  // of the newest ask or its end, or 0
+  ask_seq: number;
+}
+
+export interface ComputerTables {
+  computer_views: ViewsTable;
+  computer_openings: OpeningsTable;
+  computer_sites_to_clear: SitesToClearTable;
+  computer_control: ControlTable;
+}
+
+export interface ComputerScope {
+  readonly name: 'computer';
+  readonly tables: ComputerTables;
+  readonly subjects: 'computer.desktop' | 'computer.view' | 'computer.clearing';
+}
+
+export type ViewRow = Readonly<ViewsTable>;
+
+export type ControlRow = Readonly<ControlTable>;

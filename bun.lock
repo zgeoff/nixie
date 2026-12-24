@@ -669,6 +669,28 @@
         "@zgeoff/testing": "catalog:",
       },
     },
+    "modules/computer": {
+      "name": "@heynixie/computer",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/computer-wire": "workspace:*",
+        "@heynixie/files": "workspace:*",
+        "@heynixie/http-surface": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/sandbox": "workspace:*",
+        "@heynixie/sandboxes": "workspace:*",
+        "@heynixie/secrets": "workspace:*",
+        "@heynixie/threads": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "kysely": "catalog:",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+      },
+    },
     "modules/conversation": {
       "name": "@heynixie/conversation",
       "version": "0.0.0",
@@ -1392,6 +1414,8 @@
     "@heynixie/backups": ["@heynixie/backups@workspace:modules/backups"],
 
     "@heynixie/code": ["@heynixie/code@workspace:modules/code"],
+
+    "@heynixie/computer": ["@heynixie/computer@workspace:modules/computer"],
 
     "@heynixie/computer-wire": ["@heynixie/computer-wire@workspace:libs/computer-wire"],
 
