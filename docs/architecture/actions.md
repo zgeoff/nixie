@@ -42,10 +42,9 @@ drops its send and records how the action ended. A worker therefore never sends 
 writes were lost.
 
 Keep an operation's `impact` cheap, because the kernel reads it at every check of an action. The
-target for recording one action is 20 ms. It took 19 to 20 ms on disk on a quiet machine, and 28 to
-30 ms on a busy one, where 200 more rules made no difference. The first start of a release that
-changes the actions table also reads every action again, once. On a busy machine that took 28
-seconds for a store of 42,598 events, where a plain start took 1.2 seconds.
+[agent design](../design/core/agent.md#words) has the measured cost of recording one action. The
+first start of a release that changes the actions table also reads every action again, once, which
+can make that start much longer than a plain one.
 
 ## Keys
 
