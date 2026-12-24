@@ -7,8 +7,7 @@ import { ForgetConfirmation } from '../forget/forget-confirmation.tsx';
 import { useCatchingUp } from '../live/use-catching-up.ts';
 import { PRIVATE_WORDS_KEY } from '../private-words/constants.ts';
 import { pageStyles } from '../shell/page-styles.ts';
-
-const ACTION_SUBJECT_TYPE = 'kernel.action';
+import { useLeftBehind } from './use-left-behind.ts';
 
 export interface ActionForgetControlProps {
   readonly actionID: string;
@@ -36,8 +35,8 @@ export function ActionForgetControl(props: ActionForgetControlProps): ReactNode 
   }
 
   return (
-    <ForgetConfirmation
-      label="Forget this action"
+    <ActionForgetConfirmation
+      actionID={props.actionID}
       onClosed={() => {
         setOpen(false);
       }}
@@ -49,8 +48,32 @@ export function ActionForgetControl(props: ActionForgetControlProps): ReactNode 
         void queryClient.resetQueries({ queryKey: PRIVATE_WORDS_KEY });
         void readAgain(queryClient, buildOperationKey('kernel.activity'));
       }}
+    />
+  );
+}
+
+interface ActionForgetConfirmationProps extends ActionForgetControlProps {
+  readonly onClosed: () => void;
+}
+
+const ACTION_SUBJECT_TYPE = 'kernel.action';
+
+// Waits for what stays, so you read it before you can forget.
+function ActionForgetConfirmation(props: ActionForgetConfirmationProps): ReactNode {
+  const stays = useLeftBehind(props.actionID).data;
+
+  if (stays === undefined) {
+    return <p className={pageStyles.muted}>Loading…</p>;
+  }
+
+  return (
+    <ForgetConfirmation
+      label="Forget this action"
+      onClosed={props.onClosed}
+      onForgotten={props.onForgotten}
       question="Forget this action for good? nixie erases its record of what the action was given and what came back. An action that has not happened yet never will."
       shownBy="kernel.result"
+      stays={stays}
       subject={{ type: ACTION_SUBJECT_TYPE, id: props.actionID }}
     />
   );

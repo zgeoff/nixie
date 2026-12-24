@@ -312,6 +312,88 @@ test('it forgets an action from its row, and drops its words with no live update
   });
 });
 
+test.each([
+  {
+    name: 'a tool call',
+    operation: 'garden.water',
+    text: 'What nixie wrote to make this call stays in its own record of the conversation.',
+  },
+  {
+    name: 'a code run',
+    operation: 'code.run',
+    text: 'The program stays, and so does the caption of each file it sent.',
+  },
+])('it says what stays of $name before you forget it, ahead of what may repeat it', async (row) => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('kernel.activity', {
+    records: [
+      buildMockActionRecord({
+        id: 'action-1',
+        operation: row.operation,
+        summary: { sentence: 'Run a program', fields: [] },
+        cause: [{ type: 'threads.thread', id: 'conversation' }],
+      }),
+    ],
+    nextAfterSeq: 1,
+    nextBeforeSeq: null,
+    hasMore: false,
+    isStoppedEarly: false,
+  });
+
+  const rendered = renderWithRouter(<ActivityPage actionID={null} />, {
+    nixie: ctx.nixie,
+    modules: [{ name: 'shed', programOperations: ['code.run'] }],
+  });
+
+  const opener = await rendered.findByRole('button', { name: /^Run a program/u });
+
+  await ctx.user.click(opener);
+
+  const forget = await rendered.findByRole('button', { name: 'Forget' });
+
+  await ctx.user.click(forget);
+
+  const dialog = await rendered.findByRole('group', { name: 'Forget this action' });
+
+  expect(dialog).toHaveTextContent(
+    `An action that has not happened yet never will. ${row.text} Other text that repeats it stays`,
+  );
+});
+
+test('it says nothing of a call when you forget your own action', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('kernel.activity', {
+    records: [
+      buildMockActionRecord({
+        id: 'action-1',
+        actorID: 'actor-you',
+        summary: { sentence: 'Run a program', fields: [] },
+        cause: [{ type: 'threads.thread', id: 'conversation' }],
+      }),
+    ],
+    nextAfterSeq: 1,
+    nextBeforeSeq: null,
+    hasMore: false,
+    isStoppedEarly: false,
+  });
+
+  const rendered = renderWithRouter(<ActivityPage actionID={null} />, { nixie: ctx.nixie });
+
+  const opener = await rendered.findByRole('button', { name: /^Run a program/u });
+
+  await ctx.user.click(opener);
+
+  const forget = await rendered.findByRole('button', { name: 'Forget' });
+
+  await ctx.user.click(forget);
+
+  const dialog = await rendered.findByRole('group', { name: 'Forget this action' });
+
+  expect(dialog).toHaveTextContent('never will. Other text that repeats it stays');
+});
+
 test('it shows the one action a link names, already open, above a link to the whole list', async () => {
   const ctx = setupTest();
   const rendered = renderWithRouter(<ActivityPage actionID="action-1" />, { nixie: ctx.nixie });
