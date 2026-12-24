@@ -1,29 +1,26 @@
 import type { EventLog } from '../core-tier/types.ts';
 import type { KernelReadTx, KernelWriteTx } from '../kernel-parts.ts';
 import type { ActionID } from '../types.ts';
-import { ACTION_SETTLED } from './constants.ts';
 
-// Whether a forget took the action, or only a result because the action opened what was forgotten.
-// Either way, nothing it still brings back may be kept. It reads each result, because a send that was
-// out during the forget records its end after the one that was erased.
+// Whether a forget took the action, or only its result because the action opened what was forgotten.
+// Either way, nothing it still brings back may be kept.
 export async function readIsActionForgotten(
   log: EventLog,
   ktx: KernelReadTx | KernelWriteTx,
   actionID: ActionID,
 ): Promise<boolean> {
-  const action = { type: 'kernel.action', id: actionID };
+  const row = await ktx.db
+    .selectFrom('kernel_actions')
+    .select('settled_event_id')
+    .where('action_id', '=', actionID)
+    .executeTakeFirst();
 
-  const linked = await log.traceCopies(ktx.tx, action);
+  const settledID = row?.settled_event_id ?? null;
+  const settled = settledID === null ? null : await log.readPayload(ktx.tx, settledID);
 
-  const settledIDs = linked.events
-    .filter((event) => event.kind === ACTION_SETTLED)
-    .map((event) => event.eventID);
-
-  const results = await log.readPayloads(ktx.tx, settledIDs);
-
-  if ([...results.values()].some((read) => read.kind === 'erased' && read.why !== 'expiry')) {
+  if (settled?.kind === 'erased' && settled.why !== 'expiry') {
     return true;
   }
 
-  return log.readIsErased(ktx.tx, action);
+  return log.readIsErased(ktx.tx, { type: 'kernel.action', id: actionID });
 }
