@@ -1,4 +1,5 @@
 export type { SealedSecret } from '@heynixie/kernel';
+export { isSecretInText } from './scan/is-secret-in-text.ts';
 export { withSecrets } from './sealed/with-secrets.ts';
 export { SecretRefusedError } from './secret-refused-error.ts';
 

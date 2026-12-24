@@ -404,3 +404,74 @@ test("#start writes a worker's events as the feature's system actor", async () =
 
   expect(actors).toStrictEqual(['system/garden']);
 });
+
+test('#start counts a round that names its failures as failed, and starts the next at the time it gave', async () => {
+  const ctx = setupTest();
+  const atMs: number[] = [];
+
+  const started = await ctx.start((context) => {
+    atMs.push(context.atMs);
+
+    return Promise.resolve({
+      nextAtMs: context.atMs + 5000,
+      failures: [new Error('the hoe broke'), new Error('the rake broke')],
+    });
+  });
+
+  await waitForQuiet();
+
+  ctx.clock.advance(5000);
+
+  await waitForQuiet();
+
+  const status = await started.readStatus();
+
+  expect({ atMs, status, lines: ctx.lines }).toStrictEqual({
+    atMs: [0, 5000],
+    status: {
+      kind: 'done',
+      actionID: expect.any(String),
+      sources: [],
+      value: {
+        holds: [],
+        failing: [{ worker: 'garden.weeder', times: 2, sinceMs: 0, reason: 'the hoe broke' }],
+        leftOut: [],
+        refusedPlaces: [],
+      },
+    },
+    lines: [{ event: 'kernel.worker_failed', worker: 'garden.weeder', error: 'Error' }],
+  });
+});
+
+test('#start keeps a failure as it was in a round that leaves it waiting', async () => {
+  const ctx = setupTest();
+  const ends = [{ failures: [new Error('the hoe broke')] }, { failures: [new Error('it broke')] }];
+
+  const started = await ctx.start((context) =>
+    Promise.resolve({ nextAtMs: context.atMs + 5000, isStillFailing: true, ...ends.shift() }),
+  );
+
+  await waitForQuiet();
+
+  ctx.clock.advance(5000);
+
+  await waitForQuiet();
+
+  ctx.clock.advance(5000);
+
+  await waitForQuiet();
+
+  const status = await started.readStatus();
+
+  expect(status).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    sources: [],
+    value: {
+      holds: [],
+      failing: [{ worker: 'garden.weeder', times: 2, sinceMs: 0, reason: 'it broke' }],
+      leftOut: [],
+      refusedPlaces: [],
+    },
+  });
+});
