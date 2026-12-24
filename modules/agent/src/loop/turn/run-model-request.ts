@@ -141,7 +141,6 @@ async function runOpenedRequest(
         purpose: start.purpose,
         contextWindow: model.contextWindow,
         choice: { ...model.choice },
-        ...(model.connectedBy === null ? {} : { connectedBy: model.connectedBy }),
         ...(start.cutBy === null ? {} : { cutBy: start.cutBy }),
       },
       payload: {},

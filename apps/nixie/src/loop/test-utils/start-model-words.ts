@@ -94,7 +94,9 @@ export async function startModelWords(listing: Listing) {
     readTools: async (): Promise<readonly ToolSpec[]> => {
       const tools = openTools({ kind: 'stopped', hasBegun: false });
 
-      const list = await testHost.host.readPorts((wired) => tools.readTools({ wired }));
+      const list = await testHost.host.readPorts((wired) =>
+        tools.readTools({ wired, canLoad: false, carried: [] }),
+      );
 
       return list.loaded;
     },

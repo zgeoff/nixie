@@ -160,7 +160,7 @@ keeps its key, which the table holds for each reminder.
 
 ## Core designs it uses
 
-- [Timers and your time zone](../core/timers-and-zone.md): times, schedules, words and `readZone`.
+- [Times and the user's zone](../../architecture/times.md): times, schedules, words and `readZone`.
 - [Threads and triggers](../core/threads-and-triggers.md): the message to the conversation.
 - [The agent](../core/agent.md): related memories after a change.
 - [Stored shapes](../core/stored-shapes.md): the parser that reads older reminders.

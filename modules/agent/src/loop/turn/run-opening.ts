@@ -1,12 +1,15 @@
 import invariant from 'tiny-invariant';
+import { TOOL_SEARCH_NAME } from '../../constants.ts';
 import { LOOP_KINDS } from '../constants.ts';
 import type { OpeningReason } from '../state/types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { buildDefinitionsDigest } from './build-definitions-digest.ts';
 import { pickDefinitions } from './pick-definitions.ts';
+import { pickStartingDefinitions } from './pick-starting-definitions.ts';
 import { collectOpenTurn } from './pick-step.ts';
 import { readCurrentBlocks } from './read-current-blocks.ts';
 import { readTurnContext } from './read-turn-context.ts';
+import { toStoredTool } from './to-stored-tool.ts';
 import type { Definitions, Moved, StepRun } from './types.ts';
 import { writeContext } from './write-context.ts';
 
@@ -28,7 +31,14 @@ export async function runOpening(
     return 'continue';
   }
 
-  const definitions = await readOpeningDefinitions(run);
+  const definitions = await readOpeningDefinitions(run, model.canLoadTools);
+
+  const starting = pickStartingDefinitions(definitions, run.runtime.ownerName);
+
+  const startingNames = new Set(starting.tools.map((tool) => tool.name));
+
+  const carried = definitions.carried.filter((tool) => !startingNames.has(tool.name));
+  const silentEnd = starting.tools.slice(-1);
 
   await run.ctx.write(async (tx) => {
     const blocks = await readCurrentBlocks(tx, threadID, context);
@@ -49,19 +59,24 @@ export async function runOpening(
     await appendLoopEvent(tx, threadID, LOOP_KINDS.opened, {
       clear: {
         reason,
-        digest: buildDefinitionsDigest(tx, definitions),
+        digest: buildDefinitionsDigest(tx, starting),
         model: model.model,
         provider: model.provider,
+        carried: carried.map((tool) => tool.name),
         zone: run.runtime.timeZone,
       },
       payload: {
         system: definitions.system,
-        tools: definitions.tools.map((tool) => ({
-          name: tool.name,
-          description: tool.description,
-          inputSchema: tool.inputSchema,
-        })),
+        tools: [...starting.tools.slice(0, -1), ...carried, ...silentEnd].map((tool) =>
+          toStoredTool(tool),
+        ),
         status: status.map((block) => block.text),
+        groups: definitions.groups.map((group) => ({
+          name: group.name,
+          about: group.about,
+          isFromOutside: group.isFromOutside,
+          waiting: [...group.waiting],
+        })),
       },
       references: [...named, ...status.flatMap((block) => block.sources)].map((target) => ({
         role: 'copies',
@@ -82,9 +97,12 @@ export async function runOpening(
   return 'continue';
 }
 
-// The thread's prompt and tools now. A turn that already sent a request keeps those it began with, so a
-// summary or a rebuild in the middle of it changes neither.
-async function readOpeningDefinitions(run: StepRun): Promise<Definitions> {
+// The thread's prompt and tools now. A turn that already sent a request keeps the prompt and the tools
+// that it started with, so a summary or a rebuild in the middle of it changes neither. The tools that
+// were loaded since come in their form of now. A model that can't load tools keeps no search.
+async function readOpeningDefinitions(run: StepRun, canLoadTools: boolean): Promise<Definitions> {
+  const now = await run.readDefinitions();
+
   const turn = collectOpenTurn(run.records)?.records ?? [];
   const isSent = turn.some((record) => record.kind === 'request-started');
 
@@ -92,11 +110,34 @@ async function readOpeningDefinitions(run: StepRun): Promise<Definitions> {
     ? run.records.findLast((record) => record.kind === 'opened' && !record.erased)
     : undefined;
 
-  if (last === undefined) {
-    return run.readDefinitions();
+  if (last?.kind !== 'opened') {
+    return now;
   }
 
-  const kept = await run.ctx.read((tx) => tx.readPayload(last.eventID));
+  const payload = await run.ctx.read((tx) => tx.readPayload(last.eventID));
 
-  return pickDefinitions(kept) ?? run.readDefinitions();
+  const kept = pickDefinitions(payload);
+
+  if (
+    kept === null ||
+    (!canLoadTools && kept.tools.some((tool) => tool.name === TOOL_SEARCH_NAME))
+  ) {
+    return now;
+  }
+
+  const loaded = kept.tools.filter((tool) => !last.carried.includes(tool.name));
+
+  const held = new Set([...loaded, ...now.carried].map((tool) => tool.name));
+
+  return {
+    system: kept.system,
+    loaded,
+    carried: now.carried,
+    groups: now.groups.map((group) => ({
+      name: group.name,
+      about: group.about,
+      isFromOutside: group.isFromOutside,
+      waiting: group.waiting.filter((name) => !held.has(name)),
+    })),
+  };
 }

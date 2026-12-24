@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { toBroughtReach } from '@heynixie/kernel';
 import { z } from 'zod';
 import { startAssistantHost } from './start-assistant-host.ts';
 import type { AssistantHostOptions } from './start-assistant-host.ts';
@@ -197,10 +198,13 @@ test('it answers a second forget of a message as already forgotten', async () =>
 
   await ctx.act('conversation.forget', { messageID });
 
-  const answered = await ctx.act('conversation.forget', { messageID });
+  const answered = await ctx.attempt('conversation.forget', { messageID });
 
   expect(answered).toStrictEqual({
-    kind: 'already-forgotten',
+    kind: 'refused',
+    actionID: expect.any(String),
+    refusal: { kind: 'already-forgotten' },
+    sentence: 'The message is forgotten already.',
   });
 });
 
@@ -833,5 +837,116 @@ test('it keeps the waits of an ongoing task on a repeat after its first run ends
     first: [expect.objectContaining({ on: 'time.at', canFire: true })],
     second: [expect.objectContaining({ on: 'time.at', canFire: true })],
     requests: 5,
+  });
+});
+
+test('it still calls a tool that a search loaded once two compactions have passed', async () => {
+  const ctx = await setupTest({ startsLoaded: ['time.now'] });
+
+  ctx.model.contextWindow = 1000;
+
+  const full = { inputTokens: 880, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 10 };
+  const paint = { name: 'shed_paint', input: { subject: 'beans' } };
+
+  ctx.script(
+    { toolUses: [{ name: 'tool_search', input: { query: 'paint the shed' } }] },
+    { toolUses: [paint] },
+    { text: 'The shed is painted.', usage: full },
+    { text: 'First summary: the shed is painted.' },
+    { text: 'It is dry now.', usage: full },
+    { text: 'Second summary: the paint is dry.' },
+    { toolUses: [paint] },
+    { text: 'It has a second coat.' },
+  );
+
+  await ctx.post({ text: 'Paint the shed.' });
+  await ctx.settle();
+  await ctx.post({ text: 'Is it dry?' });
+  await ctx.settle();
+  await ctx.post({ text: 'Give it another coat.' });
+  await ctx.settle();
+
+  const results = ctx.requests.flatMap((request) => {
+    const last = request.messages.at(-1);
+
+    return last?.role === 'result' ? [{ name: last.name, isError: last.isError }] : [];
+  });
+
+  const openings = await ctx.readOpenings();
+
+  expect({ results, openings }).toStrictEqual({
+    results: [
+      { name: 'tool_search', isError: false },
+      { name: 'shed_paint', isError: false },
+      { name: 'shed_paint', isError: false },
+    ],
+    openings: ['first', 'compaction', 'compaction'],
+  });
+});
+
+test('it keeps one transcript when a server connects, a trigger arrives and the zone changes', async () => {
+  const ctx = await setupTest({ startsLoaded: ['time.now'] });
+
+  ctx.columns.set('conversation', [
+    'time.now',
+    'market.open',
+    'tasks.create',
+    'time.at',
+    toBroughtReach('market'),
+  ]);
+
+  ctx.script({ text: 'Hello.' }, { text: 'I can greet the baker.' }, { text: 'As before.' });
+
+  await ctx.post({ text: 'Hi.' });
+  await ctx.settle();
+  await ctx.act('market.open', { name: 'bakery', words: ['greet'] });
+
+  ctx.columns.set('conversation', [...(ctx.columns.get('conversation') ?? []), 'time.repeats']);
+
+  ctx.zone.name = 'Australia/Sydney';
+
+  await ctx.post({ text: 'What is new?' });
+  await ctx.settle();
+  await ctx.post({ text: 'And now?' });
+  await ctx.settle();
+
+  const openings = await ctx.readOpenings();
+
+  const [first, , last] = ctx.requests;
+
+  const told = last?.messages.filter(
+    (message) => message.role === 'user' && message.text.includes('New tools: bakery_greet.'),
+  );
+
+  expect({
+    openings,
+    system: last?.system,
+    tools: last?.tools,
+    kept: last?.messages.slice(0, first?.messages.length),
+    told: told?.length,
+  }).toStrictEqual({
+    openings: ['first'],
+    system: first?.system,
+    tools: first?.tools,
+    kept: [...(first?.messages ?? [])],
+    told: 1,
+  });
+});
+
+test('it gives no new form with a refusal of a tool that is as it was loaded', async () => {
+  const ctx = await setupTest({ startsLoaded: ['time.now'] });
+
+  ctx.script(
+    { toolUses: [{ name: 'tool_search', input: { query: 'paint' } }] },
+    { toolUses: [{ name: 'shed_paint', input: {} }] },
+    { text: 'I need a subject.' },
+  );
+
+  await ctx.post({ text: 'Paint something.' });
+  await ctx.settle();
+
+  expect(ctx.requests[2]?.messages.at(-1)).toMatchObject({
+    name: 'shed_paint',
+    text: "data must have required property 'subject'",
   });
 });

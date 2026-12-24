@@ -1,15 +1,19 @@
-import type { ApplyTx } from '@heynixie/kernel';
-import { done } from '@heynixie/kernel';
+import type { ReadTx } from '@heynixie/kernel';
+import { done, refuse } from '@heynixie/kernel';
+import { match } from 'ts-pattern';
 import { z } from 'zod';
+import { NOTE_SUBJECT_TYPE } from '../constants.ts';
 import type { NoteIDInput } from '../inputs/note-id-input.ts';
 import { noteIDInput } from '../inputs/note-id-input.ts';
 import { NOTEBOOK_NOTES } from '../notes/notebook-notes.ts';
+import { readVersionContent } from '../reads/read-version-content.ts';
 import { readVisibleNote } from '../reads/read-visible-note.ts';
-import type { NotebookContext, NotebookScope } from '../types.ts';
+import type { NoteRow, NotebookContext, NotebookScope } from '../types.ts';
 import { describeRetire } from './describe/describe-retire.ts';
 
-const retireOutput = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('retired') }),
+const retireOutput = z.strictObject({ kind: z.literal('retired') });
+
+const retireRefusal = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('already-retired') }),
   z.strictObject({ kind: z.literal('not-found') }),
 ]);
@@ -25,42 +29,70 @@ export function buildRetireNote(context: NotebookContext) {
       'read it, but not edit it.',
     input: noteIDInput,
     output: retireOutput,
-    impact: () => ({ changesData: true, undoable: false, destinations: [], widensAccess: false }),
+    refusal: retireRefusal,
+    describeRefusal: (refusal) =>
+      match(refusal)
+        .with({ kind: 'already-retired' }, () => 'The note is retired already.')
+        .with({ kind: 'not-found' }, () => 'There is no note with that ID.')
+        .exhaustive(),
+    check: async (input, tx) => {
+      const found = await readRetirable(tx, input, context.isAssistant(tx.action.actor.id));
+
+      return found.kind === 'refused' ? found : undefined;
+    },
+    impact: (input) => ({
+      changesData: true,
+      undoable: false,
+      destinations: [],
+      widensAccess: false,
+      uses: [{ type: NOTE_SUBJECT_TYPE, id: input.noteID }],
+    }),
     describe: (input, tx) => describeRetire(tx, input),
     apply: async (tx, input) => {
-      const output = await writeRetire(tx, input, context.isAssistant(tx.action.actor.id));
+      const found = await readRetirable(tx, input, context.isAssistant(tx.action.actor.id));
 
-      return done(output);
+      if (found.kind === 'refused') {
+        return found;
+      }
+
+      const note = { type: NOTE_SUBJECT_TYPE, id: found.row.noteID } as const;
+
+      const retired = await NOTEBOOK_NOTES.retire(tx, note, found.row.version);
+
+      if (retired.kind !== 'applied') {
+        throw new Error(`the retirement of note ${note.id} ended ${retired.kind}`);
+      }
+
+      await tx.withdrawQuestions(note);
+
+      return done({ kind: 'retired' });
     },
   });
 }
 
-type RetireOutput = z.infer<typeof retireOutput>;
+type Retirable =
+  | { readonly kind: 'found'; readonly row: NoteRow }
+  | { readonly kind: 'refused'; readonly refusal: z.infer<typeof retireRefusal> };
 
-async function writeRetire(
-  tx: ApplyTx<NotebookScope, never>,
+async function readRetirable(
+  tx: ReadTx<NotebookScope>,
   input: NoteIDInput,
   isAssistant: boolean,
-): Promise<RetireOutput> {
+): Promise<Retirable> {
   const row = await readVisibleNote(tx, input.noteID, isAssistant);
 
   if (row === undefined || row.state === 'forgotten') {
-    return { kind: 'not-found' };
+    return refuse({ kind: 'not-found' });
   }
 
   if (row.state === 'retired') {
-    return { kind: 'already-retired' };
+    return refuse({ kind: 'already-retired' });
   }
 
-  const retired = await NOTEBOOK_NOTES.retire(
-    tx,
-    { type: 'notebook.note', id: row.noteID },
-    row.version,
-  );
-
-  if (retired.kind !== 'applied') {
-    throw new Error(`the retirement of note ${row.noteID} ended ${retired.kind}`);
+  // A note whose words can't be opened can't be retired, so the check fails before anyone is asked.
+  if (row.contentEvent !== null) {
+    await readVersionContent(tx, row.contentEvent);
   }
 
-  return { kind: 'retired' };
+  return { kind: 'found', row };
 }

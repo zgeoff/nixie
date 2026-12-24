@@ -19,9 +19,12 @@ export type {
 } from './loop/service/types.ts';
 
 export { actOnce } from './act-once.ts';
+export { TOOL_SEARCH_NAME } from './constants.ts';
+export { OWN_TOOL_NAMES } from './loop/constants.ts';
 export { createModelWords } from './words/create-model-words.ts';
 export type { ModelWordsOptions } from './words/create-model-words.ts';
 export { renderOutsideFields } from './words/render/render-outside-fields.ts';
+export { renderOutsideLine } from './words/render/render-outside-line.ts';
 export { renderOutsideText } from './words/render/render-outside-text.ts';
 export { buildReplacedValue } from './words/translate/build-replaced-value.ts';
 export { UnwordableError } from './words/unwordable-error.ts';

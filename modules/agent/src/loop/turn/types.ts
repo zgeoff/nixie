@@ -8,9 +8,11 @@ import type {
   RequestEnded,
   RequestVerdict,
   ThreadMessage,
+  ToolList,
   ToolOutcome,
   ToolSpec,
   ToolUse,
+  ToolsAsk,
   TurnEnded,
 } from '../../types.ts';
 import type { KeptAction } from '../render/render-task-state.ts';
@@ -34,25 +36,26 @@ export type Opened =
 export type OpenedPayloads = ReadonlyMap<string, Opened>;
 
 // What every request of a transcript sends ahead of its messages.
-export interface Definitions {
+export interface SentDefinitions {
   readonly system: string;
   readonly tools: readonly ToolSpec[];
+}
+
+// A thread's prompt and tools as they are now.
+export interface Definitions extends ToolList {
+  readonly system: string;
 }
 
 export interface LoopRuntime {
   // Read before each step of an open turn, outside any transaction, with the choice that the turn's
   // newest request went out on, or null before the first. A wait leaves the turn waiting.
-  // hearsChanges: a new connection or choice steps the thread at once, also when a model is ready.
-  readonly readModel: (
-    inTurn: ModelChoice | null,
-    hearsChanges: boolean,
-  ) => Promise<LoopModel | ModelWait>;
+  readonly readModel: (inTurn: ModelChoice | null) => Promise<LoopModel | ModelWait>;
 
   // The sandbox that the step's requests run in.
   readonly guests: Pick<GuestHolder, 'giveUp' | 'close'>;
 
   // The thread's prompt and tools now, read outside any transaction.
-  readonly readDefinitions: () => Promise<Definitions>;
+  readonly readDefinitions: (asked: Omit<ToolsAsk, 'wired'>) => Promise<Definitions>;
   readonly context: readonly ContextSource[];
 
   // How a context source acts for the thread, through a capability of its own.

@@ -509,7 +509,14 @@ export function createThreadsService(
   if (record === null) {
     const operations = common;
 
-    return { ...parts, owner: kit.feature({ operations, projections }) };
+    return {
+      ...parts,
+      owner: kit.feature({
+        about: 'read back what was said and done on each thread.',
+        operations,
+        projections,
+      }),
+    };
   }
 
   const read = kit.operation(
@@ -521,7 +528,14 @@ export function createThreadsService(
 
   const operations = { 'threads.read': read, ...common };
 
-  return { ...parts, owner: kit.feature({ operations, projections }) };
+  return {
+    ...parts,
+    owner: kit.feature({
+      about: 'read back what was said and done on each thread.',
+      operations,
+      projections,
+    }),
+  };
 }
 
 // Stands in for a giveFiles the distribution leaves out. Start lets no type but text mark a file then.

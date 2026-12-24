@@ -57,6 +57,7 @@ const TOOL_USE_OUTCOMES = [
   'revoked',
   'failed',
   'stopped',
+  'over-limit',
   'diverged',
   'over-limit',
   'gated',
@@ -103,6 +104,7 @@ const opened = z.object({
   digest: z.string(),
   model: z.string(),
   provider: z.string(),
+  carried: z.array(z.string()),
   zone,
 });
 
@@ -121,7 +123,6 @@ const requestStarted = z.object({
   cutBy: z.string().exactOptional(),
   contextWindow: z.number(),
   choice,
-  connectedBy: z.string().exactOptional(),
 });
 
 const toolUseRef = z.object({ id: z.string(), name: z.string() });
@@ -144,6 +145,7 @@ const toolUseEnded = z.object({
   outcome: z.enum(TOOL_USE_OUTCOMES),
   sources: z.array(subjectRef).default([]),
   shownItems: shownItems.default([]),
+  loads: z.array(z.string()).default([]),
   private: z.boolean().default(false),
   untraced: z.boolean().default(false),
   endsTurn: z.boolean().default(false),

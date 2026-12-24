@@ -93,3 +93,32 @@ test.each([
     text: `the turn model answers only POST /v1/messages, and got ${row.method} ${row.path}`,
   });
 });
+
+test('it searches for a tool that the request does not hold, and calls it once the search has answered', async () => {
+  const ctx = await setupTest();
+
+  const ask = async (block: Readonly<Record<string, unknown>>) => {
+    const response = await fetch(`${ctx.model.url}/v1/messages`, {
+      method: 'POST',
+      body: JSON.stringify({
+        tools: [{ name: 'tool_search' }],
+        messages: [{ role: 'user', content: [block] }],
+      }),
+    });
+
+    return response.text();
+  };
+
+  const first = await ask({ type: 'text', text: 'Water the ferns.' });
+
+  const next = await ask({
+    type: 'tool_result',
+    tool_use_id: 'toolu_search',
+    content: 'Loaded, best match first: garden_water.',
+  });
+
+  expect([first, next].map((text) => text.includes('"name":"tool_search"'))).toStrictEqual([
+    true,
+    false,
+  ]);
+});

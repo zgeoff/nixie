@@ -59,6 +59,14 @@ export function renderToolResult(result: ActionResult, view: ResultView): Render
           ? 'This call was rejected by the owner, so it did not run.'
           : `denied: the user declined this same action earlier in this run (\`${rejected.earlierShortID}\`), so it asks nothing more. Do not propose it again.`,
     }))
+    .with({ kind: 'withdrawn', by: { kind: 'changed' } }, () => ({
+      isError: true,
+      text: 'What this call acts on changed before the owner answered, so it did not run. Look at it again, and call afresh if you still want to.',
+    }))
+    .with({ kind: 'withdrawn', by: { kind: 'forget' } }, () => ({
+      isError: true,
+      text: 'Something this call was about was forgotten before the owner answered, so it did not run.',
+    }))
     .with({ kind: 'withdrawn' }, () => ({
       isError: true,
       text: 'This call was withdrawn before it ran, so it did not run.',

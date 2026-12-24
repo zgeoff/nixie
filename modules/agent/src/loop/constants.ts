@@ -1,3 +1,5 @@
+import { TOOL_SEARCH_NAME } from '../constants.ts';
+
 export const LOOP_KINDS = {
   opened: 'agent.opened',
   input: 'agent.input',
@@ -27,6 +29,9 @@ export const EVENTS_TYPE = 'events';
 
 // The loop's own tool, which ends a turn with nothing sent. The loop runs it, never an operation.
 export const SILENT_END_NAME = 'turn_end_silently';
+
+// The tools that come with a thread, whose names reach nothing else.
+export const OWN_TOOL_NAMES: ReadonlySet<string> = new Set([TOOL_SEARCH_NAME, SILENT_END_NAME]);
 
 export const UNKNOWN_RESULT_TEXT =
   'This call was cut off before its result was recorded, so it may or may not have run. Check before you call it again.';

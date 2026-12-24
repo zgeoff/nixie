@@ -1,3 +1,4 @@
+import { TOOL_SEARCH_NAME } from '@heynixie/agent';
 import type { ToolOutcome, ToolStep, ToolSurface, ToolUse } from '@heynixie/agent';
 import { toSettledResult } from '@zgeoff/std';
 import { match } from 'ts-pattern';
@@ -6,14 +7,13 @@ import { buildToolSpecs } from '../list/build-tool-specs.ts';
 import { readOffered } from '../list/read-offered.ts';
 import { buildInvalidOutcome } from '../results/build-invalid-outcome.ts';
 import { runToolUse } from '../results/run-tool-use.ts';
+import { FIXED_SEARCH_INPUT } from '../search/constants.ts';
 import type { SurfaceParts } from '../types.ts';
 import {
+  FIXED_SEARCH_DESCRIPTION,
   TOOL_CALL_DESCRIPTION,
   TOOL_CALL_INPUT,
   TOOL_CALL_NAME,
-  TOOL_SEARCH_DESCRIPTION,
-  TOOL_SEARCH_INPUT,
-  TOOL_SEARCH_NAME,
 } from './constants.ts';
 import { runToolSearch } from './run-tool-search.ts';
 
@@ -26,8 +26,8 @@ export function createFixedTools(parts: SurfaceParts, step: ToolStep): ToolSurfa
   const ownTools = [
     {
       name: TOOL_SEARCH_NAME,
-      description: TOOL_SEARCH_DESCRIPTION,
-      inputSchema: buildSchema(z.toJSONSchema(TOOL_SEARCH_INPUT)),
+      description: FIXED_SEARCH_DESCRIPTION,
+      inputSchema: buildSchema(z.toJSONSchema(FIXED_SEARCH_INPUT)),
     },
     {
       name: TOOL_CALL_NAME,
@@ -63,7 +63,11 @@ export function createFixedTools(parts: SurfaceParts, step: ToolStep): ToolSurfa
         held.add(listing.toolName);
       }
 
-      return { loaded: [...buildToolSpecs(parts, loaded), ...ownTools] };
+      return {
+        loaded: [...buildToolSpecs(parts, loaded), ...ownTools],
+        carried: [],
+        groups: [],
+      };
     },
     use: useTool,
     findOperation: (name) =>

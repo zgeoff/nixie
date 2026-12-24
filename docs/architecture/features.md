@@ -75,7 +75,9 @@ An operation needs `description`, `input`, `output`, `impact`, `describe` and `a
   an erased subject or its cause holds one. The action ends failed, the cause records no stop, and
   its next action runs. A forget never cuts off the action whose apply runs it.
 - Test whether an action can go ahead in the operation's one `check`, which reads the input and the
-  store before the rules: return `invalid(field, message)`, or a refusal, which asks nobody.
+  store before the rules: return `invalid(field, message)`, or a refusal, which asks nobody. When
+  something an action names in `uses` changes, call `tx.withdrawQuestions` for it, which
+  [closes each card about it](./cards-and-answers.md#the-card-the-user-saw).
 - Show in `describe` every field the user's answer depends on. The kernel draws `describe` again
   when the user answers a question, and answers `stale` when the drawing changed, so the user never
   approves something they didn't see. Set `basis` for a change that no field shows. Return words for
@@ -211,10 +213,11 @@ To install the feature:
 4. Add a row for each operation to the capabilities table in
    `apps/nixie/src/start/build-nixie-capabilities.ts`, such as `'water.log': ['you']`. The start
    refuses a table that misses an installed operation. To let the assistant run the operation, add
-   `conversation` to its row, and add `tasks` to let a task use it as a tool. Put the row where the
-   tool goes in the model's tool list, because the rows' order is the tools' order. Prove the model
-   gets the tool with `startAssistantTestHost` from `apps/nixie/src/loop/test-utils/`: post a
-   message, and check that the scripted model's first request lists the tool.
+   `conversation` to its row, and add `tasks` to let a task use it as a tool. The model finds the
+   tool with a search. To give it the tool from the start of each transcript, add the operation to
+   `STARTS_LOADED` in `apps/nixie/src/loop/constants.ts`. Prove the model gets the tool with
+   `startAssistantTestHost` from `apps/nixie/src/loop/test-utils/`: post a message, and check that
+   the scripted model's first request lists the tool.
 5. Add the feature's part of the story to `STORY_PARTS` in
    `apps/nixie/src/saved-stores/test-utils/`. The part runs each operation and worker that writes
    events, and names the operations that read them. For a kind that no story can write, give the

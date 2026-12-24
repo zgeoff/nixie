@@ -270,6 +270,10 @@ export interface Listing {
   readonly toolName: string;
   readonly description: string;
 
+  // The description, the line about the feature and the words in the schemas come from outside nixie,
+  // as those of a feature that another brought do. Whatever shows them to a model marks them.
+  readonly isFromOutside: boolean;
+
   // Every listing of the operation shares these, frozen.
   readonly input: Readonly<Record<string, unknown>>;
   readonly output: Readonly<Record<string, unknown>>;

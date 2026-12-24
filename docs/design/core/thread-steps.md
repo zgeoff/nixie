@@ -133,7 +133,7 @@ await kit.uses.runner.lookAgain(wired, threadID); // → true
 // On the threads service, for the distribution to hand to a feature as a port.
 threadsService.readRecord(wired, threadID, query); // any thread; the shape OwnThreads.readRecord has
 threadsService.wasTyped(wired, tx.action, 'https://shop.example/reset?key=…'); // → true
-threadsService.readZone(wired); // timers-and-zone.md
+threadsService.readZone(wired); // architecture/times.md
 type RecordedMessage = { /* …existing */ seq: number; isCutShort?: true }; // seq: its place in the log
 type RecordQuery = { /* …existing */ fromSeq?: number; toSeq?: number }; // both ends included
 ```

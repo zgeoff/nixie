@@ -74,6 +74,7 @@ async function setupTest() {
           group: { name: 'garden', about: null },
           toolName: 'garden_snap',
           description: 'Takes a picture of a bed.',
+          isFromOutside: false,
           input: z.toJSONSchema(z.object({})),
           output: z.toJSONSchema(output),
           refusal: z.toJSONSchema(z.never()),

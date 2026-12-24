@@ -37,6 +37,9 @@ test.each([
         },
       ],
       status: ['It is spring.'],
+      groups: [
+        { name: 'garden', about: 'the beds.', isFromOutside: false, waiting: ['garden_dig'] },
+      ],
     },
   ],
   ['agent.heads-up', { text: 'The transcript is nearly full.' }],
@@ -144,7 +147,7 @@ test('it keeps the messages of a renewal whose news can not be read', () => {
 });
 
 test('it keeps the prompt and tools of an opening whose status can not be read', () => {
-  const opened = { system: 'You dig.', tools: [] };
+  const opened = { system: 'You dig.', tools: [], groups: [] };
 
   expect(parseLoopPayload('agent.opened', { ...opened, status: 7 })).toStrictEqual({
     ...opened,

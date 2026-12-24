@@ -58,6 +58,23 @@ test('it refuses a file that is not there, and names it', async () => {
   });
 });
 
+test('it refuses a file whose reader throws at once, and names it', async () => {
+  const ctx = setupTest();
+
+  const read = await readReaderTokens(ctx.path, {
+    ...ctx.mounted,
+    readText: () => {
+      throw new Error('the disk is gone');
+    },
+  });
+
+  expect(read).toStrictEqual({
+    kind: 'refused',
+    reason: 'reader-tokens',
+    detail: expect.stringContaining(`the disk is gone; correct the file ${ctx.path}`),
+  });
+});
+
 test('it refuses a file with a weak token, and hands none to the scrub', async () => {
   const ctx = setupTest();
 

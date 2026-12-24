@@ -17,7 +17,7 @@ export async function readReaderTokens(
     return { kind: 'read', digests: [] };
   }
 
-  const read = await toSettledResult(mounted.readText(path));
+  const read = await toSettledResult(Promise.try(() => mounted.readText(path)));
 
   if (read.status === 'rejected') {
     const issue = read.reason instanceof Error ? read.reason.message : String(read.reason);

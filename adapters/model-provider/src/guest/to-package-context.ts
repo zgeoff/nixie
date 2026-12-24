@@ -1,17 +1,18 @@
-import type { AssistantMessage, Context, Message } from '@earendil-works/pi-ai';
+import type { AssistantMessage, Context, Message, Tool } from '@earendil-works/pi-ai';
 import { match } from 'ts-pattern';
-import type { AnswerBlock, AnswerMessage, ModelMessage, ModelRequest } from '../types.ts';
+import type { AnswerBlock, AnswerMessage, ModelMessage, ModelRequest, ToolSpec } from '../types.ts';
 
-// Every timestamp is 0, so the same request gives the same body.
+// Every timestamp is 0, so the same request gives the same body. The package sends a tool that a result
+// loaded at that result's place where the model takes one there, and in the request's tool list
+// where it doesn't.
 export function toPackageContext(request: ModelRequest): Context {
   return {
     systemPrompt: request.system,
-    messages: request.messages.map((message) => toPackageMessage(message)),
-    tools: request.tools.map((tool) => ({
-      name: tool.name,
-      description: tool.description,
-      parameters: tool.inputSchema,
-    })),
+    messages: request.messages.flatMap((message) => [
+      toPackageMessage(message),
+      ...toLoadMessages(message),
+    ]),
+    tools: request.tools.map((tool) => toPackageTool(tool)),
   };
 }
 
@@ -81,4 +82,23 @@ function toAssistantBlock(block: AnswerBlock): AssistantMessage['content'][numbe
       ...(toolUse.signature === undefined ? {} : { thoughtSignature: toolUse.signature }),
     }))
     .exhaustive();
+}
+
+function toLoadMessages(message: ModelMessage): readonly Message[] {
+  const loads = message.role === 'result' ? (message.loads ?? []) : [];
+
+  return loads.length === 0
+    ? []
+    : [
+        {
+          role: 'system',
+          content: '',
+          toolsAdded: loads.map((tool) => toPackageTool(tool)),
+          timestamp: 0,
+        },
+      ];
+}
+
+function toPackageTool(tool: ToolSpec): Tool {
+  return { name: tool.name, description: tool.description, parameters: tool.inputSchema };
 }

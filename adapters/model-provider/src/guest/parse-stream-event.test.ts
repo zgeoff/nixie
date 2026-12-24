@@ -30,7 +30,7 @@ test.each([
   },
   {
     name: 'response.done with usage null',
-    event: { type: 'response.done', response: { status: 'failed', usage: null } },
+    event: { type: 'response.done', response: { status: 'failed', usage: null, hasOutput: false } },
   },
   {
     name: 'response.completed with no usage',
@@ -129,6 +129,7 @@ test('it reads a failed response with its code and usage', () => {
       kind: 'failed',
       error: { status: null, code: 'invalid_prompt', message: 'Unsupported input' },
       usage: { inputTokens: 20, cacheReadTokens: 10, cacheWriteTokens: 0, outputTokens: 4 },
+      hasOutput: false,
     },
   ]);
 });
@@ -137,7 +138,12 @@ test('it reads a failed response with no usage as a failure with no usage', () =
   const event = { type: 'response.failed', response: { status: 'failed', error: null } };
 
   expect(parseStreamEvent(event)).toStrictEqual([
-    { kind: 'failed', error: { status: null, code: null, message: '' }, usage: null },
+    {
+      kind: 'failed',
+      error: { status: null, code: null, message: '' },
+      usage: null,
+      hasOutput: false,
+    },
   ]);
 });
 
@@ -154,7 +160,7 @@ test.each([
   },
 ])('it reads an error event with $name', (row) => {
   expect(parseStreamEvent(row.event)).toStrictEqual([
-    { kind: 'failed', error: row.error, usage: null },
+    { kind: 'failed', error: row.error, usage: null, hasOutput: false },
   ]);
 });
 
@@ -174,6 +180,11 @@ test.each([
 
 test('it reads a failed response of the wrong shape as a failure with no code', () => {
   expect(parseStreamEvent({ type: 'response.failed', response: 7 })).toStrictEqual([
-    { kind: 'failed', error: { status: null, code: null, message: '' }, usage: null },
+    {
+      kind: 'failed',
+      error: { status: null, code: null, message: '' },
+      usage: null,
+      hasOutput: false,
+    },
   ]);
 });

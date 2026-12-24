@@ -264,6 +264,10 @@ export interface ToolUse {
   readonly seen: readonly SubjectRef[];
   readonly seenItems: readonly string[];
 
+  // The tools in the request that this use's answer came from, each in the form the model read. null
+  // when nixie no longer holds that request's opening, so it can't tell.
+  readonly loaded: readonly ToolSpec[] | null;
+
   // The zone that its times are read and shown in. Left out, the surface reads the user's.
   readonly zone?: string;
 
@@ -292,14 +296,42 @@ export interface ToolOutcome {
 
   // What the action changed, left out when it changed nothing, or is private.
   readonly changed?: Changed;
+
+  // The tools that the result loads, whole. The agent keeps them with the result, and the model can use
+  // each from its next answer on.
+  readonly loads?: readonly ToolSpec[];
+}
+
+// The tools that one feature or one connected server gives a thread.
+export interface ToolGroup {
+  readonly name: string;
+
+  // One line that says what it is, or null when it gives none.
+  readonly about: string | null;
+  readonly isFromOutside: boolean;
+
+  // The names of its tools that a search can load.
+  readonly waiting: readonly string[];
 }
 
 export interface ToolList {
+  // Those that start loaded, in an order that depends only on their names, the search last.
   readonly loaded: readonly ToolSpec[];
+
+  // Those of the ask's carried names that the thread is still offered, in their form of now.
+  readonly carried: readonly ToolSpec[];
+  readonly groups: readonly ToolGroup[];
 }
 
 export interface ToolsAsk {
   readonly wired: WiredRead;
+
+  // Whether the model takes a tool after a transcript's first request. When it doesn't, every offered
+  // tool starts loaded, and there is no search.
+  readonly canLoad: boolean;
+
+  // The names of the tools that the transcript has loaded, or that the one before it had.
+  readonly carried: readonly string[];
 }
 
 export interface ToolSurface {
@@ -345,6 +377,10 @@ export type ModelMessage =
       readonly name: string;
       readonly isError: boolean;
       readonly text: string;
+
+      // The tools that the result loaded, which the model can use from its next answer on. A provider
+      // sends each form at this place, so what came before it stays the same request.
+      readonly loads?: readonly ToolSpec[];
     };
 
 export interface ModelRequest {

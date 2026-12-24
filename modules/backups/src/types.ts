@@ -10,15 +10,11 @@ export type OpenedCopy =
     }
   | { readonly kind: 'broken'; readonly reason: string };
 
-export interface BackupsOptions {
+// Where a set goes, and what makes and opens a copy of the store.
+export interface BackupSource {
   // How often a set is staged.
   readonly everyMs: number;
-
-  // Null turns every backup off, also after a forget.
-  readonly staging: BackupStaging | null;
-
-  // The host's own clock, which tells how late a backup is.
-  readonly clock: Clock;
+  readonly staging: BackupStaging;
 
   // Copies the store into a folder that doesn't exist yet.
   readonly copyStore: (folder: string) => Promise<CopyMark>;
@@ -31,6 +27,14 @@ export interface BackupsOptions {
 
   // Opens a pair that came back from storage.
   readonly openCopy: (folder: string) => Promise<OpenedCopy>;
+}
+
+export interface BackupsOptions {
+  // Null turns every backup off, also after a forget.
+  readonly source: BackupSource | null;
+
+  // The host's own clock, which tells how late a backup is.
+  readonly clock: Clock;
 
   // The files saved before a time and still kept, or null when the files live in the store.
   readonly listKeptFiles: WiredReadPort<

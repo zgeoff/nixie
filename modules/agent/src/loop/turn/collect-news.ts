@@ -2,6 +2,7 @@ import type { PastHold } from '@heynixie/kernel';
 import type { NewsItem } from '../render/render-news.ts';
 import { renderRestart } from '../render/render-restart.ts';
 import { renderRestore } from '../render/render-restore.ts';
+import { renderToolChange } from '../render/render-tool-change.ts';
 import { formatHold } from '../time/format-hold.ts';
 import { collectHeldSpans } from './collect-held-spans.ts';
 import type { Restore } from './pick-restore.ts';
@@ -11,7 +12,6 @@ import type { Outage, ProcessStart, ThreadStep, UnreadMessage } from './types.ts
 export interface ToldNews {
   readonly version: string;
   readonly persona: string;
-  readonly tools: readonly string[];
   readonly outageToMs: number | null;
   readonly restoredCopyID: string | null;
 }
@@ -20,7 +20,13 @@ export interface NewsFacts extends Pick<ThreadStep, 'isLasting'> {
   readonly told: ToldNews | null;
   readonly start: ProcessStart;
   readonly persona: string;
+
+  // The names of the tools the thread is offered now, whether or not they are loaded.
   readonly tools: readonly string[];
+
+  // Those the model last heard of, or null when it never did.
+  readonly toldTools: readonly string[] | null;
+  readonly nowMs: number;
 
   // The messages that tell of something outside the thread.
   readonly events: readonly UnreadMessage[];
@@ -53,6 +59,7 @@ export interface CollectedNews {
 export function collectNews(facts: NewsFacts): CollectedNews {
   const outage = pickOutage(facts);
   const spans = collectHeldSpans({ ...facts, outage });
+  const restart = facts.isLasting ? collectRestart(facts) : [];
 
   const items: NewsItem[] = [
     ...spans.map((span) => ({
@@ -65,7 +72,8 @@ export function collectNews(facts: NewsFacts): CollectedNews {
         ? []
         : [{ atMs: event.atMs, text: event.text, isLiveOnly: false, source: event.source }],
     ),
-    ...(facts.isLasting ? [...collectRestart(facts), ...collectRetries(facts)] : []),
+    ...(facts.isLasting ? collectRetries(facts) : []),
+    ...(restart.length === 0 ? collectToolChange(facts) : restart),
   ];
 
   return {
@@ -97,7 +105,7 @@ function collectRestart(facts: NewsFacts): readonly NewsItem[] {
   const text = renderRestart({
     version: facts.start.version,
     previousVersion: told.version,
-    previousTools: told.tools,
+    previousTools: facts.toldTools ?? facts.tools,
     tools: facts.tools,
     isPersonaUpdated: told.persona !== facts.persona,
   });
@@ -114,6 +122,14 @@ function collectRetries(facts: NewsFacts): readonly NewsItem[] {
         : `One of your turns failed and was retried: "${failure.detail}".`,
     isLiveOnly: false,
   }));
+}
+
+// The tools that came and went. A rebuilt transcript opens with the list of now, so it repeats none of
+// this. The line of a restart on another version says it instead.
+function collectToolChange(facts: NewsFacts): readonly NewsItem[] {
+  const text = facts.toldTools === null ? null : renderToolChange(facts.toldTools, facts.tools);
+
+  return text === null ? [] : [{ atMs: facts.nowMs, text, isLiveOnly: true }];
 }
 
 function collectRestore(facts: NewsFacts): readonly NewsItem[] {

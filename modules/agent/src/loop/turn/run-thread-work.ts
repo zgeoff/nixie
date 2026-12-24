@@ -9,9 +9,11 @@ import { writeIdleWake } from '../state/write-idle-wake.ts';
 import type { LoopModel, LoopSettings } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { buildDefinitionsDigest } from './build-definitions-digest.ts';
+import { collectLoadedNames } from './collect-loaded-names.ts';
 import { hasLeftBehind } from './has-left-behind.ts';
 import { hasStartedFresh, pickCurrentTranscript } from './pick-current-transcript.ts';
 import { pickKnownTurn } from './pick-known-turn.ts';
+import { pickStartingDefinitions } from './pick-starting-definitions.ts';
 import { collectOpenTurn, pickStep } from './pick-step.ts';
 import type { OpenTurn, Step, StepFacts } from './pick-step.ts';
 import { pickTurnRoom } from './pick-turn-room.ts';
@@ -128,17 +130,27 @@ export async function runThreadWork(
     const begun: ModelChoice | null =
       isRefused || newest?.provider === refusedProvider ? null : newest;
 
-    const found = turn === null ? null : await runtime.readModel(begun, isRefused);
+    const found = turn === null ? null : await runtime.readModel(begun);
     const model = found?.kind === 'ready' ? found : null;
     const waitsFor = found === null || found.kind === 'ready' ? null : found;
     const stepRuntime = buildStepRuntime(runtime, model);
-    const readDefinitions = makeDefinitionsReader(runtime);
+
+    const readDefinitions = makeDefinitionsReader(runtime, {
+      canLoad: model?.canLoadTools ?? true,
+      carried: collectLoadedNames(records),
+    });
 
     const facts: StepFacts = {
       model: model?.model ?? null,
       provider: model?.provider ?? null,
-      sendsOn: model,
-      digest: turn === null ? null : await readTurnDigest(ctx, turn, readDefinitions),
+      connectedSeq: model?.connectedSeq ?? null,
+      digest:
+        turn === null
+          ? null
+          : await readTurnDigest(ctx, turn, {
+              readDefinitions,
+              ownerName: runtime.ownerName,
+            }),
       settings: stepRuntime.settings,
       hasContext: runtime.context.length > 0,
       isLasting: threadStep.isLasting,
@@ -292,11 +304,14 @@ function buildStepRuntime(runtime: LoopRuntime, model: LoopModel | null): StepRu
 }
 
 // Reads the prompt and tools at most once, however many parts of a step ask.
-function makeDefinitionsReader(runtime: LoopRuntime): () => Promise<Definitions> {
+function makeDefinitionsReader(
+  runtime: LoopRuntime,
+  asked: Parameters<LoopRuntime['readDefinitions']>[0],
+): () => Promise<Definitions> {
   const held: { reading: Promise<Definitions> | null } = { reading: null };
 
   return () => {
-    held.reading ??= runtime.readDefinitions();
+    held.reading ??= runtime.readDefinitions(asked);
 
     return held.reading;
   };
@@ -307,7 +322,7 @@ function makeDefinitionsReader(runtime: LoopRuntime): () => Promise<Definitions>
 async function readTurnDigest(
   ctx: WorkContext,
   turn: OpenTurn,
-  readDefinitions: () => Promise<Definitions>,
+  parts: Pick<StepRun, 'readDefinitions'> & Pick<LoopRuntime, 'ownerName'>,
 ): Promise<string | null> {
   const isSettled = turn.records.some(
     (record) => record.kind === 'opened' || record.kind === 'request-started',
@@ -317,9 +332,11 @@ async function readTurnDigest(
     return null;
   }
 
-  const definitions = await readDefinitions();
+  const definitions = await parts.readDefinitions();
 
-  return ctx.read((tx) => Promise.resolve(buildDefinitionsDigest(tx, definitions)));
+  const starting = pickStartingDefinitions(definitions, parts.ownerName);
+
+  return ctx.read((tx) => Promise.resolve(buildDefinitionsDigest(tx, starting)));
 }
 
 // The newest message that joined the turn after its newest request started, or null.

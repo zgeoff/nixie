@@ -84,6 +84,7 @@ test.each([
       model: 'fern',
       provider: 'orchard',
       zone: 'Asia/Tokyo',
+      carried: ['shed_rake'],
     },
     {
       kind: 'opened',
@@ -92,6 +93,7 @@ test.each([
       model: 'fern',
       provider: 'orchard',
       zone: 'Asia/Tokyo',
+      carried: ['shed_rake'],
     },
   ],
   [
@@ -138,7 +140,6 @@ test.each([
       cutBy: 'm-1',
       contextWindow: 9000,
       choice: { provider: 'orchard', model: 'fern', effort: 'high' },
-      connectedBy: 'a-1',
     },
     {
       kind: 'request-started',
@@ -148,7 +149,6 @@ test.each([
       cutBy: 'm-1',
       contextWindow: 9000,
       choice: { provider: 'orchard', model: 'fern', effort: 'high' },
-      connectedBy: 'a-1',
     },
   ],
   [
@@ -203,6 +203,7 @@ test.each([
       outcome: 'asked',
       sources: [{ type: 'notes.note', id: 'n-1' }],
       shownItems: ['skills:k3f9@4'],
+      loads: ['shed_rake'],
       private: true,
       untraced: true,
       endsTurn: true,
@@ -215,6 +216,7 @@ test.each([
       outcome: 'asked',
       sources: [{ type: 'notes.note', id: 'n-1' }],
       shownItems: ['skills:k3f9@4'],
+      loads: ['shed_rake'],
       isPrivate: true,
       isUntraced: true,
       endsTurn: true,
@@ -232,6 +234,7 @@ test.each([
       outcome: 'done',
       sources: [],
       shownItems: [],
+      loads: [],
       isPrivate: false,
       isUntraced: false,
       endsTurn: false,
@@ -397,7 +400,16 @@ test.each([
     'zone',
   ],
   ['agent.context', { turnID: 't-1', sources: [], shownItems: [] }, 'zone'],
-  ['agent.opened', { reason: 'first', digest: 'd-1', model: 'fern', provider: 'orchard' }, 'zone'],
+  [
+    'agent.opened',
+    { reason: 'first', digest: 'd-1', model: 'fern', provider: 'orchard', carried: [] },
+    'zone',
+  ],
+  [
+    'agent.opened',
+    { reason: 'first', digest: 'd-1', model: 'fern', provider: 'orchard' },
+    'carried',
+  ],
   ['agent.heads-up', { turnID: 't-1' }, 'zone'],
   ['agent.compacted', { turnID: null, requestID: null }, 'zone'],
   ['agent.compacted', { turnID: 't-1', requestID: 'q-1', zone: null }, 'zone'],

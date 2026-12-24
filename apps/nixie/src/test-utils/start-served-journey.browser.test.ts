@@ -17,6 +17,7 @@ import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { startModelHost } from '../start/test-utils/start-model-host.ts';
 import { buildJourneyClock } from './build-journey-clock.ts';
+import { buildSearchTurn } from './build-search-turn.ts';
 import { openBrowserPage } from './open-browser-page.ts';
 import { readModelRequestTexts } from './read-model-request-texts.ts';
 import { setupProcessSandboxes } from './setup-process-sandboxes.ts';
@@ -657,6 +658,7 @@ test('it says that a code run goes with the file it sent, then forgets the run, 
   const ctx = await setupTest();
 
   const model = await ctx.writeCodeModel([
+    buildSearchTurn(['code_run', 'file_send']),
     () => ({
       blocks: [
         {
@@ -754,6 +756,7 @@ test('it shows on the open failures page what keeps failing, and that it recover
   const ctx = await setupTest();
 
   const model = await ctx.writeCodeModel([
+    buildSearchTurn(['code_run']),
     () => ({
       blocks: [
         {
@@ -777,7 +780,7 @@ test('it shows on the open failures page what keeps failing, and that it recover
   await first.client(phone.token).act('conversation.post', { text: 'Make me a sowing plan.' });
 
   await waitFor(() => {
-    expect(model.requests).toHaveLength(2);
+    expect(model.requests).toHaveLength(3);
   });
 
   await first.stop();

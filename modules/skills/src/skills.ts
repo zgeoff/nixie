@@ -226,6 +226,7 @@ export function skills(options: SkillsOptions) {
   } as const;
 
   const feature = kit.feature({
+    about: 'write, edit and retire skills.',
     operations,
     projections: [versions.projection],
     inMemory: [held.projection],

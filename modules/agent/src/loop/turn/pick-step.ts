@@ -7,13 +7,12 @@ import type {
   ToolUseRef,
 } from '../state/types.ts';
 import type { LoopSettings } from '../types.ts';
-import { collectEndsHere } from './collect-ends-here.ts';
 import { collectUnmatchedInputs } from './collect-unmatched-inputs.ts';
 import { findContextTokens } from './find-context-tokens.ts';
 import { findHeadsUp } from './find-heads-up.ts';
 import { findRefusedUntilMs } from './find-refused-until-ms.ts';
-import type { RefusalFacts } from './find-refused-until-ms.ts';
 import { findUnaskedChange } from './find-unasked-change.ts';
+import { isKeyInUse } from './is-key-in-use.ts';
 import { isSandboxFailure } from './is-sandbox-failure.ts';
 import { pickOpening } from './pick-opening.ts';
 import type { OpeningFacts } from './pick-opening.ts';
@@ -77,7 +76,7 @@ export type Step =
   | { readonly kind: 'request'; readonly turnID: string; readonly cutBy: string | null }
   | { readonly kind: 'end-turn'; readonly turnID: string; readonly end: TurnEnd };
 
-export interface StepFacts extends OpeningFacts, Pick<RefusalFacts, 'sendsOn'> {
+export interface StepFacts extends OpeningFacts {
   readonly settings: Pick<
     LoopSettings,
     | 'contextWindow'
@@ -107,6 +106,9 @@ export interface StepFacts extends OpeningFacts, Pick<RefusalFacts, 'sendsOn'> {
   // The run the thread works for now, or null; a turn opened under another one stops, so a run's work
   // never joins a turn that isn't its own.
   readonly scopeID: string | null;
+
+  // The log's place of the last connect of the model's provider, or null when there is none.
+  readonly connectedSeq: number | null;
 
   readonly nowMs: number;
 }
@@ -429,8 +431,12 @@ function pickRequestStep(
     return { kind: 'wait', untilMs: refusedUntilMs, reason: 'auth' };
   }
 
-  const endsHere = collectEndsHere(turn, ends, facts.sendsOn);
-  const retry = pickRetryWait(endsHere, facts);
+  // A failure holds up no request to another provider, or with a key that came after it.
+  const retry = pickRetryWait(
+    ends.filter((end) => isKeyInUse(turn, end, facts)),
+    facts,
+  );
+
   const isEarly = retry !== null && facts.nowMs < retry.untilMs;
   const cutBy = isEarly ? pickWaitCut(turn, facts) : null;
 

@@ -113,27 +113,37 @@ function parseCredential(value: unknown): ProviderCredential | null {
 }
 
 function parseBody(value: unknown): ModelRequest | null {
-  if (!isRecord(value) || !Array.isArray(value['tools']) || !Array.isArray(value['messages'])) {
+  if (!isRecord(value) || !Array.isArray(value['messages'])) {
     return null;
   }
 
   const cacheKey = value['cacheKey'];
   const system = value['system'];
-  const toolItems: readonly unknown[] = value['tools'];
   const messageItems: readonly unknown[] = value['messages'];
-  const tools = toolItems.map((item) => parseTool(item));
+  const tools = parseTools(value['tools']);
   const messages = messageItems.map((item) => parseMessage(item));
 
   if (
     typeof cacheKey !== 'string' ||
     typeof system !== 'string' ||
-    !tools.every((tool) => tool !== null) ||
+    tools === null ||
     !messages.every((message) => message !== null)
   ) {
     return null;
   }
 
   return { cacheKey, system, tools, messages };
+}
+
+function parseTools(value: unknown): readonly ToolSpec[] | null {
+  if (!Array.isArray(value)) {
+    return null;
+  }
+
+  const items: readonly unknown[] = value;
+  const tools = items.map((item) => parseTool(item));
+
+  return tools.every((tool) => tool !== null) ? tools : null;
 }
 
 function parseTool(value: unknown): ToolSpec | null {
@@ -167,12 +177,14 @@ function parseMessage(value: unknown): ModelMessage | null {
   const name = value['name'];
   const isError = value['isError'];
   const text = value['text'];
+  const loads = value['loads'] === undefined ? [] : parseTools(value['loads']);
 
   return value['role'] === 'result' &&
     typeof toolUseID === 'string' &&
     typeof name === 'string' &&
     typeof isError === 'boolean' &&
-    typeof text === 'string'
-    ? { role: 'result', toolUseID, name, isError, text }
+    typeof text === 'string' &&
+    loads !== null
+    ? { role: 'result', toolUseID, name, isError, text, ...(loads.length === 0 ? {} : { loads }) }
     : null;
 }

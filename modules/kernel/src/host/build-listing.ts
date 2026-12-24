@@ -23,6 +23,7 @@ export function buildLazyListing<Extra extends object>(
     group: { name: entry.feature, about: entry.about },
     toolName: buildToolName(entry.name, operation.toolName),
     description: operation.description,
+    isFromOutside: entry.broughtBy !== null,
     get input() {
       return resolveSchema(inputSchemas, operation.input, 'input');
     },

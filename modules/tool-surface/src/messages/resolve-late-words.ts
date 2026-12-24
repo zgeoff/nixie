@@ -109,6 +109,7 @@ function buildGoneListing(operation: string): Listing {
     group: { name: operation.slice(0, operation.indexOf('.')), about: null },
     toolName: operation,
     description: '',
+    isFromOutside: true,
     input: {},
     output: outside,
     refusal: outside,

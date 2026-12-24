@@ -396,6 +396,7 @@ async function setupTest() {
     input,
     seen: [{ type: 'garden.plant', id: 'plant-seen' }],
     seenItems: ['garden:bed-seen@2'],
+    loaded: null,
     signal: controller.signal,
   });
 
@@ -408,7 +409,9 @@ async function setupTest() {
     readSpecs: async (reach: Parameters<typeof openThread>[0]) => {
       const tools = makeSurface(null)(openThread(reach));
 
-      const list = await testHost.host.readPorts((wired) => tools.readTools({ wired }));
+      const list = await testHost.host.readPorts((wired) =>
+        tools.readTools({ wired, canLoad: false, carried: [] }),
+      );
 
       return list.loaded;
     },
@@ -663,7 +666,10 @@ test('it offers, gates, runs and finds a tool by the name the distribution gives
     },
   )(ctx.openThread(['garden.make-bed']));
 
-  const list = await ctx.surfaceHost.read((wired) => surface.readTools({ wired }));
+  const list = await ctx.surfaceHost.read((wired) =>
+    surface.readTools({ wired, canLoad: false, carried: [] }),
+  );
+
   const used = await surface.use(ctx.buildUse('spade', {}));
   const old = await surface.use(ctx.buildUse('garden_make_bed', {}));
 

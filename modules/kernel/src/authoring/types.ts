@@ -82,10 +82,6 @@ export interface Description {
   // The words on the approve choice, such as 'Post'; 'Approve' when left out.
   readonly approveLabel?: string;
 
-  // The action can no longer act, such as a forget of a note that moved on, so a client turns approve
-  // off. A read leaves this out: an approval runs it, and whoever asked gets the answer.
-  readonly approvingChangesNothing?: true;
-
   // A value that changes when what the description was drawn from changes, such as a note's
   // version. It goes into the description's version, so an answer to an older drawing is stale,
   // and nobody is shown it.

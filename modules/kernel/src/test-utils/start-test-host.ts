@@ -4,6 +4,7 @@ import type { Store } from '@heynixie/storage';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import type { TestStore } from '@heynixie/storage/test-utils';
 import { allowAll } from '../authoring/allow-all.ts';
+import type { BroughtReach } from '../authoring/to-brought-reach.ts';
 import type { PayloadRead } from '../core-tier/types.ts';
 import { kitKey } from '../feature-kit/kit-key.ts';
 import type { StoreCopy } from '../holds/write-restored.ts';
@@ -125,7 +126,7 @@ export interface TestHost<Ops extends OperationMap> {
   // Each late notice the outbox took, in order; the test outbox always delivers.
   readonly notices: readonly LateNotice[];
   readonly capability: (
-    reach?: readonly (keyof Ops & string)[],
+    reach?: readonly ((keyof Ops & string) | BroughtReach)[],
     options?: CapabilityOptions,
   ) => Capability<Ops>;
   readonly write: <S extends Scope, T>(

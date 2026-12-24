@@ -1,6 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { match } from 'ts-pattern';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runForValue } from '../../system/act/run-for-value.ts';
@@ -36,15 +35,13 @@ export function NoteForgetConfirmation(props: NoteForgetConfirmationProps): Reac
     onSuccess: (result) => {
       void queryClient.invalidateQueries({ queryKey: buildOperationKey('notebook.list') });
       void queryClient.invalidateQueries({ queryKey: buildOperationKey('notebook.find') });
+      props.onForgotten(result.mayLeaveQuotes === true);
+    },
 
-      match(result)
-        .with({ kind: 'stale' }, () => {
-          void queryClient.invalidateQueries({ queryKey: buildOperationKey('notebook.read') });
-          void queryClient.invalidateQueries({ queryKey: buildOperationKey('notebook.versions') });
-        })
-        .otherwise((gone) => {
-          props.onForgotten(gone.kind === 'forgotten' && gone.mayLeaveQuotes === true);
-        });
+    // The note may have changed, or gone, since the page read it.
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: buildOperationKey('notebook.read') });
+      void queryClient.invalidateQueries({ queryKey: buildOperationKey('notebook.versions') });
     },
   });
 
@@ -70,12 +67,6 @@ export function NoteForgetConfirmation(props: NoteForgetConfirmationProps): Reac
       <PressWait press={press} />
       {forget.isError ? (
         <p role="alert">{describePressError('The forget did not finish.', forget.error)}</p>
-      ) : null}
-      {forget.data?.kind === 'stale' ? (
-        <p role="alert">
-          The note changed to version {forget.data.version} since you opened this, so nothing was
-          forgotten. Read it again before you forget it.
-        </p>
       ) : null}
     </div>
   );

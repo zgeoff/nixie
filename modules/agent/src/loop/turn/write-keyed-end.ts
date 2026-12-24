@@ -7,6 +7,7 @@ import { appendLoopEvent } from './append-loop-event.ts';
 import { pickShownItemIssue } from './pick-shown-item-issue.ts';
 import { readHasForgotten } from './read-has-forgotten.ts';
 import { sendToolUseEnded } from './send-tool-use-ended.ts';
+import { toStoredTool } from './to-stored-tool.ts';
 import type { KeyedUse, Moved, StepRun } from './types.ts';
 import { writeToolUseText } from './write-tool-use-text.ts';
 
@@ -70,7 +71,13 @@ async function readCurrentOutcome(
   const hasForgotten = await readHasForgotten(tx, [...sources, ...action], startSeq);
 
   return hasForgotten
-    ? { ...withoutChanged(outcome), text: FORGOTTEN_RESULT_TEXT, sources: [], shownItems: [] }
+    ? {
+        ...withoutChanged(outcome),
+        text: FORGOTTEN_RESULT_TEXT,
+        sources: [],
+        shownItems: [],
+        loads: [],
+      }
     : outcome;
 }
 
@@ -87,6 +94,7 @@ function buildToolUseEnd(turnID: string, toolUseID: string, used: EndedUse) {
   const outcome = used.outcome;
   const sources = outcome.sources === 'untraced' ? [] : outcome.sources;
   const shownItems = outcome.shownItems ?? [];
+  const loads = outcome.loads ?? [];
 
   // The question to the sources would hold a private action's words.
   const changed = outcome.isPrivate ? undefined : outcome.changed;
@@ -98,6 +106,7 @@ function buildToolUseEnd(turnID: string, toolUseID: string, used: EndedUse) {
       outcome: outcome.kind,
       sources: sources.map((source) => ({ type: source.type, id: source.id })),
       ...(shownItems.length > 0 ? { shownItems: [...shownItems] } : {}),
+      ...(loads.length > 0 ? { loads: loads.map((tool) => tool.name) } : {}),
       ...(outcome.isPrivate ? { private: true } : {}),
       ...(outcome.sources === 'untraced' ? { untraced: true } : {}),
       ...(used.questionShortID === null ? {} : { questionShortID: used.questionShortID }),
@@ -108,6 +117,7 @@ function buildToolUseEnd(turnID: string, toolUseID: string, used: EndedUse) {
       text: outcome.text,
       isError: outcome.isError,
       ...(changed === undefined ? {} : { changed: { ...changed } }),
+      ...(loads.length > 0 ? { loads: loads.map((tool) => toStoredTool(tool)) } : {}),
     },
     references: [
       ...sources.map((target) => ({ role: 'copies', target })),

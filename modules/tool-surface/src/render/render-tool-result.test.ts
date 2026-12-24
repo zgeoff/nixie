@@ -83,7 +83,17 @@ test.each<[string, ActionResult, string, boolean]>([
       actionID: toTagged<ActionID>('a1'),
       by: { kind: 'changed', subject: { type: 'garden.bed', id: 'b1' } },
     },
-    'This call was withdrawn before it ran, so it did not run.',
+    'What this call acts on changed before the owner answered, so it did not run. Look at it again, and call afresh if you still want to.',
+    true,
+  ],
+  [
+    'withdrawn because what it was about was forgotten',
+    {
+      kind: 'withdrawn',
+      actionID: toTagged<ActionID>('a1'),
+      by: { kind: 'forget', subject: { type: 'garden.bed', id: 'b1' } },
+    },
+    'Something this call was about was forgotten before the owner answered, so it did not run.',
     true,
   ],
   [

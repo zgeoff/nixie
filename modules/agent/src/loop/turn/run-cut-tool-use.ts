@@ -1,6 +1,7 @@
 import { UNKNOWN_RESULT_TEXT } from '../constants.ts';
 import { buildToolUse } from './build-tool-use.ts';
 import type { Step } from './pick-step.ts';
+import { readSentTools } from './read-sent-tools.ts';
 import { readToolUseInput } from './read-tool-use-input.ts';
 import { runKeyedToolUse } from './run-keyed-tool-use.ts';
 import { runSkippedToolUse } from './run-skipped-tool-use.ts';
@@ -16,13 +17,17 @@ export async function runCutToolUse(run: StepRun, cut: CutToolUse): Promise<Move
   const turnID = cut.turnID;
   const ref = cut.ref;
 
-  const input = await run.ctx.read((tx) => readToolUseInput(tx, run.records, ref.id));
+  const read = await run.ctx.read(async (tx) => {
+    const input = await readToolUseInput(tx, run.records, ref.id);
 
-  if (input === null) {
+    return input === null ? null : { input, loaded: await readSentTools(tx, run.records, ref.id) };
+  });
+
+  if (read === null) {
     return writeToolUseText(run, turnID, ref, { outcome: 'unknown', text: UNKNOWN_RESULT_TEXT });
   }
 
-  const use = buildToolUse(run, ref, input);
+  const use = buildToolUse(run, ref, read);
 
   if (cut.stop === undefined) {
     return runKeyedToolUse(run, { turnID, ref, use });

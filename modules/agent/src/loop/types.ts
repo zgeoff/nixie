@@ -141,15 +141,19 @@ export interface LoopModel {
   // The user's choice, which the turn keeps with each request.
   readonly choice: ModelChoice;
 
-  // The action that connected the provider, or null when no action of the user's did.
-  readonly connectedBy: string | null;
-
   // The provider's ID. Another one opens a new transcript, even for a model of the same name.
   readonly provider: string;
 
   // The model's name, which the model reads as its transcript opens. Another name opens a new transcript.
   readonly model: string;
   readonly contextWindow: number;
+
+  // Whether it takes a tool after the first request of a transcript.
+  readonly canLoadTools: boolean;
+
+  // The log's place of the provider's last connect. A key refused before it holds no request back. Left
+  // out for a provider that nobody connected.
+  readonly connectedSeq?: number;
 }
 
 export interface InterruptInput {

@@ -47,6 +47,9 @@ export interface GardenOptions extends Partial<GardenStart> {
   // Answers the requests in place of the script.
   readonly provider?: ModelProvider;
 
+  // A nixie that runs no model, whatever the garden's is.
+  readonly runsNoModel?: true;
+
   // The sandboxes that the requests run in. Left out, they run in none.
   readonly guests?: FakeGuests;
 
@@ -103,12 +106,18 @@ export interface GardenModel {
   waitsFor: ModelWait | null;
   contextWindow: number;
 
+  // Whether it takes a tool after a transcript's first request.
+  canLoadTools: boolean;
+
   // The ID of the provider the model is at.
   provider: string;
 
   // The providers that refused their key. A turn waits for one, whatever is chosen, until the garden
   // connects it.
   readonly refused: Set<string>;
+
+  // The log's place of the last connect of each provider that the test connected.
+  readonly connectedSeqs: Map<string, number>;
 
   // Whether the rules let a request go to the greenhouse. They allow every other provider.
   isAllowed: boolean;

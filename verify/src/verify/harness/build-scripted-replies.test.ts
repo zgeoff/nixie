@@ -76,6 +76,7 @@ test('it queues the mandate call with its condition and note before the reply', 
   );
 
   expect(replies).toStrictEqual([
+    { toolUse: { name: 'tool_search', input: { query: 'rule_propose_mandate', limit: 1 } } },
     {
       toolUse: {
         name: 'rule_propose_mandate',
@@ -110,7 +111,7 @@ test("it queues the task start and the reply for the conversation, and the task'
     { nowMs: () => 0 },
   );
 
-  const conversation = { tools: [{ name: 'tasks_create' }] };
+  const conversation = { tools: [{ name: 'tasks_list' }] };
   const taskTurn = { tools: [{ name: 'memory_recall' }] };
 
   expect(
@@ -120,6 +121,11 @@ test("it queues the task start and the reply for the conversation, and the task'
       forTask: reply.when?.(taskTurn),
     })),
   ).toStrictEqual([
+    {
+      reply: { name: 'tool_search', input: { query: 'tasks_create', limit: 1 } },
+      forConversation: true,
+      forTask: false,
+    },
     {
       reply: {
         name: 'tasks_create',
@@ -163,7 +169,7 @@ test.each([
     },
   ]);
 
-  expect(getReplyContent(replies[2], body)).toStrictEqual({
+  expect(getReplyContent(replies[3], body)).toStrictEqual({
     name: 'notebook_link',
     input: {
       fromNoteID: 'nte_b2',
@@ -192,7 +198,7 @@ test('it fails the link when a write returned no note ID', () => {
     },
   ]);
 
-  expect(() => getReplyContent(replies[2], body)).toThrow(/no written note "Diary"/u);
+  expect(() => getReplyContent(replies[3], body)).toThrow(/no written note "Diary"/u);
 });
 
 test('it retires the one note, and forgets the other at the version it read', () => {
@@ -206,8 +212,10 @@ test('it retires the one note, and forgets the other at the version it read', ()
   ]);
 
   expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
+    { name: 'tool_search', input: { query: 'notebook_retire', limit: 1 } },
     { name: 'notebook_retire', input: { noteID: 'nte_a1' } },
     { name: 'notebook_read', input: { noteID: 'nte_b2' } },
+    { name: 'tool_search', input: { query: 'notebook_forget', limit: 1 } },
     { name: 'notebook_forget', input: { noteID: 'nte_b2', version: 3 } },
     'The forget waits for you.',
   ]);
@@ -240,14 +248,16 @@ test('it runs a program, and sends the first file that the run wrote', () => {
   ]);
 
   expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
+    { name: 'tool_search', input: { query: 'code_run', limit: 1 } },
     { name: 'code_run', input: { language: 'bash', program: 'echo 1 > out/a.txt' } },
+    { name: 'tool_search', input: { query: 'file_send', limit: 1 } },
     { name: 'file_send', input: { file: 'fle_a1' } },
     'Here is the chart.',
   ]);
 });
 
 test.each([
-  { name: 'offers the task tool', tools: ['log_read', 'tasks_create'], isTurn: true },
+  { name: 'lists tasks', tools: ['log_read', 'tasks_list'], isTurn: true },
   { name: 'offers other tools', tools: ['log_read'], isTurn: false },
   { name: 'offers no tool', tools: [], isTurn: false },
 ])('#isConversationTurn answers $isTurn for a request that $name', (row) => {

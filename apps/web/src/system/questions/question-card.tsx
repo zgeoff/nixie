@@ -18,7 +18,6 @@ import { usePrivateWords } from '../private-words/use-private-words.ts';
 import { formatSentenceStart } from '../utils/format-sentence-start.ts';
 import type { GivenAnswer } from './build-answer-input.ts';
 import { buildAnswerInput } from './build-answer-input.ts';
-import { canApproveQuestion } from './can-approve-question.ts';
 import { CardOutcomeText } from './card-outcome-text.tsx';
 import { collectEdits } from './collect-edits.ts';
 import { collectFailedConditions } from './collect-failed-conditions.ts';
@@ -270,7 +269,6 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
     props.isRedrawDue === true ||
     props.isBeingAnswered === true;
 
-  const isApprovable = canApproveQuestion(question);
   const isApproved = isApproval(outcome);
 
   // The words the card drew are words the forget erased.
@@ -376,9 +374,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
         />
       ) : null}
       {isProgram ? <ProgramPart actionID={question.actionID} /> : null}
-      {outcome === null && isErasing && isApprovable ? (
-        <p className={meta}>{BACKUPS_KEEP_FORGOTTEN_TEXT}</p>
-      ) : null}
+      {outcome === null && isErasing ? <p className={meta}>{BACKUPS_KEEP_FORGOTTEN_TEXT}</p> : null}
       {outcome === null ? null : <CardOutcomeText outcome={outcome} questionID={question.id} />}
       {ruleError === null ? null : <p role="alert">{ruleError}</p>}
       {outcome === null &&
@@ -388,18 +384,13 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
       {outcome === null && answer.isError ? (
         <p role="alert">{describeCallError(answer.error)}</p>
       ) : null}
-      {outcome === null && !isApprovable ? (
-        <p role="status">
-          Approving this changes nothing, so approve is off. Reject it to dismiss it.
-        </p>
-      ) : null}
       {props.outcome === null ? (
         <div className={controls}>
           {question.choices
             .filter((choice) => choice.choice !== 'later')
             .map((choice) => (
               <button
-                disabled={areChoicesOff || (choice.choice === 'approve' && !isApprovable)}
+                disabled={areChoicesOff}
                 key={choice.choice}
                 name={choice.choice}
                 onClick={() => {
@@ -468,7 +459,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
                   <RuleSentence sentence={offer.words} />
                 </p>
                 <button
-                  disabled={areChoicesOff || !isApprovable}
+                  disabled={areChoicesOff}
                   name="always-allow"
                   onClick={() => {
                     answer.mutate({ choice: 'approve', rule: offer.rule });

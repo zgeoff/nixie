@@ -14,6 +14,9 @@ interface GardenTables {
 
 async function setupTest() {
   const asked: PolicyInput[] = [];
+
+  // What happens while the rules decide on a sowing.
+  const ruling: { during: () => Promise<void> } = { during: () => Promise.resolve() };
   const checks: { readonly bed: string; readonly actorID: string }[] = [];
 
   const kit = defineFeature<GardenTables>()({
@@ -84,6 +87,25 @@ async function setupTest() {
     apply: (_tx, input) => done({ sown: input.seeds }),
   });
 
+  // An operation whose result may be private.
+  const hide = kit.operation({
+    description: 'Hides a present in a bed.',
+    input: z.object({ bed: z.string() }),
+    output: z.null(),
+    refusal: z.object({ kind: z.literal('full') }),
+    check: (input) => {
+      if (input.bed === 'cellar') {
+        throw new Error('the cellar has no soil');
+      }
+
+      return refuse({ kind: 'full' as const });
+    },
+    isPrivate: () => true,
+    impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
+    describe: () => ({ sentence: 'Hide a present', fields: [] }),
+    apply: () => done(null),
+  });
+
   const beds = kit.projection({
     name: 'beds',
     version: 1,
@@ -97,6 +119,9 @@ async function setupTest() {
       await db
         .insertInto('garden_beds')
         .values({ name: dug.name, is_full: dug.isFull ? 1 : 0 })
+        .onConflict((conflict) =>
+          conflict.column('name').doUpdateSet({ is_full: dug.isFull ? 1 : 0 }),
+        )
         .execute();
     },
     forget: async (db) => {
@@ -104,16 +129,23 @@ async function setupTest() {
     },
   });
 
+  const garden = kit.feature({
+    operations: { 'garden.dig': dig, 'garden.sow': sow, 'garden.hide': hide },
+    projections: [beds],
+  });
+
   const testHost = await startTestHost({
-    features: [
-      kit.feature({ operations: { 'garden.dig': dig, 'garden.sow': sow }, projections: [beds] }),
-    ],
-    policy: (_tx, input) => {
+    features: [garden],
+    policy: async (_tx, input) => {
       asked.push(input);
+
+      if (input.operation === 'garden.sow') {
+        await ruling.during();
+      }
 
       const kind = input.operation === 'garden.sow' && input.check.kind === 'new' ? 'ask' : 'allow';
 
-      return Promise.resolve({ kind, reason: { text: 'the rules say so', credits: [] } });
+      return { kind, reason: { text: 'the rules say so', credits: [] } };
     },
   });
 
@@ -121,6 +153,7 @@ async function setupTest() {
 
   return {
     checks,
+    ruling,
     capability,
     readSowRulingCount: () => asked.filter((input) => input.operation === 'garden.sow').length,
     dig: async (name: string, isFull: boolean) => {
@@ -128,6 +161,14 @@ async function setupTest() {
 
       invariant(dug.kind === 'done', `the bed ${name} was not dug`);
     },
+    fill: (name: string) =>
+      testHost.write(garden, (tx) =>
+        tx.append({
+          kind: 'garden.bed-dug',
+          subject: tx.newSubject('garden.bed'),
+          clear: { name, isFull: true },
+        }),
+      ),
     readPayloads: (result: ActionResult) => {
       invariant('actionID' in result, 'only a recorded action has records');
 
@@ -184,6 +225,30 @@ test('it records the refusal of a check, raises no question and asks no rule, un
   });
 });
 
+test('it marks the refusal of a check private when the operation may keep a result private', async () => {
+  const ctx = await setupTest();
+  const refused = await ctx.capability.act('garden.hide', { bed: 'north' });
+
+  expect(refused).toStrictEqual({
+    kind: 'refused',
+    actionID: expect.any(String),
+    refusal: { kind: 'full' },
+    isPrivate: true,
+  });
+});
+
+test('it marks the failure of a check private when the operation may keep a result private', async () => {
+  const ctx = await setupTest();
+  const failed = await ctx.capability.act('garden.hide', { bed: 'cellar' });
+
+  expect(failed).toStrictEqual({
+    kind: 'failed',
+    actionID: expect.any(String),
+    reason: 'the check of garden.hide failed: the cellar has no soil',
+    isPrivate: true,
+  });
+});
+
 test('it returns each issue a check finds, unrecorded, and asks no rule', async () => {
   const ctx = await setupTest();
   const result = await ctx.capability.act('garden.sow', { bed: 'attic', seeds: 0 });
@@ -201,13 +266,51 @@ test('it returns each issue a check finds, unrecorded, and asks no rule', async 
   expect({ rulings: ctx.readSowRulingCount(), open }).toStrictEqual({ rulings: 0, open: [] });
 });
 
-test('it gives the check who acts', async () => {
+test('it refuses an action that stops being able to work while the rules decide, and raises no question', async () => {
+  const ctx = await setupTest();
+
+  await ctx.dig('north', false);
+
+  const deciding = Promise.withResolvers<void>();
+  const decided = Promise.withResolvers<void>();
+
+  ctx.ruling.during = () => {
+    deciding.resolve();
+
+    return decided.promise;
+  };
+
+  const sowing = ctx.capability.act('garden.sow', { bed: 'north', seeds: 3 });
+
+  await deciding.promise;
+
+  // The store takes one transaction at a time, so this one waits until the rules decide, and then
+  // commits before the sowing does.
+  const filling = ctx.fill('north');
+
+  decided.resolve();
+
+  await filling;
+
+  const result = await sowing;
+  const open = await ctx.readOpenQuestions();
+
+  expect({ result, open }).toStrictEqual({
+    result: { kind: 'refused', actionID: expect.any(String), refusal: { kind: 'full' } },
+    open: [],
+  });
+});
+
+test('it gives the check who acts, as the call is made and as its card goes up', async () => {
   const ctx = await setupTest();
 
   await ctx.dig('north', false);
   await ctx.capability.act('garden.sow', { bed: 'north', seeds: 3 });
 
-  expect(ctx.checks).toStrictEqual([{ bed: 'north', actorID: 'owner' }]);
+  expect(ctx.checks).toStrictEqual([
+    { bed: 'north', actorID: 'owner' },
+    { bed: 'north', actorID: 'owner' },
+  ]);
 });
 
 test('it fails the action when the check throws', async () => {
@@ -221,12 +324,15 @@ test('it fails the action when the check throws', async () => {
   });
 });
 
-test('it checks a call once, and never again when it is approved as it was', async () => {
+test('it never checks a call again when it is approved as it was', async () => {
   const ctx = await setupTest();
 
   await ctx.dig('north', false);
 
   const question = await ctx.askToSow('north');
+
+  ctx.checks.splice(0);
+
   const answered = await ctx.capability.act('kernel.answer', { ...question, choice: 'approve' });
 
   expect(answered).toMatchObject({
@@ -234,7 +340,7 @@ test('it checks a call once, and never again when it is approved as it was', asy
     value: { kind: 'answered', result: { kind: 'done', value: { sown: 3 } } },
   });
 
-  expect(ctx.checks).toStrictEqual([{ bed: 'north', actorID: 'owner' }]);
+  expect(ctx.checks).toStrictEqual([]);
 });
 
 test('it checks an input the user edited again, and leaves the question open', async () => {

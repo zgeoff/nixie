@@ -56,8 +56,8 @@ test("it answers not found to the owner's read, retire and forget of a private n
 
   const owner = {
     read: await ctx.asOwner('notebook.read', { noteID: written.noteID }),
-    retire: await ctx.asOwner('notebook.retire', { noteID: written.noteID }),
-    forget: await ctx.asOwner('notebook.forget', { noteID: written.noteID, version: 1 }),
+    retire: await ctx.asOwnerRefused('notebook.retire', { noteID: written.noteID }),
+    forget: await ctx.asOwnerRefused('notebook.forget', { noteID: written.noteID, version: 1 }),
   };
 
   const assistantRead = await ctx.asAssistant('notebook.read', { noteID: written.noteID });

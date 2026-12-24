@@ -90,7 +90,7 @@ export interface AssistantTools extends AgentSurface {
 // What a request goes out on now.
 export interface ChosenModel<Profile> extends Pick<
   LoopModel,
-  'kind' | 'provider' | 'choice' | 'model' | 'contextWindow'
+  'kind' | 'provider' | 'choice' | 'model' | 'contextWindow' | 'connectedSeq'
 > {
   readonly profile: Profile;
 
@@ -126,7 +126,8 @@ export interface ModelReader {
 }
 
 export interface AgentOptions<Profile> {
-  readonly harness: Harness<Profile>;
+  // null runs no model, and each turn waits for one.
+  readonly harness: Harness<Profile> | null;
 
   // Left out, the harness has no sandbox to open, as one that answers from a script needs none.
   readonly guest?: GuestUse;
@@ -159,8 +160,9 @@ export interface AgentOptions<Profile> {
     threadID: string,
   ) => Promise<readonly ContextSource[]>;
 
-  // The operations a context source may run for a thread. The model never sees one as a tool.
-  readonly contextOperations?: readonly string[];
+  // The operations a context source may run for a thread, asked at each step. The model never sees one
+  // as a tool.
+  readonly listContextOperations?: () => readonly string[];
 
   // How IDs, times and files reach the model, which each other surface shares.
   readonly words: ModelWords;

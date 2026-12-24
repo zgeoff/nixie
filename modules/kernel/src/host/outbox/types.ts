@@ -1,5 +1,5 @@
 import type { SubjectRef } from '../../core-tier/types.ts';
-import type { ActionID, WiredPort } from '../../types.ts';
+import type { ActionID, WiredPort, WithdrawnBy } from '../../types.ts';
 import type { ActionResult } from '../types.ts';
 
 // The outbox: late outcomes, expired and withdrawn questions, in the kernel's transaction.
@@ -19,6 +19,10 @@ export interface LateNotice {
   // when none has closed, and approvedAtMs when the user approved nothing.
   readonly question?: {
     readonly shortID: string;
+
+    // What withdrew the question that held the action back, so the action never ran. A forget can erase
+    // the result that says so.
+    readonly withdrawnBy?: WithdrawnBy;
     readonly approvedAtMs?: number;
   };
 

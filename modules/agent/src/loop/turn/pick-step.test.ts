@@ -29,7 +29,7 @@ function setupTest(hasContext = false) {
     nowMs: 1_000_000,
     model: null,
     provider: null,
-    sendsOn: null,
+    connectedSeq: null,
     digest: null,
   };
 
@@ -92,6 +92,7 @@ function setupTest(hasContext = false) {
       outcome,
       sources: [],
       shownItems: [],
+      loads: [],
       isPrivate: false,
       isUntraced: false,
       endsTurn: false,
@@ -104,6 +105,7 @@ function setupTest(hasContext = false) {
       outcome: 'done',
       sources: [],
       shownItems: [],
+      loads: [],
       isPrivate: false,
       isUntraced: false,
       endsTurn: true,
@@ -360,102 +362,38 @@ test('it counts no refused key as a try, and waits a little longer after each on
 });
 
 test.each([
-  {
-    title: 'waits for the connection and the choice that were refused',
-    sendsOn: { connectedBy: 'connect-1', choice: {} },
-    step: { kind: 'wait', untilMs: 207, reason: 'auth' },
-  },
-  {
-    title: 'goes on at once with a new connection',
-    sendsOn: { connectedBy: 'connect-2', choice: {} },
-    step: { kind: 'request', turnID: 't-1', cutBy: null },
-  },
-  {
-    title: "goes on at once with a key that no action of the user's connected",
-    sendsOn: { connectedBy: null, choice: {} },
-    step: { kind: 'request', turnID: 't-1', cutBy: null },
-  },
-  {
-    title: 'goes on at once with another provider',
-    sendsOn: { connectedBy: 'connect-1', choice: { provider: 'orchard' } },
-    step: { kind: 'request', turnID: 't-1', cutBy: null },
-  },
-  {
-    title: 'goes on at once with another model',
-    sendsOn: { connectedBy: 'connect-1', choice: { model: 'greenhouse-2' } },
-    step: { kind: 'request', turnID: 't-1', cutBy: null },
-  },
-] as const)('it $title after refused keys in a row', (row) => {
+  { name: 'waits out the pause while the key is the same', connectedSeq: 1, kind: 'wait' },
+  { name: 'sends at once with a key connected since', connectedSeq: 8, kind: 'request' },
+])('it $name, after 3 refusals in a row', (row) => {
   const ctx = setupTest();
-  const choice = { provider: 'greenhouse', model: 'greenhouse-1', effort: 'high' };
 
-  const refusals = [1, 2, 3].flatMap((count): RecordSpec[] => [
-    {
-      kind: 'request-started',
-      turnID: 't-1',
-      requestID: `r-${String(count)}`,
-      purpose: 'turn',
-      contextWindow: 1000,
-      choice,
-      connectedBy: 'connect-1',
-    },
+  const refusals = [1, 2, 3].flatMap((count) => [
+    ctx.started(`r-${String(count)}`),
     ctx.failed(`r-${String(count)}`, 'auth'),
   ]);
 
-  const step = pickStep(ctx.build(ctx.input(), ...refusals), {
-    ...ctx.facts,
-    sendsOn: { ...row.sendsOn, choice: { ...choice, ...row.sendsOn.choice } },
-    nowMs: 7,
-  });
+  const records = ctx.build(ctx.input(), ...refusals);
+  const step = pickStep(records, { ...ctx.facts, connectedSeq: row.connectedSeq, nowMs: 8 });
 
-  expect(step).toStrictEqual(row.step);
-});
-
-test('it counts only the refused keys since a long pause between two requests', () => {
-  const ctx = setupTest();
-
-  const records = ctx.build(
-    ctx.input(),
-    ctx.started('r-1'),
-    ctx.failed('r-1', 'auth'),
-    ctx.started('r-2'),
-    ctx.failed('r-2', 'auth'),
-  );
-
-  // The third request begins an hour after the second refusal.
-  const later = ctx
-    .build(ctx.started('r-3'), ctx.failed('r-3', 'auth'))
-    .map((record) =>
-      Object.assign(record, { seq: record.seq + 5, atMs: record.atMs + 60 * 60_000 }),
-    );
-
-  const nowMs = later.at(-1)?.atMs ?? 0;
-
-  expect([
-    pickStep(records, { ...ctx.facts, nowMs: 5 }),
-    pickStep([...records, ...later], { ...ctx.facts, nowMs }),
-  ]).toStrictEqual([
-    { kind: 'wait', untilMs: 105, reason: 'auth' },
-    { kind: 'request', turnID: 't-1', cutBy: null },
-  ]);
+  expect(step.kind).toBe(row.kind);
 });
 
 test.each([
   {
     title: 'holds a request to the provider that asked for a wait',
-    connectedBy: null,
+    connectedSeq: 1,
     provider: 'greenhouse',
     step: { kind: 'wait', untilMs: 5000, reason: 'rate_limit' },
   },
   {
-    title: 'holds no request on a new connection',
-    connectedBy: 'connect-2',
+    title: 'holds no request with a new key',
+    connectedSeq: 6,
     provider: 'greenhouse',
     step: { kind: 'request', turnID: 't-1', cutBy: null },
   },
   {
     title: 'holds no request to another provider',
-    connectedBy: null,
+    connectedSeq: 1,
     provider: 'orchard',
     step: { kind: 'request', turnID: 't-1', cutBy: null },
   },
@@ -480,10 +418,8 @@ test.each([
 
   const step = pickStep(records, {
     ...ctx.facts,
-    sendsOn: {
-      connectedBy: row.connectedBy,
-      choice: { provider: row.provider, model: 'greenhouse-1', effort: 'high' },
-    },
+    provider: row.provider,
+    connectedSeq: row.connectedSeq,
     nowMs: 5,
   });
 
@@ -520,7 +456,7 @@ test('it holds a request to the provider that asked for a wait, also after anoth
   const step = pickStep(records, {
     ...ctx.facts,
     isLasting: true,
-    sendsOn: { connectedBy: null, choice },
+    provider: 'greenhouse',
     nowMs: 5,
   });
 

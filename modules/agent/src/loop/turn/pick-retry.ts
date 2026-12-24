@@ -35,7 +35,7 @@ export function pickRetry(
     // Whatever opens the transcript comes after the wait.
     model: null,
     provider: null,
-    sendsOn: null,
+    connectedSeq: null,
     digest: null,
   });
 
