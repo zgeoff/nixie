@@ -61,7 +61,7 @@ export async function readCreatePlan(
 
   const settings = await readLimitSettings(tx);
 
-  const limits = pickStartLimits(input.limits, { ...settings, isPriced: true });
+  const limits = pickStartLimits(input.limits, settings);
 
   if (limits.kind === 'over-limit') {
     return { kind: 'refused', refusal: limits };

@@ -24,6 +24,15 @@ test.each([
   ).toStrictEqual(expected);
 });
 
+test('#pickLimitRaise raises the turns of a run whose dollar limit is past a max that was lowered since', () => {
+  expect(
+    pickLimitRaise(
+      { limits: { turns: 10, dollars: 4 }, max: { turns: 100, dollars: 1 } },
+      { turns: 20 },
+    ),
+  ).toStrictEqual({ kind: 'raised', limits: { turns: 20, dollars: 4 } });
+});
+
 test('#pickLimitRaise refuses to set a limit on a meter that had none', () => {
   expect(
     pickLimitRaise(

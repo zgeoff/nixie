@@ -28,7 +28,6 @@ test.each([
     pickStartLimits(asked, {
       default: { turns: 40, dollars: 2 },
       max: { turns: 100, dollars: 5 },
-      isPriced: true,
     }),
   ).toStrictEqual(expected);
 });
@@ -40,40 +39,7 @@ test('#pickStartLimits takes any limit on a meter with no max', () => {
       {
         default: { turns: null, dollars: null },
         max: { turns: null, dollars: null },
-        isPriced: true,
       },
     ),
   ).toStrictEqual({ kind: 'limits', limits: { turns: 5000, dollars: null } });
-});
-
-test('#pickStartLimits refuses a dollar limit when the model has no prices', () => {
-  expect(
-    pickStartLimits(
-      { dollars: 1 },
-      { default: { turns: 40, dollars: null }, max: { turns: 100, dollars: 5 }, isPriced: false },
-    ),
-  ).toStrictEqual({ kind: 'unpriced' });
-});
-
-test('#pickStartLimits refuses a default dollar limit when the model has no prices', () => {
-  expect(
-    pickStartLimits(undefined, {
-      default: { turns: 40, dollars: 2 },
-      max: { turns: 100, dollars: 5 },
-      isPriced: false,
-    }),
-  ).toStrictEqual({ kind: 'unpriced' });
-});
-
-test('#pickStartLimits starts a turn-limited task when the model has no prices', () => {
-  expect(
-    pickStartLimits(
-      { turns: 3 },
-      {
-        default: { turns: 40, dollars: null },
-        max: { turns: 100, dollars: null },
-        isPriced: false,
-      },
-    ),
-  ).toStrictEqual({ kind: 'limits', limits: { turns: 3, dollars: null } });
 });
