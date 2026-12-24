@@ -1,4 +1,4 @@
-import { hasLeftBehind } from './has-left-behind.ts';
+import { collectLeftBehind } from './collect-left-behind.ts';
 import { BATCH_LIMIT, pickBatch } from './pick-batch.ts';
 import type { Batch } from './pick-batch.ts';
 import type { UnreadMessage } from './types.ts';
@@ -6,6 +6,9 @@ import type { UnreadMessage } from './types.ts';
 export interface UnreadFacts {
   readonly nowMs: number;
   readonly hasPendingWake: boolean;
+
+  // A pause leaves the thread to the user, so only a message of theirs that is due opens a turn.
+  readonly isForUser: boolean;
 
   // The place in the log before which a message that is still unread had no room in a full request.
   readonly leftBeforeSeq: number;
@@ -18,13 +21,7 @@ export interface UnreadFacts {
 // request takes. take: they hold no words any more, so they only count as read. leave: nothing starts a
 // turn.
 export type UnreadPlan =
-  | {
-      readonly kind: 'open';
-      readonly batch: Batch;
-
-      // None of them was due, so what is due still waits behind them.
-      readonly owesTurn: boolean;
-    }
+  | { readonly kind: 'open'; readonly batch: Batch }
   | { readonly kind: 'take'; readonly messages: readonly UnreadMessage[] }
   | { readonly kind: 'leave' };
 
@@ -34,24 +31,20 @@ export function pickUnread(unread: readonly UnreadMessage[], facts: UnreadFacts)
     message.wakesAtMs !== null && message.wakesAtMs <= facts.nowMs;
 
   const readable = unread.filter((message) => message.text !== null);
-  const isLeft = hasLeftBehind(unread, facts);
-  const isOpened = facts.hasPendingWake || isLeft || readable.some((message) => isDue(message));
 
-  if (readable.length > 0 && isOpened) {
+  const isWoken =
+    (facts.hasPendingWake && !facts.isForUser) ||
+    readable.some((message) => isDue(message) && (message.isFromUser || !facts.isForUser));
+
+  const isLeft = !facts.isForUser && collectLeftBehind(unread, facts.leftBeforeSeq).length > 0;
+
+  if (readable.length > 0 && (isWoken || isLeft)) {
     const waiting = unread.findIndex((message) => message.text !== null && message.endsBatch);
-    const isCut = isLeft && !facts.hasPendingWake && waiting !== -1;
 
     // Nothing woke the thread, so a brief behind what was left still waits.
-    const taken = isCut ? unread.slice(0, waiting) : unread;
-    const batch = pickBatch(taken, BATCH_LIMIT, facts.fittingIDs);
-    const isWoken = readable.some((message) => isDue(message));
+    const taken = !isWoken && waiting !== -1 ? unread.slice(0, waiting) : unread;
 
-    return {
-      kind: 'open',
-      batch,
-      owesTurn:
-        isWoken && !batch.messages.some((message) => message.text !== null && isDue(message)),
-    };
+    return { kind: 'open', batch: pickBatch(taken, BATCH_LIMIT, facts.fittingIDs) };
   }
 
   const empty = unread.filter((message) => message.text === null);

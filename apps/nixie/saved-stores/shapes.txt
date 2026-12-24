@@ -39,6 +39,7 @@ agent.request-ended clear{cutBy:string,outcome:string,purpose:string,requestID:s
 agent.request-ended clear{error:string,outcome:string,purpose:string,requestID:string,turnID:string,usage:{cacheReadTokens:number,cacheWriteTokens:number,inputTokens:number,outputTokens:number}} payload{detail:string} references[] attachments[]
 agent.request-ended clear{error:string,outcome:string,purpose:string,requestID:string,turnID:string} payload{detail:string} references[] attachments[]
 agent.request-started clear{choice:{effort:string,model:string,provider:string},contextWindow:number,cutBy:string,purpose:string,requestID:string,turnID:string} payload{} references[] attachments[]
+agent.request-started clear{choice:{effort:string,model:string,provider:string},contextWindow:number,isFull:boolean,purpose:string,requestID:string,turnID:string} payload{} references[] attachments[]
 agent.request-started clear{choice:{effort:string,model:string,provider:string},contextWindow:number,purpose:string,requestID:string,turnID:string} payload{} references[] attachments[]
 agent.task-state clear{turnID:string,zone:string} payload{text:string} references[] attachments[]
 agent.tool-use-ended clear{actionID:string,hasChanged:boolean,outcome:string,sources:[],toolUseID:string,turnID:string} payload{changed:{operation:string,text:string},isError:boolean,text:string} references[quotes:kernel.action] attachments[]

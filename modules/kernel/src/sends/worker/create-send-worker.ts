@@ -1,6 +1,8 @@
 import { toErrorFields } from '@heynixie/logger';
+import { isStoreFailure } from '@heynixie/storage';
 import { toTagged } from '@zgeoff/std';
 import { match } from 'ts-pattern';
+import { PRIVATE_REASON } from '../../act/constants.ts';
 import { describeError } from '../../act/describe-error.ts';
 import { PolicyFaultError } from '../../act/policy-fault-error.ts';
 import { withWriteSkippingWait } from '../../act/with-write-skipping-wait.ts';
@@ -92,7 +94,7 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
   const signal = AbortSignal.any([deps.context.signal, stopping.signal]);
   let loop: Promise<void> | null = null;
 
-  const recordBroken = async (work: string, error: unknown): Promise<void> => {
+  const recordBroken = async (work: string, error: unknown, row: SendRow | null): Promise<void> => {
     // A stop cuts work off, which is no failure of it.
     if (signal.aborted) {
       return;
@@ -102,9 +104,23 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
 
     await deps.context.failures.recordFailure({
       worker: SEND_WORKER,
-      reason: describeError(error),
+      reason: await readShownReason(row, error),
       error: toErrorFields(error),
     });
+  };
+
+  // The list of what fails is open to anyone, and an error of the send's own code can quote a private
+  // line. The store's errors quote none, and a fault of the rules leaves private words out itself.
+  const readShownReason = async (row: SendRow | null, error: unknown): Promise<string> => {
+    if (row === null || isStoreFailure(error) || error instanceof PolicyFaultError) {
+      return describeError(error);
+    }
+
+    const isPrivate = await deps.context.read((ktx) =>
+      deps.parts().actions.readIsFailurePrivate(ktx, toTagged<ActionID>(row.action_id)),
+    );
+
+    return isPrivate ? PRIVATE_REASON : describeError(error);
   };
 
   const clearBroken = (work: string): void => {
@@ -120,7 +136,7 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
 
     await deps.context.failures.recordFailure({
       worker: SEND_WORKER,
-      reason: fault.message,
+      reason: await readShownReason(row, fault),
       error: toErrorFields(fault),
       send: { actionID: toTagged<ActionID>(row.action_id), operation: row.operation },
     });
@@ -263,7 +279,7 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
       } else {
         backoffUntilMs.set(row.send_id, nowMs + failedWorkBackoffMs);
 
-        await recordBroken(row.send_id, error);
+        await recordBroken(row.send_id, error, row);
       }
     } finally {
       running.delete(row.send_id);
@@ -476,7 +492,7 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
       } catch (error) {
         nextAtMs = deps.context.clock.now() + failedWorkBackoffMs;
 
-        await recordBroken(SEND_WORKER, error);
+        await recordBroken(SEND_WORKER, error, null);
       }
 
       const sleepMs =

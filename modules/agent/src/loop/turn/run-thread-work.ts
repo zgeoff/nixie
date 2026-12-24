@@ -9,8 +9,8 @@ import { writeIdleWake } from '../state/write-idle-wake.ts';
 import type { LoopModel, LoopSettings } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { buildDefinitionsDigest } from './build-definitions-digest.ts';
+import { collectLeftBehind } from './collect-left-behind.ts';
 import { collectLoadedNames } from './collect-loaded-names.ts';
-import { hasLeftBehind } from './has-left-behind.ts';
 import { hasStartedFresh, pickCurrentTranscript } from './pick-current-transcript.ts';
 import { pickKnownTurn } from './pick-known-turn.ts';
 import { pickPictureLimit } from './pick-picture-limit.ts';
@@ -68,6 +68,13 @@ const JOINED_STEPS: ReadonlySet<Step['kind']> = new Set([
   'wait',
 ]);
 
+// What clears up a turn that ends as it is, such as one of an earlier run.
+const CLEARING_STEPS: ReadonlySet<Step['kind']> = new Set([
+  'close-request',
+  'end-tool-use',
+  'skip-tool-use',
+]);
+
 export interface ThreadWorkEnd {
   // When the thread may next go on with no commit, or null when only a commit lets it.
   readonly nextAtMs: number | null;
@@ -88,18 +95,12 @@ export async function runThreadWork(
 ): Promise<ThreadWorkEnd> {
   const threadStep = thread.step;
 
-  // Whether this step has gone on with a turn.
+  // Whether this step has gone on with a turn, beyond clearing up one that only ended.
   let hasRunTurn = false;
 
   // The provider that the turn began with, once the rules refuse its place. The turn then takes the
   // model chosen now, and keeps that one.
   let refusedProvider: string | null = null;
-
-  // The turn took no message that was due, so this step goes on with the one behind it.
-  let owesTurn = false;
-
-  // The place just behind a message whose pictures had no room beside those of the turn.
-  let picturesLeftBeforeSeq = 0;
 
   while (!ctx.signal.aborted) {
     const read = await ctx.read(async (tx) => ({
@@ -109,25 +110,12 @@ export async function runThreadWork(
     }));
 
     const records = pickCurrentTranscript(read.records);
-    const roomLeftBeforeSeq = pickTurnRoom(read.records).leftBeforeSeq;
-    const leftBeforeSeq = Math.max(picturesLeftBeforeSeq, roomLeftBeforeSeq);
     const turn = collectOpenTurn(records);
 
-    // A step ends with its turn, so whatever came since starts a step of its own, or waits in a pause.
-    if (turn === null && hasRunTurn && !owesTurn && !threadStep.isInterrupted()) {
-      const unread = await threadStep.readUnread();
-
-      const isLeft = hasLeftBehind(unread, {
-        nowMs: read.nowMs,
-        leftBeforeSeq,
-      });
-
-      if (!isLeft) {
-        return buildIdleEnd(pickIdleWakeAtMs(read.records, thread.idleWake));
-      }
+    // A step ends with its turn, so whatever is unread starts a step of its own, or waits in a pause.
+    if (turn === null && hasRunTurn && !threadStep.isInterrupted()) {
+      return readIdleEnd(thread, read);
     }
-
-    hasRunTurn ||= turn !== null;
 
     const newest = turn === null ? null : findTurnChoice(turn.records);
 
@@ -177,7 +165,7 @@ export async function runThreadWork(
       readDefinitions,
       records,
       allRecords: read.records,
-      leftBeforeSeq,
+      isTurnFull: false,
       forgetSeq: read.forgetSeq,
     };
 
@@ -198,10 +186,6 @@ export async function runThreadWork(
       const isMoved = joined.kind === 'joined';
 
       isTurnFull = joined.kind === 'full';
-
-      if (joined.kind === 'full') {
-        picturesLeftBeforeSeq = joined.leftBeforeSeq ?? picturesLeftBeforeSeq;
-      }
 
       // The turn has no room for what the user sent, and still tries again at once for it.
       if (joined.kind === 'full' && joined.askedBy !== null && step.kind === 'wait') {
@@ -249,15 +233,13 @@ export async function runThreadWork(
     }
 
     // A turn that only ends here, such as one of an earlier run, leaves the step to what woke it.
-    if (step.kind === 'end-turn' && step.end.outcome === 'interrupted') {
-      hasRunTurn = false;
-    }
+    const isOnlyEnding =
+      CLEARING_STEPS.has(step.kind) ||
+      (step.kind === 'end-turn' && step.end.outcome === 'interrupted');
 
-    const moved = await runStep(run, step);
+    hasRunTurn ||= turn !== null && !isOnlyEnding;
 
-    if (step.kind === 'idle') {
-      owesTurn = moved === 'owe-turn';
-    }
+    const moved = await runStep({ ...run, isTurnFull }, step);
 
     if (moved === 'recheck') {
       return endForRecheck(ctx, recheckMs, isTurnFull);
@@ -290,12 +272,28 @@ export async function runThreadWork(
             isTurnOpen: true,
             isTurnFull,
           }
-        : buildIdleEnd(pickIdleWakeAtMs(read.records, thread.idleWake));
+        : readIdleEnd(thread, read);
     }
   }
 
   // The work was cut short, so the thread is due now.
   return { nextAtMs: ctx.atMs, isTurnOpen: true, isTurnFull: false };
+}
+
+interface ReadThread {
+  readonly records: readonly LoopRecord[];
+  readonly nowMs: number;
+}
+
+// The end of a step whose turn is over. A message that a full turn left behind and that wakes nobody asks
+// for the next step at once, which a pause, a hold or a stop holds as it does any other.
+async function readIdleEnd(thread: LoopThread, read: ReadThread): Promise<ThreadWorkEnd> {
+  const unread = await thread.step.readUnread();
+
+  const left = collectLeftBehind(unread, pickTurnRoom(read.records).leftBeforeSeq);
+  const nextAtMs = left.length > 0 ? read.nowMs : pickIdleWakeAtMs(read.records, thread.idleWake);
+
+  return buildIdleEnd(nextAtMs);
 }
 
 // The end of a step with no turn open.
@@ -515,7 +513,8 @@ async function runIdle(run: StepRun): Promise<Moved> {
     return 'wait';
   }
 
-  if (idleWake === undefined) {
+  // In a pause, an idle wake starts nothing.
+  if (idleWake === undefined || run.thread.step.isForUser) {
     return runUnreadTurn(run);
   }
 

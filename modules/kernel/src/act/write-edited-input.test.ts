@@ -262,7 +262,7 @@ test('it keeps the words of a private line out of why its action failed', async 
     result: {
       kind: 'failed',
       actionID,
-      reason: 'prepare failed: no room for peas',
+      reason: 'The reason is private.',
       isPrivate: true,
       edits: [{ path: ['text'], label: 'Text', isPrivate: true }],
     },
@@ -329,4 +329,24 @@ test('it keeps a line that turned private closed once its action was rejected', 
   invariant(ended.kind === 'done', ended.kind);
 
   expect(ended.value.input).toStrictEqual({ kind: 'private' });
+});
+
+test('it keeps the new words of a private line out of the reply and the search when the check of the edit fails', async () => {
+  const ctx = await startTestBoard();
+
+  await ctx.pin('beans', { isPrivate: true });
+
+  ctx.outside.check = (text) => {
+    throw new Error(`no room for ${text}`);
+  };
+
+  const answered = await ctx.approve([{ path: ['text'], value: 'peas' }]);
+  const found = await ctx.you.act('kernel.activity', { query: 'peas' });
+
+  invariant(found.kind === 'done', found.kind);
+
+  expect({
+    isInReply: JSON.stringify(answered).includes('peas'),
+    found: found.value.records.map((record) => record.operation),
+  }).toStrictEqual({ isInReply: false, found: [] });
 });

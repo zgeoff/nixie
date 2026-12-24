@@ -299,7 +299,7 @@ sent with.
 
 - A request takes at most 64 messages, and ends at a message whose type has `endsBatch`. What is
   left unread opens the next turn, even when it wakes nobody, and nothing that came after it joins
-  the turn that is open.
+  the turn that is open. A pause, a hold or a stop keeps that turn back, as it does any other.
 - News and forgotten messages don't count toward the 64. News right behind a task's brief comes with
   it.
 - A brief that wakes nobody waits for its task's time. The request then takes the messages up to the

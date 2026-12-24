@@ -2,6 +2,7 @@ import { EVENTS_TYPE } from '../constants.ts';
 import { collectPendingWakes } from '../state/collect-pending-wakes.ts';
 import { isRunOver } from './is-run-over.ts';
 import { pickTurnGaps } from './pick-turn-gaps.ts';
+import { pickTurnRoom } from './pick-turn-room.ts';
 import { pickUnread } from './pick-unread.ts';
 import { readCurrentWords } from './read-current-words.ts';
 import { readFittingFiles } from './read-fitting-files.ts';
@@ -41,7 +42,8 @@ export async function runUnreadTurn(run: StepRun): Promise<Moved> {
     const plan = pickUnread(messages, {
       nowMs: run.ctx.atMs,
       hasPendingWake: collectPendingWakes(run.allRecords).length > 0,
-      leftBeforeSeq: run.leftBeforeSeq,
+      isForUser: step.isForUser,
+      leftBeforeSeq: pickTurnRoom(run.allRecords).leftBeforeSeq,
       fittingIDs: files.fittingIDs,
     });
 
@@ -79,7 +81,12 @@ export async function runUnreadTurn(run: StepRun): Promise<Moved> {
       (message) => message.text !== null && message.messageType !== EVENTS_TYPE,
     );
 
-    await writeNews(tx, run, { turnID: id, messages: batch.messages }, definitions);
+    await writeNews(
+      tx,
+      run,
+      { turnID: id, messages: batch.messages, unread: messages },
+      definitions,
+    );
 
     const gaps = step.isLasting ? pickTurnGaps(run.allRecords, opening, tx.nowMs) : {};
 
@@ -91,7 +98,7 @@ export async function runUnreadTurn(run: StepRun): Promise<Moved> {
       kept: files.kept,
     });
 
-    return { kind: 'opened', turnID: id, owesTurn: plan.owesTurn } as const;
+    return { kind: 'opened', turnID: id } as const;
   });
 
   if (opened.kind === 'none') {
@@ -100,7 +107,7 @@ export async function runUnreadTurn(run: StepRun): Promise<Moved> {
 
   // A stale message is read again, now without the name.
   if (opened.kind === 'stale' || opened.kind === 'emptied') {
-    return 'owe-turn';
+    return 'continue';
   }
 
   sendUpdate(run.runtime, {
@@ -109,5 +116,5 @@ export async function runUnreadTurn(run: StepRun): Promise<Moved> {
     turnID: opened.turnID,
   });
 
-  return opened.owesTurn ? 'owe-turn' : 'continue';
+  return 'continue';
 }

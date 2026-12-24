@@ -9,6 +9,7 @@ interface Outside {
   readonly applied: PinnedCard[];
   readonly heard: AnsweredAsk[];
   prepare: (signal: AbortSignal) => Promise<void>;
+  check: (text: string) => void;
   hear: (wired: WiredTx) => Promise<void>;
 
   // Whether the text of every card is private from now on.
@@ -30,6 +31,7 @@ export async function startTestBoard() {
     applied: [],
     heard: [],
     prepare: () => Promise.resolve(),
+    check: () => {},
     hear: () => Promise.resolve(),
     hidesText: false,
     refused: null,
@@ -39,6 +41,9 @@ export async function startTestBoard() {
   const buildBoard = () =>
     buildTestBoard({
       prepare: (signal) => outside.prepare(signal),
+      check: (text) => {
+        outside.check(text);
+      },
       hidesText: () => outside.hidesText,
       onPinned: (card) => {
         outside.applied.push(card);

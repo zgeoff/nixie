@@ -72,6 +72,32 @@ test.each([
   expect(pickTurnRoom(ctx.buildTurn(row.turn))).toStrictEqual(row.room);
 });
 
+test('it gives the place of a full request once it is answered, so a message that came just before it waits for the next turn', () => {
+  const ctx = setupTest();
+
+  const request: LoopRecord = {
+    kind: 'request-started',
+    seq: 9,
+    eventID: 'event-9',
+    erased: false,
+    atMs: 0,
+    turnID: 'turn-1',
+    requestID: 'request-1',
+    purpose: 'turn',
+    isFull: true,
+    contextWindow: 200_000,
+    choice: { provider: 'greenhouse', model: 'greenhouse-1', effort: 'high' },
+  };
+
+  const [answer] = ctx.buildTurn(['answer']);
+  const answered = answer === undefined ? [] : [{ ...answer, seq: 10 }];
+
+  expect(pickTurnRoom([...ctx.buildTurn(['input']), request, ...answered])).toStrictEqual({
+    count: 64,
+    leftBeforeSeq: 9,
+  });
+});
+
 test('it keeps the place that a full request ended at once a message of it is forgotten after the answer', () => {
   const ctx = setupTest();
   const full = Array.from({ length: 64 }, () => 'input' as const);

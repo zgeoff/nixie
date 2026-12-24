@@ -3,6 +3,7 @@ import { match } from 'ts-pattern';
 import { collectTouched } from '../act/collect-sources.ts';
 import { describeError } from '../act/describe-error.ts';
 import { isUnreadableRecord } from '../act/is-unreadable-record.ts';
+import type { StoredInput } from '../act/types.ts';
 import type { JsonObject, SubjectRef } from '../core-tier/types.ts';
 import { runHeldAnswers } from '../holds/run-held-answers.ts';
 import type {
@@ -11,7 +12,6 @@ import type {
   KernelReadTx,
   KernelWriteTx,
   Questions,
-  StoredInput,
 } from '../kernel-parts.ts';
 import { readSendRow } from '../sends/steps/read-send-row.ts';
 import type {

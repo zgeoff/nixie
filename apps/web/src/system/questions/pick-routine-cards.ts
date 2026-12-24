@@ -1,3 +1,4 @@
+import { isPutOff } from './is-put-off.ts';
 import { isRoutineQuestion } from './is-routine-question.ts';
 import type { QuestionCardView } from './pick-question-cards.ts';
 import type { Question } from './types.ts';
@@ -7,13 +8,14 @@ import type { Question } from './types.ts';
 export function pickRoutineCards(
   cards: readonly QuestionCardView[],
   busyIDs: ReadonlySet<string>,
+  nowMs: number,
 ): readonly Question[] {
   return cards
     .filter(
       (card) =>
         card.outcome === null &&
         card.isRedrawDue !== true &&
-        card.question.laterUntilMs === null &&
+        !isPutOff(card.question, nowMs) &&
         card.question.description.kind === 'drawn' &&
         card.question.choices.some((choice) => choice.choice === 'approve') &&
         isRoutineQuestion(card.question) &&
