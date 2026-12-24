@@ -1481,29 +1481,48 @@ test('#convertV1Rules holds no memory restore for a v1 deny that names memory to
   ]);
 });
 
-test.each(['send', 'fetch'])(
-  '#convertV1Rules lists a deny on %s as matching nothing, since no installed operation does what a v1 tool with it did',
-  (effect) => {
-    const source = buildMockV1RuleSource([{ id: 'coarse', outcome: 'deny', effects: [effect] }]);
+test('#convertV1Rules lists a deny on send as matching nothing, since no installed operation does what a v1 tool with it did', () => {
+  const source = buildMockV1RuleSource([{ id: 'coarse', outcome: 'deny', effects: ['send'] }]);
 
-    const conversion = convertV1Rules(source, {
-      taskIDs: new Map(),
-      effects: collectInstalledEffects(buildListedNixie().plan),
-      v1ToolEffects: V1_TOOL_EFFECTS,
-      v1PartialEffects: new Map(),
-      arguments: new Map(),
-      assistantID: 'assistant',
-      hostID: 'host',
-      nowMs: Date.UTC(2026, 11, 10),
-    });
+  const conversion = convertV1Rules(source, {
+    taskIDs: new Map(),
+    effects: collectInstalledEffects(buildListedNixie().plan),
+    v1ToolEffects: V1_TOOL_EFFECTS,
+    v1PartialEffects: new Map(),
+    arguments: new Map(),
+    assistantID: 'assistant',
+    hostID: 'host',
+    nowMs: Date.UTC(2026, 11, 10),
+  });
 
-    expect(conversion).toMatchObject({
-      changes: [],
-      matchesNothing: [{ v1RuleID: 'coarse' }],
-      refusals: [],
-    });
-  },
-);
+  expect(conversion).toMatchObject({
+    changes: [],
+    matchesNothing: [{ v1RuleID: 'coarse' }],
+    refusals: [],
+  });
+});
+
+test("#convertV1Rules holds questions about a recording for a v1 deny on fetch, which v1's listening tool declared", () => {
+  const source = buildMockV1RuleSource([{ id: 'coarse', outcome: 'deny', effects: ['fetch'] }]);
+
+  const conversion = convertV1Rules(source, {
+    taskIDs: new Map(),
+    effects: collectInstalledEffects(buildListedNixie().plan),
+    v1ToolEffects: V1_TOOL_EFFECTS,
+    v1PartialEffects: new Map(),
+    arguments: new Map(),
+    assistantID: 'assistant',
+    hostID: 'host',
+    nowMs: Date.UTC(2026, 11, 10),
+  });
+
+  expect(conversion.changes.map((change) => change.input)).toStrictEqual([
+    {
+      kind: 'write',
+      body: { name: 'coarse', ruling: 'deny', actors: ['assistant'], effects: ['recordings.ask'] },
+    },
+  ]);
+});
 
 test('it knows the v1 effects of every v1 tool whose work an installed operation does', () => {
   const installed = collectInstalledEffects(buildListedNixie().plan);
@@ -1519,7 +1538,7 @@ test('it knows the v1 effects of every v1 tool whose work an installed operation
   expect([...V1_TOOL_EFFECTS.keys()]).toIncludeAllMembers(reached);
 });
 
-test("it maps v1's note history tool, by its v1 name and its SDK name, to the task tool notebook_versions", () => {
+test("it maps v1's note history and listening tools, by their v1 names and their SDK names, to the task tools of this release", () => {
   const renames = collectToolRenames(
     V1_TOOL_NAMES,
     buildListedNixie().built.assistant.listTaskTools(),
@@ -1528,7 +1547,12 @@ test("it maps v1's note history tool, by its v1 name and its SDK name, to the ta
   expect({
     v1Name: renames['notebook.read_history'],
     sdkName: renames['notebook_read_history'],
-  }).toStrictEqual({ v1Name: 'notebook_versions', sdkName: 'notebook_versions' });
+    listening: [renames['audio.listen'], renames['audio_listen']],
+  }).toStrictEqual({
+    v1Name: 'notebook_versions',
+    sdkName: 'notebook_versions',
+    listening: ['recordings_ask', 'recordings_ask'],
+  });
 });
 
 test('it lists v1 effects only for v1 tools whose work an installed operation does', () => {
@@ -1632,6 +1656,10 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'models.read-copy',
     'models.read-sign-in',
     'models.set-model',
+    'recordings.change',
+    'recordings.connect',
+    'recordings.disconnect',
+    'recordings.read',
     'reminders.forget',
     'rules.change',
     'rules.end-mandate',

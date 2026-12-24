@@ -788,6 +788,7 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'notebook_retire',
       'notebook_versions',
       'notebook_write',
+      'recordings_ask',
       'reminders_cancel',
       'reminders_list',
       'reminders_reschedule',
