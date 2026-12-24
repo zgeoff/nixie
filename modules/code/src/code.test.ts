@@ -24,7 +24,9 @@ import { createFakeCodeRuntime } from './test-utils/create-fake-code-runtime.ts'
 import { runFakeLines } from './test-utils/run-fake-lines.ts';
 
 async function setupTest() {
-  const ranFiles = z.object({ run: z.string(), files: z.array(z.string()) });
+  const writtenFile = z.object({ fileID: z.string() });
+  const ranFiles = z.object({ run: z.string(), files: z.array(writtenFile) });
+  const ranStream = z.object({ stdout: writtenFile });
   const fake = createFakeCodeRuntime(runFakeLines);
   const failures: SandboxFailure[] = [];
 
@@ -61,7 +63,7 @@ async function setupTest() {
 
     const bench = buildBench({});
 
-    const feature = code({
+    const coding = code({
       image: 'code-test',
       clock,
       threadID: 'conversation',
@@ -82,7 +84,8 @@ async function setupTest() {
       service,
       shed,
       threading,
-      features: [feature, shed.feature, bench.feature],
+      isCodeFile: coding.isCodeFile,
+      features: [coding.feature, shed.feature, bench.feature],
       services: [service, sandboxesService, threading],
     };
   };
@@ -111,6 +114,7 @@ async function setupTest() {
   const capabilityOfUser = () =>
     testHost.host.capability(user, [
       'code.forget',
+      'code.read-sent',
       'files.open',
       'files.list',
       'files.upload',
@@ -130,7 +134,7 @@ async function setupTest() {
 
     invariant(file !== undefined, 'the run wrote one file');
 
-    return { run: ran.run, file };
+    return { run: ran.run, file: file.fileID };
   };
 
   return {
@@ -199,7 +203,10 @@ async function setupTest() {
         ],
       }),
     writeRun,
-    readRanFiles: (value: unknown) => ranFiles.parse(value).files,
+    readRanFiles: (value: unknown) => ranFiles.parse(value).files.map((file) => file.fileID),
+    readKeptStream: (value: unknown) => ranStream.parse(value).stdout.fileID,
+    isCodeFile: (fileID: string) =>
+      testHost.read(first.bench.feature, (tx) => first.isCodeFile(tx.wired, fileID)),
     writeFile: async (path: string, text: string, threadID?: string) => {
       const written = await writeRun(path, text, threadID);
 
@@ -294,7 +301,12 @@ async function setupTest() {
 
       const restarted = await testHost.restart();
 
-      return restarted.host.capability(user, ['code.forget', 'files.open']);
+      return restarted.host.capability(user, [
+        'code.forget',
+        'code.read-sent',
+        'code.send-file',
+        'files.open',
+      ]);
     },
     damageRun: async (run: string) => {
       const ran = await testHost.store.withReadTransaction((tx) =>
@@ -334,10 +346,14 @@ test('it runs a program, returns what it printed, and keeps each file it wrote s
       run: expect.any(String),
       exitCode: 0,
       signal: null,
-      stdout: 'marigold-stdout\n',
-      stderr: '',
+      stdout: { text: 'marigold-stdout\n', bytes: 16, isCut: false, fileID: null },
+      stderr: { text: '', bytes: 0, isCut: false, fileID: null },
       limit: null,
-      files: [expect.any(String)],
+      filesLeftOut: 0,
+      seconds: 0,
+      files: [{ fileID: expect.any(String), path: 'out/harvest.csv' }],
+      pictures: [],
+      isPrivate: false,
     },
     changed: expect.any(String),
   });
@@ -368,7 +384,10 @@ test('it copies a file of an earlier run into a later run of the same thread', a
     files: [{ path: 'data/roots.csv', fileID: file }],
   });
 
-  expect(result).toMatchObject({ kind: 'done', value: { kind: 'ran', stdout: 'turnip,7' } });
+  expect(result).toMatchObject({
+    kind: 'done',
+    value: { kind: 'ran', stdout: { text: 'turnip,7' } },
+  });
 });
 
 test('it reads any file its thread may open, such as one another feature saved there', async () => {
@@ -383,7 +402,7 @@ test('it reads any file its thread may open, such as one another feature saved t
 
   expect(result).toMatchObject({
     kind: 'done',
-    value: { kind: 'ran', stdout: expect.stringContaining('PNG\r\n') },
+    value: { kind: 'ran', stdout: { text: expect.stringContaining('PNG\r\n') } },
   });
 });
 
@@ -457,7 +476,7 @@ test('it keeps a file to the task when the cause names the conversation, then th
 
   expect(results).toMatchObject([
     { kind: 'invalid' },
-    { kind: 'done', value: { kind: 'ran', stdout: 'garlic' } },
+    { kind: 'done', value: { kind: 'ran', stdout: { text: 'garlic' } } },
   ]);
 });
 
@@ -511,7 +530,7 @@ test("it opens a task's file to the conversation only once the task sends it", a
   expect({ before: before.kind, sent, after, shown }).toMatchObject({
     before: 'invalid',
     sent: { kind: 'done', value: { kind: 'sent', file: written.file } },
-    after: { kind: 'done', value: { stdout: 'beet' } },
+    after: { kind: 'done', value: { stdout: { text: 'beet' } } },
     shown: [
       {
         sender: 'code',
@@ -1054,7 +1073,36 @@ test('it tells the model a damaged input file is damaged, and creates no sandbox
   });
 });
 
-test('it keeps a stream past 32 KiB whole as a file, and says where in the shown text', async () => {
+test('it returns a stream past 32 KiB as a file that counts toward neither files limit', async () => {
+  const ctx = await setupTest();
+
+  const writes = Array.from({ length: 50 }, (_, index) => `write out/${String(index)}.txt x`);
+
+  const result = await ctx.conversation.act('code.run', {
+    language: 'bash',
+    program: ['fill 40000', ...writes].join('\n'),
+  });
+
+  invariant(result.kind === 'done', 'the run ended');
+
+  const stream = ctx.readKeptStream(result.value);
+
+  const opened = await ctx.user.actByName('files.open', { file: stream });
+
+  expect({ result, opened }).toMatchObject({
+    result: {
+      value: {
+        kind: 'ran',
+        stdout: { text: 'a'.repeat(32_768), bytes: 40_000, isCut: false, fileID: stream },
+        limit: null,
+        files: Array.from({ length: 50 }, () => ({ path: expect.stringMatching(/^out\//u) })),
+      },
+    },
+    opened: { kind: 'done', value: { name: '.stdout', mediaType: 'text/plain', bytes: 40_000 } },
+  });
+});
+
+test('it refuses to send a kept stream of a code run, after a rebuild of its tables too', async () => {
   const ctx = await setupTest();
 
   const result = await ctx.conversation.act('code.run', {
@@ -1064,22 +1112,121 @@ test('it keeps a stream past 32 KiB whole as a file, and says where in the shown
 
   invariant(result.kind === 'done', 'the run ended');
 
-  const [file] = ctx.readRanFiles(result.value);
+  const stream = ctx.readKeptStream(result.value);
 
-  const opened = await ctx.user.actByName('files.open', { file: file ?? '' });
+  const before = await ctx.conversation.act('code.send-file', { fileID: stream });
+  const shown = await ctx.readShown();
+  const rebuilt = await ctx.rebuildForUser();
+  const after = await rebuilt.actByName('code.send-file', { fileID: stream });
 
-  expect({ result, opened }).toMatchObject({
-    result: {
-      value: {
-        kind: 'ran',
-        stdout: expect.stringMatching(
-          /^a{32768}\n\[cut at 32 KiB: the file \.stdout holds the whole stream\]$/u,
-        ),
-        limit: null,
-      },
+  const refused = {
+    kind: 'refused',
+    refusal: {
+      message: `The file ${stream} is the output of a code run, not a file it wrote. Send a file from its files list.`,
     },
-    opened: { kind: 'done', value: { name: '.stdout', mediaType: 'text/plain', bytes: 40_000 } },
+  };
+
+  expect({ before, after, shown }).toMatchObject({ before: refused, after: refused, shown: [] });
+});
+
+test('it shows the first four pictures by path, past the tables beside them, and stores all five', async () => {
+  const ctx = await setupTest();
+
+  const result = await ctx.conversation.act('code.run', {
+    language: 'bash',
+    program: [
+      'write out/a.csv 1',
+      'write out/b.csv 2',
+      'write out/c.csv 3',
+      'write out/d.png not-a-picture',
+      'write out/z5.gif GIF89a',
+      'write out/z1.gif GIF89a',
+      'write out/z3.gif GIF89a',
+      'write out/z2.gif GIF89a',
+      'write out/z4 GIF89a',
+    ].join('\n'),
   });
+
+  invariant(result.kind === 'done', 'the run ended');
+
+  const written = ctx.readRanFiles(result.value);
+
+  const listed = await ctx.user.actByName('files.list', { limit: 30 });
+
+  expect({ value: result.value, listed }).toMatchObject({
+    value: {
+      files: [
+        'out/a.csv',
+        'out/b.csv',
+        'out/c.csv',
+        'out/d.png',
+        'out/z1.gif',
+        'out/z2.gif',
+        'out/z3.gif',
+        'out/z4',
+        'out/z5.gif',
+      ].map((path) => ({ path })),
+      pictures: written.slice(4, 8),
+    },
+    listed: { value: { files: written.map((file) => ({ file })) } },
+  });
+});
+
+test('it marks a file as sent until a forget takes the message', async () => {
+  const ctx = await setupTest();
+  const sent = await ctx.writeRun('out/leek.txt', 'leek');
+  const kept = await ctx.writeFile('out/kale.txt', 'kale');
+
+  await ctx.conversation.act('code.send-file', { fileID: sent.file });
+
+  const input = { fileIDs: [kept, sent.file, 'fle_unknown', sent.file] };
+
+  const before = await ctx.user.actByName('code.read-sent', input);
+
+  await ctx.user.actByName('code.forget', { run: sent.run });
+
+  const after = await ctx.user.actByName('code.read-sent', input);
+  const rebuilt = await ctx.rebuildForUser();
+  const afterRebuild = await rebuilt.actByName('code.read-sent', input);
+
+  expect({ before, after, afterRebuild }).toMatchObject({
+    before: { kind: 'done', value: { sent: [sent.file] } },
+    after: { kind: 'done', value: { sent: [] } },
+    afterRebuild: { kind: 'done', value: { sent: [] } },
+  });
+});
+
+test('it unmarks a sent file that no code run wrote once the user forgets the file', async () => {
+  const ctx = await setupTest();
+  const picture = await ctx.paint();
+
+  await ctx.conversation.act('code.send-file', { fileID: picture });
+
+  const before = await ctx.user.actByName('code.read-sent', { fileIDs: [picture] });
+
+  await ctx.forget({ type: 'files.file', id: picture });
+
+  const after = await ctx.user.actByName('code.read-sent', { fileIDs: [picture] });
+
+  expect({ before, after }).toMatchObject({
+    before: { value: { sent: [picture] } },
+    after: { value: { sent: [] } },
+  });
+});
+
+test('it knows a file that a code run wrote, after a forget too, from one that you uploaded', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.writeRun('out/leek.txt', 'leek');
+  const photo = await ctx.sendPhotoToTask('fence');
+  const before = await ctx.isCodeFile(written.file);
+
+  await ctx.user.actByName('code.forget', { run: written.run });
+
+  expect({
+    before,
+    after: await ctx.isCodeFile(written.file),
+    photo: await ctx.isCodeFile(photo),
+  }).toStrictEqual({ before: true, after: true, photo: false });
 });
 
 test('it forgets a run with its files and the messages that sent them, and counts what it erased', async () => {
@@ -1098,7 +1245,7 @@ test('it forgets a run with its files and the messages that sent them, and count
       kind: 'done',
       actionID: expect.any(String),
       sources: [],
-      value: { kind: 'forgotten', files: 1, erasedEvents: 3, erasedResults: 2 },
+      value: { kind: 'forgotten', files: 1, erasedEvents: 4, erasedResults: 2 },
       changed: expect.any(String),
     },
     opened: {
@@ -1215,8 +1362,9 @@ test('it marks each file a run reads, writes or sends as a file, and its output 
       { properties: { files: { items: { properties: { fileID: { field: 'file' } } } } } },
       {
         properties: {
-          stdout: { field: 'outside-text' },
-          files: { items: { field: 'file' } },
+          stdout: { properties: { text: { field: 'outside-text' } } },
+          files: { items: { properties: { fileID: { field: 'file' } } } },
+          pictures: { items: { field: 'file' } },
         },
       },
     ],
@@ -1240,8 +1388,8 @@ test('it loses what a run printed once the user forgets a file it read, and keep
 
   invariant(ran.kind === 'done', `the run ended ${ran.kind}`);
 
-  const made = z.object({ run: z.string(), files: z.array(z.string()) }).parse(ran.value);
-  const copy = made.files[0] ?? '';
+  const made = z.object({ run: z.string() }).parse(ran.value);
+  const [copy = ''] = ctx.readRanFiles(ran.value);
 
   const traces = await ctx.forgetFileAndReadTraces(input, 'kale-marker-3391');
   const opened = await ctx.user.actByName('files.open', { file: copy });

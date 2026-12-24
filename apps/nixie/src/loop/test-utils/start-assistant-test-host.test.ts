@@ -167,7 +167,7 @@ test('it offers the conversation and a task the code tools when it is given a co
   });
 });
 
-test('it offers no code tools with no code runner, even to a task you gave code_run', async () => {
+test('it offers no code_run with no code runner, even to a task you gave it, and still lets the conversation send a file', async () => {
   const testHost = await startAssistantTestHost(
     [
       { text: 'Compared.', when: (request) => request.system.includes('Compare kettles') },
@@ -202,7 +202,11 @@ test('it offers no code tools with no code runner, even to a task you gave code_
     created: created.kind,
     conversation: readCodeTools(false),
     task: readCodeTools(true),
-  }).toStrictEqual({ created: 'done', conversation: [], task: [] });
+  }).toStrictEqual({
+    created: 'done',
+    conversation: ['files_send'],
+    task: [],
+  });
 });
 
 test("it leaves out of a new task's tools a code tool you named with no code runner", async () => {

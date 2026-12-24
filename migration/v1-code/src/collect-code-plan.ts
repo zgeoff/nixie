@@ -86,13 +86,15 @@ export function collectCodePlan(inputs: CodePlanInputs): CodePlan {
         continue;
       }
 
-      const path = staged.path ?? file.fileID;
+      const isStream = staged.stream !== null;
+      const path = isStream ? `.${staged.stream}` : (staged.path ?? file.fileID);
       const fileID = inputs.newID();
 
       runFiles.push({
         fileID,
         shortID: file.fileID,
         path,
+        isStream,
         mediaType: file.mediaType,
         content: staged.content,
       });
@@ -104,7 +106,7 @@ export function collectCodePlan(inputs: CodePlanInputs): CodePlan {
       }
 
       bytesCopied += staged.content.byteLength;
-      filesWithoutPath += staged.path === null ? 1 : 0;
+      filesWithoutPath += staged.path === null && !isStream ? 1 : 0;
     }
 
     if (runFiles.length > 0) {

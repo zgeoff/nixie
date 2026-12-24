@@ -1,7 +1,11 @@
 import type { FakeRun } from './create-fake-code-runtime.ts';
 
+const PNG_OF_ONE_PIXEL =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
 // Runs a program of lines: "echo TEXT" prints TEXT and a newline, "write PATH TEXT" writes a file,
-// "cat PATH" prints an input file, and "fill N" prints N copies of the letter a.
+// "draw PATH" writes a PNG, "cat PATH" prints an input file, and "fill N" prints N copies of the
+// letter a.
 export function runFakeLines(program: string, files: ReadonlyMap<string, string>): FakeRun {
   const printed: string[] = [];
   const writes: Record<string, string> = {};
@@ -15,6 +19,10 @@ export function runFakeLines(program: string, files: ReadonlyMap<string, string>
 
     if (verb === 'write') {
       writes[first] = rest.join(' ');
+    }
+
+    if (verb === 'draw') {
+      writes[first] = `base64:${PNG_OF_ONE_PIXEL}`;
     }
 
     if (verb === 'cat') {
