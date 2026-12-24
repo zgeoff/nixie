@@ -95,7 +95,7 @@ Everything else stays as in v1. These behaviours are easy to miss:
 - The line for a turn says what each tool worked on, how many memories came up, how full the context
   is and how long the turn took.
 - A card for something the assistant wants to do pops up over the page, and you answer it there. The
-  [approvals page](./rules.md#the-approvals-page) describes it.
+  [approvals page](./rules.md) describes it.
 - Your message cuts off the answer that the assistant is writing.
 - Stop cancels mail and other sends that are queued.
 - Tools show however far back you scroll.
@@ -346,7 +346,7 @@ await nixie.act('kernel.activity', { about: thread, fromMs, toMs, limit: 200 });
 - A link to `/?message=<messageID>` loads earlier pages until it holds that message. When it doesn't
   load, the page says so and offers to try again.
 - The page says which thread is on screen with `useShownThread`, which
-  [the activity page](./activity.md#what-nixie-knows-is-on-screen) describes.
+  [the activity page](./activity.md) describes.
 
 ### A forget on the page
 
