@@ -92,7 +92,7 @@ export function buildConnect(
 
       const address = toServerAddress(input.url);
 
-      const keyRef = await keys.put(tx, {
+      const kept = await keys.put(tx, {
         value: input.key,
         label: `the key of ${input.server}`,
         sites: {
@@ -110,7 +110,7 @@ export function buildConnect(
           name: input.server,
           connectedBy: tx.action.id,
           address: { ...address },
-          keyRef,
+          keyRef: kept.ref,
         },
       });
 
