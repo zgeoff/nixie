@@ -59,7 +59,10 @@ Everything else stays as in v1. A builder could overlook these behaviours:
   refused or has no server, and never once https connected and then failed.
 - nixie asks for Markdown first, then HTML, then plain text, and its user agent names nixie.
 - A page past the size limit comes back cut, and says so.
-- One URL has one link ID in a transcript, whether a search, a page or a mail showed it.
+- One URL has one link ID in a transcript, whether a search, a page or a mail showed it. Unlike in
+  v1, no two transcripts that still have their links share a number. A card's `describe` never hears
+  which conversation asked, so the number alone has to name the URL. An ID still opens only in its
+  own transcript.
 - A page that bot protection answered says so, and is never served from the stored copies.
 - The assistant never sees what a search costs.
 - Searches stop at 200 a day, from local midnight, and a failed one counts. The refusal says when
