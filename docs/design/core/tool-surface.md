@@ -64,7 +64,7 @@ const running = agent.create({
   buildSurface: (host) =>
     createToolSurface(host, {
       startsLoaded: ['memory.recall', 'web.search'], // the rest wait for a search
-      tools: { 'kernel.withdraw': { name: 'proposal_withdraw', description, fields } },
+      tools: { 'kernel.withdraw': { description, fields } }, // name: too, to rename a tool
       gate: skills.gate,
       threadNames, // what to call a thread in a sentence
       wordRuling: rules.renderHeld,
