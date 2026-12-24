@@ -10,6 +10,7 @@ export { createDeploymentProvider } from './providers/create-deployment-provider
 export { pickPlainHTTPIssue } from './providers/pick-plain-http-issue.ts';
 export { createOpenRouter } from './providers/create-open-router.ts';
 export { createOpenaiKey } from './providers/create-openai-key.ts';
+export { pickListedAddress } from './providers/pick-listed-address.ts';
 export { pickProviderID } from './providers/pick-provider-id.ts';
 export type { ModelSource } from './providers/types.ts';
 

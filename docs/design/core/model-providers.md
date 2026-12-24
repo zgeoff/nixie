@@ -380,6 +380,17 @@ for `renewal-failed`. So each adapter reports `auth` with no knowledge of secret
 | Responses, ChatGPT plan through a gateway | `chatgpt-plan`, not connected |
 | anything else                             | the model at home             |
 
+- For a provider in this table, `NIXIE_MODEL_BASE_URL` and `NIXIE_MODEL_CONTEXT_WINDOW` stay unset,
+  because the adapter holds both. nixie finds the provider that lists the model for the API and the
+  credential. An API key finds OpenRouter too, whose model IDs no other provider has.
+- A model at home needs both settings. nixie refuses the start when no provider lists the model and
+  either is missing.
+- nixie accepts the address of the provider that lists the model, however it is written, and sends
+  the key to the adapter's address. It refuses the address of another known provider. It refuses any
+  other address with no context window, so a mistyped one never gets the key. With a context window,
+  the address is a model at home.
+- nixie refuses a context window for a known provider, because the settings may lack the address of
+  a model at home.
 - A profile that no role names becomes a task model of the same name that asks first.
 - A stored choice of a model that the provider doesn't list stays, and waits with `model-gone`. The
   import can't choose such a model, so it reports the choice, and you choose again.
@@ -431,6 +442,8 @@ for `renewal-failed`. So each adapter reports `auth` with no knowledge of secret
   and your rules still judge each action. You may see it in answers that make no sense.
 - **A disconnected key still works at a provider that can't be told.** The page says to end it
   there.
+- **A release that stops listing the first model stops the start.** The refusal says what to set,
+  and the release before still starts.
 - **A price can be out of date until the next release.** The page dates its list.
 - **A provider that reports too little usage can take a task past its dollar limit.** You see it on
   the provider's bill.
