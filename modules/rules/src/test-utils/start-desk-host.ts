@@ -43,6 +43,7 @@ export async function startDeskHost(options: DeskOptions = {}) {
         alwaysAsk: [],
         neverAsk: [],
         neverStanding: [],
+        neverNamed: [],
         tapLevels: 'none',
         isPresent: (presence, level) =>
           presence.evidence === 'fresh' || presence.evidence === level,

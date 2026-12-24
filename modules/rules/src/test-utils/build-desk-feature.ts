@@ -16,7 +16,7 @@ const CHANGES = { changesData: true, undoable: false, widensAccess: false } as c
 export function buildDeskFeature(ports: DeskPorts) {
   const kit = defineFeature<object>()({
     name: 'desk',
-    subjects: { account: { shortIDPrefix: 'acc' } },
+    subjects: { account: { shortIDPrefix: 'acc' }, line: { shortIDPrefix: 'lin' } },
     migrations: [],
   });
 
@@ -88,14 +88,20 @@ export function buildDeskFeature(ports: DeskPorts) {
       from: field.id('desk.account'),
       provider: z.string().optional(),
       body: z.string().optional(),
+
+      // The open line it goes over, which has no event, so no short ID.
+      line: z.string().optional(),
     }),
-    content: ['from', 'provider', 'body'],
+    content: ['from', 'provider', 'body', 'line'],
     output: z.null(),
     impact: (input) => ({
       ...CHANGES,
       destinations: [{ kind: 'address', id: input.to }],
       contacts: [`https://${input.provider ?? 'api.post.example'}`],
-      uses: [{ type: 'desk.account', id: input.from }],
+      uses: [
+        { type: 'desk.account', id: input.from },
+        ...(input.line === undefined ? [] : [{ type: 'desk.line', id: input.line } as const]),
+      ],
     }),
     describe: (input) => ({
       sentence: `Send a mail to ${input.to}`,

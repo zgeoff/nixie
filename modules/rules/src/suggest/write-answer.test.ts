@@ -98,6 +98,30 @@ test('it keeps no free text of an action', async () => {
   ]);
 });
 
+test('it keeps no thing that comes and goes', async () => {
+  const desk = await startDeskHost({
+    suggest: { approvals: 3, windowDays: 30, quietDays: 30 },
+    consent: { neverNamed: ['desk.line'] },
+  });
+
+  const from = await desk.addAccount();
+
+  const asked = await desk.assistant.act('desk.mail', {
+    from,
+    to: 'kim@mail.example',
+    line: 'line-1',
+  });
+
+  await desk.answer(asked, 'approve');
+
+  const [kept] = await desk.testHost.readKindPayloads('rules.answer-kept');
+
+  expect(kept).toMatchObject({
+    kind: 'present',
+    payload: { uses: [{ type: 'desk.account', id: expect.stringMatching(/^acc_/u) }] },
+  });
+});
+
 test('it keeps and suggests nothing when the distribution leaves suggestions out', async () => {
   const desk = await startDeskHost();
 
