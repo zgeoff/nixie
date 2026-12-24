@@ -414,7 +414,7 @@ export async function startLockHost(options: LockHostOptions = {}) {
     listKept: async () => {
       const list = await read((wired) => vault.entries.list({ wired }));
 
-      return list.kept.map((kept) => ({ label: kept.label, isLocked: kept.keyID !== null }));
+      return list.kept.map((kept) => ({ label: kept.label, keyID: kept.keyID }));
     },
 
     // Unlocks with whatever key the action holds.

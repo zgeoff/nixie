@@ -1,6 +1,7 @@
 import { expect, expectTypeOf, test } from 'bun:test';
-import { toSettledResult } from '@zgeoff/std';
+import type { PutResult, PutSecret, PutTx } from '@heynixie/secrets';
 import invariant from 'tiny-invariant';
+import type { Vault } from './create-vault.ts';
 import { createTestLockClient } from './lock/cipher/test-utils/create-test-lock-client.ts';
 import { startGateHost } from './test-utils/start-gate-host.ts';
 import { startLockHost } from './test-utils/start-lock-host.ts';
@@ -1115,46 +1116,41 @@ test('it refuses to keep a new key pair under the lock of another, and keeps non
   await ctx.setUp(ctx.client, 'fern', 'code-moss');
 
   const ref = await ctx.put('sow-deep-at-dawn');
-
-  await ctx.lock([ref]);
-
+  const lockID = await ctx.lock([ref]);
   const actionID = await ctx.askUnlock(ref);
 
   await ctx.holdKey(ctx.client, 'fern', actionID, ref);
 
-  const put = await toSettledResult(
-    ctx.putUnder({ make: 'key-pair', label: 'gate' }, ref, actionID),
-  );
+  const put = ctx.putUnder({ make: 'key-pair', label: 'gate' }, ref, actionID);
 
-  expect({ put, kept: await ctx.listKept() }).toMatchObject({
-    put: {
-      status: 'rejected',
-      reason: { message: expect.stringContaining('a key pair can’t be locked') },
-    },
-    kept: [{ label: 'shed', isLocked: true }],
-  });
+  await expect(put).rejects.toThrow('a key pair can’t be locked');
+
+  const kept = await ctx.listKept();
+
+  expect(kept).toStrictEqual([{ label: 'shed', keyID: lockID }]);
 });
 
 test('it refuses to keep a new key pair with the lock of a secret that is open', async () => {
   const ctx = await setupTest();
   const ref = await ctx.put('sow-deep-at-dawn');
-  const put = await toSettledResult(ctx.putUnder({ make: 'key-pair', label: 'gate' }, ref));
 
-  expect({ put, kept: await ctx.listKept() }).toMatchObject({
-    put: {
-      status: 'rejected',
-      reason: { message: expect.stringContaining('a key pair can’t be locked') },
-    },
-    kept: [{ label: 'shed', isLocked: false }],
-  });
+  const put = ctx.putUnder({ make: 'key-pair', label: 'gate' }, ref);
+
+  await expect(put).rejects.toThrow('a key pair can’t be locked');
+
+  const kept = await ctx.listKept();
+
+  expect(kept).toStrictEqual([{ label: 'shed', keyID: null }]);
 });
 
-test('it takes no lock for a new key pair in its types', async () => {
-  const ctx = await setupTest();
-
-  const put = ctx.vault.entries.put<{ make: 'key-pair'; label: string }>;
-
-  expectTypeOf<Parameters<typeof put>[2]>().toEqualTypeOf<undefined>();
+test('it takes no lock for a new key pair in its types', () => {
+  expectTypeOf<Vault['entries']['put']>().not.toExtend<
+    (
+      tx: PutTx,
+      secret: Extract<PutSecret, { make: 'key-pair' }>,
+      lockWith: string,
+    ) => Promise<PutResult>
+  >();
 });
 
 test.each([
@@ -1182,9 +1178,7 @@ test.each([
   await ctx.setUp(ctx.client, 'fern', 'code-moss');
 
   const ref = await ctx.put('sow-deep-at-dawn');
-
-  await ctx.lock([ref]);
-
+  const lockID = await ctx.lock([ref]);
   const actionID = await ctx.askUnlock(ref);
 
   await ctx.holdKey(ctx.client, 'fern', actionID, ref);
@@ -1193,8 +1187,8 @@ test.each([
   const kept = await ctx.listKept();
 
   expect(kept).toStrictEqual([
-    { label: 'shed', isLocked: true },
-    { label: 'gate', isLocked: true },
+    { label: 'shed', keyID: lockID },
+    { label: 'gate', keyID: lockID },
   ]);
 });
 
