@@ -3,8 +3,8 @@ import { buildSecretMark } from './build-secret-mark.ts';
 import { findSecretPayload } from './find-secret-payload.ts';
 import { readCurrentRow } from './read-secret-value.ts';
 import type {
-  LockedPayload,
-  LockedValue,
+  SealedPayload,
+  SealedValue,
   SecretChange,
   SecretPayload,
   SecretReplace,
@@ -59,49 +59,49 @@ export async function writeSecretVersion<
   });
 }
 
-interface LockedVersion extends SecretVersion {
-  // left out for a removed one, which no lock holds any more
-  readonly lockID?: string;
+interface SealedVersion extends SecretVersion {
+  // left out for a removed one, which no key seals any more
+  readonly keyID?: string;
 }
 
 // The same for a value that nixie can't open, which the scrub can't know.
-export async function writeLockedVersion<
+export async function writeSealedVersion<
   Owner extends string,
   Type extends string,
   Tables extends TableShape<Tables>,
 >(
   tx: SecretsWriteTx<SecretsScope<Owner, Type, Tables>>,
   context: SecretContext<Owner, Type>,
-  sealed: LockedPayload,
-  version: LockedVersion,
+  kept: SealedPayload,
+  version: SealedVersion,
 ): Promise<void> {
   await tx.append({
     kind: context.kind,
     subject: tx.newSubject(context.subjectType),
     clear: { secret: { ...version } },
     payload: {
-      label: sealed.label,
-      ...(sealed.locked === null ? {} : { locked: { ...sealed.locked } }),
-      ...(sealed.shortID === null ? {} : { shortID: sealed.shortID }),
+      label: kept.label,
+      ...(kept.sealed === null ? {} : { sealed: { ...kept.sealed } }),
+      ...(kept.shortID === null ? {} : { shortID: kept.shortID }),
     },
   });
 }
 
-export interface SecretLockRequest {
+export interface SecretSealRequest {
   readonly ref: string;
-  readonly lockID: string;
-  readonly locked: LockedValue;
+  readonly keyID: string;
+  readonly sealed: SealedValue;
 }
 
 // Puts a sealed value in place of the present one, which the log forgets in the same write.
-export async function writeSecretLock<
+export async function writeSecretSeal<
   Owner extends string,
   Type extends string,
   Tables extends TableShape<Tables>,
 >(
   tx: SecretsWriteTx<SecretsScope<Owner, Type, Tables>>,
   context: SecretContext<Owner, Type>,
-  request: SecretLockRequest,
+  request: SecretSealRequest,
 ): Promise<SecretReplace> {
   const row = await readCurrentRow(tx, context.names, request.ref);
 
@@ -114,15 +114,15 @@ export async function writeSecretLock<
   const before = findSecretPayload(context.kind, opened);
   const version = row.version + 1;
 
-  await writeLockedVersion(
+  await writeSealedVersion(
     tx,
     context,
     {
-      locked: request.locked,
+      sealed: request.sealed,
       label: before?.label ?? null,
       shortID: before?.shortID ?? null,
     },
-    { ref: request.ref, version, change: 'locked', lockID: request.lockID },
+    { ref: request.ref, version, change: 'sealed', keyID: request.keyID },
   );
 
   await tx.forget({ type: context.subjectType, id: row.subject_id });
@@ -140,7 +140,7 @@ export interface SecretReplaceRequest {
   readonly old: 'forgotten' | 'dropped';
 
   // replaced when left out
-  readonly change?: 'replaced' | 'unlocked';
+  readonly change?: 'replaced' | 'opened';
 }
 
 // Compare-and-set against the version the caller read, so an earlier refresh can't overwrite a
@@ -217,11 +217,11 @@ export async function writeSecretWithdrawal<
   const withdrawn = { type: context.subjectType, id: row.subject_id };
 
   // Nobody can send it, so nothing of the value stays for a last use.
-  if (row.lock_id !== null || (sealed !== null && sealed.signingKey !== null)) {
-    await writeLockedVersion(
+  if (row.key_id !== null || (sealed !== null && sealed.signingKey !== null)) {
+    await writeSealedVersion(
       tx,
       context,
-      { locked: null, label: null, shortID: sealed?.shortID ?? null },
+      { sealed: null, label: null, shortID: sealed?.shortID ?? null },
       { ref, version, change: 'withdrawn' },
     );
 

@@ -169,7 +169,7 @@ function makeRunWithKey(
       input: request.input,
     });
 
-    if (locks === null || needs?.opens?.lockID !== given.lockID) {
+    if (locks === undefined || needs?.opens?.lockID !== given.lockID) {
       return { kind: 'tap-refused', why: 'wrong-key' };
     }
 

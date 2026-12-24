@@ -1,7 +1,7 @@
 import type { HostPlan } from '../types.ts';
 
 const ISSUE =
-  'the plan leaves the root key in what it scrubs: give rootKeyTexts to the vault, and pass its scrubText and scrubPayload in the plan';
+  'the plan leaves the root key in what it scrubs: give rootKeyTexts to the secrets service, and pass its scrubText and scrubPayload in the plan';
 
 // Why the plan would let the root key through to a model, a caller or the log, or null. It tries each
 // form of the key on the plan's own functions, and never names one.

@@ -99,10 +99,11 @@ of the kernel's own projections throws, unless the event's `clear` part is lost.
 `kernel.forget` refuses a subject that no event is about or copies and that no action worked for. It
 refuses a subject of the kernel's or the log's own, unless it is an action. It also refuses a
 subject whose feature declares it `neverForgotten`, such as a session, and names the feature that
-ends it. The feature that owns the subject can also say, in `forgetWidens`, that the forget lets
-nixie do more. The forget then counts as widening access. The rules feature says so of a rule whose
-retirement would widen access, because a forget also takes the rule out of force. It says the same
-of a rule in force that can't be read.
+ends it. The kernel stores what each feature declares, so it refuses the same subject at a start
+that leaves the feature out. The feature that owns the subject can also say, in `forgetWidens`, that
+the forget lets nixie do more. The forget then counts as widening access. The rules feature says so
+of a rule whose retirement would widen access, because a forget also takes the rule out of force. It
+says the same of a rule in force that can't be read.
 
 `erase` also erases a [damaged record](#what-the-root-key-protects), because it works from the
 stored rows and never opens the payload. The key goes, so nothing can read the record again. When a

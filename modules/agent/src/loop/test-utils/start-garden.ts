@@ -172,7 +172,7 @@ export async function startGarden(options: GardenOptions = {}) {
         asks: buildGardenAsks({ model, send: sendBytes, atOnce: options.asksAtOnce }),
       },
       watchedThreadID: 'bed',
-      vault: {
+      scrubber: {
         scrubText: (text) => (secret === undefined ? text : text.replaceAll(secret, '[secret]')),
         scanText: (text) =>
           secret !== undefined && text.includes(secret) ? { rule: 'known-secret' } : null,

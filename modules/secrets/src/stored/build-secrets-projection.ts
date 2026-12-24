@@ -60,7 +60,7 @@ export function buildSecretsProjection<Tables extends TableShape<Tables>>(
         is_unsure: clear.isUnsure === true ? 1 : 0,
         is_ended: 0,
         renewed_at_ms: event.atMs,
-        lock_id: clear.lockID ?? null,
+        key_id: clear.keyID ?? null,
       };
 
       await toTableWriter<SecretRow>(db)

@@ -15,7 +15,7 @@ import type { BeginTx, KeptGrants, SignInBrowsers, SignInHooks } from './types.t
 export interface ServiceScope {
   readonly name: 'secrets';
   readonly tables: ServiceTables;
-  readonly subjects: 'secrets.secret' | 'secrets.sign-in' | 'secrets.lock';
+  readonly subjects: 'secrets.secret' | 'secrets.sign-in';
 }
 
 interface TokenToKeep {

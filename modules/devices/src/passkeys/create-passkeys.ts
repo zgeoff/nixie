@@ -10,7 +10,6 @@ import type {
   AddedPasskey,
   DeviceKit,
   DeviceScope,
-  DevicesOptions,
   PasskeyAddition,
   PasskeyPort,
   SetUp,
@@ -39,7 +38,6 @@ export interface PasskeysOptions {
   // Throws while the service is not running.
   readonly readContext: () => ServiceContext;
 
-  readonly onPasskeyAdded: DevicesOptions['onPasskeyAdded'];
   readonly endParts: PasskeyEndParts;
 }
 
@@ -201,7 +199,6 @@ export function createPasskeys(options: PasskeysOptions): Passkeys {
             credential,
             label: request.label,
             lockCopy: request.lockCopy ?? null,
-            onPasskeyAdded: options.onPasskeyAdded,
             endParts: options.endParts,
           }),
         );
@@ -243,7 +240,6 @@ interface NewPasskey {
   readonly credential: NewCredential;
   readonly label: string | null;
   readonly lockCopy: PasskeyAddition['lockCopy'];
-  readonly onPasskeyAdded: DevicesOptions['onPasskeyAdded'];
   readonly endParts: PasskeyEndParts;
 }
 
@@ -295,13 +291,11 @@ async function writeNewPasskey(tx: WriteTx<DeviceScope>, added: NewPasskey): Pro
     },
   });
 
-  for (const onPasskeyAdded of added.onPasskeyAdded) {
-    await onPasskeyAdded(tx.wired, {
-      passkeyID: subject.id,
-      allowedBy: check.allowedBy.kind === 'passkey' ? check.allowedBy.passkeyID : null,
-      lockCopy: added.lockCopy,
-    });
-  }
+  await added.endParts.hooks?.onAdded(tx.wired, {
+    passkeyID: subject.id,
+    allowedBy: check.allowedBy.kind === 'passkey' ? check.allowedBy.passkeyID : null,
+    lockCopy: added.lockCopy,
+  });
 
   return { kind: 'added', passkeyID: subject.id, ended: [...ended] };
 }

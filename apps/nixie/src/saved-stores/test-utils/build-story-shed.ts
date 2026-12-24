@@ -25,7 +25,7 @@ const CHANGES: Impact = {
 // Keeps the story's secrets, and saves files with options that you can't give. A saved store names its
 // operations and its type of secret, so both stay for good. An action takes the name of a secret and
 // never its value, as the value would otherwise be stored in the action too.
-export function buildStoryShed(): ReturnType<AddToNixie> {
+export function buildStoryShed(vault: Parameters<AddToNixie>[0]): ReturnType<AddToNixie> {
   const kit = defineFeature<object>()({
     name: 'shed',
     subjects: {},
@@ -57,11 +57,19 @@ export function buildStoryShed(): ReturnType<AddToNixie> {
         impact: () => ({ ...CHANGES, contacts: [STORY_ACCOUNTS] }),
         describe: (input) => ({ sentence: `Keep the key of the ${input.name}.`, fields: [] }),
         apply: async (tx, input) => {
-          const secret = STORY_SECRETS.get(input.name);
+          const added = await keys.put(tx, pickStorySecret(input.name));
 
-          invariant(secret !== undefined, `the story has no key of the ${input.name}`);
-
-          const added = await keys.put(tx, secret);
+          return done({ ref: added.ref });
+        },
+      }),
+      'shed.keep-entry': kit.operation({
+        description: "Keeps one of the story's secrets in the vault, where it can be locked.",
+        input: NAMED,
+        output: REF,
+        impact: () => CHANGES,
+        describe: (input) => ({ sentence: `Keep the key of the ${input.name}.`, fields: [] }),
+        apply: async (tx, input) => {
+          const added = await vault.entries.put(tx, pickStorySecret(input.name));
 
           return done({ ref: added.ref });
         },
@@ -94,13 +102,13 @@ export function buildStoryShed(): ReturnType<AddToNixie> {
         },
       }),
       'shed.lock': kit.operation({
-        description: 'Locks a kept secret.',
+        description: 'Locks a secret of the vault.',
         input: REF,
         output: LOCKED,
         impact: () => CHANGES,
         describe: () => ({ sentence: 'Lock a key.', fields: [] }),
         apply: async (tx, input) => {
-          const locked = await keys.lock(tx, [input.ref]);
+          const locked = await vault.entries.lock(tx, [input.ref]);
 
           return done(locked);
         },
@@ -133,20 +141,21 @@ export function buildStoryShed(): ReturnType<AddToNixie> {
         impact: () => ({ ...CHANGES, changesData: false }),
         describe: () => ({ sentence: 'List the keys.', fields: [] }),
         apply: async (tx) => {
-          const list = await keys.list(tx);
+          const own = await keys.list(tx);
+          const entries = await vault.entries.list(tx);
 
           // trouble is left out, because nixie holds it only in memory.
-          const kept = list.kept.map((entry) => ({
+          const kept = [...own.kept, ...entries.kept].map((entry) => ({
             ref: entry.ref,
             label: entry.label,
             sites: entry.sites,
             isEnded: entry.isEnded,
             isTooShortToScrub: entry.isTooShortToScrub,
             fingerprint: entry.fingerprint,
-            lockID: entry.lockID,
+            keyID: entry.keyID,
           }));
 
-          return done(z.json().parse({ kept, removed: list.removed }));
+          return done(z.json().parse({ kept, removed: [...own.removed, ...entries.removed] }));
         },
       }),
     },
@@ -156,6 +165,7 @@ export function buildStoryShed(): ReturnType<AddToNixie> {
     features: [feature],
     rows: {
       'shed.keep': ['you'],
+      'shed.keep-entry': ['you'],
       'shed.replace': ['you'],
       'shed.remove': ['you'],
       'shed.list': ['you'],
@@ -163,6 +173,14 @@ export function buildStoryShed(): ReturnType<AddToNixie> {
       'shed.save-file': ['you'],
     },
   };
+}
+
+function pickStorySecret(name: string) {
+  const secret = STORY_SECRETS.get(name);
+
+  invariant(secret !== undefined, `the story has no key of the ${name}`);
+
+  return secret;
 }
 
 function pickStoryFile(name: string) {

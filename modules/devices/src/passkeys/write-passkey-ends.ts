@@ -1,10 +1,10 @@
-import type { WiredPort, WriteTx } from '@heynixie/kernel';
+import type { WriteTx } from '@heynixie/kernel';
 import { PASSKEY_SUBJECT_TYPE } from '../constants.ts';
-import type { DeviceScope, PasskeyRow } from '../types.ts';
+import type { DeviceScope, DevicesOptions, PasskeyRow } from '../types.ts';
 
 export interface PasskeyEndParts {
-  // Each runs in the write that ends a passkey.
-  readonly onPasskeyEnd: readonly WiredPort<[passkeyID: string], void>[];
+  // Whoever is told of each passkey in the write that adds or ends it.
+  readonly hooks: DevicesOptions['passkeyHooks'];
 
   // Hears of each passkey once its end has committed.
   readonly onEnded: (passkeyID: string) => void;
@@ -30,9 +30,7 @@ export async function writePasskeyEnds(
       payload: { how: ending.how, by: ending.by },
     });
 
-    for (const onPasskeyEnd of parts.onPasskeyEnd) {
-      await onPasskeyEnd(tx.wired, passkey.passkey_id);
-    }
+    await parts.hooks?.onEnd(tx.wired, passkey.passkey_id);
 
     tx.afterCommit(() => {
       parts.onEnded(passkey.passkey_id);

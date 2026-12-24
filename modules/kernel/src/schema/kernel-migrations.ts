@@ -9,6 +9,7 @@ import {
   createHoldTables,
 } from '../holds/create-hold-tables.ts';
 import { createInstallationTables } from '../installation/create-installation-tables.ts';
+import { createNeverForgottenTable } from '../installation/create-never-forgotten-table.ts';
 import { createNoticeTables } from '../notices/create-notice-tables.ts';
 import { createQuestionTables } from '../questions/create-question-tables.ts';
 import { createReachTables } from '../reach/create-reach-tables.ts';
@@ -38,6 +39,7 @@ export const KERNEL_MIGRATIONS: readonly Migration[] = [
   { name: 'add-private-openings', up: addPrivateOpenings },
   { name: 'add-question-answered-from', up: addQuestionAnsweredFrom },
   { name: 'add-past-restores', up: addPastRestores },
+  { name: 'create-never-forgotten', up: createNeverForgottenTable },
 ];
 
 async function createActionTables(db: Kysely<unknown>): Promise<void> {

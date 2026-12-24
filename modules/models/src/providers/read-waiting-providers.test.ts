@@ -5,7 +5,7 @@ import { createModels } from '../create-models.ts';
 import { buildTestProvider } from '../test-utils/build-test-provider.ts';
 
 async function setupTest() {
-  const vault = secrets.create({ alsoKnown: new Set() });
+  const secretsService = secrets.create({ alsoKnown: new Set() });
 
   const models = createModels({
     providers: [buildTestProvider({ id: 'orchard' }), buildTestProvider({ id: 'meadow' })],
@@ -13,7 +13,7 @@ async function setupTest() {
 
   const testHost = await startTestHost({
     features: [models.feature],
-    services: [vault],
+    services: [secretsService],
     startMs: Date.parse('2027-03-01T00:00:00Z'),
   });
 

@@ -226,7 +226,7 @@ async function setupTest() {
     const assistantAgent = agent.create({
       harness: null,
       model: { readModel: () => Promise.reject(new Error('no thread here has a model')) },
-      vault: { scrubText: (text) => text, scanText: () => null },
+      scrubber: { scrubText: (text) => text, scanText: () => null },
       watchedThreadID: 'home',
       surfaces: [execute.surface],
       readContext: () => Promise.resolve([]),

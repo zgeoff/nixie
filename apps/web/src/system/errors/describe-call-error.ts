@@ -4,7 +4,6 @@ import { ActionFailureError } from '../act/action-failure-error.ts';
 import { NoAnswerError } from '../act/no-answer-error.ts';
 import { SendEndingError } from '../act/send-ending-error.ts';
 import { TapEndError } from '../act/tap-end-error.ts';
-import { describeLockClosed } from '../locked-secrets/describe-lock-closed.ts';
 import type { UnfinishedResult } from '../types.ts';
 import { pickField } from '../utils/pick-field.ts';
 
@@ -119,7 +118,7 @@ function describeTapEnd(end: TapEndError['end']): string {
     )
     .with({ kind: 'tap-cancelled' }, () => 'You closed the passkey sheet, so nothing changed.')
     .with({ kind: 'no-passkey' }, () => 'This takes a passkey, so nothing changed. Add one first.')
-    .with({ kind: 'lock-closed' }, (closed) => describeLockClosed(closed.why))
+    .with({ kind: 'lock-closed' }, (closed) => closed.sentence)
     .with(
       { kind: 'tap-refused', why: 'wrong-key' },
       () => 'The key of your passkey did not open it, so nothing changed. Press again.',

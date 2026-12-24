@@ -86,9 +86,9 @@ export const TAP_LEVELS = {
   'devices.issue-code': 'none',
   'devices.revoke-passkey': 'fresh',
   'devices.set-auto-lock': 'fresh',
-  'secrets.set-up-lock': 'fresh',
-  'secrets.add-lock-copy': 'fresh',
-  'secrets.replace-recovery-copy': 'fresh',
+  'vault.set-up-lock': 'fresh',
+  'vault.add-lock-copy': 'fresh',
+  'vault.replace-recovery-copy': 'fresh',
   'secrets.reveal': 'fresh',
 } as const satisfies Partial<Record<keyof NixieOperations, Tap>>;
 

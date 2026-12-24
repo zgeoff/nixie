@@ -36,7 +36,7 @@ async function setupTest(options: Partial<ModelsOptions<TestProfile>> = {}) {
   const providers = [buildTestProvider({ id: 'orchard' }), buildTestProvider({ id: 'meadow' })];
 
   const createParts = (next: Partial<ModelsOptions<TestProfile>>) => ({
-    vault: secrets.create({ alsoKnown: new Set() }),
+    secretsService: secrets.create({ alsoKnown: new Set() }),
     models: createModels({ providers, ...next }),
   });
 
@@ -44,10 +44,10 @@ async function setupTest(options: Partial<ModelsOptions<TestProfile>> = {}) {
 
   let testHost = await startTestHost({
     features: [built.models.feature],
-    services: [built.vault],
+    services: [built.secretsService],
     startMs: 1_000_000,
     workers: 'running',
-    scrubText: (text) => built.vault.scrubText(text),
+    scrubText: (text) => built.secretsService.scrubText(text),
     log: (kind, fields) => {
       lines.push(JSON.stringify([kind, fields]));
     },
@@ -88,7 +88,7 @@ async function setupTest(options: Partial<ModelsOptions<TestProfile>> = {}) {
         throw new Error('the model waits');
       }
 
-      const sealing = withSecrets(network, built.vault.unsealing);
+      const sealing = withSecrets(network, built.secretsService.unsealing);
 
       const places = model.reaches.map((reach) => ({
         origin: reach.origin,
@@ -110,7 +110,7 @@ async function setupTest(options: Partial<ModelsOptions<TestProfile>> = {}) {
     restart: async (next: Partial<ModelsOptions<TestProfile>>) => {
       built = createParts(next);
 
-      testHost = await testHost.restart([built.models.feature], [built.vault]);
+      testHost = await testHost.restart([built.models.feature], [built.secretsService]);
 
       await waitForQuiet();
     },

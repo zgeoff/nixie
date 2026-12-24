@@ -5,10 +5,10 @@ import { createModels } from '../create-models.ts';
 import { buildTestProvider } from '../test-utils/build-test-provider.ts';
 
 test('it says what to paste when a provider that takes a key gets none', async () => {
-  const vault = secrets.create({ alsoKnown: new Set() });
+  const secretsService = secrets.create({ alsoKnown: new Set() });
   const models = createModels({ providers: [buildTestProvider({ id: 'orchard' })] });
 
-  const testHost = await startTestHost({ features: [models.feature], services: [vault] });
+  const testHost = await startTestHost({ features: [models.feature], services: [secretsService] });
   const refused = await testHost.capability().actByName('models.connect', { provider: 'orchard' });
 
   expect(refused).toMatchObject({

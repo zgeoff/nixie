@@ -11,7 +11,7 @@ test('it returns what a version seals', () => {
     value: 'trowel-token-1',
     label: 'seed shop',
     shortID: null,
-    locked: null,
+    sealed: null,
     signingKey: null,
   });
 });

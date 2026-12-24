@@ -18,41 +18,26 @@ interface OpenSecret extends EarlierSecret {
   readonly sealed?: undefined;
 }
 
-export interface SealedByLock {
-  // Under the entry's key, as base64url: a 12-byte IV, then the AES-GCM ciphertext and tag.
+export interface EarlierSealed {
+  // The key that seals the value, by the ID that its holder gave it here.
+  readonly keyID: string;
+
+  // Under that key, as base64url: a 12-byte IV, then the AES-GCM ciphertext and tag.
   readonly value: string;
 
   // The ID that the earlier nixie bound the value to.
   readonly boundTo: string;
-
-  // The entry's key, sealed to the public half of the lock. null for an entry that only a passkey of
-  // the earlier nixie opens.
-  readonly key: string | null;
 }
 
-interface LockedSecret extends EarlierSecret {
-  readonly sealed: SealedByLock;
+interface SealedSecret extends EarlierSecret {
+  readonly sealed: EarlierSealed;
   readonly value?: undefined;
 }
 
-export type ImportedSecret = OpenSecret | LockedSecret;
-
-// The key pair of an earlier nixie's locks. Each text is base64url.
-export interface ImportedLock {
-  readonly publicKey: string;
-
-  // What the recovery code derived its key with.
-  readonly salt: string;
-
-  // null when no recovery code was made
-  readonly recoveryCopy: string | null;
-}
+export type ImportedSecret = OpenSecret | SealedSecret;
 
 export interface KeptImport {
   readonly kept: readonly ImportedSecret[];
-
-  // null when nothing is locked
-  readonly lock: ImportedLock | null;
 
   // Whose act the import is, and when.
   readonly actorID: string;

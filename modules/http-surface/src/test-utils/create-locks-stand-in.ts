@@ -1,6 +1,4 @@
-import type { HTTPTransportOptions } from '../types.ts';
-
-type LocksPort = NonNullable<HTTPTransportOptions['locks']>;
+import type { LocksPort } from '../types.ts';
 
 type LockNeeds = NonNullable<Awaited<ReturnType<LocksPort['readNeeds']>>>;
 
@@ -12,7 +10,7 @@ export interface LocksStandIn extends LocksPort {
   readonly refuseKeys: () => void;
 }
 
-// The secrets service's locks, kept in memory, for the transport's tests. It takes any key.
+// Locks kept in memory, for the transport's tests. It takes any key.
 export function createLocksStandIn(needs: Readonly<Record<string, LockNeeds>>): LocksStandIn {
   const calls: unknown[] = [];
   const state = { isRefusing: false };

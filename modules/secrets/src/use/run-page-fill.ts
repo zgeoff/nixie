@@ -13,9 +13,9 @@ import { parseSecureOrigin } from './parse-secure-origin.ts';
 import { pickFillPlace } from './pick-fill-place.ts';
 import type { FillOpening, FillPage, FillReport, FoundPage, HeldFill, SecretUse } from './types.ts';
 
-// Opens the locked secrets of these refs with the key that the action's tap brought, which then opens
+// Opens the sealed secrets of these refs with the key that the action may use, which then opens
 // nothing more. It throws when there is none, and uses no key up once the signal has aborted.
-export type OpenLocked = (
+export type OpenSealed = (
   actionID: ActionID,
   refs: readonly string[],
   signal: AbortSignal,
@@ -24,7 +24,7 @@ export type OpenLocked = (
 export interface PageFillPlan {
   readonly typed: TypedValues;
   readonly scrub: SecretScrub;
-  readonly openLocked: OpenLocked;
+  readonly openSealed: OpenSealed;
 }
 
 interface FailedOpening {
@@ -179,7 +179,7 @@ async function readFields(run: FillRun, page: FoundPage): Promise<FillOpening> {
 interface OpenedValue {
   readonly control: string;
   readonly cardPart: CardPart | undefined;
-  readonly isLocked: boolean;
+  readonly isSealed: boolean;
   readonly value: string;
   readonly origins: readonly string[];
 }
@@ -192,14 +192,14 @@ async function readValues(
 
   const present = new Map<string, string>();
 
-  const locked: string[] = [];
+  const sealed: string[] = [];
 
   for (const field of placed) {
     const read = await field.use.source.read(run.signal);
 
     match(read)
-      .with({ kind: 'locked' }, () => {
-        locked.push(field.use.ref);
+      .with({ kind: 'sealed' }, () => {
+        sealed.push(field.use.ref);
       })
       .with({ kind: 'present' }, (found) => {
         present.set(field.use.ref, found.value);
@@ -214,11 +214,11 @@ async function readValues(
   // A fill that is over uses up no key.
   run.signal.throwIfAborted();
 
-  // The scrub's lasting list never gets what a tap opened, which is known while it is on the page.
+  // The scrub's lasting list never gets what a key opened, which is known while it is on the page.
   const opened =
-    locked.length === 0
+    sealed.length === 0
       ? null
-      : await plan.openLocked(run.fill.attempt.actionID, locked, run.signal);
+      : await plan.openSealed(run.fill.attempt.actionID, sealed, run.signal);
 
   return placed.map((field) => {
     const value = present.get(field.use.ref) ?? opened?.get(field.use.ref);
@@ -230,7 +230,7 @@ async function readValues(
     return {
       control: field.control,
       cardPart: findCardPart(field.use.sites),
-      isLocked: locked.includes(field.use.ref),
+      isSealed: sealed.includes(field.use.ref),
       value,
       origins: field.origins,
     };

@@ -62,7 +62,7 @@ export interface NixieReach {
 
 export interface NixieAssistantNeeds {
   readonly files: FilesService;
-  readonly vault: Pick<SecretsService, 'scrubText' | 'scanText'>;
+  readonly secretsService: Pick<SecretsService, 'scrubText' | 'scanText'>;
   readonly ruling: Pick<ReturnType<typeof createRules>, 'readTaskProposal' | 'takeBackTask'>;
   readonly modelChoice: ReturnType<typeof createModels<ProviderProfile>>;
 
@@ -234,7 +234,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       readSandboxHost: needs.readSandboxHost,
       alsoWakesOn: ['rules.rule'],
     }),
-    vault: needs.vault,
+    scrubber: needs.secretsService,
     watchedThreadID: CONVERSATION_THREAD_ID,
     readContext: makeContextReader({
       nowMs: () => parts.clock.now(),

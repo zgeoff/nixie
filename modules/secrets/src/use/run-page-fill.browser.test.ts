@@ -2,13 +2,9 @@ import { expect, test } from 'bun:test';
 import type { ActionID } from '@heynixie/kernel';
 import { manualClock } from '@heynixie/kernel/test-utils';
 import { toTagged } from '@zgeoff/std';
-import { waitFor } from '@zgeoff/testing';
-import invariant from 'tiny-invariant';
-import { createTestLockClient } from '../lock/cipher/test-utils/create-test-lock-client.ts';
 import { createSecretScrub } from '../scrub/create-secret-scrub.ts';
 import { buildTypedField } from '../test-utils/build-typed-field.ts';
 import { openChromeTab } from '../test-utils/open-chrome-tab.ts';
-import { startLockHost } from '../test-utils/start-lock-host.ts';
 import { createSecretDoor } from './create-secret-door.ts';
 
 // A checkout in a real Chrome tab, which a card may fill where the approved action says.
@@ -16,7 +12,7 @@ async function setupTest() {
   const door = createSecretDoor({
     clock: manualClock(0),
     scrub: createSecretScrub(),
-    openLocked: () => Promise.resolve(new Map()),
+    openSealed: () => Promise.resolve(new Map()),
   });
 
   const pay = '<button data-control="E9" onclick="document.body.append(\'Sent\')">Pay</button>';
@@ -53,47 +49,6 @@ async function setupTest() {
       ),
   };
 }
-
-test('it types a locked password that nixie made into the page in Chrome, once your passkey opened it', async () => {
-  const tab = await openChromeTab({
-    'https://shed.test/':
-      '<input data-control="E1" type="password"><button data-control="E9">Sign in</button>',
-  });
-
-  const host = await startLockHost({ fillPage: tab.fillPage });
-
-  const client = createTestLockClient();
-
-  host.live.add('fern');
-
-  await host.setUp(client, 'fern', 'code-moss');
-  await tab.goTo('https://shed.test/');
-
-  const made = await host.you.act('safe.make', { label: 'Shed door' });
-
-  invariant(made.kind === 'done', made.kind);
-
-  const shown = await host.you.act('secrets.reveal', { ref: made.value.ref });
-
-  invariant(shown.kind === 'done', shown.kind);
-
-  await host.you.act('safe.lock', { refs: [made.value.ref] });
-  await host.you.act('safe.sign-in', { refs: [made.value.ref] });
-
-  const approval = await host.readApproval();
-  const before = await tab.readValues();
-
-  await host.actWithTap(client, 'fern', 'kernel.answer', approval);
-
-  await waitFor(async () => {
-    const values = await tab.readValues();
-
-    expect({ before, values }).toStrictEqual({
-      before: { E1: '', E9: '' },
-      values: { E1: shown.value.value, E9: '' },
-    });
-  });
-});
 
 test('it types a card into a payment frame that the action names', async () => {
   const ctx = await setupTest();

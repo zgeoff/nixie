@@ -40,7 +40,7 @@ import extension, and `./guest-main` is the entry that runs inside a sandbox.
 | `modules/kernel`            | core         | runs operations under the user's policy: actions, keyed repeats, questions, sends and the feature kit                                                                  | `./import`, `./test-utils`              |
 | `modules/sandboxes`         | core         | the sandboxes service: sandboxes that features open, persistent or disposable, and the clean-up of what nobody holds                                                   | `./test-utils`                          |
 | `modules/search`            | core         | the search service: keyword and vector search over the event kinds that features declare, held in memory and fed by the event log                                      | `./test-utils`                          |
-| `modules/secrets`           | core         | the secrets service: keeps each feature's secret values, hands out sealed secrets, renews sign-ins, and scrubs every known value                                       |                                         |
+| `modules/secrets`           | core         | the secrets service: keeps each feature's secret values, hands out sealed secrets, renews sign-ins, and scrubs every known value                                       | `./test-utils`                          |
 | `modules/settings`          | core         | a feature's own settings: a schema, defaults, changes checked against the version read, and an audit line per change                                                   |                                         |
 | `modules/storage`           | core         | the one writer over SQLite through Kysely: transactions, savepoints, commit hooks, per-owner tables and migrations                                                     | `./test-utils`                          |
 | `modules/threads`           | core         | the threads service: threads that features deliver typed messages to, and the steps of whatever runs them                                                              | `./import`, `./test-utils`              |
@@ -63,6 +63,7 @@ import extension, and `./guest-main` is the entry that runs inside a sandbox.
 | `modules/skills`            | feature      | the skills the model reads, the user's and its own, and the gate that shows one before a tool it covers                                                                | `./import`                              |
 | `modules/tasks`             | feature      | tasks: an ongoing one works on one thread, a one-off on a thread for each run, with its limits, its waits and what it may do                                           |                                         |
 | `modules/time`              | feature      | the time now, and the triggers that fire at one time or on a schedule                                                                                                  |                                         |
+| `modules/vault`             | feature      | the passkey locks: the copies and the recovery code that open them, and the keys that seal the vault's secrets                                                         |                                         |
 | `libs/backup-set`           | lib          | the backup sets that nixie and the backup job share: their file names, what each file holds, and which keys fit which data                                             | `./test-utils`                          |
 | `libs/contract`             | lib          | the oRPC contract of nixie's API, and the link every client calls it with                                                                                              | `./host`, `./test-utils`                |
 | `libs/environment`          | lib          | a distribution's settings from the environment, with a refusal for each name or value it can't read                                                                    |                                         |
@@ -180,7 +181,8 @@ Run each check from the repo root. CI runs every one of them on each pull reques
   whose package is in no zone;
 - `bun:sqlite` outside the SQLite store, storage's test helper and the v1 reader, and the Kysely
   SQLite dialect outside the first two;
-- `node:crypto` and `crypto.subtle` outside the event log and the v1 cipher files;
+- `node:crypto` and `crypto.subtle` outside the event log, the v1 cipher files, the vault's lock
+  cipher, and the files of the secrets service that seal a value or make one;
 - `@heynixie/store-sqlite` outside apps and migration;
 - the ONNX runtime and its tokenizer outside `adapters/encoder-onnx`, imp's client outside
   `adapters/sandbox-imp`, the provider package outside `adapters/model-provider/src/guest/`, the CEL

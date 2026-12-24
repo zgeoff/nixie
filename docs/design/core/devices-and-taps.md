@@ -75,9 +75,7 @@ const signedIn = createDevices({
   transport: 'http',
   onSessionEnd: [notifications.handleSessionEnd, screens.handleSessionEnd],
   onLockByHand: [calls.handleLock],
-  onPasskeyAdded: [secrets.handlePasskeyAdded],
-  onPasskeyEnd: [secrets.handlePasskeyEnd],
-  readPasskeyNeeds: secrets.readPasskeyNeeds,
+  passkeyHooks: vault.passkeyHooks,
 });
 const services = [signedIn /* …the rest */];
 const policy = signedIn.guard(rules.policy); // the rules hold tapLevels, and get isPresent from here
@@ -94,10 +92,16 @@ interface DevicesOptions {
   // Each of these runs in devices' own write, and gets it first.
   onSessionEnd?: readonly WiredPort<[sessionID: string, how: SessionEnd], void>[];
   onLockByHand?: readonly WiredPort<[sessionID: string], void>[]; // never for an idle lock
-  // The next three are required, because a lock would fail unseen without them. [] or null for none.
-  onPasskeyAdded: readonly WiredPort<[added: AddedPasskey], void>[]; // locked-secrets.md has its shape
-  onPasskeyEnd: readonly WiredPort<[passkeyID: string], void>[];
-  readPasskeyNeeds: WiredReadPort<[passkeyID: string], readonly string[]> | null; // ['2 locked secrets']
+  // For whatever only a passkey opens, such as the vault's locks. Left out, nothing needs a passkey.
+  passkeyHooks?: PasskeyHooks;
+}
+
+// All three come together, because a lock would fail unseen without one. The first two run in the
+// write that adds or ends the passkey.
+interface PasskeyHooks {
+  onAdded: WiredPort<[added: AddedPasskey], void>; // vault-locks.md has its shape
+  onEnd: WiredPort<[passkeyID: string], void>;
+  readNeeds: WiredReadPort<[passkeyID: string], readonly string[]>; // ['2 locked secrets']
 }
 
 type SessionEnd = 'signed-out' | 'lapsed' | 'restored';
@@ -139,6 +143,8 @@ signedIn.sessionKinds; // as declared, the first kind first
 
 // These run in the caller's transaction.
 isSessionLive: WiredReadPort<[sessionID: string], boolean>;
+isPasskeyLive: WiredReadPort<[passkeyID: string], boolean>;
+hasPasskeyEnded: WiredReadPort<[passkeyID: string], boolean>; // no for one that nixie holds no record of
 isSessionOpen: WiredReadPort<[sessionID: string], boolean>; // live, and not locked now
 hasLock: WiredReadPort<[sessionID: string], boolean>; // locked now, or locks by itself
 readDeviceName: WiredReadPort<[sessionID: string], string | null>; // built
@@ -150,7 +156,7 @@ readDeviceName: WiredReadPort<[sessionID: string], string | null>; // built
 // The web server, for one act.
 const asked = await signedIn.taps.ask({ sessionID, purpose, salt });
 // → { kind: 'asked', options, passkeys: [{ passkeyID, credentialID }] } or { kind: 'no-passkey' }
-// salt: from secrets, for the key that a passkey derives. Devices never sees that key
+// salt: from the vault, for the key that a passkey derives. Devices never sees that key
 // passkeys: for a page that offers only the passkeys with a copy of the lock's key
 
 const tap = await signedIn.taps.verify({ sessionID, purpose, evidence });
@@ -316,10 +322,10 @@ Passkeys:
   passkeys end in the same write.
 - `endsOthers` works only with a host code. Locked secrets then stay closed until you type the
   recovery code, which gives the new passkey a copy of the lock's key.
-- An added passkey names the passkey whose tap allowed it, or null for a code. Secrets keeps the new
-  copy only when that passkey holds one.
-- `devices.revoke-passkey` asks `readPasskeyNeeds` in its own write, and refuses when it answers
-  anything.
+- An added passkey names the passkey whose tap allowed it, or null for a code. The vault keeps the
+  new copy only when that passkey holds one.
+- `devices.revoke-passkey` asks `readNeeds` of `passkeyHooks` in its own write, and refuses when it
+  answers anything.
 - A passkey added with no label takes the name of the browser that added it.
 - All passkeys share one random user handle. The options ask for a discoverable credential, user
   verification and no attestation.
@@ -385,8 +391,7 @@ stolen session can read, but it can't widen a rule, add a passkey or open a lock
 3. Add passkeys, taps and the window, and then turn `tapLevels` on. A tap and a window already carry
    `lockNumber`.
 4. Build [the lock](browser-lock.md), with the purpose `unlock`.
-5. Add `salt`, `lockCopy`, `readPasskeyNeeds` and `neededFor`, with `onPasskeyAdded` and
-   `onPasskeyEnd`, once secrets has locks.
+5. Add `salt`, `lockCopy`, `neededFor` and `passkeyHooks`, once the vault has locks.
 
 **Write these tests first:**
 

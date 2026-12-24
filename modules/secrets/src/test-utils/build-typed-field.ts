@@ -6,8 +6,8 @@ export interface StandInField {
   readonly control: string;
   readonly value: string;
 
-  // Only the key of a tap opens it, so value is not read.
-  readonly isLocked?: boolean;
+  // Only a key that nixie keeps nowhere opens it, so value is not read.
+  readonly isSealed?: boolean;
 
   // null for a card that goes where the approved action says
   readonly origins: readonly string[] | null;
@@ -17,7 +17,7 @@ export interface StandInField {
 // A field to fill whose secret has its control's name as its ref.
 export function buildTypedField(field: StandInField): HeldFill['fields'][number] {
   const read: SecretRead =
-    field.isLocked === true ? { kind: 'locked' } : { kind: 'present', value: field.value };
+    field.isSealed === true ? { kind: 'sealed' } : { kind: 'present', value: field.value };
 
   const use: SecretUse = {
     ref: parseSecretRef(field.control),

@@ -13,7 +13,6 @@ test('it puts the home page first, then the system pages, then the other modules
     { label: 'Approvals', to: '/approvals' },
     { label: 'Activity', to: '/activity' },
     { label: 'Lock', to: '/lock' },
-    { label: 'Locked secrets', to: '/locked-secrets' },
     { label: 'Garden', to: '/garden' },
     { label: 'Shed', to: '/shed' },
   ]);
@@ -24,6 +23,5 @@ test('it shows only the system pages when the build lists no module', () => {
     { label: 'Approvals', to: '/approvals' },
     { label: 'Activity', to: '/activity' },
     { label: 'Lock', to: '/lock' },
-    { label: 'Locked secrets', to: '/locked-secrets' },
   ]);
 });

@@ -1,0 +1,111 @@
+import type { AskedFrom } from '@heynixie/kernel';
+import { z } from 'zod';
+import { findLockPart } from './find-lock-part.ts';
+import { readLockSalt } from './read-lock-salt.ts';
+import { readLockView } from './read-lock-view.ts';
+import { readRefsToOpen } from './read-refs-to-open.ts';
+import type { AskedAct, Entries, KeyFor, LockNeeds, LockOptions, LocksReadTx } from './types.ts';
+
+const SET_UP = 'vault.set-up-lock';
+
+const CHANGES_LOCK: ReadonlySet<string> = new Set([
+  SET_UP,
+  'vault.add-lock-copy',
+  'vault.replace-recovery-copy',
+]);
+
+// What a page needs of the lock for one act, or null for an act that opens nothing. For an approval
+// these are the needs of the action behind the card. An action whose secrets are under two locks
+// needs nothing here, and is refused when it opens them.
+export async function readLockNeeds(
+  tx: LocksReadTx,
+  entries: Entries,
+  options: LockOptions,
+  asked: AskedAct,
+): Promise<LockNeeds | null> {
+  const target = await readTarget(tx, options, asked);
+
+  if (target === null) {
+    return null;
+  }
+
+  const view = await readLockView(tx, entries, options);
+
+  // A set-up keeps the salt that every new pair gets, also in place of an idle pair from an earlier
+  // nixie, whose salt is another.
+  const salt = view === null || target.act.operation === SET_UP ? readLockSalt(tx) : view.salt;
+  const copies = view?.copies ?? [];
+
+  if (CHANGES_LOCK.has(target.act.operation)) {
+    return { salt, copies, opens: null, for: target.for };
+  }
+
+  const refs = await readRefsToOpen(tx, options, target.act);
+  const all = await entries.listSealed(tx);
+
+  const lockIDs = all.sealed
+    .filter((secret) => refs.includes(secret.ref))
+    .map((secret) => secret.keyID);
+
+  if (lockIDs.length === 0) {
+    return null;
+  }
+
+  const locks = await tx.db
+    .selectFrom('vault_locks')
+    .select(['lock_id', 'event_id'])
+    .where('lock_id', 'in', lockIDs)
+    .execute();
+
+  const [lock] = locks;
+
+  if (lock === undefined || locks.length > 1) {
+    return null;
+  }
+
+  const payload = await tx.readPayload(lock.event_id);
+
+  const sealedKey = findLockPart(payload, 'sealedKey');
+
+  return sealedKey === null
+    ? null
+    : { salt, copies, opens: { lockID: lock.lock_id, sealedKey }, for: target.for };
+}
+
+type ApprovedQuestion = Extract<AskedFrom, { readonly questionID: unknown }>['questionID'];
+
+const approval = z.object({
+  questionID: z.custom<ApprovedQuestion>(isText),
+  choice: z.literal('approve'),
+});
+
+interface Target {
+  readonly act: AskedAct;
+  readonly for: KeyFor;
+}
+
+async function readTarget(
+  tx: LocksReadTx,
+  options: LockOptions,
+  asked: AskedAct,
+): Promise<Target | null> {
+  if (asked.operation !== 'kernel.answer') {
+    return { act: asked, for: 'this-call' };
+  }
+
+  const answer = approval.safeParse(asked.input);
+
+  if (!answer.success) {
+    return null;
+  }
+
+  const action = await options.readAskedAction(tx.wired, {
+    questionID: answer.data.questionID,
+  });
+
+  return action === null ? null : { act: action, for: { actionID: action.actionID } };
+}
+
+function isText(value: unknown): boolean {
+  return typeof value === 'string' && value !== '';
+}

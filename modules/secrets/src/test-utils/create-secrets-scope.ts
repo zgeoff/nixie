@@ -38,7 +38,7 @@ export async function createSecretsScope<
   // The scrub lives in memory, so a restart starts with an empty one, as a new process does.
   let scrub = createSecretScrub();
   let secrets = declare(scrub);
-  const featureOwner = buildOwner<Tables>(owner, [...secrets.migrations, secrets.locksMigration]);
+  const featureOwner = buildOwner<Tables>(owner, secrets.migrations);
 
   const store = await createTestStore([EVENTS_OWNER, featureOwner]);
 

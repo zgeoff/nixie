@@ -4,7 +4,7 @@
   [0067](../../decisions/0067-the-kernel-owns-sends.md),
   [0076](../../decisions/0076-settings-and-secrets-are-two-stores.md)
 - **Parts of the same service:** [browser sign-ins](browser-sign-ins.md) and
-  [locked secrets](locked-secrets.md), which also covers typing into a page
+  [page fills](page-fills.md)
 - **Read with:** [outside access](outside-access.md), which owns where a request may go
 
 One service keeps every password, key and sign-in, and opens each one only as it leaves for a place
@@ -74,13 +74,12 @@ interface Put {
   shortID?: string | null; // of the record it belongs to. Given with a new secret, and kept for good
   value?: string; // exactly one of value and make
   make?: PasswordRules | 'key-pair';
-  lockWith?: string; // a ref. When that secret is locked, this one takes the same lock
 }
 
 interface KeptSecret {
   // …existing fields: ref, label, sites, isEnded, isTooShortToScrub. sites is null for a key pair
-  fingerprint: string | null; // 8 hex digits, keyed, so you can tell two values apart. null when locked
-  lockID: string | null;
+  fingerprint: string | null; // 8 hex digits, keyed, so you can tell two values apart. null when sealed
+  keyID: string | null; // the key that seals the value, for the feature that holds the keys. null for any other
 
   // Set for a sign-in while its renewals fail: when the first of them failed, and why the last did.
   // It stays in memory, so it is null after a restart until a renewal fails.
@@ -98,9 +97,9 @@ type Sites =
 ### Making the service
 
 ```ts
-const vault = secrets.create({
+const secretsService = secrets.create({
   alsoKnown: mountedSecrets, // a set that may grow: each secret read from a mounted file. Never stored
-  locks: { isPasskeyLive, readAskedAction, readActionWork, opens }, // see locked secrets
+  keyHolder: vault.keyHolder, // left out, no secret can be sealed
   // For browser sign-ins. Left out, nixie refuses to start with a feature that signs in through your browser.
   browsers: {
     isSessionOpen: signedIn.isSessionOpen,
@@ -117,15 +116,15 @@ const vault = secrets.create({
 const { refs } = await secrets.importKept(tx, log, {
   kept: [
     { feature: 'mail', type: 'account', label: 'Home mail', sites, value }, // and signIn, when it has one
+    // sealed. The vault's import gives the ID of the key, and nixie never opens the value
     {
       feature: 'vault',
-      type: 'password',
+      type: 'entry',
       label: 'Tide shop',
       sites,
-      sealed: { value, boundTo, key },
-    }, // locked
+      sealed: { keyID, value, boundTo },
+    },
   ],
-  lock: { publicKey, salt, recoveryCopy }, // null when nothing is locked
   actorID, // who does the import
   atMs,
   newID,
@@ -144,11 +143,11 @@ class SecretRefusedError extends Error {
 ### Finding a secret in text
 
 ```ts
-vault.scrubText('the code is s3cret-pass'); // → 'the code is [password removed: acc_7k2d]'
-vault.scrubBytes(fileBytes); // → the bytes without any secret, or the same array when they hold none
-vault.scanText(text, { shapes: true }); // → { rule: 'kept' } | { rule: 'github-pat' } | null
-vault.scanText(url, { shapes: true, isAddress: true }); // the same, and its host in any letter case
-vault.scrubPayload({ kind, clear, payload }); // → the payload without the secrets in alsoKnown
+secretsService.scrubText('the code is s3cret-pass'); // → 'the code is [password removed: acc_7k2d]'
+secretsService.scrubBytes(fileBytes); // → the bytes without any secret, or the same array when they hold none
+secretsService.scanText(text, { shapes: true }); // → { rule: 'kept' } | { rule: 'github-pat' } | null
+secretsService.scanText(url, { shapes: true, isAddress: true }); // the same, and its host in any letter case
+secretsService.scrubPayload({ kind, clear, payload }); // → the payload without the secrets in alsoKnown
 
 // For a feature that is given a secret beside a text it will keep, before either is stored.
 isSecretInText(key, url, { isAddress: true }); // → true when the text holds it, as scanText finds one
@@ -158,6 +157,35 @@ isSecretInText(key, url, { isAddress: true }); // → true when the text holds i
 
 ```ts
 await act('secrets.reveal', { ref }); // → { value }, on your page alone
+```
+
+### A value that only its key opens
+
+Secrets can keep a value sealed under a key that it never stores, and asks one feature for that key
+when an action opens the value. In the standard app that feature is
+[the vault](../features/vault-locks.md), and the key comes from your passkey.
+
+```ts
+// The secrets module. The distribution gives it to secrets.create, and no feature gets it.
+interface KeyHolder {
+  feature: string; // the one feature whose secrets may be sealed
+  howToOpen: string; // 'Open it with your passkey.', for a refusal and a card
+  readKey: WiredReadPort<
+    [{ actionID: ActionID; keyID: string; refs: readonly string[]; reader: 'apply' | 'attempt' }],
+    Uint8Array | null // the 32 bytes, or null when the action brought none
+  >;
+  takeKey: (actionID: ActionID, keyID: string) => boolean; // uses the key up. false when it is gone
+  dropKeys: () => void; // as nixie stops
+}
+
+// For that feature alone. The start refuses any other feature that declares it.
+uses: { entries: secrets.sealable.use({ type: 'entry', isRevealable: true }) },
+
+await entries.sealUnder(tx, [ref], { keyID, key }); // forgets the value that nixie could open
+await entries.unseal(tx, { keyID, key }); // opens every secret under the key again
+await entries.put(tx, { ref, value }, { keyID, key }); // a new value under the key
+await entries.listSealed(tx); // → { isWhole, sealed: [{ ref, keyID }] }. isWhole is false after a skipped event
+await entries.readDoesOpen(tx, { keyID, key }); // → whether the key opens what it sealed
 ```
 
 ## Constraints
@@ -187,7 +215,7 @@ await act('secrets.reveal', { ref }); // → { value }, on your page alone
   and a renewal under way.
 - A key pair is only signed with. It has no sites, and its private half never leaves nixie. `sign`
   reads the key in one transaction, so it signs or refuses with `missing`.
-- A feature can seal, lock, sign with and remove only its own secrets.
+- A feature can seal, sign with and remove only its own secrets.
 - Removing a secret forgets its name at once, in the action that brought it in and in each result
   that listed it. The value stays only for its last use, such as telling a provider that a sign-in
   is over.
@@ -198,14 +226,21 @@ await act('secrets.reveal', { ref }); // → { value }, on your page alone
 
 - `importKept` refuses a store whose install has finished. It keeps every entry in one commit, or
   none.
-- A locked entry arrives sealed, and nixie never opens it. `key` is the entry's key, sealed to the
-  public half, or null for an entry that only a passkey opened. `boundTo` is the ID that the earlier
-  nixie bound the value to. `salt` is the one that the earlier nixie used with the recovery code.
-- `importKept` refuses a locked entry when `lock` has no recovery copy or the entry has no `key`,
-  and a public key that [locked secrets](locked-secrets.md) would refuse. It names the entry's label
-  and says to unlock it in the earlier nixie first.
-- No passkey has a copy of the lock's key afterwards. You add one with the recovery code, as after
-  losing every passkey.
+- `importKept` keeps a sealed secret sealed, and never opens it. `boundTo` is the ID that the
+  earlier nixie bound the value to.
+  [The vault's import](../features/vault-locks.md#bringing-in-a-lock) brings the locks in first, in
+  the same write, and gives each `keyID`.
+
+### A sealed value
+
+- Secrets keeps the ID of a key, and never its bytes. It seals the value with the secret's own ref,
+  so a value moved to another secret can't be opened.
+- Only a secret that is typed into a page can be sealed, and never one that a sign-in renews.
+- Secrets asks for a key only to show one value to you or to type it into a page. It uses the key up
+  as it types the value.
+- The scrub covers a sealed value only while it is open.
+- With no key holder, or with one that has no key for the action, secrets refuses to open the value
+  and changes nothing.
 
 ### What comes back
 
@@ -281,17 +316,17 @@ await act('secrets.reveal', { ref }); // → { value }, on your page alone
 
 ## Contracts shared with other pieces
 
-| Contract                                | Owner                                   | Who uses it                                                                       |
-| --------------------------------------- | --------------------------------------- | --------------------------------------------------------------------------------- |
-| `SealedSecret`, as a type               | the kernel. Secrets makes and opens one | every request, socket and fill                                                    |
-| `withSecrets(network, vault.unsealing)` | secrets                                 | the distribution, once                                                            |
-| `alsoKnown`                             | secrets                                 | the distribution hands over the sandbox host's token, the root key and their like |
-| `SecretRefusedError.why`                | secrets                                 | [model providers](model-providers.md), to say why work waits                      |
-| `scrubPayload`                          | secrets                                 | the kernel, on each event it appends                                              |
-| `scrubText` and `scanText`              | secrets                                 | the kernel, the agent, the browser and page fetches                               |
-| `scrubBytes`                            | secrets                                 | [files](files.md), on each file a feature stages                                  |
-| size limits, plain http, the pass       | [outside access](outside-access.md)     | every request with a secret                                                       |
-| `secrets.reveal` takes a fresh tap      | the distribution's `tapLevels`          | the rules                                                                         |
+| Contract                                         | Owner                                   | Who uses it                                                                       |
+| ------------------------------------------------ | --------------------------------------- | --------------------------------------------------------------------------------- |
+| `SealedSecret`, as a type                        | the kernel. Secrets makes and opens one | every request, socket and fill                                                    |
+| `withSecrets(network, secretsService.unsealing)` | secrets                                 | the distribution, once                                                            |
+| `alsoKnown`                                      | secrets                                 | the distribution hands over the sandbox host's token, the root key and their like |
+| `SecretRefusedError.why`                         | secrets                                 | [model providers](model-providers.md), to say why work waits                      |
+| `scrubPayload`                                   | secrets                                 | the kernel, on each event it appends                                              |
+| `scrubText` and `scanText`                       | secrets                                 | the kernel, the agent, the browser and page fetches                               |
+| `scrubBytes`                                     | secrets                                 | [files](files.md), on each file a feature stages                                  |
+| size limits, plain http, the pass                | [outside access](outside-access.md)     | every request with a secret                                                       |
+| `secrets.reveal` takes a fresh tap               | the distribution's `tapLevels`          | the rules                                                                         |
 
 ## Designer's calls and assumptions
 
@@ -302,9 +337,6 @@ await act('secrets.reveal', { ref }); // → { value }, on your page alone
 - **Assumes that holding back a possible start keeps streams fast and leaks nothing.** The builder
   first tries every form split at every byte, against a reply that ends mid-form. If a form gets
   through, the scrub holds back its longest form's length instead.
-- **Assumes that the browser opens a recovery copy that an earlier nixie made.** The builder checks
-  v1's key size and the format of its copy first. If they don't fit, the import refuses every locked
-  entry.
 
 ## Accepted risks
 
@@ -322,7 +354,7 @@ await act('secrets.reveal', { ref }); // → { value }, on your page alone
 3. `alsoKnown`, the named mark and `scanText`.
 4. The pass in front of secrets, after [outside access](outside-access.md) has it.
 5. Made values, key pairs, lists of bindings and `secrets.reveal`.
-6. [Browser sign-ins](browser-sign-ins.md), then [locked secrets](locked-secrets.md).
+6. [Browser sign-ins](browser-sign-ins.md), then [page fills](page-fills.md) and sealed values.
 7. `importKept`, before the import from v1 needs it.
 
 `put` returns an object where it returned the ref. The new kinds with nothing sealed join the list
@@ -339,8 +371,7 @@ in `can-hold-secret.ts`, so an export keeps them.
 - A site taken away cuts off a request already on its way there.
 - A 16 KB hostile address is scanned in linear time.
 - A site taken away while a request opens stops that request before it sends.
-- An imported password goes out to its site and nowhere else. An imported locked one opens after the
-  recovery code, and one with no recovery copy stops the import by name.
+- An imported password goes out to its site and nowhere else. An imported sealed one stays sealed.
 - A store saved by the release before opens, and its secrets still go out.
 - The v1 tests named in the table pass under their titles.
 
@@ -353,6 +384,7 @@ in `can-hold-secret.ts`, so an export keeps them.
 
 ## Out of scope
 
+- What locks a value, and what opens it. [The vault](../features/vault-locks.md) owns that.
 - What an entry, a group or a card looks like, and which acts ask. The vault, the wallet and the
   rules own those.
 - Signing in to a model provider with a code. [Model providers](model-providers.md) own it.

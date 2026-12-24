@@ -28,10 +28,10 @@ function setupTest() {
 
     // The port of a proxy that scans for the kept value with the real scanner.
     startProxy: async (kept: string) => {
-      const vault = secrets.create({ alsoKnown: new Set([kept]) });
+      const secretsService = secrets.create({ alsoKnown: new Set([kept]) });
 
       const proxy = await proxies.start({
-        scan: makeGuestScan(vault.scanText),
+        scan: makeGuestScan(secretsService.scanText),
         canTunnel: true,
         signal: end.signal,
       });
@@ -48,11 +48,11 @@ test.each([
   { part: 'headers', request: { headers: 'X-Note: marrowfat-kept-7' }, isPage: true },
   { part: 'body', request: { body: 'marrowfat-kept-7' }, isPage: false },
 ])('it refuses a request with a kept value in its $part', (row) => {
-  const vault = secrets.create({
+  const secretsService = secrets.create({
     alsoKnown: new Set(['marrowfat-kept-7']),
   });
 
-  const found = makeGuestScan(vault.scanText)({
+  const found = makeGuestScan(secretsService.scanText)({
     url: 'http://pages.test/',
     headers: '',
     body: '',
@@ -150,7 +150,7 @@ test.each([
 });
 
 test('it passes a page whose path holds the letters of a kept value in another case', () => {
-  const vault = secrets.create({
+  const secretsService = secrets.create({
     alsoKnown: new Set(['Marrowfat-Kept-7']),
   });
 
@@ -161,7 +161,7 @@ test('it passes a page whose path holds the letters of a kept value in another c
     isPage: true,
   };
 
-  expect(makeGuestScan(vault.scanText)(request)).toBeNull();
+  expect(makeGuestScan(secretsService.scanText)(request)).toBeNull();
 });
 
 test('it looks for the public shapes of keys in all but the traffic of a page', () => {

@@ -61,8 +61,8 @@ export type SecretRead =
   | { readonly kind: 'present'; readonly value: string }
   | { readonly kind: 'missing' }
 
-  // only the key of a passkey tap opens it
-  | { readonly kind: 'locked' }
+  // only its key opens it, which nixie keeps nowhere in the open
+  | { readonly kind: 'sealed' }
 
   // it is only signed with, and never leaves nixie
   | { readonly kind: 'key-pair' };
@@ -91,7 +91,7 @@ export interface SecretScrub {
   // short it is. Any other value, a card's expiry too, is known only when it is long enough.
   readonly add: (value: string, known?: KnownAs) => void;
 
-  // Knows a value no more, for one that was locked. A secret of the distribution's own stays known.
+  // Knows a value no more, for one that was sealed. A secret of the distribution's own stays known.
   readonly remove: (value: string) => void;
 
   // The forms of one value at any length, with the mark it is known by, for what comes back from a

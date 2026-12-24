@@ -19,7 +19,7 @@ function setupTest() {
   const door = createSecretDoor({
     clock: manualClock(0),
     scrub,
-    openLocked: (_actionID, refs) => {
+    openSealed: (_actionID, refs) => {
       asked.push([...refs]);
 
       return Promise.resolve(new Map(refs.map((ref) => [ref, `opened-${ref}`])));
@@ -654,7 +654,7 @@ test('it scrubs what an earlier fill typed into the same page from the report of
   ctx.browser.goTo('t1', { origin: 'https://shop.test', text: 'You wrote {E1} and {E2}' });
 
   await ctx.fillPage([
-    { control: 'E1', value: '', isLocked: true, origins: ['https://shop.test'] },
+    { control: 'E1', value: '', isSealed: true, origins: ['https://shop.test'] },
   ]);
 
   const report = await ctx.fillPage([
@@ -670,7 +670,7 @@ test('it scrubs what an earlier fill typed from a report that comes once the tab
   ctx.browser.goTo('t1', { origin: 'https://shop.test', text: 'You wrote {E1}' });
 
   await ctx.fillPage([
-    { control: 'E1', value: '', isLocked: true, origins: ['https://shop.test'] },
+    { control: 'E1', value: '', isSealed: true, origins: ['https://shop.test'] },
   ]);
 
   const report = await ctx.fillPage([], {}, async () => {
@@ -692,7 +692,7 @@ test('it gives no picture of a tab that holds a locked password until the tab le
   ctx.browser.goTo('t1', { origin: 'https://shop.test', text: 'Wrong password' });
 
   await ctx.fillPage([
-    { control: 'E1', value: '', isLocked: true, origins: ['https://shop.test'] },
+    { control: 'E1', value: '', isSealed: true, origins: ['https://shop.test'] },
   ]);
 
   const held = [ctx.browser.takePicture('t1'), ctx.browser.takePicture(null)];

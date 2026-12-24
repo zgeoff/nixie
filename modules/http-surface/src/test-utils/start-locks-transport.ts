@@ -54,7 +54,7 @@ export function startLocksTransport(options: LocksTransportOptions) {
     listOffered: () => Promise.resolve(you.listOffered()),
     live: createLiveFeeds({ clock, ids: { uuid: () => 'feed-1' }, log: () => {} }),
     signedIn: sessions,
-    locks: options.hasLocks ? locks : null,
+    ...(options.hasLocks ? { locks } : {}),
     readHeadSeq: you.readHeadSeq,
     readCurrentPreviews: () => Promise.resolve([]),
     clock,
