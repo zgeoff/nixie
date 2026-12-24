@@ -5,6 +5,7 @@ import { MEMORY_ITEM_TYPE } from '../../constants.ts';
 import { moveTopicInput } from '../../inputs/move-topic-input.ts';
 import type { MoveTopicInput } from '../../inputs/move-topic-input.ts';
 import { pickItemRefusal } from '../../items/pick-item-refusal.ts';
+import { pickTopicSpelling } from '../../items/pick-topic-spelling.ts';
 import { readLabelRows } from '../../items/read-label-rows.ts';
 import { readMemoryItems } from '../../items/read-memory-items.ts';
 import { readOwnNotesRefusal } from '../../items/read-own-notes-refusal.ts';
@@ -34,7 +35,9 @@ export function buildMoveTopic(
     description:
       'Files many memory items under another topic at once, and returns how many moved. Use it to rename a topic, to join two topics, or to gather items that belong together. To change one item, use memory_edit. A pinned item keeps its subject.',
     toolName: 'memory_move_topic',
-    input: moveTopicInput,
+
+    // A rule judges each topic as memory files it, whatever its case.
+    input: moveTopicInput.overwrite((input) => spellTopics(input, parts.labels.listTopics())),
     output: movedOutput,
     refusal: memoryRefusal,
     describeRefusal: describeMemoryRefusal,
@@ -48,12 +51,14 @@ export function buildMoveTopic(
       const rows = await readLabelRows(tx, parts.labels);
 
       const plan = buildMovePlan(rows, input);
-      const moved = plan.kind === 'planned' ? plan.moves.map((move) => move.row.subject) : [];
+      const moves = plan.kind === 'planned' ? plan.moves : [];
+      const itemIDs = 'items' in input ? input.items : moves.map((move) => move.row.itemID);
 
-      const named =
-        'items' in input ? input.items.map((id) => ({ type: MEMORY_ITEM_TYPE, id })) : [];
-
-      return buildChangeImpact(NAME, [...moved, input.to.subject], named);
+      return buildChangeImpact(
+        NAME,
+        [...moves.map((move) => move.row.subject), input.to.subject],
+        itemIDs.map((id) => ({ type: MEMORY_ITEM_TYPE, id })),
+      );
     },
     describe: async (input, tx) => {
       const rows = await readLabelRows(tx, parts.labels);
@@ -72,7 +77,7 @@ export function buildMoveTopic(
         sentence: `Move ${moves.length} memory ${moves.length === 1 ? 'item' : 'items'} to another topic`,
         fields: [
           ...('from' in input ? [{ label: 'From', value: input.from.topic }] : []),
-          { label: 'To', value: input.to.topic },
+          { label: 'To', value: plan.kind === 'planned' ? plan.topic : input.to.topic },
           { label: 'Items', value: moves.map((move) => move.row.gist).join('\n') },
         ],
       };
@@ -135,6 +140,14 @@ export function buildMoveTopic(
       return done({ kind: 'moved', active: moves.length - retired, retired } as const);
     },
   };
+}
+
+function spellTopics(input: MoveTopicInput, topics: readonly string[]): MoveTopicInput {
+  const to = { ...input.to, topic: pickTopicSpelling(input.to.topic, topics) };
+
+  return 'from' in input
+    ? { from: { ...input.from, topic: pickTopicSpelling(input.from.topic, topics) }, to }
+    : { items: input.items, to };
 }
 
 async function readMovePlan(

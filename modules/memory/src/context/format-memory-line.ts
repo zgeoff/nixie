@@ -32,7 +32,10 @@ export function formatMemoryLine(item: RecalledItem, view: MemoryLineView): stri
   const quote =
     item.quote === undefined ? '' : ` It came with this quote: ${JSON.stringify(item.quote)}`;
 
-  return `[${facts}] ${item.text}${quote}`;
+  // One item is one line, so its words can't pass for another item or a heading.
+  const text = item.text.replaceAll(/\s*[[\p{Cc}\p{Zl}\p{Zp}]--\t]\s*/gv, ' / ');
+
+  return `[${facts}] ${text}${quote}`;
 }
 
 function pickSubjectLabel(subject: MemorySubject, ownerName: string): string {

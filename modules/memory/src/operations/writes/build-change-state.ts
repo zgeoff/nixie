@@ -181,18 +181,31 @@ async function writeRetirement(
     : { ...retired, wordsVersion: found.facts.words_version };
 }
 
-export async function writeRestoration(
+// A restored item would end again at once, so an end time that has passed goes with the restore.
+export function writeWithoutPassedEnd(
+  tx: Tx,
+  parts: MemoryParts,
+  found: FoundItem,
+): Promise<VersionOutcome | null> {
+  const untilMs = found.facts.until_ms;
+
+  return untilMs === null || untilMs > tx.nowMs
+    ? Promise.resolve(null)
+    : writeNextVersion(tx, parts, {
+        found,
+        next: { ...found.item.body, untilMs: null },
+        isPart: true,
+      });
+}
+
+async function writeRestoration(
   tx: Tx,
   parts: MemoryParts,
   found: FoundItem,
 ): Promise<VersionOutcome> {
   const item = found.item;
-  const untilMs = found.facts.until_ms;
 
-  const endless =
-    untilMs === null || untilMs > tx.nowMs
-      ? null
-      : await writeNextVersion(tx, parts, { found, next: { ...item.body, untilMs: null } });
+  const endless = await writeWithoutPassedEnd(tx, parts, found);
 
   if (endless?.kind === 'refused') {
     return endless;

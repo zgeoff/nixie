@@ -560,3 +560,29 @@ test('it refuses to change the subject of a pinned item', async () => {
 
   expect(edited).toMatchObject({ kind: 'refused', refusal: { kind: 'pinned-subject-move' } });
 });
+
+test('it stops calling a fact the words of the user once an edit adds a source that is not theirs', async () => {
+  const ctx = await setupTest();
+
+  const written = await readDoneValue(
+    ctx.owner.act('memory.remember', { ...ctx.labels, text: 'Likes rain', subject: 'owner' }),
+  );
+
+  await readDoneValue(
+    ctx.assistant.act('memory.edit', { itemID: written.itemID, version: 1, gist: 'rain' }),
+  );
+
+  const kept = await ctx.owner.act('memory.recall', { itemIDs: [written.itemID] });
+  const letter = await ctx.writeLetter();
+
+  await readDoneValue(
+    ctx.assistant.act('memory.edit', { itemID: written.itemID, version: 2, sourceIDs: [letter] }),
+  );
+
+  const joined = await ctx.owner.act('memory.recall', { itemIDs: [written.itemID] });
+
+  expect([...readRecalled(kept).items, ...readRecalled(joined).items]).toMatchObject([
+    { writtenBy: 'owner', provenance: 'owner' },
+    { writtenBy: 'owner', provenance: 'untrusted' },
+  ]);
+});

@@ -295,3 +295,25 @@ test('it counts what the assistant found, and nothing that you read', async () =
     'came up 1 time (1 in searches), last just now',
   ]);
 });
+
+test('it returns every item a recall names, and names those that an asked limit leaves out', async () => {
+  const ctx = await setupTest();
+
+  const rain = await readDoneValue(
+    ctx.owner.act('memory.remember', { ...ctx.labels, text: 'Likes rain', subject: 'owner' }),
+  );
+
+  const snow = await readDoneValue(
+    ctx.owner.act('memory.remember', { ...ctx.labels, text: 'Likes snow', subject: 'owner' }),
+  );
+
+  const itemIDs = [rain.itemID, snow.itemID];
+
+  const whole = await ctx.assistant.act('memory.recall', { itemIDs });
+  const cut = await ctx.assistant.act('memory.recall', { itemIDs, limit: 1 });
+
+  expect([whole, cut].map((recalled) => readRecalled(recalled))).toMatchObject([
+    { items: [{ itemID: rain.itemID }, { itemID: snow.itemID }] },
+    { items: [{ itemID: rain.itemID }], leftOut: [snow.shortID] },
+  ]);
+});

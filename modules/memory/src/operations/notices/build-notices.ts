@@ -77,7 +77,7 @@ export function buildNotices(
       );
 
       const hasMoves = rows.some((row) => row.move_id !== null);
-      const topics = hasMoves ? await readMoveTopics(tx) : null;
+      const topics = hasMoves ? await readMoveTopics(tx, parts.labels) : null;
       const notices: Notice[] = [];
 
       for (const [index, row] of rows.entries()) {

@@ -3,7 +3,7 @@ import type { StoredBody } from '../../items/build-memory-items.ts';
 import type { FoundItem } from '../../items/read-memory-items.ts';
 import { readProvenance } from '../../items/read-provenance.ts';
 import { readWriter } from '../../items/read-writer.ts';
-import type { FactsTable, MemoryScope, VersionWriter } from '../../types.ts';
+import type { FactsTable, MemoryScope, Provenance, VersionWriter } from '../../types.ts';
 import type { MemoryParts } from '../types.ts';
 import { buildVersionOptions } from './build-version-options.ts';
 import { pickWriteOutcome } from './pick-write-outcome.ts';
@@ -13,6 +13,9 @@ export interface NextVersion {
   readonly found: FoundItem;
   readonly next: StoredBody;
   readonly moveID?: string;
+
+  // Whether another change of the same action gives the notice and the news.
+  readonly isPart?: true;
 }
 
 export type VersionOutcome =
@@ -40,10 +43,10 @@ export async function writeNextVersion(
     { base: item.version, body: next },
     buildVersionOptions({
       body: next,
-      provenance: await readProvenance(tx, parts, writer, next.sources),
+      provenance: await readNextProvenance(tx, parts, change, maker),
       writer,
       wordsVersion,
-      maker,
+      maker: change.isPart === true ? null : maker,
       ...(change.moveID === undefined ? {} : { moveID: change.moveID }),
     }),
   );
@@ -51,6 +54,31 @@ export async function writeNextVersion(
   const outcome = pickWriteOutcome(result, item.shortID, parts.ownerName);
 
   return outcome.kind === 'refused' ? outcome : { ...outcome, wordsVersion };
+}
+
+// Whose words the next version holds. Words that stay keep the answer they had, and a source that
+// joins them has to be the user's own too.
+function readNextProvenance(
+  tx: ApplyTx<MemoryScope, NoIntent>,
+  parts: MemoryParts,
+  change: NextVersion,
+  maker: VersionWriter,
+): Promise<Provenance> {
+  const next = change.next;
+  const facts = change.found.facts;
+  const body = change.found.item.body;
+
+  if (next.text !== body.text) {
+    return readProvenance(tx, parts, maker, next.sources);
+  }
+
+  const held = new Set(body.sources.map((source) => `${source.type}:${source.id}`));
+
+  const joined = next.sources.filter((source) => !held.has(`${source.type}:${source.id}`));
+
+  return facts.provenance === 'untrusted' || joined.length === 0
+    ? Promise.resolve(facts.provenance)
+    : readProvenance(tx, parts, { ...maker, byOwner: false }, joined);
 }
 
 export function toWriter(facts: FactsTable): VersionWriter {

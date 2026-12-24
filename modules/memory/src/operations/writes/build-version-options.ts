@@ -11,7 +11,9 @@ export interface VersionFacts {
   // Who wrote the words, which a change of the labels alone leaves as they were.
   readonly writer: VersionWriter;
   readonly wordsVersion: number;
-  readonly maker: VersionWriter;
+
+  // Who made the change, or null for one that is part of another, which gives no notice and no news.
+  readonly maker: VersionWriter | null;
   readonly moveID?: string;
 }
 
@@ -29,8 +31,9 @@ export function buildVersionOptions(facts: VersionFacts): ChangeOptions {
         untilMs: body.untilMs,
         wordsVersion: facts.wordsVersion,
         writer: { ...facts.writer },
-        byOwner: facts.maker.byOwner,
-        threadID: facts.maker.threadID,
+        ...(facts.maker === null
+          ? {}
+          : { byOwner: facts.maker.byOwner, threadID: facts.maker.threadID }),
         ...(facts.moveID === undefined ? {} : { moveID: facts.moveID }),
       } satisfies MemoryClear,
     },

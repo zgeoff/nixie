@@ -170,3 +170,61 @@ test('it gives a notice the owner can undo for a remember the owner approved', a
     { actorID: 'assistant', change: 'remembered', text: 'Cycles to work', undo: 'available' },
   ]);
 });
+
+test('it gives one notice when the assistant restores an item whose end time passed', async () => {
+  const ctx = await setupTest();
+
+  const written = await readDoneValue(
+    ctx.owner.act('memory.remember', {
+      ...ctx.labels,
+      text: 'Is in Lisbon this week',
+      subject: 'owner',
+      until: 1_060_000,
+    }),
+  );
+
+  ctx.clock.advance(60_000);
+
+  await ctx.runWorker('memory.lapse');
+
+  await readDoneValue(ctx.assistant.act('memory.restore', { itemID: written.itemID, version: 1 }));
+
+  const listed = await readDoneValue(ctx.owner.act('memory.notices', {}));
+
+  expect(listed.notices.map((notice) => notice.change)).toStrictEqual(['restored']);
+});
+
+test('it names the topic of a move as memory spells it', async () => {
+  const ctx = await setupTest();
+
+  await readDoneValue(
+    ctx.owner.act('memory.remember', {
+      ...ctx.labels,
+      topic: 'Town',
+      text: 'The market is on Fridays',
+      subject: 'owner',
+    }),
+  );
+
+  await readDoneValue(
+    ctx.owner.act('memory.remember', {
+      ...ctx.labels,
+      topic: 'Places',
+      text: 'The cafe opens at eight',
+      subject: 'owner',
+    }),
+  );
+
+  await readDoneValue(
+    ctx.assistant.act('memory.move-topic', {
+      from: { topic: 'places', subject: 'owner' },
+      to: { topic: 'town', subject: 'owner' },
+    }),
+  );
+
+  const listed = await readDoneValue(ctx.owner.act('memory.notices', {}));
+
+  expect(listed.notices).toMatchObject([
+    { change: 'moved', items: 1, topics: { from: 'places', to: 'Town' } },
+  ]);
+});

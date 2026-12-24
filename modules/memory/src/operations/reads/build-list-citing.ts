@@ -1,7 +1,7 @@
 import { done, field } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
-import { READS_MEMORY } from '../../constants.ts';
+import { MAX_GIST_LENGTH, READS_MEMORY } from '../../constants.ts';
 import { listCitingInput } from '../../inputs/list-citing-input.ts';
 import type { ListCitingInput } from '../../inputs/list-citing-input.ts';
 import { readMemoryItems } from '../../items/read-memory-items.ts';
@@ -59,7 +59,7 @@ export function buildListCiting(
                 {
                   itemID: toItemID(lookup.item.item.id),
                   shortID: lookup.item.shortID,
-                  gist: lookup.item.body.gist || lookup.item.body.text,
+                  gist: cutLine(lookup.item.body.gist || lookup.item.body.text),
                 },
               ]
             : [],
@@ -68,4 +68,9 @@ export function buildListCiting(
       });
     },
   };
+}
+
+// An imported item can have no gist, so the start of its text stands for it.
+function cutLine(text: string): string {
+  return text.length > MAX_GIST_LENGTH ? `${text.slice(0, MAX_GIST_LENGTH).toWellFormed()}…` : text;
 }

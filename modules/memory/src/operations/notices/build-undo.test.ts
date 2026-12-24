@@ -272,3 +272,32 @@ test('it refuses the undo of a notice whose item was forgotten', async () => {
 
   expect(undo).toMatchObject({ kind: 'refused', refusal: { kind: 'not-found' } });
 });
+
+test('it restores an item whose end time passed since the assistant retired it, without that end time', async () => {
+  const ctx = await setupTest();
+
+  const written = await readDoneValue(
+    ctx.owner.act('memory.remember', {
+      ...ctx.labels,
+      text: 'Is in Lisbon this week',
+      subject: 'owner',
+      until: 1_060_000,
+    }),
+  );
+
+  await ctx.assistant.act('memory.retire', { itemID: written.itemID, version: 1 });
+
+  const [noticeID = ''] = await ctx.readNoticeIDs();
+
+  ctx.clock.advance(60_000);
+
+  await readDoneValue(ctx.owner.act('memory.undo', { notice: noticeID }));
+
+  const recalled = await ctx.owner.act('memory.recall', { itemIDs: [written.itemID] });
+  const notices = await readDoneValue(ctx.owner.act('memory.notices', {}));
+
+  expect([readRecalled(recalled).items, notices.notices]).toMatchObject([
+    [{ state: 'active', untilMs: null }],
+    [{ noticeID, change: 'retired', undo: 'undone' }],
+  ]);
+});

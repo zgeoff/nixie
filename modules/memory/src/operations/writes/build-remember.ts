@@ -37,7 +37,12 @@ export function buildRemember(
     description:
       "Remembers one new fact, so it informs what you say and do later, and returns the item's ID and version. Use it when {{ owner.name }} tells you something worth keeping, or when you learn something about yourself. To change what you already remember, use memory_edit, so check memory_recall first when you may know it already.",
     toolName: 'memory_remember',
-    input: rememberInput,
+
+    // A rule judges the topic as memory files it, whatever its case.
+    input: rememberInput.overwrite((input) => ({
+      ...input,
+      topic: pickTopicSpelling(input.topic, parts.labels.listTopics()),
+    })),
     output: writtenOutput,
     refusal: memoryRefusal,
     describeRefusal: describeMemoryRefusal,
@@ -46,7 +51,7 @@ export function buildRemember(
     content: ['text', 'gist', 'topic', 'triggers', 'sourceIDs'],
     effects: listChangeEffects(NAME),
     check: async (input, tx) => {
-      const refusal = await readRememberRefusal(tx, parts, input, tx.action);
+      const refusal = await readRememberRefusal(tx, parts, buildRemembered(input), tx.action);
 
       return refusal === null ? undefined : refuse(refusal);
     },
@@ -63,13 +68,15 @@ export function buildRemember(
     expiresAtMs: (input) => input.until ?? null,
     sources: (output) => [{ type: MEMORY_ITEM_TYPE, id: output.itemID }],
     apply: async (tx, input) => {
-      const refusal = await readRememberRefusal(tx, parts, input, tx.action);
+      const remembered = buildRemembered(input);
+
+      const refusal = await readRememberRefusal(tx, parts, remembered, tx.action);
 
       if (refusal !== null) {
         return refuse(refusal);
       }
 
-      const body = buildRememberBody(parts, input);
+      const body = remembered.body;
 
       const writer = await readWriter(tx, parts);
 
@@ -81,7 +88,7 @@ export function buildRemember(
         maker: writer,
       });
 
-      const flags = input.isPinned === true ? ([PINNED_FLAG] as const) : ([] as const);
+      const flags = remembered.isPinned ? ([PINNED_FLAG] as const) : ([] as const);
 
       const result = await parts.items.write(tx, body, { ...options, flags });
 
@@ -94,13 +101,18 @@ export function buildRemember(
   };
 }
 
+interface Remembered {
+  readonly body: StoredBody;
+  readonly isPinned: boolean;
+}
+
 async function readRememberRefusal(
   tx: ReadTx<MemoryScope>,
   parts: MemoryParts,
-  input: RememberInput,
+  remembered: Remembered,
   action: ActionOrigin,
 ): Promise<MemoryRefusal | null> {
-  const body = buildRememberBody(parts, input);
+  const body = remembered.body;
 
   const ownNotes = await readOwnNotesRefusal(tx, parts, action, [body.subject]);
 
@@ -109,19 +121,21 @@ async function readRememberRefusal(
     readContentRefusal(tx, parts.items, {
       body,
       sources: body.sources,
-      core: input.isPinned === true ? { budgetTokens: parts.pinnedCoreTokens, itemID: null } : null,
+      core: remembered.isPinned ? { budgetTokens: parts.pinnedCoreTokens, itemID: null } : null,
     })
   );
 }
 
-function buildRememberBody(parts: MemoryParts, input: RememberInput): StoredBody {
-  return {
+function buildRemembered(input: RememberInput): Remembered {
+  const body = {
     text: input.text,
     gist: input.gist,
-    topic: pickTopicSpelling(input.topic, parts.labels.listTopics()),
+    topic: input.topic,
     triggers: input.triggers ?? [],
     subject: input.subject,
     untilMs: input.until ?? null,
     sources: collectUniqueSources(input.sourceIDs),
   };
+
+  return { body, isPinned: input.isPinned === true };
 }

@@ -71,7 +71,9 @@ function buildPinsBlock(output: ContextItems, view: ContextView): readonly Memor
       sources: toSources(output.pinned),
       shownItems: [
         ...(told === null ? [ALL_PINS_SHOWN] : []),
-        ...(told === null && view.includesNews ? [`${SHOWN_NEWS_PREFIX}${output.seq}`] : []),
+
+        // A change that these lines tell of is no news later.
+        ...(view.includesNews ? [`${SHOWN_NEWS_PREFIX}${output.seq}`] : []),
         ...output.pinned.flatMap((item) => [
           toShownMemory(item.itemID, item.wordsVersion),
           toShownPin(item.itemID, item.wordsVersion),

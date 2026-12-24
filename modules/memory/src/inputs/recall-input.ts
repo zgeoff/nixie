@@ -67,7 +67,7 @@ export const recallInput = z
       .max(MAX_RECALL_LIMIT, { error: `set limit to a whole number from 1 to ${MAX_RECALL_LIMIT}` })
       .optional()
       .describe(
-        `The most items to return, up to ${MAX_RECALL_LIMIT}. Leave it out for ${DEFAULT_RECALL_LIMIT}. leftOut names any items the answer had no room for, which you can recall by their IDs.`,
+        `The most items to return, up to ${MAX_RECALL_LIMIT}. Leave it out for ${DEFAULT_RECALL_LIMIT}, or for every item that itemIDs names. leftOut names any items the answer had no room for, which you can recall by their IDs.`,
       ),
     after: afterField,
   })

@@ -35,7 +35,13 @@ export function buildEdit(
     description:
       'Writes a new version of a memory item and keeps the old one in its history. Use it when a fact changed, was wrong or sits under the wrong subject or topic. A field you leave out stays as it is. To drop a fact that no longer holds in any form, use memory_retire. To split an item that holds 2 facts, edit it down to one and remember the other. To file many items at once, use memory_move_topic.',
     toolName: 'memory_edit',
-    input: editInput,
+
+    // A rule judges the topic as memory files it, whatever its case.
+    input: editInput.overwrite((input) =>
+      input.topic === undefined
+        ? input
+        : { ...input, topic: pickTopicSpelling(input.topic, parts.labels.listTopics()) },
+    ),
     output: writtenOutput,
     refusal: memoryRefusal,
     describeRefusal: describeMemoryRefusal,
@@ -144,7 +150,7 @@ async function readEditable(
   }
 
   const item = lookup.item;
-  const next = buildEditedBody(parts, item.body, input, merged.sources);
+  const next = buildEditedBody(item.body, input, merged.sources);
 
   if (isSameBody(next, item.body)) {
     return refuse({
@@ -205,7 +211,6 @@ async function readMergedSources(
 }
 
 function buildEditedBody(
-  parts: Pick<MemoryParts, 'labels'>,
   current: StoredBody,
   input: Omit<EditInput, 'itemID' | 'version'>,
   mergedSources: StoredBody['sources'],
@@ -214,7 +219,7 @@ function buildEditedBody(
     ...current,
     text: input.text ?? current.text,
     gist: input.gist ?? current.gist,
-    topic: pickEditedTopic(parts, current.topic, input.topic),
+    topic: input.topic ?? current.topic,
     triggers: input.triggers ?? current.triggers,
     subject: input.subject ?? current.subject,
     untilMs: input.until === undefined ? current.untilMs : input.until,
@@ -224,18 +229,6 @@ function buildEditedBody(
       ...mergedSources,
     ]),
   };
-}
-
-function pickEditedTopic(
-  parts: Pick<MemoryParts, 'labels'>,
-  current: string,
-  topic: string | undefined,
-): string {
-  if (topic === undefined || topic.toLowerCase() === current.toLowerCase()) {
-    return current;
-  }
-
-  return pickTopicSpelling(topic, parts.labels.listTopics());
 }
 
 function isSameBody(next: StoredBody, current: StoredBody): boolean {

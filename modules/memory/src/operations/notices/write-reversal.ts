@@ -6,7 +6,7 @@ import { readPinnedCoreRefusal } from '../../items/read-pinned-core-refusal.ts';
 import { readWriter } from '../../items/read-writer.ts';
 import type { MemoryRefusal, MemoryScope } from '../../types.ts';
 import type { MemoryParts } from '../types.ts';
-import { writeRestoration } from '../writes/build-change-state.ts';
+import { writeWithoutPassedEnd } from '../writes/build-change-state.ts';
 import { buildStateOptions } from '../writes/build-state-options.ts';
 import { buildVersionOptions } from '../writes/build-version-options.ts';
 import { pickWriteOutcome } from '../writes/pick-write-outcome.ts';
@@ -63,20 +63,21 @@ export async function writeReversal(
     return { kind: 'refused', refusal };
   }
 
-  const hasEnded = found.facts.until_ms !== null && found.facts.until_ms <= tx.nowMs;
-
-  // The end time has to go first, and that is a change of its own, so the restore names no notice.
-  if (change.kind === 'retire' && hasEnded) {
-    return writeRestoration(tx, parts, found);
-  }
-
   const writer = await readWriter(tx, parts);
 
   const options = buildStateOptions(writer);
 
   const result = await parts.items.undo(tx, reversed.changeID, options);
 
-  return toOutcome(parts, found, result, found.facts.words_version);
+  const undone = toOutcome(parts, found, result, found.facts.words_version);
+
+  if (undone.kind === 'refused' || change.kind !== 'retire') {
+    return undone;
+  }
+
+  const endless = await writeWithoutPassedEnd(tx, parts, found);
+
+  return endless ?? undone;
 }
 
 // The version before the edit comes back with its own provenance and writer, so text another actor

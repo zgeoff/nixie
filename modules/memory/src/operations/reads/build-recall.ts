@@ -13,6 +13,7 @@ import {
 } from '../../constants.ts';
 import { recallInput } from '../../inputs/recall-input.ts';
 import type { RecallInput } from '../../inputs/recall-input.ts';
+import { pickTopicSpelling } from '../../items/pick-topic-spelling.ts';
 import { readLabelRows } from '../../items/read-label-rows.ts';
 import type { LabelRow } from '../../items/read-label-rows.ts';
 import { readMemoryItems } from '../../items/read-memory-items.ts';
@@ -89,7 +90,13 @@ export function buildRecall(
     description:
       "Recalls what you know about a topic, your self-notes included, and returns each item with its text, version, sources and whether it is pinned. Let it inform your answer and how you act. Use it when you half-remember something {{ owner.name }} said, when a detail from before would change your answer, and before you edit, retire or pin an item. Answer from an item's own words, because a gist or an earlier summary leaves details out.",
     toolName: 'memory_recall',
-    input: recallInput,
+
+    // A rule judges the topic as memory files it, whatever its case.
+    input: recallInput.overwrite((input) =>
+      input.topic === undefined
+        ? input
+        : { ...input, topic: pickTopicSpelling(input.topic, parts.labels.listTopics()) },
+    ),
     output: recallOutput,
     content: ['query', 'topic'],
     recordsUse: [SURFACED_KIND],
@@ -112,7 +119,7 @@ export function buildRecall(
         return done(topicsPage);
       }
 
-      const { reason, ...recalled } = await readRecalled(tx, parts, input, vector);
+      const { reason, beyondLimit, ...recalled } = await readRecalled(tx, parts, input, vector);
 
       const cut = parts.isOwner(tx.action.actor)
         ? { items: recalled.items, leftOut: [] }
@@ -124,11 +131,13 @@ export function buildRecall(
         threadID: findReadingThread(tx.action),
       });
 
+      const leftOut = [...cut.leftOut, ...beyondLimit];
+
       return done({
         kind: 'recalled',
         ...recalled,
         items: cut.items,
-        ...(cut.leftOut.length === 0 ? {} : { leftOut: cut.leftOut }),
+        ...(leftOut.length === 0 ? {} : { leftOut }),
       } as const);
     },
   };
@@ -220,6 +229,9 @@ async function readTopicsPage(
 interface Recalled extends Omit<z.infer<typeof recalledOutput>, 'kind' | 'leftOut'> {
   // An item that was listed or named didn't come up by itself.
   readonly reason: 'search' | 'named';
+
+  // the short IDs of the named items that the asked limit left no room for
+  readonly beyondLimit: readonly string[];
 }
 
 type Tx = ApplyTx<MemoryScope, NoIntent>;
@@ -250,17 +262,19 @@ async function readNamedItems(
   const lookups = await readMemoryItems(tx, parts.items, names);
 
   const found = lookups.filter((lookup) => lookup.kind === 'found');
+  const limit = input.limit ?? found.length;
 
   const items = await readRecalledItems(
     tx,
     parts,
-    found.slice(0, input.limit ?? found.length),
+    found.slice(0, limit),
     toShape(tx.action, input),
   );
 
   return {
     reason: 'named',
     items,
+    beyondLimit: found.slice(limit).map((lookup) => lookup.item.shortID),
     missing: names.filter((_name, index) => lookups[index]?.kind !== 'found'),
     after: null,
   };
@@ -299,6 +313,7 @@ async function readListedItems(tx: Tx, parts: MemoryParts, input: RecallInput): 
   return {
     reason: 'named',
     items,
+    beyondLimit: [],
     missing: [],
     after: listed.length > limit ? String(page.at(-1)?.createdSeq) : null,
   };
@@ -333,6 +348,7 @@ async function readSearchedItems(
   return {
     reason: 'search',
     items,
+    beyondLimit: [],
     missing: [],
     searchMode: found.mode,
     ...(found.fallback === undefined ? {} : { fallback: found.fallback }),
