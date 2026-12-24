@@ -119,7 +119,8 @@ Everything else stays as in v1. These are easy to miss:
 ## Choices only you can make
 
 1. **When does the page say that a fact is "from your own words"?** My pick is when all its sources
-   are your messages, because you can check that by opening them. v1 also asks that the step which
+   are your messages, because you can check that by opening them. A message that you only pasted or
+   forwarded doesn't count, because its words are somebody else's. v1 also asks that the step which
    wrote the fact had read nothing from outside, which shows nowhere.
 
 ## How the app wires it
@@ -142,7 +143,8 @@ const remembering = memory({
   // The app's words for another feature's record, by (action, subject). The notebook takes the same
   // port, and its page has the type.
   describeRecord, // (wired, action, subject) => words or null. action is null on a card
-  // Whether a source is a message of yours that the asking thread or your conversation holds
+  // Whether a source is a message of yours that the asking thread or your conversation holds, with
+  // words that you typed or said. One that you pasted in full is not yours
   probeOwnMessage: (wired, action, messageID) => boolean,
   readTranscript: running.readTranscript, // built: where the thread's transcript opened
   readOwnNotesGrant: tasked.readOwnNotesGrant, // whether a task may write the assistant's own notes
@@ -295,7 +297,10 @@ interface Recall {
   and a rule can't pin a list. Without this, "allow from now on" could never cover a memory write.
 - Before a rule judges a write, a move or a recall, its topic takes the spelling that a fact already
   has. Otherwise a rule on `Health` misses `health`, and nixie still files the fact under `Health`.
-  An ask or a deny also catches the topic in another case, for a topic that no fact has yet.
+  When no fact has the whole topic, the part before the first slash takes the spelling of a topic
+  that has it. So `health/teeth` becomes `Health/teeth`, and a rule on `Health/*` holds.
+- An ask or a deny catches the topic in any capitals, one that no fact has yet too. An allow covers
+  only the spelling it holds, so write it as memory shows the topic.
 - A move is one transaction and takes sub-topics and retired facts along. When it waited on a card,
   it leaves a fact that joined the topic after the card was made. Order the two by the fact's
   `changedSeq` and `tx.action.startedSeq`.
@@ -324,8 +329,8 @@ One context source reads `memory.context` for the thread, and its blocks come in
 3. **At any turn with text:** up to 3 facts whose triggers match it.
 4. **After a step that changed something:** up to 3 related facts.
 
-- **A fact is one line** in what the assistant reads, with a slash for each line break of its words.
-  Its words then can't pass for another fact or for a heading.
+- **A fact is one line** in what the assistant reads, with a slash for each line break in its text.
+  Its text then can't pass for another fact or for a heading.
 - **The index** groups unpinned active facts by subject, then topic, newest first. A topic with more
   than 25 facts opens folded. To fit `index.tokens`, fold the biggest open sub-topic, then the
   biggest topic, and then drop the smallest topics into a last line, "and 6 more topics with 11
@@ -388,7 +393,7 @@ clear: {
   memory: {
     subject, untilMs, byOwner, lapse,
     // 'owner' when you wrote it, or when every source is a message of yours. An edit that keeps the
-    // words keeps the answer, unless it adds a source that is not a message of yours
+    // text keeps the answer, unless it adds a source that is not a message of yours
     provenance,
     threadID, model, // NEW
     wordsVersion, // NEW. The last version that changed the text or the end time
