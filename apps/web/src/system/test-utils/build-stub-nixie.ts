@@ -10,6 +10,7 @@ import type { LockAnswer } from '../lock/types.ts';
 import type { NixieClient } from '../types.ts';
 import { pickField } from '../utils/pick-field.ts';
 import { buildStubDevice } from './build-stub-device.ts';
+import { buildStubSockets } from './build-stub-sockets.ts';
 
 interface StubCall {
   readonly operation: unknown;
@@ -321,6 +322,7 @@ export function buildStubNixie(
       now: () => 1_800_000_000_000,
       page: { isShown: () => true, subscribe: () => () => {} },
       startTimer: () => () => {},
+      openSocket: buildStubSockets().openSocket,
       storage: buildStubDevice().buildTab(),
       passkeys: {
         prompts: {

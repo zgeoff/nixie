@@ -1,5 +1,10 @@
 import { expect, onTestFinished, test } from 'bun:test';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { isRecord } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
 import { startGardenSmall } from './start-garden-small.ts';
 
 async function setupTest() {
@@ -72,9 +77,13 @@ async function setupTest() {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-nixie-client': 'test' },
     body: JSON.stringify({ json: { clientActionID: 'first', code: '${code}', deviceName: 'the shed', tokenDelivery: 'cookie' } }),
-  }).then((response) => response.status)`);
+  }).then(async (response) => ({ status: response.status, sessionID: (await response.json()).json.sessionID }))`);
 
-  expect(signedIn).toBe(200);
+  expect(signedIn).toStrictEqual({ status: 200, sessionID: expect.any(String) });
+
+  invariant(isRecord(signedIn));
+
+  const sessionID = String(signedIn['sessionID']);
 
   const device = await garden.signIn('screen');
 
@@ -84,6 +93,43 @@ async function setupTest() {
     weedsURL: weeds.url.href,
     weedsPaths: paths,
     openPage: device.openPage,
+    signBrowserOut: () => garden.revoke(sessionID),
+
+    // Has the web client's own code watch the bed. The page builds it by path, as the distribution's
+    // build does, because no distribution here serves the client.
+    watchBed: async (): Promise<void> => {
+      const folder = await mkdtemp(join(tmpdir(), 'garden-connection-'));
+
+      onTestFinished(() => rm(folder, { recursive: true, force: true }));
+
+      const system = join(import.meta.dir, '../../../web/src/system');
+      const entry = join(folder, 'watch-bed.ts');
+
+      await writeFile(
+        entry,
+        `import { openBrowserSocket } from '${system}/connections/open-browser-socket.ts';
+import { startConnection } from '${system}/connections/start-connection.ts';
+import { startPlatformTimer } from '${system}/utils/start-platform-timer.ts';
+
+const heard = [];
+const connection = startConnection({ openSocket: openBrowserSocket, startTimer: startPlatformTimer }, {
+  operation: 'garden.watch',
+  input: { bed: 'north' },
+  onChange: (change) => { heard.push(change); },
+  onMessage: (data) => { if (typeof data === 'string') { heard.push(data); } },
+});
+
+Object.assign(globalThis, { bedHeard: heard, bedConnection: connection });`,
+      );
+
+      const built = await Bun.build({ entrypoints: [entry], target: 'browser', format: 'iife' });
+      const script = await built.outputs[0]?.text();
+
+      await view.evaluate(`(() => { ${script ?? ''} })()`);
+    },
+    sendToBed: (text: string): Promise<unknown> =>
+      view.evaluate(`window.bedConnection.send('${text}')`),
+    readBedHeard: (): Promise<unknown> => view.evaluate('window.bedHeard'),
     tryAPI: (): Promise<unknown> => view.evaluate(`(${tryScript})('${garden.origin}')`),
 
     // Puts a frame in the page, and waits until it has loaded something, if only the browser's own error.
@@ -176,4 +222,44 @@ test('it lets a script move its frame on to no page of another site', async () =
   await ctx.moveFrame(`${ctx.weedsURL}lure`);
 
   expect(ctx.weedsPaths).toStrictEqual([]);
+});
+
+test("it keeps the web client's connection through a cut, and ends it once the browser is signed out", async () => {
+  const ctx = await setupTest();
+
+  await ctx.watchBed();
+
+  await waitFor(async () => {
+    const heard = await ctx.readBedHeard();
+
+    expect(heard).toStrictEqual([{ kind: 'open', value: { bed: 'north' } }]);
+  });
+
+  await ctx.sendToBed('a robin');
+  await ctx.sendToBed('flood');
+
+  await waitFor(async () => {
+    const heard = await ctx.readBedHeard();
+
+    expect(heard).toStrictEqual([
+      { kind: 'open', value: { bed: 'north' } },
+      'heard a robin',
+      { kind: 'waiting' },
+      { kind: 'open', value: { bed: 'north' } },
+    ]);
+  });
+
+  await ctx.signBrowserOut();
+
+  await waitFor(async () => {
+    const heard = await ctx.readBedHeard();
+
+    expect(heard).toStrictEqual([
+      { kind: 'open', value: { bed: 'north' } },
+      'heard a robin',
+      { kind: 'waiting' },
+      { kind: 'open', value: { bed: 'north' } },
+      { kind: 'ended', end: { kind: 'signed-out' } },
+    ]);
+  });
 });
