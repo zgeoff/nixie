@@ -77,6 +77,10 @@ const promptAppendSchema = z.strictObject({
   reason: z.string().min(1),
 });
 
+const toolName = z.string().min(1);
+const toolInput = z.record(z.string(), z.json());
+const toolUseSchema = z.strictObject({ name: toolName, input: toolInput });
+
 export const controlRoutes = {
   health: {
     path: '/control/health',
@@ -203,6 +207,10 @@ export const controlRoutes = {
 
       // what the model writes before its first tool call, in the same answer as the call
       sayFirst: z.string().min(1).optional(),
+
+      // calls of any tools, in order, before the reply. The text $message in an input stands for the ID
+      // of the user's newest message.
+      toolUses: z.array(toolUseSchema).min(1).optional(),
     }),
     output: z.strictObject({ replies: z.int().positive() }),
   },

@@ -29,6 +29,9 @@ export function makeContextReader(needs: ContextReaderNeeds): AgentOptions<never
   const remember = makeMemoryContext({
     includesThread: () => true,
     includesStatus: (threadID) => threadID === CONVERSATION_THREAD_ID,
+    includesNews: (threadID) => threadID === CONVERSATION_THREAD_ID,
+    relatedAfter: ['reminders.set', 'tasks.create', 'coding.start', 'skills.write', 'skills.edit'],
+    conversationThreadID: CONVERSATION_THREAD_ID,
     nowMs: needs.nowMs,
     ownerName: needs.ownerName,
   });

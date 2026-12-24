@@ -296,16 +296,16 @@ test('it leaves a hold on task messages to the operations v2 has installed', () 
 
 test('it moves a deny on a gone tool to the operation v2 does its work with', () => {
   const source = buildMockV1RuleSource([
-    { id: 'no-retopic', outcome: 'deny', tools: ['memory.retopic'] },
+    { id: 'no-unpin', outcome: 'deny', tools: ['memory.unpin'] },
   ]);
 
-  const context = buildMockConversionContext({ effects: new Map([['memory.edit', []]]) });
+  const context = buildMockConversionContext({ effects: new Map([['memory.pin', []]]) });
 
   expect(convertV1Rules(source, context).changes).toMatchObject([
     {
-      input: { body: { ruling: 'deny', effects: ['memory.edit'] } },
+      input: { body: { ruling: 'deny', effects: ['memory.pin'] } },
       attention: [
-        'v2 does what memory.retopic did with memory.edit, so the rule holds every memory.edit',
+        'v2 does what memory.unpin did with memory.pin, so the rule holds every memory.pin',
       ],
     },
   ]);
@@ -617,97 +617,52 @@ test('it refuses the import over a deny on no tool whose only check v2 could nev
   });
 });
 
-test("it lowercases a deny's check on a memory topic, since v2 lowercases the topic it judges", () => {
-  const source = buildMockV1RuleSource([
-    {
-      id: 'no-health',
-      outcome: 'deny',
-      tools: ['memory.remember', 'memory.edit'],
-      checks: [{ arg: 'topic', op: 'in', value: ['Health', ' Family/Kids '] }],
-    },
-  ]);
-
-  const context = buildMockConversionContext({
-    effects: new Map([
-      ['memory.remember', []],
-      ['memory.edit', []],
-    ]),
-  });
-
-  expect(convertV1Rules(source, context).changes).toMatchObject([
-    {
-      input: {
-        body: { checks: [{ arg: 'topic', op: 'in', value: ['health', 'family/kids'] }] },
-      },
-      attention: expect.arrayContaining([
-        'v2 lowercases a topic before it judges it, so the check now reads it lowercased',
-      ]),
-    },
-  ]);
-});
-
-test("it lowercases the topic check of a deny that names no tool, since only v2's memory writes take a topic, and both lowercase it", () => {
-  const source = buildMockV1RuleSource([
-    { id: 'no-health', outcome: 'deny', checks: [{ arg: 'topic', op: 'eq', value: 'Health' }] },
-  ]);
-
-  const context = buildMockConversionContext({
-    effects: new Map([
-      ['memory.remember', []],
-      ['memory.edit', []],
-      ['notebook.write', []],
-    ]),
-  });
-
-  expect(convertV1Rules(source, context).changes).toMatchObject([
-    {
-      input: { body: { ruling: 'deny', checks: [{ arg: 'topic', op: 'eq', value: 'health' }] } },
-      attention: expect.arrayContaining([
-        'v2 lowercases a topic before it judges it, so the check now reads it lowercased',
-      ]),
-    },
-  ]);
-});
-
-test('it keeps out an allow that names no tool and checks a memory topic that is not lowercase', () => {
-  const source = buildMockV1RuleSource([
-    { id: 'health-ok', outcome: 'allow', checks: [{ arg: 'topic', op: 'eq', value: 'Health' }] },
-  ]);
-
-  const context = buildMockConversionContext({ effects: new Map([['memory.remember', []]]) });
-
-  expect(convertV1Rules(source, context)).toMatchObject({
-    changes: [],
-    unrepresentable: [
-      {
-        v1RuleID: 'health-ok',
-        reason: 'it checks topic, which is a value v2 lowercases before it judges it',
-      },
-    ],
-  });
-});
-
-test('it keeps out an allow whose check on a memory topic is not lowercase, since v2 judges the topic lowercased', () => {
+test('it keeps the case of a check on a memory topic, as v2 keeps the case of a topic', () => {
   const source = buildMockV1RuleSource([
     {
       id: 'health-ok',
       outcome: 'allow',
       tools: ['memory.remember'],
-      checks: [{ arg: 'topic', op: 'eq', value: 'Health' }],
+      checks: [{ arg: 'topic', op: 'in', value: ['Health', 'Family/Kids'] }],
     },
   ]);
 
   const context = buildMockConversionContext({ effects: new Map([['memory.remember', []]]) });
 
-  expect(convertV1Rules(source, context)).toMatchObject({
-    changes: [],
-    unrepresentable: [
-      {
-        v1RuleID: 'health-ok',
-        reason: 'it checks topic, which is a value v2 lowercases before it judges it',
-      },
-    ],
+  expect(convertV1Rules(source, context).changes).toMatchObject([
+    { input: { body: { checks: [{ arg: 'topic', op: 'in', value: ['Health', 'Family/Kids'] }] } } },
+  ]);
+});
+
+test('it holds an operation by its own effect alone, and grants it with every effect it declares', () => {
+  const source = buildMockV1RuleSource([
+    { id: 'no-retire', outcome: 'deny', tools: ['memory.retire'] },
+    { id: 'pin-ok', outcome: 'allow', tools: ['memory.pin'] },
+  ]);
+
+  const context = buildMockConversionContext({
+    effects: new Map([
+      ['memory.retire', ['memory.retire', 'memory.change-owner']],
+      ['memory.pin', ['memory.pin', 'memory.change-owner']],
+    ]),
   });
+
+  expect(convertV1Rules(source, context).changes).toMatchObject([
+    { input: { body: { ruling: 'deny', effects: ['memory.retire'] } } },
+    { input: { body: { ruling: 'allow', effects: ['memory.pin', 'memory.change-owner'] } } },
+  ]);
+});
+
+test('it carries a deny on a v1 move of a topic over to the move of v2', () => {
+  const source = buildMockV1RuleSource([
+    { id: 'no-retopic', outcome: 'deny', tools: ['memory.retopic'] },
+  ]);
+
+  const context = buildMockConversionContext({ effects: new Map([['memory.move-topic', []]]) });
+
+  expect(convertV1Rules(source, context).changes).toMatchObject([
+    { input: { body: { ruling: 'deny', effects: ['memory.move-topic'] } } },
+  ]);
 });
 
 test('it holds every schedule for a v1 deny on policy_widen, and says v1 held only the defines that added it', () => {
@@ -1153,4 +1108,25 @@ test('it holds edits too when a deny on every change to a skill excepts them, in
       attention: [expect.stringMatching(/^left out the except block 1, so the rule also holds/u)],
     },
   ]);
+});
+
+test('it holds every edit for a v1 deny on the subject of an edit, which v2 lets a call leave out', () => {
+  const source = buildMockV1RuleSource([
+    {
+      id: 'no-self-edit',
+      outcome: 'deny',
+      tools: ['memory.edit'],
+      checks: [{ arg: 'subject', op: 'eq', value: 'self' }],
+    },
+  ]);
+
+  const context = buildMockConversionContext({ effects: new Map([['memory.edit', []]]) });
+  const [change] = convertV1Rules(source, context).changes;
+
+  expect(change).toMatchObject({
+    input: { body: { ruling: 'deny', effects: ['memory.edit'] } },
+    attention: [expect.stringContaining('reads a subject that a v2 edit can leave out')],
+  });
+
+  expect(change?.input).not.toHaveProperty('body.checks');
 });

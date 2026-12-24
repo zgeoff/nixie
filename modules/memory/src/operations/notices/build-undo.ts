@@ -1,209 +1,160 @@
 import { done, refuse } from '@heynixie/kernel';
-import type { ApplyTx, NoIntent, Operation } from '@heynixie/kernel';
-import type { ChangeOptions, Versioned } from '@heynixie/versions';
-import { match } from 'ts-pattern';
-import type { z } from 'zod';
-import { CHANGES_MEMORY, MEMORY_ITEM_TYPE, PINNED_FLAG } from '../../constants.ts';
+import type { ActionOrigin, Operation, ReadTx } from '@heynixie/kernel';
+import { z } from 'zod';
+import { MEMORY_ITEM_TYPE } from '../../constants.ts';
 import { undoInput } from '../../inputs/notices-input.ts';
 import type { UndoInput } from '../../inputs/notices-input.ts';
-import type { StoredBody } from '../../items/build-memory-items.ts';
-import { pickStateRefusal } from '../../items/pick-state-refusal.ts';
 import { readMemoryItem } from '../../items/read-memory-item.ts';
-import type { FoundItem } from '../../items/read-memory-items.ts';
-import { readPinnedCoreRefusal } from '../../items/read-pinned-core-refusal.ts';
+import { readOwnNotesRefusal } from '../../items/read-own-notes-refusal.ts';
 import type { MemoryRefusal, MemoryScope } from '../../types.ts';
 import { describeMemoryRefusal } from '../describe-memory-refusal.ts';
 import type { MemoryParts } from '../types.ts';
 import {
-  buildChangeOptions,
-  buildContentOptions,
-  buildWritten,
-  pickWriteOutcome,
-} from '../writes/pick-write-outcome.ts';
+  buildChangeImpact,
+  listChangeEffects,
+  readItemSubjects,
+} from '../writes/build-change-impact.ts';
+import { buildWritten } from '../writes/pick-write-outcome.ts';
 import { memoryRefusal, writtenOutput } from '../written-output.ts';
 import { pickUndoState } from './pick-undo-state.ts';
 import { readItemChanges } from './read-item-changes.ts';
+import { readMoveChanges } from './read-move-changes.ts';
+import { writeReversal } from './write-reversal.ts';
 
-// Reverses a notice's change with a change that names it. A new item is retired, a retire or a
-// restore flips back, a pin flips back, and an edit gets a version with the text, sources and
-// provenance before it. A retry changes nothing and answers with the item's current version.
+const NAME = 'memory.undo';
+
+const undoOutput = z.union([
+  writtenOutput,
+  z.object({
+    kind: z.literal('moved-back'),
+    items: z.int(),
+
+    // items that changed since the move, which stay where they are
+    left: z.int(),
+  }),
+]);
+
+// Reverses a notice's change with a change that names it. A new item is retired; a retire, restore
+// or pin flips back; an edit gets a version with the earlier text, sources and provenance. A move
+// files back each item nothing changed since. A retry changes nothing.
 export function buildUndo(
   parts: MemoryParts,
-): Operation<MemoryScope, UndoInput, z.infer<typeof writtenOutput>, z.infer<typeof memoryRefusal>> {
+): Operation<MemoryScope, UndoInput, z.infer<typeof undoOutput>, z.infer<typeof memoryRefusal>> {
   return {
     description:
-      "Reverses the change a memory notice names, and returns the item's version after it. It refuses a notice whose item changed after it.",
+      "Reverses the change a memory notice names, and returns the item's version after it, or how many items a move filed back. It refuses a notice whose item changed after it.",
     input: undoInput,
-    output: writtenOutput,
+    output: undoOutput,
     refusal: memoryRefusal,
     describeRefusal: describeMemoryRefusal,
-    impact: () => CHANGES_MEMORY,
+    effects: listChangeEffects(NAME),
+    impact: async (input, tx) => {
+      const itemIDs = await readNoticeItems(tx, input.notice);
+      const subjects = await readItemSubjects(tx, itemIDs);
+
+      return buildChangeImpact(NAME, subjects, []);
+    },
     describe: () => ({ sentence: 'Undo a change to memory', fields: [] }),
-    sources: (output) => [{ type: MEMORY_ITEM_TYPE, id: output.itemID }],
     apply: async (tx, input) => {
-      const notice = await tx.db
-        .selectFrom('memory_notices')
-        .selectAll()
-        .where('change_id', '=', input.notice)
-        .executeTakeFirst();
+      const itemIDs = await readNoticeItems(tx, input.notice);
+      const refusal = await readUndoRefusal(tx, parts, tx.action, itemIDs);
 
-      const lookup =
-        notice === undefined
-          ? { kind: 'missing' as const }
-          : await readMemoryItem(tx, parts.items, notice.item_id);
+      if (refusal !== null) {
+        return refuse(refusal);
+      }
 
-      const changes = notice === undefined ? [] : await readItemChanges(tx, notice.item_id);
-      const change = changes.find((candidate) => candidate.change_id === input.notice);
+      const moved = await readMoveChanges(tx, input.notice);
 
-      if (lookup.kind !== 'found' || change === undefined) {
+      if (moved.length > 0) {
+        const backs = moved.filter((change) => change.isLatest);
+        let backCount = 0;
+
+        for (const change of backs) {
+          const lookup = await readMemoryItem(tx, parts.items, change.itemID);
+
+          const back =
+            lookup.kind === 'found'
+              ? await writeReversal(tx, parts, { found: lookup, changeID: change.changeID })
+              : null;
+
+          if (back?.kind === 'refused') {
+            return refuse(back.refusal);
+          }
+
+          backCount += back === null ? 0 : 1;
+
+          await tx.withdrawQuestions({ type: MEMORY_ITEM_TYPE, id: change.itemID });
+        }
+
+        const undone = moved.filter((change) => change.isUndone).length;
+
+        return done({
+          kind: 'moved-back',
+          items: backCount,
+          left: moved.length - backCount - undone,
+        } as const);
+      }
+
+      const [itemID = ''] = itemIDs;
+
+      const lookup = await readMemoryItem(tx, parts.items, itemID);
+      const changes = await readItemChanges(tx, itemID);
+
+      if (lookup.kind !== 'found') {
         return refuse({
-          code: 'NOT_FOUND',
-          message: `no notice ${input.notice}; list the notices to find its ID`,
+          kind: 'not-found',
+          message: 'No notice has that ID.',
         });
       }
 
       const state = pickUndoState(input.notice, changes);
 
       if (state === 'undone') {
-        return done(buildWritten(lookup.item));
+        return done(buildWritten(lookup.item, lookup.facts.words_version));
       }
 
       if (state === 'changed-since') {
         return refuse({
-          code: 'STALE_VERSION',
-          message: `item ${lookup.item.shortID} changed after the notice, so nothing changed; open the item to change it`,
+          kind: 'stale',
+          message: `Item ${lookup.item.shortID} changed after the notice, so nothing was undone. Change the item itself instead.`,
         });
       }
 
-      const prepared = await readUndoOptions(tx, parts, { found: lookup, change });
-
-      if (prepared.kind === 'refused') {
-        return refuse(prepared.refusal);
-      }
-
-      const result = await parts.items.undo(tx, input.notice, prepared.options);
-
-      const undone = pickWriteOutcome(result, lookup.item.shortID, parts.ownerName);
+      const undone = await writeReversal(tx, parts, { found: lookup, changeID: input.notice });
 
       if (undone.kind === 'refused') {
         return refuse(undone.refusal);
       }
 
-      await tx.withdrawQuestions({ type: MEMORY_ITEM_TYPE, id: lookup.item.item.id });
+      await tx.withdrawQuestions({ type: MEMORY_ITEM_TYPE, id: itemID });
 
-      return done(buildWritten(undone.item));
+      return done(buildWritten(undone.item, undone.wordsVersion));
     },
   };
 }
 
-type ChangeRow = Awaited<ReturnType<typeof readItemChanges>>[number];
+// The items that a notice is about: one, or each that a move filed elsewhere.
+async function readNoticeItems(
+  tx: ReadTx<MemoryScope>,
+  notice: string,
+): Promise<readonly string[]> {
+  const rows = await tx.db
+    .selectFrom('memory_changes')
+    .select('item_id')
+    .where('made_by', '=', 'assistant')
+    .where((eb) => eb.or([eb('change_id', '=', notice), eb('move_id', '=', notice)]))
+    .execute();
 
-interface UndoTarget {
-  readonly found: FoundItem;
-  readonly change: ChangeRow;
+  return rows.map((row) => row.item_id);
 }
 
-type Tx = ApplyTx<MemoryScope, NoIntent>;
-
-type UndoOptions =
-  | { readonly kind: 'ready'; readonly options: ChangeOptions }
-  | { readonly kind: 'refused'; readonly refusal: MemoryRefusal };
-
-async function readUndoOptions(
-  tx: Tx,
+async function readUndoRefusal(
+  tx: ReadTx<MemoryScope>,
   parts: MemoryParts,
-  target: UndoTarget,
-): Promise<UndoOptions> {
-  const item = target.found.item;
-  const byOwner = parts.isOwner(tx.action.actor);
-
-  const stateFacts = {
-    shortID: item.shortID,
-    state: item.state,
-    untilMs: target.found.facts.until_ms,
-  };
-
-  const ready: UndoOptions = { kind: 'ready', options: buildChangeOptions(byOwner) };
-
-  const refusal = await match(target.change.kind)
-    .returnType<Promise<MemoryRefusal | null>>()
-    .with('write', 'restore', () =>
-      Promise.resolve(pickStateRefusal('retire', stateFacts, tx.nowMs)),
-    )
-    .with('retire', () => {
-      const stateRefusal = pickStateRefusal('restore', stateFacts, tx.nowMs);
-
-      return stateRefusal === null && item.flags.includes(PINNED_FLAG)
-        ? readCoreRefusal(tx, parts, item, item.body.text)
-        : Promise.resolve(stateRefusal);
-    })
-    .with('flag', () =>
-      target.change.is_on === 1
-        ? Promise.resolve(null)
-        : readCoreRefusal(tx, parts, item, item.body.text),
-    )
-    .with('edit', () => Promise.resolve(null))
-    .exhaustive();
-
-  if (refusal !== null) {
-    return { kind: 'refused', refusal };
-  }
-
-  return target.change.kind === 'edit' ? readEditUndoOptions(tx, parts, target, byOwner) : ready;
-}
-
-function readCoreRefusal(
-  tx: Tx,
-  parts: MemoryParts,
-  item: Versioned<StoredBody>,
-  text: string,
+  action: ActionOrigin,
+  itemIDs: readonly string[],
 ): Promise<MemoryRefusal | null> {
-  return readPinnedCoreRefusal(tx, parts.items, {
-    budgetTokens: parts.pinnedCoreTokens,
-    itemID: item.item.id,
-    text,
-  });
-}
+  const subjects = await readItemSubjects(tx, itemIDs);
 
-// The version before the edit comes back with its own provenance, so text another actor wrote
-// stays marked as theirs.
-async function readEditUndoOptions(
-  tx: Tx,
-  parts: MemoryParts,
-  target: UndoTarget,
-  byOwner: boolean,
-): Promise<UndoOptions> {
-  const item = target.found.item;
-  const earlierVersion = target.change.version - 1;
-
-  const earlier = await parts.items.read(tx, item.item, earlierVersion);
-
-  const facts = await tx.db
-    .selectFrom('memory_facts')
-    .selectAll()
-    .where('item_id', '=', item.item.id)
-    .where('version', '=', earlierVersion)
-    .executeTakeFirst();
-
-  if (earlier.kind !== 'found' || facts === undefined) {
-    return {
-      kind: 'refused',
-      refusal: {
-        code: 'NOT_FOUND',
-        message: `item ${item.shortID} no longer holds the version before the edit`,
-      },
-    };
-  }
-
-  const refusal =
-    item.flags.includes(PINNED_FLAG) && item.state === 'active'
-      ? await readCoreRefusal(tx, parts, item, earlier.item.body.text)
-      : null;
-
-  return refusal === null
-    ? {
-        kind: 'ready',
-        options: buildContentOptions(earlier.item.body, facts.provenance, byOwner),
-      }
-    : { kind: 'refused', refusal };
+  return readOwnNotesRefusal(tx, parts, action, subjects);
 }

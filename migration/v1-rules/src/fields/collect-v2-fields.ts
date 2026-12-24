@@ -569,9 +569,13 @@ function describeAsked(names: readonly string[], reading: FieldsReading): readon
 function pickEffects(operation: string, reading: FieldsReading): readonly string[] {
   const declared = reading.context.effects.get(operation) ?? [];
 
-  return declared.length === 0 || (reading.role === 'hold' && declared.includes(operation))
-    ? [operation]
-    : declared;
+  if (declared.length === 0) {
+    return [operation];
+  }
+
+  // An ask or a deny takes an action on any one effect, so an effect that operations share would
+  // hold the others too.
+  return reading.role === 'hold' && declared.includes(operation) ? [operation] : declared;
 }
 
 // The installed operations, other than the named ones, whose every effect the list holds: an allow

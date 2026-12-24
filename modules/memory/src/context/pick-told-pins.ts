@@ -6,7 +6,7 @@ const SHOWN_PIN = new RegExp(
   'u',
 );
 
-// The items that the next request says are pinned, or null when it holds no block that told of them all.
+// The pins that the next request tells of, at version 0 for one that is pinned no more, or null when it holds no block that told of them all.
 // The shown items come in the order the thread read them, so the newest of an item holds.
 export function pickToldPins(givenItems: readonly string[]): readonly ToldPin[] | null {
   const toldIndex = givenItems.lastIndexOf(ALL_PINS_SHOWN);
@@ -32,5 +32,5 @@ export function pickToldPins(givenItems: readonly string[]): readonly ToldPin[] 
     }
   }
 
-  return [...pins.values()].filter((pin) => pin.version > 0);
+  return [...pins.values()];
 }

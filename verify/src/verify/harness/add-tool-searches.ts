@@ -9,6 +9,8 @@ const WAITING_TOOLS: ReadonlySet<string> = new Set([
   'files_send',
   'instructions_edit',
   'instructions_read',
+  'memory_list_unused',
+  'memory_move_topic',
   'notebook_forget',
   'notebook_link',
   'notebook_retire',

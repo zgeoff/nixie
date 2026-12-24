@@ -8,6 +8,7 @@ import { buildMemoryReplies } from './build-memory-replies.ts';
 import { buildNotebookReplies } from './build-notebook-replies.ts';
 import { buildPromptReplies } from './build-prompt-replies.ts';
 import { buildSkillReplies } from './build-skill-replies.ts';
+import { buildToolReplies } from './build-tool-replies.ts';
 import type { controlRoutes } from './control-routes.ts';
 import { hasText } from './has-text.ts';
 import { isWorkingLineRequest } from './is-working-line-request.ts';
@@ -70,6 +71,7 @@ export function buildScriptedReplies(
     ...backup,
     ...codeRun,
     ...calls,
+    ...(reply.toolUses === undefined ? [] : buildToolReplies(reply.toolUses)),
     ...(reply.task === undefined ? [] : [buildTaskStart(reply.task)]),
     ...(reply.forget === undefined
       ? []

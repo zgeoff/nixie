@@ -173,7 +173,7 @@ function collectContentMismatches(
 function isSameFacts(version: ImportedVersion, staged: StagedVersion): boolean {
   return (
     staged.subject === version.subject &&
-    staged.provenance === (version.isByOwner ? 'owner' : 'untrusted') &&
+    staged.provenance === (version.words.isOwn ? 'owner' : 'untrusted') &&
     staged.untilMs === version.untilMs
   );
 }

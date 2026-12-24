@@ -14,6 +14,7 @@ async function setupTest(options: MemoryHostOptions = {}) {
     remember: (text: string, triggers: readonly string[], isPinned = false) =>
       readDoneValue(
         host.owner.act('memory.remember', {
+          ...host.labels,
           text,
           subject: 'owner',
           triggers: [...triggers],
@@ -27,6 +28,7 @@ async function setupTest(options: MemoryHostOptions = {}) {
     ) => {
       const read = await host.assistant.act('memory.context', {
         threadID: 'thread-1',
+        opens: false,
         text,
         given: [...given],
         told: [...told],
@@ -71,7 +73,12 @@ test('it answers a repeat of a turn under its key with what the turn got', async
 
   await ctx.remember('Takes the early train to Leeds', ['early train']);
 
-  const input = { threadID: 'thread-1', text: 'Is the early train to Leeds running?', given: [] };
+  const input = {
+    threadID: 'thread-1',
+    opens: false,
+    text: 'Is the early train to Leeds running?',
+    given: [],
+  };
 
   const first = await ctx.assistant.act('memory.context', input, { once: 'turn-1' });
 
@@ -87,7 +94,12 @@ test('it answers another text under the key of a turn with what the turn got, si
 
   await ctx.remember('Takes the early train to Leeds', ['early train']);
 
-  const input = { threadID: 'thread-1', text: 'Is the early train to Leeds running?', given: [] };
+  const input = {
+    threadID: 'thread-1',
+    opens: false,
+    text: 'Is the early train to Leeds running?',
+    given: [],
+  };
 
   const first = await ctx.assistant.act('memory.context', input, { once: 'turn-1' });
 
@@ -109,7 +121,11 @@ test('it brings 3 pinned and 3 matching items in as many reads as 1 of each', as
 
     const context = await ctx.readContext('Is the early train to Leeds running?');
 
-    const reads = statements.filter((statement) => statement.sql.startsWith('select'));
+    // Each matching item adds one record that counts it, which reads the short IDs once more.
+    const reads = statements.filter(
+      (statement) =>
+        statement.sql.startsWith('select') && !statement.sql.includes('from "events_short_ids"'),
+    );
 
     return { context, reads: reads.length };
   };
@@ -241,7 +257,10 @@ test('it never brings a forgotten item, by words or by meaning', async () => {
 
   await ctx.runPhraseEncodeWork();
   await ctx.runPhraseEncodeWork();
-  await ctx.owner.act('memory.forget', { itemID: family.itemID, version: 1 });
+
+  await ctx.owner.act('memory.forget', {
+    items: [{ itemID: family.itemID, version: 1, state: 'active' }],
+  });
 
   const byWords = await ctx.readContext('sister birthday');
   const byMeaning = await ctx.readContext('call my sibling');
@@ -391,7 +410,10 @@ test('it names each told item that is pinned no more, and never one that was for
 
   await ctx.owner.act('memory.pin', { itemID: unpinned.itemID, version: 1, isPinned: false });
   await ctx.owner.act('memory.retire', { itemID: retired.itemID, version: 1 });
-  await ctx.owner.act('memory.forget', { itemID: forgotten.itemID, version: 1 });
+
+  await ctx.owner.act('memory.forget', {
+    items: [{ itemID: forgotten.itemID, version: 1, state: 'active' }],
+  });
 
   const context = await ctx.readContext('hello', [], told);
 
@@ -464,6 +486,7 @@ test('it leaves out a retired pinned item and one whose end time has passed', as
   await ctx.owner.act('memory.retire', { itemID: retired.itemID, version: 1 });
 
   await ctx.owner.act('memory.remember', {
+    ...ctx.labels,
     text: 'Is in Lisbon this week',
     subject: 'owner',
     isPinned: true,
@@ -483,14 +506,113 @@ test('it gives the same context after a restart', async () => {
   await ctx.remember('Name is Robin', [], true);
   await ctx.remember('Takes the early train to Leeds', ['early train']);
 
-  const input = { threadID: 'thread-1', text: 'Is the early train to Leeds running?', given: [] };
+  const input = {
+    threadID: 'thread-1',
+    opens: false,
+    text: 'Is the early train to Leeds running?',
+    given: [],
+  };
 
   const before = await ctx.assistant.act('memory.context', input);
   const restarted = await ctx.restart();
   const after = await restarted.assistant.act('memory.context', input);
 
-  expect([readDone(after).triggered, readDone(after)]).toStrictEqual([
-    [expect.objectContaining({ text: 'Takes the early train to Leeds' })],
-    readDone(before),
+  // The first read counted that the item came up, so its usage and the place in the log moved on.
+  expect(readDone(after)).toStrictEqual({
+    ...readDone(before),
+    seq: expect.toBePositive(),
+    triggered: [
+      expect.objectContaining({
+        text: 'Takes the early train to Leeds',
+        usage: 'came up 1 time (1 by itself), last just now',
+      }),
+    ],
+  });
+});
+
+test('it never brings an item that the thread wrote or recalled since its transcript opened', async () => {
+  const ctx = await setupTest();
+  const train = await ctx.remember('Takes the early train to Leeds', ['early train']);
+
+  await ctx.inThread('thread-1').act('memory.recall', { itemIDs: [train.itemID] });
+
+  const held = await ctx.readContext('Is the early train running?');
+
+  const other = await readDoneValue(
+    ctx.assistant.act('memory.context', {
+      threadID: 'thread-2',
+      opens: false,
+      text: 'Is the early train running?',
+      given: [],
+    }),
+  );
+
+  expect([held.triggered, other.triggered.map((item) => item.itemID)]).toStrictEqual([
+    [],
+    [train.itemID],
   ]);
+});
+
+test('it names a forgotten item in the news by its short ID alone, and not when you turned that off', async () => {
+  const ctx = await setupTest();
+  const quiet = await setupTest({ tellsForgets: false });
+  const written = await ctx.remember('Likes rain', []);
+  const hidden = await quiet.remember('Likes rain', []);
+  const before = await ctx.readContext('');
+  const quietBefore = await quiet.readContext('');
+
+  await ctx.owner.act('memory.forget', {
+    items: [{ itemID: written.itemID, version: 1, state: 'active' }],
+  });
+
+  await quiet.owner.act('memory.forget', {
+    items: [{ itemID: hidden.itemID, version: 1, state: 'active' }],
+  });
+
+  const input = { threadID: 'thread-1', opens: false, text: '', given: [] };
+
+  const told = await readDoneValue(
+    ctx.assistant.act('memory.context', { ...input, toldSeq: before.seq }),
+  );
+
+  const untold = await readDoneValue(
+    quiet.assistant.act('memory.context', { ...input, toldSeq: quietBefore.seq }),
+  );
+
+  expect([told.news, untold.news]).toStrictEqual([
+    [
+      {
+        itemID: written.itemID,
+        shortID: written.shortID,
+        change: 'forgotten',
+        wordsVersion: null,
+        text: null,
+        by: 'owner',
+        threadID: null,
+      },
+    ],
+    [],
+  ]);
+});
+
+test('it gives no news of a change to labels alone', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.remember('Likes rain', []);
+  const before = await ctx.readContext('');
+
+  await readDoneValue(
+    ctx.owner.act('memory.edit', { itemID: written.itemID, version: 1, gist: 'likes wet days' }),
+  );
+
+  const after = await readDoneValue(
+    ctx.assistant.act('memory.context', {
+      threadID: 'thread-1',
+      opens: false,
+      text: '',
+      given: [],
+      toldSeq: before.seq,
+    }),
+  );
+
+  expect(after.news).toStrictEqual([]);
 });
