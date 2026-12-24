@@ -80,6 +80,11 @@ export async function startHTTPServer(options: HTTPServerOptions): Promise<numbe
   const http = Bun.serve<WatchSocketData>({
     hostname: options.config.server.hostname,
     port: options.config.server.port,
+
+    // A call can wait on a busy database for longer than Bun's default of 10 seconds, most of all
+    // after a start. This is Bun's longest limit. With none, a request whose body never arrives
+    // would hold up a reset for good.
+    idleTimeout: 255,
     fetch: answerRequest,
     websocket: watchRoute.websocket,
   });
