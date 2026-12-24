@@ -341,7 +341,7 @@ assistant's.
 - A forget goes through `kernel.forget`, takes every version of that one skill, and names the skill
   that then comes back.
 - **In the conversation,** a line says "nixie saved a new version of the skill invoice-format,
-  version 9c1f02ab41d0, under your rule allow-skills". It opens to the changed words in each file,
+  version 9c1f02ab41d0, under the rule “allow-skills”". It opens to the changed words in each file,
   with Undo and "Put yours back", or "Remove the skill" when you have none of that name. That second
   button is `skills.retire`. Once a later version is in force, the line says so and offers neither.
   The rule comes from the record of the action, which `kernel.activity` returns with the rule it
