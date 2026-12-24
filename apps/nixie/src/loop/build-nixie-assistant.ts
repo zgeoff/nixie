@@ -265,8 +265,8 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     // Opens the conversation's thread when nothing has yet.
     openConversation: chatting.open,
 
-    // The tools a task may hold, each with the operation it runs, which an import checks each carried
-    // task against and maps a renamed v1 tool by.
+    // The tools a task may hold, each with the operation it runs, which an import checks each
+    // carried task against.
     listTaskTools: () =>
       listTools().map((tool) => ({ name: tool.name, operation: tool.operation })),
     features: [

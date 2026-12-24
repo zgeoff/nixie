@@ -15,6 +15,7 @@ async function setupTest() {
       alwaysAsk: [],
       neverAsk: [],
       neverStanding: [],
+      neverNamed: [],
       tapLevels: 'none',
       isPresent: () => false,
       latestWordWins: true,

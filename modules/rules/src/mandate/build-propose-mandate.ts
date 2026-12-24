@@ -152,13 +152,12 @@ export function buildProposeMandate(
   };
 }
 
-// v1's text, without what v2 has no tool or rule field for.
 function buildMandateDescription(maxHours: number): string {
   return (
     'Proposes a mandate, a set of allow rules that end on their own at a set time, such as ' +
-    'full authority over calendar invites today, and returns its ID, its expiry and each ' +
-    'rule in words. Use it when {{ owner.name }} wants you to act without asking for a ' +
-    'while. Check rule.list first, because a mandate may already cover the calls. ' +
+    'full authority over calendar invites today, and waits for approval. Once it is approved, ' +
+    'a message brings its ID, its expiry and each rule in words. Use it when ' +
+    '{{ owner.name }} wants you to act without asking for a while. Check rule_list first, because a mandate may already cover the calls. ' +
     '{{ owner.nameAtSentenceStart }} approves it on a card before any rule takes effect. ' +
     `A mandate lasts at most ${String(maxHours)} hours, and ends at the next midnight when ` +
     'expires is left out. When that midnight is further off than the limit, give expires.'

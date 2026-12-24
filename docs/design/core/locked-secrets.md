@@ -233,7 +233,7 @@ attempt, the key is gone. The fill types nothing, and the card asks for your pas
   lock's key goes with the last.
 - Locking forgets the value that nixie could open, and takes it off the scrub's list. The action
   that first gave nixie the value keeps nothing of it, not even a digest, because its feature marks
-  that field as [secret input](kernel-actions.md#keys).
+  that field as [secret input](../../architecture/actions.md#secret-fields).
 - An operation opens one lock at most. When its refs have two, it is refused.
 - A tap's key opens one lock, for one action, in one fill, within 2 minutes. `apply` may use it
   first. A fill opens only the secrets that the action's line in `opens` names, and refuses any

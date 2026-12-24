@@ -39,8 +39,8 @@ export interface ThreadMessage {
   // The short ID the model reads and passes for the message, never its UUID.
   readonly shortID?: string;
 
-  // v1's system-message type for a delivered message, such as reminder or task-messages. The loop
-  // shows a message without one as type message.
+  // The type of a delivered message, such as reminder or task-messages. The loop shows a message
+  // without one as type message.
   readonly messageType?: string;
 
   // null when the message was forgotten or would not open.
@@ -575,6 +575,9 @@ export type ModelEvent =
     };
 
 export interface ModelProvider {
+  // The most bytes one request may take as JSON. The agent sends nothing past it, and the turn fails
+  // with a reason that says so. Left out for a provider with no limit of its own.
+  readonly maxRequestBytes?: number;
   readonly stream: (request: ModelRequest, signal: AbortSignal) => AsyncIterable<ModelEvent>;
 }
 

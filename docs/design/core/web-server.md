@@ -234,8 +234,8 @@ type WirePreview =
   `not-run` around such a deny. Neither uses up the `clientActionID`.
 - The server looks up a repeated `clientActionID` before it takes a tap. When it finds an action, it
   acts under the same key with no tap, so the kernel compares the input and answers. The kernel
-  can't compare a [secret field](kernel-actions.md#keys), so a page sends a changed secret under a
-  new `clientActionID`.
+  can't compare a [secret field](../../architecture/actions.md#secret-fields), so a page sends a
+  changed secret under a new `clientActionID`.
 - Two acts of one session under one `clientActionID` go one after the other.
 - Only a session of the first kind asks for a tap or adds a passkey. Any other answers `FORBIDDEN`.
 - Evidence that fails refuses the act, also while a window is open.
@@ -319,14 +319,14 @@ type WirePreview =
 
 ## Shared with other pieces
 
-| Contract                                                                                       | Owner                                     | Who relies on it                                               |
-| ---------------------------------------------------------------------------------------------- | ----------------------------------------- | -------------------------------------------------------------- |
-| `check`, `waitForClose`, `canRunLocked`, `taps`, `passkeys`, `unlock` and the kinds of session | [devices and taps](devices-and-taps.md)   | this server, which keeps no session of its own                 |
-| `canRetry`, `once`, `findAction`                                                               | [kernel actions](kernel-actions.md)       | this server                                                    |
-| `readLockNeeds`, `runWithTapKey`, `readLock`                                                   | [locked secrets](locked-secrets.md)       | this server. `locks` is null in a distribution without secrets |
-| `writeUpload`, `readOpened` and `readThumbnail`                                                | [files](files.md)                         | this server                                                    |
-| `watchers`, `readLastShownAtMs` and `previewsFor`                                              | this server                               | the working line, notifications, any feature                   |
-| The health answer                                                                              | [backup and health](backup-and-health.md) | the listener                                                   |
+| Contract                                                                                       | Owner                                           | Who relies on it                                               |
+| ---------------------------------------------------------------------------------------------- | ----------------------------------------------- | -------------------------------------------------------------- |
+| `check`, `waitForClose`, `canRunLocked`, `taps`, `passkeys`, `unlock` and the kinds of session | [devices and taps](devices-and-taps.md)         | this server, which keeps no session of its own                 |
+| `canRetry`, `once`, `findAction`                                                               | [kernel actions](../../architecture/actions.md) | this server                                                    |
+| `readLockNeeds`, `runWithTapKey`, `readLock`                                                   | [locked secrets](locked-secrets.md)             | this server. `locks` is null in a distribution without secrets |
+| `writeUpload`, `readOpened` and `readThumbnail`                                                | [files](files.md)                               | this server                                                    |
+| `watchers`, `readLastShownAtMs` and `previewsFor`                                              | this server                                     | the working line, notifications, any feature                   |
+| The health answer                                                                              | [backup and health](backup-and-health.md)       | the listener                                                   |
 
 The module imports the kernel's types, the contract and `libs/`. It declares the ports it needs from
 devices, files and secrets.
@@ -399,7 +399,7 @@ devices, files and secrets.
 - How a feature draws something rich inside the conversation.
 - What a tap proves, and how a lock is set or opened.
 - A public package of the API's types.
-- A list of what waits for you. [Kernel actions](kernel-actions.md) gives the questions.
+- A list of what waits for you. [Kernel actions](../../architecture/actions.md) gives the questions.
 - A page to write to a thread that is neither the conversation nor a task. No feature needs it.
 - A command line for nixie's actions. It would be one more client of this server, and nobody needs
   it yet. The host's own commands only run the machine, and use their own socket.

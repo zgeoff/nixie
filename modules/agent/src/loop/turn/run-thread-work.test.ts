@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { z } from 'zod';
 import type { ContextSource, ModelEvent, ModelProvider, TurnFailure } from '../../types.ts';
 import { LOOP_KINDS } from '../constants.ts';
+import { buildScriptedProvider } from '../test-utils/build-scripted-provider.ts';
 import type { ScriptedReply } from '../test-utils/build-scripted-provider.ts';
 import { buildNoteTool } from '../test-utils/build-scripted-surface.ts';
 import type { ScriptedTool } from '../test-utils/build-scripted-surface.ts';
@@ -533,6 +534,126 @@ test('it tells the feature of no error before the last answer when restarts cut 
       },
     ],
   );
+});
+
+test('it sends nothing, stores no request and waits for you when the frame passes the bytes the guest reads in one frame', async () => {
+  const scripted = buildScriptedProvider([{ text: 'Bed 3 holds kale.' }]);
+
+  const ctx = await setupTest({ provider: { ...scripted.provider, maxRequestBytes: 6000 } });
+
+  await ctx.say('What grows in bed 3? '.repeat(300));
+  await ctx.settle();
+
+  ctx.clock.advance(300_000);
+
+  await ctx.settle();
+
+  const purposes = await ctx.readPurposes();
+
+  expect({
+    sent: scripted.requests.length,
+    purposes,
+    ends: ctx.turnEnds.map((end) => ({ outcome: end.outcome, failure: end.failure })),
+  }).toStrictEqual({
+    sent: 0,
+    purposes: [],
+    ends: [
+      {
+        outcome: 'failed',
+        failure: {
+          text: expect.stringMatching(
+            /^This request holds \d+ bytes, more than the 6000 bytes that nixie sends a model at once, so nixie did not send it\. Forget the longest message or result in it, or start fresh\.$/u,
+          ),
+          lastError: null,
+        },
+      },
+    ],
+  });
+});
+
+test('it answers the next message once the one that made the request too large is forgotten', async () => {
+  const scripted = buildScriptedProvider([{ text: 'Bed 3 holds kale.' }]);
+
+  const ctx = await setupTest({ provider: { ...scripted.provider, maxRequestBytes: 6000 } });
+  const long = await ctx.say('What grows in bed 3? '.repeat(300));
+
+  await ctx.settle();
+  await ctx.forget(long);
+  await ctx.say('What grows in bed 3?');
+  await ctx.settle();
+
+  expect(ctx.turnEnds.map((end) => end.outcome)).toStrictEqual(['failed', 'finished']);
+});
+
+test('it answers without a message that is forgotten while the request it made too large is about to go', async () => {
+  const scripted = buildScriptedProvider([{ text: 'Bed 3 holds kale.' }]);
+
+  // The provider says its limit as it opens, after the step has built the request.
+  const said = Promise.withResolvers<string>();
+  const forgets: Promise<unknown>[] = [];
+
+  const ctx = await setupTest({
+    provider: {
+      ...scripted.provider,
+      get maxRequestBytes() {
+        forgets.push(said.promise.then((messageID) => ctx.forget(messageID)));
+
+        return 6000;
+      },
+    },
+  });
+
+  const long = await ctx.say('What grows in bed 3? '.repeat(300));
+
+  said.resolve(long);
+
+  await ctx.settle();
+  await Promise.all(forgets);
+
+  expect(ctx.turnEnds.map((end) => end.outcome)).toStrictEqual(['finished']);
+});
+
+test('it fails the turn once when the request for a summary is too large', async () => {
+  const usage = { inputTokens: 900, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 10 };
+  const scripted = buildScriptedProvider([{ text: 'Bed 3 holds kale.', usage }]);
+
+  const ctx = await setupTest({
+    contextWindow: 1000,
+    provider: { ...scripted.provider, maxRequestBytes: 6000 },
+  });
+
+  await ctx.say('What grows in bed 3?');
+  await ctx.settle();
+  await ctx.say('And in bed 4? '.repeat(500));
+  await ctx.settle();
+
+  const purposes = await ctx.readPurposes();
+
+  expect({ purposes, ends: ctx.turnEnds.map((end) => end.outcome) }).toStrictEqual({
+    purposes: ['turn'],
+    ends: ['finished', 'failed'],
+  });
+});
+
+test('it stores the inbox once when a step that the guest failed runs again', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ fail: { error: 'sandbox', detail: 'it broke' } }, { text: 'Bed 3 holds kale.' });
+
+  await ctx.say('What grows in bed 3?');
+  await ctx.settle();
+
+  ctx.clock.advance(60_000);
+
+  await ctx.settle();
+
+  const records = await ctx.readRecords();
+
+  expect({
+    inputs: records.filter((record) => record.kind === 'input').length,
+    asked: ctx.requests.map((request) => request.messages.length),
+    ends: ctx.turnEnds.map((end) => end.outcome),
+  }).toStrictEqual({ inputs: 1, asked: [1, 1], ends: ['finished'] });
 });
 
 test('it hands the feature what a failed request used and which model it went to', async () => {

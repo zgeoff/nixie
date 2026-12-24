@@ -70,7 +70,7 @@ async function setupTest() {
     return running.host;
   };
 
-  // One feature whose only kind is one of v1's, as 6a's table on the stand-in runtime has it.
+  // One feature whose only kind is the row's, as on the stand-in runtime.
   const buildKinds = (row: KindRow) => {
     const kind = {
       ...specOf(row.network),
@@ -412,7 +412,7 @@ test.each<{ name: string; row: KindRow; heldWhileThreeAsked: number }>([
   { name: 'render', row: { network: 'none' }, heldWhileThreeAsked: 3 },
   { name: 'activity', row: { network: 'none' }, heldWhileThreeAsked: 3 },
   { name: 'fetch', row: { network: 'public' }, heldWhileThreeAsked: 3 },
-])("it gives v1's $name its own imp for each use, and destroys it after", async (entry) => {
+])('it gives a $name its own imp for each use, and destroys it after', async (entry) => {
   const ctx = await setupTest();
   const kinds = await ctx.startKinds(entry.row);
   const first = await kinds.runs.open();
@@ -477,7 +477,7 @@ test.each<{
     carryOvers: 1,
   },
 ])(
-  "it keeps v1's $name across uses and restarts, and replaces it when its image changes",
+  'it keeps a $name across uses and restarts, and replaces it when its image changes',
   async (entry) => {
     const ctx = await setupTest();
 

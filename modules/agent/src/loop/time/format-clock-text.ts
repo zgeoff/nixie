@@ -1,6 +1,6 @@
 import invariant from 'tiny-invariant';
 
-// The idle clock's words, as v1 wrote them: the owner's local time on a 24-hour clock.
+// The idle clock's words: the owner's local time on a 24-hour clock.
 export function formatClockText(nowMs: number, zone: string): string {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: zone,

@@ -7,6 +7,7 @@ import type { Listening } from '@heynixie/local-server';
 import { toErrorFields } from '@heynixie/logger';
 import {
   checkDataFile,
+  createBackupSource,
   createDiskCheck,
   createFilesCheck,
   createFilesFolder,
@@ -27,7 +28,6 @@ import type { CommandIO } from '../run-nixie-command.ts';
 import { serveWeb } from '../serve/serve-web.ts';
 import { DISK_FULL_PERCENT, NIXIE_STOP_GRACE_MS } from './constants.ts';
 import { openCopiedHost } from './open-copied-host.ts';
-import { openNixieBackups } from './open-nixie-backups.ts';
 import type { NixieHost } from './open-nixie-host.ts';
 import { openNixieModel } from './open-nixie-model.ts';
 import { pickNixieEncoder } from './pick-nixie-encoder.ts';
@@ -259,7 +259,7 @@ async function openHost(
     ...(settings.backup === null
       ? {}
       : {
-          backups: openNixieBackups(
+          backups: createBackupSource(
             opened.store,
             opened.keyRing,
             { dataPath: settings.dataPath, backup: settings.backup, keptFolder },

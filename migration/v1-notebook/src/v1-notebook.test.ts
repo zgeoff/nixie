@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { EVENTS_OWNER, openEventLog, openLocalKeyRing } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
 import { allowAll, openInstallation, startHost } from '@heynixie/kernel';
-import type { ScrubPayload, StopOptions } from '@heynixie/kernel';
+import type { ScrubPayload } from '@heynixie/kernel';
 import {
   activateImport,
   buildTestCapabilities,
@@ -11,6 +11,7 @@ import {
   manualClock,
   stageImport,
 } from '@heynixie/kernel/test-utils';
+import type { StopOptions } from '@heynixie/kernel/test-utils';
 import { notebook } from '@heynixie/notebook';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import type { StagedStore } from '@heynixie/v1-import/extension';

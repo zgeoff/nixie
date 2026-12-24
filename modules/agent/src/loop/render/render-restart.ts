@@ -6,7 +6,7 @@ export interface Restart {
   readonly isPersonaUpdated: boolean;
 }
 
-// v1's sentence for a start on another version, with what the start changed for the model.
+// The sentence for a start on another version, with what the start changed for the model.
 export function renderRestart(restart: Restart): string {
   const added = restart.tools.filter((name) => !restart.previousTools.includes(name));
   const removed = restart.previousTools.filter((name) => !restart.tools.includes(name));

@@ -17,11 +17,11 @@ test.each([
   expect(rescheduleReminderInput.safeParse(input).error?.issues).toMatchObject([{ path }]);
 });
 
-test('it refuses a missing reminder ID with the words v1 used', () => {
+test('it refuses a missing reminder ID, and says what to pass', () => {
   expect(rescheduleReminderInput.safeParse({ dueAtMs: 5 }).error?.issues).toMatchObject([
     {
       path: ['reminderID'],
-      message: 'set reminderID to the ID that reminders.set or reminders.list returned',
+      message: 'set reminderID to the ID that reminders_set or reminders_list returned',
     },
   ]);
 });

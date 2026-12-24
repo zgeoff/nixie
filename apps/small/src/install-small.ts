@@ -21,7 +21,7 @@ export async function installSmall(
     ids: parts.ids,
     roles: ROLES,
     build: (actors) => ({
-      plan: buildSmall(actors, { log: parts.log, clock: parts.clock, checks: [] }).plan,
+      plan: buildSmall(actors, { ...parts, backups: null, checks: [] }).plan,
       imports: [],
     }),
   });

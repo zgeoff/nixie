@@ -13,7 +13,7 @@ function setupTest() {
   };
 }
 
-test("it keeps a message's short ID and v1 type", () => {
+test("it keeps a message's short ID and type", () => {
   const ctx = setupTest();
 
   expect(

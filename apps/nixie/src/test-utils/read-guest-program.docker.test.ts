@@ -3,10 +3,10 @@ import { TEST_IMAGE, setupTestRuntime } from '@heynixie/sandbox-docker/test-util
 import { createScriptProcess } from '@heynixie/script-process';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
-import { readScriptGuest } from './read-script-guest.ts';
+import { readGuestProgram } from './read-guest-program.ts';
 
 test('it replays a script in a sandbox with no network, and goes on there after the sandbox slept', async () => {
-  const guestScript = await readScriptGuest();
+  const guestScript = await readGuestProgram('script-guest');
   const docker = await setupTestRuntime();
 
   const process = createScriptProcess({ image: TEST_IMAGE, guestScript, clock: systemClock });

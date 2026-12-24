@@ -74,7 +74,8 @@ function collectSentRecordIDs(
 const RECENT_PAGE = 50;
 
 // Opens only the payloads the request can use. The messages before a compaction open newest first,
-// a page at a time, until the request's recent budget is used up.
+// a page at a time, until the request's recent budget is used up. Each page is as long as all before
+// it, because each look at the budget words every message again.
 export async function readRequestPayloads(
   tx: ReadTx<LoopScope>,
   records: readonly LoopRecord[],
@@ -94,13 +95,9 @@ export async function readRequestPayloads(
   for (
     let count = RECENT_PAGE;
     count < recent.length && !collectRecent(recent.slice(-count), payloads, layout).isCut;
-    count += RECENT_PAGE
+    count *= 2
   ) {
-    const page = await readPayloads(
-      tx,
-      recent.slice(-count - RECENT_PAGE, -count),
-      MODEL_WORDED_KINDS,
-    );
+    const page = await readPayloads(tx, recent.slice(-count * 2, -count), MODEL_WORDED_KINDS);
 
     for (const [eventID, opened] of page) {
       payloads.set(eventID, opened);

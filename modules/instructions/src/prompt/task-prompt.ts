@@ -53,7 +53,7 @@ const RESTING_RUN = {
 };
 
 // A task's report always goes back to the conversation that started it, so the sentence that would
-// name another target is empty; v1 overrides that read it still render.
+// name another target is empty; imported overrides that read it still render.
 function buildTaskValues(context: TaskContext): PromptValues<typeof taskPaths> {
   return {
     persona: context.persona.trim(),

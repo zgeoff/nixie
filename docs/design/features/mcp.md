@@ -272,7 +272,8 @@ row it works from holds the server and the task's ID, and none of your words.
 - [Outside access](../core/outside-access.md) and
   [background network](../core/background-network.md): contacts, the private range, `reaches` and
   `coveredBy`.
-- [Kernel actions](../core/kernel-actions.md): `about`, a read that records, and a worker's `once`.
+- [Kernel actions](../../architecture/actions.md): `about`, a read that records, and a worker's
+  `once`.
 - [Threads and triggers](../core/threads-and-triggers.md) and
   [thread steps](../core/thread-steps.md): the one trigger, and `readThreadsThatMay`.
 - [Browser sign-ins](../core/browser-sign-ins.md) and [secrets](../core/secrets.md): the return, the

@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { seedStaleProjections } from '@heynixie/events/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { done } from '../authoring/done.ts';
@@ -180,6 +181,34 @@ test('it lets an action refused for a tap through under the same key once a tap 
     repeated: opened,
     applied: ['unlock north'],
   });
+});
+
+test('it finds a key free after a rebuild from the log when a tap could lift its deny', async () => {
+  const ctx = await setupTest();
+  const asked = await ctx.askToLend();
+
+  await ctx.you.act('garden.unlock', { gate: 'north' }, { once: 'press-1' });
+  await ctx.you.act('kernel.answer', asked.answer, { once: 'press-2' });
+
+  const opened = await ctx.you.act(
+    'garden.unlock',
+    { gate: 'south' },
+    { once: 'press-3', presence: ctx.tap },
+  );
+
+  await seedStaleProjections(ctx.store);
+
+  const rebuilt = await ctx.restart();
+
+  const you = rebuilt.capability(undefined, { transport: 'push' });
+
+  const found = await Promise.all([
+    you.findAction('garden.unlock', 'press-1'),
+    you.findAction('kernel.answer', 'press-2'),
+    you.findAction('garden.unlock', 'press-3'),
+  ]);
+
+  expect(found).toStrictEqual([null, null, opened]);
 });
 
 test.each(['press', 'answer'])(

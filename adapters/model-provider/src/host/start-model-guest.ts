@@ -50,7 +50,7 @@ interface StartedStream {
   readonly killsBefore: ReturnType<Guest['readMemoryKills']>;
 }
 
-// v1 gave each read of the kill count this long.
+// How long each read of the kill count may take.
 const MEMORY_READ_MS = 2000;
 
 async function startStream(guest: Guest, writeScript: () => Promise<void>): Promise<StartedStream> {

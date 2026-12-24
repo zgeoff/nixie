@@ -76,7 +76,7 @@ import extension, and `./guest-main` is the entry that runs inside a sandbox.
 | `adapters/network`          | adapter      | the one way out: checks every address a host resolves to, and connects to the one it checked, for nixie and for a sandbox on the public web      | `./test-utils`                          |
 | `adapters/sandbox-docker`   | adapter      | sandboxes in Docker containers, for tests on a host without impd                                                                                 | `./test-utils`                          |
 | `adapters/sandbox-imp`      | adapter      | sandboxes on impd                                                                                                                                | `./test-utils`                          |
-| `adapters/script-process`   | adapter      | the program that replays scripts in a sandbox, each replay in a new process                                                                      | `./write-guest`                         |
+| `adapters/script-process`   | adapter      | the program that replays scripts in a sandbox, each replay in a new process                                                                      | `./test-utils`, `./write-guest`         |
 | `adapters/store-sqlite`     | adapter      | nixie's data folder: the SQLite store, its writer lock and root key, backups, restores, the files folder and the heartbeat                       | `./test-utils`                          |
 | `apps/web`                  | client       | the web client, which speaks to nixie only through the contract                                                                                  | `./modules`                             |
 | `apps/backup-job`           | distribution | the `nixie-backup` bin, a program apart from nixie that encrypts the staged backups, ships them to storage and fetches them back                 |                                         |
@@ -162,7 +162,11 @@ Run each check from the repo root. CI runs every one of them on each pull reques
 - a relative import that leaves its package;
 - a package named unlike its folder, a wildcard export, or a package with no `description`;
 - a workspace in `bun.lock` whose folder is gone, which `bun install --frozen-lockfile` lets
-  through.
+  through;
+- a name that a kernel entry exports and no product code uses, apart from `allowAll` and
+  `AttemptContext`. A use in a test or a test helper counts only for the names of `./test-utils`, so
+  a type that only other packages' tests use goes there;
+- an `export *` in a kernel entry.
 
 `bun run typecheck` refuses an import of a path that a package's `exports` map doesn't list.
 
@@ -182,7 +186,7 @@ Run each check from the repo root. CI runs every one of them on each pull reques
 - I/O, the clock and `process` in `modules/` and `libs/`, and the clock, `fetch` and a subprocess in
   `apps/` outside an entry point;
 - a module-level `let`, `var`, `Map` or `Set`, or a `*-schema.ts` file, in a lib's product code;
-- the word v1 in an identifier or a string of product code outside `migration/`.
+- the word v1 in an identifier, a string or a comment of product code outside `migration/`.
 
 Find each exception to a lint rule, with its reason and the change that removes it, in the lint
 config for a whole file, or in a disable comment above a single line.

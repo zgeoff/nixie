@@ -1,8 +1,8 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { writeScriptGuest } from '@heynixie/script-process/write-guest';
 import invariant from 'tiny-invariant';
+import { writeScriptGuest } from '../build/write-script-guest.ts';
 
 const built: { guest: Promise<Uint8Array<ArrayBuffer>> | null } = { guest: null };
 

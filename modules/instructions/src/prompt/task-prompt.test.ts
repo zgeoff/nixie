@@ -75,7 +75,7 @@ test('it resolves the brief path of an override to the brief, and keeps template
   );
 });
 
-test('it resolves the report target path of a v1 override to nothing, since a report always goes to the conversation', () => {
+test('it resolves the report target path of an imported override to nothing, since a report always goes to the conversation', () => {
   expect(
     renderPrompt(
       buildPromptRegistry({}),

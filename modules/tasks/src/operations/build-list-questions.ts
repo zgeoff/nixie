@@ -9,11 +9,10 @@ import { parseCreatedPayload } from '../work/state/parse-created-payload.ts';
 
 const FAMILIES = ['action', 'skill', 'rule_change', 'mcp', 'prompt'] as const;
 
-// v1's words, which the model already knows this tool by.
 const DESCRIPTION = [
   "Lists the proposals that still wait for {{ owner.name }}'s review, yours and those of every task you started, each with its ID, family, the task that made it, when it lapses and whether {{ owner.name }} has seen it, and the line its card shows.",
   'A memory write that a rule holds for approval shows here as an action.',
-  'Use it before you propose, so you never propose what already waits, and to find one to take back with proposal.withdraw.',
+  'Use it before you propose, so you never propose what already waits, and to find one to take back with proposal_withdraw.',
   'Only {{ owner.name }} approves or declines a proposal.',
 ].join(' ');
 
@@ -65,8 +64,8 @@ export interface ListQuestionsOptions {
   ) => Promise<readonly StartedTask[]>;
 }
 
-// v1's proposal_list_pending: the questions that wait on the caller's own thread, and on each task
-// that thread started. Only tasks knows which tasks those are, so the kernel learns nothing of them.
+// The questions that wait on the caller's own thread, and on each task that thread started. Only
+// tasks knows which tasks those are, so the kernel learns nothing of them.
 export function buildListQuestions(
   options: ListQuestionsOptions,
 ): Operation<TasksScope, ListQuestionsInput, z.infer<typeof listQuestionsOutput>> {

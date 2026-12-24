@@ -328,14 +328,14 @@ const limit = z.int().min(1).max(200).exactOptional();
 
 export const ACTIVITY_LIMIT = { default: 50, most: 200 } as const;
 
-// v1's most records one word search read in a call. Opening each sealed result costs the host's
+// The most records one word search reads in a call. Opening each sealed result costs the host's
 // main thread, and 5,000 keep a call near 100 ms.
 export const ACTIVITY_SCAN_MOST = 5000;
 
-// v1's longest word search.
+// The longest word search.
 const QUERY_MOST = 200;
 
-// v1's longest note beside an answer.
+// The longest note beside an answer.
 const ANSWER_NOTE_MOST = 500;
 
 const shownInput = z.discriminatedUnion('kind', [

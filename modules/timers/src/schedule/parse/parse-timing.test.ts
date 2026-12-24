@@ -6,7 +6,7 @@ test.each([
   { every: 'day', at: '08:30' },
   { every: 'week', on: 'fri', at: '23:59' },
   { every: { minutes: 5 } },
-])('it refuses the v1 schedule %j', (schedule) => {
+])('it refuses the schedule %j, which has no kind', (schedule) => {
   expect(parseTiming({ schedule })).toStrictEqual({ kind: 'invalid', issue: expect.any(String) });
 });
 

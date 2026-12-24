@@ -60,12 +60,7 @@ test.each([
     'notebook_write',
     ['skills:garden@2', 'skills:orchard@1'],
   ],
-  [
-    "a task's covered call, as v1 gave a task without a skill list none",
-    'task-7',
-    'notebook_write',
-    [],
-  ],
+  ["a task's covered call, because a task is given no skills", 'task-7', 'notebook_write', []],
 ])('it lets %s run', async (_case, threadID, name, seenItems) => {
   const gate = setupTest();
 

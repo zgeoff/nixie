@@ -2,8 +2,7 @@ import type { ActionResult } from '@heynixie/kernel';
 import { P, match } from 'ts-pattern';
 import { CUT_ACTION_TEXT, LOST_RESULT_TEXTS } from '../constants.ts';
 
-// v1's family for an action that waits for the user's answer. Its other families had proposals of
-// their own, and here the user is asked only about actions.
+// The family of an action that waits for the user's answer.
 const PROPOSAL_FAMILY = 'action';
 
 // What one action of the turn became.
@@ -18,7 +17,7 @@ export interface KeptAction {
   readonly questionShortID: string | null;
 }
 
-// v1's block of where a cut turn's own proposals and actions stand, or null when it has none. An
+// The block of where a cut turn's own proposals and actions stand, or null when it has none. An
 // action whose outcome is unknown never reads as done.
 export function renderTaskState(kept: readonly KeptAction[], ownerName: string): string | null {
   const proposals = kept.flatMap((action) => {

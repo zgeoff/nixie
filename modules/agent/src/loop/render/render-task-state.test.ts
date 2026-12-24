@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import type { ActionID, ActionResult, QuestionID } from '@heynixie/kernel';
+import type { ActionID, ActionResult } from '@heynixie/kernel';
+import type { QuestionID } from '@heynixie/kernel/test-utils';
 import { toTagged } from '@zgeoff/std';
 import { renderTaskState } from './render-task-state.ts';
 
@@ -41,7 +42,7 @@ function setupTest() {
   };
 }
 
-test("it renders each proposal and action in v1's words, and claims no approval for a forgotten one", () => {
+test('it renders each proposal and action in a line of its own, and claims no approval for a forgotten one', () => {
   const ctx = setupTest();
 
   const text = renderTaskState(

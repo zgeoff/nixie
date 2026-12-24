@@ -31,6 +31,7 @@ import { runOpening } from './run-opening.ts';
 import { runRenewal } from './run-renewal.ts';
 import { runSkippedToolUse } from './run-skipped-tool-use.ts';
 import { runTaskState } from './run-task-state.ts';
+import { runTooLargeEnd } from './run-too-large-end.ts';
 import { runToolUse } from './run-tool-use.ts';
 import { runUnreadJoin } from './run-unread-join.ts';
 import type { Joined } from './run-unread-join.ts';
@@ -102,11 +103,17 @@ export async function runThreadWork(
   let refusedProvider: string | null = null;
 
   while (!ctx.signal.aborted) {
+    const knownRecords = threadStep.knownRecords.get(thread.threadID);
+
     const read = await ctx.read(async (tx) => ({
-      records: await readThreadRecords(tx, thread.threadID),
+      records: await readThreadRecords(tx, thread.threadID, knownRecords),
       forgetSeq: await tx.readLastForgetSeq(),
       nowMs: tx.nowMs,
     }));
+
+    if (threadStep.isLasting) {
+      threadStep.knownRecords.set(thread.threadID, read.records);
+    }
 
     const records = pickCurrentTranscript(read.records);
     const turn = collectOpenTurn(records);
@@ -512,7 +519,12 @@ async function runIdle(run: StepRun): Promise<Moved> {
   }
 
   const isWoken = await run.ctx.write((tx) =>
-    writeIdleWake(tx, run.thread.threadID, idleWake, run.runtime.timeZone),
+    writeIdleWake(tx, {
+      threadID: run.thread.threadID,
+      idleWake,
+      zone: run.runtime.timeZone,
+      records: run.allRecords,
+    }),
   );
 
   return isWoken ? 'continue' : runUnreadTurn(run);
@@ -542,6 +554,7 @@ async function runTurnRequest(run: StepRun, turnID: string, cutBy: string | null
     .returnType<Promise<Moved>>()
     .with({ kind: 'stopped' }, () => Promise.resolve<Moved>('recheck'))
     .with({ kind: 'refused' }, (refused) => Promise.resolve<Moved>({ blockedBy: refused.wait }))
+    .with({ kind: 'too-large' }, (request) => runTooLargeEnd(run, turnID, request))
     .with({ kind: 'ended' }, () => Promise.resolve<Moved>('continue'))
     .with({ kind: 'answer' }, async (answer) => {
       await writeAnswer(run, turnID, answer, false);

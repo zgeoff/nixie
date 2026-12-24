@@ -67,6 +67,42 @@ test('it refuses the word v1 in the name of product code', async () => {
   expect(reports).toStrictEqual([{ messageId: 'banned', data: { text: 'readV1Name' } }]);
 });
 
+test('it refuses a comment that explains product code by v1', async () => {
+  const ctx = await setupTest();
+
+  const reports = ctx.collectReports('no-v1-names', {
+    file: 'modules/alpha/src/read-alpha.ts',
+    source: "// Reads the beds, as v1 did.\nexport function readAlpha() {\n  return 'alpha';\n}\n",
+  });
+
+  expect(reports).toStrictEqual([
+    { messageId: 'banned', data: { text: ' Reads the beds, as v1 did.' } },
+  ]);
+});
+
+test('it refuses the word v1 as the name of a file', async () => {
+  const ctx = await setupTest();
+
+  const reports = ctx.collectReports('no-v1-names', {
+    file: 'modules/alpha/src/read-alpha.ts',
+    source: "export const old = './v1.ts';\n",
+  });
+
+  expect(reports).toStrictEqual([{ messageId: 'banned', data: { text: './v1.ts' } }]);
+});
+
+test('it lets a comment name the version in the address of an outside API', async () => {
+  const ctx = await setupTest();
+
+  const reports = ctx.collectReports('no-v1-names', {
+    file: 'modules/alpha/src/read-alpha.ts',
+    source:
+      "// Asks https://alpha.test/v1 for the beds.\nexport function readAlpha() {\n  return 'alpha';\n}\n",
+  });
+
+  expect(reports).toStrictEqual([]);
+});
+
 test.each([
   {
     state: 'a module-level Map',

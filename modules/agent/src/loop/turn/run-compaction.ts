@@ -10,6 +10,7 @@ import { readModelRequest } from './read-model-request.ts';
 import { renderCompactionInstruction } from './render-compaction-instruction.ts';
 import { runModelRequest } from './run-model-request.ts';
 import { runRenewal } from './run-renewal.ts';
+import { runTooLargeEnd } from './run-too-large-end.ts';
 import type { Moved, StepRun } from './types.ts';
 import { writeForgottenAnswer } from './write-forgotten-answer.ts';
 import { writeRequestVerdict } from './write-request-verdict.ts';
@@ -21,9 +22,9 @@ export interface AskedSummary {
   readonly contextTokens: number | null;
 }
 
-// Sends the transcript with the summary instruction after it. A summary is text the model wrote,
-// so it copies nothing and a forget leaves it alone. A failed request or an answer that is no
-// summary leaves the transcript as it is. The turn's wakes stay out, as v1 left its clock out.
+// Sends the transcript with the summary instruction after it. A summary is text the model wrote, so
+// it copies nothing and a forget leaves it alone. A failed request or an answer that is no summary
+// leaves the transcript as it is. The turn's wakes stay out.
 export async function runCompaction(run: StepRun, asked: AskedSummary): Promise<Moved> {
   const turnID = asked.turnID;
 
@@ -65,6 +66,10 @@ export async function runCompaction(run: StepRun, asked: AskedSummary): Promise<
 
   if (sent.kind === 'refused') {
     return { blockedBy: sent.wait };
+  }
+
+  if (sent.kind === 'too-large') {
+    return runTooLargeEnd(run, turnID, sent);
   }
 
   if (sent.kind === 'stopped') {

@@ -40,6 +40,7 @@ import { readUses } from './policy/read-uses.ts';
 import { toConditionInput, toRuledAction } from './policy/to-ruled-action.ts';
 import type { CardOffer, ConsentOptions, ListKeeper } from './policy/types.ts';
 import { collectArgumentNames } from './propose/collect-argument-names.ts';
+import { collectNamedUses } from './propose/collect-named-uses.ts';
 import { buildAnswersProjection } from './schema/build-answers-projection.ts';
 import { buildLapsesMigration } from './schema/build-lapses-migration.ts';
 import { buildLapsesProjection } from './schema/build-lapses-projection.ts';
@@ -254,9 +255,11 @@ export function createRules(options: RulesOptions) {
     consent,
     placeLists,
     readZone,
-    readShownUses: kit.policyPort((tx, uses: readonly SubjectRef[]) =>
-      readUses(uses, tx.readShortID),
-    ),
+    readShownUses: kit.policyPort(async (tx, shown: readonly SubjectRef[]) => {
+      const uses = await readUses(shown, tx.readShortID);
+
+      return collectNamedUses(uses, consent.neverNamed);
+    }),
     readActiveRules: (tx) => readStoredRules(tx, 'active'),
     writeRule,
   };
@@ -417,7 +420,7 @@ export function createRules(options: RulesOptions) {
       input,
       ruleRuling: (latestAfterMs) =>
         pickRuling(collectRulesSince(stored, action, latestAfterMs), action, () => ({ condition })),
-      uses,
+      uses: collectNamedUses(uses, consent.neverNamed),
       pins: listed?.pins ?? {},
       argumentNames: listed === undefined ? [] : collectArgumentNames(listed.input),
       isBrought: listed?.broughtBy !== undefined,

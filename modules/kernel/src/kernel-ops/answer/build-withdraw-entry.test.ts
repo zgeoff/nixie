@@ -113,7 +113,7 @@ test('it answers closed for a question already answered', async () => {
   });
 });
 
-test('it refuses with v1 words a question another thread asked', async () => {
+test('it refuses a question another thread asked', async () => {
   const ctx = await setupTest();
   const asked = await ctx.askToPlant([{ type: 'agent.thread', id: 'tasks/weeding' }]);
   const withdrawn = await ctx.withdraw('conversation', asked.shortID);
@@ -126,7 +126,7 @@ test('it refuses with v1 words a question another thread asked', async () => {
   });
 });
 
-test('it refuses with v1 words an ID no question has', async () => {
+test('it refuses an ID no question has', async () => {
   const ctx = await setupTest();
   const withdrawn = await ctx.withdraw('conversation', 'qst_none');
 

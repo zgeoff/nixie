@@ -167,7 +167,7 @@ async function readIsStale(
   run: StepRun,
   answer: AnsweredRequest,
 ): Promise<boolean> {
-  const stored = await readThreadRecords(tx, run.thread.threadID);
+  const stored = await readThreadRecords(tx, run.thread.threadID, run.allRecords);
 
   const records = pickCurrentTranscript(stored);
 

@@ -2,14 +2,14 @@ import type { ActionResult, LateNotice } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { pickHoldText } from '../render/pick-hold-text.ts';
 
-// How v1 sent the message: as what became of an action, or as the user's word on a question.
+// What the message is: news of what became of an action, or the user's word on a question.
 type LateNoticeType = 'outcome' | 'approval';
 
 export interface LateSettledText {
   readonly kind: 'settled';
   readonly status: 'done' | 'failed' | 'unknown';
 
-  // Why the action failed, by v1's name where v1 had one, and as v1 said it.
+  // Why the action failed: a name for the reason where it has one, and a sentence.
   readonly failure?: { readonly reason?: string; readonly sentence: string };
 
   // What the action or the far side said as it failed, which no reader may take for nixie's words.
@@ -22,8 +22,8 @@ export interface LateSettledText {
   readonly mayHaveGone?: true;
 }
 
-// The words a thread reads; an end that v1 reported as a settled action; a result that only the
-// regular tools have words for; or a wait for an action that has not settled, which the outbox offers
+// The words a thread reads; an end that reads as a settled action; a result that only the regular
+// tools have words for; or a wait for an action that has not settled, which the outbox offers
 // again.
 export type LateNoticeText =
   | { readonly kind: 'text'; readonly text: string; readonly type: LateNoticeType }
@@ -32,8 +32,6 @@ export type LateNoticeText =
   | { readonly kind: 'wait'; readonly reason: string };
 
 export interface LateSettled {
-  readonly operation: string;
-
   // The name the thread calls the operation by.
   readonly toolName: string;
   readonly result: ActionResult;
@@ -48,15 +46,14 @@ export interface LateSettled {
 const WAIT: LateNoticeText = { kind: 'wait', reason: 'the action has not settled yet' };
 const NOT_COMPLETED = 'it did not run to completion';
 
-// What a thread reads when an action it started settles after the call returned. Each end that v1 had
-// keeps v1's words.
+// What a thread reads when an action it started settles after the call returned.
 export function pickLateNoticeText(
   settled: LateSettled,
 
   // A time as the thread reads it in a message.
   formatTime: (atMs: number) => string,
 ): LateNoticeText {
-  const call = `Your call to ${settled.operation} that waited for the owner`;
+  const call = `Your call to ${settled.toolName} that waited for the owner`;
   const shortID = settled.question?.shortID;
 
   return match(settled.result)
@@ -186,7 +183,7 @@ function approval(text: string): LateNoticeText {
   return { kind: 'text', text, type: 'approval' };
 }
 
-// v1's words for a proposal the owner deferred, and for its return.
+// The words for a question the owner deferred, and for its return.
 function pickLaterText(
   later: LateNotice['later'],
   formatTime: (atMs: number) => string,
@@ -209,5 +206,7 @@ function pickLaterText(
 function pickStanding(sending: Extract<ActionResult, { readonly kind: 'sending' }>): string {
   const why = pickHoldText(sending.heldBy ?? []);
 
-  return why === null ? 'It is still being sent.' : `It waits, because ${why}.`;
+  return why === null
+    ? 'It is still being sent.'
+    : `It waits, because ${why}, and nixie goes on with it once that ends.`;
 }

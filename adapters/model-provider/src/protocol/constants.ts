@@ -1,5 +1,8 @@
 // A request's whole transcript, with room to spare, fits in 64 MiB.
-export const HOST_FRAME_LIMIT_BYTES = 64 * 1024 * 1024;
+export const REQUEST_LIMIT_BYTES = 64 * 1024 * 1024;
+
+// A frame holds the request and the profile, so a request at its limit still fits.
+export const HOST_FRAME_LIMIT_BYTES = REQUEST_LIMIT_BYTES + 1024 * 1024;
 
 // A long answer fits in 4 MiB, and the cap stops a guest from making the host buffer more.
 export const GUEST_FRAME_LIMIT_BYTES = 4 * 1024 * 1024;

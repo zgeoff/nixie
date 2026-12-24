@@ -26,6 +26,7 @@ wrong and get the same answer.
 | Logs one JSON line per event, with a level when it isn't info                                             | kept    |                                                                                                                     |
 | Leaves out of a line any field that holds an object or a list                                             | kept    | An error gives its class and code, and never its message                                                            |
 | Logs a part when it breaks, again when its reason changes, and once when it recovers                      | kept    |                                                                                                                     |
+| Gives the assistant no tool that says what is wrong                                                       | changed | You can ask the assistant what is held and what keeps failing. A task can't look                                    |
 
 ## In code
 
@@ -82,5 +83,5 @@ answers again, and one line says so.
   sandboxes that nixie keeps.
 - [Agent](../core/agent.md): the check of failed turns.
 - [Backup and restore](../core/backup-and-health.md): the check of late and failed backups.
-- [Kernel actions](../core/kernel-actions.md): `readStatus`, with the failing work.
+- [Kernel actions](../../architecture/actions.md): `readStatus`, with the failing work.
 - [Web server](../core/web-server.md): the two addresses, with no session.

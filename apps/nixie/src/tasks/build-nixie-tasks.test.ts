@@ -4,10 +4,12 @@ import type { ModelChoice, ModelRequest } from '@heynixie/agent';
 import type { ScriptedReply, ScriptedToolUse } from '@heynixie/agent/test-utils';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { waitForQuiet } from '@heynixie/kernel/test-utils';
+import { ruleBodySchema } from '@heynixie/rules';
 import type { RuleBody } from '@heynixie/rules';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
 import { startNixieHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
@@ -263,6 +265,114 @@ async function setupTest(replies: readonly ScriptedReply[]) {
         .filter((text) => !/^<system-message type="(?:status|context)"/u.test(text)),
     readResult: (requests: readonly ModelRequest[], index: number) =>
       requests[index]?.messages.find((message) => message.role === 'result'),
+    retireRule: async (name: string) => {
+      const listed = await readYou().act('rules.list', {});
+
+      invariant(listed.kind === 'done', `the rules read ended ${listed.kind}`);
+
+      const rule = listed.value.find((one) => one.body?.name === name);
+
+      invariant(rule !== undefined, `no rule is named ${name}`);
+
+      return readYou().act('rules.change', {
+        kind: 'retire',
+        rule: rule.rule,
+        base: rule.version,
+      });
+    },
+
+    // Presses "Always allow" on the one open card: writes the rule it offers, then approves it.
+    alwaysAllowOpenQuestion: async () => {
+      const [question] = await readOpenQuestions();
+
+      invariant(question?.description.kind === 'drawn', 'one open question has its description');
+
+      const offer = z
+        .object({ reason: z.object({ detail: z.object({ always: ruleBodySchema }) }) })
+        .parse(question.reason).reason.detail;
+
+      await readYou().act('rules.change', { kind: 'write', body: offer.always });
+
+      return readYou().act('kernel.answer', {
+        questionID: question.id,
+        choice: 'approve',
+        seenDescriptionVersion: question.description.version,
+      });
+    },
+
+    // Creates Compare kettles, which starts afresh each hour, and returns the ID to message it by.
+    createHourly: async () => {
+      const created = await readYou().act('tasks.create', {
+        name: 'Compare kettles',
+        brief: 'Compare three kettles.',
+        when: {
+          on: 'time.repeats',
+          match: { schedule: { repeat: { frequency: 'hourly' } } },
+        },
+      });
+
+      invariant(created.kind === 'done', `the create ended ${created.kind}`);
+
+      return created.value.taskID;
+    },
+
+    // Moves to the task's next time, waits until its run works, and returns what ends that run.
+    startHourlyRun: async () => {
+      const before = readTaskRequests().length;
+      const gate = Promise.withResolvers<void>();
+
+      testHost.scripted.push(
+        { text: 'Compared.', gate: gate.promise, when: isTaskRequest },
+        { text: 'Compared again.', when: isTaskRequest },
+      );
+
+      const task = await readTask(taskName);
+
+      invariant(typeof task?.nextAtMs === 'number', 'the task has a next time');
+
+      testHost.advanceClock(task.nextAtMs - testHost.clock.now());
+
+      await waitFor(() => {
+        expect(readTaskRequests().length).toBeGreaterThan(before);
+      });
+
+      return async () => {
+        gate.resolve();
+
+        await waitFor(async () => {
+          const ended = await readTask(taskName);
+
+          expect(ended?.state).toBe('waiting');
+        });
+      };
+    },
+
+    // Posts the text, which the conversation passes to the task, and waits until that call returned.
+    postToRelay: async (to: string, text: string) => {
+      const isPosted = (request: ModelRequest) =>
+        !isTaskRequest(request) &&
+        request.messages.at(-1)?.role === 'user' &&
+        JSON.stringify(request.messages.at(-1)).includes(text);
+
+      const isRest = (request: ModelRequest) => !isTaskRequest(request) && !isPosted(request);
+
+      testHost.scripted.push(
+        { toolUses: [{ name: 'tasks_message', input: { to, text } }], when: isPosted },
+        { text: 'Passed on.', when: isRest },
+        { text: 'Noted.', when: isRest },
+        { text: 'Noted.', when: isRest },
+      );
+
+      await readYou().act('conversation.post', { text });
+
+      await waitFor(() => {
+        const last = testHost.scripted.requests
+          .findLast((request) => !isTaskRequest(request))
+          ?.messages.at(-1);
+
+        expect(last).toMatchObject({ role: 'result', name: 'tasks_message' });
+      });
+    },
     writeRule: (body: RuleBody) => readYou().act('rules.change', { kind: 'write', body }),
     pushReplies: testHost.scripted.push,
     readConversationMessages: async () => {
@@ -431,7 +541,7 @@ test('it says that a task paused at its turn limit and that its message is too l
   });
 });
 
-test("it sends a task's requests to the conversation's profile while you have chosen no task model, as v1 did", async () => {
+test("it sends a task's requests to the conversation's profile while you have chosen no task model", async () => {
   const ctx = await setupTest([
     {
       text: 'The kettles are compared.',
@@ -720,7 +830,7 @@ test("it gives a task the regular tools and a way back to its starter, and the c
   });
 });
 
-test("it passes a task's message for the conversation on without asking, under the starter rule allow-tasks, as v1 did", async () => {
+test("it passes a task's message for the conversation on without asking, under the starter rule allow-tasks", async () => {
   const ctx = await setupTest([
     {
       toolUses: [
@@ -789,7 +899,7 @@ test('it lets a task find an earlier action by a word of its result alone, throu
   });
 });
 
-test('it starts a task with any turn limit while you have set no maximum, as v1 did', async () => {
+test('it starts a task with any turn limit while you have set no maximum', async () => {
   const ctx = await setupTest([{ text: 'The kettles are compared.' }]);
   const started = await ctx.startLimited({ turns: 100_000 });
 
@@ -1613,6 +1723,60 @@ test.each([
     });
   },
 );
+
+test('it always allows a message to a task that hears only while it runs, in its later runs too', async () => {
+  const ctx = await setupTest([]);
+
+  await ctx.retireRule('allow-tasks');
+
+  const to = await ctx.createHourly();
+  const endFirst = await ctx.startHourlyRun();
+
+  await ctx.postToRelay(to, 'Skip the red one.');
+
+  const askedFirst = await ctx.readOpenQuestionCount();
+
+  await ctx.alwaysAllowOpenQuestion();
+
+  await endFirst();
+
+  const endSecond = await ctx.startHourlyRun();
+
+  await ctx.postToRelay(to, 'Skip the blue one.');
+
+  const askedLater = await ctx.readOpenQuestionCount();
+
+  await endSecond();
+
+  expect({
+    askedFirst,
+    askedLater,
+    heard: ctx.readTaskRequests().at(-1)?.messages.at(-1),
+  }).toStrictEqual({
+    askedFirst: 1,
+    askedLater: 0,
+    heard: { role: 'user', text: expect.stringContaining('Skip the blue one.') },
+  });
+});
+
+test('it closes the card for a message to a task that hears only while it runs, once that run ends', async () => {
+  const ctx = await setupTest([]);
+
+  await ctx.retireRule('allow-tasks');
+
+  const to = await ctx.createHourly();
+  const end = await ctx.startHourlyRun();
+
+  await ctx.postToRelay(to, 'Skip the red one.');
+
+  const during = await ctx.readOpenQuestionCount();
+
+  await end();
+
+  const after = await ctx.readOpenQuestionCount();
+
+  expect({ during, after }).toStrictEqual({ during: 1, after: 0 });
+});
 
 test('it starts a task that waits for a quiet time once your conversation has been quiet long enough, across a restart', async () => {
   const ctx = await setupTest([

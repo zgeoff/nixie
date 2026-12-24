@@ -835,6 +835,20 @@ test('it lists a queued, a running and a still working send as open', async () =
   ]);
 });
 
+test('it lists the open sends of the work that about names, and no other', async () => {
+  const ctx = await setupTest();
+
+  const reader = { type: 'shelf.reader', id: 'r-1' };
+
+  await ctx.act('kernel.pause');
+  await ctx.host.capability(undefined, { cause: [reader] }).act('shelf.courier', {});
+  await ctx.act('shelf.courier');
+
+  const operations = await ctx.readOperations({ about: reader, state: 'open' });
+
+  expect(operations).toStrictEqual(['shelf.courier']);
+});
+
 test('it lists no action that has ended as open', async () => {
   const ctx = await setupTest();
 

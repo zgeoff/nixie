@@ -35,22 +35,23 @@ flowchart LR
 
 Each v1 test named here is ported with the behaviour, reworded for v2's names.
 
-| What v1 does                                                          | v2      | v1 test to carry across, or the reason for a change                                                                                                   |
-| --------------------------------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Rebuilds the same rows from the log, also after a key is gone         | kept    | `it folds the same rows after a record key is gone`. Queued sends break it today, so step 1 of the build order comes first                            |
-| Runs a forget as a resumable job with a started and a finished record | changed | The words go in one transaction, so no forget is ever half done. File bytes and the scrub follow, and are retried                                     |
-| Finishes a forget that a crash cut short                              | kept    | `it leaves nothing open after a finished erasure`                                                                                                     |
-| Runs one forget once when two arrive together                         | kept    | `it runs one forget once when two retries of it run at the same time`                                                                                 |
-| Leaves a forget open when a step of it fails                          | changed | A fault in a feature no longer stops a forget                                                                                                         |
-| Removes the keys of model transcripts on a forget                     | changed | A forget is narrow, and leaves text the model wrote. The agent starts a transcript again when what it read is forgotten                               |
-| Never clears a transcript because a result expired                    | changed | The agent opens a new transcript once a year-old result it holds expires, so the expired words go everywhere. The old words are lost to it either way |
-| Refuses to forget a queued action that has not run                    | changed | v2 withdraws its question and drops its send, so you don't have to cancel first                                                                       |
-| Checks what a forget removes both before it asks and when it runs     | kept    | `it refuses at run time what became unremovable after the ask, with the same sentence`                                                                |
-| Answers a forget with the ID and kind, never the text                 | changed | v2 answers with counts, and never the text                                                                                                            |
-| Drops old web pages and keeps the results that read them              | kept    | Built here as `tx.dropWords`                                                                                                                          |
-| Shows a forgotten text and an expired one apart in an export          | kept    | `it leaves an expired text as a gap with its own reason and still finishes`                                                                           |
-| Gives each record one short ID for good                               | kept    | `it keeps the short ID of a record beside its payload`                                                                                                |
-| Tells you when a forget has reached the backups                       | kept    | [Backup](backup-and-health.md) owns the answer. This piece gives it the position of the last forget                                                   |
+| What v1 does                                                             | v2             | v1 test to carry across, or the reason for a change                                                                                                   |
+| ------------------------------------------------------------------------ | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rebuilds the same rows from the log, also after a key is gone            | kept           | `it folds the same rows after a record key is gone`. Queued sends break it today, so step 1 of the build order comes first                            |
+| Runs a forget as a resumable job with a started and a finished record    | changed        | The words go in one transaction, so no forget is ever half done. File bytes and the scrub follow, and are retried                                     |
+| Finishes a forget that a crash cut short                                 | kept           | `it leaves nothing open after a finished erasure`                                                                                                     |
+| Runs one forget once when two arrive together                            | kept           | `it runs one forget once when two retries of it run at the same time`                                                                                 |
+| Leaves a forget open when a step of it fails                             | changed        | A fault in a feature no longer stops a forget                                                                                                         |
+| Removes the keys of model transcripts on a forget                        | changed        | A forget is narrow, and leaves text the model wrote. The agent starts a transcript again when what it read is forgotten                               |
+| Never clears a transcript because a result expired                       | changed        | The agent opens a new transcript once a year-old result it holds expires, so the expired words go everywhere. The old words are lost to it either way |
+| Refuses to forget a queued action that has not run                       | changed        | v2 withdraws its question and drops its send, so you don't have to cancel first                                                                       |
+| Checks what a forget removes both before it asks and when it runs        | kept           | `it refuses at run time what became unremovable after the ask, with the same sentence`                                                                |
+| Answers a forget with the ID and kind, never the text                    | changed        | v2 answers with counts, and never the text                                                                                                            |
+| Drops old web pages and keeps the results that read them                 | kept           | Built here as `tx.dropWords`                                                                                                                          |
+| Shows a forgotten text and an expired one apart in an export             | kept           | `it leaves an expired text as a gap with its own reason and still finishes`                                                                           |
+| Gives each record one short ID for good                                  | kept           | `it keeps the short ID of a record beside its payload`                                                                                                |
+| Tells you when a forget has reached the backups                          | kept           | [Backup](backup-and-health.md) owns the answer. This piece gives it the position of the last forget                                                   |
+| Shows the assistant a number for each message and notice, such as `#104` | changed, built | You and the assistant share one short ID for each message, as [0074](../../decisions/0074-short-ids-are-global.md) says. A notice shows no ID         |
 
 ## Contracts
 
@@ -65,7 +66,7 @@ const dropped = await tx.dropWords(page); // → 1, how many events lost their w
 ```
 
 ```ts
-// The kernel module. tx.forget is built, and also takes an action as kernel-actions.md says.
+// The kernel module. tx.forget is built, and also takes an action as actions.md says.
 interface WriteTx<S extends Scope> {
   // …existing members
   // Erases the words of the subject's own events. Not a forget: results, copies and quotes stay, no
@@ -257,14 +258,14 @@ A drop behaves as a forget does here, except that it cuts off no work.
 
 ## Contracts shared with other pieces
 
-| Contract                                           | Owner                              | Who uses it                                                                                                        |
-| -------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `tx.forget` of an action in the feature's own work | [actions](kernel-actions.md)       | the conversation and tasks                                                                                         |
-| `tx.dropWords`, `wakesOn.forgets`                  | the kernel                         | the web feature, secrets and backup                                                                                |
-| `readLastForgetSeq`                                | the kernel                         | backup compares it with the position a set was copied at. A page compares it after any feature's forget            |
-| `step.forgotten(sinceSeq)`                         | [threads](threads-and-triggers.md) | a phone call or a turn that must stop at a forget. It takes a position from `readLastForgetSeq`                    |
-| `describeForget(subject, read)`                    | [the web client](web-client.md)    | gives the lines to show, and `forget: { operation, input }` when another action must run in place of the plain one |
-| A send that a forget reaches                       | [sends](sends.md)                  | says what happens to one that is out, or may have gone                                                             |
+| Contract                                           | Owner                                    | Who uses it                                                                                                        |
+| -------------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `tx.forget` of an action in the feature's own work | [actions](../../architecture/actions.md) | the conversation and tasks                                                                                         |
+| `tx.dropWords`, `wakesOn.forgets`                  | the kernel                               | the web feature, secrets and backup                                                                                |
+| `readLastForgetSeq`                                | the kernel                               | backup compares it with the position a set was copied at. A page compares it after any feature's forget            |
+| `step.forgotten(sinceSeq)`                         | [threads](threads-and-triggers.md)       | a phone call or a turn that must stop at a forget. It takes a position from `readLastForgetSeq`                    |
+| `describeForget(subject, read)`                    | [the web client](web-client.md)          | gives the lines to show, and `forget: { operation, input }` when another action must run in place of the plain one |
+| A send that a forget reaches                       | [sends](sends.md)                        | says what happens to one that is out, or may have gone                                                             |
 
 **A file that a code run made.** The file's event copies the code run. A forget of the code run
 takes the file too, and a forget of the file alone leaves the code run. So `describeForget` answers

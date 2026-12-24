@@ -16,8 +16,8 @@ export function renderLimitNotice(name: string, reached: ReachedLimit): string {
   return reached.failure === null ? notice : `${notice}\n\n${reached.failure}`;
 }
 
-// Names the meter and gives no dollar figure, as v1's runs listing did, so a figure the provider
-// priced never reads as a bill.
+// Names the meter and gives no dollar figure, so a figure the provider priced never reads as a
+// bill.
 function renderLimitReason(reached: ReachedLimit): string {
   return match(reached.meter)
     .with('dollars', () => 'the run reached its dollar limit')
@@ -39,7 +39,7 @@ function renderWayOn(meter: LimitMeter): string {
     .with(
       'unpriced',
       () =>
-        'It keeps its work, and goes on once the owner raises its limits. If the model has no price, choose one with a known price first.',
+        'It keeps its work, and goes on once the owner raises its limits. If the model has no price, the owner must also choose one with a known price.',
     )
     .with(
       'turns',

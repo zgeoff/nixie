@@ -1,6 +1,6 @@
 import type { RenewalRetry } from './collect-sign-in-renewals.ts';
 
-// The pause after a renewal that failed, as v1 gave it: 30 seconds, doubling up to 5 minutes.
+// The pause after a renewal that failed: 30 seconds, doubling up to 5 minutes.
 export const RETRY_FIRST_MS = 30_000;
 const RETRY_MOST_MS = 5 * 60_000;
 

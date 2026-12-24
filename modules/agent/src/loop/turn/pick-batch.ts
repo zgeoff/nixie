@@ -1,7 +1,7 @@
 import { EVENTS_TYPE } from '../constants.ts';
 import type { UnreadMessage } from './types.ts';
 
-// The most messages that one request takes, as in v1.
+// The most messages that one request takes.
 export const BATCH_LIMIT = 64;
 
 export interface Batch {

@@ -138,14 +138,13 @@ const REFUSALS = {
   'unknown-message': 'There is no message with words under that ID.',
   'meaning-not-ready': 'The search by meaning is not ready yet. Search by words.',
 
-  // v1's words, with this tool's name for the cursor.
   'inside-character': 'after is inside a character; pass a next value as given.',
   'past-end': 'after is past the end of the message; pass a next value as given.',
 } as const;
 
 const DEFAULT_LIMIT = 20;
 
-// v1's floor for a search by meaning.
+// The least likeness that a search by meaning counts as a match.
 const MIN_SIMILARITY = 0.3;
 
 // Reads what was said on a thread: the words it was sent and the words it said. Every thread whose

@@ -17,6 +17,7 @@ Task limits belong to [tasks](tasks.md). This feature owns the allowances and th
 | A charge that would pass an allowance stops the call. The assistant hears which allowance and when it starts again, and no figure                                      | Kept, open                                                                       |
 | Charges a paid call, and credits it when the service refuses without billing                                                                                           | Changed: every call is charged before it goes. Open                              |
 | nixie keeps the charge when it cannot tell whether the service billed                                                                                                  | Kept, open                                                                       |
+| You can say that a send whose outcome is unknown did not happen, which gives its charge back                                                                           | Kept, open. The card gets "It did not happen" with this feature                  |
 | A phone call is charged by the minute, and ends when the next minute has no room                                                                                       | Kept, open                                                                       |
 | A page of model spending today and this month, by provider                                                                                                             | Kept, open. The figures come from nixie's own records, because v2 has no gateway |
 | Dollar figures also show in a currency you pick. The rate is read once a day, and the last good one stays when the source is silent                                    | Kept, open, marked as approximate                                                |
@@ -148,8 +149,8 @@ A drawing costs 40 cents, and 50 cents of the day's allowance are left.
 - [Asks and reads](../../architecture/asks-and-reads.md): `onRequestPriced`.
 - [Model providers](../core/model-providers.md): `findPrice` and `noteRequestEnded`.
 - [Background network](../core/background-network.md): `reaches`, for the daily rate.
-- [Kernel actions](../core/kernel-actions.md): `impact.price`, which [rules](../core/rules.md) read
-  for one action. No rule adds prices up.
+- [Kernel actions](../../architecture/actions.md): `impact.price`, which [rules](../core/rules.md)
+  read for one action. No rule adds prices up.
 
 ## Open choices
 

@@ -416,7 +416,7 @@ test('it counts a short ID as taken while its subject is erased, and an unknown 
   expect(taken).toStrictEqual({ erased: true, unknown: false });
 });
 
-test('it resolves an imported v1 short ID by its whole text, beside a short ID of the new shape', async () => {
+test('it resolves an imported short ID by its whole text, beside a short ID of the new shape', async () => {
   const ctx = await setupTest();
 
   await ctx.write(async (tx) => {
@@ -442,13 +442,13 @@ test('it resolves an imported v1 short ID by its whole text, beside a short ID o
   });
 
   const resolved = await ctx.read(async (tx) => ({
-    v1: await ctx.log.resolveShortID(tx, 'k3x9m2p7qa'),
+    imported: await ctx.log.resolveShortID(tx, 'k3x9m2p7qa'),
     current: await ctx.log.resolveShortID(tx, 'nte_3k9a'),
     start: await ctx.log.resolveShortID(tx, 'k3x9m'),
   }));
 
   expect(resolved).toStrictEqual({
-    v1: { type: 'notes.note', id: 'n-1' },
+    imported: { type: 'notes.note', id: 'n-1' },
     current: { type: 'notes.note', id: 'n-2' },
     start: null,
   });

@@ -76,7 +76,7 @@ async function resolveSettledWords(
 
   if (picked.kind === 'result') {
     return {
-      text: `Your call to ${late.operation} settled:\n${outcome.text}`,
+      text: `Your call to ${listing.toolName} settled:\n${outcome.text}`,
       messageType: 'outcome',
       ...carried,
       ...pictured,
@@ -172,7 +172,7 @@ function renderSettledLine(settled: LateSettledText, call: LateCall): string {
   return `An action settled: ${JSON.stringify(facts)}`;
 }
 
-// v1's line for a failed call, then what was said as it failed, fenced as words from outside.
+// The line for a failed call, then what was said as it failed, fenced as words from outside.
 function renderFailure(
   parts: SurfaceParts,
   settled: LateSettledText,

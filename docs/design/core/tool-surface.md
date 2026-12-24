@@ -27,22 +27,26 @@ flowchart LR
 
 ## Behaviours
 
-| What v1 does                                                            | v2              | v1 test to carry across, or the reason for a change                                                                                                                    |
-| ----------------------------------------------------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Starts a transcript with a few tools, and lists the rest by name        | kept            | `it opens a transcript with tool search on with each tool flagged, the search tool last and the block of their names`. The sentences are in `modules/tools/src/search` |
-| Lets the model search for tools, which loads up to 5 of them            | kept            | `it loads the tools a search finds, and runs a later call of a loaded tool once`, `it reads no loads from a search that was refused`                                   |
-| Scores a match in a name 3, in an argument 2, and in the text 1         | kept            | `it finds tools by $row`, with every row                                                                                                                               |
-| Searches the waiting tools alone                                        | changed         | It also finds loaded tools, and answers with their names and no form                                                                                                   |
-| Refuses a call of a tool that no search has loaded, and says what to do | kept            | `it gives a call of a deferred tool that no search loaded an error result, and never runs the tool`                                                                    |
-| Keeps a loaded tool callable after a compaction                         | kept            | `it opens a compaction with each loaded tool unflagged and the same tools hash, so a loaded tool stays callable`                                                       |
-| Puts the search tool last, and never defers it                          | kept            | `it flags each deferred tool and ends with the search tool when tool search is on`                                                                                     |
-| Gives every tool in full when tool search is off for a model            | kept            | `it flags no tool and offers no search tool when tool search is off`                                                                                                   |
-| Shows one line for each group of tools, in the system prompt            | changed         | The line moves to the opening block, so a server that connects doesn't change the prompt. `it gives no line for a feature that has no tool in the list` still holds    |
-| Uses a connected server's own description as its line                   | kept            | `it uses the description of an MCP server from the config`                                                                                                             |
-| Keeps a list in the core of which tools belong to which group           | changed         | Each feature gives its own line, so the core names no feature                                                                                                          |
-| Keeps a newly registered tool out until the next transcript             | changed         | The model hears of it on its next turn, and a search finds it                                                                                                          |
-| Cuts the error of an outside request to 1,000 characters                | kept, not built | `it cuts the text of a server error the same way`                                                                                                                      |
-| Shows the model a picture that a tool returned                          | kept, built     | `it stores a result's images as blocks with their bytes attached, sends them in base64`, up to 4 a result                                                              |
+| What v1 does                                                                                                 | v2              | v1 test to carry across, or the reason for a change                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------ | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Starts a transcript with a few tools, and lists the rest by name                                             | kept            | `it opens a transcript with tool search on with each tool flagged, the search tool last and the block of their names`. The sentences are in `modules/tools/src/search` |
+| Lets the model search for tools, which loads up to 5 of them                                                 | kept            | `it loads the tools a search finds, and runs a later call of a loaded tool once`, `it reads no loads from a search that was refused`                                   |
+| Scores a match in a name 3, in an argument 2, and in the text 1                                              | kept            | `it finds tools by $row`, with every row                                                                                                                               |
+| Searches the waiting tools alone                                                                             | changed         | It also finds loaded tools, and answers with their names and no form                                                                                                   |
+| Refuses a call of a tool that no search has loaded, and says what to do                                      | kept            | `it gives a call of a deferred tool that no search loaded an error result, and never runs the tool`                                                                    |
+| Keeps a loaded tool callable after a compaction                                                              | kept            | `it opens a compaction with each loaded tool unflagged and the same tools hash, so a loaded tool stays callable`                                                       |
+| Puts the search tool last, and never defers it                                                               | kept            | `it flags each deferred tool and ends with the search tool when tool search is on`                                                                                     |
+| Gives every tool in full when tool search is off for a model                                                 | kept            | `it flags no tool and offers no search tool when tool search is off`                                                                                                   |
+| Shows one line for each group of tools, in the system prompt                                                 | changed         | The line moves to the opening block, so a server that connects doesn't change the prompt. `it gives no line for a feature that has no tool in the list` still holds    |
+| Uses a connected server's own description as its line                                                        | kept            | `it uses the description of an MCP server from the config`                                                                                                             |
+| Keeps a list in the core of which tools belong to which group                                                | changed         | Each feature gives its own line, so the core names no feature                                                                                                          |
+| Keeps a newly registered tool out until the next transcript                                                  | changed         | The model hears of it on its next turn, and a search finds it                                                                                                          |
+| Cuts the error of an outside request to 1,000 characters                                                     | kept, not built | `it cuts the text of a server error the same way`                                                                                                                      |
+| Shows the model a picture that a tool returned                                                               | kept, built     | `it stores a result's images as blocks with their bytes attached, sends them in base64`, up to 4 a result                                                              |
+| Names most tools in the singular, such as `skill_read` and `reminder_set`                                    | changed, built  | A tool has the name of its operation, such as `skills_read`, which a rule and the log use too. A few keep v1's name, such as `log_read`                                |
+| Shows a late result with a message number and an attempt, and marks your own data as if it came from outside | changed, built  | A late result shows the action's short ID and who approved it. Only words from outside are marked                                                                      |
+| Writes a tool's name with a dot in the words of another tool, such as `rule.propose_mandate`                 | changed, built  | The words use the name that the assistant calls, such as `rule_propose_mandate`                                                                                        |
+| Reads what was said and what a tool returned with one tool, `log_read`                                       | changed, built  | `log_read` gives what was said, and `results_read` what the thread's own tools returned                                                                                |
 
 v2 already has the forms, the short IDs, the markers around text from outside, the times and the
 words of results. The code and its tests move with no change in behaviour.
@@ -177,7 +181,7 @@ kit.operation({
 ```
 
 The kernel owns `about`, `isOffered`, `capability.listOffered` and the `group` on a `Listing`, as
-[actions](./kernel-actions.md) says. A step passes `listOffered` on.
+[actions](../../architecture/actions.md) says. A step passes `listOffered` on.
 
 ### A runner that isn't the agent
 
@@ -302,8 +306,8 @@ already began with input that reads differently, it answers what became of the f
 - `pictures` holds the first 4 files of fields marked `isShown`, and the text says how many were
   left out. For a picture that the thread may not open, the agent shows only its marker.
 - `changed` is set, on a late result too, when the kernel's result
-  [says what the action changed](kernel-actions.md#what-a-result-says-it-changed). The kernel writes
-  its text.
+  [says what the action changed](../../architecture/actions.md#what-a-result-says-it-changed). The
+  kernel writes its text.
 - What you changed on a card is said with the result, from `edits` on the result. A private line
   says only that you changed it.
 - The error text of a request to an outside service loses every known secret, and is then cut to
@@ -370,15 +374,15 @@ compaction later opens with the new form.
 
 ## Contracts shared with other pieces
 
-| Contract                                                                                                   | Owner                                  | Who uses it                                            |
-| ---------------------------------------------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------ |
-| `ModelWords`, `createModelWords`, `SurfaceHost`, `ToolSurface`, `AssistantTools`, `ToolOutcome`, `actOnce` | [agent](./agent.md)                    | this package, [scripts](../../architecture/scripts.md) |
-| Keeping `loads` with a result, carrying them over, and the opening block's place                           | agent                                  | this package gives the words                           |
-| Sending a form that loads later without a new prompt                                                       | each model provider's adapter          | the agent                                              |
-| `listOffered`, `Listing.group`, `about`, `isOffered`, `edits`, `field.file({ isShown })`                   | [kernel](./kernel-actions.md)          | this package, scripts, the prompt                      |
-| `readZone`                                                                                                 | [threads](../../architecture/times.md) | `ModelWords`                                           |
-| `renderHeld`, for a held action and a denied one                                                           | [rules](./rules.md)                    | this package, as `wordRuling`                          |
-| `readInfo`, which answers `damaged`                                                                        | [files](./files.md)                    | `ModelWords`                                           |
+| Contract                                                                                                   | Owner                                   | Who uses it                                            |
+| ---------------------------------------------------------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------ |
+| `ModelWords`, `createModelWords`, `SurfaceHost`, `ToolSurface`, `AssistantTools`, `ToolOutcome`, `actOnce` | [agent](./agent.md)                     | this package, [scripts](../../architecture/scripts.md) |
+| Keeping `loads` with a result, carrying them over, and the opening block's place                           | agent                                   | this package gives the words                           |
+| Sending a form that loads later without a new prompt                                                       | each model provider's adapter           | the agent                                              |
+| `listOffered`, `Listing.group`, `about`, `isOffered`, `edits`, `field.file({ isShown })`                   | [kernel](../../architecture/actions.md) | this package, scripts, the prompt                      |
+| `readZone`                                                                                                 | [threads](../../architecture/times.md)  | `ModelWords`                                           |
+| `renderHeld`, for a held action and a denied one                                                           | [rules](./rules.md)                     | this package, as `wordRuling`                          |
+| `readInfo`, which answers `damaged`                                                                        | [files](./files.md)                     | `ModelWords`                                           |
 
 ## Designer's calls and assumptions
 

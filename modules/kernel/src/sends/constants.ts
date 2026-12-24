@@ -17,7 +17,7 @@ export const tooLateReason = 'the time to send it had passed';
 // The soonest a service that is still working is asked again.
 export const soonestLookMs = 1000;
 
-// v1 brings the 3rd unknown outcome in a row to the owner.
+// The 3rd unknown outcome in a row goes to the owner.
 export const unknownStreakLimit = 3;
 
 export const unknownSendChoices: readonly ChoiceSpec<UnknownSendChoice>[] = [

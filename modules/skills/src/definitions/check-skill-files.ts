@@ -1,8 +1,8 @@
 import { findHiddenCharacter } from './find-hidden-character.ts';
 
-// The path checks v1 made of a skill the assistant wrote, before the folder checks: every path a
-// plain relative path inside the folder, with no part that starts with a dot, and no two paths
-// that one disk would hold as one file.
+// The path checks of a skill the assistant wrote, before the folder checks: every path a plain
+// relative path inside the folder, with no part that starts with a dot, and no two paths that one
+// disk would hold as one file.
 export function checkSkillFiles(paths: readonly string[]): readonly string[] {
   return paths.flatMap((path, index) => {
     const problem = findPathProblem(paths, index);

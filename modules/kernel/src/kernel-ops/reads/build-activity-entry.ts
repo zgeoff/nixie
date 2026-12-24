@@ -11,9 +11,10 @@ const DESCRIPTION = [
   'Records come in the order their results last changed, and a record shows again when its result changes.',
   'By default it lists the oldest first, after afterSeq; to read on, pass back nextAfterSeq.',
   'To see the latest first, pass newestFirst: true; to page back, pass back nextBeforeSeq as beforeSeq.',
+  "What the user only looked at is left out, unless you pass that look's actionID.",
   'Each page holds at most limit records: 50 when you leave limit out, and never more than 200. hasMore says whether more records wait in that order.',
   'A query reads at most 5,000 actions in one call. When it stops there before the page is full, isStoppedEarly is true, and an empty page means nothing found yet, not nothing to find: read on with the cursor, as for the next page.',
-  'A record holds no input and no result value, and its summary is null when only whoever asked may read it.',
+  "A record holds no input and no result value, and its summary is null when it was forgotten, can't be read, or only whoever asked may read it.",
 ].join(' ');
 
 export const READ_IMPACT = {

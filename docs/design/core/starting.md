@@ -171,7 +171,7 @@ On SIGTERM, in this order:
 | Contract                                             | Owner                                                              | Who relies on it                                         |
 | ---------------------------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------- |
 | `serveStarting`, `attach` and the host socket        | `adapters/local-server`                                            | every distribution                                       |
-| `openInstallation`, `Host.restoredFrom`, `host.stop` | the [kernel](kernel-actions.md)                                    | the start and the stop                                   |
+| `openInstallation`, `Host.restoredFrom`, `host.stop` | the [kernel](../../architecture/actions.md)                        | the start and the stop                                   |
 | `createUpgradeCopy`, `readOutage`, `startHeartbeat`  | the store's adapter, in [backup and restore](backup-and-health.md) | the start                                                |
 | `devices.sign-out-all`                               | [devices and taps](devices-and-taps.md)                            | the start, after a restore                               |
 | `readSettings`                                       | `libs/environment`                                                 | both distributions, and the backup job for its own names |

@@ -8,7 +8,7 @@ function setupTest() {
   return {
     pickText: (result: ActionResult, facts: Pick<LateSettled, 'question' | 'later'> = {}) =>
       pickLateNoticeText(
-        { operation: 'garden.prune', toolName: 'garden_prune', result, ...facts },
+        { toolName: 'garden_prune', result, ...facts },
         (atMs) => `the time ${String(atMs)}`,
       ),
   };
@@ -17,15 +17,15 @@ function setupTest() {
 test.each([
   [
     'sending',
-    'Your call to garden.prune that waited for the owner was approved. It is still being sent. You hear how it went when it ends.',
+    'Your call to garden_prune that waited for the owner was approved. It is still being sent. You hear how it went when it ends.',
   ],
   [
     'invalid',
-    'Your call to garden.prune that waited for the owner was approved, but its input was refused when it ran.',
+    'Your call to garden_prune that waited for the owner was approved, but its input was refused when it ran.',
   ],
   [
     'withdrawn',
-    'Your call to garden.prune that waited for the owner no longer waits: it was withdrawn before the owner decided, so it did not run.',
+    'Your call to garden_prune that waited for the owner no longer waits: it was withdrawn before the owner decided, so it did not run.',
   ],
 ] as const)('it keeps one sentence of its own for a held call that is %s', (kind, expected) => {
   const ctx = setupTest();
@@ -49,7 +49,7 @@ test('it says why a held call was withdrawn when a forget erased its record sinc
 
   expect(picked).toStrictEqual({
     kind: 'text',
-    text: 'Your call to garden.prune that waited for the owner no longer waits: what it acts on changed first, so it did not run. Look at it again, and call afresh if you still want to.',
+    text: 'Your call to garden_prune that waited for the owner no longer waits: what it acts on changed first, so it did not run. Look at it again, and call afresh if you still want to.',
     type: 'outcome',
   });
 });
@@ -58,12 +58,12 @@ test.each([
   [
     'changed',
     { kind: 'changed', subject: { type: 'garden.bed', id: 'b-1' } },
-    'Your call to garden.prune that waited for the owner no longer waits: what it acts on changed first, so it did not run. Look at it again, and call afresh if you still want to.',
+    'Your call to garden_prune that waited for the owner no longer waits: what it acts on changed first, so it did not run. Look at it again, and call afresh if you still want to.',
   ],
   [
     'was forgotten',
     { kind: 'forget', subject: { type: 'garden.bed', id: 'b-1' } },
-    'Your call to garden.prune that waited for the owner no longer waits: something it was about was forgotten first, so it did not run.',
+    'Your call to garden_prune that waited for the owner no longer waits: something it was about was forgotten first, so it did not run.',
   ],
 ] as const)(
   'it says why a held call was withdrawn when what it is about %s',
@@ -133,7 +133,7 @@ test.each([
     { shortID: 'q7', untilMs: 5000, isBack: true },
     'The deferred proposal `q7` is waiting for an answer again.',
   ],
-] as const)('it words a question the owner %s in v1 words', (_title, later, expected) => {
+] as const)('it words a question the owner %s', (_title, later, expected) => {
   const ctx = setupTest();
 
   expect(ctx.pickText(buildLateResult('asked'), { later })).toStrictEqual({

@@ -15,6 +15,9 @@ import { parseActionClear } from './parse-action-clear.ts';
 // apply wrote, a rebuild after an erasure gives the same rows, and no row holds the user's words.
 export const ACTIONS_PROJECTION: Projection<KernelTables> = {
   name: 'actions',
+
+  // A new version makes the next start read every action again. On a busy machine that took 28
+  // seconds for a store of 42,598 events, where a plain start took 1.2.
   version: 16,
   kinds: [
     ACTION_STARTED,

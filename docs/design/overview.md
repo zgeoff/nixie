@@ -46,7 +46,7 @@ You write: "Tell Sam that 10 still works on Saturday."
    the conversation's [thread](core/threads-and-triggers.md) and wakes it.
 2. The [agent](core/agent.md) builds a request from the thread and asks the model. The model asks
    for `mail.send` with a tool use.
-3. That becomes an [action](core/kernel-actions.md). Mail says what it would do: send to Sam's
+3. That becomes an [action](../architecture/actions.md). Mail says what it would do: send to Sam's
    address, through the mail service's site, with no way to undo it.
 4. Your [rules](core/rules.md) judge that. If one allows mail to Sam, the action goes on. If not,
    you see [a card](../architecture/cards-and-answers.md), where you can change the words before you
@@ -134,6 +134,9 @@ across from v1:
   allow" rule holds an action to the short ID of each thing it uses, so nixie can't offer the rule
   for a thing without one. A card that is already up then stays, and `apply` refuses your yes. A
   backup works this way: its card stays while an earlier backup waits to be sent.
+- When a thing in `uses` comes and goes, such as one run of a task, add its type to `neverNamed` in
+  the distribution. nixie then leaves the thing out of an "Always allow" rule, so the rule still
+  covers the next one.
 
 ## When the designs don't answer
 
@@ -185,7 +188,7 @@ when it can't be undone. Show it as code, in plain words, with the answer you wo
   reach the same operations under the same rules, and no feature writes a line for either.
 - **A second, small nixie.** [`apps/small`](core/distribution.md) has no rules feature, a policy of
   about 20 lines, and one feature that goes outside with a key. It copies nothing from the first.
-  Its first hour, from installing to restoring a backup, is one test.
+  Tests take it through its first hour, from installing to restoring a backup.
 - **One real tool server.** Neither of those adds a feature while nixie runs. Connecting an
   [MCP](features/mcp.md) server, using a tool and disconnecting it does, and goes outside with a
   secret too.
@@ -212,7 +215,7 @@ with nothing left to say is not a condition.
 
 | Area                     | Page                                                                 | What it settles                                           |
 | ------------------------ | -------------------------------------------------------------------- | --------------------------------------------------------- |
-| Acting                   | [Actions](core/kernel-actions.md)                                    | the path from a request to its result                     |
+| Acting                   | [Actions](../architecture/actions.md)                                | the path from a request to its result                     |
 |                          | [Cards and answers](../architecture/cards-and-answers.md)            | asking you, and hearing what you changed                  |
 |                          | [Rules](core/rules.md)                                               | what the rules judge, and which rulings win               |
 |                          | [Suggested rules and mandates](core/suggested-rules-and-mandates.md) | rules that nixie offers, and rules that end               |

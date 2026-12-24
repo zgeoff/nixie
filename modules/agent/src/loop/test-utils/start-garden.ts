@@ -548,8 +548,8 @@ export async function startGarden(options: GardenOptions = {}) {
         return rows.map((row) => row.line);
       }),
     readTranscript,
-    readRecords: (threadID = 'bed'): Promise<readonly LoopRecord[]> =>
-      testHost.read(parts.running.owner, (tx) => readThreadRecords(tx, threadID)),
+    readRecords: (threadID = 'bed', known: readonly LoopRecord[] = []) =>
+      testHost.read(parts.running.owner, (tx) => readThreadRecords(tx, threadID, known)),
     eraseTranscript: (threadID: string) =>
       write((wired) => parts.work.eraseTranscript(wired, threadID)),
 

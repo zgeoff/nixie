@@ -15,20 +15,21 @@ is how a distribution offers them, with a sketch of what `code.run` still lacks.
 v1 has no scripts, and gives the model regular tools only. Scripts are new, and one distribution
 that offers both ways is the test of the whole architecture.
 
-| What v1 does                                                                                    | v2                                    |
-| ----------------------------------------------------------------------------------------------- | ------------------------------------- |
-| Runs Python, Bun or shell in a new sandbox, with no network and no credentials, and destroys it | kept, built                           |
-| Copies chosen files in, and keeps each file the program wrote                                   | kept, built                           |
-| Copies in a note, a fetched page, and up to 10 skills' files, read-only                         | kept, through a port of this feature  |
-| Shows the model up to 4 pictures the program made                                               | kept, as pictures in the result       |
-| Stops at 60 s, and says which limit was reached with the output so far                          | kept, built                           |
-| Shows the first 32 KiB of each stream, with the rest as a file                                  | kept, built                           |
-| Saves a stream kept as a file with `isListed: false`, and `code.send-file` refuses it           | kept                                  |
-| Runs two programs at once, and refuses a third                                                  | kept, built                           |
-| Shows the sandbox, its network and its credentials on the approval card                         | kept, built                           |
-| Sends you a file the program made                                                               | kept, built, as `code.send-file`      |
-| Forgets one code run with its files                                                             | kept, built                           |
-| Destroys sandboxes that a crash left behind                                                     | kept, built, by the sandboxes service |
+| What v1 does                                                                                    | v2                                                                                          |
+| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Runs Python, Bun or shell in a new sandbox, with no network and no credentials, and destroys it | kept, built                                                                                 |
+| Copies chosen files in, and keeps each file the program wrote                                   | kept, built                                                                                 |
+| Copies in a note, a fetched page, and up to 10 skills' files, read-only                         | kept, through a port of this feature                                                        |
+| Shows the model up to 4 pictures the program made                                               | kept, as pictures in the result                                                             |
+| Stops at 60 s, and says which limit was reached with the output so far                          | kept, built                                                                                 |
+| Shows the first 32 KiB of each stream, with the rest as a file                                  | kept, built                                                                                 |
+| Saves a stream kept as a file with `isListed: false`, and `code.send-file` refuses it           | kept                                                                                        |
+| Runs two programs at once, and refuses a third                                                  | kept, built                                                                                 |
+| Shows the sandbox, its network and its credentials on the approval card                         | kept, built                                                                                 |
+| Sends you a file the program made                                                               | kept, built, as `code.send-file`                                                            |
+| Forgets one code run with its files                                                             | kept, built                                                                                 |
+| Destroys sandboxes that a crash left behind                                                     | kept, built, by the sandboxes service                                                       |
+| Tells a task nothing about naming a file that it sends you                                      | changed, built: the task also names the file in its report, so the conversation can open it |
 
 ## Scripts
 
@@ -126,7 +127,7 @@ A script asks `code.run` for a chart of a note. The sandbox is open when somethi
 
 - [Scripts](../../architecture/scripts.md): the replay, the waits and what the model hears.
 - The `tool-surface` design: what `scripts.addTo` adds to.
-- [Kernel actions](../core/kernel-actions.md): `holds`, and an action cut off in `prepare`.
+- [Kernel actions](../../architecture/actions.md): `holds`, and an action cut off in `prepare`.
 - [Files](../core/files.md) and [pictures](../core/agent-pictures.md): staged files, and pictures in
   a result.
 - [Sandboxes](../../architecture/sandboxes.md) and

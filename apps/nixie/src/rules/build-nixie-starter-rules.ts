@@ -51,7 +51,7 @@ export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
 }
 
 // What a new nixie also starts with: the work it does in the background, allowed by name. An import
-// leaves these out, because the user's own v1 rules decide.
+// leaves these out, because the user's own rules decide.
 export function buildNixieStarterRules(actors: Actors): readonly RuleBody[] {
   return [
     ...buildNixieBaseRules(actors),

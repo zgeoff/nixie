@@ -64,7 +64,7 @@ export interface InstalledUse {
 }
 
 // A projection that lives in memory over one using feature's own events.
-export interface UseProjection {
+interface UseProjection {
   readonly feature: string;
   readonly projection: MemoryProjection;
 }
