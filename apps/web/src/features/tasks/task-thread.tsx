@@ -64,7 +64,9 @@ export function TaskThread(props: TaskThreadProps): ReactNode {
   });
 
   const hash = useLocation({ select: (location) => location.hash });
-  const placeID = pickPlaceMessage(entries, hash);
+
+  // A page drawn from the cache can lack the message that the link names, so it waits for the read.
+  const placeID = pages.isFetchedAfterMount ? pickPlaceMessage(entries, hash) : null;
 
   // Once for each link, so what comes later doesn't move the page again.
   const shownHash = useRef<string | null>(null);

@@ -34,7 +34,7 @@ user can read, message, change, limit and stop it on its own page.
 - Ask in the conversation for work. The model creates the task.
 - Open "Tasks" in the main navigation, then press a task's name for its page, or "Past runs".
 - Press the name of a task in a line of the conversation. The name beside a message from a task
-  opens the task's page at that message.
+  opens the task's page at that message, or at the newest one when an older start sent it.
 
 ## How to drive it
 

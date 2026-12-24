@@ -260,3 +260,43 @@ test('it opens at the message that a link names by its time', async () => {
 
   expect(scroll.mock.contexts[0]).toBe(opened);
 });
+
+test('it waits for its newest messages before it opens at the one a link names', async () => {
+  const ctx = setupTest(buildMockWholeTask());
+  const scroll = spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => {});
+
+  onTestFinished(() => {
+    scroll.mockRestore();
+  });
+
+  const rendered = ctx.render();
+
+  await rendered.findByText('Misted.');
+  await rendered.router.navigate({ to: '/$', params: { _splat: 'away' } });
+
+  ctx.stub.updateValue('threads.read', {
+    entries: [
+      {
+        messageID: 'm-3',
+        who: 'assistant',
+        sentBy: { thread: 'tasks/task-1/run-1' },
+        atMs: 300,
+        text: 'Misted again.',
+        isCut: false,
+      },
+    ],
+    next: null,
+  });
+
+  await rendered.router.navigate({ to: '/', hash: 'at-300' });
+
+  await waitFor(() => {
+    expect(scroll).toHaveBeenCalled();
+  });
+
+  const opened = scroll.mock.contexts.map((item) =>
+    item instanceof HTMLElement ? item.textContent : null,
+  );
+
+  expect(opened).toStrictEqual(['The taskMisted again.']);
+});
