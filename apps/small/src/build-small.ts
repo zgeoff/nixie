@@ -136,7 +136,7 @@ export function buildSmall(
   const reminding = createReminders({
     threadID: CONVERSATION_THREAD_ID,
     readZone,
-    seesAll: (actor) => actor.id === actors.owner.id,
+    minGapMinutes: 15,
   });
 
   const readTriggers: ReadTriggers = (wired, threadID) => threading.readTriggers(wired, threadID);

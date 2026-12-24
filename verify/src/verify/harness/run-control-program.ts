@@ -61,6 +61,9 @@ const logWaitMs = 20_000;
 // What changes the store while nixie is down, before the supervisor starts it again.
 interface PendingChange {
   readonly run: () => Promise<void>;
+
+  // whether the verify CLI's own session outlives the change, as when only the clock moved
+  readonly keepsSession: boolean;
   readonly done: PromiseWithResolvers<void>;
 }
 
@@ -169,7 +172,9 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
             : started.reason;
         }
 
-        current.session = await openSession();
+        if (!pending.keepsSession) {
+          current.session = await openSession();
+        }
 
         change.pending = null;
 
@@ -192,12 +197,16 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
   );
 
   // The supervisor alone starts nixie, so a change stops it and waits for the supervisor's next start.
-  const runChange = async (run: () => Promise<void>): Promise<void> => {
+  const runChange = async (run: () => Promise<void>, keepsSession = false): Promise<void> => {
     if (change.pending !== null || !running.isRunning) {
       throw new Error('nixie is starting: wait for it to serve, then run the command again');
     }
 
-    const pending: PendingChange = { run, done: Promise.withResolvers<void>() };
+    const pending: PendingChange = {
+      run,
+      keepsSession,
+      done: Promise.withResolvers<void>(),
+    };
 
     change.pending = pending;
 
@@ -261,6 +270,12 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
         return current.session;
       },
+      runOff: (skipMs) =>
+        runChange(() => {
+          nixie.advanceClockWhileOff(skipMs);
+
+          return Promise.resolve();
+        }, true),
       runReset,
       backupJob: options.backupJob,
       runRestore,

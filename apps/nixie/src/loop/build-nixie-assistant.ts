@@ -231,7 +231,8 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   const reminding = createReminders({
     threadID: CONVERSATION_THREAD_ID,
     readZone,
-    seesAll: isOwner,
+    minGapMinutes: 15,
+    ...carrying,
   });
 
   const coding = buildCodeFeature({

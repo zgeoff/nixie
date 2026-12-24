@@ -25,6 +25,7 @@ import { pickMissedTimes } from './schedule/pick-missed-times';
 import type { MissedTimes } from './schedule/pick-missed-times';
 import { pickWaitInput } from './schedule/pick-wait-input';
 import type { TaskWait } from './schedule/pick-wait-input';
+import { readEpochOffsetMinutes } from './schedule/read-epoch-offset-minutes';
 import type { Excluded, PlannedTask, TaskPlan, V1TaskSource } from './types';
 
 export interface CarriedTask {
@@ -220,7 +221,7 @@ async function runConversion(
         ? NO_WAIT
         : pickWaitInput(task.trigger, {
             userZone,
-            epochOffsetMinutes: readEpochOffsetMinutes(task, options.ownerZone),
+            epochOffsetMinutes: readEpochOffsetMinutes(task.trigger, options.ownerZone),
           });
 
     const issue =
@@ -378,31 +379,6 @@ function collectLimitItems(result: ConversionResult, meters: readonly SetMeter[]
       item: { what: LIMITS_WHAT, detail: `${result.kind}: ${result.detail}` },
     },
   ];
-}
-
-// The zone's offset at the start of 1970, in minutes, which a minute schedule's steps count from.
-function readEpochOffsetMinutes(task: PlannedTask, ownerZone: string | null): number {
-  const schedule = isRecord(task.trigger) ? task.trigger['schedule'] : undefined;
-  const zone = isRecord(schedule) ? schedule['zone'] : undefined;
-  const timeZone = zone === 'owner' ? ownerZone : zone;
-
-  if (typeof timeZone !== 'string') {
-    return 0;
-  }
-
-  const name = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'longOffset' })
-    .formatToParts(new Date(0))
-    .find((part) => part.type === 'timeZoneName')?.value;
-
-  const match = /GMT(?<sign>[+-])(?<hours>\d{2}):(?<minutes>\d{2})/u.exec(name ?? '');
-
-  if (match === null) {
-    return 0;
-  }
-
-  const minutes = Number(match.groups?.['hours']) * 60 + Number(match.groups?.['minutes']);
-
-  return match.groups?.['sign'] === '-' ? -minutes : minutes;
 }
 
 // v1 named no definition apart from another, and v2 refuses a name that an open task has. A second

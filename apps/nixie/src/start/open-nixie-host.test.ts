@@ -48,11 +48,12 @@ async function setupTest() {
       },
       reminder: async () => {
         const set = await assistant.act('reminders.set', {
-          text: 'Oil the marigold gate',
-          dueAtMs: testHost.clock.now() + 3_600_000,
+          name: 'Gate',
+          note: 'Oil the marigold gate',
+          when: { at: testHost.clock.now() + 3_600_000 },
         });
 
-        invariant(set.kind === 'done' && set.value.kind === 'set', 'the reminder is set');
+        invariant(set.kind === 'done', 'the reminder is set');
 
         return ['reminders.forget', { reminderID: set.value.reminderID }] as const;
       },

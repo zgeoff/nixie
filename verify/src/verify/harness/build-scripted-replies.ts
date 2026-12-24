@@ -7,6 +7,7 @@ import { buildMandateReplies } from './build-mandate-replies.ts';
 import { buildMemoryReplies } from './build-memory-replies.ts';
 import { buildNotebookReplies } from './build-notebook-replies.ts';
 import { buildPromptReplies } from './build-prompt-replies.ts';
+import { buildReminderReplies } from './build-reminder-replies.ts';
 import { buildSkillReplies } from './build-skill-replies.ts';
 import { buildToolReplies } from './build-tool-replies.ts';
 import type { controlRoutes } from './control-routes.ts';
@@ -27,18 +28,6 @@ export function buildScriptedReplies(
   );
 
   const memory = reply.memory === undefined ? [] : buildMemoryReplies(reply.memory);
-
-  const reminder =
-    reply.reminder === undefined
-      ? []
-      : [
-          {
-            toolUse: {
-              name: 'reminders_set',
-              input: buildReminderInput(reply.reminder, clock),
-            },
-          },
-        ];
 
   const ruleCondition =
     reply.ruleCondition === undefined ? [] : buildMandateReplies(reply.ruleCondition);
@@ -62,7 +51,7 @@ export function buildScriptedReplies(
 
   const replies = addToolSearches([
     ...memory,
-    ...reminder,
+    ...buildReminderReplies(reply, clock),
     ...ruleCondition,
     ...ruleWrite,
     ...notebook,
@@ -107,16 +96,6 @@ function pickMatch(
   }
 
   return reply.task === undefined ? {} : { when: isConversationTurn };
-}
-
-type ReminderScript = NonNullable<z.output<typeof controlRoutes.addReply.input>['reminder']>;
-
-// The due time counts from the call, because the clock can move while the reply waits in the queue.
-function buildReminderInput(reminder: ReminderScript, clock: Pick<WaitClock, 'nowMs'>) {
-  return () => ({
-    text: reminder.text,
-    dueAt: new Date(clock.nowMs() + reminder.inMinutes * 60_000).toISOString(),
-  });
 }
 
 type TaskScript = NonNullable<z.output<typeof controlRoutes.addReply.input>['task']>;
