@@ -518,12 +518,21 @@ test('it lets a script use an operation that a feature brought, with no row for 
   expect(ctx.results).toStrictEqual(['done', 'over-limit stall.greet 1']);
 });
 
-test('it refuses a run whose limit names an operation it was not given', async () => {
+test('it holds a run to its limit on an operation that a feature brings only once the run works', async () => {
   const ctx = await setupTest();
 
-  const began = ctx.start({ operations: ['yard.plant'], maxActions: { 'yard.dig': 1 } });
+  ctx.script.scripts = [
+    ['a', 'stall.greet', {}],
+    ['b', 'stall.greet', {}],
+  ];
 
-  await expect(began).rejects.toThrowWithMessage(Error, /yard\.dig, which the run does not have/u);
+  await ctx.start({ maxActions: { 'stall.greet': 1 } });
+  await ctx.openStall();
+  await ctx.startScript('script', 'job');
+  await ctx.wake('script');
+  await ctx.settle();
+
+  expect(ctx.results).toStrictEqual(['done', 'over-limit stall.greet 1']);
 });
 
 test('it refuses to open the thread of a script that no thread started', async () => {

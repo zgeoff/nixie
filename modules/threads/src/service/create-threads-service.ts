@@ -314,6 +314,11 @@ export function createThreadsService(
 
       return waiting.count;
     }),
+    isStepping: kit.readPort(async (tx, threadID) => {
+      const thread = await readThreadRow(tx, threadID);
+
+      return thread?.is_stepping === 1;
+    }),
   };
 
   const take = kit.port(writeTaken);

@@ -60,6 +60,7 @@ export function createModelThreadsUse<S extends Scope>(
     interrupt: running.interrupt,
     lookAgain: running.lookAgain,
     readWaiting: running.readWaiting,
+    isStepping: running.isStepping,
     countWaits: running.countWaits,
     readAllowed: running.readAllowed,
     readRecord: running.readRecord,
