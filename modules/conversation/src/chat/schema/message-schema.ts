@@ -8,7 +8,7 @@ const senderAuthorSchema = z.object({
   kind: z.literal('sender'),
   sender: z.string(),
 
-  // The thread that wrote it, when that isn't the conversation.
+  // The thread that wrote it or that it tells of, when that isn't the conversation.
   threadID: z.string().exactOptional(),
 });
 

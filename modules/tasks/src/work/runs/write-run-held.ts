@@ -5,6 +5,7 @@ import { RUN_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../../constants.ts';
 import type { TasksScope } from '../../types.ts';
 import { LIMIT_HOLD_REASON } from '../constants.ts';
 import { cutLastError } from '../messages/cut-last-error.ts';
+import { pickToldThreadID } from '../state/pick-told-thread-id.ts';
 import { readRun } from '../state/read-run.ts';
 import { readTaskName } from '../state/read-task-name.ts';
 import type { TaskItem, TaskParts } from '../types.ts';
@@ -47,5 +48,6 @@ export async function writeRunHeld(
     },
     copies: [{ type: TASK_SUBJECT_TYPE, id: task.task_id }],
     wake: true,
+    about: pickToldThreadID(task, run),
   });
 }

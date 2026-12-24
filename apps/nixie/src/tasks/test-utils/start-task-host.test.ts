@@ -53,6 +53,30 @@ test('it names the thread of the task that a report in the conversation came fro
   ]);
 });
 
+test("it names a task's thread on what nixie itself says of the task", async () => {
+  const ctx = await startTaskHost();
+
+  ctx.script(
+    { toolUses: [{ name: 'time_now', input: {} }], when: ctx.isFor('Sow') },
+    { text: 'Noted.', when: ctx.isForConversation },
+  );
+
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', limits: { turns: 1 } });
+  const read = await ctx.act('conversation.read', {});
+
+  expect(read).toStrictEqual([
+    expect.objectContaining({
+      text: expect.stringContaining('The task "Sow" paused'),
+      author: {
+        kind: 'sender',
+        sender: 'tasks',
+        threadID: expect.toStartWith(`tasks/${taskID}/`),
+      },
+    }),
+    expect.objectContaining({ author: { kind: 'sender', sender: 'assistant' } }),
+  ]);
+});
+
 test('it returns the same task for the same name and brief, and refuses the name with another brief until it ends', async () => {
   const ctx = await startTaskHost();
 

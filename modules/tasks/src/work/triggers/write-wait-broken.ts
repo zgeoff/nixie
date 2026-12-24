@@ -3,6 +3,7 @@ import type { BrokenWait } from '@heynixie/threads';
 import { TASK_SUBJECT_TYPE } from '../../constants.ts';
 import type { TasksScope } from '../../types.ts';
 import { TASK_KINDS } from '../constants.ts';
+import { pickToldThreadID } from '../state/pick-told-thread-id.ts';
 import { readTaskName } from '../state/read-task-name.ts';
 import { readTask } from '../state/read-task.ts';
 import type { TaskParts } from '../types.ts';
@@ -33,5 +34,6 @@ export async function writeWaitBroken(
     value: { name: await readTaskName(tx, task), reason: renderWaitBreak(broken.reason) },
     copies: [subject],
     wake: true,
+    about: pickToldThreadID(task, null),
   });
 }

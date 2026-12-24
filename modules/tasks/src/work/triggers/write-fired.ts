@@ -12,6 +12,7 @@ import { writeReport } from '../runs/write-report.ts';
 import { writeRunClosed } from '../runs/write-run-closed.ts';
 import { writeRunOpened } from '../runs/write-run-opened.ts';
 import { writeStartedMessage } from '../runs/write-started-message.ts';
+import { pickToldThreadID } from '../state/pick-told-thread-id.ts';
 import { probeAtWork } from '../state/probe-at-work.ts';
 import { readIdleRun } from '../state/read-idle-run.ts';
 import { readOpenRuns } from '../state/read-open-runs.ts';
@@ -146,5 +147,6 @@ async function writeSkippedTold(
     value: { name: await readTaskName(tx, task) },
     copies: [{ type: TASK_SUBJECT_TYPE, id: task.task_id }],
     wake: true,
+    about: pickToldThreadID(task, null),
   });
 }
