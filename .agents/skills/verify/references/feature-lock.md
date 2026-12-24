@@ -1,6 +1,6 @@
 # lock
 
-The user locks a browser. It then shows only a cover, until a passkey opens it.
+The user locks a browser. It then shows only a cover, until the user opens it with a passkey.
 
 ## Sub-features
 

@@ -73,8 +73,8 @@ bun verify http request --path /control/devices
 ## Gotchas
 
 - `sign-in` and `enrol-code` press "Not now" on the offer of a passkey.
-- The browser holds passkeys in software, and says yes to every passkey sheet by itself. The dialog
-  "Add a passkey" opens only while nixie holds none.
+- You never answer a passkey sheet, because the browser holds passkeys in software and accepts each
+  sheet by itself. The dialog "Add a passkey" opens only while nixie holds none.
 - One tap covers most presses of the next 10 minutes. Run `action advance-clock --minutes 11` to
   make the next press take a tap.
 - Each tab holds its own passkeys, and loses them on `browser reset`, on `sign-in --reset` and when

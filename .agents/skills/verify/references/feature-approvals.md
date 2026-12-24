@@ -11,8 +11,8 @@ approvals page.
 - always-allow: the user saves a rule from the card, under "Remember a permission". That takes a
   passkey.
 - mandate: a card for a set of rules, as the [rules map](feature-rules.md) says.
-- hidden-tab: what the card does when the user comes back to its tab. Can't be driven: what blocks
-  it is in the [chat map](feature-chat.md).
+- hidden-tab: what the card does when the user comes back to its tab. Can't be driven: read why in
+  the [chat map](feature-chat.md).
 
 ## How a user reaches it
 
@@ -35,8 +35,8 @@ bun verify db query "select operation, state from kernel_actions where operation
 bun verify model received --text 'Approved by your human'
 ```
 
-A task's card has "Edit" and "Remember a permission", which a forget has not. To hold one, save the
-rule `allow-tasks` without `tasks.create` in its `effects`, as the [rules map](feature-rules.md)
+A task's card has "Edit" and "Remember a permission", which a forget's card lacks. To hold one, save
+the rule `allow-tasks` without `tasks.create` in its `effects`, as the [rules map](feature-rules.md)
 says. Queue a task as the [tasks map](feature-tasks.md) says, and send a message. Edit the brief,
 and approve the task:
 

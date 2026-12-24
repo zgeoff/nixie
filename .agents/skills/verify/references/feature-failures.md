@@ -5,8 +5,8 @@ The page `/failures` lists the background work that keeps failing, until it work
 ## Sub-features
 
 - list: what keeps failing, since when and why.
-- notice: every page says so once work that nixie keeps trying has failed for 10 minutes. Can't be
-  driven: the page counts on the browser's own clock, which no command moves.
+- notice: the user sees a notice on every page once work that nixie keeps trying has failed for 10
+  minutes. Can't be driven: the page counts on the browser's own clock, which no command moves.
 
 ## How a user reaches it
 
