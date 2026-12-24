@@ -3975,3 +3975,80 @@ test('it erases the last error of a failed run once you forget the task', async 
     after: [],
   });
 });
+
+test('it refuses a change that comes as a one-off works from its only start time', async () => {
+  const ctx = await startTaskHost();
+
+  const gate = Promise.withResolvers<void>();
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: { on: 'time.at', match: { at: ctx.startMs + 60_000 } },
+  });
+
+  ctx.script({ text: 'Sown.', gate: gate.promise, when: ctx.isFor('Sow') });
+
+  await ctx.pass(60_000);
+
+  const changed = await ctx.attempt('tasks.change', { taskID, brief: 'Sow beans.' });
+
+  gate.resolve();
+
+  await ctx.settle();
+
+  expect(changed).toMatchObject({ refusal: { kind: 'no-next-start' } });
+});
+
+test('it undoes a change of an ongoing task whose earlier start time has passed', async () => {
+  const ctx = await startTaskHost();
+
+  const taskID = await ctx.createTask({
+    name: 'Peas',
+    brief: 'Count peas.',
+    ongoing: true,
+    when: { on: 'time.at', match: { at: ctx.startMs + 60_000 } },
+  });
+
+  ctx.script({ text: 'Counted.', when: ctx.isFor('Peas') });
+
+  await ctx.pass(60_000);
+  await ctx.haveAssistantCall('tasks_change', { taskID, brief: 'Count beans.', when: ctx.daily });
+
+  const [notice] = await ctx.readNotices();
+
+  await ctx.act('tasks.undo', { changeID: notice?.changeID });
+
+  const task = await ctx.act('tasks.read', { taskID });
+
+  expect(task).toMatchObject({ brief: 'Count peas.', startsOn: null });
+});
+
+test('it says that a step is under way while a paused task waits for a second try of the model', async () => {
+  const ctx = await startTaskHost();
+
+  const gate = Promise.withResolvers<void>();
+
+  ctx.script(
+    { fail: { error: 'overloaded', detail: 'the queue is long' }, when: ctx.isFor('Sow') },
+    { toolUses: [{ name: 'time_now', input: {} }], gate: gate.promise, when: ctx.isFor('Sow') },
+  );
+
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.' });
+
+  await ctx.pass(60_000);
+  await ctx.act('kernel.pause', { only: { type: 'tasks.task', id: taskID } });
+
+  const during = await ctx.readTask(taskID);
+
+  gate.resolve();
+
+  await ctx.settle();
+
+  const after = await ctx.readTask(taskID);
+
+  expect([during, after].map((task) => [task.state, task['isStepping']])).toStrictEqual([
+    ['paused', true],
+    ['paused', false],
+  ]);
+});

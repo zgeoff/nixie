@@ -102,14 +102,15 @@ export async function readChangePlan(
     }
   }
 
-  const isEndingSoon = task.is_ongoing === 0 && when === null && task.state === 'open';
+  // A single time that has come leaves no wait.
+  const wait = await parts.waits.read(tx.wired, task.task_id);
 
-  if (isEndingSoon && fields.some((one) => one !== 'when' && one !== 'report')) {
+  const isWaiting = isWhenChanged || isMended ? when !== null : wait !== null;
+  const isForNextStart = fields.some((one) => one !== 'when' && one !== 'report');
+
+  if (task.is_ongoing === 0 && !isWaiting && isForNextStart && task.wait_break === null) {
     return { kind: 'refused', refusal: { kind: 'no-next-start' } };
   }
-
-  // A single time that has come leaves no wait to set again.
-  const wait = await parts.waits.read(tx.wired, task.task_id);
 
   const isHeardAnew =
     wait !== null && settings.some((one) => one === 'actions' || one === 'accounts');

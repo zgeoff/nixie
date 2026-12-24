@@ -17,6 +17,7 @@ import { readOpenRuns } from '../state/read-open-runs.ts';
 import { readWhenText } from '../triggers/read-when-text.ts';
 import type { TaskItem, TaskParts } from '../types.ts';
 import { cutToLine } from './cut-to-line.ts';
+import { probeStepping } from './probe-stepping.ts';
 import { probeWorking } from './probe-working.ts';
 import { readWaitedForBy } from './read-waited-for-by.ts';
 import { readWaitsFor } from './read-waits-for.ts';
@@ -64,7 +65,7 @@ export async function readTaskView(
 
   const isAtWork = await probeAtWork(tx, parts, runs);
   const isWorking = await probeWorking(tx, parts, run);
-  const isRunStepping = await parts.work.isStepping(tx.wired, run?.thread_id ?? '');
+  const isStepping = await probeStepping(tx, parts, run);
   const wait = await parts.waits.read(tx.wired, taskID);
   const state = await tx.readCauseState([{ type: TASK_SUBJECT_TYPE, id: taskID }]);
 
@@ -80,7 +81,7 @@ export async function readTaskView(
       isAtLimit: meter !== null,
       isRunning: isAtWork && isWorking,
     }),
-    isStepping: isRunStepping,
+    isStepping,
     tools: pickGivenTools(tools, pickActionNames(task.definition)).map((tool) => tool.name),
     startsOn: wait?.on ?? null,
     startsWhen:

@@ -102,12 +102,19 @@ async function writePutBack(
   const isHeardAnew =
     wait !== null && settings.some((one) => one === 'actions' || one === 'accounts');
 
+  const isWhenBack = JSON.stringify(now?.when ?? null) !== JSON.stringify(back.words.when);
+  const isSpent = isWhenSpent(tx, parts, task, back.words.when);
+
+  if (isWhenBack && isSpent) {
+    await parts.waits.stop(tx.wired, task.task_id);
+  }
+
   const changed = await writeTaskChanged(tx, parts, {
     task,
     words: back.words,
     definition,
     isBriefNew: now?.brief !== back.words.brief,
-    isWaitSet: JSON.stringify(now?.when ?? null) !== JSON.stringify(back.words.when) || isHeardAnew,
+    isWaitSet: !isSpent && (isWhenBack || isHeardAnew),
   });
 
   if (changed.kind === 'refused') {
@@ -121,6 +128,18 @@ async function writePutBack(
   });
 
   return { kind: 'undone', rules: changed.rules };
+}
+
+// An ongoing task whose only time has come still works on messages, so it comes back without a wait.
+function isWhenSpent(
+  tx: ApplyTx<TasksScope, never>,
+  parts: TaskParts,
+  task: TaskItem,
+  when: DefinitionWords['when'],
+): boolean {
+  const tooLateAtMs = when === null ? null : parts.waits.pickTooLateAtMs(when);
+
+  return task.is_ongoing === 1 && tooLateAtMs !== null && tooLateAtMs <= tx.nowMs;
 }
 
 interface Reopened {
@@ -157,10 +176,7 @@ async function writeReopened(
   invariant(reopened !== null, 'a task that came back has its row');
 
   const when = back.words.when;
-  const tooLateAtMs = when === null ? null : parts.waits.pickTooLateAtMs(when);
-
-  // An ongoing task whose only time has come still works on messages, so it comes back without a wait.
-  const isSpent = task.is_ongoing === 1 && tooLateAtMs !== null && tooLateAtMs <= tx.nowMs;
+  const isSpent = isWhenSpent(tx, parts, task, when);
   const refused = when === null || isSpent ? null : await writeTaskWait(tx, parts, reopened, when);
 
   if (refused !== null) {
