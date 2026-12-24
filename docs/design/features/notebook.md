@@ -297,11 +297,13 @@ await you.act('notebook.read', { noteID, showPrivate: true });
 
 // "Open"
 await you.act('notebook.open-private', { noteID });
-// => { kind: 'opened', body, previousBody, openedBeforeAtMs }
+// => { kind: 'opened', body, openItems, previousBody, openedBeforeAtMs }
 ```
 
 - Turning on "Show private" records nothing. Opening records `notebook.private-opened`, through
   `recordsUse`, so it stays a read.
+- `body` and `previousBody` are whole texts. For a checklist, `openItems` is its text without the
+  checked items, so "Show checked" on the page opens nothing a second time. For a text it is null.
 - The assistant sees `privateOpenedAtMs` when it reads the note. It is the later of that record and
   `tx.readPrivateOpenedAtMs(note)`, which knows of private lines that you opened on a card.
 - `notebook.find` finds a private note for you by its words, but shows no passage of it.
