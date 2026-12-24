@@ -152,7 +152,7 @@ const web = createWeb({
 
 // STARTS_LOADED gains web.fetch and web.search
 // agent.onTranscriptOpened calls web.endTranscript with the transcript that ended
-// the code feature takes readPage: web.readPageText
+// the code feature takes pages: { subjectType: 'web.page', read: web.readPageText }
 ```
 
 The starter rule `allow-reads` already covers both tools at any site, so the feature adds no rule.

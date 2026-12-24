@@ -120,7 +120,7 @@ const notes = notebook({
 });
 
 memory({ readLinksTo: notes.readLinksTo }); // NEW: a recalled fact shows the notes that link to it
-code({ readNote: notes.readText }); // NEW: a code run takes a note as an input file
+code({ notes: { subjectType: 'notebook.note', read: notes.readText } }); // NEW: a note as an input file
 
 // The other notebook tools wait for a search.
 const startsLoaded = ['notebook.edit', 'notebook.find', 'notebook.read', 'notebook.write'];

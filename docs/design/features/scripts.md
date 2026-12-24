@@ -90,9 +90,9 @@ const codeRuns = code({
   clock,
   threadID: CONVERSATION_THREAD_ID, // shows you each file that is sent
   onFailure,
-  readNote: notes.readText, // NEW, from the notebook
+  notes: { subjectType: 'notebook.note', read: notes.readText }, // NEW, from the notebook
   readSkill: skilling.readFolder, // NEW, from skills
-  readPage: web.readPageText, // NEW, from web search and fetch
+  pages: { subjectType: 'web.page', read: web.readPageText }, // NEW, from web search and fetch
 });
 
 // NEW: code() returns { feature, isCodeFile }, where it returns the feature alone today
@@ -131,9 +131,14 @@ them. The feature that owns the words decides whether this action may read them.
 // NEW, in the code module
 interface CodeOptions {
   // …image, clock, threadID, onFailure
-  readonly readNote?: ReadCodeText; // 'not-allowed' without notebook.read
-  readonly readPage?: ReadCodeText;
+  readonly notes?: CodeTextPort; // 'not-allowed' without notebook.read
+  readonly pages?: CodeTextPort;
   readonly readSkill?: WiredReadPort<[action: ActionOrigin, name: string], CodeSkill | null>;
+}
+
+interface CodeTextPort {
+  readonly subjectType: string; // whose short IDs the input takes, such as notebook.note
+  readonly read: ReadCodeText;
 }
 
 // null when it is unknown, forgotten or damaged, when it is a page that another transcript fetched,
@@ -157,10 +162,13 @@ interface CodeSkill {
 
 | Port        | Who may read, as its own feature decides                                                           | What the program gets                         |
 | ----------- | -------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| `readNote`  | an action for which `action.holds('notebook.read', [note])` is true, except you for a private note | the body of the current version, as Markdown  |
-| `readPage`  | the transcript that fetched the page, while the page is stored                                     | the stored text of the page, all parts joined |
+| `notes`     | an action for which `action.holds('notebook.read', [note])` is true, except you for a private note | the body of the current version, as Markdown  |
+| `pages`     | the transcript that fetched the page, while the page is stored                                     | the stored text of the page, all parts joined |
 | `readSkill` | a thread that has the skill on its own list, and you for every skill in force                      | every file of the skill, at its path          |
 
+- The app passes the subject type of a note and of a page beside the port. The assistant writes a
+  short ID such as `nte_4f2k`, and nixie turns it into the full ID only when the input's field names
+  the subject type. The code feature can't name another feature's type itself.
 - When the app leaves a port out, the input's schema leaves out its field, so the assistant never
   reads of it.
 - `check` reads each input through its port and refuses there, so no card shows for a code run that
@@ -208,7 +216,7 @@ const codeRunOutput = z.object({
   isPrivate: z.boolean(),
 });
 
-// Only when the app wires readNote
+// Only when the app wires notes
 isPrivate: (_input, output) => output.isPrivate,
 ```
 
@@ -222,9 +230,9 @@ isPrivate: (_input, output) => output.isPrivate,
 - `isPrivate` is true when any note among the inputs is private. The activity page then keeps the
   output closed until you open it, as it does for a read of that note. This doesn't cover the files
   that the program wrote, or a later code run that reads them.
-- `code.run` declares `isPrivate` only when the app wires `readNote`. The kernel can't tell whether
-  a refused, failed or waiting call would have been private. It therefore closes every one of them
-  on the activity page for an operation that declares it.
+- `code.run` declares `isPrivate` only when the app wires `notes`. The kernel can't tell whether a
+  refused, failed or waiting call would have been private. It therefore closes every one of them on
+  the activity page for an operation that declares it.
 
 ### The card
 
@@ -314,9 +322,9 @@ The rest of this page asks nothing of the core:
    record each sent file, add `code.read-sent`, save files from last to first, fix the two faults
    above, let threads send files without a code image, and return `isCodeFile` beside the feature.
    This waits for nothing, and images waits for `isCodeFile`.
-2. **Notes and skills.** Add `readNote`, `readSkill`, `isPrivate` and the card's lines, once the
+2. **Notes and skills.** Add `notes`, `readSkill`, `isPrivate` and the card's lines, once the
    notebook has `readText` and skills has `readFolder`.
-3. **Pages.** Add `readPage`, once web search and fetch has `readPageText`.
+3. **Pages.** Add `pages`, once web search and fetch has `readPageText`.
 
 Bring these v1 tests across, from `modules/connectors/src/code/`:
 
