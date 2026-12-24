@@ -88,7 +88,7 @@ export function createWeb(options: WebOptions) {
     subjects: {
       page: { shortIDPrefix: 'pag' }, // one fetched page, which you can forget
       links: { shortIDPrefix: 'lnk' }, // the numbered links of one transcript
-      search: { shortIDPrefix: 'sch' }, // one search, for the day's count
+      search: { shortIDPrefix: 'sch', neverForgotten: true }, // one search, for the day's count
     },
     migrations,
     uses: {
@@ -291,6 +291,7 @@ interface SearchProvider {
   so a rule can read the query. It lists `web.searched` in `recordsUse`, because the count is
   written by a call that changes nothing.
 - **Refusals:** `check` refuses with no key, the day's searches used up or no room in the allowance.
+  `record` refuses with `started-afresh` when the thread opened a new transcript during the search.
   The others are the provider's `rate-limited`, `refused`, `failed` and `no-answer`. The provider's
   own words are marked as outside text.
 - **Charge:** `check` looks at the day's count and calls `paid.readRoom`. `apply` counts the search
@@ -322,6 +323,9 @@ set or replace it and a button to remove it.
 | `web.fetched`  | `web.page`   | transcript, status, content type, bytes, `isTruncated`, fingerprints of both URLs | final URL, parts, bot protection |
 | `web.linked`   | `web.links`  | transcript, first number, a fingerprint for each URL                              | the URLs, in order               |
 | `web.searched` | `web.search` | local date                                                                        | none                             |
+
+You can't forget a `web.search` record. It holds only a date, and forgetting it would give the day
+another search. You can forget the search's action, which holds the query.
 
 Two tables, `web_pages` and `web_links`, hold the clear fields and the event that has the words. A
 third, `web_search_days`, counts the searches of each day. Links have a subject of their own, so
