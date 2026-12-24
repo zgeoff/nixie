@@ -63,19 +63,24 @@ bun verify task --name 'Harbour log'
 ```
 
 To see a task send a file, start the test build with `NIXIE_VERIFY_CODE=1`, which needs Docker.
-Create the daily task of the [triggers map](feature-triggers.md), and move the clock a day. That
-first task run takes the `reply` in the JSON of `--task`. For the second task run, queue a program
-that writes a file and sends it, then the reply for the turn that the report starts. Move the clock
-again. Check that the file came into the conversation, and that it is open to the thread
-`conversation` as well as the task's own:
+Create the hourly task of the [triggers map](feature-triggers.md), and move the clock to just after
+the next full hour, as that map says. That first task run takes the `reply` in the JSON of `--task`.
+Wait for the reply to its report. For the second task run, queue a program that writes a file and
+sends it, then the reply for the turn that the report starts:
 
 ```wringer
 bun verify action script-reply --code-run '{"language":"bash","program":"mkdir -p out && echo high,low > out/tides.csv","send":true}' --text 'The tide table is ready.'
 bun verify action script-reply --text 'I have the table.'
-bun verify action advance-clock --minutes 1440
+```
+
+Move the clock to just after the next full hour again, because nixie skips an hourly time that comes
+more than 30 minutes late. Check that the file came into the conversation, and that it is open to
+the thread `conversation` as well as the task's own:
+
+```wringer
 bun verify browser goto /
 bun verify browser snapshot --until-text 'I have the table.'
-bun verify db query "select thread_id from files_opens"
+bun verify db query "select file_id, thread_id from files_opens"
 ```
 
 To start a task with no persona, add `"persona":"none"` to the JSON of `--task`. Read that the task

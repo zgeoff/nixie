@@ -20,31 +20,35 @@ trigger into the task it creates.
 
 ## How to drive it
 
-Queue a task on a daily schedule, and a reply for the turn that its report starts. Send a message as
-the [chat map](feature-chat.md) says, and read the next time on the tasks page:
+Queue a task on an hourly schedule, and a reply for the turn that its report starts. Send a message
+as the [chat map](feature-chat.md) says, and read the next time on the tasks page:
 
 ```wringer
-bun verify action script-reply --text 'I will write them each morning.' --task '{"name":"Harbour log","brief":"Write down the tides.","reply":"Tides noted.","when":{"on":"time.repeats","match":{"schedule":{"repeat":{"frequency":"daily","at":["09:00"]}}}}}'
+bun verify action script-reply --text 'I will write them every hour.' --task '{"name":"Harbour log","brief":"Write down the tides.","reply":"Tides noted.","when":{"on":"time.repeats","match":{"schedule":{"repeat":{"frequency":"hourly"}}}}}'
 bun verify action script-reply --text 'The log is in.'
 bun verify browser goto /tasks
 bun verify browser snapshot --until-text 'Harbour log'
 ```
 
-Move the clock a day, and read that the task ran, its report came into the conversation, and the
-tasks page shows a later time:
+The task is due at each full hour. Move the clock to just after the next one: count the whole
+minutes from nixie's clock to the next time on the tasks page, add 1, and pass the sum to
+`bun verify action advance-clock --minutes <minutes>`. nixie's clock shows the real time plus the
+minutes you moved it since `up`. Then read that the task ran, its report came into the conversation,
+and the tasks page shows a later time:
 
 ```wringer
-bun verify action advance-clock --minutes 1440
 bun verify browser goto /
 bun verify browser snapshot --until-text 'The log is in.'
 bun verify task --name 'Harbour log'
 bun verify db query "select state from tasks_runs order by opened_seq desc limit 1"
+bun verify browser goto /tasks
+bun verify browser snapshot --until-text 'Harbour log'
 ```
 
 For the other triggers, change `when` in the JSON of `--task`:
 
 - For one time, use `{"on":"time.at","match":{"at":"<time>"}}`, with an ISO 8601 time ahead of
-  nixie's clock. That clock shows the real time plus the minutes you moved it since `up`.
+  nixie's clock, and move the clock to just after that time.
 - For a quiet conversation, use
   `{"on":"conversation.quiet","match":{"from":"00:00","to":"23:59","quietMinutes":30}}`, and move
   the clock 45 minutes.
@@ -53,8 +57,9 @@ For the other triggers, change `when` in the JSON of `--task`:
 
 - nixie reads the times of a trigger in UTC on the test build, and the page shows them in the
   browser's own zone.
-- When you move the clock a day, a daily task runs once, whatever the time of day. For a second task
-  run, queue more replies and move the clock again.
+- Move the clock no further than just after the next full hour, because nixie skips an hourly time
+  that comes more than 30 minutes late. For a second task run, wait for the reply to the first
+  report, queue more replies, and move the clock past the next full hour.
 - A message you send resets the quiet time.
 - The task's reply waits in the queue until the trigger fires. Queue no plain reply ahead of the
   task's, because the task takes the first reply that fits its turn.
