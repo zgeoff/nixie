@@ -179,9 +179,13 @@ From top to bottom, the page shows:
 - `loop` makes a pass every minute, or as often as `NIXIE_BACKUP_POLL_SECONDS` says (NEW in v2's
   job). It goes on after a failed pass, and ends between passes when it is told to stop. Compose
   uses it, because Compose has no schedule. The Pulumi component uses `run`.
-- `snapshots` prints one line of JSON for each snapshot in both repositories, the data first: its
-  ID, its time, its copy's number and why it was made. You give the ID of a data snapshot to
-  `fetch`.
+- `snapshots` prints one line of JSON for each backup in both repositories, the data first and the
+  oldest first: its ID, its time, its copy's number and why it was made. You give the ID of a data
+  snapshot to `fetch`. It leaves out a snapshot that `fetch` would refuse because the job never
+  finished it, or because another program wrote it.
+- The time of a snapshot is when nixie took the copy, so you pick the hour to go back to by it. The
+  job gives restic that time, because a copy can wait for hours while storage is down. The job adds
+  the copy's number and why it was made as tags (NEW).
 - The job can't tell two copies of one nixie apart, so each needs its own two repositories, as the
   [runbook](../../runbooks/backup-and-restore.md) says.
 - `loop` and `snapshots` start from the settings that `run` reads, and `snapshots` needs only read
