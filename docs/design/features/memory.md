@@ -21,7 +21,7 @@ await act('memory.remember', {
   triggers: ['library opening hours'], // optional phrases that bring the fact up in a turn
   sourceIDs: [{ type: 'threads.message', id: messageID }], // the model writes msg_ad3a
 });
-// => { kind: 'written', itemID, shortID: 'mem_7k2p', version: 1 }
+// => { kind: 'written', itemID, shortID: 'mem_7k2p', version: 1, wordsVersion: 1 }
 
 // modules/memory
 export function memory(options: MemoryOptions) {
@@ -212,6 +212,11 @@ interface Recall {
   after?: string; // NEW. The next page of a list
 }
 
+// => { kind: 'recalled', items, missing, leftOut?, searchMode?, fallback?, after }
+//    { kind: 'topic', lines: { itemID, shortID, version, gist, topic, subject, isPinned }[], total, after }
+//    { kind: 'topics', topics: { topic, subject, count }[], total, after }
+// Each item has its version, wordsVersion, writtenBy, threadID, model, usage and sources.
+
 // memory.move-topic, NEW
 { from: { topic: 'Places', subject: 'owner' }, to: { topic: 'Town', subject: 'owner' } }
 { items: ['mem_7k2p', 'mem_9f3c'], to: { topic: 'Town', subject: 'shared' } } // 200 at most
@@ -222,7 +227,7 @@ interface Recall {
 
 // memory.list-unused, NEW
 { days: 60 } // 1 to 3,650, with after for the next page
-// => { items, sinceMs, after }, each item with its gist, topic and usage
+// => { items, total, sinceMs, after }, each item with its version, gist, topic and usage
 //    sinceMs: when the counts start
 
 // memory.list, NEW
@@ -234,7 +239,9 @@ interface Recall {
   includeHistory?: boolean;
   after?: string;
 }
-// => { items, after, core: { items, tokens, budgetTokens } }
+// => { items, total, after, core: { items, tokens, budgetTokens } }
+//    An item is { kind: 'item', item }, or its ID and times as { kind: 'forgotten' } or, when its
+//    words can't be read, { kind: 'damaged' }, which the page still offers to forget
 
 // memory.forget
 // NEW as a list of 1 to 100, each as the page showed it, or { all: true } for everything
@@ -257,9 +264,10 @@ interface Recall {
 // => beside what it gives today
 {
   // NEW. A folded topic gives the gists of its 3 newest facts alone
-  index: { subject, topic, count, isFolded, gists: { itemID, shortID, gist }[] }[];
+  // and, when it is folded whole, its sub-topics with their counts
+  index: { subject, topic, count, isFolded, gists: { itemID, shortID, gist }[], subTopics? }[];
   indexLeftOut: { topics: number; items: number }; // NEW
-  news: { itemID, shortID, change, text: string | null, by, threadID }[]; // NEW. 10 at most
+  news: { itemID, shortID, change, wordsVersion, text: string | null, by, threadID }[]; // NEW. 10 at most
   newsLeftOut: number; // NEW
   seq: number; // NEW. The next toldSeq
   related: RecalledItem[]; // NEW
