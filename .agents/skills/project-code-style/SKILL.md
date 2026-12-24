@@ -99,4 +99,5 @@ tools. The assistant, the model nixie runs, reads every loaded tool's descriptio
   ```
 
 - Tell the assistant how to open a note with `notebook_read` or find one with `notebook_find`. Leave
-  advice on what belongs in a note or memory to the session prompt.
+  advice on what belongs in a note or memory to the session prompt, which gives it once for every
+  tool.
