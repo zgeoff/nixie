@@ -316,6 +316,10 @@ set or replace it and a button to remove it.
 | `web.connect`    | the provider that the key is for, and never the key                                                                           |
 | `web.disconnect` | the provider, and that web search stops                                                                                       |
 
+The kernel keeps words only for an action that changes data or goes outside nixie. So a stored page
+that the assistant reads again by its page ID leaves a line with no address, and only a card shows
+one.
+
 ### What nixie keeps
 
 | Event          | Subject      | Clear                                                                             | Sealed                           |
