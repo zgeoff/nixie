@@ -295,9 +295,9 @@ The module also names a place for other pages, such as the place "Sam" on the ac
   seed file comes in as one of yours.
 - Left out, and counted in the report: an entry you removed, an entry with neither a mark nor a
   block, a chat handle, text that nixie can't read, and your own places, because the feature that
-  has them names them.
-- A blocked place that can't come in stops the import and says which one it is, so no block is lost
-  without a word.
+  has them names them. One of your own that a rule blocks comes in as blocked.
+- A blocked place that can't come in, such as a chat handle, stops the import. The report says which
+  one it is by its short ID, or by the rule and its place in the rule's list, and never prints it.
 - The key needs nixie's own root key, so `StagedStore` gives an importer `fingerprint`, which makes
   the digest that a live nixie makes.
 
