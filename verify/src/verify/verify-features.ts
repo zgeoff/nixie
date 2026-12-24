@@ -2,6 +2,11 @@
 // holds. The index lists the areas in the order their first feature appears here.
 export const verifyFeatures = [
   { name: 'sign-in', summary: 'Enrol a browser with a code, and sign it in', area: 'Access' },
+  {
+    name: 'devices',
+    summary: 'See, rename and sign out browsers, and add or remove a passkey',
+    area: 'Access',
+  },
   { name: 'lock', summary: 'Lock a browser, and open it with a passkey', area: 'Access' },
   {
     name: 'locked-secrets',
