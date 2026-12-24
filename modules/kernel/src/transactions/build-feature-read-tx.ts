@@ -112,15 +112,17 @@ export function buildFeatureReadTx(tx: ReadTransaction, scope: FeatureTxScope): 
       );
     },
     readEndedActions: (cause) => {
-      if (!cause.type.startsWith(`${scope.feature}.`)) {
+      const own = { type: cause.type, id: cause.id };
+
+      if (!own.type.startsWith(`${scope.feature}.`)) {
         throw new Error(
-          `${scope.feature} may not read the actions of a ${cause.type}, which another owner holds`,
+          `${scope.feature} may not read the actions of a ${own.type}, which another owner holds`,
         );
       }
 
       return readEndedActions(
         buildKernelReadTx(tx, { owner: KERNEL_OWNER, nowMs: scope.nowMs }),
-        cause,
+        own,
       );
     },
     wired: scope.wireRead(tx),

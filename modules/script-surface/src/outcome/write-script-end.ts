@@ -157,10 +157,23 @@ async function readUnheardCalls(
 
   const ended = await tx.readEndedActions({ type: SCRIPT_SUBJECT_TYPE, id: scriptID });
 
-  return collectUnheardCalls(
+  const unheard = collectUnheardCalls(
     ended,
     new Set(heard.flatMap((call) => (call.action_id === null ? [] : [call.action_id]))),
   );
+
+  const kept: UnheardCall[] = [];
+
+  // No later forget would reach an outcome that quotes what is forgotten by now.
+  for (const call of unheard) {
+    const isForgotten = await tx.readIsErased({ type: 'kernel.action', id: call.actionID });
+
+    if (!isForgotten) {
+      kept.push(call);
+    }
+  }
+
+  return kept;
 }
 
 function omitWhy(action: OutcomeAction): OutcomeAction {

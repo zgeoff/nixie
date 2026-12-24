@@ -1138,7 +1138,10 @@ test('it holds a silent sandbox not against a script whose engine then breaks on
 
   const outcome = await ctx.waitForOutcome();
 
-  expect(outcome.text).toContain('"state":"returned"');
+  expect({ replays: ctx.replays.count, text: outcome.text }).toStrictEqual({
+    replays: 3,
+    text: expect.stringContaining('"state":"returned"'),
+  });
 });
 
 test('it stops a script in whose sandbox nothing ever answers', async () => {
@@ -1228,6 +1231,95 @@ test('it tells of an action that ran when you stop the script before it hears', 
     actions: [{ operation: 'yard.plant', became: 'done', times: 1 }],
     pictures: [],
     isPrivate: false,
+  });
+});
+
+test('it tells of no unheard action that was forgotten before the script stopped', async () => {
+  const ctx = await setupTest();
+
+  await ctx.run(["return nixie.yard.plant({ seed: 'oak' })"]);
+  await ctx.waitForOutcome();
+
+  ctx.turns.uses = [];
+
+  const replaying = Promise.withResolvers<void>();
+  const goOn = Promise.withResolvers<void>();
+
+  ctx.moments.at = async (moment) => {
+    if (moment === 'replay') {
+      replaying.resolve();
+
+      await goOn.promise;
+    }
+  };
+
+  const answered = await ctx.answer('approve');
+
+  await replaying.promise;
+
+  invariant(answered.kind === 'done' && answered.value.kind === 'answered');
+
+  const planted = answered.value.result;
+
+  invariant(planted.kind === 'done');
+
+  await ctx.act('kernel.forget', { subject: { type: 'kernel.action', id: planted.actionID } });
+
+  const [script] = await ctx.readScripts();
+
+  await ctx.act('scripts.stop', { scriptID: script?.script_id });
+
+  goOn.resolve();
+
+  const message = await ctx.waitForMessage();
+
+  expect(message.value).toStrictEqual({
+    state: 'stopped',
+    why: 'it was stopped',
+    actions: [],
+    pictures: [],
+    isPrivate: false,
+  });
+});
+
+test('it keeps an action that ran in the outcome when the work that started the script stops', async () => {
+  const ctx = await setupTest();
+
+  await ctx.run(["return nixie.yard.plant({ seed: 'oak' })"]);
+  await ctx.waitForOutcome();
+
+  ctx.turns.uses = [];
+
+  const replaying = Promise.withResolvers<void>();
+  const goOn = Promise.withResolvers<void>();
+
+  ctx.moments.at = async (moment) => {
+    if (moment === 'replay') {
+      replaying.resolve();
+
+      await goOn.promise;
+    }
+  };
+
+  await ctx.answer('approve');
+
+  await replaying.promise;
+
+  const [script] = await ctx.readScripts();
+
+  await ctx.stopHome();
+
+  goOn.resolve();
+
+  await ctx.settle();
+
+  const result = await ctx.act('scripts.result', { scriptID: script?.script_id });
+
+  expect(result).toMatchObject({
+    value: {
+      state: 'stopped',
+      actions: [{ operation: 'yard.plant', became: 'done', times: 1 }],
+    },
   });
 });
 

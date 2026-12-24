@@ -50,5 +50,6 @@ function pickKind(action: EndedAction): string {
     .with('failed', () => 'failed')
     .with('abandoned', () => 'withdrawn')
     .with('unknown', () => 'unknown')
-    .otherwise(() => 'sent');
+    .with('done', 'queued', 'waiting-answer', 'attempting', 'working', null, () => 'sent')
+    .exhaustive();
 }
