@@ -294,7 +294,7 @@ and resume.
 | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | An operation with no row, or a row for no operation                                            | a type error                                                                     |
 | A feature's port left out                                                                      | a type error                                                                     |
-| A 14-day wait set for an operation that its installed feature doesn't have                     | a type error, and the start refuses and names the operation                      |
+| A 14-day wait set for an operation that nothing has                                            | a type error. With its feature in, the start refuses too, and names it           |
 | A port called while the parts are made                                                         | an error in the first test that builds the distribution                          |
 | Two features with one name, a tool name used twice for one caller, a wake on a type nobody has | the start refuses, and names both                                                |
 | An older store whose feature was left out                                                      | nothing. Its events stay, its waits go on when it is back, and a forget finishes |

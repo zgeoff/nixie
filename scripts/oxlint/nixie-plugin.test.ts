@@ -254,6 +254,19 @@ test.each([
     source: "import * as std from '@zgeoff/std';\n\nexport const read = std.readOptionalText;\n",
   },
   {
+    how: 'through the shared helpers named as nixie runs',
+    source: "export const read = (await import('@zgeoff/std')).readOptionalText;\n",
+  },
+  {
+    how: 'through a default with its type checked',
+    source:
+      'export const openShed = (Socket = WebSocket satisfies typeof WebSocket) => new Socket();\n',
+  },
+  {
+    how: 'through a quoted name taken out of an object',
+    source: "export const openShed = ({ ['fetch']: request } = globalThis) => request();\n",
+  },
+  {
     how: 'through the shared lock on a file',
     source:
       "import { withFileLock } from '@zgeoff/std/with-file-lock';\n\nexport const lock = withFileLock;\n",

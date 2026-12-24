@@ -72,6 +72,8 @@ export function buildOpenInEntry() {
 
         if (source === null) {
           report(node, 'a module named by an expression');
+        } else if (source === stdPackage) {
+          report(node, stdPackage);
         } else {
           checkSource(node, source);
         }
@@ -80,7 +82,9 @@ export function buildOpenInEntry() {
       // A global that opens something, passed on or kept under another name. Bun hides which part of it
       // is used.
       const checkValue = (node) => {
-        if (isGlobal(node, 'Bun')) {
+        if (node.type === 'TSSatisfiesExpression') {
+          checkValue(node.expression);
+        } else if (isGlobal(node, 'Bun')) {
           report(node, 'Bun');
         } else if (
           node.type === 'Identifier' &&
@@ -264,7 +268,9 @@ function pickText(node) {
 function pickTakenNames(pattern) {
   return pattern.type === 'ObjectPattern'
     ? pattern.properties.flatMap((property) =>
-        property.type === 'Property' && !property.computed ? [pickName(property.key)] : [],
+        property.type === 'Property' && (!property.computed || property.key.type === 'Literal')
+          ? [pickName(property.key)]
+          : [],
       )
     : [];
 }
