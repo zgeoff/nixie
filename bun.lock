@@ -984,6 +984,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/kernel": "workspace:*",
+        "@heynixie/text-edit": "workspace:*",
         "@heynixie/versions": "workspace:*",
         "@zgeoff/std": "catalog:",
         "tiny-invariant": "catalog:",
