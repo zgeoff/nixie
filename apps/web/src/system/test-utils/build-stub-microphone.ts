@@ -11,7 +11,6 @@ export interface StubMicrophoneOptions {
 
 interface StubTrack {
   readonly kind: 'audio';
-  enabled: boolean;
   readyState: MediaStreamTrackState;
   readonly stop: () => void;
 }
@@ -70,7 +69,6 @@ export function buildStubMicrophone(options: StubMicrophoneOptions): StubMicroph
 
     const track: StubTrack = {
       kind: 'audio',
-      enabled: true,
       readyState: 'live',
       stop: () => {
         track.readyState = 'ended';

@@ -2,7 +2,9 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { isRecord } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
 import { startGardenSmall } from './start-garden-small.ts';
 
 async function setupTest() {
@@ -71,16 +73,17 @@ async function setupTest() {
   const code = await garden.issueCode('app');
 
   // As the web client signs in, so the cookie is nixie's own.
-  const signedIn = await view.evaluate<{
-    status: number;
-    sessionID: string;
-  }>(`fetch('/rpc/session/enrol', {
+  const signedIn: unknown = await view.evaluate(`fetch('/rpc/session/enrol', {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-nixie-client': 'test' },
     body: JSON.stringify({ json: { clientActionID: 'first', code: '${code}', deviceName: 'the shed', tokenDelivery: 'cookie' } }),
   }).then(async (response) => ({ status: response.status, sessionID: (await response.json()).json.sessionID }))`);
 
-  expect(signedIn.status).toBe(200);
+  expect(signedIn).toStrictEqual({ status: 200, sessionID: expect.any(String) });
+
+  invariant(isRecord(signedIn));
+
+  const sessionID = String(signedIn['sessionID']);
 
   const device = await garden.signIn('screen');
 
@@ -90,7 +93,7 @@ async function setupTest() {
     weedsURL: weeds.url.href,
     weedsPaths: paths,
     openPage: device.openPage,
-    signBrowserOut: () => garden.revoke(signedIn.sessionID),
+    signBrowserOut: () => garden.revoke(sessionID),
 
     // Has the web client's own code watch the bed. The page builds it by path, as the distribution's
     // build does, because no distribution here serves the client.

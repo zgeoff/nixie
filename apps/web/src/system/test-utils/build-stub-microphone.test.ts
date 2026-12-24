@@ -32,7 +32,7 @@ test('it ends a track once the track stops', async () => {
   }
 
   expect(stub.readTracks()).toStrictEqual([
-    { kind: 'audio', enabled: true, readyState: 'ended', stop: expect.any(Function) },
+    { kind: 'audio', readyState: 'ended', stop: expect.any(Function) },
   ]);
 });
 

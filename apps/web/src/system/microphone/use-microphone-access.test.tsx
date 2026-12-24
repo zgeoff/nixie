@@ -59,7 +59,7 @@ test('it asks for the microphone once you press, lets go of it at once, and is o
   expect({ before, requests: page.readRequests(), tracks: page.readTracks() }).toStrictEqual({
     before: [],
     requests: [{ audio: true }],
-    tracks: [{ kind: 'audio', enabled: true, readyState: 'ended', stop: expect.any(Function) }],
+    tracks: [{ kind: 'audio', readyState: 'ended', stop: expect.any(Function) }],
   });
 });
 
@@ -97,7 +97,7 @@ test.each([
   await page.press();
   await page.rendered.findByText(`access: ${access}`);
 
-  expect(page.readRequests()).toHaveLength(2);
+  expect(page.readRequests()).toStrictEqual([{ audio: true }, { audio: true }]);
 });
 
 test('it is on once you allow the microphone in the site settings', async () => {

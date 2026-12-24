@@ -3,8 +3,6 @@ export interface MicrophonePermission extends EventTarget {
 }
 
 interface MicrophoneTrack {
-  // false sends silence, as a muted call does
-  enabled: boolean;
   readonly stop: () => void;
 }
 

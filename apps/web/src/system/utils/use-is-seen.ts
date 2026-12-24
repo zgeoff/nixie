@@ -1,10 +1,9 @@
 import type { RefObject } from 'react';
 import { useEffect, useState } from 'react';
 
-// Whether the element has scrolled into view at least once. A browser with no
-// IntersectionObserver counts every element as seen.
+// Whether the element has scrolled into view at least once.
 export function useIsSeen(ref: RefObject<Element | null>): boolean {
-  const [isSeen, setIsSeen] = useState(typeof IntersectionObserver === 'undefined');
+  const [isSeen, setIsSeen] = useState(false);
 
   useEffect(() => {
     const element = ref.current;
