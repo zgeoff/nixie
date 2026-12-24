@@ -310,8 +310,10 @@ await you.act('notebook.open-private', { noteID });
 - When the assistant reads any note, `notebook.read` records `notebook.note-read` in the same way.
   The answer's `readAtMs` is the time before this one, or null the first time.
 - A repeat of the same "Open" request, after a lost connection, moves the mark once.
-- An edit and a link say in `isPrivate` whether they touched a private note, because the activity
-  page folds the words of an action by its output.
+- An edit, a link, a list of versions and a read of a damaged note say in `isPrivate` whether they
+  touched a private note, because the activity page folds the words of an action by its output. A
+  walk that met a forgotten note is folded too, because the reason of a link to it may be about a
+  private note.
 - An output that holds a private note is private, through `isPrivate(input, output)`, so the
   activity page folds it too.
 
