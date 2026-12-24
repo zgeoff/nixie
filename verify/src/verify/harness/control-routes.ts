@@ -64,6 +64,9 @@ const modelSchema = z.enum(['real', 'scripted']);
 // The routes of the program that runs nixie for a check, on this machine or in a preview. The verify
 // CLI sends each one a POST. Each side parses the other's JSON against the one schema here.
 const codeFileSchema = z.strictObject({ path: z.string(), file: z.string() });
+const toolName = z.string().min(1);
+const toolInput = z.record(z.string(), z.json());
+const toolUseSchema = z.strictObject({ name: toolName, input: toolInput });
 
 export const controlRoutes = {
   health: {
@@ -156,6 +159,10 @@ export const controlRoutes = {
       // the ID of a note that the model retires, or asks to forget, before its reply
       retireNote: z.string().min(1).optional(),
       forgetNote: z.string().min(1).optional(),
+
+      // calls of any tools, in order, before the reply. The text $message in an input stands for the ID
+      // of the user's newest message.
+      toolUses: z.array(toolUseSchema).min(1).optional(),
     }),
     output: z.strictObject({ replies: z.int().positive() }),
   },

@@ -5,6 +5,7 @@ import { buildCodeReplies } from './build-code-replies.ts';
 import { buildMandateReplies } from './build-mandate-replies.ts';
 import { buildMemoryReplies } from './build-memory-replies.ts';
 import { buildNotebookReplies } from './build-notebook-replies.ts';
+import { buildToolReplies } from './build-tool-replies.ts';
 import type { controlRoutes } from './control-routes.ts';
 import type { ScriptedBody, ScriptedReply } from './types.ts';
 
@@ -60,6 +61,7 @@ export function buildScriptedReplies(
     ...notebook,
     ...skillRead,
     ...codeRun,
+    ...(reply.toolUses === undefined ? [] : buildToolReplies(reply.toolUses)),
     ...(reply.task === undefined ? [] : [buildTaskStart(reply.task)]),
     { text: reply.text, ...forConversation },
     ...(reply.task === undefined ? [] : buildTaskTurn(reply.task)),
