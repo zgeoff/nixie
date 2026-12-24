@@ -43,6 +43,7 @@ import { buildNixieMemory } from '../memory/build-nixie-memory.ts';
 import { buildNixieMoments } from '../moments/build-nixie-moments.ts';
 import { NIXIE_VERSION } from '../nixie-version.ts';
 import { buildNixieNotebook } from '../notebook/build-nixie-notebook.ts';
+import { makeDescribeRecord } from '../records/make-describe-record.ts';
 import {
   CONTEXT_CALLER,
   CONVERSATION_FEATURE,
@@ -211,7 +212,21 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
         }),
   });
 
-  const keeping = buildNixieNotebook({ assistantActorID: actors.assistant.id });
+  const keeping = buildNixieNotebook({
+    isOwner,
+    ownerName,
+    describeRecord: makeDescribeRecord({
+      isOwner,
+      ownerName,
+      readRecord: threading.readRecord,
+      readTaskName: (wired, threadID): Promise<string | null> =>
+        tasked.readTaskName(wired, threadID),
+      readZone,
+    }),
+    readThreadModel: (wired, threadID): Promise<{ readonly model: string } | null> =>
+      running.readThreadModel(wired, threadID),
+    readZone,
+  });
 
   const remembering = buildNixieMemory({
     isOwner,
@@ -406,7 +421,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     features: [
       chatting.feature,
       skilling.feature,
-      keeping,
+      keeping.feature,
       remembering,
       momentKeeping.feature,
       instructing.feature,

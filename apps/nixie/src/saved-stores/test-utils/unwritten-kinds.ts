@@ -41,7 +41,6 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'models.key-taken': 'the story sets up no key file',
   'moments.moment-flagged': 'no operation, worker or import of moments flags a moment',
   'notebook.note-flagged': 'no operation, worker or import of the notebook flags a note',
-  'notebook.note-restored': 'no operation, worker or import of the notebook restores a note',
   'rules.rule-flagged': 'a rule has no flags, so nothing in nixie writes one',
   'secrets.sign-in-ended': ENDED_SIGN_IN,
   'secrets.sign-in-sent': ENDED_SIGN_IN,

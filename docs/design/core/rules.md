@@ -230,7 +230,7 @@ host. A feature's page owns its own.
 | `allow-reminder-cancel`                                                                                      | a reminder be cancelled, or one of its times skipped                                         |
 | `allow-sign-in`, `allow-host-codes`, `allow-log-export`, `allow-host-passkey-removal`                        | a device sign in, and the host make a code, export the log and remove a passkey              |
 | `allow-tasks`                                                                                                | a task be created, messaged, stopped or ended, and its time skipped or moved                 |
-| `allow-skills`, `allow-notebook`                                                                             | a skill be written, edited or retired, and a note be linked or retired                       |
+| `allow-skills`                                                                                               | a skill be written, edited or retired                                                        |
 | of [mail](../features/mail.md)                                                                               | a mail go to `@known`, `@owner` or `@assistant`                                              |
 | of [places](../features/places.md)                                                                           | a place be blocked or removed. Another rule denies `@blocked`                                |
 | of [the wallet](../features/wallet.md)                                                                       | a payment go out. One with a locked card still asks                                          |

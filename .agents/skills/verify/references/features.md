@@ -13,7 +13,7 @@
 - [memory](feature-memory.md): Save, find, correct and forget what nixie remembers
 - [instructions](feature-instructions.md): Write the persona, and change a prompt part by part
 - [skills](feature-skills.md): Read, change, switch off and undo a skill
-- [notebook](feature-notebook.md): Browse, retire and forget notes
+- [notebook](feature-notebook.md): Read notes, open a private one, and forget one
 - [moments](feature-moments.md): Keep a stretch, read it back, and forget it
 - [reminders](feature-reminders.md): Set, change and forget a reminder, and see it come
 

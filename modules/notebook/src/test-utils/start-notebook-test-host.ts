@@ -1,96 +1,174 @@
-import { EVENTS_OWNER } from '@heynixie/events';
 import {
   seedDamagedClear,
   seedDamagedPayload,
   seedStaleProjections,
 } from '@heynixie/events/test-utils';
-import type { Actor, OperationsOf, Policy } from '@heynixie/kernel';
-import { capabilityAllExcept, startTestHost } from '@heynixie/kernel/test-utils';
-import type {
-  InputOf,
-  OutputOf,
-  QuestionID,
-  ResultOf,
-  TestHost,
-} from '@heynixie/kernel/test-utils';
+import type { ActionOrigin, Actor, OperationsOf, Policy } from '@heynixie/kernel';
+import { listAllReach, startTestHost } from '@heynixie/kernel/test-utils';
+import type { InputOf, OutputOf, ResultOf, TestHost } from '@heynixie/kernel/test-utils';
+import { search } from '@heynixie/search';
+import type { SearchFailure } from '@heynixie/search';
+import { buildFakeEncoderSession, buildFakeKeywordIndex } from '@heynixie/search/test-utils';
+import { threads } from '@heynixie/threads';
+import { buildBench } from '@heynixie/threads/test-utils';
 import invariant from 'tiny-invariant';
 import { notebook } from '../notebook.ts';
 import type { NotebookFeature } from '../notebook.ts';
+import { buildLetters } from './build-letters.ts';
 
 type Ops = OperationsOf<[NotebookFeature]>;
 
 type NotebookOperation = keyof Ops & `notebook.${string}`;
 
 export interface NotebookTestHostOptions {
-  readonly startMs: number;
+  readonly startMs?: number;
+  readonly tellsForgets?: false;
+  readonly maxNotes?: number;
+  readonly noteChars?: number;
+
+  // Search skips an event that a test damaged and reports it, which fails the test without this.
+  readonly hasDamage?: true;
+
+  // words that share a number mean the same; without it, search has no meaning
+  readonly meanings?: Readonly<Record<string, number>>;
 }
 
-export interface HistoryEvent {
-  readonly eventID: string;
-  readonly kind: string;
-  readonly subjectID: string;
-  readonly isErased: boolean;
+export interface LetterRef {
+  readonly id: string;
 }
 
-export interface HeldQuestion {
-  readonly questionID: QuestionID;
-  readonly seenDescriptionVersion: string;
-}
+const OWNER: Actor = { id: 'owner', label: 'Owner' };
+const ASSISTANT: Actor = { id: 'assistant', label: 'Assistant' };
+const START_MS = Date.parse('2031-05-02T08:00:00.000Z');
+const HOME = { type: 'threads.thread', id: 'home' };
 
-const OWNER: Actor = { id: 'owner-actor', label: 'Owner' };
-const ASSISTANT: Actor = { id: 'assistant-actor', label: 'Assistant' };
+// The notebook on the real kernel, with search, a thread that the assistant works on, and a letters
+// feature whose letters a note can link to. The policy allows every call but one a test holds.
+export async function startNotebookTestHost(options: NotebookTestHostOptions = {}) {
+  const failures: SearchFailure[] = [];
 
-// The notebook alone on the real kernel over a test's own store, with an owner and an assistant and
-// a policy that allows every call but one a test holds for the owner, so each test sees only what
-// the notebook itself decides.
-export async function startNotebookTestHost(options: NotebookTestHostOptions) {
-  let feature = notebook({ assistantActorID: ASSISTANT.id });
-  let heldOperation: string | null = null;
-  const judged: { readonly operation: string; readonly undoable: boolean }[] = [];
+  const held = new Set<string>();
 
-  const policy: Policy = (_wired, input) => {
-    judged.push({ operation: input.operation, undoable: input.impact.undoable });
+  const createParts = () => {
+    const bench = buildBench({});
 
-    return Promise.resolve({
-      kind: input.operation === heldOperation && input.check.kind === 'new' ? 'ask' : 'allow',
-      reason: { text: 'the test policy', credits: [] },
+    const threading = threads.create({
+      actorID: ASSISTANT.id,
+      userID: OWNER.id,
+      operationsFor: () => [],
+      isKindNamed: () => true,
+      wakeLimit: { times: 4, tells: HOME.id },
     });
+
+    const meanings = options.meanings;
+
+    const encoder =
+      meanings === undefined
+        ? null
+        : {
+            id: 'test-encoder',
+            open: () => Promise.resolve(buildFakeEncoderSession({ meanings })),
+          };
+
+    const searching = search.create({
+      openKeywordIndex: () => buildFakeKeywordIndex(),
+      encoder,
+      report: (failure) => {
+        failures.push(failure);
+      },
+    });
+
+    const notes = notebook({
+      isOwner: (actor) => actor.id === OWNER.id,
+      threadID: HOME.id,
+      ownerName: 'robin',
+      tellsForgets: options.tellsForgets ?? true,
+      describeRecord: (_wired, action, subject) => {
+        const recordName =
+          subject.type === 'letters.letter' && action?.holds('letters.forget') !== true
+            ? null
+            : `the ${subject.type}`;
+
+        return Promise.resolve(recordName);
+      },
+      readThreadModel: () => Promise.resolve({ model: 'garden-model' }),
+      readZone: () => Promise.resolve('Australia/Sydney'),
+      mayBeDisputed: ['letters.letter'],
+      maxNotes: options.maxNotes ?? 250,
+      noteChars: options.noteChars ?? 50_000,
+    });
+
+    const letters = buildLetters();
+
+    return {
+      notes,
+      bench,
+      letters,
+      features: [notes.feature, letters, bench.feature] as const,
+      services: [searching, threading] as const,
+    };
   };
 
-  let testHost: TestHost<Ops> = await startTestHost({
-    features: [feature],
-    actors: [OWNER, ASSISTANT],
-    policy,
-    startMs: options.startMs,
-  });
+  const policy: Policy = (_wired, input) =>
+    Promise.resolve({
+      kind: held.has(input.operation) && input.check.kind === 'new' ? 'ask' : 'allow',
+      reason: { text: 'the test policy', credits: [] },
+    });
 
-  const owner = () => capabilityAllExcept(testHost.host, { features: [feature] }, OWNER, []);
+  let parts = createParts();
+
+  let testHost: TestHost<OperationsOf<typeof parts.features, typeof parts.services>> =
+    await startTestHost({
+      features: parts.features,
+      services: parts.services,
+      actors: [OWNER, ASSISTANT],
+      policy,
+      startMs: options.startMs ?? START_MS,
+      ...(options.hasDamage === true ? { onCommitHookError: () => {} } : {}),
+    });
+
+  await testHost.host.writePorts((wired) =>
+    parts.bench.work.open(wired, { id: HOME.id, cause: [] }),
+  );
+
+  const owner = () => testHost.capability();
 
   const assistant = () =>
-    capabilityAllExcept(testHost.host, { features: [feature] }, ASSISTANT, []);
+    testHost.host.capability(ASSISTANT, listAllReach<Ops>(parts, []), { cause: [HOME] });
 
-  const store = testHost.store;
+  const writePort = <T>(work: Parameters<typeof testHost.host.readPorts<T>>[0]) =>
+    testHost.host.readPorts(work);
 
-  const readHistory = async (): Promise<HistoryEvent[]> => {
-    const rows = await store.withReadTransaction((tx) =>
-      EVENTS_OWNER.toTables(tx)
-        .selectFrom('events_log')
-        .select(['event_id', 'kind', 'subject_id', 'erased'])
-        .orderBy('seq')
-        .execute(),
+  const readEventIDs = async (kind: string, subjectID: string): Promise<string[]> => {
+    const log = await testHost.readOpenedLog();
+
+    return log
+      .map((event) => event.envelope)
+      .filter((event) => event.kind === kind && event.subject.id === subjectID)
+      .map((event) => event.eventID);
+  };
+
+  const readLastVersionEvent = async (noteID: string): Promise<string> => {
+    const row = await testHost.read(parts.notes.feature, (tx) =>
+      tx.db
+        .selectFrom('notebook_note_items')
+        .select('event_id')
+        .where('item_id', '=', noteID)
+        .executeTakeFirstOrThrow(),
     );
 
-    return rows.map((row) => ({
-      eventID: row.event_id,
-      kind: row.kind,
-      subjectID: row.subject_id,
-      isErased: row.erased === 1,
-    }));
+    return row.event_id;
+  };
+
+  const restart = async (): Promise<void> => {
+    parts = createParts();
+
+    testHost = await testHost.restart(parts.features, parts.services);
   };
 
   return {
-    actors: { owner: OWNER, assistant: ASSISTANT },
     clock: testHost.clock,
+    failures,
     owner,
     assistant,
 
@@ -106,102 +184,116 @@ export async function startNotebookTestHost(options: NotebookTestHostOptions) {
     asAssistantRefused: <Name extends NotebookOperation>(name: Name, input: InputOf<Ops[Name]>) =>
       readRefused(assistant().act(name, input), name),
 
-    readHistory,
+    writeLetter: () =>
+      testHost.write(parts.letters, async (tx) => {
+        const subject = tx.newSubject('letters.letter');
 
-    // How many cards wait for the owner.
-    countOpenCards: async () => {
+        await tx.append({ kind: 'letters.letter-sent', subject });
+
+        return subject;
+      }),
+    forgetLetter: (letter: LetterRef) =>
+      owner().actByName('letters.forget', { letter: { type: 'letters.letter', id: letter.id } }),
+
+    // How many versions, links and other events of the notebook the log holds.
+    countNotebookEvents: async () => {
+      const log = await testHost.readOpenedLog();
+
+      return log.filter((event) => event.envelope.kind.startsWith('notebook.')).length;
+    },
+
+    // The words of each message on the assistant's thread, as the log keeps them.
+    readThreadPayloads: async () => {
+      const log = await testHost.readOpenedLog();
+
+      return log
+        .filter((event) => event.envelope.kind.startsWith('threads.'))
+        .flatMap((event) => event.texts);
+    },
+
+    // Every sealed part of the log, opened, as text.
+    readOpenedText: async () => {
+      const log = await testHost.readOpenedLog();
+
+      return JSON.stringify(log);
+    },
+
+    hold: (operation: NotebookOperation) => {
+      held.add(operation);
+    },
+    readOpenQuestions: async () => {
       const questions = await owner().act('kernel.questions', { state: 'open' });
 
       invariant(questions.kind === 'done', 'the questions read');
 
-      return questions.value.length;
+      return questions.value;
     },
-
-    // What each call that waited came to, as whoever asked for it hears.
-    readLateResults: async () => {
-      await testHost.runWorker('kernel.due');
-
-      return testHost.notices.map((notice) => notice.result);
-    },
-
-    // The operation of each call the policy judged, and whether its change can be undone.
-    readJudged: () => [...judged],
-
-    // Has the assistant call an operation that the policy holds, and returns the owner's question
-    // with the version of the card the owner was shown.
-    holdForOwner: async <Name extends NotebookOperation>(name: Name, input: InputOf<Ops[Name]>) => {
-      heldOperation = name;
-
-      const asked = await assistant().act(name, input);
-
-      heldOperation = null;
-
-      invariant(asked.kind === 'asked', `the policy holds ${name}, got ${asked.kind}`);
-
+    approve: async () => {
       const questions = await owner().act('kernel.questions', { state: 'open' });
 
       invariant(questions.kind === 'done', 'the questions read');
 
-      const question = questions.value.find((candidate) => candidate.actionID === asked.actionID);
+      const [question] = questions.value;
 
-      invariant(question?.description.kind === 'drawn', 'the held call has a card');
+      invariant(question?.description.kind === 'drawn', 'a call waits on a card');
 
-      return { questionID: question.id, seenDescriptionVersion: question.description.version };
-    },
-    approveAsOwner: (held: HeldQuestion) =>
-      owner().act('kernel.answer', {
-        questionID: held.questionID,
-        seenDescriptionVersion: held.seenDescriptionVersion,
+      return owner().act('kernel.answer', {
+        questionID: question.id,
+        seenDescriptionVersion: question.description.version,
         choice: 'approve',
+      });
+    },
+
+    readLinksTo: (actor: 'owner' | 'assistant', ids: readonly string[], type: string) =>
+      writePort((wired) => {
+        const reader = actor === 'owner' ? OWNER : ASSISTANT;
+
+        return parts.notes.readLinksTo(
+          wired,
+          buildOrigin(reader),
+          ids.map((id) => ({ type, id })),
+        );
+      }),
+    readText: (actor: 'owner' | 'assistant', noteID: string) =>
+      writePort((wired) => {
+        const reader = actor === 'owner' ? OWNER : ASSISTANT;
+
+        return parts.notes.readText(wired, buildOrigin(reader), noteID);
       }),
 
-    // Only the notebook's own events, without the kernel's records of each action.
-    readNotebookEvents: async (): Promise<HistoryEvent[]> => {
-      const history = await readHistory();
+    testHost: () => testHost,
+    retireDue: () => testHost.runWorker('notebook.retire-due'),
 
-      return history.filter((event) => event.kind.startsWith('notebook.'));
+    // The first round opens the encoder, and the next one encodes what waits.
+    indexAll: async () => {
+      await testHost.runWorker('search.notebook-encode-search');
+      await testHost.runWorker('search.notebook-encode-search');
     },
+    recordStatements: () => testHost.store.recordStatements(),
+    readStoreText: () => new TextDecoder('latin1').decode(testHost.store.readBytes()),
 
-    // The card a held call shows the owner, drawn from the store as it stands.
-    describeWrite: (input: InputOf<Ops['notebook.write']>) =>
-      testHost.read(feature, (tx) =>
-        Promise.resolve(feature.operations['notebook.write'].describe(input, tx)),
-      ),
-    describeEdit: (input: InputOf<Ops['notebook.edit']>) =>
-      testHost.read(feature, (tx) =>
-        Promise.resolve(feature.operations['notebook.edit'].describe(input, tx)),
-      ),
-    describeLink: (input: InputOf<Ops['notebook.link']>) =>
-      testHost.read(feature, (tx) =>
-        Promise.resolve(feature.operations['notebook.link'].describe(input, tx)),
-      ),
-    describeRetire: (input: InputOf<Ops['notebook.retire']>) =>
-      testHost.read(feature, (tx) =>
-        Promise.resolve(feature.operations['notebook.retire'].describe(input, tx)),
-      ),
-    describeForget: (input: InputOf<Ops['notebook.forget']>) =>
-      testHost.read(feature, (tx) =>
-        Promise.resolve(feature.operations['notebook.forget'].describe(input, tx)),
-      ),
+    // Damages the current version of a note, as damage on disk would.
+    damageNote: async (noteID: string) => {
+      const eventID = await readLastVersionEvent(noteID);
 
-    // Every byte of the store, as text, so a test can look for words the store must not keep.
-    readStoreText: () => new TextDecoder('latin1').decode(store.readBytes()),
+      await seedDamagedPayload(testHost.store, eventID);
+    },
+    damageLinkReason: async (noteID: string) => {
+      const [event = 'missing'] = await readEventIDs('notebook.linked', noteID);
 
-    recordStatements: () => store.recordStatements(),
+      await seedDamagedPayload(testHost.store, event);
+    },
+    damageVersionClear: async (noteID: string) => {
+      const eventID = await readLastVersionEvent(noteID);
 
-    // Flips one bit of an event's sealed payload, as damage on disk would.
-    damagePayload: (eventID: string) => seedDamagedPayload(store, eventID),
+      await seedDamagedClear(testHost.store, eventID);
+    },
+    restart,
 
-    // Cuts an event's clear fields short, as damage on disk would.
-    damageClear: (eventID: string) => seedDamagedClear(store, eventID),
-
-    // Starts the host again on the same store with every projection due for a rebuild from the log.
+    // Starts again with every projection due for a rebuild from the log.
     rebuild: async () => {
-      await seedStaleProjections(store);
-
-      feature = notebook({ assistantActorID: ASSISTANT.id });
-
-      testHost = await testHost.restart([feature]);
+      await seedStaleProjections(testHost.store);
+      await restart();
     },
   };
 }
@@ -227,4 +319,8 @@ async function readRefused(acted: Promise<{ readonly kind: string }>, name: stri
   }
 
   return result.refusal;
+}
+
+function buildOrigin(actor: Actor): ActionOrigin {
+  return { actor, cause: [], onlyUses: [], holds: (operation) => operation === 'notebook.read' };
 }

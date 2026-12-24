@@ -1,11 +1,21 @@
+import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { notebook } from '@heynixie/notebook';
+import type { NotebookOptions } from '@heynixie/notebook';
+import { NOTEBOOK_LIMITS } from './constants.ts';
 
-export interface NixieNotebookOptions {
-  readonly assistantActorID: string;
-}
+export type NixieNotebookNeeds = Pick<
+  NotebookOptions,
+  'isOwner' | 'ownerName' | 'describeRecord' | 'readThreadModel' | 'readZone'
+>;
 
-// The notebook as the standard distribution wires it: the notebook is the assistant's, so the
-// installation's assistant actor sees every note, private ones included.
-export function buildNixieNotebook(options: NixieNotebookOptions) {
-  return notebook({ assistantActorID: options.assistantActorID });
+// The notebook as the standard distribution wires it. The conversation hears of a note that the user
+// forgot, and a note may supersede or dispute a memory.
+export function buildNixieNotebook(needs: NixieNotebookNeeds) {
+  return notebook({
+    ...needs,
+    ...NOTEBOOK_LIMITS,
+    threadID: CONVERSATION_THREAD_ID,
+    tellsForgets: true,
+    mayBeDisputed: ['memory.item'],
+  });
 }

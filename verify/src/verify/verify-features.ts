@@ -29,7 +29,11 @@ export const verifyFeatures = [
     summary: 'Read, change, switch off and undo a skill',
     area: 'Conversation',
   },
-  { name: 'notebook', summary: 'Browse, retire and forget notes', area: 'Conversation' },
+  {
+    name: 'notebook',
+    summary: 'Read notes, open a private one, and forget one',
+    area: 'Conversation',
+  },
   { name: 'moments', summary: 'Keep a stretch, read it back, and forget it', area: 'Conversation' },
   {
     name: 'reminders',

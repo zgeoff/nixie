@@ -54,37 +54,42 @@ export function buildScriptedReplies(
 
   const codeRun = reply.codeRun === undefined ? [] : buildCodeReplies(reply.codeRun);
   const serverTool = reply.serverTool === undefined ? [] : buildServerToolReplies(reply.serverTool);
+  const toolCalls = reply.toolCalls?.calls ?? [];
 
-  const replies = addToolSearches([
-    ...memory,
-    ...buildReminderReplies(reply, clock),
-    ...ruleCondition,
-    ...ruleWrite,
-    ...notebook,
-    ...moments,
-    ...promptAppend,
-    ...buildSkillReplies(reply),
-    ...backup,
-    ...codeRun,
-    ...calls,
-    ...(reply.toolUses === undefined ? [] : buildToolReplies(reply.toolUses)),
-    ...serverTool,
-    ...(reply.task === undefined
-      ? []
-      : [buildTaskStart(reply.task), ...buildTaskGrant(reply.task)]),
-    ...(reply.forget === undefined
-      ? []
-      : [{ toolUse: { name: 'conversation_forget', input: reply.forget } }]),
-    {
-      text: reply.text,
-      ...forConversation,
-      ...(reply.holdSeconds === undefined ? {} : { holdMs: reply.holdSeconds * 1000 }),
-    },
-    ...(reply.workingLine === undefined
-      ? []
-      : [{ text: reply.workingLine, when: isWorkingLineRequest }]),
-    ...(reply.task === undefined ? [] : buildTaskTurn(reply.task)),
-  ]);
+  const replies = addToolSearches(
+    toolCalls.map((call) => call.name),
+    [
+      ...memory,
+      ...buildReminderReplies(reply, clock),
+      ...ruleCondition,
+      ...ruleWrite,
+      ...notebook,
+      ...moments,
+      ...promptAppend,
+      ...toolCalls.map((call) => toExactOptional({ toolUse: call, when: forConversation.when })),
+      ...buildSkillReplies(reply),
+      ...backup,
+      ...codeRun,
+      ...calls,
+      ...(reply.toolUses === undefined ? [] : buildToolReplies(reply.toolUses)),
+      ...serverTool,
+      ...(reply.task === undefined
+        ? []
+        : [buildTaskStart(reply.task), ...buildTaskGrant(reply.task)]),
+      ...(reply.forget === undefined
+        ? []
+        : [{ toolUse: { name: 'conversation_forget', input: reply.forget } }]),
+      {
+        text: reply.text,
+        ...forConversation,
+        ...(reply.holdSeconds === undefined ? {} : { holdMs: reply.holdSeconds * 1000 }),
+      },
+      ...(reply.workingLine === undefined
+        ? []
+        : [{ text: reply.workingLine, when: isWorkingLineRequest }]),
+      ...(reply.task === undefined ? [] : buildTaskTurn(reply.task)),
+    ],
+  );
 
   const firstCall = replies.findIndex((queued) => 'toolUse' in queued);
   const call = replies[firstCall];

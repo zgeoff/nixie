@@ -37,8 +37,13 @@ const WAITING_TOOLS: ReadonlySet<string> = new Set([
 ]);
 
 // The replies with a search before the first use of each tool that waits for one, as a real model has
-// to make. A search of its name finds the tool first.
-export function addToolSearches(replies: readonly ScriptedReply[]): ScriptedReply[] {
+// to make. A search of its name finds the tool first. The script named some tools itself, and each of
+// those may wait too.
+export function addToolSearches(
+  named: readonly string[],
+  replies: readonly ScriptedReply[],
+): ScriptedReply[] {
+  const waiting = new Set([...WAITING_TOOLS, ...named]);
   const searched = new Set<string>();
 
   return replies.flatMap((reply): ScriptedReply[] => {
@@ -48,7 +53,7 @@ export function addToolSearches(replies: readonly ScriptedReply[]): ScriptedRepl
 
     const name = reply.toolUse.name;
 
-    if (!WAITING_TOOLS.has(name) || searched.has(name)) {
+    if (!waiting.has(name) || searched.has(name)) {
       return [reply];
     }
 
