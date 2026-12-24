@@ -27,7 +27,7 @@ import type { Answered, Ask, NoAnswer } from './types.ts';
 import { writeAskEnd } from './write-ask-end.ts';
 
 export interface AskerParts<Profile> {
-  readonly options: Pick<LoopServiceOptions<Profile>, 'harness' | 'model' | 'vault'>;
+  readonly options: Pick<LoopServiceOptions<Profile>, 'harness' | 'model' | 'scrubber'>;
   readonly guest: GuestUse | null;
   readonly loop: Pick<BuiltLoop, 'runPort'>;
   readonly context: ServiceContext;
@@ -168,9 +168,9 @@ export function createAsker<Profile>(parts: AskerParts<Profile>): Asker {
       const stream = opened.provider.stream(
         {
           cacheKey: toAskKey(row.request_id),
-          system: options.vault.scrubText(ask.system),
+          system: options.scrubber.scrubText(ask.system),
           tools: [],
-          messages: [{ role: 'user', text: options.vault.scrubText(ask.prompt) }],
+          messages: [{ role: 'user', text: options.scrubber.scrubText(ask.prompt) }],
           maxTokens: ask.maxTokens,
         },
         live.signal,
@@ -181,7 +181,7 @@ export function createAsker<Profile>(parts: AskerParts<Profile>): Asker {
       const picked = pickAskEnd(
         last,
         live.readCut(),
-        (text) => options.vault.scanText(text, { shapes: false }) !== null,
+        (text) => options.scrubber.scanText(text, { shapes: false }) !== null,
       );
 
       const isOpen = opening.isOver;

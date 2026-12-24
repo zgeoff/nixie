@@ -130,7 +130,7 @@ export interface AgentModel<Profile> {
 }
 
 // What the agent needs of whoever knows the secrets.
-interface AgentVault {
+interface AgentScrubber {
   // Cuts out every secret nixie knows.
   readonly scrubText: (text: string) => string;
 
@@ -147,7 +147,7 @@ export interface LoopServiceOptions<Profile> {
   readonly guest?: GuestUse;
 
   readonly model: AgentModel<Profile>;
-  readonly vault: AgentVault;
+  readonly scrubber: AgentScrubber;
 
   // The thread whose failing turns the health check tells of, which is the conversation.
   readonly watchedThreadID: string;

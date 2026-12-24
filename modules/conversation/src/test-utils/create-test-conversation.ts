@@ -63,7 +63,7 @@ export function createTestConversation(options: TestConversationOptions) {
   const running = agent.create({
     harness: () => scripted.provider,
     model: { readModel: () => Promise.resolve(modelRead) },
-    vault: { scrubText: (text) => text, scanText: () => null },
+    scrubber: { scrubText: (text) => text, scanText: () => null },
     watchedThreadID: CONVERSATION_THREAD_ID,
     surfaces: [],
     readContext: () => Promise.resolve([]),
