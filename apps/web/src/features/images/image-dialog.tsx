@@ -1,0 +1,91 @@
+import { useQuery } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
+import { useEffect, useRef } from 'react';
+import { css } from '../../styled-system/css';
+import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { pageStyles } from '../../system/shell/page-styles.ts';
+import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
+import { EditSource } from './edit-source.tsx';
+import { ImageDetails } from './image-details.tsx';
+import type { ImagesSearch } from './types.ts';
+
+export interface ImageDialogProps {
+  readonly imageID: string;
+  readonly search: ImagesSearch;
+  readonly onClose: () => void;
+  readonly onForgotten: (mayLeaveQuotes: boolean) => void;
+}
+
+// The dialog takes the room under the page's bar, so nothing in it covers the menu.
+const dialog = css({
+  backgroundColor: 'canvas',
+  borderColor: 'borderStrong',
+  borderRadius: 'lg',
+  borderWidth: '1px',
+  color: 'text',
+  insetBlockStart: 'token(sizes.appBar)',
+  margin: 'auto',
+  maxHeight: 'calc(100dvh - token(sizes.appBar))',
+  maxWidth: 'min(64rem, 100vw)',
+  overflowWrap: 'anywhere',
+  overflowY: 'auto',
+  padding: '4',
+  _backdrop: { backgroundColor: 'scrim' },
+});
+
+const content = css({ display: 'flex', flexDirection: 'column', gap: '3', minWidth: '0' });
+
+// One image over the page, with what nixie knows of it. Escape, Close or a tap outside closes it.
+export function ImageDialog(props: ImageDialogProps): ReactNode {
+  const nixie = useNixieClient();
+  const ref = useRef<HTMLDialogElement>(null);
+  const read = useQuery(buildOperationQuery(nixie, 'images.read', { imageID: props.imageID }));
+  const image = read.data;
+
+  useEffect(() => {
+    const element = ref.current;
+
+    if (element !== null && !element.open) {
+      element.showModal();
+    }
+  }, []);
+
+  return (
+    <dialog
+      aria-label="Image"
+      className={dialog}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) {
+          props.onClose();
+        }
+      }}
+      onClose={props.onClose}
+      ref={ref}
+    >
+      <div className={content}>
+        <button className={pageStyles.button} onClick={props.onClose} type="button">
+          Close
+        </button>
+        {read.isPending ? <p className={pageStyles.muted}>Loading the image…</p> : null}
+        {read.isError ? (
+          <p role="alert">The image did not load. {describeCallError(read.error)}</p>
+        ) : null}
+        {image?.isForgotten === true ? (
+          <>
+            <h2 className={pageStyles.subheading}>Forgotten</h2>
+            <EditSource imageID={image.fromImageID} search={props.search} />
+          </>
+        ) : null}
+        {image?.isForgotten === false ? (
+          <ImageDetails
+            image={image}
+            key={image.imageID}
+            onForgotten={props.onForgotten}
+            search={props.search}
+          />
+        ) : null}
+      </div>
+    </dialog>
+  );
+}

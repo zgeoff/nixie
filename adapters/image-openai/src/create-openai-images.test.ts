@@ -50,7 +50,9 @@ test('it sends the source and then each reference to be edited', async () => {
 
   invariant(request !== undefined, 'one request arrived');
 
-  const form = await new Response(request.body, { headers: request.headers }).formData();
+  const form = await new Response(request.body, {
+    headers: { 'content-type': request.headers.get('content-type') ?? '' },
+  }).formData();
 
   const pictures = form
     .getAll('image[]')
