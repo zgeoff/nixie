@@ -25,6 +25,8 @@
 - [activity](feature-activity.md): Read why an action ran, forget it, and see what a long turn is
   doing
 - [models](feature-models.md): Connect a model provider, and choose a model
+- [notifications](feature-notifications.md): Tell a browser that something waits, and stay silent
+  while you look
 - [pause](feature-pause.md): Pause nixie from any page, and resume it
 - [failures](feature-failures.md): See what keeps failing, and that it recovered
 - [code](feature-code.md): Run a program in a sandbox, and see its card

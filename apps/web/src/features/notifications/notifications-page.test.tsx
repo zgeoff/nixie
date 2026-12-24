@@ -15,7 +15,7 @@ function setupTest(read: Partial<NotificationsRead> = {}) {
     settings: { quietHours: null, batchSeconds: 30, presenceSeconds: 120 },
     waiting: [
       { label: 'Approvals', page: '/approvals', count: 2 },
-      { label: 'Models', page: '/models', count: 0 },
+      { label: 'Models', page: '/models', count: 1 },
     ],
     ...read,
   };
@@ -271,6 +271,15 @@ test('it links how many things wait to the page of each', async () => {
     page.getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')]),
   ).toStrictEqual([
     ['Approvals: 2', '/approvals'],
-    ['Models: 0', '/models'],
+    ['Models: 1', '/models'],
   ]);
+});
+
+test('it says that nothing waits when no page has anything for you', async () => {
+  const ctx = setupTest({ waiting: [] });
+  const page = ctx.open();
+
+  const text = await page.findByText('Nothing waits for you now.');
+
+  expect(text.tagName).toBe('P');
 });

@@ -3,14 +3,23 @@ import { createDecipheriv, createECDH, hkdfSync, randomBytes } from 'node:crypto
 // Tells the endpoints of one test process apart.
 const made = { count: 0 };
 
-// A browser that registered with a push service that only the test knows, with keys made up for it. It
-// reads a push as a real browser does.
-export function createTestBrowser(pushOrigin: string) {
+export interface TestBrowserKeys {
+  readonly privateKey: Uint8Array;
+  readonly auth: Uint8Array;
+}
+
+// A browser that registered with a push service that only the test knows. It reads a push as a real
+// browser does. Left out, its keys are made up for it.
+export function createTestBrowser(pushOrigin: string, keys?: TestBrowserKeys) {
   const pair = createECDH('prime256v1');
 
-  pair.generateKeys();
+  if (keys === undefined) {
+    pair.generateKeys();
+  } else {
+    pair.setPrivateKey(keys.privateKey);
+  }
 
-  const auth = randomBytes(16);
+  const auth = keys?.auth ?? randomBytes(16);
 
   made.count += 1;
 
