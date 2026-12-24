@@ -13,7 +13,15 @@ import type { CreateConversationOptions } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import type { FilesService } from '@heynixie/files';
 import { DEFAULT_OWNER_NAME, collectFeatureNames, instructions } from '@heynixie/instructions';
-import type { Actor, Feature, KernelPorts, Log, SubjectRef, WiredRead } from '@heynixie/kernel';
+import type {
+  Actor,
+  Feature,
+  KernelPorts,
+  Log,
+  SubjectRef,
+  WiredRead,
+  WiredTx,
+} from '@heynixie/kernel';
 import { memory } from '@heynixie/memory';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { createModels } from '@heynixie/models';
@@ -25,6 +33,7 @@ import type { SandboxHost } from '@heynixie/sandboxes';
 import { createExecuteSurface } from '@heynixie/script-surface';
 import type { SecretsService } from '@heynixie/secrets';
 import { skills } from '@heynixie/skills';
+import type { ThreadSkills } from '@heynixie/skills';
 import { pickTaskTools, pickToolName } from '@heynixie/tasks';
 import { threads } from '@heynixie/threads';
 import { createTime } from '@heynixie/time';
@@ -41,6 +50,7 @@ import {
 } from '../start/constants.ts';
 import type { Actors, NixieParts } from '../start/types.ts';
 import { buildNixieTasks } from '../tasks/build-nixie-tasks.ts';
+import { buildHostReads } from './build-host-reads.ts';
 import { buildNixieWorkingLine } from './build-nixie-working-line.ts';
 import { IDLE_WAKE_SENTENCE, STARTS_LOADED } from './constants.ts';
 import type { NixieExecute } from './list-nixie-surfaces.ts';
@@ -92,6 +102,11 @@ export interface NixieAssistantNeeds {
   readonly reach: NixieReach;
 }
 
+interface StartedHost {
+  readonly readPorts: <T>(work: (wired: WiredRead) => Promise<T>) => Promise<T>;
+  readonly writePorts: <T>(work: (wired: WiredTx) => Promise<T>) => Promise<T>;
+}
+
 // The conversation, the tasks and what both work with, and the services that run every thread on a
 // model with what the capabilities table gives its kind.
 export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: NixieAssistantNeeds) {
@@ -100,7 +115,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   const owner = { name: ownerName };
   const wakeAfterMs = parts.wakeAfterMs ?? null;
   const newFence = makeFenceSource(() => parts.ids.uuid());
-  const isOwner = (actor: Actor) => actor.id === actors.owner.id;
+  const isOwner = (actor: Pick<Actor, 'id'>) => actor.id === actors.owner.id;
   const listContextOperations = () => reach.forKind(CONTEXT_CALLER);
   const readCarriedTask = parts.readCarriedTask;
 
@@ -144,11 +159,24 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       }),
     );
 
+  // The conversation has every skill that is on, and so does each task. A thread of anything else has none.
+  const readListed = async (wired: WiredRead, threadID: string): Promise<ThreadSkills> => {
+    if (threadID === CONVERSATION_THREAD_ID) {
+      return 'all';
+    }
+
+    const taskName = await tasked.readTaskName(wired, threadID);
+
+    return taskName === null ? null : 'all';
+  };
+
   const skilling = skills({
-    assistantActorID: actors.assistant.id,
+    isOwner,
+    readListed,
     renderOutsideText: (text) => renderOutsideText(text, newFence()),
-    conversationThreadID: CONVERSATION_THREAD_ID,
   });
+
+  const hostReads = buildHostReads();
 
   const chatting = createConversation({
     renderSystem: () => {
@@ -296,6 +324,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     readContext: makeContextReader({
       nowMs: () => parts.clock.now(),
       ownerName,
+      readListed,
       skillCatalog: skilling.catalog,
       readTaskContext: tasked.readTaskContext,
     }),
@@ -306,7 +335,13 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     startsLoaded: STARTS_LOADED,
     surfaces,
     toolWording: TOOL_WORDING,
-    gate: skilling.gate,
+
+    // The agent asks with plain values, so the list of the thread is read first.
+    gate: async (query, signal) => {
+      const listed = await hostReads.read((wired) => readListed(wired, query.threadID));
+
+      return skilling.gate({ ...query, listed }, signal);
+    },
     threadNames: makeThreadNames(tasked.readTaskName),
     wordRuling: renderHeld,
     triggers: threading.readTriggers,
@@ -327,8 +362,13 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       readPromptsWithoutSafety: instructing.readPromptsWithoutSafety,
     },
 
-    // Opens the conversation's thread when nothing has yet.
-    openConversation: chatting.open,
+    // Gives the assistant the reads of the host that started, and opens the conversation's thread when
+    // nothing has yet. No tool that a skill covers runs before this.
+    openConversation: async (host: StartedHost) => {
+      hostReads.bind(host.readPorts);
+
+      await host.writePorts((wired) => chatting.open(wired));
+    },
 
     // What keeps a send that the user stopped from going, and its late news from the assistant.
     guardPolicy: chatting.guardPolicy,

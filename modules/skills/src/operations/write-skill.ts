@@ -1,46 +1,58 @@
-import type { WriteTx } from '@heynixie/kernel';
+import type { ApplyTx, NoIntent, WriteTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { SKILL_SUBJECT_TYPE } from '../constants.ts';
 import type { WriteOutput } from '../schema/constants.ts';
+import type { SkillBodyClear } from '../schema/skill-body-clear-schema.ts';
 import type { SkillVersions, SkillsScope } from '../state/create-skill-versions.ts';
-import type { ListedSkill } from '../types.ts';
+import type { ListedSkill, SkillAsker } from '../types.ts';
 import type { SkillWriteStep } from './pick-skill-write.ts';
+import { writeSwitched } from './write-switched.ts';
 
-// Writes a skill's whole set of files as a new version of the writer's layer.
+// Writes a skill's whole set of files as a new version. A new skill under a name that is switched off
+// starts switched off too, in the same commit.
 export async function writeSkill(
-  tx: WriteTx<SkillsScope>,
+  tx: ApplyTx<SkillsScope, NoIntent>,
   versions: SkillVersions,
+  asker: SkillAsker,
   step: Extract<SkillWriteStep, { kind: 'write' }>,
 ): Promise<WriteOutput> {
-  const name = step.write.name;
-  const version = step.version;
-  const body = { name, files: { ...step.write.files } };
+  const name = step.name;
+  const body = { name, files: { ...step.files } };
   const target = step.target;
+  const action = tx.action;
+
+  const clear: SkillBodyClear = {
+    actionID: action.id,
+    isUserWorded: asker.isYou || action.edits.length > 0,
+    isAsked: action.approvedBy !== null,
+    isRevival: target?.state === 'retired',
+    follows: step.follows,
+  };
 
   if (target === null) {
-    const written = await versions.write(tx, body);
+    const written = await versions.write(tx, body, { clear });
 
     invariant(written.kind === 'applied', `a new skill was not written: ${written.kind}`);
 
-    await tx.withdrawQuestions({ type: SKILL_SUBJECT_TYPE, id: name });
+    if (step.isNameOff) {
+      await writeSwitched(tx, { isOn: false, skillIDs: [written.item.item.id] });
+    }
+  } else {
+    const base = await writeRestoredBase(tx, versions, target);
+    const edited = await versions.edit(tx, target.item, { base, body }, { clear });
 
-    return { kind: 'applied', name, version };
+    invariant(
+      edited.kind === 'applied' || edited.kind === 'unchanged',
+      `the skill ${name} was not edited: ${edited.kind}`,
+    );
   }
-
-  const base = await writeRestoredBase(tx, versions, target);
-  const edited = await versions.edit(tx, target.item, { base, body });
-
-  invariant(
-    edited.kind === 'applied' || edited.kind === 'unchanged',
-    `the skill ${name} was not edited: ${edited.kind}`,
-  );
 
   await tx.withdrawQuestions({ type: SKILL_SUBJECT_TYPE, id: name });
 
-  return { kind: 'applied', name, version };
+  return { kind: 'applied', name, version: step.version };
 }
 
-// A retired skill of the writer's layer comes back when the writer writes its name again.
+// A retired skill comes back when someone writes its name again.
 async function writeRestoredBase(
   tx: WriteTx<SkillsScope>,
   versions: SkillVersions,

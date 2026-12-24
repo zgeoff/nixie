@@ -1,5 +1,7 @@
 import { checkWrittenSkill } from '@heynixie/skills';
 import { collectDefinitionsAccounts } from './collect-definitions-accounts.ts';
+import { collectConversionPlan } from './convert/collect-conversion-plan.ts';
+import { collectStoodInFor } from './convert/collect-stood-in-for.ts';
 import type {
   DefinitionsFolder,
   DefinitionsPlan,
@@ -79,8 +81,11 @@ export function collectDefinitionsPlan(
     ...collectTableExclusions(source),
   ];
 
+  const acts = folder.kind === 'read' ? collectConversionPlan(folder.files).acts : [];
+
   return {
     skills,
+    stoodInFor: collectStoodInFor(acts, skills),
     refusals,
     excluded,
     accounted: collectDefinitionsAccounts(source.tableRowCounts, skills.length),
@@ -164,7 +169,14 @@ function toImportedSkill(
   sourceSequences: readonly number[],
 ): ImportedOrRefused {
   const files = parseFiles(row.files);
-  const checked = files === null ? null : checkWrittenSkill(row.name, files);
+
+  const checked =
+    files === null
+      ? null
+      : checkWrittenSkill(
+          row.name,
+          Object.entries(files).map(([path, text]) => ({ path, text })),
+        );
 
   if (files === null || checked === null || checked.kind === 'refused') {
     return {
@@ -191,7 +203,7 @@ function toImportedSkill(
     skill: {
       name: row.name,
       version: row.skill_hash,
-      files,
+      files: Object.fromEntries(checked.skill.files),
       writtenAtMs: row.approved_at,
       retiredAtMs: row.state === 'retired' ? row.updated_at : null,
       sourceSequences,

@@ -1,3 +1,4 @@
+import type { SkillFile } from '@heynixie/skills';
 import type { ConversionItem, TableAccount } from '@heynixie/v1-import/extension';
 
 // The v1 rows the definitions importer reads, as v1 at 47e72bf47 stores them.
@@ -82,6 +83,9 @@ export interface Excluded {
 
 export interface DefinitionsPlan {
   readonly skills: readonly ImportedSkill[];
+
+  // the owner's skills that a written skill of the same name stands in for
+  readonly stoodInFor: readonly ImportedSkill[];
   readonly refusals: readonly Refusal[];
   readonly excluded: readonly Excluded[];
 
@@ -90,11 +94,17 @@ export interface DefinitionsPlan {
 }
 
 // One v2 operation the conversion acts as the owner, for one v1 definition named by what.
-export interface ConversionAct {
-  readonly what: string;
-  readonly operation: 'skills.write' | 'instructions.edit';
-  readonly input: Readonly<Record<string, unknown>>;
-}
+export type ConversionAct =
+  | {
+      readonly what: string;
+      readonly operation: 'skills.write';
+      readonly input: { readonly name: string; readonly files: readonly SkillFile[] };
+    }
+  | {
+      readonly what: string;
+      readonly operation: 'skills.switch' | 'instructions.edit';
+      readonly input: Readonly<Record<string, unknown>>;
+    };
 
 export interface ConversionPlan {
   readonly acts: readonly ConversionAct[];

@@ -27,30 +27,51 @@ test.each([
   },
 );
 
-test('#collectConversionPlan names the v1 tasks that use a skill it leaves out of the conversation', () => {
+test("#collectConversionPlan brings a skill that v1's conversation doesn't list, and switches it off", () => {
   const ctx = setupTest();
 
   const plan = ctx.collectPlan({
     'nixie.yaml': 'format: 4\nskills: [garden]\n',
     'skills/garden/SKILL.md': '---\nname: garden\ndescription: Plans a bed.\n---\nWater.\n',
     'skills/orchard/SKILL.md': '---\nname: orchard\ndescription: Prunes trees.\n---\nPrune.\n',
-    'skills/hedge/SKILL.md': '---\nname: hedge\ndescription: Trims hedges.\n---\nTrim.\n',
-    'tasks/winter-prune/task.yaml': 'skills: [orchard]\n',
-    'tasks/spring-prune/task.yaml': 'skills:\n  - orchard\n  - garden\n',
   });
 
-  expect(plan.unrepresentable).toStrictEqual([
-    {
-      what: 'skill hedge',
-      detail:
-        "v1 kept it out of the conversation's skills in nixie.yaml, and this release gives the assistant every skill of yours, so the import leaves it out",
-    },
-    {
-      what: 'skill orchard',
-      detail:
-        "v1 kept it out of the conversation's skills in nixie.yaml but the v1 tasks spring-prune, winter-prune name it, and this release gives the assistant every skill of yours, so the import leaves it out and those tasks lose it",
-    },
-  ]);
+  expect(plan).toStrictEqual({
+    acts: [
+      {
+        what: 'skill garden',
+        operation: 'skills.write',
+        input: {
+          name: 'garden',
+          files: [
+            {
+              path: 'SKILL.md',
+              text: '---\nname: garden\ndescription: Plans a bed.\n---\nWater.\n',
+            },
+          ],
+        },
+      },
+      {
+        what: 'skill orchard',
+        operation: 'skills.write',
+        input: {
+          name: 'orchard',
+          files: [
+            {
+              path: 'SKILL.md',
+              text: '---\nname: orchard\ndescription: Prunes trees.\n---\nPrune.\n',
+            },
+          ],
+        },
+      },
+      {
+        what: 'skill orchard switched off',
+        operation: 'skills.switch',
+        input: { name: 'orchard', isOn: false },
+      },
+    ],
+    unrepresentable: [],
+  });
 });
 
 test('#collectConversionPlan writes each part and the layout of a prompt on its own, without what is gone', () => {

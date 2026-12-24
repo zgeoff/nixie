@@ -7,6 +7,7 @@ import { buildMandateReplies } from './build-mandate-replies.ts';
 import { buildMemoryReplies } from './build-memory-replies.ts';
 import { buildNotebookReplies } from './build-notebook-replies.ts';
 import { buildPromptReplies } from './build-prompt-replies.ts';
+import { buildSkillReplies } from './build-skill-replies.ts';
 import type { controlRoutes } from './control-routes.ts';
 import { hasText } from './has-text.ts';
 import { isWorkingLineRequest } from './is-working-line-request.ts';
@@ -51,10 +52,6 @@ export function buildScriptedReplies(
   const promptAppend =
     reply.promptAppend === undefined ? [] : buildPromptReplies(reply.promptAppend);
 
-  const skillRead = (reply.skillRead?.names ?? []).map((name) => ({
-    toolUse: { name: 'skills_read', input: { name } },
-  }));
-
   const backup =
     reply.backup === true
       ? ['backups_stage', 'backups_read'].map((name) => ({ toolUse: { name, input: {} } }))
@@ -69,7 +66,7 @@ export function buildScriptedReplies(
     ...ruleWrite,
     ...notebook,
     ...promptAppend,
-    ...skillRead,
+    ...buildSkillReplies(reply),
     ...backup,
     ...codeRun,
     ...calls,

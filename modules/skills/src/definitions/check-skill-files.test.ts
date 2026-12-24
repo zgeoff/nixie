@@ -29,6 +29,11 @@ test.each([
     ['SKILL.md', 'notes', 'notes/a.md'],
     ['notes: the path names a file that another path uses as a folder'],
   ],
+  [
+    'a file used as a folder, with a path that sorts between them',
+    ['SKILL.md', 'Notes/a/b.md', 'notes-old', 'notes'],
+    ['notes: the path names a file that another path uses as a folder'],
+  ],
 ])('#checkSkillFiles gives the problems of %s', (_case, paths, problems) => {
   expect(checkSkillFiles(paths)).toStrictEqual(problems);
 });

@@ -410,6 +410,17 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     openFile: (fileID: string) => readYou().actByName('files.open', { file: fileID }),
     readTaskRequests,
     isTaskRequest,
+    writeSkill: (name: string, coveredTools: readonly string[]) =>
+      readYou().act('skills.write', {
+        name,
+        files: [
+          {
+            path: 'SKILL.md',
+            text: `---\nname: ${name}\ndescription: How to keep the ${name}.\ncovered-tools: [${coveredTools.join(', ')}]\n---\nKeep the ${name} tidy.\n`,
+          },
+        ],
+      }),
+    switchSkillOff: (name: string) => readYou().act('skills.switch', { name, isOn: false }),
     pin: async (text: string) => {
       const remembered = await readYou().act('memory.remember', {
         text,
@@ -1622,6 +1633,42 @@ test("it brings your pinned memory into a task's turn, as the conversation gets 
   expect(ctx.readContextTexts(ctx.readTaskRequests()[0])).toStrictEqual([
     expect.stringContaining('Allergic to hazelnuts'),
   ]);
+});
+
+test('it gives a task the skills that are on, and shows it the one that covers a tool before the tool acts', async () => {
+  const note = {
+    toolUses: [{ name: 'notebook_write', input: { title: 'Kettles', body: 'The blue one.' } }],
+    when: (request: ModelRequest) => request.system.includes('Compare kettles'),
+  };
+
+  const ctx = await setupTest([
+    note,
+    note,
+    { text: 'Compared.', when: note.when },
+    { text: 'Noted.', when: (request) => !request.system.includes('Compare kettles') },
+  ]);
+
+  await ctx.writeSkill('notebook', ['notebook_write']);
+  await ctx.writeSkill('cellar', []);
+  await ctx.switchSkillOff('cellar');
+  await ctx.startTask('Compare kettles', 'Compare three kettles and note the quietest.');
+
+  await waitFor(() => {
+    expect(ctx.readTaskRequests()).toHaveLength(3);
+  });
+
+  const requests = ctx.readTaskRequests();
+  const results = requests[2]?.messages.filter((message) => message.role === 'result');
+  const context = ctx.readContextTexts(requests[0]).join('');
+  const listed = context.split('\n').filter((line) => line.includes(': How to keep the '));
+
+  expect({ listed, results: results?.map((result) => result.text) }).toStrictEqual({
+    listed: ['- notebook: How to keep the notebook.'],
+    results: [
+      expect.stringContaining('Keep the notebook tidy.'),
+      expect.not.stringContaining('Keep the notebook tidy.'),
+    ],
+  });
 });
 
 test("it brings your pinned memory into a task's turn under your rule that asks before every read of a task run", async () => {

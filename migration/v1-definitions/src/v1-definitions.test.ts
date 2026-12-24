@@ -89,8 +89,8 @@ async function setupTest(rows: V1DefinitionsRows, recordSequences: readonly numb
   );
 
   const skilling = skills({
-    assistantActorID: 'assistant',
-    conversationThreadID: 'conversation',
+    isOwner: (actor) => actor.id === 'owner',
+    readListed: () => Promise.resolve('all'),
     renderOutsideText: (text) => text,
   });
 
@@ -190,8 +190,8 @@ async function setupTest(rows: V1DefinitionsRows, recordSequences: readonly numb
         build: (installed) => ({
           features: [
             skills({
-              assistantActorID: installed.assistant.id,
-              conversationThreadID: 'conversation',
+              isOwner: (actor) => actor.id === installed.owner.id,
+              readListed: () => Promise.resolve('all'),
               renderOutsideText: (text) => text,
             }).feature,
             instructions({ isOwner: (actor) => actor.id === installed.owner.id }).feature,
@@ -398,6 +398,8 @@ test("it converts the owner's persona, session override and listed skill through
         { what: 'prompt session output', detail: 'converted' },
         { what: 'prompt compaction instruction', detail: 'converted' },
         { what: 'skill garden', detail: 'converted' },
+        { what: 'skill orchard', detail: 'converted' },
+        { what: 'skill orchard switched off', detail: 'converted' },
       ],
       pending: [],
       unrepresentable: [
@@ -409,11 +411,6 @@ test("it converts the owner's persona, session override and listed skill through
           what: 'skill garden covered tool wallet.pay',
           detail: 'this release has no tool for it, so the skill shows before no call of it',
         },
-        {
-          what: 'skill orchard',
-          detail:
-            "v1 kept it out of the conversation's skills in nixie.yaml, and this release gives the assistant every skill of yours, so the import leaves it out",
-        },
         { what: 'prompt compaction summary', detail: expect.stringMatching(/no such part/u) },
       ],
     },
@@ -423,11 +420,27 @@ test("it converts the owner's persona, session override and listed skill through
       value: {
         skills: [
           {
+            skillID: expect.any(String),
             name: 'garden',
-            layer: 'owner',
+            layer: 'yours',
+            state: 'in-force',
+            isOn: true,
             description: 'Plans a bed.',
             version: expect.stringMatching(/^[0-9a-f]{64}$/u),
+            number: 1,
             coveredTools: ['notebook_write'],
+            files: [],
+          },
+          {
+            skillID: expect.any(String),
+            name: 'orchard',
+            layer: 'yours',
+            state: 'in-force',
+            isOn: false,
+            description: 'Prunes trees.',
+            version: expect.stringMatching(/^[0-9a-f]{64}$/u),
+            number: 1,
+            coveredTools: [],
             files: [],
           },
         ],
@@ -557,11 +570,13 @@ test('it refuses a source whose written skill has no files row, in check and in 
   });
 });
 
-test("it gives the assistant v1's written skill in place of the owner's converted skill of the same name", async () => {
+test("it gives the assistant v1's written skill in place of the owner's converted skill of the same name, beside the owner's others", async () => {
   const definitions = {
     'nixie.yaml': 'format: 4\n',
     'skills/compost/SKILL.md':
       '---\nname: compost\ndescription: Turns the heap from the folder.\n---\nTurn it monthly.\n',
+    'skills/orchard/SKILL.md':
+      '---\nname: orchard\ndescription: Prunes the trees.\n---\nPrune in July.\n',
   };
 
   const contentHash = buildV1ContentHash(
@@ -596,43 +611,30 @@ test("it gives the assistant v1's written skill in place of the owner's converte
 
   const imported = await ctx.importOnKernel(v1Definitions({ definitionsDir: ctx.definitionsDir }));
 
-  expect({ kind: imported.outcome.kind, listed: imported.listed }).toStrictEqual({
-    kind: 'imported',
-    listed: {
-      owner: {
-        kind: 'done',
-        actionID: expect.any(String),
-        value: {
-          skills: [
-            {
-              name: 'compost',
-              layer: 'owner',
-              description: 'Turns the heap from the folder.',
-              version: expect.stringMatching(/^[0-9a-f]{64}$/u),
-              coveredTools: [],
-              files: [],
-            },
-          ],
+  const listed = {
+    kind: 'done',
+    value: {
+      skills: [
+        {
+          name: 'compost',
+          layer: 'assistant',
+          state: 'in-force',
+          description: 'Turns the heap.',
+          version: '6731d8381d8dea0fcb1b7e7cab2d137769ac35e85ae6d252fae30691aa0ed8b1',
         },
-        sources: [],
-      },
-      assistant: {
-        kind: 'done',
-        actionID: expect.any(String),
-        value: {
-          skills: [
-            {
-              name: 'compost',
-              layer: 'assistant',
-              description: 'Turns the heap.',
-              version: '6731d8381d8dea0fcb1b7e7cab2d137769ac35e85ae6d252fae30691aa0ed8b1',
-              coveredTools: [],
-              files: [],
-            },
-          ],
+        {
+          name: 'compost',
+          layer: 'yours',
+          state: 'stood-in-for',
+          description: 'Turns the heap from the folder.',
         },
-        sources: [],
-      },
+        { name: 'orchard', layer: 'yours', state: 'in-force', isOn: true },
+      ],
     },
+  };
+
+  expect({ kind: imported.outcome.kind, listed: imported.listed }).toMatchObject({
+    kind: 'imported',
+    listed: { owner: listed, assistant: listed },
   });
 });

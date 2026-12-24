@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { PolicyInput, Ruling } from '@heynixie/kernel';
+import type { Actor, PolicyInput, Ruling } from '@heynixie/kernel';
 import { buildSubjectsService, startTestHost } from '@heynixie/kernel/test-utils';
 import { isRecord } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
@@ -7,8 +7,8 @@ import { skills } from './skills.ts';
 
 async function setupTest() {
   const options = {
-    assistantActorID: 'assistant',
-    conversationThreadID: 'conversation',
+    isOwner: (actor: Pick<Actor, 'id'>) => actor.id === 'owner',
+    readListed: () => Promise.resolve('all' as const),
     renderOutsideText: (text: string) => `<outside>\n${text}\n</outside>`,
   };
 
@@ -19,7 +19,7 @@ async function setupTest() {
 
   const testHost = await startTestHost({
     features: [skilling.feature],
-    services: [buildSubjectsService('agent', ['thread'])],
+    services: [buildSubjectsService('threads', ['thread'])],
     actors: [
       { id: 'owner', label: 'Owner' },
       { id: 'assistant', label: 'Assistant' },
@@ -55,18 +55,16 @@ async function setupTest() {
     testHost,
     assistantWrites,
     owner: testHost.capability(),
-    assistant: testHost.host.capability({ id: 'assistant', label: 'Assistant' }, [
-      'skills.read',
-      'skills.write',
-      'skills.edit',
-      'skills.retire',
-      'skills.restore',
-    ]),
+    assistant: testHost.host.capability(
+      { id: 'assistant', label: 'Assistant' },
+      ['skills.read', 'skills.write', 'skills.edit', 'skills.retire', 'skills.restore'],
+      { cause: [{ type: 'threads.thread', id: 'conversation' }] },
+    ),
 
     // The assistant at work in one conversation.
     assistantIn: (threadID: string) =>
       testHost.host.capability({ id: 'assistant', label: 'Assistant' }, ['skills.write'], {
-        cause: [{ type: 'agent.thread', id: threadID }],
+        cause: [{ type: 'threads.thread', id: threadID }],
       }),
     approveOpenQuestion: async () => {
       const read = await testHost.capability().act('kernel.questions', { state: 'open' });
@@ -194,7 +192,7 @@ test.each([['../persona.md'], ['/etc/hosts'], ['beds//raised.md']])(
   },
 );
 
-test("it gives the assistant its own skill in place of the owner's, and the owner still the owner's", async () => {
+test("it gives everyone the assistant's skill in place of the owner's", async () => {
   const ctx = await setupTest();
 
   await ctx.owner.act('skills.write', {
@@ -227,7 +225,7 @@ test("it gives the assistant its own skill in place of the owner's, and the owne
 
   expect(reads).toMatchObject([
     { kind: 'done', value: { text: 'Water at dawn.\n' } },
-    { kind: 'done', value: { text: 'Water.\n' } },
+    { kind: 'done', value: { text: 'Water at dawn.\n' } },
   ]);
 });
 
@@ -516,7 +514,7 @@ test('it refuses an edit that gives both body and append', async () => {
 
   expect(edited).toStrictEqual({
     kind: 'invalid',
-    issues: [{ path: [], message: 'give body or append, one of them' }],
+    issues: [{ path: [], message: 'give body alone, or changes, append or both' }],
   });
 });
 
@@ -546,7 +544,7 @@ test('it keeps a covered call waiting after a file read, and runs it once skills
 
   const afterFile = await ctx.skilling.gate(
     {
-      threadID: 'conversation',
+      listed: 'all',
       name: 'notebook_write',
       toolName: 'notebook_write',
       seenItems: fileItems,
@@ -561,7 +559,7 @@ test('it keeps a covered call waiting after a file read, and runs it once skills
 
   const afterInstructions = await ctx.skilling.gate(
     {
-      threadID: 'conversation',
+      listed: 'all',
       name: 'notebook_write',
       toolName: 'notebook_write',
       seenItems: [...fileItems, ...shownItems],
@@ -598,21 +596,21 @@ test("it lets a covered call run once the model holds the gate's own showing of 
   const signal = new AbortController().signal;
 
   const first = await ctx.skilling.gate(
-    { threadID: 'conversation', name: 'notebook_write', toolName: 'notebook_write', seenItems: [] },
+    { listed: 'all', name: 'notebook_write', toolName: 'notebook_write', seenItems: [] },
     signal,
   );
 
   const seenItems = first.kind === 'stop' ? first.shownItems : [];
 
   const second = await ctx.skilling.gate(
-    { threadID: 'conversation', name: 'notebook_write', toolName: 'notebook_write', seenItems },
+    { listed: 'all', name: 'notebook_write', toolName: 'notebook_write', seenItems },
     signal,
   );
 
   expect(second).toStrictEqual({ kind: 'run' });
 });
 
-test('it erases both the instructions and the file the assistant read when the owner forgets the skill', async () => {
+test('it erases the write, and both the instructions and the file the assistant read, when the owner forgets the skill', async () => {
   const ctx = await setupTest();
 
   await ctx.owner.act('skills.write', {
@@ -640,7 +638,8 @@ test('it erases both the instructions and the file the assistant read when the o
   const again = await ctx.assistant.act('skills.read', { name: 'garden' });
 
   expect({ forgotten, again }).toMatchObject({
-    forgotten: { erasedResults: 2 },
+    // the 2 reads, and the write that gave the text
+    forgotten: { erasedResults: 3 },
     again: { kind: 'done', value: { kind: 'not-listed', skill: 'garden' } },
   });
 });
@@ -668,7 +667,7 @@ test('it gives the catalog of the skills kept before a restart', async () => {
   const fresh = await ctx.restart();
 
   const blocks = await fresh.catalog(
-    { threadID: 'conversation', contextWindow: 200_000, givenItems: [] },
+    { listed: 'all', contextWindow: 200_000, givenItems: [] },
     new AbortController().signal,
   );
 
@@ -685,7 +684,7 @@ test('it gives the catalog of the skills kept before a restart', async () => {
   ]);
 });
 
-test("it lists the owner's active skills for the owner, with each one's layer, version and files", async () => {
+test('it lists the skills of both layers for the owner, with what each one is', async () => {
   const ctx = await setupTest();
 
   await ctx.owner.act('skills.write', {
@@ -714,10 +713,26 @@ test("it lists the owner's active skills for the owner, with each one's layer, v
     value: {
       skills: [
         {
+          skillID: expect.any(String),
+          name: 'compost',
+          layer: 'assistant',
+          state: 'in-force',
+          isOn: true,
+          description: 'Turns the heap.',
+          version: expect.stringMatching(/^[0-9a-f]{64}$/u),
+          number: 1,
+          coveredTools: [],
+          files: [],
+        },
+        {
+          skillID: expect.any(String),
           name: 'garden',
-          layer: 'owner',
+          layer: 'yours',
+          state: 'in-force',
+          isOn: true,
           description: 'Plans a bed.',
           version: expect.stringMatching(/^[0-9a-f]{64}$/u),
+          number: 1,
           coveredTools: [],
           files: ['beds/raised.md'],
         },
@@ -1096,7 +1111,7 @@ test('it asks nobody about a write from a version the skill never had', async ()
   });
 });
 
-test("it writes an approved skill into the assistant's own layer, where the owner's list leaves it out", async () => {
+test("it writes an approved skill into the assistant's own layer", async () => {
   const ctx = await setupTest();
 
   await ctx.assistant.act('skills.write', {
@@ -1123,10 +1138,8 @@ test("it writes an approved skill into the assistant's own layer, where the owne
 
   const listed = await ctx.owner.act('skills.list', {});
 
-  expect(listed).toStrictEqual({
+  expect(listed).toMatchObject({
     kind: 'done',
-    actionID: expect.any(String),
-    value: { skills: [] },
-    sources: [],
+    value: { skills: [{ name: 'held-compost', layer: 'assistant', state: 'in-force' }] },
   });
 });

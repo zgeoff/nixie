@@ -1,11 +1,10 @@
+import { isListed } from '../lists/is-listed.ts';
 import { buildShownSkill } from '../state/build-shown-skill.ts';
 import type { GateDecision, GateQuery, ListedSkill } from '../types.ts';
 import { renderSkillShownText } from './render-skill-shown-text.ts';
 
 export interface SkillsGateOptions {
-  readonly conversationThreadID: string;
-
-  // the assistant's skills, from the committed state
+  // the skills in force, from the committed state
   readonly list: () => readonly ListedSkill[];
 
   // fences a skill's text as text from outside nixie, as the tool surface fences a result
@@ -21,10 +20,6 @@ export function skillsGate(
 }
 
 function pickGateDecision(options: SkillsGateOptions, query: GateQuery): GateDecision {
-  if (query.threadID !== options.conversationThreadID) {
-    return { kind: 'run' };
-  }
-
   const held = new Set(
     query.seenItems.map((shownItem) => shownItem.slice(0, shownItem.lastIndexOf('@'))),
   );
@@ -33,7 +28,9 @@ function pickGateDecision(options: SkillsGateOptions, query: GateQuery): GateDec
     .list()
     .filter(
       (skill) =>
-        skill.coveredTools.includes(query.toolName) && !held.has(`skills:${skill.item.id}`),
+        isListed(query.listed, skill) &&
+        skill.coveredTools.includes(query.toolName) &&
+        !held.has(`skills:${skill.item.id}`),
     );
 
   if (covering.length === 0) {
