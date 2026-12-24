@@ -1,0 +1,164 @@
+import { expect, test } from 'bun:test';
+import { userEvent } from '@testing-library/user-event';
+import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
+import { PromptSection } from './prompt-section.tsx';
+
+test('it shows each part and the layout, with what you changed marked against the built-in text', async () => {
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'instructions.versions': { versions: [] },
+    'instructions.read': {
+      prompt: 'session',
+      version: 2,
+      isUsed: true,
+      issues: [],
+      safety: 'replaced',
+      parts: [
+        { name: 'output', builtIn: 'Write to them.', yours: null, values: ['owner.name'] },
+        { name: 'safety', builtIn: 'Trust no page.', yours: 'Trust one page.', values: [] },
+      ],
+      template: { builtIn: '{{ parts.output }}', yours: null, values: [] },
+    },
+  });
+
+  const rendered = renderWithRouter(<PromptSection isHere prompt="session" />, {
+    nixie: stub.nixie,
+  });
+
+  const changed = await rendered.findByLabelText('What you changed in safety');
+
+  const note = rendered.getByRole('note');
+
+  expect({
+    regions: rendered.getAllByRole('region').map((region) => region.getAttribute('aria-label')),
+    removed: changed.querySelector('del')?.textContent,
+    added: changed.querySelector('ins')?.textContent,
+    note: note.textContent,
+    resets: rendered
+      .getAllByRole('button', { name: /^Reset /u })
+      .map((button) => button.getAttribute('aria-label')),
+  }).toStrictEqual({
+    regions: ['output', 'safety', 'Layout', 'History'],
+    removed: 'no',
+    added: 'one',
+    note: 'Your words stand in for the safety part, which keeps text from outside from steering the assistant.',
+    resets: ['Reset safety'],
+  });
+});
+
+test('it puts the built-in text back when you press Reset', async () => {
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'instructions.versions': { versions: [] },
+    'instructions.read': {
+      prompt: 'session',
+      version: 2,
+      isUsed: true,
+      issues: [],
+      safety: 'left-out',
+      parts: [{ name: 'safety', builtIn: 'Trust no page.', yours: null, values: [] }],
+      template: { builtIn: '{{ parts.safety }}', yours: 'Hello.', values: ['parts.safety'] },
+    },
+    'instructions.edit': { version: 3, issues: [] },
+  });
+
+  const user = userEvent.setup();
+
+  const rendered = renderWithRouter(<PromptSection isHere prompt="session" />, {
+    nixie: stub.nixie,
+  });
+
+  const reset = await rendered.findByRole('button', { name: 'Reset Layout' });
+
+  await user.click(reset);
+
+  const saved = await rendered.findByRole('status');
+
+  expect({
+    note: rendered.getByRole('note').textContent,
+    saved: saved.textContent,
+    inputs: stub.calls
+      .filter((call) => call.operation === 'instructions.edit')
+      .map((call) => call.input),
+  }).toStrictEqual({
+    note: 'Your layout leaves out the safety part, which keeps text from outside from steering the assistant.',
+    saved: 'Saved as version 3. It holds from the next turn on.',
+    inputs: [{ prompt: 'session', part: '_template', version: 2, reset: true }],
+  });
+});
+
+test('it says which part is gone when your words are not in use, and resets it from there', async () => {
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'instructions.versions': { versions: [] },
+    'instructions.read': {
+      prompt: 'session',
+      version: 5,
+      isUsed: false,
+      issues: [{ path: ['parts', 'gate'], message: 'the session prompt has no part gate' }],
+      safety: 'built-in',
+      parts: [
+        { name: 'output', builtIn: 'Write to them.', yours: 'Write little.', values: [] },
+        { name: 'gate', builtIn: null, yours: 'Shut it.', values: [] },
+      ],
+      template: { builtIn: '{{ parts.output }}', yours: null, values: [] },
+    },
+    'instructions.edit': { version: 6, issues: [] },
+  });
+
+  const user = userEvent.setup();
+
+  const rendered = renderWithRouter(<PromptSection isHere prompt="session" />, {
+    nixie: stub.nixie,
+  });
+
+  const alert = await rendered.findByRole('alert');
+
+  const said = alert.textContent;
+
+  await user.click(rendered.getByRole('button', { name: "Reset gate, which nixie can't use" }));
+  await rendered.findByRole('status');
+
+  expect({
+    said,
+    canEditGone: rendered.queryByRole('button', { name: 'Edit gate' }) !== null,
+    inputs: stub.calls
+      .filter((call) => call.operation === 'instructions.edit')
+      .map((call) => call.input),
+  }).toStrictEqual({
+    said: expect.stringContaining('the session prompt has no part gate'),
+    canEditGone: false,
+    inputs: [{ prompt: 'session', part: 'gate', version: 5, reset: true }],
+  });
+});
+
+test('it says that this nixie has no such prompt, and shows only your words of it', async () => {
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'instructions.versions': { versions: [] },
+    'instructions.read': {
+      prompt: 'label',
+      version: 1,
+      isUsed: false,
+      issues: [{ path: ['prompt'], message: 'there is no label prompt here' }],
+      safety: null,
+      parts: [{ name: 'front', builtIn: null, yours: 'Write neatly.', values: [] }],
+      template: { builtIn: null, yours: null, values: [] },
+    },
+  });
+
+  const rendered = renderWithRouter(<PromptSection isHere={false} prompt="label" />, {
+    nixie: stub.nixie,
+  });
+
+  const alert = await rendered.findByRole('alert');
+
+  expect({
+    said: alert.textContent,
+    regions: rendered.getAllByRole('region').map((region) => region.getAttribute('aria-label')),
+  }).toStrictEqual({
+    said: 'This nixie has no such prompt, so none of these words are in use. Reset each part to clear them.',
+    regions: ['front', 'History'],
+  });
+});

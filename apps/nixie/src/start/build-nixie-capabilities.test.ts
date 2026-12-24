@@ -424,6 +424,9 @@ test('it gives the conversation and a task their operations in order, the code o
       'rules.propose-mandate',
       'rules.grant-task',
       'agent.read-results',
+      'instructions.list',
+      'instructions.read',
+      'instructions.edit',
       'files.look',
     ],
     tasks: [

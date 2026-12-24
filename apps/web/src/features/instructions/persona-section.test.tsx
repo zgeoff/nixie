@@ -1,0 +1,182 @@
+import { expect, test } from 'bun:test';
+import { userEvent } from '@testing-library/user-event';
+import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
+import { PersonaSection } from './persona-section.tsx';
+
+test('it saves the persona you write against the version you opened', async () => {
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'instructions.read': { prompt: 'persona', version: 3, text: 'You are Wren.' },
+    'instructions.versions': { versions: [] },
+    'instructions.edit': { version: 4, issues: [] },
+  });
+
+  const user = userEvent.setup();
+  const rendered = renderWithRouter(<PersonaSection />, { nixie: stub.nixie });
+
+  const edit = await rendered.findByRole('button', { name: 'Edit Persona' });
+
+  await user.click(edit);
+
+  const box = rendered.getByRole('textbox', { name: 'New text of Persona' });
+
+  await user.clear(box);
+  await user.type(box, 'You are Pip.');
+  await user.click(rendered.getByRole('button', { name: 'Save' }));
+
+  const saved = await rendered.findByRole('status');
+
+  expect({
+    saved: saved.textContent,
+    isEditorOpen: rendered.queryByRole('textbox') !== null,
+    edits: stub.calls.filter((call) => call.operation === 'instructions.edit'),
+  }).toStrictEqual({
+    saved: 'Saved as version 4. It holds from the next turn on.',
+    isEditorOpen: false,
+    edits: [
+      {
+        operation: 'instructions.edit',
+        clientActionID: expect.any(String),
+        input: { prompt: 'persona', version: 3, body: 'You are Pip.' },
+      },
+    ],
+  });
+});
+
+test('it keeps your draft when the persona changed meanwhile, and saves it over the newer version', async () => {
+  const stub = buildStubNixie(
+    {
+      'kernel.actors': [],
+      'instructions.read': { prompt: 'persona', version: 3, text: 'You are Wren.' },
+      'instructions.versions': { versions: [] },
+    },
+    {
+      'instructions.edit': {
+        kind: 'refused',
+        actionID: 'action-1',
+        refusal: { kind: 'stale', current: 5 },
+        sentence: 'That text changed.',
+      },
+    },
+  );
+
+  const user = userEvent.setup();
+  const rendered = renderWithRouter(<PersonaSection />, { nixie: stub.nixie });
+
+  const edit = await rendered.findByRole('button', { name: 'Edit Persona' });
+
+  await user.click(edit);
+  await user.type(rendered.getByRole('textbox'), ' Hum.');
+  await user.click(rendered.getByRole('button', { name: 'Save' }));
+
+  const over = await rendered.findByRole('button', { name: 'Save over it' });
+
+  stub.updateValue('instructions.edit', { version: 6, issues: [] });
+
+  await user.click(over);
+
+  const saved = await rendered.findByRole('status');
+
+  expect({
+    saved: saved.textContent,
+    inputs: stub.calls
+      .filter((call) => call.operation === 'instructions.edit')
+      .map((call) => call.input),
+  }).toStrictEqual({
+    saved: 'Saved as version 6. It holds from the next turn on.',
+    inputs: [
+      { prompt: 'persona', version: 3, body: 'You are Wren. Hum.' },
+      { prompt: 'persona', version: 5, body: 'You are Wren. Hum.' },
+    ],
+  });
+});
+
+test('it shows why nixie refused a save, and drops your draft when you cancel', async () => {
+  const stub = buildStubNixie(
+    {
+      'kernel.actors': [],
+      'instructions.read': { prompt: 'persona', version: 3, text: 'You are Wren.' },
+      'instructions.versions': { versions: [] },
+    },
+    {
+      'instructions.edit': {
+        kind: 'refused',
+        actionID: 'action-1',
+        refusal: { kind: 'unchanged' },
+        sentence: 'The text says that already.',
+      },
+    },
+  );
+
+  const user = userEvent.setup();
+  const rendered = renderWithRouter(<PersonaSection />, { nixie: stub.nixie });
+
+  const edit = await rendered.findByRole('button', { name: 'Edit Persona' });
+
+  await user.click(edit);
+  await user.click(rendered.getByRole('button', { name: 'Save' }));
+
+  const alert = await rendered.findByRole('alert');
+
+  const said = alert.textContent;
+
+  await user.click(rendered.getByRole('button', { name: 'Cancel' }));
+
+  expect({ said, isEditorOpen: rendered.queryByRole('textbox') !== null }).toStrictEqual({
+    said: 'The text was not saved. The text says that already.',
+    isEditorOpen: false,
+  });
+});
+
+test('it puts the words of an earlier version into the editor when you press Use this text', async () => {
+  const stub = buildStubNixie({
+    'kernel.actors': [{ id: 'actor-helper', role: 'assistant', label: 'Assistant' }],
+    'instructions.read': { prompt: 'persona', version: 3, text: 'You are Wren.' },
+    'instructions.versions': {
+      versions: [
+        {
+          version: 1,
+          atMs: 1_800_000_000_000,
+          actorID: 'actor-helper',
+          reason: 'A name helps.',
+          isForgotten: false,
+        },
+        {
+          version: 2,
+          atMs: 1_800_000_060_000,
+          actorID: 'actor-helper',
+          reason: null,
+          isForgotten: true,
+        },
+      ],
+    },
+  });
+
+  const user = userEvent.setup();
+  const rendered = renderWithRouter(<PersonaSection />, { nixie: stub.nixie });
+
+  const show = await rendered.findByRole('button', { name: 'Show what version 1 changed' });
+
+  await user.click(show);
+
+  const use = await rendered.findByRole('button', { name: 'Use this text of Persona' });
+
+  await user.click(use);
+  await user.click(rendered.getByRole('button', { name: 'Hide what version 1 changed' }));
+
+  expect({
+    draft: rendered.getByRole('textbox').textContent,
+    rows: rendered.getAllByRole('listitem').map((row) => row.textContent),
+    read: stub.calls.find(
+      (call) => JSON.stringify(call.input) === '{"prompt":"persona","version":1}',
+    )?.operation,
+  }).toStrictEqual({
+    draft: 'You are Wren.',
+    rows: [
+      expect.stringMatching(/^Version 2 by Assistant.*Its words are forgotten\.$/u),
+      expect.stringMatching(/^Version 1 by Assistant.*A name helps\./u),
+    ],
+    read: 'instructions.read',
+  });
+});

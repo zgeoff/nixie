@@ -1,0 +1,104 @@
+import type { ReactNode } from 'react';
+import { css } from '../../styled-system/css';
+import { pageStyles } from '../../system/shell/page-styles.ts';
+import { ResetControl } from './reset-control.tsx';
+import { textBox } from './text-box.ts';
+import { TextDifference } from './text-difference.tsx';
+import { TextEditor } from './text-editor.tsx';
+import type { ShownText, TextDraft } from './types.ts';
+
+export interface TextSectionProps {
+  readonly prompt: string;
+  readonly text: ShownText;
+  readonly version: number | null;
+
+  // null while the editor is closed
+  readonly draft: TextDraft | null;
+  readonly onDraft: (draft: TextDraft | null) => void;
+  readonly onSaved: (version: number) => void;
+}
+
+const summary = css({ cursor: 'pointer', fontSize: 'sm' });
+
+// One text as it is in force, with an editor. For one of yours, it marks what differs from the
+// built-in text and offers a reset.
+export function TextSection(props: TextSectionProps): ReactNode {
+  const text = props.text;
+  const shown = text.yours ?? text.builtIn ?? '';
+  const isGone = text.part !== null && text.builtIn === null;
+
+  return (
+    <section aria-label={text.label} className={pageStyles.stack}>
+      {text.part === null ? null : (
+        <>
+          <h3 className={pageStyles.subheading}>{text.label}</h3>
+          <p className={pageStyles.muted}>{describeSource(text)}</p>
+        </>
+      )}
+      {shown === '' ? (
+        <p className={pageStyles.muted}>Empty.</p>
+      ) : (
+        <pre className={textBox}>{shown}</pre>
+      )}
+      {text.yours === null || text.builtIn === null ? null : (
+        <details>
+          <summary className={summary}>What differs from the built-in text</summary>
+          <TextDifference
+            after={text.yours}
+            before={text.builtIn}
+            label={`What you changed in ${text.label}`}
+          />
+        </details>
+      )}
+      {props.draft === null ? (
+        <div className={pageStyles.actions}>
+          {isGone ? null : (
+            <button
+              aria-label={`Edit ${text.label}`}
+              className={pageStyles.button}
+              onClick={() => {
+                props.onDraft({ text: shown, base: props.version });
+              }}
+              type="button"
+            >
+              Edit
+            </button>
+          )}
+          {text.part === null || text.yours === null ? null : (
+            <ResetControl
+              label={text.label}
+              onDone={props.onSaved}
+              part={text.part}
+              prompt={props.prompt}
+              version={props.version}
+            />
+          )}
+        </div>
+      ) : (
+        <TextEditor
+          draft={props.draft}
+          label={text.label}
+          onChange={props.onDraft}
+          onClosed={() => {
+            props.onDraft(null);
+          }}
+          onSaved={(version) => {
+            props.onDraft(null);
+            props.onSaved(version);
+          }}
+          part={text.part}
+          prompt={props.prompt}
+          values={text.values}
+        />
+      )}
+    </section>
+  );
+}
+
+function describeSource(text: ShownText): string {
+  if (text.builtIn === null) {
+    return 'Yours, for a part that this nixie no longer has';
+  }
+
+  return text.yours === null ? 'Built in' : 'Yours';
+}
