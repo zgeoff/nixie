@@ -23,7 +23,7 @@ export function checkSkillFiles(paths: readonly string[]): readonly string[] {
 // so a skill of many files needs no check of each path against every other.
 function collectFolders(folded: readonly string[]): ReadonlySet<string> {
   const keys = [...new Set(folded)].map((path) => `${path}/`).toSorted();
-  const used = keys.filter((key, index) => keys[index + 1]?.startsWith(key));
+  const used = keys.filter((key, index) => keys[index + 1]?.startsWith(key) === true);
 
   return new Set(used.map((key) => key.slice(0, -1)));
 }
