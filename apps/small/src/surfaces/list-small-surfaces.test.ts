@@ -58,6 +58,7 @@ test('it gives a model the regular tools alone, with nothing of execute', async 
     isSet: small.readWords().includes('Ferns'),
   }).toStrictEqual({
     tools: [
+      'conversation_forget',
       'parcels_redirect',
       'parcels_track',
       'proposals_withdraw',
@@ -162,13 +163,16 @@ test('it gives a model both, and the search of the regular tools finds none of e
     unknown,
   }).toStrictEqual({
     tools: [
+      'conversation_forget',
       'parcels_redirect',
       'parcels_track',
       'proposals_withdraw',
       'reminders_cancel',
+      'reminders_edit',
       'reminders_list',
-      'reminders_reschedule',
       'reminders_set',
+      'reminders_skip',
+      'reminders_snooze',
       'results_read',
       'triggers_list',
       'triggers_stop',
@@ -204,13 +208,16 @@ test('it takes a third surface beside the two, and changes neither', async () =>
     results: small.readResults(),
   }).toStrictEqual({
     tools: [
+      'conversation_forget',
       'parcels_redirect',
       'parcels_track',
       'proposals_withdraw',
       'reminders_cancel',
+      'reminders_edit',
       'reminders_list',
-      'reminders_reschedule',
       'reminders_set',
+      'reminders_skip',
+      'reminders_snooze',
       'results_read',
       'triggers_list',
       'triggers_stop',
