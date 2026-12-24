@@ -30,6 +30,13 @@ async function runRecipeCheck(folder: string): Promise<number> {
   const install = compose(['run', '--rm', 'nixie', 'install']);
   const up = compose(['up', '--detach', '--wait']);
 
+  // nothing answers after a start that failed, so say what Compose printed
+  if (install.exitCode !== 0 || up.exitCode !== 0) {
+    console.log(`::error::the recipe didn't start: ${install.output}${up.output}`);
+
+    return 1;
+  }
+
   const page = await fetch(url).then((response) => response.text());
 
   const second = compose(['run', '--rm', 'nixie', 'start']);
