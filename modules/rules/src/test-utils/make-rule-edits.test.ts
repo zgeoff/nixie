@@ -14,7 +14,11 @@ test('it draws the same edits and actions from the same seed', () => {
 
 test('it draws rules that the schema takes', () => {
   const edits = makeRuleEdits(11);
-  const drawn = Array.from({ length: 200 }, () => edits.drawEdit());
 
-  expect(drawn).toSatisfyAll((edit) => ruleBodySchema.safeParse(edit.after).success);
+  const isTaken = Array.from(
+    { length: 200 },
+    () => ruleBodySchema.safeParse(edits.drawEdit().after).success,
+  );
+
+  expect(isTaken).not.toContain(false);
 });
