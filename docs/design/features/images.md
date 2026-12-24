@@ -379,6 +379,20 @@ The worker reads `tx.readIsErased` for each file in `images_sources`. It works t
 after a restart, and a picture that has already gone is skipped. A drawing made from a forgotten
 picture always stays.
 
+### What comes from v1
+
+[The import from v1](import-from-v1.md) copies each picture that v1 still holds into the library:
+
+- The picture keeps the ID that v1 gave it, so an old message still names it. It also keeps its
+  prompt, its newest name, its pin, its profile and model, its time, and the picture it was edited
+  from.
+- A picture that v1 had forgotten stays out, and so does one whose key is lost. The report counts
+  both. An edit of such a picture comes in without the link back.
+- A picture counts as your photo when it came from a photo, or was drawn from one that does. It also
+  counts as one when v1 doesn't say what it was drawn from, so nixie asks before it leaves.
+- Forgetting an imported picture erases the v1 records of its call, its result and its names.
+- No key, profile or setting comes over. You connect each provider again.
+
 ### The page
 
 - `/images` shows a grid of the pinned pictures, 30 at a time, with more on scroll. "Show all" sets
