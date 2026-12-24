@@ -30,6 +30,7 @@ import type { Store } from '@heynixie/storage';
 import { toSettledResult } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
+import { logPromptsWithoutSafety } from '../loop/log-prompts-without-safety.ts';
 import type { Nixie } from './assemble-nixie.ts';
 import type { NixieOperations } from './build-nixie-features.ts';
 import { buildNixie } from './build-nixie.ts';
@@ -272,6 +273,12 @@ async function startNixie(
   }
 
   const host = started.host;
+
+  logPromptsWithoutSafety(
+    nixie.built.log,
+    nixie.built.assistant.instructions.readPromptsWithoutSafety(),
+  );
+
   const actors = installation.actors;
   const capabilities = nixie.capabilities;
   const copies = nixie.built.modelChoice.copies;

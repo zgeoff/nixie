@@ -1,4 +1,4 @@
-import type { IdleWake } from '@heynixie/agent';
+import type { IdleWake, SummaryTarget } from '@heynixie/agent';
 import type { FeatureKit, Scope, SubjectRef, WiredRead } from '@heynixie/kernel';
 import type { Message } from '@heynixie/threads';
 import type { ReadZone } from '@heynixie/timers';
@@ -6,6 +6,9 @@ import type { ReadZone } from '@heynixie/timers';
 export interface CreateConversationOptions {
   // The system prompt, read as each step begins.
   readonly renderSystem: (wired: WiredRead) => Promise<string>;
+
+  // The words that ask the model for a summary. Left out, the agent's own.
+  readonly renderCompaction?: (wired: WiredRead, summary: SummaryTarget) => Promise<string>;
 
   // The user's configured name, such as your human.
   readonly ownerName: string;

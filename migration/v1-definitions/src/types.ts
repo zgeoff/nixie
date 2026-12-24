@@ -92,7 +92,7 @@ export interface DefinitionsPlan {
 // One v2 operation the conversion acts as the owner, for one v1 definition named by what.
 export interface ConversionAct {
   readonly what: string;
-  readonly operation: 'skills.write' | 'instructions.change';
+  readonly operation: 'skills.write' | 'instructions.edit';
   readonly input: Readonly<Record<string, unknown>>;
 }
 

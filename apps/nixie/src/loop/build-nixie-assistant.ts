@@ -1,15 +1,17 @@
 import {
+  COMPACTION_PROMPT,
   agent,
   createModelWords,
   formatClockText,
   makeFenceSource,
   renderOutsideText,
+  toSentenceStart,
 } from '@heynixie/agent';
-import type { AgentService, AgentSurface } from '@heynixie/agent';
+import type { AgentService, AgentSurface, SummaryTarget } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID, createConversation } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import type { FilesService } from '@heynixie/files';
-import { DEFAULT_OWNER_NAME, instructions } from '@heynixie/instructions';
+import { DEFAULT_OWNER_NAME, collectFeatureNames, instructions } from '@heynixie/instructions';
 import type { Actor, Feature, Log, SubjectRef, WiredRead } from '@heynixie/kernel';
 import { memory } from '@heynixie/memory';
 import type { ProviderProfile } from '@heynixie/model-provider';
@@ -37,9 +39,9 @@ import {
 import type { Actors, NixieParts } from '../start/types.ts';
 import { buildNixieTasks } from '../tasks/build-nixie-tasks.ts';
 import { pickTaskTools } from '../tasks/pick-task-tools.ts';
-import { collectFeatureNames } from './collect-feature-names.ts';
 import { IDLE_WAKE_SENTENCE } from './constants.ts';
 import type { NixieExecute } from './list-nixie-surfaces.ts';
+import { logPromptsWithoutSafety } from './log-prompts-without-safety.ts';
 import { makeContextReader } from './make-context-reader.ts';
 import { makeThreadNames } from './make-thread-names.ts';
 import { SESSION_PARTS } from './session-parts.ts';
@@ -114,7 +116,24 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
 
   const readZone = threading.readZone;
   const words = createModelWords({ readZone, files: needs.files.readThreadFile });
-  const instructing = instructions(SESSION_PARTS);
+
+  const instructing = instructions({
+    ...SESSION_PARTS,
+    isOwner,
+    onSafetyMissing: (prompts) => {
+      logPromptsWithoutSafety(needs.log, prompts);
+    },
+    prompts: { compaction: COMPACTION_PROMPT },
+  });
+
+  const renderCompaction = (_wired: WiredRead, summary: SummaryTarget): Promise<string> =>
+    Promise.resolve(
+      instructing.render('compaction', {
+        'owner.name': ownerName,
+        'owner.nameAtSentenceStart': toSentenceStart(ownerName),
+        'summary.words': String(summary.words),
+      }),
+    );
 
   const skilling = skills({
     assistantActorID: actors.assistant.id,
@@ -133,6 +152,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
 
       return Promise.resolve(whole);
     },
+    renderCompaction,
     ownerName,
     readZone,
     ...carrying,
@@ -210,6 +230,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
           hasPersona: task.context.persona,
         }),
       ),
+    renderCompaction,
     listContextOperations,
     ownerName,
     isOwner,
@@ -265,6 +286,13 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     readTaskGrant: tasked.readTaskGrant,
     threads: threading,
     agent: running,
+
+    // The persona, the check of the prompts, and the prompts without their safety part.
+    instructions: {
+      readPersona: instructing.readPersona,
+      healthCheck: instructing.healthCheck,
+      readPromptsWithoutSafety: instructing.readPromptsWithoutSafety,
+    },
 
     // Opens the conversation's thread when nothing has yet.
     openConversation: chatting.open,
