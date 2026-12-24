@@ -65,6 +65,11 @@ export async function writeTaskChanged(
     await writePricesFound(tx, parts);
   }
 
+  // An ongoing task works on with its own model, so a turn that waits for one looks again.
+  if (before.definition.model !== task.definition.model && task.thread_id !== null) {
+    await parts.work.lookAgain(tx.wired, task.thread_id);
+  }
+
   if (isWidened(before.definition, task.definition)) {
     await parts.options.rules?.takeBack(tx.wired, { type: TASK_SUBJECT_TYPE, id: taskID });
   }

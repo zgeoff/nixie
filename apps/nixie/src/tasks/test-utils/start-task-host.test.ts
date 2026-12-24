@@ -4514,3 +4514,44 @@ test('it words the times of a task with no start date unless you chose one', asy
     'every day at 09:00 from Mon 5 Apr 2027 (UTC)',
   ]);
 });
+
+test.each([
+  { title: 'a one-off', ongoing: false },
+  { title: 'an ongoing task', ongoing: true },
+])(
+  'it lets $title with no limit go on at once with a new model once its own is gone',
+  async (row) => {
+    const ctx = await startTaskHost();
+
+    ctx.taskModels.push(
+      { name: 'Quick', about: 'short work', asksFirst: false },
+      { name: 'Plain', about: 'any work', asksFirst: false },
+    );
+
+    const taskID = await ctx.createTask({
+      name: 'Sow',
+      brief: 'Sow peas.',
+      model: 'Quick',
+      ongoing: row.ongoing,
+      when: ctx.daily,
+    });
+
+    ctx.taskModels.shift();
+
+    await ctx.pass(3_600_000);
+
+    const before = ctx.countTaskRequests('Sow');
+
+    ctx.script(
+      { text: 'Sown.', when: ctx.isFor('Sow') },
+      { text: 'Good.', when: ctx.isForConversation },
+    );
+
+    await ctx.act('tasks.change', { taskID, model: 'Plain' });
+    await ctx.settle();
+
+    const after = await ctx.readTask(taskID);
+
+    expect({ before, report: after.report }).toStrictEqual({ before: 0, report: 'Sown.' });
+  },
+);
