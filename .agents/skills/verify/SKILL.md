@@ -84,7 +84,7 @@ These hold for every feature, so keep them here and out of each map. The help ma
 - When your task names `preview`, check the pull request's preview, which is read-write. Push and
   open the pull request before you check it, then attach with the steps in
   [the preview setup](references/preview-setup.md). To check a later fix, push it and run
-  `attach --restart`, because a preview holds your edits only once you push them.
+  `attach --restart` in place of `up --restart`, because a preview holds only what you pushed.
 - On `preview`, run `action reset-data --model scripted`, then `sign-in`, wherever this skill or a
   map has `up --restart` for a fresh start. Do it before you queue the first reply too, because a
   preview starts with the real model.
@@ -94,9 +94,10 @@ These hold for every feature, so keep them here and out of each map. The help ma
 - Find a page element by its role and accessible name, or by its text where a map says so. Wait for
   what a user would see next with `browser snapshot --until-text`. Wait for a fixed time only to
   show that nothing happens, such as a paused task that doesn't start.
-- Run `bun verify sign-in` before you open a page, to sign the browser in as `hallway tablet`. Add
-  `--reset` to clear the browser's cookies, storage and tabs first. Skip it only to drive the enrol
-  form, as the [sign-in map](references/feature-sign-in.md) says.
+- Run `bun verify sign-in` before you open a page, to sign the browser in as `hallway tablet`, or as
+  `Preview browser` on `preview`. Add `--reset` to clear the browser's cookies, storage and tabs
+  first. Skip it only to drive the enrol form, as the [sign-in map](references/feature-sign-in.md)
+  says.
 - A scripted model answers every turn from one queue. Queue each reply with `action script-reply`
   before the message or the event that starts its turn. An approval's answer, a reminder that comes
   due and a task's report each start a turn of the conversation too.
@@ -108,15 +109,15 @@ These hold for every feature, so keep them here and out of each map. The help ma
   check whose map needs a fresh start, then `doctor` again. The report keeps verdicts from earlier
   runs too, so record your own for each feature you check.
 - The test build's clock runs at real speed, and `action advance-clock` moves it forward. One call
-  takes at most 1,440 minutes. Only a fresh start sets it back.
+  takes at most 1,440 minutes. Only `up --restart` or `action reset-data` sets it back.
 - Commands and pages name most records by a short ID, such as `nte_4k2p` for a note. Pass that ID to
   a flag that takes one. The tables hold long IDs.
 - To check that a forget erased an item, read the item's events in the log before and after it, by
   the item's short ID:
   `db query "select kind, erased, payload is null as is_empty from events_log join events_short_ids using (subject_type, subject_id) where short_id = '<short ID>'"`.
   An erased event keeps its row and loses its payload, which held the text.
-- `model received` counts every request since the last fresh start. To check that a forgotten text
-  stays out of later requests, use a text that no other check sends, so only your own requests
+- `model received` counts every request since `up` or `action reset-data`. To check that a forgotten
+  text stays out of later requests, use a text that no other check sends, so only your own requests
   change the count. Count the requests that hold it just before the forget, and again after the next
   turn. Expect the same count.
 - Click an entry or one of several buttons with the same name by its ref, from the last
