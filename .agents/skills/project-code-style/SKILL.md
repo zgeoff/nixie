@@ -45,8 +45,8 @@ that code asks for inside `execute`. That help writes each regular tool's name i
 function it stands for, such as `nixie.notebook.read` for `notebook_read`.
 
 Write the text for the regular tool, and nixie adapts it for that help. `execute` itself is a
-separate surface, where an agent writes many tool calls as one piece of code. Leave its own name and
-description out of these rules.
+separate way to use nixie, so that an agent can compose many tool calls in code. Leave its own name
+and description out of these rules.
 
 ### Names
 
