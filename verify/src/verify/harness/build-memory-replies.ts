@@ -15,7 +15,7 @@ export function buildMemoryReplies(
     {
       toolUse: {
         name: 'log_read',
-        input: { thread: 'conversation', include: ['user'], order: 'newest', limit: 1 },
+        input: { threadID: 'conversation', include: ['user'], newestFirst: true, limit: 1 },
       },
       ...filter,
     },
@@ -27,7 +27,7 @@ export function buildMemoryReplies(
           subject: 'owner',
           gist: 'a scripted note',
           topic: 'verify',
-          from: [getUserMessageID(body)],
+          sourceIDs: [getUserMessageID(body)],
         }),
       },
       ...filter,

@@ -9,7 +9,9 @@ import { writeWaitStopped } from '../write-wait-stopped.ts';
 import { CHANGES_WAITS } from './constants.ts';
 
 const input = z.strictObject({
-  wait: field.id(WAIT_SUBJECT_TYPE).describe('The waitID of the wait to end.'),
+  triggerID: field
+    .id(WAIT_SUBJECT_TYPE)
+    .describe('The trigger to end, as triggers_set or triggers_list gives it.'),
 });
 
 const output = z.strictObject({ stopped: z.literal(true) });
@@ -18,7 +20,7 @@ const refusal = z.strictObject({ kind: z.literal('unknown-wait'), sentence: z.st
 const UNKNOWN = {
   kind: 'unknown-wait',
   sentence:
-    'No wait that you may stop has that ID. It may have ended. threads_list_waits shows those that stand.',
+    'No trigger that you may stop has that ID. It may have ended. triggers_list shows those that stand.',
 } as const;
 
 export type StopWaitOperation = Operation<
@@ -32,26 +34,24 @@ export type StopWaitOperation = Operation<
 export function buildStopWait(deps: Pick<TriggerDeps, 'getKnown'>): StopWaitOperation {
   return {
     description:
-      'Ends a wait, whoever set it, so nothing later wakes its thread for it, and returns stopped. ' +
-      'Use it once you no longer wait for that, such as after a code has come. ' +
-      'What the wait already delivered stays, and still wakes the thread. ' +
-      'It never ends what a feature waits for itself, such as the times that start some work.',
+      'Ends a trigger, whoever set it, so it wakes no thread again. Use it once you no longer need to hear, such as after a code has come. What the trigger already delivered stays, and still wakes the thread.',
+    toolName: 'triggers_stop',
     input,
     output,
     refusal,
     content: [],
     describeRefusal: (refused) => refused.sentence,
     check: async (request, tx) => {
-      const row = await readListedWait(tx, request.wait);
+      const row = await readListedWait(tx, request.triggerID);
 
       return row === null ? { kind: 'refused', refusal: UNKNOWN } : undefined;
     },
     impact: (request) => ({
       ...CHANGES_WAITS,
-      uses: [{ type: WAIT_SUBJECT_TYPE, id: request.wait }],
+      uses: [{ type: WAIT_SUBJECT_TYPE, id: request.triggerID }],
     }),
     describe: async (request, tx) => {
-      const row = await readListedWait(tx, request.wait);
+      const row = await readListedWait(tx, request.triggerID);
 
       return {
         sentence: 'Stop waiting',
@@ -59,7 +59,7 @@ export function buildStopWait(deps: Pick<TriggerDeps, 'getKnown'>): StopWaitOper
       };
     },
     apply: async (tx, request) => {
-      const row = await readListedWait(tx, request.wait);
+      const row = await readListedWait(tx, request.triggerID);
 
       if (row === null) {
         return refuse(UNKNOWN);

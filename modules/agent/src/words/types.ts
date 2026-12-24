@@ -1,4 +1,4 @@
-import type { JsonObject, ShortIDs, SubjectRef, WiredRead } from '@heynixie/kernel';
+import type { Issue, JsonObject, ShortIDs, SubjectRef, WiredRead } from '@heynixie/kernel';
 import type { TriggerListing } from '@heynixie/threads';
 import type { bindShortIDs } from './bind-short-ids.ts';
 
@@ -40,6 +40,9 @@ export interface WordsReader extends WordsPlace {
 
   // Shown, as a model reads them, unless a program reads the value: Date takes no weekday.
   readonly times?: 'shown' | 'exact';
+
+  // Shown, as a model reads them, unless nixie's own code reads the value by the fields' own names.
+  readonly names?: 'shown' | 'own';
 }
 
 // What a thread may wait for now.
@@ -79,6 +82,9 @@ export interface ModelWords {
     reader: WordsReader,
   ) => Promise<ShownOutput>;
   readonly buildSchema: (schema: SchemaNode) => JsonObject;
+
+  // What was wrong with an input, by the names that the model reads for its fields.
+  readonly buildIssues: (schema: SchemaNode, issues: readonly Issue[]) => readonly Issue[];
 
   // The agent gives it the host's short IDs as it starts.
   readonly [bindShortIDs]: (shortIDs: ShortIDs) => void;

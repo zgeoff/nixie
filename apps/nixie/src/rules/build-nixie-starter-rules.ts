@@ -73,7 +73,7 @@ export function buildNixieStarterRules(actors: Actors): readonly RuleBody[] {
     {
       name: 'allow-skills',
       ruling: 'allow',
-      effects: ['skills.write', 'skills.edit', 'skills.retire'],
+      effects: ['skills.write', 'skills.edit', 'skills.retire', 'skills.restore'],
       impact: { destinations: 'none' },
       note: 'Keeping skills never asks, and every version stays.',
     },

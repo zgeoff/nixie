@@ -1,4 +1,4 @@
-import { listGrantedWith } from '@heynixie/kernel';
+import { KERNEL_TOOL_NAMES, listGrantedWith } from '@heynixie/kernel';
 import type { Feature } from '@heynixie/kernel';
 import type { TaskTool } from '@heynixie/tasks';
 import { NIXIE_TRIGGERS, TASKS_FEATURE } from '../start/constants.ts';
@@ -63,8 +63,14 @@ function isBroughtReach(name: string): boolean {
   return !name.includes('.');
 }
 
+const KERNEL_NAMES: ReadonlyMap<string, string> = new Map(Object.entries(KERNEL_TOOL_NAMES));
+
 // The tool name the host lists the operation by, which maps dots and hyphens to underscores unless the
 // operation names its own.
 function pickToolName(operation: string, operations: Feature['operations']): string {
-  return operations[operation]?.toolName ?? operation.replaceAll(/[.-]/gu, '_');
+  return (
+    operations[operation]?.toolName ??
+    KERNEL_NAMES.get(operation) ??
+    operation.replaceAll(/[.-]/gu, '_')
+  );
 }

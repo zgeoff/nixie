@@ -508,7 +508,7 @@ test('it refuses a repeating reminder and arms nothing', async () => {
       {
         path: [],
         message:
-          'a reminder comes once; drop repeat, and for something that repeats, use threads_wait',
+          'a reminder comes once; drop repeat, and for something that repeats, use triggers_set',
         code: 'unrecognized_keys',
       },
     ],

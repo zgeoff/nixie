@@ -56,12 +56,16 @@ export interface ToolWording {
 
   // The description of each field of the input, by the field's name.
   readonly fields?: Readonly<Record<string, string>>;
+
+  // What the description adds for a thread that also has the tool of another operation, by that
+  // operation's name, such as a sentence that names the other tool.
+  readonly alongside?: Readonly<Record<string, string>>;
 }
 
 // What the words of tools and messages take from the distribution. No surface sees any of it.
 export interface WordingOptions {
   // By operation, for one that names no tool and has no words for this distribution's model, such as
-  // the kernel's own.
+  // the kernel's own. Words for an operation that isn't installed count for nothing.
   readonly toolWording?: Readonly<Record<string, ToolWording>>;
 
   // Asked before each operation runs, whichever surface the model used. Left out, no tool has

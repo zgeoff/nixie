@@ -764,10 +764,10 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       .toSorted(),
   }).toStrictEqual({
     granted: [
+      'actions_list',
       'code_run',
-      'file_send',
       'files_look',
-      'kernel_activity',
+      'files_send',
       'log_read',
       'memory_edit',
       'memory_pin',
@@ -790,18 +790,19 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'reminders_set',
       'skills_edit',
       'skills_read',
+      'skills_restore',
       'skills_retire',
       'skills_write',
-      'threads_list_waits',
-      'threads_stop_wait',
-      'threads_wait',
       'time_now',
+      'triggers_list',
+      'triggers_set',
+      'triggers_stop',
     ],
     task: [
+      'actions_list',
       'code_run',
-      'file_send',
       'files_look',
-      'kernel_activity',
+      'files_send',
       'log_read',
       'memory_edit',
       'memory_pin',
@@ -818,7 +819,7 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'notebook_retire',
       'notebook_versions',
       'notebook_write',
-      'proposal_withdraw',
+      'proposals_withdraw',
       'reminders_cancel',
       'reminders_list',
       'reminders_reschedule',
@@ -826,23 +827,23 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'results_read',
       'skills_edit',
       'skills_read',
+      'skills_restore',
       'skills_retire',
       'skills_write',
       'tasks_message',
-      'threads_list_waits',
-      'threads_stop_wait',
-      'threads_wait',
       'time_now',
+      'triggers_list',
+      'triggers_set',
+      'triggers_stop',
       'turn_end_silently',
     ],
     conversation: [
+      'actions_list',
       'backups_read',
       'backups_stage',
       'code_run',
-      'file_send',
       'files_look',
-      'kernel_activity',
-      'kernel_status',
+      'files_send',
       'log_read',
       'memory_edit',
       'memory_pin',
@@ -850,6 +851,7 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'memory_remember',
       'memory_restore',
       'memory_retire',
+      'nixie_status',
       'notebook_edit',
       'notebook_find',
       'notebook_forget',
@@ -859,30 +861,31 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'notebook_retire',
       'notebook_versions',
       'notebook_write',
-      'proposal_list_pending',
-      'proposal_withdraw',
+      'proposals_list',
+      'proposals_withdraw',
       'reminders_cancel',
       'reminders_list',
       'reminders_reschedule',
       'reminders_set',
       'results_read',
-      'rule_list',
-      'rule_propose_mandate',
       'rules_grant_task',
+      'rules_list',
+      'rules_propose_mandate',
       'skills_edit',
       'skills_read',
+      'skills_restore',
       'skills_retire',
       'skills_write',
       'tasks_create',
       'tasks_list',
       'tasks_message',
       'tasks_stop',
-      'threads_list_waits',
-      'threads_stop_wait',
-      'threads_wait',
       'time_now',
-      'time_postpone',
-      'time_skip',
+      'triggers_list',
+      'triggers_postpone',
+      'triggers_set',
+      'triggers_skip',
+      'triggers_stop',
       'turn_end_silently',
     ],
   });
@@ -1032,10 +1035,10 @@ test("it shows a task the user's own message in an owner element", async () => {
   });
 });
 
-test('it lets a task find an earlier action by a word of its result alone, through kernel_activity', async () => {
+test('it lets a task find an earlier action by a word of its result alone, through actions_list', async () => {
   const ctx = await setupTest([
     {
-      toolUses: [{ name: 'kernel_activity', input: { query: 'CREATED', newestFirst: true } }],
+      toolUses: [{ name: 'actions_list', input: { query: 'CREATED', newestFirst: true } }],
       when: (request) => request.system.includes('Compare kettles'),
     },
     {
@@ -1056,7 +1059,7 @@ test('it lets a task find an earlier action by a word of its result alone, throu
   expect(result).toStrictEqual({
     role: 'result',
     toolUseID: 'call-1',
-    name: 'kernel_activity',
+    name: 'actions_list',
     isError: false,
     text: expect.stringMatching(
       /^\{"records":\[\{"id":"[^"]+","shortID":"[^"]+","operation":"tasks\.create",[^\n]*"isStoppedEarly":false\}\n/u,
@@ -1160,7 +1163,7 @@ test('it runs a task the model starts under your ask rule, once you approve, wit
       ?.tools.map((tool) => tool.name)
       .toSorted(),
   ).toStrictEqual([
-    'proposal_withdraw',
+    'proposals_withdraw',
     'results_read',
     'tasks_message',
     'time_now',
@@ -1190,7 +1193,7 @@ test('it asks a task for a readable time only in the fields that carry a time', 
       .map((tool) => tool.name)
       .toSorted(),
   ).toStrictEqual([
-    'kernel_activity',
+    'actions_list',
     'log_read',
     'memory_edit',
     'memory_remember',
@@ -1198,7 +1201,7 @@ test('it asks a task for a readable time only in the fields that carry a time', 
     'notebook_list',
     'reminders_reschedule',
     'reminders_set',
-    'threads_wait',
+    'triggers_set',
   ]);
 });
 
@@ -1353,8 +1356,8 @@ test("it posts to the conversation a file that a task's model wrote, once the ta
   const before = await ctx.readConversationMessages();
 
   sendCalls.push({
-    name: 'file_send',
-    input: { file: fileID, caption: 'The quietest kettle' },
+    name: 'files_send',
+    input: { fileID, caption: 'The quietest kettle' },
   });
 
   sendGate.resolve();
@@ -1443,14 +1446,14 @@ test('it lets the conversation open a file that a task sent and named in its rep
     (found) => found.groups?.['file'] ?? '',
   );
 
-  sendCalls.push({ name: 'file_send', input: { file: chosen } });
+  sendCalls.push({ name: 'files_send', input: { fileID: chosen } });
 
   report.text = `The steel one is quietest. Its picture is ${chosen}.`;
 
   openCalls.push(
     ...[chosen, draft].map((file) => ({
       name: 'code_run',
-      input: { language: 'bash', program: 'cat in.png', files: [{ path: 'in.png', file }] },
+      input: { language: 'bash', program: 'cat in.png', files: [{ path: 'in.png', fileID: file }] },
     })),
   );
 
@@ -1507,7 +1510,7 @@ test("it starts no turn on a file the conversation's model sends, and shows you 
 
   invariant(fileID !== undefined, `the run named its file: ${ranText}`);
 
-  sendCalls.push({ name: 'file_send', input: { file: fileID, caption: 'The bed count' } });
+  sendCalls.push({ name: 'files_send', input: { fileID, caption: 'The bed count' } });
   sendGate.resolve();
 
   await waitFor(() => {
@@ -1818,13 +1821,13 @@ test.each([
   ],
   [
     'a wait whose one time',
-    'threads_wait',
+    'triggers_set',
     3_600_000,
     (atMs: number) => ({ when: { on: 'time.at', match: { at: new Date(atMs).toISOString() } } }),
   ],
   [
     'a wait whose end',
-    'threads_wait',
+    'triggers_set',
     3_540_001,
     (atMs: number) => ({
       when: {

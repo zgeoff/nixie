@@ -19,7 +19,7 @@ test('it refuses a pin that would take the pinned items past their budget', asyn
   );
 
   const pinned = await ctx.owner.act('memory.pin', {
-    item: dog.itemID,
+    itemID: dog.itemID,
     version: 1,
     isPinned: true,
   });
@@ -45,7 +45,7 @@ test('it shows you no words for the assistant when it refuses to pin an item it 
   await seedDamagedPayload(ctx.store, event.event_id);
 
   const pinned = await ctx.owner.act('memory.pin', {
-    item: rain.itemID,
+    itemID: rain.itemID,
     version: 1,
     isPinned: true,
   });
@@ -67,7 +67,11 @@ test('it weighs a pin against 3 pinned items in as many reads as 1, and an edit 
   const pinCounted = async (itemID: SubjectID<'memory.item'>) => {
     const statements = ctx.store.recordStatements();
 
-    const result = await ctx.owner.act('memory.pin', { item: itemID, version: 1, isPinned: true });
+    const result = await ctx.owner.act('memory.pin', {
+      itemID,
+      version: 1,
+      isPinned: true,
+    });
 
     const reads = statements.filter((statement) => statement.sql.startsWith('select'));
 
@@ -86,7 +90,7 @@ test('it weighs a pin against 3 pinned items in as many reads as 1, and an edit 
   const three = await pinCounted(walk.itemID);
 
   const edited = await ctx.owner.act('memory.edit', {
-    item: last.itemID,
+    itemID: last.itemID,
     version: 1,
     text: 'Is tall for his age',
   });
@@ -107,13 +111,13 @@ test('it pins and unpins an item without changing its version', async () => {
     ctx.owner.act('memory.remember', { text: 'Name is Robin', subject: 'owner' }),
   );
 
-  await ctx.owner.act('memory.pin', { item: written.itemID, version: 1, isPinned: true });
+  await ctx.owner.act('memory.pin', { itemID: written.itemID, version: 1, isPinned: true });
 
-  const pinned = await ctx.owner.act('memory.recall', { items: [written.itemID] });
+  const pinned = await ctx.owner.act('memory.recall', { itemIDs: [written.itemID] });
 
-  await ctx.owner.act('memory.pin', { item: written.itemID, version: 1, isPinned: false });
+  await ctx.owner.act('memory.pin', { itemID: written.itemID, version: 1, isPinned: false });
 
-  const unpinned = await ctx.owner.act('memory.recall', { items: [written.itemID] });
+  const unpinned = await ctx.owner.act('memory.recall', { itemIDs: [written.itemID] });
 
   expect([readDone(pinned).items, readDone(unpinned).items]).toMatchObject([
     [{ version: 1, isPinned: true }],
@@ -128,10 +132,10 @@ test('it refuses to pin a retired item', async () => {
     ctx.owner.act('memory.remember', { text: 'Name is Robin', subject: 'owner' }),
   );
 
-  await ctx.owner.act('memory.retire', { item: written.itemID, version: 1 });
+  await ctx.owner.act('memory.retire', { itemID: written.itemID, version: 1 });
 
   const pinned = await ctx.owner.act('memory.pin', {
-    item: written.itemID,
+    itemID: written.itemID,
     version: 1,
     isPinned: true,
   });
@@ -147,7 +151,7 @@ test('it names no source for a pin, whose result holds no item text', async () =
   );
 
   const pinned = await ctx.owner.act('memory.pin', {
-    item: written.itemID,
+    itemID: written.itemID,
     version: 1,
     isPinned: true,
   });

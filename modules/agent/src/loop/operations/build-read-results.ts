@@ -33,10 +33,9 @@ const REFUSALS = {
 } as const;
 
 const DESCRIPTION = [
-  'Lists what your own tools returned earlier on this thread, newest first, each with its actionID, the tool and the time.',
+  'Lists what your own tools returned earlier on this thread, newest first, each with its actionID, the tool, the time and the first 2,000 characters.',
   'Use it when you need a result that a summary left out, such as a total you read last week.',
-  'To find what was said, use log_read. To see what nixie did outside this thread, use kernel_activity.',
-  'It shows the first 2,000 characters of each result.',
+  'To find what was said, use log_read, and to see what was done outside this thread, use actions_list.',
   'A forgotten or private result has a null text, and no search finds it.',
 ].join(' ');
 
@@ -64,10 +63,10 @@ export function buildReadResults(kit: FeatureKit<LoopScope>, scrubText: (text: s
       const reading: ReadTx<LoopScope> = tx;
       const after = pickAfter(request.after);
 
-      if (request.action !== undefined) {
+      if (request.actionID !== undefined) {
         const read = await readWholeResult(reading, {
           threadID,
-          actionID: request.action,
+          actionID: request.actionID,
           start: after ?? 0,
           scrubText,
         });
@@ -90,10 +89,10 @@ export function buildReadResults(kit: FeatureKit<LoopScope>, scrubText: (text: s
 
 // A cursor from the other kind of read would start the page at a place that means nothing here.
 function findInputIssue(request: ReadResultsInput) {
-  const isWhole = request.action !== undefined;
+  const isWhole = request.actionID !== undefined;
 
   if (isWhole && (request.query !== undefined || request.limit !== undefined)) {
-    return invalid(['action'], 'pass action alone, or with after to read its next page');
+    return invalid(['actionID'], 'pass actionID alone, or with after to read its next page');
   }
 
   return request.after === undefined || request.after.startsWith('m') === isWhole

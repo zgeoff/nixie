@@ -16,7 +16,9 @@ export function buildCodeReplies(
         input: {
           language: code.language,
           program: code.program,
-          ...(code.files === undefined ? {} : { files: code.files }),
+          ...(code.files === undefined
+            ? {}
+            : { files: code.files.map((given) => ({ path: given.path, fileID: given.file })) }),
         },
       },
     },
@@ -24,8 +26,8 @@ export function buildCodeReplies(
       ? [
           {
             toolUse: {
-              name: 'file_send',
-              input: (body: ScriptedBody) => ({ file: getWrittenFileID(body) }),
+              name: 'files_send',
+              input: (body: ScriptedBody) => ({ fileID: getWrittenFileID(body) }),
             },
           },
         ]

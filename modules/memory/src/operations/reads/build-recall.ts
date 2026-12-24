@@ -43,7 +43,7 @@ export function buildRecall(
 ): Operation<MemoryScope, RecallInput, RecallOutput, never, QueryVector | null> {
   return {
     description:
-      'Recalls what you know about a topic, your self-notes included, by the words and the meaning of a query, or reads the items you name. Returns each item with its text, labels, version, sources and whether it is pinned. Let it inform your answer and how you act. Use it before you answer from memory, and before you edit, retire or pin an item. A query searches only items in use; name an item to read a retired one. It returns at most 50 items.',
+      "Recalls what you know about a topic, your self-notes included, and returns each item with its text, version, sources and whether it is pinned. Let it inform your answer and how you act. Use it when you half-remember something {{ owner.name }} said, when a detail from before would change your answer, and before you edit, retire or pin an item. Answer from an item's own words, because a gist or an earlier summary leaves details out.",
     toolName: 'memory_recall',
     input: recallInput,
     output: recallOutput,
@@ -59,9 +59,9 @@ export function buildRecall(
       const limit = input.limit ?? DEFAULT_RECALL_LIMIT;
       const includeHistory = input.includeHistory === true;
 
-      if (input.items !== undefined) {
+      if (input.itemIDs !== undefined) {
         const named = await readNamedItems(tx, parts, {
-          names: input.items,
+          names: input.itemIDs,
           limit,
           includeHistory,
         });

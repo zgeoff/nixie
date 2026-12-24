@@ -838,7 +838,7 @@ test('#time.skip drops the next time alone, and returns it with the next 3', asy
   });
 
   const waitID = await ctx.readWaitID(choreID);
-  const skipped = await ctx.act('time.skip', { waitID });
+  const skipped = await ctx.act('time.skip', { triggerID: waitID });
 
   await ctx.restart();
   await ctx.passTo('2027-06-01T09:00Z');
@@ -877,7 +877,7 @@ test('#time.skip closes its card once the time it would drop has come', async ()
   });
 
   const waitID = await ctx.readWaitID(choreID);
-  const held = await ctx.hold('time.skip', { waitID });
+  const held = await ctx.hold('time.skip', { triggerID: waitID });
   const before = await ctx.countOpenCards();
 
   await ctx.passTo('2027-06-01T09:00Z');
@@ -901,9 +901,9 @@ test.each([
 
   const untilMs = Date.parse('2027-06-01T15:00Z');
 
-  const held = await ctx.hold('time.postpone', { waitID, untilMs });
+  const held = await ctx.hold('time.postpone', { triggerID: waitID, untilMs });
 
-  await ctx.act(operation, { waitID, ...input });
+  await ctx.act(operation, { triggerID: waitID, ...input });
 
   const cards = await ctx.countOpenCards();
 
@@ -918,7 +918,7 @@ test('it closes the card to move a next time once the wait takes another schedul
   });
 
   const waitID = await ctx.readWaitID(choreID);
-  const held = await ctx.hold('time.skip', { waitID });
+  const held = await ctx.hold('time.skip', { triggerID: waitID });
 
   await ctx.act('chores.change', {
     choreID,
@@ -943,7 +943,7 @@ test('#time.postpone moves the next time alone, and returns the next 3', async (
   const waitID = await ctx.readWaitID(choreID);
 
   const postponed = await ctx.act('time.postpone', {
-    waitID,
+    triggerID: waitID,
     untilMs: Date.parse('2027-06-01T15:00Z'),
   });
 
@@ -984,7 +984,7 @@ test.each([
   [
     '2027-06-02T07:00Z',
     'too-far',
-    'The time after the next is 2027-06-02T09:00:00+02:00, and the next one must come before it. Pick an earlier time, or use time_skip to drop the next time.',
+    'The time after the next is 2027-06-02T09:00:00+02:00, and the next one must come before it. Pick an earlier time, or use triggers_skip to drop the next time.',
   ],
 ])(
   '#time.postpone refuses to move the next time to %s, as %s, and leaves it',
@@ -998,7 +998,11 @@ test.each([
     });
 
     const waitID = await ctx.readWaitID(choreID);
-    const refused = await ctx.act('time.postpone', { waitID, untilMs: Date.parse(until) });
+
+    const refused = await ctx.act('time.postpone', {
+      triggerID: waitID,
+      untilMs: Date.parse(until),
+    });
 
     await ctx.passTo('2027-06-01T07:00Z');
 
@@ -1025,14 +1029,14 @@ test.each([
   const ctx = await setupTest('2027-06-01T00:00Z');
   const choreID = await ctx.create('time.at', { at: Date.parse('2027-06-01T09:00Z') });
   const waitID = await ctx.readWaitID(choreID);
-  const refused = await ctx.act(operation, { waitID, ...more });
+  const refused = await ctx.act(operation, { triggerID: waitID, ...more });
 
   expect(refused).toMatchObject({
     kind: 'refused',
     refusal: {
       kind: 'not-repeating',
       sentence:
-        'That waits for one time. Set it to wait for another time to move it, or stop it to drop it.',
+        'That trigger is for one time. To move it, set a new trigger and stop this one. To drop it, stop it.',
     },
   });
 });
@@ -1048,7 +1052,7 @@ test.each([
   });
 
   const waitID = await ctx.readWaitID(choreID);
-  const refused = await ctx.actAsAssistant(operation, { waitID, ...more });
+  const refused = await ctx.actAsAssistant(operation, { triggerID: waitID, ...more });
 
   await ctx.passTo('2027-06-01T09:00Z');
 
@@ -1060,9 +1064,9 @@ test.each([
       actionID: expect.any(String),
       refusal: {
         kind: 'unknown-wait',
-        sentence: 'No wait for a time that you may change has that ID.',
+        sentence: 'No trigger for a time that you may change has that ID.',
       },
-      sentence: 'No wait for a time that you may change has that ID.',
+      sentence: 'No trigger for a time that you may change has that ID.',
     },
     came: [
       `time.came {"dueAtMs":${String(Date.parse('2027-06-01T09:00Z'))},"isLate":false,"missed":0}`,
@@ -1084,7 +1088,7 @@ test.each([
 
   await ctx.act('chores.stop', { choreID });
 
-  const refused = await ctx.act(operation, { waitID, ...more });
+  const refused = await ctx.act(operation, { triggerID: waitID, ...more });
 
   expect(refused).toMatchObject({ kind: 'refused', refusal: { kind: 'unknown-wait' } });
 });
@@ -1130,7 +1134,7 @@ test('#time.now is offered with its description and a closed empty input', async
   expect(listing).toMatchObject({
     toolName: 'time_now',
     description:
-      'Returns the current time: utc and local in ISO 8601, local with its UTC offset, the local weekday, the IANA zone as timeZone, and nowMs in milliseconds. Use it whenever an answer depends on the date or the time, such as today, tomorrow, or how long until a time, and before you set a reminder. timeZoneFrom is message when the zone is that of the newest message {{ owner.name }} sent, and settings when no message carried one, so {{ owner.name }} may be elsewhere.',
+      "Returns the current time in UTC and in local time, with the weekday and the time zone. Use it whenever an answer depends on the date or the time, such as today, tomorrow or how long until a time. The zone is the one from {{ owner.name }}'s newest message, so it follows them when they travel. When timeZoneFrom is settings, no message carried a zone, so {{ owner.name }} may be elsewhere.",
     input: { type: 'object', additionalProperties: false, properties: {} },
   });
 });

@@ -27,12 +27,7 @@ export const mandateInputSchema = z.strictObject({
     .describe(
       'From 1 to 10 allow rules. A rule matches a call when every field it gives matches, such as {"ruling": "allow", "effects": ["notebook.write"]}.',
     ),
-  expires: z.iso
-    .datetime({ offset: true })
-    .optional()
-    .describe(
-      'When the mandate ends, as an ISO 8601 date and time with an offset, such as 2026-12-03T18:00:00+00:00. Leave it out to end it at the next midnight, which is refused when it falls past the longest mandate allowed.',
-    ),
+  until: field.time().exactOptional(),
 });
 
 export const mandateRefusalSchema = z.object({

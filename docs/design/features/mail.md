@@ -52,7 +52,7 @@ await act('threads.wait', {
   when: { on: 'mail.arrived', match: { from: ['@seeds.example'] } },
   until,
 });
-// → { waitID, isNew: true, recent: [{ atMs, text: 'Mail from orders@seeds.example: …' }] }
+// → { triggerID, isNew: true, recent: [{ atMs, text: 'Mail from orders@seeds.example: …' }] }
 ```
 
 ```ts
@@ -103,7 +103,7 @@ Sending, which a reply shares:
 
 ```ts
 'mail.send': kit.operation({
-  description: 'Sends a new mail from your own address. To answer a mail, use mail.reply. …',
+  description: 'Sends a new mail from your own address. To answer a mail, use mail_reply. …',
   input: sendInput, // to (1 to 20), subject, text, files (up to 10), replyWake: '7d' or 'off'
   content: ['subject', 'text', 'files'],
   isOffered: (tx) => readIsConnected(tx), // hides the tool

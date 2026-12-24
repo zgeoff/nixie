@@ -59,7 +59,7 @@ GET /health/ready → 200 degraded
 {"time":"2027-03-02T10:15:00.000Z","event":"health.part_unready","level":"warn","part":"disk","reason":"the data volume is 93% full"}
 ```
 
-- The assistant's prompt says: "Use it with `kernel_status` when the user asks why something has not
+- The assistant's prompt says: "Use it with `nixie_status` when the user asks why something has not
   happened."
 - The page shows each part with its reason, a part that is off with its note, and a place that your
   rules refuse on a line of its own. A refused place is your choice, and no fault.

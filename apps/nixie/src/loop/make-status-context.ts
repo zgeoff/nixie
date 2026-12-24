@@ -28,8 +28,8 @@ function renderStatusLines(
   opening: Opening,
   query: Pick<ContextQuery, 'model' | 'zone'>,
 ): readonly string[] {
-  const nowMs = options.nowMs();
-  const opened = formatMessageTime(nowMs, query.zone, nowMs);
+  // No later time says the year while it stays the same.
+  const opened = formatMessageTime(options.nowMs(), query.zone, null);
 
   return [
     renderOpening(opening, options.ownerName),

@@ -15,7 +15,7 @@ export async function readOffered(
   const offered = await step.capability.listOffered(wired);
 
   return offered
-    .flatMap((listing) => parts.tools.word(listing) ?? [])
+    .flatMap((listing) => parts.tools.word(listing, step.capability) ?? [])
     .map((listing) => ({
       listing: fillListing(listing, triggers ?? []),
       takesTrigger: hasTriggerField(listing.input),

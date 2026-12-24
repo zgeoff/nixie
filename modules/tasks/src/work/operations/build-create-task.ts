@@ -39,13 +39,12 @@ const createTaskOutput = z.object({
 type CreateTaskOutput = z.infer<typeof createTaskOutput>;
 
 const DESCRIPTION = [
-  'Creates a task that works on its own from your brief, and returns its ID.',
-  'Use it for work that needs its own context or can run in the background, such as research, and for work that recurs, such as a weekly summary.',
-  'With no when, a task starts on its brief now. With a when, it starts each time that comes, and firstAtMs is the first time. Each start is a new run that knows nothing of the last, unless the task is ongoing.',
-  'Its report comes back to you as a message from the task, after this turn.',
-  "An ongoing task stays open after its report, and a message from you wakes it for more work; stop it with tasks_stop once you no longer need it. Any other task ends when its work does, so you can't message it after that.",
-  'The same name and brief as a task that has not ended creates nothing. With a when, it sets that again and returns the task; with none, it comes back as already-open with the ID of the task. It changes nothing else, so when you give anything else that differs, sentence names what stayed as it was and how to change it.',
-  'When rules comes back with changes, the task would ask {{ owner.name }} at each run, so call rules_grant_task with its ID to offer them on one card.',
+  'Creates a task that works on its own from your brief, and returns its taskID.',
+  'Its report reaches you as a message after this turn.',
+  'Use it for work that needs its own context or can run in the background, such as research, and for work that repeats, such as a weekly summary.',
+  'When an open task may already cover the work, check tasks_list and send the work to it with tasks_message.',
+  'When the result lists rule changes, the task would ask {{ owner.name }} at each run, so call rules_grant_task to offer the rules on one card.',
+  'To change when an open task starts, create it again with the same name and brief and a new when; nothing else about it changes.',
 ].join(' ');
 
 export function buildCreateTask(

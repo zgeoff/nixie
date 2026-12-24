@@ -289,7 +289,7 @@ test('it reads a forgotten message whole with no text', async () => {
 
   await ctx.forgetMessage(ctx.pickFirstID(page));
 
-  const read = await ctx.readTexts({ message: ctx.pickFirstID(page) });
+  const read = await ctx.readTexts({ messageID: ctx.pickFirstID(page) });
 
   expect(read).toStrictEqual([['user', null]]);
 });

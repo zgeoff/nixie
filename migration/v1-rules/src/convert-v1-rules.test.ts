@@ -531,7 +531,7 @@ test('it keeps out an allow that checks the v1 record IDs a memory cites', () =>
   });
 });
 
-test("it lets go of a deny's check on v1's memory item ID, which v2's memory.edit takes as item, and holds every edit", () => {
+test("it lets go of a deny's check on v1's memory item ID, which v2 gives a new one, and holds every edit", () => {
   const source = buildMockV1RuleSource([
     {
       id: 'keep-one-item',
@@ -548,7 +548,7 @@ test("it lets go of a deny's check on v1's memory item ID, which v2's memory.edi
     {
       input: { body: withoutChecks },
       attention: [
-        "v1's check on itemID reads an argument v2's tool no longer takes, so the rule now holds every such call",
+        "v1's check on itemID names records by their v1 IDs, which v2 does not keep, so the rule now holds every such call",
       ],
     },
   ]);

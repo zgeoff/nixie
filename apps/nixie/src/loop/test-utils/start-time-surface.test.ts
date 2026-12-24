@@ -40,13 +40,13 @@ test('it takes a schedule, and skips a time by the short ID of its wait', async 
     },
   });
 
-  const waitID = await ctx.readWaitShortID();
-  const skipped = await ctx.useTool('time_skip', { waitID });
+  const triggerID = await ctx.readWaitShortID();
+  const skipped = await ctx.useTool('triggers_skip', { triggerID });
 
   expect({ created: created.kind, skipped: skipped.kind, text: skipped.text }).toStrictEqual({
     created: 'done',
     skipped: 'done',
-    text: '{"skippedAtMs":"2027-01-02T09:00:00+11:00 (Saturday)","nextAtMs":["2027-01-03T09:00:00+11:00 (Sunday)","2027-01-04T09:00:00+11:00 (Monday)","2027-01-05T09:00:00+11:00 (Tuesday)"]}',
+    text: '{"skippedAt":"2027-01-02T09:00:00+11:00 (Saturday)","nextAt":["2027-01-03T09:00:00+11:00 (Sunday)","2027-01-04T09:00:00+11:00 (Monday)","2027-01-05T09:00:00+11:00 (Tuesday)"]}',
   });
 });
 

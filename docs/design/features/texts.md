@@ -46,7 +46,7 @@ await act('threads.wait', {
   until,
   windowMinutes: 1,
 });
-// → { waitID, isNew: true, recent: [{ atMs, text }] }
+// → { triggerID, isNew: true, recent: [{ atMs, text }] }
 
 // What you call
 await act('texts.connect', { number: '+15550100002', account: 'AC…', keyID: 'SK…', keySecret });

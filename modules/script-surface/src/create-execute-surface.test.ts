@@ -844,8 +844,8 @@ test('it reads and shows each time in the zone that the script started in', asyn
   await ctx.run([
     `const first = await nixie.shed.look({});
      await nixie.yard.plant({ seed: 'oak' });
-     const second = await nixie.shed.look({ atMs: '2027-01-05T09:00' });
-     return [first.openedAtMs, second.openedAtMs];`,
+     const second = await nixie.shed.look({ at: '2027-01-05T09:00' });
+     return [first.openedAt, second.openedAt];`,
   ]);
 
   await ctx.waitForOutcome();
@@ -1692,6 +1692,23 @@ test('it counts the start of a script as work that may reach outside, so no rest
   const ctx = await setupTest();
 
   expect(ctx.mayReachOutside('scripts.run')).toBeTrue();
+});
+
+test('it takes a time by the name that its help gives, and names it so when it refuses one', async () => {
+  const ctx = await setupTest();
+
+  await ctx.run([
+    `const help = await nixie.scripts.help({ area: 'shed' });
+     const seen = await nixie.shed.look({ at: '2027-01-05T09:00Z' });
+     const refused = await nixie.shed.look({ at: 'soon' }).catch((error) => error.message);
+     return { help: help.includes('look({ at?: string') && !help.includes('Ms'), keys: Object.keys(seen), refused };`,
+  ]);
+
+  const outcome = await ctx.waitForOutcome();
+
+  expect(outcome.text).toContain(
+    '{"help":true,"keys":["openedAt"],"refused":"at: must be a date and time such as 2027-01-01T09:00, read in Australia/Sydney"}',
+  );
 });
 
 test('it ends a script that a restore cut, sends nothing again, and tells its caller that it may have acted', async () => {

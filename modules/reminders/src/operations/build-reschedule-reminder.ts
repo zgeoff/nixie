@@ -39,7 +39,7 @@ export function buildRescheduleReminder(
 > {
   return {
     description:
-      "Moves a reminder that is still to come to another time, and returns its new due time. Use it when {{ owner.name }} wants a reminder moved. A reminder that came or was cancelled can't move, and a time that has passed comes back as in-the-past.",
+      'Moves a reminder that is still to come, and returns its new due time. Use it when {{ owner.name }} wants a reminder at another time. To change its words, cancel it and set a new one. It refuses a reminder that already came or was cancelled.',
     toolName: 'reminders_reschedule',
     input: rescheduleReminderInput,
     output: rescheduleReminderOutput,

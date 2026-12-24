@@ -2,6 +2,7 @@ import type { ShortIDs, WiredRead } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import type { ThreadFiles } from '../types.ts';
 import { bindShortIDs } from './bind-short-ids.ts';
+import { buildShownIssues } from './names/build-shown-issues.ts';
 import { buildModelSchema } from './schema/build-model-schema.ts';
 import { resolveInput } from './translate/resolve-input.ts';
 import { resolveOutput } from './translate/resolve-output.ts';
@@ -53,12 +54,14 @@ export function createModelWords(options: ModelWordsOptions): ModelWords {
         shortIDs: bindTo(reader.wired),
         readZone: () => readZoneAt(reader),
         times: reader.times ?? 'shown',
+        names: reader.names ?? 'shown',
         readFile: (fileID) =>
           reader.threadID === null || options.files === null
             ? Promise.resolve(null)
             : options.files.readInfo(reader.threadID, fileID, reader.wired),
       }),
     buildSchema: buildModelSchema,
+    buildIssues: buildShownIssues,
     [bindShortIDs]: (shortIDs) => {
       held.shortIDs = shortIDs;
     },

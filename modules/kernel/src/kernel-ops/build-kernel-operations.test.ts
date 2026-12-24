@@ -21,16 +21,16 @@ test('it lists the kernel operations with their tool names and input schemas', a
 
   expect(listed).toStrictEqual([
     ['kernel.answer', 'kernel_answer', 'object'],
-    ['kernel.withdraw', 'proposal_withdraw', 'object'],
+    ['kernel.withdraw', 'proposals_withdraw', 'object'],
     ['kernel.mark-seen', 'kernel_mark_seen', 'object'],
     ['kernel.questions', 'kernel_questions', 'object'],
-    ['kernel.activity', 'kernel_activity', 'object'],
+    ['kernel.activity', 'actions_list', 'object'],
     ['kernel.result', 'kernel_result', 'object'],
     ['kernel.forget', 'kernel_forget', 'object'],
     ['kernel.actors', 'kernel_actors', 'object'],
     ['kernel.pause', 'kernel_pause', 'object'],
     ['kernel.resume', 'kernel_resume', 'object'],
-    ['kernel.status', 'kernel_status', 'object'],
+    ['kernel.status', 'nixie_status', 'object'],
   ]);
 });
 

@@ -38,5 +38,5 @@ function pickUnknownFieldIssue(issue: z.core.$ZodRawIssue): string | undefined {
 
   return recurrence === undefined
     ? `remove ${issue.keys.join(', ')}; set takes only text and dueAtMs`
-    : `a reminder comes once; drop ${recurrence}, and for something that repeats, use threads_wait`;
+    : `a reminder comes once; drop ${recurrence}, and for something that repeats, use triggers_set`;
 }

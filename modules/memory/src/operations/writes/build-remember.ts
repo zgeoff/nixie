@@ -31,7 +31,7 @@ export function buildRemember(
 > {
   return {
     description:
-      'Remembers one new fact as a memory item, so it informs what you say and do later, and returns the item ID, short ID and version. Use it when {{ owner.name }} tells you something worth keeping, or when you learn something about yourself. To change an item that exists, use memory_edit. It refuses text with an invisible character, an until that has passed, and a from that names something it cannot read, or that was forgotten.',
+      "Remembers one new fact, so it informs what you say and do later, and returns the item's ID and version. Use it when {{ owner.name }} tells you something worth keeping, or when you learn something about yourself. To change what you already remember, use memory_edit, so check memory_recall first when you may know it already.",
     toolName: 'memory_remember',
     input: rememberInput,
     output: writtenOutput,
@@ -43,7 +43,7 @@ export function buildRemember(
 
       return refusal === null ? undefined : refuse(refusal);
     },
-    impact: (input) => ({ ...CHANGES_MEMORY, uses: [...(input.from ?? [])] }),
+    impact: (input) => ({ ...CHANGES_MEMORY, uses: [...(input.sourceIDs ?? [])] }),
     describe: (input) => ({
       sentence: 'Remember a memory item',
       fields: [{ label: 'Memory', value: input.text, edit: { path: ['text'], kind: 'text' } }],
@@ -97,6 +97,6 @@ function buildRememberBody(input: RememberInput): StoredBody {
     triggers: input.triggers ?? [],
     subject: input.subject,
     untilMs: input.until ?? null,
-    sources: collectUniqueSources(input.from ?? []),
+    sources: collectUniqueSources(input.sourceIDs ?? []),
   };
 }

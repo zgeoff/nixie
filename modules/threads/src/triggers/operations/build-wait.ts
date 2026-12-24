@@ -18,29 +18,29 @@ const input = z.strictObject({
   when: field
     .trigger()
     .describe('What to wait for. It matches what fits every field of match that you give.'),
-  thread: field
+  threadID: field
     .id(THREAD_SUBJECT_TYPE)
     .exactOptional()
-    .describe('The open thread to wake, by its ID. Leave it out to wake your own.'),
+    .describe('The open thread to wake. Leave it out to wake your own.'),
   until: field
     .time()
     .exactOptional()
     .describe(
-      'When the wait ends, at least a minute from now. Leave it out for a wait that lasts until you stop it or its thread ends.',
+      'When the trigger ends, at least a minute from now. Leave it out for a trigger that lasts until you stop it or its thread ends.',
     ),
   windowMinutes: z
     .int()
     .min(1)
     .exactOptional()
     .describe(
-      'The least time between two wakes, in minutes and no longer than the wait, such as 30. News inside it still arrives, and wakes the thread once it passes. Leave it out for the usual 15 minutes, or the time to until when that is shorter.',
+      'The least time between two wakes, in minutes, such as 30, and no longer than the trigger lasts. The first match wakes the thread at once. What comes inside the window arrives when it passes. Leave it out for 15 minutes, or the time to until when that is shorter.',
     ),
 });
 
 const recentMatch = z.strictObject({ atMs: field.time(), text: field.outsideText() });
 
 const output = z.strictObject({
-  waitID: field.id(WAIT_SUBJECT_TYPE),
+  triggerID: field.id(WAIT_SUBJECT_TYPE),
   isNew: z.boolean(),
   recent: z.array(recentMatch),
 });
@@ -57,19 +57,18 @@ export type WaitOperation = Operation<
 >;
 
 const DESCRIPTION = [
-  'Waits for something to happen, wakes a thread with a message each time it does, and returns the waitID.',
-  'Use it when you need to hear of something later, such as before you give your address to a site that mails a code, or while you expect a reply.',
-  'To start separate work each time instead, use a tool that starts work and takes a when.',
-  'The first match wakes the thread at once.',
-  'A wait never delivers what came before it, so recent lists what it just missed, newest first.',
-  'Asking for the same thing again changes the end and the window of the wait that stands, and isNew is false.',
-  'To see every wait, use threads_list_waits; to end one, use threads_stop_wait.',
+  'Sets a trigger, which wakes a thread with a message each time something happens, and returns its triggerID.',
+  'Use it when you need to hear of something later, such as a time that repeats or a reply you expect.',
+  'When you no longer need it, end it with triggers_stop.',
+  'Set the trigger before you do what brings the news, because it delivers nothing from before it; recent lists what it just missed, newest first.',
+  'Asking for the same thing again changes the end and the window of the trigger that stands, and isNew is then false.',
 ].join(' ');
 
 // Sets a wait for the thread that asks, or for another open one.
 export function buildWait(deps: TriggerDeps): WaitOperation {
   return {
     description: DESCRIPTION,
+    toolName: 'triggers_set',
     input,
     output,
     refusal,
@@ -116,7 +115,7 @@ export function buildWait(deps: TriggerDeps): WaitOperation {
         recent.push({ atMs: one.atMs, text: worded ?? formatRecent(one) });
       }
 
-      return done({ waitID: toWaitID(set.waitID), isNew: set.isNew, recent });
+      return done({ triggerID: toTriggerID(set.waitID), isNew: set.isNew, recent });
     },
   };
 }
@@ -126,7 +125,7 @@ const MINUTE_MS = 60_000;
 function toThreadWait(request: WaitInput): ThreadWait {
   return {
     when: request.when,
-    threadID: request.thread,
+    threadID: request.threadID,
     untilMs: request.until,
     windowMs: request.windowMinutes === undefined ? undefined : request.windowMinutes * MINUTE_MS,
   };
@@ -137,7 +136,7 @@ const PATHS = {
   match: ['when', 'match'],
   windowMs: ['windowMinutes'],
   untilMs: ['until'],
-  thread: ['thread'],
+  thread: ['threadID'],
 } as const;
 
 interface RefusedField {
@@ -166,6 +165,6 @@ function formatRecent(recent: Recent): string {
   return formatWords === undefined ? JSON.stringify(recent.value) : formatWords(recent.value);
 }
 
-function toWaitID(waitID: string): z.infer<typeof output>['waitID'] {
-  return output.shape.waitID.parse(waitID);
+function toTriggerID(waitID: string): z.infer<typeof output>['triggerID'] {
+  return output.shape.triggerID.parse(waitID);
 }

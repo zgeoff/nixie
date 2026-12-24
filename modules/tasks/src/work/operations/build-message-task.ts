@@ -19,12 +19,7 @@ export function buildMessageTask(
 ): Operation<TasksScope, z.infer<typeof messageTaskInput>, MessageSent, MessageRefusal> {
   return {
     description:
-      'Sends a message to a task by its ID, such as an answer to its question, a change to its ' +
-      'brief or more work for an ongoing task. A task that works reads it during its turn, and an ' +
-      'ongoing one that rests wakes for it; set wake to false to leave it for its next turn. A ' +
-      'task that starts fresh each time takes a message only while it works. An ended task reads ' +
-      'nothing, so create a new one instead. Messages passed back and forth without ' +
-      '{{ owner.name }} are limited; past the limit, a task gets the message without a wake.',
+      "Sends a message to a task, and returns the message's ID. Use it to answer a task's question, ask it something, change its brief or give an ongoing task more work. A task at work reads the message during its turn, and an ongoing task that rests wakes for it. A task that starts fresh each time takes a message only while it works, and one that has ended takes none, so create a new task instead. When you and a task have passed many messages with none from {{ owner.name }}, the next one arrives without waking it.",
     toolName: 'tasks_message',
     input: messageTaskInput,
     content: ['text'],

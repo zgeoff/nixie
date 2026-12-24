@@ -44,7 +44,7 @@ flowchart LR
 | A forgotten account ends its waits and erases what they delivered                                                        | kept, built                                                                                                                                 | `#eraseConnectionMailbox ends the rules of the connection and erases the text of its wakes`                                             |
 | A source that is off keeps its waits, and they go on when it returns                                                     | kept, built                                                                                                                                 | `#runWakeFlush keeps the held texts of a source that is off, and wakes with them once it is on`                                         |
 | A sent mail sets a wait for its reply, for whoever sent it, for 7 days                                                   | kept, `setForAsker` below                                                                                                                   | The sent-mail store's tests                                                                                                             |
-| Mail and texts arrive during a pause and wake nobody until you resume                                                    | kept, by `runsWhileHeld: 'user'` in [thread steps](./thread-steps.md)                                                                       | `it delivers a mail arrival while nixie is paused`, and a new one for the step that waits                                               |
+| Mail and texts arrive during a pause and wake nobody until you resume                                                    | kept. The poll has `runsWhileHeld: true`, and the conversation has `'user'`. See [thread steps](./thread-steps.md)                          | `it delivers a mail arrival while nixie is paused`, and a new one for the step that waits                                               |
 
 ## Contracts
 
@@ -52,22 +52,23 @@ flowchart LR
 
 ```ts
 // Operations of the threads service. A thread gets them by a row in the capabilities table, as it
-// gets threads.read. The conversation and tasks use the same three.
+// gets threads.read. The conversation and tasks use the same three. The assistant calls a wait a
+// trigger: its tools are triggers_set, triggers_list and triggers_stop.
 await act('threads.wait', {
-  when: { on: 'mail.arrived', match: { from: 'orders@shop.example' } },
+  when: { on: 'mail.arrived', match: { from: ['orders@shop.example'] } },
   until: '2026-05-04T18:00:00+01:00',
   windowMinutes: 30,
 });
-// → { waitID, isNew: true, recent: [{ atMs, text: 'Mail from orders@shop.example: …' }] }
+// → { triggerID, isNew: true, recent: [{ atMs, text: 'Mail from orders@shop.example: …' }] }
 
 await act('threads.list-waits', {});
-// → [{ waitID, threadID, on, match, windowMinutes, until, setAtMs, lastWakeAtMs, canFire, broken }]
-await act('threads.stop-wait', { wait: waitID }); // → { stopped: true }
+// → [{ triggerID, threadID, on, match, windowMinutes, until, setAtMs, lastWakeAtMs, canFire, broken }]
+await act('threads.stop-wait', { triggerID }); // → { stopped: true }
 
-// thread: another open thread to wake. Left out, the caller's own. You have none, so you name one.
+// threadID: another open thread to wake. Left out, the caller's own. You have none, so you name one.
 // until is a field.time(): text for a model, milliseconds for code. A tool's input can't be a choice
 // between triggers at its root, so when is a field of its own, as in tasks.create.
-type WaitInput = { when: When; thread?: string; until?: number; windowMinutes?: number };
+type WaitInput = { when: When; threadID?: string; until?: number; windowMinutes?: number };
 
 // The distribution.
 threads.create({
@@ -155,7 +156,7 @@ await kit.uses.runner.countWaits(wired, threadID); // → 1
 const set = await kit.uses.triggers.setForAsker(tx.wired, tx.action, {
   key: `reply/${sentID}`, // the offering feature's own key
   name: 'arrived',
-  match: { conversation: mailThreadID },
+  match: { answers: sentID },
   windowMs: options.replyWindowMs,
   copies: [mailSubject, accountSubject],
 });

@@ -15,13 +15,13 @@ export const CODE_STORY: StoryPart = {
 
     await writeRun(nixie, {
       program: `cat harvest.csv\n# ${STORY_MARK}`,
-      files: [{ path: 'harvest.csv', file: harvest }],
+      files: [{ path: 'harvest.csv', fileID: harvest }],
     });
 
     await writeRun(nixie, { program: `fill 40000\n# ${STORY_MARK}` });
 
-    await nixie.act('code.send-file', { file: harvest, caption: 'The harvest so far' });
-    await nixie.act('code.send-file', { file: harvest });
+    await nixie.act('code.send-file', { fileID: harvest, caption: 'The harvest so far' });
+    await nixie.act('code.send-file', { fileID: harvest });
 
     await writeAsked(nixie);
 
@@ -33,7 +33,7 @@ export const CODE_STORY: StoryPart = {
   },
   reads: [
     { operation: 'files.list', input: { limit: 20 } },
-    { operation: 'threads.read', input: { thread: 'conversation', order: 'oldest' } },
+    { operation: 'threads.read', input: { threadID: 'conversation' } },
   ],
 };
 
@@ -41,7 +41,7 @@ const ranProgram = z.object({ run: z.string(), files: z.array(z.string()) });
 
 interface RunInput {
   readonly program: string;
-  readonly files?: { path: string; file: string }[];
+  readonly files?: { path: string; fileID: string }[];
 }
 
 async function writeRun(nixie: StoryNixie, input: RunInput): Promise<z.infer<typeof ranProgram>> {

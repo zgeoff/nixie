@@ -6,7 +6,7 @@ import { describeUnreadable } from './describe-unreadable.ts';
 
 export interface CodeRunFileInput {
   readonly path: string;
-  readonly file: string;
+  readonly fileID: string;
 }
 
 export type InputFiles =
@@ -22,10 +22,10 @@ export async function readInputFiles(
   const read: CodeFile[] = [];
 
   for (const entry of entries) {
-    const opened = await files.readBytes(context, entry.file);
+    const opened = await files.readBytes(context, entry.fileID);
 
     if (opened.kind !== 'read') {
-      return { kind: 'refused', message: describeUnreadable(entry.file, opened.kind) };
+      return { kind: 'refused', message: describeUnreadable(entry.fileID, opened.kind) };
     }
 
     read.push({ path: `${WORK_DIRECTORY}/${entry.path}`, content: opened.bytes });

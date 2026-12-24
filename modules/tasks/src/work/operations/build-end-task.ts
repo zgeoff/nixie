@@ -9,7 +9,7 @@ import { readTask } from '../state/read-task.ts';
 
 const endTaskInput = z.strictObject({
   reason: messageTextField.describe(
-    'Why the task is over, which reaches the conversation as your last message.',
+    'Why the task is over. It reaches the conversation in place of a report.',
   ),
 });
 
@@ -31,10 +31,7 @@ export function buildEndTask(): Operation<
 > {
   return {
     description:
-      'Ends your own task for good once this turn is over: nothing starts it again, and it takes ' +
-      'no more messages. The reason goes to the conversation in place of a ' +
-      'report. Use it when the work your brief gave you is over. To end only this run, end your ' +
-      'turn instead.',
+      'Ends your own task for good once this turn is over: nothing starts it again, and it takes no more messages. Use it when the work your brief gave you is over. It works only for an ongoing task, because any other ends when its work does. To end only this run, end your turn instead.',
     toolName: 'tasks_end',
     input: endTaskInput,
     content: ['reason'],

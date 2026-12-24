@@ -22,7 +22,9 @@ const subjectTypeSchema = z
 const argumentPathSchema = z
   .string()
   .regex(/^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*$/u, 'an argument path is names joined by dots')
-  .describe('The argument the check reads, such as subject or to.address.');
+  .describe(
+    "The argument the check reads, such as subject or to.address. Add Ms to a time's name, such as dueAtMs for dueAt, and compare it in milliseconds.",
+  );
 
 const scalarSchema = z.union([z.string(), z.number(), z.boolean()]);
 
@@ -133,10 +135,10 @@ const matchFields = {
   effects: listOf(effectPatternSchema),
   impact: impactSchema.optional(),
   cause: listOf(subjectTypeSchema).describe(
-    "Subject types in the action's cause, such as tasks.run for a task's run. Leave it out for any cause.",
+    "The kinds of thing the action is done for, such as tasks.run for a task's run. Leave it out for any.",
   ),
   subjects: listOf(subjectSchema).describe(
-    "Exact subjects in the action's cause, such as one task. Leave it out for any.",
+    'The exact things the action is done for, such as one task. Leave it out for any.',
   ),
   uses: listOf(usedThingSchema).describe(
     'Things the action uses, such as one skill. An allow rule covers an action only when it uses a thing of a listed type, and each one of that type is listed.',

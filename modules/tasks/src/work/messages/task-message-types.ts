@@ -89,7 +89,7 @@ const waitBroken = threads.messages.type({
   pickShownAs,
   value: z.object({ name: z.string(), reason: z.string() }),
   formatWords: (shown) =>
-    `The wait that starts the task "${shown.name}" is in trouble: ${shown.reason}`,
+    `The trigger that starts the task "${shown.name}" is in trouble: ${shown.reason}`,
 });
 
 const startMissed = threads.messages.type({

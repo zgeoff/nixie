@@ -104,7 +104,7 @@ async function setupTest(options: Pick<TestHostOptions<[]>, 'workers'> = {}) {
       const set = await actIn(cause, 'threads.wait', input, onlyUses);
 
       const recent = z.array(z.unknown());
-      const value = z.object({ waitID: z.string(), isNew: z.boolean(), recent });
+      const value = z.object({ triggerID: z.string(), isNew: z.boolean(), recent });
 
       return z.object({ value }).parse(set).value;
     },
@@ -360,8 +360,8 @@ test('it leaves a wait past its end out of the list, the count and what may be s
 
   const waits = await ctx.listWaits();
   const count = await ctx.countWaits('chores/a');
-  const mayStop = await ctx.readMayStop(set.waitID, true);
-  const stopped = await ctx.act('threads.stop-wait', { wait: set.waitID });
+  const mayStop = await ctx.readMayStop(set.triggerID, true);
+  const stopped = await ctx.act('threads.stop-wait', { triggerID: set.triggerID });
 
   expect({ waits, count, mayStop, stopped: stopped.kind }).toStrictEqual({
     waits: [],
@@ -598,7 +598,7 @@ test('it keeps the wait for the same match, whatever the order of its fields, wi
   const waits = await ctx.listWaits();
 
   expect({
-    isSame: first.waitID === second.waitID,
+    isSame: first.triggerID === second.triggerID,
     isNew: [first.isNew, second.isNew],
     waits,
   }).toStrictEqual({
@@ -606,7 +606,7 @@ test('it keeps the wait for the same match, whatever the order of its fields, wi
     isNew: [true, false],
     waits: [
       {
-        waitID: first.waitID,
+        triggerID: first.triggerID,
         threadID: 'chores/a',
         on: 'post.arrived',
         match: { sender: 'wren', box: 'red' },
@@ -636,7 +636,7 @@ test('it makes a new wait for the same match once the first is past its end', as
 
   expect({
     isNew: second.isNew,
-    isSame: first.waitID === second.waitID,
+    isSame: first.triggerID === second.triggerID,
   }).toStrictEqual({ isNew: true, isSame: false });
 });
 
@@ -678,8 +678,8 @@ test.each([
   ],
   [
     'a thread that nixie does not know',
-    { when: { on: 'post.arrived', match: {} }, thread: 'chores/z' },
-    ['thread'],
+    { when: { on: 'post.arrived', match: {} }, threadID: 'chores/z' },
+    ['threadID'],
   ],
 ])('it refuses %s, and names the field', async (_case, input, path) => {
   const ctx = await setupTest();
@@ -702,8 +702,8 @@ test('it asks you which thread to wake, since you have none', async () => {
     kind: 'invalid',
     issues: [
       {
-        path: ['thread'],
-        message: 'No thread asks for this wait, so name the thread to wake.',
+        path: ['threadID'],
+        message: 'No thread asks for this trigger, so name the thread to wake.',
       },
     ],
   });
@@ -718,8 +718,8 @@ test('it wakes another open thread that a wait names, while both may hear the tr
 
   const input = { when: { on: 'post.arrived', match: {} } };
 
-  const allowed = await ctx.actAs('chores/a', 'threads.wait', { ...input, thread: 'chores/a' });
-  const narrowed = await ctx.actAs('chores/a', 'threads.wait', { ...input, thread: 'chores/b' });
+  const allowed = await ctx.actAs('chores/a', 'threads.wait', { ...input, threadID: 'chores/a' });
+  const narrowed = await ctx.actAs('chores/a', 'threads.wait', { ...input, threadID: 'chores/b' });
 
   expect({ allowed: allowed.kind, narrowed: narrowed.kind }).toStrictEqual({
     allowed: 'done',
@@ -840,7 +840,7 @@ test('it stops a wait that any thread set, and keeps what the wait already deliv
 
   await ctx.takeIn({ box: 'red', sender: 'wren', subject: 'beans', takenAtMs: 0 });
 
-  const stopped = await ctx.actAs('chores/b', 'threads.stop-wait', { wait: set.waitID });
+  const stopped = await ctx.actAs('chores/b', 'threads.stop-wait', { triggerID: set.triggerID });
 
   await ctx.takeIn({ box: 'red', sender: 'wren', subject: 'peas', takenAtMs: 0 });
 
@@ -861,7 +861,7 @@ test('it neither lists nor stops a wait that a feature set for itself', async ()
   const waits = await ctx.listWaits();
 
   const stopped = await ctx.act('threads.stop-wait', {
-    wait: waitID.slice('post/'.length),
+    triggerID: waitID.slice('post/'.length),
   });
 
   expect({ waits, stopped: stopped.kind }).toStrictEqual({ waits: [], stopped: 'refused' });
@@ -875,7 +875,7 @@ test.each([[true], [false]])(
     await ctx.open('chores/a');
 
     const set = await ctx.setWait('chores/a', { when: { on: 'post.arrived', match: {} } });
-    const mayStop = await ctx.readMayStop(set.waitID, isHeld);
+    const mayStop = await ctx.readMayStop(set.triggerID, isHeld);
 
     expect(mayStop).toBe(isHeld);
   },
@@ -943,7 +943,9 @@ test('it tells the thread once when nothing has offered the trigger of its wait 
     lookAtMs: 3_600_000,
     count: 0,
     heard: [
-      [`threads.wait-broken {"waitID":"${set.waitID}","on":"post.arrived","reason":"source-gone"}`],
+      [
+        `threads.wait-broken {"waitID":"${set.triggerID}","on":"post.arrived","reason":"source-gone"}`,
+      ],
     ],
     waits: [{ broken: 'source-gone' }],
   });
@@ -981,9 +983,9 @@ test('it wakes the thread that a wait names and no other, and keeps the same wai
 
   const when = { on: 'post.arrived', match: { sender: 'wren' } };
 
-  await ctx.setWait('chores/a', { when, thread: 'chores/b' });
+  await ctx.setWait('chores/a', { when, threadID: 'chores/b' });
 
-  const other = await ctx.setWait('chores/a', { when, thread: 'chores/c' });
+  const other = await ctx.setWait('chores/a', { when, threadID: 'chores/c' });
 
   await ctx.takeIn({ box: 'red', sender: 'wren', subject: 'beans', takenAtMs: 0 });
 
@@ -1080,7 +1082,7 @@ test('it keeps the waits of one thread apart when their limits differ, so neithe
   const first = await ctx.setWait('chores/a', input, [{ type: 'post.box', in: ['red'] }]);
   const second = await ctx.setWait('chores/a', input, [{ type: 'post.box', in: ['blue'] }]);
 
-  await ctx.actAs('chores/a', 'threads.stop-wait', { wait: second.waitID });
+  await ctx.actAs('chores/a', 'threads.stop-wait', { triggerID: second.triggerID });
   await ctx.takeIn({ box: 'blue', sender: 'wren', subject: 'beans', takenAtMs: 0 });
 
   const unread = await ctx.readUnread('chores/a');
@@ -1118,8 +1120,8 @@ test('it finds the wait that stands for the same limits, whatever their order', 
   const first = await ctx.setWait('chores/a', input, [{ type: 'post.box', in: ['red', 'blue'] }]);
   const second = await ctx.setWait('chores/a', input, [{ type: 'post.box', in: ['blue', 'red'] }]);
 
-  expect({ waitID: second.waitID, isNew: second.isNew }).toStrictEqual({
-    waitID: first.waitID,
+  expect({ triggerID: second.triggerID, isNew: second.isNew }).toStrictEqual({
+    triggerID: first.triggerID,
     isNew: false,
   });
 });
@@ -1188,7 +1190,7 @@ test('it tells the source that a wait is over once the source is back, when the 
   const before = await ctx.listTimers();
   const away = await ctx.restartWithoutPost();
 
-  await away.act('threads.stop-wait', { wait: set.waitID });
+  await away.act('threads.stop-wait', { triggerID: set.triggerID });
   await away.restartWithPost();
 
   const after = await ctx.listTimers();
@@ -1204,12 +1206,12 @@ test('it leaves a wait that was stopped while its source was away out of the lis
   const set = await ctx.setWait('chores/a', { when: { on: 'post.arrived', match: {} } });
   const away = await ctx.restartWithoutPost();
 
-  await away.act('threads.stop-wait', { wait: set.waitID });
+  await away.act('threads.stop-wait', { triggerID: set.triggerID });
 
   const back = await away.restartWithPostUnchecked();
   const listed = await back.act('threads.list-waits', {});
   const count = await back.countWaits('chores/a');
-  const again = await back.act('threads.stop-wait', { wait: set.waitID });
+  const again = await back.act('threads.stop-wait', { triggerID: set.triggerID });
 
   expect({
     waits: listed,
@@ -1230,7 +1232,7 @@ test('it wakes nobody for a wait that was stopped while its source was away, whe
   const set = await ctx.setWait('chores/a', { when: { on: 'post.arrived', match: {} } });
   const away = await ctx.restartWithoutPost();
 
-  await away.act('threads.stop-wait', { wait: set.waitID });
+  await away.act('threads.stop-wait', { triggerID: set.triggerID });
 
   const back = await away.restartWithPostUnchecked();
 

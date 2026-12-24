@@ -501,7 +501,7 @@ test('it runs a read that a rule asks about once you approve its card', async ()
           type: 'tool_use',
           id: 'toolu_set',
           name: 'reminders_set',
-          input: { text: 'Water the ferns', dueAtMs: '2026-12-17T12:00:00.000Z' },
+          input: { text: 'Water the ferns', dueAt: '2026-12-17T12:00:00.000Z' },
         },
       ],
       stopReason: 'tool_use',
@@ -658,7 +658,7 @@ test('it says that a code run goes with the file it sent, then forgets the run, 
   const ctx = await setupTest();
 
   const model = await ctx.writeCodeModel([
-    buildSearchTurn(['code_run', 'file_send']),
+    buildSearchTurn(['code_run', 'files_send']),
     () => ({
       blocks: [
         {
@@ -675,9 +675,9 @@ test('it says that a code run goes with the file it sent, then forgets the run, 
         {
           type: 'tool_use',
           id: 'toolu_send',
-          name: 'file_send',
+          name: 'files_send',
           input: {
-            file: /"file":"(?<id>\w+)"/u.exec(ctx.readTexts(body).join(''))?.groups?.['id'],
+            fileID: /"file":"(?<id>\w+)"/u.exec(ctx.readTexts(body).join(''))?.groups?.['id'],
             caption: 'The sowing plan',
           },
         },

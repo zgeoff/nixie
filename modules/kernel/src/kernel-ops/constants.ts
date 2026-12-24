@@ -22,3 +22,10 @@ export const KERNEL_OPERATION_FACTS: readonly Pick<Listing, 'operation' | 'effec
     effects: [operation],
     content: operation === 'kernel.answer' ? ['edits'] : null,
   }));
+
+// The tool names of the kernel's operations whose own names say nothing to a model.
+export const KERNEL_TOOL_NAMES = {
+  'kernel.activity': 'actions_list',
+  'kernel.status': 'nixie_status',
+  'kernel.withdraw': 'proposals_withdraw',
+} as const;
