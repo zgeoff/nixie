@@ -1,9 +1,10 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
-import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readRecords } from '@heynixie/log/records';
 import { createMemoryItem, startTestMemory } from '@heynixie/memory/test-utils';
+import { waitFor } from '@zgeoff/testing';
 import { startONNXEncoder } from './start-onnx-encoder';
 
 // Bun 1.4.2's skipIf takes a boolean and has no in-body skip, so the file looks for the model files
@@ -87,13 +88,24 @@ test.skipIf(isModelMissing || process.platform !== 'linux')(
     // the first encoder of a process also starts the runtime's own threads
     await setupTest();
 
-    const before = await readdir('/proc/self/task');
+    const ownName = await readFile('/proc/self/comm', 'utf8');
 
+    onTestFinished(() => writeFile('/proc/self/comm', ownName.trimEnd()));
+
+    // Bun starts and ends threads of its own at any time, so a count of every thread is off by some.
+    // On Linux a new thread takes the name of the thread that starts it, and Bun renames its own.
+    await writeFile('/proc/self/comm', 'encoder-test');
     await setupTest();
 
-    const after = await readdir('/proc/self/task');
+    await waitFor(async () => {
+      const ids = await readdir('/proc/self/task');
 
-    expect(after.length - before.length).toBe(1);
+      const names = await Promise.all(
+        ids.map((id) => readFile(`/proc/self/task/${id}/comm`, 'utf8')),
+      );
+
+      expect(names.filter((name) => name === 'encoder-test\n')).toHaveLength(2);
+    });
   },
 );
 
