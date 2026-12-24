@@ -14,6 +14,8 @@
   scrubbing.
 - [Settings and versions](architecture/settings-and-versions.md): how a value that changes keeps its
   history, and what a second edit from an old version gets.
+- [Times and the user's zone](architecture/times.md): which zone a local time reads in, and when a
+  late time comes or passes.
 - [Search](architecture/search.md): what a feature finds, when, and what a start does.
 - [Sandboxes](architecture/sandboxes.md): a sandbox's life, a host that goes away, and the move to a
   new image.

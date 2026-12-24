@@ -192,7 +192,7 @@ update.", and "nixie is calling".
 - [Devices and taps](../core/devices-and-taps.md): the session and its end.
 - [The web server](../core/web-server.md): when a page last said that it was on screen.
 - [The browser lock](../core/browser-lock.md): what a locked browser may show.
-- [Timers and your time zone](../core/timers-and-zone.md): the zone of quiet hours.
+- [Times and the user's zone](../../architecture/times.md): the zone of quiet hours.
 - [Events and forgetting](../core/events-and-forgetting.md): erasing a subscription.
 
 ## Open choices
