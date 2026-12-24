@@ -7,7 +7,7 @@ const formSchema = z.object({
   token: z.string().optional(),
 });
 
-export type SignInForm = z.output<typeof formSchema>;
+type SignInForm = z.output<typeof formSchema>;
 
 export interface SignInSiteOptions {
   // The server that a user signs in to here.

@@ -2,7 +2,7 @@ import { SendRefusedError } from '@heynixie/kernel';
 import { z } from 'zod';
 import type { ServerAddress, SignInSite } from '../types.ts';
 
-export interface SiteRequest {
+interface SiteRequest {
   readonly method: 'GET' | 'POST';
   readonly headers: Readonly<Record<string, string>>;
   readonly body?: string;

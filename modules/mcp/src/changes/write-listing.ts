@@ -8,7 +8,7 @@ import { toToolNames } from './to-tool-names.ts';
 import type { toolsChanged } from './tools-changed.ts';
 import type { toolsListed } from './tools-listed.ts';
 
-export type ToolMessages = Threads<{
+type ToolMessages = Threads<{
   readonly 'tools-listed': typeof toolsListed;
   readonly 'tools-changed': typeof toolsChanged;
 }>;

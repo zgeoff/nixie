@@ -15,8 +15,6 @@ import { z } from 'zod';
 import { createMCP } from '../create-mcp.ts';
 import type { MCPOptions } from '../create-mcp.ts';
 
-export type OrchardHost = Awaited<ReturnType<typeof startOrchardHost>>;
-
 interface OrchardOptions {
   // What a host of the internet answers, by its name. A host with no answer can't be reached.
   readonly findSite: (hostname: string) => ((request: Request) => Promise<Response>) | undefined;

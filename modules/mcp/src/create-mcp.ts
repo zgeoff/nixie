@@ -83,6 +83,7 @@ export function createMCP(options: MCPOptions) {
   });
 
   const feature = kit.feature({
+    about: 'see which outside tool servers {{ owner.name }} has connected.',
     operations: {
       'mcp.connect': kit.operation(buildConnect(list, { keys, signIns })),
       'mcp.find-sign-in': kit.operation(buildFindSignIn(list, clock)),

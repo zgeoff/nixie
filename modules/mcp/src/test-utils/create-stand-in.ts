@@ -1,7 +1,7 @@
 import type { JsonObject, JsonValue } from '@heynixie/kernel';
 import { z } from 'zod';
 
-export interface StandInCall {
+interface StandInCall {
   readonly input: JsonValue;
   readonly authorization: string;
 }
@@ -14,7 +14,7 @@ export interface StandInTool {
   readonly answer: (call: StandInCall) => JsonObject;
 }
 
-export interface StandInRequest {
+interface StandInRequest {
   readonly method: string;
 
   // The tool that a call names, or null.

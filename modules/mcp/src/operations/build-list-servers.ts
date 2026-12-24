@@ -72,7 +72,7 @@ export function buildListServers(
   };
 }
 
-export type ListedServer = z.output<typeof listedServerSchema>;
+type ListedServer = z.output<typeof listedServerSchema>;
 
 function toListedServer(server: ConnectedServer, times: ServerTimes | undefined): ListedServer {
   const access = server.access;

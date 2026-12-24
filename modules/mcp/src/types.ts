@@ -38,7 +38,7 @@ export interface Listing {
   readonly protocol: ProtocolForm;
 }
 
-export interface KeyAccess {
+interface KeyAccess {
   readonly kind: 'key';
   readonly keyRef: string;
 }
