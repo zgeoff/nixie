@@ -12,6 +12,7 @@ hour.
 await act('backups.read', {});
 // → { state: 'on', lastReceivedAtMs, waiting: { set: 42, stagedAtMs }, failure: null,
 //     lastCheck: { outcome: 'opens', atMs }, forget: 'pending',
+//     waitsForResume: false, // NEW: whether a restore holds every copy back until you resume
 //     notice: null } // NEW: what backups.waiting tells notifications
 await act('backups.stage', {}); // → { kind: 'asked' }
 ```
@@ -111,6 +112,8 @@ export const backupsModule: WebModule = {
   is made give one copy.
 - `backups.read` answers from the database and from what the worker last saw. It never reads the
   backup folder, which can be slow or gone.
+- `waitsForResume` is `true` while nixie waits for you after a restore. The page, the line before a
+  forget and the assistant each need it, to say that nothing is backed up until you resume.
 - `notice` is `{ cause: 'failed' | 'late' | 'check', sinceMs }` or `null`. The function that decides
   `backups.waiting` decides it too, so the page and the notification can't disagree. The page can't
   work out "late" by itself, because it doesn't know the interval.
@@ -149,7 +152,8 @@ From top to bottom, the page shows:
 
 - With backups off, the page says so, and that copies you made by hand may still hold what you
   forgot.
-- While a restore waits for you, the page says that nothing is backed up until you resume.
+- While a restore waits for you, the page says that nothing is backed up until you resume, and so
+  does the notice once a backup is late. The backup job isn't at fault then.
 - A backup turns late with no event, so the page and the notice read again each minute while the tab
   is visible.
 
