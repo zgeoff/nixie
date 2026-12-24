@@ -40,13 +40,13 @@ function renderLastBackup(backups: ShownBackups): ReactNode {
       () => 'Nothing is backed up until you resume nixie after the restore.',
     )
     .with(
-      { lastReceivedAtMs: null, restoredCopyAtMs: null },
+      { lastReceivedAtMs: null, restoredCopyTakenAtMs: null },
       () => 'Storage has received no backup yet.',
     )
-    .with({ lastReceivedAtMs: null, restoredCopyAtMs: P.number }, (on) => (
+    .with({ lastReceivedAtMs: null, restoredCopyTakenAtMs: P.number }, (on) => (
       <>
         Storage has received no backup since nixie was restored. nixie was restored from a backup
-        taken on <ShownTime atMs={on.restoredCopyAtMs} />.
+        taken on <ShownTime atMs={on.restoredCopyTakenAtMs} />.
       </>
     ))
     .with({ lastReceivedAtMs: P.number }, (on) => (
