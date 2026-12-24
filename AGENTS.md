@@ -29,7 +29,7 @@ needs.
 | Skill                  | Load before                                                                        |
 | ---------------------- | ---------------------------------------------------------------------------------- |
 | `code-style`           | writing, reviewing, or renaming any TypeScript — the shared function-verb taxonomy |
-| `project-code-style`   | the same, beside `code-style` — library-called names and tool descriptions         |
+| `project-code-style`   | the same, beside `code-style` — library-called names and operation descriptions    |
 | `testing`              | designing, writing, or reviewing tests                                             |
 | `project-testing`      | the same, beside `testing` — nixie's test commands and real-SQLite tests           |
 | `docs-writing`         | writing or editing any committed prose: `docs/`, READMEs, this file, skills        |
