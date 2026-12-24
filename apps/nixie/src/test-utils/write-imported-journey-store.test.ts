@@ -160,8 +160,8 @@ test("it shows you v1's memory, public notes and conversation on the imported st
         : recalled.kind,
     notes:
       notes.kind === 'done'
-        ? notes.value
-            .map((note) => note.title)
+        ? notes.value.notes
+            .map((note) => (note.kind === 'note' ? note.title : null))
             .toSorted((left, right) => (String(left) < String(right) ? -1 : 1))
         : notes.kind,
     hasKeptMessage: reads.includes(reachable.messages.kept),
@@ -524,17 +524,17 @@ test("it gives the model v1's public note, its own v1 reminders and, once you ap
 
   const plan =
     ownerNotes.kind === 'done'
-      ? ownerNotes.value.find((note) => note.title === reachable.notes.active)
+      ? ownerNotes.value.notes.find(
+          (note) => note.kind === 'note' && note.title === reachable.notes.active,
+        )
       : undefined;
 
   invariant(plan !== undefined, 'you see no imported public note');
 
   const ownerRead = await you.act('notebook.read', { noteID: plan.noteID });
 
-  const ownerNote =
-    ownerRead.kind === 'done' && ownerRead.value.kind === 'found' ? ownerRead.value.note : null;
-
-  const ownerBody = ownerNote !== null && 'body' in ownerNote ? ownerNote.body : null;
+  const ownerBody =
+    ownerRead.kind === 'done' && ownerRead.value.kind === 'note' ? ownerRead.value.body : null;
 
   const resultOf = (toolUseID: string) =>
     model.requests
@@ -544,16 +544,16 @@ test("it gives the model v1's public note, its own v1 reminders and, once you ap
   const listedNote = z.object({ title: z.string(), isPrivate: z.boolean() });
   const listedTask = z.object({ name: z.string() });
   const listedReminder = z.object({ text: z.string(), state: z.string() });
-  const readNote = z.object({ kind: z.literal('found'), note: z.object({ body: z.string() }) });
+  const readNote = z.object({ kind: z.literal('note'), body: z.string() });
   const notesJSON: unknown = JSON.parse(resultOf('toolu_notes') ?? 'null');
   const tasksJSON: unknown = JSON.parse(resultOf('toolu_tasks') ?? 'null');
   const remindersJSON: unknown = JSON.parse(resultOf('toolu_reminders') ?? 'null');
   const readJSON: unknown = JSON.parse(resultOf('toolu_read') ?? 'null');
-  const modelNotes = z.array(listedNote).parse(notesJSON);
+  const modelNotes = z.object({ notes: z.array(listedNote) }).parse(notesJSON).notes;
   const modelTasks = z.object({ tasks: z.array(listedTask) }).parse(tasksJSON).tasks;
   const modelReminders = z.array(listedReminder).parse(remindersJSON);
   const modelRead = readNote.safeParse(readJSON);
-  const modelBody = modelRead.success ? modelRead.data.note.body : null;
+  const modelBody = modelRead.success ? modelRead.data.body : null;
 
   const sentinels = reachable.sentinels.filter((sentinel) =>
     model.requests.some((body) => body.includes(sentinel)),
@@ -813,7 +813,7 @@ test("it keeps the memory the model cites your message and v1's imported note fo
 
   const plan =
     notes.kind === 'done'
-      ? notes.value.find((note) => note.title === 'Garden plan 2027')
+      ? notes.value.notes.find((note) => note.kind === 'note' && note.title === 'Garden plan 2027')
       : undefined;
 
   invariant(

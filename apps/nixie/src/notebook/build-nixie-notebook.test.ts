@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
+import type { SubjectRef } from '@heynixie/kernel';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
@@ -18,7 +19,7 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
 
   const assistant = nixie.host.capability(
     nixie.actors.assistant,
-    ['notebook.write', 'notebook.edit', 'notebook.read', 'notebook.list', 'notebook.find'],
+    ['notebook.write', 'notebook.edit', 'notebook.link'],
     { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
   );
 
@@ -34,31 +35,24 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
 
       return written.value;
     },
-    writeAsYou: async (input: NoteInput) => {
-      const written = await nixie.you.act('notebook.write', input);
-
-      invariant(written.kind === 'done', `your write ended ${written.kind}`);
-
-      return written.value;
-    },
     readNowMs: () => testHost.clock.now(),
     advanceClock: testHost.advanceClock,
 
-    // The first events of these kinds, in the order they were logged.
-    readEventIDs: async (kinds: readonly string[], count: number) => {
-      const eventIDs: string[] = [];
+    // The records of the first events of these kinds, in the order they were logged.
+    readSubjects: async (kinds: readonly string[], count: number) => {
+      const subjects: SubjectRef[] = [];
 
       for await (const event of nixie.you.follow(0, new AbortController().signal)) {
         if (kinds.includes(event.kind)) {
-          eventIDs.push(event.eventID);
+          subjects.push(event.subject);
         }
 
-        if (eventIDs.length === count) {
+        if (subjects.length === count) {
           break;
         }
       }
 
-      return eventIDs;
+      return subjects;
     },
     post: async (text: string) => {
       const posted = await nixie.you.act('conversation.post', { text });
@@ -112,191 +106,7 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
   };
 }
 
-test('it lets the assistant read a private note it wrote', async () => {
-  const ctx = await setupTest();
-
-  const written = await ctx.writeAsAssistant({
-    title: 'Gift ideas',
-    body: 'A kite for the spring fair.',
-    isPrivate: true,
-  });
-
-  const read = await ctx.assistant.act('notebook.read', { noteID: written.noteID });
-
-  expect(read).toStrictEqual({
-    kind: 'done',
-    actionID: expect.any(String),
-    value: {
-      kind: 'found',
-      note: expect.objectContaining({
-        title: 'Gift ideas',
-        body: 'A kite for the spring fair.',
-        isPrivate: true,
-      }),
-    },
-    sources: [{ type: 'notebook.note', id: written.noteID }],
-    isPrivate: true,
-  });
-});
-
-test('it lets the assistant list, find and edit a private note it wrote', async () => {
-  const ctx = await setupTest();
-
-  const written = await ctx.writeAsAssistant({
-    title: 'Gift ideas',
-    body: 'A kite for the spring fair.',
-    isPrivate: true,
-  });
-
-  const reached = {
-    listed: await ctx.assistant.act('notebook.list', {}),
-    found: await ctx.assistant.act('notebook.find', { text: 'kite' }),
-    edited: await ctx.assistant.act('notebook.edit', {
-      noteID: written.noteID,
-      body: 'A kite and a reel.',
-    }),
-  };
-
-  expect(reached).toStrictEqual({
-    listed: expect.objectContaining({
-      kind: 'done',
-      value: [expect.objectContaining({ noteID: written.noteID, title: 'Gift ideas' })],
-    }),
-    found: expect.objectContaining({
-      kind: 'done',
-      value: [expect.objectContaining({ noteID: written.noteID, title: 'Gift ideas' })],
-    }),
-    edited: expect.objectContaining({
-      kind: 'done',
-      value: { kind: 'edited', noteID: written.noteID, version: 2 },
-    }),
-  });
-});
-
-test('it keeps a note the assistant marks private readable to the assistant', async () => {
-  const ctx = await setupTest();
-
-  const written = await ctx.writeAsAssistant({
-    title: 'Shed',
-    body: 'The spare key is in the pot.',
-  });
-
-  await ctx.assistant.act('notebook.edit', { noteID: written.noteID, isPrivate: true });
-
-  const read = await ctx.assistant.act('notebook.read', { noteID: written.noteID });
-
-  expect(read).toStrictEqual(
-    expect.objectContaining({
-      kind: 'done',
-      value: {
-        kind: 'found',
-        note: expect.objectContaining({ body: 'The spare key is in the pot.', isPrivate: true }),
-      },
-    }),
-  );
-});
-
-test("it leaves the assistant's private note out of the owner's ordinary list and find", async () => {
-  const ctx = await setupTest();
-  const open = await ctx.writeAsAssistant({ title: 'Shopping', body: 'Oats and a kite string.' });
-
-  await ctx.writeAsAssistant({ title: 'Gift ideas', body: 'A kite.', isPrivate: true });
-
-  const yours = {
-    listed: await ctx.you.act('notebook.list', {}),
-    found: await ctx.you.act('notebook.find', { text: 'kite' }),
-  };
-
-  expect(yours).toStrictEqual({
-    listed: expect.objectContaining({
-      kind: 'done',
-      value: [expect.objectContaining({ noteID: open.noteID })],
-    }),
-    found: expect.objectContaining({
-      kind: 'done',
-      value: [expect.objectContaining({ noteID: open.noteID })],
-    }),
-  });
-});
-
-test('it keeps the content of formerly private versions from the owner after the note stops being private', async () => {
-  const ctx = await setupTest();
-
-  const written = await ctx.writeAsAssistant({
-    title: 'Hazel orbit',
-    body: 'Hazel orbit draft.',
-    isPrivate: true,
-  });
-
-  await ctx.assistant.act('notebook.edit', {
-    noteID: written.noteID,
-    title: 'Reading list',
-    body: 'Two novels.',
-    isPrivate: false,
-  });
-
-  const yours = {
-    versions: await ctx.you.act('notebook.versions', { noteID: written.noteID }),
-    found: await ctx.you.act('notebook.find', { text: 'hazel' }),
-    current: await ctx.you.act('notebook.find', { text: 'novels' }),
-  };
-
-  expect(yours).toStrictEqual({
-    versions: expect.objectContaining({
-      kind: 'done',
-      value: {
-        kind: 'found',
-        versions: [
-          { version: 1, atMs: expect.any(Number), actorID: expect.any(String) },
-          expect.objectContaining({
-            version: 2,
-            isPrivate: false,
-            title: 'Reading list',
-            body: 'Two novels.',
-          }),
-        ],
-      },
-    }),
-    found: expect.objectContaining({ kind: 'done', value: [] }),
-    current: expect.objectContaining({
-      kind: 'done',
-      value: [expect.objectContaining({ noteID: written.noteID })],
-    }),
-  });
-});
-
-test("it answers not found to the owner's read, edit, retire and forget of the assistant's private note", async () => {
-  const ctx = await setupTest();
-
-  const written = await ctx.writeAsAssistant({
-    title: 'Surprise party',
-    body: 'Saturday at the boathouse.',
-    isPrivate: true,
-  });
-
-  const yours = {
-    read: await ctx.you.act('notebook.read', { noteID: written.noteID }),
-    edit: await ctx.you.act('notebook.edit', { noteID: written.noteID, isPrivate: false }),
-    retire: await ctx.you.act('notebook.retire', { noteID: written.noteID }),
-    forget: await ctx.you.act('notebook.forget', { noteID: written.noteID, version: 1 }),
-  };
-
-  const refused = {
-    kind: 'refused',
-    actionID: expect.any(String),
-    refusal: { kind: 'not-found' },
-    sentence: 'There is no note with that ID.',
-  } as const;
-
-  expect(yours).toStrictEqual({
-    read: expect.objectContaining({ kind: 'done', value: { kind: 'not-found' } }),
-    edit: { ...refused, isPrivate: true },
-    retire: refused,
-    forget: refused,
-  });
-});
-
-test("it hides a private note's words from the owner's transcript and shows a public note's", async () => {
+test("it hides a private note's words from the user's transcript and shows a public note's", async () => {
   const ctx = await setupTest([
     {
       toolUses: [{ name: 'notebook_write', input: { title: 'Shop', body: 'Buy oats and honey.' } }],
@@ -335,20 +145,21 @@ test("it hides a private note's words from the owner's transcript and shows a pu
   }).toStrictEqual({ isPrivateShown: false, isPublicShown: true });
 });
 
-test("it lets the conversation's model list a note's versions and read an older one's words", async () => {
+test("it lets the conversation's model read an older version of a note", async () => {
   const ctx = await setupTest();
-  const written = await ctx.writeAsYou({ title: 'Seeds', body: 'Sow the peas in March.' });
+  const written = await ctx.writeAsAssistant({ title: 'Seeds', body: 'Sow the peas in March.' });
 
-  const edited = await ctx.you.act('notebook.edit', {
+  const edited = await ctx.assistant.act('notebook.edit', {
     noteID: written.noteID,
+    version: 1,
     body: 'Sow the peas in April.',
   });
 
-  invariant(edited.kind === 'done', `your edit ended ${edited.kind}`);
+  invariant(edited.kind === 'done', `the assistant's edit ended ${edited.kind}`);
 
   ctx.reply(
     {
-      toolUses: [{ name: 'notebook_versions', input: { noteID: written.noteID } }],
+      toolUses: [{ name: 'notebook_read', input: { noteID: written.noteID, version: 1 } }],
       stop: 'tool_uses',
     },
     { text: 'The first version said March.' },
@@ -365,9 +176,9 @@ test("it lets the conversation's model list a note's versions and read an older 
   expect(text.includes('Sow the peas in March.')).toBeTrue();
 });
 
-test("it erases a note's words from the owner's transcript once the owner forgets the note the model read", async () => {
+test("it erases a note's words from the user's transcript once the user forgets the note the model read", async () => {
   const ctx = await setupTest();
-  const written = await ctx.writeAsYou({ title: 'Locker', body: 'Combination plum.' });
+  const written = await ctx.writeAsAssistant({ title: 'Locker', body: 'Combination plum.' });
 
   ctx.reply(
     { toolUses: [{ name: 'notebook_read', input: { noteID: written.noteID } }], stop: 'tool_uses' },
@@ -418,21 +229,21 @@ test('it leaves the messages and reminders a forgotten note cited, and their act
 
   ctx.advanceClock(3_600_000);
 
-  const cited = await ctx.readEventIDs(['reminders.set', 'threads.delivered'], 3);
-  const written = await ctx.writeAsYou({ title: 'Kiln log', body: 'Firing notes.' });
+  const cited = await ctx.readSubjects(['reminders.set', 'threads.delivered'], 3);
+  const written = await ctx.writeAsAssistant({ title: 'Kiln log', body: 'Firing notes.' });
 
   const links = await Promise.all(
-    cited.map((eventID) =>
-      ctx.you.act('notebook.link', {
+    cited.map((cite) =>
+      ctx.assistant.actByName('notebook.link', {
         fromNoteID: written.noteID,
-        to: { kind: 'event', eventID },
+        to: cite,
         type: 'cites',
       }),
     ),
   );
 
   invariant(
-    links.every((link) => link.kind === 'done' && link.value.kind === 'linked'),
+    links.every((link) => link.kind === 'done'),
     `the note did not cite every event: ${JSON.stringify(links)}`,
   );
 
@@ -475,7 +286,7 @@ test('it leaves the messages and reminders a forgotten note cited, and their act
       ['notebook.link', forgottenReason],
       ['notebook.forget', new Set(['you acted'])],
     ],
-    note: expect.objectContaining({ kind: 'done', value: { kind: 'not-found' } }),
+    note: expect.objectContaining({ kind: 'refused', refusal: { kind: 'not-found' } }),
     texts: expect.toIncludeAllMembers(['The kiln cools by noon.', 'Glaze the bowls.']),
     reminders: expect.objectContaining({
       kind: 'done',

@@ -8,18 +8,18 @@ function setupTest(replies: readonly ScriptedReply[]) {
 }
 
 test.each([
-  ['a regular tool', { name: 'notebook_find', input: { text: 'marrow' } }],
+  ['a regular tool', { name: 'notebook_find', input: { query: 'marrow' } }],
   [
     'a script',
     {
       name: 'execute',
-      input: { code: "return nixie.notebook.find({ text: 'marrow' })" },
+      input: { code: "return nixie.notebook.find({ query: 'marrow' })" },
     },
   ],
 ])('it reads a note and answers through %s', async (_way, toolUse) => {
   const ctx = await setupTest([{ toolUses: [toolUse] }, { text: 'Sow them in May.' }]);
 
-  await ctx.act('notebook.write', { title: 'Marrows', body: 'Sow each marrow in May.' });
+  await ctx.writeNote({ title: 'Marrows', body: 'Sow each marrow in May.' });
   await ctx.act('conversation.post', { text: 'When do I sow marrows?' });
 
   const read = await ctx.waitForRequest(2);
@@ -195,8 +195,8 @@ test('it goes on with the script when nixie restarts while a turn waits for it',
               } catch (error) {
                 became = error.kind;
               }
-              const notes = await nixie.notebook.find({ text: 'peas' });
-              return became + ', with ' + notes.length + ' note';`,
+              const notes = await nixie.notebook.find({ query: 'peas' });
+              return became + ', with ' + notes.notes.length + ' note';`,
           },
         },
       ],
@@ -204,7 +204,7 @@ test('it goes on with the script when nixie restarts while a turn waits for it',
     { text: 'Nobody knows whether it went.' },
   ]);
 
-  await ctx.act('notebook.write', { title: 'Peas', body: 'Sow peas in March.' });
+  await ctx.writeNote({ title: 'Peas', body: 'Sow peas in March.' });
   await ctx.writeRule('allow', 'post.send');
   await ctx.act('conversation.post', { text: 'Post the seeds to the allotment.' });
 
@@ -410,14 +410,14 @@ test('it shows the model no word of a note that a script read once you forget th
   const ctx = await setupTest([
     {
       toolUses: [
-        { name: 'execute', input: { code: "return nixie.notebook.find({ text: 'marrow' })" } },
+        { name: 'execute', input: { code: "return nixie.notebook.find({ query: 'marrow' })" } },
       ],
     },
     { text: 'I read it.' },
     { text: 'It is gone.' },
   ]);
 
-  await ctx.act('notebook.write', { title: 'Marrows', body: 'Sow each marrow under glass.' });
+  await ctx.writeNote({ title: 'Marrows', body: 'Sow each marrow under glass.' });
 
   const [note] = await ctx.readNotes('marrow');
 
@@ -668,7 +668,7 @@ test('it gives the script of a task only what the task was given', async () => {
           name: 'execute',
           input: { code: "return nixie.notebook.write({ title: 'Peas', body: 'In March.' })" },
         },
-        { name: 'execute', input: { code: "return nixie.notebook.find({ text: 'peas' })" } },
+        { name: 'execute', input: { code: "return nixie.notebook.find({ query: 'peas' })" } },
       ],
     },
     { text: 'None.' },

@@ -15,6 +15,8 @@ import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { toSettledResult } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { writeStoredNote } from '../notebook/test-utils/write-stored-note.ts';
+import type { TestNote } from '../notebook/test-utils/write-test-note.ts';
 import { startModelHost } from '../start/test-utils/start-model-host.ts';
 import { buildJourneyClock } from './build-journey-clock.ts';
 import { buildSearchTurn } from './build-search-turn.ts';
@@ -66,6 +68,7 @@ async function setupTest() {
     clock,
     runtime,
     writeModel: (turns: readonly JourneyTurn[]) => writeJourneyModel(folder, turns),
+    writeNote: (note: TestNote) => writeStoredNote(store, clock, note),
     readTexts: readModelRequestTexts,
 
     // The draft of a rule that allows the effects, as the rule's page takes it.
@@ -344,12 +347,15 @@ test('it shows you, in Chrome on the served web client, the reply the model give
 
   expect({
     isYoursShown: shown.includes('I grow sweet peas by the fence.'),
-    titles: notes.kind === 'done' ? notes.value.map((note) => note.title) : [],
+    titles:
+      notes.kind === 'done'
+        ? notes.value.notes.map((note) => (note.kind === 'note' ? note.title : null))
+        : [],
     result: ctx.readTexts(model.requests[1] ?? '{"messages":[]}'),
   }).toStrictEqual({
     isYoursShown: true,
     titles: ['Sweet peas'],
-    result: [expect.stringContaining('"kind":"written"')],
+    result: [expect.stringContaining('"version":1')],
   });
 });
 
@@ -377,15 +383,12 @@ test('it says that older backups keep the text when you ask to forget a message,
 
 test('it keeps the forget button of a note in place when the history loads', async () => {
   const ctx = await setupTest();
+
+  await ctx.writeNote({ title: 'Spare key', body: 'It is under the blue pot.' });
+
   const model = await ctx.writeModel([]);
   const served = await ctx.start(model);
   const page = await openBrowserPage(served.url, served.issueCode);
-  const laptop = await served.enrol('Laptop');
-
-  await served.client(laptop.token).act('notebook.write', {
-    title: 'Spare key',
-    body: 'It is under the blue pot.',
-  });
 
   await page.signIn();
   await page.waitForText('Pause nixie');

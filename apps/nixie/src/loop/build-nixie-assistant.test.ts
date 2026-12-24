@@ -15,6 +15,7 @@ import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { NIXIE_VERSION } from '../nixie-version.ts';
+import { writeTestNote } from '../notebook/test-utils/write-test-note.ts';
 import { buildListedNixie } from '../start/build-listed-nixie.ts';
 import { startNixieHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
@@ -190,7 +191,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       }),
     approveOpenQuestion: () => answerOpenQuestion('approve'),
     rejectOpenQuestion: () => answerOpenQuestion('reject'),
-    writeNote: (title: string, body: string) => readYou().act('notebook.write', { title, body }),
+    writeNote: (title: string, body: string) => writeTestNote(testHost.nixie, { title, body }),
     readSkillText: async () => {
       const read = await readYou().act('skills.read', { name: 'garden' });
 
@@ -333,7 +334,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
       invariant(listed.kind === 'done', `the note list ended ${listed.kind}`);
 
-      const [note, ...others] = listed.value;
+      const [note, ...others] = listed.value.notes;
 
       invariant(note !== undefined && others.length === 0, 'the notebook holds one note');
 
@@ -1434,8 +1435,8 @@ test('it asks the model for a readable time only in the fields that carry a time
     'log_read',
     'memory_edit',
     'memory_remember',
-    'notebook_find',
-    'notebook_list',
+    'notebook_edit',
+    'notebook_write',
     'reminders_reschedule',
     'reminders_set',
     'rules_propose_mandate',
