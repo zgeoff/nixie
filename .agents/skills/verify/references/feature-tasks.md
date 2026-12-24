@@ -73,9 +73,9 @@ bun verify action script-reply --code-run '{"language":"bash","program":"mkdir -
 bun verify action script-reply --text 'I have the table.'
 ```
 
-Move the clock to just after the next full hour again, because a longer jump can pass the time.
-Check that the file came into the conversation, and that it is open to the thread `conversation` as
-well as the task's own:
+Move the clock to just after the next full hour again, because nixie skips an hourly time that comes
+more than 30 minutes late. Check that the file came into the conversation, and that it is open to
+the thread `conversation` as well as the task's own:
 
 ```wringer
 bun verify browser goto /

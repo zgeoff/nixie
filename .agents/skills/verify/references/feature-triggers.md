@@ -57,9 +57,9 @@ For the other triggers, change `when` in the JSON of `--task`:
 
 - nixie reads the times of a trigger in UTC on the test build, and the page shows them in the
   browser's own zone.
-- Move the clock no further than just after the next full hour, because a longer jump can pass the
-  time: nixie skips an hourly time that comes more than 30 minutes late. For a second task run, wait
-  for the reply to the first report, queue more replies, and move the clock past the next full hour.
+- Move the clock no further than just after the next full hour, because nixie skips an hourly time
+  that comes more than 30 minutes late. For a second task run, wait for the reply to the first
+  report, queue more replies, and move the clock past the next full hour.
 - A message you send resets the quiet time.
 - The task's reply waits in the queue until the trigger fires. Queue no plain reply ahead of the
   task's, because the task takes the first reply that fits its turn.
