@@ -7,12 +7,13 @@ function setupTest() {
 
   return {
     lines,
-    restore: (restored: RestoredBackup, backupDir: string | null = null) =>
+    restore: (restored: RestoredBackup, sendsBackups = false) =>
       runRestore({
         from: '/backups/saved',
         dataPath: '/data/nixie.db',
         filesDir: null,
-        backupDir,
+        backupDir: null,
+        sendsBackups,
         rootKeyPath: null,
         isConfirmed: true,
         print: (line) => {
@@ -29,7 +30,7 @@ function setupTest() {
 test('it warns of the backups that a resume ends, where nixie makes backups', async () => {
   const ctx = setupTest();
 
-  await ctx.restore({ kind: 'restored', isHeld: true }, '/backups/shared');
+  await ctx.restore({ kind: 'restored', isHeld: true }, true);
 
   expect(ctx.lines).toStrictEqual([
     'restored /data/nixie.db from /backups/saved; nixie starts held, and runs its work again once you resume it',
