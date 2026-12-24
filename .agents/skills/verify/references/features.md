@@ -10,7 +10,7 @@
 
 - [chat](feature-chat.md): Send a message, and read the reply
 - [memory](feature-memory.md): Read what memory cites, and browse memory
-- [notebook](feature-notebook.md): Browse, retire and forget notes
+- [notebook](feature-notebook.md): Read notes, open a private one, and forget one
 - [reminders](feature-reminders.md): Set a reminder, and see it come due
 
 ## Approvals

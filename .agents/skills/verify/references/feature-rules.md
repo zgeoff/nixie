@@ -23,17 +23,17 @@ Test a call on a rule's draft:
 
 ```wringer
 bun verify browser goto /rules
-bun verify browser click --role link --name 'allow-notebook'
-bun verify browser type --role textbox --name Operation --value 'notebook.link'
+bun verify browser click --role link --name 'allow-skills'
+bun verify browser type --role textbox --name Operation --value 'skills.edit'
 bun verify browser click --role button --name Test
 bun verify browser snapshot --until-text 'Test result'
 ```
 
-Save a draft that takes away the right to retire a note. To check a save that takes a passkey, put
-`"notebook.retire"` back in `effects`, and save again:
+Save a draft that takes away the right to retire a skill. To check a save that takes a passkey, put
+`"skills.retire"` back in `effects`, and save again:
 
 ```wringer
-bun verify browser type --role textbox --name Draft --value '{ "name": "allow-notebook", "ruling": "allow", "effects": ["notebook.link"], "impact": { "destinations": "none" }, "note": "Linking a note never asks." }'
+bun verify browser type --role textbox --name Draft --value '{ "name": "allow-skills", "ruling": "allow", "effects": ["skills.write", "skills.edit"], "impact": { "destinations": "none" }, "note": "Writing a skill never asks." }'
 bun verify browser click --role button --name Save
 bun verify browser snapshot --until-text 'Saved as version'
 ```
