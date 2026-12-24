@@ -40,7 +40,9 @@ function setupTest(files: readonly Pick<FileFacts, 'name' | 'madeWith'>[], next:
   return {
     read,
     updateValue: stub.updateValue,
-    describe: (type: string, id: string) => describeFileForget({ type, id }, read),
+    calls: stub.calls,
+    describe: (type: string, id: string, openedResult?: OutputOf<'kernel.result'>['result']) =>
+      describeFileForget({ type, id }, read, openedResult),
 
     // Sets the one action that nixie knows, and what came back from it.
     setAction: (
@@ -362,18 +364,72 @@ test('it says that files may stay when nixie cannot read what came back from a c
   });
 });
 
-test('it forgets the whole code run from the private result that you opened', async () => {
+test('it forgets the whole code run from the private result that you opened, and reads the result no second time', async () => {
   const ctx = setupTest([], null);
 
   ctx.setAction(
     { operation: 'code.run', result: 'done' },
     {
-      kind: 'done',
+      kind: 'failed',
       actionID: 'action-1',
-      value: { kind: 'ran', run: 'run-1' },
+      reason: 'only whoever asked for this may read it',
       isPrivate: true,
     },
   );
+
+  const described = await ctx.describe('kernel.action', 'action-1', {
+    kind: 'done',
+    actionID: 'action-1',
+    value: { kind: 'ran', run: 'run-1' },
+    isPrivate: true,
+  });
+
+  const reads = ctx.calls.map((call) => call.operation);
+
+  expect({ described, readsResult: reads.includes('kernel.result') }).toStrictEqual({
+    readsResult: false,
+    described: {
+      lines: [
+        {
+          sentence:
+            'nixie forgets the whole code run: its output, with the full copy of a long output.',
+          items: [],
+        },
+        {
+          sentence:
+            'If another code run read that copy, what that run printed goes too, with the full copy of a long output. The files that run wrote stay until you forget it, and may still hold the words.',
+          items: [],
+        },
+      ],
+      forget: { operation: 'code.forget', input: { run: 'run-1' } },
+    },
+  });
+});
+
+test('it asks nixie again when you opened the private result before the code run ended', async () => {
+  const ctx = setupTest([], null);
+
+  ctx.setAction(
+    { operation: 'code.run', result: 'done' },
+    { kind: 'done', actionID: 'action-1', value: { kind: 'ran', run: 'run-1' } },
+  );
+
+  const described = await ctx.describe('kernel.action', 'action-1', {
+    kind: 'sending',
+    actionID: 'action-1',
+    sendID: 'send-1',
+  });
+
+  expect(described?.forget).toStrictEqual({ operation: 'code.forget', input: { run: 'run-1' } });
+});
+
+test.each<{ name: string; result: OutputOf<'kernel.result'>['result'] }>([
+  { name: 'nothing', result: null },
+  { name: 'a send', result: { kind: 'sending', actionID: 'action-1', sendID: 'send-1' } },
+])('it never says that a result is gone when nixie answers with $name', async (row) => {
+  const ctx = setupTest([], null);
+
+  ctx.setAction({ operation: 'code.run', result: 'done' }, row.result);
 
   const described = await ctx.describe('kernel.action', 'action-1');
 
@@ -381,39 +437,9 @@ test('it forgets the whole code run from the private result that you opened', as
     lines: [
       {
         sentence:
-          'nixie forgets the whole code run: its output, with the full copy of a long output.',
-        items: [],
-      },
-      {
-        sentence:
-          'If another code run read that copy, what that run printed goes too, with the full copy of a long output. The files that run wrote stay until you forget it, and may still hold the words.',
+          "nixie couldn't check what this run wrote, so its files may stay. You can forget them on the Files page.",
         items: [],
       },
     ],
-    forget: { operation: 'code.forget', input: { run: 'run-1' } },
   });
 });
-
-test.each<{ name: string; result: OutputOf<'kernel.result'>['result'] }>([
-  { name: 'nothing', result: null },
-  { name: 'a send', result: { kind: 'sending', actionID: 'action-1', sendID: 'send-1' } },
-])(
-  'it never says that a result is gone when the page holds $name from before the code run ended',
-  async (row) => {
-    const ctx = setupTest([], null);
-
-    ctx.setAction({ operation: 'code.run', result: 'done' }, row.result);
-
-    const described = await ctx.describe('kernel.action', 'action-1');
-
-    expect(described).toStrictEqual({
-      lines: [
-        {
-          sentence:
-            "nixie couldn't check what this run wrote, so its files may stay. You can forget them on the Files page.",
-          items: [],
-        },
-      ],
-    });
-  },
-);

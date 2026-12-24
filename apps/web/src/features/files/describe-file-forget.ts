@@ -15,11 +15,16 @@ import {
   MESSAGE_SUBJECT_TYPE,
 } from './constants.ts';
 
+type ActionResult = OutputOf<'kernel.result'>['result'];
+
 // What a forget means for nixie's files. A file that a code run wrote goes with its whole run, and so
 // does the action that ran it. A message takes only the files it brought.
 export async function describeFileForget(
   subject: SubjectRef,
   read: ReadAct,
+
+  // what came back from the action, when you opened its private words on the page
+  openedResult: ActionResult = null,
 ): Promise<ForgetDescription | null> {
   if (subject.type === FILE_SUBJECT_TYPE) {
     const file = await readFile(subject.id, read);
@@ -28,7 +33,7 @@ export async function describeFileForget(
   }
 
   if (subject.type === ACTION_SUBJECT_TYPE) {
-    return describeCodeRunAction(subject.id, read);
+    return describeCodeRunAction(subject.id, openedResult, read);
   }
 
   return subject.type === MESSAGE_SUBJECT_TYPE ? describeMessageFiles(subject.id, read) : null;
@@ -119,12 +124,15 @@ function formatName(file: Pick<FileFacts, 'name'>): string {
 // one, takes nothing more with it.
 async function describeCodeRunAction(
   actionID: string,
+  openedResult: ActionResult,
   read: ReadAct,
 ): Promise<ForgetDescription | null> {
-  // The page answers from the private result that you opened, where it holds one.
+  // You can open private words before the code run ends, so an opened result may name no code run.
+  const openedRun = pickRunID(openedResult);
+
   const [activity, contents] = await Promise.all([
     read('kernel.activity', { actionID }),
-    toSettledResult(read('kernel.result', { actionID })),
+    openedRun === null ? toSettledResult(read('kernel.result', { actionID })) : null,
   ]);
 
   const [record] = activity.records;
@@ -143,8 +151,8 @@ async function describeCodeRunAction(
     return null;
   }
 
-  const result = contents.status === 'fulfilled' ? contents.value.result : null;
-  const runID = pickRunID(result);
+  const result = contents?.status === 'fulfilled' ? contents.value.result : null;
+  const runID = openedRun ?? pickRunID(result);
 
   if (runID === null && isMatching({ isPrivate: true }, result)) {
     return describeActionAlone(
@@ -152,8 +160,7 @@ async function describeCodeRunAction(
     );
   }
 
-  // A result that names no run and didn't fail is from before the run ended, so it can't say that
-  // anything is gone.
+  // A result that names no run and didn't fail says nothing of what is gone.
   if (runID === null && result?.kind !== 'failed') {
     return describeActionAlone(
       "nixie couldn't check what this run wrote, so its files may stay. You can forget them on the Files page.",
@@ -173,14 +180,14 @@ async function describeCodeRunAction(
   );
 }
 
-function describeActionAlone(sentence: string): ForgetDescription {
-  return { lines: [{ sentence, items: [] }] };
-}
-
-function pickRunID(result: OutputOf<'kernel.result'>['result']): string | null {
+function pickRunID(result: ActionResult): string | null {
   return isMatching({ kind: 'done', value: { kind: 'ran', run: P.string } }, result)
     ? result.value.run
     : null;
+}
+
+function describeActionAlone(sentence: string): ForgetDescription {
+  return { lines: [{ sentence, items: [] }] };
 }
 
 async function describeMessageFiles(
