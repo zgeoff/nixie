@@ -17,7 +17,7 @@ test('it stops a covered call, and names the skills it shows as sources and show
   const gate = setupTest();
 
   const decision = await gate(
-    { threadID: 'conversation', name: 'notebook_write', seenItems: [] },
+    { threadID: 'conversation', name: 'notebook_write', toolName: 'notebook_write', seenItems: [] },
     new AbortController().signal,
   );
 
@@ -38,7 +38,8 @@ test('it shows only the covering skills of which the model holds no version', as
   const decision = await gate(
     {
       threadID: 'conversation',
-      name: 'notebook_write',
+      name: 'nixie.notebook.write',
+      toolName: 'notebook_write',
       seenItems: ['skills:garden@1', 'skills-catalog:orchard@1', 'notebook:orchard@1'],
     },
     new AbortController().signal,
@@ -64,7 +65,10 @@ test.each([
 ])('it lets %s run', async (_case, threadID, name, seenItems) => {
   const gate = setupTest();
 
-  const decision = await gate({ threadID, name, seenItems }, new AbortController().signal);
+  const decision = await gate(
+    { threadID, name, toolName: name, seenItems },
+    new AbortController().signal,
+  );
 
   expect(decision).toStrictEqual({ kind: 'run' });
 });

@@ -540,3 +540,53 @@ test('it lists what waits for you on the conversation and on its tasks, for a sc
     '"task":"Pea watch"',
   ]);
 });
+
+test('it runs no script until the model has read the skill that covers a tool the script calls', async () => {
+  const code = "return nixie.notebook.write({ title: 'Peas', body: 'In May.' })";
+
+  const ctx = await setupTest([
+    { toolUses: [{ name: 'execute', input: { code } }] },
+    { toolUses: [{ name: 'execute', input: { code } }] },
+    { text: 'Noted.' },
+  ]);
+
+  await ctx.act('skills.write', {
+    name: 'garden',
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: garden\ndescription: Keeps notes.\ncovered-tools: [notebook_write]\n---\nName each bed.\n',
+      },
+    ],
+  });
+
+  await ctx.act('conversation.post', { text: 'Note the peas.' });
+
+  const stopped = await ctx.waitForResult(2);
+
+  await ctx.waitForReply('Noted.');
+
+  const after = await ctx.readNotes('Peas');
+
+  expect({
+    isScriptStopped: stopped.startsWith('Nothing of this script ran.'),
+    isSkillShown: stopped.includes('Name each bed.'),
+    after: after.length,
+  }).toStrictEqual({ isScriptStopped: true, isSkillShown: true, after: 1 });
+});
+
+test('it proposes rules for a repeating task that let it stop the scripts it may run', async () => {
+  const ctx = await setupTest([]);
+
+  const made = await ctx.act('tasks.create', {
+    name: 'Sums',
+    brief: 'Add up the beds.',
+    actions: ['scripts.run'],
+    when: {
+      on: 'time.repeats',
+      match: { schedule: { repeat: { frequency: 'daily', at: ['14:00'] } } },
+    },
+  });
+
+  expect(JSON.stringify(made)).toContain('scripts.stop');
+});

@@ -131,7 +131,15 @@ function buildSurfaceStep(
     listOperations: step.capability.listOffered,
     readOffered: (wired) => readOffered(parts, step, wired),
     findListing: (name) => parts.tools.findTool(step.capability, name),
-    readInstructions: (use, named) => readInstructions(parts.options.gate, use, named),
+    readInstructions: (use, named) =>
+      readInstructions(
+        parts.options.gate,
+        use,
+        named.map((one) => ({
+          ...one,
+          toolName: parts.tools.findTool(step.capability, one.operation)?.toolName ?? one.name,
+        })),
+      ),
     runToolUse: (use, runOptions) => run(parts, step, use, runOptions),
   };
 }

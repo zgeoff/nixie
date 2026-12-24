@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { buildMenuSurface } from '../loop/test-utils/build-menu-surface.ts';
 import { buildToolStep } from '../loop/test-utils/build-tool-step.ts';
 import { createSurfaceHost } from '../loop/test-utils/create-surface-host.ts';
-import type { InstructionGate, ToolSurface, ToolUse } from '../types.ts';
+import type { InstructionGate, ToolStep, ToolSurface, ToolUse } from '../types.ts';
 import { openSurfaces } from './open-surfaces.ts';
 import type { AgentSurface } from './types.ts';
 
@@ -34,7 +34,13 @@ async function setupTest() {
   const testHost = await startTestHost({ features: [garden] });
 
   const capability = testHost.capability(['garden.spade', 'garden.fork']);
-  const step = buildToolStep({ threadID: 'thread-1', capability });
+
+  // Keeps its keys, as a thread's step does.
+  const step: ToolStep = {
+    ...buildToolStep({ threadID: 'thread-1', capability }),
+    act: (key, operation, input) => capability.actByName(operation, input, { once: key }),
+    findAction: (key, operation) => capability.findAction(operation, key),
+  };
 
   return {
     dug,
@@ -131,4 +137,17 @@ test('it asks the instruction gate before it runs a use of any surface', async (
     text: 'Read this first: keep off the bulbs.',
     dug: [],
   });
+});
+
+test('it gives the result of a use that ran before a restart, whatever instructions came since', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.open([ctx.spade]).use(ctx.buildUse('menu_pick'));
+
+  const tools = ctx.open([ctx.spade], () =>
+    Promise.resolve({ kind: 'stop', text: 'Keep off the bulbs.', sources: [], shownItems: [] }),
+  );
+
+  const again = await tools.use(ctx.buildUse('menu_pick'));
+
+  expect({ again, dug: ctx.dug }).toStrictEqual({ again: first, dug: ['spade'] });
 });

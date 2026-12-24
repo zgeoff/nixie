@@ -1052,7 +1052,7 @@ test('it gives the instructions of what the script names, and does nothing until
     asked: ['scripts.run', 'yard.plant'],
     outcome: {
       kind: 'gated',
-      text: 'Plant in spring.',
+      text: 'Nothing of this script ran. Read this, then send it again.\n\nPlant in spring.',
       isError: true,
       sources: [],
       isPrivate: false,

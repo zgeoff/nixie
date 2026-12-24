@@ -80,7 +80,14 @@ async function readRefusal(
     return listing === undefined ? [] : [{ operation: listing.operation, name: `nixie.${path}` }];
   });
 
-  return step.readInstructions(use, named);
+  const gated = await step.readInstructions(use, named);
+
+  return gated === null
+    ? null
+    : {
+        ...gated,
+        text: `Nothing of this script ran. Read this, then send it again.\n\n${gated.text}`,
+      };
 }
 
 function refuse(why: string): ToolOutcome {

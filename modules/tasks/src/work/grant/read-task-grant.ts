@@ -29,7 +29,10 @@ export async function readTaskGrant(
     name: await readTaskName(tx, task),
     task: { type: TASK_SUBJECT_TYPE, id: taskID },
     runType: RUN_SUBJECT_TYPE,
-    operations: tools.map((tool) => tool.operation),
+    operations: [
+      ...tools.map((tool) => tool.operation),
+      ...tools.flatMap((tool) => tool.covers ?? []),
+    ],
     runsAgain: task.is_ongoing === 1 || (wait !== null && !wait.comesOnce),
   };
 }

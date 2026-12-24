@@ -52,25 +52,28 @@ async function readRefusal(
   asked: UseToCheck,
 ): Promise<ToolOutcome | null> {
   const use = asked.use;
+  const findBegun = () => step.findAction(use.toolUseID, asked.found.operation);
 
-  // A look for the action costs a read, so only a use with a check of its own pays for it.
-  const began =
-    asked.check === undefined ? null : await step.findAction(use.toolUseID, asked.found.operation);
-
-  if (began !== null) {
+  if (asked.check !== undefined && (await findBegun()) !== null) {
     return null;
   }
 
   // By the tool's own name, because a model may also call a tool by its operation's.
   const gated = await readInstructions(parts.options.gate, use, [
-    { operation: asked.found.operation, name: asked.found.toolName },
+    {
+      operation: asked.found.operation,
+      name: asked.found.toolName,
+      toolName: asked.found.toolName,
+    },
   ]);
 
-  if (gated !== null || asked.check === undefined) {
-    return gated;
+  if (asked.check !== undefined) {
+    return gated ?? asked.check();
   }
 
-  return asked.check();
+  // The look costs a read, so a use with no check pays for it only once the gate stops it. An action
+  // that began before a restart gives its result, because a model told that it did not run repeats it.
+  return gated === null || (await findBegun()) !== null ? null : gated;
 }
 
 interface UseToRun {

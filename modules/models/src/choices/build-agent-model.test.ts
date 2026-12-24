@@ -65,9 +65,15 @@ test('it asks the model for small requests, and none while that is off, waits, o
     ctx.build(ctx.ready, false),
   ];
 
-  const asked = await ctx.read((wired) =>
-    Promise.all(built.map((models) => models.asks?.readModel(wired, 'garden', 'bed-line'))),
-  );
+  const asked: unknown[] = [];
+
+  await ctx.read(async (wired) => {
+    for (const model of built) {
+      const read = await model.asks?.readModel(wired, 'garden', 'bed-line');
+
+      asked.push(read);
+    }
+  });
 
   expect(asked).toStrictEqual([ctx.ready, null, null, null]);
 });

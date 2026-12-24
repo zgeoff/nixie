@@ -3,12 +3,17 @@ import type { InstructionGate, ToolOutcome, ToolUse } from '../../types.ts';
 import type { NamedOperation } from '../types.ts';
 import { buildGatedOutcome } from './build-gated-outcome.ts';
 
+interface GatedOperation extends NamedOperation {
+  // The name of the operation's own tool, which its instructions are written against.
+  readonly toolName: string;
+}
+
 // What a use of these operations comes to while the model has instructions yet to read, or null when it
 // has read them all.
 export async function readInstructions(
   gate: InstructionGate | undefined,
   use: ToolUse,
-  named: readonly NamedOperation[],
+  named: readonly GatedOperation[],
 ): Promise<ToolOutcome | null> {
   const texts: string[] = [];
   const sources: SubjectRef[] = [];
@@ -21,6 +26,7 @@ export async function readInstructions(
         threadID: use.threadID,
         operation: one.operation,
         name: one.name,
+        toolName: one.toolName,
         seen: use.seen,
         seenItems: [...use.seenItems, ...shownItems],
       },
