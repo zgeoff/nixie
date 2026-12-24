@@ -11,6 +11,7 @@ import { resolveShownFiles } from './resolve-shown-files.ts';
 export interface OutputReads {
   readonly shortIDs: BoundShortIDs;
   readonly readZone: () => Promise<string>;
+  readonly times: 'shown' | 'exact';
 
   // null for a file that shows by its ID alone.
   readonly readFile: (fileID: string) => Promise<ThreadFileInfo | DamagedFile | null>;
@@ -49,7 +50,7 @@ export async function resolveOutput(
 
   for (const slot of times) {
     if (typeof slot.value === 'number') {
-      replacements.push({ path: slot.path, value: renderZonedTime(slot.value, zone) });
+      replacements.push({ path: slot.path, value: renderZonedTime(slot.value, zone, reads.times) });
     }
   }
 

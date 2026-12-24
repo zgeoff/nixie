@@ -139,6 +139,10 @@ export interface Delivery<V> {
   // another thread.
   readonly from?: { readonly action: SendingAction } | { readonly thread: string };
 
+  // The thread whose files the value names, for a feature that passes on what that thread may open.
+  // Left out, whoever sends the message has to hold them.
+  readonly givenBy?: string;
+
   // When what it tells of was due, such as a time that came while nixie was held.
   readonly dueAtMs?: number;
 }
@@ -164,6 +168,9 @@ export type ThreadState = 'open' | 'ended';
 export interface ThreadView {
   readonly kind: string;
   readonly state: ThreadState;
+
+  // The thread that started it, or null. A message for one that has ended can go there.
+  readonly startedBy: string | null;
 }
 
 export type {

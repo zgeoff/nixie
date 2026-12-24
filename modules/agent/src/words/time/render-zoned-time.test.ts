@@ -16,6 +16,13 @@ test.each([
   expect(renderZonedTime(atMs, zone)).toBe(text);
 });
 
+test('it leaves the weekday out of an exact time, so that Date reads it', () => {
+  const atMs = Date.UTC(2026, 11, 31, 22, 0, 0, 5);
+  const text = renderZonedTime(atMs, 'Australia/Sydney', 'exact');
+
+  expect([text, Date.parse(text)]).toStrictEqual(['2027-01-01T09:00:00.005+11:00', atMs]);
+});
+
 test.each([
   ['Australia/Sydney', Date.UTC(2027, 3, 3, 15, 30, 0, 1)],
   ['Australia/Sydney', Date.UTC(2027, 3, 3, 16, 30, 0, 999)],

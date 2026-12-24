@@ -1,6 +1,5 @@
-import type { InstructionGate, SurfaceHost } from '@heynixie/agent';
+import type { InstructionGate, ReadTriggers, SurfaceHost } from '@heynixie/agent';
 import type { Log, RulingReason, WiredRead } from '@heynixie/kernel';
-import type { TriggerListing } from '@heynixie/threads';
 import type { WordingFaults } from './create-wording-faults.ts';
 import type { ToolWords } from './list/create-tool-words.ts';
 
@@ -9,12 +8,6 @@ export interface ThreadNames {
   // For another thread to read, such as the conversation, or a task by its name.
   readonly other: string;
 }
-
-// What a thread may wait for now.
-export type ReadTriggers = (
-  wired: WiredRead,
-  threadID: string,
-) => Promise<readonly TriggerListing[]>;
 
 // The items a result shows the model, such as a skill a read returned, from the result's value with
 // full IDs.

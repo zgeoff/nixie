@@ -204,6 +204,11 @@ async function readCount(tx: WriteTx<ThreadsScope>, request: DeliveryRequest): P
 
 function toGiver(request: DeliveryRequest): GivenFiles['from'] {
   const from = request.delivery.from;
+  const givenBy = request.delivery.givenBy;
+
+  if (givenBy !== undefined) {
+    return { kind: 'thread', threadID: givenBy };
+  }
 
   if (from === undefined) {
     return { kind: 'feature', name: request.sender };

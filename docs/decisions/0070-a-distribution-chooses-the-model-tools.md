@@ -3,7 +3,6 @@
 - Date: 2026-12-17
 - Decided by: the user
 - Status: decided
-- Not built yet: the typed client, in [Scripts](../design/core/scripts.md)
 
 ## Decision
 

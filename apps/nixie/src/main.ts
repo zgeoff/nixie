@@ -26,8 +26,8 @@ process.exitCode = await runNixieCommand({
   readText: (path) => readFile(path, 'utf8'),
   openRuntime: openImpdRuntime,
 
-  // The program that sends the model's requests, which each build of the command writes beside it.
-  readGuestScript: () => readFile(join(import.meta.dir, 'model-guest.js')),
+  // The programs that sandboxes run, which each build of the command writes beside it.
+  readGuestScript: (program) => readFile(join(import.meta.dir, `${program}.js`)),
 });
 
 process.exit();

@@ -197,13 +197,14 @@ says.
 ```ts
 // Both read the same operations of the thread's capability, so no feature writes a line for either.
 const buildSurface = (host: SurfaceHost) =>
-  scripts.addTo(createToolSurface(host, toolOptions), { gate: skills.gate });
+  scripts.addTo(createToolSurface(host, toolOptions), { host, gate: skills.gate });
 ```
 
 `scripts.feature` joins the features. The table gets rows for `scripts.run`, `scripts.result` and
 `scripts.stop` alone, because a script reaches what the thread that started it reaches. Without
-`scripts.addTo`, the model has regular tools. The `tool-surface` design and [scripts](scripts.md)
-own the two calls. This design owns that one distribution uses both.
+`scripts.addTo`, the model has regular tools. The `tool-surface` design and
+[scripts](../../architecture/scripts.md) own the two calls. This design owns that one distribution
+uses both.
 
 ### The small distribution
 

@@ -121,6 +121,20 @@
         "tiny-invariant": "catalog:",
       },
     },
+    "adapters/script-process": {
+      "name": "@heynixie/script-process",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/sandbox": "workspace:*",
+        "@heynixie/script-replay": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "quickjs-wasi": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+      },
+    },
     "adapters/store-sqlite": {
       "name": "@heynixie/store-sqlite",
       "version": "0.0.0",
@@ -196,6 +210,9 @@
         "@heynixie/sandbox": "workspace:*",
         "@heynixie/sandbox-imp": "workspace:*",
         "@heynixie/sandboxes": "workspace:*",
+        "@heynixie/script-process": "workspace:*",
+        "@heynixie/script-replay": "workspace:*",
+        "@heynixie/script-surface": "workspace:*",
         "@heynixie/search": "workspace:*",
         "@heynixie/secrets": "workspace:*",
         "@heynixie/skills": "workspace:*",
@@ -321,6 +338,17 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/wire": "workspace:*",
+      },
+    },
+    "libs/script-replay": {
+      "name": "@heynixie/script-replay",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/sandbox": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "oxc-parser": "catalog:",
+        "quickjs-wasi": "catalog:",
+        "zod": "catalog:",
       },
     },
     "libs/wire": {
@@ -854,6 +882,26 @@
         "tiny-invariant": "catalog:",
       },
     },
+    "modules/script-surface": {
+      "name": "@heynixie/script-surface",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/agent": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/sandbox": "workspace:*",
+        "@heynixie/sandboxes": "workspace:*",
+        "@heynixie/script-replay": "workspace:*",
+        "@heynixie/threads": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "kysely": "catalog:",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+      },
+    },
     "modules/search": {
       "name": "@heynixie/search",
       "version": "0.0.0",
@@ -1087,7 +1135,9 @@
     "babel-plugin-react-compiler": "1.0.0",
     "kysely": "0.29.9",
     "onnxruntime-node": "1.31.1",
+    "oxc-parser": "0.162.0",
     "playwright-core": "1.65.2",
+    "quickjs-wasi": "3.7.1",
     "re2js": "2.10.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -1341,6 +1391,12 @@
     "@heynixie/sandbox-imp": ["@heynixie/sandbox-imp@workspace:adapters/sandbox-imp"],
 
     "@heynixie/sandboxes": ["@heynixie/sandboxes@workspace:modules/sandboxes"],
+
+    "@heynixie/script-process": ["@heynixie/script-process@workspace:adapters/script-process"],
+
+    "@heynixie/script-replay": ["@heynixie/script-replay@workspace:libs/script-replay"],
+
+    "@heynixie/script-surface": ["@heynixie/script-surface@workspace:modules/script-surface"],
 
     "@heynixie/search": ["@heynixie/search@workspace:modules/search"],
 
@@ -2613,6 +2669,8 @@
     "pvutils": ["pvutils@1.2.0", "", {}, "sha512-BbubeCEyTuQjVMakvJQ/Sxbc93F2pwmbsxONT/ZRrwU7Ua38d8unYTwXpTVLAKJ4BDuH9IGztCjQcd/N/39Dvg=="],
 
     "qified": ["qified@0.10.1", "", { "dependencies": { "hookified": "^2.1.1" } }, "sha512-+Owyggi9IxT1ePKGafcI87ubSmxol6smwJ+RAHDQlx9+9cPwFWDiKFFCPuWhr9ignlGpZ9vDQLw67N4dcTVFEA=="],
+
+    "quickjs-wasi": ["quickjs-wasi@3.7.1", "", {}, "sha512-AvvDOUb3vKb58DvoR3CdzbstkgKyJEnIbGWSACDfN/2KoSGIGnqEVC2/7XNF4erCPs3i6sHtJO9xFWzIMb8R/Q=="],
 
     "re2js": ["re2js@2.10.0", "", {}, "sha512-/P6FNnLbHjXJMRF1dPoZoVTyHvFcuVhbDpzml9DPMlbeErYlZ18GueAaG9GhYhAm/9AN7i7Y6crmDrLX0DeJ4Q=="],
 

@@ -7,7 +7,7 @@ import invariant from 'tiny-invariant';
 import { runNixieCommand } from '../run-nixie-command.ts';
 import { openImpdRuntime } from '../start/open-impd-runtime.ts';
 import { findServingURL } from './find-serving-url.ts';
-import { readModelGuest } from './read-model-guest.ts';
+import { readGuestProgram } from './read-guest-program.ts';
 import type { InstalledStore } from './write-installed-store.ts';
 import type { JourneyModel } from './write-journey-model.ts';
 
@@ -74,7 +74,7 @@ export async function startServedJourney(
       argv,
       fetch,
       openRuntime: model?.ports.openRuntime ?? openImpdRuntime,
-      readGuestScript: model?.ports.readGuestScript ?? readModelGuest,
+      readGuestScript: model?.ports.readGuestScript ?? readGuestProgram,
       readText: (path) => readFile(path, 'utf8'),
       ...(options.clock === undefined ? {} : { clock: options.clock }),
       env: { ...env, ...extra },

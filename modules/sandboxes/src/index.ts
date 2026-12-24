@@ -9,6 +9,7 @@ export type {
   LateRuntime,
   OpenSandbox,
   PersistentKind,
+  PersistentSandboxes,
   RefusingSandboxes,
   SandboxFailure,
   SandboxHost,
