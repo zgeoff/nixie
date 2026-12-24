@@ -12,9 +12,8 @@ the composer, and needs no key.
   on the [spending page](feature-spending.md).
 - a question: the assistant asks about a whole recording, or about the part between 2 times. A part
   outside the recording never reaches the service.
-- a task: it can ask only about a recording that it made. Can't be driven whole: a script gives a
-  task no way to make a recording. You can drive a task that asks about the user's recording, which
-  is refused.
+- a task: it can ask only about a recording that it made. Can't be driven whole: a scripted task has
+  no way to make a recording. To see the refusal, drive a task that asks about the user's recording.
 - a forget: when the user forgets the file, the answers from it go, and the questions stay.
 - voice typing: "Turn on voice typing" asks for the microphone, then reads "Voice typing on". Can't
   be driven: a blocked microphone, and one that doesn't start, because the browser of a check always
@@ -37,7 +36,7 @@ bun verify browser type --role textbox --name Key --value pear-pear-pear-pear
 bun verify browser snapshot
 ```
 
-A press of "Recording" picks an invented file, a 12-second tone named `greenhouse.wav`. A stand-in
+Press "Recording" to pick an invented file, a 12-second tone named `greenhouse.wav`. A stand-in
 answers each question with the text you give it. Queue the assistant's question, then send a
 message:
 
