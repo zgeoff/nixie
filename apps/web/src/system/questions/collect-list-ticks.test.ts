@@ -45,6 +45,7 @@ test.each<[string, InputRead]>([
 test.each<[string, InputRead, number[]]>([
   ['the same list', { kind: 'read', input: { beds: ['beans', 'peas'] } }, [1]],
   ['a list on its way', { kind: 'loading' }, [1]],
+  ['a list that can not be read again', { kind: 'none' }, [1]],
   ['a list that changed', { kind: 'read', input: { beds: ['beans', 'leeks'] } }, []],
 ])('it gives %s the ticks you took off before: %j', (_name, read, expected) => {
   const ticks = collectListTicks(

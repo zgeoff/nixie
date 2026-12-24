@@ -25,18 +25,14 @@ export type InputRead =
 
 const NONE_OFF: ReadonlySet<number> = new Set();
 
-// The ticks of each line that is a list, by its label. A list whose lines don't match the input one for
-// one gets none, because a tick could then stand for another item. Ticks taken off an older list count
-// for nothing once the list changed.
+// The ticks of each list, by its label. A list whose lines don't match the input one for one gets none,
+// because a tick could stand for another item. What you took out counts until the list changes, also
+// while the input can't be read, so an approval never sends it.
 export function collectListTicks(
   fields: readonly QuestionField[],
   read: InputRead,
   kept: ReadonlyMap<string, KeptTicks>,
 ): ReadonlyMap<string, ListTicks> {
-  if (read.kind === 'none') {
-    return new Map();
-  }
-
   return new Map(
     fields.flatMap((field): (readonly [string, ListTicks])[] => {
       if (!('value' in field) || !('edit' in field) || field.edit?.kind !== 'list') {
@@ -47,10 +43,12 @@ export function collectListTicks(
       const lines = field.value.split('\n');
       const earlier = kept.get(field.label);
 
-      if (read.kind === 'loading') {
+      if (read.kind !== 'read') {
         const off = earlier?.off ?? NONE_OFF;
 
-        return [[field.label, { path, lines, items: null, off }]];
+        return read.kind === 'none' && off.size === 0
+          ? []
+          : [[field.label, { path, lines, items: null, off }]];
       }
 
       const items = pickPath(read.input, path);
