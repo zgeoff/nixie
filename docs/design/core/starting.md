@@ -126,8 +126,8 @@ These settings join the ones built. A deployment changes nothing else from outsi
 - The schema requires no setting, so a command can go on with what was read. Each command checks for
   the settings it needs, and `start` alone checks that the model's settings fit together.
 - `install`, `start`, `backup`, `stage-backup`, `restore` and `export` refuse. `enrol-code`,
-  `health` and `check-encoder` print the same lines and go on, because you may need them to get back
-  in.
+  `sessions`, `session-label`, `passkeys`, `health` and `check-encoder` print the same lines and go
+  on, because you may need them to get back in.
 - An empty value counts as left out.
 - Kubernetes sets `NIXIE_PORT` too, for a service named nixie. A value that starts with `tcp://`
   gets the line about `enableServiceLinks`.

@@ -242,8 +242,9 @@ you remove the last passkey. The form is on the `/lock` page today. Move it here
 from the menu, so that one page holds all of this. It says that notifications hide their details
 even while the browser is open, and that a call keeps playing when the browser locks by itself.
 
-**Lock now** stays in the header, and shows only while you have a passkey. The cover says "Lost your
-passkey? Sign out and enrol this browser again with a new code." Both are NEW in the web client.
+**Lock now** stays in the header, and shows only while you have a passkey. It also shows when the
+page can't tell, such as offline. The cover says "Lost your passkey? Sign out and enrol this browser
+again with a new code." Both are NEW in the web client.
 
 ### What nixie keeps
 

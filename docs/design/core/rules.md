@@ -228,7 +228,7 @@ host. A feature's page owns its own.
 | `allow-reads`                                                                                                | anyone read, outside nixie too                                                               |
 | `allow-undoable-changes`                                                                                     | a change happen inside nixie that you can undo                                               |
 | `allow-reminder-cancel`                                                                                      | a reminder be cancelled, or one of its times skipped                                         |
-| `allow-sign-in`, `allow-host-codes`, `allow-log-export`                                                      | a device sign in, and the host make a code and export the log                                |
+| `allow-sign-in`, `allow-host-codes`, `allow-log-export`, `allow-host-passkey-removal`                        | a device sign in, and the host make a code, export the log and remove a passkey              |
 | `allow-tasks`                                                                                                | a task be created, messaged, stopped or ended, and its time skipped or moved                 |
 | `allow-skills`, `allow-notebook`                                                                             | a skill be written, edited or retired, and a note be linked or retired                       |
 | of [mail](../features/mail.md)                                                                               | a mail go to `@known`, `@owner` or `@assistant`                                              |
