@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { defineFeature, done } from '@heynixie/kernel';
+import { createKernelPorts, defineFeature, done } from '@heynixie/kernel';
 import type { JsonObject } from '@heynixie/kernel';
 import {
   buildMarket,
@@ -3069,7 +3069,7 @@ test('it lets a read that never asks run past a rule that asks, and tests it the
 });
 
 test('it gives the cards that wait, without one put off or one that is left out', async () => {
-  const ctx = await startDeskHost();
+  const ctx = await startDeskHost({ ports: createKernelPorts() });
 
   const readWaiting = () => ctx.testHost.host.readPorts((wired) => ctx.rules.waiting.read(wired));
 
