@@ -42,8 +42,8 @@ bun verify browser snapshot --until-text 'textbox "Message"'
 bun verify http request --method POST --path /control/devices
 ```
 
-- `bun verify sign-in` does the same in one command for every other feature, and does nothing when
-  the browser has a session.
+- For every other feature, run `bun verify sign-in`. It does the same in one command, and does
+  nothing when the browser has a session.
 - For the wrong-code path, run `browser reset`, open `/`, type a made-up code into "Enrolment code"
   with `browser type`, press "Enrol" with `browser click`, and read the alert with
   `browser snapshot`.
@@ -74,7 +74,7 @@ bun verify http request --method POST --path /control/devices
 ## Gotchas
 
 - `sign-in` and `enrol-code` press "Not now" on the offer of a passkey.
-- You never answer a passkey sheet, because the browser holds passkeys in software and accepts each
+- Leave each passkey sheet alone, because the browser holds passkeys in software and accepts each
   sheet by itself. Only the Devices page opens the dialog "Add a passkey" while nixie holds one.
 - One tap covers most presses of the next 10 minutes. Run `action advance-clock --minutes 11` to
   make the next press take a tap.
