@@ -849,6 +849,7 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'files_look',
       'files_send',
       'log_read',
+      'mcp_list_servers',
       'memory_edit',
       'memory_pin',
       'memory_recall',
