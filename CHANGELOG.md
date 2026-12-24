@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.183.1](https://github.com/zgeoff/nixie/compare/v0.183.0...v0.183.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **server:** stop cutting off slow calls after 10 seconds ([#2552](https://github.com/zgeoff/nixie/issues/2552)) ([be96fc8](https://github.com/zgeoff/nixie/commit/be96fc8bdab818e9d00f94d331f0dae84391b6d6))
+
 ## [0.183.0](https://github.com/zgeoff/nixie/compare/v0.182.4...v0.183.0) (2026-12-24)
 
 
