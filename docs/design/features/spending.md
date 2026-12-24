@@ -116,7 +116,7 @@ interface Charge {
 
 type Room =
   | { kind: 'room' }
-  // '2026-11-04', or null when the tool stays off until you raise the allowance
+  // '2026-11-04', or null when no new day starts the tool again
   | { kind: 'no-room'; period: 'day' | 'week' | 'month'; resetsOn: string | null };
 ```
 
@@ -188,13 +188,26 @@ it, the page shows dollars alone and says why. An app with no wallet refuses it.
   is then `null`, and the refusal says that the tool waits until you raise the allowance.
 - When nixie can't read an allowance that you set, or can't read every charge, there is no room, and
   the page says why. Falling back to the app's list could raise an allowance that you lowered. Set
-  an allowance again to go on. The other tools then start from the app's list, and the page says so
-  before you do it. nixie reads the charges again at its next start.
+  an allowance again to go on. The other tools then start from the app's list, and the page shows
+  those amounts before you save.
+- nixie reads the charges again at its next start. A charge whose record is damaged stays unread at
+  every start. To go on without it, save an allowance. nixie then keeps the latest date that any
+  zone has at that moment and adds 2 days, in case the clock is a little wrong. Each allowance
+  counts from its first new day, week or month after that date, and waits until then. So the lost
+  charge never lets a tool past an allowance. A tool with an allowance for the month can wait more
+  than a month. One with no limit doesn't wait, so choose **No limit** for the month to use it
+  sooner.
+- Once you have gone on past a damaged record of the charges or the allowances, nixie doesn't notice
+  a second one of the same kind. When a start reads them all again, the next charge ends this, and a
+  new loss stops the tools again.
 - The day is the date in your zone when the charge is made. When the zone can't be read, it is the
   date in UTC, so a fault never lets a call go free. A week starts on Monday.
 - A tool's day never goes back past its newest charge. When you fly west, or write from a device in
   another zone, the day it already used stays used. A newest charge more than 2 days ahead came from
   a wrong clock, and doesn't count for this.
+- A wrong clock can give an allowance once more for each day that it shows. While the host's clock
+  is set back or ahead by more than 2 days, the tools count in the day that the clock shows. When
+  the clock is right again, they count in the real day, with what it already used.
 - A key that was charged already returns `room` and charges nothing. So a send that tries again has
   one charge.
 - A key belongs to its tool, so one paid feature never rides on the charge of another.
@@ -263,11 +276,11 @@ The page is `/spending`.
   allowance in a field with **No limit** and **Save**. Its charges open under it. A tool with none
   left says when it works again. When no new day helps, the page says why and what to do:
 
-  | Why the tool stopped                  | What the page tells you to do                                |
-  | ------------------------------------- | ------------------------------------------------------------ |
-  | One charge is more than an allowance  | Raise that allowance                                         |
-  | nixie can't read an allowance you set | Set it again. The other tools then start from the app's list |
-  | nixie can't read every charge         | Restart nixie, which reads them all again                    |
+  | Why the tool stopped                  | What the page tells you to do                                                                        |
+  | ------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+  | One charge is more than an allowance  | Raise that allowance                                                                                 |
+  | nixie can't read an allowance you set | Set one again. The others then go back to the app's list                                             |
+  | nixie can't read every charge         | Restart nixie. When that doesn't help, save an allowance again. The tools then wait for a new period |
 
 - **Models** follow, by provider, each model with today and this month. A line says that these are
   list prices, and that a plan costs what you pay for the plan.
