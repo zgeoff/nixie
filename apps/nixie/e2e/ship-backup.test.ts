@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { writeQuickRepository } from '@heynixie/backup-set/test-utils';
 import { buildWAVBytes } from '@heynixie/files/test-utils';
 import { resolveProgram } from '@zgeoff/rig/e2e';
+import { toSettledResult } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { run } from '@zgeoff/testing/process';
@@ -81,8 +82,8 @@ async function setupTest() {
         .parse(JSON.parse(listed.split('\n')[0] ?? '')).snapshotID,
 
     // Gathers a pair from the sets that wait, and resolves to its folder.
-    copyFromSet: (set: string, name: string) => {
-      const pair = join(folder, 'pair');
+    copyFromSet: (set: string, name: string, pairName = 'pair') => {
+      const pair = join(folder, pairName);
 
       mkdirSync(pair, { recursive: true });
       copyFileSync(join(backupDir, set, name), join(pair, name));
@@ -319,4 +320,68 @@ test('it stages the next set above the floor once a copy older than the floor is
   const read = await ctx.nixie.connect(resumed, newToken).act('backups.read', {});
 
   expect(read).toMatchObject({ value: { waiting: { set: 2 }, failure: null } });
+});
+
+test('it goes forward to a later backup before the resume, once the restored store is out of the way', async () => {
+  const ctx = await setupTest();
+
+  await using first = await ctx.nixie.start(null);
+
+  const token = await ctx.nixie.enrol(first);
+
+  const client = ctx.nixie.connect(first, token);
+
+  // The set that the start stages, so that the forget replaces it.
+  await ctx.waitForSet('000000000001');
+
+  const older = await client.act('conversation.post', { text: 'Water the ferns.' });
+  const hidden = await client.act('conversation.post', { text: 'Hide the trowel.' });
+
+  invariant(older.kind === 'done' && hidden.kind === 'done', 'nixie took the messages');
+
+  await client.act('conversation.forget', { messageID: hidden.value.messageID });
+  await ctx.waitForSet('000000000002');
+
+  const earlier = ctx.copyFromSet('000000000002', 'nixie.db', 'earlier');
+
+  const newer = await client.act('conversation.post', { text: 'Paint the gate.' });
+  const alsoHidden = await client.act('conversation.post', { text: 'Lock the shed.' });
+
+  invariant(newer.kind === 'done' && alsoHidden.kind === 'done', 'nixie took the messages');
+
+  await client.act('conversation.forget', { messageID: alsoHidden.value.messageID });
+  await ctx.waitForSet('000000000003');
+
+  const later = ctx.copyFromSet('000000000003', 'nixie.db', 'later');
+
+  ctx.copyFromSet('000000000003', 'keys.db', 'later');
+  ctx.copyFromSet('000000000003', 'keys.db', 'earlier');
+
+  await first.stop();
+  await ctx.restore(earlier);
+
+  const refused = await toSettledResult(ctx.restore(later));
+
+  ctx.removeStore();
+
+  await ctx.restore(later);
+
+  await using second = await ctx.nixie.start(null);
+
+  const newToken = await ctx.nixie.enrol(second);
+  const read = await ctx.nixie.connect(second, newToken).act('conversation.read', {});
+
+  invariant(read.kind === 'done', 'nixie reads the conversation');
+
+  expect(refused).toMatchObject({
+    status: 'rejected',
+    reason: { message: expect.stringContaining('move the store aside first') },
+  });
+
+  expect(read.value).toMatchObject([
+    { messageID: older.value.messageID },
+    { messageID: hidden.value.messageID, state: 'forgotten' },
+    { messageID: newer.value.messageID, text: 'Paint the gate.' },
+    { messageID: alsoHidden.value.messageID, state: 'forgotten' },
+  ]);
 });
