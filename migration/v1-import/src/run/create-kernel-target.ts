@@ -37,10 +37,13 @@ export function createKernelTarget<const Role extends string>(
     create: async (store, keyRing: KeyRing, actors, run) => {
       const imported = new Set<string>(actors.map((actor) => actor.role));
 
-      const held: { generated: GeneratedActor[]; summary: ImportSummary | null } = {
-        generated: [],
-        summary: null,
-      };
+      const held: { summary: ImportSummary | null } = { summary: null };
+
+      const makeImport =
+        (generated: readonly GeneratedActor[]) =>
+        async (into: ImportInto<ImportedActor['role']>) => {
+          held.summary = await run(toStagedTarget(into, generated));
+        };
 
       const created = await createInstallation(store, {
         keyRing,
@@ -49,17 +52,12 @@ export function createKernelTarget<const Role extends string>(
         roles: parts.roles,
         importedActors: actors,
         build: (all) => {
-          held.generated = Object.entries(all)
+          const generated = Object.entries(all)
             .filter(([role]) => !imported.has(role))
             .map(([role, actor]) => ({ role, id: actor.id, label: actor.label }));
 
-          return parts.build(all);
+          return { plan: parts.build(all), imports: [makeImport(generated)] };
         },
-        imports: [
-          async (into) => {
-            held.summary = await run(toStagedTarget(into, held.generated));
-          },
-        ],
         summary: () => held.summary,
       });
 

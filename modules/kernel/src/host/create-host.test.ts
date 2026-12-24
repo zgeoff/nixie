@@ -275,8 +275,7 @@ function setupTest() {
           { ...store, close: () => Promise.resolve() },
           {
             ...opening,
-            build: () => buildTestPlan({ features }),
-            imports: [],
+            build: () => ({ plan: buildTestPlan({ features }), imports: [] }),
             importedActors: [{ role: 'owner', id: 'owner', label: 'Owner' }],
           },
         );

@@ -30,8 +30,7 @@ async function setupTest() {
 
   await createInstallation(store, {
     ...opening,
-    build: () => buildTestPlan({ features: [] }),
-    imports: [],
+    build: () => ({ plan: buildTestPlan({ features: [] }), imports: [] }),
   });
 
   // A service whose each use installs a name beside operations: <feature>.rang.

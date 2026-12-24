@@ -2,7 +2,6 @@ import { createInstallation } from '@heynixie/kernel';
 import type { CreatedInstallation, Import, KeyRing } from '@heynixie/kernel';
 import type { Store } from '@heynixie/storage';
 import { openNewStore } from '@heynixie/store-sqlite';
-import invariant from 'tiny-invariant';
 import { StarterRuleError, makeStarterRules } from '../rules/make-starter-rules.ts';
 import type { Nixie, NixieParts } from './build-nixie.ts';
 import { buildNixie } from './build-nixie.ts';
@@ -33,7 +32,7 @@ export async function installNixieHost(
       opened.store,
       opened.keyRing,
       { ...config, clock: deps.clock, ids: deps.ids, log: deps.log },
-      (readActors) => [makeStarterRules(readActors)],
+      (actors) => [makeStarterRules(actors)],
     );
 
     return created.kind === 'created' ? { kind: 'installed' } : created;
@@ -57,15 +56,9 @@ export function createNixieInstallation(
   store: Store,
   keyRing: KeyRing,
   parts: NixieParts,
-  listImports: (readActors: () => Actors) => readonly Import<NixieRole>[],
+  listImports: (actors: Actors) => readonly Import<NixieRole>[],
 ): Promise<CreatedInstallation<NixieRole>> {
-  const held: { actors: Actors | null; nixie: Nixie | null } = { actors: null, nixie: null };
-
-  const readActors = (): Actors => {
-    invariant(held.actors !== null, 'an import ran before the installation had its actors');
-
-    return held.actors;
-  };
+  const held: { nixie: Nixie | null } = { nixie: null };
 
   return resolveStagedCreation(
     createInstallation(store, {
@@ -74,12 +67,10 @@ export function createNixieInstallation(
       ids: parts.ids,
       roles: NIXIE_ROLES,
       build: (actors) => {
-        held.actors = actors;
         held.nixie = buildNixie(actors, parts);
 
-        return held.nixie;
+        return { plan: held.nixie, imports: listImports(actors) };
       },
-      imports: listImports(readActors),
     }),
     () => held.nixie?.built.search ?? null,
   );

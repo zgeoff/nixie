@@ -50,8 +50,7 @@ async function setupTest() {
       createInstallation(store, {
         ...platform,
         roles: wanted,
-        build: () => buildTestPlan({ features: [orchard] }),
-        imports: [],
+        build: () => ({ plan: buildTestPlan({ features: [orchard] }), imports: [] }),
         importedActors: imported,
       }),
 
@@ -111,8 +110,7 @@ async function setupTest() {
       createInstallation(store, {
         ...platform,
         roles,
-        build: () => buildTestPlan({ features: [] }),
-        imports: [],
+        build: () => ({ plan: buildTestPlan({ features: [] }), imports: [] }),
       }),
     startWithTable: async (
       installation: OpenedInstallation,
@@ -296,8 +294,7 @@ test('#openInstallation leaves the copy to the start when only a feature changes
   await createInstallation(ctx.store, {
     ...ctx.platform,
     roles: ctx.roles,
-    build: () => buildTestPlan({ features: [] }),
-    imports: [],
+    build: () => ({ plan: buildTestPlan({ features: [] }), imports: [] }),
   });
 
   const installation = await openInstallation(ctx.store, {
@@ -444,8 +441,7 @@ test('#startHost ends the upgrade before the first worker does its work, so noth
   await createInstallation(ctx.store, {
     ...ctx.platform,
     roles: ctx.roles,
-    build: () => buildTestPlan({ features: [] }),
-    imports: [],
+    build: () => ({ plan: buildTestPlan({ features: [] }), imports: [] }),
   });
 
   const installation = await openInstallation(ctx.store, {
@@ -476,8 +472,7 @@ test('#startHost reports an upgrade whose end step throws, and still starts and 
   await createInstallation(ctx.store, {
     ...ctx.platform,
     roles: ctx.roles,
-    build: () => buildTestPlan({ features: [] }),
-    imports: [],
+    build: () => ({ plan: buildTestPlan({ features: [] }), imports: [] }),
   });
 
   const installation = await openInstallation(ctx.store, {

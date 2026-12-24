@@ -50,9 +50,8 @@ async function setupTest() {
     build: (actors: Readonly<Record<'owner' | 'assistant', Actor>>) => {
       built.push(actors);
 
-      return buildTestPlan({ features: [orchard] });
+      return { plan: buildTestPlan({ features: [orchard] }), imports };
     },
-    imports,
   });
 
   return {
@@ -64,7 +63,7 @@ async function setupTest() {
     createBeside: (shed: Feature, imports: readonly Import<'owner' | 'assistant'>[]) =>
       createInstallation(store, {
         ...creation(imports),
-        build: () => buildTestPlan({ features: [orchard, shed] }),
+        build: () => ({ plan: buildTestPlan({ features: [orchard, shed] }), imports }),
       }),
     createImported: () =>
       createInstallation(store, {
