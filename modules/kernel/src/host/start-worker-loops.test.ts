@@ -404,3 +404,35 @@ test("#start writes a worker's events as the feature's system actor", async () =
 
   expect(actors).toStrictEqual(['system/garden']);
 });
+
+test('#start counts a round that names its failures as failed, and starts the next at the time it gave', async () => {
+  const ctx = setupTest();
+  const atMs: number[] = [];
+
+  const started = await ctx.start((context) => {
+    atMs.push(context.atMs);
+
+    return Promise.resolve({
+      nextAtMs: context.atMs + 5000,
+      failures: [new Error('the hoe broke'), new Error('the rake broke')],
+    });
+  });
+
+  await waitForQuiet();
+
+  ctx.clock.advance(5000);
+
+  await waitForQuiet();
+
+  const status = await started.readStatus();
+
+  expect({ atMs, status, lines: ctx.lines }).toStrictEqual({
+    atMs: [0, 5000],
+    status: expect.objectContaining({
+      value: expect.objectContaining({
+        failing: [{ worker: 'garden.weeder', times: 2, sinceMs: 0, reason: 'the hoe broke' }],
+      }),
+    }),
+    lines: [{ event: 'kernel.worker_failed', worker: 'garden.weeder', error: 'Error' }],
+  });
+});

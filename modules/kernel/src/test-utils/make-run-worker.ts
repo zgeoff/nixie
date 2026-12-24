@@ -40,8 +40,9 @@ export function makeRunWorker(
       signal: stopping,
     });
 
-    // A round that a hold kept from running leaves the worker's failure as it was.
-    if (ended?.isWaiting !== true) {
+    // A round that a hold kept from running, or that still fails at something, leaves the worker's
+    // failure as it was.
+    if (ended?.isWaiting !== true && (ended?.failures ?? []).length === 0) {
       started.opened.context.failures.clearWorker(name);
     }
 

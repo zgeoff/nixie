@@ -6,22 +6,33 @@ import { createMCP } from './create-mcp.ts';
 async function setupTest() {
   const vault = secrets.create({ alsoKnown: new Set() });
   const clock = manualClock(0);
+  const requests: string[] = [];
 
   const testHost = await startTestHost({
     features: [createMCP({ usableBy: ['owner'], clock }).feature],
     services: [vault],
+    workers: 'running',
     network: withSecrets(
       {
         localOrigins: new Set<string>(),
 
-        // The slow server sends no reply until the request is given up. Any other lists one tool.
+        // The slow server sends no reply until the request is given up, and the strict one refuses
+        // every key. Any other lists one tool.
         fetch: (_pass, url, init) => {
-          if (url === 'https://slow.example/mcp') {
+          const server = new URL(url).hostname.replace('.example', '');
+
+          requests.push(server);
+
+          if (server === 'slow') {
             return new Promise((_resolve, reject) => {
               init?.signal?.addEventListener('abort', () => {
                 reject(new Error('given up'));
               });
             });
+          }
+
+          if (server === 'strict') {
+            return Promise.resolve(new Response('no', { status: 401 }));
           }
 
           const tools = [{ name: 'dig', inputSchema: { type: 'object' } }];
@@ -35,32 +46,169 @@ async function setupTest() {
     ),
   });
 
+  const you = testHost.capability();
+
   return {
-    clock,
+    you,
+
+    // The server that each request went to, in order.
+    requests,
     listTools: () => [...testHost.host.effects().keys()].filter((name) => name.endsWith('.dig')),
-    runLister: () => testHost.runWorker('mcp.list-tools'),
-    connect: (server: string) =>
-      testHost.capability().act('mcp.connect', {
+    readFailing: async () => {
+      const status = await you.act('kernel.status', {});
+
+      return status.kind === 'done' ? status.value.failing : status;
+    },
+    readStarted: () => testHost.readKindPayloads('kernel.action-started'),
+    connect: async (server: string) => {
+      await you.act('mcp.connect', {
         server,
         url: `https://${server}.example/mcp`,
         key: 'pear-pear-pear-pear',
-      }),
+      });
+
+      await waitForQuiet();
+    },
+
+    // Moves the time of the host and of the feature, and lets what fell due end.
+    advance: async (durationMs: number) => {
+      clock.advance(durationMs);
+      testHost.clock.advance(durationMs);
+
+      await waitForQuiet();
+    },
   };
 }
 
-test('it gives up on a server that takes over 10 seconds to list its tools, and lists the next', async () => {
+test('it lists a server at once while another that was connected before it stays silent', async () => {
   const ctx = await setupTest();
 
   await ctx.connect('slow');
   await ctx.connect('ready');
 
-  const round = ctx.runLister();
-
-  await waitForQuiet();
-
-  ctx.clock.advance(10_000);
-
-  await expect(round).rejects.toThrow('given up');
-
   expect(ctx.listTools()).toStrictEqual(['ready.dig']);
+});
+
+test('it gives up on a server that takes over 10 seconds to list its tools, and asks it again a minute later', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect('slow');
+  await ctx.advance(10_000);
+  await ctx.advance(59_000);
+
+  const before = [...ctx.requests];
+
+  await ctx.advance(1000);
+
+  expect([before, ctx.requests]).toStrictEqual([['slow'], ['slow', 'slow']]);
+});
+
+test('it waits longer each time a server refuses its key', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect('strict');
+  await ctx.advance(60_000);
+  await ctx.advance(119_000);
+
+  const before = ctx.requests.length;
+
+  await ctx.advance(1000);
+
+  expect([before, ctx.requests.length]).toStrictEqual([2, 3]);
+});
+
+test('it lists a server at once while another waits after a failure, and asks that one no sooner', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect('strict');
+  await ctx.connect('ready');
+
+  expect([ctx.listTools(), ctx.requests]).toStrictEqual([['ready.dig'], ['strict', 'ready']]);
+});
+
+test('it lists a server that is connected again at once, though its last listing failed', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect('strict');
+  await ctx.you.act('mcp.disconnect', { server: 'strict' });
+  await ctx.connect('strict');
+
+  expect(ctx.requests).toStrictEqual(['strict', 'strict']);
+});
+
+test('it shows that a listing keeps failing, also after another server was listed', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect('strict');
+  await ctx.advance(60_000);
+  await ctx.connect('ready');
+
+  const failing = await ctx.readFailing();
+
+  expect(failing).toStrictEqual([
+    {
+      worker: 'mcp.list-tools',
+      times: expect.any(Number),
+      sinceMs: 0,
+      reason: 'the server refused the key',
+    },
+  ]);
+});
+
+test.each([
+  ['the path', 'https://orchard.example/pear-pear-pear/mcp'],
+  ['the path, percent-encoded', 'https://orchard.example/%70ear%2Dpear-pear/mcp'],
+  ['a part of the path that the address drops', 'https://orchard.example/pear-pear-pear/../mcp'],
+  ['a path that a line break splits', 'https://orchard.example/pear-\npear-pear/mcp'],
+  ['the host, in capitals', 'https://PEAR-PEAR-PEAR.example/mcp'],
+])('it refuses a key in %s, and keeps no record of the try', async (_part, url) => {
+  const ctx = await setupTest();
+
+  const refused = await ctx.you.act('mcp.connect', {
+    server: 'orchard',
+    url,
+    key: 'pear-pear-pear',
+  });
+
+  const started = await ctx.readStarted();
+
+  expect({ refused, started }).toStrictEqual({
+    refused: {
+      kind: 'invalid',
+      issues: [
+        {
+          path: ['url'],
+          message: 'leave the key out of the address, because nixie keeps the address in its log',
+          code: 'custom',
+        },
+      ],
+    },
+    started: [],
+  });
+});
+
+test('it refuses a key in the name of the server, and keeps no record of the try', async () => {
+  const ctx = await setupTest();
+
+  const refused = await ctx.you.act('mcp.connect', {
+    server: 'pearpear1',
+    url: 'https://orchard.example/mcp',
+    key: 'pearpear1',
+  });
+
+  const started = await ctx.readStarted();
+
+  expect({ refused, started }).toStrictEqual({
+    refused: {
+      kind: 'invalid',
+      issues: [
+        {
+          path: ['server'],
+          message: 'leave the key out of the name, because nixie keeps the name in its log',
+          code: 'custom',
+        },
+      ],
+    },
+    started: [],
+  });
 });

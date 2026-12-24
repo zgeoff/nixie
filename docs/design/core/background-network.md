@@ -60,6 +60,14 @@ interface Reach {
   coveredBy?: ActionID;
 }
 
+// What a round returns.
+interface NextWake {
+  nextAtMs: number | null;
+
+  // Each thing the round still fails at, for a worker that keeps a wait of its own for each
+  failures?: readonly unknown[];
+}
+
 interface WorkerContext<S extends Scope> {
   // …existing fields
   network: FeatureNetwork; // for looking. A change outside is an action
@@ -139,6 +147,10 @@ interface ServiceContext {
 - A request of a round that gets no byte for 60 seconds is cut off.
 - Only a failure doubles `backOffMs`. The wait after a round that left due work is always `first`,
   and a success sets the wait back.
+- A round that throws waits its back-off, whatever commits. A round that returns `failures` counts
+  as failed, with the first as its reason. It has no back-off: the next one starts at `nextAtMs`, or
+  at a commit that wakes the worker. So one server that fails holds up no other. A place that the
+  rules refuse is no failure there either.
 - When a round throws an error that carries `retryAfterMs`, the next one waits the longer of that
   and the back-off.
 

@@ -145,6 +145,9 @@ export async function startMCPHost(origins: readonly string[]) {
       return offeredSchema.parse(question?.reason).reason.detail.always;
     },
 
+    // The file of the store as it is on disk.
+    storePath: store.dataPath,
+
     // Stops this host and starts another on the same store, and returns yours on it.
     restart: async () => {
       await nixie.stop({ graceMs: 0 });

@@ -402,3 +402,26 @@ test('it erases the place from the record of a ruling with what the round read i
 
   expect(payloads).toMatchObject([{ kind: 'erased' }]);
 });
+
+test('it counts no failure for a place that the rules refuse, when a round names its failures', async () => {
+  const ctx = await setupTest({ workers: 'running' });
+
+  ctx.rules.kind = 'deny';
+
+  ctx.poll.work = async (context) => {
+    const asked = await Promise.allSettled([context.network.fetch('https://mail.example/changes')]);
+
+    return {
+      nextAtMs: null,
+      failures: asked.flatMap((answer) => (answer.status === 'rejected' ? [answer.reason] : [])),
+    };
+  };
+
+  await ctx.advanceBy(120_000);
+
+  const status = await ctx.capability().act('kernel.status', {});
+
+  expect(status).toMatchObject({
+    value: { failing: [], refusedPlaces: [{ origin: 'https://mail.example' }] },
+  });
+});

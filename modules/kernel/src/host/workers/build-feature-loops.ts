@@ -96,7 +96,15 @@ export function buildFeatureLoops(
         };
 
         try {
-          return await worker.work(context);
+          const ended = await worker.work(context);
+
+          // Health shows a place that the rules kept the round from, and that is no failure.
+          return ended?.failures === undefined
+            ? ended
+            : {
+                ...ended,
+                failures: ended.failures.filter((failure) => !(failure instanceof RuledOutError)),
+              };
         } catch (error) {
           // Health shows the place that the rules kept the round from, and the worker did not fail.
           if (error instanceof RuledOutError) {

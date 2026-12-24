@@ -139,6 +139,9 @@ vault.scrubBytes(fileBytes); // → the bytes without any secret, or the same ar
 vault.scanText(text, { shapes: true }); // → { rule: 'kept' } | { rule: 'github-pat' } | null
 vault.scanText(url, { shapes: true, isAddress: true }); // the same, and its host in any letter case
 vault.scrubPayload({ kind, clear, payload }); // → the payload without the secrets in alsoKnown
+
+// For a feature that is given a secret beside a text it will keep, before either is stored.
+isSecretInText(key, url, { isAddress: true }); // → true when the text holds it, as scanText finds one
 ```
 
 ### Showing a value

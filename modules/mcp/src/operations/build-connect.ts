@@ -1,5 +1,6 @@
 import { RESERVED_NAMES, done, refuse } from '@heynixie/kernel';
 import type { Operation, WiredRead } from '@heynixie/kernel';
+import { isSecretInText } from '@heynixie/secrets';
 import { z } from 'zod';
 import { parseServerAddress } from '../address/parse-server-address.ts';
 import { toServerAddress } from '../address/to-server-address.ts';
@@ -11,7 +12,7 @@ import type { Keys, MCPScope } from '../types.ts';
 // bytes, where a server can write a number in a form that reads as the key later, so a key can't be one.
 const MIN_KEY_CHARS = 8;
 
-const connectInput = z.strictObject({
+const connectFields = z.strictObject({
   server: z
     .string()
     .regex(/^[a-z][a-z0-9]{0,31}$/u, 'use up to 32 lowercase letters and digits, a letter first')
@@ -27,7 +28,7 @@ const connectInput = z.strictObject({
         return z.NEVER;
       }
 
-      return parsed.url;
+      return { typed: text, url: parsed.url };
     })
     .describe('The address of the server, such as https://garden.example/mcp.'),
   key: z
@@ -37,6 +38,31 @@ const connectInput = z.strictObject({
     .regex(/^[!-~]+$/u, 'paste the key alone, with no space or line break in it')
     .regex(/[^\d.+eE-]/u, 'paste a key that has more in it than a number')
     .describe('The key or token to paste.'),
+});
+
+// The log keeps the name, the address as the user typed it and the address in nixie's own form, for
+// good. It keeps the input of an action that its check refuses too, and never one that breaks the
+// schema, so the schema is what refuses a key in any of them.
+const connectInput = connectFields.transform((input, ctx) => {
+  const addresses = [input.url.typed, input.url.url];
+
+  if (addresses.some((address) => isSecretInText(input.key, address, { isAddress: true }))) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['url'],
+      message: 'leave the key out of the address, because nixie keeps the address in its log',
+    });
+  }
+
+  if (isSecretInText(input.key, input.server)) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['server'],
+      message: 'leave the key out of the name, because nixie keeps the name in its log',
+    });
+  }
+
+  return { server: input.server, url: input.url.url, key: input.key };
 });
 
 const connectOutput = z.object({ server: z.string(), state: z.literal('listing') });

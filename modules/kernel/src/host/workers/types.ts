@@ -51,6 +51,10 @@ export interface NextWake {
   // The clock time of the worker's next timed work, or null when it has none. Read it after the
   // round's last write, because the round's own commits don't wake the worker.
   readonly nextAtMs: number | null;
+
+  // Each thing that the round still fails at, for a worker that keeps a wait of its own for each. The
+  // round counts as failed with the first, and a commit still wakes the worker, as after a success.
+  readonly failures?: readonly unknown[];
 }
 
 export interface WorkerActOptions {

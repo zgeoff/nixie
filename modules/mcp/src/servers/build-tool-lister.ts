@@ -1,13 +1,16 @@
-import type { Clock, Worker } from '@heynixie/kernel';
+import type { Clock, Worker, WorkerContext } from '@heynixie/kernel';
 import { toSettledResult } from '@zgeoff/std';
 import { MCP_KINDS, SERVER_SUBJECT_TYPE } from '../constants.ts';
-import type { Keys, MCPScope } from '../types.ts';
+import type { ConnectedServer, Keys, MCPScope } from '../types.ts';
 import { listTools } from '../wire/list-tools.ts';
+import { buildListingRetry } from './build-listing-retry.ts';
+import type { ListingRetry } from './build-listing-retry.ts';
+import { collectListings } from './collect-listings.ts';
 import type { ServerList } from './create-server-list.ts';
 
 const EVERY_MS = 60 * 60_000;
 
-// Flat, because a server that never answers must not hold up one that was connected since.
+// For a round that broke. A server that fails its listing has a wait of its own.
 const BACK_OFF_MS = 60_000;
 
 // Lists the tools of each server once, after it is connected. The user's own action stands in for
@@ -17,55 +20,86 @@ export function buildToolLister(
   keys: Pick<Keys, 'seal'>,
   clock: Clock,
 ): Worker<MCPScope> {
-  const collectUnlisted = () => list.list().filter((server) => server.tools === null);
+  // In memory, so a restart asks each server again at once.
+  const retries = new Map<string, ListingRetry>();
+
+  // A round reaches only the servers it named at its start. So one that is connected since ends the
+  // round, and the next lists it beside those that were cut short.
+  const round = { servers: list.list(), connected: new AbortController() };
+
+  list.onConnected(() => {
+    round.connected.abort();
+  });
+
+  const listServer = async (
+    context: WorkerContext<MCPScope>,
+    server: ConnectedServer,
+    ended: AbortSignal,
+  ): Promise<void> => {
+    if (ended.aborted) {
+      return;
+    }
+
+    try {
+      const line = {
+        url: server.address.url,
+        network: context.network,
+        key: keys.seal(server.keyRef),
+      };
+
+      const tools = await withLimit(clock, ended, (signal) => listTools(line, signal));
+
+      await context.write((tx) =>
+        tx.append({
+          kind: MCP_KINDS.listed,
+          subject: { type: SERVER_SUBJECT_TYPE, id: server.connectionID },
+          payload: { tools: [...tools] },
+        }),
+      );
+    } catch (error) {
+      // A listing that was cut short says nothing of the server.
+      if (!ended.aborted) {
+        const previous = retries.get(server.connectionID);
+
+        retries.set(server.connectionID, buildListingRetry(previous, error, clock.now()));
+      }
+    }
+  };
 
   return {
     name: 'list-tools',
     everyMs: EVERY_MS,
     backOffMs: BACK_OFF_MS,
     wakesOn: { kinds: [MCP_KINDS.connected] },
-    reaches: () =>
-      collectUnlisted().map((server) => ({
+    reaches: () => {
+      round.connected = new AbortController();
+
+      round.servers = list.list().filter((server) => server.tools === null);
+
+      return round.servers.map((server) => ({
         origin: server.address.origin,
         coveredBy: server.connectedBy,
-      })),
+      }));
+    },
     work: async (context) => {
-      const failures: Error[] = [];
+      const ended = AbortSignal.any([context.signal, round.connected.signal]);
+      const listings = collectListings(round.servers, retries, clock.now());
 
-      for (const server of collectUnlisted()) {
-        if (context.closing.aborted) {
-          return;
-        }
+      await Promise.all(listings.due.map((server) => listServer(context, server, ended)));
 
-        try {
-          const line = {
-            url: server.address.url,
-            network: context.network,
-            key: keys.seal(server.keyRef),
-          };
+      const left = list.list().filter((server) => server.tools === null);
 
-          const tools = await withLimit(clock, context.signal, (signal) => listTools(line, signal));
+      const leftIDs = new Set(left.map((server) => server.connectionID));
 
-          await context.write((tx) =>
-            tx.append({
-              kind: MCP_KINDS.listed,
-              subject: { type: SERVER_SUBJECT_TYPE, id: server.connectionID },
-              payload: { tools: [...tools] },
-            }),
-          );
-        } catch (error) {
-          const failure =
-            error instanceof Error ? error : new Error('a listing failed', { cause: error });
-
-          failures.push(failure);
+      for (const connectionID of retries.keys()) {
+        if (!leftIDs.has(connectionID)) {
+          retries.delete(connectionID);
         }
       }
 
-      const [first] = failures;
+      const after = collectListings(left, retries, clock.now());
 
-      if (first !== undefined) {
-        throw first;
-      }
+      return { nextAtMs: after.nextAtMs, failures: after.failures };
     },
   };
 }
