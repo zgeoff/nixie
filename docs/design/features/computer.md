@@ -50,7 +50,7 @@ Everything else stays as in v1. A builder could overlook these:
 
 - One desktop serves the conversation and every task, and one act runs on it at a time.
 - A click on a plain link is a read on any site, so it never asks. Any other control asks on a site
-  you haven't marked as known.
+  you haven't marked as known, and so does a download through one.
 - While you hold the computer, the assistant can look and can't move anything. It can read a page,
   take a picture and read a file. A click, a fill, typing, a command, a sign-in and a payment wait
   for you. Everything else is refused at once with `taken-over`.
@@ -131,8 +131,8 @@ const computer = createComputer({
 
 connections: [computer.watch], // the web server's live connections
 
-// Consent. A card for a click or a fill never offers to allow every click.
-neverStanding: ['computer.browser-click', 'computer.browser-fill'],
+// Consent. A card for a click, a fill or a download never offers to allow every one.
+neverStanding: ['computer.browser-click', 'computer.browser-fill', 'computer.browser-download'],
 
 // Starter rules. Reads are covered by allow-reads.
 { name: 'allow-acting-on-known-sites', ruling: 'allow', effects: ['computer.fetch', 'computer.send', 'computer.screen-act'], impact: { destinations: [{ kind: 'host', in: ['@known', '@owner', '@assistant'] }] } },
@@ -142,15 +142,15 @@ neverStanding: ['computer.browser-click', 'computer.browser-fill'],
 { name: 'allow-solving', ruling: 'allow', effects: ['computer.fetch', 'computer.send'], impact: { destinations: [{ kind: 'host', in: [solver.host] }] } },
 ```
 
-| Operation, each `computer.…`                                                                       | Who may call it  | Counts as                                                                                 |
-| -------------------------------------------------------------------------------------------------- | ---------------- | ----------------------------------------------------------------------------------------- |
-| `browser-open`, `browser-navigate`, `browser-reload`, `browser-download`                           | threads          | `computer.fetch`, a read                                                                  |
-| `browser-read`, `browser-screenshot`, `browser-scroll`, `screenshot`, `screen-scroll`, `read-file` | threads          | a read                                                                                    |
-| `browser-click`, `browser-fill`                                                                    | threads          | a click on a plain link is `computer.fetch`, a read. Anything else is `computer.send` too |
-| `screen-click`, `screen-type`                                                                      | threads          | `computer.screen-act` in the browser, and `computer.window-act` in any other window       |
-| `run`, `write-file`, `export-file`, `browser-close`                                                | threads          | its own name                                                                              |
-| `hand-over`, `cancel-hand-over`, `take-back`                                                       | the conversation | its own name                                                                              |
-| `watch`, `take-over`, `hand-back`                                                                  | you alone        | its own name                                                                              |
+| Operation, each `computer.…`                                                                       | Who may call it  | Counts as                                                                           |
+| -------------------------------------------------------------------------------------------------- | ---------------- | ----------------------------------------------------------------------------------- |
+| `browser-open`, `browser-navigate`, `browser-reload`                                               | threads          | `computer.fetch`, a read                                                            |
+| `browser-read`, `browser-screenshot`, `browser-scroll`, `screenshot`, `screen-scroll`, `read-file` | threads          | a read                                                                              |
+| `browser-click`, `browser-fill`, `browser-download`                                                | threads          | a plain link is `computer.fetch`, a read. Any other control is `computer.send` too  |
+| `screen-click`, `screen-type`                                                                      | threads          | `computer.screen-act` in the browser, and `computer.window-act` in any other window |
+| `run`, `write-file`, `export-file`, `browser-close`                                                | threads          | its own name                                                                        |
+| `hand-over`, `cancel-hand-over`, `take-back`                                                       | the conversation | its own name                                                                        |
+| `watch`, `take-over`, `hand-back`                                                                  | you alone        | its own name                                                                        |
 
 "Threads" means the conversation and the tasks. No starter rule covers `computer.window-act`, so an
 act on another window asks, as in v1.
@@ -229,7 +229,8 @@ async function openDesktop(opening: DesktopOpening | null, signal): Promise<Open
 
 | The action                                             | `destinations`                | `contacts` | Opens the desktop with |
 | ------------------------------------------------------ | ----------------------------- | ---------- | ---------------------- |
-| opens, navigates to or downloads from an address       | its host                      | `'any'`    | its own attempt        |
+| opens or navigates to an address                       | its host                      | `'any'`    | its own attempt        |
+| downloads through a control of an open page            | the page's host, and a link's | `'any'`    | its own attempt        |
 | runs a command, or reads, writes or exports a file     | none                          | `'any'`    | its own attempt        |
 | watches or takes over                                  | none                          | `'any'`    | itself                 |
 | reads, pictures, scrolls, clicks or fills an open page | the page's host, and a link's | `[]`       | the last opening       |
@@ -263,7 +264,7 @@ async function openDesktop(opening: DesktopOpening | null, signal): Promise<Open
 | `browser-screenshot` | `tabID`, `control?`                                      | Saves a view. Refused while a filled card or a locked password is on the page, with that reason                                                                         |
 | `browser-scroll`     | `tabID`, `to: 'up', 'down' or a control`                 | Saves a view                                                                                                                                                            |
 | `browser-close`      | `tabID`                                                  |                                                                                                                                                                         |
-| `browser-download`   | `viewID`, `control`                                      | Saves the file in the desktop's folder, 25 MiB at most. The result gives its path                                                                                       |
+| `browser-download`   | `viewID`, `control`                                      | Saves the file in the desktop's folder, 25 MiB at most. The result gives its path. It presses the control, so a button counts as a click does                           |
 | `browser-click`      | `viewID`, `control`                                      | A link is plain when its address is in the page and no script handles it                                                                                                |
 | `browser-fill`       | `viewID`, `control`, `value`, `submit?: true`            | One field. An empty value clears it, and `submit` presses Enter in it. Refuses a value that holds a secret, and names `vault.sign-in` when the control takes a password |
 
