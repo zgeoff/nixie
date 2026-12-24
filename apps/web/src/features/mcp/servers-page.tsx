@@ -48,10 +48,15 @@ interface ShownServersProps {
 function ShownServers(props: ShownServersProps): ReactNode {
   const read = props.read;
   const [isOpen, setOpen] = useState(false);
+  const isEmpty = read.servers.length === 0;
+
+  const closeForm = () => {
+    setOpen(false);
+  };
 
   return (
     <>
-      {read.servers.length === 0 ? (
+      {isEmpty ? (
         <p>No server is connected.</p>
       ) : (
         <ul className={pageStyles.list}>
@@ -60,14 +65,8 @@ function ShownServers(props: ShownServersProps): ReactNode {
           ))}
         </ul>
       )}
-      {isOpen || read.servers.length === 0 ? (
-        <ServerForm
-          onClose={() => {
-            setOpen(false);
-          }}
-          returnURL={read.returnURL}
-          server={null}
-        />
+      {isOpen || isEmpty ? (
+        <ServerForm onClose={isEmpty ? null : closeForm} returnURL={read.returnURL} server={null} />
       ) : (
         <button
           className={pageStyles.button}

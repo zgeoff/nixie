@@ -4,6 +4,7 @@ import { PressWait } from '../../system/act/press-wait.tsx';
 import { runForValue } from '../../system/act/run-for-value.ts';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
+import { useSecretPress } from '../../system/act/use-secret-press.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ReturnAddress } from './return-address.tsx';
@@ -19,7 +20,7 @@ export interface SignInControlProps {
 export function SignInControl(props: SignInControlProps): ReactNode {
   const server = props.server;
   const find = usePress('mcp.find-sign-in', server);
-  const begin = usePress('mcp.sign-in', server);
+  const begin = useSecretPress('mcp.sign-in');
 
   const signIn = useMutation({
     mutationFn: async () => {

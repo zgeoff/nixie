@@ -43,10 +43,11 @@ test('it says that no server is connected, and shows the form', async () => {
 
   const form = await ctx.page.findByRole('form', { name: 'Connect a server' });
 
-  expect([ctx.page.queryByText('No server is connected.'), form]).toStrictEqual([
-    expect.anything(),
-    expect.anything(),
-  ]);
+  expect([
+    ctx.page.queryByText('No server is connected.'),
+    form,
+    ctx.page.queryByRole('button', { name: 'Cancel' }),
+  ]).toStrictEqual([expect.anything(), expect.anything(), null]);
 });
 
 test('it connects a server with a key, then takes the key off the page', async () => {
@@ -73,6 +74,21 @@ test('it connects a server with a key, then takes the key off the page', async (
       },
     },
   ]);
+});
+
+test('it asks for the name, the address and the key before it connects a server', async () => {
+  const ctx = setupTest({});
+
+  const connect = await ctx.page.findByRole('button', { name: 'Connect it' });
+
+  await ctx.user.click(connect);
+
+  expect([
+    ctx.page.getByLabelText('Name').hasAttribute('required'),
+    ctx.page.getByLabelText('Address').hasAttribute('required'),
+    ctx.page.getByLabelText('Key').hasAttribute('required'),
+    ctx.readPresses(),
+  ]).toStrictEqual([true, true, true, []]);
 });
 
 test('it shows the return address beside the client ID of a server that you sign in to', async () => {
@@ -106,18 +122,20 @@ test('it says why a server was not connected, and keeps what you typed', async (
 
   ctx.stub.updateResult('mcp.connect', {
     kind: 'invalid',
-    issues: [{ path: ['key'], message: 'paste a key, or say how to sign in' }],
+    issues: [{ path: ['key'], message: 'paste the key alone' }],
   });
 
   const name = await ctx.page.findByLabelText('Name');
 
   await ctx.user.type(name, 'orchard');
+  await ctx.user.type(ctx.page.getByLabelText('Address'), 'https://orchard.example/mcp');
+  await ctx.user.type(ctx.page.getByLabelText('Key'), 'pear');
   await ctx.user.click(ctx.page.getByRole('button', { name: 'Connect it' }));
 
   const alert = await ctx.page.findByRole('alert');
 
   expect([alert.textContent, name]).toStrictEqual([
-    'The server was not connected. nixie refused it: paste a key, or say how to sign in.',
+    'The server was not connected. nixie refused it: paste the key alone.',
     expect.toSatisfy((field: HTMLInputElement) => field.value === 'orchard'),
   ]);
 });
@@ -176,7 +194,9 @@ test('it says what keeps a server from working and when nixie tries it again', a
   const status = await ctx.page.findByRole('status');
 
   expect([status.textContent, status.querySelector('time')?.dateTime]).toStrictEqual([
-    expect.stringContaining('It keeps failing: the server refused the key. nixie tries it again'),
+    expect.stringContaining(
+      'nixie keeps failing to list its tools: the server refused the key. It tries again',
+    ),
     '2027-01-15T08:01:00.000Z',
   ]);
 });
@@ -200,8 +220,13 @@ test('it finds the site of a server and opens it when you sign in', async () => 
     expect(ctx.readOpened()).toStrictEqual(['https://accounts.example/authorize?state=1']);
   });
 
-  expect(ctx.readPresses()).toStrictEqual([
-    { operation: 'mcp.find-sign-in', input: { server: 'orchard' } },
+  // nixie refuses an ID for a press whose answer it keeps no copy of
+  expect(ctx.stub.calls.filter((call) => call.operation !== 'mcp.list-servers')).toStrictEqual([
+    {
+      operation: 'mcp.find-sign-in',
+      input: { server: 'orchard' },
+      clientActionID: expect.any(String),
+    },
     { operation: 'mcp.sign-in', input: { server: 'orchard' } },
   ]);
 });

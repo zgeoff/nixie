@@ -29,8 +29,10 @@ export function ServerRow(props: ServerRowProps): ReactNode {
       <span className={pageStyles.muted}>{formatServerAccess(server)}</span>
       {server.trouble === null ? null : (
         <p role="status">
-          {server.isUnhealthy ? 'It keeps failing' : 'It failed'}: {server.trouble.reason}. nixie
-          tries it again <ShownTime atMs={server.trouble.nextTryAtMs} />.
+          {server.isUnhealthy
+            ? 'nixie keeps failing to list its tools'
+            : 'nixie could not list its tools'}
+          : {server.trouble.reason}. It tries again <ShownTime atMs={server.trouble.nextTryAtMs} />.
         </p>
       )}
       <ServerTools server={server} />

@@ -16,13 +16,16 @@ export interface ServerFormProps {
   // The server to change, or null to connect a new one.
   readonly server: ShownServer | null;
   readonly returnURL: string | null;
-  readonly onClose: () => void;
+
+  // Null while no server is connected, because the form then stays.
+  readonly onClose: (() => void) | null;
 }
 
 // Connects a server, or changes one that is connected. nixie never shows a key again, so a change
 // starts with an empty one, which keeps the key as it is.
 export function ServerForm(props: ServerFormProps): ReactNode {
   const server = props.server;
+  const onClose = props.onClose;
   const press = usePress('mcp.connect', server);
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<ServerDraft>(() => buildDraft(server));
@@ -31,8 +34,7 @@ export function ServerForm(props: ServerFormProps): ReactNode {
     mutationFn: () => runOperation(press, buildConnectInput(draft, server !== null)),
     onSuccess: () => {
       setDraft(buildDraft(null));
-
-      props.onClose();
+      onClose?.();
     },
     onSettled: () =>
       queryClient.invalidateQueries({ queryKey: buildOperationKey('mcp.list-servers') }),
@@ -55,6 +57,7 @@ export function ServerForm(props: ServerFormProps): ReactNode {
     >
       {server === null ? (
         <TextField
+          isRequired
           label="Name"
           onChange={(name) => {
             updateDraft({ name });
@@ -64,6 +67,7 @@ export function ServerForm(props: ServerFormProps): ReactNode {
         />
       ) : null}
       <TextField
+        isRequired
         label="Address"
         onChange={(url) => {
           updateDraft({ url });
@@ -105,6 +109,7 @@ export function ServerForm(props: ServerFormProps): ReactNode {
       </fieldset>
       {draft.access === 'key' ? (
         <TextField
+          isRequired={server?.access !== 'key'}
           isSecret
           label={server?.access === 'key' ? 'Key, or nothing to keep the one it has' : 'Key'}
           onChange={(key) => {
@@ -116,6 +121,7 @@ export function ServerForm(props: ServerFormProps): ReactNode {
         <>
           <ReturnAddress returnURL={props.returnURL} />
           <TextField
+            isRequired
             label="Client ID"
             onChange={(clientID) => {
               updateDraft({ clientID });
@@ -135,19 +141,22 @@ export function ServerForm(props: ServerFormProps): ReactNode {
         <button className={pageStyles.button} disabled={connect.isPending} type="submit">
           {pickSaveLabel(server, connect.isPending)}
         </button>
-        <button
-          className={pageStyles.button}
-          disabled={connect.isPending}
-          onClick={() => {
-            setDraft(buildDraft(server));
+        {onClose === null ? null : (
+          <button
+            className={pageStyles.button}
+            disabled={connect.isPending}
+            onClick={() => {
+              setDraft(buildDraft(server));
 
-            connect.reset();
-            props.onClose();
-          }}
-          type="button"
-        >
-          Cancel
-        </button>
+              connect.reset();
+
+              onClose();
+            }}
+            type="button"
+          >
+            Cancel
+          </button>
+        )}
       </div>
       <PressWait press={press} />
       {connect.isError ? <p role="alert">{describePressError(failure, connect.error)}</p> : null}
@@ -172,6 +181,7 @@ interface TextFieldProps {
   readonly label: string;
   readonly value: string;
   readonly placeholder?: string;
+  readonly isRequired?: boolean;
   readonly isSecret?: boolean;
   readonly onChange: (value: string) => void;
 }
@@ -186,6 +196,7 @@ function TextField(props: TextFieldProps): ReactNode {
           props.onChange(event.target.value);
         }}
         placeholder={props.placeholder}
+        required={props.isRequired === true}
         type={props.isSecret === true ? 'password' : 'text'}
         value={props.value}
       />
