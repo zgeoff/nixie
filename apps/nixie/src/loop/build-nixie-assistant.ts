@@ -166,7 +166,9 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     words,
     readZone,
     clock: parts.clock,
-    listHiddenOperations: listContextOperations,
+
+    // A script's thread has no transcript, so it would read no results there.
+    listHiddenOperations: () => [...listContextOperations(), 'agent.read-results'],
     triggers: threading.readTriggers,
     log: needs.log,
   });

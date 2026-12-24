@@ -54,8 +54,9 @@ action takes the copy too.
 A script's thread follows its starter. It may use what the starter may use, its calls count against
 the starter's limits, and it ends with the starter's work, so a task gets no way round its limits by
 writing a program. The operations of scripts themselves, and those that only fill the model's
-context, are never functions, so no script starts another. Only the user and the starter may read or
-stop a script.
+context, are never functions, so no script starts another. Neither is the one that reads back what a
+thread's tools returned, because a script's thread keeps no such record. Only the user and the
+starter may read or stop a script.
 
 nixie reads the program's syntax before it stores a script. It refuses a function that isn't there
 and any use of `nixie` that hides which function is called, so the operations a script names are

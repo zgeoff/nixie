@@ -370,3 +370,17 @@ test('it tells the model how a script ended whose picture you forgot by then', a
 
   expect(ctx.readLastPictures()).toStrictEqual([]);
 });
+
+test('it refuses a script that reads back tool results, which a script has none of', async () => {
+  const ctx = await setupTest([
+    { toolUses: [{ name: 'execute', input: { code: 'return nixie.agent.readResults({})' } }] },
+    { text: 'I will use the tool.' },
+  ]);
+
+  await ctx.act('conversation.post', { text: 'What did the tools say?' });
+
+  const read = await ctx.waitForRequest(2);
+
+  expect(read).toContain('nixie.agent.readResults');
+  expect(read).toContain('"isError":true');
+});
