@@ -11,7 +11,14 @@ export function buildCodeReplies(
 ): ScriptedReply[] {
   return [
     {
-      toolUse: { name: 'code_run', input: { language: code.language, program: code.program } },
+      toolUse: {
+        name: 'code_run',
+        input: {
+          language: code.language,
+          program: code.program,
+          ...(code.files === undefined ? {} : { files: code.files }),
+        },
+      },
     },
     ...(code.send === true
       ? [

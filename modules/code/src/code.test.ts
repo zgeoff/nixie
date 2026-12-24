@@ -1289,3 +1289,32 @@ test('it loses what a second run printed once the user forgets the run whose fil
     },
   });
 });
+
+test('it erases what asked for a forgotten run, and keeps what asked to send one of its files', async () => {
+  const ctx = await setupTest();
+
+  const ran = await ctx.conversation.act('code.run', {
+    language: 'bash',
+    program: 'write out/leek.txt leek',
+  });
+
+  invariant(ran.kind === 'done', `the run ended ${ran.kind}`);
+
+  const [file = ''] = ctx.readRanFiles(ran.value);
+
+  const sent = await ctx.conversation.act('code.send-file', { file, caption: 'Leeks' });
+
+  invariant('actionID' in sent, 'the send is recorded');
+
+  await ctx.user.actByName('code.forget', {
+    run: z.object({ run: z.string() }).parse(ran.value).run,
+  });
+
+  const ranPayloads = await ctx.readActionPayloads(ran.actionID);
+  const sentPayloads = await ctx.readActionPayloads(sent.actionID);
+
+  expect({
+    ran: [ranPayloads.started?.kind, ranPayloads.settled?.kind],
+    sent: [sentPayloads.started?.kind, sentPayloads.settled?.kind],
+  }).toStrictEqual({ ran: ['erased', 'erased'], sent: ['present', 'erased'] });
+});

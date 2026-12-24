@@ -238,7 +238,12 @@ test('it runs a program, and sends the first file that the run wrote', () => {
   const replies = buildScriptedReplies(
     {
       text: 'Here is the chart.',
-      codeRun: { language: 'bash', program: 'echo 1 > out/a.txt', send: true },
+      codeRun: {
+        language: 'bash',
+        program: 'echo 1 > out/a.txt',
+        files: [{ path: 'b.txt', file: 'fle_b2' }],
+        send: true,
+      },
     },
     { nowMs: () => 0 },
   );
@@ -249,7 +254,14 @@ test('it runs a program, and sends the first file that the run wrote', () => {
 
   expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
     { name: 'tool_search', input: { query: 'code_run', limit: 1 } },
-    { name: 'code_run', input: { language: 'bash', program: 'echo 1 > out/a.txt' } },
+    {
+      name: 'code_run',
+      input: {
+        language: 'bash',
+        program: 'echo 1 > out/a.txt',
+        files: [{ path: 'b.txt', file: 'fle_b2' }],
+      },
+    },
     { name: 'tool_search', input: { query: 'file_send', limit: 1 } },
     { name: 'file_send', input: { file: 'fle_a1' } },
     'Here is the chart.',

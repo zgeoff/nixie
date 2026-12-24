@@ -53,6 +53,10 @@ bun verify browser snapshot --until-text 'nixie keeps no files'
 bun verify db query "select run_id from code_runs"
 ```
 
+To give a second code run a file that nixie holds, add
+`"files":[{"path":"tides.csv","file":"<short ID>"}]` to the JSON of `--code-run`. Find the file's
+short ID in `events_short_ids`.
+
 ## Gotchas
 
 - When the Files page lists more than one file, press the file's "Forget" by its ref, and wait until
