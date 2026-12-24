@@ -156,6 +156,7 @@ async function setupTest() {
         installed: new Set(['garden']),
         owners: new Map(),
       }),
+      neverForgotten: new Set(),
       forgetWidens: new Map(),
       inputChecks: [],
       outbox: () => Promise.reject(new Error('these tests deliver no notice')),

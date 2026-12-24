@@ -167,9 +167,9 @@ item, its own copies and the results that opened it hold.
   that result.
 - `kernel.forget` refuses a subject the log doesn't hold, and a subject of the kernel's own other
   than an action. It also refuses a subject that is `neverForgotten`, and names the feature that can
-  end it. The store keeps which kinds of subject those are, so the refusal is the same while a start
-  leaves that feature out. It checks before it asks and again when it runs, and says the same both
-  times.
+  end it. A start that leaves that feature out doesn't know of the rule, so you can then forget each
+  record that the feature left behind. It checks before it asks and again when it runs, and says the
+  same both times.
 - A forget takes a tap only when it widens access, which the feature that owns the subject says in
   `forgetWidens`. Only the [rules](rules.md) say so today.
 - A thread's wait for something that was forgotten ends within a minute, and

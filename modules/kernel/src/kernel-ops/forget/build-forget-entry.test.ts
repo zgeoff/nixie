@@ -2,11 +2,12 @@ import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
 import type { SubjectRef } from '../../core-tier/types.ts';
 import { startTestHost } from '../../test-utils/start-test-host.ts';
-import type { Feature, PolicyInput, Ruling } from '../../types.ts';
+import type { PolicyInput, Ruling } from '../../types.ts';
 import { buildTestGarden } from '../test-utils/build-test-garden.ts';
+import type { GardenView } from '../test-utils/build-test-garden.ts';
 
-async function setupTest() {
-  const garden = buildTestGarden({ label: 'a bed' });
+async function setupTest(view: Pick<GardenView, 'isBedEnded'> = {}) {
+  const garden = buildTestGarden({ label: 'a bed', ...view });
   const judged: PolicyInput[] = [];
   const rulings: { forget: Ruling['kind'] } = { forget: 'allow' };
 
@@ -23,24 +24,28 @@ async function setupTest() {
 
   const capability = host.capability();
 
-  // The host that runs now, which a restart replaces.
-  const running: { host: Pick<typeof host, 'capability' | 'restart'> } = { host };
-
-  const restart = async (features: readonly Feature[]) => {
-    running.host = await running.host.restart(features);
-
-    return running.host.capability();
-  };
-
   return {
     judged,
     rulings,
     capability,
     actFor: (cause: readonly SubjectRef[]) => host.capability(['garden.plant'], { cause }),
-    restartWithEndedBeds: () => restart([buildTestGarden({ label: 'a bed', isBedEnded: true })]),
-    restartWithNoGarden: () => restart([]),
-    restartWithWideningForgets: () =>
-      restart([buildTestGarden({ label: 'a bed', forgetWidens: true })]),
+    restartWithEndedBeds: async () => {
+      const restarted = await host.restart([buildTestGarden({ label: 'a bed', isBedEnded: true })]);
+
+      return restarted.capability();
+    },
+    restartWithNoGarden: async () => {
+      const restarted = await host.restart([]);
+
+      return restarted.capability();
+    },
+    restartWithWideningForgets: async () => {
+      const restarted = await host.restart([
+        buildTestGarden({ label: 'a bed', forgetWidens: true }),
+      ]);
+
+      return restarted.capability();
+    },
     plant: async (name: string) => {
       const planted = await capability.act('garden.plant', { name });
 
@@ -187,32 +192,12 @@ test('#kernel.forget takes a subject that only the cause of an action names', as
   });
 });
 
-test('it refuses a subject that must be ended, also while its feature is left out', async () => {
-  const ctx = await setupTest();
+test('it forgets a subject that must be ended once its feature is left out, so nobody keeps it for good', async () => {
+  const ctx = await setupTest({ isBedEnded: true });
   const planted = await ctx.plant('herbs');
-
-  const subject = { type: 'garden.bed', id: planted.value.bedID };
-
-  await ctx.restartWithEndedBeds();
-
   const without = await ctx.restartWithNoGarden();
-  const refused = await without.act('kernel.forget', { subject });
 
-  expect(refused).toMatchObject({
-    kind: 'refused',
-    refusal: { code: 'never-forgotten', subject, endedBy: 'garden' },
-  });
-});
-
-test('it forgets a subject again once its feature no longer says that it must be ended', async () => {
-  const ctx = await setupTest();
-  const planted = await ctx.plant('herbs');
-
-  await ctx.restartWithEndedBeds();
-
-  const next = await ctx.restartWithWideningForgets();
-
-  const forgotten = await next.act('kernel.forget', {
+  const forgotten = await without.act('kernel.forget', {
     subject: { type: 'garden.bed', id: planted.value.bedID },
   });
 
