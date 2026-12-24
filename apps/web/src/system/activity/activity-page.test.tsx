@@ -316,12 +316,12 @@ test.each([
   {
     name: 'a tool call',
     operation: 'garden.water',
-    text: 'What nixie wrote to make this call stays in its own record of the conversation.',
+    text: 'What nixie wrote to make this call stays in its own record.',
   },
   {
     name: 'a code run',
     operation: 'code.run',
-    text: "The program stays in nixie's own record of the conversation, and the caption of each file it sent stays too.",
+    text: "The program stays in nixie's own record, and the caption of each file it sent stays too.",
   },
 ])('it says what stays of $name before you forget it, ahead of what may repeat it', async (row) => {
   const ctx = setupTest();
@@ -359,6 +359,55 @@ test.each([
   expect(dialog).toHaveTextContent(
     `An action that has not happened yet never will. ${row.text} Other text that repeats it stays`,
   );
+});
+
+test('it says that the files of a code run may stay when nixie cannot check them or read the action again', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('kernel.activity', {
+    records: [
+      buildMockActionRecord({
+        id: 'action-1',
+        operation: 'code.run',
+        summary: { sentence: 'Run a program', fields: [] },
+      }),
+    ],
+    nextAfterSeq: 1,
+    nextBeforeSeq: null,
+    hasMore: false,
+    isStoppedEarly: false,
+  });
+
+  const rendered = renderWithRouter(<ActivityPage actionID={null} />, {
+    nixie: ctx.nixie,
+    modules: [
+      {
+        name: 'shed',
+        programOperations: ['code.run'],
+        describeForget: () => Promise.reject(new Error('the shed is locked')),
+      },
+    ],
+  });
+
+  const opener = await rendered.findByRole('button', { name: /^Run a program/u });
+
+  await ctx.user.click(opener);
+
+  ctx.stub.updateValue('kernel.activity', {
+    records: [],
+    nextAfterSeq: 1,
+    nextBeforeSeq: null,
+    hasMore: false,
+    isStoppedEarly: false,
+  });
+
+  const forget = await rendered.findByRole('button', { name: 'Forget' });
+
+  await ctx.user.click(forget);
+
+  await expect(
+    rendered.findByText(/nixie couldn't check what this run wrote/u),
+  ).resolves.toBeInTheDocument();
 });
 
 test('it says nothing of a call when you forget your own action', async () => {

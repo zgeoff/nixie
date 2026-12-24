@@ -29,6 +29,9 @@ export interface ForgetConfirmationProps {
   // what stays of the subject itself, ahead of the text elsewhere that may repeat it
   readonly stays?: string | null;
 
+  // the module whose program made the subject. When it can't answer, the files may stay.
+  readonly ranBy?: string | null;
+
   // the read that showed the subject, which keeps the forget off while it may be old
   readonly shownBy: OperationName;
   readonly onClosed: () => void;
@@ -39,11 +42,12 @@ export interface ForgetConfirmationProps {
 // answers, so you read them first, and a module that can't answer never keeps it off.
 export function ForgetConfirmation(props: ForgetConfirmationProps): ReactNode {
   const plan = useForgetPlan(props.subject).data;
-  const press = usePress(plan?.call.operation ?? 'kernel.forget', props.subject.id);
+  const call = plan?.call ?? null;
+  const press = usePress(call?.operation ?? 'kernel.forget', props.subject.id);
   const isCatchingUp = useCatchingUp(props.shownBy);
 
   const forget = useMutation({
-    mutationFn: (call: ForgetCall) => runOperation(press, call.input),
+    mutationFn: (chosen: ForgetCall) => runOperation(press, chosen.input),
     onSuccess: (done) => {
       const value: unknown = done.kind === 'ran' ? done.value : null;
 
@@ -58,12 +62,18 @@ export function ForgetConfirmation(props: ForgetConfirmationProps): ReactNode {
         {props.question} {typeof props.stays === 'string' ? `${props.stays} ` : null}
         {REPEATS_KEEP_FORGOTTEN_TEXT} {PROVIDER_KEEPS_FORGOTTEN_TEXT} {BACKUPS_KEEP_FORGOTTEN_TEXT}
       </span>
-      <ForgetLines plan={plan} />
+      <ForgetLines plan={plan} ranBy={props.ranBy ?? null} />
+      {plan?.call === null ? (
+        <p role="alert">
+          nixie can't forget this, because two of its features each have their own way to do it.
+          Nothing was forgotten. This is a fault in nixie.
+        </p>
+      ) : null}
       <button
-        disabled={plan === undefined || isCatchingUp || forget.isPending}
+        disabled={call === null || isCatchingUp || forget.isPending}
         onClick={() => {
-          if (plan !== undefined) {
-            forget.mutate(plan.call);
+          if (call !== null) {
+            forget.mutate(call);
           }
         }}
         type="button"

@@ -37,11 +37,14 @@ export async function readForgetPlan(
       : [],
   );
 
-  const owned = described.find((one) => one.module === owner)?.description ?? null;
+  // Where a module owns the subject, only that one says what to run.
+  const given = described
+    .filter((one) => owner === undefined || one.module === owner)
+    .flatMap((one) => one.description.forget ?? []);
 
   return {
     lines: described.flatMap((one) => one.description.lines),
     unchecked: asked.flatMap((one) => (one.answer.status === 'rejected' ? [one.module.name] : [])),
-    call: pickForgetCall(subject, owner, owned),
+    call: pickForgetCall(subject, owner, given),
   };
 }

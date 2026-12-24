@@ -9,11 +9,20 @@ import { YouContext } from '../actors/you-context.ts';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { pickLeftBehindText } from './pick-left-behind-text.ts';
+import { pickProgramModule } from './pick-program-module.ts';
 
 const limitMs = 5000;
 
-// What a forget of the action leaves in the assistant's transcript, read as the confirmation opens.
-export function useLeftBehind(actionID: string): UseQueryResult<string | null> {
+export interface LeftBehind {
+  // what stays in the assistant's transcript, or null for nothing
+  readonly stays: string | null;
+
+  // the module whose program the action ran or may have run, or null for none
+  readonly ranBy: string | null;
+}
+
+// What a forget of the action may leave, read as the confirmation opens.
+export function useLeftBehind(actionID: string): UseQueryResult<LeftBehind> {
   const you = use(YouContext);
   const nixie = useNixieClient();
   const modules = useWebModules();
@@ -31,7 +40,10 @@ export function useLeftBehind(actionID: string): UseQueryResult<string | null> {
 
       const record = read.status === 'fulfilled' ? (read.value.records[0] ?? null) : null;
 
-      return pickLeftBehindText(record, you.id, modules);
+      return {
+        stays: pickLeftBehindText(record, you.id, modules),
+        ranBy: pickProgramModule(record?.operation ?? null, modules),
+      };
     },
     staleTime: Number.POSITIVE_INFINITY,
     gcTime: 0,

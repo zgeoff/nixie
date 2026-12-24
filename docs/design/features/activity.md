@@ -126,11 +126,31 @@ No rule or grant names the working line, because nobody calls it.
   conversation opens a tool with the same part, so it gets the forget as well. An approval card
   shows the input alone, and offers no forget.
 - The confirmation is the web client's own, and asks each module what goes along. For a call that
-  the assistant made, it also says "What nixie wrote to make this call stays in its own record of
-  the conversation." For a code run it says "The program stays in nixie's own record of the
-  conversation, and the caption of each file it sent stays too." in its place. The line comes before
-  the general one about other text that repeats the words. The confirmation looks up the action
-  itself, so a tool in the conversation shows the same line.
+  the assistant made, it also says "What nixie wrote to make this call stays in its own record." For
+  a code run it says "The program stays in nixie's own record, and the caption of each file it sent
+  stays too." in its place. The line comes before the general one about other text that repeats the
+  words. The confirmation looks up the action itself, so a tool in the conversation shows the same
+  line.
+- Forgetting a code run from its row takes the whole code run, with each file it wrote, as it does
+  on the [Files page](./files.md). The confirmation names each file before you press, because no
+  file comes back. v1's "Forget this result" in the conversation takes the files too, and doesn't
+  say so. The files module reads the code run from the action's result, and its `describeForget`
+  gives `code.forget` as the action to run. No module owns the actions, so the page takes the
+  `forget` that a module gives for one. When two modules give one, the page forgets nothing and says
+  "nixie can't forget this, because two of its features each have their own way to do it. Nothing
+  was forgotten. This is a fault in nixie."
+- Once the result of a code run is gone, the page can't tell which code run it was. The forget then
+  takes the action alone. The confirmation says "The result of this run is gone already, so nixie
+  forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a
+  long output. If the run wrote a file, forget that file on the Files page to take those too." The
+  forget of a run whose result is private takes the action alone too, because the page doesn't open
+  private words by itself. The confirmation then says "private" in place of "gone already".
+- While a code run is still going, nothing says yet which files it writes. The confirmation says
+  "This code run is still going. If it finishes before you forget it, any file it wrote and any full
+  copy of a long output stay. To take them too, choose Keep, and forget it once it has finished."
+- When the files module fails or takes over 5 seconds, the forget takes the action alone too. The
+  confirmation says "nixie couldn't check what this run wrote, so its files may stay. You can forget
+  them on the Files page."
 - A link to `/activity?action=<actionID>` opens the page with that one row, already open, above a
   link to the whole list. When the action is unknown, the page says so. An answered card links
   there.
