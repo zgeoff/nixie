@@ -381,8 +381,8 @@
             "allow": [
               "apps/nixie/src/start/",
               "apps/nixie/src/run-nixie-command.ts",
-              "apps/nixie/src/release/",
-              "apps/nixie/src/operation-types/",
+              "apps/nixie/src/release/write-release-bundle.ts",
+              "apps/nixie/src/operation-types/read-nixie-listings.ts",
               "apps/nixie/src/image/run-image-check.ts",
               "apps/nixie/src/image/run-preview-check.ts"
             ],

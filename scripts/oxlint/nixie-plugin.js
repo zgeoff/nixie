@@ -1,4 +1,5 @@
 import { readdirSync } from 'node:fs';
+import { isBuiltin } from 'node:module';
 import { relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -323,29 +324,41 @@ function isGlobal(node, name) {
   );
 }
 
-// The modules that open a file, a socket, a process or a thread.
-const openingModules = new Set([
-  'bun',
-  'bun:ffi',
-  'bun:sqlite',
-  'child_process',
-  'cluster',
-  'dgram',
-  'dns',
-  'dns/promises',
-  'fs',
-  'fs/promises',
-  'http',
-  'http2',
-  'https',
-  'net',
-  'tls',
-  'worker_threads',
+// The modules of the runtime that open nothing. Any other one is refused, so a new one is too.
+const pureModules = new Set([
+  'assert',
+  'async_hooks',
+  'buffer',
+  'crypto',
+  'events',
+  'os',
+  'path',
+  'path/posix',
+  'perf_hooks',
+  'querystring',
+  'stream',
+  'string_decoder',
+  'timers',
+  'timers/promises',
+  'url',
+  'util',
+  'util/types',
+  'zlib',
 ]);
 
 // What Bun offers that opens nothing. A name that is not here is refused, so a new one is too.
-const pureBunNames = new Set(['JSONC', 'deepEquals', 'escapeHTML', 'hash', 'inspect', 'version']);
+const pureBunNames = new Set([
+  'JSONC',
+  'deepEquals',
+  'escapeHTML',
+  'hash',
+  'inspect',
+  'stringWidth',
+  'version',
+]);
+
 const openingGlobals = new Set(['EventSource', 'WebSocket', 'Worker', 'fetch']);
+const openingProcessNames = new Set(['binding', 'dlopen', 'getBuiltinModule', 'loadEnvFile']);
 
 // An app wires packages and opens nothing itself: each file, socket and process belongs to an
 // adapter, or to the entry point that passes it in. Test code is exempt.
@@ -380,25 +393,38 @@ function buildOpenInEntry() {
       };
 
       const checkSource = (node, source) => {
-        if (typeof source === 'string' && openingModules.has(source.replace(/^node:/u, ''))) {
+        if (source !== null && isOpeningModule(source)) {
           report(node, source);
+        }
+      };
+
+      // A module named only as nixie runs could be any.
+      const checkCalled = (node, asked) => {
+        const source = asked === undefined ? null : pickText(asked);
+
+        if (source === null) {
+          report(node, 'a module named by an expression');
+        } else {
+          checkSource(node, source);
+        }
+      };
+
+      // A global that opens something, passed on or kept under another name.
+      const checkValue = (node) => {
+        if (node?.type === 'Identifier' && openingGlobals.has(node.name)) {
+          report(node, node.name);
         }
       };
 
       return {
         ImportDeclaration: (node) => {
-          const isTypeOnly =
-            node.importKind === 'type' ||
-            (node.specifiers.length > 0 &&
-              node.specifiers.every((specifier) => specifier.importKind === 'type'));
-
-          if (!isTypeOnly) {
+          if (!isTypeOnly(node, node.importKind, 'importKind') && !isPureOfBun(node)) {
             checkSource(node, node.source.value);
           }
         },
         ExportNamedDeclaration: (node) => {
-          if (node.exportKind !== 'type') {
-            checkSource(node, node.source?.value);
+          if (node.source !== null && !isTypeOnly(node, node.exportKind, 'exportKind')) {
+            checkSource(node, node.source.value);
           }
         },
         ExportAllDeclaration: (node) => {
@@ -407,8 +433,14 @@ function buildOpenInEntry() {
           }
         },
         ImportExpression: (node) => {
-          if (node.source.type === 'Literal') {
-            checkSource(node, node.source.value);
+          checkCalled(node, node.source);
+        },
+        TSImportEqualsDeclaration: (node) => {
+          if (
+            node.importKind !== 'type' &&
+            node.moduleReference.type === 'TSExternalModuleReference'
+          ) {
+            checkSource(node, node.moduleReference.expression.value);
           }
         },
         MemberExpression: (node) => {
@@ -416,6 +448,8 @@ function buildOpenInEntry() {
 
           if (isGlobal(node.object, 'Bun') && !pureBunNames.has(name)) {
             report(node, `Bun.${name ?? '[…]'}`);
+          } else if (isGlobal(node.object, 'process') && openingProcessNames.has(name)) {
+            report(node, `process.${name}`);
           } else if (
             node.object.type === 'Identifier' &&
             node.object.name === 'globalThis' &&
@@ -430,18 +464,66 @@ function buildOpenInEntry() {
           if (node.init !== null && isGlobal(node.init, 'Bun')) {
             report(node, 'Bun');
           }
+
+          checkValue(node.init);
+        },
+        Property: (node) => {
+          if (node.parent?.type !== 'ObjectPattern') {
+            checkValue(node.value);
+          }
         },
         CallExpression: (node) => {
-          if (node.callee.type === 'Identifier' && node.callee.name === 'fetch') {
-            report(node, 'fetch');
+          if (node.callee.type === 'Identifier' && node.callee.name === 'require') {
+            checkCalled(node, node.arguments[0]);
+          }
+
+          for (const value of [node.callee, ...node.arguments]) {
+            checkValue(value);
           }
         },
         NewExpression: (node) => {
-          if (node.callee.type === 'Identifier' && openingGlobals.has(node.callee.name)) {
-            report(node, node.callee.name);
+          for (const value of [node.callee, ...node.arguments]) {
+            checkValue(value);
           }
         },
       };
     },
   };
+}
+
+function isOpeningModule(source) {
+  const isRuntimes = /^(?:node|bun):/u.test(source) || source === 'bun' || isBuiltin(source);
+
+  return isRuntimes && !pureModules.has(source.replace(/^node:/u, ''));
+}
+
+// The words of a string that holds no expression, or null.
+function pickText(node) {
+  if (node.type === 'Literal' && typeof node.value === 'string') {
+    return node.value;
+  }
+
+  return node.type === 'TemplateLiteral' && node.expressions.length === 0
+    ? node.quasis[0].value.cooked
+    : null;
+}
+
+// Whether an import or an export names types alone, by its own mark or by one on each name.
+function isTypeOnly(node, kind, kindKey) {
+  return (
+    kind === 'type' ||
+    (node.specifiers.length > 0 &&
+      node.specifiers.every((specifier) => specifier[kindKey] === 'type'))
+  );
+}
+
+function isPureOfBun(node) {
+  return (
+    node.source.value === 'bun' &&
+    node.specifiers.length > 0 &&
+    node.specifiers.every(
+      (specifier) =>
+        specifier.type === 'ImportSpecifier' && pureBunNames.has(pickName(specifier.imported)),
+    )
+  );
 }

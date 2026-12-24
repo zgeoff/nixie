@@ -1,4 +1,5 @@
 import { digestFixedToken } from '@heynixie/devices';
+import { toSettledResult } from '@zgeoff/std';
 import { parseReaderTokens } from './parse-reader-tokens.ts';
 import type { MountedFiles } from './types.ts';
 
@@ -16,17 +17,15 @@ export async function readReaderTokens(
     return { kind: 'read', digests: [] };
   }
 
-  let text: string;
+  const read = await toSettledResult(mounted.readText(path));
 
-  try {
-    text = await mounted.readText(path);
-  } catch (error) {
-    const issue = error instanceof Error ? error.message : String(error);
+  if (read.status === 'rejected') {
+    const issue = read.reason instanceof Error ? read.reason.message : String(read.reason);
 
     return refuse(path, issue);
   }
 
-  const parsed = parseReaderTokens(text);
+  const parsed = parseReaderTokens(read.value);
 
   if (parsed.kind === 'invalid') {
     return refuse(path, parsed.issue);
