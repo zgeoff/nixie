@@ -164,3 +164,38 @@ test('it leaves out the arguments that a waiting question holds', () => {
     text: 'It waits for your approval. Answer it in Approvals.',
   });
 });
+
+test.each([
+  {
+    ended: 'an answer that failed',
+    result: { kind: 'failed', actionID: 'action-1', reason: 'no room for beans', isPrivate: true },
+  },
+  {
+    ended: 'an answer that ran nothing',
+    result: {
+      kind: 'done',
+      actionID: 'action-1',
+      value: {
+        kind: 'not-run',
+        result: { kind: 'failed', actionID: 'action-2', reason: 'no room for beans' },
+      },
+      isPrivate: true,
+    },
+  },
+  {
+    ended: 'a send that failed',
+    result: {
+      kind: 'sent',
+      actionID: 'action-1',
+      outcome: { kind: 'failed', reason: 'no room for beans' },
+      isPrivate: true,
+    },
+  },
+] as const)('it gives the private reason of $ended once you opened it', (row) => {
+  const shown = formatActionContents(
+    { result: row.result, input: { kind: 'present', value: {} }, card: null },
+    true,
+  );
+
+  expect(JSON.stringify(shown.result)).toMatch(/no room for beans/iu);
+});

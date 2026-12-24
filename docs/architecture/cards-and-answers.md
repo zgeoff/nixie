@@ -81,7 +81,8 @@ A line can turn private while its card waits. From then on the kernel goes by th
 now, and activity still shows the words it kept when the action asked. An error in the code of an
 action with a private line can quote the line, so the reason the error gives is private at every
 step, from the check of an edited card to the outside service's reply. An action whose card can't be
-drawn counts as one with a private line.
+drawn counts as one with a private line. Once the user edited the card, whoever asked can't read the
+reason either, because it can quote what the user typed.
 
 The user opens private words with `kernel.result` and `showPrivate`, and no other operation returns
 them. When an answer runs nothing, the answer's own record keeps the private reason for the user to
