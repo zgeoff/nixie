@@ -92,11 +92,21 @@ export async function startNotifiedNixie() {
     posted,
 
     // Moves the clock 5 seconds at a time until the check holds. A push that is out counts its own time
-    // limit on the clock, so each step leaves it time to be answered.
+    // limit on the clock, so the clock stands still until that push has ended.
     passUntil: (check: () => boolean) =>
       waitFor(
-        () => {
-          clock.advance(5000);
+        async () => {
+          const activity = await nixie.you.act('kernel.activity', { newestFirst: true });
+
+          invariant(activity.kind === 'done', () => `the activity read ended ${activity.kind}`);
+
+          const isPushOut = activity.value.records.some(
+            (record) => record.operation === 'notifications.push' && record.result === 'sending',
+          );
+
+          if (!isPushOut) {
+            clock.advance(5000);
+          }
 
           invariant(check(), 'the clock has not moved far enough');
         },
