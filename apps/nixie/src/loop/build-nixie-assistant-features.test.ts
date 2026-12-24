@@ -1,8 +1,10 @@
 import { expect, test } from 'bun:test';
+import type { ModelRequest } from '@heynixie/agent';
+import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import type { InputOf, SubjectRef } from '@heynixie/kernel';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
-import type { z } from 'zod';
+import { z } from 'zod';
 import type { NixieOperations } from '../start/build-nixie-features.ts';
 import { startAssistantTestHost } from './test-utils/start-assistant-test-host.ts';
 
@@ -19,16 +21,16 @@ interface Held {
   readonly only?: SubjectRef;
 }
 
-async function setupTest(startAt: string) {
-  const testHost = await startAssistantTestHost(
-    Array.from({ length: 12 }, () => ({ text: 'Noted.' })),
-    {
-      startAtMs: Date.parse(startAt),
-      isClockStill: true,
-      isStoreInMemory: true,
-      homeZone: 'Australia/Sydney',
-    },
-  );
+async function setupTest(
+  startAt: string,
+  replies: readonly ScriptedReply[] = Array.from({ length: 12 }, () => ({ text: 'Noted.' })),
+) {
+  const testHost = await startAssistantTestHost(replies, {
+    startAtMs: Date.parse(startAt),
+    isClockStill: true,
+    isStoreInMemory: true,
+    homeZone: 'Australia/Sydney',
+  });
 
   const you = testHost.nixie.you;
 
@@ -50,6 +52,30 @@ async function setupTest(startAt: string) {
 
   return {
     readTexts,
+    script: testHost.scripted.push,
+
+    // The fields of a tool, as the model's newest request names them.
+    readToolFields: (name: string) => {
+      const tool = testHost.scripted.requests.at(-1)?.tools.find((one) => one.name === name);
+      const schema = z.looseObject({ properties: z.record(z.string(), z.unknown()) });
+
+      return Object.keys(schema.parse(tool?.inputSchema).properties);
+    },
+
+    // Picks a reply of the script for the task of this name, or for every other thread.
+    isFor: (name: string) => (request: ModelRequest) => request.system.includes(name),
+    isNotFor: (name: string) => (request: ModelRequest) => !request.system.includes(name),
+
+    // The short ID of the one task that a result showed the model.
+    readTaskShortID: () => {
+      const shown = /tsk_[a-z0-9]{4}/u.exec(
+        JSON.stringify(testHost.scripted.requests.at(-1)?.messages),
+      );
+
+      invariant(shown !== null, 'the model read a task');
+
+      return shown[0];
+    },
 
     // Each request's messages, one line each.
     readRequests: () =>
@@ -72,8 +98,8 @@ async function setupTest(startAt: string) {
         expect(after).toHaveLength(before.length + 2);
       });
     },
-    messageTask: async (taskID: InputOf<NixieOperations['tasks.message']>['to'], zone: string) => {
-      const sent = await you.act('tasks.message', { to: taskID, text: 'Start by the wall.', zone });
+    messageTask: async (taskID: InputOf<NixieOperations['tasks.post']>['to'], zone: string) => {
+      const sent = await you.act('tasks.post', { to: taskID, text: 'Start by the wall.', zone });
 
       invariant(sent.kind === 'done', `the message ended ${sent.kind}`);
     },
@@ -310,4 +336,60 @@ test("it takes the zone of the user's message to a task", async () => {
   const now = await ctx.readNow();
 
   expect(now).toStrictEqual(['2027-06-01T01:00:00+01:00', 'Europe/Lisbon', 'message']);
+});
+
+test('it shows the model no zone to fill in for a message to a task, and keeps yours when the model sends one', async () => {
+  const ctx = await setupTest('2027-06-01T00:00:00Z', [
+    { toolUses: [{ name: 'tasks_list', input: {} }] },
+    { text: 'One task waits.' },
+  ]);
+
+  await ctx.createTask(
+    'Look at the beds',
+    {
+      on: 'time.repeats',
+      match: { schedule: { repeat: { frequency: 'daily', at: ['09:00'] } } },
+    },
+    { ongoing: true },
+  );
+
+  await ctx.post('What waits?', 'Asia/Tokyo');
+
+  const fields = ctx.readToolFields('tasks_message');
+
+  ctx.script(
+    {
+      toolUses: [
+        {
+          name: 'tasks_message',
+          input: { to: ctx.readTaskShortID(), text: 'Start by the wall.', zone: 'Europe/Lisbon' },
+        },
+      ],
+      when: ctx.isNotFor('Look at the beds'),
+    },
+    { text: 'I told it.', when: ctx.isNotFor('Look at the beds') },
+    {
+      text: 'I will.',
+      when: ctx.isFor('Look at the beds'),
+      gate: Promise.withResolvers<void>().promise,
+    },
+  );
+
+  await ctx.post('Tell it to start by the wall.', 'Asia/Tokyo');
+
+  await waitFor(() => {
+    expect(ctx.countRequestsFor('Look at the beds')).toBe(1);
+  });
+
+  const now = await ctx.readNow();
+
+  expect({
+    fields,
+    isHeard: ctx.readRequests().some((lines) => lines.join('\n').includes('Start by the wall.')),
+    now,
+  }).toStrictEqual({
+    fields: ['to', 'text', 'wake'],
+    isHeard: true,
+    now: ['2027-06-01T09:00:00+09:00', 'Asia/Tokyo', 'message'],
+  });
 });

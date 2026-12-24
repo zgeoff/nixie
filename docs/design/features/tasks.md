@@ -81,7 +81,8 @@ as they are:
 'tasks.read': { taskID } // the whole brief, the trigger, the next time and what it waits for
 'tasks.runs': { taskID?; outcome?; sinceMs?; cursor? } // newest first, with the times that went by
 'tasks.interrupt': { taskID } // your own client only
-'tasks.message': { to; text; wake?; zone?; asks?: true; answers?: MessageShortID } // the conversation, or you
+'tasks.message': { to; text; wake?; asks?: true; answers?: MessageShortID } // the conversation
+'tasks.post': { to; text; wake?; zone?; answers?: MessageShortID } // your own client only
 'tasks.send': { to; text; wake?; asks?: true; answers?: MessageShortID } // a task
 ```
 
@@ -188,8 +189,8 @@ Every new field is optional, so an older store still opens.
 ### The page
 
 The page reads `tasks.read`, the thread's record and `kernel.activity({ about: task })`. A box sends
-`tasks.message` in your name, so the task reads the words as yours. A held task run offers
-`tasks.raise-limits` beside what it has used.
+`tasks.post`, so the task reads the words as yours. A held task run offers `tasks.raise-limits`
+beside what it has used.
 
 - The files page asks every module's `describeFile` and shows each line. This one names the task
   whose thread the file is in. Its `describeForget` lists the briefs and reports that quote what you
@@ -197,7 +198,7 @@ The page reads `tasks.read`, the thread's record and `kernel.activity({ about: t
 - The question before a stop reads `kernel.activity({ about, state: 'open' })`. It says which sends
   the stop cancels, and which run to their end.
 - A summary's line reads `compaction` of `agent.turns`: its cause, and its tokens before and after.
-- An unsent message names its `operation`, `tasks.message`, and is `about` the task.
+- An unsent message names its `operation`, `tasks.post`, and is `about` the task.
 
 ## Tasks to expect
 

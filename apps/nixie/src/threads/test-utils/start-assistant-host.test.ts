@@ -872,6 +872,39 @@ test('it wakes the conversation for what its model waits for, and offers the mod
   });
 });
 
+test('it wakes the conversation for a time before the end of its wait that comes after that end', async () => {
+  const ctx = await setupTest();
+
+  ctx.script(
+    {
+      toolUses: [
+        {
+          name: 'threads_wait',
+          input: {
+            when: {
+              on: 'time.repeats',
+              match: { schedule: { repeat: { frequency: 'daily', at: ['19:00'] } } },
+            },
+            until: '2027-03-02T19:30',
+          },
+        },
+      ],
+    },
+    { text: 'I will look then.' },
+    { text: 'It is past seven.' },
+  );
+
+  await ctx.post({ text: 'Look at the oven at seven.' });
+
+  // Nothing ran at seven, as when nixie is off, so the time comes at eight.
+  await ctx.pass(7_200_000);
+
+  expect({ requests: ctx.requests.length, last: ctx.readLastInput() }).toStrictEqual({
+    requests: 3,
+    last: expect.stringContaining('2027-03-02T19:00:00+00:00'),
+  });
+});
+
 test('it gives a thread none of the three tools while the table has no row of them for it', async () => {
   const ctx = await setupTest();
 

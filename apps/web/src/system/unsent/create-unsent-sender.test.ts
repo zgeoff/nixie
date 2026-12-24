@@ -17,7 +17,7 @@ function setupTest() {
 
   const stub = buildStubNixie({
     'conversation.post': { messageID: 'message-1' },
-    'tasks.message': { kind: 'sent', messageID: 'message-2', woke: false, note: null },
+    'tasks.post': { kind: 'sent', messageID: 'message-2', woke: false, note: null },
   });
 
   // Opens the page in a tab, as a first visit, a reload or a second tab does.
@@ -37,7 +37,7 @@ function setupTest() {
           ...(message.files.length === 0 ? {} : { files: message.files }),
           writtenAtMs: message.writtenAtMs,
         })),
-        buildMessageSend('tasks.message', (message) => ({
+        buildMessageSend('tasks.post', (message) => ({
           to: message.about?.id ?? '',
           text: message.text,
         })),
@@ -333,10 +333,10 @@ test('it posts a message written on the page of a task to that task after a relo
   const ctx = setupTest();
   const page = ctx.openPage();
 
-  ctx.stub.hold('tasks.message').reject(new TypeError('Failed to fetch'));
+  ctx.stub.hold('tasks.post').reject(new TypeError('Failed to fetch'));
 
   page.add({
-    operation: 'tasks.message',
+    operation: 'tasks.post',
     about: { type: 'tasks.task', id: 'task-7' },
     text: 'Plant the beans first.',
   });
@@ -346,13 +346,13 @@ test('it posts a message written on the page of a task to that task after a relo
   });
 
   page.close();
-  ctx.stub.release('tasks.message');
+  ctx.stub.release('tasks.post');
   ctx.openPage();
   ctx.timer.advance(2000);
 
   await waitFor(() => {
     expect(ctx.stub.calls.at(-1)).toStrictEqual({
-      operation: 'tasks.message',
+      operation: 'tasks.post',
       input: { to: 'task-7', text: 'Plant the beans first.' },
       clientActionID: expect.any(String),
     });
@@ -367,7 +367,7 @@ test('it sends a message about one thing while another about a second thing gets
   page.add({ operation: 'conversation.post', about: null, text: 'Water the ferns.' });
 
   page.add({
-    operation: 'tasks.message',
+    operation: 'tasks.post',
     about: { type: 'tasks.task', id: 'task-7' },
     text: 'Plant the beans first.',
   });

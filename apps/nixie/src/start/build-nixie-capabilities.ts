@@ -60,11 +60,12 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'tasks.create': ['you', 'conversation'],
     'tasks.list': ['you', 'conversation', 'reader'],
     'tasks.stop': ['you', 'conversation'],
-    'tasks.message': ['you', 'conversation'],
+    'tasks.message': ['conversation'],
     'tasks.questions': ['you', 'conversation'],
 
-    // It shares its tool name with tasks.message, so only a task holds it.
+    // Each shares its tool name with tasks.message, so only one of the three goes to each caller.
     'tasks.send': ['tasks'],
+    'tasks.post': ['you'],
 
     // Only an ongoing task ends itself. Anyone else stops it.
     'tasks.end': ['tasks'],

@@ -5,10 +5,10 @@ import { buildMessageSend } from './build-message-send.ts';
 
 test('it posts the operation with its own input under the ID, and answers the value', async () => {
   const stub = buildStubNixie({
-    'tasks.message': { kind: 'sent', messageID: 'message-1', woke: false, note: null },
+    'tasks.post': { kind: 'sent', messageID: 'message-1', woke: false, note: null },
   });
 
-  const send = buildMessageSend('tasks.message', (message) => ({
+  const send = buildMessageSend('tasks.post', (message) => ({
     to: message.about?.id ?? '',
     text: message.text,
   }));
@@ -29,7 +29,7 @@ test('it posts the operation with its own input under the ID, and answers the va
     value: { kind: 'sent', messageID: 'message-1', woke: false, note: null },
     calls: [
       {
-        operation: 'tasks.message',
+        operation: 'tasks.post',
         input: { to: 'task-7', text: 'Plant the beans first.' },
         clientActionID: 'press-1',
       },

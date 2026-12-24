@@ -4813,9 +4813,9 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Sends a message to a task by its ID, such as an answer to its question, a change to its brief or more work for an ongoing task. A task that works reads it during its turn, and an ongoing one that rests wakes for it; set wake to false to leave it for its next turn. A task that starts fresh each time takes a message only while it works. An ended task reads nothing, so create a new one instead. Messages passed back and forth without {{ owner.name }} are limited; past the limit, a task gets the message without a wake.
-    // effects: tasks.message
-    readonly 'tasks.message': {
+    // Posts a message to a task.
+    // effects: tasks.post
+    readonly 'tasks.post': {
       readonly input: {
         // field: id of tasks.task
         readonly to: string;

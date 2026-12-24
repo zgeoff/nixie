@@ -354,8 +354,9 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
 
   // Does one action as the user, and returns how it came out.
   const attempt = async (operation: string, input: unknown, cause: readonly SubjectRef[] = []) => {
-    // A task's own tool shares its name with the one that messages a task.
+    // Each shares its tool name with the user's own way to message a task.
     const reach = listAllReach<OperationsOf<typeof parts.features, typeof parts.services>>(parts, [
+      'tasks.message',
       'tasks.send',
     ]);
 
