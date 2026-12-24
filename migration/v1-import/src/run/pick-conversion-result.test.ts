@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import type { ActionID, ActionResult, QuestionID, SendID } from '@heynixie/kernel';
+import type { ActionID, ActionResult, QuestionID } from '@heynixie/kernel';
+import type { SendID } from '@heynixie/kernel/test-utils';
 import { toTagged } from '@zgeoff/std';
 import { pickConversionResult } from './pick-conversion-result.ts';
 

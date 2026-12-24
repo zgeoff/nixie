@@ -1,14 +1,8 @@
 import type { ToolUse } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { field } from '@heynixie/kernel';
-import type {
-  ActionID,
-  ActionResult,
-  JsonObject,
-  Listing,
-  QuestionID,
-  SendID,
-} from '@heynixie/kernel';
+import type { ActionID, ActionResult, JsonObject, Listing, QuestionID } from '@heynixie/kernel';
+import type { SendID } from '@heynixie/kernel/test-utils';
 import { lateResult, runStopped, text, threads, wakeLimitReached } from '@heynixie/threads';
 import type { Message } from '@heynixie/threads';
 import { buildMessage } from '@heynixie/threads/test-utils';

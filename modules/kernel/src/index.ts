@@ -14,7 +14,7 @@ export { allowAll } from './authoring/allow-all.ts';
 export { defineCapabilities } from './authoring/define-capabilities.ts';
 export { listOperations } from './authoring/list-operations.ts';
 export { createKernelPorts } from './feature-kit/create-kernel-ports.ts';
-export { checkAttempt, type CheckedAttempt } from './network/check-attempt.ts';
+export { checkAttempt } from './network/check-attempt.ts';
 export { checkNetworkPass } from './network/check-network-pass.ts';
 export { readRequestBody } from './network/read-request-body.ts';
 export { PlaceRefusedError } from './network/place-refused-error.ts';
@@ -28,7 +28,6 @@ export { done } from './authoring/done.ts';
 
 export {
   collectMarkedValues,
-  type FieldMark,
   type MarkedValue,
   type WalkOptions,
 } from './authoring/collect-marked-values.ts';
@@ -38,14 +37,12 @@ export { collectParsedFiles } from './authoring/collect-parsed-files.ts';
 export type { ParsedFile } from './authoring/file-notes.ts';
 export { isFileNeeded } from './authoring/is-file-needed.ts';
 export { buildFieldSchema } from './authoring/build-field-schema.ts';
-export { collectValueParts, type ValuePart } from './authoring/collect-value-parts.ts';
+export { collectValueParts } from './authoring/collect-value-parts.ts';
 export { isMatchingNode } from './authoring/is-matching-node.ts';
 export { invalid } from './authoring/invalid.ts';
 export { listSchemaNodes } from './authoring/list-schema-nodes.ts';
 export { refuse } from './authoring/refuse.ts';
-export { NeedsUserError } from './authoring/needs-user-error.ts';
 export { SendRefusedError } from './authoring/send-refused-error.ts';
-export { StillWorkingError } from './authoring/still-working-error.ts';
 
 export type {
   ActionID,
@@ -71,7 +68,6 @@ export type {
   FeatureKit,
   FeatureNetwork,
   ForgetResult,
-  GrantCapability,
   GrantOptions,
   HealthCheck,
   HealthPort,
@@ -79,7 +75,6 @@ export type {
   HostPlan,
   IDSource,
   Impact,
-  InputOf,
   InstalledUse,
   InvalidInput,
   Issue,
@@ -98,7 +93,6 @@ export type {
   OperationsOf,
   Outbox,
   OutboxReceipt,
-  OutputOf,
   PartReport,
   PassNetwork,
   Pin,
@@ -107,31 +101,21 @@ export type {
   PolicyInput,
   PrepareContext,
   Presence,
-  ProbeResult,
   Question,
   QuestionID,
   Reach,
   ReadTx,
-  ResultOf,
-  RetryRule,
   Ruling,
   RulingReason,
-  RunningService,
   Scope,
-  SendID,
   ScrubPayload,
   SealedSecret,
   Service,
-  ServiceAccess,
   ServiceContext,
   ServiceUse,
   ShortIDs,
-  StopOptions,
-  TableFacts,
   UntypedCapability,
   UseBinding,
-  UseProjection,
-  WaitingQuestion,
   WiredPort,
   WiredRead,
   WiredReadPort,

@@ -47,3 +47,11 @@ export interface ImportZones {
 
   readonly edges: readonly ImportZonesEdge[];
 }
+
+// A name that a file exports
+export interface ExportedName {
+  // relative to the repo root, such as modules/kernel/src/index.ts
+  readonly file: string;
+
+  readonly name: string;
+}

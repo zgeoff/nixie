@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import type { QuestionID, SendID } from '@heynixie/kernel';
+import type { QuestionID } from '@heynixie/kernel';
+import type { SendID } from '@heynixie/kernel/test-utils';
 import { toTagged } from '@zgeoff/std';
 import {
   buildMockAnswerCheck,

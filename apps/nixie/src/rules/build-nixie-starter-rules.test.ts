@@ -5,7 +5,7 @@ import type { ModelRequest } from '@heynixie/agent';
 import type { ScriptedReply, ScriptedToolUse } from '@heynixie/agent/test-utils';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
-import type { InputOf } from '@heynixie/kernel';
+import type { InputOf } from '@heynixie/kernel/test-utils';
 import type { RuleBody } from '@heynixie/rules';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';

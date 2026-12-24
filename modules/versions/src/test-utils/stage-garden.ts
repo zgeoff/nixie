@@ -10,7 +10,6 @@ import { importEvents } from '@heynixie/events/import';
 import type { ImportRecord } from '@heynixie/events/import';
 import { seedStaleProjections } from '@heynixie/events/test-utils';
 import { createInstallation } from '@heynixie/kernel';
-import type { StopOptions } from '@heynixie/kernel';
 import type { ImportInto } from '@heynixie/kernel/import';
 import {
   buildTestPlan,
@@ -19,6 +18,7 @@ import {
   manualClock,
   startInstalledHost,
 } from '@heynixie/kernel/test-utils';
+import type { StopOptions } from '@heynixie/kernel/test-utils';
 import { buildOwner } from '@heynixie/storage';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import invariant from 'tiny-invariant';

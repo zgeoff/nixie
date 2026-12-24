@@ -1,8 +1,9 @@
 import { expect, test } from 'bun:test';
 import { EVENTS_OWNER } from '@heynixie/events';
 import { seedDamagedPayload, seedStaleProjections } from '@heynixie/events/test-utils';
-import type { InputOf, OutputOf, WiredTx } from '@heynixie/kernel';
+import type { WiredTx } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
+import type { InputOf, OutputOf } from '@heynixie/kernel/test-utils';
 import { sql } from 'kysely';
 import {
   CODE_LIFETIME_MS,
