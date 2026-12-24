@@ -11,9 +11,13 @@ export function pickTooLateAtMs(known: Pick<KnownTriggers, 'offers'>, when: When
     return null;
   }
 
-  const match = offer.trigger.match.safeParse(when.match);
+  const parsed = offer.trigger.match.safeParse(when.match);
 
-  return match.success
-    ? offer.offering.options.pickTooLateAtMs({ name: toOfferedName(offer), match: match.data })
-    : null;
+  if (!parsed.success) {
+    return null;
+  }
+
+  const match: unknown = parsed.data;
+
+  return offer.offering.options.pickTooLateAtMs({ name: toOfferedName(offer), match });
 }
