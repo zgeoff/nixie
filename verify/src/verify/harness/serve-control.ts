@@ -9,7 +9,7 @@ export interface ControlHandlers {
 
   readonly advanceClock: (minutes: number) => number;
 
-  // moves the clock to just after the next time of the task, and answers that time
+  // answers the time it moved the clock to, or null when no task with the name waits for one
   readonly advanceToTask: (name: string) => Promise<string | null>;
 
   // how many requests of the scripted model hold the text, after waiting for one to come

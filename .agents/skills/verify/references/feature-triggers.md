@@ -23,9 +23,10 @@ bun verify action script-reply --text 'I will write them every hour.' --task '{"
 bun verify action script-reply --text 'The log is in.'
 ```
 
-Move the clock to just after the task's next time, and read what it did:
+Once the model has created the task, move the clock to the task's next time, and read what it did:
 
 ```wringer
+bun verify browser snapshot --until-text 'I will write them every hour.'
 bun verify action advance-to-task --name 'Harbour log'
 bun verify browser snapshot --until-text 'The log is in.'
 bun verify task --name 'Harbour log'
@@ -40,6 +41,7 @@ For the other triggers, change `when` in the JSON of `--task`:
 
 ## Gotchas
 
-- Use `advance-to-task` in place of `advance-clock`, because nixie skips a time that comes too late.
+- Use `advance-to-task` in place of `advance-clock`, and keep one task waiting at a time, because
+  nixie skips a time that comes too late.
 - Queue the task's replies before any plain reply, because the task takes the first reply that fits
   its turn.

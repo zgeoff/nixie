@@ -4,7 +4,6 @@ import type { z } from 'zod';
 import type { controlRoutes } from './harness/control-routes.ts';
 import { runTaskAdvance } from './run-task-advance.ts';
 
-// The http client stands in for the harness's control route.
 function setupTest(answer: z.input<typeof controlRoutes.advanceToTask.output>) {
   const http: HttpClient = {
     request: () => Promise.resolve({ status: 200, headers: {}, body: '', json: answer }),
@@ -26,5 +25,6 @@ test('it fails when no task with the name waits for a time', async () => {
 
   await expect(runTaskAdvance(ctx.http, { name: 'Tide tables' })).rejects.toMatchObject({
     code: 'check-failed',
+    message: 'no task named "Tide tables" waits for a time',
   });
 });

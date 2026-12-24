@@ -103,7 +103,7 @@ export function createVerifyRegistry(): Wringer {
     .action({
       name: 'advance-to-task',
       summary:
-        "Move nixie's clock to just after the next time of the task named --name, so the task starts with no wait",
+        "Move nixie's clock to the next time of the task named --name, so the task starts with no wait",
       effect: 'write',
       targets: ['local'],
       input: controlRoutes.advanceToTask.input,

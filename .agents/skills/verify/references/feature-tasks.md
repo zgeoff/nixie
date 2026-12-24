@@ -4,7 +4,7 @@ A task works on a brief apart from the conversation, and its report comes into t
 
 ## Sub-features
 
-- tasks-page: `/tasks` lists each task, with a "Stop" button.
+- tasks-page: `/tasks` lists each open task, with a "Stop" button, and each ended one on request.
 - report: a task's report comes into the conversation.
 - file-handover: a task sends the user a file. Can't be driven: the model opening that file, because
   no scripted reply opens one.
