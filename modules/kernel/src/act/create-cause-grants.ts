@@ -8,6 +8,10 @@ export interface CauseRun {
   // The action's ID once its apply begins, so a forget it runs leaves it to finish.
   actionID: ActionID | null;
 
+  // The action's ID from before its start is recorded, for one whose start commits ahead of its work,
+  // so a forget of the action itself cuts it off.
+  claimedID: ActionID | null;
+
   // Each subject a forget erased while the action ran.
   readonly erased: readonly SubjectRef[];
 }
@@ -27,7 +31,7 @@ export interface CauseGrants {
   readonly endRun: (run: CauseRun) => void;
 
   // Tells each run but the forgetting action's what a forget erased, and aborts each whose cause
-  // holds one of the subjects. Call it once the forget has committed.
+  // holds one of the subjects, or whose action is one. Call it once the forget has committed.
   readonly abortRunning: (subjects: readonly SubjectRef[], except: ActionID | null) => void;
 }
 
@@ -73,7 +77,7 @@ export function createCauseGrants(): CauseGrants {
       const forget = new AbortController();
 
       const erased: SubjectRef[] = [];
-      const run: CauseRun = { signal: forget.signal, actionID: null, erased };
+      const run: CauseRun = { signal: forget.signal, actionID: null, claimedID: null, erased };
 
       runs.set(run, {
         run,
@@ -98,7 +102,15 @@ export function createCauseGrants(): CauseGrants {
 
         entry.erased.push(...subjects);
 
-        if (subjects.some((subject) => entry.causeKeys.has(toKey(subject)))) {
+        const claimedID = entry.run.claimedID;
+
+        const isCutOff = subjects.some(
+          (subject) =>
+            entry.causeKeys.has(toKey(subject)) ||
+            (subject.type === 'kernel.action' && subject.id === claimedID),
+        );
+
+        if (isCutOff) {
           entry.forget.abort();
         }
       }

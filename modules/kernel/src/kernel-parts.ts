@@ -9,6 +9,7 @@ import type {
   ActionView,
   ActionsRequest,
   EditedCheck,
+  ForgetRequest,
   ReadActions,
   StoredInput,
   StoredResult,
@@ -139,8 +140,10 @@ export interface FeatureTxScope {
   readonly forget: (tx: WriteTransaction, subject: SubjectRef) => Promise<ForgetResult>;
   readonly dropWords: (tx: WriteTransaction, subject: SubjectRef) => Promise<number>;
 
-  // The cause of the action the transaction runs for, or empty outside an action.
+  // The cause of the action the transaction runs for, or empty outside an action. actionID is the
+  // action that is still to give its result, in a port it calls too, or null.
   readonly cause: readonly SubjectRef[];
+  readonly actionID: ActionID | null;
   readonly readOpenQuestions: (
     tx: ReadTransaction,
     about: QuestionsAbout,
@@ -150,15 +153,6 @@ export interface FeatureTxScope {
   readonly withdrawQuestions: (tx: WriteTransaction, subject: SubjectRef) => Promise<number>;
   readonly writeHold: (tx: WriteTransaction, change: HoldChange) => Promise<void>;
   readonly readHolds: (tx: ReadTransaction) => Promise<readonly StoreHold[]>;
-}
-
-export interface ForgetRequest {
-  readonly subject: SubjectRef;
-  readonly actorID: string;
-  readonly atMs: number;
-
-  // The action whose apply forgets, which the forget leaves to finish; null outside an action.
-  readonly actionID: ActionID | null;
 }
 
 export interface InstalledOperation {
@@ -489,11 +483,11 @@ export interface Actions {
     rejected: RejectedAsk,
   ) => Promise<void>;
 
-  // Adds each subject the work reads or writes to touched, when given.
+  // Adds each subject that the record of an action's send reads or writes to recording, when given.
   readonly featureWriteTx: (
     ktx: KernelWriteTx,
     feature: string,
-    touched?: TouchedSubjects,
+    recording?: TouchedSubjects & { readonly actionID: ActionID },
   ) => WriteTx<AnyScope>;
   readonly featureReadTx: (ktx: KernelReadTx, feature: string) => ReadTx<AnyScope>;
   readonly settle: (

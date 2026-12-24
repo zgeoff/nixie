@@ -259,9 +259,12 @@ export interface WriteTx<S extends Scope> extends ReadTx<S> {
   readonly wired: WiredTx;
   readonly derived: DerivedAttachments;
 
-  // Erases the subject's events, each event that copies or quotes it and each event a copy came from,
-  // then the same for each action whose result came from any of them. It counts no action as undone.
-  readonly forget: (subject: OwnSubject<S>) => Promise<ForgetResult>;
+  // Erases the subject, its copies and quotes, and the results drawn from them. It also takes another
+  // action whose cause names one of this feature's own subjects, or shares one with the action whose
+  // apply forgets. Any other action throws.
+  readonly forget: (
+    subject: OwnSubject<S> | { readonly type: 'kernel.action'; readonly id: string },
+  ) => Promise<ForgetResult>;
 
   // Erases the words of the subject's own events to save room, and returns how many events lost
   // theirs. No forget: results, copies and quotes stay, no work is cut off, the subject still reads

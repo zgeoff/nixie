@@ -17,8 +17,9 @@ export interface TxScopeRequest {
   // The cause of the action the transaction runs for, whose subjects the feature may ask about.
   readonly cause?: readonly SubjectRef[];
 
-  // The action the transaction applies, which a forget in it leaves to finish.
-  readonly actionID?: ActionID;
+  // The action the transaction applies, or whose send it records, which a forget in it leaves to
+  // finish.
+  readonly actionID?: ActionID | null;
 }
 
 export interface TxScopeDeps {
@@ -42,6 +43,7 @@ export function buildTxScope(deps: TxScopeDeps, request: TxScopeRequest): Featur
     reads: request.reads,
     writes: request.writes,
     recorded: request.recorded ?? null,
+    actionID: request.actionID ?? null,
   };
 
   return {
@@ -72,6 +74,7 @@ export function buildTxScope(deps: TxScopeDeps, request: TxScopeRequest): Featur
     dropWords: (tx, subject) =>
       deps.env.dropWords(tx, { subject, actorID: request.actorID, atMs: request.nowMs }),
     cause: request.cause ?? [],
+    actionID: request.actionID ?? null,
     readOpenQuestions: deps.env.readOpenQuestions,
     readActions: deps.env.readActions,
     stopCause: (tx, cause) =>

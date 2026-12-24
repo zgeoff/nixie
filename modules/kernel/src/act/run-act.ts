@@ -163,6 +163,7 @@ async function runNew(
 
   if (flight !== null) {
     flight.actionID = actionID;
+    keyed.run.claimedID = actionID;
   }
 
   const common = {

@@ -140,8 +140,9 @@ interface Listing {
 }
 
 interface WriteTx<S extends Scope> {
-  // Also takes an action: one whose cause names a subject of this feature's own, or one in the
-  // cause of the action that forgets.
+  // Also takes another action: one whose cause names a subject of this feature's own, or shares a
+  // subject, such as the thread, with the cause of the action whose apply forgets. Any other action
+  // throws, as does the action that forgets. A port and a worker act only on the first of the two.
   forget: (subject: OwnSubject<S> | { type: 'kernel.action'; id: string }) => Promise<ForgetResult>;
 }
 
