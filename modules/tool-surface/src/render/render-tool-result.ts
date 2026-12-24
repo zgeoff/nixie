@@ -9,6 +9,9 @@ import { pickHoldText } from './pick-hold-text.ts';
 import { renderInputIssues } from './render-input-issues.ts';
 
 export interface ResultView {
+  // The name the model calls the operation by.
+  readonly toolName: string;
+
   // What the operation returned or refused with, as the model reads it.
   readonly value: unknown;
 
@@ -89,9 +92,9 @@ export function renderToolResult(result: ActionResult, view: ResultView): Render
         names: view.names,
       }),
     }))
-    .with({ kind: 'unreachable' }, (unreachable) => ({
+    .with({ kind: 'unreachable' }, () => ({
       isError: true,
-      text: `You may not call ${unreachable.operation}.`,
+      text: `You may not call ${view.toolName}.`,
     }))
     .with({ kind: 'revoked' }, () => ({
       isError: true,
@@ -143,7 +146,7 @@ function renderSending(sending: Extract<ActionResult, { kind: 'sending' }>): str
   const standing =
     why === null
       ? 'No answer yet. You get it in a message when it comes'
-      : `No answer yet, because ${why}. You get it in a message when it comes`;
+      : `No answer yet, because ${why}. nixie goes on with it once that ends, and you get the answer in a message when it comes`;
 
   return `${standing}, so do not make this call again.`;
 }

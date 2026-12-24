@@ -32,8 +32,6 @@ export type LateNoticeText =
   | { readonly kind: 'wait'; readonly reason: string };
 
 export interface LateSettled {
-  readonly operation: string;
-
   // The name the thread calls the operation by.
   readonly toolName: string;
   readonly result: ActionResult;
@@ -55,7 +53,7 @@ export function pickLateNoticeText(
   // A time as the thread reads it in a message.
   formatTime: (atMs: number) => string,
 ): LateNoticeText {
-  const call = `Your call to ${settled.operation} that waited for the owner`;
+  const call = `Your call to ${settled.toolName} that waited for the owner`;
   const shortID = settled.question?.shortID;
 
   return match(settled.result)
@@ -208,5 +206,7 @@ function pickLaterText(
 function pickStanding(sending: Extract<ActionResult, { readonly kind: 'sending' }>): string {
   const why = pickHoldText(sending.heldBy ?? []);
 
-  return why === null ? 'It is still being sent.' : `It waits, because ${why}.`;
+  return why === null
+    ? 'It is still being sent.'
+    : `It waits, because ${why}, and nixie goes on with it once that ends.`;
 }

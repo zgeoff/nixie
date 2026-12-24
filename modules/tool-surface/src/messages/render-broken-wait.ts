@@ -12,7 +12,8 @@ const REASONS: Readonly<Record<WaitBreak, string>> = {
     'what it asks for no longer fits. It goes on by itself if that fits again. To go on sooner, set a new wait.',
   'source-gone':
     'nothing in nixie has offered that for a while. It goes on by itself when that is back.',
-  refused: 'this thread could not take the last thing that came. It still waits for the next one.',
+  refused:
+    'this thread could not take the last thing that came. It still waits if more can come. If nothing more can, set a new wait.',
   missed:
     'the one thing it waited for came while you might not hear it. Set a new wait if you still need one.',
 };

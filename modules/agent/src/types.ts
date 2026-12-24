@@ -586,6 +586,9 @@ export type ModelEvent =
     };
 
 export interface ModelProvider {
+  // The most bytes one request may take as JSON. The agent sends nothing past it, and the turn fails
+  // with a reason that says so. Left out for a provider with no limit of its own.
+  readonly maxRequestBytes?: number;
   readonly stream: (request: ModelRequest, signal: AbortSignal) => AsyncIterable<ModelEvent>;
 }
 

@@ -2,7 +2,7 @@ import { field } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 
-const missingID = 'set reminderID to the ID that reminders.set or reminders.list returned';
+const missingID = 'set reminderID to the ID that reminders_set or reminders_list returned';
 const idMeta = field.id('reminders.reminder').meta();
 
 invariant(idMeta !== undefined, 'a field ID carries its metadata');

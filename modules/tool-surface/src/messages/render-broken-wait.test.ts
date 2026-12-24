@@ -12,7 +12,7 @@ test.each([
   ],
   [
     'refused',
-    'this thread could not take the last thing that came. It still waits for the next one.',
+    'this thread could not take the last thing that came. It still waits if more can come. If nothing more can, set a new wait.',
   ],
   [
     'missed',

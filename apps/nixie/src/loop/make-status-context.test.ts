@@ -81,7 +81,7 @@ test.each([
   },
   {
     opening: 'expiry',
-    line: 'nixie cleared your transcript after something in it expired, so your earlier tool calls and their results are gone. Check again before you rely on one.',
+    line: 'Your context was rebuilt after something in it expired, so your earlier tool calls and their results are gone. Check again before you rely on one. Earlier history is in the event log.',
   },
   { opening: 'import', line: 'nixie moved to a new version and kept this thread.' },
   {

@@ -1483,6 +1483,24 @@ test('it sends no heads-up on a thread that works for a run', () => {
   });
 });
 
+test('it gives no heads-up for a turn that ended past the threshold, which compacts at once', () => {
+  const ctx = setupTest();
+
+  const records = ctx.build(
+    ctx.input('t-0'),
+    ctx.started('r-0', 't-0'),
+    ctx.answer('r-0', 800, 't-0'),
+    ctx.turnEnded('t-0'),
+    ctx.input(),
+  );
+
+  expect(pickStep(records, { ...ctx.facts, isLasting: true })).toStrictEqual({
+    kind: 'compact',
+    turnID: 't-1',
+    contextTokens: 800,
+  });
+});
+
 test('it sends no heads-up below the heads-up share', () => {
   const ctx = setupTest();
 

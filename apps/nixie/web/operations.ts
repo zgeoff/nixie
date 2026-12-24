@@ -697,7 +697,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Lists the actions taken for {{ owner.name }} and why, and returns a page of records: each with a summary of what it did, who asked, under what cause, every ruling with its reason, what it read and drew on, how it ended and its sends. Use it when {{ owner.name }} asks what was done or why, so you answer from the record and not from what you remember. To read one stretch of time, pass fromMs and toMs. To read what was done for one thing, or what read or drew on it, pass it as about. To find an action by the words of what it returned or did, pass them as query, with newestFirst: true to find the latest first. Records come in the order their results last changed, and a record shows again when its result changes. By default it lists the oldest first, after afterSeq; to read on, pass back nextAfterSeq. To see the latest first, pass newestFirst: true; to page back, pass back nextBeforeSeq as beforeSeq. Each page holds at most limit records: 50 when you leave limit out, and never more than 200. hasMore says whether more records wait in that order. A query reads at most 5,000 actions in one call. When it stops there before the page is full, isStoppedEarly is true, and an empty page means nothing found yet, not nothing to find: read on with the cursor, as for the next page. A record holds no input and no result value, and its summary is null when only whoever asked may read it.
+    // Lists the actions taken for {{ owner.name }} and why, and returns a page of records: each with a summary of what it did, who asked, under what cause, every ruling with its reason, what it read and drew on, how it ended and its sends. Use it when {{ owner.name }} asks what was done or why, so you answer from the record and not from what you remember. To read one stretch of time, pass fromMs and toMs. To read what was done for one thing, or what read or drew on it, pass it as about. To find an action by the words of what it returned or did, pass them as query, with newestFirst: true to find the latest first. Records come in the order their results last changed, and a record shows again when its result changes. By default it lists the oldest first, after afterSeq; to read on, pass back nextAfterSeq. To see the latest first, pass newestFirst: true; to page back, pass back nextBeforeSeq as beforeSeq. What the user only looked at is left out, unless you pass that look's actionID. Each page holds at most limit records: 50 when you leave limit out, and never more than 200. hasMore says whether more records wait in that order. A query reads at most 5,000 actions in one call. When it stops there before the page is full, isStoppedEarly is true, and an empty page means nothing found yet, not nothing to find: read on with the cursor, as for the next page. A record holds no input and no result value, and its summary is null when it was forgotten, can't be read, or only whoever asked may read it.
     // effects: kernel.activity
     readonly 'kernel.activity': {
       readonly input: {
@@ -4178,7 +4178,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Lists your 50 newest mandates and the standing allow and ask rules of this conversation, each with its ID and its rules in words. A mandate also shows its proposal ID, title, expiry and state, which is pending while it waits for {{ owner.name }} on a card, then active, rejected, lapsed, ended or expired. Use it before rule.propose_mandate, to see what you may already do without asking. A rule with a condition also shows its note, the condition in words and the raw CEL. Deny rules are left out.
+    // Lists your 50 newest mandates and the standing allow and ask rules of this conversation, each with its rules in words and its ID, which a mandate gets once it is approved. A mandate also shows its proposal ID, title, expiry and state, which is pending while it waits for {{ owner.name }} on a card, then active, rejected, lapsed, ended or expired. Use it before rule_propose_mandate, to see what you may already do without asking. A rule with a condition also shows its note, the condition in words and the raw CEL. Deny rules are left out.
     // effects: rules.list-standing
     readonly 'rules.list-standing': {
       readonly input: Readonly<Record<string, never>>;
@@ -4213,7 +4213,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Proposes a mandate, a set of allow rules that end on their own at a set time, such as full authority over calendar invites today, and returns its ID, its expiry and each rule in words. Use it when {{ owner.name }} wants you to act without asking for a while. Check rule.list first, because a mandate may already cover the calls. {{ owner.nameAtSentenceStart }} approves it on a card before any rule takes effect. A mandate lasts at most 24 hours, and ends at the next midnight when expires is left out. When that midnight is further off than the limit, give expires.
+    // Proposes a mandate, a set of allow rules that end on their own at a set time, such as full authority over calendar invites today, and waits for approval. Once it is approved, a message brings its ID, its expiry and each rule in words. Use it when {{ owner.name }} wants you to act without asking for a while. Check rule_list first, because a mandate may already cover the calls. {{ owner.nameAtSentenceStart }} approves it on a card before any rule takes effect. A mandate lasts at most 24 hours, and ends at the next midnight when expires is left out. When that midnight is further off than the limit, give expires.
     // effects: rules.propose-mandate
     readonly 'rules.propose-mandate': {
       readonly input: {
@@ -4995,7 +4995,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Lists the proposals that still wait for {{ owner.name }}'s review, yours and those of every task you started, each with its ID, family, the task that made it, when it lapses and whether {{ owner.name }} has seen it, and the line its card shows. A memory write that a rule holds for approval shows here as an action. Use it before you propose, so you never propose what already waits, and to find one to take back with proposal.withdraw. Only {{ owner.name }} approves or declines a proposal.
+    // Lists the proposals that still wait for {{ owner.name }}'s review, yours and those of every task you started, each with its ID, family, the task that made it, when it lapses and whether {{ owner.name }} has seen it, and the line its card shows. A memory write that a rule holds for approval shows here as an action. Use it before you propose, so you never propose what already waits, and to find one to take back with proposal_withdraw. Only {{ owner.name }} approves or declines a proposal.
     // effects: tasks.questions
     readonly 'tasks.questions': {
       readonly input: {

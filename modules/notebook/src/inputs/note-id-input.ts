@@ -12,7 +12,7 @@ import {
 // Each field's description is the one the model reads in the tool, word for word, and each error
 // tells the caller how to fix the field.
 const noteID = buildNoteIDField(
-  'set noteID to the ID that notebook.write, notebook.list or notebook.find returned',
+  'set noteID to the ID that notebook_write, notebook_list or notebook_find returned',
 ).meta({
   description: 'The note ID that notebook_write, notebook_list or notebook_find returned.',
 });
@@ -81,7 +81,7 @@ export const editNoteInput = z.strictObject(
   {
     noteID,
     version: buildVersionField(
-      'set version to the version you read, from notebook.read or notebook.versions',
+      'set version to the version you read, from notebook_read or notebook_versions',
     ).optional(),
     title: title.optional().meta({ description: 'A new title. Leave it out to keep the title.' }),
     body: bodyText
@@ -103,7 +103,7 @@ export const editNoteInput = z.strictObject(
 );
 
 export const forgetNoteInput = z.strictObject(
-  { noteID, version: buildVersionField('set version to the version notebook.read returned') },
+  { noteID, version: buildVersionField('set version to the version notebook_read returned') },
   {
     error: buildObjectIssue(
       'send an object with noteID and the version you read',
@@ -155,7 +155,7 @@ const linkTarget = z.strictObject(
 export const linkNotesInput = z.strictObject(
   {
     fromNoteID: buildNoteIDField(
-      'set fromNoteID to the ID that notebook.write, notebook.list or notebook.find returned',
+      'set fromNoteID to the ID that notebook_write, notebook_list or notebook_find returned',
     ).meta({ description: 'The note the link starts from.' }),
     to: linkTarget.meta({
       description:

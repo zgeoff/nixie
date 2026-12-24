@@ -10,6 +10,7 @@ import { readModelRequest } from './read-model-request.ts';
 import { renderCompactionInstruction } from './render-compaction-instruction.ts';
 import { runModelRequest } from './run-model-request.ts';
 import { runRenewal } from './run-renewal.ts';
+import { runTooLargeEnd } from './run-too-large-end.ts';
 import type { Moved, SentIDs, StepRun } from './types.ts';
 import { writeForgottenAnswer } from './write-forgotten-answer.ts';
 import { writeRequestVerdict } from './write-request-verdict.ts';
@@ -67,6 +68,10 @@ export async function runCompaction(run: StepRun, asked: AskedSummary): Promise<
 
   if (sent.kind === 'refused') {
     return { blockedBy: sent.wait };
+  }
+
+  if (sent.kind === 'too-large') {
+    return runTooLargeEnd(run, turnID, sent);
   }
 
   if (sent.kind === 'stopped') {

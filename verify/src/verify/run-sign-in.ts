@@ -28,7 +28,8 @@ interface SignedIn {
 }
 
 // Signs the browser in as a user does on the enrol form, with a code from `nixie enrol-code`. A
-// browser that already has a session keeps it, unless `reset` first clears the browser.
+// browser that already has a session keeps it, unless `reset` first clears the browser. A preview signs
+// in each browser that opens it, so its enrol form is a fault.
 export async function runSignIn(ctx: SignInContext, request: SignInRequest): Promise<SignedIn> {
   const browser = ctx.drivers.browser;
 
@@ -38,17 +39,16 @@ export async function runSignIn(ctx: SignInContext, request: SignInRequest): Pro
 
   await browser.goto({ path: '/' });
 
-  if ((await readSignInPage(browser, ['form', 'signed-in'])) === 'signed-in') {
+  const accepted: readonly SignInPage[] =
+    ctx.target === 'preview' ? ['signed-in'] : ['form', 'signed-in'];
+
+  if ((await readSignInPage(browser, accepted)) === 'signed-in') {
     return { enrolled: false, device: null };
   }
 
   await runEnrolForm(ctx, { device: request.device });
   await readSignInPage(browser, ['signed-in']);
-
-  // only the harness lists the devices, so on `preview` the signed-in page is the proof
-  if (ctx.target === 'local') {
-    await readDeviceCheck(ctx.drivers.http, request.device);
-  }
+  await readDeviceCheck(ctx.drivers.http, request.device);
 
   return { enrolled: true, device: request.device };
 }
@@ -73,7 +73,7 @@ async function readSignInPage(
 
     if (performance.now() >= deadlineMs) {
       throw new WringerError('check-failed', {
-        message: `the page at ${read.url} showed none of: ${accepted.join(', ')}`,
+        message: `the page showed none of: ${accepted.join(', ')}`,
       });
     }
 

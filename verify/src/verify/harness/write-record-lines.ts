@@ -14,6 +14,7 @@ export async function writeRecordLines(
   app: AppClient,
   signal: AbortSignal,
   seen: SeenRecords,
+  onLine: (line: string) => void,
 ): Promise<void> {
   for await (const event of app.followEvents(seen.sequence, signal)) {
     // every read of a page writes kernel events, which would bury the turn
@@ -31,7 +32,7 @@ export async function writeRecordLines(
         text,
       };
 
-      process.stdout.write(`${JSON.stringify(line)}\n`);
+      onLine(JSON.stringify(line));
     }
 
     seen.sequence = event.sequence;

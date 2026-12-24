@@ -67,6 +67,7 @@ async function setupTest(forStep: (step: ToolStep) => ToolSurface) {
       readShortID: () => Promise.resolve(null),
       start: { atMs: 0, version: 'v-1', outage: null },
       knownTurns: new Map(),
+      knownRecords: new Map(),
     },
   );
 

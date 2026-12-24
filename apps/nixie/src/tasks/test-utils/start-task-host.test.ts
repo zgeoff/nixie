@@ -621,7 +621,7 @@ test('it starts no call or request past the limit of turns, and goes on once you
     held: expect.objectContaining({
       state: 'limited',
       problem:
-        'It used all the turns of its limit. Raise the limit to let it go on. If the limit is at the maximum for all tasks, raise the maximum first.',
+        'It used all the turns of its limit. It goes on only when the owner raises the limit. If the limit is at the maximum for all tasks, the owner must raise the maximum first.',
     }),
     heard: expect.stringContaining(
       'The task "Sow" paused: the run used 1 turns of its limit of 1. It keeps its work, and goes on only when the owner raises its limits. A limit at the maximum for all tasks needs that maximum raised first.',
@@ -785,10 +785,10 @@ test('it holds a run with a dollar limit at an answer that has no price, says so
     held: expect.objectContaining({
       state: 'limited',
       problem:
-        "It has a dollar limit, and nixie couldn't count what its last request cost: its model has no price, or it ended without saying what it used. Choose a model with a known price, then raise the limit to let it go on. If the limit is at the maximum for all tasks, raise the maximum first.",
+        "It has a dollar limit, and nixie couldn't count what its last request cost: its model has no price, or it ended without saying what it used. It goes on once the owner raises the limit. If the model has no price, the owner must also choose one with a known price. If the limit is at the maximum for all tasks, the owner must raise the maximum first.",
     }),
     heard: expect.stringContaining(
-      'The task "Sow" paused: it has a dollar limit, and nixie couldn\'t count what its last request cost: its model has no price, or it ended without saying what it used. It keeps its work, and goes on once the owner raises its limits. If the model has no price, choose one with a known price first. A limit at the maximum for all tasks needs that maximum raised first.',
+      'The task "Sow" paused: it has a dollar limit, and nixie couldn\'t count what its last request cost: its model has no price, or it ended without saying what it used. It keeps its work, and goes on once the owner raises its limits. If the model has no price, the owner must also choose one with a known price. A limit at the maximum for all tasks needs that maximum raised first.',
     ),
     requests: 1,
     early: 'refused',
@@ -951,7 +951,7 @@ test('it holds a run at its dollar limit', async () => {
     task: expect.objectContaining({
       state: 'limited',
       problem:
-        'It reached its dollar limit. Raise the limit to let it go on. If the limit is at the maximum for all tasks, raise the maximum first.',
+        'It reached its dollar limit. It goes on only when the owner raises the limit. If the limit is at the maximum for all tasks, the owner must raise the maximum first.',
     }),
   });
 });
@@ -984,10 +984,10 @@ test('it holds a run with a dollar limit whose model has no price, says so, and 
     held: expect.objectContaining({
       state: 'limited',
       problem:
-        "It has a dollar limit, and nixie doesn't know what its model costs. Choose a model with a known price to let it go on.",
+        "It has a dollar limit, and nixie doesn't know what its model costs. It goes on once the owner chooses a model with a known price.",
     }),
     heard: expect.stringContaining(
-      'The task "Sow" is held: it has a dollar limit, and nixie doesn\'t know what its model costs. Choose a model with a known price to let it go on.\n',
+      'The task "Sow" is held: it has a dollar limit, and nixie doesn\'t know what its model costs. It goes on once the owner chooses a model with a known price.\n',
     ),
     requests: 0,
     after: 'done',
@@ -1619,11 +1619,11 @@ test('it tells the conversation when the task can no longer start on its own', a
 
   expect({ heard: ctx.readConversationInput(), task: await ctx.readTask(taskID) }).toStrictEqual({
     heard: expect.stringContaining(
-      'The task "Sow" can no longer start on its own: its last time came while it might not wait for that trigger. Set it again, or end it.',
+      'The wait that starts the task "Sow" is in trouble: its last time came while it might not wait for that trigger. Set it again, or end it.',
     ),
     task: expect.objectContaining({
       state: 'waiting',
-      problem: expect.stringContaining('It can no longer start on its own'),
+      problem: expect.stringContaining('The wait that starts it is in trouble'),
     }),
   });
 });

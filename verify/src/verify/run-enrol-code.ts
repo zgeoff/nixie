@@ -3,9 +3,9 @@ import { WringerError } from '@wringer/core';
 import { parseEnrolmentCode } from './parse-enrolment-code.ts';
 import { runHostCLI } from './run-host-cli.ts';
 
-// Issues a sign-in code with `nixie enrol-code` on the target's host.
+// Issues a sign-in code with `nixie enrol-code` on this machine.
 export async function runEnrolCode(
-  ctx: Pick<DriveContext, 'target' | 'endpoints' | 'exec'>,
+  ctx: Pick<DriveContext, 'endpoints' | 'exec'>,
 ): Promise<{ code: string }> {
   const printed = await runHostCLI(ctx, ['enrol-code']);
 

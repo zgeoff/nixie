@@ -121,7 +121,7 @@ test('it keeps no context that was read for a message forgotten in the meantime'
   expect(texts.filter((text) => text.includes('4417'))).toStrictEqual([]);
 });
 
-test('it says that context failed to load when what it quotes is forgotten in the meantime', async () => {
+test('it says that context was left out when what it quotes is forgotten in the meantime', async () => {
   const sources: ContextSource[] = [];
 
   const ctx = await setupTest({ readContext: () => sources });
@@ -158,7 +158,7 @@ test('it says that context failed to load when what it quotes is forgotten in th
     {
       role: 'user',
       text: expect.stringMatching(
-        /## Context that could not be read\n\nPart of your context failed to load: something it quotes was forgotten\n\n## Garden\n\nThe beans are up\./u,
+        /## Context that was left out\n\nPart of your context was left out, because something it quotes was forgotten\.\n\n## Garden\n\nThe beans are up\./u,
       ),
     },
     { role: 'user', text: expect.stringContaining('\nHi.\n') },

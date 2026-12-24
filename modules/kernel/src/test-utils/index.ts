@@ -27,7 +27,6 @@ export { waitForQuiet } from './wait-for-quiet.ts';
 export type {
   InputOf,
   OutputOf,
-  ProbeResult,
   QuestionID,
   ResultOf,
   RetryRule,

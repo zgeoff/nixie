@@ -103,6 +103,7 @@ export type {
   PolicyInput,
   PrepareContext,
   Presence,
+  ProbeResult,
   Question,
   Reach,
   ReadTx,

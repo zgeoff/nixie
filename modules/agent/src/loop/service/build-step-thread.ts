@@ -5,6 +5,7 @@ import { match } from 'ts-pattern';
 import { actOnce } from '../../act-once.ts';
 import type { RequestVerdict, ThreadMessage, ToolStep, ToolSurface, ToolUse } from '../../types.ts';
 import { CUT_ACTION_TEXT } from '../constants.ts';
+import type { LoopRecord } from '../state/types.ts';
 import type { KeyedUse, KnownTurn, LoopThread, ProcessStart } from '../turn/types.ts';
 import { waitForAbort } from '../turn/wait-for-abort.ts';
 import type { ModelThreadsOptions } from './types.ts';
@@ -21,6 +22,7 @@ export interface StepThreadParts {
   readonly readShortID: ShortIDs['readShortID'];
   readonly start: ProcessStart;
   readonly knownTurns: Map<string, KnownTurn>;
+  readonly knownRecords: Map<string, readonly LoopRecord[]>;
 }
 
 // What a use comes to when nobody waits for its action any more.
@@ -220,6 +222,7 @@ export function buildStepThread<S extends Scope>(
       openedAtMs: step.thread.openedAtMs,
       runsWhileHeld: options.runsWhileHeld ?? null,
       knownTurns: parts.knownTurns,
+      knownRecords: parts.knownRecords,
       readKept: async (key, toolName) => {
         const operation = tools.findOperation(toolName);
 

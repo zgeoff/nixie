@@ -2,6 +2,6 @@
 export function renderPriceNotice(name: string): string {
   return (
     `The task "${name}" is held: it has a dollar limit, and nixie doesn't know what its model costs. ` +
-    'Choose a model with a known price to let it go on.'
+    'It goes on once the owner chooses a model with a known price.'
   );
 }

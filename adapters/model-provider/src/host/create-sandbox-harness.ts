@@ -2,6 +2,7 @@ import type { Harness, SendOut } from '@heynixie/agent';
 import type { PersistentKind } from '@heynixie/sandboxes';
 import type { Clock } from '@zgeoff/std';
 import { MODEL_GUEST_LIMITS } from '../constants.ts';
+import { HOST_FRAME_LIMIT_BYTES, REQUEST_LIMIT_BYTES } from '../protocol/constants.ts';
 import type { ModelEvent, ProviderProfile } from '../types.ts';
 import { answerModelGuest } from './answer-model-guest.ts';
 import type { OpenRequest } from './answer-model-guest.ts';
@@ -41,6 +42,7 @@ export function createSandboxHarness(plan: SandboxHarnessPlan): SandboxHarness {
       carryOver: null,
     },
     harness: (profile, send, openGuest) => ({
+      maxRequestBytes: pickRequestLimit(profile),
       stream: (request, signal) =>
         streamListed(requests, { key: request.cacheKey, profile, send }, (requestID) =>
           sandboxModelProvider({
@@ -58,6 +60,23 @@ export function createSandboxHarness(plan: SandboxHarnessPlan): SandboxHarness {
         ),
     }),
   };
+}
+
+// As long as the ID that each request gets.
+const REQUEST_ID_SAMPLE = '0'.repeat(36);
+
+// The frame carries the profile beside the request, so a long profile leaves the request less room.
+function pickRequestLimit(profile: ProviderProfile): number {
+  const besideRequest = {
+    type: 'request',
+    request: 0,
+    profile: toGuestProfile(profile, REQUEST_ID_SAMPLE),
+    body: null,
+  };
+
+  const besideBytes = Buffer.byteLength(JSON.stringify(besideRequest));
+
+  return Math.min(REQUEST_LIMIT_BYTES, HOST_FRAME_LIMIT_BYTES - besideBytes);
 }
 
 interface RequestRoute {
