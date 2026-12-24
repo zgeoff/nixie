@@ -50,7 +50,7 @@ export function QuestionsPage(): ReactNode {
     page.onSettled(question, answer);
 
     if (answer.kind === 'answered' && isSettledAnswer(answer.answer) && isLastOpen) {
-      setOpenIDs(toggle(openIDs, question.id, false));
+      setOpenIDs((current) => toggle(current, question.id, false));
     }
   };
 
@@ -62,14 +62,14 @@ export function QuestionsPage(): ReactNode {
       isSelected: selectedIDs.has(id),
       isDisabled: !routineIDs.has(id),
       onSelect: (isSelected: boolean) => {
-        setSelectedIDs(toggle(selectedIDs, id, isSelected));
+        setSelectedIDs((current) => toggle(current, id, isSelected));
       },
     };
 
     const fold = {
       isOpen,
       onToggle: () => {
-        setOpenIDs(toggle(openIDs, id, !isOpen));
+        setOpenIDs((current) => toggle(current, id, !isOpen));
       },
       ...(card.part === 'routine' ? { selection } : {}),
     };
