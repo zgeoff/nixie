@@ -254,7 +254,9 @@ yourself, there is no thread, and you have every skill in force.
   leaves out.
 - **`skills.retire`** from the assistant refuses a skill of yours, one that isn't in force, and one
   whose words are yours. They are yours once you write a version of it, or change the text on its
-  card, until the skill is next retired.
+  card, until the assistant writes it anew under a retired name. Your retirement and its undo change
+  no words, so they stay yours. A write or an edit by the assistant can still replace them, and the
+  line in the conversation shows it with an undo.
 - **`skills.restore`** refuses when the last retirement was yours, an undo included, and when a
   skill of yours has the name.
 - **`skills.undo`** of a new skill retires it, of an edit puts back the version before, and of a
