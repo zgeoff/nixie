@@ -9,5 +9,12 @@ export interface StoreFiles {
 }
 
 export type OpenedKeyedStore =
-  | { readonly kind: 'opened'; readonly store: SqliteStore; readonly keyRing: KeyRing }
+  | {
+      readonly kind: 'opened';
+      readonly store: SqliteStore;
+      readonly keyRing: KeyRing;
+
+      // The root key in each form that a text writes it, for the vault to scrub.
+      readonly rootKeyTexts: readonly string[];
+    }
   | { readonly kind: 'refused'; readonly reason: string; readonly detail: string };

@@ -15,7 +15,7 @@ import { activateImportAt } from './activate-import.ts';
 import { buildHeldInstallation } from './build-held-installation.ts';
 import type { HeldInstallation } from './installation-key.ts';
 import { hasEveryRole } from './open-installation.ts';
-import type { InstallationRefused, Opening } from './open-installation.ts';
+import type { InstallationParts, InstallationRefused } from './open-installation.ts';
 import { readInstallationState } from './read-installation.ts';
 import type { ImportSummary } from './read-installation.ts';
 import { resolveKernelInstallation } from './resolve-kernel-installation.ts';
@@ -50,7 +50,7 @@ export interface Creation<
   Role extends string,
   Features extends readonly Feature[],
   Services extends readonly Service[],
-> extends Opening<Role> {
+> extends InstallationParts<Role> {
   // The distribution for the installation's actors, built before any import runs. The imports take the
   // actors as values from it.
   readonly build: (
@@ -103,7 +103,7 @@ export async function createInstallationAt<
   points: CreationPoints,
 ): Promise<CreatedInstallation<Role>> {
   try {
-    return await runCreation(buildHeldInstallation(store, creation), creation, points);
+    return await runCreation(buildHeldInstallation(store, creation, null), creation, points);
   } finally {
     await store.close();
   }

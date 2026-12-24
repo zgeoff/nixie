@@ -83,14 +83,119 @@ test('it runs everything on a provider nixie ships with when the settings give i
   const full = setupTest().full;
 
   const picked = pickModelSettings(
-    readNixieSettings({ ...full, NIXIE_MODEL_BASE_URL: 'https://api.anthropic.com' }).settings,
+    readNixieSettings({
+      ...full,
+      NIXIE_MODEL: 'claude-haiku-5-5',
+      NIXIE_MODEL_BASE_URL: 'https://api.anthropic.com',
+      NIXIE_MODEL_CONTEXT_WINDOW: '',
+    }).settings,
   );
 
   expect(picked).toMatchObject({
     kind: 'set',
     settings: {
-      choice: { provider: 'anthropic-key', model: 'garden-model-1', effort: 'medium' },
+      choice: { provider: 'anthropic-key', model: 'claude-haiku-5-5', effort: 'medium' },
       home: null,
+    },
+  });
+});
+
+test.each([
+  { api: 'anthropic-messages', model: 'claude-haiku-5-5', provider: 'anthropic-key' },
+  {
+    api: 'anthropic-messages',
+    model: 'claude-haiku-5-5',
+    credential: 'claude_plan',
+    provider: 'claude-plan',
+  },
+  { api: 'openai-responses', model: 'gpt-5.5', provider: 'openai-key' },
+  { api: 'anthropic-messages', model: 'anthropic/claude-haiku-5.5', provider: 'openrouter' },
+])('it runs $model on $provider with no address and no context window', (row) => {
+  const full = setupTest().full;
+
+  const picked = pickModelSettings(
+    readNixieSettings({
+      ...full,
+      NIXIE_MODEL_API: row.api,
+      NIXIE_MODEL: row.model,
+      NIXIE_MODEL_CREDENTIAL: row.credential,
+      NIXIE_MODEL_BASE_URL: '',
+      NIXIE_MODEL_CONTEXT_WINDOW: '',
+    }).settings,
+  );
+
+  expect(picked).toStrictEqual({
+    kind: 'set',
+    settings: {
+      choice: { provider: row.provider, model: row.model, effort: 'medium' },
+      home: null,
+      keyPath: '/run/secrets/model-key',
+      impdURL: 'http://127.0.0.1:7070',
+      impdTokenPath: '/run/secrets/impd-token',
+      image: `guest@sha256:${'a'.repeat(64)}`,
+      codeImage: null,
+    },
+  });
+});
+
+test.each([
+  'https://api.anthropic.com/',
+  'HTTPS://API.Anthropic.COM:443',
+  'https://api.anthropic.com/shed/..',
+])('it reads %s as the address of the provider that nixie knows', (baseURL) => {
+  const full = setupTest().full;
+
+  const picked = pickModelSettings(
+    readNixieSettings({
+      ...full,
+      NIXIE_MODEL: 'claude-haiku-5-5',
+      NIXIE_MODEL_BASE_URL: baseURL,
+      NIXIE_MODEL_CONTEXT_WINDOW: '',
+    }).settings,
+  );
+
+  expect(picked).toMatchObject({
+    kind: 'set',
+    settings: { choice: { provider: 'anthropic-key' }, home: null },
+  });
+});
+
+test.each([
+  'https://api.anthropic.com.example.test',
+  'https://api.anthropic.example.test',
+  'https://api.anthropic.com:8443',
+  'https://api.anthropic.com/shed',
+])('it refuses %s alone for a listed model, so its key goes to no other address', (baseURL) => {
+  const full = setupTest().full;
+
+  const picked = pickModelSettings(
+    readNixieSettings({
+      ...full,
+      NIXIE_MODEL: 'claude-haiku-5-5',
+      NIXIE_MODEL_BASE_URL: baseURL,
+      NIXIE_MODEL_CONTEXT_WINDOW: '',
+    }).settings,
+  );
+
+  expect(picked).toStrictEqual({
+    kind: 'invalid',
+    issue:
+      'NIXIE_MODEL_BASE_URL gives the address of no provider that nixie knows, so set NIXIE_MODEL_CONTEXT_WINDOW too for a model server of your own, or unset NIXIE_MODEL_BASE_URL to use anthropic-key',
+  });
+});
+
+test('it takes a listed model at an address of your own with its context window as a model at home', () => {
+  const full = setupTest().full;
+
+  const picked = pickModelSettings(
+    readNixieSettings({ ...full, NIXIE_MODEL: 'claude-haiku-5-5' }).settings,
+  );
+
+  expect(picked).toMatchObject({
+    kind: 'set',
+    settings: {
+      choice: { provider: 'home' },
+      home: { profile: { baseURL: 'https://models.example.test' }, contextWindow: 200_000 },
     },
   });
 });
@@ -183,7 +288,88 @@ test.each([
   [
     'names every setting a model needs that is missing',
     () => ({ NIXIE_MODEL_API: 'anthropic-messages', NIXIE_MODEL: 'garden-model-1' }),
-    'NIXIE_MODEL_API is set, so set NIXIE_MODEL_BASE_URL, NIXIE_MODEL_EFFORT, NIXIE_MODEL_CONTEXT_WINDOW, NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH, NIXIE_MODEL_IMAGE too',
+    'NIXIE_MODEL_API is set, so set NIXIE_MODEL_EFFORT, NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH, NIXIE_MODEL_IMAGE too',
+  ],
+  [
+    'refuses a model at home with neither its address nor its context window',
+    (full: Record<string, string>) => ({
+      ...full,
+      NIXIE_MODEL_BASE_URL: '',
+      NIXIE_MODEL_CONTEXT_WINDOW: '',
+    }),
+    'no provider that nixie knows lists NIXIE_MODEL for NIXIE_MODEL_API and NIXIE_MODEL_CREDENTIAL, so correct them, or set NIXIE_MODEL_BASE_URL and NIXIE_MODEL_CONTEXT_WINDOW for a model server of your own',
+  ],
+  [
+    'refuses a model at home without its address',
+    (full: Record<string, string>) => ({ ...full, NIXIE_MODEL_BASE_URL: '' }),
+    'no provider that nixie knows lists NIXIE_MODEL for NIXIE_MODEL_API and NIXIE_MODEL_CREDENTIAL, so correct them, or set NIXIE_MODEL_BASE_URL for a model server of your own',
+  ],
+  [
+    'refuses a model at home without its context window',
+    (full: Record<string, string>) => ({ ...full, NIXIE_MODEL_CONTEXT_WINDOW: '' }),
+    'NIXIE_MODEL_BASE_URL gives the address of no provider that nixie knows, so set NIXIE_MODEL_CONTEXT_WINDOW too for a model server of your own',
+  ],
+  [
+    'refuses a plan token for a model that only another credential can use',
+    (full: Record<string, string>) => ({
+      ...full,
+      NIXIE_MODEL: 'anthropic/claude-haiku-5.5',
+      NIXIE_MODEL_CREDENTIAL: 'claude_plan',
+      NIXIE_MODEL_BASE_URL: '',
+      NIXIE_MODEL_CONTEXT_WINDOW: '',
+    }),
+    'no provider that nixie knows lists NIXIE_MODEL for NIXIE_MODEL_API and NIXIE_MODEL_CREDENTIAL, so correct them, or set NIXIE_MODEL_BASE_URL and NIXIE_MODEL_CONTEXT_WINDOW for a model server of your own',
+  ],
+  [
+    'refuses the address of one provider for a model that another lists',
+    (full: Record<string, string>) => ({
+      ...full,
+      NIXIE_MODEL: 'claude-haiku-5-5',
+      NIXIE_MODEL_BASE_URL: 'https://openrouter.ai/api',
+      NIXIE_MODEL_CONTEXT_WINDOW: '',
+    }),
+    "NIXIE_MODEL_BASE_URL is the address of openrouter, which doesn't list NIXIE_MODEL for NIXIE_MODEL_API and NIXIE_MODEL_CREDENTIAL, so correct them, or unset NIXIE_MODEL_BASE_URL to use anthropic-key",
+  ],
+  [
+    'refuses the address of one provider, written another way, for a model that another lists',
+    (full: Record<string, string>) => ({
+      ...full,
+      NIXIE_MODEL: 'claude-haiku-5-5',
+      NIXIE_MODEL_BASE_URL: 'HTTPS://OpenRouter.ai:443/api/v1/',
+      NIXIE_MODEL_CONTEXT_WINDOW: '',
+    }),
+    "NIXIE_MODEL_BASE_URL is the address of openrouter, which doesn't list NIXIE_MODEL for NIXIE_MODEL_API and NIXIE_MODEL_CREDENTIAL, so correct them, or unset NIXIE_MODEL_BASE_URL to use anthropic-key",
+  ],
+  [
+    'refuses a plan token at the address of a provider that takes a key',
+    (full: Record<string, string>) => ({
+      ...full,
+      NIXIE_MODEL: 'anthropic/claude-haiku-5.5',
+      NIXIE_MODEL_CREDENTIAL: 'claude_plan',
+      NIXIE_MODEL_BASE_URL: 'https://openrouter.ai/api',
+      NIXIE_MODEL_CONTEXT_WINDOW: '',
+    }),
+    "NIXIE_MODEL_BASE_URL is the address of openrouter, which doesn't list NIXIE_MODEL for NIXIE_MODEL_API and NIXIE_MODEL_CREDENTIAL, so correct them",
+  ],
+  [
+    'refuses a word about pictures for a provider nixie ships with',
+    (full: Record<string, string>) => ({
+      ...full,
+      NIXIE_MODEL: 'claude-haiku-5-5',
+      NIXIE_MODEL_BASE_URL: '',
+      NIXIE_MODEL_CONTEXT_WINDOW: '',
+      NIXIE_MODEL_SEES_PICTURES: 'yes',
+    }),
+    'NIXIE_MODEL_SEES_PICTURES is for a model server of your own, so unset it to use anthropic-key, or set NIXIE_MODEL_BASE_URL to the address of your server',
+  ],
+  [
+    'refuses a context window for a provider nixie ships with',
+    (full: Record<string, string>) => ({
+      ...full,
+      NIXIE_MODEL: 'claude-haiku-5-5',
+      NIXIE_MODEL_BASE_URL: '',
+    }),
+    'NIXIE_MODEL_CONTEXT_WINDOW is for a model server of your own, so unset it to use anthropic-key, or set NIXIE_MODEL_BASE_URL to the address of your server',
   ],
   [
     'counts an empty setting as missing',
@@ -194,8 +380,10 @@ test.each([
     'refuses a provider that takes a key when no key file is set',
     (full: Record<string, string>) => ({
       ...full,
+      NIXIE_MODEL: 'claude-haiku-5-5',
       NIXIE_MODEL_BASE_URL: 'https://api.anthropic.com',
       NIXIE_MODEL_KEY_PATH: '',
+      NIXIE_MODEL_CONTEXT_WINDOW: '',
     }),
     'anthropic-key takes a key, so set NIXIE_MODEL_KEY_PATH too',
   ],
@@ -230,10 +418,12 @@ test.each([
     'refuses a network for a provider nixie ships with',
     (full: Record<string, string>) => ({
       ...full,
+      NIXIE_MODEL: 'claude-haiku-5-5',
       NIXIE_MODEL_BASE_URL: 'https://api.anthropic.com',
       NIXIE_MODEL_WITHIN: '192.168.1.20/32',
+      NIXIE_MODEL_CONTEXT_WINDOW: '',
     }),
-    'NIXIE_MODEL_WITHIN is for a model server of your own, so unset it to use anthropic-key',
+    'NIXIE_MODEL_WITHIN is for a model server of your own, so unset it to use anthropic-key, or set NIXIE_MODEL_BASE_URL to the address of your server',
   ],
 ])('it %s', (_name, buildEnv, issue) => {
   const env = buildEnv(setupTest().full);
@@ -257,7 +447,7 @@ test('it names every missing setting in a fixed order, reading empty and undefin
   ).toStrictEqual({
     kind: 'invalid',
     issue:
-      'NIXIE_MODEL_API is set, so set NIXIE_MODEL, NIXIE_MODEL_BASE_URL, NIXIE_MODEL_CONTEXT_WINDOW, NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH, NIXIE_MODEL_IMAGE too',
+      'NIXIE_MODEL_API is set, so set NIXIE_MODEL, NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH, NIXIE_MODEL_IMAGE too',
   });
 });
 

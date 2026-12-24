@@ -6,36 +6,25 @@ import type { OpenedKeyedStore, StoreFiles } from './types.ts';
 
 export interface InstalledStoreOptions {
   readonly log: Log;
-
-  // Gets the root key as text, for the vault to scrub. Left out, nobody scrubs it.
-  readonly mountedSecrets?: Set<string>;
 }
 
 // Checks the data file and the root key, then opens the store and holds its writer lock, so a
 // caller can refuse before it starts anything outside the store. It never creates the data file.
-export async function openInstalledStore(
+export function openInstalledStore(
   files: StoreFiles,
   options: InstalledStoreOptions,
 ): Promise<OpenedKeyedStore> {
   const issue = checkDataFile(files.dataPath);
 
   if (issue !== null) {
-    return { kind: 'refused', ...issue };
+    return Promise.resolve({ kind: 'refused', ...issue });
   }
 
   const key = openRootKeyRing(files.rootKeyPath);
 
   if (key.kind === 'refused') {
-    return key;
+    return Promise.resolve(key);
   }
 
-  const opened = await openKeyedStore(files.dataPath, key.keyRing, options);
-
-  if (opened.kind === 'opened') {
-    for (const text of key.rootKeyTexts) {
-      options.mountedSecrets?.add(text);
-    }
-  }
-
-  return opened;
+  return openKeyedStore(files.dataPath, key, options);
 }

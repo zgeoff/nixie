@@ -82,7 +82,13 @@ async function setupTest() {
       createInstallationAt(store, creation([]), {
         beforeCommit: () => Promise.reject(new Error('the install process was killed')),
       }),
-    open: () => openInstallation(store, opening),
+    open: () =>
+      openInstallation(store, {
+        ...opening,
+        rootKeyTexts: [],
+        beforeUpgrade: null,
+        endUpgrade: null,
+      }),
     start: () => startInstalledHost(store, { ...opening, features: [orchard] }),
     readInstallation: () => readInstallation(opened),
     readTreeNames: () =>

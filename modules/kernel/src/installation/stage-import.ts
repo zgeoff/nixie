@@ -3,12 +3,12 @@ import invariant from 'tiny-invariant';
 import type { EventLog, Store } from '../core-tier/types.ts';
 import type { Actor, Feature, ImportedActor, Service } from '../types.ts';
 import { buildHeldInstallation } from './build-held-installation.ts';
-import type { InstallationRefused, Opening } from './open-installation.ts';
+import type { InstallationParts, InstallationRefused } from './open-installation.ts';
 import { readInstallationState } from './read-installation.ts';
 import { resolveKernelInstallation } from './resolve-kernel-installation.ts';
 import { stageFeatures } from './stage-features.ts';
 
-export interface Staging extends Opening {
+export interface Staging extends InstallationParts {
   readonly features: readonly Feature[];
   readonly services?: readonly Service[];
 
@@ -48,7 +48,7 @@ export async function stageImportAt(
   staging: Staging,
   points: StagePoints,
 ): Promise<StagedImport | InstallationRefused> {
-  const held = buildHeldInstallation(store, staging);
+  const held = buildHeldInstallation(store, staging, null);
 
   const resolved = await resolveKernelInstallation(held, 'stage', staging.importedActors ?? []);
 

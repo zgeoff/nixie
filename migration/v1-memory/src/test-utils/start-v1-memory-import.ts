@@ -259,7 +259,12 @@ export async function startV1MemoryImport() {
 
     // Starts the imported store with fresh feature objects, so only what the store holds survives.
     startHost: async () => {
-      const installation = await openInstallation(kept, opening);
+      const installation = await openInstallation(kept, {
+        ...opening,
+        rootKeyTexts: [],
+        beforeUpgrade: null,
+        endUpgrade: null,
+      });
 
       invariant(installation.kind === 'opened', `opens: ${JSON.stringify(installation)}`);
 

@@ -1,7 +1,16 @@
 import type { Harness, Outage, WriteUpdate } from '@heynixie/agent';
 import type { BackupSource } from '@heynixie/backups';
 import type { FileStorage } from '@heynixie/files';
-import type { Actor, AnyScope, Clock, Feature, HealthCheck, IDSource, Log } from '@heynixie/kernel';
+import type {
+  Actor,
+  AnyScope,
+  Clock,
+  Feature,
+  HealthCheck,
+  IDSource,
+  KeyRing,
+  Log,
+} from '@heynixie/kernel';
 import type { LogExportPorts } from '@heynixie/log-export';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { ModelsOptions } from '@heynixie/models';
@@ -9,6 +18,7 @@ import type { Network } from '@heynixie/network';
 import type { GuestProxies, PersistentKind } from '@heynixie/sandboxes';
 import type { ScriptProcess } from '@heynixie/script-replay';
 import type { Encoder } from '@heynixie/search';
+import type { Store } from '@heynixie/storage';
 import type { NixieCodeRunner } from '../code/build-code-feature.ts';
 import type { NixieRuntime } from '../types.ts';
 import type { NIXIE_ROLES } from './constants.ts';
@@ -29,6 +39,15 @@ export interface MountedFiles {
 
   // Each secret that was read from one, for the vault to scrub. It grows with each read.
   readonly secrets: Set<string>;
+}
+
+// A store that this process opened and holds, with the root key that reads it.
+export interface HeldStore {
+  readonly store: Store;
+  readonly keyRing: KeyRing;
+
+  // The root key in each form that a text writes it, for the vault to scrub.
+  readonly rootKeyTexts: readonly string[];
 }
 
 export interface HostRefusal {

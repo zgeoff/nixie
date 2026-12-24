@@ -171,7 +171,12 @@ async function setupTest(data: V1NotebookSource, forgottenAtMs: number | null) {
 
       invariant(activated.kind === 'activated', () => `activates: ${JSON.stringify(activated)}`);
 
-      const installation = await openInstallation(kept, opening);
+      const installation = await openInstallation(kept, {
+        ...opening,
+        rootKeyTexts: [],
+        beforeUpgrade: null,
+        endUpgrade: null,
+      });
 
       invariant(installation.kind === 'opened', () => `opens: ${JSON.stringify(installation)}`);
 

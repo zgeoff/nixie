@@ -57,6 +57,9 @@ export interface SmallOptions extends HealthOptions {
   // The one way out. null reaches nothing.
   readonly network: Network | null;
 
+  // Each secret of the host itself, such as the root key, for the vault to scrub.
+  readonly mountedSecrets: ReadonlySet<string>;
+
   // null turns backups off.
   readonly backups: BackupSource | null;
 }
@@ -84,7 +87,7 @@ export function buildSmall(
     transport: WEB_TRANSPORT,
   });
 
-  const vault = secrets.create({ alsoKnown: new Set() });
+  const vault = secrets.create({ alsoKnown: options.mountedSecrets });
   const log = scrubLog(options.log, vault.scrubText);
 
   // Only a model and its scripts run in a sandbox.

@@ -66,6 +66,7 @@ test('it gives the root key in each way that a text writes bytes', () => {
       key.toString('hex'),
       key.toString('hex').toUpperCase(),
       key.toString('base64'),
+      key.toString('base64').replace(/=$/u, ''),
       key.toString('base64url'),
     ],
   });

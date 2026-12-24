@@ -1,5 +1,10 @@
 import type { ProviderProfile } from '@heynixie/model-provider';
-import { parseProviderProfile, pickPlainHTTPIssue, pickProviderID } from '@heynixie/model-provider';
+import {
+  parseProviderProfile,
+  pickListedAddress,
+  pickPlainHTTPIssue,
+  pickProviderID,
+} from '@heynixie/model-provider';
 import type { FirstModel } from '@heynixie/models';
 import invariant from 'tiny-invariant';
 import type { NixieEnvSettings } from '../types.ts';
@@ -43,17 +48,22 @@ export type PickedModelSettings =
   | { readonly kind: 'set'; readonly settings: NixieModelSettings };
 
 const SANDBOX_REQUIRED = ['NIXIE_IMPD_URL', 'NIXIE_IMPD_TOKEN_PATH', 'NIXIE_MODEL_IMAGE'] as const;
+const REQUIRED = ['NIXIE_MODEL', 'NIXIE_MODEL_EFFORT', ...SANDBOX_REQUIRED] as const;
 
-const REQUIRED = [
-  'NIXIE_MODEL',
-  'NIXIE_MODEL_BASE_URL',
-  'NIXIE_MODEL_EFFORT',
+// What nixie holds itself about each provider that it knows.
+const HOME_REQUIRED = ['NIXIE_MODEL_BASE_URL', 'NIXIE_MODEL_CONTEXT_WINDOW'] as const;
+
+// One of these with no address may mean a server of the user's own, whose key a known provider must
+// not get.
+const HOME_ONLY = [
   'NIXIE_MODEL_CONTEXT_WINDOW',
-  ...SANDBOX_REQUIRED,
+  'NIXIE_MODEL_WITHIN',
+  'NIXIE_MODEL_SEES_PICTURES',
 ] as const;
 
 // The model's settings from the parsed environment. The sandbox settings let nixie run a model that
-// the user chooses. NIXIE_MODEL_API sets up a first one, and every setting it needs must then be set. A refusal names the setting and never repeats a value.
+// the user chooses, and NIXIE_MODEL_API sets up a first one with every setting it needs. A refusal
+// names the setting and never repeats a value.
 export function pickModelSettings(settings: NixieEnvSettings): PickedModelSettings {
   const api = settings.NIXIE_MODEL_API;
   const codeImage = settings.NIXIE_CODE_IMAGE ?? null;
@@ -86,16 +96,34 @@ export function pickModelSettings(settings: NixieEnvSettings): PickedModelSettin
     return { kind: 'invalid', issue: `NIXIE_MODEL_API is set, so set ${missing.join(', ')} too` };
   }
 
+  const model = settings.NIXIE_MODEL;
+
+  invariant(model !== undefined, 'the missing settings left out the model');
+
   const contextWindow = settings.NIXIE_MODEL_CONTEXT_WINDOW;
-
-  invariant(contextWindow !== undefined, 'the missing settings left out the context window');
-
   const within = settings.NIXIE_MODEL_WITHIN;
+
+  const listedAddress = pickListedAddress({
+    api,
+    model,
+    credential: settings.NIXIE_MODEL_CREDENTIAL,
+  });
+
+  const baseURL = settings.NIXIE_MODEL_BASE_URL ?? listedAddress;
+
+  if (baseURL === null) {
+    const unset = HOME_REQUIRED.filter((name) => settings[name] === undefined);
+
+    return {
+      kind: 'invalid',
+      issue: `no provider that nixie knows lists NIXIE_MODEL for NIXIE_MODEL_API and NIXIE_MODEL_CREDENTIAL, so correct them, or set ${unset.join(' and ')} for a model server of your own`,
+    };
+  }
 
   const parsed = parseProviderProfile({
     api,
-    model: settings.NIXIE_MODEL,
-    baseURL: settings.NIXIE_MODEL_BASE_URL,
+    model,
+    baseURL,
     effort: settings.NIXIE_MODEL_EFFORT,
     credential: settings.NIXIE_MODEL_CREDENTIAL,
     within,
@@ -112,6 +140,19 @@ export function pickModelSettings(settings: NixieEnvSettings): PickedModelSettin
   const provider = pickProviderID(profile);
   const keyPath = settings.NIXIE_MODEL_KEY_PATH ?? null;
 
+  const listed =
+    listedAddress === null ? null : pickProviderID({ ...profile, baseURL: listedAddress });
+
+  const wayBack = listed === null ? '' : `, or unset NIXIE_MODEL_BASE_URL to use ${listed}`;
+
+  // The key of one provider would go to another.
+  if (provider !== 'home' && provider !== listed) {
+    return {
+      kind: 'invalid',
+      issue: `NIXIE_MODEL_BASE_URL is the address of ${provider}, which doesn't list NIXIE_MODEL for NIXIE_MODEL_API and NIXIE_MODEL_CREDENTIAL, so correct them${wayBack}`,
+    };
+  }
+
   // A server refuses a request that holds a picture its model can't see, so nixie sends none unasked.
   const seen = settings.NIXIE_MODEL_SEES_PICTURES === 'yes' ? {} : { pictures: null };
 
@@ -119,10 +160,12 @@ export function pickModelSettings(settings: NixieEnvSettings): PickedModelSettin
     return { kind: 'invalid', issue: `${provider} takes a key, so set NIXIE_MODEL_KEY_PATH too` };
   }
 
-  if (provider !== 'home' && within !== undefined) {
+  const homeOnly = HOME_ONLY.find((name) => settings[name] !== undefined);
+
+  if (provider !== 'home' && homeOnly !== undefined) {
     return {
       kind: 'invalid',
-      issue: `NIXIE_MODEL_WITHIN is for a model server of your own, so unset it to use ${provider}`,
+      issue: `${homeOnly} is for a model server of your own, so unset it to use ${provider}, or set NIXIE_MODEL_BASE_URL to the address of your server`,
     };
   }
 
@@ -145,15 +188,21 @@ export function pickModelSettings(settings: NixieEnvSettings): PickedModelSettin
     return { kind: 'invalid', issue: `${issue}; within is NIXIE_MODEL_WITHIN` };
   }
 
+  const choice = { provider, model: profile.model, effort: profile.effort };
+
+  if (provider !== 'home') {
+    return { kind: 'set', settings: { choice, home: null, keyPath, ...sandbox } };
+  }
+
+  // Without this, a mistyped address of a known provider would get its key.
+  if (contextWindow === undefined) {
+    return {
+      kind: 'invalid',
+      issue: `NIXIE_MODEL_BASE_URL gives the address of no provider that nixie knows, so set NIXIE_MODEL_CONTEXT_WINDOW too for a model server of your own${wayBack}`,
+    };
+  }
+
   const home = { profile, contextWindow, ...(within === undefined ? {} : { within }), ...seen };
 
-  return {
-    kind: 'set',
-    settings: {
-      choice: { provider, model: profile.model, effort: profile.effort },
-      home: provider === 'home' ? home : null,
-      keyPath,
-      ...sandbox,
-    },
-  };
+  return { kind: 'set', settings: { choice, home, keyPath, ...sandbox } };
 }

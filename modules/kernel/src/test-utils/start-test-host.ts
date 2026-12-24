@@ -291,6 +291,9 @@ async function startOnStore<
     clock: crashSwitch.clock,
     ids: shared.ids,
     roles: Object.fromEntries(actors.map((actor) => [actor.role ?? actor.id, actor.label])),
+    rootKeyTexts: [],
+    beforeUpgrade: null,
+    endUpgrade: null,
   };
 
   if (step === 'create') {

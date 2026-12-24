@@ -269,7 +269,12 @@ async function setupTest() {
     },
     staleProjections: () => seedStaleProjections(store),
     startHost: async () => {
-      const installation = await openInstallation(kept, opening);
+      const installation = await openInstallation(kept, {
+        ...opening,
+        rootKeyTexts: [],
+        beforeUpgrade: null,
+        endUpgrade: null,
+      });
 
       invariant(installation.kind === 'opened', `opens: ${JSON.stringify(installation)}`);
 
