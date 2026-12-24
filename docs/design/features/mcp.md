@@ -152,8 +152,8 @@ calls them by name in `execute`. Neither way of acting needs a line for MCP.
   the range changes, or a scope goes, and the server then needs you to sign in. An added scope takes
   effect the next time you sign in, and a new description changes nothing else.
 
-`mcp.connect` refuses a `name-taken`, a change of a server that is `not-connected`, and
-`needs-a-key` when another change took the key away at the same time. `mcp.find-sign-in`,
+`mcp.connect` refuses `name-taken`, `not-connected` for a change of a server that isn't connected,
+and `needs-a-key` when another change took the key away at the same time. `mcp.find-sign-in`,
 `mcp.sign-in` and `mcp.disconnect` take the name of a connected server. The first two refuse
 `not-connected`, and `takes-a-key` for a server with a key. `mcp.sign-in` refuses `no-site` when no
 site was found, and `no-address` while nixie has no web address of its own.
@@ -209,10 +209,11 @@ interface ListedServer {
   call again, and sends nothing.
 - `content` names each top-level argument whose form can hold free text, inside an object, a list or
   a reference too. A rule's condition can then read the numbers, the yes-or-no arguments and the
-  words that the form gives to choose from, and "allow from now on" holds a call to them.
+  words that the form gives to choose from. A rule from "allow from now on" covers only calls with
+  the same ones.
 - A call with an argument that the form doesn't name is refused, because no rule could tell what it
-  holds. A form that says it takes other arguments has no `content`. Every argument is then hidden,
-  and a condition such as `has(args.force)` is false when the argument was given.
+  holds. When a form allows others outright, the tool has no `content`. Every argument is then
+  hidden, and a condition such as `has(args.force)` is false when the argument was given.
 - A tool is left out when a reference stands in place of its arguments, because the rules read the
   names of the arguments and follow no reference.
 - `toOutputSchema` checks the data as `toInputSchema` checks the input, and marks the whole value
@@ -380,8 +381,8 @@ Everything they hold is sealed.
 
 ## How it's built
 
-Each step is built, and the standard distribution has the feature. The server in CI, from the third
-choice, is left.
+Each step is built, and the standard distribution has the feature. Only the test server in CI is
+left, and it waits for you to make the third choice.
 
 1. **Calls and forms.** The older protocol, `version`, `content`, output forms, pictures, and the
    reasons for tools left out.
@@ -397,7 +398,7 @@ choice, is left.
 **A server that somebody else wrote, in CI.** The test is in `apps/nixie/e2e/`, which runs after
 each merge. It lists, calls a text tool and a picture tool, and disconnects, in the current form and
 in the older one. It is skipped unless a variable names a running server, and nothing sets it until
-the third choice is made. The package, at 2.5.0, serves both forms and runs under Bun. It never
+you make the third choice. The package, at 2.5.0, serves both forms and runs under Bun. It never
 changes its tools on demand, so the stand-in server covers a change of tools.
 
 **Tests to carry over from v1,** in `modules/mcp/src/` on v1:

@@ -6,7 +6,7 @@ nixie's own. The page is `/servers`.
 ## Sub-features
 
 - servers: each server with its description, its address, how it is connected, its trouble, and its
-  tools. Each tool says "only reads" or "changes things".
+  tools. Each tool is marked "only reads" or "changes things".
 - connect with a key: "Connect a server" opens a form that takes the name, the address and a key.
   "Connect it" takes a passkey, and the tools show within moments.
 - change: the same form with all but the key filled in. An empty key keeps the one that nixie has.
@@ -24,8 +24,8 @@ nixie's own. The page is `/servers`.
 ## How to drive it
 
 Read the address and the key of the harness's own stand-in server from `tool-server`. Fill in the
-form with them by the refs of the snapshot, with the name `greenhouse`. "Connect it" takes a
-passkey, so press "Add a passkey" in the dialog that opens when nixie holds none.
+form with them by the refs of the snapshot, with the name `greenhouse`. When nixie holds no passkey,
+"Connect it" opens a dialog. Press "Add a passkey" in it.
 
 ```wringer
 bun verify action tool-server
@@ -35,8 +35,8 @@ bun verify browser click --role button --name 'Connect it'
 ```
 
 To use a tool, queue a reply that calls it, and send a message. `read_beds` and `draw_plan` only
-read, and `draw_plan` answers with a picture. `water_bed` waits for approval, so approve it on
-"Approvals", with another reply queued first for the turn that the approval starts:
+read, and `draw_plan` answers with a picture. `water_bed` waits for approval. Queue another reply
+for the turn that the approval starts, then approve the call on "Approvals":
 
 ```wringer
 bun verify action script-reply --text Watered. --server-tool '{"server":"greenhouse","tool":"water_bed"}'
@@ -56,5 +56,5 @@ bun verify action advance-clock --minutes 61
 
 - Move the clock after each `tool-server --state`, because nixie lists the tools again only when
   work starts or an hour passed.
-- Reload the page to see the first 2 failures in a row. An open page hears of the third.
+- Reload the page to see the first 2 failures in a row. An open page shows the third by itself.
 - Only the scripted model can call a tool by `script-reply`.
