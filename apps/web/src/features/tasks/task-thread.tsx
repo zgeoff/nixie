@@ -1,7 +1,7 @@
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
-import { Fragment } from 'react';
+import { Link, useLocation } from '@tanstack/react-router';
+import type { ReactNode, RefCallback } from 'react';
+import { Fragment, useCallback } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationKey, buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
@@ -14,6 +14,7 @@ import { ReplyText } from '../../system/text/reply-text.tsx';
 import { useThreadNotes } from '../../system/timeline/use-thread-notes.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { collectTimeline } from './collect-timeline.ts';
+import { pickPlaceMessage } from './pick-place-message.ts';
 import type { TaskTurn, ThreadEntry } from './types.ts';
 
 export interface TaskThreadProps {
@@ -61,6 +62,14 @@ export function TaskThread(props: TaskThreadProps): ReactNode {
     enabled: sentIDs.length > 0,
     placeholderData: keepPreviousData,
   });
+
+  const hash = useLocation({ select: (location) => location.hash });
+  const placeID = pickPlaceMessage(entries, hash);
+
+  // Once for each link, so what comes later doesn't move the page again.
+  const showPlace = useCallback((item: HTMLLIElement | null) => {
+    item?.scrollIntoView({ block: 'center' });
+  }, []);
 
   const unwoken = new Set<string>(marks.data?.unwoken);
 
@@ -118,6 +127,7 @@ export function TaskThread(props: TaskThreadProps): ReactNode {
                 entry={item.entry}
                 isUnwoken={unwoken.has(item.entry.messageID)}
                 ownTaskID={props.taskID}
+                placeRef={item.entry.messageID === placeID ? showPlace : undefined}
               />
               {notes.renderAfter(item.entry.messageID)}
             </Fragment>
@@ -169,6 +179,9 @@ interface EntrySpeakerProps {
 
 interface EntryItemProps extends EntrySpeakerProps {
   readonly isUnwoken: boolean;
+
+  // Set on the message that the page opens at.
+  readonly placeRef: RefCallback<HTMLLIElement> | undefined;
 }
 
 const speaker = css({ display: 'block', fontWeight: 'semibold' });
@@ -188,7 +201,7 @@ function EntryItem(props: EntryItemProps): ReactNode {
   const isCut = whole.data === undefined ? entry.isCut : whole.data.next !== null;
 
   return (
-    <li>
+    <li ref={props.placeRef}>
       <strong className={speaker}>
         <EntrySpeaker entry={entry} ownTaskID={props.ownTaskID} />
       </strong>

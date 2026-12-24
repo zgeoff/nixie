@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, spyOn, test } from 'bun:test';
 import { waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { LiveProvider } from '../../system/live/live-provider.tsx';
@@ -231,4 +231,26 @@ test('it lists what a resting task was sent, with who sent each', async () => {
     expect.stringMatching(/^The conversation .*Bring a cloth\.$/u),
     expect.stringMatching(/^Another task .*— forgotten$/u),
   ]);
+});
+
+test('it opens at the message that a link names by its time', async () => {
+  const ctx = setupTest(buildMockWholeTask());
+  const scroll = spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => {});
+
+  onTestFinished(() => {
+    scroll.mockRestore();
+  });
+
+  const rendered = ctx.render();
+
+  await rendered.findByText('Is the moss dry?');
+  await rendered.router.navigate({ to: '/', hash: 'at-150' });
+
+  await waitFor(() => {
+    expect(scroll).toHaveBeenCalledTimes(1);
+  });
+
+  const opened = rendered.getByText('Is the moss dry?').closest('li');
+
+  expect(scroll.mock.contexts[0]).toBe(opened);
 });

@@ -30,6 +30,29 @@ test('it starts a one-off now, reports to the conversation and ends', async () =
   });
 });
 
+test('it names the thread of the task that a report in the conversation came from', async () => {
+  const ctx = await startTaskHost();
+
+  ctx.script(
+    { text: 'The steel one is quieter.', when: ctx.isFor('Compare kettles') },
+    { text: 'Get the steel one.', when: ctx.isForConversation },
+  );
+
+  const taskID = await ctx.createTask({ name: 'Compare kettles', brief: 'Compare two kettles.' });
+  const read = await ctx.act('conversation.read', {});
+
+  expect(read).toStrictEqual([
+    expect.objectContaining({
+      author: {
+        kind: 'sender',
+        sender: 'tasks',
+        threadID: expect.toStartWith(`tasks/${taskID}`),
+      },
+    }),
+    expect.objectContaining({ author: { kind: 'sender', sender: 'assistant' } }),
+  ]);
+});
+
 test('it returns the same task for the same name and brief, and refuses the name with another brief until it ends', async () => {
   const ctx = await startTaskHost();
 

@@ -295,6 +295,7 @@ declare module '@heynixie/contract' {
             readonly author: {
               readonly kind: 'sender';
               readonly sender: string;
+              readonly threadID?: string;
             };
             readonly state: 'present';
             readonly text: string;
@@ -313,6 +314,7 @@ declare module '@heynixie/contract' {
               | {
                   readonly kind: 'sender';
                   readonly sender: string;
+                  readonly threadID?: string;
                 };
             readonly state: 'fresh-start';
           }
@@ -329,6 +331,7 @@ declare module '@heynixie/contract' {
               | {
                   readonly kind: 'sender';
                   readonly sender: string;
+                  readonly threadID?: string;
                 };
             readonly state: 'forgotten';
           }
@@ -345,6 +348,7 @@ declare module '@heynixie/contract' {
               | {
                   readonly kind: 'sender';
                   readonly sender: string;
+                  readonly threadID?: string;
                 };
             readonly state: 'damaged';
             readonly detail: string;
