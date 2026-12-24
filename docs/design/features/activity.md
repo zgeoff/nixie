@@ -135,8 +135,9 @@ No rule or grant names the working line, because nobody calls it.
   page takes the `forget` that a module gives for one, NEW in the web client. When two modules give
   one, the page forgets nothing and says that it couldn't tell what to forget.
 - Once the result of a code run is gone, the page can't tell which code run it was. The forget then
-  takes the action alone. The confirmation says that the files and the full copy of a long output
-  stay, and that forgetting one of the files on the Files page takes the rest.
+  takes the action alone. The confirmation says that any file it wrote and any full copy of a long
+  output stay. It says too that, if the code run wrote a file, forgetting that file on the Files
+  page takes the rest.
 - A link to `/activity?action=<actionID>` opens the page with that one row, already open, above a
   link to the whole list. When the action is unknown, the page says so. An answered card links
   there, where today it opens the whole list.
