@@ -149,6 +149,8 @@ export interface WebModule {
   // What you may do next, once this browser added a passkey. null for nothing.
   readonly readPasskeyNote?: (nixie: NixieClient) => Promise<ReactNode>;
 
-  readonly useTimelineNotes?: () => TimelineNotes;
+  // What this module adds to the timeline of the thread on show. A task's page shows a thread too, so
+  // a module whose notes belong to the conversation gives none for any other.
+  readonly useTimelineNotes?: (threadID: string) => TimelineNotes;
   readonly FileView?: ComponentType<{ readonly file: string }>;
 }
