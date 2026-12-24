@@ -318,7 +318,8 @@ set or replace it and a button to remove it.
 
 The kernel keeps words only for an action that changes data or goes outside nixie. So a stored page
 that the assistant reads again by its page ID leaves a line with no address, and only a card shows
-one.
+one. The kernel keeps no words of `web.connect` either, because its input holds a secret. Its line
+names the operation alone.
 
 ### What nixie keeps
 
@@ -391,4 +392,5 @@ Port the cases of these v1 tests:
 - [ ] Fetch a long page, find a word in it, and open the part that holds it.
 - [ ] Deny a site, then fetch a page that redirects there. The result names the site, and nothing
       reaches it.
-- [ ] Press **Start fresh** during a fetch, then send a message. The page ID no longer opens.
+- [ ] Press **Start fresh** after a search, then open its first link. The link ID no longer opens.
+      The button is off while a turn runs, so a test covers a fresh start during a fetch.

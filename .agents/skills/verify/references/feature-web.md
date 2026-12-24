@@ -1,0 +1,61 @@
+# web
+
+The assistant searches the web and reads public pages, and follows a link by its short ID. The user
+pastes the search key on the "Web search" page, `/web-search`.
+
+## Sub-features
+
+- key: the page shows the key's fingerprint, with a form to save or replace the key and a button to
+  remove it. The assistant has no search tool until nixie holds a key.
+- search: each hit has a link ID, such as L1. Each search costs money, as the
+  [spending map](feature-spending.md) says.
+- page: a fetch returns one part of the page, with an ID for each link and one for the page. A find
+  returns the part that holds the words.
+- denied site: when a rule denies a site, nixie never asks it, even when another page redirects
+  there.
+- fresh start: after "Start fresh", the link IDs and page IDs of the last conversation no longer
+  open. A press during a fetch can't be driven, because the button is off while a turn runs.
+
+## How a user reaches it
+
+- Open "Web search" in the main navigation to set the key.
+- Ask in the conversation for something that a page says.
+
+## How to drive it
+
+Save a key first. Any key works, but searches fail under `refused-key`:
+
+```wringer
+bun verify browser goto /web-search
+bun verify browser type --role textbox --name Key --value 'pear-pear-pear'
+bun verify browser click --role button --name 'Save the key'
+bun verify browser snapshot --until-text 'with the key'
+```
+
+Queue a search and the fetches after it, then send a message as the [chat map](feature-chat.md)
+says. In `--web-fetches`, name each page by its `url` or its `linkID`, or set `lastPage` to true for
+the page of the fetch before. Add `find` or `part` to read on in a page:
+
+```wringer
+bun verify action script-reply --web-search '{"query":"spring tides"}' --web-fetches '[{"linkID":"L1"},{"linkID":"L2"}]' --text 'The office opens at 9.'
+bun verify action script-reply --web-fetches '[{"url":"https://tides.example/long"},{"lastPage":true,"find":"neap"}]' --text 'The neap comes on the ninth.'
+bun verify conversation turn
+bun verify model input
+```
+
+Read which sites nixie asked in the `web-site.asked` records of `conversation turn`. Read what the
+model got back with `model input`.
+
+To check a denied site, open the rule `allow-log-export` and save this draft, as the
+[rules map](feature-rules.md) says:
+`{ "name": "allow-log-export", "ruling": "deny", "impact": { "destinations": [{ "kind": "host", "in": ["harbour.example"] }] } }`.
+Then fetch `https://tides.example/away`, which redirects to `https://harbour.example/hours`. With
+`"ruling": "ask"`, a fetch of the harbour page waits on "Approvals".
+
+## Gotchas
+
+- `local` stands in for `https://tides.example`, `https://harbour.example` and the search service
+  alone. Every other address goes to the real web.
+- Add a passkey when the page asks for one, as the [sign-in map](feature-sign-in.md) says. Saving a
+  key gives nixie more freedom.
+- `https://tides.example/slow` answers after 8 seconds.
