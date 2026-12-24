@@ -43,18 +43,19 @@ Change the draft so the rule no longer allows retiring a note, save it, and read
 ```wringer
 bun verify browser type --role textbox --name Draft --value '{ "name": "allow-notebook", "ruling": "allow", "effects": ["notebook.link"], "impact": { "destinations": "none" }, "note": "Linking a note never asks." }'
 bun verify browser click --role button --name Save
-bun verify browser snapshot --until-text 'Saved as version 2.'
+bun verify browser snapshot --until-text 'Saved as version'
 ```
 
-Put `notebook.retire` back, which gives nixie more freedom, so the save opens the dialog "Add a
-passkey". Read that the rule keeps its version while the dialog is open:
+Put `notebook.retire` back, which gives nixie more freedom. While nixie holds no passkey, the save
+opens the dialog "Add a passkey", and the rule keeps its version until the user adds one. Leave out
+the dialog's two lines when nixie holds a passkey:
 
 ```wringer
 bun verify browser type --role textbox --name Draft --value '{ "name": "allow-notebook", "ruling": "allow", "effects": ["notebook.link", "notebook.retire"], "impact": { "destinations": "none" }, "note": "Linking and retiring a note never asks." }'
 bun verify browser click --role button --name Save
 bun verify browser snapshot --until-text 'dialog "Add a passkey"'
 bun verify browser click --role button --name 'Add a passkey'
-bun verify browser snapshot --until-text 'Saved as version 3.'
+bun verify browser snapshot --until-text 'Saved as version'
 ```
 
 To see a save that ends with no passkey, press "Not now" in the dialog. The alert says that the rule

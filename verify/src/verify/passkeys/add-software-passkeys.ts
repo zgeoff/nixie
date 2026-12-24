@@ -1,4 +1,6 @@
-import type { Driver } from '@wringer/core';
+import { WringerError } from '@wringer/core';
+import type { Driver, ServiceInstance, ServiceMethod } from '@wringer/core';
+import { ignoreRejection } from '@zgeoff/std';
 import type { Page } from 'playwright-core';
 
 // Gives each tab of the driver's browser a holder of passkeys that says yes to every sheet, as a
@@ -22,7 +24,7 @@ export function addSoftwarePasskeys<Name extends string, Client, ConfigInput>(
         prepared: {
           ...prepared,
           startService: (name, parts) =>
-            runWithPasskeyLaunch(() => prepared.startService(name, parts)),
+            startWithPasskeys(() => prepared.startService(name, parts)),
         },
       };
     },
@@ -31,19 +33,25 @@ export function addSoftwarePasskeys<Name extends string, Client, ConfigInput>(
 
 // The driver launches the browser itself and hands it to nobody, so the launch is wrapped for as
 // long as the driver starts.
-async function runWithPasskeyLaunch<Started>(start: () => Promise<Started>): Promise<Started> {
+async function startWithPasskeys(start: () => Promise<ServiceInstance>): Promise<ServiceInstance> {
   const playwright = await import('playwright-core');
 
   const chromium = playwright.chromium;
-  const launch = chromium.launch.bind(chromium);
+  const original = chromium.launch;
+  const adding: Promise<void>[] = [];
 
   chromium.launch = async (options) => {
-    const browser = await launch(options);
+    const browser = await original.call(chromium, options);
 
     // a reset opens a new context, so each one is watched
     browser.on('context', (context) => {
       context.on('page', (page) => {
-        void addPasskeyHolder(page);
+        const added = addPasskeyHolder(page);
+
+        // the next command reports a failure, which until then has no handler
+        ignoreRejection(added, 'the next command reports it');
+
+        adding.push(added);
       });
     });
 
@@ -51,9 +59,11 @@ async function runWithPasskeyLaunch<Started>(start: () => Promise<Started>): Pro
   };
 
   try {
-    return await start();
+    const service = await start();
+
+    return { ...service, methods: waitForHolders(service.methods, adding) };
   } finally {
-    chromium.launch = launch;
+    chromium.launch = original;
   }
 }
 
@@ -77,7 +87,27 @@ async function addPasskeyHolder(page: Page): Promise<void> {
   } catch (error) {
     // a tab that closed at once needs none
     if (!page.isClosed()) {
-      process.stderr.write(`The tab got no software passkey: ${String(error)}\n`);
+      throw new WringerError('environment', {
+        message: `A tab got no software passkey holder: ${String(error)}`,
+        hint: 'Run `up --restart` to start a new browser.',
+      });
     }
   }
+}
+
+// Makes each call wait until every tab has its holder, so no page asks for a passkey before.
+function waitForHolders(
+  methods: ServiceInstance['methods'],
+  adding: readonly Promise<void>[],
+): ServiceInstance['methods'] {
+  return Object.fromEntries(
+    Object.entries(methods).map(([name, run]): [string, ServiceMethod] => [
+      name,
+      async (args, signal) => {
+        await Promise.all(adding);
+
+        return run(args, signal);
+      },
+    ]),
+  );
 }

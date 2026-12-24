@@ -13,12 +13,12 @@ shows only a cover, in every tab, until the user opens it with a passkey or sign
 - open: "Open with your passkey" brings back the page that the cover hid.
 - lock-by-itself: the "Lock" page sets the minutes without a touch after which this browser locks.
   "Never lock by itself" turns that off. Each change takes a fresh passkey tap.
-- sign-out: "Sign out" on the cover ends the session, and the enrol form comes back.
+- sign-out: "Sign out" on the cover ends the session, and the enrol form comes back. When a message
+  still waits to be sent, it asks first.
 - closed-sheet: a user who closes the passkey sheet stays locked, and the cover says why.
 - offline: a lock pressed with nixie out of reach covers the page at once, and goes out later. Can't
   be driven: the commands can't take the browser offline.
-- every-tab: a lock covers the other tabs of the browser. Can't be driven: the commands open one
-  tab.
+- every-tab: a lock covers the other tabs of the browser, and opening one tab opens them all.
 
 ## How a user reaches it
 
@@ -64,6 +64,20 @@ and the setting. A lock that fell by itself writes no event:
 ```wringer
 bun verify db query "select seq, kind from events_log where kind like 'devices.%' order by seq"
 ```
+
+To see the cover on a second tab, queue a reply with a link to a page of nixie, send a message as
+the [chat map](feature-chat.md) says, and press the link. Lock the first tab, then go to the second:
+
+```wringer
+bun verify action script-reply --text 'Here it is: [Open Memory](/memory)'
+bun verify browser click --role link --name 'Open Memory'
+bun verify browser tab 0
+bun verify browser click --role button --name 'Lock now'
+bun verify browser tab 1
+bun verify browser snapshot --until-text 'This browser is locked'
+```
+
+Go back to tab 0 to open the browser, because the passkey is in the tab that added it.
 
 To see a passkey sheet that ends with no tap, run `bun verify sign-in --reset` once nixie holds a
 passkey, which leaves the browser with none. Lock it, press "Open with your passkey", and read the

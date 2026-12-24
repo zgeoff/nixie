@@ -22,7 +22,9 @@ requests run on. The page is `/models`.
 ## How to drive it
 
 After the first snapshot, press "Connect" by its ref, on a provider that takes a key. Type a made-up
-key, because nixie sends it nowhere until a turn runs on that provider:
+key, because nixie sends it nowhere until a turn runs on that provider. The dialog "Add a passkey"
+opens only while nixie holds no passkey, as the [sign-in map](feature-sign-in.md) says, so leave out
+its two lines when nixie holds one:
 
 ```wringer
 bun verify browser goto /models
@@ -35,7 +37,6 @@ bun verify browser snapshot --until-text 'Replace the key'
 bun verify db query "select provider, is_connected, fingerprint, last_day from models_providers"
 ```
 
-The dialog opens only while nixie holds no passkey, as the [sign-in map](feature-sign-in.md) says.
 The row of the provider you chose is connected, with the fingerprint that the page shows. Then press
 its "Disconnect", and "Disconnect it", so no turn runs on the made-up key.
 

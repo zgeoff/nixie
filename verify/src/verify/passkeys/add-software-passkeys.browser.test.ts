@@ -2,11 +2,11 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { browser } from '@wringer/browser';
 import { buildRunPaths, local, runIDSchema } from '@wringer/core';
 import { waitFor } from '@zgeoff/testing';
+import { chromium } from 'playwright-core';
 import invariant from 'tiny-invariant';
 import { addSoftwarePasskeys } from './add-software-passkeys.ts';
 
-async function setupTest() {
-  // Its button makes a passkey, asks for a tap of it, and says what the tap proved.
+async function setupTest(browserPath?: string) {
   const passkeyPage = `<button>Make and tap</button><p role="status"></p><script>
     document.querySelector('button').addEventListener('click', async () => {
       const challenge = new Uint8Array(32);
@@ -38,7 +38,7 @@ async function setupTest() {
 
   onTestFinished(() => server.stop(true));
 
-  const executablePath = Bun.which('google-chrome') ?? Bun.which('chromium');
+  const executablePath = browserPath ?? Bun.which('google-chrome') ?? Bun.which('chromium');
 
   invariant(executablePath !== null, 'the machine has Chrome or Chromium');
 
@@ -105,4 +105,17 @@ test('it makes a passkey and taps it in the new tab after a reset', async () => 
 
     expect(shown).toMatchObject({ snapshot: expect.stringContaining('Tapped the passkey') });
   });
+});
+
+test('it leaves the browser library as it was after a start, and after a start that fails', async () => {
+  const launch = chromium.launch;
+
+  await setupTest();
+
+  const afterStart = chromium.launch;
+  const failing = setupTest('/var/empty/no-browser');
+
+  await expect(failing).rejects.toThrow();
+
+  expect([afterStart === launch, chromium.launch === launch]).toStrictEqual([true, true]);
 });

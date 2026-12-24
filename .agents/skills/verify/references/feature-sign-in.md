@@ -16,8 +16,9 @@ Enrol. The page then shows the conversation, and nixie keeps the browser signed 
 - passkey-offer: right after Enrol, the dialog "Add a passkey" offers to add one, and "Not now"
   leaves it. `sign-in` and `enrol-code` press "Not now".
 - passkey: nixie asks for a passkey before a press that gives it more freedom, such as saving a
-  wider rule, and before it opens a locked browser. With none, the press opens the same dialog, and
-  goes on once the user adds one. "Not now" ends the press, and the page says why.
+  wider rule, and before it opens a locked browser. With none, a press that gives nixie more
+  freedom, or "Lock now", opens the same dialog, and goes on once the user adds one. "Not now"
+  leaves that change undone.
 - sign-out: "Sign out" in the header ends the session, and the form comes back.
 
 ## How a user reaches it
@@ -79,8 +80,8 @@ bun verify http request --path /control/devices
   clock 11 minutes with `action advance-clock`. Opening a locked browser, and changing when it locks
   by itself, take a tap each time.
 - Each tab holds its own passkeys, and loses them on `browser reset`, on `sign-in --reset` and when
-  a command runs past its deadline. nixie still counts them, so its next tap fails. Run
-  `up --restart` to start with none.
+  a command that runs past its deadline makes the browser replace the tab. nixie still counts them,
+  so its next tap fails. Run `up --restart` to start with none.
 - On `preview`, nobody can add a passkey, because the preview's address is plain HTTP.
 - Only a browser with no session shows the form. After `up`, the browser has none until the first
   `sign-in` or `enrol-code`. Run `bun verify browser reset` to drop the session. `sign-in --reset`
