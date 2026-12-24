@@ -71,6 +71,31 @@ test('it brings back a skill that was retired', async () => {
   });
 });
 
+test('it brings back a skill that an undo retired', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeWords('conversation', 'garden', 'Water.');
+
+  const [notice] = await ctx.readNotices();
+
+  await ctx.you().act('skills.undo', { changeID: notice?.changeID ?? '' });
+
+  const opened = await ctx.open(notice?.skillID ?? '');
+
+  invariant(opened.kind === 'done', 'the skill opened');
+
+  const [retirement] = opened.value.history;
+
+  const undone = await ctx.you().act('skills.undo', { changeID: retirement?.changeID ?? '' });
+  const words = await ctx.readWords('conversation', 'garden');
+
+  expect({ kind: retirement?.kind, undone, words }).toMatchObject({
+    kind: 'retire',
+    undone: { kind: 'done', value: { state: 'in-force' } },
+    words: 'Water.\n',
+  });
+});
+
 test('it retires a revived skill again, and gives the revival one notice', async () => {
   const ctx = await setupTest();
 
