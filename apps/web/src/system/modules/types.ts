@@ -36,10 +36,12 @@ export interface TimelineNotes {
   readonly render: (notes: readonly TimelineNote[]) => ReactNode;
 }
 
-// One operation that erases something for good, with its input.
-export type ForgetCall = {
+export type OperationCall = {
   readonly [Name in OperationName]: { readonly operation: Name; readonly input: InputOf<Name> };
 }[OperationName];
+
+// One operation that erases something for good, with its input.
+export type ForgetCall = OperationCall;
 
 export interface ForgetLine {
   // such as: 1 note links to it, and stays:

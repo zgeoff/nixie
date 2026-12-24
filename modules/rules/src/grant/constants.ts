@@ -16,3 +16,17 @@ export const grantTaskRefusalSchema = z.object({
   code: z.enum(['missing', 'nothing_to_change']),
   message: z.string(),
 });
+
+export const takeBackTaskInputSchema = z.strictObject({
+  grantActionID: field
+    .id('kernel.action')
+    .describe("The approved card's action, which gave the task its rules."),
+});
+
+export const takeBackTaskOutputSchema = z.object({
+  // the short ID of each rule it retired, or took the card's exception out of
+  takenBack: z.array(z.string()),
+
+  // the rules that hold what the card wrote and stay, because they changed since or can't be read
+  left: z.array(z.string()),
+});

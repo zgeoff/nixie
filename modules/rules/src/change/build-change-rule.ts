@@ -1,36 +1,31 @@
-import type { InvalidInput, Operation, ReadTx, WriteTx } from '@heynixie/kernel';
+import type { InvalidInput, Operation, ReadTx, WiredReadPort, WriteTx } from '@heynixie/kernel';
 import { done, invalid, refuse } from '@heynixie/kernel';
-import type { VersionedCore } from '@heynixie/versions';
 import { match } from 'ts-pattern';
 import type { z } from 'zod';
 import { checkCondition } from '../condition/check-condition.ts';
 import type { Mandates } from '../mandate/create-mandates.ts';
+import { readWordsZone } from '../policy/read-words-zone.ts';
 import { changeInputSchema, changeOutputSchema, changeRefusalSchema } from '../schema/constants.ts';
 import type { ChangeInput } from '../schema/constants.ts';
-import type { RulesScope, RulesTables } from '../schema/rules-tables.ts';
+import type { RulesScope } from '../schema/rules-tables.ts';
 import { readRuleRef } from '../tables/read-rule-ref.ts';
-import type { RuleBody } from '../types.ts';
+import type { RuleItems } from './create-rule-items.ts';
 import { isWidening } from './is-widening.ts';
 import type { RuleChange } from './is-widening.ts';
 import { renderChange } from './render-change.ts';
 
 export interface ChangeRuleDeps {
-  readonly items: Pick<
-    VersionedCore<'rules', 'rule', RulesTables, RuleBody, never>,
-    'edit' | 'read' | 'restore' | 'retire' | 'write'
-  >;
+  readonly items: Pick<RuleItems, 'edit' | 'list' | 'read' | 'restore' | 'retire' | 'write'>;
   readonly writeEmptyEnded: Mandates['writeEmptyEnded'];
+  readonly readZone: WiredReadPort<[], string>;
 }
+
+type ChangeRefusal = z.output<typeof changeRefusalSchema>;
 
 // Writes, edits, retires or restores a rule. A change that could let more through widens access.
 export function buildChangeRule(
   deps: ChangeRuleDeps,
-): Operation<
-  RulesScope,
-  ChangeInput,
-  z.output<typeof changeOutputSchema>,
-  z.output<typeof changeRefusalSchema>
-> {
+): Operation<RulesScope, ChangeInput, z.output<typeof changeOutputSchema>, ChangeRefusal> {
   const items = deps.items;
 
   const readChange = async (
@@ -58,6 +53,26 @@ export function buildChangeRule(
       .exhaustive();
   };
 
+  // Why a change of a rule can't be made, told before anyone reads a card about it.
+  const readRefusal = async (
+    tx: ReadTx<RulesScope>,
+    input: ChangeInput,
+  ): Promise<ChangeRefusal | null> => {
+    if (input.kind === 'write') {
+      return null;
+    }
+
+    const heads = await items.list(tx, { state: 'any' });
+
+    const head = heads.find((one) => one.shortID === input.rule);
+
+    if (head === undefined) {
+      return { code: 'missing' };
+    }
+
+    return head.version === input.base ? null : { code: 'stale', current: head.version };
+  };
+
   const writeChange = async (tx: WriteTx<RulesScope>, input: ChangeInput) => {
     if (input.kind === 'write') {
       return items.write(tx, input.body);
@@ -78,25 +93,37 @@ export function buildChangeRule(
 
   return {
     description:
-      "Writes a rule, or edits, retires or restores one against the version you read. A change that could let more actions through widens access. A rule change can't be undone; change the rule again instead.",
+      "Writes a rule for what you may do without asking, or edits, retires or restores one, and returns its short ID and version. Use it for a rule that should last. For more freedom for a while, use rules_propose_mandate. Read the rules with rules_list first, and give the version you read as base. A change that lets you do more always goes on a card for {{ owner.name }}. A rule change can't be undone, so change the rule again instead.",
+    toolName: 'rules_change',
     input: changeInputSchema,
     output: changeOutputSchema,
     refusal: changeRefusalSchema,
-    check: (input) => collectConditionIssues(input),
+    describeRefusal,
+    check: async (input, tx) => {
+      const refusal = await readRefusal(tx, input);
+
+      return refusal === null ? collectConditionIssues(input) : { kind: 'refused', refusal };
+    },
     impact: async (input, tx) => {
       const change = await readChange(tx, input);
+
+      const item = input.kind === 'write' ? null : await readRuleRef(tx, input.rule);
 
       return {
         changesData: true,
         undoable: false,
         destinations: [],
         widensAccess: change === null || isWidening(change),
+
+        // Any other change of the rule closes the card.
+        ...(item === null ? {} : { uses: [item] }),
       };
     },
     describe: async (input, tx) => {
       const change = await readChange(tx, input);
+      const zone = await readWordsZone(deps.readZone, tx.wired);
 
-      return renderChange(input, change);
+      return renderChange(input, change, zone);
     },
     apply: async (tx, input) => {
       const result = await writeChange(tx, input);
@@ -117,6 +144,19 @@ export function buildChangeRule(
         .exhaustive();
     },
   };
+}
+
+function describeRefusal(refusal: ChangeRefusal): string {
+  return match(refusal)
+    .with(
+      { code: 'stale' },
+      (stale) =>
+        `The rule changed since you read it, and is at version ${String(stale.current)} now. Read it again, then send the change with that version as base.`,
+    )
+    .with({ code: 'missing' }, () => 'No rule has that short ID.')
+    .with({ code: 'unchanged' }, () => 'The rule already says that, so nothing changed.')
+    .with({ code: 'damaged' }, (damaged) => `The rule can't be read: ${damaged.detail}.`)
+    .exhaustive();
 }
 
 function collectConditionIssues(input: ChangeInput): readonly InvalidInput[] {

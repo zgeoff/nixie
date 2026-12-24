@@ -7,7 +7,7 @@ import type { RulesTables } from './rules-tables.ts';
 export function buildTaskRulesProjection(): Projection<RulesTables> {
   return {
     name: 'rule-task-rules',
-    version: 2,
+    version: 3,
     kinds: [TASK_RULE_WRITTEN_KIND],
     reset: async (db) => {
       await db.deleteFrom('rules_task_rules').execute();
@@ -29,6 +29,7 @@ async function insertRow(db: ProjectionDB, event: EventEnvelope): Promise<void> 
       item_id: event.subject.id,
       task_type: clear.taskType,
       task_id: clear.taskID,
+      action_id: clear.actionID,
       change: clear.change,
       version: clear.version,
     })

@@ -4,18 +4,25 @@ import type { ReactNode } from 'react';
 import invariant from 'tiny-invariant';
 import type { WebModule } from '../../system/modules/types.ts';
 import { nameRuleSubject } from './name-rule-subject.ts';
+import { NewRulePage } from './new-rule-page.tsx';
 import { RulePage } from './rule-page.tsx';
 import { RulesPage } from './rules-page.tsx';
 
 export const rulesModule: WebModule = {
   name: 'rules',
   nav: [{ label: 'Rules', to: '/rules' }],
-  needs: ['rules.list', 'rules.history'],
+  needs: ['rules.list', 'rules.list-standing', 'rules.history'],
   routes: (root: AnyRoute) => [
     createRoute({ getParentRoute: () => root, path: '/rules', component: RulesPage }),
+    createRoute({ getParentRoute: () => root, path: '/rules/new', component: NewRulePage }),
     createRoute({ getParentRoute: () => root, path: '/rules/$rule', component: RuleRoute }),
   ],
-  watches: [{ eventKindPrefix: 'rules.', operations: ['rules.list', 'rules.history'] }],
+  watches: [
+    {
+      eventKindPrefix: 'rules.',
+      operations: ['rules.list', 'rules.list-standing', 'rules.history'],
+    },
+  ],
   subjects: { types: ['rules.rule'], name: nameRuleSubject },
 };
 

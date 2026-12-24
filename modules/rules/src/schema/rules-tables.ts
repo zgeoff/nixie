@@ -18,6 +18,9 @@ interface TaskRuleRow {
   readonly item_id: string;
   readonly task_type: string;
   readonly task_id: string;
+
+  // the approved card's action
+  readonly action_id: string;
   readonly change: 'added' | 'excepted';
   readonly version: number;
 }

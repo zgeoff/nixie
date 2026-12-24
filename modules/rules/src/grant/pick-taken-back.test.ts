@@ -10,6 +10,7 @@ test.each([
     granted: { name: 'sow in the task', ruling: 'allow' },
     current: { name: 'sow in the task', ruling: 'allow' },
     isUnchanged: row.isUnchanged,
+    isTaskOver: true,
   });
 
   expect(picked).toStrictEqual({ kind: row.kind });
@@ -34,6 +35,7 @@ test("it takes only the card's block out of the user's rule, and keeps what was 
       ],
     },
     isUnchanged: false,
+    isTaskOver: true,
   });
 
   expect(picked).toStrictEqual({
@@ -59,6 +61,7 @@ test("it takes the card's block out of a rule that you changed to an allow, whic
     granted: { name: 'ask', ruling: 'ask', except: [block] },
     current: { name: 'ask', ruling: 'allow', except: [block] },
     isUnchanged: false,
+    isTaskOver: true,
   });
 
   expect(picked).toStrictEqual({ kind: 'edit', body: { name: 'ask', ruling: 'allow' } });
@@ -70,24 +73,39 @@ test("it leaves no empty list of blocks on the user's rule", () => {
     granted: { name: 'ask', ruling: 'ask', except: [{ cause: ['tasks.run'] }] },
     current: { name: 'ask', ruling: 'ask', except: [{ cause: ['tasks.run'] }] },
     isUnchanged: true,
+    isTaskOver: true,
   });
 
   expect(picked).toStrictEqual({ kind: 'edit', body: { name: 'ask', ruling: 'ask' } });
 });
 
+test('it leaves an allow alone while the task goes on, since the allow would then cover it', () => {
+  const picked = pickTakenBack({
+    change: 'excepted',
+    granted: { name: 'ask', ruling: 'ask', except: [{ cause: ['tasks.run'] }] },
+    current: { name: 'ask', ruling: 'allow', except: [{ cause: ['tasks.run'] }] },
+    isUnchanged: false,
+    isTaskOver: false,
+  });
+
+  expect(picked).toStrictEqual({ kind: 'leave' });
+});
+
 test.each([
   [
-    'the user took the block out',
+    'nothing to take once the user took the block out',
     { name: 'ask', ruling: 'ask' as const, except: [{ actors: ['host'] }] },
+    'gone' as const,
   ],
-  ['the rule no longer reads', null],
-])('it leaves the rule when %s', (_title, current) => {
+  ['the rule alone when it no longer reads', null, 'leave' as const],
+])('it finds %s', (_title, current, kind) => {
   const picked = pickTakenBack({
     change: 'excepted',
     granted: { name: 'ask', ruling: 'ask', except: [{ cause: ['tasks.run'] }] },
     current,
     isUnchanged: false,
+    isTaskOver: true,
   });
 
-  expect(picked).toStrictEqual({ kind: 'leave' });
+  expect(picked).toStrictEqual({ kind });
 });

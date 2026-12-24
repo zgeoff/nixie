@@ -42,9 +42,6 @@ export interface StoredRule {
   // the log's place of the rule's last change of any kind, a restore included, for the latest-word check
   readonly changedSeq: number;
   readonly body: RuleBody | null;
-
-  // what the client shows about the rule: an effect name no feature has, or a condition that fails its check
-  readonly issues: readonly string[];
 }
 
 // A list that holds a place, such as @known, and the log's place of the event that put it there.

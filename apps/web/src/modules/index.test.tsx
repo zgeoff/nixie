@@ -78,9 +78,7 @@ test('it says that a question came from the conversation by name', async () => {
     { nixie: buildStubNixie({ 'kernel.actors': [] }).nixie, modules: [conversationModule] },
   );
 
-  await expect(
-    rendered.findByText(/It came from the conversation\./u),
-  ).resolves.toBeInTheDocument();
+  await expect(rendered.findByText('the conversation')).resolves.toBeInTheDocument();
 });
 
 test('it says nothing of backups on the card that retires a note', () => {

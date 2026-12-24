@@ -131,6 +131,7 @@ export function buildGrantTask(
           clear: {
             taskType: plan.task.task.type,
             taskID: plan.task.task.id,
+            actionID: tx.action.id,
             change: change.rule === null ? 'added' : 'excepted',
             version: written.version,
           },

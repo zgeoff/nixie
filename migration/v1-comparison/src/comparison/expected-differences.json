@@ -812,7 +812,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool rules_propose_mandate",
-          "digest": "40f15f3ff244",
+          "digest": "6233c77840e4",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -2054,7 +2054,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool rules_list",
-          "digest": "5a46d1f12c1b",
+          "digest": "6b520cc7efff",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -2093,6 +2093,22 @@
           "part": "the tool turn_end_silently",
           "digest": "3eadeef60fcc",
           "steps": [6]
+        }
+      ]
+    },
+    {
+      "what": "v2 lets the conversation propose a lasting rule with rules_change, which waits on a card, where v1's assistant could only propose a mandate",
+      "why": {
+        "kind": "choice",
+        "choice": "The conversation may propose a rule, and only the user's yes puts it in force"
+      },
+      "parts": [
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool rules_change",
+          "digest": "8dfed74361ee",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
     }

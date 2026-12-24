@@ -5,6 +5,14 @@ export const ruleIDSchema = z.string().min(1).describe("The rule's short ID, suc
 const ruleStateSchema = z.enum(['active', 'retired']);
 
 export const listInputSchema = z.object({ state: z.enum(['active', 'retired', 'any']).optional() });
+const conditionWordsSchema = z.object({ note: z.string(), words: z.string(), cel: z.string() });
+
+export const ruleWordsSchema = z.object({
+  words: z.string(),
+
+  // only for a rule with a condition
+  condition: conditionWordsSchema.optional(),
+});
 
 const listedRuleSchema = z.object({
   rule: z.string(),
@@ -14,6 +22,15 @@ const listedRuleSchema = z.object({
   atMs: z.int(),
   body: ruleBodySchema.nullable(),
   issues: z.array(z.string()),
+
+  // null when the rule can't be read
+  words: ruleWordsSchema.nullable(),
+
+  // null when it never decided an action
+  lastDecidedAtMs: z.int().nullable(),
+
+  // the short ID of the mandate that holds the rule, or null
+  mandateID: z.string().nullable(),
 });
 
 export const listOutputSchema = z.array(listedRuleSchema);
@@ -27,15 +44,43 @@ const ruleVersionSchema = z.object({
 
 export const historyOutputSchema = z.array(ruleVersionSchema);
 export const missingSchema = z.object({ code: z.literal('missing') });
+const baseSchema = z.int().describe('The version of the rule that you read.');
 
-export const changeInputSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('write'), body: ruleBodySchema }),
-  z.object({ kind: z.literal('edit'), rule: ruleIDSchema, base: z.int(), body: ruleBodySchema }),
-  z.object({ kind: z.literal('retire'), rule: ruleIDSchema, base: z.int() }),
-  z.object({ kind: z.literal('restore'), rule: ruleIDSchema, base: z.int() }),
+// A change as the code reads it, which holds exactly the fields that its kind takes.
+export const ruleChangeSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('write'), body: ruleBodySchema }),
+  z.strictObject({
+    kind: z.literal('edit'),
+    rule: ruleIDSchema,
+    base: baseSchema,
+    body: ruleBodySchema,
+  }),
+  z.strictObject({ kind: z.literal('retire'), rule: ruleIDSchema, base: baseSchema }),
+  z.strictObject({ kind: z.literal('restore'), rule: ruleIDSchema, base: baseSchema }),
 ]);
 
-export type ChangeInput = z.output<typeof changeInputSchema>;
+export type ChangeInput = z.output<typeof ruleChangeSchema>;
+
+// The same change from one flat object, because a model API shows no fields of a tool whose input is a
+// choice of objects.
+export const changeInputSchema = z
+  .strictObject({
+    kind: z
+      .enum(['write', 'edit', 'retire', 'restore'])
+      .describe('write adds a rule. The others change the one that rule names.'),
+    rule: ruleIDSchema
+      .optional()
+      .describe("The rule's short ID, such as rul_3k9a. Leave it out to write one."),
+    base: baseSchema
+      .optional()
+      .describe('The version of the rule that you read. Leave it out to write one.'),
+    body: ruleBodySchema
+      .optional()
+      .describe(
+        'The whole rule as it should be. To edit one, repeat what stays the same. Leave it out to retire or restore one.',
+      ),
+  })
+  .pipe(ruleChangeSchema);
 
 export const changeOutputSchema = z.object({ rule: z.string(), version: z.int() });
 
@@ -109,6 +154,6 @@ const testedRulingSchema = z.object({
 
 export const testOutputSchema = z.object({
   current: testedRulingSchema,
-  draft: testedRulingSchema,
+  draft: testedRulingSchema.extend({ words: ruleWordsSchema }),
   issues: z.array(z.string()),
 });
