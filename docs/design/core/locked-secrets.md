@@ -59,6 +59,8 @@ await act('secrets.replace-recovery-copy', {
 });
 
 // For the page, through session.readLock(). It is no operation, so no action keeps a copy.
+// secrets.reveal takes a fresh tap too. The page sends it with no `clientActionID`, because nixie
+// keeps no answer that a second try could get.
 await secrets.readLock();
 // → { salt, publicKey, publicKeyDigest, copies: [{ passkeyID, copy }], recoveryCopy, recoveryVersion, locked: 2 } or null
 ```
@@ -68,18 +70,24 @@ await secrets.readLock();
 ```ts
 // The distribution says what each operation opens. A missing line opens nothing.
 secrets.create({
-  readAskedAction: ports.readAskedAction, // finds the action behind a card
-  opens: { 'wallet.pay': wallet.readRefsToOpen }, // WiredReadPort<[input: unknown], readonly string[]>
+  locks: {
+    // Left out, nothing can be locked.
+    isPasskeyLive: signedIn.isPasskeyLive,
+    readAskedAction: ports.readAskedAction, // finds the action behind a card
+    readActionWork: ports.readActionWork, // says whether an action ended, and what it works for
+    opens: { 'wallet.pay': wallet.readRefsToOpen }, // WiredReadPort<[input: unknown], readonly string[]>
+  },
 });
 
 // For the web server. For kernel.answer, these are the needs of the card's action.
 const needs = await secrets.readLockNeeds({ operation, input });
 // → { salt, copies: [{ passkeyID, copy }], opens: { lockID, sealedKey } | null, for: { actionID } | 'this-call' } or null
 
-await secrets.runWithTapKey({ lockID, key, passkeyID }, needs.for, async () => {
-  const result = await you.act(operation, input, { presence });
+await secrets.runWithTapKey({ lockID, key, passkeyID }, needs.for, async (noteAction) => {
+  const result = await you.act(operation, input, { presence, onStarted: noteAction });
   return isNewAndDone(foundBefore, result); // the web server's one test. false drops the key that this call brought
 });
+// → { kind: 'ran' } or { kind: 'refused' }, for a key that opens nothing of that lock
 ```
 
 The browser opens the private half with the passkey, uses it to open the key of that one lock, and
@@ -90,7 +98,8 @@ page needs only the salt and the copies.
 
 ```ts
 // Each runs in the write that adds or ends the passkey.
-secrets.handlePasskeyAdded(wired, { passkeyID, lockCopy }); // lockCopy: { publicKeyDigest, copy } | null
+secrets.handlePasskeyAdded(wired, { passkeyID, allowedBy, lockCopy });
+// allowedBy: the passkey whose tap allowed it, or null. lockCopy: { publicKeyDigest, copy } | null
 secrets.handlePasskeyEnd(wired, passkeyID);
 secrets.readPasskeyNeeds(wired, passkeyID); // → ['2 locked secrets']. Anything in it refuses the end
 ```
@@ -145,12 +154,20 @@ destinations: [
 ### What is stored
 
 ```ts
+// All on one kind of subject, secrets.lock, which a forget from outside secrets refuses.
 type NewLockEvents = {
-  'secrets.lock-set-up': { publicKeyDigest: string }; // sealed: the public key
+  'secrets.lock-set-up': { publicKeyDigest: string }; // sealed: the public key and the salt
   'secrets.recovery-copy-set': { version: number }; // sealed: the copy
   'secrets.lock-copy-added': { passkeyID: string }; // sealed: the copy
   'secrets.lock-made': { lockID: string }; // sealed: the lock's key, sealed to the public half
-  'secrets.locked': { ref: string; lockID: string }; // one for each value, sealed under the lock's key
+};
+
+// A locked value is the next version of its secret, in the event that keeps every value.
+type SecretStored = {
+  ref: string;
+  version: number;
+  change: 'created' | 'replaced' | 'withdrawn' | 'locked' | 'unlocked';
+  lockID?: string; // sealed instead of the value: the value under the lock's key
 };
 ```
 
@@ -187,10 +204,12 @@ attempt, the key is gone. The fill types nothing, and the card asks for your pas
 - When a passkey ends, its copy goes in the same write. You can't end the last one with a copy while
   anything is locked. A host code can, with `endsOthers`.
 - A session gets the copies only when it is unlocked and of the first kind. Every copy is encrypted.
+- The salt is made once and kept with the key pair, so a change of nixie's own keys closes no lock.
 
 ### Locking and opening
 
-- `lock` is refused with no key pair, and when no live passkey has a copy.
+- `lock` is refused with no key pair, and when no live passkey has a copy. Only a secret that is
+  typed into a page can be locked, and never one that a sign-in renews.
 - All refs under one lock belong to one feature. Removing one removes its value alone, and the
   lock's key goes with the last.
 - Locking forgets the value that nixie could open, and takes it off the scrub's list.
@@ -211,7 +230,7 @@ attempt, the key is gone. The fill types nothing, and the card asks for your pas
 - An opened value is held for its tab alone and never joins the scrub's lasting list. The end of the
   attempt, a failure and a stop release it, once the tab has left the page or closed.
 - nixie can't tell whether a locked value is too short to scrub, so the list says that its length is
-  unknown.
+  unknown. It gives no fingerprint either, because nixie could try each short value against one.
 - A lock, an unlock, a new value, a removal, a replaced recovery copy and a removed passkey copy
   each forget what they replace, so each makes a backup due.
 

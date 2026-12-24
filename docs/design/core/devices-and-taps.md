@@ -12,8 +12,7 @@ with a code from the host after you lose every passkey.
 
 Devices is a core service, like files. It owns sessions, sign-in codes, passkeys, the check of a
 tap, the window after a tap, and the lock. The web server calls it and keeps none of it. All of it
-is built except what locked secrets need of a passkey, which comes last in the
-[build order](#build-order).
+is built.
 
 ## Shape
 
@@ -52,7 +51,7 @@ flowchart LR
 | A passkey needs an `https` address with a domain name                                                    | changed     | `http://localhost` works too, for a nixie on your own machine                                                                    |
 | The host removes a passkey with no tap                                                                   | changed     | Adding one with a host code can end the old ones, so the host needs no command for it                                            |
 | Removing a passkey takes a fresh tap from any live one, itself too                                       | kept        | `#passkeys.revoke lets a passkey revoke itself and leaves the revoked row in the list`                                           |
-| A passkey that locked secrets still need can't be removed                                                | kept        | The builder writes one with secrets                                                                                              |
+| A passkey that locked secrets still need can't be removed                                                | kept, built | `it refuses to remove a passkey that something needs, says what, and ends nothing`                                               |
 | A challenge lasts 5 minutes, and one try uses it up, even a failed one                                   | kept        | `#passkeys.register fails once the options lapse after 5 minutes`                                                                |
 | A tap covers the exact input and session it was asked for                                                | kept        | `#checkPasskey refuses an assertion issued for another action even in an open window`                                            |
 | A tap opens a window of 10 minutes for that session, which a second tap restarts and a use doesn't       | kept        | `#checkPasskey leaves the close time alone when the window covers a check`                                                       |
@@ -97,7 +96,7 @@ interface DevicesOptions {
   onLockByHand?: readonly WiredPort<[sessionID: string], void>[]; // never for an idle lock
   // The next three are required, because a lock would fail unseen without them. [] or null for none.
   onPasskeyAdded: readonly WiredPort<[added: AddedPasskey], void>[]; // locked-secrets.md has its shape
-  onPasskeyEnd: readonly WiredPort<[passkeyID: string, how: 'revoked' | 'replaced'], void>[];
+  onPasskeyEnd: readonly WiredPort<[passkeyID: string], void>[];
   readPasskeyNeeds: WiredReadPort<[passkeyID: string], readonly string[]> | null; // ['2 locked secrets']
 }
 
@@ -150,8 +149,9 @@ readDeviceName: WiredReadPort<[sessionID: string], string | null>; // built
 ```ts
 // The web server, for one act.
 const asked = await signedIn.taps.ask({ sessionID, purpose, salt });
-// → { kind: 'asked', options } or { kind: 'no-passkey' }
+// → { kind: 'asked', options, passkeys: [{ passkeyID, credentialID }] } or { kind: 'no-passkey' }
 // salt: from secrets, for the key that a passkey derives. Devices never sees that key
+// passkeys: for a page that offers only the passkeys with a copy of the lock's key
 
 const tap = await signedIn.taps.verify({ sessionID, purpose, evidence });
 // → { kind: 'tapped', passkeyID, presence, settle } or { kind: 'refused', why: 'lapsed' }
@@ -316,6 +316,8 @@ Passkeys:
   passkeys end in the same write.
 - `endsOthers` works only with a host code. Locked secrets then stay closed until you type the
   recovery code, which gives the new passkey a copy of the lock's key.
+- An added passkey names the passkey whose tap allowed it, or null for a code. Secrets keeps the new
+  copy only when that passkey holds one.
 - `devices.revoke-passkey` asks `readPasskeyNeeds` in its own write, and refuses when it answers
   anything.
 - A passkey added with no label takes the name of the browser that added it.

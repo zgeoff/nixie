@@ -23,6 +23,14 @@ type SessionKindName = 'app' | 'screen';
 
 const GARDEN_ROWS = ['garden.watch', 'garden.open-page', 'garden.connect'] as const;
 
+// Every distribution with the secrets service lists these, also one that locks nothing.
+const SECRETS_ROWS = [
+  'secrets.add-lock-copy',
+  'secrets.replace-recovery-copy',
+  'secrets.reveal',
+  'secrets.set-up-lock',
+] as const;
+
 // The small distribution with the garden feature and a second kind of session, a screen that stays
 // signed in while it is connected, served on a free port. page is what the garden shows in a frame,
 // given nixie's address, and the web client is one empty page. Disposing of it stops the server and the host and removes the folder.
@@ -107,7 +115,7 @@ export async function startGardenSmall(page: (origin: string) => FrameAnswer) {
             network: withSecrets(accounts.network, vault.unsealing),
             capabilities: {
               ...small.capabilities,
-              rows: [...small.capabilities.rows, ...GARDEN_ROWS],
+              rows: [...small.capabilities.rows, ...GARDEN_ROWS, ...SECRETS_ROWS],
               callers: [...small.capabilities.callers, 'screen'],
             },
             policy: signedIn.guard((_wired, input) => Promise.resolve(decide(input, runsFreely))),

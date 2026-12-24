@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createLockKeyPair } from '../locked-secrets/cipher/create-lock-key-pair.ts';
+import { sealLockKey } from '../locked-secrets/cipher/test-utils/seal-lock-key.ts';
 import { createLockCopy } from '../locked-secrets/create-lock-copy.ts';
 import type { PasskeyAnswer } from '../passkeys/create-passkey-desk.ts';
 import type { PromptEnd, TapOptions } from '../passkeys/types.ts';
@@ -305,6 +306,82 @@ test('it offers only passkeys with a copy of the key, and sends no tap when what
     ended: { kind: 'lock-closed', why: 'bad-copy' },
     offered: [['fern']],
     calls: 1,
+  });
+});
+
+test('it sends the opened key of the lock beside the tap', async () => {
+  const ctx = setupTest();
+
+  const pair = await createLockKeyPair();
+
+  const derived = new Uint8Array(32).fill(7);
+
+  const salt = 'c2FsdC1vZi10aGUtdmF1bHQ';
+
+  const copy = await createLockCopy(pair.privateKey, {
+    material: derived,
+    salt,
+    credentialID: 'fern',
+    publicKey: pair.publicKey,
+  });
+
+  const lockKey = new Uint8Array(32).fill(7);
+
+  const sealedKey = await sealLockKey(lockKey, pair.publicKey);
+
+  ctx.stub.updateAskedTap({
+    kind: 'asked',
+    options: {
+      challenge: 'challenge-1',
+      rpId: 'nixie.example',
+      timeout: 300_000,
+      allowCredentials: [
+        { id: 'moss', type: 'public-key' },
+        { id: 'fern', type: 'public-key' },
+      ],
+      userVerification: 'required',
+    },
+    passkeys: [
+      { passkeyID: 'passkey-1', credentialID: 'moss' },
+      { passkeyID: 'passkey-2', credentialID: 'fern' },
+    ],
+    lock: {
+      salt,
+      copies: [{ passkeyID: 'passkey-2', copy: String(copy) }],
+      opens: {
+        lockID: 'lock-1',
+        sealedKey,
+      },
+    },
+  });
+
+  ctx.sheets.push({
+    kind: 'answered',
+    response: { id: 'fern' },
+    credentialID: 'fern',
+    derived,
+  });
+
+  ctx.later.answer = () => {
+    ctx.stub.updateValue('reminders.cancel', { kind: 'cancelled' });
+  };
+
+  const ended = await ctx.press();
+
+  expect({ ended: ended.kind, sent: ctx.stub.calls.at(-1) }).toStrictEqual({
+    ended: 'done',
+    sent: {
+      operation: 'reminders.cancel',
+      input: { reminderID: 'reminder-1' },
+      clientActionID: 'press-1',
+      tap: {
+        evidence: { id: 'fern' },
+        key: {
+          lockID: 'lock-1',
+          key: lockKey.toBase64({ alphabet: 'base64url', omitPadding: true }),
+        },
+      },
+    },
   });
 });
 

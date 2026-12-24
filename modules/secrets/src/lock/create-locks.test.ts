@@ -305,6 +305,35 @@ test('it writes the record that makes a backup due, with the cause lock', async 
   expect(after).toBeGreaterThan(before);
 });
 
+test('it makes a backup due when a secret is unlocked and when the recovery code is replaced', async () => {
+  const ctx = await setupTest();
+
+  ctx.live.add('fern');
+
+  await ctx.setUp(ctx.client, 'fern', 'code-moss');
+
+  const ref = await ctx.put('sow-deep-at-dawn');
+
+  await ctx.lock([ref]);
+
+  const locked = await ctx.readLastForgetSeq();
+
+  await ctx.actWithTap(ctx.client, 'fern', 'safe.unlock', { ref });
+
+  const unlocked = await ctx.readLastForgetSeq();
+  const view = await ctx.readView();
+
+  await ctx.you.act('secrets.replace-recovery-copy', {
+    publicKeyDigest: view.publicKeyDigest,
+    replaces: view.recoveryVersion,
+    recoveryCopy: 'A'.repeat(64),
+  });
+
+  const replaced = await ctx.readLastForgetSeq();
+
+  expect([view.locked, unlocked > locked, replaced > unlocked]).toStrictEqual([0, true, true]);
+});
+
 test('it keeps one pair of two set-ups at once', async () => {
   const ctx = await setupTest();
 
