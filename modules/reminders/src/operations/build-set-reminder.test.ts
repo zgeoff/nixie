@@ -213,6 +213,7 @@ test('it refuses the reminder as in the past when the owner approves it with a d
         kind: 'refused',
         actionID: asked.actionID,
         refusal: { kind: 'in-the-past', nowMs: Date.parse('2026-12-16T09:00:00.000Z') },
+        edits: [{ path: ['dueAtMs'], label: 'Due', value: Date.parse('2026-12-16T08:00:00.000Z') }],
       },
     },
     sources: expect.any(Array),
