@@ -1481,29 +1481,53 @@ test('#convertV1Rules holds no memory restore for a v1 deny that names memory to
   ]);
 });
 
-test.each(['send', 'fetch'])(
-  '#convertV1Rules lists a deny on %s as matching nothing, since no installed operation does what a v1 tool with it did',
-  (effect) => {
-    const source = buildMockV1RuleSource([{ id: 'coarse', outcome: 'deny', effects: [effect] }]);
+test('#convertV1Rules lists a deny on send as matching nothing, since no installed operation does what a v1 tool with it did', () => {
+  const source = buildMockV1RuleSource([{ id: 'coarse', outcome: 'deny', effects: ['send'] }]);
 
-    const conversion = convertV1Rules(source, {
-      taskIDs: new Map(),
-      effects: collectInstalledEffects(buildListedNixie().plan),
-      v1ToolEffects: V1_TOOL_EFFECTS,
-      v1PartialEffects: new Map(),
-      arguments: new Map(),
-      assistantID: 'assistant',
-      hostID: 'host',
-      nowMs: Date.UTC(2026, 11, 10),
-    });
+  const conversion = convertV1Rules(source, {
+    taskIDs: new Map(),
+    effects: collectInstalledEffects(buildListedNixie().plan),
+    v1ToolEffects: V1_TOOL_EFFECTS,
+    v1PartialEffects: new Map(),
+    arguments: new Map(),
+    assistantID: 'assistant',
+    hostID: 'host',
+    nowMs: Date.UTC(2026, 11, 10),
+  });
 
-    expect(conversion).toMatchObject({
-      changes: [],
-      matchesNothing: [{ v1RuleID: 'coarse' }],
-      refusals: [],
-    });
-  },
-);
+  expect(conversion).toMatchObject({
+    changes: [],
+    matchesNothing: [{ v1RuleID: 'coarse' }],
+    refusals: [],
+  });
+});
+
+test('#convertV1Rules turns a deny on fetch into one on the page fetch and the web search', () => {
+  const source = buildMockV1RuleSource([{ id: 'no-web', outcome: 'deny', effects: ['fetch'] }]);
+
+  const conversion = convertV1Rules(source, {
+    taskIDs: new Map(),
+    effects: collectInstalledEffects(buildListedNixie().plan),
+    v1ToolEffects: V1_TOOL_EFFECTS,
+    v1PartialEffects: new Map(),
+    arguments: new Map(),
+    assistantID: 'assistant',
+    hostID: 'host',
+    nowMs: Date.UTC(2026, 11, 10),
+  });
+
+  expect(conversion.changes.map((change) => change.input)).toStrictEqual([
+    {
+      kind: 'write',
+      body: {
+        name: 'no-web',
+        ruling: 'deny',
+        actors: ['assistant'],
+        effects: ['web.fetch', 'web.search'],
+      },
+    },
+  ]);
+});
 
 test('it knows the v1 effects of every v1 tool whose work an installed operation does', () => {
   const installed = collectInstalledEffects(buildListedNixie().plan);
@@ -1663,6 +1687,9 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'vault.read-lock',
     'vault.replace-recovery-copy',
     'vault.set-up-lock',
+    'web.connect',
+    'web.connection',
+    'web.disconnect',
   ]);
 });
 
