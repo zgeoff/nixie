@@ -22,7 +22,11 @@ export const verifyFeatures = [
     summary: 'Read and change a rule, and approve a mandate with a condition',
     area: 'Approvals',
   },
-  { name: 'tasks', summary: 'Create a task, read its report, and stop it', area: 'Work' },
+  {
+    name: 'tasks',
+    summary: 'Create a task, change it, and see it ask, hold at its limit and report',
+    area: 'Work',
+  },
   {
     name: 'triggers',
     summary: 'Start a task at a time, on a schedule or when it is quiet',
