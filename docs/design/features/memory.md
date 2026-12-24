@@ -119,8 +119,10 @@ Everything else stays as in v1. These are easy to miss:
 ## Choices only you can make
 
 1. **When does the page say that a fact is "from your own words"?** My pick is when all its sources
-   are your messages, because you can check that by opening them. v1 also asks that the step which
-   wrote the fact had read nothing from outside, which shows nowhere.
+   are your messages, because you can check that by opening them. A message that you only pasted or
+   forwarded doesn't count, because its words are somebody else's. The
+   [conversation](conversation.md) marks what you pasted. v1 also asks that the step which wrote the
+   fact had read nothing from outside, which shows nowhere.
 
 ## How the app wires it
 
@@ -142,7 +144,8 @@ const remembering = memory({
   // The app's words for another feature's record, by (action, subject). The notebook takes the same
   // port, and its page has the type.
   describeRecord, // (wired, action, subject) => words or null. action is null on a card
-  // Whether a source is a message of yours that the asking thread or your conversation holds
+  // Whether a source is a message of yours that the asking thread or your conversation holds, with
+  // some words in it that you typed or said
   probeOwnMessage: (wired, action, messageID) => boolean,
   readTranscript: running.readTranscript, // built: where the thread's transcript opened
   readOwnNotesGrant: tasked.readOwnNotesGrant, // whether a task may write the assistant's own notes
