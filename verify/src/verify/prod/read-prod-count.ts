@@ -22,7 +22,7 @@ export async function readProdCount(
   }
 
   try {
-    return await read(createReaderClient(String(url), token));
+    return await read(createReaderClient(url, token));
   } catch (error) {
     // the error of a refused read can quote what nixie sent, so only its class is printed
     throw new WringerError('check-failed', {
