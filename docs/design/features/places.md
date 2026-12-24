@@ -209,6 +209,9 @@ type Refused =
 | `places.block`, `remove`, `rename` | no             | yes      | none under the starter rules                                 |
 
 - None of them reaches a place outside nixie, so each has no destination.
+- `places.list` gives the oldest entry first. An `after` that it doesn't know is refused, and the
+  refusal says to call again without one.
+- Approving a proposal to block a known place turns it blocked.
 - A place you hold already keeps its entry, its name and its time. `isNew` is then false.
 - `places.propose` says `widensAccess` even when it only blocks, so it always asks. It refuses the
   whole call when one place is unreadable, a public suffix or one of your own to block. The refusal

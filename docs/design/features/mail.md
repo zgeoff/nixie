@@ -80,7 +80,7 @@ const mail = createMail({
   host: fastmailHost, // adapters/mailhost-fastmail, or a host in memory for tests
   tagLinks: web.tagLinks, // NEW, in the web feature: each link becomes a link ID
   isYours: places.isOwn, // for a wait on @owner. A ListKeeper, wired here and not imported
-  // The deployment may set each of these three, as in v1. These are the defaults.
+  // The deployment's settings may set each of these three, as in v1. These are the defaults.
   pollEveryMs: 30_000,
   replyWindowMs: 15 * MINUTE_MS,
   replyWakeMs: 7 * DAY_MS,
@@ -122,7 +122,8 @@ createRules({ /* … */ placeLists: { /* …the lists of places */ '@assistant':
 - **Each mail that wakes the assistant is a message of its own.** v1 puts several in one message.
   Here, forgetting one mail takes only that one with it. One wake still covers a burst.
 - **The 7 days for a reply count from when nixie knows what became of your mail.** In v1 they count
-  from the first attempt, so a question to you about an uncertain mail used them up.
+  from the first attempt. A question to you about an uncertain mail can then use them up, and the
+  reply wakes nobody.
 - **Your rules judge each host that the mail service names later**, before nixie contacts it. v1
   lets the token follow any host with the right ending.
 - **A wait for a mail thread that you forgot is refused**, with the reason. Otherwise the assistant
@@ -432,7 +433,9 @@ Port these v1 tests to prove it:
 
 Add tests for a reply that arrives before the send's record, a wait for a forgotten thread, a wait
 for a task with a short list of tools set both while it runs and while it is idle, an approved mail
-that is 24 hours old, and a new regional host in a send and in a poll.
+that is 24 hours old, and a new regional host in a send and in a poll. Add tests for stopping a
+reply's wait by the ID in the result, a reply time shorter than the window, a reply to a mail with
+no usable sender address, a mail that was cut short, and each timing that the deployment sets.
 
 In `bun verify`, bring back the journeys of v1's mail map: a mail that nothing waits for, a mail
 that wakes the conversation, links by ID, a long mail in parts, the read state, and the round trip
