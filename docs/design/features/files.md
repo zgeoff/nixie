@@ -82,15 +82,15 @@ The page is wired by `filesModule`, which `apps/web/src/modules/index.ts` alread
 
 ### The page
 
-| Part        | What it does                                                                                                                                        |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Filter      | Sets `?kind=image`, for every `image/` type, or `?kind=other`, for the rest. All leaves it out, and so does a value the page doesn't know           |
-| Tile        | Shows the name, the type after the slash, the size, when it was saved and where it came from. A PNG, JPEG, GIF or WebP has its thumbnail above them |
-| Open        | Reads the whole file and shows it over the page, when you press the thumbnail. An image with no thumbnail has nothing to press                      |
-| Download    | Fetches the bytes with `openFile` and saves them under the file's name                                                                              |
-| Forget      | Lists what goes and what stays, then asks once. Built in `describe-file-forget.ts`                                                                  |
-| Next page   | Loads 30 more when the end scrolls into view, once for each page. The button stays, for a load that failed and for a keyboard                       |
-| Empty lists | "nixie keeps no files.", "No images here." or "No other files here.", by the filter                                                                 |
+| Part        | What it does                                                                                                                                                                                          |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Filter      | Sets `?kind=image`, for every `image/` type, or `?kind=other`, for the rest. All leaves it out, and so does a value the page doesn't know                                                             |
+| Tile        | Shows the name, the type after the slash, the size, when it was saved and where it came from. A PNG, JPEG, GIF or WebP has its thumbnail above them                                                   |
+| Open        | A press on the thumbnail reads the whole file and shows it over the page. The thumbnail is a button named after the file, so a keyboard opens it too. An image with no thumbnail has nothing to press |
+| Download    | Fetches the bytes with `openFile` and saves them under the file's name                                                                                                                                |
+| Forget      | Lists what goes and what stays, then asks once. Built in `describe-file-forget.ts`                                                                                                                    |
+| Next page   | Loads 30 more when the end scrolls into view, once for each page. The button stays, for a load that failed and for a keyboard                                                                         |
+| Empty lists | "nixie keeps no files.", "No images here." or "No other files here.", by the filter                                                                                                                   |
 
 Where a file came from is a line from each web module's `describeFile`, so the files module names no
 other feature. Tasks says "From the task “Seed order”". Its link goes to the list of tasks until
@@ -112,7 +112,7 @@ their paths. The result that the assistant reads keeps them in path order.
 
 The import from v1 does both for old files: it writes the files of each code run from last to first,
 and a `code.file-sent` for each send in v1. That event copies the code run and names no record of
-v1, so when you forget the code run, nixie keeps v1's own record of the send.
+v1, so a forget of the code run keeps v1's own record of the send.
 
 ### When something arrives in the middle
 
