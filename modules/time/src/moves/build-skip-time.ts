@@ -37,7 +37,7 @@ export function buildSkipTime(
       return found.kind === 'refused' ? found : undefined;
     },
     sources: () => [],
-    impact: () => MOVES_TIME,
+    impact: (input) => ({ ...MOVES_TIME, uses: [{ type: 'threads.wait', id: input.waitID }] }),
     describe: async (input, tx) => ({
       sentence: 'Skip the next time',
       fields: await readTimeFields(tx, ports, input.waitID),

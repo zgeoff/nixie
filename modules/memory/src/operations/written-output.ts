@@ -19,6 +19,7 @@ export const memoryRefusal = z.object({
     'PINNED_CORE_FULL',
     'NOT_ACTIVE',
     'NOT_RETIRED',
+    'UNCHANGED',
     'DAMAGED',
   ]),
   message: z.string(),

@@ -16,5 +16,6 @@ export async function writeTaskEnded(
 
   await parts.waits.stop(tx.wired, taskID);
   await tx.append({ kind: TASK_KINDS.ended, subject: task, clear: { state } });
+  await tx.withdrawQuestions(task);
   await parts.options.rules?.takeBack(tx.wired, task);
 }

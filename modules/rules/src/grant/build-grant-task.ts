@@ -70,7 +70,17 @@ export function buildGrantTask(
 
       return refusal === null ? undefined : { kind: 'refused', refusal };
     },
-    impact: () => ({ changesData: true, undoable: false, destinations: [], widensAccess: true }),
+    impact: async (input, tx) => {
+      const task = await deps.readTask(tx.wired, input.taskID);
+
+      return {
+        changesData: true,
+        undoable: false,
+        destinations: [],
+        widensAccess: true,
+        ...(task === null ? {} : { uses: [task.task] }),
+      };
+    },
     describe: async (input, tx) => {
       const plan = await readPlan(tx, input);
 

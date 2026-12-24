@@ -174,6 +174,43 @@ test('it checks a new wait of a task against the tools the task was given, befor
   });
 });
 
+test('it closes the cards that would stop or message a task once the task ends, and asks about neither again', async () => {
+  const ctx = await startTaskHost({ asks: ['tasks.stop', 'tasks.message'] });
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    ongoing: true,
+    when: ctx.daily,
+  });
+
+  await ctx.attempt('tasks.stop', { taskID });
+  await ctx.attempt('tasks.message', { to: taskID, text: 'Use the long bed.' });
+  await ctx.attempt('tasks.stop', { taskID });
+
+  const before = await ctx.readQuestions();
+
+  await ctx.answer('approve');
+
+  const after = await ctx.readQuestions();
+  const stopped = await ctx.attempt('tasks.stop', { taskID });
+  const messaged = await ctx.attempt('tasks.message', { to: taskID, text: 'Use the long bed.' });
+
+  expect({
+    before: before.map((card) => card.operation),
+    after,
+    stopped: stopped.kind,
+    messaged: messaged.kind,
+    asked: await ctx.readQuestions(),
+  }).toStrictEqual({
+    before: ['tasks.stop', 'tasks.message', 'tasks.stop'],
+    after: [],
+    stopped: 'refused',
+    messaged: 'refused',
+    asked: [],
+  });
+});
+
 test('it shows the tools a task has on the card that sets its wait again', async () => {
   const ctx = await startTaskHost({ asks: ['tasks.create'] });
 

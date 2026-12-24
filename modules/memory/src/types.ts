@@ -62,6 +62,7 @@ type RefusalCode =
   | 'PINNED_CORE_FULL'
   | 'NOT_ACTIVE'
   | 'NOT_RETIRED'
+  | 'UNCHANGED'
   | 'DAMAGED';
 
 export interface MemoryRefusal {

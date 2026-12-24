@@ -1010,6 +1010,42 @@ test('it lists a wait that missed the one thing it waited for as one that can fi
   expect(waits).toMatchObject([{ canFire: false, broken: 'missed' }]);
 });
 
+test('it closes the card that would stop a wait once the wait has fired', async () => {
+  const ctx = await setupTest({ asks: ['threads.stop-wait'] });
+
+  ctx.script(
+    {
+      toolUses: [
+        {
+          name: 'threads_wait',
+          input: { when: { on: 'time.at', match: { at: '2027-03-02T19:00' } } },
+        },
+      ],
+    },
+    { text: 'I will look then.' },
+    { text: 'It is seven.' },
+  );
+
+  await ctx.post({ text: 'Look at the oven at seven.' });
+
+  const listed = await ctx.act('threads.list-waits', {});
+
+  const [wait] = z.array(z.object({ waitID: z.string() })).parse(listed);
+
+  const held = await ctx.attempt('threads.stop-wait', { wait: wait?.waitID });
+
+  await ctx.pass(3_600_000);
+
+  const open = await ctx.readQuestions();
+  const again = await ctx.attempt('threads.stop-wait', { wait: wait?.waitID });
+
+  expect({ held: held.kind, open, again: again.kind }).toStrictEqual({
+    held: 'asked',
+    open: [],
+    again: 'refused',
+  });
+});
+
 test('it keeps the waits of an ongoing task on a repeat after its first run ends, and still starts it each day', async () => {
   const ctx = await setupTest();
 

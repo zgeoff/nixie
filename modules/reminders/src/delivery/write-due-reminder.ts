@@ -75,4 +75,6 @@ export async function writeDueReminder(
     subject: source,
     payload: { occurrenceID: step.row.occurrence_id, receipt: delivered.messageID },
   });
+
+  await tx.withdrawQuestions(source);
 }

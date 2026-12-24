@@ -2492,6 +2492,7 @@ declare module '@heynixie/contract' {
           | 'PINNED_CORE_FULL'
           | 'NOT_ACTIVE'
           | 'NOT_RETIRED'
+          | 'UNCHANGED'
           | 'DAMAGED';
         readonly message: string;
       };
@@ -2523,6 +2524,7 @@ declare module '@heynixie/contract' {
           | 'PINNED_CORE_FULL'
           | 'NOT_ACTIVE'
           | 'NOT_RETIRED'
+          | 'UNCHANGED'
           | 'DAMAGED';
         readonly message: string;
       };
@@ -2593,6 +2595,7 @@ declare module '@heynixie/contract' {
           | 'PINNED_CORE_FULL'
           | 'NOT_ACTIVE'
           | 'NOT_RETIRED'
+          | 'UNCHANGED'
           | 'DAMAGED';
         readonly message: string;
       };
@@ -2701,6 +2704,7 @@ declare module '@heynixie/contract' {
           | 'PINNED_CORE_FULL'
           | 'NOT_ACTIVE'
           | 'NOT_RETIRED'
+          | 'UNCHANGED'
           | 'DAMAGED';
         readonly message: string;
       };
@@ -2733,6 +2737,7 @@ declare module '@heynixie/contract' {
           | 'PINNED_CORE_FULL'
           | 'NOT_ACTIVE'
           | 'NOT_RETIRED'
+          | 'UNCHANGED'
           | 'DAMAGED';
         readonly message: string;
       };
@@ -2765,6 +2770,7 @@ declare module '@heynixie/contract' {
           | 'PINNED_CORE_FULL'
           | 'NOT_ACTIVE'
           | 'NOT_RETIRED'
+          | 'UNCHANGED'
           | 'DAMAGED';
         readonly message: string;
       };
@@ -2795,6 +2801,7 @@ declare module '@heynixie/contract' {
           | 'PINNED_CORE_FULL'
           | 'NOT_ACTIVE'
           | 'NOT_RETIRED'
+          | 'UNCHANGED'
           | 'DAMAGED';
         readonly message: string;
       };
@@ -3165,12 +3172,12 @@ declare module '@heynixie/contract' {
         readonly type: 'related' | 'cites' | 'part-of' | 'supersedes' | 'disputes';
         readonly reason?: string;
       };
-      readonly output:
-        | {
-            readonly kind: 'linked';
-            readonly linkID: string;
-            readonly noteIDs: readonly string[];
-          }
+      readonly output: {
+        readonly kind: 'linked';
+        readonly linkID: string;
+        readonly noteIDs: readonly string[];
+      };
+      readonly refusal:
         | {
             readonly kind: 'already-linked';
             readonly linkID: string;
@@ -3189,7 +3196,6 @@ declare module '@heynixie/contract' {
             readonly kind: 'cycle';
             readonly noteIDs: readonly string[];
           };
-      readonly refusal: never;
     };
 
     // Lists your notes, the most recently edited first, each with its ID, title, tags and version. Use it to see what the notebook holds. To search, use notebook_find.
@@ -4644,12 +4650,12 @@ declare module '@heynixie/contract' {
         readonly body?: string;
         readonly append?: string;
       };
-      readonly output:
-        | {
-            readonly kind: 'applied';
-            readonly name: string;
-            readonly version: string;
-          }
+      readonly output: {
+        readonly kind: 'applied';
+        readonly name: string;
+        readonly version: string;
+      };
+      readonly refusal:
         | {
             readonly kind: 'unchanged';
             readonly name: string;
@@ -4668,7 +4674,6 @@ declare module '@heynixie/contract' {
             readonly kind: 'not-listed';
             readonly skill: string;
           };
-      readonly refusal: never;
     };
 
     // Returns the active skills you work on, each with its version and files.
@@ -4741,12 +4746,11 @@ declare module '@heynixie/contract' {
         | {
             readonly kind: 'restored';
             readonly name: string;
-          }
-        | {
-            readonly kind: 'refused';
-            readonly reason: string;
           };
-      readonly refusal: never;
+      readonly refusal: {
+        readonly kind: 'refused';
+        readonly reason: string;
+      };
     };
 
     // Creates or replaces a skill with all its files and returns applied with its version. Use it to save steps that work for a recurring job. To replace a skill, read it with skills_read and give its version; if the skill changed since, nothing is written and stale names the current version. To change one file, use skills_edit. In the SKILL.md frontmatter, you can list up to 64 exact tool names under covered-tools. If you haven’t read the skill yet, your first valid call to one of those tools may show you the skill instead of running the tool. Read it before deciding whether to retry. For a skill that lists tools, limit the body to 24,000 characters. Each file can hold up to 1 MiB and the whole skill up to 10 MiB.
@@ -4760,12 +4764,12 @@ declare module '@heynixie/contract' {
           readonly text: string;
         }[];
       };
-      readonly output:
-        | {
-            readonly kind: 'applied';
-            readonly name: string;
-            readonly version: string;
-          }
+      readonly output: {
+        readonly kind: 'applied';
+        readonly name: string;
+        readonly version: string;
+      };
+      readonly refusal:
         | {
             readonly kind: 'unchanged';
             readonly name: string;
@@ -4780,7 +4784,6 @@ declare module '@heynixie/contract' {
             readonly kind: 'refused';
             readonly problems: readonly string[];
           };
-      readonly refusal: never;
     };
 
     // Creates a task that works on its own from your brief, and returns its ID. Use it for work that needs its own context or can run in the background, such as research, and for work that recurs, such as a weekly summary. With no when, a task starts on its brief now. With a when, it starts each time that comes, as a new run that knows nothing of the last, and firstAtMs is the first time. Its report comes back to you as a message from the task, after this turn. An ongoing task stays open after its report, and a message from you wakes it for more work; stop it with tasks_stop once you no longer need it. Any other task ends when its work does, so you cannot message it after that. The same name and brief as a task that has not ended returns that task, and sets its when again if you give one. It changes nothing else, so when you give anything else that differs, sentence names what stayed as it was and how to change it. When rules comes back with changes, the task would ask {{ owner.name }} at each run, so call rules_grant_task with its ID to offer them on one card.
@@ -5049,17 +5052,17 @@ declare module '@heynixie/contract' {
         // field: id of tasks.task
         readonly taskID: string;
       };
-      readonly output:
+      readonly output: {
+        readonly kind: 'stopped';
+      };
+      readonly refusal:
         | {
-            readonly kind: 'stopped';
+            readonly kind: 'not-found';
           }
         | {
             readonly kind: 'ended';
             readonly state: 'done' | 'failed' | 'stopped' | 'ended' | 'skipped';
           };
-      readonly refusal: {
-        readonly kind: 'not-found';
-      };
     };
 
     // Lists every wait that a thread set, and every one that a feature set for a thread, such as for the reply to a mail. Each has its waitID, the threadID it wakes, what it waits for in on and match, windowMinutes, when it ends, when it was set and when it last woke its thread. canFire is false while nothing can fire it, and broken then says why. Use it before you set a wait that may already stand, or to find one to end with threads_stop_wait. What a feature waits for itself, such as the times that start some work, isn't here.

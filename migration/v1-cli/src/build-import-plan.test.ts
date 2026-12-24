@@ -248,6 +248,19 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
           (record) => record.cause.findLast((one) => one.type === 'threads.thread')?.id ?? [],
         );
     },
+    rememberAsOwner: async (text: string) => {
+      const written = await nixie.host
+        .capability(nixie.actors.owner, ['memory.remember'])
+        .act('memory.remember', { text, subject: 'owner' });
+
+      invariant(written.kind === 'done', () => `the memory write ended ${written.kind}`);
+
+      return written.value.itemID;
+    },
+    retireAsOwner: (item: string) =>
+      nixie.host
+        .capability(nixie.actors.owner, ['memory.retire'])
+        .actByName('memory.retire', { item, version: 1 }),
     restoreAsAssistant: (item: string) =>
       nixie.host
         .capability(nixie.actors.assistant, ['memory.restore'])
@@ -854,7 +867,8 @@ test("it holds every memory retire for v1's deny on one item, since v2's memory.
 
   invariant(ctx.outcome.kind === 'imported', () => `no import: ${JSON.stringify(ctx.outcome)}`);
 
-  const retired = await ctx.retireAsAssistant('i7k2q');
+  const item = await ctx.rememberAsOwner('Feeds the fern on Sundays');
+  const retired = await ctx.retireAsAssistant(item);
 
   expect({
     retired,
@@ -1785,7 +1799,11 @@ test("it refuses the assistant a memory restore, which v1's deny on memory write
     effects: ['memory_write'],
   });
 
-  const restored = await ctx.restoreAsAssistant('i7k2q');
+  const item = await ctx.rememberAsOwner('Feeds the fern on Sundays');
+
+  await ctx.retireAsOwner(item);
+
+  const restored = await ctx.restoreAsAssistant(item);
 
   expect(restored).toMatchObject({ kind: 'denied' });
 });

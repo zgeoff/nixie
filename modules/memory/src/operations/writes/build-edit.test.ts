@@ -74,7 +74,7 @@ test('it refuses an edit from a version that is no longer current', async () => 
   expect(stale).toMatchObject({ kind: 'refused', refusal: { code: 'STALE_VERSION' } });
 });
 
-test('it makes no new version for an edit that changes nothing', async () => {
+test('it refuses an edit that changes nothing', async () => {
   const ctx = await setupTest();
 
   const written = await readDoneValue(
@@ -87,7 +87,14 @@ test('it makes no new version for an edit that changes nothing', async () => {
     text: 'Lives on Elm Street',
   });
 
-  expect(readDone(edited).version).toBe(1);
+  expect(edited).toStrictEqual({
+    kind: 'refused',
+    actionID: expect.any(String),
+    refusal: {
+      code: 'UNCHANGED',
+      message: `item ${written.shortID} says that already, so nothing changed`,
+    },
+  });
 });
 
 test('it searches the new text of an edited item and not the old', async () => {
@@ -112,7 +119,7 @@ test('it searches the new text of an edited item and not the old', async () => {
   ]);
 });
 
-test('it applies the first of two approved edits made from the same version and refuses the second as stale', async () => {
+test('it closes the second of two held edits made from the same version once the first is approved', async () => {
   const ctx = await startMemoryHost({ startMs: 1_000_000, asksBeforeAssistantChanges: true });
 
   const written = await readDoneValue(
@@ -125,25 +132,44 @@ test('it applies the first of two approved edits made from the same version and 
     text: 'Lives on Oak Avenue',
   });
 
-  const toPine = await ctx.assistant.act('memory.edit', {
+  await ctx.assistant.act('memory.edit', {
     item: written.itemID,
     version: 1,
     text: 'Lives on Pine Road',
   });
 
-  const first = await ctx.approve(readAskedID(toOak));
-  const second = await ctx.approve(readAskedID(toPine));
+  await ctx.approve(readAskedID(toOak));
 
-  expect([first, second]).toMatchObject([
-    { kind: 'done', value: { kind: 'answered', result: { kind: 'done', value: { version: 2 } } } },
-    {
-      kind: 'done',
-      value: {
-        kind: 'answered',
-        result: { kind: 'refused', refusal: { code: 'STALE_VERSION' } },
-      },
+  const recalled = await ctx.owner.act('memory.recall', { items: [written.itemID] });
+  const open = await ctx.owner.act('kernel.questions', { state: 'open' });
+
+  expect({
+    texts: readDone(recalled).items.map((item) => item.text),
+    open: readDone(open),
+  }).toStrictEqual({ texts: ['Lives on Oak Avenue'], open: [] });
+});
+
+test('it asks nobody about an edit from a version that is no longer current', async () => {
+  const ctx = await startMemoryHost({ startMs: 1_000_000, asksBeforeAssistantChanges: true });
+
+  const written = await readDoneValue(
+    ctx.owner.act('memory.remember', { text: 'Lives on Elm Street', subject: 'owner' }),
+  );
+
+  const refused = await ctx.assistant.act('memory.edit', {
+    item: written.itemID,
+    version: 4,
+    text: 'Lives on Oak Avenue',
+  });
+
+  expect(refused).toStrictEqual({
+    kind: 'refused',
+    actionID: expect.any(String),
+    refusal: {
+      code: 'STALE_VERSION',
+      message: `item ${written.shortID} is at version 1, not 4; recall it and try again`,
     },
-  ]);
+  });
 });
 
 test('it names the edited item as the source of the result', async () => {
@@ -309,7 +335,7 @@ test('it adds the sources an edit cites after the kept ones, each once, in the o
   ]);
 });
 
-test('it makes no new version for an edit that cites only sources the item already keeps', async () => {
+test('it refuses an edit that cites only sources the item already keeps', async () => {
   const ctx = await setupTest();
   const letter = await ctx.writeLetter();
 
@@ -327,7 +353,14 @@ test('it makes no new version for an edit that cites only sources the item alrea
     from: [letter],
   });
 
-  expect(readDone(edited).version).toBe(1);
+  expect(edited).toStrictEqual({
+    kind: 'refused',
+    actionID: expect.any(String),
+    refusal: {
+      code: 'UNCHANGED',
+      message: `item ${written.shortID} says that already, so nothing changed`,
+    },
+  });
 });
 
 test('it adds 5 sources to an item that already cites 20, with no refusal', async () => {

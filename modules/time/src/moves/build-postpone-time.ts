@@ -45,7 +45,7 @@ export function buildPostponeTime(
       return found.kind === 'refused' ? found : undefined;
     },
     sources: () => [],
-    impact: () => MOVES_TIME,
+    impact: (input) => ({ ...MOVES_TIME, uses: [{ type: 'threads.wait', id: input.waitID }] }),
     describe: async (input, tx) => {
       const zone = await ports.readZone(tx.wired);
       const fields = await readTimeFields(tx, ports, input.waitID);

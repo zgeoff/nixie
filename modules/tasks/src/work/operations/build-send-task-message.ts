@@ -1,9 +1,11 @@
 import { done, refuse } from '@heynixie/kernel';
-import type { Operation } from '@heynixie/kernel';
+import type { ActionOrigin, Operation, ReadTx } from '@heynixie/kernel';
 import type { z } from 'zod';
-import { CHANGES_TASKS, CONVERSATION_ID, TASK_SUBJECT_TYPE } from '../../constants.ts';
+import { CONVERSATION_ID, TASK_SUBJECT_TYPE } from '../../constants.ts';
 import { sendTaskMessageInput } from '../../inputs/send-task-message-input.ts';
-import type { TasksScope } from '../../types.ts';
+import type { TaskItemRow, TasksScope } from '../../types.ts';
+import { readMessageImpact } from '../messages/read-message-impact.ts';
+import { readMessageReceiver } from '../messages/read-message-receiver.ts';
 import { writeTaskMessage } from '../messages/write-task-message.ts';
 import { readTask } from '../state/read-task.ts';
 import type { TaskParts } from '../types.ts';
@@ -32,7 +34,18 @@ export function buildSendTaskMessage(
     output: messageSent,
     refusal: messageRefusal,
     describeRefusal: (refusal) => refusal.sentence,
-    impact: () => CHANGES_TASKS,
+    check: async (input, tx) => {
+      const sender = await readSender(tx, tx.action);
+
+      if (sender.kind === 'refused') {
+        return sender;
+      }
+
+      const receiver = await readMessageReceiver(tx, { from: sender.task, to: input.to });
+
+      return receiver.kind === 'refused' ? receiver : undefined;
+    },
+    impact: (input, tx) => readMessageImpact(tx, input.to),
     describe: async (input, tx) => ({
       sentence: input.to === CONVERSATION_ID ? 'Message the conversation' : 'Message a task',
       fields: [
@@ -41,18 +54,14 @@ export function buildSendTaskMessage(
       ],
     }),
     apply: async (tx, input) => {
-      const taskID = tx.action.cause.find((subject) => subject.type === TASK_SUBJECT_TYPE)?.id;
-      const from = taskID === undefined ? null : await readTask(tx, taskID);
+      const sender = await readSender(tx, tx.action);
 
-      if (from?.state !== 'open') {
-        return refuse({
-          kind: 'sender-ended',
-          sentence: 'Only a task that has not ended sends with this tool, so nixie sent nothing.',
-        } as const);
+      if (sender.kind === 'refused') {
+        return sender;
       }
 
       const sent = await writeTaskMessage(tx, parts, {
-        from,
+        from: sender.task,
         to: input.to,
         text: input.text,
         wake: input.wake !== false,
@@ -61,4 +70,23 @@ export function buildSendTaskMessage(
       return sent.kind === 'refused' ? refuse(sent.refusal) : done(sent);
     },
   };
+}
+
+type Sender =
+  | { readonly kind: 'found'; readonly task: TaskItemRow }
+  | { readonly kind: 'refused'; readonly refusal: MessageRefusal };
+
+async function readSender(
+  tx: ReadTx<TasksScope>,
+  action: Pick<ActionOrigin, 'cause'>,
+): Promise<Sender> {
+  const taskID = action.cause.find((subject) => subject.type === TASK_SUBJECT_TYPE)?.id;
+  const task = taskID === undefined ? null : await readTask(tx, taskID);
+
+  return task?.state === 'open'
+    ? { kind: 'found', task }
+    : refuse({
+        kind: 'sender-ended',
+        sentence: 'Only a task that has not ended sends with this tool, so nixie sent nothing.',
+      });
 }

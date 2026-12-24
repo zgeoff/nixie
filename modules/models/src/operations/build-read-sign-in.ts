@@ -29,11 +29,7 @@ export function buildReadSignIn(): Operation<
     input: readSignInInput,
     output: readSignInOutput,
     impact: () => READS_MODELS,
-    describe: () => ({
-      sentence: 'Show the code of a sign-in',
-      fields: [],
-      approvingChangesNothing: true,
-    }),
+    describe: () => ({ sentence: 'Show the code of a sign-in', fields: [] }),
     secret: { output: ['code'] },
     isPrivate: () => true,
     sources: () => [],
