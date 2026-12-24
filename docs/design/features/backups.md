@@ -209,8 +209,9 @@ From top to bottom, the page shows:
 3. Stop nixie, and restore from the folder that you fetched.
 4. Start nixie. It is paused, and the assistant is told that it was restored and from when.
 5. Sign in with a new code, and check the listed tasks.
-6. Check that this is the time you want, then resume. The first backup after that replaces the keys,
-   and no later backup in storage opens again. Until then, you can fetch a later one and restore it.
+6. Check that this is the time you want, then resume. The first backup after that replaces the keys.
+   The backups that nixie took after the one you restored then never open again. Until then, you can
+   fetch one of those and restore it.
 
 The newest keys open every older copy, so something you forgot since then stays forgotten.
 
