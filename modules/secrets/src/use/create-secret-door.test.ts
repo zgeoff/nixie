@@ -300,9 +300,7 @@ test.each([
 // The same for what reaches the caller or the provider when nixie lets a request go.
 test.each([
   {
-    // The door follows no redirect for a request that carries a secret, and hands it back to the
-    // caller.
-    title: 'refuses a redirect to an origin the caller did not pass',
+    title: 'hands back a redirect to an origin the caller did not pass, and does not follow it',
     read: async (ctx: ReturnType<typeof setupTest>) => {
       const reply = await ctx.readReply(
         'https://model.test/v1',

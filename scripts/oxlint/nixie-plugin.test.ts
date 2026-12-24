@@ -80,6 +80,18 @@ test('it refuses a comment that explains product code by v1', async () => {
   ]);
 });
 
+test('it lets a comment name the version in the address of an outside API', async () => {
+  const ctx = await setupTest();
+
+  const reports = ctx.collectReports('no-v1-names', {
+    file: 'modules/alpha/src/read-alpha.ts',
+    source:
+      "// Asks https://alpha.test/v1 for the beds.\nexport function readAlpha() {\n  return 'alpha';\n}\n",
+  });
+
+  expect(reports).toStrictEqual([]);
+});
+
 test.each([
   {
     state: 'a module-level Map',

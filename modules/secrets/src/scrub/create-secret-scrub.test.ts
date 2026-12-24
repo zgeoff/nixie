@@ -139,7 +139,7 @@ test('it keeps a value known while another hold of the same one lasts', () => {
 // is the JSON a result keeps.
 test.each([
   {
-    title: 'cuts a value from the content and the typed reply, down to nested lists and keys',
+    title: 'cuts a value from a result, down to nested lists and keys',
     content: { text: 'a fake-own-1 b', 'k-fake-own-1': ['fake-own-1', { deep: 'fake-own-1' }] },
     expected:
       '{"text":"a [secret removed] b","k-[secret removed]":["[secret removed]",{"deep":"[secret removed]"}]}',

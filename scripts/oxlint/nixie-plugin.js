@@ -75,7 +75,7 @@ function buildNoV1Names() {
 const migrationName = /(?:@heynixie\/|migration\/)v1-[a-z-]+/gu;
 
 function holdsV1Word(text) {
-  const plain = text.replaceAll(migrationName, ' ').replaceAll(/\/v1(?=\/|$)/gu, '/');
+  const plain = text.replaceAll(migrationName, ' ').replaceAll(/\/v1(?![\w-])/gu, '/');
 
   return splitWords(plain).some((word) => word.toLowerCase() === 'v1');
 }

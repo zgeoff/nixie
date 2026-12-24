@@ -55,3 +55,18 @@ export interface ExportedName {
 
   readonly name: string;
 }
+
+// A file that a package's exports map opens to other packages
+export interface PublicEntry {
+  // relative to the repo root, such as modules/kernel/src/index.ts
+  readonly file: string;
+
+  // whether the entry is ./test-utils, whose users are tests
+  readonly isForTests: boolean;
+
+  // whether it exports every name of another file with an export *
+  readonly hasStar: boolean;
+
+  // whether a JSDoc tag in it makes knip leave a name out of its report
+  readonly hasHidingTag: boolean;
+}

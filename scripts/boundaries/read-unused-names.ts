@@ -4,9 +4,18 @@ import { join } from 'node:path';
 import { isRecord } from '@zgeoff/std';
 import type { ExportedName } from './types.ts';
 
-// Each name that a file of the workspace exports and no product code uses, package entries included.
-// A test and a test helper are no product code.
-export async function readUnusedNames(root: string): Promise<ExportedName[]> {
+// Each name that a file of the workspace exports and that has no user in product code, or no user
+// anywhere, package entries included. A test and a test helper are no product code.
+export async function readUnusedNames(
+  root: string,
+  users: 'product' | 'anywhere',
+): Promise<ExportedName[]> {
+  if (users === 'anywhere') {
+    const report = await readReport(root, ['--config', join(root, 'knip.json')]);
+
+    return collectNames(report);
+  }
+
   const folder = await mkdtemp(join(tmpdir(), 'nixie-knip-'));
 
   try {
@@ -16,17 +25,18 @@ export async function readUnusedNames(root: string): Promise<ExportedName[]> {
 
     const config: unknown = Bun.JSONC.parse(configText);
 
+    if (!isRecord(config)) {
+      throw new TypeError('knip.json holds no object');
+    }
+
     // knip's production mode skips the entries of a plugin's tests. With the test helpers among
     // them, a ./test-utils entry is no user either.
     await Bun.write(
       configPath,
-      JSON.stringify({
-        ...(isRecord(config) ? config : {}),
-        bun: { entry: ['**/*.test.{ts,tsx}', '**/test-utils/**'] },
-      }),
+      JSON.stringify({ ...config, bun: { entry: ['**/*.test.{ts,tsx}', '**/test-utils/**'] } }),
     );
 
-    const report = await readReport(root, configPath);
+    const report = await readReport(root, ['--config', configPath, '--production']);
 
     return collectNames(report);
   } finally {
@@ -34,16 +44,14 @@ export async function readUnusedNames(root: string): Promise<ExportedName[]> {
   }
 }
 
-async function readReport(root: string, configPath: string): Promise<unknown> {
+async function readReport(root: string, args: readonly string[]): Promise<unknown> {
   const knip = Bun.spawn(
     [
       'bash',
       join(import.meta.dir, '../run-knip.sh'),
       '--directory',
       root,
-      '--config',
-      configPath,
-      '--production',
+      ...args,
       '--include-entry-exports',
       '--include',
       'exports,types',

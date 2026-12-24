@@ -655,7 +655,7 @@ test('it lets the assistant create a task, write a skill and retire a note in a 
   });
 });
 
-// One row for each operation that a starter rule decides, with the impact the operation declares.
+// Each row gives an operation with the impact it declares.
 test.each<RulingRow>([
   {
     operation: 'tasks.create',

@@ -10,9 +10,14 @@ async function setupTest() {
   onTestFinished(() => rm(root, { recursive: true, force: true }));
 
   const files = {
-    'package.json': JSON.stringify({ name: 'yard', workspaces: ['modules/*'] }),
+    'package.json': JSON.stringify({
+      name: 'yard',
+      workspaces: ['modules/*'],
+      scripts: { test: 'bun test' },
+    }),
     'tsconfig.json': '{}',
-    'knip.json': '{\n  // a comment, as the real one has\n  "workspaces": {}\n}',
+    'knip.json':
+      '{\n  // a comment, as the real one has\n  "bun": { "entry": ["**/*.test.ts"] }\n}',
     'modules/shed/package.json': JSON.stringify({
       name: '@yard/shed',
       exports: { '.': './src/index.ts' },
@@ -22,22 +27,7 @@ async function setupTest() {
       exports: { '.': './src/index.ts', './test-utils': './src/test-utils/index.ts' },
       dependencies: { '@yard/shed': 'workspace:*' },
     }),
-  };
-
-  await Promise.all(Object.entries(files).map(([path, text]) => Bun.write(join(root, path), text)));
-
-  await mkdir(join(root, 'node_modules/@yard'), { recursive: true });
-  await symlink(join(root, 'modules/shed'), join(root, 'node_modules/@yard/shed'));
-
-  return { root, write: (path: string, text: string) => Bun.write(join(root, path), text) };
-}
-
-test('it returns each name of an entry that no other code or only a test uses', async () => {
-  const ctx = await setupTest();
-
-  await ctx.write(
-    'modules/shed/src/index.ts',
-    [
+    'modules/shed/src/index.ts': [
       'export const rake = 1;',
       'export const hoe = 2;',
       'export const hose = 3;',
@@ -45,30 +35,41 @@ test('it returns each name of an entry that no other code or only a test uses', 
       'export interface Bed { readonly rows: number }',
       'export interface Pot { readonly size: number }',
     ].join('\n'),
-  );
+    'modules/beds/src/index.ts':
+      "import { rake } from '@yard/shed';\nimport type { Bed } from '@yard/shed';\nexport const bed: Bed = { rows: rake };",
+    'modules/beds/src/bed.test.ts':
+      "import { hoe } from '@yard/shed';\nimport { wet } from './test-utils/index.ts';\nconsole.log(hoe, wet);",
+    'modules/beds/src/test-utils/index.ts':
+      "import { hose } from '@yard/shed';\nexport const wet = hose;",
+  };
 
-  await ctx.write(
-    'modules/beds/src/index.ts',
-    "import { rake } from '@yard/shed';\nimport type { Bed } from '@yard/shed';\nexport const bed: Bed = { rows: rake };",
-  );
+  await Promise.all(Object.entries(files).map(([path, text]) => Bun.write(join(root, path), text)));
 
-  await ctx.write(
-    'modules/beds/src/bed.test.ts',
-    "import { hoe } from '@yard/shed';\nconsole.log(hoe);",
-  );
+  await mkdir(join(root, 'node_modules/@yard'), { recursive: true });
+  await symlink(join(root, 'modules/shed'), join(root, 'node_modules/@yard/shed'));
 
-  await ctx.write(
-    'modules/beds/src/test-utils/index.ts',
-    "import { hose } from '@yard/shed';\nexport const wet = hose;",
-  );
+  return { readUnusedNames: (users: 'product' | 'anywhere') => readUnusedNames(root, users) };
+}
 
-  const names = await readUnusedNames(ctx.root);
+test('it returns each name that no other code or only a test uses, for the users in product', async () => {
+  const ctx = await setupTest();
+  const names = await ctx.readUnusedNames('product');
 
-  expect(
-    names.filter((unused) => unused.file === 'modules/shed/src/index.ts'),
-  ).toIncludeSameMembers([
+  expect(names).toIncludeSameMembers([
+    { file: 'modules/beds/src/index.ts', name: 'bed' },
     { file: 'modules/shed/src/index.ts', name: 'hoe' },
     { file: 'modules/shed/src/index.ts', name: 'hose' },
+    { file: 'modules/shed/src/index.ts', name: 'spade' },
+    { file: 'modules/shed/src/index.ts', name: 'Pot' },
+  ]);
+});
+
+test('it returns only the names that no test uses either, for the users anywhere', async () => {
+  const ctx = await setupTest();
+  const names = await ctx.readUnusedNames('anywhere');
+
+  expect(names).toIncludeSameMembers([
+    { file: 'modules/beds/src/index.ts', name: 'bed' },
     { file: 'modules/shed/src/index.ts', name: 'spade' },
     { file: 'modules/shed/src/index.ts', name: 'Pot' },
   ]);

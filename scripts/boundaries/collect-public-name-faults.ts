@@ -1,11 +1,4 @@
-import type { ExportedName } from './types.ts';
-
-interface PublicEntry {
-  // relative to the repo root, such as modules/kernel/src/index.ts
-  readonly file: string;
-
-  readonly source: string;
-}
+import type { ExportedName, PublicEntry } from './types.ts';
 
 // The names that stay with no user.
 const keptNames = new Set([
@@ -16,32 +9,43 @@ const keptNames = new Set([
   'AttemptContext',
 ]);
 
-// Returns one line per name that an entry exports and no product code uses, and per entry that
-// exports names without listing them.
-export function collectPublicNameFaults(
-  entries: readonly PublicEntry[],
-  unusedNames: readonly ExportedName[],
-): string[] {
-  return entries.flatMap((entry) => [
-    ...collectStarFault(entry),
-    ...unusedNames
-      .filter(
-        (unused) =>
-          unused.file === entry.file &&
-          !entry.file.includes('/test-utils/') &&
-          !keptNames.has(unused.name),
-      )
-      .map(
-        (unused) =>
-          `${entry.file} exports ${unused.name}, which no product code uses. Remove it from this file, and export it in the change that first uses it. A use in a test doesn't count: in the package's own tests, import the file that declares it, and export a helper for other packages' tests from ./test-utils`,
-      ),
-  ]);
+interface UnusedNames {
+  // the names that no product code uses, whatever tests do with them
+  readonly inProduct: readonly ExportedName[];
+
+  // the names that nothing uses, tests included
+  readonly anywhere: readonly ExportedName[];
 }
 
-function collectStarFault(entry: PublicEntry): string[] {
-  return /^\s*export\s+(?:type\s+)?\*/mu.test(entry.source)
-    ? [
-        `${entry.file} has an "export *", which can make a name public without anyone noticing. Export each name by itself`,
-      ]
-    : [];
+// Returns one line per name that an entry exports and nobody uses, and per entry that exports names
+// without listing them or hides one from the check. A use in a test counts for the names of ./test-utils alone.
+export function collectPublicNameFaults(
+  entries: readonly PublicEntry[],
+  unused: UnusedNames,
+): string[] {
+  return entries.flatMap((entry) => {
+    const names = (entry.isForTests ? unused.anywhere : unused.inProduct).filter(
+      (found) => found.file === entry.file && !keptNames.has(found.name),
+    );
+
+    const star = entry.hasStar
+      ? [
+          `${entry.file} has an "export *", which can make a name public without anyone noticing. Export each name by itself`,
+        ]
+      : [];
+
+    const tag = entry.hasHidingTag
+      ? [
+          `${entry.file} has a comment with @public, @internal, @beta or @alias, which hides a name from this check. Remove the tag`,
+        ]
+      : [];
+
+    return [...star, ...tag, ...names.map((found) => renderFault(entry, found.name))];
+  });
+}
+
+function renderFault(entry: PublicEntry, name: string): string {
+  return entry.isForTests
+    ? `${entry.file} exports ${name}, which nothing uses. Remove it from this file. In the package's own tests, import the file that declares it`
+    : `${entry.file} exports ${name}, which no product code uses. Remove it from this file, and export it in the change that first uses it. A use in a test doesn't count: in the package's own tests, import the file that declares it, and export a helper for other packages' tests from ./test-utils`;
 }

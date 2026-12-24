@@ -341,7 +341,7 @@ test('it ends a read for good when the provider no longer accepts the account', 
   });
 });
 
-test('it refreshes once and retries once on a rejected request', async () => {
+test('it refreshes once and sends the same request once more when the service rejects it', async () => {
   const ctx = await setupTest();
   const account = await ctx.connect();
 
