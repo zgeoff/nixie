@@ -508,6 +508,8 @@ await parts.work.begin(tx.wired, threadID, {
   delivered message alone, in the same transaction. `tasks_unwoken` has a row for each, which goes
   when a forget takes the message. A thread's own record of a message doesn't say whether it woke
   anyone, so the page asks `tasks.read-unwoken` for the messages that it shows.
+- `tasks.model-taken` holds the name of the model that a run took once its own was gone, so the run
+  keeps that one from then on.
 - `tasks_asks` has a row for each open ask: the task run, whoever was asked, and since when.
 - The name, the brief and a report's words stay in sealed events, and the tables keep only their
   event IDs.
