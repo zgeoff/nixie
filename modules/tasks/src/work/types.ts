@@ -10,6 +10,7 @@ import type {
 import type { Threads, Waits } from '@heynixie/threads';
 import type { FindPrice, TaskItemRow, TaskTool } from '../types.ts';
 import type { TASK_MESSAGE_TYPES } from './messages/task-message-types.ts';
+import type { PassedView } from './passed/passed-view.ts';
 import type { TaskDefinition } from './state/stored-definition.ts';
 import type { WorkRow } from './view/work-row.ts';
 
@@ -202,4 +203,9 @@ export interface TaskParts {
   readonly messages: Threads<typeof TASK_MESSAGE_TYPES>;
   readonly waits: Waits;
   readonly options: CreateTasksOptions;
+}
+
+// A time that came late, or that started nothing, with the task it was for.
+export interface TaskPassed extends PassedView {
+  readonly taskID: string;
 }

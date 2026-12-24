@@ -1,17 +1,13 @@
 import type { ReadTx } from '@heynixie/kernel';
 import type { TasksScope } from '../../types.ts';
-import type { TaskParts } from '../types.ts';
-import type { PassedView } from './passed-view.ts';
+import type { TaskParts, TaskPassed } from '../types.ts';
+import { mergePassed } from './merge-passed.ts';
 
 interface PassedQuery {
   // null for every task.
   readonly taskID: string | null;
   readonly sinceMs: number;
   readonly limit: number;
-}
-
-export interface TaskPassed extends PassedView {
-  readonly taskID: string;
 }
 
 // The times that came late or went by, the newest first: those that the triggers tell of each wait a task
@@ -45,13 +41,7 @@ export async function readPassed(
   const skipped = await skips.execute();
   const known = await waits.execute();
 
-  const passed: TaskPassed[] = skipped.map((skip) => ({
-    taskID: skip.task_id,
-    dueAtMs: skip.at_ms,
-    cameAtMs: null,
-    missed: 0,
-    reason: skip.reason,
-  }));
+  const passed: TaskPassed[] = [];
 
   for (const wait of known) {
     const times = await parts.options.readPassed?.(tx.wired, {
@@ -70,5 +60,5 @@ export async function readPassed(
     }
   }
 
-  return passed.toSorted((left, right) => right.dueAtMs - left.dueAtMs).slice(0, query.limit);
+  return mergePassed(skipped, passed).slice(0, query.limit);
 }

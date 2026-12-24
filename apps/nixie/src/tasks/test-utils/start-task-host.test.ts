@@ -3699,6 +3699,27 @@ test('it says that a start came late after nixie was off', async () => {
   });
 });
 
+test('it lists a time once that came late and found the task paused', async () => {
+  const ctx = await startTaskHost();
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', when: ctx.daily });
+
+  await ctx.act('kernel.pause', { only: { type: 'tasks.task', id: taskID } });
+  await ctx.sleep(2 * 3_600_000);
+
+  const listed = await ctx.readRuns({ taskID });
+
+  expect(listed.passed).toStrictEqual([
+    {
+      taskID,
+      name: 'Sow',
+      dueAtMs: ctx.startMs + 3_600_000,
+      cameAtMs: ctx.startMs + 7_200_000,
+      missed: 0,
+      reason: 'held',
+    },
+  ]);
+});
+
 test('it holds a start while the limits cannot be read, refuses a new task, and goes on once you set them', async () => {
   const ctx = await startTaskHost();
 
