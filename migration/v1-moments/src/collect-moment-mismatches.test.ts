@@ -21,6 +21,7 @@ function setupTest() {
       atMs: record.atMs,
       actorID: record.actorID,
       subject: { type: 'moments.tool-use', id: 'drawn-by-the-import' },
+      shortID: 'mtu_7q3n',
       references: [],
       clear: { momentID: 'moment-1', name: 'notebook.read' },
       payload: { input: null, result: 'Dry.' },
@@ -48,5 +49,19 @@ test('it reports an event that the staged log lacks', () => {
 
   expect(collectMomentMismatches([ctx.record], [])).toStrictEqual([
     { what: 'moments', detail: 'the staged log holds 0 events where the v1 moments need 1' },
+  ]);
+});
+
+test('it reports a moment under another short ID, on any of its events', () => {
+  const ctx = setupTest();
+  const subject = { type: 'moments.moment', id: 'moment-1' };
+  const kept = { ...ctx.record, subject, shortID: 'waterplan1' };
+  const edited = { ...ctx.record, subject };
+  const staged = { ...ctx.staged, subject, shortID: 'waterplan1' };
+
+  expect(
+    collectMomentMismatches([kept, edited], [staged, { ...staged, shortID: 'otherplan1' }]),
+  ).toStrictEqual([
+    { what: 'moments.moment moment-1', detail: 'event 2 of the moments differs in shortID' },
   ]);
 });

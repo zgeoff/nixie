@@ -39,7 +39,7 @@ test('it writes rows that the importer reads back', () => {
       },
     ],
     reflectionMomentIDs: ['moment-1'],
-    links: [{ momentID: 'moment-1', itemID: 'memory-1', sequence: 7 }],
+    links: [{ momentID: 'moment-1', itemID: 'memory-1', sequence: 7, isItemThere: true }],
     changes: [],
     stretches: [],
   });

@@ -3,10 +3,11 @@ import type { ReadTransaction } from '@heynixie/storage';
 import { MESSAGE_SUBJECT_TYPE, THREAD_KINDS } from '@heynixie/threads/import';
 import type { StagedStore } from '@heynixie/v1-import/extension';
 import { isRecord } from '@zgeoff/std';
+import { MEMORY_TYPE } from './constants.ts';
 import type { V1Content, V1MomentSource, V1ThreadRecord } from './types.ts';
 
-// Fills in what only the staged store knows: the opened words of each record, and where the
-// conversation importer put each message.
+// Fills in what only the staged store knows: the opened words of each record, where the conversation
+// importer put each message, and which linked memories the memory importer brought.
 export function readStagedMomentSource(
   source: V1MomentSource,
   target: StagedStore,
@@ -33,7 +34,18 @@ export function readStagedMomentSource(
       stretches.push({ ...record, content, messageSeq });
     }
 
-    return { ...source, changes, stretches };
+    const links: V1MomentSource['links'][number][] = [];
+
+    for (const link of source.links) {
+      const events = await log.read(tx, {
+        subject: { type: MEMORY_TYPE, id: link.itemID },
+        limit: 1,
+      });
+
+      links.push({ ...link, isItemThere: events.length > 0 });
+    }
+
+    return { ...source, links, changes, stretches };
   });
 }
 

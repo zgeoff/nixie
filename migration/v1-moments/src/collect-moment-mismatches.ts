@@ -8,6 +8,7 @@ export interface StagedMomentEvent {
   readonly atMs: number;
   readonly actorID: string;
   readonly subject: { readonly type: string; readonly id: string };
+  readonly shortID: string | null;
   readonly references: unknown;
   readonly clear: unknown;
 
@@ -20,6 +21,7 @@ const COMPARED_FIELDS = [
   'atMs',
   'actorID',
   'subject',
+  'shortID',
   'references',
   'clear',
   'payload',
@@ -31,7 +33,16 @@ export function collectMomentMismatches(
   expected: readonly ImportRecord[],
   staged: readonly StagedMomentEvent[],
 ): Mismatch[] {
-  const wanted = expected.map((record) => toStagedShape(record));
+  // Only the first event of a subject says its short ID, and the log gives it with each.
+  const shortIDs = new Map(
+    expected.flatMap((record): [string, string][] =>
+      record.shortID === undefined ? [] : [[record.subject.id, record.shortID]],
+    ),
+  );
+
+  const wanted = expected.map((record) =>
+    toStagedShape(record, shortIDs.get(record.subject.id) ?? null),
+  );
 
   if (wanted.length !== staged.length) {
     return [
@@ -61,21 +72,22 @@ export function collectMomentMismatches(
   });
 }
 
-function toStagedShape(record: ImportRecord): StagedMomentEvent {
+function toStagedShape(record: ImportRecord, shortID: string | null): StagedMomentEvent {
   return hideDrawnID({
     kind: record.kind,
     atMs: record.atMs,
     actorID: record.actorID,
     subject: record.subject,
+    shortID,
     references: record.references ?? [],
     clear: record.clear ?? {},
     payload: record.content.kind === 'present' ? record.content.payload : null,
   });
 }
 
-// The import draws the ID of each kept tool use.
+// The import draws both IDs of each kept tool use.
 function hideDrawnID(event: StagedMomentEvent): StagedMomentEvent {
   return event.subject.type === TOOL_USE_TYPE
-    ? { ...event, subject: { type: TOOL_USE_TYPE, id: '' } }
+    ? { ...event, subject: { type: TOOL_USE_TYPE, id: '' }, shortID: null }
     : event;
 }

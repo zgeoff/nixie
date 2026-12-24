@@ -15,7 +15,14 @@ export interface V1Span {
   readonly lastSequence: number;
 }
 
-const SPOKEN_KINDS: ReadonlySet<string> = new Set(['owner_message', 'model.reply', 'task_message']);
+const CALL_SPEECH_KIND = 'call.spoke';
+
+const SPOKEN_KINDS: ReadonlySet<string> = new Set([
+  'owner_message',
+  'model.reply',
+  'task_message',
+  CALL_SPEECH_KIND,
+]);
 
 // Where a v1 stretch lies in v2. Its messages moved to new places in the log, one after the other, so
 // a tool use takes the place of the message before it, or of the first message, and an order there.
@@ -63,11 +70,13 @@ export function collectStretch(records: readonly V1ThreadRecord[], span: V1Span)
     lastSeq: messageSeqs.at(-1) ?? span.lastSequence,
     recordCount: messageSeqs.length + toolUses.length,
     toolUses,
-    unseenMessages:
-      span.thread === CONVERSATION_THREAD
-        ? 0
-        : inside.filter((record) => SPOKEN_KINDS.has(record.kind) && record.messageSeq === null)
-            .length,
+    unseenMessages: inside.filter(
+      (record) =>
+        record.messageSeq === null &&
+        (span.thread === CONVERSATION_THREAD
+          ? record.kind === CALL_SPEECH_KIND
+          : SPOKEN_KINDS.has(record.kind)),
+    ).length,
   };
 }
 
@@ -80,22 +89,22 @@ function collectUses(
   inside: readonly V1ThreadRecord[],
 ): ReadonlyMap<number, Use> {
   const uses = new Map<number, Use>();
-  const taken = new Set<string>();
+  const taken = new Set<number>();
 
   for (const record of inside) {
-    const callID = pickCallID(record);
+    const callSequence = record.callSequence;
 
-    if (callID === null || taken.has(callID)) {
+    if (callSequence === null || taken.has(callSequence)) {
       continue;
     }
 
-    taken.add(callID);
+    taken.add(callSequence);
 
     uses.set(
       record.sequence,
       buildUse(
         record,
-        records.filter((one) => pickCallID(one) === callID),
+        records.filter((one) => one.callSequence === callSequence),
       ),
     );
   }
@@ -105,14 +114,7 @@ function collectUses(
 
 const CALLED_KIND = 'tool_called';
 const RESULT_KIND = 'tool_result';
-
-function pickCallID(record: V1ThreadRecord): string | null {
-  const callID = record.payload['callID'];
-
-  return (record.kind === CALLED_KIND || record.kind === RESULT_KIND) && typeof callID === 'string'
-    ? callID
-    : null;
-}
+const ACTION_KIND = 'action.outcome';
 
 // v1's outcomes that v2 names another way.
 const OUTCOMES: ReadonlyMap<string, string> = new Map([
@@ -124,17 +126,21 @@ const OUTCOMES: ReadonlyMap<string, string> = new Map([
 function buildUse(first: V1ThreadRecord, records: readonly V1ThreadRecord[]): Use {
   const called = records.find((record) => record.kind === CALLED_KIND);
 
-  // A call that waited for approval has a result for the wait before its own.
+  // A call that waited has a result for the wait. What it came to is a later result, or the outcome of
+  // its action.
   const result = records.findLast((record) => record.kind === RESULT_KIND);
-  const name = called?.payload['tool'];
-  const outcome = result?.payload['outcome'];
+  const settled = records.findLast((record) => record.kind === ACTION_KIND);
+  const waited = result === undefined || result.payload['outcome'] === 'queued';
+  const end = waited ? (settled ?? result) : result;
+  const name = called?.payload['tool'] ?? settled?.payload['tool'];
+  const outcome = end?.payload['outcome'] ?? end?.payload['status'];
 
   return {
     atMs: (called ?? first).atMs,
     name: typeof name === 'string' ? name : 'unknown',
     outcome: typeof outcome === 'string' ? (OUTCOMES.get(outcome) ?? outcome) : null,
     input: formatField(called, 'input'),
-    result: formatField(result, 'result') ?? formatField(result, 'message'),
+    result: formatField(end, 'result') ?? formatField(end, 'message'),
   };
 }
 

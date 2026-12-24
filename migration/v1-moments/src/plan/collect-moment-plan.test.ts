@@ -155,7 +155,7 @@ test('it counts neither a link nor a retirement as a version, and keeps both', (
 
   const plan = collectMomentPlan(
     ctx.buildSource([ctx.kept, linked, ctx.buildRetirement(12, true)], { state: 'retired' }, [
-      { momentID: 'moment-1', itemID: 'memory-1', sequence: 11 },
+      { momentID: 'moment-1', itemID: 'memory-1', sequence: 11, isItemThere: true },
     ]),
   );
 
@@ -234,4 +234,22 @@ test('it finds nothing to refuse in words that the check has not opened', () => 
   const plan = collectMomentPlan(ctx.buildSource([{ ...ctx.kept, content: { kind: 'unread' } }]));
 
   expect(plan.refusals).toStrictEqual([]);
+});
+
+test('it leaves out a link to a memory that did not arrive, and counts it', () => {
+  const ctx = setupTest();
+
+  const linked = buildMockThreadRecord({
+    sequence: 11,
+    kind: 'moment_linked',
+    payload: { momentID: 'moment-1', itemID: 'memory-1', isLinked: true },
+  });
+
+  const plan = collectMomentPlan(
+    ctx.buildSource([ctx.kept, linked], {}, [
+      { momentID: 'moment-1', itemID: 'memory-1', sequence: 11, isItemThere: false },
+    ]),
+  );
+
+  expect(plan.moments).toMatchObject([{ links: [], lostLinks: 1 }]);
 });

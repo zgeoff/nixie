@@ -19,6 +19,12 @@ export interface V1ThreadRecord {
 
   // Where the conversation importer put the message, or null for a record that became no message.
   readonly messageSeq: number | null;
+
+  // The record that it answers, as a result answers its call.
+  readonly parent: number | null;
+
+  // The record of the tool call that it is part of, or null for a record of none.
+  readonly callSequence: number | null;
 }
 
 export interface V1Moment {
@@ -34,6 +40,9 @@ interface V1MomentLink {
   readonly momentID: string;
   readonly itemID: string;
   readonly sequence: number;
+
+  // Whether the memory arrived in v2.
+  readonly isItemThere: boolean;
 }
 
 export interface V1MomentSource {
@@ -89,8 +98,12 @@ export interface PlannedMoment {
   readonly links: readonly PlannedLink[];
   readonly retired: PlannedChange | null;
 
-  // The messages of its stretch that no thread of v2 holds, because v1 said them on a task's thread.
+  // The messages of its stretch that no thread of v2 holds: what v1 said on a task's thread, or on a
+  // phone call.
   readonly unseenMessages: number;
+
+  // The links to a memory that didn't arrive, which are left out.
+  readonly lostLinks: number;
 }
 
 export interface Refusal {

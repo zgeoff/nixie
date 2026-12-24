@@ -11,6 +11,8 @@ test('it builds a record on the conversation thread, with the fields it is given
       payload: {},
       content: { kind: 'open', fields: {} },
       messageSeq: 40,
+      parent: null,
+      callSequence: null,
     },
   );
 });

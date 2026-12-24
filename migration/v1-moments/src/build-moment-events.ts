@@ -10,6 +10,7 @@ import {
 import type { MomentBody } from '@heynixie/moments/import';
 import { buildImportRecords } from '@heynixie/versions/import';
 import type { ImportedVersion } from '@heynixie/versions/import';
+import { MEMORY_TYPE } from './constants.ts';
 import type { PlannedChange, PlannedMoment } from './types.ts';
 
 export interface EventIdentity {
@@ -118,8 +119,6 @@ function buildToolUseRecords(moment: PlannedMoment, identity: EventIdentity): Or
     },
   }));
 }
-
-const MEMORY_TYPE = 'memory.item';
 
 function buildLinkRecords(moment: PlannedMoment, identity: EventIdentity): OrderedRecord[] {
   return moment.links.map((link) => ({

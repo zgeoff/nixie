@@ -44,6 +44,7 @@ export function collectMomentPlan(source: V1MomentSource): MomentPlan {
 
 export const FORGOTTEN_REASON = 'moments that v1 forgot';
 export const LOST_REASON = 'moments with words that v1 lost with their key';
+export const LOST_LINK_REASON = 'links to memories that did not arrive';
 
 type Planned =
   | { readonly kind: 'planned'; readonly moment: PlannedMoment }
@@ -107,6 +108,7 @@ function planMoment(source: V1MomentSource, moment: V1Moment): Planned {
   }
 
   const stretch = collectStretch(source.stretches, { ...span, thread: moment.thread });
+  const links = source.links.filter((link) => link.momentID === moment.momentID);
 
   return {
     kind: 'planned',
@@ -115,8 +117,8 @@ function planMoment(source: V1MomentSource, moment: V1Moment): Planned {
       shortID: moment.shortID,
       versions: replayed.versions,
       toolUses: stretch.toolUses,
-      links: source.links
-        .filter((link) => link.momentID === moment.momentID)
+      links: links
+        .filter((link) => link.isItemThere)
         .flatMap((link) => {
           const record = source.changes.find((one) => one.sequence === link.sequence);
 
@@ -124,6 +126,7 @@ function planMoment(source: V1MomentSource, moment: V1Moment): Planned {
         }),
       retired: replayed.retired,
       unseenMessages: stretch.unseenMessages,
+      lostLinks: links.filter((link) => !link.isItemThere).length,
     },
   };
 }

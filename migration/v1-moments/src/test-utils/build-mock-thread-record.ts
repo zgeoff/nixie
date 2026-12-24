@@ -10,6 +10,8 @@ export function buildMockThreadRecord(
     payload: {},
     content: { kind: 'open', fields: {} },
     messageSeq: null,
+    parent: null,
+    callSequence: null,
     ...overrides,
   };
 }

@@ -4,18 +4,20 @@ import { collectStretch } from './collect-stretch.ts';
 
 function setupTest() {
   return {
-    called: (sequence: number, callID: string) =>
+    called: (sequence: number) =>
       buildMockThreadRecord({
         sequence,
         kind: 'tool_called',
-        payload: { callID, tool: 'notebook.read' },
+        callSequence: sequence,
+        payload: { tool: 'notebook.read' },
         content: { kind: 'open', fields: { input: { noteID: 'bed' } } },
       }),
-    returned: (sequence: number, callID: string) =>
+    returned: (sequence: number, callSequence: number) =>
       buildMockThreadRecord({
         sequence,
         kind: 'tool_result',
-        payload: { callID, outcome: 'result' },
+        callSequence,
+        payload: { outcome: 'result' },
         content: { kind: 'open', fields: { result: { body: 'Dry.' } } },
       }),
   };
@@ -27,12 +29,12 @@ test('it puts each tool use at the message before it, and those ahead of the fir
   const stretch = collectStretch(
     [
       buildMockThreadRecord({ sequence: 1, kind: 'owner_message', messageSeq: 101 }),
-      ctx.called(2, 'a'),
-      ctx.returned(3, 'a'),
-      ctx.called(4, 'b'),
+      ctx.called(2),
+      ctx.returned(3, 2),
+      ctx.called(4),
       buildMockThreadRecord({ sequence: 5, kind: 'owner_message', messageSeq: 102 }),
-      ctx.called(6, 'c'),
-      ctx.called(7, 'd'),
+      ctx.called(6),
+      ctx.called(7),
       buildMockThreadRecord({ sequence: 8, kind: 'model.reply', messageSeq: 103 }),
     ],
     { thread: 'conversation', firstSequence: 2, lastSequence: 8 },
@@ -58,7 +60,7 @@ test('it puts each tool use at the message before it, and those ahead of the fir
 test('it keeps the v1 places of a stretch with no message', () => {
   const ctx = setupTest();
 
-  const stretch = collectStretch([ctx.called(4, 'a'), ctx.returned(5, 'a')], {
+  const stretch = collectStretch([ctx.called(4), ctx.returned(5, 4)], {
     thread: 'conversation',
     firstSequence: 4,
     lastSequence: 5,
@@ -89,7 +91,7 @@ test.each([
 ])('it brings a tool use whole that %s', (_case, span) => {
   const ctx = setupTest();
 
-  const stretch = collectStretch([ctx.called(4, 'a'), ctx.returned(5, 'a')], {
+  const stretch = collectStretch([ctx.called(4), ctx.returned(5, 4)], {
     thread: 'conversation',
     ...span,
   });
@@ -104,14 +106,15 @@ test('it takes the result that ended a tool use, over the one that said it waits
 
   const stretch = collectStretch(
     [
-      ctx.called(1, 'a'),
+      ctx.called(1),
       buildMockThreadRecord({
         sequence: 2,
         kind: 'tool_result',
-        payload: { callID: 'a', outcome: 'queued' },
+        callSequence: 1,
+        payload: { outcome: 'queued' },
         content: { kind: 'open', fields: { message: 'Waiting for a yes.' } },
       }),
-      ctx.returned(3, 'a'),
+      ctx.returned(3, 1),
     ],
     { thread: 'conversation', firstSequence: 1, lastSequence: 3 },
   );
@@ -126,8 +129,8 @@ test('it keeps the name and outcome of a tool use whose words v1 forgot', () => 
 
   const stretch = collectStretch(
     [
-      { ...ctx.called(1, 'a'), content: { kind: 'gone' } },
-      { ...ctx.returned(2, 'a'), content: { kind: 'gone' } },
+      { ...ctx.called(1), content: { kind: 'gone' } },
+      { ...ctx.returned(2, 1), content: { kind: 'gone' } },
     ],
     { thread: 'conversation', firstSequence: 1, lastSequence: 2 },
   );
@@ -156,4 +159,51 @@ test("it counts the messages of a task's thread, which v2 has nowhere to show", 
   );
 
   expect(stretch.unseenMessages).toBe(2);
+});
+
+test.each([
+  ['done', { result: { body: 'Sent.' } }, 'done', '{"body":"Sent."}'],
+  ['failed', { message: 'The bed is locked.' }, 'failed', 'The bed is locked.'],
+])(
+  'it takes what the action came to, over the result that said it waits, for one that is %s',
+  (status, fields, outcome, result) => {
+    const ctx = setupTest();
+
+    const stretch = collectStretch(
+      [
+        ctx.called(1),
+        buildMockThreadRecord({
+          sequence: 2,
+          kind: 'tool_result',
+          callSequence: 1,
+          payload: { outcome: 'queued' },
+          content: { kind: 'open', fields: { message: 'Waiting for a yes.' } },
+        }),
+        buildMockThreadRecord({
+          sequence: 3,
+          kind: 'action.outcome',
+          callSequence: 1,
+          payload: { status },
+          content: { kind: 'open', fields },
+        }),
+      ],
+      { thread: 'conversation', firstSequence: 1, lastSequence: 2 },
+    );
+
+    expect(stretch.toolUses.map((use) => [use.outcome, use.result])).toStrictEqual([
+      [outcome, result],
+    ]);
+  },
+);
+
+test('it counts what was said on a phone call, which no thread of v2 holds', () => {
+  const stretch = collectStretch(
+    [
+      buildMockThreadRecord({ sequence: 1, kind: 'owner_message', messageSeq: 101 }),
+      buildMockThreadRecord({ sequence: 2, kind: 'call.spoke' }),
+    ],
+    { thread: 'conversation', firstSequence: 1, lastSequence: 2 },
+  );
+
+  expect(stretch.unseenMessages).toBe(1);
 });

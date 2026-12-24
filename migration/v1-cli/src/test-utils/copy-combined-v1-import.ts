@@ -406,6 +406,7 @@ function buildMomentRecords(moment: CombinedV1Fixture['moment']): readonly V1Sea
       {
         kind: 'tool_result',
         thread: 'conversation',
+        parent: 6,
         payload: { callID: 'call-1', outcome: 'result' },
       },
       { result: use.result },
@@ -440,6 +441,7 @@ function buildMomentRecords(moment: CombinedV1Fixture['moment']): readonly V1Sea
 interface WordedRecord {
   readonly kind: string;
   readonly thread: string | null;
+  readonly parent?: number;
   readonly payload: unknown;
 }
 

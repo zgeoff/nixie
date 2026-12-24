@@ -14,7 +14,12 @@ import type {
 import { buildMomentEvents } from './build-moment-events.ts';
 import { collectMomentMismatches } from './collect-moment-mismatches.ts';
 import type { StagedMomentEvent } from './collect-moment-mismatches.ts';
-import { FORGOTTEN_REASON, LOST_REASON, collectMomentPlan } from './plan/collect-moment-plan.ts';
+import {
+  FORGOTTEN_REASON,
+  LOST_LINK_REASON,
+  LOST_REASON,
+  collectMomentPlan,
+} from './plan/collect-moment-plan.ts';
 import { readStagedMomentSource } from './read-staged-moment-source.ts';
 import { readV1MomentSource } from './read-v1-moment-source.ts';
 import type { MomentPlan, V1MomentSource } from './types.ts';
@@ -77,7 +82,7 @@ async function runMomentImport(source: V1Source, target: StagedStore): Promise<I
       .filter((moment) => moment.unseenMessages > 0)
       .map((moment) => ({
         what: `v1 moment ${moment.shortID}`,
-        detail: `it was kept on a task's thread, whose ${moment.unseenMessages} messages stay only in imported history, so it shows its title, note, reflections and tool uses alone`,
+        detail: `${moment.unseenMessages} messages of it, said on a task's thread or on a phone call, stay only in imported history, so it shows without them`,
       })),
   };
 }
@@ -101,10 +106,14 @@ function collectAccounts(
 
   const reasonOf = new Map(plan.skipped.map((moment) => [moment.momentID, moment.reason]));
 
+  const lostLinks = countAll(plan, (moment) => moment.lostLinks);
+
   return {
     accounted: Object.fromEntries(
       Object.entries(rows).map(([table, momentIDs]): [string, TableAccount] => {
-        const skipped = momentIDs.filter((id) => reasonOf.has(id)).length;
+        const skipped =
+          momentIDs.filter((id) => reasonOf.has(id)).length +
+          (table === 'moment_links' ? lostLinks : 0);
 
         return [
           table,
@@ -118,13 +127,16 @@ function collectAccounts(
         ];
       }),
     ),
-    excluded: Object.entries(rows).flatMap(([table, momentIDs]) =>
-      [FORGOTTEN_REASON, LOST_REASON].flatMap((reason) => {
-        const count = momentIDs.filter((id) => reasonOf.get(id) === reason).length;
-
-        return count === 0 ? [] : [{ table, rows: count, reason }];
-      }),
-    ),
+    excluded: [
+      ...Object.entries(rows).flatMap(([table, momentIDs]) =>
+        [FORGOTTEN_REASON, LOST_REASON].map((reason) => ({
+          table,
+          rows: momentIDs.filter((id) => reasonOf.get(id) === reason).length,
+          reason,
+        })),
+      ),
+      { table: 'moment_links', rows: lostLinks, reason: LOST_LINK_REASON },
+    ].filter((left) => left.rows > 0),
   };
 }
 
@@ -171,6 +183,7 @@ async function readMomentEvents(tx: ReadTransaction, log: EventLog): Promise<Sta
         atMs: event.atMs,
         actorID: event.actorID,
         subject: event.subject,
+        shortID: event.shortID,
         references: event.references,
         clear: event.clear,
         payload: read.kind === 'present' ? read.payload : null,
