@@ -85,7 +85,7 @@ async function setupTest() {
 
   const running = agent.create({
     harness: () => scripted.provider,
-    models: {
+    model: {
       readModel: () =>
         Promise.resolve({
           kind: 'ready',
@@ -101,7 +101,7 @@ async function setupTest() {
         }),
     },
     watchedThreadID: 'bed',
-    secrets: { scrubText: (text) => text, scanText: () => null },
+    vault: { scrubText: (text) => text, scanText: () => null },
     surfaces: [createToolSurface({ startsLoaded: 'all' })],
     threadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
     readContext: () => Promise.resolve([]),

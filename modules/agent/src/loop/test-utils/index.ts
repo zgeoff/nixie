@@ -1,3 +1,4 @@
+export { buildMenuSurface } from './build-menu-surface.ts';
 export { buildScriptedProvider } from './build-scripted-provider.ts';
 
 export type {

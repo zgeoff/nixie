@@ -1,0 +1,220 @@
+import { expect, onTestFinished, test } from 'bun:test';
+import { buildMenuSurface } from '@heynixie/agent/test-utils';
+import { createToolSurface } from '@heynixie/tool-surface';
+import { startPickedSmall } from '../test-utils/start-picked-small.ts';
+import type { PickedSmall } from '../test-utils/start-picked-small.ts';
+import { listSmallSurfaces } from './list-small-surfaces.ts';
+
+function setupTest() {
+  return {
+    look: 'return nixie.reminders.list({})',
+    set: "return nixie.reminders.set({ text: 'Ferns', dueAtMs: '2031-03-03T09:30:00' })",
+    menu: buildMenuSurface({ operation: 'reminders.list', toolName: 'reminders_list', input: {} }),
+    regular: createToolSurface({ startsLoaded: ['reminders.list', 'reminders.set'] }),
+    start: async (picked: PickedSmall) => {
+      const small = await startPickedSmall(picked);
+
+      onTestFinished(() => small.dispose());
+
+      return small;
+    },
+  };
+}
+
+test('it gives a model the regular tools alone, with nothing of execute', async () => {
+  const ctx = setupTest();
+
+  const small = await ctx.start({ listSurfaces: () => [ctx.regular], hasScripts: false });
+
+  small.script(
+    {
+      toolUses: [
+        { name: 'reminders_list', input: {} },
+        { name: 'execute', input: { code: ctx.look } },
+        { name: 'tool_search', input: { query: 'run a script, stop it, read its result' } },
+        { name: 'reminders_set', input: { text: 'Ferns', dueAtMs: '2031-03-03T09:30:00' } },
+      ],
+    },
+    { text: 'I asked you.' },
+  );
+
+  await small.tell('Remind me of the ferns.');
+
+  const results = small.readResults();
+
+  small.script({ text: 'It is set.' });
+
+  await small.approve('Set a reminder');
+
+  expect({
+    tools: small.readTools().map((tool) => tool.name),
+    results,
+    isSet: small.readWords().includes('Ferns'),
+  }).toStrictEqual({
+    tools: ['reminders_list', 'reminders_set', 'tool_search'],
+    results: [
+      '[]',
+      'You have no tool named execute.',
+      expect.not.stringContaining('execute'),
+      expect.stringContaining('Waiting for approval'),
+    ],
+    isSet: true,
+  });
+});
+
+test('it gives a model execute alone, which runs, reads and stops a script', async () => {
+  const ctx = setupTest();
+
+  const small = await ctx.start({ listSurfaces: listSmallSurfaces, hasScripts: true });
+
+  small.script(
+    {
+      toolUses: [
+        { name: 'reminders_list', input: {} },
+        { name: 'execute', input: { code: ctx.set } },
+      ],
+    },
+    { text: 'I asked you.' },
+  );
+
+  await small.tell('Remind me of the ferns.');
+
+  const tools = small.readTools().map((tool) => tool.name);
+  const [refused] = small.readResults();
+
+  small.script({ text: 'The script runs.' });
+
+  await small.approve('Run a script');
+
+  const scriptID = /scr_\w+/u.exec(small.readWords())?.[0] ?? 'none';
+
+  small.script(
+    { toolUses: [{ name: 'execute_result', input: { scriptID } }] },
+    { toolUses: [{ name: 'execute_stop', input: { scriptID } }] },
+    { text: 'I asked you to stop it.' },
+  );
+
+  await small.tell('Never mind.');
+
+  const [read, asked] = small.readResults().slice(-2);
+
+  small.script({ text: 'Stopped.' });
+
+  await small.approve('Stop a script');
+
+  expect({
+    tools,
+    refused,
+    read,
+    asked,
+    isStopped: small.readWords().includes('stopped'),
+  }).toStrictEqual({
+    tools: ['execute', 'execute_result', 'execute_stop'],
+    refused: 'You have no tool named reminders_list. Call it from a script, with execute.',
+    read: expect.stringContaining('"state":"waits"'),
+    asked: expect.stringContaining('Waiting for approval'),
+    isStopped: true,
+  });
+});
+
+test('it gives a model both, and the search of the regular tools finds none of execute', async () => {
+  const ctx = setupTest();
+
+  const small = await ctx.start({
+    listSurfaces: (execute) => [ctx.regular, execute.surface],
+    hasScripts: true,
+  });
+
+  small.script(
+    {
+      toolUses: [
+        { name: 'reminders_list', input: {} },
+        { name: 'execute', input: { code: ctx.look } },
+        { name: 'tool_search', input: { query: 'run a script, stop it, read its result' } },
+        { name: 'garden_rake', input: {} },
+      ],
+    },
+    { text: 'Nothing yet.' },
+  );
+
+  await small.tell('What are my reminders?');
+
+  expect({
+    tools: small.readTools().map((tool) => tool.name),
+    results: small.readResults(),
+    isNamed: small.readWords().includes('read how a script you started stands'),
+  }).toStrictEqual({
+    tools: [
+      'reminders_list',
+      'reminders_set',
+      'tool_search',
+      'execute',
+      'execute_result',
+      'execute_stop',
+    ],
+    results: [
+      '[]',
+      expect.stringContaining('Waiting for approval'),
+      expect.not.stringContaining('execute'),
+      'You have no tool named garden_rake.',
+    ],
+    isNamed: false,
+  });
+});
+
+test('it takes a third surface beside the two, and changes neither', async () => {
+  const ctx = setupTest();
+
+  const small = await ctx.start({
+    listSurfaces: (execute) => [ctx.regular, execute.surface, ctx.menu],
+    hasScripts: true,
+  });
+
+  small.script({ toolUses: [{ name: 'menu_pick', input: { number: 0 } }] }, { text: 'None.' });
+
+  await small.tell('What are my reminders?');
+
+  const tools = small.readTools();
+
+  expect({
+    tools: tools.map((tool) => tool.name),
+    isExecuteShown: tools.at(-1)?.description.includes('execute'),
+    results: small.readResults(),
+  }).toStrictEqual({
+    tools: [
+      'reminders_list',
+      'reminders_set',
+      'tool_search',
+      'execute',
+      'execute_result',
+      'execute_stop',
+      'menu_pick',
+    ],
+    isExecuteShown: false,
+    results: ['[]'],
+  });
+});
+
+test.each([
+  {
+    name: 'the feature of execute and not its surface',
+    picks: 'regular',
+    hasScripts: true,
+    reason: /the scripts feature brings a surface that no model gets/u,
+  },
+  {
+    name: 'the surface of execute and not its feature',
+    picks: 'execute',
+    hasScripts: false,
+    reason: /needs scripts\.run, scripts\.result, scripts\.stop, and no feature brings it/u,
+  },
+])('it refuses to start with $name, and says why', async (row) => {
+  const ctx = setupTest();
+
+  const starting = ctx.start({
+    listSurfaces: (execute) => [row.picks === 'execute' ? execute.surface : ctx.regular],
+    hasScripts: row.hasScripts,
+  });
+
+  await expect(starting).rejects.toThrow(row.reason);
+});

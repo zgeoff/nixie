@@ -17,6 +17,7 @@ import { z } from 'zod';
 import type { NixieHost } from '../../start/open-nixie-host.ts';
 import { systemIDs } from '../../start/system-ids.ts';
 import { startTestNixie } from '../../start/test-utils/start-test-nixie.ts';
+import type { PickedSurfaces } from '../../start/test-utils/start-test-nixie.ts';
 import { buildJourneyClock } from '../../test-utils/build-journey-clock.ts';
 import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
 import { setupProcessSandboxes } from '../../test-utils/setup-process-sandboxes.ts';
@@ -26,7 +27,10 @@ import { createPostOffice } from './create-post-office.ts';
 // The standard distribution on a model that answers from the script, with the program that replays
 // scripts in a process sandbox, a service that answers when the test says, and a market that brings
 // operations while nixie runs. It stops when the test ends.
-export async function startScriptJourney(replies: readonly ScriptedReply[]) {
+export async function startScriptJourney(
+  replies: readonly ScriptedReply[],
+  surfaces?: PickedSurfaces,
+) {
   const stack = new AsyncDisposableStack();
 
   onTestFinished(() => stack.disposeAsync());
@@ -61,6 +65,7 @@ export async function startScriptJourney(replies: readonly ScriptedReply[]) {
           process: createScriptProcess({ image: 'guest:1', guestScript, clock: systemClock }),
         },
       },
+      ...(surfaces === undefined ? {} : { surfaces }),
       add: () => ({
         features: [office.buildFeature(), { ...buildMarket(), usableBy: ['conversation'] }],
         rows: {
@@ -203,6 +208,16 @@ export async function startScriptJourney(replies: readonly ScriptedReply[]) {
 
       current.nixie = await start();
     },
+
+    // The surfaces' tools in the last request. The agent adds its own way to end a turn.
+    readTools: () =>
+      (scripted.requests.at(-1)?.tools ?? []).filter((tool) => tool.name !== 'turn_end_silently'),
+
+    // Every result in the last request, in order.
+    readResults: () =>
+      (scripted.requests.at(-1)?.messages ?? []).flatMap((message) =>
+        message.role === 'result' ? [message.text] : [],
+      ),
 
     // The pictures in the last message of the model's last request.
     readLastPictures: () => {

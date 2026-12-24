@@ -1,10 +1,10 @@
-import type { AgentModels, ChosenModel, ModelChoice } from '@heynixie/agent';
+import type { AgentModel, ChosenModel, ModelChoice } from '@heynixie/agent';
 import type { WiredRead } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import type { AskedFor, ReadModel } from '../types.ts';
 
-export interface AgentModelsOptions {
+export interface AgentModelOptions {
   // The feature whose threads run on the tasks' model, and whether one of them may run only on a model
   // whose price nixie knows.
   readonly tasks: {
@@ -25,8 +25,8 @@ interface ModelPorts<Profile> {
     asked: AskedFor & { readonly inTurn?: ModelChoice | undefined },
   ) => Promise<ReadModel<Profile> | null>;
   readonly wakesOn: readonly string[];
-  readonly onRequestPriced: NonNullable<AgentModels<Profile>['onRequestPriced']>;
-  readonly onRequestSent: AgentModels<Profile>['onRequestSent'] | null;
+  readonly onRequestPriced: NonNullable<AgentModel<Profile>['onRequestPriced']>;
+  readonly onRequestSent: AgentModel<Profile>['onRequestSent'] | null;
 }
 
 const UNPRICED_TEXT =
@@ -34,10 +34,10 @@ const UNPRICED_TEXT =
 
 // All that the agent needs of the models that the user chose: the one each thread runs on, the one for
 // small requests, and who hears how a request ended.
-export function buildAgentModels<Profile>(
+export function buildAgentModel<Profile>(
   ports: ModelPorts<Profile>,
-  options: AgentModelsOptions,
-): AgentModels<Profile> {
+  options: AgentModelOptions,
+): AgentModel<Profile> {
   return {
     readModel: async (wired, asked) => {
       if (!options.readSandboxHost().isReady) {

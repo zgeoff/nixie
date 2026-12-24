@@ -229,12 +229,12 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   const running: AgentService = agent.create<ProviderProfile>({
     harness: parts.model?.harness ?? null,
     ...(guest === undefined ? {} : { guest: sandboxes.persistent(guest) }),
-    models: needs.modelChoice.buildAgentModels({
+    model: needs.modelChoice.buildAgentModel({
       tasks: { feature: TASKS_FEATURE, needsPrice: tasked.needsPrice },
       readSandboxHost: needs.readSandboxHost,
       alsoWakesOn: ['rules.rule'],
     }),
-    secrets: needs.vault,
+    vault: needs.vault,
     watchedThreadID: CONVERSATION_THREAD_ID,
     readContext: makeContextReader({
       nowMs: () => parts.clock.now(),

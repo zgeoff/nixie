@@ -70,7 +70,7 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
       return false;
     },
     guest,
-    options.secrets.scrubText,
+    options.vault.scrubText,
   );
 
   const knownTurns = new Map<string, KnownTurn>();
@@ -127,7 +127,7 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
 
       return held.reads.wordMessage(wired, recent, threadID);
     },
-    ...createAgentReads(loop, options.secrets.scrubText),
+    ...createAgentReads(loop, options.vault.scrubText),
     access: 'feature-code',
     ...(options.findUsesIssue === undefined ? {} : { check: options.findUsesIssue }),
     start: (uses, context) => {
@@ -152,7 +152,7 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
       );
 
       const hooks = createHooks(
-        { ...options.models, onTranscriptOpened: options.onTranscriptOpened },
+        { ...options.model, onTranscriptOpened: options.onTranscriptOpened },
         loop,
         context,
       );
@@ -269,7 +269,7 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
           harness === null
             ? Promise.resolve(NO_MODEL_WAIT)
             : read((wired) =>
-                options.models.readModel(wired, {
+                options.model.readModel(wired, {
                   feature,
                   threadID,
                   ...(inTurn === null ? {} : { inTurn }),
@@ -367,7 +367,7 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
                 words: wordCount,
               });
 
-              return options.secrets.scrubText(body);
+              return options.vault.scrubText(body);
             }),
 
           // Read for each turn, since a step may run several, and the user may change either between them.
@@ -476,7 +476,7 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
         return [use[attachKey].attach(ports)];
       });
 
-      const lookAgain = loop.buildLookWorker(options.models.wakesOn ?? [], waiting.lookAgain);
+      const lookAgain = loop.buildLookWorker(options.model.wakesOn ?? [], waiting.lookAgain);
 
       return {
         works: [MODEL_WORK, ASK_WORK],

@@ -221,8 +221,8 @@ async function setupTest() {
     // The bench steps its own threads, so no model runs.
     const assistantAgent = agent.create({
       harness: null,
-      models: { readModel: () => Promise.reject(new Error('no thread here has a model')) },
-      secrets: { scrubText: (text) => text, scanText: () => null },
+      model: { readModel: () => Promise.reject(new Error('no thread here has a model')) },
+      vault: { scrubText: (text) => text, scanText: () => null },
       watchedThreadID: 'home',
       surfaces: [execute.surface],
       readContext: () => Promise.resolve([]),

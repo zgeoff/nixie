@@ -27,7 +27,7 @@ import type { Answered, Ask, NoAnswer } from './types.ts';
 import { writeAskEnd } from './write-ask-end.ts';
 
 export interface AskerParts<Profile> {
-  readonly options: Pick<LoopServiceOptions<Profile>, 'harness' | 'models' | 'secrets'>;
+  readonly options: Pick<LoopServiceOptions<Profile>, 'harness' | 'model' | 'vault'>;
   readonly guest: GuestUse | null;
   readonly loop: Pick<BuiltLoop, 'runPort'>;
   readonly context: ServiceContext;
@@ -60,7 +60,7 @@ export function createAsker<Profile>(parts: AskerParts<Profile>): Asker {
   const context = parts.context;
   const guest = parts.guest;
   const options = parts.options;
-  const slots = createAskSlots(options.models.asks?.atOnce ?? DEFAULT_ASKS_AT_ONCE);
+  const slots = createAskSlots(options.model.asks?.atOnce ?? DEFAULT_ASKS_AT_ONCE);
 
   const liveAsks = new Set<LiveAsk>();
 
@@ -68,7 +68,7 @@ export function createAsker<Profile>(parts: AskerParts<Profile>): Asker {
     context.write((tx) => parts.loop.runPort(tx.wired, work));
 
   const readModel = (feature: string, role: string): Promise<ChosenModel<Profile> | null> => {
-    const asks = options.models.asks;
+    const asks = options.model.asks;
 
     return asks === undefined || options.harness === null
       ? Promise.resolve(null)
@@ -168,9 +168,9 @@ export function createAsker<Profile>(parts: AskerParts<Profile>): Asker {
       const stream = opened.provider.stream(
         {
           cacheKey: toAskKey(row.request_id),
-          system: options.secrets.scrubText(ask.system),
+          system: options.vault.scrubText(ask.system),
           tools: [],
-          messages: [{ role: 'user', text: options.secrets.scrubText(ask.prompt) }],
+          messages: [{ role: 'user', text: options.vault.scrubText(ask.prompt) }],
           maxTokens: ask.maxTokens,
         },
         live.signal,
@@ -181,7 +181,7 @@ export function createAsker<Profile>(parts: AskerParts<Profile>): Asker {
       const picked = pickAskEnd(
         last,
         live.readCut(),
-        (text) => options.secrets.scanText(text, { shapes: false }) !== null,
+        (text) => options.vault.scanText(text, { shapes: false }) !== null,
       );
 
       const isOpen = opening.isOver;

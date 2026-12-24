@@ -2,7 +2,7 @@ export type * from './types.ts';
 export { agent } from './loop/service/agent.ts';
 
 export type {
-  AgentModels,
+  AgentModel,
   AgentOptions,
   AgentService,
   ChosenModel,

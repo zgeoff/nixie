@@ -1,5 +1,7 @@
+import type { AgentSurface } from '@heynixie/agent';
 import type { Network } from '@heynixie/network';
 import { listNixieSurfaces } from '../../loop/list-nixie-surfaces.ts';
+import type { NixieExecute } from '../../loop/list-nixie-surfaces.ts';
 import { assembleNixie } from '../assemble-nixie.ts';
 import type { Nixie } from '../assemble-nixie.ts';
 import type { NixieCapabilities } from '../build-nixie-capabilities.ts';
@@ -24,6 +26,14 @@ interface AddedToNixie {
   readonly rows: Rows;
 }
 
+// The surfaces in place of the standard distribution's own.
+export interface PickedSurfaces {
+  readonly listSurfaces: (execute: NixieExecute) => readonly AgentSurface[];
+
+  // Takes scripts out, as whoever wants no execute does.
+  readonly hasScripts: boolean;
+}
+
 export type AddToNixie = (vault: NixieFeatures['vault']) => AddedToNixie;
 
 export interface TestNixiePlan {
@@ -32,6 +42,8 @@ export interface TestNixiePlan {
 
   // What the test adds, built on the plan's own vault.
   readonly add?: AddToNixie;
+
+  readonly surfaces?: PickedSurfaces;
 
   // The way out in place of the real network.
   readonly network?: Network;
@@ -44,13 +56,18 @@ export function startTestNixie(plan: TestNixiePlan): Promise<OpenedHost> {
 
   return startWiredHost(plan.config, plan.deps, {
     openNetwork: network === undefined ? openPublicNetwork : () => network,
-    buildNixie: (actors, parts) => buildTestNixie(actors, parts, plan.add),
+    buildNixie: (actors, parts) => buildTestNixie(actors, parts, plan.add, plan.surfaces),
   });
 }
 
-// The plan alone, with what the test adds to its features and its tables.
-export function buildTestNixie(actors: Actors, parts: NixieParts, add?: AddToNixie): Nixie {
-  if (add === undefined) {
+// The plan alone, with what the test adds to its features and its tables, and the surfaces it picks.
+export function buildTestNixie(
+  actors: Actors,
+  parts: NixieParts,
+  add?: AddToNixie,
+  surfaces?: PickedSurfaces,
+): Nixie {
+  if (add === undefined && surfaces === undefined) {
     return buildNixie(actors, parts);
   }
 
@@ -58,19 +75,44 @@ export function buildTestNixie(actors: Actors, parts: NixieParts, add?: AddToNix
     actors,
     parts,
     makeNixieReach((): NixieTables => tables),
-    listNixieSurfaces,
+    surfaces?.listSurfaces ?? listNixieSurfaces,
   );
 
-  const added = add(built.vault);
-  const own = buildNixieTables(parts, [...built.features, ...added.features]);
+  const added = add?.(built.vault) ?? { features: [], rows: {} };
+  const isKept = (name: string) => surfaces?.hasScripts !== false || !name.startsWith('scripts');
+
+  const features: [...NixieFeatures['features'], ...UntypedFeature[]] = [
+    ...built.features,
+    ...added.features,
+  ];
+
+  if (surfaces?.hasScripts === false) {
+    features.splice(
+      features.findIndex((feature) => feature.name === 'scripts'),
+      1,
+    );
+  }
+
+  const own = buildNixieTables(parts, features);
 
   const tables = {
     features: own.features,
-    capabilities: addRows(own.capabilities, added.rows),
-    grantable: addRows(own.grantable, added.rows),
+    capabilities: keepRows(addRows(own.capabilities, added.rows), isKept),
+    grantable: keepRows(addRows(own.grantable, added.rows), isKept),
   };
 
   return assembleNixie(actors, parts, built, tables);
+}
+
+// The table without the rows that the test takes out, whichever way a caller reads it.
+function keepRows(table: NixieCapabilities, isKept: (name: string) => boolean): NixieCapabilities {
+  return {
+    ...table,
+    rows: table.rows.filter((name) => isKept(name)),
+    for: (caller) =>
+      table.for(caller).filter((reached) => typeof reached !== 'string' || isKept(reached)),
+    forKind: (kind) => table.forKind(kind).filter((name) => isKept(name)),
+  };
 }
 
 // The table with the added rows after its own, whichever way a caller reads it.

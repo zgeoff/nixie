@@ -2,7 +2,7 @@ import type { ServiceContext, SubjectRef, WiredTx } from '@heynixie/kernel';
 import type { PricedRequest } from '../../types.ts';
 import type { BuiltLoop } from '../build-loop-feature.ts';
 import type { HookTransactions, OpenedTranscript } from '../types.ts';
-import type { AgentModels, LoopServiceOptions } from './types.ts';
+import type { AgentModel, LoopServiceOptions } from './types.ts';
 
 // The request that a body belongs to, as its copy names it.
 interface SentRequestFacts {
@@ -24,7 +24,7 @@ export interface AgentHooks {
     | null;
 }
 
-interface HookOptions extends Pick<AgentModels<unknown>, 'onRequestPriced' | 'onRequestSent'> {
+interface HookOptions extends Pick<AgentModel<unknown>, 'onRequestPriced' | 'onRequestSent'> {
   readonly onTranscriptOpened?: LoopServiceOptions<unknown>['onTranscriptOpened'] | undefined;
 }
 

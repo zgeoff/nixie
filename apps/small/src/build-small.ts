@@ -151,8 +151,8 @@ export function buildSmall(
 
   const running = agent.create({
     harness: options.model?.harness ?? null,
-    models: { readModel: () => Promise.resolve(options.model?.chosen ?? NO_MODEL) },
-    secrets: vault,
+    model: { readModel: () => Promise.resolve(options.model?.chosen ?? NO_MODEL) },
+    vault,
     watchedThreadID: CONVERSATION_THREAD_ID,
     readContext: () => Promise.resolve([]),
     words,

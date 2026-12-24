@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import type { ReadModel } from '../types.ts';
-import { buildAgentModels } from './build-agent-models.ts';
+import { buildAgentModel } from './build-agent-model.ts';
 
 async function setupTest() {
   const testHost = await startTestHost({ features: [] });
@@ -35,7 +35,7 @@ async function setupTest() {
   const task = { hasLimit: true };
 
   const build = (chosen: ReadModel<unknown> | null, isHostReady = true) =>
-    buildAgentModels(
+    buildAgentModel(
       {
         readModel: () => Promise.resolve(chosen),
         wakesOn: ['models.provider'],

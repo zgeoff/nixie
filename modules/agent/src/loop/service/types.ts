@@ -93,7 +93,7 @@ interface SecretScan {
 }
 
 // What the agent needs of whoever knows the models, in one value.
-export interface AgentModels<Profile> {
+export interface AgentModel<Profile> {
   // The model for one of the feature's threads now, or what its turn waits for.
   readonly readModel: (
     wired: WiredRead,
@@ -127,7 +127,7 @@ export interface AgentModels<Profile> {
 }
 
 // What the agent needs of whoever knows the secrets.
-interface AgentSecrets {
+interface AgentVault {
   // Cuts out every secret nixie knows.
   readonly scrubText: (text: string) => string;
 
@@ -143,8 +143,8 @@ export interface LoopServiceOptions<Profile> {
   // Left out, the harness has no sandbox to open, as one that answers from a script needs none.
   readonly guest?: GuestUse;
 
-  readonly models: AgentModels<Profile>;
-  readonly secrets: AgentSecrets;
+  readonly model: AgentModel<Profile>;
+  readonly vault: AgentVault;
 
   // The thread whose failing turns the health check tells of, which is the conversation.
   readonly watchedThreadID: string;
