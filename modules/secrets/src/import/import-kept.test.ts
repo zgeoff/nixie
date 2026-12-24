@@ -304,11 +304,26 @@ test('it opens a password that an earlier nixie locked, after its recovery code'
     },
   );
 
-  expect({ before, copies: view.copies, added, shown: shown.result }).toMatchObject({
-    before: { kind: 'refused', refusal: { kind: 'locked' } },
+  expect({ before, copies: view.copies, added, shown: shown.result }).toStrictEqual({
+    before: {
+      kind: 'refused',
+      actionID: expect.any(String),
+      refusal: { kind: 'locked' },
+      sentence: 'That secret is locked. Open it with a passkey that has a copy of the lock’s key.',
+    },
     copies: [],
-    added: { kind: 'done' },
-    shown: { kind: 'done', value: { value: 'sow-deep-at-dawn-7' } },
+    added: {
+      kind: 'done',
+      actionID: expect.any(String),
+      value: { passkeyID: 'fern' },
+      sources: [{ type: 'secrets.lock', id: expect.any(String) }],
+    },
+    shown: {
+      kind: 'done',
+      actionID: expect.any(String),
+      value: { value: 'sow-deep-at-dawn-7' },
+      sources: [{ type: 'secrets.secret', id: expect.any(String) }],
+    },
   });
 });
 
@@ -379,14 +394,11 @@ test('it brings in no secret when one that is locked has no recovery copy, and n
       .execute(),
   );
 
-  expect({ tried, kept }).toMatchObject({
-    tried: {
-      status: 'rejected',
-      reason: {
-        message:
-          '“Tide shop” can’t come in, because no recovery code opens its lock. Unlock it in the earlier nixie first.',
-      },
-    },
+  const refusal =
+    '“Tide shop” can’t come in, because no recovery code opens its lock. Unlock it in the earlier nixie first.';
+
+  expect({ tried, kept }).toStrictEqual({
+    tried: { status: 'rejected', reason: expect.objectContaining({ message: refusal }) },
     kept: [],
   });
 });

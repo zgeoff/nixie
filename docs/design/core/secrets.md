@@ -126,7 +126,7 @@ const { refs } = await secrets.importKept(tx, log, {
     }, // locked
   ],
   lock: { publicKey, salt, recoveryCopy }, // null when nothing is locked
-  actorID, // whose act the import is
+  actorID, // who does the import
   atMs,
   newID,
 });
@@ -165,7 +165,8 @@ await act('secrets.reveal', { ref }); // → { value }, on your page alone
   a page, it checks the attempt and then the site. Only after that does it read the value.
 - A request or a socket registers to be cut off before secrets reads its binding and its value. So a
   site or a value that changes while it opens cuts it off before it sends.
-- A secret that is typed is never sent in a request, and one that is sent is never typed.
+- A secret that is typed is never sent in a request, and one that is sent is never typed. A typed
+  one names each page's site in full, with no suffix.
 - A secret goes over plain http only where [outside access](outside-access.md) allows it. A binding
   holds no range of its own.
 - A sign-in's token never goes to a path under `/oauth2/`, nor to its provider's authorize, token or
@@ -193,10 +194,10 @@ await act('secrets.reveal', { ref }); // → { value }, on your page alone
   none.
 - A locked entry arrives sealed, and nixie never opens it. `key` is the entry's key, sealed to the
   public half, or null for an entry that only a passkey opened. `boundTo` is the ID that the earlier
-  nixie bound the value to. `salt` is the one its recovery code was used with.
-- It refuses a locked entry when `lock` has no recovery copy or the entry has no `key`, and a public
-  key that [locked secrets](locked-secrets.md) would refuse. It names the entry's label and says to
-  unlock it in the earlier nixie first.
+  nixie bound the value to. `salt` is the one that the earlier nixie used with the recovery code.
+- `importKept` refuses a locked entry when `lock` has no recovery copy or the entry has no `key`,
+  and a public key that [locked secrets](locked-secrets.md) would refuse. It names the entry's label
+  and says to unlock it in the earlier nixie first.
 - No passkey has a copy of the lock's key afterwards. You add one with the recovery code, as after
   losing every passkey.
 

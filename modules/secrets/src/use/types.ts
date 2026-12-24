@@ -37,9 +37,12 @@ export interface PageChecks {
   // Why the browser must drop the request, or null. It asks about every request it makes.
   readonly findRequestRefusal: (request: LeavingRequest) => string | null;
 
-  // Why it must refuse a picture, a click, a scroll, any other act or a download in the tab, or on
-  // the whole screen for null, or null when it may. Reading the page and filling it stay allowed.
+  // Why it must refuse a click, a scroll, any other act or a download in the tab, or on the whole
+  // screen for null, or null when it may. Reading the page and filling it stay allowed.
   readonly findTabRefusal: (tab: string | null) => string | null;
+
+  // The same for a picture, which can show what no scrub of a text finds.
+  readonly findPictureRefusal: (tab: string | null) => string | null;
 }
 
 // Where the browser found one control: the address of the page or the frame that holds it.

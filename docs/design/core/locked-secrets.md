@@ -73,7 +73,7 @@ secrets.create({
   locks: {
     // Left out, nothing can be locked.
     isPasskeyLive: signedIn.isPasskeyLive,
-    readAskedAction: ports.readAskedAction, // finds the action behind a card
+    readAskedAction: ports.readAskedAction, // finds an action, or the one behind a card
     readActionWork: ports.readActionWork, // says whether an action ended, and what it works for
     opens: { 'wallet.pay': wallet.readRefsToOpen }, // WiredReadPort<[input: unknown], readonly string[]>
   },
@@ -135,7 +135,7 @@ type FillPage = (fill: OpenedFill) => Promise<FillReport>;
 
 interface OpenedFill {
   tab: string;
-  values: { control: string; value: string }[]; // the plain ones
+  values: { control: string; value: string }[]; // the ones that aren't secret
   fields: string[]; // the controls that take a secret
   expect: { control: string; text: string }[];
   submit: string;
@@ -234,7 +234,8 @@ attempt, the key is gone. The fill types nothing, and the card asks for your pas
 - Locking forgets the value that nixie could open, and takes it off the scrub's list.
 - An operation opens one lock at most. When its refs have two, it is refused.
 - A tap's key opens one lock, for one action, in one fill, within 2 minutes. `apply` may use it
-  first.
+  first. A fill opens only the secrets that the action's line in `opens` names, and refuses any
+  other under the same lock.
 - The key is dropped when the action isn't approved or ends, when its secret changes, when its
   passkey ends, on a pause of the work, on a stop, and at a restart. A resume doesn't bring it back.
 - Each held key carries the passkey of its tap, which the web server takes from the verified
@@ -259,7 +260,7 @@ attempt, the key is gone. The fill types nothing, and the card asks for your pas
 - `attempt` must be one that the kernel started and has not ended.
 - The tab's top address is `https`. For a password, its origin and the origin of the field's frame
   are both in the binding. For a card, it has the host of the action's one `host` destination, on
-  any port.
+  any port. A card with sites of its own needs both.
 - A card field sits in the top page, or in an `https` frame directly under it whose origin the
   action names. A frame that changed since stops the fill with `changed`, and paying again asks you
   again.
@@ -267,8 +268,11 @@ attempt, the key is gone. The fill types nothing, and the card asks for your pas
 - A fill of a locked secret with no key throws `NeedsUserError` before it types, and the question
   takes a fresh tap.
 - While a card field holds a typed value, the tab gives no picture and takes no click, scroll or
-  download. That ends when its card fields are empty or the tab leaves the page. A typed password
-  stops none of these.
+  download. That ends when its card fields are empty or the tab leaves the page.
+- While a tab holds a locked password that nixie typed, it gives no picture until it leaves the
+  page, because the page can show the password on a button press. A password that isn't locked stops
+  none of these.
+- When the browser reports before the opening it asked for is done, the opening gives nothing.
 - What a page sends is searched for each value typed in it, until the tab leaves the page.
 
 ### What arrives in the middle
@@ -318,6 +322,8 @@ attempt, the key is gone. The fill types nothing, and the card asks for your pas
 
 ## Accepted risks
 
+- **A card's expiry date isn't scrubbed,** because it reads like any other date. It pays for nothing
+  without the number and the code.
 - **A locked value isn't scrubbed from text while its lock is closed.** nixie can't know it. You see
   it only if a site echoes it later.
 - **A picture may show part of a card number once the page has emptied its card fields** and the tab

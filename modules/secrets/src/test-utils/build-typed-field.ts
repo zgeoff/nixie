@@ -1,10 +1,13 @@
 import { parseSecretRef } from '../stored/secrets-for.ts';
-import type { CardPart, Sites } from '../types.ts';
+import type { CardPart, SecretRead, Sites } from '../types.ts';
 import type { HeldFill, SecretUse } from '../use/types.ts';
 
 export interface StandInField {
   readonly control: string;
   readonly value: string;
+
+  // Only the key of a tap opens it, so value is not read.
+  readonly isLocked?: boolean;
 
   // null for a card that goes where the approved action says
   readonly origins: readonly string[] | null;
@@ -13,7 +16,8 @@ export interface StandInField {
 
 // A field to fill whose secret has its control's name as its ref.
 export function buildTypedField(field: StandInField): HeldFill['fields'][number] {
-  const read = { kind: 'present' as const, value: field.value };
+  const read: SecretRead =
+    field.isLocked === true ? { kind: 'locked' } : { kind: 'present', value: field.value };
 
   const use: SecretUse = {
     ref: parseSecretRef(field.control),

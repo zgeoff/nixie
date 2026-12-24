@@ -4,6 +4,7 @@ import { manualClock, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { toSettledResult, toTagged } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { createSecretScrub } from '../scrub/create-secret-scrub.ts';
+import { buildFoundPage } from '../test-utils/build-found-page.ts';
 import { buildTypedField } from '../test-utils/build-typed-field.ts';
 import type { StandInField } from '../test-utils/build-typed-field.ts';
 import { createStandInBrowser } from '../test-utils/create-stand-in-browser.ts';
@@ -31,6 +32,7 @@ function setupTest() {
     fields: readonly StandInField[],
     change: Partial<Pick<HeldFill, 'expect' | 'values'>> & {
       readonly destinations?: HeldFill['attempt']['destinations'];
+      readonly signal?: AbortSignal;
     } = {},
     drive: FillPage = fillPage,
   ) =>
@@ -38,8 +40,8 @@ function setupTest() {
       {
         attempt: {
           actionID: toTagged<ActionID>('action-1'),
-          destinations: change.destinations ?? [],
-          signal: new AbortController().signal,
+          destinations: change.destinations ?? [{ kind: 'host', id: 'shop.test' }],
+          signal: change.signal ?? new AbortController().signal,
         },
         tab: 't1',
         values: change.values ?? [],
@@ -334,7 +336,6 @@ test.each([
   { name: 'at another shop', top: 'https://evil.test' },
   { name: 'at a host that ends in the shop’s name', top: 'https://my-shop.test' },
   { name: 'at the shop’s name with a dot after it', top: 'https://shop.test.' },
-  { name: 'at the shop over plain http', top: 'http://shop.test' },
   { name: 'in a frame the action does not name', frame: { origin: 'https://ads.test' } },
   { name: 'in a named frame over plain http', frame: { origin: 'http://pay.test' } },
   { name: 'in a named frame on another port', frame: { origin: 'https://pay.test:8443' } },
@@ -366,8 +367,8 @@ test.each([
     },
   );
 
-  expect({ report, typed: ctx.browser.typed }).toMatchObject({
-    report: { kind: 'stopped', hasFilled: false, at: { kind: 'site' } },
+  expect({ report, typed: ctx.browser.typed }).toStrictEqual({
+    report: { kind: 'stopped', hasFilled: false, at: { kind: 'site', control: 'E4' }, page: null },
     typed: [],
   });
 });
@@ -395,8 +396,8 @@ test.each([
     { destinations: row.destinations },
   );
 
-  expect({ report, typed: ctx.browser.typed }).toMatchObject({
-    report: { kind: 'stopped', hasFilled: false, at: { kind: 'site', control: 'E4' } },
+  expect({ report, typed: ctx.browser.typed }).toStrictEqual({
+    report: { kind: 'stopped', hasFilled: false, at: { kind: 'site', control: 'E4' }, page: null },
     typed: [],
   });
 });
@@ -515,34 +516,199 @@ test('it submits nothing when the expected text changes once the card is typed',
   });
 });
 
-test('it gives a browser the values once, and none after the fill is over', async () => {
+test('it gives a browser the values once', async () => {
   const ctx = setupTest();
-
-  const page = {
-    origin: 'https://shop.test',
-    controls: [{ control: 'E1', origin: 'https://shop.test', depth: 0 }],
-    left: Promise.resolve(),
-    cardGone: Promise.resolve(),
-  };
-
-  const held: { open: (() => Promise<FillOpening>) | null } = { open: null };
   const field = { control: 'E1', value: 'shop-only-beetroot', origins: ['https://shop.test'] };
 
   const report = await ctx.fillPage([field], {}, async (fill) => {
-    held.open = () => fill.open(page);
+    await fill.open(buildFoundPage('https://shop.test', 'E1'));
 
-    await fill.open(page);
-
-    const again = await toSettledResult(fill.open(page));
+    const again = await toSettledResult(fill.open(buildFoundPage('https://shop.test', 'E1')));
 
     return { kind: 'filled', hasFilled: true, page: { text: again.status } };
   });
 
+  expect(report.page?.text).toBe('rejected');
+});
+
+test('it gives no value to a browser that asks once the fill is over', async () => {
+  const ctx = setupTest();
+  const field = { control: 'E1', value: 'shop-only-beetroot', origins: ['https://shop.test'] };
+  const held: { open: (() => Promise<FillOpening>) | null } = { open: null };
+
+  await ctx.fillPage([field], {}, (fill) => {
+    held.open = () => fill.open(buildFoundPage('https://shop.test', 'E1'));
+
+    return Promise.resolve({
+      kind: 'stopped',
+      hasFilled: false,
+      at: { kind: 'changed' },
+      page: null,
+    });
+  });
+
   invariant(held.open !== null, 'the browser was asked');
 
-  expect(report.page?.text).toBe('rejected');
-
   await expect(held.open()).rejects.toThrow('a fill opens its secrets once');
+});
+
+test('it gives no value, and holds no tab, when the browser reports before its opening is done', async () => {
+  const ctx = setupTest();
+
+  const field = {
+    control: 'E4',
+    value: '4000001234567899',
+    origins: ['https://shop.test'],
+    cardPart: 'number',
+  } as const;
+
+  const held: { opening: Promise<FillOpening> | null } = { opening: null };
+
+  await ctx.fillPage([field], {}, (fill) => {
+    held.opening = fill.open(buildFoundPage('https://shop.test', 'E4'));
+
+    return Promise.resolve({
+      kind: 'stopped',
+      hasFilled: false,
+      at: { kind: 'changed' },
+      page: null,
+    });
+  });
+
+  invariant(held.opening !== null, 'the browser was asked');
+
+  const opening = await toSettledResult(held.opening);
+
+  expect({
+    status: opening.status,
+    refusal: ctx.door.pageChecks.findTabRefusal('t1'),
+  }).toStrictEqual({ status: 'rejected', refusal: null });
+});
+
+test('it stops a fill of plain values alone when the attempt is stopped', async () => {
+  const ctx = setupTest();
+
+  const stop = new AbortController();
+
+  const heard: boolean[] = [];
+
+  await ctx.fillPage(
+    [],
+    { values: [{ control: 'E1', value: 'marlow' }], signal: stop.signal },
+    (fill) => {
+      stop.abort();
+      heard.push(fill.signal.aborted);
+
+      return Promise.resolve({
+        kind: 'stopped',
+        hasFilled: false,
+        at: { kind: 'changed' },
+        page: null,
+      });
+    },
+  );
+
+  expect(heard).toStrictEqual([true]);
+});
+
+test('it scrubs what an earlier fill typed into the same page from the report of a later one', async () => {
+  const ctx = setupTest();
+
+  ctx.browser.goTo('t1', { origin: 'https://shop.test', text: 'You wrote {E1} and {E2}' });
+
+  await ctx.fillPage([
+    { control: 'E1', value: '', isLocked: true, origins: ['https://shop.test'] },
+  ]);
+
+  const report = await ctx.fillPage([
+    { control: 'E2', value: 'shop-only-beetroot', origins: ['https://shop.test'] },
+  ]);
+
+  expect(report.page?.text).toBe('You wrote [secret removed] and [secret removed]');
+});
+
+test('it gives no picture of a tab that holds a locked password until the tab leaves the page', async () => {
+  const ctx = setupTest();
+
+  ctx.browser.goTo('t1', { origin: 'https://shop.test', text: 'Wrong password' });
+
+  await ctx.fillPage([
+    { control: 'E1', value: '', isLocked: true, origins: ['https://shop.test'] },
+  ]);
+
+  const held = [ctx.browser.takePicture('t1'), ctx.browser.takePicture(null)];
+  const free = [ctx.browser.takePicture('t2'), ctx.browser.act('t1')];
+
+  ctx.browser.goTo('t1', { origin: 'https://shop.test', text: 'Hello' });
+
+  await waitForQuiet();
+
+  const after = ctx.browser.takePicture('t1');
+
+  const refusal =
+    'the tab holds a locked secret that nixie typed, so pictures wait until the tab leaves the page';
+
+  expect({ held, free, after }).toStrictEqual({
+    held: [refusal, refusal],
+    free: ['a picture', 'done'],
+    after: 'a picture',
+  });
+});
+
+test('it types no card at a site of its own that the action does not name', async () => {
+  const ctx = setupTest();
+
+  ctx.browser.goTo('t1', { origin: 'https://shop.test', text: 'Pay here' });
+
+  const report = await ctx.fillPage(
+    [
+      {
+        control: 'E4',
+        value: '4000001234567899',
+        origins: ['https://shop.test'],
+        cardPart: 'number',
+      },
+    ],
+    { destinations: [] },
+  );
+
+  expect({ report, typed: ctx.browser.typed }).toStrictEqual({
+    report: { kind: 'stopped', hasFilled: false, at: { kind: 'site', control: 'E4' }, page: null },
+    typed: [],
+  });
+});
+
+test('it types nothing at the shop over plain http', async () => {
+  const ctx = setupTest();
+
+  ctx.browser.goTo('t1', { origin: 'http://shop.test', text: 'Pay here' });
+
+  const report = await ctx.fillPage([
+    { control: 'E4', value: '4000001234567899', origins: null, cardPart: 'number' },
+  ]);
+
+  expect({ report, typed: ctx.browser.typed }).toStrictEqual({
+    report: { kind: 'stopped', hasFilled: false, at: { kind: 'site' }, page: null },
+    typed: [],
+  });
+});
+
+test('it reports its own refusal of the site when the browser then fails', async () => {
+  const ctx = setupTest();
+  const field = { control: 'E1', value: 'shop-only-beetroot', origins: ['https://shop.test'] };
+
+  const report = await ctx.fillPage([field], {}, async (fill) => {
+    await fill.open(buildFoundPage('https://evil.test', 'E1'));
+
+    throw new Error('the tab closed');
+  });
+
+  expect(report).toStrictEqual({
+    kind: 'stopped',
+    hasFilled: false,
+    at: { kind: 'site', control: 'E1' },
+    page: null,
+  });
 });
 
 test('it fails a fill whose browser says that it typed what it never asked for', async () => {
@@ -561,15 +727,15 @@ test('it reports its own refusal of the site, whatever the browser reports', asy
   const field = { control: 'E1', value: 'shop-only-beetroot', origins: ['https://shop.test'] };
 
   const report = await ctx.fillPage([field], {}, async (fill) => {
-    await fill.open({
-      origin: 'https://evil.test',
-      controls: [{ control: 'E1', origin: 'https://evil.test', depth: 0 }],
-      left: Promise.resolve(),
-      cardGone: Promise.resolve(),
-    });
+    await fill.open(buildFoundPage('https://evil.test', 'E1'));
 
     return { kind: 'filled', hasFilled: true, page: { text: 'done' } };
   });
 
-  expect(report).toMatchObject({ kind: 'stopped', hasFilled: false, at: { kind: 'site' } });
+  expect(report).toStrictEqual({
+    kind: 'stopped',
+    hasFilled: false,
+    at: { kind: 'site', control: 'E1' },
+    page: null,
+  });
 });

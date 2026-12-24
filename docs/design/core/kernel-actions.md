@@ -218,7 +218,7 @@ interface KernelPorts {
   readWaitingQuestions: WiredReadPort<[], readonly WaitingQuestion[]>; // cards and answers
   // with the input as the operation reads it, so its reader checks the value that runs
   readAskedAction: WiredReadPort<
-    [questionID: QuestionID],
+    [from: { actionID: ActionID } | { questionID: QuestionID }],
     { actionID: ActionID; operation: string; input: unknown } | null
   >;
   readStatus: () => Promise<Status>; // what kernel.status returns

@@ -1,14 +1,13 @@
 import type { Clock, NetworkSocket, NetworkSocketRequest } from '@heynixie/kernel';
 import type { OutgoingRequest } from '../fetch/find-binding-refusal.ts';
 import { makeBoundFetch } from '../fetch/make-bound-fetch.ts';
-import { pickBinding } from '../fetch/pick-binding.ts';
 import type { SecretScrub, SecretSource, Sites } from '../types.ts';
+import { createBindingWatch } from './create-binding-watch.ts';
 import { createRequestsInFlight } from './create-requests-in-flight.ts';
 import { createTokenRenewals } from './create-token-renewals.ts';
 import { createTypedValues } from './create-typed-values.ts';
 import { endWithBody } from './end-with-body.ts';
 import { openSecretSocket } from './open-secret-socket.ts';
-import { pickUseBinding } from './pick-use-binding.ts';
 import { runPageFill } from './run-page-fill.ts';
 import type { OpenLocked } from './run-page-fill.ts';
 import { sendGrant } from './send-grant.ts';
@@ -97,22 +96,17 @@ export function createSecretDoor(plan: SecretDoorPlan): SecretDoor {
   return {
     pageChecks: typed.checks,
     fetch: async (held, url, init, out) => {
-      const named = toOutgoing(url, init);
+      const watch = createBindingWatch(toOutgoing(url, init));
 
       // It can be cut off from here, before anything of the secret is read.
-      const request = requests.start(
-        held.ref,
-        joinSignals(init.signal, out.signal),
-        (sites) => named !== null && pickBinding(sites, named).kind === 'fits',
-      );
-
+      const request = requests.start(held.ref, joinSignals(init.signal, out.signal), watch.mayGoOn);
       let reply: Response;
 
       try {
         const use = await held.readUse();
 
         const boundFetch = makeBoundFetch({
-          pickBinding: (outgoing) => pickUseBinding(use, out, outgoing),
+          pickBinding: (outgoing) => watch.pick(use, out, outgoing),
           source: toSource(use),
           send: out.send,
           scrub: plan.scrub,
@@ -128,12 +122,10 @@ export function createSecretDoor(plan: SecretDoorPlan): SecretDoor {
     },
 
     connect: async (held, url, given, out) => {
-      const outgoing = toOutgoing(toWebAddress(url), given);
+      const watch = createBindingWatch(toOutgoing(toWebAddress(url), given));
 
-      const request = requests.start(
-        held.ref,
-        joinSignals(given.signal, out.signal),
-        (sites) => outgoing !== null && pickBinding(toWebSites(sites), outgoing).kind === 'fits',
+      const request = requests.start(held.ref, joinSignals(given.signal, out.signal), (sites) =>
+        watch.mayGoOn(toWebSites(sites)),
       );
 
       let use: SecretUse;
@@ -148,7 +140,8 @@ export function createSecretDoor(plan: SecretDoorPlan): SecretDoor {
       return openSecretSocket(
         {
           out,
-          use,
+          pickBinding: (outgoing) =>
+            watch.pick({ ...use, sites: toWebSites(use.sites) }, out, outgoing),
           scrub: plan.scrub,
           source: toSource(use),
           headers: given.headers ?? new Headers(),
@@ -159,11 +152,13 @@ export function createSecretDoor(plan: SecretDoorPlan): SecretDoor {
     },
 
     fillPage: async (fill, fillPage) => {
-      const started = fill.fields.map((field) =>
-        requests.start(field.held.ref, fill.attempt.signal),
-      );
+      const started = fill.fields.map((field) => requests.start(field.held.ref));
 
-      const signal = AbortSignal.any(started.map((request) => request.signal));
+      // A fill with no secret has only the attempt to stop it.
+      const signal = AbortSignal.any([
+        fill.attempt.signal,
+        ...started.map((request) => request.signal),
+      ]);
 
       try {
         return await runPageFill(

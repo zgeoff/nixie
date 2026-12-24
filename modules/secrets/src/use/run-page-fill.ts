@@ -1,4 +1,6 @@
 import type { ActionID } from '@heynixie/kernel';
+import { toSettledResult } from '@zgeoff/std';
+import { match } from 'ts-pattern';
 import { isTyped } from '../binding/is-typed.ts';
 import { toCleanError } from '../fetch/to-clean-error.ts';
 import { scrubText } from '../scrub/scrub-text.ts';
@@ -38,7 +40,6 @@ interface FillState {
   // what open refused or threw, which stands whatever the browser then says
   end: { readonly kind: 'stopped'; readonly report: FillReport } | FailedOpening | null;
   opened: OpenedPage | null;
-  hasAsked: boolean;
 }
 
 // Types secrets into the page that a tab shows. The browser says where each control sits, and gets
@@ -49,56 +50,71 @@ export async function runPageFill(
   signal: AbortSignal,
   fillPage: FillPage,
 ): Promise<FillReport> {
-  const state: FillState = { end: null, opened: null, hasAsked: false };
+  const state: FillState = { end: null, opened: null };
 
-  const open = async (page: FoundPage): Promise<FillOpening> => {
-    if (state.hasAsked) {
-      throw new SecretRefusedError('a fill opens its secrets once');
+  // Aborts once the browser has reported, so an opening it never waited for gives nothing.
+  const over = new AbortController();
+
+  const asked: { opening: Promise<FillOpening> | null } = { opening: null };
+
+  const open = (page: FoundPage): Promise<FillOpening> => {
+    if (asked.opening !== null || over.signal.aborted) {
+      return Promise.reject(new SecretRefusedError('a fill opens its secrets once'));
     }
 
-    state.hasAsked = true;
+    const opening = openFields(
+      { plan, fill, state, signal: AbortSignal.any([signal, over.signal]) },
+      page,
+    );
 
-    try {
-      const opening = await openFields(plan, fill, page, signal);
+    asked.opening = opening;
 
-      if (opening.kind === 'stopped') {
-        const report = { kind: 'stopped', hasFilled: false, at: opening.at, page: null } as const;
+    // The browser may never look at it, and its failure is kept in the state.
+    void toSettledResult(opening);
 
-        state.end = { kind: 'stopped', report };
-
-        return opening;
-      }
-
-      state.opened = opening.opened;
-
-      return { kind: 'opened', values: opening.values };
-    } catch (error) {
-      state.end = { kind: 'failed', error };
-      throw error;
-    }
+    return opening;
   };
 
-  const reported = await readReport(state, () =>
-    fillPage({
-      tab: fill.tab,
-      values: fill.values,
-      fields: fill.fields.map((field) => field.control),
-      expect: fill.expect,
-      submit: fill.submit,
-      signal,
-      open,
-    }),
-  );
-
-  // Nothing opens a secret for a fill that is over.
-  state.hasAsked = true;
-
-  return reported;
+  try {
+    return await readReport(plan, state, () =>
+      fillPage({
+        tab: fill.tab,
+        values: fill.values,
+        fields: fill.fields.map((field) => field.control),
+        expect: fill.expect,
+        submit: fill.submit,
+        signal,
+        open,
+      }),
+    );
+  } finally {
+    over.abort(new SecretRefusedError('the fill is over'));
+  }
 }
 
-type FieldsOpening =
-  | Extract<FillOpening, { kind: 'stopped' }>
-  | (Extract<FillOpening, { kind: 'opened' }> & { readonly opened: OpenedPage });
+interface FillRun {
+  readonly plan: PageFillPlan;
+  readonly fill: HeldFill;
+  readonly state: FillState;
+  readonly signal: AbortSignal;
+}
+
+async function openFields(run: FillRun, page: FoundPage): Promise<FillOpening> {
+  try {
+    const opening = await readFields(run, page);
+
+    if (opening.kind === 'stopped') {
+      const report = { kind: 'stopped', hasFilled: false, at: opening.at, page: null } as const;
+
+      run.state.end = { kind: 'stopped', report };
+    }
+
+    return opening;
+  } catch (error) {
+    run.state.end = { kind: 'failed', error };
+    throw error;
+  }
+}
 
 interface PlacedField {
   readonly control: string;
@@ -106,12 +122,8 @@ interface PlacedField {
   readonly origins: readonly string[];
 }
 
-async function openFields(
-  plan: PageFillPlan,
-  fill: HeldFill,
-  page: FoundPage,
-  signal: AbortSignal,
-): Promise<FieldsOpening> {
+async function readFields(run: FillRun, page: FoundPage): Promise<FillOpening> {
+  const fill = run.fill;
   const placed: PlacedField[] = [];
 
   if (URL.parse(page.origin)?.protocol !== 'https:') {
@@ -138,53 +150,67 @@ async function openFields(
     placed.push({ control: field.control, use, origins: place.origins });
   }
 
-  const values = await readValues(plan, fill.attempt.actionID, placed, signal);
+  const values = await readValues(run, placed);
+
+  const forms = values.flatMap((entry) => run.plan.scrub.buildForms(entry.value, entry.cardPart));
 
   // The last moment before the values leave this process.
-  signal.throwIfAborted();
+  run.signal.throwIfAborted();
 
-  const hold = plan.typed.hold(values.map((entry) => ({ ...entry, tab: fill.tab })));
-  const forms = values.flatMap((entry) => plan.scrub.buildForms(entry.value, entry.cardPart));
+  // Kept with the hold in one step, so a browser that reports now still has the hold released.
+  run.state.opened = {
+    page,
+    forms,
+    hold: run.plan.typed.hold(values.map((entry) => ({ ...entry, tab: fill.tab }))),
+  };
 
   return {
     kind: 'opened',
     values: values.map((entry) => ({ control: entry.control, value: entry.value })),
-    opened: { page, hold, forms },
   };
 }
 
 interface OpenedValue {
   readonly control: string;
   readonly cardPart: CardPart | undefined;
+  readonly isLocked: boolean;
   readonly value: string;
   readonly origins: readonly string[];
 }
 
 async function readValues(
-  plan: PageFillPlan,
-  actionID: ActionID,
+  run: FillRun,
   placed: readonly PlacedField[],
-  signal: AbortSignal,
 ): Promise<readonly OpenedValue[]> {
+  const plan = run.plan;
+
   const present = new Map<string, string>();
 
   const locked: string[] = [];
 
   for (const field of placed) {
-    const read = await field.use.source.read(signal);
+    const read = await field.use.source.read(run.signal);
 
-    if (read.kind === 'locked') {
-      locked.push(field.use.ref);
-    } else if (read.kind === 'present') {
-      present.set(field.use.ref, read.value);
-      plan.scrub.add(read.value, { cardPart: findCardPart(field.use.sites) });
-    } else {
-      throw new SecretRefusedError('there is no secret to type', { why: 'missing' });
-    }
+    match(read)
+      .with({ kind: 'locked' }, () => {
+        locked.push(field.use.ref);
+      })
+      .with({ kind: 'present' }, (found) => {
+        present.set(field.use.ref, found.value);
+        plan.scrub.add(found.value, { cardPart: findCardPart(field.use.sites) });
+      })
+      .with({ kind: 'missing' }, { kind: 'key-pair' }, () => {
+        throw new SecretRefusedError('there is no secret to type', { why: 'missing' });
+      })
+      .exhaustive();
   }
 
+  // A fill that is over uses up no key.
+  run.signal.throwIfAborted();
+
   // The scrub's lasting list never gets what a tap opened, which is known while it is on the page.
-  const opened = locked.length === 0 ? null : await plan.openLocked(actionID, locked);
+  const opened =
+    locked.length === 0 ? null : await plan.openLocked(run.fill.attempt.actionID, locked);
 
   return placed.map((field) => {
     const value = present.get(field.use.ref) ?? opened?.get(field.use.ref);
@@ -196,22 +222,29 @@ async function readValues(
     return {
       control: field.control,
       cardPart: findCardPart(field.use.sites),
+      isLocked: locked.includes(field.use.ref),
       value,
       origins: field.origins,
     };
   });
 }
 
-async function readReport(state: FillState, run: () => Promise<FillReport>): Promise<FillReport> {
+async function readReport(
+  plan: PageFillPlan,
+  state: FillState,
+  run: () => Promise<FillReport>,
+): Promise<FillReport> {
   let report: FillReport;
 
   try {
     report = await run();
   } catch (error) {
-    state.hasAsked = true;
-
     if (state.end?.kind === 'failed') {
       throw state.end.error;
+    }
+
+    if (state.end !== null) {
+      return state.end.report;
     }
 
     if (state.opened === null) {
@@ -238,15 +271,13 @@ async function readReport(state: FillState, run: () => Promise<FillReport>): Pro
       throw new Error('the browser filled a page that it never described');
     }
 
-    return report;
+    return scrubReport(plan, report, []);
   }
 
   // Also when the browser says that it typed nothing, because a value it was given may be there.
   void releaseWhenGone(opened);
 
-  return report.page === null
-    ? report
-    : { ...report, page: { text: scrubText(report.page.text, opened.forms) } };
+  return scrubReport(plan, report, opened.forms);
 }
 
 // A browser that can't say whether the tab left the page leaves the values known.
@@ -270,4 +301,20 @@ async function endCardWhenGone(opened: OpenedPage): Promise<void> {
   }
 
   opened.hold.endCard();
+}
+
+// The page may also show what an earlier fill typed there, which the scrub knows until the tab
+// leaves it.
+function scrubReport(
+  plan: PageFillPlan,
+  report: FillReport,
+  forms: readonly ValueForm[],
+): FillReport {
+  if (report.page === null) {
+    return report;
+  }
+
+  const text = scrubText(report.page.text, forms);
+
+  return { ...report, page: { text: plan.scrub.scrubText(text) } };
 }

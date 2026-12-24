@@ -1,5 +1,7 @@
 import type { NetworkSocket } from '@heynixie/kernel';
 import { buildPlacedRequest } from '../fetch/build-placed-request.ts';
+import type { OutgoingRequest } from '../fetch/find-binding-refusal.ts';
+import type { PickedBinding } from '../fetch/pick-binding.ts';
 import { toCleanError } from '../fetch/to-clean-error.ts';
 import { scrubBytes } from '../scrub/scrub-bytes.ts';
 import { scrubText } from '../scrub/scrub-text.ts';
@@ -7,14 +9,14 @@ import type { ValueForm } from '../scrub/types.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
 import type { SecretScrub, SecretSource } from '../types.ts';
 import type { RequestInFlight } from './create-requests-in-flight.ts';
-import { pickUseBinding } from './pick-use-binding.ts';
-import { toWebSites } from './to-web-sites.ts';
-import type { SecretUse, SocketOut } from './types.ts';
+import type { SocketOut } from './types.ts';
 
 export interface SocketPlan {
-  readonly out: Pick<SocketOut, 'connect' | 'mayGoPlain'>;
+  readonly out: Pick<SocketOut, 'connect'>;
+
+  // The binding that the socket opens by, or why it may not carry the secret.
+  readonly pickBinding: (request: OutgoingRequest) => PickedBinding;
   readonly scrub: SecretScrub;
-  readonly use: Pick<SecretUse, 'grant' | 'sites'>;
   readonly source: SecretSource;
 
   // the caller's own, beside the secret's
@@ -31,8 +33,7 @@ export async function openSecretSocket(plan: SocketPlan, url: string): Promise<N
   try {
     const target = toWebURL(url);
     const outgoing = { url: target, method: 'GET', headers: plan.headers };
-    const use = { ...plan.use, sites: toWebSites(plan.use.sites) };
-    const picked = pickUseBinding(use, plan.out, outgoing);
+    const picked = plan.pickBinding(outgoing);
 
     if (picked.kind === 'refused') {
       throw new SecretRefusedError(picked.why);

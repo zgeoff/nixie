@@ -58,6 +58,13 @@ test('it refuses a plain http site for a secret that is typed into a page', () =
   expect(() => parseSites({ ...ctx.given, ...change })).toThrow('only to a page at https://host');
 });
 
+test('it refuses a secret that is typed at every host under a suffix', () => {
+  const ctx = setupTest();
+  const change = { hostSuffixes: ['.login.shop.test'], placement: { kind: 'typed' } };
+
+  expect(() => parseSites({ ...ctx.given, ...change })).toThrow('names each page’s site in full');
+});
+
 test('it keeps a site for sockets beside the page of a secret that is typed', () => {
   const ctx = setupTest();
   const origins = ['https://mail.test', 'wss://mail.test'];

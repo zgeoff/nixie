@@ -255,11 +255,11 @@ export interface StoredSecrets<
     value: string,
   ) => Promise<SecretReplace>;
 
-  // The kept secrets of one lock, or of every lock, oldest first. One whose sealed value can't be
-  // read has null for it.
+  // Those of these refs that are locked, or all under one lock, oldest first. One whose sealed value
+  // can't be read has null for it.
   readonly listLocked: (
     tx: SecretsReadTx<SecretsScope<Owner, Type, Tables>>,
-    lockID?: string,
+    only: { readonly lockID: string } | { readonly refs: readonly string[] },
   ) => Promise<readonly LockedSecret[]>;
   readonly list: (
     tx: SecretsReadTx<SecretsScope<Owner, Type, Tables>>,
@@ -335,4 +335,18 @@ export interface StoredSecrets<
     ref: SecretRef,
     access: SlotAccess<SecretsScope<Owner, Type, Tables>>,
   ) => SecretSlot;
+}
+
+// What reads one stored secret needs of a transaction.
+export type SecretReader<
+  Owner extends string,
+  Type extends string,
+  Tables extends TableShape<Tables>,
+> = Pick<ReadTx<SecretsScope<Owner, Type, Tables>>, 'db' | 'readPayload'>;
+
+// Where the versions of a secret are kept.
+export interface StoredAs {
+  // the kind of the event that seals each version
+  readonly kind: string;
+  readonly names: SecretTableNames;
 }

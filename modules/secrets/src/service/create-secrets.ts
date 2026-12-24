@@ -453,6 +453,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
       pageChecks: {
         findRequestRefusal: (request) => getRunning().door.pageChecks.findRequestRefusal(request),
         findTabRefusal: (tab) => getRunning().door.pageChecks.findTabRefusal(tab),
+        findPictureRefusal: (tab) => getRunning().door.pageChecks.findPictureRefusal(tab),
       },
     },
     start: (uses, context) => {

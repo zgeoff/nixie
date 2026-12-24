@@ -6,12 +6,8 @@ import { buildSecretMark } from './build-secret-mark.ts';
 import { buildSecretsMigration } from './build-secrets-migration.ts';
 import { buildSecretsProjection } from './build-secrets-projection.ts';
 import { findSecretPayload } from './find-secret-payload.ts';
-import {
-  readCurrentRow,
-  readSecretValue,
-  readSecretVersion,
-  readSigningKey,
-} from './read-secret-value.ts';
+import { readCurrentRow, readSecretValue, readSecretVersion } from './read-secret-value.ts';
+import { readSigningKey } from './read-signing-key.ts';
 import type {
   SecretAuditRow,
   SecretRef,
@@ -21,9 +17,9 @@ import type {
   StoredSecrets,
   TableShape,
 } from './types.ts';
+import { writeKeyPair } from './write-key-pair.ts';
 import { writeRenewalMark } from './write-renewal-mark.ts';
 import {
-  writeKeyPair,
   writeLockedVersion,
   writeSecretLock,
   writeSecretReplace,
@@ -153,7 +149,7 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
               change: 'unlocked',
             });
       },
-      listLocked: async (tx, lockID) => {
+      listLocked: async (tx, only) => {
         const all = toTableReader<SecretRow>(tx.db)
           .selectFrom(names.current)
           .select(['ref', 'event_id', 'lock_id'])
@@ -161,7 +157,9 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
           .orderBy('seq');
 
         const rows = await (
-          lockID === undefined ? all : all.where('lock_id', '=', lockID)
+          'refs' in only
+            ? all.where('ref', 'in', [...only.refs])
+            : all.where('lock_id', '=', only.lockID)
         ).execute();
 
         const payloads = await tx.readPayloads(rows.map((row) => row.event_id));

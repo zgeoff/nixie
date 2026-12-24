@@ -1,5 +1,6 @@
 import type { CheckedAttempt } from '@heynixie/kernel';
 import { listBindings } from '../binding/list-bindings.ts';
+import { findCardPart } from '../service/find-card-part.ts';
 import type { Sites } from '../types.ts';
 import type { FoundPage } from './types.ts';
 
@@ -17,7 +18,8 @@ export type FillPlace =
     };
 
 // Whether the secret may be typed into the control where the browser found it. A password goes where
-// one of its bindings names both the page and the frame, and a card where the approved action does.
+// one of its bindings names both the page and the frame. A card goes where the approved action does,
+// and one with bindings of its own needs those too.
 export function pickFillPlace(
   target: FillTarget,
   page: Pick<FoundPage, 'controls' | 'origin'>,
@@ -38,12 +40,22 @@ export function pickFillPlace(
     return stopped;
   }
 
-  const origins =
-    'approvedByAction' in target.sites
-      ? findApprovedOrigins(destinations, { top, frame, depth: found.depth })
-      : findBoundOrigins(target.sites, { top, frame, depth: found.depth });
+  const spot = { top, frame, depth: found.depth };
+  const isCard = findCardPart(target.sites) !== undefined;
+  const approved = isCard ? findApprovedOrigins(destinations, spot) : null;
+  const bound = 'approvedByAction' in target.sites ? null : findBoundOrigins(target.sites, spot);
 
-  return origins === null ? stopped : { kind: 'allowed', origins };
+  // Each rule that the secret is under has to allow the place.
+  if ((isCard && approved === null) || (!('approvedByAction' in target.sites) && bound === null)) {
+    return stopped;
+  }
+
+  const allowed = approved ?? bound ?? [];
+
+  return {
+    kind: 'allowed',
+    origins: bound === null ? allowed : allowed.filter((origin) => bound.includes(origin)),
+  };
 }
 
 function parseSecureOrigin(address: string): string | null {
@@ -99,8 +111,7 @@ function findBoundOrigins(sites: Sites, spot: Spot): readonly string[] | null {
     (binding) =>
       binding.placement.kind === 'typed' &&
       binding.origins.includes(spot.top) &&
-      binding.origins.includes(spot.frame) &&
-      (binding.placement.cardPart === undefined || spot.depth <= DEEPEST_CARD_FRAME),
+      binding.origins.includes(spot.frame),
   );
 
   return fitting?.origins ?? null;

@@ -34,6 +34,7 @@ interface LockHostOptions {
 export async function startLockHost(options: LockHostOptions = {}) {
   const live = new Set<string>();
   const asks = new Set<string>();
+  const unnamed = new Set<string>();
 
   // Runs once, as the service next reads the work behind an action.
   const interruption: { run: (() => void) | null } = { run: null };
@@ -60,7 +61,11 @@ export async function startLockHost(options: LockHostOptions = {}) {
         },
         opens: {
           'safe.unlock': (_wired, input) => Promise.resolve([REF.parse(input).ref]),
-          'safe.sign-in': (_wired, input) => Promise.resolve(REFS.parse(input).refs),
+          'safe.sign-in': (_wired, input) => {
+            const named = REFS.parse(input).refs.filter((ref) => !unnamed.has(ref));
+
+            return Promise.resolve(named);
+          },
           'safe.put': (_wired, input) => {
             const lockWith = NEW.parse(input).lockWith;
             const refs = lockWith === undefined ? [] : [lockWith];
@@ -147,6 +152,9 @@ export async function startLockHost(options: LockHostOptions = {}) {
   return {
     live,
     asks,
+
+    // The refs that a sign-in fills and the distribution doesn't know that it opens.
+    unnamed,
     lines,
     service,
     testHost,

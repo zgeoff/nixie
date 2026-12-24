@@ -58,7 +58,7 @@ const EVENTS = [
 
 // Types over what the field holds, as a person who selects it all does.
 const TYPE_SOURCE =
-  'function (value) { this.focus(); this.select(); document.execCommand("insertText", false, value); return ""; }';
+  'function (value) { this.focus(); this.select(); document.execCommand("insertText", false, value); return this.value; }';
 
 const DOCUMENT = z.object({ root: NODE });
 const PAUSED = z.object({ requestId: z.string(), request: z.object({ url: z.string() }) });
@@ -206,6 +206,8 @@ export async function openChromeTab(web: Web) {
         .filter((node) => fill.fields.includes(node.control))
         .map((node) => ({ control: node.control, origin: node.origin, depth: node.depth })),
       left: page.left.promise,
+
+      // It never looks for a field that the page emptied, so a card counts as there until the tab leaves.
       cardGone: page.left.promise,
     });
 
@@ -222,13 +224,19 @@ export async function openChromeTab(web: Web) {
 
       const now = findPlaced(controls, entry.control);
 
+      fill.signal.throwIfAborted();
+
       if (now === undefined || !isSamePlace(now, before)) {
         return readStop(hasFilled, { kind: 'changed', control: entry.control });
       }
 
       hasFilled = true;
 
-      await callOn(now, TYPE_SOURCE, entry.value);
+      const typed = await callOn(now, TYPE_SOURCE, entry.value);
+
+      if (typed !== entry.value) {
+        return readStop(hasFilled, { kind: 'control', control: entry.control });
+      }
     }
 
     const last = await readControls();
@@ -237,8 +245,22 @@ export async function openChromeTab(web: Web) {
     const submit = findPlaced(last, fill.submit);
 
     if (late !== null || submit === undefined) {
-      return readStop(true, late ?? { kind: 'submit', control: fill.submit });
+      return readStop(hasFilled, late ?? { kind: 'submit', control: fill.submit });
     }
+
+    const used = [...fill.values.map((entry) => entry.control), ...fill.fields, fill.submit];
+
+    const changed = used.find((control) => {
+      const now = findPlaced(last, control);
+
+      return now === undefined || !isSamePlace(now, findPlaced(found, control));
+    });
+
+    if (changed !== undefined) {
+      return readStop(hasFilled, { kind: 'changed', control: changed });
+    }
+
+    fill.signal.throwIfAborted();
 
     await callOn(submit, 'function () { this.click(); return ""; }');
 

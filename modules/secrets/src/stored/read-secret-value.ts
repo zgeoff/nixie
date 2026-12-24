@@ -1,4 +1,3 @@
-import type { PayloadOpened, ReadTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { toTableReader } from '../tables/to-table-reader.ts';
 import type { SecretRead } from '../types.ts';
@@ -6,23 +5,12 @@ import { findSecretPayload } from './find-secret-payload.ts';
 import { parseSealedValue } from './parse-sealed-value.ts';
 import type {
   SecretAuditRow,
+  SecretReader,
   SecretRow,
   SecretTableNames,
-  SecretsScope,
+  StoredAs,
   TableShape,
 } from './types.ts';
-
-type SecretReader<
-  Owner extends string,
-  Type extends string,
-  Tables extends TableShape<Tables>,
-> = Pick<ReadTx<SecretsScope<Owner, Type, Tables>>, 'db' | 'readPayload'>;
-
-interface StoredAs {
-  // the kind of the event that seals each version
-  readonly kind: string;
-  readonly names: SecretTableNames;
-}
 
 // Opens the current version's sealed value.
 export async function readSecretValue<
@@ -82,7 +70,7 @@ export async function readSecretVersion<
     return { kind: 'missing' };
   }
 
-  if (findSigningKey(storedAs.kind, opened) !== null) {
+  if ((findSecretPayload(storedAs.kind, opened)?.signingKey ?? null) !== null) {
     return { kind: 'key-pair' };
   }
 
@@ -94,27 +82,6 @@ export async function readSecretVersion<
     isUnsure: row.is_unsure === 1,
     isEnded: row.is_ended === 1,
   };
-}
-
-// The private half of a kept key pair, or null for any other secret and one that is gone.
-export async function readSigningKey<
-  Owner extends string,
-  Type extends string,
-  Tables extends TableShape<Tables>,
->(tx: SecretReader<Owner, Type, Tables>, storedAs: StoredAs, ref: string): Promise<string | null> {
-  const row = await readCurrentRow(tx, storedAs.names, ref);
-
-  if (row === undefined) {
-    return null;
-  }
-
-  const opened = await tx.readPayload(row.event_id);
-
-  return findSigningKey(storedAs.kind, opened);
-}
-
-function findSigningKey(eventKind: string, opened: PayloadOpened): string | null {
-  return findSecretPayload(eventKind, opened)?.signingKey ?? null;
 }
 
 interface DbHolder {

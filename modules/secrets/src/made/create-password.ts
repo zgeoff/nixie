@@ -11,10 +11,10 @@ const USUAL_LENGTH = 24;
 const SHORTEST = 8;
 const LONGEST = 64;
 
-// Makes a password within the site's rules, with at least one character of each group they allow.
+// Makes a password within the site's limits, with at least one character of each group they allow.
 // Each character is drawn without bias from the system's random source.
-export function createPassword(rules: PasswordRules): string {
-  const maxLength = rules.maxLength ?? USUAL_LENGTH;
+export function createPassword(limits: PasswordRules): string {
+  const maxLength = limits.maxLength ?? USUAL_LENGTH;
 
   if (!Number.isInteger(maxLength) || maxLength < SHORTEST || maxLength > LONGEST) {
     throw new SecretRefusedError(
@@ -22,7 +22,9 @@ export function createPassword(rules: PasswordRules): string {
     );
   }
 
-  const groups = rules.symbols === false ? [LOWER, UPPER, DIGITS] : [LOWER, UPPER, DIGITS, SYMBOLS];
+  const groups =
+    limits.symbols === false ? [LOWER, UPPER, DIGITS] : [LOWER, UPPER, DIGITS, SYMBOLS];
+
   const length = Math.min(maxLength, USUAL_LENGTH);
   const all = groups.join('');
   const drawn = Array.from({ length }, (_, index) => pickCharacter(groups[index] ?? all));

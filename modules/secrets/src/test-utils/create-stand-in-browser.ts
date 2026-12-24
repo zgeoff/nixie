@@ -202,7 +202,7 @@ export function createStandInBrowser(): StandInBrowser {
       tabs.get(tab)?.cardGone.resolve(undefined);
     },
     act: (tab) => held.checks?.findTabRefusal(tab) ?? 'done',
-    takePicture: (tab) => held.checks?.findTabRefusal(tab) ?? 'a picture',
+    takePicture: (tab) => held.checks?.findPictureRefusal(tab) ?? 'a picture',
   };
 }
 

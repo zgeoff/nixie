@@ -173,6 +173,28 @@ test('it types nothing that is under two locks, because a tap opens one', async 
   });
 });
 
+test('it types nothing when a sign-in opens a secret of the lock that it does not name', async () => {
+  const ctx = await setupTest();
+  const named = await ctx.put('sow-deep-at-dawn');
+  const other = await ctx.put('rake-the-gravel');
+
+  await ctx.lock([named, other]);
+
+  ctx.unnamed.add(other);
+
+  const ended = await ctx.signIn([named, other]);
+
+  expect({ ended, typed: ctx.browser.typed }).toStrictEqual({
+    ended: {
+      kind: 'sent',
+      actionID: expect.any(String),
+      outcome: { kind: 'failed', reason: 'this action does not say that it opens that secret' },
+      sources: [],
+    },
+    typed: [],
+  });
+});
+
 test('it asks again after a pause and a resume dropped the key of a sign-in that waits', async () => {
   const ctx = await setupTest();
   const ref = await ctx.put('sow-deep-at-dawn');

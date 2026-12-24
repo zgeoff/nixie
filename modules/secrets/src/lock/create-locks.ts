@@ -76,7 +76,7 @@ export function createLocks(plan: LocksPlan) {
         .where('passkey_id', '=', given.passkeyID)
         .executeTakeFirst();
 
-      const secrets = await stored.listLocked(tx, given.lockID);
+      const secrets = await stored.listLocked(tx, { lockID: given.lockID });
 
       return (
         copy !== undefined &&
@@ -129,9 +129,7 @@ export function createLocks(plan: LocksPlan) {
       return { kind: 'not-found' };
     }
 
-    const all = await stored.listLocked(tx);
-
-    const locked = all.find((secret) => secret.ref === ref);
+    const [locked] = await stored.listLocked(tx, { refs: [ref] });
 
     const key =
       locked === undefined

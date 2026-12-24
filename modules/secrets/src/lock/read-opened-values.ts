@@ -2,6 +2,7 @@ import type { ActionID } from '@heynixie/kernel';
 import { SecretRefusedError } from '../secret-refused-error.ts';
 import { openLockedValue } from './cipher/open-locked-value.ts';
 import type { TapKeys } from './create-tap-keys.ts';
+import { readRefsToOpen } from './read-refs-to-open.ts';
 import { readTapKey } from './read-tap-key.ts';
 import type { LockOptions, LocksReadTx, Stored } from './types.ts';
 
@@ -23,9 +24,14 @@ export async function readOpenedValues(
   actionID: ActionID,
   refs: readonly string[],
 ): Promise<OpenedByKey | null> {
-  const all = await plan.stored.listLocked(tx);
+  const isNamed = await readIsNamed(tx, plan.options, actionID, refs);
 
-  const wanted = all.filter((secret) => refs.includes(secret.ref));
+  // A tap opens a whole lock, and you approved only what the action names of it.
+  if (!isNamed) {
+    throw new SecretRefusedError('this action does not say that it opens that secret');
+  }
+
+  const wanted = await plan.stored.listLocked(tx, { refs });
 
   const [lockID, ...others] = new Set(wanted.map((secret) => secret.lockID));
 
@@ -56,4 +62,21 @@ export async function readOpenedValues(
   }
 
   return { lockID, values };
+}
+
+async function readIsNamed(
+  tx: LocksReadTx,
+  options: LockOptions | null,
+  actionID: ActionID,
+  refs: readonly string[],
+): Promise<boolean> {
+  const action = options === null ? null : await options.readAskedAction(tx.wired, { actionID });
+
+  if (options === null || action === null) {
+    return false;
+  }
+
+  const named = await readRefsToOpen(tx, options, action);
+
+  return refs.every((ref) => named.includes(ref));
 }

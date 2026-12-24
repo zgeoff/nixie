@@ -8,6 +8,9 @@ interface TypedOnPage {
   readonly value: string;
   readonly cardPart: CardPart | undefined;
 
+  // only your passkey opened it
+  readonly isLocked: boolean;
+
   // the only sites a request may carry the value to
   readonly origins: readonly string[];
 }
@@ -42,6 +45,12 @@ interface HeldValue extends HeldOnPage {
 export function createTypedValues(scrub: SecretScrub): TypedValues {
   const held = new Set<HeldValue>();
   const cards = new Map<symbol, string>();
+  const locked = new Map<symbol, string>();
+
+  const findTabRefusal = (tab: string | null): string | null =>
+    [...cards.values()].some((holding) => tab === null || holding === tab)
+      ? 'the tab holds a card that nixie typed, so pictures, clicks, scrolls and downloads wait until the card is gone'
+      : null;
 
   return {
     hold: (typed) => {
@@ -56,11 +65,17 @@ export function createTypedValues(scrub: SecretScrub): TypedValues {
         held.add(entry);
       }
 
-      const id = Symbol('card');
+      const id = Symbol('typed');
       const card = typed.find((entry) => entry.cardPart !== undefined);
 
       if (card !== undefined) {
         cards.set(id, card.tab);
+      }
+
+      const opened = typed.find((entry) => entry.isLocked);
+
+      if (opened !== undefined) {
+        locked.set(id, opened.tab);
       }
 
       const endCard = (): void => {
@@ -72,6 +87,8 @@ export function createTypedValues(scrub: SecretScrub): TypedValues {
         release: () => {
           endCard();
 
+          locked.delete(id);
+
           for (const entry of added) {
             entry.release();
             held.delete(entry);
@@ -81,10 +98,12 @@ export function createTypedValues(scrub: SecretScrub): TypedValues {
     },
     checks: {
       findRequestRefusal: (request) => findLeavingRefusal({ held: [...held], scrub }, request),
-      findTabRefusal: (tab) =>
-        [...cards.values()].some((holding) => tab === null || holding === tab)
-          ? 'the tab holds a card that nixie typed, so pictures, clicks, scrolls and downloads wait until the card is gone'
-          : null,
+      findTabRefusal,
+      findPictureRefusal: (tab) =>
+        findTabRefusal(tab) ??
+        ([...locked.values()].some((holding) => tab === null || holding === tab)
+          ? 'the tab holds a locked secret that nixie typed, so pictures wait until the tab leaves the page'
+          : null),
     },
   };
 }
