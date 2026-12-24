@@ -1896,7 +1896,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "b150356c07aa",
+          "digest": "5a6a87e9b9c3",
           "steps": [10]
         },
         {
@@ -1972,7 +1972,7 @@
       ]
     },
     {
-      "what": "v1's request for a summary names the persona, the pinned memory and event IDs, and v2's names none of them",
+      "what": "v1's request for a summary names the persona, the pinned memory and event IDs, and v2's names message IDs and neither of the others",
       "why": {
         "kind": "step",
         "step": "10c"
@@ -1989,7 +1989,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "9cbebd2d695f",
+          "digest": "1fc52ffd0ccb",
           "steps": [10]
         }
       ]

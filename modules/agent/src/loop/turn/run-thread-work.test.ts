@@ -1379,7 +1379,7 @@ test("it opens the first request after an import with the imported summary, then
     {
       role: 'user',
       text: expect.stringMatching(
-        /^<system-message type="summary" [^>]+>\nThe transcript was shortened\. This is the summary you wrote of it:\n\nRobin asked when the market opens\.\n<\/system-message [^>]+>$/u,
+        /^<system-message type="summary" [^>]+>\nThe transcript was shortened\. This is the summary you wrote of it:\n\nRobin asked when the market opens\.\n\nYou wrote this summary from recollection\. Before you rely on a decision in it, check its note or message ID\.\n<\/system-message [^>]+>$/u,
       ),
     },
     {
@@ -1484,7 +1484,7 @@ test('it keeps the summary when the owner forgets a message it covers, and sends
     {
       role: 'user',
       text: expect.stringMatching(
-        /^<system-message type="summary" [^>]+>\nThe transcript was shortened\. This is the summary you wrote of it:\n\nWe settled on pancakes for Sunday\.\n<\/system-message [^>]+>$/u,
+        /^<system-message type="summary" [^>]+>\nThe transcript was shortened\. This is the summary you wrote of it:\n\nWe settled on pancakes for Sunday\.\n\nYou wrote this summary from recollection\. Before you rely on a decision in it, check its note or message ID\.\n<\/system-message [^>]+>$/u,
       ),
     },
     expect.objectContaining({
