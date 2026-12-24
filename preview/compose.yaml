@@ -1,7 +1,9 @@
 # A throwaway nixie for one pull request: a test build that serves the web client too, and one origin
 # in front of it. Every start of a new project makes a fresh store and a fresh root key. Whoever can
-# open the address is signed in, so keep it on a private network. The preview says which commit it runs
-# when you build it from a detached checkout. Run it from this folder:
+# open the address is signed in, so keep it on a private network, and serve it over https anywhere but
+# on localhost, because a browser drops the session cookie elsewhere. The preview says which commit it
+# runs when you build it from a clone with that commit checked out detached, never from a linked
+# worktree. Run it from this folder:
 #   docker compose up --build --wait
 name: nixie-preview
 
@@ -70,13 +72,15 @@ services:
     volumes:
       - data:/data
     healthcheck:
-      # nixie answers 503 until it is ready
+      # nixie answers 503 until it is ready, and the sign-in beside it refuses the connection until it
+      # is up
       test:
         - CMD
         - bun
         - -e
         - |
           const response = await fetch('http://127.0.0.1:8081/health/ready', { signal: AbortSignal.timeout(3000) });
+          await fetch('http://127.0.0.1:8083/preview/commit', { signal: AbortSignal.timeout(3000) });
           process.exit(response.ok ? 0 : 1);
       interval: 5s
       timeout: 5s

@@ -23,5 +23,6 @@ request's preview.
 
 ## What you can't do there
 
-- Run no command on the preview's machine, and read no row of its database. Judge the page alone.
+- Judge the page alone. The link is the only way in, so you can run no command on the preview's
+  machine and read no row of its database.
 - Check the enrol form on `local`, because each page you open on a preview signs you in.

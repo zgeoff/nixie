@@ -29,7 +29,7 @@ Bun.serve({
     },
     '/preview/commit': () =>
       commit === null
-        ? new Response('this preview was not built from a detached checkout\n', { status: 404 })
+        ? new Response('the build found no commit ID in .git/HEAD\n', { status: 404 })
         : new Response(`${commit}\n`),
   },
 });

@@ -1,8 +1,9 @@
 # sign-in
 
-A browser with no session opens nixie on the form "Enrol this browser". The user gets an enrolment
-code from the host command `nixie enrol-code`, types it and a device name into the form, and presses
-Enrol. The page then shows the conversation, and nixie keeps the browser signed in on later visits.
+A browser with no session opens nixie on the form "Enrol this browser", except on a preview, which
+signs the browser in. The user gets an enrolment code from the host command `nixie enrol-code`,
+types it and a device name into the form, and presses Enrol. The page then shows the conversation,
+and nixie keeps the browser signed in on later visits.
 
 ## Sub-features
 
