@@ -133,8 +133,9 @@ agent.create({
   listShownItems: skilling.listShownItems,
   …
 });
-// readContext has the reads of the thread's step
-skilling.catalog(wired, query, signal); // NEW: wired, for the list of the thread
+// NEW: wired, for the list of the thread. The agent asks a context source after the read that listed
+// the sources has ended, so each ask takes a read of its own
+hostReads.read((wired) => skilling.catalog(wired, query, signal));
 createTasks({ pickSkills: skilling.pickNamed, … }); // NEW
 code({ readSkill: skilling.readFolder, … }); // NEW
 
