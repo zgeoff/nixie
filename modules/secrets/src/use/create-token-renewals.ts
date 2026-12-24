@@ -266,40 +266,45 @@ export function createTokenRenewals(plan: TokenRenewalPlan): TokenRenewals {
     return held === undefined || isRenewalDue(held, plan.clock.now()) ? null : held;
   };
 
-  // A forget of the stored secret erases it in the store alone, so each use asks whether it is still
-  // there.
-  const dropForgotten = async (ref: string, grant: OAuthGrant): Promise<void> => {
-    if (!live.has(ref)) {
-      return;
-    }
-
+  // Asked once the token is in hand, because a forget of the stored secret erases it in the store
+  // alone, also while a renewal that others wait for is ending.
+  const readKept = async (
+    ref: string,
+    grant: OAuthGrant,
+    read: SecretRead,
+  ): Promise<SecretRead> => {
     const stored = await grant.slot.read();
 
     if (stored.kind === 'missing') {
       live.delete(ref);
+
+      return { kind: 'missing' };
     }
+
+    return read;
   };
 
   return {
     read: async (ref, grant) => {
-      await dropForgotten(ref, grant);
-
       const held = findLive(ref);
 
-      return held === null ? readFresh(ref, grant) : { kind: 'present', value: held.value };
+      const read: SecretRead =
+        held === null ? await readFresh(ref, grant) : { kind: 'present', value: held.value };
+
+      return readKept(ref, grant, read);
     },
     readAfterRefusal: async (ref, grant, refused) => {
-      await dropForgotten(ref, grant);
-
       const held = findLive(ref);
 
       if (held !== null && held.value !== refused) {
-        return { kind: 'present', value: held.value };
+        return readKept(ref, grant, { kind: 'present', value: held.value });
       }
 
       live.delete(ref);
 
-      return readFresh(ref, grant);
+      const read = await readFresh(ref, grant);
+
+      return readKept(ref, grant, read);
     },
     renew: async (ref, grant) => {
       live.delete(ref);

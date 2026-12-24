@@ -8,6 +8,7 @@ import { createTokenRenewals } from './create-token-renewals.ts';
 function setupTest(answer: (signal: AbortSignal | null | undefined) => Promise<Response>) {
   const sent: string[] = [];
   const failing: string[] = [];
+  const stored = { isForgotten: false, handleRenewed: () => {} };
   const clock = manualClock(0);
 
   const renewals = createTokenRenewals({
@@ -19,6 +20,7 @@ function setupTest(answer: (signal: AbortSignal | null | undefined) => Promise<R
   return {
     sent,
     failing,
+    stored,
     clock,
     read: (tokenURL: string) =>
       renewals.read('account', {
@@ -49,16 +51,27 @@ function setupTest(answer: (signal: AbortSignal | null | undefined) => Promise<R
           return Promise.resolve();
         },
         slot: {
-          read: () =>
-            Promise.resolve({
+          read: () => {
+            if (stored.isForgotten) {
+              return Promise.resolve({ kind: 'missing' });
+            }
+
+            return Promise.resolve({
               kind: 'present',
               value: 'refresh-onion-1',
               version: 1,
               isUnsure: false,
               isEnded: false,
-            }),
+            });
+          },
           write: () => Promise.resolve('saved'),
-          mark: () => Promise.resolve(true),
+          mark: (_base, mark) => {
+            if (!mark.isUnsure) {
+              stored.handleRenewed();
+            }
+
+            return Promise.resolve(true);
+          },
         },
       }),
   };
@@ -199,4 +212,16 @@ test('it refreshes a token at least every 7 days', async () => {
   await ctx.read('https://login.test/token');
 
   expect({ sentBefore, sentAfter: ctx.sent.length }).toStrictEqual({ sentBefore: 1, sentAfter: 2 });
+});
+
+test('it hands out no token when a forget lands as the renewal is stored', async () => {
+  const ctx = setupTest(() => Promise.resolve(Response.json({ access_token: 'access-turnip-1' })));
+
+  ctx.stored.handleRenewed = () => {
+    ctx.stored.isForgotten = true;
+  };
+
+  const read = await ctx.read('https://login.test/token');
+
+  expect(read).toStrictEqual({ kind: 'missing' });
 });

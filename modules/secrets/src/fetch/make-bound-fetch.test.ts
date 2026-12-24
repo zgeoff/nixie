@@ -590,3 +590,23 @@ test('it stops waiting for a body that never ends once its caller stops', async 
 
   await expect(sending).rejects.toThrow('the caller stopped');
 });
+
+test('it reads the secret once the body has arrived, so a secret forgotten before that is never sent', async () => {
+  const ctx = setupTest([new Response('{}')]);
+
+  const body = new TransformStream<Uint8Array, Uint8Array>();
+
+  const sending = ctx.boundFetch('https://model.test/v1/messages', {
+    method: 'POST',
+    headers: { 'x-api-key': 'nixie-stand-in' },
+    body: body.readable,
+  });
+
+  ctx.held.read = { kind: 'missing' };
+
+  await body.writable.close();
+
+  await expect(sending).rejects.toThrow('no secret to send');
+
+  expect(ctx.recorded.requests).toStrictEqual([]);
+});
