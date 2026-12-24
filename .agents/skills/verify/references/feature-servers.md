@@ -13,7 +13,9 @@ nixie's own. The page is `/servers`.
 - disconnect: removes the server, its tools and its key after a confirmation.
 - use: the assistant finds a server's tool by search. A read runs at once, and a change waits for
   the user's approval.
-- changed tools: a line in the conversation names the tools that are new, changed or gone.
+- changed tools: a line in the conversation names the tools that are new, changed or gone. After 10
+  changed lists in a day, the page says that nixie stopped looking and when it looks again. Saving a
+  change to the server makes nixie look at once.
 - sign in: a form with a client ID, the return address to register, and "Sign in". Can't be driven
   past the form: a sign-in site needs https, and the test build has no stand-in for one.
 
@@ -51,6 +53,9 @@ next try:
 bun verify action tool-server --state changed
 bun verify action advance-clock --minutes 61
 ```
+
+To see nixie stop looking, switch between `--state changed` and `--state on` 9 times, and move the
+clock 61 minutes after each.
 
 ## Gotchas
 
