@@ -275,7 +275,8 @@ button to forget it.
 - v1's list of the sends it matched to a text at the provider stays out, because nixie looks for a
   sent text only while the send is open. What was sent stays in the imported history.
 - The number and its key stay out, because v1 read them from the deployment's files. You connect
-  them on the page, and the poll starts there, so no old text arrives twice.
+  them on the page, and the poll starts there, so no old text arrives twice. A text that comes after
+  the move and before you connect the number never reaches nixie, so connect it soon after the move.
 - A rule that names `phone.send`, `phone.list`, `phone.read` or `phone.forget` names the operation
   that does its work now. An allow on a wake tool stays out, because `threads.wait` waits for more
   than texts, and the report says which operation to name.
