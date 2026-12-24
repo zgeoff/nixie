@@ -183,6 +183,8 @@ test('it says when storage last took a backup, and links to each page that the a
         failure: null,
         lastCheck: null,
         forget: 'complete',
+        waitsForResume: false,
+        notice: null,
       },
       models: {
         providers: [
@@ -231,8 +233,23 @@ test.each<[OutputOf<'backups.read'>, string]>([
       failure: null,
       lastCheck: null,
       forget: 'complete',
+      waitsForResume: false,
+      notice: null,
     },
     'No backup has reached storage yet.',
+  ],
+  [
+    {
+      state: 'on',
+      lastReceivedAtMs: 1_796_117_400_000,
+      waiting: null,
+      failure: null,
+      lastCheck: null,
+      forget: 'unknown',
+      waitsForResume: true,
+      notice: null,
+    },
+    'Nothing is backed up until you resume nixie after the restore.',
   ],
 ])('it words the backups %j', async (backups, text) => {
   const ctx = setupTest({ status: 'ready', parts: [] }, { backups });

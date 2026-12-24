@@ -35,6 +35,10 @@ export function BackupLine(): ReactNode {
 function renderLastBackup(backups: ShownBackups): ReactNode {
   return match(backups)
     .with({ state: 'off' }, () => 'Off: this nixie keeps no backups.')
+    .with(
+      { waitsForResume: true },
+      () => 'Nothing is backed up until you resume nixie after the restore.',
+    )
     .with({ lastReceivedAtMs: null }, () => 'No backup has reached storage yet.')
     .with({ lastReceivedAtMs: P.number }, (on) => (
       <>
