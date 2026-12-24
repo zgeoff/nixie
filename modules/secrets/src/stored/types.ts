@@ -60,6 +60,9 @@ export interface LockedPayload {
 // What a stored version turned out to hold, with null for each text that can't be read.
 export interface OpenedSecret {
   readonly value: string | null;
+
+  // The private half of a key pair, which has no value.
+  readonly signingKey: string | null;
   readonly label: string | null;
   readonly shortID: string | null;
   readonly locked: LockedValue | null;
@@ -153,6 +156,7 @@ interface SecretHead {
   // tell.
   readonly isTooShortToScrub: boolean | null;
   readonly lockID: string | null;
+  readonly isKeyPair: boolean;
 
   // A few digits that differ for two values. null for one that can't be read, and for a locked one,
   // because nixie could try every short value against them.
@@ -216,6 +220,19 @@ export interface StoredSecrets<
     meta: SecretMeta,
     seal: (ref: SecretRef) => LockedValue,
   ) => Promise<SecretRef>;
+
+  // Keeps the private half of a key pair, which nothing but readSigningKey reads.
+  readonly createKeyPair: (
+    tx: SecretsWriteTx<SecretsScope<Owner, Type, Tables>>,
+    privateKey: string,
+    meta: SecretMeta,
+  ) => Promise<SecretRef>;
+
+  // The private half of a kept key pair, or null for any other secret and one that is gone.
+  readonly readSigningKey: (
+    tx: SecretsReadTx<SecretsScope<Owner, Type, Tables>>,
+    ref: SecretRef,
+  ) => Promise<string | null>;
   readonly replace: (
     tx: SecretsWriteTx<SecretsScope<Owner, Type, Tables>>,
     ref: SecretRef,
@@ -238,11 +255,11 @@ export interface StoredSecrets<
     value: string,
   ) => Promise<SecretReplace>;
 
-  // The kept secrets of one lock, or of every lock, oldest first. One whose sealed value can't be
-  // read has null for it.
+  // Those of these refs that are locked, or all under one lock, oldest first. One whose sealed value
+  // can't be read has null for it.
   readonly listLocked: (
     tx: SecretsReadTx<SecretsScope<Owner, Type, Tables>>,
-    lockID?: string,
+    only: { readonly lockID: string } | { readonly refs: readonly string[] },
   ) => Promise<readonly LockedSecret[]>;
   readonly list: (
     tx: SecretsReadTx<SecretsScope<Owner, Type, Tables>>,
@@ -318,4 +335,18 @@ export interface StoredSecrets<
     ref: SecretRef,
     access: SlotAccess<SecretsScope<Owner, Type, Tables>>,
   ) => SecretSlot;
+}
+
+// What reads one stored secret needs of a transaction.
+export type SecretReader<
+  Owner extends string,
+  Type extends string,
+  Tables extends TableShape<Tables>,
+> = Pick<ReadTx<SecretsScope<Owner, Type, Tables>>, 'db' | 'readPayload'>;
+
+// Where the versions of a secret are kept.
+export interface StoredAs {
+  // the kind of the event that seals each version
+  readonly kind: string;
+  readonly names: SecretTableNames;
 }

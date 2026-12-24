@@ -26,6 +26,7 @@ export function buildSecretUse(options: SecretOptions): SecretHandle & SecretUse
     unlock: (tx, ref) => getHandle().unlock(tx, ref),
     remove: (tx, ref) => getHandle().remove(tx, ref),
     list: (tx) => getHandle().list(tx),
+    sign: (ref, bytes) => getHandle().sign(ref, bytes),
     seal: (ref) => getHandle().seal(ref),
     [useKey]: { bind: () => () => {} },
     [attachUse]: {

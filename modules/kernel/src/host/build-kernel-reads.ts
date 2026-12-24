@@ -20,11 +20,11 @@ export function buildKernelReads(opened: OpenedKernel): KernelReads {
 
   return {
     readWaitingQuestions: (caller) => readWaitingQuestions(enter(caller), context),
-    readAskedAction: async (caller, questionID) => {
+    readAskedAction: async (caller, from) => {
       const asked = await readAskedAction(
         enter(caller),
         { parts: opened.parts, operations: context.operations },
-        questionID,
+        from,
       );
 
       // The input holds the action's words, so a forget of it reaches the result of its reader.

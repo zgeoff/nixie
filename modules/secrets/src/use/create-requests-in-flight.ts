@@ -1,5 +1,5 @@
 import { SecretRefusedError } from '../secret-refused-error.ts';
-import type { Binding } from '../types.ts';
+import type { Sites } from '../types.ts';
 
 export interface RequestInFlight {
   readonly signal: AbortSignal;
@@ -7,13 +7,13 @@ export interface RequestInFlight {
 }
 
 // Whether the request may go on once the secret's sites are these.
-type MayGoOn = (sites: Binding) => boolean;
+type MayGoOn = (sites: Sites) => boolean;
 
 export interface RequestsInFlight {
   readonly start: (ref: string, signal?: AbortSignal | null, mayGoOn?: MayGoOn) => RequestInFlight;
 
   // Ends every use of the secret, or with its new sites, each use that those leave out.
-  readonly cut: (ref: string, sites?: Binding | null) => void;
+  readonly cut: (ref: string, sites?: Sites | null) => void;
 }
 
 // Every use of a secret, from before its value is read until its answer is in. Removing the secret

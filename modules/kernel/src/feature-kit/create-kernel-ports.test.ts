@@ -102,7 +102,9 @@ test('it answers null for a question nixie never asked', async () => {
   const testHost = await ctx.start();
 
   const asked = await testHost.host.readPorts((wired) =>
-    ctx.ports.readAskedAction(wired, QUESTION_SCHEMAS.questionID.parse('question-9')),
+    ctx.ports.readAskedAction(wired, {
+      questionID: QUESTION_SCHEMAS.questionID.parse('question-9'),
+    }),
   );
 
   expect(asked).toBeNull();

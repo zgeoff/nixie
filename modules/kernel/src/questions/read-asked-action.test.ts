@@ -5,6 +5,7 @@ import { done } from '../authoring/done.ts';
 import { createKernelPorts } from '../feature-kit/create-kernel-ports.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
+import type { ActionID } from '../types.ts';
 import { QUESTION_SCHEMAS } from './question-schemas.ts';
 
 async function setupTest() {
@@ -35,7 +36,7 @@ async function setupTest() {
     apply: async (tx, input) => {
       const questionID = QUESTION_SCHEMAS.questionID.parse(input.questionID);
 
-      const asked = await ports.readAskedAction(tx.wired, questionID);
+      const asked = await ports.readAskedAction(tx.wired, { questionID });
 
       return done(asked?.input ?? null);
     },
@@ -66,8 +67,12 @@ async function setupTest() {
     },
     read: (questionID: string) =>
       testHost.host.readPorts((wired) =>
-        ports.readAskedAction(wired, QUESTION_SCHEMAS.questionID.parse(questionID)),
+        ports.readAskedAction(wired, {
+          questionID: QUESTION_SCHEMAS.questionID.parse(questionID),
+        }),
       ),
+    readByID: (actionID: ActionID) =>
+      testHost.host.readPorts((wired) => ports.readAskedAction(wired, { actionID })),
   };
 }
 
@@ -75,6 +80,18 @@ test('it gives the action behind a card, with its input', async () => {
   const ctx = await setupTest();
   const asked = await ctx.askToPlant('beans');
   const action = await ctx.read(asked.questionID);
+
+  expect(action).toStrictEqual({
+    actionID: asked.actionID,
+    operation: 'garden.plant',
+    input: { seeds: 'beans' },
+  });
+});
+
+test('it gives an action by its own ID, with its input as the operation reads it', async () => {
+  const ctx = await setupTest();
+  const asked = await ctx.askToPlant('  beans ');
+  const action = await ctx.readByID(asked.actionID);
 
   expect(action).toStrictEqual({
     actionID: asked.actionID,

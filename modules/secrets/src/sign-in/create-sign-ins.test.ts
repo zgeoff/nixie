@@ -4,8 +4,8 @@ import { startTestHost } from '@heynixie/kernel/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { listBindings } from '../binding/list-bindings.ts';
 import { withSecrets } from '../sealed/with-secrets.ts';
-import type { Sites } from '../service/attach-use.ts';
 import { secrets } from '../service/secrets.ts';
 import type { SecretsService } from '../service/types.ts';
 import { buildAccountAnswer } from '../test-utils/build-account-answer.ts';
@@ -13,6 +13,7 @@ import { buildIDToken } from '../test-utils/build-id-token.ts';
 import { buildPlainNetwork } from '../test-utils/build-plain-network.ts';
 import { createPlotsFeature } from '../test-utils/create-plots-feature.ts';
 import { openWorkWeb } from '../test-utils/open-work-web.ts';
+import type { Binding } from '../types.ts';
 import type { SignInReturn } from './types.ts';
 
 async function setupTest() {
@@ -715,7 +716,12 @@ test('it gives a sign-in back no place that was taken from it since you asked', 
   const answer = await ctx.finish({ state: older.state });
   const listed = await ctx.list();
 
-  expect({ answer, methods: listed.kept.map((kept) => kept.sites?.methods) }).toStrictEqual({
+  expect({
+    answer,
+    methods: listed.kept.flatMap((kept) =>
+      listBindings(kept.sites ?? []).map((binding) => binding.methods),
+    ),
+  }).toStrictEqual({
     answer: { kind: 'refused', reason: 'not-kept' },
     methods: [['GET']],
   });
@@ -1043,7 +1049,7 @@ test("it sends no renewal once the client's secret may go to another site alone"
 
   const kept = await ctx.list();
 
-  const elsewhere: Sites = {
+  const elsewhere: Binding = {
     origins: ['https://accounts.elsewhere.test'],
     methods: ['POST'],
     placement: { kind: 'client' },

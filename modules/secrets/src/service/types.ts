@@ -6,7 +6,13 @@ import type { Unsealing } from '../sealed/types.ts';
 import type { ServiceScope } from '../sign-in/sign-ins-plan.ts';
 import type { FinishSignIn, SignInBrowsers } from '../sign-in/types.ts';
 import type { SecretScrub } from '../types.ts';
-import type { SECRETS_SERVICE } from './attach-use.ts';
+import type { SECRETS_SERVICE, SecretOptions } from './attach-use.ts';
+
+// One feature's secrets of one type. The prefix starts each of their refs.
+export interface Holder {
+  readonly prefix: string;
+  readonly options: SecretOptions;
+}
 
 export interface SecretsOptions {
   // Each secret that the distribution read from a mounted file, such as its root key as text. It may

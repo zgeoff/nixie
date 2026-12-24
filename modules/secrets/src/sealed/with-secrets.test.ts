@@ -4,13 +4,14 @@ import type { ContactPlace } from '@heynixie/kernel';
 import { createNetworkPass, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import type { PutSecret, SignIn, Sites } from '../service/attach-use.ts';
+import type { PutSites, SignIn } from '../service/attach-use.ts';
 import { secrets } from '../service/secrets.ts';
 import { buildPlainNetwork } from '../test-utils/build-plain-network.ts';
+import type { Binding } from '../types.ts';
 import { withSecrets } from './with-secrets.ts';
 
 // A mail account that signs in, on the real kernel, over a network that answers as each test says.
-async function setupTest(change: Partial<Sites> = {}) {
+async function setupTest(change: Partial<Binding> = {}) {
   const sent: string[] = [];
   const asked: unknown[] = [];
 
@@ -41,7 +42,7 @@ async function setupTest(change: Partial<Sites> = {}) {
     },
   });
 
-  const sites: Sites = {
+  const sites: Binding = {
     origins: ['https://mail.test', 'https://files.mail.test'],
     methods: ['GET'],
     placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
@@ -214,9 +215,9 @@ async function setupTest(change: Partial<Sites> = {}) {
     answers,
     rules,
     account,
-    put: async (given: Partial<PutSecret> = {}) => {
+    put: async (given: PutSites = {}) => {
       const added = await host.host.writePorts((wired) =>
-        account.put({ wired }, { value: 'key-parsnip-1', label: 'mail', ...given, ref: undefined }),
+        account.put({ wired }, { value: 'key-parsnip-1', label: 'mail', ...given }),
       );
 
       return added.ref;

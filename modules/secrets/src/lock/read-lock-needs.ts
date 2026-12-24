@@ -1,9 +1,10 @@
-import type { ReadTx } from '@heynixie/kernel';
+import type { AskedFrom, ReadTx } from '@heynixie/kernel';
 import { z } from 'zod';
 import type { ServiceScope } from '../sign-in/sign-ins-plan.ts';
 import { findLockPart } from './find-lock-part.ts';
 import { readLockSalt } from './read-lock-salt.ts';
 import { readLockView } from './read-lock-view.ts';
+import { readRefsToOpen } from './read-refs-to-open.ts';
 import type { AskedAct, KeyFor, LockNeeds, LockOptions } from './types.ts';
 
 const CHANGES_LOCK: ReadonlySet<string> = new Set([
@@ -39,7 +40,7 @@ export async function readLockNeeds(
     return { salt, copies, opens: null, for: target.for };
   }
 
-  const refs = await readRefs(tx, options, target.act);
+  const refs = await readRefsToOpen(tx, options, target.act);
 
   if (refs.length === 0) {
     return null;
@@ -68,7 +69,7 @@ export async function readLockNeeds(
     : { salt, copies, opens: { lockID: lock.lock_id, sealedKey }, for: target.for };
 }
 
-type ApprovedQuestion = Parameters<LockOptions['readAskedAction']>[1];
+type ApprovedQuestion = Extract<AskedFrom, { readonly questionID: unknown }>['questionID'];
 
 const approval = z.object({
   questionID: z.custom<ApprovedQuestion>(isText),
@@ -95,31 +96,13 @@ async function readTarget(
     return null;
   }
 
-  const action = await options.readAskedAction(tx.wired, answer.data.questionID);
+  const action = await options.readAskedAction(tx.wired, {
+    questionID: answer.data.questionID,
+  });
 
   return action === null ? null : { act: action, for: { actionID: action.actionID } };
 }
 
 function isText(value: unknown): boolean {
   return typeof value === 'string' && value !== '';
-}
-
-const revealed = z.object({ ref: z.string() });
-
-function readRefs(
-  tx: ReadTx<ServiceScope>,
-  options: LockOptions,
-  act: AskedAct,
-): Promise<readonly string[]> {
-  if (act.operation === 'secrets.reveal') {
-    const input = revealed.safeParse(act.input);
-    const refs = input.success ? [input.data.ref] : [];
-
-    return Promise.resolve(refs);
-  }
-
-  const opens = options.opens ?? {};
-  const read = Object.hasOwn(opens, act.operation) ? opens[act.operation] : undefined;
-
-  return read === undefined ? Promise.resolve([]) : read(tx.wired, act.input);
 }

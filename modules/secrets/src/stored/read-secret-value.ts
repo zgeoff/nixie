@@ -1,27 +1,16 @@
-import type { ReadTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { toTableReader } from '../tables/to-table-reader.ts';
 import type { SecretRead } from '../types.ts';
+import { findSecretPayload } from './find-secret-payload.ts';
 import { parseSealedValue } from './parse-sealed-value.ts';
 import type {
   SecretAuditRow,
+  SecretReader,
   SecretRow,
   SecretTableNames,
-  SecretsScope,
+  StoredAs,
   TableShape,
 } from './types.ts';
-
-type SecretReader<
-  Owner extends string,
-  Type extends string,
-  Tables extends TableShape<Tables>,
-> = Pick<ReadTx<SecretsScope<Owner, Type, Tables>>, 'db' | 'readPayload'>;
-
-interface StoredAs {
-  // the kind of the event that seals each version
-  readonly kind: string;
-  readonly names: SecretTableNames;
-}
 
 // Opens the current version's sealed value.
 export async function readSecretValue<
@@ -31,7 +20,7 @@ export async function readSecretValue<
 >(tx: SecretReader<Owner, Type, Tables>, storedAs: StoredAs, ref: string): Promise<SecretRead> {
   const read = await readSecretVersion(tx, storedAs, ref);
 
-  if (read.kind === 'locked') {
+  if (read.kind === 'locked' || read.kind === 'key-pair') {
     return read;
   }
 
@@ -50,7 +39,8 @@ export type SecretVersionRead =
       readonly isEnded: boolean;
     }
   | { readonly kind: 'missing' }
-  | { readonly kind: 'locked' };
+  | { readonly kind: 'locked' }
+  | { readonly kind: 'key-pair' };
 
 // The current version, a withdrawn one included, which only a last use may send. An erased or
 // forgotten secret is missing; a damaged one throws, so nothing is sent and the damage is never
@@ -78,6 +68,10 @@ export async function readSecretVersion<
 
   if (opened.kind === 'erased') {
     return { kind: 'missing' };
+  }
+
+  if ((findSecretPayload(storedAs.kind, opened)?.signingKey ?? null) !== null) {
+    return { kind: 'key-pair' };
   }
 
   return {
