@@ -19,7 +19,7 @@ function setupTest() {
       },
       stop: 'end',
     },
-    sentIDs: { records: new Set<string>(), files: [] },
+    sentIDs: { records: new Set<string>(), files: [], quoted: [] },
   };
 
   const records: readonly LoopRecord[] = [

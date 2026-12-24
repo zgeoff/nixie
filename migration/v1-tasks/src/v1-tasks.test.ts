@@ -68,7 +68,7 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
     listTools: () => [
       { name: 'notes_list', operation: 'notes.list', broughtBy: null, canRun: true },
     ],
-    renderSystem: () => Promise.resolve('Do the work.'),
+    renderSystem: () => Promise.resolve({ text: 'Do the work.', sources: [] }),
     readCarriedTaskID: () => carried.task?.taskID ?? null,
     ownerName: 'Robin',
     findPrice: () => Promise.resolve(null),

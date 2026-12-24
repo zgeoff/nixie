@@ -75,7 +75,7 @@ async function resolveSettledWords(
   const namedFiles = worded.namedFiles;
   const carried = pick(outcome, ['shownItems', 'changed']);
   const pictured = outcome.pictures === undefined ? {} : { pictures: outcome.pictures };
-  const named = namedFiles.length === 0 ? {} : { namedFiles };
+  const named = namedFiles.length === 0 ? {} : { named: namedFiles };
 
   if (picked.kind === 'result') {
     return {
