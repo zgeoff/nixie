@@ -513,9 +513,12 @@ which means with no place to send to and no other party to contact.
 - The first thing that would start the task, such as a mail, a time or a message, opens a task run
   that is held, as one at a limit is. It holds no slot. Threads delivers the mail to it, so nothing
   is lost.
-- What comes after that reaches the held task run as it reaches one that works: another mail joins
-  it, and a repeating time waits and is then checked against the schedule again.
-- Your answer lets the held task run go. It works with what the task has by then.
+- A task run held for its card counts as one that works. Another mail joins it, and a repeating time
+  waits and is then checked against the schedule again. Today any hold makes tasks skip such a
+  start, and a pause or a limit still does.
+- Your answer lets the held task run go, with what the task has by then. Threads fixes a run's tools
+  as it begins, so when the tools changed meanwhile, tasks ends that run and begins another on the
+  same thread.
 - A card that lapses opens again at once, and the task goes on waiting.
 - Rules tells tasks what became of the card, through `recordGrantAnswer`: a yes, a no, or that your
   rules allow all of it by now, so no card was needed.
@@ -544,7 +547,7 @@ it.
 - A limit, a cap or a skill that you change yourself needs no card, because the press is your yes.
 - Work that is under way keeps the tools and the places that it started with, and the rules for
   them. When a change takes one of these away, its rules go once that task run has ended, with every
-  open run of a task that it started.
+  open run of a task below it, however deep.
 - The worker reads your rules again as it opens a card. A task that came over from v1 gets no card
   for what it had there, so it doesn't wait. What its rules don't cover asks, as in v1.
 
