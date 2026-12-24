@@ -9,8 +9,6 @@ import { parseServerFacts } from './parse-server-facts.ts';
 import { parseSignInBegan } from './parse-sign-in-began.ts';
 import { parseSignInFound } from './parse-sign-in-found.ts';
 import { parseSignedIn } from './parse-signed-in.ts';
-import { MAX_KEPT_A_DAY } from './pick-asks-again.ts';
-import { pickGone } from './pick-gone.ts';
 
 export interface ServerList {
   readonly projection: MemoryProjection;
@@ -76,6 +74,7 @@ export function createServerList(): ServerList {
               ...parseServerFacts(kind, event.data, null),
               id,
               listing: null,
+              listingID: null,
               gone: [],
               keptAtMs: [],
               isUnhealthy: false,
@@ -119,14 +118,9 @@ export function createServerList(): ServerList {
             }));
           })
           .with(MCP_KINDS.listed, () => {
-            const listing = parseListed(event.data);
+            const { serverID, gone, keptAtMs, ...listing } = parseListed(event.data);
 
-            change(id, (server) => ({
-              ...server,
-              listing,
-              gone: pickGone(server, listing),
-              keptAtMs: [...server.keptAtMs, event.atMs].slice(-MAX_KEPT_A_DAY),
-            }));
+            change(serverID, (server) => ({ ...server, listing, listingID: id, gone, keptAtMs }));
           })
           .with(MCP_KINDS.healthChanged, () => {
             change(id, (server) => ({
@@ -140,6 +134,8 @@ export function createServerList(): ServerList {
           })
           .otherwise(() => {});
       },
+
+      // A listing that lost its words has no entry here, and the one that took its place holds the tools.
       forget: (event) => {
         held.delete(event.subject.id);
         times.delete(event.subject.id);

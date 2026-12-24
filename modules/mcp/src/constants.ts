@@ -3,6 +3,9 @@
 export const SERVER_SUBJECT_TYPE = 'mcp.server';
 export const SERVER_SHORT_ID_PREFIX = 'mcp';
 
+// One subject for each listing that nixie keeps, so that the next one can drop its words.
+export const LISTING_SUBJECT_TYPE = 'mcp.listing';
+
 export const MCP_KINDS = {
   connected: 'mcp.connected',
   changed: 'mcp.changed',

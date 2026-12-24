@@ -1,6 +1,8 @@
 import type { WriteTx } from '@heynixie/kernel';
 import type { Threads } from '@heynixie/threads';
-import { MCP_KINDS, SERVER_SUBJECT_TYPE } from '../constants.ts';
+import { LISTING_SUBJECT_TYPE, MCP_KINDS, SERVER_SUBJECT_TYPE } from '../constants.ts';
+import { MAX_KEPT_A_DAY } from '../servers/pick-asks-again.ts';
+import { pickGone } from '../servers/pick-gone.ts';
 import type { ConnectedServer, Listing, MCPScope } from '../types.ts';
 import { collectToolChanges } from './collect-tool-changes.ts';
 import { isSameListing } from './is-same-listing.ts';
@@ -51,13 +53,21 @@ export async function writeListing(
 
   const listed = await tx.append({
     kind: MCP_KINDS.listed,
-    subject,
+    subject: tx.newSubject(LISTING_SUBJECT_TYPE),
     payload: {
+      serverID: server.id,
       tools: listing.tools.map((tool) => ({ ...tool })),
       leftOut: listing.leftOut.map((tool) => ({ ...tool })),
       protocol: listing.protocol,
+      gone: [...pickGone(server, listing)],
+      keptAtMs: [...server.keptAtMs, tx.nowMs].slice(-MAX_KEPT_A_DAY),
     },
   });
+
+  // Otherwise the log would hold every listing for good, and each start would read them all.
+  if (server.listingID !== null) {
+    await tx.dropWords({ type: LISTING_SUBJECT_TYPE, id: server.listingID });
+  }
 
   if (
     changes === null ||

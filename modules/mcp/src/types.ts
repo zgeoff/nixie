@@ -9,7 +9,7 @@ import type { signInSiteSchema } from './schema/sign-in-site-schema.ts';
 export interface MCPScope {
   readonly name: 'mcp';
   readonly tables: object;
-  readonly subjects: 'mcp.server';
+  readonly subjects: 'mcp.server' | 'mcp.listing';
 }
 
 // Where a server is. Each check and each request reads this, and never the text that the user typed.
@@ -70,8 +70,9 @@ export interface ConnectedServer {
   // brought and that you have not signed in to.
   readonly coveredBy: ActionID | null;
 
-  // null until its tools are listed.
+  // null until its tools are listed, as is the ID of the record that holds them.
   readonly listing: Listing | null;
+  readonly listingID: string | null;
 
   // Each tool that it listed once and has dropped.
   readonly gone: readonly string[];

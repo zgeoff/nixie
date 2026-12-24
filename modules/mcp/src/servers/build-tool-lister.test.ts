@@ -185,6 +185,50 @@ test('it keeps 10 lists of a server in a day, then asks it no more until the fir
   });
 });
 
+test('it keeps the words of the latest list alone, and none once the server is disconnected', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+
+  ctx.server.setTools([buildTool()]);
+
+  await ctx.advance(3_600_000);
+
+  const listed = await ctx.host.readKindPayloads('mcp.listed');
+
+  await ctx.you().act('mcp.disconnect', { server: 'orchard' });
+
+  const left = await ctx.host.readKindPayloads('mcp.listed');
+
+  expect({
+    listed: listed.map((read) => read.kind),
+    left: left.map((read) => read.kind),
+  }).toStrictEqual({ listed: ['erased', 'present'], left: ['erased', 'erased'] });
+});
+
+test('it shows the same tools and the same dropped ones after a restart', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+
+  ctx.server.setTools([buildTool()]);
+
+  await ctx.advance(3_600_000);
+
+  ctx.server.setTools([buildTool({ name: 'dig' })]);
+
+  await ctx.advance(3_600_000);
+
+  const before = await ctx.readServers();
+
+  await ctx.restart();
+
+  expect({ gone: before[0]?.gone, after: await ctx.readServers() }).toStrictEqual({
+    gone: ['water', 'prune'],
+    after: before,
+  });
+});
+
 test('it counts the lists of a day over a restart too', async () => {
   const ctx = await setupTest();
 

@@ -1,7 +1,7 @@
 import { done } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
-import { MCP_KINDS, SERVER_SUBJECT_TYPE } from '../constants.ts';
+import { LISTING_SUBJECT_TYPE, MCP_KINDS, SERVER_SUBJECT_TYPE } from '../constants.ts';
 import type { ServerList } from '../servers/create-server-list.ts';
 import type { MCPScope } from '../types.ts';
 import { serverNameField } from './server-name-field.ts';
@@ -38,6 +38,10 @@ export function buildDisconnect(
         await parts.keys.remove(tx, server.access.keyRef);
       } else if (server.access.tokenRef !== null) {
         await parts.signIns.remove(tx, server.access.tokenRef);
+      }
+
+      if (server.listingID !== null) {
+        await tx.dropWords({ type: LISTING_SUBJECT_TYPE, id: server.listingID });
       }
 
       await tx.append({

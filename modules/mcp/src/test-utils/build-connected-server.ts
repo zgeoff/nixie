@@ -11,6 +11,7 @@ export function buildConnectedServer(changed: Partial<ConnectedServer> = {}): Co
     access: { kind: 'key', keyRef: 'key-1' },
     coveredBy: null,
     listing: null,
+    listingID: null,
     gone: [],
     keptAtMs: [],
     isUnhealthy: false,
