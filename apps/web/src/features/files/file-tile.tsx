@@ -35,12 +35,15 @@ const tile = css({
   padding: '2',
 });
 
+const QUESTION = 'Forget this file for good? nixie erases its name and its bytes.';
+const RUN_LEAVES_TEXT = 'The program stays, and so does the caption of each file it sent.';
 const nameLine = css({ fontWeight: 'semibold' });
 
 // One file of the list. Its bytes load only once you open or download it.
 export function FileTile(props: FileTileProps): ReactNode {
   const file = props.file;
   const label = file.name ?? 'A file whose record is damaged';
+  const isFromRun = file.madeWith?.type === CODE_RUN_SUBJECT_TYPE;
   const queryClient = useQueryClient();
   const isCatchingUp = useCatchingUp('files.list');
   const [isForgetting, setForgetting] = useState(false);
@@ -59,7 +62,7 @@ export function FileTile(props: FileTileProps): ReactNode {
       </span>
       <FileOrigins file={file} />
       {props.isSent ? <span className={pageStyles.muted}>Sent to you</span> : null}
-      {file.madeWith?.type === CODE_RUN_SUBJECT_TYPE ? (
+      {isFromRun ? (
         <p className={pageStyles.muted}>
           Forgetting it forgets the whole code run: its output and every file it wrote.
         </p>
@@ -74,7 +77,7 @@ export function FileTile(props: FileTileProps): ReactNode {
             props.onForgotten(mayLeaveQuotes);
             void queryClient.invalidateQueries({ queryKey: buildOperationKey('files.list') });
           }}
-          question="Forget this file for good? nixie erases its name and its bytes."
+          question={isFromRun ? `${QUESTION} ${RUN_LEAVES_TEXT}` : QUESTION}
           shownBy="files.list"
           subject={{ type: FILE_SUBJECT_TYPE, id: file.file }}
         />

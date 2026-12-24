@@ -513,6 +513,45 @@ test('it loads the older files on a press after they did not load', async () => 
   await expect(rendered.findByRole('listitem', { name: 'costs.csv' })).resolves.toBeInTheDocument();
 });
 
+test('it says that the program and the captions stay when a forget takes a whole code run', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.updateValue('files.list', { files: [ctx.buildFile('plan')], next: null });
+
+  const rendered = ctx.renderPage();
+
+  const forget = await rendered.findByRole('button', { name: 'Forget' });
+
+  await user.click(forget);
+
+  const dialog = await rendered.findByRole('group', { name: 'Forget this file' });
+
+  expect(dialog).toHaveTextContent(
+    'nixie erases its name and its bytes. The program stays, and so does the caption of each file it sent. Other text that repeats it stays,',
+  );
+});
+
+test('it says nothing of a program or a caption when a forget takes an upload', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+  const madeWith = { type: 'threads.message', id: 'message-1' };
+
+  ctx.updateValue('files.list', { files: [ctx.buildFile('plan', { madeWith })], next: null });
+
+  const rendered = ctx.renderPage();
+
+  const forget = await rendered.findByRole('button', { name: 'Forget' });
+
+  await user.click(forget);
+
+  const dialog = await rendered.findByRole('group', { name: 'Forget this file' });
+
+  expect(dialog).toHaveTextContent(
+    'nixie erases its name and its bytes. Other text that repeats it stays,',
+  );
+});
+
 test('it forgets the whole code run of a file, and every tile of the run goes at once', async () => {
   const user = userEvent.setup();
   const ctx = setupTest();
