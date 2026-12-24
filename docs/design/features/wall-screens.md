@@ -502,7 +502,7 @@ steps are left:
 4. Add the render image, the preview bundle in the web build, both previews and packages. A
    preview's `save` needs the images feature, so it waits when images isn't built yet. Unpack a
    package in a `draw` sandbox.
-5. Add the Screens page and the included skill.
+5. Add the Screens page and the included skill, which brings step 4 of [skills](skills.md).
 
 Port what these v1 tests prove:
 
