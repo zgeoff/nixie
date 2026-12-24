@@ -268,9 +268,9 @@ and resume.
 
 - `apps/nixie` holds settings, wiring, the starter rules, prompt texts and the commands' arguments.
   It opens no file, socket or process itself, except in its own entry point, `src/main.ts`, which
-  passes in what the rest needs. The lint rule `nixie/open-in-entry` refuses the rest. It leaves out
-  the programs that build or check the app and never run in it: the release build, the lists that CI
-  compares, and CI's checks of the image.
+  passes in what the app's other code needs. The lint rule `nixie/open-in-entry` refuses an open
+  anywhere else in the app. The rule leaves out the programs that build or check the app and never
+  run in it: the release build, the lists that CI compares, and CI's checks of the image.
 - A second distribution never copies a file of the first. When it would have to, the file moves to a
   package.
 
