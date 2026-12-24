@@ -202,6 +202,9 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
     await rm(folder, { recursive: true, force: true });
 
+    // a fetch that was cut short leaves it, and the next one refuses while it is there
+    await rm(`${folder}.partial`, { recursive: true, force: true });
+
     await job.fetch(snapshotID, folder);
 
     await runChange(() => nixie.restore(folder));
