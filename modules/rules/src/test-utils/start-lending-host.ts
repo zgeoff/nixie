@@ -52,6 +52,8 @@ export async function startLendingHost() {
       you: 'owner',
       widensAccess: 'ask',
       widenByRule: [],
+      alwaysAsk: [],
+      neverStanding: [],
       tapLevels: {},
       isPresent: (presence, level) => presence.evidence === level,
       latestWordWins: true,
