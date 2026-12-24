@@ -127,5 +127,5 @@ steps 1 to 5 of [Install](#install) first, with the root key and both passwords 
 5. Remove the fetched copy, which holds the keys beside the data:
 
    ```bash
-   docker compose run --rm --entrypoint rm backup -r /restore/newest
+   docker compose run --rm --no-deps --entrypoint rm nixie -r /restore/newest
    ```

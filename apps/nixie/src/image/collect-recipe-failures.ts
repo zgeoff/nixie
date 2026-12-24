@@ -35,5 +35,9 @@ export function collectRecipeFailures(seen: RecipeObservations): string[] {
     failures.push('the restore left a session of before it signed in');
   }
 
+  if (seen.fetchedCopies !== '') {
+    failures.push(`a fetched backup stayed after it was deleted: ${seen.fetchedCopies}`);
+  }
+
   return failures;
 }

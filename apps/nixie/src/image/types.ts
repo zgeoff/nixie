@@ -45,6 +45,9 @@ export interface RecipeObservations {
   // What the same session got after a restart, then after a restore.
   readonly keptOperations: ListedOperations;
   readonly endedSession: ListedOperations;
+
+  // What the volume of fetched backups still holds once the copy is deleted.
+  readonly fetchedCopies: string;
 }
 
 // What the image check saw. Each run is one container on the same store, in order.
