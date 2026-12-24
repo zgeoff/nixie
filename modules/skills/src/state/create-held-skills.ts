@@ -30,6 +30,9 @@ interface Held {
   readonly erased: boolean;
   readonly skill: Omit<ListedSkill, 'layer' | 'isOn'>;
   readonly changes: readonly SkillChange[];
+
+  // the content hashes that held your words, so an undo that puts one back keeps them yours
+  readonly yourVersions: ReadonlySet<string>;
 }
 
 interface Unheld {
@@ -121,6 +124,13 @@ export function createHeldSkills(isOwner: SkillsOptions['isOwner']): HeldSkills 
 
     unheld.delete(event.subject.id);
 
+    const yourVersions = before?.yourVersions ?? new Set<string>();
+
+    const isUserWorded =
+      change.written?.isUserWorded === true ||
+      yourVersions.has(skill.version) ||
+      (before?.skill.isUserWorded === true && change.written?.isRevival !== true);
+
     held.set(event.subject.id, {
       seq: event.seq,
       bodyEventID: event.eventID,
@@ -136,12 +146,11 @@ export function createHeldSkills(isOwner: SkillsOptions['isOwner']): HeldSkills 
         coveredTools: skill.coveredTools,
         body: skill.body,
         files: [...skill.files.keys()].filter((path) => path !== 'SKILL.md').toSorted(),
-        isUserWorded:
-          change.written?.isUserWorded === true ||
-          (before?.skill.isUserWorded === true && change.written?.isRevival !== true),
+        isUserWorded,
         isRetiredByYou: before?.skill.isRetiredByYou ?? false,
       },
       changes: [...(before?.changes ?? []), change],
+      yourVersions: isUserWorded ? new Set([...yourVersions, skill.version]) : yourVersions,
     });
   };
 

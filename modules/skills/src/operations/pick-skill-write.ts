@@ -71,13 +71,16 @@ export function pickSkillWrite(
   // This write would only bring the skill back, with no new words for a line in the conversation to
   // show, so it goes through the checks of a restore.
   if (!asker.isYou && target?.state === 'retired' && target.version === version) {
+    const next =
+      current === undefined
+        ? 'Bring it back with skills_restore.'
+        : 'Read the skill in force, and edit that one.';
+
     return {
       kind: 'refused',
       refusal: {
         kind: 'refused',
-        problems: [
-          `A retired version of ${name} holds the same text. Bring it back with skills_restore.`,
-        ],
+        problems: [`A retired version of ${name} holds the same text. ${next}`],
       },
     };
   }

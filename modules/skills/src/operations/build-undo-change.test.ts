@@ -170,3 +170,25 @@ test('it keeps your words yours when you retire a skill and bring it back', asyn
     sentence: "You can't retire this skill, because some of its words aren't yours.",
   });
 });
+
+test('it keeps your words yours when you undo a skill that the assistant wrote anew, and bring yours back', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeWords('conversation', 'garden', 'Water at dawn.');
+  await ctx.writeWords('you', 'garden', 'Water at dusk.');
+  await ctx.you().act('skills.retire', { name: 'garden' });
+  await ctx.writeWords('conversation', 'garden', 'Water at noon.');
+
+  const [notice] = await ctx.readNotices();
+
+  await ctx.you().act('skills.undo', { changeID: notice?.changeID ?? '' });
+  await ctx.you().act('skills.restore', { name: 'garden' });
+
+  const words = await ctx.readWords('conversation', 'garden');
+  const retired = await ctx.assistantIn('conversation').act('skills.retire', { name: 'garden' });
+
+  expect({ words, retired }).toMatchObject({
+    words: 'Water at dusk.\n',
+    retired: { kind: 'refused' },
+  });
+});

@@ -24,6 +24,24 @@ test("it refuses the assistant's write that would only bring back the skill you 
   });
 });
 
+test('it names the skill in force when the assistant writes its retired text over one of yours', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeWords('conversation', 'garden', 'Water.');
+  await ctx.assistantIn('conversation').act('skills.retire', { name: 'garden' });
+  await ctx.writeWords('you', 'garden', 'Mulch.');
+
+  const written = await ctx.writeWords('conversation', 'garden', 'Water.');
+
+  expect(written).toStrictEqual(
+    expect.objectContaining({
+      kind: 'refused',
+      sentence:
+        'A retired version of garden holds the same text. Read the skill in force, and edit that one.',
+    }),
+  );
+});
+
 test('it brings back your retired skill when you write the same text', async () => {
   const ctx = await setupTest();
 
