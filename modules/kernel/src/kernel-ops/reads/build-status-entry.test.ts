@@ -360,7 +360,7 @@ test('it lists a send whose rules could not be checked twice, since the first ti
       worker: 'kernel.sends',
       times: 2,
       sinceMs: 0,
-      reason: 'the policy failed: the rules table was busy with [cut]',
+      reason: 'the rules failed: the rules table was busy with [cut]',
       send: { actionID, operation: 'courier.mail' },
     },
   ]);
@@ -454,7 +454,7 @@ test('it drops an old store error once the store works again, while the send sti
       worker: 'kernel.sends',
       times: 2,
       sinceMs: 0,
-      reason: 'the policy failed: the rules table was busy with [cut]',
+      reason: 'the rules failed: the rules table was busy with [cut]',
       send: { actionID, operation: 'courier.mail' },
     },
   ]);

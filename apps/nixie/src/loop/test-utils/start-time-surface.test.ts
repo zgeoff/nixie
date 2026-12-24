@@ -5,12 +5,12 @@ test.each([
   [
     'that the clocks skip',
     '2027-10-03T02:30',
-    'data/when/match/at is skipped when clocks change in Australia/Sydney; pick another time',
+    "This call did not run, because its input doesn't fit:\n- when.match.at is skipped when clocks change in Australia/Sydney; pick another time.",
   ],
   [
     'that the clocks pass twice',
     '2027-04-04T02:30',
-    'data/when/match/at happens twice when clocks change in Australia/Sydney; add the UTC offset you mean',
+    "This call did not run, because its input doesn't fit:\n- when.match.at happens twice when clocks change in Australia/Sydney; add the UTC offset you mean.",
   ],
 ])('it refuses to wait for a time %s, and keeps nothing', async (_name, at, words) => {
   const ctx = await startTimeSurface();
