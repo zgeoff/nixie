@@ -2411,6 +2411,7 @@ test('it keeps the card, the words and the result of a task that waits for nothi
   await ctx.act('tasks.forget', { taskID: sow?.taskID });
 
   const open = await ctx.readQuestions();
+  const [water] = await ctx.readTasks();
   const read = await ctx.act('kernel.result', { actionID: asked.actionID });
   const listed = await ctx.act('kernel.activity', { actionID: asked.actionID });
 
@@ -2419,7 +2420,19 @@ test('it keeps the card, the words and the result of a task that waits for nothi
   expect({ open, read, listed }).toStrictEqual({
     open: [expect.objectContaining({ operation: 'tasks.create' })],
     read: {
-      result: expect.objectContaining({ kind: 'done' }),
+      result: {
+        kind: 'done',
+        actionID: asked.actionID,
+        value: {
+          kind: 'created',
+          taskID: water?.taskID,
+          isRepeat: false,
+          tools: expect.any(Array),
+          firstAtMs: null,
+          rules: null,
+        },
+        sources: expect.not.arrayContaining([{ type: 'tasks.task', id: sow?.taskID }]),
+      },
       input: { kind: 'present', value: { name: 'Water', brief: 'Water the beds.', ongoing: true } },
       card: null,
     },
