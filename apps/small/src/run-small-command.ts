@@ -36,7 +36,7 @@ const smallSettings = z.object({
   // Where your browser reaches it, on this machine alone. Left out, it serves none.
   SMALL_PORT: z
     .string()
-    .regex(/^\d{1,5}$/u, 'must be a port number')
+    .regex(/^(?:0|[1-9]\d{0,4})$/u, 'must be a port number')
     .transform(Number)
     .refine((port) => port <= 65_535, 'must be a port number')
     .optional(),

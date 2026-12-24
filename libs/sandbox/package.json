@@ -12,6 +12,7 @@
     "@heynixie/wire": "workspace:*"
   },
   "devDependencies": {
+    "@zgeoff/std": "catalog:",
     "tiny-invariant": "catalog:"
   }
 }

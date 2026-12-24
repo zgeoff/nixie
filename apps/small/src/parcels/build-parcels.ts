@@ -42,7 +42,7 @@ const carrierSchema = z
   .describe('The address of the carrier, such as https://carrier.example.');
 
 const noCarrier = z.object({ kind: z.literal('no-carrier') });
-const bookingSchema = z.object({ booking: z.string() });
+const bookingSchema = z.object({ booking: field.outsideText() });
 
 const redirectIntent = z.object({
   carrier: z.string(),
@@ -226,7 +226,8 @@ export function buildParcels() {
           { secret: keys.seal(intent.keyRef), signal: context.signal },
         );
 
-        if (reply.status === 404) {
+        // An attempt after the backup may have booked under a key that the backup doesn't hold.
+        if (reply.status === 404 && !context.isRestored) {
           return { kind: 'missing' };
         }
 
@@ -272,8 +273,12 @@ function requireAnswer(reply: Response): void {
   }
 }
 
+const BOOKING_CHARS = 200;
+
 async function readBooking(reply: Response): Promise<z.infer<typeof bookingSchema>> {
   const answer: unknown = await reply.json();
 
-  return bookingSchema.parse(answer);
+  const parsed = bookingSchema.parse(answer);
+
+  return { booking: parsed.booking.slice(0, BOOKING_CHARS) };
 }

@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { delimiter, dirname, isAbsolute, join } from 'node:path';
+import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { STOP_GRACE_MS } from '../constants.ts';
 import { startExecStream } from '../exec/start-exec-stream.ts';
@@ -147,15 +148,12 @@ function spawnProcess(argv: readonly string[], command: SpawnSpec, folder: strin
     stderr: 'pipe',
   });
 
-  const stopping: { killer: ReturnType<typeof setTimeout> | null } = { killer: null };
+  const stopping: { cancelKill: (() => void) | null } = { cancelKill: null };
 
   const waitForExit = async () => {
     await child.exited;
 
-    if (stopping.killer !== null) {
-      clearTimeout(stopping.killer);
-    }
-
+    stopping.cancelKill?.();
     const signal = child.signalCode;
 
     return { code: child.exitCode, signal: signal === null ? null : String(signal) };
@@ -173,13 +171,14 @@ function spawnProcess(argv: readonly string[], command: SpawnSpec, folder: strin
     },
     exit: waitForExit(),
     stop: () => {
-      if (stopping.killer !== null || child.exitCode !== null || child.signalCode !== null) {
+      if (stopping.cancelKill !== null || child.exitCode !== null || child.signalCode !== null) {
         return;
       }
 
       child.kill('SIGTERM');
 
-      stopping.killer = setTimeout(() => {
+      // A process takes real time to stop, whatever the clock of the test says.
+      stopping.cancelKill = systemClock.schedule(() => {
         child.kill('SIGKILL');
       }, STOP_GRACE_MS);
     },

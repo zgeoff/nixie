@@ -191,6 +191,7 @@ test('it reminds you, redirects a parcel, forgets, and comes back from a backup'
     booked: ctx.carrier.bookings.map((booking) => booking.parcel),
     redirects: ctx.carrier.asked,
     isKeyHeard: ctx.isKeyHeard(),
+    isKeyOnDisk: ctx.readIsKeyOnDisk(),
   }).toStrictEqual({
     held: [
       expect.objectContaining({ subject: expect.objectContaining({ type: 'kernel.everything' }) }),
@@ -210,6 +211,7 @@ test('it reminds you, redirects a parcel, forgets, and comes back from a backup'
     booked: ['GD48213'],
     redirects: [['POST /redirects', `Bearer ${ctx.carrierKey}`]],
     isKeyHeard: false,
+    isKeyOnDisk: false,
   });
 });
 
@@ -259,6 +261,7 @@ test('it books one redirect for a script, though nixie stops before the carrier 
     asked: ctx.carrier.asked,
     booked: ctx.carrier.bookings.map((booking) => booking.parcel),
     isKeyHeard: ctx.isKeyHeard(),
+    isKeyOnDisk: ctx.readIsKeyOnDisk(),
   }).toStrictEqual({
     asked: [
       ['POST /redirects', `Bearer ${ctx.carrierKey}`],
@@ -266,5 +269,6 @@ test('it books one redirect for a script, though nixie stops before the carrier 
     ],
     booked: ['GD48213'],
     isKeyHeard: false,
+    isKeyOnDisk: false,
   });
 });

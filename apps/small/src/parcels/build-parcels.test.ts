@@ -30,7 +30,13 @@ async function setupTest() {
     workers: 'running',
   });
 
-  return { carrier, nextCarrier, clock: started.clock, you: started.capability() };
+  return {
+    carrier,
+    nextCarrier,
+    clock: started.clock,
+    writeRestored: started.writeRestored,
+    you: started.capability(),
+  };
 }
 
 test('it reads the page of a parcel without the key', async () => {
@@ -90,6 +96,61 @@ test('it asks a carrier that went silent whether it booked, and books once', asy
   }).toStrictEqual({
     asked: ['POST /redirects', expect.stringMatching(/^GET \/redirects\/./u)],
     booked: 1,
+  });
+});
+
+test('it asks for the redirect again once the carrier says that it booked none', async () => {
+  const ctx = await setupTest();
+
+  await ctx.you.act('parcels.connect', { carrier: ctx.carrier.origin, key: 'key-foxglove' });
+
+  ctx.carrier.loseNextRedirect();
+
+  await ctx.you.act('parcels.redirect', { parcel: 'GD48213', to: '3 Fern Street' });
+
+  await waitFor(() => {
+    ctx.clock.advance(5000);
+
+    expect(ctx.carrier.bookings).toHaveLength(1);
+  });
+
+  expect(ctx.carrier.asked.map(([request]) => request)).toStrictEqual([
+    'POST /redirects',
+    expect.stringMatching(/^GET \/redirects\/./u),
+    'POST /redirects',
+  ]);
+});
+
+test('it asks you about a redirect from a restored backup that the carrier does not know', async () => {
+  const ctx = await setupTest();
+
+  await ctx.you.act('parcels.connect', { carrier: ctx.carrier.origin, key: 'key-foxglove' });
+
+  ctx.carrier.loseNextRedirect();
+
+  await ctx.you.act('parcels.redirect', { parcel: 'GD48213', to: '3 Fern Street' });
+
+  await waitFor(() => {
+    expect(ctx.carrier.asked).toHaveLength(1);
+  });
+
+  // The backup may hold an older key than the one that the carrier booked under.
+  await ctx.writeRestored({ copyID: 'copy-1', takenAtMs: 0 });
+  await ctx.you.act('kernel.resume', {});
+
+  const open = await waitFor(async () => {
+    ctx.clock.advance(5000);
+
+    const read = await ctx.you.act('kernel.questions', { state: 'open' });
+
+    expect(read).toMatchObject({ kind: 'done', value: [{ operation: 'parcels.redirect' }] });
+
+    return read;
+  });
+
+  expect({ open, asked: ctx.carrier.asked.map(([request]) => request) }).toMatchObject({
+    open: { value: [{ reason: { kind: 'unknown-send' } }] },
+    asked: ['POST /redirects', expect.stringMatching(/^GET \/redirects\/./u)],
   });
 });
 

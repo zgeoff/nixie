@@ -12,7 +12,7 @@ import { scrubLog, toErrorFields } from '@heynixie/logger';
 import type { Network } from '@heynixie/network';
 import { createReminders } from '@heynixie/reminders';
 import { sandboxes } from '@heynixie/sandboxes';
-import type { PersistentKind, SandboxesOptions } from '@heynixie/sandboxes';
+import type { SandboxesOptions } from '@heynixie/sandboxes';
 import type { ScriptProcess } from '@heynixie/script-replay';
 import { createScripts } from '@heynixie/script-surface';
 import { secrets, withSecrets } from '@heynixie/secrets';
@@ -35,12 +35,10 @@ import { refuseFiles } from './refuse-files.ts';
 import type { Actors } from './types.ts';
 
 // The one model that the assistant runs on, and where its requests and its scripts run.
-export interface SmallModel<Profile = unknown> {
-  readonly chosen: ChosenModel<Profile>;
-  readonly harness: Harness<Profile>;
+export interface SmallModel {
+  readonly chosen: ChosenModel<unknown>;
+  readonly harness: Harness<unknown>;
 
-  // The kind of sandbox the harness sends from, or null for a harness that opens none.
-  readonly guest: PersistentKind | null;
   readonly runtime: SandboxesOptions['runtime'];
   readonly scripts: ScriptProcess;
 }
@@ -150,9 +148,6 @@ export function buildSmall(actors: Actors, options: SmallOptions) {
 
   const running = agent.create({
     harness: options.model?.harness ?? null,
-    ...(options.model === null || options.model.guest === null
-      ? {}
-      : { guest: sandboxes.persistent(options.model.guest) }),
     readModel: () => Promise.resolve(options.model?.chosen ?? NO_MODEL),
     watchedThreadID: CONVERSATION_THREAD_ID,
     readContext: () => Promise.resolve([]),

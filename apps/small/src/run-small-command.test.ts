@@ -116,10 +116,10 @@ test('it stages a backup in the folder in its settings', async () => {
   expect(readdirSync(join(ctx.folder, 'backups'))).toContain('000000000001');
 });
 
-test('it refuses a port that no server can listen on', async () => {
+test.each(['70000', '08080', '8080 '])('it refuses %p as a port', async (port) => {
   const ctx = setupTest();
 
-  const code = await ctx.run('start', { SMALL_PORT: '70000' });
+  const code = await ctx.run('start', { SMALL_PORT: port });
 
   expect({ code, lines: ctx.lines }).toStrictEqual({
     code: 1,

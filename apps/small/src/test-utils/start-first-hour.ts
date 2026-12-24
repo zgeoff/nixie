@@ -1,4 +1,4 @@
-import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
@@ -78,7 +78,6 @@ export async function startFirstHour(startMs: number) {
         send: () => Promise.reject(new Error('the scripted model sends nothing')),
       },
       harness: () => scripted.provider,
-      guest: null,
       runtime,
 
       // A replay takes real time, whatever the hour of the test is.
@@ -160,6 +159,14 @@ export async function startFirstHour(startMs: number) {
       clock,
       lines,
       model: scripted,
+
+      // Whether a file that nixie wrote, such as its store or a backup, holds the key in the open.
+      readIsKeyOnDisk: () =>
+        readdirSync(folder, { recursive: true, withFileTypes: true }).some(
+          (entry) =>
+            entry.isFile() &&
+            readFileSync(join(entry.parentPath, entry.name)).includes(CARRIER_KEY),
+        ),
 
       // Your browser, on the session that signed in last.
       openClient,

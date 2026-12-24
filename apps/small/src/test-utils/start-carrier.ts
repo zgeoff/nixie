@@ -15,6 +15,9 @@ export interface Carrier {
 
   // Answers no redirect from here on, though it books each.
   readonly fallSilent: () => void;
+
+  // Neither books nor answers the next redirect, as when a connection drops on the way.
+  readonly loseNextRedirect: () => void;
   readonly dispose: () => Promise<void>;
 }
 
@@ -22,7 +25,7 @@ export interface Carrier {
 export function startCarrier(key: string): Carrier {
   const asked: [string, string | null][] = [];
   const bookings: Booking[] = [];
-  const mood = { isSilent: false };
+  const mood = { isSilent: false, losesNext: false };
 
   const toAnswer = (booking: Booking) =>
     Response.json({ booking: `RD${String(bookings.indexOf(booking) + 1)}` });
@@ -45,6 +48,12 @@ export function startCarrier(key: string): Carrier {
 
       const booking = bookingSchema.parse(body);
 
+      if (mood.losesNext) {
+        mood.losesNext = false;
+
+        return new Promise<Response>(() => {});
+      }
+
       bookings.push(booking);
 
       return mood.isSilent ? new Promise<Response>(() => {}) : toAnswer(booking);
@@ -63,6 +72,9 @@ export function startCarrier(key: string): Carrier {
     bookings,
     fallSilent: () => {
       mood.isSilent = true;
+    },
+    loseNextRedirect: () => {
+      mood.losesNext = true;
     },
     dispose: () => server.stop(true),
   };
