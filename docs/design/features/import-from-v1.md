@@ -95,8 +95,8 @@ await session.act('owner', 'models.choose', { conversation, taskModels });
   once.
 - Nothing fires, sends or asks during the import. A reminder that came due while nixie was off says
   that it is late.
-- Kept secrets come in through `secrets.importKept`, and locks through the vault's `importLocks`.
-  The import stops on a locked entry with no recovery copy, and names it.
+- Kept secrets come in through `secrets.importKept`, and locks through the vault's `importLocks`. A
+  locked entry with no recovery copy stops the import, by name.
 - IDs stay, so a link in an old message still opens what it names.
 - A trial on a copy of a real v1 store comes before the move. It shows records with no key, and
   kinds of record that the import does not know. An early trial refused the store for records with

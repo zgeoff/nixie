@@ -157,7 +157,7 @@ readDeviceName: WiredReadPort<[sessionID: string], string | null>; // built
 const asked = await signedIn.taps.ask({ sessionID, purpose, salt });
 // → { kind: 'asked', options, passkeys: [{ passkeyID, credentialID }] } or { kind: 'no-passkey' }
 // salt: from the vault, for the key that a passkey derives. Devices never sees that key
-// passkeys: for a page that offers only the passkeys with a copy of the locks' private half
+// passkeys: for a page that offers only the passkeys with a copy of the lock's key
 
 const tap = await signedIn.taps.verify({ sessionID, purpose, evidence });
 // → { kind: 'tapped', passkeyID, presence, settle } or { kind: 'refused', why: 'lapsed' }
@@ -321,8 +321,8 @@ Passkeys:
 - The options name each live passkey as excluded. With `endsOthers` they name none, because those
   passkeys end in the same write.
 - `endsOthers` works only with a host code. Locked secrets then stay closed until you type the
-  recovery code, which gives the new passkey its own copy of their private half.
-- `onAdded` gets the passkey whose tap allowed the new one, or null for a code. The vault keeps the
+  recovery code, which gives the new passkey a copy of the lock's key.
+- An added passkey names the passkey whose tap allowed it, or null for a code. The vault keeps the
   new copy only when that passkey holds one.
 - `devices.revoke-passkey` asks `readNeeds` of `passkeyHooks` in its own write, and refuses when it
   answers anything.

@@ -330,7 +330,7 @@ type WirePreview =
 | The health answer                                                                              | [backup and health](backup-and-health.md)       | the listener                                                     |
 
 The module imports the kernel's types, the contract and `libs/`. It declares the ports it needs from
-devices, files and secrets.
+devices, files, secrets and whatever holds locks.
 
 ## Designer's calls and assumptions
 
