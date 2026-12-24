@@ -69,9 +69,17 @@ export function createWorkingLine(options: WorkingLineOptions) {
     turn: OpenTurn,
     signal: AbortSignal,
   ): Promise<string | null> => {
-    const read = await context.read((tx) =>
-      options.readCalls(tx.wired, { threadID: turn.threadID, turn: 'open', limit: CALLS_READ }),
-    );
+    // Both in one transaction, so the ask sees each forget that these words don't.
+    const seen = await context.read(async (tx) => {
+      const query = { threadID: turn.threadID, turn: 'open', limit: CALLS_READ } as const;
+
+      const read = await options.readCalls(tx.wired, query);
+      const lastForgetSeq = await tx.readLastForgetSeq();
+
+      return { read, lastForgetSeq };
+    });
+
+    const read = seen.read;
 
     if (read.turn?.turnID !== turn.turnID || read.calls.length === 0) {
       return null;
@@ -82,6 +90,7 @@ export function createWorkingLine(options: WorkingLineOptions) {
       system: `${options.readPersona()}\n\n${INSTRUCTIONS}`.trim(),
       prompt: formatCalls(read.calls),
       maxTokens: 256,
+      lastForgetSeq: seen.lastForgetSeq,
       signal,
     });
 

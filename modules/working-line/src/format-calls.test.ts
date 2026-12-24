@@ -4,10 +4,18 @@ import { formatCalls } from './format-calls.ts';
 test('it writes one line for each call, with what came back when it ended', () => {
   const text = formatCalls([
     { name: 'seeds_find', input: '{"kind":"pea"}', outcome: 'done', result: 'two packets' },
-    { name: 'beds_dig', input: '{"bed":"north"}', outcome: null, result: null },
+    { name: 'beds_dig', input: '{"bed":"north"}', outcome: 'done', result: null },
   ]);
 
-  expect(text).toBe('seeds_find {"kind":"pea"} done two packets\nbeds_dig {"bed":"north"}');
+  expect(text).toBe('seeds_find {"kind":"pea"} done two packets\nbeds_dig {"bed":"north"} done');
+});
+
+test('it names a call that still runs by its tool alone, because only its end says whether it is private', () => {
+  const text = formatCalls([
+    { name: 'locker_write', input: '{"code":"4412"}', outcome: null, result: null },
+  ]);
+
+  expect(text).toBe('locker_write');
 });
 
 test('it names a private call by its tool and outcome alone', () => {
@@ -21,5 +29,5 @@ test('it cuts the input and the result to 510 bytes each, and never inside a cha
     { name: 'sky_look', input: '☂'.repeat(600), outcome: 'done', result: '☀'.repeat(600) },
   ]);
 
-  expect(text).toBe(`sky_look ${'☂'.repeat(167)} done ${'☀'.repeat(168)}`);
+  expect(text).toBe(`sky_look ${'☂'.repeat(170)} done ${'☀'.repeat(170)}`);
 });

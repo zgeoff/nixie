@@ -35,7 +35,6 @@ const questionsRoute = createRoute({
 const activityRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/activity',
-  validateSearch: readActivitySearch,
   component: ActivityRoute,
 });
 

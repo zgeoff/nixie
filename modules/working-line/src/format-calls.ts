@@ -7,15 +7,19 @@ export function formatCalls(
 ): string {
   return calls
     .map((call) => {
-      const given = cutBytes(`${call.name} ${call.input ?? ''}`);
-      const cameBack = cutBytes(`${call.outcome ?? ''} ${call.result ?? ''}`);
+      // Only its end says whether a call is private, so one that still runs shows its name alone.
+      if (call.outcome === null) {
+        return call.name;
+      }
 
-      return `${given} ${cameBack}`.trim();
+      return [call.name, cutBytes(call.input ?? ''), call.outcome, cutBytes(call.result ?? '')]
+        .filter((part) => part !== '')
+        .join(' ');
     })
     .join('\n');
 }
 
-// Room for both what a call was given and what came back, even when a page is very long.
+// Room for what a call was given and for what came back, even when a page is very long.
 const MAX_BYTES = 510;
 
 function cutBytes(text: string): string {
