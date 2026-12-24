@@ -290,17 +290,14 @@ test.each([400, 429, 500, 503])(
   },
 );
 
-test('it bills nothing when nixie never reached the listener', async () => {
+test("it hands on the network's own refusal, from which nixie tells whether the question left", async () => {
   const ctx = setupTest();
 
-  ctx.line.fetch = () =>
-    Promise.reject(new SendRefusedError('nixie did not contact it', { canClear: true }));
+  const refusal = new SendRefusedError('nixie did not contact it');
 
-  await expect(ctx.ask()).rejects.toMatchObject({
-    message: "the listener couldn't take the recording",
-    mayHaveChanged: false,
-    canClear: false,
-  });
+  ctx.line.fetch = () => Promise.reject(refusal);
+
+  await expect(ctx.ask()).rejects.toBe(refusal);
 });
 
 test('it keeps the charge of a question that broke off after it left', async () => {

@@ -55,9 +55,12 @@ async function readReply(line: GeminiLine, request: GeminiRequest) {
       throw error;
     }
 
-    // Before a reply, a refusal means that nothing left nixie. Anything else broke off on the way.
-    throw request.isBilled && (progress.hasReply || !(error instanceof SendRefusedError))
-      ? failures.brokeOff()
-      : failures.notTaken();
+    if (!request.isBilled) {
+      throw failures.notTaken();
+    }
+
+    // The network refuses a request before it left, and also cuts one off once the key goes. Only the
+    // kernel knows which, and only by the network's own error, so that one goes on as it is.
+    throw error instanceof SendRefusedError && !progress.hasReply ? error : failures.brokeOff();
   }
 }

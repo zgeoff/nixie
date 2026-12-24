@@ -6,6 +6,7 @@ import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { buildWAVBytes, createShed } from '@heynixie/files/test-utils';
+import { checkNetworkPass } from '@heynixie/kernel';
 import { startStandInGemini } from '@heynixie/listener-gemini/test-utils';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
@@ -48,8 +49,15 @@ async function setupTest() {
     // Gemini's address leads to the stand-in, and nothing else is there.
     network: {
       localOrigins: new Set(),
-      fetch: (_pass, url, init) =>
-        fetch(url.replace('https://generativelanguage.googleapis.com/v1beta', gemini.url), init),
+      fetch: (pass, url, init) => {
+        // As the real network does, so nixie knows that a request left.
+        checkNetworkPass(pass, url);
+
+        return fetch(
+          url.replace('https://generativelanguage.googleapis.com/v1beta', gemini.url),
+          init,
+        );
+      },
       connect: () => Promise.reject(new Error('the test opens no socket')),
     },
   });
@@ -227,6 +235,32 @@ test('it raises no card for an answer that was lost, and keeps its charge', asyn
       },
     },
     { kind: 'done', value: [] },
+    0.00925,
+  ]);
+});
+
+test('it keeps the charge of a question that Gemini has when you disconnect', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+
+  const sent = await ctx.sendRecording('Keep this.');
+
+  ctx.gemini.replyTo('POST /v1beta/interactions', () => new Promise<Response>(() => {}));
+
+  const asking = ctx.askIn(CONVERSATION_THREAD_ID, sent);
+
+  await waitFor(() => {
+    expect(ctx.gemini.requests).toHaveLength(1);
+  });
+
+  await ctx.you.act('recordings.disconnect', {});
+
+  const asked = await asking;
+  const used = await ctx.readRecordingsUsed();
+
+  expect([asked, used]).toMatchObject([
+    { kind: 'sent', outcome: { kind: 'failed', mayHaveGone: true } },
     0.00925,
   ]);
 });
