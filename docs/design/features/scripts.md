@@ -51,8 +51,8 @@ await act('code.read-sent', { fileIDs: ['fle_9c2e', 'fle_3k9a'] }); // => { sent
 - **A forgotten file gets the same answer as an unknown one.** The assistant hears that the file
   isn't open to it and may have been forgotten. The files service gives one answer for an unknown
   file, a forgotten one and one that isn't the asker's. A short ID that names nothing nixie knows,
-  or names something other than a file, gets a different answer before that. So a thread that
-  guesses a short ID can learn that the ID exists, and never what it names or whose it is.
+  or something other than a file, gets a different answer before that. So a thread that guesses one
+  can learn that it exists, and never what it names or whose it is.
 - **A forget during a code run lets the program end, and then keeps nothing of it,** when the
   forgotten thing was an input. v1 destroys the sandbox when you forget the conversation. nixie
   still does that when you forget or stop the thread that asked.
@@ -229,9 +229,8 @@ isPrivate: (_input, output) => output.isPrivate,
   output closed until you open it, as it does for a read of that note. This doesn't cover the files
   that the program wrote, or a later code run that reads them.
 - `code.run` declares `isPrivate` only when the app wires `notes`. The kernel can't tell whether a
-  refused, failed or waiting call would have been private, so it closes every one of them on the
-  activity page for an operation that declares it. With notes, you therefore open a refused or
-  failed code run to read why, even when it read no note.
+  refused, failed or waiting call would have been private. It therefore closes every one of them on
+  the activity page for an operation that declares it.
 
 ### The card
 
@@ -259,20 +258,24 @@ Run a python program in a sandbox with no network
 | `code.ran`            | `files`, the IDs of the files it wrote, and `streams`, NEW | what the program printed | `quotes` each file, note, page and skill it read                                     |
 | `code.file-sent`, NEW | the file's ID                                              | nothing                  | `copies` what the message copies: the code run that wrote the file, or else the file |
 
-The files service keeps each file as a copy of the code run. It keeps a kept stream as a copy of
-each input too, because a forget of an input takes what the program printed, but never goes on from
-there to a copy of the code run.
+The files service keeps each file as a copy of the code run. It keeps a stream as a copy of each
+input too, because a forget of an input takes the code run's output and not the files that copy the
+code run. Without that, the words would stay in a file that no page lists.
 
-A kept stream can outlast one kind of forget. A program reads a file that an earlier code run wrote,
-or one that came with a message, and you then forget that code run or that message. The file goes,
-and so does what the later program printed, but the later code run's kept stream stays. To remove
-that stream, forget the later code run. The tables `code_runs` and `code_outputs` hold IDs alone,
-apart from one new column.
+A forget leaves one kept stream behind, because it follows a copy one step only. A program reads a
+file that an earlier code run wrote, or one that came with a message, and you then forget that code
+run or that message. The file goes, and so does what the later program printed, but its kept stream
+stays. To remove the stream, forget the later code run.
+
+The tables `code_runs` and `code_outputs` hold IDs alone, apart from one new column.
 
 **Kept streams.** `code.ran` gains the clear field `streams`, the IDs from `files` that are kept
 streams. `code_outputs` gains the column `is_stream`, which `code.send-file` reads to refuse one.
 Every `code.ran` and `code.run-imported` event holds the field, which is empty when the code run has
-no kept stream. The import marks v1's kept streams too, and leaves them off the Files page.
+no kept stream. The import marks v1's kept streams too, and leaves them off the Files page. It makes
+each one a copy of the files and notes that v1's record of the call names. It brings no page or
+stored image of v1, so there is nothing to forget there. That record gives a skill by its name
+alone, so a forget of a skill leaves an imported stream.
 
 **Sent files.** `code.send-file` appends `code.file-sent` in the same transaction as the message.
 Its subject is a new one, `code.send`. The new table `code_sends` holds the event's ID and the
@@ -295,6 +298,19 @@ to tell a photo of yours from a picture that a program drew.
 There is no page for code runs. The activity page shows the program and its output, the
 [Files page](files.md) lists what it wrote, and a sent file shows in the conversation. Forgetting a
 file that a code run wrote forgets the whole code run, and the page says so first.
+
+Such a forget takes the files, what the program printed, and each message that sent one of the
+files. The confirmation says "The program stays, and so does the caption of each file it sent." The
+line is the same wherever you start the forget, and comes before the general one, which says that
+replies and memories can still repeat the text. The confirmation also says that a later code run
+which read one of the files keeps a full copy of any output past 32 KiB until you forget that code
+run. Two things stay, because [a forget is narrow](../../decisions/0072-forget-is-narrow.md):
+
+- the caption of a sent file, in the input and the card of the action that sent it;
+- the program and the caption as the model wrote them, in its transcript, with any words of a file
+  that the program spells out.
+
+For a file that v1 sent, v1's own record of that call keeps the caption too.
 
 ## When something goes wrong
 
