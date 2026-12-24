@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import type { Changed } from '@heynixie/agent';
 import { toBroughtReach } from '@heynixie/kernel';
 import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { startAssistantHost } from './start-assistant-host.ts';
 import type { AssistantHostOptions } from './start-assistant-host.ts';
@@ -501,6 +502,70 @@ test('it shows a file of a message to the user, the model and a read of the reco
       isError: false,
       text: expect.stringContaining(shownID),
     }),
+  });
+});
+
+test('it reads back what the user and the assistant said as it is, and fences what others said', async () => {
+  const ctx = await setupTest();
+
+  ctx.script(
+    { text: 'Tonight, then.' },
+    { text: 'Noted.' },
+    { toolUses: [{ name: 'log_read', input: { include: ['user', 'assistant', 'others'] } }] },
+    { text: 'That is all of it.' },
+  );
+
+  await ctx.post({ text: 'Water the beans?' });
+  await ctx.relay('The gate is open', [{ start: 0, end: 8, source: 'pasted' }]);
+  await ctx.post({ text: 'What did we say?' });
+
+  const result = ctx.requests.at(-1)?.messages.at(-1);
+
+  invariant(result?.role === 'result', 'the model read a result');
+
+  const [page = '', ...fenced] = result.text.split('\n');
+  const read: unknown = JSON.parse(page);
+
+  expect({ page: read, fenced }).toStrictEqual({
+    page: {
+      entries: [
+        {
+          messageID: expect.stringMatching(/^msg_/u),
+          who: 'user',
+          atMs: expect.any(String),
+          text: 'Water the beans?',
+          isCut: false,
+        },
+        {
+          messageID: expect.stringMatching(/^msg_/u),
+          who: 'assistant',
+          atMs: expect.any(String),
+          text: 'Tonight, then.',
+          isCut: false,
+        },
+        {
+          messageID: expect.stringMatching(/^msg_/u),
+          who: 'others',
+          sentBy: { feature: 'devices' },
+          atMs: expect.any(String),
+          text: expect.stringMatching(
+            /^\(text from outside nixie, in the block fenced [0-9a-f]{12}-1\)$/u,
+          ),
+          pasted: [{ start: 0, end: 8, source: 'pasted' }],
+          isCut: false,
+        },
+        expect.objectContaining({ who: 'assistant', text: 'Noted.' }),
+        expect.objectContaining({ who: 'user', text: 'What did we say?' }),
+      ],
+      next: null,
+    },
+    fenced: [
+      expect.stringMatching(
+        /^<tool-result source="untrusted" field="entries\.2\.text" fence="[0-9a-f]{12}-1">$/u,
+      ),
+      'The gate is open',
+      expect.stringMatching(/^<\/tool-result fence="[0-9a-f]{12}-1">$/u),
+    ],
   });
 });
 

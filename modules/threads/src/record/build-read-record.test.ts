@@ -9,7 +9,7 @@ import { buildJobs } from '../test-utils/build-jobs.ts';
 import { buildDesk, buildScript } from '../test-utils/index.ts';
 import type { DeskScope } from '../test-utils/index.ts';
 import { threads } from '../threads.ts';
-import type { Text } from '../types.ts';
+import type { PastedSpan, Text } from '../types.ts';
 
 async function setupTest() {
   const user: Actor = { id: 'user', label: 'User' };
@@ -134,8 +134,13 @@ async function setupTest() {
     },
 
     // A message from the user, and the thread's answer to it.
-    say: async (words: string) => {
-      await host.host.capability(user, ['desk.post']).act('desk.post', { threadID: 'home', words });
+    say: async (words: string, pasted: PastedSpan[] = []) => {
+      await host.host.capability(user, ['desk.post']).act('desk.post', {
+        threadID: 'home',
+        words,
+        ...(pasted.length === 0 ? {} : { pasted }),
+      });
+
       await host.runWorker('threads.desk-1');
     },
     tell: (threadID: string, value: Text, from?: string) =>
@@ -690,6 +695,27 @@ test('it marks the pasted part of what the user wrote, counted from the text sho
     [[{ start: 1991, end: 2000, source: 'pasted' }]],
     [[{ start: 1991, end: 2008, source: 'pasted' }]],
   ]);
+});
+
+test("it marks the pasted part of the user's own message", async () => {
+  const ctx = await setupTest();
+
+  await ctx.say('see this: the ferry leaves at nine', [{ start: 10, end: 34, source: 'pasted' }]);
+
+  const listed = await ctx.readPage({ include: ['user'] });
+
+  expect(listed).toStrictEqual({
+    entries: [
+      {
+        messageID: expect.any(String),
+        who: 'user',
+        text: 'see this: the ferry leaves at nine',
+        pasted: [{ start: 10, end: 34, source: 'pasted' }],
+        isCut: false,
+      },
+    ],
+    next: null,
+  });
 });
 
 test('it reads a short message whole in one page, from another thread', async () => {

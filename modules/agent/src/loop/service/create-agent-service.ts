@@ -1,5 +1,5 @@
 import type { PartReport, Scope, WiredRead, WiredTx } from '@heynixie/kernel';
-import type { Step } from '@heynixie/threads';
+import type { Message, Step } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
 import { AGENT_SERVICE } from '../../constants.ts';
 import type { ModelChoice, ThreadMessage } from '../../types.ts';
@@ -32,6 +32,7 @@ import { createHooks } from './create-hooks.ts';
 import { createWaitingThreads } from './create-waiting-threads.ts';
 import { openChosenProvider } from './open-chosen-provider.ts';
 import { runUntilHeard } from './run-until-heard.ts';
+import { toMessage } from './to-message.ts';
 import type { AgentOptions, AgentService, ChosenModel, MessageReader } from './types.ts';
 
 const NO_MODEL_WAIT: ModelWait = {
@@ -80,7 +81,10 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
     silentAfterMs: options.silentAfterMs ?? DEFAULT_LOOP_SETTINGS.silentAfterMs,
   };
 
-  type Reads = Pick<AgentService, 'readOpenTurnID' | 'readRetry' | 'wordForUser'> & {
+  type Reads = Pick<
+    AgentService,
+    'readOpenTurnID' | 'readRetry' | 'wordForUser' | 'wordMessage'
+  > & {
     readonly readTurnsReport: () => Promise<PartReport>;
   };
 
@@ -115,6 +119,11 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
       invariant(held.reads !== null, 'the agent has not started');
 
       return held.reads.wordForUser(wired, message, threadID);
+    },
+    wordMessage: (wired, recent, threadID) => {
+      invariant(held.reads !== null, 'the agent has not started');
+
+      return held.reads.wordMessage(wired, recent, threadID);
     },
     ...createAgentReads(loop, options.scrubText),
     access: 'feature-code',
@@ -163,6 +172,17 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
           }),
         );
 
+      // One try, for words that nothing asks for again.
+      const wordOnce = async (wired: WiredRead, message: Message, threadID: string) => {
+        const worded = await surface.wordMessage(wired, message, {
+          threadID,
+          findOperation: context.findOperation,
+          isForUser: true,
+        });
+
+        return worded.text;
+      };
+
       held.reads = {
         readOpenTurnID: (threadID) =>
           readTranscript(threadID, (records) => collectOpenTurn(records)?.turnID ?? null),
@@ -178,15 +198,8 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
               return pickTurnsReport(records);
             }),
           ),
-        wordForUser: async (wired, message, threadID) => {
-          const worded = await surface.wordMessage(wired, message, {
-            threadID,
-            findOperation: context.findOperation,
-            isForUser: true,
-          });
-
-          return worded.text;
-        },
+        wordForUser: wordOnce,
+        wordMessage: (wired, recent, threadID) => wordOnce(wired, toMessage(recent), threadID),
       };
 
       const runTurns = async <S extends Scope>(step: Step<S>, running: RunningThreads<S>) => {

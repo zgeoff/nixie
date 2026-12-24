@@ -1,5 +1,6 @@
 import { defineFeature, done } from '@heynixie/kernel';
 import type { ActionResult, LateNotice, Scope, WiredTx, WriteTx } from '@heynixie/kernel';
+import { pick } from '@zgeoff/std';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import { lateResult, runStopped, text, wakeLimitReached } from '../messages/own-types.ts';
@@ -72,7 +73,17 @@ const callsSchema = z.array(
   z.object({ id: z.string(), operation: z.string(), input: z.unknown() }),
 );
 
-const POST = z.object({ threadID: z.string(), words: z.string() });
+const PASTED = z.object({
+  start: z.int(),
+  end: z.int(),
+  source: z.enum(['pasted', 'dropped']),
+});
+
+const POST = z.object({
+  threadID: z.string(),
+  words: z.string(),
+  pasted: z.array(PASTED).exactOptional(),
+});
 
 // A note one feature leaves another, read by its words.
 export const note = threads.messages.type({
@@ -280,7 +291,11 @@ export function buildDesk(options: DeskOptions) {
 
           await messages.deliver(tx.wired, input.threadID, 'text', {
             key: tx.action.id,
-            value: { text: input.words, ...(session === undefined ? {} : { session: session.id }) },
+            value: {
+              text: input.words,
+              ...pick(input, ['pasted']),
+              ...(session === undefined ? {} : { session: session.id }),
+            },
             copies: [],
             wake: true,
             from: { action: tx.action },

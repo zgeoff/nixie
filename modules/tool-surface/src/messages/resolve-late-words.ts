@@ -88,7 +88,7 @@ async function resolveSettledWords(
   const actionID = await readActionID(parts, late.result, reader);
 
   const isPrivate = 'isPrivate' in late.result && late.result.isPrivate;
-  const result = isPrivate ? PRIVATE_TEXT : (renderSent(parts, late.result) ?? outcome.text);
+  const result = isPrivate ? PRIVATE_TEXT : outcome.text;
 
   const lines = [
     renderSettledLine(picked, { actionID, tool: listing.toolName }),
@@ -143,14 +143,6 @@ async function readActionID(
   );
 
   return shortID ?? result.actionID;
-}
-
-// What a send returned, when its operation made no result of its own from it. No schema describes it,
-// so all of it reads as outside text.
-function renderSent(parts: SurfaceParts, result: ActionResult): string | null {
-  return result.kind === 'sent' && result.outcome.kind === 'done' && result.outcome.sent !== null
-    ? renderOutsideText(JSON.stringify(result.outcome.sent), parts.host.newFence())
-    : null;
 }
 
 interface LateCall {

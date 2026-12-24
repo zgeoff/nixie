@@ -184,6 +184,7 @@ const set = await kit.uses.waits.set(tx.wired, {
 type SetWait =
   | { kind: 'set'; waitID: string; recent: readonly Recent[] } // it delivers none of them
   | { kind: 'refused'; path: 'on' | 'match' | 'windowMs' | 'untilMs'; reason: string };
+// It also carries its message type, under a key that only threads can set, so the agent can word it.
 type Recent = { atMs: number; type: string; value: JsonValue; copies: readonly SubjectRef[] };
 
 // The message that tells a thread that its own wait broke. The words say that it goes on when the

@@ -100,6 +100,8 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     isRecordSearchable: true,
     giveFiles: needs.files.give,
     homeZone: parts.homeZone,
+    wordRecent: (wired, recent, threadID): Promise<string | null> =>
+      running.wordMessage(wired, recent, threadID),
   });
 
   const readZone = threading.readZone;

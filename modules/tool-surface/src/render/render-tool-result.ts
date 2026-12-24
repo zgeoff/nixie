@@ -7,6 +7,7 @@ import { UNKNOWN_SEND_TEXT } from '../constants.ts';
 import type { ToolSurfaceOptions } from '../types.ts';
 import { pickHoldText } from './pick-hold-text.ts';
 import { renderInputIssues } from './render-input-issues.ts';
+import { renderWithNote } from './render-with-note.ts';
 
 export interface ResultView {
   // The name the model calls the operation by.
@@ -59,7 +60,7 @@ export function renderToolResult(result: ActionResult, view: ResultView): Render
       isError: true,
       text:
         rejected.earlierShortID === undefined
-          ? 'This call was rejected by the owner, so it did not run.'
+          ? renderWithNote('This call was rejected by the owner, so it did not run.', rejected.note)
           : `The owner declined this same action earlier in this run (\`${rejected.earlierShortID}\`), so it asks nothing more. Do not propose it again.`,
     }))
     .with({ kind: 'withdrawn', by: { kind: 'changed' } }, () => ({
@@ -151,13 +152,18 @@ function renderSending(sending: Extract<ActionResult, { kind: 'sending' }>): str
   return `${standing}, so do not make this call again.`;
 }
 
+// What a send returned shows when its operation made no result of its own from it. No schema describes
+// it, so all of it reads as outside text.
 function renderSent(
   sent: Extract<ActionResult, { kind: 'sent' }>,
   view: ResultView,
 ): RenderedResult {
   return match(sent.outcome)
     .returnType<RenderedResult>()
-    .with({ kind: 'done' }, () => ({ isError: false, text: 'Done.' }))
+    .with({ kind: 'done' }, (done) => ({
+      isError: false,
+      text: done.sent === null ? 'Done.' : renderOutsideText(JSON.stringify(done.sent), view.fence),
+    }))
     .with({ kind: 'failed', mayHaveGone: true }, (failed) => ({
       isError: true,
       text: `There will be no further attempts. ${UNKNOWN_SEND_TEXT} The last try ended with:\n${renderOutsideText(failed.reason, view.fence)}`,

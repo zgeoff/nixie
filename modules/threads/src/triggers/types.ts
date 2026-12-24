@@ -12,9 +12,10 @@ import type {
 } from '@heynixie/kernel';
 import type { Selectable } from 'kysely';
 import type { z } from 'zod';
+import type { typeKey } from '../messages/type-key.ts';
 import type { OperationsFor } from '../runs/pick-allowed.ts';
 import type { ThreadsTables, WaitOwner } from '../schema/types.ts';
-import type { Delivered, Delivery, MessageType } from '../types.ts';
+import type { AnyMessageType, Delivered, Delivery, MessageType } from '../types.ts';
 import type { KnownTriggers, Waiter } from './collect-triggers.ts';
 import type { WaitGrant } from './pick-wait-triggers.ts';
 
@@ -322,6 +323,9 @@ export interface Recent {
   readonly type: string;
   readonly value: JsonValue;
   readonly copies: readonly SubjectRef[];
+
+  // The type itself, which words the value.
+  readonly [typeKey]: AnyMessageType;
 }
 
 export type SetWait =
@@ -408,12 +412,12 @@ export interface WaitDefaults {
   readonly recentCount: number;
 }
 
-// Words a recent match as its message would read on the thread.
+// Words a recent match as its message would read on the thread, or null to leave them to its type.
 export type WordRecent = (
   wired: WiredRead,
   recent: Recent,
   threadID: string,
-) => string | Promise<string>;
+) => Promise<string | null>;
 
 // Who hears a firing: a waiter, which names the thread, or the thread itself.
 export type HearTarget =

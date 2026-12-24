@@ -2156,7 +2156,7 @@ test('it keeps the words of a message and of its answer out of every data file w
 });
 
 test.each([
-  { name: 'log_read', input: {}, shows: /"text":null[^]*\nNoted\.\n/u },
+  { name: 'log_read', input: {}, shows: /"text":null.*"text":"Noted\."/u },
   {
     name: 'kernel_activity',
     input: { newestFirst: true },

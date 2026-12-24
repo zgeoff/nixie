@@ -86,17 +86,24 @@ const pasted = z.strictObject({
 const fromThread = z.strictObject({ thread: field.id(THREAD_SUBJECT_TYPE) });
 const fromFeature = z.strictObject({ feature: z.string() });
 
-const entry = z.strictObject({
+const said = z.strictObject({
   messageID: field.id(MESSAGE_SUBJECT_TYPE),
-  who: speaker,
-  sentBy: z.union([fromThread, fromFeature]).exactOptional(),
+  who: z.enum(['user', 'assistant']),
   atMs: field.time(),
-  text: field.outsideText().nullable(),
+  text: z.string().nullable(),
   pasted: z.array(pasted).exactOptional(),
   fileIDs: z.array(field.file()).exactOptional(),
   isCut: z.boolean(),
 });
 
+// Only the words of others read as text from outside, so the user's own never pass for a stranger's.
+const passedOn = said.extend({
+  who: z.literal('others'),
+  sentBy: z.union([fromThread, fromFeature]),
+  text: field.outsideText().nullable(),
+});
+
+const entry = z.union([said, passedOn]);
 const output = z.strictObject({ entries: z.array(entry), next: z.string().nullable() });
 
 const refusal = z.strictObject({

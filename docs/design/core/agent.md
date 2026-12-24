@@ -221,12 +221,9 @@ interface AgentOptions<Profile> {
 
 interface AgentService {
   // …existing fields
-  // For what a new wait just missed, which is no delivered message and has no sender.
-  wordMessage: (
-    wired: WiredRead,
-    message: Pick<Message, 'type' | 'value' | 'atMs'>,
-    threadID: string,
-  ) => Promise<string | null>;
+  // For what a new wait just missed, which is no delivered message and has no sender. A read that fails
+  // gives a sentence that says so, and the wait stands.
+  wordMessage: (wired: WiredRead, recent: Recent, threadID: string) => Promise<string | null>;
   // For your own pages. The words are those that the model of the thread `threadID` reads.
   wordForUser: (wired: WiredRead, message: Message, threadID: string) => Promise<string | null>;
 }

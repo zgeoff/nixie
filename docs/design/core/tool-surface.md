@@ -46,7 +46,7 @@ flowchart LR
 | Names most tools in the singular, such as `skill_read` and `reminder_set`                                    | changed, built  | A tool has the name of its operation, such as `skills_read`, which a rule and the log use too. A few keep v1's name, such as `log_read`                                |
 | Shows a late result with a message number and an attempt, and marks your own data as if it came from outside | changed, built  | A late result shows the action's short ID and who approved it. Only words from outside are marked                                                                      |
 | Writes a tool's name with a dot in the words of another tool, such as `rule.propose_mandate`                 | changed, built  | The words use the name that the assistant calls, such as `rule_propose_mandate`                                                                                        |
-| Reads what was said and what a tool returned with one tool, `log_read`                                       | changed, built  | `log_read` gives what was said, and `results_read` what the thread's own tools returned                                                                                |
+| Reads what was said and what a tool returned with one tool, `log_read`                                       | changed, built  | `log_read` gives what was said, with only the words of others marked as text from outside, and `results_read` what the thread's own tools returned                     |
 
 v2 already has the forms, the short IDs, the markers around text from outside, the times and the
 words of results. The code and its tests move with no change in behaviour.
@@ -324,18 +324,19 @@ already began with input that reads differently, it answers what became of the f
 
 ### Each kind of answer
 
-| Answer                                                                                                         | What the model reads                                                                                                     |
-| -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `denied`                                                                                                       | `wordRuling` with the whole reason, a line for each condition that failed included. A deny that a tap would lift says so |
-| `done`, `refused`, `asked`, `rejected`, `withdrawn`, `expired`, `invalid`, `revoked`, `unreachable`, `stopped` | the words it has today                                                                                                   |
-| `sending`                                                                                                      | No answer yet, and that it comes in a message                                                                            |
-| `sending` with `heldBy`                                                                                        | The send waits for a pause, which pause, and that it goes when the pause ends                                            |
-| `sent`                                                                                                         | the words it has today                                                                                                   |
-| `sent`, `failed` or `abandoned` with `mayHaveGone`                                                             | No answer came and it may have happened, so look before you repeat it. This also holds for `failed` after a refusal      |
-| `failed` with `tooLate`, and no `mayHaveGone`                                                                  | It was not sent, because its time had passed, and nothing went out                                                       |
-| `failed`, any other                                                                                            | the words it has today                                                                                                   |
-| `over-limit`                                                                                                   | How many such actions this task run may take, and that this one did not happen                                           |
-| `diverged`                                                                                                     | never reached, because each caller acts through `actOnce`                                                                |
+| Answer                                                                                             | What the model reads                                                                                                     |
+| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `denied`                                                                                           | `wordRuling` with the whole reason, a line for each condition that failed included. A deny that a tap would lift says so |
+| `done`, `refused`, `asked`, `withdrawn`, `expired`, `invalid`, `revoked`, `unreachable`, `stopped` | the words it has today                                                                                                   |
+| `sending`                                                                                          | No answer yet, and that it comes in a message                                                                            |
+| `sending` with `heldBy`                                                                            | The send waits for a pause, which pause, and that it goes when the pause ends                                            |
+| `rejected`                                                                                         | That you rejected it, then your note word for word when you gave one                                                     |
+| `sent`                                                                                             | What the far side answered, marked as text from outside, or `Done.` when it gave no answer                               |
+| `sent`, `failed` or `abandoned` with `mayHaveGone`                                                 | No answer came and it may have happened, so look before you repeat it. This also holds for `failed` after a refusal      |
+| `failed` with `tooLate`, and no `mayHaveGone`                                                      | It was not sent, because its time had passed, and nothing went out                                                       |
+| `failed`, any other                                                                                | the words it has today                                                                                                   |
+| `over-limit`                                                                                       | How many such actions this task run may take, and that this one did not happen                                           |
+| `diverged`                                                                                         | never reached, because each caller acts through `actOnce`                                                                |
 
 ### Messages
 
