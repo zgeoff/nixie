@@ -214,15 +214,15 @@ type Listed = {
 that has passed, an edit that passes none of its three fields, and what `checkSchedule` refuses, in
 its own sentence. The other refusals carry a `kind` and a `sentence`, as `time.skip` does:
 
-| Kind                           | When                                                                 |
-| ------------------------------ | -------------------------------------------------------------------- |
-| `not-found`                    | no reminder has the ID                                               |
-| `delivered`, `cancelled`       | it came, or was cancelled, so nothing but a forget works on it       |
-| `comes-once`                   | a skip or a snooze of a one-time reminder. Edit or cancel it         |
-| `past`, `not-later`, `too-far` | a snooze, by `checkPostpone`. The last two name the time in the way  |
-| `past`                         | a set or an edit that you approve after its time                     |
-| `no-next-time`                 | a skip or a snooze of a repeat with no time left                     |
-| `unreadable`                   | an edit of a reminder whose words can't be read. Cancel or forget it |
+| Kind                           | When                                                                                     |
+| ------------------------------ | ---------------------------------------------------------------------------------------- |
+| `not-found`                    | no reminder has the ID                                                                   |
+| `delivered`, `cancelled`       | it came, or was cancelled, so nothing but a forget works on it                           |
+| `comes-once`                   | a skip or a snooze of a one-time reminder. Edit or cancel it                             |
+| `past`, `not-later`, `too-far` | a snooze, by `checkPostpone`. The last two name the time in the way                      |
+| `past`                         | a set or an edit that you approve after its time                                         |
+| `no-next-time`                 | a skip or a snooze of a repeat with no time left                                         |
+| `unreadable`                   | an edit, a skip or a snooze of a reminder whose words can't be read. Cancel or forget it |
 
 **Cards.** Each shows the name, the note, the time in words and the next time. On a set or an edit
 you can change the name, the note and a single time, and a schedule shows in words only. A card for
