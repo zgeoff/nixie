@@ -1,6 +1,6 @@
 # The prod check
 
-After a release starts, check the nixie you run through the `prod` target of `bun verify`. Hand back
+After a release starts, check the user's nixie through the `prod` target of `bun verify`. Hand back
 each doctor check's result and each read's result.
 
 `prod` holds a real person's data, so you only read it:

@@ -3,7 +3,7 @@ name: verify
 description:
   "Uses nixie the way its user would with `bun verify`, on a pull request's preview or a local test
   build with a scripted model, and records a verdict of what you checked. Load it before you check a
-  change in the running app, drive a feature, put the verdicts in a PR, or check the nixie you run
+  change in the running app, drive a feature, put the verdicts in a PR, or check the user's nixie
   after a release."
 metadata:
   wringer-template: 'sha256:e167803bf7f2'

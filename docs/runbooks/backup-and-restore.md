@@ -187,10 +187,10 @@ after the backup comes back.
 When `nixie start` refuses a store because of the release you changed to, read how to go back in the
 `wayBack` of its `nixie.start_refused` log line.
 
-- **When it says that nothing in the store was changed,** start the release named in that line.
-- **When it says that the store was upgraded,** do these steps:
+- **When it says that nothing in the store was changed:** start the release that the line names.
+- **When it says that the store was upgraded:**
 
-  1. Run the `nixie restore` command in that line, with the release that printed it.
+  1. Run the `nixie restore` command that it prints, with the release that printed it.
 
      Expect:
      `restored <data_path> from <copy_folder>; the store is as it was before the upgrade, with no new hold`.
