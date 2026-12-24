@@ -57,7 +57,7 @@ export function collectNotebookLinks(
     if (uses > 1) {
       refusals.push({
         code: 'link-record-reused',
-        detail: `${uses} v1 links name record ${sequence} as their notebook.linked record, which only one link can have; the v1 notebook tables disagree with its history, so restore the v1 store from a backup, stop v1 and import again`,
+        detail: `${uses} v1 links name record ${sequence} as their notebook.linked record, which only one link can have; the v1 notebook tables disagree with its history, so restore the v1 store from a backup made before that, stop v1 and import again`,
       });
     }
   }
@@ -182,7 +182,7 @@ function pickExcludedLink(row: V1LinkRow, context: LinkContext): LeftOutLink {
       kind: 'refused',
       code: 'link-note-missing',
       detail:
-        'starts at a note that is missing or forgotten in v1; restore the v1 store from a backup, stop v1 and import again',
+        'starts at a note that is missing or forgotten in v1; restore the v1 store from a backup made before that, stop v1 and import again',
     };
   }
 
@@ -192,7 +192,7 @@ function pickExcludedLink(row: V1LinkRow, context: LinkContext): LeftOutLink {
     return {
       kind: 'refused',
       code: 'link-record-mismatch',
-      detail: `names record ${row.reason_seq}, which is not its notebook.linked record; restore the v1 store from a backup, stop v1 and import again`,
+      detail: `names record ${row.reason_seq}, which is not its notebook.linked record; restore the v1 store from a backup made before that, stop v1 and import again`,
     };
   }
 
@@ -227,7 +227,7 @@ function pickKeptLink(row: V1LinkRow, context: LinkContext): KeptLink {
       kind: 'refused',
       code: 'link-note-missing',
       detail:
-        'starts at a note that is missing or forgotten in v1; restore the v1 store from a backup, stop v1 and import again',
+        'starts at a note that is missing or forgotten in v1; restore the v1 store from a backup made before that, stop v1 and import again',
     };
   }
 
@@ -238,7 +238,7 @@ function pickKeptLink(row: V1LinkRow, context: LinkContext): KeptLink {
       kind: 'refused',
       code: 'link-target-missing',
       detail:
-        'points at a note or record that is missing in v1; remove the link in v1, stop it and import again',
+        'points at a note or record that is missing in v1; restore the v1 store from a backup made before that, stop v1 and import again',
     };
   }
 
@@ -246,7 +246,7 @@ function pickKeptLink(row: V1LinkRow, context: LinkContext): KeptLink {
     return {
       kind: 'refused',
       code: 'link-type-unsupported',
-      detail: `has the type ${row.type}, which this release does not know; remove the link in v1, stop it and import again`,
+      detail: `has the type ${row.type}, which this release does not know; restore the v1 store from a backup made before that, stop v1 and import again`,
     };
   }
 
@@ -256,7 +256,7 @@ function pickKeptLink(row: V1LinkRow, context: LinkContext): KeptLink {
     return {
       kind: 'refused',
       code: 'link-record-mismatch',
-      detail: `names record ${row.reason_seq}, which is not its notebook.linked record; restore the v1 store from a backup, stop v1 and import again`,
+      detail: `names record ${row.reason_seq}, which is not its notebook.linked record; restore the v1 store from a backup made before that, stop v1 and import again`,
     };
   }
 
