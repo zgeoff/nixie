@@ -8,7 +8,7 @@ import type { RulesScope } from '../schema/rules-tables.ts';
 import type { OperationArguments, RuledAction, StoredRule } from '../types.ts';
 import type { KeptAnswer, SuggestionDeps } from './types.ts';
 
-// Stands for an argument that the kept answer leaves out. No check fits a symbol.
+// Stands for an argument that the kept answer leaves out.
 const UNKNOWN_ARGUMENT = Symbol('unknown argument');
 
 export interface DecidedAnswer {
@@ -54,9 +54,14 @@ export async function readIsDecided(
   };
 
   const given = Object.fromEntries([...unknown].map((name) => [name, UNKNOWN_ARGUMENT]));
-  const opened = rules.map((rule) => openBlocks(rule, unknown));
 
-  return [known, { ...known, ...given }].every((input) => isDecided(opened, { ...action, input }));
+  const readable = rules
+    .filter((rule) => rule.body?.checks?.some((check) => isUnknown(check.arg, unknown)) !== true)
+    .map((rule) => openBlocks(rule, unknown));
+
+  return [known, { ...known, ...given }].every((input) =>
+    isDecided(readable, { ...action, input }),
+  );
 }
 
 // Only the first words of a command are kept, so each is judged as those words with one more after
@@ -73,16 +78,21 @@ function toJudgedInput(
   );
 }
 
-// The arguments that the action may have given and that no kept answer holds.
+// With no argument marked as free text, a kept answer holds none of them.
 function collectUnknownArguments(
   args: KeptAnswer['args'],
   taken: OperationArguments,
 ): ReadonlySet<string> {
   const open = Object.keys(taken.pins).filter((name) => taken.pins[name] === 'any');
+  const unkept = [...open, ...(taken.contentArgs ?? taken.argumentNames)];
 
-  return new Set(
-    [...open, ...(taken.contentArgs ?? [])].filter((name) => !Object.hasOwn(args, name)),
-  );
+  return new Set(unkept.filter((name) => !Object.hasOwn(args, name)));
+}
+
+function isUnknown(path: string, unknown: ReadonlySet<string>): boolean {
+  const [name = path] = path.split('.');
+
+  return unknown.has(name);
 }
 
 // A block with a check on an unknown argument may spare the action, so it is read without that check.
@@ -100,23 +110,17 @@ function openBlocks(rule: StoredRule, unknown: ReadonlySet<string>): StoredRule 
   return { ...rule, body: { ...rule.body, except } };
 }
 
-function isUnknown(path: string, unknown: ReadonlySet<string>): boolean {
-  const [name = path] = path.split('.');
-
-  return unknown.has(name);
-}
-
 // The code of the condition library for a value of no type it knows, such as a symbol.
 const UNKNOWN_ARGUMENT_CODE = 'unsupported_type';
 
 function isDecided(rules: readonly StoredRule[], action: RuledAction): boolean {
   const context = { condition: toConditionInput(action) };
 
-  const readable = rules.filter(
+  const checkable = rules.filter(
     (rule) =>
       rule.body === null ||
       findConditionError(rule.body, action, context)?.code !== UNKNOWN_ARGUMENT_CODE,
   );
 
-  return pickRuling(readable, action, () => context).credits.length > 0;
+  return pickRuling(checkable, action, () => context).credits.length > 0;
 }
