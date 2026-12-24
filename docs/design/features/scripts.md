@@ -327,16 +327,21 @@ Such a forget takes the files, what the program printed, and each message that s
 files. The confirmation is the same wherever you start the forget, and its own lines come before the
 general one, which says that replies and memories can still repeat the text:
 
-| When                                       | What the confirmation says                                                                                                                                                                                                                 |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| You forget a code run                      | "The program stays in nixie's own record, and the caption of each file it sent stays too."                                                                                                                                                 |
-| Another code run may have read its files   | "If another code run read one of them, what that run printed goes too, with the full copy of a long output. The files that run wrote stay until you forget it, and may still hold the words."                                              |
-| It wrote no file that the Files page lists | "nixie forgets the whole code run: its output, with the full copy of a long output." The second line then says "read that copy" in place of "read one of them".                                                                            |
-| You forget a message with files            | "If a code run read one of them, what that run printed goes too. The files it wrote stay, and so does the full copy of a long output. They may still hold the words. To take the full copy too, forget the file first, on the Files page." |
+| When                                              | What the confirmation says                                                                                                                                                                                                                 |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| You forget a code run                             | "The program stays in nixie's own record, and the caption of each file it sent stays too."                                                                                                                                                 |
+| Another code run may have read its files          | "If another code run read one of them, what that run printed goes too, with the full copy of a long output. The files that run wrote stay until you forget it, and may still hold the words."                                              |
+| It wrote no file that the Files page lists        | "nixie forgets the whole code run: its output, with the full copy of a long output." The second line then says "read that copy" in place of "read one of them".                                                                            |
+| Its result is private, and you have not opened it | "The result of this run is private, so nixie forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a long output. To take those too, choose Keep, press Show private, and then forget it."        |
+| You forget a message with files                   | "If a code run read one of them, what that run printed goes too. The files it wrote stay, and so does the full copy of a long output. They may still hold the words. To take the full copy too, forget the file first, on the Files page." |
+
+Once you open a private result, the page shows which code run it was, so the forget takes the whole
+code run. The page never opens the result by itself, because nixie notes each time you do.
 
 For a single file, the second line opens with "If a code run read it,". A code run from v1 that read
-the file can keep what it printed, and the import's report says so, once and with the number of such
-code runs. Two things stay, because [a forget is narrow](../../decisions/0072-forget-is-narrow.md):
+the file can keep what it printed, and the import's report gives the number of such code runs once,
+as `runsWithoutInputs`. Two things stay, because
+[a forget is narrow](../../decisions/0072-forget-is-narrow.md):
 
 - the caption of a sent file, in the input and the card of the action that sent it;
 - the program and the caption as the model wrote them, in its transcript, with any words of a file
