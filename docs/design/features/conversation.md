@@ -103,7 +103,8 @@ Everything else stays as in v1. These behaviours are easy to miss:
 - Stop cancels mail and other sends that are queued.
 - Tools show however far back you scroll.
 - A message between the assistant and a task is one line that opens it on the task's page.
-- A line tells the assistant when you forget a message, and a setting turns that line off.
+- A line tells the assistant when you forget a message, and the app's code can turn that line off
+  with `tellsForgets`. Memory, moments and the notebook have the same option.
 - Blank space that you typed at either end of a message goes before it sends.
 - The page follows new messages only while you are at its end, and a link opens at its message.
 - The page says how full the context is, where a summary replaced older messages, and when a summary
