@@ -269,7 +269,7 @@ interface Recall {
   indexLeftOut: { topics: number; items: number }; // NEW
   news: { itemID, shortID, change, wordsVersion, text: string | null, by, threadID }[]; // NEW. 10 at most
   newsLeftOut: number; // NEW
-  seq: number; // NEW. The next toldSeq
+  seq: number; // NEW. The next toldSeq: the place of the last change to memory, or the last forget
   related: RecalledItem[]; // NEW
 }
 ```
@@ -345,7 +345,7 @@ The thread remembers what it was told as shown items:
 shownItems: [
   'memory:5c1e…@4', // a fact, at the version that last changed its words or its end time
   'memory-pinned:all@0', // as today, with one per pin
-  'memory-news:all@48213', // NEW. Told of every change up to this place in the log
+  'memory-news:all@48213', // NEW. Told of every memory change up to this place in the log
 ];
 
 // The distribution passes this to the tool surface beside the one of skills, so a turn lists the
