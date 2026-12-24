@@ -519,13 +519,6 @@
         {
           "side": "v2",
           "thread": "conversation",
-          "part": "the tool moments_read",
-          "digest": "ceb3f4ba932a",
-          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
           "part": "the tool moments_reflect",
           "digest": "f1078ad16799",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
@@ -582,13 +575,6 @@
         {
           "side": "v2",
           "thread": "task",
-          "part": "the tool moments_read",
-          "digest": "ceb3f4ba932a",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
           "part": "the tool moments_reflect",
           "digest": "f1078ad16799",
           "steps": [6]
@@ -612,6 +598,20 @@
           "thread": "task",
           "part": "the tool moments_unlink",
           "digest": "b17c8e3257c0",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool moments_read",
+          "digest": "68ceace611b4",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool moments_read",
+          "digest": "68ceace611b4",
           "steps": [6]
         }
       ]
