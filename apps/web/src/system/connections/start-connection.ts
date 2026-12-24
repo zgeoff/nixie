@@ -32,12 +32,18 @@ interface ConnectionState {
   socket: ConnectionSocket | null;
   isOpen: boolean;
   isOver: boolean;
-  failures: number;
+
+  // the drops since the connection last stayed open for a while
+  drops: number;
   stopTimer: () => void;
 }
 
 // A socket can hang for minutes when the network changed under it, and no error tells.
 export const openLimitMs = 30_000;
+
+// A connection that nixie closes soon after it opens each time waits longer and longer, because each
+// opening runs the operation again.
+export const steadyAfterMs = 30_000;
 
 // Opens the live connection of an operation, and opens it again after a drop by running the operation
 // again, until it ends or the caller closes it. It stays open while the page is off screen, because a
@@ -50,7 +56,7 @@ export function startConnection<Name extends OperationName>(
     socket: null,
     isOpen: false,
     isOver: false,
-    failures: 0,
+    drops: 0,
     stopTimer: () => {},
   };
 
@@ -78,11 +84,11 @@ export function startConnection<Name extends OperationName>(
   };
 
   const drop = (): void => {
-    state.failures = state.isOpen ? 0 : state.failures + 1;
+    state.drops += 1;
 
     leaveSocket();
 
-    state.stopTimer = nixie.startTimer(open, pickReconnectDelay(state.failures));
+    state.stopTimer = nixie.startTimer(open, pickReconnectDelay(state.drops));
 
     options.onChange({ kind: 'waiting' });
   };
@@ -96,6 +102,10 @@ export function startConnection<Name extends OperationName>(
       state.stopTimer();
 
       state.isOpen = true;
+
+      state.stopTimer = nixie.startTimer(() => {
+        state.drops = 0;
+      }, steadyAfterMs);
 
       options.onChange({ kind: 'open', value: result.value });
     } else if (result.kind === 'stopped') {

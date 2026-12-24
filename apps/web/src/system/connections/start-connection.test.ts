@@ -1,7 +1,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { buildStubSockets } from '../test-utils/build-stub-sockets.ts';
 import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
-import { openLimitMs, startConnection } from './start-connection.ts';
+import { openLimitMs, startConnection, steadyAfterMs } from './start-connection.ts';
 import type { ConnectionChange } from './types.ts';
 
 function setupTest() {
@@ -98,6 +98,32 @@ test('it waits longer after each try that fails', async () => {
   const third = await ctx.timer.advanceToNext();
 
   expect([first, second, third]).toStrictEqual([1000, 2000, 4000]);
+});
+
+test('it waits longer each time nixie closes it soon after it opened, until it stays open', async () => {
+  const ctx = setupTest();
+
+  ctx.sockets.opened[0]?.accept(ctx.opened);
+  ctx.sockets.opened[0]?.drop(4408);
+
+  const first = await ctx.timer.advanceToNext();
+
+  ctx.sockets.opened[1]?.accept(ctx.opened);
+  ctx.sockets.opened[1]?.drop(4408);
+
+  const second = await ctx.timer.advanceToNext();
+
+  ctx.sockets.opened[2]?.accept(ctx.opened);
+  ctx.timer.advance(steadyAfterMs);
+  ctx.sockets.opened[2]?.drop(4408);
+
+  const afterSteady = await ctx.timer.advanceToNext();
+
+  expect({ first, second, afterSteady }).toStrictEqual({
+    first: 1000,
+    second: 2000,
+    afterSteady: 1000,
+  });
 });
 
 test.each([
