@@ -172,7 +172,7 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
           }),
         );
 
-      // Nothing asks for these words again, so isForUser gives them one try.
+      // Nothing asks for these words again, so they get the one try that a user's own page gets.
       const wordOnce = async (wired: WiredRead, message: Message, threadID: string) => {
         const worded = await surface.wordMessage(wired, message, {
           threadID,
