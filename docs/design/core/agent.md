@@ -110,7 +110,7 @@ clear part of each event, each field optional but zone
   agent.request-ended    cutBy 'restart' | 'forget' | 'user', retryAtMs
   agent.compacted        zone, null only in an import, cause, only 'threshold' so far, and tokensBefore. A read derives what the summary left
 sealed part
-  agent.opened           tools, as built: the whole form of each tool that started loaded or was carried in
+  agent.opened           tools, as built: the whole form of each tool that started loaded or was carried in, with its catalog
   agent.opened           groups, each with its name, about, isFromOutside and waiting
   agent.tool-use-ended   changed, loads (the whole form of each tool it loaded)
   agent.input            changed, from a late result
@@ -263,10 +263,10 @@ sent with.
 
 ### Tools on demand
 
-- The digest that opens a new transcript covers the prompt and `loaded`, never `carried` or
-  `groups`.
+- The digest that opens a new transcript covers the prompt and `loaded`, never `carried`, `groups`
+  or the `catalog` of a tool, which lists [what it can call](./tool-surface.md#on-demand).
 - The groups follow the opening's status lines. Later, the turn's news names the tools that came and
-  went.
+  went, and the names that a `catalog` gained or lost.
 - A result's `loads` are sent as it first held them, byte for byte, until its record goes. Their
   names outlive the words, so `readTools` gets them as `carried`. They carry over whenever a
   compaction, a changed prompt or model, an expiry or a forget opens a transcript. A fresh start

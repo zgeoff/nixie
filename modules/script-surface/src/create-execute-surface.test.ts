@@ -63,7 +63,11 @@ async function setupTest() {
 
     // Another tool that the turn uses, and what it then saw.
     other: string | null;
-    seen: { readonly tools: readonly string[]; readonly other: ToolOutcome } | null;
+    seen: {
+      readonly tools: readonly string[];
+      readonly functions: readonly string[] | undefined;
+      readonly other: ToolOutcome;
+    } | null;
   } = {
     uses: [],
     signal: new AbortController().signal,
@@ -174,6 +178,7 @@ async function setupTest() {
 
           turns.seen = {
             tools: list.loaded.map((tool) => tool.name),
+            functions: list.loaded.find((tool) => tool.name === 'execute')?.catalog?.names,
             other: await surface.use(buildUse(turns.other, 'other', {})),
           };
         }
@@ -1669,11 +1674,29 @@ test('it gives the model execute and the two tools for what it starts, and point
 
   expect(seen).toStrictEqual({
     tools: ['execute', 'execute_result', 'execute_stop'],
+    functions: expect.any(Array),
     other: expect.objectContaining({
       kind: 'invalid',
       text: 'You have no tool named shed_look. Call it from a script, with execute.',
     }),
   });
+});
+
+test('it lists every function that the thread may use, and none that it may not', async () => {
+  const ctx = await setupTest();
+
+  ctx.table.bench = ['yard.plant', 'yard.dig', 'shed.open-door', 'scripts.run'];
+  ctx.turns.other = 'shed_look';
+
+  await ctx.run([]);
+
+  const seen = await waitFor(() => {
+    invariant(ctx.turns.seen !== null, 'the turn has not run yet');
+
+    return ctx.turns.seen;
+  });
+
+  expect(seen.functions).toStrictEqual(['nixie.shed.openDoor', 'nixie.yard.plant']);
 });
 
 test('it says what an area can do, with the form of each function', async () => {

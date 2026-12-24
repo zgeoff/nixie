@@ -1,0 +1,12 @@
+import { expect, test } from 'bun:test';
+import { pickGuidance } from './pick-guidance.ts';
+
+test.each([
+  ['Waters a bed. Use it at dawn.', 'Waters a bed.'],
+  ['Lists the beds. dry says which need water.', 'Lists the beds.'],
+  ['Waters 2.5 litres into a bed', 'Waters 2.5 litres into a bed'],
+  ['Waters a bed\n  at dawn. Use it often.', 'Waters a bed at dawn.'],
+  ['', ''],
+])('it takes the first sentence of %j', (description, guidance) => {
+  expect(pickGuidance(description)).toBe(guidance);
+});

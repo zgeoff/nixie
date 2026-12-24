@@ -146,6 +146,14 @@ interface ToolList {
   groups: readonly ToolGroup[];
 }
 
+interface ToolSpec {
+  name: string;
+  description: string;
+  inputSchema: JsonObject;
+  // What the tool can call, such as the functions of execute. The model reads text after the description
+  catalog?: { text: string; names: readonly string[] };
+}
+
 interface ToolGroup {
   name: string; // the feature, or the server that brought the tools
   about: string | null;
@@ -252,7 +260,10 @@ already began with input that reads differently, it answers what became of the f
 ### On demand
 
 - The digest that opens a new transcript covers the prompt and the tools that start loaded. It
-  leaves out `carried` and `groups`.
+  leaves out `carried`, `groups` and each tool's `catalog`.
+- A transcript keeps each `catalog` as it opened. When a name in one comes or goes, the turn's news
+  names it, as it does a tool. A fixed list puts the `catalog` in the tool's description, because
+  its runner keeps no transcript.
 - `carried` is what the last transcript opened with as carried and what its results loaded, so a
   tool survives a second compaction too.
 - The opening block gives each group's line, then the waiting names. It sits outside the system

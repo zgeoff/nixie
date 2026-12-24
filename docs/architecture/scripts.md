@@ -29,6 +29,39 @@ and stop a script are one, the regular tools are another, and neither knows of t
 [choice of tool sets](../decisions/0070-a-distribution-chooses-the-model-tools.md) belongs to a
 distribution.
 
+## What the model can call
+
+`execute` ends with a list of every function that the thread may use, and none that it may not.
+Under one line for each area, a function has its name, a sketch of its input and the first sentence
+of its operation's description:
+
+```text
+reminders: set and change reminders for anything owed by a time.
+nixie.reminders.set({ text: string; dueAtMs: string }) — Sets a one-time reminder and returns its ID.
+```
+
+With the list, a model calls most functions right the first time. Without it, the model spends one
+or more scripts on finding out what there is. nixie builds the list from what each operation already
+has, by the same code that checks a script's calls, so a feature author writes nothing for it, and a
+function can't be listed and then be missing. The list holds every function, however many there are,
+because a function that isn't listed is one that the model rarely looks for.
+
+An input whose sketch passes 400 characters shows as `see help`. That is about twice the longest
+sketch of an ordinary operation, and it holds back the few that would take a page.
+`nixie.scripts.help({ area })` gives a script every field of an area with its description, and what
+each function returns.
+
+A transcript keeps the list as it opened, because a changed tool opens a new transcript, and the
+model would lose what it read. When functions come or go, such as when a server connects, the turn's
+news names them, and the next transcript lists them. Help and the calls themselves always use what
+is there now. A function whose input changed in an upgrade keeps its old sketch until then. A call
+in the old form is refused, and the reason names the field.
+
+A connected server writes the names of its fields as well as its descriptions. The list puts all of
+a server's words in quotes on the line of their function, with each quote and line break escaped, so
+no server can write a line that passes for one of nixie's. The area's line says that the words come
+from outside.
+
 ## The same path each time
 
 A replay hears its answers in the order that the script first heard them, so nixie stores an answer

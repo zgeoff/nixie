@@ -1,7 +1,10 @@
 import { isRecord } from '@zgeoff/std';
 
-// A JSON schema as a short TypeScript type, with each field's description beside it.
-export function renderType(schema: unknown): string {
+// whole puts each field's description beside it, and sketch leaves them out.
+type TypeDetail = 'whole' | 'sketch';
+
+// A JSON schema as a short TypeScript type.
+export function renderType(schema: unknown, detail: TypeDetail = 'whole'): string {
   if (!isRecord(schema)) {
     return 'unknown';
   }
@@ -17,15 +20,15 @@ export function renderType(schema: unknown): string {
   const branches = schema['anyOf'] ?? schema['oneOf'];
 
   if (Array.isArray(branches)) {
-    return branches.map((branch: unknown) => renderBranch(branch)).join(' | ');
+    return branches.map((branch: unknown) => renderBranch(branch, detail)).join(' | ');
   }
 
   if (schema['type'] === 'array') {
-    return `(${renderType(schema['items'])})[]`;
+    return `(${renderType(schema['items'], detail)})[]`;
   }
 
   if (isRecord(schema['properties'])) {
-    return renderFields(schema['properties'], schema['required']);
+    return renderFields(schema['properties'], schema['required'], detail);
   }
 
   const type = schema['type'];
@@ -38,22 +41,26 @@ export function renderType(schema: unknown): string {
 }
 
 // A branch can say what choosing it means, such as when a trigger fires.
-function renderBranch(branch: unknown): string {
-  return `${renderType(branch)}${renderNote(branch)}`;
+function renderBranch(branch: unknown, detail: TypeDetail): string {
+  return `${renderType(branch, detail)}${renderNote(branch, detail)}`;
 }
 
-function renderNote(schema: unknown): string {
-  return isRecord(schema) && typeof schema['description'] === 'string'
+function renderNote(schema: unknown, detail: TypeDetail): string {
+  return detail === 'whole' && isRecord(schema) && typeof schema['description'] === 'string'
     ? ` /* ${schema['description']} */`
     : '';
 }
 
-function renderFields(fields: Readonly<Record<string, unknown>>, required: unknown): string {
+function renderFields(
+  fields: Readonly<Record<string, unknown>>,
+  required: unknown,
+  detail: TypeDetail,
+): string {
   const names: readonly unknown[] = Array.isArray(required) ? required : [];
 
   const shown = Object.entries(fields).map(
     ([name, field]) =>
-      `${name}${names.includes(name) ? '' : '?'}: ${renderType(field)}${renderNote(field)}`,
+      `${name}${names.includes(name) ? '' : '?'}: ${renderType(field, detail)}${renderNote(field, detail)}`,
   );
 
   return shown.length === 0 ? '{}' : `{ ${shown.join('; ')} }`;

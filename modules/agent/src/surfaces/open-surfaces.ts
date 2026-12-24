@@ -4,6 +4,7 @@ import { hideOperations } from './hide-operations.ts';
 import { listOthersOperations } from './list-others-operations.ts';
 import { buildToolSpecs } from './list/build-tool-specs.ts';
 import { createToolWords } from './list/create-tool-words.ts';
+import { foldCatalog } from './list/fold-catalog.ts';
 import { readOffered } from './list/read-offered.ts';
 import { makeMessageWording } from './messages/make-message-wording.ts';
 import { renderListingForm } from './render/render-listing-form.ts';
@@ -65,15 +66,19 @@ export function openSurfaces(
 
   return {
     wordMessage: makeMessageWording(parts),
-    forStep: (step, listOptions) =>
-      joinTools(
+    forStep: (step, listOptions) => {
+      const tools = joinTools(
         opened.map((one) =>
           one.surface.forStep(
             buildSurfaceStep(parts, hideOperations(step, one.hidden), listOptions),
             listOptions,
           ),
         ),
-      ),
+      );
+
+      // Nothing outside the agent's own loop keeps a list as its transcript opened.
+      return listOptions?.list === 'fixed' ? foldCatalogs(tools) : tools;
+    },
   };
 }
 
@@ -141,5 +146,16 @@ function buildSurfaceStep(
         })),
       ),
     runToolUse: (use, runOptions) => run(parts, step, use, runOptions),
+  };
+}
+
+function foldCatalogs(tools: ToolSurface): ToolSurface {
+  return {
+    ...tools,
+    readTools: async (asked) => {
+      const list = await tools.readTools(asked);
+
+      return { ...list, loaded: list.loaded.map((tool) => foldCatalog(tool)) };
+    },
   };
 }

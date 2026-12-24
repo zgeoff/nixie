@@ -608,6 +608,53 @@ test('it tells the next turn once of a tool that came, on the transcript it has'
   }).toStrictEqual({ told: 1, openings: 1 });
 });
 
+test('it keeps what a tool can call as the transcript opened, and tells the next turn once of what came', async () => {
+  const shed = { names: ['shed.rake'] };
+
+  const ctx = await setupTest({
+    tools: [
+      {
+        name: 'shed_run',
+        description: 'Runs a program.',
+        inputSchema: {},
+        get catalog() {
+          return { text: `It can call ${shed.names.join(', ')}.`, names: shed.names };
+        },
+        answer: () => Promise.reject(new Error('nothing calls it')),
+      },
+    ],
+  });
+
+  ctx.script({ text: 'One.' }, { text: 'Two.' }, { text: 'Three.' });
+
+  await ctx.say('Hi.');
+  await ctx.settle();
+
+  shed.names = ['shed.rake', 'shed.sweep'];
+
+  await ctx.say('What is new?');
+  await ctx.settle();
+  await ctx.say('And now?');
+  await ctx.settle();
+
+  const records = await ctx.readRecords();
+
+  expect({
+    read: ctx.requests.map(
+      (request) => request.tools.find((tool) => tool.name === 'shed_run')?.description,
+    ),
+    told: ctx
+      .readEvents(2)
+      .flat()
+      .filter((text) => text.endsWith('New tools: shed.sweep.')).length,
+    openings: records.filter((record) => record.kind === 'opened').length,
+  }).toStrictEqual({
+    read: Array.from({ length: 3 }, () => 'Runs a program.\n\nIt can call shed.rake.'),
+    told: 1,
+    openings: 1,
+  });
+});
+
 test('it tells of a pause that held a mail back behind 64 messages that wake nobody', async () => {
   const ctx = await setupTest();
 

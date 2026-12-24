@@ -1,6 +1,17 @@
 import { expect, test } from 'bun:test';
 import { renderType } from './render-type.ts';
 
+test('it leaves the descriptions out of a sketch', () => {
+  const when = {
+    description: 'When to water',
+    anyOf: [{ const: 'dawn', description: 'As the sun rises' }, { type: 'null' }],
+  };
+
+  const schema = { type: 'array', items: { type: 'object', properties: { when } } };
+
+  expect(renderType(schema, 'sketch')).toBe('({ when?: "dawn" | null })[]');
+});
+
 test.each([
   [{ type: 'string' }, 'string'],
   [{ type: ['string', 'null'] }, 'string | null'],

@@ -33,6 +33,7 @@ export { createModelWords } from './words/create-model-words.ts';
 export type { ModelWordsOptions } from './words/create-model-words.ts';
 export { makeFenceSource } from './words/make-fence-source.ts';
 export { fillOwnerText } from './words/render/fill-owner-text.ts';
+export { renderOutsideLine } from './words/render/render-outside-line.ts';
 export { renderOutsideFields } from './words/render/render-outside-fields.ts';
 export { renderOutsideText } from './words/render/render-outside-text.ts';
 export { toSentenceStart } from './words/render/to-sentence-start.ts';
