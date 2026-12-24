@@ -1,5 +1,6 @@
 import type { Description } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
+import { renderQuoted } from '../mandate/render-quoted.ts';
 import { renderRuleWords } from '../mandate/render-rule-words.ts';
 import type { ChangeInput } from '../schema/constants.ts';
 import type { RuleBody } from '../types.ts';
@@ -60,18 +61,6 @@ function renderEffect(ruling: RuleBody['ruling']): string {
     .with('ask', () => 'makes nixie ask you first')
     .with('deny', () => 'stops nixie from acting')
     .exhaustive();
-}
-
-// The characters that turn the direction of the text around them or start a new line, which JSON leaves
-// as they are.
-const TURNING = /[\p{Bidi_Control}\p{Zl}\p{Zp}]/gu;
-
-// A name in quotes that nothing in it can close, and that shows in the order it was written.
-function renderQuoted(name: string): string {
-  return JSON.stringify(name).replaceAll(
-    TURNING,
-    (mark) => `U+${(mark.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0')}`,
-  );
 }
 
 function buildRuleFields(label: string, body: RuleBody, zone: string): Description['fields'] {

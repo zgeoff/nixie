@@ -1356,3 +1356,43 @@ test('it moves a card you put off here to the new ones once it returns, and leav
     approves: rendered.getByRole('button', { name: /^Approve all/u }).textContent,
   }).toStrictEqual({ cards: 1, leavesLine: true, approves: 'Approve all 2 routine' });
 });
+
+test('it holds the place of the count for a moment after it goes, so a press meant for it lands on nothing else', async () => {
+  const ctx = setupTest();
+  const timer = buildStubTimer();
+
+  ctx.stub.updateValue('kernel.questions', []);
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <QuestionsPage />
+    </LiveProvider>,
+    { nixie: { ...ctx.nixie, now: timer.now, startTimer: timer.startTimer } },
+  );
+
+  await rendered.findByText('Nothing waits for your approval.');
+
+  ctx.stub.updateValue('kernel.questions', [buildMockQuestion()]);
+  ctx.pushEvent('kernel.question-raised');
+
+  await rendered.findByRole('button', { name: '1 new action' });
+
+  // It ends on another device.
+  ctx.stub.updateValue('kernel.questions', []);
+  ctx.pushEvent('kernel.question-raised');
+
+  await waitFor(() => {
+    expect(rendered.queryByRole('button', { name: '1 new action' })).toBeNull();
+  });
+
+  const isHeld = rendered.queryByText('1 new action') !== null;
+
+  act(() => {
+    timer.advance(700);
+  });
+
+  expect({ isHeld, isHeldAfter: rendered.queryByText('1 new action') !== null }).toStrictEqual({
+    isHeld: true,
+    isHeldAfter: false,
+  });
+});

@@ -341,6 +341,44 @@ test('it proposes the words for the end of a part, against the version it read',
   ]);
 });
 
+test('it offers the rules of the task it created, once the task has its ID', () => {
+  const replies = buildScriptedReplies(
+    {
+      text: 'The offer waits for you.',
+      task: {
+        name: 'Tidy notes',
+        brief: 'Forget the old ones.',
+        reply: 'Tidied.',
+        ongoing: true,
+        actions: ['notebook_forget'],
+        grant: true,
+      },
+    },
+    { nowMs: () => 0 },
+  );
+
+  const body = buildScriptedBody([
+    { name: 'tasks_create', input: { name: 'Tidy notes' }, result: '{"taskID":"tsk_a1"}' },
+  ]);
+
+  expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
+    { name: 'tool_search', input: { query: 'tasks_create', limit: 1 } },
+    {
+      name: 'tasks_create',
+      input: {
+        name: 'Tidy notes',
+        brief: 'Forget the old ones.',
+        ongoing: true,
+        actions: ['notebook_forget'],
+      },
+    },
+    { name: 'tool_search', input: { query: 'rules_grant_task', limit: 1 } },
+    { name: 'rules_grant_task', input: { taskID: 'tsk_a1' } },
+    'The offer waits for you.',
+    'Tidied.',
+  ]);
+});
+
 test('it reads each skill before the reply', () => {
   const replies = buildScriptedReplies(
     { text: 'I read both.', skillRead: { names: ['tide-tables', 'bird-log'] } },

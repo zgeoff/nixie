@@ -26,6 +26,13 @@ const startedTaskSchema = z.strictObject({
 
   // what starts the task each time, such as a schedule; absent, the task starts now
   when: toolInputSchema.optional(),
+
+  // a task that stays open after its report, and the only tools it may use
+  ongoing: z.boolean().optional(),
+  actions: z.array(z.string().min(1)).min(1).optional(),
+
+  // with true, the model then offers the card with the rules that let the task run without asking
+  grant: z.boolean().optional(),
 });
 
 const effectsSchema = z.array(z.string().min(1)).min(1);

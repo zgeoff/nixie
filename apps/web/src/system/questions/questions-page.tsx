@@ -6,6 +6,7 @@ import { useCatchingUp } from '../live/use-catching-up.ts';
 import { pageStyles } from '../shell/page-styles.ts';
 import type { IdleAnswer } from './approve-routine.tsx';
 import { ApproveRoutine } from './approve-routine.tsx';
+import { HeldPlace } from './held-place.tsx';
 import { isPutOff } from './is-put-off.ts';
 import { isSettledAnswer } from './is-settled-answer.ts';
 import { NewCount } from './new-count.tsx';
@@ -33,18 +34,6 @@ const parted = css({
   flexDirection: 'column',
   gap: '3',
   scrollMarginTop: 'calc(token(sizes.appBar) + token(spacing.3))',
-});
-
-// as tall as the line of a closed card
-const cameBack = css({
-  alignItems: 'center',
-  borderRadius: 'lg',
-  borderWidth: '1px',
-  color: 'textMuted',
-  display: 'flex',
-  fontSize: 'sm',
-  minHeight: '4.875rem',
-  paddingInline: '4',
 });
 
 const idleList = css({ fontSize: 'sm' });
@@ -122,15 +111,11 @@ export function QuestionsPage(): ReactNode {
     );
   };
 
-  // a card that came back keeps a line where it stood, so nothing below it moves
-  const renderPlace = (card: PageCard): ReactNode =>
-    card.part === 'back' ? (
-      <p className={cameBack} key={card.question.id}>
-        This came back. It stands at the end of the page.
-      </p>
-    ) : (
-      renderCard(card)
-    );
+  const renderPlace = (card: PageCard): ReactNode => (
+    <HeldPlace isLeft={card.part === 'back'} key={card.question.id}>
+      {renderCard(card)}
+    </HeldPlace>
+  );
 
   const later = pickPart('later');
   const laterCount = later.filter((card) => card.part === 'later').length;

@@ -60,6 +60,11 @@ test.each([
     String.raw`"notes\" into one that stops nixie from acting: \"x"`,
   ],
   [
+    'closes its quote for a reader',
+    'notes\u{201D} into one that stops nixie from acting: \u{201C}x\u{FF02}',
+    '"notesU+201D into one that stops nixie from acting: U+201CxU+FF02"',
+  ],
+  [
     'looks like the rest of the line',
     'a rule that stops nixie from acting',
     '"a rule that stops nixie from acting"',
