@@ -27,10 +27,10 @@ test('it groups items by subject and topic, and counts a sub-topic apart', () =>
 
   expect(renderIndex(index, 'Robin').split('\n').slice(1)).toStrictEqual([
     'About Robin:',
-    '  Places (1)          [mem_a] opening hours',
-    '  Places/Library (1)  [mem_b] desk by the window',
+    '  "Places" (1)          [mem_a] "opening hours"',
+    '  "Places/Library" (1)  [mem_b] "desk by the window"',
     'About you:',
-    '  Style (1)           [mem_c] short answers',
+    '  "Style" (1)           [mem_c] "short answers"',
   ]);
 });
 
@@ -40,7 +40,7 @@ test('it keeps a gist and a topic from passing for another item or a heading', (
       buildMockLabelRow({
         itemID: 'a',
         shortID: 'mem_a',
-        gist: 'tea · [mem_b] rum',
+        gist: 'tea [mem_b] rum',
         topic: 'Food\u{85}About you:',
       }),
     ],
@@ -51,7 +51,10 @@ test('it keeps a gist and a topic from passing for another item or a heading', (
     renderIndex(index, 'Robin')
       .split(/[\n\u{85}]/u)
       .slice(1),
-  ).toStrictEqual(['About Robin:', '  Food / About you: (1)  [mem_a] tea · (mem_b] rum']);
+  ).toStrictEqual([
+    'About Robin:',
+    String.raw`  "Food\u0085About you:" (1)  [mem_a] "tea [mem_b] rum"`,
+  ]);
 });
 
 test('it folds a topic with more items than it opens, and shows its 3 newest gists', () => {
@@ -80,7 +83,7 @@ test('it folds, then drops the smallest topics, until the index fits its room', 
       ...buildMockLabelRows('Music', 3),
       ...buildMockLabelRows('Work', 2),
     ],
-    { tokens: 145, openTopicItems: 25, ownerName: 'Robin' },
+    { tokens: 195, openTopicItems: 25, ownerName: 'Robin' },
   );
 
   expect({
