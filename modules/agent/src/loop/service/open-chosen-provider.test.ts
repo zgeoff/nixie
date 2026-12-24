@@ -36,6 +36,7 @@ function setupTest(
                 closes.push('closed');
               },
             }),
+          tellSent: null,
           harness:
             harness ??
             ((_profile, send) => ({

@@ -654,6 +654,7 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'reminders_list',
       'reminders_reschedule',
       'reminders_set',
+      'results_read',
       'skills_edit',
       'skills_read',
       'skills_retire',
@@ -695,6 +696,7 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'reminders_list',
       'reminders_reschedule',
       'reminders_set',
+      'results_read',
       'rule_list',
       'rule_propose_mandate',
       'rules_grant_task',
@@ -881,7 +883,13 @@ test('it runs a task the model starts under your ask rule, once you approve, wit
       .readTaskRequests()[0]
       ?.tools.map((tool) => tool.name)
       .toSorted(),
-  ).toStrictEqual(['proposal_withdraw', 'tasks_message', 'time_now', 'turn_end_silently']);
+  ).toStrictEqual([
+    'proposal_withdraw',
+    'results_read',
+    'tasks_message',
+    'time_now',
+    'turn_end_silently',
+  ]);
 });
 
 test('it asks a task for a readable time only in the fields that carry a time', async () => {

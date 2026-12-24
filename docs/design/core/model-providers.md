@@ -4,8 +4,8 @@
   [0059](../../decisions/0059-the-rules-are-the-consent.md),
   [0076](../../decisions/0076-settings-and-secrets-are-two-stores.md)
 - **Read with:** [secrets](secrets.md), [outside access](outside-access.md) and [agent](agent.md).
-  [Signing in with a code](model-code-sign-in.md) and [request copies](request-copies.md) are parts
-  of the same feature
+  [Signing in with a code](model-code-sign-in.md) and
+  [request copies](../../architecture/request-copies.md) are parts of the same feature
 
 You connect the places that run models, then pick one model for the conversation and one for tasks.
 Several can be connected at once, each with its own key or sign-in. When a provider stops taking
@@ -436,11 +436,8 @@ for `renewal-failed`. So each adapter reports `auth` with no knowledge of secret
    comes here for turns and compactions, and asks join it later.
 3. The adapters for pasted keys, with their lists, prices and the hour's cache writes.
 4. The deployment's first key and the model at home.
-5. [Signing in with a code](model-code-sign-in.md), then `readWaiting` and the page.
-6. [Request copies](request-copies.md).
-
-First test: two local servers run side by side with their own keys, and no event, error or log holds
-either.
+5. [Signing in with a code](model-code-sign-in.md), then `readWaiting` and the page. First test: two
+   local servers run side by side with their own keys, and no event, error or log holds either.
 
 ## Done when
 

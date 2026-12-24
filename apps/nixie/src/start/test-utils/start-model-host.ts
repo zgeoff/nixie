@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
+import type { FileStorage } from '@heynixie/files';
 import { createLiveFeeds } from '@heynixie/http-surface';
 import { readSocketPath, serveStarting } from '@heynixie/local-server';
 import { createDeploymentProvider } from '@heynixie/model-provider';
@@ -42,6 +43,9 @@ export interface ModelHostPlan {
 
   // The web client's build, which nixie then serves on a free port. Left out, it serves nothing.
   readonly webDir?: string;
+
+  // Where the copies of the requests go. Left out, nixie offers none.
+  readonly requestCopyStorage?: FileStorage;
 
   // Left out, the guest the release build writes.
   readonly readGuestScript?: NixieModelPorts['readGuestScript'];
@@ -116,6 +120,9 @@ export async function startModelHost(plan: ModelHostPlan) {
       }),
       model: { ...model, providers: [...(model.providers ?? []), ...shed] },
       mountedSecrets,
+      ...(plan.requestCopyStorage === undefined
+        ? {}
+        : { requestCopyStorage: plan.requestCopyStorage }),
       clock,
       ids: systemIDs,
       log: (event, fields) => {
@@ -163,6 +170,7 @@ export async function startModelHost(plan: ModelHostPlan) {
 
       return issued.value.code;
     },
+    downloads: started.nixie.downloads,
     readPreviews: () => started.nixie.readCurrentPreviews(),
     readRetryWait: async () => {
       const previews = await started.nixie.readCurrentPreviews();

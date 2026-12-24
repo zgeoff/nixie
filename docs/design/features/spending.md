@@ -145,7 +145,7 @@ A drawing costs 40 cents, and 50 cents of the day's allowance are left.
 ## Core designs it uses
 
 - [Sends](../core/sends.md): `record` hears every ending, with `mayHaveGone`.
-- [Asks and reads](../core/agent-asks-and-reads.md): `onRequestPriced`.
+- [Asks and reads](../../architecture/asks-and-reads.md): `onRequestPriced`.
 - [Model providers](../core/model-providers.md): `findPrice` and `noteRequestEnded`.
 - [Background network](../core/background-network.md): `reaches`, for the daily rate.
 - [Kernel actions](../core/kernel-actions.md): `impact.price`, which [rules](../core/rules.md) read

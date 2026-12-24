@@ -242,7 +242,7 @@ both tools at any place, so neither asks until you write a deny.
 - [A sandbox's network](../../architecture/sandbox-network.md): `open` for an attempt, and `answer`.
 - [Kernel actions](../core/kernel-actions.md): a read that records its own use.
 - [Events and forgetting](../core/events-and-forgetting.md): `dropWords`.
-- [Asks and reads](../core/agent-asks-and-reads.md): `readTranscript` and `onTranscriptOpened`.
+- [Asks and reads](../../architecture/asks-and-reads.md): `readTranscript` and `onTranscriptOpened`.
 - [Thread steps](../core/thread-steps.md): `wasTyped`.
 - [Secrets](../core/secrets.md): the search key and `scanText`.
 - [Files](../core/files.md) and [pictures for the model](../core/agent-pictures.md): the fetched

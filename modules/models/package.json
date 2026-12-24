@@ -9,17 +9,16 @@
   },
   "dependencies": {
     "@heynixie/agent": "workspace:*",
+    "@heynixie/events": "workspace:*",
+    "@heynixie/files": "workspace:*",
     "@heynixie/kernel": "workspace:*",
     "@heynixie/secrets": "workspace:*",
     "@heynixie/settings": "workspace:*",
     "@heynixie/wire": "workspace:*",
     "@zgeoff/std": "catalog:",
     "kysely": "catalog:",
+    "tiny-invariant": "catalog:",
     "ts-pattern": "catalog:",
     "zod": "catalog:"
-  },
-  "devDependencies": {
-    "@heynixie/events": "workspace:*",
-    "tiny-invariant": "catalog:"
   }
 }

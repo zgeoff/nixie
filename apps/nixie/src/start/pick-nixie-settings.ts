@@ -51,6 +51,9 @@ export interface NixieSettings extends Pick<NixiePlanOptions, 'ownerName' | 'wak
   // Null makes no backups. Install never reads it.
   readonly backup: BackupSettings | null;
 
+  // The folder the copies of model requests go in, sealed. Left out, nixie offers to keep none.
+  readonly requestCopiesDir?: string;
+
   // What nixie's network may reach. Install reaches nothing, so it reads none of it.
   readonly network: NetworkSettings;
 }
@@ -143,6 +146,8 @@ export function pickNixieSettings(
   }
 
   const ownerName = settings.NIXIE_OWNER_NAME;
+  const requestCopiesDir = settings.NIXIE_REQUEST_COPIES_DIR;
+  const filesDir = settings.NIXIE_FILES_DIR ?? null;
 
   return {
     kind: 'picked',
@@ -154,9 +159,10 @@ export function pickNixieSettings(
       readerTokensPath: settings.NIXIE_READER_TOKENS ?? null,
       model: model.kind === 'set' ? model.settings : null,
       encoderDir: settings.NIXIE_ENCODER_DIR ?? null,
-      filesDir: settings.NIXIE_FILES_DIR ?? null,
+      filesDir,
       backup: pickBackupSettings(settings),
       network: pickNetworkSettings(settings),
+      ...(requestCopiesDir === undefined ? {} : { requestCopiesDir }),
       ...(ownerName === undefined ? {} : { ownerName }),
       ...(wakeAfterMs === undefined ? {} : { wakeAfterMs }),
     },

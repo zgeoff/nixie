@@ -109,6 +109,8 @@ async function setupTest() {
         send: () => Promise.reject(new Error('the scripted model sends nothing')),
       }),
     watchedThreadID: 'bed',
+    scrubText: (text) => text,
+    scanText: () => null,
     buildSurface: openSurface,
     readContext: () => Promise.resolve([]),
     words: createModelWords({ readZone: () => Promise.resolve('UTC'), files: null }),

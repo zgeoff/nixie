@@ -237,10 +237,13 @@ export function createThreadsService(
     open: kit.port((tx, opening) => writeThreadOpened(tx, options.operationsFor, opening)),
     begin: kit.port((tx, beginning) => writeRunBegan(tx, options.operationsFor, beginning)),
     finish: kit.port(async (tx, finishing) => {
-      await writeThreadFinished(tx, finishing);
+      const run = await writeThreadFinished(tx, finishing);
+
       await stopWaitsOfEnded(tx, finishing);
 
       abortAfterCommit(tx, finishing.threadID);
+
+      return run;
     }),
     stop: kit.port(async (tx, finishing) => {
       const run = await writeRunStopped(tx, facts, finishing);

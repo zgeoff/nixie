@@ -143,9 +143,17 @@ export interface RequestEnded {
 export type SentTo = Pick<ModelChoice, 'provider' | 'model'>;
 
 // One request's end for whoever prices it or hears that a key was refused, whatever thread it was on.
-export interface PricedRequest extends Omit<RequestEnded, 'scopeID' | 'sentTo'>, SentTo {
+export interface PricedRequest
+  extends Omit<RequestEnded, 'turnID' | 'purpose' | 'scopeID' | 'sentTo' | 'cutBy'>, SentTo {
   readonly feature: string;
-  readonly threadID: string;
+
+  // asker when the work that asked a question ended before the answer.
+  readonly cutBy?: NonNullable<RequestEnded['cutBy']> | 'asker';
+
+  // ask for a feature's question with no thread, which has no turn and no run either.
+  readonly purpose: RequestEnded['purpose'] | 'ask';
+  readonly threadID: string | null;
+  readonly turnID: string | null;
   readonly run: SubjectRef | null;
 }
 
@@ -488,6 +496,9 @@ export interface ModelRequest {
   readonly system: string;
   readonly tools: readonly ToolSpec[];
   readonly messages: readonly ModelMessage[];
+
+  // The most this answer may write, its reasoning included. Left out, the profile's own limit.
+  readonly maxTokens?: number;
 }
 
 // What the user chose for a role or a task: a model at one of the connected providers. A turn keeps

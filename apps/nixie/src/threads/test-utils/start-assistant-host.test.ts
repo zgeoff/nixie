@@ -1097,6 +1097,39 @@ test('it still calls a tool that a search loaded once two compactions have passe
   });
 });
 
+test('it finds the tool that reads back earlier results with a search, and uses it', async () => {
+  const ctx = await setupTest({ startsLoaded: ['shed.paint', 'threads.read', 'time.now'] });
+
+  ctx.columns.set('conversation', [
+    'agent.read-results',
+    'shed.paint',
+    'threads.read',
+    'time.now',
+    'conversation.quiet',
+  ]);
+
+  ctx.script(
+    { toolUses: [{ name: 'shed_paint', input: { subject: 'beans' } }] },
+    { text: 'The shed is painted.' },
+    { toolUses: [{ name: 'tool_search', input: { query: 'read earlier tool results' } }] },
+    { toolUses: [{ name: 'results_read', input: { limit: 1 } }] },
+    { text: 'You painted it with beans.' },
+  );
+
+  await ctx.post({ text: 'Paint the shed.' });
+  await ctx.settle();
+  await ctx.post({ text: 'What did the painting return?' });
+  await ctx.settle();
+
+  const startsWithIt = ctx.requests[0]?.tools.some((tool) => tool.name === 'results_read');
+  const read = ctx.requests.at(-1)?.messages.at(-1);
+
+  expect({ startsWithIt, read }).toMatchObject({
+    startsWithIt: false,
+    read: { role: 'result', name: 'results_read', isError: false },
+  });
+});
+
 test('it keeps one transcript when a server connects, a trigger arrives and the zone changes', async () => {
   const ctx = await setupTest({ startsLoaded: ['time.now'] });
 

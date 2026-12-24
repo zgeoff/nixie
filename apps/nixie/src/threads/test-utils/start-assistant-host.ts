@@ -1,5 +1,5 @@
 import { agent, createModelWords } from '@heynixie/agent';
-import type { AgentService, ContextSource, ModelRequest, Outage } from '@heynixie/agent';
+import type { AgentService, ContextSource, Outage } from '@heynixie/agent';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { createConversation } from '@heynixie/conversation';
 import { EVENTS_OWNER } from '@heynixie/events';
@@ -32,6 +32,7 @@ import { RESULTS_KEPT_MS } from '../../start/constants.ts';
 import { makeFenceSource } from '../../start/make-fence-source.ts';
 import { systemIDs } from '../../start/system-ids.ts';
 import type { Actors } from '../../start/types.ts';
+import { pickLastInput } from './pick-last-input.ts';
 
 const USER: Actor = { id: 'user', label: 'User' };
 const ASSISTANT: Actor = { id: 'assistant', label: 'Assistant' };
@@ -278,6 +279,8 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
         },
       }),
       newFence: makeFenceSource(systemIDs),
+      scrubText: (text) => text,
+      scanText: () => null,
       ownerName: 'your human',
       appVersion: '2.0.0',
       outage: facts.outage,
@@ -541,7 +544,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     readShortID: (subject: SubjectRef) => testHost.host.shortIDs.readShortID(subject),
 
     // What the newest of the model's requests adds: its last message, as the model reads it.
-    readLastInput: () => readLastInput(scripted.requests.at(-1)),
+    readLastInput: () => pickLastInput(scripted.requests.at(-1)),
 
     readQuestions,
 
@@ -593,12 +596,4 @@ function buildDevices() {
   });
 
   return { feature: kit.feature({ operations: {} }), messages: kit.uses.messages };
-}
-
-function readLastInput(request: ModelRequest | undefined): string {
-  const last = request?.messages.findLast((message) => message.role === 'user');
-
-  invariant(last !== undefined, 'the model has read nothing');
-
-  return last.text;
 }

@@ -122,7 +122,7 @@ A long turn reads your mail while your phone shows the thread, and the small mod
 - [Actions](../core/kernel-actions.md) and
   [cards and answers](../../architecture/cards-and-answers.md): one activity record, private words
   and open cards.
-- [Asks and reads](../core/agent-asks-and-reads.md): the ask, and the calls of the open turn.
+- [Asks and reads](../../architecture/asks-and-reads.md): the ask, and the calls of the open turn.
 - [Model providers](../core/model-providers.md): the small model, which is off until you pick one.
 - [The web server](../core/web-server.md): who watches a thread, and a preview any feature may send.
 - [Events and forgetting](../core/events-and-forgetting.md): the place of the last forget, and what

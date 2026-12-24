@@ -12,7 +12,7 @@ import type {
 import type { LOOP_KINDS } from '../constants.ts';
 import type { MessageReader, ModelRequestEnd } from '../service/types.ts';
 import type { Outage } from '../turn/types.ts';
-import type { ModelWait } from '../types.ts';
+import type { ModelWait, OpenedTranscript, SentCopy } from '../types.ts';
 import type { FakeFile } from './build-fake-files.ts';
 import type { ScriptedTool } from './build-scripted-surface.ts';
 import type { FakeGuests } from './create-fake-guests.ts';
@@ -62,6 +62,18 @@ export interface GardenOptions extends Partial<GardenStart> {
 
   // Tools that answer from the script and never act, beside the garden's own.
   readonly tools?: readonly ScriptedTool[];
+
+  // Whether each request sends its own bytes, as a harness that calls a provider does.
+  readonly sendsBytes?: boolean;
+
+  // How many of the garden's own questions run at once.
+  readonly asksAtOnce?: number;
+
+  // A secret that nixie knows.
+  readonly secret?: string;
+  readonly onTranscriptOpened?: (opened: OpenedTranscript) => void;
+  readonly onRequestSent?: (sent: SentCopy) => void;
+  readonly renderCompaction?: (threadID: string, words: number) => string;
 
   // The operations the user is asked about first.
   readonly asks?: readonly string[];

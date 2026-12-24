@@ -19,9 +19,9 @@ export const TASK_KINDS = {
 // Why a run at its limit is held, beside any hold of the user's on the task itself.
 export const LIMIT_HOLD_REASON = 'limit';
 
-// Operations every task keeps, whatever its actions name: those of time and of tasks, and the
-// kernel's own that takes back a question.
-export const KEPT_AREAS = ['time', 'tasks', 'kernel.withdraw'] as const;
+// Operations every task keeps, whatever its actions name: those of time and of tasks, the kernel's own
+// that takes back a question, and the agent's that reads back what the task's own tools returned.
+export const KEPT_AREAS = ['time', 'tasks', 'kernel.withdraw', 'agent.read-results'] as const;
 
 // A task that ends itself, which only an ongoing one does.
 export const END_TASK_OPERATION = 'tasks.end';

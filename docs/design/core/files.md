@@ -266,7 +266,7 @@ holds the photo, so it uploads again and sends the same message.
 - A PNG that passes `maxBytes` becomes a JPEG. One still past it is `too-big`.
 - The bytes of a copy never reach an event, a table or the disk. A caller that holds one in memory
   drops it when the file is forgotten. The one exception is a
-  [copy of a request](./request-copies.md) that you chose to keep.
+  [copy of a request](../../architecture/request-copies.md) that you chose to keep.
 - An animated picture shows its first frame once it is scaled or cut.
 
 ### Opening

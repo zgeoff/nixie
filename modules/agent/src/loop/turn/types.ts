@@ -33,6 +33,7 @@ import type {
   LoopSettings,
   ModelRetry,
   ModelWait,
+  OpenedTranscript,
   WriteUpdate,
 } from '../types.ts';
 import type { SentRequest } from './run-model-request.ts';
@@ -81,6 +82,18 @@ export interface LoopRuntime {
   // Hears each request's end in the transaction that records it, whatever the thread itself does.
   // It never throws.
   readonly hearPriced: (wired: WiredTx, end: RequestEnded) => Promise<void>;
+
+  // Hears of a transcript in the transaction that opens it. It never throws.
+  readonly hearOpened: (
+    wired: WiredTx,
+    opened: Pick<OpenedTranscript, 'opened' | 'endedID'>,
+  ) => Promise<void>;
+
+  // Whether somebody hears what each request quotes.
+  readonly readsQuoted: boolean;
+
+  // The feature's own words that ask for a summary of about so many words, or null for the loop's.
+  readonly readCompactionBody: (words: number) => Promise<string | null>;
   readonly sleep: Clock['sleep'];
   readonly settings: LoopSettings;
 
