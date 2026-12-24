@@ -86,9 +86,9 @@ const codeRuns = code({
   clock,
   threadID: CONVERSATION_THREAD_ID, // shows you each file that is sent
   onFailure,
-  readNote: notes.readText, // NEW, from the notebook
+  readNote: { subjectType: 'notebook.note', read: notes.readText }, // NEW, from the notebook
   readSkill: skilling.readFolder, // NEW, from skills
-  readPage: web.readPageText, // NEW, from web search and fetch
+  readPage: { subjectType: 'web.page', read: web.readPageText }, // NEW, from web search and fetch
 });
 
 // NEW: code() returns { feature, isCodeFile }, where it returns the feature alone today
@@ -127,9 +127,14 @@ them. The feature that owns the words decides whether this action may read them.
 // NEW, in the code module
 interface CodeOptions {
   // …image, clock, threadID, onFailure
-  readonly readNote?: ReadCodeText; // 'not-allowed' without notebook.read
-  readonly readPage?: ReadCodeText;
+  readonly readNote?: CodeTextPort; // 'not-allowed' without notebook.read
+  readonly readPage?: CodeTextPort;
   readonly readSkill?: WiredReadPort<[action: ActionOrigin, name: string], CodeSkill | null>;
+}
+
+interface CodeTextPort {
+  readonly subjectType: string; // whose short IDs the input takes, such as notebook.note
+  readonly read: ReadCodeText;
 }
 
 // null when it is unknown, forgotten or damaged, when it is a page that another transcript fetched,
@@ -157,6 +162,9 @@ interface CodeSkill {
 | `readPage`  | the transcript that fetched the page, while the page is stored                                     | the stored text of the page, all parts joined |
 | `readSkill` | a thread that has the skill on its own list, and you for every skill in force                      | every file of the skill, at its path          |
 
+- The app passes the subject type of a note and of a page beside the port. The assistant writes a
+  short ID such as `nte_4f2k`, and nixie turns it into the full ID only when the input's field names
+  the subject type. The code feature can't name another feature's type itself.
 - When the app leaves a port out, the input's schema leaves out its field, so the assistant never
   reads of it.
 - `check` reads each input through its port and refuses there, so no card shows for a code run that
