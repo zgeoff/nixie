@@ -232,8 +232,8 @@ sign-in as the session that started it. No server log held the code.
 - **A call drops when a phone reads nothing for about 80 seconds.** You hear it stop, and the page
   joins the call again.
 - **A connection whose session ended while it was down never learns why.** Browsers hide the 401 of
-  a refused opening, so it looks like a lost network. The page's own feed gets the same 401, and
-  shows the sign-in.
+  a refused opening, so it looks like a lost network. The page's own feed gets the same 401 once the
+  page is on screen, and the page then shows the sign-in.
 - **A connection can look open for minutes after its network died.** The browser says nothing until
   it gives up, and what the page sends meanwhile is lost.
 - **A client that was behind when its session ended still reads what was sent before the end.** That
