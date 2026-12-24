@@ -105,7 +105,7 @@ export function createRecordings(options: RecordingsOptions) {
 ```ts
 // The distribution
 const recordings = createRecordings({
-  listener: createGeminiListener(), // NEW: adapters/listener-gemini
+  listener: createGeminiListener({ clock }), // NEW: adapters/listener-gemini
   paid: spending.paidFor('recordings.ask'), // NEW: the spending feature's
 });
 
@@ -164,8 +164,10 @@ interface Listener {
     readonly dollarsPerQuestion: number;
   };
 
-  // Gives the answer. Throws SendRefusedError when the service billed nothing, and any other error
-  // when it may have.
+  // Gives the answer. It throws SendRefusedError with a sentence of nixie's own, and with
+  // mayHaveChanged when the service may have billed. The kernel keeps that sentence for the
+  // assistant, and tells record whether the file may have been heard. Any other error ends as
+  // "it got no answer", and its charge stands.
   readonly ask: (asked: Asked, context: ListenerContext) => Promise<string>;
 }
 
@@ -194,13 +196,17 @@ The adapter keeps v1's request to Gemini:
   question. Both are upper bounds, so the allowance is never passed by rounding. The
   [spending](spending.md) page holds the allowance.
 - **Time.** The whole request ends after 240 seconds, its upload and its wait included. The adapter
-  keeps that time itself, because a send's own limit starts again with each request.
+  keeps that time itself on the clock it is given, because a send's own limit starts again with each
+  request.
+- **A wrong key.** Gemini answers a key it doesn't know with status 400 and the reason
+  `API_KEY_INVALID`, so the adapter reads the reason as well as a 401 or a 403.
 
 | The listener                                            | The assistant hears                      | The charge |
 | ------------------------------------------------------- | ---------------------------------------- | ---------- |
 | refuses the key                                         | that you need to change the key          | goes back  |
 | finds the question too long                             | to shorten the question                  | goes back  |
 | can't be reached, fails the upload, or answers an error | that the listener couldn't take the file | goes back  |
+| breaks off once the question left                       | that no answer came                      | stands     |
 | gives an empty or unreadable answer                     | that no answer came                      | stands     |
 | takes longer than 240 seconds                           | that it took too long                    | stands     |
 

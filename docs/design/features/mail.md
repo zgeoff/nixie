@@ -93,9 +93,9 @@ export function createMail(options: MailOptions) {
 - **The message that wakes the assistant shows the mail, and not which wait matched.** v1 names each
   wake rule that matched, with what it matches and when it ends. Here the assistant finds the wait
   with `triggers_list`, and can stop it from there.
-- **A task needs a rule before it can mail a stranger unasked.** In v1 a task's definition can list
-  addresses, and the send rule allows them by the name `@task`. In v2 a rule for that task names
-  them, as [tasks](tasks.md) says.
+- **A task mails a stranger unasked only at an address in its `places`.** Your one yes to
+  [the task](tasks.md#your-one-yes) covers them. In v1 a task's definition can list addresses, and
+  the send rule allows them by the name `@task`.
 
 Three things are additions, which v1 lacks:
 

@@ -453,8 +453,8 @@ await context.act('rules.grant-task', { taskID }, { once: offerID }); // NEW: fr
   both the offer and the card refuse a task that runs only once, so both have to take one with a
   `when`. A one-off with no `when` starts at once, so its first question comes while you are there.
 - The card also lists the task's `places`, such as the one address that it writes to. Your yes
-  covers its tools at those places, and what they do inside nixie. In v1 only a job in a definition
-  file can list its places.
+  covers its tools at those places, and what they do inside nixie, which means with no place to send
+  to and no other party to contact. In v1 only a job in a definition file can list its places.
 - The card says that a tool still asks when it reaches a place that isn't on the list. The assistant
   reads the same in `rules`, so it can name the place with `tasks.change`.
 - Your yes covers every start until the task ends. A new brief, time or model keeps it. New tools,
@@ -486,15 +486,18 @@ await act('tasks.create', { name: 'Blue slate', brief: '…', actions: ['web.sea
 - It waits its turn when as many tasks work as nixie allows at once, as any start does. A starter
   that waits for a report doesn't count among them, so it never holds up the task that it waits for.
 - Your yes to the starter covers the new task too, while the starter lasts. Otherwise a task that
-  starts one at night would ask you then. In v1 it doesn't. The new task's thread names the
-  starter's task in its cause, so a rule for the starter covers both, and a pause of the starter
-  holds both.
+  starts one at night would ask you then. In v1 it doesn't. The new task's thread names its own task
+  first in its cause, and then each task above it, the nearest first. A rule for the starter, a deny
+  included, covers all of them, and so does a pause. Tasks takes the first task in a cause as the
+  one that acts, so a card or an open action shows on one page alone, and `tasks.end` ends the task
+  that asks for it.
 - An ongoing one may outlast its starter, so nixie opens a card for it as well.
 - Its report goes to its starter. However it ends, the starter hears it: with a report, with no
   words, failed, stopped or forgotten. When the starter has ended, the report stays on the new
   task's page. A stop of the starter leaves the new task working.
-- When that message can't wake the starter, past the limit on waking in a row, nixie looks again in
-  the same commit whether the starter's task run is over. It never waits for a report that has come.
+- When a message between the two can't wake its reader, past the limit on waking in a row, the
+  starter stops waiting for the new task in the same commit. That holds for a report, a question and
+  an answer. When the starter then waits for nothing else, its task run ends.
 - When the new task asks its starter and the starter's turn ends without a reply, the last words of
   that turn are the answer. Otherwise the two would wait for each other.
 - As in v1, nothing limits how deep this goes or how many a task may start. The limit on how many
