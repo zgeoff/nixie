@@ -620,6 +620,52 @@ test('it renews the sign-in for a model request under rules that ask, because th
   });
 });
 
+test('it waits for a new sign-in once the provider ends the old one, and goes on with the new one', async () => {
+  const ctx = await setupTest();
+
+  await ctx.press();
+
+  ctx.accept('refresh-fern-token');
+
+  await ctx.wait(5000);
+
+  await ctx.act('models.choose', {
+    conversation: { provider: 'orchard', model: 'pear-1', effort: 'high' },
+  });
+
+  const first = await ctx.send();
+
+  ctx.login.renew = () => Response.json({ error: 'invalid_grant' }, { status: 400 });
+
+  await ctx.wait(3_600_000);
+
+  const ended = await ctx.send();
+  const provider = await ctx.readProvider();
+  const held = await ctx.readModel();
+
+  ctx.login.renew = () => Response.json({ access_token: 'access-fern-2', expires_in: 3600 });
+
+  await ctx.press();
+  await ctx.wait(5000);
+
+  const next = await ctx.send();
+
+  expect({
+    statuses: [first.status, ended.status, next.status],
+    state: provider?.state,
+    held,
+  }).toStrictEqual({
+    statuses: [200, 401, 200],
+    state: 'ended',
+    held: {
+      kind: 'waiting',
+      provider: 'orchard',
+      reason: 'sign-in-ended',
+      text: 'The orchard ended its sign-in.',
+    },
+  });
+});
+
 test('it shows who signed in once the sign-in is kept', async () => {
   const ctx = await setupTest();
 
