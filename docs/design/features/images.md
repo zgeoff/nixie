@@ -354,7 +354,9 @@ that another feature kept. `images_keys` holds each provider's ref. None of them
 The profiles, their prices and the default are kept with `settingsFor`.
 
 nixie saves each picture's file with `isShared: true` and `isListed: false`, and names the picture
-in `copies`. Every thread can then show it, and the [Files page](files.md) leaves it out.
+in `copies`. Every thread can then show it, and the [Files page](files.md) leaves it out. The import
+from v1 gives each picture of v1's library the same two marks, so the files service lets an import
+set `isShared: true` too (NEW, in files).
 
 ### Forgetting what an import came from
 
