@@ -260,25 +260,28 @@ Run a python program in a sandbox with no network
 
 The files service keeps each file as a copy of the code run. It keeps a stream as a copy of each
 input too, because a forget of an input takes the code run's output and not the files that copy the
-code run. Without that, the words would stay in a file that no page lists.
+code run. Without that, the words would stay in a file that no page lists. A forget follows a copy
+one step only, so when an input is a file that an earlier code run wrote, the stream is a copy of
+that earlier code run as well. `code.run` finds the earlier code run in `code_outputs`, as
+`code.send-file` does, and the import does the same for v1's code runs.
 
-A forget leaves one kept stream behind, because it follows a copy one step only. A program reads a
-file that an earlier code run wrote, or one that came with a message, and you then forget that code
-run or that message. The file goes, and so does what the later program printed, but its kept stream
-stays. To remove the stream, forget the later code run. The Files page can start that forget only
-for a code run that wrote a file it lists.
+A forget leaves one kept stream behind. A program reads a file that came with a message, and you
+then forget the message. The file goes, and so does what the program printed, but the kept stream
+stays, because the files service doesn't tell a feature which message brought a file. To remove the
+stream too, forget the file on the Files page before you forget the message. Afterwards, only a
+forget of the code run removes it, and the Files page can start that only when the code run wrote a
+file that the page lists.
 
 The tables `code_runs` and `code_outputs` hold IDs alone, apart from one new column.
 
 **Kept streams.** `code.ran` gains the clear field `streams`, the IDs from `files` that are kept
 streams. `code_outputs` gains the column `is_stream`, which `code.send-file` reads to refuse one.
-Every `code.ran` and `code.run-imported` event holds the field, which is empty when the code run has
-no kept stream. The import marks v1's kept streams too, and leaves them off the Files page. It makes
-each one a copy of the files and notes that v1's record of the call names. It brings no page or
-stored image of v1, so there is nothing to forget there. That record gives a skill by its name
-alone, so a forget of a skill leaves an imported stream. An imported code run with no kept stream
-has no link to what it read, so a forget of an input leaves what it printed in v1's own record of
-the call.
+Every `code.ran` and `code.run-imported` event holds the field, and it is empty for no kept stream.
+The import marks v1's kept streams too, and leaves them off the Files page. It makes each one a copy
+of the files and notes that v1's record of the call names. It brings no page or stored image of v1,
+so there is nothing to forget there. The record names a skill by its name alone, so a forget of a
+skill leaves an imported stream. An imported code run with no kept stream has no link to what it
+read, so a forget of an input leaves what the program printed in v1's own record of the call.
 
 **Sent files.** `code.send-file` appends `code.file-sent` in the same transaction as the message.
 Its subject is a new one, `code.send`. The new table `code_sends` holds the event's ID and the
@@ -298,16 +301,19 @@ made with `kit.readPort`. It is true when `code_outputs` has a row for the file,
 streams and the files of v1's code runs, and stays true after a forget. [Images](images.md) asks it
 to tell a photo of yours from a picture that a program drew.
 
-There is no page for code runs. The activity page shows the program and its output, the
-[Files page](files.md) lists what it wrote, and a sent file shows in the conversation. Forgetting a
-file that a code run wrote forgets the whole code run, and the page says so first.
+There is no page for code runs. The activity page shows the program and its output, under the plain
+names "stdout" and "stderr", the [Files page](files.md) lists what it wrote, and a sent file shows
+in the conversation. Forgetting a file that a code run wrote forgets the whole code run, and the
+page says so first.
 
 Such a forget takes the files, what the program printed, and each message that sent one of the
 files. The confirmation says "The program stays, and so does the caption of each file it sent." The
 line is the same wherever you start the forget, and comes before the general one, which says that
-replies and memories can still repeat the text. The confirmation also says that a later code run
-which read one of the files keeps a full copy of any output past 32 KiB. Two things stay, because
-[a forget is narrow](../../decisions/0072-forget-is-narrow.md):
+replies and memories can still repeat the text. Of a later code run that read one of the files, it
+says "What that run printed goes too, and so does the full copy of a long output. Its files stay
+until you forget that run, and may still hold the words." When you forget a message whose file a
+code run read, the confirmation says that the full copy stays, and that forgetting the file first
+removes it. Two things stay, because [a forget is narrow](../../decisions/0072-forget-is-narrow.md):
 
 - the caption of a sent file, in the input and the card of the action that sent it;
 - the program and the caption as the model wrote them, in its transcript, with any words of a file
@@ -368,6 +374,10 @@ New tests cover a private note, 4 tables beside a chart, a forget of a note duri
 run, a slow sandbox, a file name that isn't valid text, a sent file in a nixie with no code image,
 the mark of a sent file before and after a forget, a kept stream that the import brings, and
 `isCodeFile` on a file that a code run wrote, an imported one and one that you uploaded.
+
+Two more cover a kept stream. In one, you forget a note that a code run printed past 32 KiB. In the
+other, you forget an earlier code run whose file a later one printed past 32 KiB, once live and once
+after an import. Each time the kept stream goes, and a file that the later program wrote stays.
 
 Once the notebook and skills can hand over a note and a skill, extend the `code` map of `bun verify`
 with these journeys:
