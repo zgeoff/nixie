@@ -7,14 +7,21 @@ import { defineFeature } from '../../feature-kit/define-feature.ts';
 import { KERNEL_OWNER } from '../../schema/kernel-owner.ts';
 import { startTestHost } from '../../test-utils/start-test-host.ts';
 import { waitForQuiet } from '../../test-utils/wait-for-quiet.ts';
-import type { ProbeResult, RetryRule } from '../../types.ts';
+import type { LogFields, ProbeResult, RetryRule } from '../../types.ts';
 
 async function setupTest() {
   const requests: { key: string; text: string }[] = [];
   const replies: PromiseWithResolvers<number>[] = [];
+  const lines: LogFields[] = [];
 
-  // What runs once a post's action has committed, and inside the write that records its outcome.
-  const moments = { committed: () => {}, recording: () => {} };
+  // What runs once a post's action has committed, as an attempt or a probe begins, and inside the
+  // write that records its outcome.
+  const moments = {
+    committed: () => {},
+    attempting: () => {},
+    probing: () => {},
+    recording: () => {},
+  };
 
   // The policy allows everything unless the test sets one of these. It then breaks before each
   // attempt, or asks before each new post.
@@ -60,6 +67,7 @@ async function setupTest() {
 
             requests.push({ key: context.key, text: intent.text });
             replies.push(reply);
+            moments.attempting();
 
             context.signal.addEventListener('abort', () => {
               reply.reject(new Error('cut off'));
@@ -99,15 +107,20 @@ async function setupTest() {
         'post.repeatable': buildDeliver(changedRule ?? { kind: 'repeatable' }),
         'post.never-retried': buildDeliver(changedRule ?? { kind: 'never' }),
 
-        'post.probed': buildDeliver(changedRule ?? { kind: 'never' }, () =>
-          Promise.resolve(service.looked),
-        ),
+        'post.probed': buildDeliver(changedRule ?? { kind: 'never' }, () => {
+          moments.probing();
+
+          return Promise.resolve(service.looked);
+        }),
       },
     });
   };
 
   const testHost = await startTestHost({
     features: [buildPost()],
+    log: (event, fields) => {
+      lines.push({ event, ...fields });
+    },
     policy: (_wired, input) => {
       if (policy.isBroken && input.check.kind === 'attempt') {
         return Promise.reject(new Error('the rules table was busy'));
@@ -133,6 +146,8 @@ async function setupTest() {
   return {
     ...testHost,
     buildPost,
+    lines,
+    moments,
     policy,
     service,
     requests,
@@ -769,3 +784,100 @@ test.each([
     }).toStrictEqual({ waiting: 'queued', questions: [...row.questions], requests: row.requests });
   },
 );
+
+test.each([
+  { name: 'an attempt', operation: 'post.never-retried', moment: 'attempting', silentMs: 0 },
+  {
+    name: 'the record of an answer',
+    operation: 'post.never-retried',
+    moment: 'recording',
+    silentMs: 0,
+  },
+  { name: 'a probe', operation: 'post.probed', moment: 'probing', silentMs: 60_000 },
+  {
+    name: 'the record of a post that a probe found',
+    operation: 'post.probed',
+    moment: 'recording',
+    silentMs: 60_000,
+  },
+] as const)(
+  "it writes one line with the action and the error's class, and none of its words, when $name breaks",
+  async (row) => {
+    const ctx = await setupTest();
+
+    ctx.moments[row.moment] = () => {
+      throw new TypeError('no stamp for the letter to north');
+    };
+
+    const result = await ctx.owner.act(row.operation, { text: 'north' });
+
+    await waitForQuiet();
+
+    // Past the time limit of an attempt that gets no answer.
+    ctx.clock.advance(row.silentMs);
+
+    await waitForQuiet();
+
+    ctx.reply(200);
+
+    await waitForQuiet();
+
+    // Past the time an attempt gets to wind up, then past the time before a probe.
+    ctx.clock.advance(5000);
+
+    await waitForQuiet();
+
+    ctx.clock.advance(60_000);
+
+    await waitForQuiet();
+
+    invariant(result.kind === 'sending', `the post ended ${result.kind}`);
+
+    expect(ctx.lines).toStrictEqual([
+      {
+        event: 'kernel.worker_failed',
+        worker: 'kernel.sends',
+        actionID: result.actionID,
+        operation: row.operation,
+        error: 'TypeError',
+      },
+    ]);
+  },
+);
+
+test('it writes no line when a service stays silent past the time limit', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('post.never-retried', { text: 'north' });
+
+  await waitForQuiet();
+
+  ctx.clock.advance(60_000);
+
+  await waitForQuiet();
+
+  ctx.clock.advance(5000);
+
+  await ctx.sendReaches({ state: 'unknown', attempts: 1 });
+
+  expect(ctx.lines).toStrictEqual([]);
+});
+
+test('it writes no line for an attempt that a stop of nixie cuts off', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('post.never-retried', { text: 'north' });
+
+  await waitForQuiet();
+
+  const restarting = ctx.restart([ctx.buildPost()]);
+
+  // Past the time that a stop gives an attempt.
+  await waitForQuiet();
+
+  ctx.clock.advance(30_000);
+
+  await restarting;
+
+  expect(ctx.lines).toStrictEqual([]);
+});

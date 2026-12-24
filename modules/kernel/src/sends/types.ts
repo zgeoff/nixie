@@ -292,7 +292,9 @@ export type AttemptResult<Sent> =
       readonly mayHaveChanged: boolean;
     }
   | { readonly kind: 'working'; readonly lookAtMs: number }
-  | { readonly kind: 'unknown'; readonly reason: string };
+
+  // The error it broke with, or null when it ran into its time limit.
+  | { readonly kind: 'unknown'; readonly error: unknown };
 
 export type UnknownReason =
   | 'unknown-streak'

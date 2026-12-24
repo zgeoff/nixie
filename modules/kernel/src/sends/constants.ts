@@ -1,5 +1,8 @@
 import type { AskChoice, ChoiceSpec, UnknownSendChoice } from '../types.ts';
 
+// The name the send worker's failures show under, beside the workers' names.
+export const SEND_WORKER = 'kernel.sends';
+
 // The waits after a try that failed: 30 s, then 4 times longer, and 30 min from then on.
 export const retryDelaysMs: readonly number[] = [30_000, 120_000, 480_000, 1_800_000];
 

@@ -7,7 +7,7 @@ import { readSendHolds } from '../../holds/read-send-holds.ts';
 import { buildFeatureNetwork } from '../../network/build-feature-network.ts';
 import { createNetworkPass } from '../../network/create-network-pass.ts';
 import { toSiteHost } from '../../places/to-site-host.ts';
-import type { ActionID, ContactPlace, ProbeResult, SendID } from '../../types.ts';
+import type { ActionID, ContactPlace, ProbeContext, ProbeResult, SendID } from '../../types.ts';
 import { buildSendKey } from '../build-send-key.ts';
 import { readKeptPlaces } from '../steps/read-kept-places.ts';
 import { readSendApproval } from '../steps/read-send-approval.ts';
@@ -15,6 +15,7 @@ import { readSendIntent } from '../steps/read-send-intent.ts';
 import type { SendRow, SendsDeps } from '../types.ts';
 import { runSendProbe } from './run-send-probe.ts';
 import { runWithinLimit } from './run-within-limit.ts';
+import { writeBrokenLine } from './write-broken-line.ts';
 
 // What the send's probe finds. Null for a send with no probe. One whose operation or intent is gone
 // cannot be probed either, and its outcome stays unknown. Held for one that something holds since it
@@ -98,7 +99,7 @@ async function runProbe(
       const pass = createNetworkPass(places, access.signal, access.noteHeard);
       const work = buildFeatureNetwork(deps.context.network, pass);
 
-      return runSendProbe(send, intent, {
+      const context: ProbeContext = {
         action,
         key: buildSendKey(due),
         attempt: due.attempts,
@@ -112,6 +113,10 @@ async function runProbe(
         log: nameLog(deps.context.writeLine, installed.feature),
         network: work.network,
         read: access.read,
+      };
+
+      return runSendProbe(send, intent, context, (thrown) => {
+        writeBrokenLine(deps, due, thrown);
       });
     },
   );
