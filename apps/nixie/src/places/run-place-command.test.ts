@@ -242,3 +242,25 @@ test('it says to run the list again when a later page is refused', async () => {
     lines: [expect.stringContaining('run the command again: No place on the list has that ID.')],
   });
 });
+
+test('it says that a change may have been made, and exits with 1, when nixie stopped part way', async () => {
+  const lines: string[] = [];
+
+  const code = await runPlaceCommand({
+    socketPath: '/run/host.sock',
+    command: { kind: 'unmark', placeID: 'plc-1' },
+    requestAction: () =>
+      Promise.resolve({
+        kind: 'answered',
+        answer: { kind: 'unfinished', detail: 'Part of it may have run.' },
+      }),
+    print: (line) => {
+      lines.push(line);
+    },
+  });
+
+  expect({ code, lines }).toStrictEqual({
+    code: 1,
+    lines: ['{"kind":"unfinished","detail":"Part of it may have run."}'],
+  });
+});

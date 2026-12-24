@@ -1,6 +1,6 @@
 import type { ActAnswer, HostAction } from '@heynixie/contract/host';
 import type { LongHostAnswer } from '@heynixie/local-server';
-import { match } from 'ts-pattern';
+import { P, match } from 'ts-pattern';
 import { z } from 'zod';
 import type { HOST_ACTIONS } from '../host/constants.ts';
 import type { PlaceCommand } from './parse-place-args.ts';
@@ -28,8 +28,10 @@ const listedPlace = z.object({
 // isNew is false for a place that the list held already.
 const markedPlace = z.object({ placeID: z.string(), isNew: z.boolean() });
 
-// A rule of yours asks first, or nothing came of it.
-type Undone = { readonly kind: 'asked' } | { readonly kind: 'refused'; readonly detail: string };
+// A rule of yours asks first, nothing came of it, or nixie stopped once it had begun.
+type Undone =
+  | { readonly kind: 'asked' }
+  | { readonly kind: 'refused' | 'unfinished'; readonly detail: string };
 
 type PlaceAnswer =
   | { readonly kind: 'listed'; readonly places: readonly z.output<typeof listedPlace>[] }
@@ -58,7 +60,10 @@ export async function runPlaceCommand(run: PlaceCommandRun): Promise<number> {
 
   run.print(JSON.stringify(answer));
 
-  return answer.kind === 'asked' || answer.kind === 'refused' ? 1 : 0;
+  return match(answer)
+    .with({ kind: P.union('asked', 'refused', 'unfinished') }, () => 1)
+    .with({ kind: P.union('listed', 'marked', 'unmarked') }, () => 0)
+    .exhaustive();
 }
 
 const listPage = z.object({ places: z.array(listedPlace), nextAfter: z.string().nullable() });
