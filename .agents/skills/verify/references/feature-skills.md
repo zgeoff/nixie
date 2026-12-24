@@ -12,18 +12,19 @@ change. When both have a skill of one name, the assistant's stands in for the us
   "Take it from a folder" opens the browser's own file picker.
 - page: a skill's page has its files to edit, its history, and the buttons "Undo the last change",
   "Retire", "Bring back" and "Forget".
-- history: "View" shows the words a version changed, and "Compare with your skill" shows them
-  against the user's skill.
+- history: "View" shows the words a version changed, and "Compare with your skill" shows how that
+  version differs from the user's skill.
 - notice: the conversation shows a line for each version that a rule let the assistant save. "View"
   opens it, with "Undo" and "Put yours back" or "Remove the skill".
-- card: an edit that waits for the user says whether its text replaces a passage or adds one.
+- card: the user reads on the card of a waiting edit whether its text replaces a passage or adds
+  one.
 - task: a task that names its skills. Can't be driven: nothing in the app names a task's skills.
 
 ## How a user reaches it
 
 - Open "Skills" in the main navigation, then a skill's name.
-- The assistant saves a skill during a turn, as the [chat map](feature-chat.md) says. "Open the
-  skill" in its notice leads to the page.
+- The assistant saves a skill during a turn, as the [chat map](feature-chat.md) says. Press "Open
+  the skill" in its notice to reach the page.
 
 ## How to drive it
 
@@ -50,7 +51,7 @@ Press "Save", and wait for "Saved as version".
 
 To check that a new conversation uses the result, press "Start fresh" on `/`. Queue a reply with
 `--skill-read '{"names":["kites"]}'`, send a message, and read what the model got with
-`model input`. To check the switch, turn the skill off first: the model's read then finds no skill.
+`model input`. To check the switch, turn the skill off first, and the model's read finds no skill.
 
 To hold an edit for the user, save the rule `allow-skills` without `skills.edit` in its `effects`,
 as the [rules map](feature-rules.md) says. Queue an edit, send a message, and answer its card as the

@@ -378,9 +378,9 @@ for the conversation, and versions. The steps left:
    retirement and a restore, and add `skills.write` to a rule that allows any of the other three.
 8. Let the import bring every skill of yours. It leaves out one that v1's list for the conversation
    doesn't name, and it has to switch that skill off instead, so a task that names it keeps it. It
-   also has to turn `devices:widgets` in a task's list into `screens:widgets`. One of yours whose
-   name a skill of the assistant's holds comes in as a record of yours beside it, because your write
-   would change the assistant's.
+   also has to turn `devices:widgets` in a task's list into `screens:widgets`. When a skill of the
+   assistant's has the same name as one of yours, yours comes in as a separate record beside it,
+   because your write would change the assistant's.
 
 These v1 tests on `main` hold behaviour to carry over:
 
