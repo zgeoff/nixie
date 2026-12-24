@@ -260,8 +260,10 @@ Run a python program in a sandbox with no network
 | `code.ran`            | `files`, the IDs of the files it wrote, and `streams`, NEW | what the program printed | `quotes` each file, note, page and skill it read                                     |
 | `code.file-sent`, NEW | the file's ID                                              | nothing                  | `copies` what the message copies: the code run that wrote the file, or else the file |
 
-The files service keeps each file as a copy of the code run. The tables `code_runs` and
-`code_outputs` hold IDs alone, apart from one new column.
+The files service keeps each file as a copy of the code run. It keeps a stream as a copy of each
+input too, because a forget of an input takes the code run's output and not the files that copy the
+code run. Without that, the words would stay in a file that no page lists. The tables `code_runs`
+and `code_outputs` hold IDs alone, apart from one new column.
 
 **Kept streams.** `code.ran` gains the clear field `streams`, the IDs from `files` that are kept
 streams. `code_outputs` gains the column `is_stream`, which `code.send-file` reads to refuse one.
@@ -292,15 +294,15 @@ file that a code run wrote forgets the whole code run, and the page says so firs
 
 ## When something goes wrong
 
-| What happens                                      | What you and the assistant get                                                                     |
-| ------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| You forget an input while the program works       | The action fails, says that a forget came, and keeps nothing                                       |
-| You forget an input later                         | What the program printed goes. The files it wrote stay, and may still hold the words               |
-| You pause nixie                                   | A program under way finishes, because nothing leaves nixie                                         |
-| nixie crashes                                     | The action fails and never runs again by itself. The next start destroys the sandbox               |
-| The same request comes twice                      | The second gets the result of the first                                                            |
-| The sandbox is slow to go after the program ended | The result still comes. Waiting for the sandbox never uses up the 120 s of the call. To build      |
-| The program names a file in a broken encoding     | That file is left out, and `filesLeftOut` counts it. The output and the other files stay. To build |
+| What happens                                      | What you and the assistant get                                                                          |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| You forget an input while the program works       | The action fails, says that a forget came, and keeps nothing                                            |
+| You forget an input later                         | What the program printed goes, a kept stream too. The files it wrote stay, and may still hold the words |
+| You pause nixie                                   | A program under way finishes, because nothing leaves nixie                                              |
+| nixie crashes                                     | The action fails and never runs again by itself. The next start destroys the sandbox                    |
+| The same request comes twice                      | The second gets the result of the first                                                                 |
+| The sandbox is slow to go after the program ended | The result still comes. Waiting for the sandbox never uses up the 120 s of the call. To build           |
+| The program names a file in a broken encoding     | That file is left out, and `filesLeftOut` counts it. The output and the other files stay. To build      |
 
 The last two are faults today: each loses the whole output of a program that did its work.
 
@@ -347,6 +349,9 @@ Write new tests for a private note, for 4 tables beside a chart, for a forget of
 after a code run, for each of the two faults, for a sent file in a nixie with no code image, for the
 mark of a sent file before and after a forget, for a kept stream that the import brings, and for
 `isCodeFile` on a file that a code run wrote, an imported one and one that you uploaded.
+
+Write one more that forgets a note which a code run printed past 32 KiB. The kept stream goes, and a
+file that the program wrote stays.
 
 Extend the `code` map of `bun verify` with these journeys:
 
