@@ -6,6 +6,7 @@ import { buildMandateReplies } from './build-mandate-replies.ts';
 import { buildMemoryReplies } from './build-memory-replies.ts';
 import { buildNotebookReplies } from './build-notebook-replies.ts';
 import type { controlRoutes } from './control-routes.ts';
+import { isWorkingLineRequest } from './is-working-line-request.ts';
 import type { ScriptedBody, ScriptedReply } from './types.ts';
 
 // The replies one `script-reply` queues. A started task's first turn asks the same model while the
@@ -49,7 +50,14 @@ export function buildScriptedReplies(
     ...skillRead,
     ...codeRun,
     ...(reply.task === undefined ? [] : [buildTaskStart(reply.task)]),
-    { text: reply.text, ...forConversation },
+    {
+      text: reply.text,
+      ...forConversation,
+      ...(reply.holdSeconds === undefined ? {} : { holdMs: reply.holdSeconds * 1000 }),
+    },
+    ...(reply.workingLine === undefined
+      ? []
+      : [{ text: reply.workingLine, when: isWorkingLineRequest }]),
     ...(reply.task === undefined ? [] : buildTaskTurn(reply.task)),
   ]);
 }

@@ -88,6 +88,12 @@ export const controlRoutes = {
     input: z.strictObject({
       text: z.string().min(1),
 
+      // how long the reply waits in real time, which keeps its turn open
+      holdSeconds: z.int().min(1).max(300).optional(),
+
+      // what the small model answers when nixie asks what the turn is doing
+      workingLine: z.string().min(1).optional(),
+
       // a memory the model saves with the memory tool before its reply
       memory: z.string().min(1).optional(),
 
