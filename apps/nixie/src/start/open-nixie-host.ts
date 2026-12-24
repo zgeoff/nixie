@@ -7,6 +7,7 @@ import type { FilesWeb } from '@heynixie/files';
 import type { Health } from '@heynixie/health';
 import type {
   Caller,
+  DownloadPort,
   FinishSignIn,
   HTTPTransportOptions,
   OpenCapability,
@@ -91,6 +92,9 @@ export interface NixieHost {
 
   // The bytes of the files a client uploads and opens.
   readonly files: FilesWeb;
+
+  // What else a client downloads, by the name its address has.
+  readonly downloads: Readonly<Record<string, DownloadPort>>;
 
   // The previews that hold as a client connects: the conversation's open turn, then its wait for the
   // model, because the start of a turn ends a wait on the page.
@@ -259,6 +263,7 @@ async function startNixie(
   const host = started.host;
   const actors = installation.actors;
   const capabilities = nixie.capabilities;
+  const copies = nixie.built.modelChoice.copies;
   const hostCommands = host.capability(actors.host, capabilities.for('host'));
   let sessions: Awaited<ReturnType<typeof endRestoredSessions>>;
 
@@ -335,6 +340,16 @@ async function startNixie(
       },
       finishSignIn: nixie.built.vault.finishSignIn,
       files: nixie.built.files.web,
+      downloads:
+        copies === null
+          ? {}
+          : {
+              'request-copies': {
+                operation: 'models.read-copy',
+                toInput: (id) => ({ requestID: id }),
+                readOpened: (id) => copies.readCopyBody(id, { read: host.readPorts }),
+              },
+            },
       readCurrentPreviews: async () => {
         const agent = nixie.built.assistant.agent;
         const threadID = CONVERSATION_THREAD_ID;

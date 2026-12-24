@@ -493,7 +493,7 @@ function runStep(run: StepRun, step: Step): Promise<Moved> {
 
       return 'continue';
     })
-    .with({ kind: 'compact' }, (compact) => runCompaction(run, compact.turnID))
+    .with({ kind: 'compact' }, (compact) => runCompaction(run, compact))
     .with({ kind: 'renew' }, (renew) => runRenewal(run, renew.reason))
     .with({ kind: 'request' }, (request) => runTurnRequest(run, request.turnID, request.cutBy))
     .with({ kind: 'end-turn' }, async (end) => {

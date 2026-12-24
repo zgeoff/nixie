@@ -1,4 +1,4 @@
-import type { Feature, Operation } from '@heynixie/kernel';
+import type { Feature, Operation, SubjectRef, WiredRead, WiredTx } from '@heynixie/kernel';
 import type {
   FailureKind,
   ModelChoice,
@@ -7,6 +7,10 @@ import type {
   ToolOutcome,
   TurnOutcome,
 } from '../types.ts';
+import type { ReadResultsInput } from './operations/read-results-input.ts';
+import type { ResultPage } from './reads/read-result-page.ts';
+import type { TurnsRequest } from './reads/read-turns.ts';
+import type { TranscriptRef, TurnView } from './reads/types.ts';
 import type { ClearReason, LoopTables } from './state/types.ts';
 
 export type LoopFeature = Feature<LoopScope, LoopOperations>;
@@ -14,7 +18,7 @@ export type LoopFeature = Feature<LoopScope, LoopOperations>;
 export interface LoopScope {
   readonly name: 'agent';
   readonly tables: LoopTables;
-  readonly subjects: 'agent.thread';
+  readonly subjects: 'agent.thread' | 'agent.ask';
 }
 
 // What became of one tool use: the surface's result kind, or unknown when a restart cut the use
@@ -129,6 +133,12 @@ interface OpenedProvider {
   readonly close: () => void;
 }
 
+// A request as the record of its start names it, with what its body quotes.
+export interface LoopRequest {
+  readonly requestID: string;
+  readonly sources: readonly SubjectRef[];
+}
+
 // The model one thread's requests go to, with the context window the loop compacts by.
 export interface LoopModel {
   readonly kind: 'ready';
@@ -137,6 +147,9 @@ export interface LoopModel {
   // waiting, and a later step asks again.
   readonly openProvider: (
     signal: AbortSignal,
+
+    // The request that is going out, once its start is recorded.
+    readRequest: () => LoopRequest,
   ) => Promise<OpenedProvider | { readonly kind: 'refused'; readonly wait: ModelWait }>;
 
   // The user's choice, which the turn keeps with each request.
@@ -185,6 +198,13 @@ export interface TranscriptEntry {
 export type LoopOperations = {
   readonly 'agent.interrupt': Operation<LoopScope, InterruptInput, Interrupted>;
   readonly 'agent.transcript': Operation<LoopScope, TranscriptInput, readonly TranscriptEntry[]>;
+  readonly 'agent.turns': Operation<LoopScope, TurnsRequest, readonly TurnView[]>;
+  readonly 'agent.read-results': Operation<
+    LoopScope,
+    ReadResultsInput,
+    ResultPage,
+    ReadResultsRefusal
+  >;
 };
 
 // Import surface: an importer appends these through the event log, subject
@@ -199,6 +219,10 @@ export interface ClearedClear {
   readonly reason: ClearReason;
 }
 
+interface ReadResultsRefusal {
+  readonly kind: 'no-thread' | 'unknown-result' | 'inside-character' | 'past-end';
+}
+
 export interface CompactedClear {
   readonly turnID: string | null;
   readonly requestID: string | null;
@@ -209,4 +233,36 @@ export interface CompactedClear {
 
 export interface CompactedPayload {
   readonly summary: string;
+}
+
+// A thread began another transcript, or lost the one it had.
+export interface OpenedTranscript {
+  readonly feature: string;
+  readonly threadID: string;
+
+  // null once the thread's transcript was erased.
+  readonly opened: TranscriptRef | null;
+
+  // The transcript it takes the place of, or null for a thread's first.
+  readonly endedID: string | null;
+}
+
+// Transactions of the host's own, one for each call, for a hook that runs outside any.
+export interface HookTransactions {
+  readonly read: <T>(work: (wired: WiredRead) => Promise<T>) => Promise<T>;
+  readonly write: <T>(work: (wired: WiredTx) => Promise<T>) => Promise<T>;
+}
+
+// A request as it is about to leave, for whoever keeps a copy.
+export interface SentCopy {
+  readonly feature: string;
+
+  // A forget of the thread's words removes the copy too.
+  readonly threadID: string;
+  readonly requestID: string;
+  readonly url: string;
+  readonly body: Uint8Array;
+
+  // What the body quotes. A kept copy names each under copies, so a forget of any of them finds it.
+  readonly sources: readonly SubjectRef[];
 }

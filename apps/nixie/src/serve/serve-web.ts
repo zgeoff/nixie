@@ -31,6 +31,7 @@ export function serveWeb(nixie: NixieHost, io: WebIO): HTTPTransport {
     connections: [],
     framePages: [],
     origin: null,
+    downloads: nixie.downloads,
     log: io.log,
   });
 }

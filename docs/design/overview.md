@@ -199,13 +199,11 @@ with nothing left to say is not a condition.
 |                          | [Browser sign-ins](core/browser-sign-ins.md)                         | connecting an outside account                             |
 |                          | [Model providers](core/model-providers.md)                           | several at once, and a model for each kind of work        |
 |                          | [Signing in with a code](core/model-code-sign-in.md)                 | connecting a model plan                                   |
-|                          | [Copies of requests](core/request-copies.md)                         | seeing what a model was sent                              |
 | Threads and the agent    | [Threads and triggers](core/threads-and-triggers.md)                 | inboxes, waits and what wakes them                        |
 |                          | [Steps of a thread](core/thread-steps.md)                            | what runs when a thread wakes                             |
 |                          | [Times and the user's zone](../architecture/times.md)                | times, schedules and late ones                            |
 |                          | [The agent](core/agent.md)                                           | the loop that runs a model on a thread                    |
 |                          | [What a message shows the model](core/agent-pictures.md)             | pasted words, files and pictures                          |
-|                          | [Asks and reads](core/agent-asks-and-reads.md)                       | small questions to a model, and reading back              |
 |                          | `core/tool-surface.md`                                               | operations as tools, found when they are needed           |
 |                          | [Scripts](core/scripts.md)                                           | one tool that takes a program                             |
 | What nixie keeps         | [Events and forgetting](core/events-and-forgetting.md)               | the log, and erasing every copy                           |

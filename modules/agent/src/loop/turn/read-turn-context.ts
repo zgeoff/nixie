@@ -11,7 +11,7 @@ import { pickShownItemIssue } from './pick-shown-item-issue.ts';
 import { collectOpenTurn } from './pick-step.ts';
 import { pickWords } from './pick-words.ts';
 import { runUntilInterrupted } from './run-until-interrupted.ts';
-import type { ReadBlock, StepRun, TurnContext } from './types.ts';
+import type { ReadBlock, Reference, StepRun, TurnContext } from './types.ts';
 import { waitForAbort } from './wait-for-abort.ts';
 
 // Asks each context reader once for each batch of messages the turn reads, and as a transcript opens.
@@ -27,7 +27,7 @@ export async function readTurnContext(
 
   const read = await run.ctx.read((tx) => readInputs(tx, inputs));
 
-  const query = buildContextQuery(run, { ...read, opening });
+  const query = buildContextQuery(run, { text: read.text, changed: read.changed, opening });
 
   const blocks = await runUntilInterrupted(run, turnID, (interrupted) =>
     Promise.race([
@@ -36,22 +36,44 @@ export async function readTurnContext(
     ]),
   );
 
-  return blocks === null ? null : { inputs, blocks };
+  return blocks === null ? null : { inputs, blocks, repeated: read.repeated };
 }
+
+interface ReadInputs
+  extends Pick<ContextQuery, 'text' | 'changed'>, Pick<TurnContext, 'repeated'> {}
 
 // The words of the messages, and what the late results among them say was changed.
 async function readInputs(
   tx: ReadTx<LoopScope>,
   inputs: readonly LoopRecord[],
-): Promise<Pick<ContextQuery, 'text' | 'changed'>> {
+): Promise<ReadInputs> {
   const opened = await tx.readPayloads(inputs.map((record) => record.eventID));
 
-  const words = inputs.map((record) => pickWords(LOOP_KINDS.input, opened.get(record.eventID)));
+  const read = inputs.map((record) => ({
+    record,
+    words: pickWords(LOOP_KINDS.input, opened.get(record.eventID)),
+  }));
 
   return {
-    text: words.map((one) => one?.text ?? '').join('\n\n'),
-    changed: words.flatMap((one) => one?.changed ?? []),
+    text: read.map((one) => one.words?.text ?? '').join('\n\n'),
+    changed: read.flatMap((one) => one.words?.changed ?? []),
+    repeated: read.flatMap((one) =>
+      one.words?.changed === undefined ? [] : collectRepeated(one.record),
+    ),
   };
+}
+
+// The message of a late result, in the roles that its own record has for it, so what erases the message
+// erases a block that quotes the change. A change names no file.
+function collectRepeated(record: LoopRecord): readonly Reference[] {
+  if (record.kind !== 'input' || record.wake) {
+    return [];
+  }
+
+  return [
+    { role: 'copies', target: record.source },
+    { role: 'quotes', target: record.source },
+  ];
 }
 
 async function readAllBlocks(

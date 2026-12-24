@@ -91,6 +91,10 @@ export interface NixieHostDeps {
   // listed needs.
   readonly fileStorage?: FileStorage;
 
+  // Where the sealed copies of model requests go, in a folder that no backup reads. Left out, nixie
+  // offers to keep none.
+  readonly requestCopyStorage?: FileStorage;
+
   // What the network a start opens may reach. Left out, it reaches every public address and no other.
   readonly networkSettings?: NetworkSettings;
 

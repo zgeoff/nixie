@@ -7,6 +7,7 @@ export const MODELS_MIGRATIONS: readonly Migration[] = [
   ...modelsSettings.migrations,
   { name: 'create-providers', up: createProvidersTable },
   { name: 'create-sign-ins', up: createSignInsTable },
+  { name: 'create-copies', up: createCopiesTable },
 ];
 
 // One row for each provider that was ever connected or refused a key. The credential itself is
@@ -50,5 +51,27 @@ async function createSignInsTable(db: Kysely<unknown>): Promise<void> {
     .addColumn('every_ms', 'integer')
     .addColumn('ends_at_ms', 'integer')
     .modifyEnd(sql`strict`)
+    .execute();
+}
+
+// One row for each copy of a request whose bytes nixie holds or has still to remove.
+async function createCopiesTable(db: Kysely<unknown>): Promise<void> {
+  await db.schema
+    .createTable('models_copies')
+    .addColumn('request_id', 'text', (column) => column.primaryKey())
+    .addColumn('state', 'text', (column) =>
+      column.notNull().check(sql`state in ('staged', 'kept', 'dropped')`),
+    )
+    .addColumn('thread_id', 'text')
+    .addColumn('bytes', 'integer')
+    .addColumn('event_id', 'text')
+    .addColumn('kept_at_ms', 'integer')
+    .modifyEnd(sql`strict`)
+    .execute();
+
+  await db.schema
+    .createIndex('models_copies_thread')
+    .on('models_copies')
+    .columns(['thread_id', 'kept_at_ms'])
     .execute();
 }

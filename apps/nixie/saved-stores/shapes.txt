@@ -1,5 +1,5 @@
 agent.cleared clear{reason:string} payload{} references[] attachments[]
-agent.compacted clear{requestID:string,turnID:string,zone:string} payload{summary:string} references[] attachments[]
+agent.compacted clear{cause:string,requestID:string,tokensBefore:number,turnID:string,zone:string} payload{summary:string} references[] attachments[]
 agent.context clear{afterRequestID:string,shownItems:[],sources:[],turnID:string,zone:string} payload{blocks:[]} references[] attachments[]
 agent.context clear{shownItems:[],sources:[],turnID:string,zone:string} payload{blocks:[]} references[] attachments[]
 agent.context clear{shownItems:[string],sources:[],turnID:string,zone:string} payload{blocks:[{opensAs:string,text:string,title:string}]} references[] attachments[]

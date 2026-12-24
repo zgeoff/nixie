@@ -1,4 +1,4 @@
-import type { SimpleStreamOptions } from '@earendil-works/pi-ai';
+import type { Api, Model, SimpleStreamOptions } from '@earendil-works/pi-ai';
 import { createModels } from '@earendil-works/pi-ai/models';
 import type {
   APIError,
@@ -30,6 +30,13 @@ interface Refusal {
 
   // why the one send failed with no answer
   sendIssue: string | null;
+}
+
+interface StreamPlan {
+  readonly profile: ProviderProfile;
+  readonly request: ModelRequest;
+  readonly signal: AbortSignal;
+  readonly model: Model<Api>;
 }
 
 // The guest half: sends one request through the provider package and streams its deltas, then one
@@ -69,10 +76,17 @@ export async function* streamModelAnswer(
     return;
   }
 
+  const plan: StreamPlan = {
+    profile,
+    request,
+    signal,
+    model: defineCappedModel(route.defineModel(listed, profile.baseURL), request),
+  };
+
   const stream = models.streamSimple(
-    route.defineModel(listed, profile.baseURL),
+    plan.model,
     toPackageContext(request),
-    buildStreamOptions(route, { profile, request, signal }),
+    buildStreamOptions(route, plan),
   );
 
   for await (const event of stream) {
@@ -194,10 +208,11 @@ function makeRecordedSend(send: SendRequest, recorded: Recorded): SendRequest {
   };
 }
 
-interface StreamPlan {
-  readonly profile: ProviderProfile;
-  readonly request: ModelRequest;
-  readonly signal: AbortSignal;
+// The package adds a thinking budget on top of the output limit, up to the limit of the model itself.
+function defineCappedModel(model: Model<Api>, request: ModelRequest): Model<Api> {
+  return request.maxTokens === undefined
+    ? model
+    : { ...model, maxTokens: Math.min(model.maxTokens, request.maxTokens) };
 }
 
 // The session ID is the transcript's cache key. Every option that would keep state between
@@ -210,11 +225,11 @@ function buildStreamOptions(route: PackageRoute, plan: StreamPlan): SimpleStream
     ...(route.apiKey === undefined ? {} : { apiKey: route.apiKey }),
     ...(route.transport === undefined ? {} : { transport: route.transport }),
     maxRetries: 0,
-    ...(plan.profile.maxTokens === undefined ? {} : { maxTokens: plan.profile.maxTokens }),
+    ...pickMaxTokens(plan),
     cacheRetention: plan.profile.cacheLifetime,
     sessionId: plan.request.cacheKey,
     disableContinuation: true,
-    reasoning: plan.profile.effort,
+    ...(hasRoomToThink(plan) ? { reasoning: plan.profile.effort } : {}),
     signal: plan.signal,
     fetch: Object.assign(sendThroughRoute, { preconnect: fetch.preconnect }),
   };
@@ -226,4 +241,29 @@ function readURL(input: string | URL | Request): string {
   }
 
   return input instanceof URL ? input.href : input.url;
+}
+
+// A request may ask for less than the profile allows, and never for more.
+function pickMaxTokens(plan: StreamPlan): Pick<SimpleStreamOptions, 'maxTokens'> {
+  const limits = [plan.profile.maxTokens, plan.request.maxTokens].filter(
+    (limit) => limit !== undefined,
+  );
+
+  return limits.length === 0 ? {} : { maxTokens: Math.min(...limits) };
+}
+
+// The least a thinking budget may be, and the room that the package leaves for the answer.
+const LEAST_THINKING_ROOM = 2048;
+
+// A Messages model that thinks to a budget refuses a request whose limit is no larger than the budget.
+function hasRoomToThink(plan: StreamPlan): boolean {
+  const isBudgeted =
+    plan.profile.api === 'anthropic-messages' &&
+    !(
+      plan.model.compat !== undefined &&
+      'forceAdaptiveThinking' in plan.model.compat &&
+      plan.model.compat.forceAdaptiveThinking === true
+    );
+
+  return !isBudgeted || (plan.request.maxTokens ?? Infinity) >= LEAST_THINKING_ROOM;
 }

@@ -11,17 +11,41 @@ export function buildOpenRouterRequest(init: RequestInit, upstream?: string): Re
   headers.delete('x-api-key');
   headers.set('authorization', `Bearer ${CREDENTIAL_STAND_IN}`);
 
-  if (upstream === undefined) {
-    return { ...init, headers };
-  }
-
   const body: unknown = typeof init.body === 'string' ? JSON.parse(init.body) : null;
 
   invariant(isRecord(body), 'the provider package sent a Messages request that is not JSON');
 
-  return {
-    ...init,
-    headers,
-    body: JSON.stringify({ ...body, provider: buildUpstreamPin(upstream) }),
-  };
+  const pin = upstream === undefined ? {} : { provider: buildUpstreamPin(upstream) };
+
+  return { ...init, headers, body: JSON.stringify({ ...toTakenBody(body), ...pin }) };
+}
+
+// Some upstreams of other makers refuse a tool result that holds is_error, even as false. Its text says
+// what went wrong, so only Claude gets the mark.
+function toTakenBody(body: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> {
+  const model = body['model'];
+  const messages: unknown = body['messages'];
+  const isClaude = typeof model === 'string' && /^~?anthropic\//u.test(model);
+
+  return isClaude || !Array.isArray(messages)
+    ? body
+    : { ...body, messages: messages.map((message: unknown) => toUnmarked(message)) };
+}
+
+function toUnmarked(message: unknown): unknown {
+  if (!isRecord(message) || !Array.isArray(message['content'])) {
+    return message;
+  }
+
+  const content = message['content'].map((block: unknown) => {
+    if (!isRecord(block) || block['type'] !== 'tool_result') {
+      return block;
+    }
+
+    const { is_error: _isError, ...rest } = block;
+
+    return rest;
+  });
+
+  return { ...message, content };
 }

@@ -195,6 +195,8 @@ still name the file to look at it again.
   copying the file. When you forget the file, the whole result goes. When a late result reached the
   thread as a message, the agent reads that message again, and the message now shows only the file's
   ID.
+- A request names each picture's file among what it quotes, so a forget of the picture removes
+  [the copy](../../architecture/request-copies.md) that you kept of the request.
 - A forget of a file cuts a request that shows its picture or its name, as [the agent](agent.md)
   says. The transaction that keeps the answer looks for each file once more.
 - A message with a file and no words starts a turn, and context sources get an empty text.

@@ -17,6 +17,7 @@ import { hasTooManyPictures } from './has-too-many-pictures.ts';
 import { isFailedCompaction } from './is-failed-compaction.ts';
 import { isSandboxFailure } from './is-sandbox-failure.ts';
 import { isUncountedEnd } from './is-uncounted-end.ts';
+import { pickOpenRequest } from './pick-open-request.ts';
 import { pickOpening } from './pick-opening.ts';
 import type { OpeningFacts } from './pick-opening.ts';
 
@@ -134,7 +135,7 @@ export function pickStep(records: readonly LoopRecord[], facts: StepFacts): Step
 
   const turnID = turn.turnID;
   const turnRecords = turn.records;
-  const open = findOpenRequest(turnRecords);
+  const open = pickOpenRequest(turnRecords);
 
   if (open !== null) {
     return { kind: 'close-request', turnID, ...open };
@@ -184,38 +185,6 @@ export function collectOpenTurn(records: readonly LoopRecord[]): OpenTurn | null
   }
 
   return { turnID: first.turnID, records: after };
-}
-
-type OpenRequest = Omit<Extract<Step, { readonly kind: 'close-request' }>, 'kind' | 'turnID'>;
-
-function findOpenRequest(records: readonly LoopRecord[]): OpenRequest | null {
-  const started = records.findLast((record) => record.kind === 'request-started');
-
-  if (started === undefined || started.kind !== 'request-started') {
-    return null;
-  }
-
-  const isClosed = records.some(
-    (record) =>
-      (record.kind === 'message' ||
-        record.kind === 'request-ended' ||
-        record.kind === 'compacted') &&
-      record.requestID === started.requestID,
-  );
-
-  if (isClosed) {
-    return null;
-  }
-
-  const choice = started.choice;
-
-  return {
-    requestID: started.requestID,
-    purpose: started.purpose,
-    startedAtMs: started.atMs,
-    startedSeq: started.seq,
-    sentTo: { provider: choice.provider, model: choice.model },
-  };
 }
 
 // The newest answer's tool uses, each answered before the next request goes.

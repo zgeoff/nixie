@@ -57,6 +57,7 @@ export async function runNixieStart(
       backupDir: settings.backup?.folder ?? null,
       dataPath: settings.dataPath,
       rootKeyPath: settings.rootKeyPath,
+      requestCopiesDir: settings.requestCopiesDir ?? null,
       sources: [],
     });
 
@@ -244,9 +245,12 @@ async function openHost(
     checks: [
       createStoreCheck(opened.store),
       createDiskCheck({
-        paths: [settings.dataPath, settings.filesDir, settings.backup?.folder].filter(
-          (path) => path !== null && path !== undefined,
-        ),
+        paths: [
+          settings.dataPath,
+          settings.filesDir,
+          settings.backup?.folder,
+          settings.requestCopiesDir,
+        ].filter((path) => path !== null && path !== undefined),
         fullPercent: DISK_FULL_PERCENT,
       }),
       createFilesCheck(keptFolder),
@@ -266,6 +270,9 @@ async function openHost(
     ...(settings.filesDir === null
       ? {}
       : { fileStorage: createFolderStorage(openNodeFolder(settings.filesDir)) }),
+    ...(settings.requestCopiesDir === undefined
+      ? {}
+      : { requestCopyStorage: createFolderStorage(openNodeFolder(settings.requestCopiesDir)) }),
   });
 
   if (hosted.kind === 'refused') {

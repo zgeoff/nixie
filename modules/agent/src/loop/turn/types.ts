@@ -33,6 +33,7 @@ import type {
   LoopSettings,
   ModelRetry,
   ModelWait,
+  OpenedTranscript,
   WriteUpdate,
 } from '../types.ts';
 import type { SentRequest } from './run-model-request.ts';
@@ -81,6 +82,18 @@ export interface LoopRuntime {
   // Hears each request's end in the transaction that records it, whatever the thread itself does.
   // It never throws.
   readonly hearPriced: (wired: WiredTx, end: RequestEnded) => Promise<void>;
+
+  // Hears of a transcript in the transaction that opens it. It never throws.
+  readonly hearOpened: (
+    wired: WiredTx,
+    opened: Pick<OpenedTranscript, 'opened' | 'endedID'>,
+  ) => Promise<void>;
+
+  // Whether somebody hears what each request quotes.
+  readonly readsQuoted: boolean;
+
+  // The feature's own words that ask for a summary of about so many words, or null for the loop's.
+  readonly readCompactionBody: (words: number) => Promise<string | null>;
   readonly sleep: Clock['sleep'];
   readonly settings: LoopSettings;
 
@@ -101,10 +114,19 @@ export interface ReadBlock {
   readonly startSeq: number;
 }
 
+// What a record repeats, as the log follows it.
+export interface Reference {
+  readonly role: string;
+  readonly target: SubjectRef;
+}
+
 // What the context sources gave a turn, with the messages it was read for.
 export interface TurnContext {
   readonly inputs: readonly LoopRecord[];
   readonly blocks: readonly ReadBlock[];
+
+  // The late results whose change the sources heard, which any block may quote with no source for it.
+  readonly repeated: readonly Reference[];
 }
 
 // A turn under way when nixie begins to stop goes on until its signal aborts, so it hears no closing.

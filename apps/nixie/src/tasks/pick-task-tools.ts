@@ -2,9 +2,15 @@ import type { Feature } from '@heynixie/kernel';
 import type { TaskTool } from '@heynixie/tasks';
 import { NIXIE_TRIGGERS, TASKS_FEATURE } from '../start/constants.ts';
 
-// What a task keeps whatever it was given, so none is a choice of its own: its own operations, and the
-// kernel's that takes back a question.
-const KEPT: ReadonlySet<string> = new Set(['tasks.send', 'tasks.end', 'kernel.withdraw']);
+// What a task keeps whatever it was given, so none is a choice of its own: its own operations, the
+// kernel's that takes back a question, and the agent's that reads back what its own tools returned.
+const KEPT: ReadonlySet<string> = new Set([
+  'tasks.send',
+  'tasks.end',
+  'kernel.withdraw',
+  'agent.read-results',
+]);
+
 const TRIGGERS: ReadonlySet<string> = new Set(NIXIE_TRIGGERS);
 
 export interface TaskToolFacts {

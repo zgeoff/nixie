@@ -41,7 +41,7 @@ export interface ThreadsPorts {
   ) => Promise<readonly string[]>;
   readonly open: (wired: WiredTx, opening: Opening) => Promise<void>;
   readonly begin: (wired: WiredTx, beginning: Beginning) => Promise<void>;
-  readonly finish: (wired: WiredTx, finishing: Finishing) => Promise<void>;
+  readonly finish: (wired: WiredTx, finishing: Finishing) => Promise<SubjectRef | null>;
 
   // Returns the run that ended, which the runner's feature stops in the same transaction.
   readonly stop: (wired: WiredTx, finishing: Finishing) => Promise<SubjectRef | null>;

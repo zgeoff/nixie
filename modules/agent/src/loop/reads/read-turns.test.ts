@@ -1,0 +1,181 @@
+import { expect, test } from 'bun:test';
+import { startGarden } from '../test-utils/start-garden.ts';
+import type { GardenOptions } from '../test-utils/types.ts';
+
+async function setupTest(options: GardenOptions = {}) {
+  const ctx = await startGarden(options);
+
+  ctx.clock.advance(1000);
+
+  return ctx;
+}
+
+test('it tells what a turn did, with no words', async () => {
+  const ctx = await setupTest();
+
+  ctx.script(
+    { toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] },
+    {
+      text: 'Dug.',
+      usage: { inputTokens: 61_200, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 40 },
+    },
+  );
+
+  await ctx.say('Dig the north bed.');
+  await ctx.settle();
+
+  const turns = await ctx.readTurns();
+
+  expect(turns).toMatchObject({
+    kind: 'done',
+    value: [
+      {
+        outcome: 'finished',
+        endedAtMs: expect.toBeNumber(),
+        replyID: expect.toBeString(),
+        tools: [{ name: 'garden_dig', outcome: 'done', actionID: expect.toBeString() }],
+        context: { tokens: expect.toBeWithin(61_200, 61_241), window: 200_000 },
+        failedSummaries: 0,
+        compaction: null,
+        shownItems: [],
+      },
+    ],
+  });
+});
+
+test('it leaves out the turns that ended by the time, and keeps the one that is open', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'Hello.' });
+
+  await ctx.say('Hi.');
+  await ctx.settle();
+
+  ctx.clock.advance(1000);
+
+  const reply = ctx.scriptHeld({ text: 'Again.' });
+
+  await ctx.say('Hi again.');
+
+  await reply.entered;
+
+  const read = await ctx.readTurns(ctx.clock.now() - 500);
+
+  reply.release();
+
+  await ctx.settle();
+
+  expect(read).toMatchObject({
+    kind: 'done',
+    value: [{ outcome: null, endedAtMs: null, replyID: null }],
+  });
+});
+
+test('it tells what the summary that a turn opened with left', async () => {
+  const ctx = await setupTest({ contextWindow: 100_000 });
+
+  ctx.script(
+    {
+      text: 'Hello.',
+      usage: { inputTokens: 95_000, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 10 },
+    },
+    { text: '<summary>They said hi.</summary>' },
+    {
+      text: 'Again.',
+      usage: { inputTokens: 4000, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 10 },
+    },
+  );
+
+  await ctx.say('Hi.');
+  await ctx.settle();
+  await ctx.say('Hi again.');
+  await ctx.settle();
+
+  const turns = await ctx.readTurns();
+
+  expect(turns).toMatchObject({
+    value: [
+      { compaction: null },
+      {
+        compaction: {
+          cause: 'threshold',
+          tokensBefore: expect.toBeWithin(95_000, 95_011),
+          tokensAfter: expect.toBeWithin(4000, 4011),
+        },
+      },
+    ],
+  });
+});
+
+test('it counts the summaries that failed in a row by each turn', async () => {
+  const ctx = await setupTest({ contextWindow: 100_000 });
+
+  const full = { inputTokens: 95_000, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 10 };
+
+  ctx.script(
+    { text: 'One.', usage: full },
+    { fail: { error: 'invalid_request', detail: 'no' } },
+    { text: 'Two.', usage: full },
+    { fail: { error: 'invalid_request', detail: 'no' } },
+    { text: 'Three.', usage: full },
+    { text: '<summary>They counted.</summary>' },
+    {
+      text: 'Four.',
+      usage: { inputTokens: 900, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 10 },
+    },
+  );
+
+  for (const words of ['one', 'two', 'three', 'four']) {
+    await ctx.say(words);
+    await ctx.settle();
+  }
+
+  const turns = await ctx.readTurns();
+
+  expect(turns).toMatchObject({
+    value: [
+      { failedSummaries: 0 },
+      { failedSummaries: 1 },
+      { failedSummaries: 2 },
+      { failedSummaries: 0 },
+    ],
+  });
+});
+
+test('it counts failed summaries from 1 again once a forget made the thread open another transcript', async () => {
+  const ctx = await setupTest({ contextWindow: 100_000 });
+
+  const full = { inputTokens: 95_000, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 10 };
+
+  ctx.script(
+    { text: 'One.', usage: full },
+    { fail: { error: 'invalid_request', detail: 'no' } },
+    { text: 'Two.', usage: full },
+    { text: 'Three.', usage: full },
+    { fail: { error: 'invalid_request', detail: 'no' } },
+    { text: 'Four.', usage: full },
+  );
+
+  const first = await ctx.say('one');
+
+  await ctx.settle();
+  await ctx.say('two');
+  await ctx.settle();
+  await ctx.forget(first);
+
+  for (const words of ['three', 'four']) {
+    await ctx.say(words);
+    await ctx.settle();
+  }
+
+  const turns = await ctx.readTurns();
+
+  expect(turns).toMatchObject({
+    value: [
+      { failedSummaries: 0 },
+      { failedSummaries: 1 },
+      { failedSummaries: 0 },
+      { failedSummaries: 1 },
+    ],
+  });
+});

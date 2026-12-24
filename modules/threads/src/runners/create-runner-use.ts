@@ -40,6 +40,8 @@ export function createRunnerUse<S extends Scope>(
       if (run !== null && isOwnSubject(run, binding)) {
         await binding.runPort(wired, (tx) => tx.stopCause(run));
       }
+
+      return run;
     },
     interrupt: (wired, threadID) => attachment.getPorts().interrupt(wired, getFeature(), threadID),
     lookAgain: (wired, threadID) => attachment.getPorts().lookAgain(wired, threadID),

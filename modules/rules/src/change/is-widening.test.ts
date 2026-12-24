@@ -492,38 +492,44 @@ test.each<[string, RuleChange, boolean]>([
   expect(isWidening(change)).toBe(expected);
 });
 
-test('it never calls an edit a narrowing that lets an action through, over random rules and actions', () => {
-  const edits = makeRuleEdits(20_310_303);
-  const strength = { allow: 0, ask: 1, deny: 2 } as const;
+// A test here leaves much garbage, and its memory counts until the collector runs. So each draws few
+// enough cases to stay small when that is late, and together they draw 2,000.
+test.each([
+  20_310_303, 20_310_304, 20_310_305, 20_310_306, 20_310_307, 20_310_308, 20_310_309, 20_310_310,
+  20_310_311, 20_310_312,
+])(
+  'it never calls an edit a narrowing that lets an action through, over random rules and actions of seed %d',
+  (seed) => {
+    const edits = makeRuleEdits(seed);
+    const strength = { allow: 0, ask: 1, deny: 2 } as const;
 
-  const drawn = Array.from({ length: 2000 }, (_case, index) => {
-    const edit = edits.drawEdit();
-    const others = index % 4 === 0 ? [edits.drawRule()] : [];
-    const actions = Array.from({ length: 25 }, () => edits.drawAction());
+    const drawn = Array.from({ length: 200 }, (_case, index) => {
+      const edit = edits.drawEdit();
+      const others = index % 4 === 0 ? [edits.drawRule()] : [];
+      const actions = Array.from({ length: 25 }, () => edits.drawAction());
 
-    const pick = (body: RuleBody, action: RuledAction) =>
-      strength[
-        pickRuling(
-          [body, ...others].map((rule, at) =>
-            buildMockStoredRule({ ...rule, name: `rule ${String(at)}` }),
-          ),
-          action,
-          () => ({ condition: toConditionInput(action) }),
-        ).kind
-      ];
+      const pick = (body: RuleBody, action: RuledAction) =>
+        strength[
+          pickRuling(
+            [body, ...others].map((rule, at) =>
+              buildMockStoredRule({ ...rule, name: `rule ${String(at)}` }),
+            ),
+            action,
+            () => ({ condition: toConditionInput(action) }),
+          ).kind
+        ];
 
-    return {
-      edit,
-      isNarrowing: !isWidening({ kind: 'edit', ...edit }),
-      loosened: actions.filter((action) => pick(edit.after, action) < pick(edit.before, action)),
-    };
-  });
+      return {
+        edit,
+        isNarrowing: !isWidening({ kind: 'edit', ...edit }),
+        loosened: actions.filter((action) => pick(edit.after, action) < pick(edit.before, action)),
+      };
+    });
 
-  const narrowings = drawn.filter((one) => one.isNarrowing);
+    const narrowings = drawn.filter((one) => one.isNarrowing);
 
-  expect(narrowings.filter((one) => one.loosened.length > 0)).toStrictEqual([]);
-
-  // Enough of each kind for the check above to say something.
-  expect(narrowings.length).toBeGreaterThan(300);
-  expect(drawn.filter((one) => one.loosened.length > 0).length).toBeGreaterThan(200);
-});
+    expect(narrowings.filter((one) => one.loosened.length > 0)).toStrictEqual([]);
+    expect(narrowings.length).toBeGreaterThan(30);
+    expect(drawn.filter((one) => one.loosened.length > 0).length).toBeGreaterThan(20);
+  },
+);

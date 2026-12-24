@@ -287,14 +287,14 @@ export interface OwnThreads {
   // the kind's column or the starter's, and a thread has one run at a time.
   readonly begin: (wired: WiredTx, threadID: string, run: NewRun) => Promise<void>;
 
-  // The work is over, and the run ends. Its questions and requests stand, and their answers still
-  // arrive.
-  readonly finish: (wired: WiredTx, threadID: string, leave: Leave) => Promise<void>;
+  // The work is over, and its run ends, which it returns. Its questions and requests stand, and
+  // their answers still arrive.
+  readonly finish: (wired: WiredTx, threadID: string, leave: Leave) => Promise<SubjectRef | null>;
 
-  // Calls the run off: its questions close and its unstarted sends drop. Only leave: 'open' gives
-  // one more step, with runStopped. The feature that owns the runner chooses: one that starts outside
-  // work stops with 'open', and finishes the thread once that step has tidied up.
-  readonly stop: (wired: WiredTx, threadID: string, leave: Leave) => Promise<void>;
+  // Calls the run off, and returns it: its questions close and its unstarted sends drop. Only leave:
+  // 'open' gives one more step, with runStopped, so a feature that starts outside work can tidy up in
+  // that step and finish the thread then.
+  readonly stop: (wired: WiredTx, threadID: string, leave: Leave) => Promise<SubjectRef | null>;
 
   // Ends the turn now running, and keeps the run. A thread that neither steps nor waits keeps
   // nothing of it. Returns true when the feature opened the thread, even if nothing was kept, and

@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { CREDENTIAL_STAND_IN } from '@heynixie/wire';
+import invariant from 'tiny-invariant';
 import type { GuestFrame } from '../protocol/types.ts';
 import { buildMessagesStream } from '../test-utils/build-messages-stream.ts';
 import { buildScriptedFetch } from '../test-utils/build-scripted-fetch.ts';
@@ -75,6 +76,7 @@ function setupTest(answers: readonly ScriptedAnswer[]) {
 
   return {
     requests: scripted.requests,
+    scripted,
     written,
     aborted,
     firstWrite: firstWrite.promise,
@@ -99,6 +101,25 @@ test('it answers a request with its deltas and answer, each under the request nu
     { request: 7, kind: 'text-delta', text: 'Peas.' },
     { request: 7, kind: 'answer', stop: 'end' },
   ]);
+});
+
+test('it sends the limit of a request that asks for a short answer', async () => {
+  const ctx = setupTest([
+    buildMessagesStream({ blocks: [{ type: 'text', text: 'Peas.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const frame = ctx.requestFrame(1);
+
+  invariant(frame.type === 'request');
+
+  await ctx.sendFrame({ ...frame, body: { ...frame.body, maxTokens: 48 } });
+  await ctx.close();
+
+  await ctx.run;
+
+  const body: unknown = JSON.parse(ctx.scripted.requests[0]?.body ?? '{}');
+
+  expect(body).toMatchObject({ max_tokens: 48 });
 });
 
 test('it answers two open requests on one channel', async () => {

@@ -1,3 +1,4 @@
+import type { JsonObject } from '@heynixie/kernel';
 import { z } from 'zod';
 import { getRefusedStatus } from '../sessions/get-refused-status.ts';
 import { toSessionCaller } from '../sessions/to-session-caller.ts';
@@ -60,10 +61,10 @@ export function answerFile(
     return answerUpload(scope, request, url);
   }
 
-  if (request.method === 'GET' && fileID !== '') {
-    return url.searchParams.get('size') === 'thumbnail'
-      ? answerDownload(scope, fileID, web.readThumbnail)
-      : answerDownload(scope, fileID, web.readOpened);
+  const download = request.method === 'GET' ? findDownload(ports, web, url) : null;
+
+  if (download !== null) {
+    return answerDownload(scope, download);
   }
 
   return Promise.resolve(new Response('not found', { status: 404 }));
@@ -140,11 +141,38 @@ async function readRefusal(scope: FileScope): Promise<Response | null> {
   return new Response(null, { status: getRefusedStatus(kind) });
 }
 
-async function answerDownload(
-  scope: FileScope,
-  fileID: string,
-  readBytes: FilesPort['readOpened'] | FilesPort['readThumbnail'],
-): Promise<Response> {
+// What a GET asks for: the operation that decides on it, and where its bytes are once that is done.
+interface Download {
+  readonly operation: string;
+  readonly input: JsonObject;
+  readonly readBytes: () => ReturnType<FilesPort['readOpened'] | FilesPort['readThumbnail']>;
+}
+
+// A file by its ID, or one of a feature's own downloads by the download's name and its ID.
+function findDownload(ports: HTTPTransportOptions, web: FilesPort, url: URL): Download | null {
+  const [name = '', id] = url.pathname.slice(FILES_PATH.length).split('/');
+
+  if (id !== undefined) {
+    const downloads = ports.downloads ?? {};
+    const own = Object.hasOwn(downloads, name) ? downloads[name] : undefined;
+
+    return own === undefined || id === ''
+      ? null
+      : { operation: own.operation, input: own.toInput(id), readBytes: () => own.readOpened(id) };
+  }
+
+  const isThumbnail = url.searchParams.get('size') === 'thumbnail';
+
+  return name === ''
+    ? null
+    : {
+        operation: 'files.open',
+        input: { file: name },
+        readBytes: () => (isThumbnail ? web.readThumbnail(name) : web.readOpened(name)),
+      };
+}
+
+async function answerDownload(scope: FileScope, download: Download): Promise<Response> {
   const wait = new AbortController();
   const closing = new AbortController();
 
@@ -168,7 +196,7 @@ async function answerDownload(
   let response: Response | null = null;
 
   try {
-    response = await readDownload(scope, fileID, readBytes, { signal: closing.signal, endWait });
+    response = await readDownload(scope, download, { signal: closing.signal, endWait });
 
     return response;
   } finally {
@@ -186,17 +214,16 @@ interface Closing {
 
 async function readDownload(
   scope: FileScope,
-  fileID: string,
-  readBytes: FilesPort['readOpened'] | FilesPort['readThumbnail'],
+  download: Download,
   closing: Closing,
 ): Promise<Response> {
-  const result = await scope.capability.actByName('files.open', { file: fileID });
+  const result = await scope.capability.actByName(download.operation, download.input);
 
   if (result.kind !== 'done') {
     return answerNotDone(scope, result);
   }
 
-  const read = await readBytes(fileID);
+  const read = await download.readBytes();
 
   if (read.kind !== 'read') {
     return new Response('not found', { status: 404 });

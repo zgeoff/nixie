@@ -1,6 +1,7 @@
 import invariant from 'tiny-invariant';
 import { TOOL_SEARCH_NAME } from '../../constants.ts';
 import { LOOP_KINDS } from '../constants.ts';
+import { readNewestOpening } from '../state/read-newest-opening.ts';
 import type { OpeningReason } from '../state/types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { buildDefinitionsDigest } from './build-definitions-digest.ts';
@@ -56,7 +57,9 @@ export async function runOpening(
       (subject) => subject.id !== threadID && subject.id !== run.thread.scopeID,
     );
 
-    await appendLoopEvent(tx, threadID, LOOP_KINDS.opened, {
+    const ended = await readNewestOpening(tx, threadID);
+
+    const opened = await appendLoopEvent(tx, threadID, LOOP_KINDS.opened, {
       clear: {
         reason,
         digest: buildDefinitionsDigest(tx, starting),
@@ -78,16 +81,25 @@ export async function runOpening(
           waiting: [...group.waiting],
         })),
       },
-      references: [...named, ...status.flatMap((block) => block.sources)].map((target) => ({
-        role: 'copies',
-        target,
-      })),
+      references: [
+        ...[...named, ...status.flatMap((block) => block.sources)].map((target) => ({
+          role: 'copies',
+          target,
+        })),
+        ...(status.length === 0 ? [] : context.repeated),
+      ],
+    });
+
+    await run.runtime.hearOpened(tx.wired, {
+      opened: { id: opened.eventID, openedSeq: opened.seq },
+      endedID: ended?.eventID ?? null,
     });
 
     if (given.length > 0 || context.inputs.length > 0) {
       await writeContext(tx, {
         threadID,
         turnID,
+        repeated: context.repeated,
         blocks: given,
         zone: run.runtime.timeZone,
       });

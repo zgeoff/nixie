@@ -1,4 +1,5 @@
 import invariant from 'tiny-invariant';
+import { AGENT_THREAD_TYPE } from '../../constants.ts';
 import type {
   FailureKind,
   ModelEvent,
@@ -9,8 +10,9 @@ import type {
   SentTo,
 } from '../../types.ts';
 import { LOOP_KINDS } from '../constants.ts';
+import { readQuotedSubjects } from '../state/read-quoted-subjects.ts';
 import type { RequestCut, RequestPurpose } from '../state/types.ts';
-import type { LoopModel, ModelWait } from '../types.ts';
+import type { LoopModel, LoopRequest, ModelWait } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { endWhenSilent } from './end-when-silent.ts';
 import { isSandboxFailure } from './is-sandbox-failure.ts';
@@ -78,8 +80,13 @@ async function runUncutRequest(run: StepRun, sending: UncutRequest): Promise<Sen
   invariant(model !== null, 'a request step runs only once the thread has a model');
 
   const signal = AbortSignal.any([run.ctx.signal, sending.interrupted]);
+  const leaving: { request: LoopRequest | null } = { request: null };
 
-  const opened = await model.openProvider(signal);
+  const opened = await model.openProvider(signal, () => {
+    invariant(leaving.request !== null, 'a request leaves only once its start is recorded');
+
+    return leaving.request;
+  });
 
   if (opened.kind === 'refused') {
     return opened;
@@ -93,6 +100,9 @@ async function runUncutRequest(run: StepRun, sending: UncutRequest): Promise<Sen
     return await runOpenedRequest(run, sending, {
       model,
       provider: opened.provider,
+      noteRequest: (request) => {
+        leaving.request = request;
+      },
       lost: watch.lost,
       signal: AbortSignal.any([signal, watch.lost]),
     });
@@ -105,6 +115,9 @@ async function runUncutRequest(run: StepRun, sending: UncutRequest): Promise<Sen
 interface RequestRoute {
   readonly model: LoopModel;
   readonly provider: ModelProvider;
+
+  // Names the request for whoever hears of it as it leaves.
+  readonly noteRequest: (request: LoopRequest) => void;
 
   // Aborts once a forget took something that the request holds.
   readonly lost: AbortSignal;
@@ -122,7 +135,7 @@ async function runOpenedRequest(
   const threadID = run.thread.threadID;
   const model = route.model;
 
-  const started = await run.ctx.write(async (tx) => {
+  const recorded = await run.ctx.write(async (tx) => {
     const isLost = await probeRequestLost(tx, run, sending.built.sentIDs);
 
     // The next step builds the request again without it.
@@ -145,7 +158,12 @@ async function runOpenedRequest(
       payload: {},
     });
 
+    const quoted = run.runtime.readsQuoted
+      ? await readQuotedSubjects(tx, threadID, sending.built.sentIDs)
+      : [];
+
     return {
+      quoted,
       requestID: id,
       startedAtMs: tx.nowMs,
       startedSeq: event.seq,
@@ -153,9 +171,17 @@ async function runOpenedRequest(
     };
   });
 
-  if (started === null) {
+  if (recorded === null) {
     return { kind: 'ended' };
   }
+
+  const { quoted, ...started } = recorded;
+
+  // Erasing the thread's transcript takes its copies too.
+  route.noteRequest({
+    requestID: started.requestID,
+    sources: [{ type: AGENT_THREAD_TYPE, id: threadID }, ...quoted],
+  });
 
   const key = {
     ...started,
