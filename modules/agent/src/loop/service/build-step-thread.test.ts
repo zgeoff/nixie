@@ -87,7 +87,7 @@ test('it keeps the short ID of the question that a use waits on, when the surfac
     };
 
     return {
-      readTools: () => Promise.resolve({ loaded: [] }),
+      readTools: () => Promise.resolve({ loaded: [], carried: [], groups: [] }),
       use: useTool,
       findOperation: () => null,
     };
@@ -102,6 +102,7 @@ test('it keeps the short ID of the question that a use waits on, when the surfac
     input: {},
     seen: [],
     seenItems: [],
+    loaded: null,
     signal: new AbortController().signal,
   });
 

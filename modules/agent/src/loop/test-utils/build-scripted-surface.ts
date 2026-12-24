@@ -6,19 +6,22 @@ export type ScriptedTool = ToolSpec & {
 
   // Offers the tool only to the threads this accepts; every thread when left out.
   readonly offers?: (step: ToolStep) => boolean;
+
+  // Leaves the tool out until a result loads it. Left out, it starts loaded.
+  readonly isWaiting?: true;
 };
 
 export interface ScriptedSurface {
   readonly forStep: (step: ToolStep) => ToolSurface;
 
-  // Each use the loop handed a surface, in order, without its abort signal.
-  readonly uses: Omit<ToolUse, 'signal'>[];
+  // Each use the loop handed a surface, in order, without its abort signal and the tools the model had.
+  readonly uses: Omit<ToolUse, 'signal' | 'loaded'>[];
 }
 
 // A stand-in for the distribution's tool surface: it lists the tools a thread is offered and answers
 // each use from the script. An unknown tool answers as the real surface does.
 export function buildScriptedSurface(scripted: readonly ScriptedTool[]): ScriptedSurface {
-  const uses: Omit<ToolUse, 'signal'>[] = [];
+  const uses: Omit<ToolUse, 'signal' | 'loaded'>[] = [];
 
   return {
     uses,
@@ -26,7 +29,7 @@ export function buildScriptedSurface(scripted: readonly ScriptedTool[]): Scripte
       const offered = scripted.filter((tool) => tool.offers?.(step) ?? true);
 
       const answerToolUse = (use: ToolUse): Promise<ToolOutcome> => {
-        const { signal: _signal, ...seen } = use;
+        const { signal: _signal, loaded: _loaded, ...seen } = use;
 
         uses.push(seen);
 
@@ -46,19 +49,39 @@ export function buildScriptedSurface(scripted: readonly ScriptedTool[]): Scripte
       };
 
       return {
-        readTools: () =>
-          Promise.resolve({
-            loaded: offered.map((tool) => ({
-              name: tool.name,
-              description: tool.description,
-              inputSchema: tool.inputSchema,
-            })),
-          }),
+        readTools: (asked) => {
+          const isLoaded = (tool: ScriptedTool) => !asked.canLoad || tool.isWaiting !== true;
+          const later = offered.filter((tool) => !isLoaded(tool));
+          const carried = later.filter((tool) => asked.carried.includes(tool.name));
+
+          return Promise.resolve({
+            loaded: offered.filter((tool) => isLoaded(tool)).map((tool) => pickSpec(tool)),
+            carried: carried.map((tool) => pickSpec(tool)),
+            groups:
+              later.length === 0
+                ? []
+                : [
+                    {
+                      name: 'shed',
+                      about: 'the tools in the shed.',
+                      isFromOutside: false,
+                      waiting: later
+                        .filter((tool) => !carried.includes(tool))
+                        .map((tool) => tool.name),
+                    },
+                  ],
+          });
+        },
         use: answerToolUse,
         findOperation: () => null,
       };
     },
   };
+}
+
+// The tool as the model reads it.
+function pickSpec(tool: ToolSpec): ToolSpec {
+  return { name: tool.name, description: tool.description, inputSchema: tool.inputSchema };
 }
 
 // A tool that saves a note and names it as the result's source, for tests of tool uses.

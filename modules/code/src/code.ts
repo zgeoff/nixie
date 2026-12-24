@@ -45,6 +45,7 @@ export function code(options: CodeOptions) {
   };
 
   return kit.feature({
+    about: 'run a short program in a sandbox.',
     operations: {
       'code.run': kit.operation(buildRunCode(plan)),
       'code.send-file': kit.operation(

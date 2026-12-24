@@ -99,6 +99,10 @@ export interface AssistantHostOptions {
 
   // How many wakes in a row threads may give each other.
   readonly wakeLimit?: number;
+
+  // The operations whose tools the model holds from the start, for a model that loads the rest. Left
+  // out, the model loads none, so a scripted answer may call any tool at once.
+  readonly startsLoaded?: readonly string[];
 }
 
 // What a start of nixie may change from the one before it.
@@ -123,6 +127,9 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
   // What each kind of thread may do, which a test changes as an update of nixie would.
   const columns = new Map(COLUMNS);
 
+  // The user's zone, which a test changes as the user would.
+  const zone = { name: ZONE };
+
   // What each request of a task costs, or null while its model has no price.
   const prices: { dollarsEach: number | null } = { dollarsEach: 0 };
   let facts: Facts = { outage: null };
@@ -141,7 +148,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     const chat = createConversation({
       renderSystem: () => Promise.resolve('You help your human.'),
       ownerName: 'your human',
-      readZone: () => Promise.resolve(ZONE),
+      readZone: () => Promise.resolve(zone.name),
       wordForUser: (wired, message) => {
         invariant(held.agent !== null, 'nixie has not started');
 
@@ -152,7 +159,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     });
 
     const time = createTime({
-      readZone: () => Promise.resolve(ZONE),
+      readZone: () => Promise.resolve(zone.name),
       readZoneSource: () => Promise.resolve('settings'),
     }).feature;
 
@@ -173,7 +180,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     const rules = createRules({
       maxMandateHours: 24,
       consent: buildNixieConsent(ACTORS, { canTap: false, isPresent: () => false }),
-      readZone: () => Promise.resolve(ZONE),
+      readZone: () => Promise.resolve(zone.name),
       readTask: async (wired, taskID) => {
         const grant = await tasks.readTaskGrant(wired, taskID);
 
@@ -234,12 +241,13 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
           profile: null,
           model: 'orchard-large',
           contextWindow: model.contextWindow,
+          canLoadTools: options.startsLoaded !== undefined,
           reaches: [{ origin: 'https://models.orchard.test' }],
           send: () => Promise.reject(new Error('the scripted model sends nothing')),
         }),
       buildSurface: (host) =>
         createToolSurface(host, {
-          startsLoaded: 'all',
+          startsLoaded: options.startsLoaded ?? 'all',
           tools: TOOL_WORDING,
           threadNames: async (wired, threadID) => {
             const taskName = await tasks.readTaskName(wired, threadID);
@@ -253,7 +261,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
         }),
       readContext: () => Promise.resolve([]),
       words: createModelWords({
-        readZone: () => Promise.resolve(ZONE),
+        readZone: () => Promise.resolve(zone.name),
         files: {
           readInfo: (threadID, fileID, wired) => {
             if (fileReads.isBroken) {
@@ -304,7 +312,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       ] as const,
       services: [
         filing,
-        timers.create({ readZone: () => Promise.resolve(ZONE) }),
+        timers.create({ readZone: () => Promise.resolve(zone.name) }),
         searching,
         service,
         running,
@@ -402,6 +410,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     parcels: post,
     fileReads,
     columns,
+    zone,
     clock,
     act,
     attempt,

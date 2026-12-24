@@ -1,16 +1,18 @@
 import type { PastHold, WriteTx } from '@heynixie/kernel';
-import { EVENTS_TYPE, LOOP_KINDS, SILENT_END_NAME } from '../constants.ts';
+import { EVENTS_TYPE, LOOP_KINDS } from '../constants.ts';
 import type { NewsItem } from '../render/render-news.ts';
 import type { LoopRecord } from '../state/types.ts';
 import type { LoopScope } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { collectNews } from './collect-news.ts';
 import type { ToldNews } from './collect-news.ts';
+import { collectOfferedNames } from './collect-offered-names.ts';
 import { collectRetriedTurns } from './collect-retried-turns.ts';
 import { collectToldHolds } from './collect-told-holds.ts';
 import { isSandboxFailure } from './is-sandbox-failure.ts';
 import { pickRestore } from './pick-restore.ts';
 import { pickWords } from './pick-words.ts';
+import { readToldTools } from './read-told-tools.ts';
 import { toNewsWords } from './to-news-words.ts';
 import type { Definitions, StepRun, UnreadMessage } from './types.ts';
 
@@ -30,16 +32,12 @@ export async function writeNews(
 ): Promise<void> {
   const step = run.thread.step;
   const start = step.start;
-
-  const told = await readToldNews(tx, run.allRecords);
-
+  const told = pickToldNews(run.allRecords);
   const retried = step.isLasting ? await readRetried(tx, run.records) : [];
   const persona = tx.fingerprint(definitions.system);
+  const tools = collectOfferedNames(definitions);
 
-  // The silent end comes with every thread, so it is never news.
-  const tools = definitions.tools
-    .map((tool) => tool.name)
-    .filter((name) => name !== SILENT_END_NAME);
+  const toldTools = await readToldTools(tx, run.allRecords);
 
   const dueAtMs = collectDueTimes(run.records, turn);
   const events = turn.messages.filter((message) => message.messageType === EVENTS_TYPE);
@@ -59,6 +57,8 @@ export async function writeNews(
     start,
     persona,
     tools,
+    toldTools,
+    nowMs: tx.nowMs,
     events,
     dueAtMs,
     holds: collectToldHolds({
@@ -108,24 +108,18 @@ export async function writeNews(
   await appendNews(news.items.slice(ownCount), events);
 }
 
-async function readToldNews(
-  tx: WriteTx<LoopScope>,
-  records: readonly LoopRecord[],
-): Promise<ToldNews | null> {
+function pickToldNews(records: readonly LoopRecord[]): ToldNews | null {
   const last = records.findLast((record) => record.kind === 'news');
 
   if (last?.kind !== 'news') {
     return null;
   }
 
-  const opened = await tx.readPayload(last.eventID);
-
   return {
     version: last.version,
     persona: last.persona,
     outageToMs: last.outageToMs,
     restoredCopyID: last.restoredCopyID,
-    tools: pickWords(LOOP_KINDS.news, opened)?.tools ?? [],
   };
 }
 

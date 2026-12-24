@@ -179,6 +179,7 @@ export function createTime(options: CreateTimeOptions) {
   };
 
   const feature = kit.feature({
+    about: 'read the time, and skip or move one time of a wait that repeats.',
     operations: {
       'time.now': kit.operation(buildTimeNow(options)),
       'time.skip': kit.operation(buildSkipTime(moves)),

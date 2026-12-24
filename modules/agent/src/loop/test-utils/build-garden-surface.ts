@@ -42,6 +42,8 @@ export function buildGardenSurface(parts: GardenSurfaceParts): AgentSurface {
               })),
               ...scripted.loaded,
             ],
+            carried: scripted.carried,
+            groups: scripted.groups,
           };
         },
         use: useTool,

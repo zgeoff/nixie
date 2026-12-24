@@ -38,6 +38,7 @@ export function createReminders(options: ReminderOptions) {
   const due = kit.uses.due;
 
   const feature = kit.feature({
+    about: 'set and change reminders for anything owed by a time.',
     operations: {
       'reminders.set': kit.operation(buildSetReminder(due)),
       'reminders.list': kit.operation(buildListReminders(options.seesAll)),

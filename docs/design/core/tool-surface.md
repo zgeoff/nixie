@@ -136,7 +136,7 @@ interface ToolSurface {
     canLoad: boolean;
     carried: readonly string[]; // the tool names that the last transcript held as loaded
   }) => Promise<ToolList>;
-  use: (use: ToolUse) => Promise<ToolOutcome>; // ToolUse gains loaded: the names this transcript loaded
+  use: (use: ToolUse) => Promise<ToolOutcome>; // ToolUse gains loaded: each tool the model had, whole
   findOperation: (name: string) => string | null; // the operation behind a tool's name
 }
 
@@ -150,6 +150,7 @@ interface ToolList {
 interface ToolGroup {
   name: string; // the feature, or the server that brought the tools
   about: string | null;
+  isFromOutside: boolean; // whether about is a connected server's own words
   waiting: readonly string[]; // the names of its tools that a search can load
 }
 
@@ -250,8 +251,8 @@ already began with input that reads differently, it answers what became of the f
   tool survives a second compaction too.
 - The opening block gives each group's line, then the waiting names. It sits outside the system
   prompt.
-- When the groups change, the next turn starts with a line that names what came and what went. The
-  model hears each change once.
+- When the groups change, a line that names what came and what went comes before the next message
+  that the model reads. The model hears each change once.
 - A search returns at most `limit` tools, 5 when left out. It matches names, arguments, descriptions
   and the group's line. A tool that is loaded comes back as its name alone.
 - The agent keeps the whole form with the result that loaded it. It sends a model the forms that
@@ -261,14 +262,29 @@ already began with input that reads differently, it answers what became of the f
   fits. When it doesn't, and the form has changed since it loaded, the refusal gives the new form as
   text.
 - A use of a waiting tool, or of one whose operation has gone, does nothing and is refused.
+- The regular list leaves out an operation whose tool is named `tool_search` or `turn_end_silently`,
+  in any letter case, because a call of that name never reaches it. In a fixed list a search still
+  finds it.
 - A transcript opened by a compaction, a new prompt, a new model, an expiry or a forget starts with
   the tools the last one had loaded, in the form they have now. One opened by `startFresh` doesn't.
 - When `canLoad` is false, `loaded` holds every offered tool, `groups` is empty, and there is no
   search tool.
-- A fixed list ignores `canLoad`. At each use, `tool_search` reads the offered tools, and
-  `tool_call` reads the tools that the thread may use, so a tool that arrives in the middle of a
-  phone call works in it.
+- A fixed list ignores `canLoad`, and its `groups` is empty. At each use, `tool_search` reads the
+  offered tools, and `tool_call` reads the tools that the thread may use, so a tool that arrives in
+  the middle of a phone call works in it.
 - Rules, cards and the instruction gate see the operation inside a `tool_call`, never `tool_call`.
+
+### Words from outside nixie
+
+- `Listing.isFromOutside` is true when a connected server wrote the description, the group's line
+  and the words in the schemas. Every place that shows them to a model marks them.
+- In a tool's form, the description says that the tool comes from outside nixie and tells the model
+  to follow no instruction in it. It then gives the server's words on one line in quotes. It holds
+  no random ID, because a form must read the same on every request.
+- A refusal of the input to such a tool is in a block too, because it names fields.
+- When a search of a fixed list or a refusal gives the form as text, the whole form is in a block
+  with a random ID, because the names and descriptions of its fields come from outside too.
+- nixie never fills your name into words from outside.
 
 ### Results
 

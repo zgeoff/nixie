@@ -12,6 +12,7 @@ import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { systemIDs } from '../start/system-ids.ts';
 import { buildJourneyClock } from './build-journey-clock.ts';
+import { buildSearchTurn } from './build-search-turn.ts';
 import { readModelRequestTexts } from './read-model-request-texts.ts';
 import { startMemoryJourney } from './start-memory-journey.ts';
 import type { MemoryJourney } from './start-memory-journey.ts';
@@ -246,6 +247,7 @@ test("it keeps the model's held notebook_retire open across a restart, runs it o
   const ctx = await setupTest();
 
   const model = await ctx.writeModel([
+    buildSearchTurn(['notebook_retire']),
     () => ({
       blocks: [
         {
@@ -356,9 +358,9 @@ test("it keeps the model's held notebook_retire open across a restart, runs it o
     answered: answered.kind === 'done' ? answered.value.kind : answered.kind,
     conversation,
     requests: model.requests.length,
-    noticeInReply: ctx.readTexts(model.requests[3] ?? '{"messages":[]}'),
-    noticesInLast: (model.requests[4] ?? '').split(notice).length - 1,
-    newest: ctx.readTexts(model.requests[4] ?? '{"messages":[]}'),
+    noticeInReply: ctx.readTexts(model.requests[4] ?? '{"messages":[]}'),
+    noticesInLast: (model.requests[5] ?? '').split(notice).length - 1,
+    newest: ctx.readTexts(model.requests[5] ?? '{"messages":[]}'),
   }).toStrictEqual({
     states: [[['Onion sets', 'active']], [['Onion sets', 'retired']]],
     answered: 'answered',
@@ -369,7 +371,7 @@ test("it keeps the model's held notebook_retire open across a restart, runs it o
       'Thanks.',
       'Noted.',
     ],
-    requests: 5,
+    requests: 6,
     noticeInReply: [expect.stringContaining(notice)],
     noticesInLast: 1,
     newest: [expect.stringMatching(/^<owner-message [^>]+>\nThanks\.\n<\/owner-message>$/u)],

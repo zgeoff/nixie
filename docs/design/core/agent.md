@@ -99,7 +99,8 @@ clear part of each event, each field optional but zone
   agent.compacted        zone, null only in an import, cause 'threshold' | 'overflow', tokensBefore, tokensAfter
 sealed part
   agent.opened           tools, as built: the whole form of each tool that started loaded or was carried in
-  agent.tool-use-ended   changed
+  agent.opened           groups, each with its name, about, isFromOutside and waiting
+  agent.tool-use-ended   changed, loads (the whole form of each tool it loaded)
   agent.input            changed, from a late result
 ```
 
@@ -122,7 +123,9 @@ type Changed = { operation: string; text: string };
 
 interface ToolUse {
   // …existing fields
-  loaded: readonly string[]; // what this transcript has loaded, by tool name
+  // the tools in the request that the answer came from, each in the form the model read. null when that
+  // request's opening has lost its words, so nixie can't tell
+  loaded: readonly ToolSpec[] | null;
 }
 ```
 
@@ -262,7 +265,8 @@ sent with.
   names outlive the words, so `readTools` gets them as `carried`. They carry over whenever a
   compaction, a changed prompt or model, an expiry or a forget opens a transcript. A fresh start
   carries none.
-- `ToolUse.loaded` names every tool in the request that the answer came from, and no later one.
+- `ToolUse.loaded` holds every tool in the request that the answer came from, and no later one. With
+  `null`, the use goes on, and the operation's own checks still stand.
 - A use of a tool that no request of this transcript held in full is refused, and says to search. A
   use in the same answer as the search that loads it is refused too.
 - The tool package decides on a use of a loaded tool that has changed since. It checks the input
@@ -270,6 +274,8 @@ sent with.
   that has gone is refused. The turn goes on.
 - Every request of a transcript sends the forms that its opening kept. At the start of a turn,
   `readTools` only shows whether `loaded` or the groups changed.
+- A group's line from outside nixie is on one line in quotes and says where it comes from.
+- When the model never sees a turn again, the news told in it is told once more.
 - With `canLoadTools: false`, every tool is in `loaded`, those with a trigger field too. Otherwise a
   tool with a trigger field is never in it.
 
@@ -383,6 +389,16 @@ sent with.
   Before building, send two requests to each API, with a new tool loaded between them, and compare
   the cached tokens. If one loses its cache, nixie still loads tools and pays that once for each
   search that finds a new tool. Only an API that refuses such a tool gets `canLoadTools: false`.
+
+  | API                                       | Takes a tool loaded later | Cached tokens on the request after the load |
+  | ----------------------------------------- | ------------------------- | ------------------------------------------- |
+  | Anthropic Messages, on a Claude plan      | yes                       | kept: 26,494 read, 193 written              |
+  | OpenRouter, `anthropic/claude-haiku-5.5`  | yes                       | lost once: 25,828 written, then read        |
+  | OpenRouter, `openai/gpt-6-luna`           | yes                       | lost once: 17,637 written, then read        |
+  | OpenAI Responses, with a key or on a plan | not checked               | not checked                                 |
+
+  Every API that was checked took the tool, so none of their models sets `canLoadTools: false`. An
+  Anthropic key uses the same API as a Claude plan and was not checked by itself.
 
 ## Accepted risks
 

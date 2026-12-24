@@ -135,6 +135,7 @@ interface UntypedCapability {
 interface Listing {
   // …existing fields
   group: { name: string; about: string | null }; // the feature
+  isFromOutside: boolean; // whether another feature brought it, so its words come from outside nixie
   pins: Readonly<Partial<Record<string, Pin>>>; // as the operation gives them
 }
 

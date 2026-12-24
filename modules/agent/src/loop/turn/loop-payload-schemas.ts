@@ -27,6 +27,13 @@ const toolSpec = z.object({
 
 const statusLines = z.array(z.string());
 
+const toolGroup = z.object({
+  name: z.string(),
+  about: z.string().nullable(),
+  isFromOutside: z.boolean(),
+  waiting: z.array(z.string()),
+});
+
 // Takes the place of a list that isn't one, so what stands beside it still reads.
 const unreadable = z.unknown().transform(() => []);
 
@@ -36,6 +43,7 @@ const opened = z.object({
 
   // The prompt and the tools stand when the status lines can't be read.
   status: z.union([statusLines, unreadable]),
+  groups: readableItems(toolGroup),
 });
 
 const block = z.object({
@@ -110,6 +118,7 @@ export const LOOP_PAYLOAD_SCHEMAS = {
     text: z.string(),
     isError: z.boolean(),
     changed: changed.exactOptional(),
+    loads: z.array(toolSpec).exactOptional(),
   }),
   [LOOP_KINDS.requestEnded]: z.object({ detail: z.string() }),
   [LOOP_KINDS.compacted]: z.object({ summary: z.string() }),

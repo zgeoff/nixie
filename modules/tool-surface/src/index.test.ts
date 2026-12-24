@@ -20,7 +20,7 @@ interface Parcel {
   readonly stickers: Readonly<Record<string, string>>;
 }
 
-// A scripted model with the regular tools.
+// A scripted model that holds every tool from the start.
 async function setupTest() {
   const scripted = buildScriptedProvider();
   const ownerName = 'Robin';
@@ -103,6 +103,7 @@ async function setupTest() {
         profile: null,
         model: 'greenhouse-1',
         contextWindow: 200_000,
+        canLoadTools: false,
         isPriced: true,
         reaches: [{ origin: 'https://models.garden.test' }],
         send: () => Promise.reject(new Error('the scripted model sends nothing')),

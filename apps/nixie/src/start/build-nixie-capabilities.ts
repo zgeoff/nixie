@@ -18,7 +18,7 @@ export type NixieCapabilities = ReturnType<typeof buildNixieCapabilities>;
 
 // Who may ask for each operation. The columns are you, each kind of thread by its feature's name,
 // the host commands, sign-in, a reader's token, and context, for the reads nixie makes as a turn
-// begins. The order of the rows is the order of the model's tools.
+// begins.
 export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
   const threads = ['conversation', 'tasks'] as const;
   const coders = options.hasCode ? threads : [];

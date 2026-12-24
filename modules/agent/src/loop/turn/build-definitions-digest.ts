@@ -1,13 +1,13 @@
 import type { JsonValue, ReadTx } from '@heynixie/kernel';
 import type { LoopScope } from '../types.ts';
-import type { Definitions } from './types.ts';
+import type { SentDefinitions } from './types.ts';
 
 // A keyed digest, since the prompt may hold private words. It takes each tool's name, description and
 // schema alone, so loading a tool never reads as a change to it. Nor does a schema that lists its keys in
 // another order, as a tool server may once it reconnects.
 export function buildDefinitionsDigest(
   tx: Pick<ReadTx<LoopScope>, 'fingerprint'>,
-  definitions: Definitions,
+  definitions: SentDefinitions,
 ): string {
   const tools = definitions.tools.map((tool) => [
     tool.name,

@@ -69,7 +69,7 @@ export function createTestConversation(options: TestConversationOptions) {
     watchedThreadID: CONVERSATION_THREAD_ID,
     buildSurface: () => ({
       forStep: () => ({
-        readTools: () => Promise.resolve({ loaded: [] }),
+        readTools: () => Promise.resolve({ loaded: [], carried: [], groups: [] }),
         use: useNoTool,
         findOperation: () => null,
       }),

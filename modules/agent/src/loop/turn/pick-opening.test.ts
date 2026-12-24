@@ -18,6 +18,7 @@ function setupTest() {
       reason: 'first',
       digest: 'd-1',
       model: 'greenhouse-1',
+      carried: [],
       provider: 'greenhouse',
     },
     sent: {
