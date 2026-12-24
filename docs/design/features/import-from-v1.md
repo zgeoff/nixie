@@ -196,7 +196,9 @@ The gaps in the importers that exist:
   task's tools were held to, by its new ID.
 - v1 holds each tool to its own accounts, and v2 holds the whole task. Where passing them all would
   let a tool use an account that it couldn't, or an account is gone, the task arrives paused and the
-  report says why.
+  report says why. When such a task has one time alone, the report gives it, because a one-off that
+  is still paused then ends without running. When that time has passed, the report says to create
+  the task again.
 - The tasks importer refuses a task that you keep open, and leaves out one that only a message
   wakes. Create both with `ongoing: true` and no `when`, because such a task rests until its first
   message, and one without `ongoing` starts at once.

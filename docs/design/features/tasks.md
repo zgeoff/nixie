@@ -461,6 +461,10 @@ alone.
 
 With `report: 'none'`, the report is still in `tasks.runs` and on the task's page.
 
+When the only time of a task passes while you have it paused, nothing can start it any more. A
+one-off then ends as skipped, and an ongoing task rests. The assistant hears it of both, and of a
+one-off it hears that it has to create the task again.
+
 ### What a task run may use
 
 ```ts
