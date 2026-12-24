@@ -27,6 +27,8 @@ export interface ConnectOptions {
 }
 
 interface OpenAsk {
+  // the page that the ask acts on, or null for one on no page
+  readonly page: string | null;
   readonly reply: PromiseWithResolvers<GuestReply>;
   readonly openFill: AskOptions['openFill'];
 
@@ -41,8 +43,8 @@ interface ConnectionState {
   readonly ready: PromiseWithResolvers<Extract<FromGuest, { kind: 'ready' }>>;
   readonly asks: Map<number, OpenAsk>;
 
-  // the asks whose fill may still have news after the reply
-  readonly fills: Map<number, OpenAsk>;
+  // by its page, each fill that may still have news after the reply
+  readonly fills: Map<string, OpenAsk>;
   nextID: number;
   screen: ScreenListener | null;
 }
@@ -174,12 +176,13 @@ function hearMessage(state: ConnectionState, message: FromGuest): void {
       );
     })
     .with({ kind: 'fill-news' }, (heard) => {
-      const fill = state.fills.get(heard.ask);
+      const page = nameTabPage(heard);
+      const fill = state.fills.get(page);
 
       if (heard.news === 'left') {
         fill?.left.resolve();
         fill?.cardGone.resolve();
-        state.fills.delete(heard.ask);
+        state.fills.delete(page);
       } else {
         fill?.cardGone.resolve();
       }
@@ -217,11 +220,11 @@ async function openFill(
 ): Promise<{ control: string; value: string }[] | null> {
   const open = state.asks.get(question.ask);
 
-  if (open?.openFill === undefined) {
+  if (open?.openFill === undefined || open.page === null) {
     return null;
   }
 
-  state.fills.set(question.ask, open);
+  state.fills.set(open.page, open);
 
   try {
     const values = await open.openFill({
@@ -243,6 +246,15 @@ function sendMessage(state: ConnectionState, message: ToGuest): Promise<void> {
   return state.stream.send(encodeMessage(message));
 }
 
+interface TabPage {
+  readonly tab: string;
+  readonly page: number;
+}
+
+function nameTabPage(shown: TabPage): string {
+  return `${shown.tab}.${String(shown.page)}`;
+}
+
 async function sendAsk(
   state: ConnectionState,
   ask: Extract<ToGuest, { kind: 'ask' }>['ask'],
@@ -255,6 +267,7 @@ async function sendAsk(
   state.nextID += 1;
 
   const open: OpenAsk = {
+    page: 'page' in ask ? nameTabPage(ask) : null,
     reply: Promise.withResolvers(),
     openFill: options.openFill,
     left: Promise.withResolvers(),

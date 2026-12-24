@@ -136,7 +136,7 @@ test('it stays connected after a fill until the tab leaves the page', async () =
 
   const during = ctx.desktop.connections.size;
 
-  ctx.desktop.say({ kind: 'fill-news', ask: 1, news: 'left' });
+  ctx.desktop.say({ kind: 'fill-news', tab: 't1', page: 1, news: 'left' });
 
   await Promise.all(lefts);
 

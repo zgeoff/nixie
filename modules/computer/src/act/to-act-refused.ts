@@ -34,6 +34,11 @@ const REFUSALS: Record<StopReason, { readonly kind: ActRefusalKind; readonly mes
     message:
       'That would reach the address bar or the tabs. Open an address with computer_browser_open instead.',
   },
+  'card-held': {
+    kind: 'card-held',
+    message:
+      'A card field of the page still holds what nixie typed, so the page takes no act until that is gone.',
+  },
   'too-large': { kind: 'too-large', message: 'The file is larger than 25 MiB.' },
   missing: { kind: 'missing', message: 'There is no such file.' },
   outside: {
