@@ -14,6 +14,7 @@ import { writeStartedMessage } from '../runs/write-started-message.ts';
 import { probeAtWork } from '../state/probe-at-work.ts';
 import { readIdleRun } from '../state/read-idle-run.ts';
 import { readOpenRuns } from '../state/read-open-runs.ts';
+import { readTaskName } from '../state/read-task-name.ts';
 import { readTask } from '../state/read-task.ts';
 import type { StartedBy, TaskItem, TaskParts } from '../types.ts';
 import { writeTaskEnded } from '../write-task-ended.ts';
@@ -78,6 +79,7 @@ export async function writeFired(
   // Its only time went by, so nothing is left to start it.
   if (fired.isLast && task.is_ongoing === 0 && runs.length === 0) {
     await writeTaskEnded(tx, parts, taskID, 'skipped');
+    await writeSkippedTold(tx, parts, task);
   }
 
   if (fired.isLast && task.is_ongoing === 1 && reason === 'held') {
@@ -129,4 +131,18 @@ async function writeStart(
   await writeStartedMessage(tx, parts, task, { threadID, runID, earlierAtMs });
 
   return threadID;
+}
+
+// The task has ended, so whoever made it hears that it never ran.
+async function writeSkippedTold(
+  tx: WriteTx<TasksScope>,
+  parts: TaskParts,
+  task: TaskItem,
+): Promise<void> {
+  await parts.messages.deliver(tx.wired, parts.options.threadID, 'skipped', {
+    key: `skipped/${task.task_id}`,
+    value: { name: await readTaskName(tx, task) },
+    copies: [{ type: TASK_SUBJECT_TYPE, id: task.task_id }],
+    wake: true,
+  });
 }

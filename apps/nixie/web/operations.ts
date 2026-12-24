@@ -5242,7 +5242,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Reads one task in full: its whole brief, what starts it, its tools, limits, skills, model and accounts, how it reports, what it waits for, and the last times that came late or were skipped. Use it before you change a task, or to say what a task does. For its past runs and their reports, use tasks_runs.
+    // Reads one task in full: its whole brief, what starts it, its tools, limits, skills, model and accounts, how it reports, what it waits for, the last times that came late or were skipped, and the messages its next start will read. Use it before you change a task, or to say what a task does. For its past runs and their reports, use tasks_runs.
     // effects: tasks.read
     readonly 'tasks.read': {
       readonly input: {
@@ -5338,6 +5338,14 @@ declare module '@heynixie/contract' {
           readonly cameAtMs: number | null;
           readonly missed: number;
           readonly reason: string | null;
+        }[];
+        readonly unread: readonly {
+          readonly messageID: string;
+          readonly from: 'user' | 'conversation' | string;
+          readonly text: string | null;
+
+          // field: time
+          readonly atMs: number;
         }[];
       };
       readonly refusal: {

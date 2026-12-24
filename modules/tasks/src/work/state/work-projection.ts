@@ -183,6 +183,7 @@ async function applyWorkEvent(db: TasksDb, event: EventEnvelope): Promise<void> 
           sent_by: kept.clear.by,
           actor_id: event.actorID,
           action_id: kept.clear.actionID,
+          at_ms: event.atMs,
         })
         .execute();
     })

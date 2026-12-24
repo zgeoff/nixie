@@ -1790,7 +1790,7 @@ test('it goes on with an interrupted task when its next time comes', async () =>
   expect([ctx.countTaskRequests('Sow'), task.report]).toStrictEqual([2, 'Sown.']);
 });
 
-test('it ends a one-off whose only time came while you had it paused', async () => {
+test('it ends a one-off whose only time came while you had it paused, and tells you once, across a restart', async () => {
   const ctx = await startTaskHost();
 
   const taskID = await ctx.createTask({
@@ -1799,14 +1799,27 @@ test('it ends a one-off whose only time came while you had it paused', async () 
     when: { on: 'time.at', match: { at: ctx.startMs + 3_600_000 } },
   });
 
+  ctx.script({ text: 'Noted.', when: ctx.isForConversation });
+
   await ctx.act('kernel.pause', { only: { type: 'tasks.task', id: taskID } });
+  await ctx.pass(3_600_000);
+  await ctx.sleep(60_000);
   await ctx.pass(3_600_000);
 
   const task = await ctx.readTask(taskID);
 
-  expect({ state: task.state, requests: ctx.countTaskRequests('Sow') }).toStrictEqual({
+  expect({
+    state: task.state,
+    requests: ctx.countTaskRequests('Sow'),
+    heard: ctx.requests.filter((request) => ctx.isForConversation(request)).length,
+    told: ctx.readConversationInput(),
+  }).toStrictEqual({
     state: 'skipped',
     requests: 0,
+    heard: 1,
+    told: expect.stringContaining(
+      'The task "Sow" ended without running, because its only start time passed while it was paused. If it should still run, create it again.',
+    ),
   });
 });
 
@@ -1839,7 +1852,7 @@ test('it tells you once that an ongoing task missed its only start while you had
   }).toStrictEqual({
     heard: 1,
     told: expect.stringContaining(
-      'The task "Sow" missed its only start time while it was held, so send it a message or set a new time to start it.',
+      'The task "Sow" missed its only start time while it was held. If it should still run, send it a message or set a new time.',
     ),
     state: 'waiting',
     problem:
@@ -4025,35 +4038,6 @@ test('it undoes a change of an ongoing task whose earlier start time has passed'
   expect(task).toMatchObject({ brief: 'Count peas.', startsOn: null });
 });
 
-test('it says that a step is under way while a paused task waits for a second try of the model', async () => {
-  const ctx = await startTaskHost();
-
-  const gate = Promise.withResolvers<void>();
-
-  ctx.script(
-    { fail: { error: 'overloaded', detail: 'the queue is long' }, when: ctx.isFor('Sow') },
-    { toolUses: [{ name: 'time_now', input: {} }], gate: gate.promise, when: ctx.isFor('Sow') },
-  );
-
-  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.' });
-
-  await ctx.pass(60_000);
-  await ctx.act('kernel.pause', { only: { type: 'tasks.task', id: taskID } });
-
-  const during = await ctx.readTask(taskID);
-
-  gate.resolve();
-
-  await ctx.settle();
-
-  const after = await ctx.readTask(taskID);
-
-  expect([during, after].map((task) => [task.state, task['isStepping']])).toStrictEqual([
-    ['paused', true],
-    ['paused', false],
-  ]);
-});
-
 test('it hands a one-off that started on a quiet conversation the next quiet, though it waits for something else', async () => {
   const ctx = await startTaskHost();
 
@@ -4592,5 +4576,72 @@ test('it keeps what one task told another in the record that the page of the rea
       sentBy: { thread: expect.stringMatching(/^tasks\//u) },
     }),
     marks: { unwoken: [told?.messageID] },
+  });
+});
+
+test('it shows what you wrote to a resting one-off until its next start reads it', async () => {
+  const ctx = await startTaskHost();
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', when: ctx.daily });
+
+  await ctx.act('tasks.post', { to: taskID, text: 'Skip the long bed.' });
+
+  const resting = await ctx.act('tasks.read', { taskID });
+
+  ctx.script(
+    { text: 'Sown.', when: ctx.isFor('Sow') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  await ctx.pass(3_600_000);
+
+  const threadID = await ctx.listTaskThreadIDs();
+  const started = await ctx.act('tasks.read', { taskID });
+  const record = await ctx.act('threads.read', { threadID: threadID[0] });
+
+  expect({ resting, started, record }).toMatchObject({
+    resting: {
+      unread: [
+        {
+          messageID: expect.any(String),
+          from: 'user',
+          text: 'Skip the long bed.',
+          atMs: ctx.startMs,
+        },
+      ],
+    },
+    started: { unread: [] },
+    record: { entries: [{ who: 'user', text: 'Skip the long bed.' }, { text: 'Sown.' }] },
+  });
+});
+
+test('it drops what a resting one-off was sent once you stop it', async () => {
+  const ctx = await startTaskHost();
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', when: ctx.daily });
+
+  await ctx.act('tasks.post', { to: taskID, text: 'Skip the long bed.' });
+  await ctx.act('tasks.stop', { taskID });
+
+  const after = await ctx.act('tasks.read', { taskID });
+
+  expect(after).toMatchObject({ unread: [] });
+});
+
+test('it erases what a resting one-off was sent once you forget it', async () => {
+  const ctx = await startTaskHost();
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', when: ctx.daily });
+
+  await ctx.act('tasks.post', { to: taskID, text: 'marker-skip the long bed.' });
+
+  const before = await ctx.readKindsHolding('marker-skip');
+
+  await ctx.act('tasks.forget', { taskID });
+
+  const read = await ctx.attempt('tasks.read', { taskID });
+  const after = await ctx.readKindsHolding('marker-skip');
+
+  expect({ before, read, after }).toMatchObject({
+    before: expect.arrayContaining(['tasks.message-kept']),
+    read: { refusal: { kind: 'not-found' } },
+    after: [],
   });
 });

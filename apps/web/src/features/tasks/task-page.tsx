@@ -22,6 +22,7 @@ import { TaskGiven } from './task-given.tsx';
 import { TaskMessageBox } from './task-message-box.tsx';
 import { TaskThread } from './task-thread.tsx';
 import type { OfferedRules, WholeTask } from './types.ts';
+import { UnreadList } from './unread-list.tsx';
 
 export interface TaskPageProps {
   readonly taskID: string;
@@ -173,6 +174,7 @@ function TaskView(props: TaskViewProps): ReactNode {
       {task.threadID === null ? null : (
         <TaskThread key={task.threadID} taskID={task.taskID} threadID={task.threadID} />
       )}
+      <UnreadList messages={task.unread} />
       {isOpen ? <TaskMessageBox taskID={task.taskID} /> : null}
     </>
   );

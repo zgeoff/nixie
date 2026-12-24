@@ -170,6 +170,7 @@ export interface TaskKeptRow {
   sent_by: 'task' | 'thread' | 'user';
   actor_id: string;
   action_id: string;
+  at_ms: number;
 }
 
 interface TaskUnwokenRow {

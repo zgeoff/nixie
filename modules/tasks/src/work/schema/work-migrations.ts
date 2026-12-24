@@ -155,7 +155,8 @@ export const WORK_MIGRATIONS: readonly Migration[] = [
         from_task_id TEXT,
         sent_by TEXT NOT NULL CHECK (sent_by IN ('task', 'thread', 'user')),
         actor_id TEXT NOT NULL,
-        action_id TEXT NOT NULL
+        action_id TEXT NOT NULL,
+        at_ms INTEGER NOT NULL
       ) STRICT`.execute(db);
 
       await sql`CREATE INDEX tasks_kept_task ON tasks_kept (task_id, seq)`.execute(db);

@@ -208,3 +208,27 @@ test('it posts what you write to the task, and says when the task reads it later
     }),
   );
 });
+
+test('it lists what a resting task was sent, with who sent each', async () => {
+  const ctx = setupTest(
+    buildMockWholeTask({
+      unread: [
+        { messageID: 'kept-1', from: 'user', text: 'Skip the moss.', atMs: 100 },
+        { messageID: 'kept-2', from: 'conversation', text: 'Bring a cloth.', atMs: 200 },
+        { messageID: 'kept-3', from: 'task-9', text: null, atMs: 300 },
+      ],
+    }),
+  );
+
+  const rendered = ctx.render();
+
+  const unread = await rendered.findByRole('region', { name: 'Waiting for its next start' });
+
+  const items = within(unread).getAllByRole('listitem');
+
+  expect(items.map((item) => item.textContent)).toStrictEqual([
+    expect.stringMatching(/^You .*Skip the moss\.$/u),
+    expect.stringMatching(/^The conversation .*Bring a cloth\.$/u),
+    expect.stringMatching(/^Another task .*— forgotten$/u),
+  ]);
+});
