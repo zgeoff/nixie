@@ -23,7 +23,18 @@ test('it makes a version for each edit and keeps the old ones readable', async (
   const old = await ctx.asAssistant('notebook.read', { noteID, version: 1 });
   const now = await ctx.asAssistant('notebook.read', { noteID });
 
-  expect({ edited, old, now }).toMatchObject({
+  const readOld =
+    old.kind === 'note'
+      ? { version: old.version, versionCount: old.versionCount, body: old.body }
+      : null;
+
+  const readNow = now.kind === 'note' ? { version: now.version, body: now.body } : null;
+
+  expect({
+    edited: { version: edited.version, isPrivate: edited.isPrivate },
+    old: readOld,
+    now: readNow,
+  }).toStrictEqual({
     edited: { version: 2, isPrivate: false },
     old: { version: 1, versionCount: 2, body: 'Sow beans.' },
     now: { version: 2, body: 'Sow peas.' },
@@ -40,7 +51,9 @@ test('it edits a retired note and leaves it retired', async () => {
 
   const read = await ctx.asAssistant('notebook.read', { noteID });
 
-  expect(read).toMatchObject({
+  const shown = read.kind === 'note' ? { body: read.body, isRetired: read.isRetired } : null;
+
+  expect(shown).toStrictEqual({
     body: 'Sow beans. Water.',
     isRetired: true,
   });

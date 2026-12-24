@@ -17,7 +17,14 @@ test('it shows when the assistant last read a note, and counts no read of the us
   const second = await ctx.asAssistant('notebook.read', { noteID });
   const refused = await ctx.asAssistantRefused('notebook.read', { noteID, part: 4 });
 
-  expect({ first, second, refused }).toMatchObject({
+  const firstRead = first.kind === 'note' ? { readAtMs: first.readAtMs } : null;
+
+  const secondRead =
+    second.kind === 'note'
+      ? { readAtMs: second.readAtMs, privateOpenedAtMs: second.privateOpenedAtMs }
+      : null;
+
+  expect({ first: firstRead, second: secondRead, refused }).toStrictEqual({
     first: { readAtMs: null },
     second: { readAtMs: firstAtMs, privateOpenedAtMs: null },
     refused: { kind: 'no-part', parts: 1 },
@@ -86,7 +93,17 @@ test('it marks a link whose reason is damaged, and still shows it', async () => 
 
   const read = await ctx.asOwner('notebook.read', { noteID });
 
-  expect(read).toMatchObject({
+  const links =
+    read.kind === 'note'
+      ? read.links?.map((link) => ({
+          to: link.to,
+          reason: link.reason,
+          isReasonDamaged: link.isReasonDamaged,
+          isGone: link.isGone,
+        }))
+      : null;
+
+  expect({ links }).toStrictEqual({
     links: [
       {
         to: { type: 'letters.letter', id: to.id },

@@ -26,7 +26,18 @@ test('it makes one version of a batch, gives the numbers it added, and hides che
   const open = await ctx.asAssistant('notebook.read', { noteID });
   const all = await ctx.asAssistant('notebook.read', { noteID, includeChecked: true });
 
-  expect({ changed, open, all }).toMatchObject({
+  const openRead =
+    open.kind === 'note'
+      ? { body: open.body, checkedCount: open.checkedCount, isChecklist: open.isChecklist }
+      : null;
+
+  const allRead = all.kind === 'note' ? { body: all.body } : null;
+
+  expect({
+    changed: { version: changed.version, added: changed.added, isPrivate: changed.isPrivate },
+    open: openRead,
+    all: allRead,
+  }).toStrictEqual({
     changed: { version: 2, added: [3], isPrivate: false },
     open: { body: '- [ ] 2. Weed\n- [ ] 3. Prune', checkedCount: 1, isChecklist: true },
     all: { body: '- [x] 1. Sow\n- [ ] 2. Weed\n- [ ] 3. Prune' },
@@ -57,7 +68,9 @@ test.each([
 
   const read = await ctx.asAssistant('notebook.read', { noteID: ctx.noteID });
 
-  expect({ refused, read }).toMatchObject({ refused: refusal, read: { version: 1 } });
+  const version = read.kind === 'note' ? read.version : null;
+
+  expect({ refused, version }).toStrictEqual({ refused: refusal, version: 1 });
 });
 
 test('it refuses a text note, and an edit of the text of a checklist', async () => {

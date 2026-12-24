@@ -158,7 +158,9 @@ test('it leaves an edit that waits on you open, and your yes still works', async
 
   const read = await ctx.asOwner('notebook.read', { noteID: ctx.beds });
 
-  expect(read).toMatchObject({ kind: 'note', title: 'Plots', version: 2 });
+  const shown = read.kind === 'note' ? { title: read.title, version: read.version } : null;
+
+  expect(shown).toStrictEqual({ title: 'Plots', version: 2 });
 });
 
 test('it unlinks one link, and one whose target is forgotten, and says when there was none', async () => {

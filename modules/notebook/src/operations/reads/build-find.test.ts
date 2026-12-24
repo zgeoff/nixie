@@ -39,7 +39,11 @@ test('it shows the text around the match and a score', async () => {
   const ctx = await setupTest();
   const found = await ctx.asAssistant('notebook.find', { query: 'glass' });
 
-  expect(found).toMatchObject({
+  const notes = found.notes.map((note) =>
+    note.kind === 'note' ? { title: note.title, match: note.match, score: note.score } : null,
+  );
+
+  expect({ notes, next: found.next, searchedBy: found.searchedBy }).toStrictEqual({
     notes: [{ title: 'Beds', match: 'Sow beans under glass.', score: expect.any(Number) }],
     next: null,
     searchedBy: 'words',

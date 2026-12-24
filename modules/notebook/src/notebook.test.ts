@@ -388,7 +388,9 @@ test('it moves the mark of an opened note once for a repeat of the same request'
 
   const seen = await ctx.asAssistant('notebook.read', input);
 
-  expect(seen).toMatchObject({ privateOpenedAtMs: openedAtMs });
+  const markedAtMs = seen.kind === 'note' ? seen.privateOpenedAtMs : null;
+
+  expect(markedAtMs).toStrictEqual(openedAtMs);
 });
 
 test('it opens a checklist with and without its checked items, and the text before it', async () => {
@@ -521,17 +523,20 @@ test('it leaves the links of private notes out of the counts on the card of an o
 
   const [question] = await ctx.readOpenQuestions();
 
-  expect(question?.description).toMatchObject({
-    value: {
-      sentence: 'Forget a note, for good',
-      fields: [
-        { label: 'Note', value: 'Orchard' },
-        { label: 'Version', value: '1' },
-        { label: 'Versions that go', value: '1' },
-        { label: 'Links that go', value: '0' },
-        { label: 'Links to it that stay', value: '0' },
-      ],
-    },
+  const card = question?.description.kind === 'drawn' ? question.description.value : null;
+
+  expect({
+    sentence: card?.sentence,
+    fields: card?.fields,
+  }).toStrictEqual({
+    sentence: 'Forget a note, for good',
+    fields: [
+      { label: 'Note', value: 'Orchard' },
+      { label: 'Version', value: '1' },
+      { label: 'Versions that go', value: '1' },
+      { label: 'Links that go', value: '0' },
+      { label: 'Links to it that stay', value: '0' },
+    ],
   });
 });
 

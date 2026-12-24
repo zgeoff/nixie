@@ -94,15 +94,19 @@ test('it shows the words of a new note on the card, each to edit, and writes wha
 
   const [question] = await ctx.readOpenQuestions();
 
-  expect(question?.description).toMatchObject({
-    value: {
-      sentence: 'Write a note',
-      fields: [
-        { label: 'Title', value: 'Beds', edit: { path: ['title'], kind: 'text' } },
-        { label: 'Text', value: 'Sow.', edit: { path: ['body'], kind: 'text' } },
-        { label: 'Tag 1', value: 'garden', edit: { path: ['tags', 0], kind: 'text' } },
-      ],
-      approveLabel: 'Write note',
-    },
+  const card = question?.description.kind === 'drawn' ? question.description.value : null;
+
+  expect({
+    sentence: card?.sentence,
+    fields: card?.fields,
+    approveLabel: card?.approveLabel,
+  }).toStrictEqual({
+    sentence: 'Write a note',
+    fields: [
+      { label: 'Title', value: 'Beds', edit: { path: ['title'], kind: 'text' } },
+      { label: 'Text', value: 'Sow.', edit: { path: ['body'], kind: 'text' } },
+      { label: 'Tag 1', value: 'garden', edit: { path: ['tags', 0], kind: 'text' } },
+    ],
+    approveLabel: 'Write note',
   });
 });

@@ -49,8 +49,9 @@ test('it gives the part of the first match of plain text in any case, with every
 
 test('it gives the first 10 matches', () => {
   const shown = pickReadPart('bean '.repeat(30), { find: 'bean', partBytes: 1000 });
+  const matched = shown.kind === 'shown' ? shown.matches?.map((match) => match.part) : null;
 
-  expect(shown).toMatchObject({ matches: Array.from({ length: 10 }, () => ({ part: 1 })) });
+  expect(matched).toStrictEqual(Array.from({ length: 10 }, () => 1));
 });
 
 test.each([

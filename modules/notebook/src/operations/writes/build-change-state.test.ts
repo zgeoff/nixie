@@ -21,12 +21,21 @@ test('it retires and restores a note once each, with no version', async () => {
 
   const restored = await ctx.asAssistant('notebook.list', {});
 
+  const retiredRead =
+    retired.kind === 'note'
+      ? {
+          version: retired.version,
+          isRetired: retired.isRetired,
+          retiredAtMs: retired.retiredAtMs,
+        }
+      : null;
+
   expect({
     kinds,
-    retired,
+    retired: retiredRead,
     counts: [listed.notes.length, all.notes.length],
     after: restored.notes.length,
-  }).toMatchObject({
+  }).toStrictEqual({
     kinds: ['unchanged', 'retired', 'unchanged'],
     retired: { version: 1, isRetired: true, retiredAtMs: ctx.clock.now() },
     counts: [0, 1],

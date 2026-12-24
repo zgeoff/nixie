@@ -25,7 +25,17 @@ test('it lists the versions newest first, 50 a page, with the writer, the model 
 
   const second = await ctx.asOwner('notebook.versions', { noteID, after: next ?? 1 });
 
-  expect({ first, second }).toMatchObject({
+  const newest = first.kind === 'versions' ? { next: first.next, versions: first.versions } : null;
+
+  const oldest =
+    second.kind === 'versions'
+      ? {
+          next: second.next,
+          versions: second.versions.map((listed) => ({ version: listed.version })),
+        }
+      : null;
+
+  expect({ first: newest, second: oldest }).toStrictEqual({
     first: {
       next: 3,
       versions: Array.from({ length: 50 }, (_, index) => ({

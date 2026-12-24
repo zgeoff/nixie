@@ -74,7 +74,21 @@ test('it keeps a link from another note as gone, and drops the links of the note
 
   const read = await ctx.asAssistant('notebook.read', { noteID: other.noteID });
 
-  expect(read).toMatchObject({
+  const links =
+    read.kind === 'note'
+      ? {
+          links: read.links?.map((link) => ({
+            to: link.to,
+            title: link.title,
+            isGone: link.isGone,
+          })),
+          linkCount: read.linkCount,
+          linkedFrom: read.linkedFrom,
+          linkedFromCount: read.linkedFromCount,
+        }
+      : null;
+
+  expect(links).toStrictEqual({
     links: [{ to: note, title: null, isGone: true }],
     linkCount: 1,
     linkedFrom: [],
