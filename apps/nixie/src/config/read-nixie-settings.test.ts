@@ -78,6 +78,10 @@ test.each([
     'refused unknown-setting: nixie reads no setting named NIXIE_EGRES_DENY. Did you mean NIXIE_EGRESS_DENY?',
   ],
   [
+    'NIXIE_TEST_STAND_INS',
+    'refused unknown-setting: nixie reads no setting named NIXIE_TEST_STAND_INS',
+  ],
+  [
     'NIXIE_BACKUP_DATA_PASSWORD',
     'refused unknown-setting: nixie reads no setting named NIXIE_BACKUP_DATA_PASSWORD: it belongs to the backup job, and nixie must not hold it',
   ],
