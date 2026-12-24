@@ -275,3 +275,52 @@ test.each([
 ])('#isConversationTurn answers $isTurn for a request that $name', (row) => {
   expect(isConversationTurn({ tools: row.tools.map((name) => ({ name })) })).toBe(row.isTurn);
 });
+
+test('it keeps the newest messages as a moment, from the oldest it read to the newest', () => {
+  const replies = buildScriptedReplies(
+    { text: 'Kept.', keepMoment: { title: 'The first frost', messages: 3 } },
+    { nowMs: () => 0 },
+  );
+
+  const body = buildScriptedBody([
+    {
+      name: 'log_read',
+      input: { threadID: 'conversation' },
+      result: '{"entries":[{"messageID":"msg_c3"},{"messageID":"msg_b2"},{"messageID":"msg_a1"}]}',
+    },
+  ]);
+
+  expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
+    {
+      name: 'log_read',
+      input: {
+        threadID: 'conversation',
+        include: ['user', 'assistant'],
+        newestFirst: true,
+        limit: 3,
+      },
+    },
+    { name: 'tool_search', input: { query: 'moments_keep', limit: 1 } },
+    { name: 'moments_keep', input: { first: 'msg_a1', last: 'msg_c3', title: 'The first frost' } },
+    'Kept.',
+  ]);
+});
+
+test('it reflects on the moment at the version it read', () => {
+  const replies = buildScriptedReplies(
+    { text: 'Added.', reflectMoment: { moment: 'mom_a1', text: 'It came early.' } },
+    { nowMs: () => 0 },
+  );
+
+  const body = buildScriptedBody([
+    { name: 'moments_read', input: { momentID: 'mom_a1' }, result: '{"version":4}' },
+  ]);
+
+  expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
+    { name: 'tool_search', input: { query: 'moments_read', limit: 1 } },
+    { name: 'moments_read', input: { momentID: 'mom_a1' } },
+    { name: 'tool_search', input: { query: 'moments_reflect', limit: 1 } },
+    { name: 'moments_reflect', input: { momentID: 'mom_a1', version: 4, text: 'It came early.' } },
+    'Added.',
+  ]);
+});
