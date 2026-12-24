@@ -143,8 +143,9 @@ covers every change but a forget. So the assistant's own forget asks you.
 
 "You" sees private notes only with `showPrivate: true`, which `list`, `find`, `read`, `versions` and
 `list-broken-links` take. Without it, private notes and the links to and from them are left out of
-every list and count, so an ordinary note never shows that a private one links to it. Any other
-caller always sees everything, and nixie ignores the field.
+every list and count, so an ordinary note never shows that a private one links to it. As in v1, the
+question before a forget is the exception. Any other caller always sees everything, and nixie
+ignores the field.
 
 | Operation                     | Input                                                                         | Gives back                                                                                         | Refuses, in this order                                                                                                                     |
 | ----------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -152,7 +153,7 @@ caller always sees everything, and nixie ignores the field.
 | `notebook.edit`               | `noteID`, `version`, a text edit, any of the fields above                     | `version`, `isPrivate`                                                                             | `damaged`, `unchanged`, `body-and-changes`, `version-required`, `stale`, `is-checklist`, `no-match`, `many-matches`, `too-long`, `retired` |
 | `notebook.edit-checklist`     | `noteID`, `version`, `changes`                                                | `version`, `isPrivate`, and `added`, the numbers of the new items                                  | `damaged`, `stale`, `not-checklist`, `no-item`, `unchanged`, `too-long`                                                                    |
 | `notebook.read`               | `noteID`, `version`, `part` or `find`, `includeChecked`                       | the note, one part of its text, and its links                                                      | `no-version`, `no-match`, `no-part`                                                                                                        |
-| `notebook.versions`           | `noteID`, `after`                                                             | 50 a page, newest first: number, time, writer, model and length                                    |                                                                                                                                            |
+| `notebook.versions`           | `noteID`, `after`                                                             | 50 a page, newest first: number, time, writer, model and length, and `isPrivate`                   |                                                                                                                                            |
 | `notebook.list`               | `tags`, `order`, `include`, `after`                                           | 20 a page, by last edit. `order` is `newest` or `oldest`                                           |                                                                                                                                            |
 | `notebook.find`               | `query`, `by`, `tags`, `include`, `after`                                     | 20 a page, best first, each with its score and the passage that matched, and how it was searched   |                                                                                                                                            |
 | `notebook.link`               | `fromNoteID`, `item`, `to`, `type`, `reason`                                  | `linked`, `replaced` or `unchanged`, and `isPrivate`                                               | `damaged`, `no-item`, `no-target`, `self-link`, `wrong-target`, `reason-required`, `loop`                                                  |
@@ -445,8 +446,9 @@ type DescribeRecord = WiredReadPort<
   can forget a private note without opening it, and with "Show private" off the question gives no
   title and no counts.
 - When you forget something that notes link to, `describeForget` lists them through
-  `notebook.list-linking`, and says "a private note" in place of a private title. For a private note
-  it lists nothing, because a list would show which notes link to it.
+  `notebook.list-linking`, and says "a private note" in place of a private title, also with "Show
+  private" off. For a private note it lists nothing, because a list would show which notes link to
+  it.
 - The module names notes for other pages through `subjects`, which is NEW for the notebook. A
   private note is called "a private note" there too. It also sets `forgets` to `notebook.forget`, so
   a forget from another page tells the assistant as well.
@@ -478,16 +480,19 @@ The assistant hears nothing about a note that it forgot itself.
 
 ## When something interrupts
 
-| What happens                               | What the notebook does                                                                                     |
-| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
-| You forget a note                          | Its versions, its own links and its row go, its cards are withdrawn, and results that showed it are erased |
-| You forget what a note links to            | The link stays and reads as gone, until the assistant unlinks it                                           |
-| All of nixie is paused, or was off         | A due note still retires during a pause, and at the next start after nixie was off                         |
-| A note changes while its edit waits on you | Every card about the note is withdrawn, and the assistant can ask again                                    |
-| Search by meaning isn't ready              | Search uses words alone, and the result says so                                                            |
-| A note can't be read                       | `list` and `read` give `{ kind: 'damaged', noteID }`, and `find` leaves it out. You can still forget it    |
-| A link's reason can't be read              | The link shows and its reason is marked as damaged                                                         |
-| The same request comes twice               | It writes once, under the action's key                                                                     |
+| What happens                               | What the notebook does                                                                                                                            |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| You forget a note                          | Its versions, its own links and its row go, its cards are withdrawn, and results that showed it are erased                                        |
+| You forget what a note links to            | The link stays and reads as gone, until the assistant unlinks it                                                                                  |
+| All of nixie is paused, or was off         | A due note still retires during a pause, and at the next start after nixie was off                                                                |
+| A note changes while its edit waits on you | Every card about the note is withdrawn, and the assistant can ask again                                                                           |
+| Search by meaning isn't ready              | Search uses words alone, and the result says so                                                                                                   |
+| A note can't be read                       | `list` and `read` give `{ kind: 'damaged', noteID }`, with `isPrivate` from `read`, and `find` leaves it out. Only a forget works on it, as below |
+| A link's reason can't be read              | The link shows and its reason is marked as damaged                                                                                                |
+| The same request comes twice               | It writes once, under the action's key                                                                                                            |
+
+A damaged note refuses each change to its text or its state, a link from one of its items, and
+"Open". Each answers `damaged`, and `retireDue` skips the note. You can still forget it.
 
 ## How it's built
 
