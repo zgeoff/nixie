@@ -107,7 +107,7 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
     },
   });
   const tasks = createTasks({
-    listTools: (): readonly TaskTool[] => pickTaskTools(capabilities, features),
+    listTools: (): readonly TaskTool[] => pickTaskTools(capabilities, features, surfaces),
     rules: { readProposal: rules.readTaskProposal, takeBack: rules.takeBackTask },
   });
   const running = agent.create({ surfaces /* …, below */ });
