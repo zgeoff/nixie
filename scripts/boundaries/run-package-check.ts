@@ -1,9 +1,11 @@
 import { join } from 'node:path';
 import { collectLockFaults } from './collect-lock-faults.ts';
+import { collectNameListFaults } from './collect-name-list-faults.ts';
 import { collectPackageFaults } from './collect-package-faults.ts';
 import { collectPublicNameFaults } from './collect-public-name-faults.ts';
 import { readLockFolders } from './read-lock-folders.ts';
 import { readPublicEntries } from './read-public-entries.ts';
+import { publicNamesPath, readPublicNames } from './read-public-names.ts';
 import { readUnusedNames } from './read-unused-names.ts';
 import { readWorkspacePackages } from './read-workspace-packages.ts';
 
@@ -18,6 +20,7 @@ const anywhere = await readUnusedNames(root, 'anywhere');
 
 // Feature authors build on the kernel's names.
 const kernelEntries = await readPublicEntries(root, 'modules/kernel');
+const kernelNames = await readPublicNames(root);
 
 const faults = [
   ...collectPackageFaults(packages),
@@ -26,6 +29,7 @@ const faults = [
     packages.map((workspacePackage) => workspacePackage.folder),
   ),
   ...collectPublicNameFaults(kernelEntries, { inProduct, anywhere }),
+  ...collectNameListFaults(publicNamesPath, kernelNames),
 ];
 
 for (const fault of faults) {

@@ -100,6 +100,7 @@
     "models:list": "bun adapters/model-provider/src/guest/write-model-list.ts",
     "package-map": "bun scripts/boundaries/run-package-map.ts",
     "prepare": "command -v git > /dev/null 2>&1 && lefthook install --force || true",
+    "public-names": "bun scripts/boundaries/run-public-names.ts",
     "schema:revisions": "bun apps/nixie/src/schema/print-revision-lines.ts > apps/nixie/src/schema/revisions.txt",
     "stores:save": "bun apps/nixie/src/saved-stores/test-utils/run-stores-save.ts",
     "test": "rig unit",
