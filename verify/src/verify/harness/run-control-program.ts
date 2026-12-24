@@ -142,8 +142,18 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
         const changed = await toSettledResult(pending.run());
 
-        // a change that nixie refused left the store as it was, so nixie serves it again
-        await nixie.start();
+        // a restore that nixie refused left the store as it was, so nixie serves it again
+        const started = await toSettledResult(nixie.start());
+
+        if (started.status === 'rejected') {
+          // a start that fails after a failed change fails because of it, so name both
+          throw changed.status === 'rejected'
+            ? new AggregateError(
+                [changed.reason, started.reason],
+                `the change failed, and so did the start after it: ${String(changed.reason)}`,
+              )
+            : started.reason;
+        }
 
         current.session = await openSession();
 

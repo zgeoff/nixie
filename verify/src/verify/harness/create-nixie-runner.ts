@@ -35,7 +35,7 @@ export interface NixieRunnerOptions {
   readonly onLine: (line: string) => void;
 }
 
-export interface RestoreOptions {
+interface RestoreOptions {
   // moves the store out of the way first, so nixie restores with the backup's own keys
   readonly setsStoreAside: boolean;
 }
