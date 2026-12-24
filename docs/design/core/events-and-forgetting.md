@@ -271,10 +271,10 @@ A drop behaves as a forget does here, except that it cuts off no work.
 takes the file too, and a forget of the file alone leaves the code run. So `describeForget` answers
 with the action that forgets the code run.
 
-**A file that a code run read.** The code run's event copies each file that it read, so a forget of
-such a file takes what the code run printed. The files that the code run made stay, and may still
-hold the words. The confirmation says so, and you can forget those files, or the code run, by
-themselves.
+**A file that a code run read.** The code run's event quotes each file that it read, so a forget of
+such a file, or of the code run that made it, takes what this code run printed. The files that the
+code run made stay, and may still hold the words. The confirmation says so, and you can forget those
+files, or the code run, by themselves.
 
 ## Decisions
 

@@ -92,7 +92,7 @@ export function buildRunCode(
 
         // The output can repeat an input file. The files it wrote copy the run alone, so they stay.
         references: [...new Set((input.files ?? []).map((entry) => entry.file))].map((id) => ({
-          role: 'copies',
+          role: 'quotes',
           target: { type: FILE_SUBJECT_TYPE, id },
         })),
         clear: { files: prepared.staged.map((staged) => staged.staged) },

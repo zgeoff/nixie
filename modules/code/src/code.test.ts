@@ -10,7 +10,7 @@ import {
   encodeTestPicture,
 } from '@heynixie/files/test-utils';
 import { field } from '@heynixie/kernel';
-import type { Actor, Clock, SubjectRef } from '@heynixie/kernel';
+import type { ActionID, Actor, Clock, SubjectRef } from '@heynixie/kernel';
 import { forgetAndReadTraces, startTestHost } from '@heynixie/kernel/test-utils';
 import { sandboxes } from '@heynixie/sandboxes';
 import type { SandboxFailure } from '@heynixie/sandboxes';
@@ -277,6 +277,12 @@ async function setupTest() {
       );
     },
     forget: (subject: SubjectRef) => capabilityOfUser().act('kernel.forget', { subject }),
+    readActionPayloads: (actionID: ActionID) => testHost.readActionPayloads(actionID),
+    forgetRunAndReadTraces: (run: string, words: string) =>
+      forgetAndReadTraces(testHost, {
+        words,
+        forget: () => capabilityOfUser().actByName('code.forget', { run }),
+      }),
     forgetFileAndReadTraces: (file: string, words: string) =>
       forgetAndReadTraces(testHost, {
         words,
@@ -1253,5 +1259,33 @@ test('it loses what a run printed once the user forgets a file it read, and keep
     forgotten: 'done',
     reopened: 'refused',
     again: 'refused',
+  });
+});
+
+test('it loses what a second run printed once the user forgets the run whose file it read, and keeps its program', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.writeRun('out/greens.txt', 'kale-marker-3391');
+
+  const second = await ctx.conversation.act('code.run', {
+    language: 'bash',
+    program: 'cat greens.txt\nwrite out/copy.txt copy',
+    files: [{ path: 'greens.txt', file: first.file }],
+  });
+
+  invariant(second.kind === 'done', `the run ended ${second.kind}`);
+
+  const [copy = ''] = ctx.readRanFiles(second.value);
+
+  const traces = await ctx.forgetRunAndReadTraces(first.run, 'kale-marker-3391');
+  const opened = await ctx.user.actByName('files.open', { file: copy });
+  const payloads = await ctx.readActionPayloads(second.actionID);
+
+  expect({ after: traces.after, opened: opened.kind, payloads }).toStrictEqual({
+    after: [],
+    opened: 'done',
+    payloads: {
+      started: { kind: 'present', payload: expect.objectContaining({ input: expect.anything() }) },
+      settled: { kind: 'erased', erasedAtMs: expect.any(Number), why: 'forget' },
+    },
   });
 });

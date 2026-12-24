@@ -30,7 +30,11 @@ export async function writeForget(
     .filter((subject) => subject.type === 'kernel.action')
     .map((subject) => toTagged<ActionID>(subject.id));
 
-  const drawn = await readDrawnActions(deps, ktx, item.subjects, namedIDs);
+  const drawn = await readDrawnActions(deps, ktx, {
+    item: request.subject,
+    subjects: item.subjects,
+    namedIDs,
+  });
 
   const drawnIDs = [...drawn.keys()];
 
@@ -83,21 +87,30 @@ type DrawnLink = 'wrote' | 'opened';
 
 type DrawnActions = ReadonlyMap<ActionID, DrawnLink>;
 
-// The actions that wrote or opened one of the subjects, and each answer that approved one of those,
+interface ReachedItem {
+  readonly item: SubjectRef;
+
+  // The item, and each subject that the trace reached whole.
+  readonly subjects: readonly SubjectRef[];
+
+  // Actions among those, which the trace erases by themselves.
+  readonly namedIDs: readonly ActionID[];
+}
+
+// The actions that wrote the item, or opened it or another of the subjects, and each answer that approved one of those,
 // because an answer holds a copy of the result and of what the user edited. What only read such a
 // result stays.
 async function readDrawnActions(
   deps: ActDeps,
   ktx: KernelWriteTx,
-  subjects: readonly SubjectRef[],
-  namedIDs: readonly ActionID[],
+  reached: ReachedItem,
 ): Promise<DrawnActions> {
   const drawn = new Map<ActionID, DrawnLink>();
 
-  for (const subject of subjects) {
+  for (const subject of reached.subjects) {
     for (const actionID of await readSourcedActions(ktx, subject)) {
       if (!drawn.has(actionID)) {
-        const hasWritten = await readHasWritten(deps, ktx, actionID, subjects);
+        const hasWritten = await readHasWritten(deps, ktx, actionID, reached.item);
 
         const link = hasWritten ? 'wrote' : 'opened';
 
@@ -122,7 +135,7 @@ async function readDrawnActions(
     }
   }
 
-  for (const actionID of namedIDs) {
+  for (const actionID of reached.namedIDs) {
     drawn.delete(actionID);
   }
 
@@ -148,7 +161,7 @@ async function readHasWritten(
   deps: ActDeps,
   ktx: KernelWriteTx,
   actionID: ActionID,
-  subjects: readonly SubjectRef[],
+  item: SubjectRef,
 ): Promise<boolean> {
   const log = deps.context.log;
 
@@ -164,9 +177,7 @@ async function readHasWritten(
     (event) => parseOrNull(() => parseActionClear(ACTION_SETTLED, event.clear))?.writes ?? [],
   );
 
-  return written.some((wrote) =>
-    subjects.some((subject) => subject.type === wrote.type && subject.id === wrote.id),
-  );
+  return written.some((wrote) => wrote.type === item.type && wrote.id === item.id);
 }
 
 // The actions that read an erased subject, so a queued send drawn from it never goes out.

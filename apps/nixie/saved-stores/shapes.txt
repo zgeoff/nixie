@@ -73,7 +73,7 @@ backups.received clear{} payload{failure:string,outcome:string,set:number} refer
 backups.staged clear{} payload{logSeq:number,set:number,why:string} references[] attachments[]
 backups.withdrawn clear{} payload{set:number} references[] attachments[]
 code.ran clear{files:[]} payload{stderr:string,stdout:string} references[] attachments[]
-code.ran clear{files:[]} payload{stderr:string,stdout:string} references[copies:files.file] attachments[]
+code.ran clear{files:[]} payload{stderr:string,stdout:string} references[quotes:files.file] attachments[]
 code.ran clear{files:[string]} payload{stderr:string,stdout:string} references[] attachments[]
 conversation.quiet-armed clear{afterMs:number,timerKey:string} payload{} references[] attachments[]
 conversation.quiet-cleared clear{} payload{} references[] attachments[]
