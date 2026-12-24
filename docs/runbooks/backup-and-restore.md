@@ -35,11 +35,6 @@ from the files folder. The backup leaves out each half-written file, whose name 
 When the files folder doesn't exist yet, because nixie has kept no files, make an empty folder at
 `NIXIE_FILES_DIR` before you back up.
 
-When the command prints `refused files-missing`, the files folder lacks files that nixie keeps, or
-`NIXIE_FILES_DIR` is unset. `nixie health` names the part `files` too. Mount the folder again, or
-point `NIXIE_FILES_DIR` at it and start nixie again. When the files are lost, copy them back from
-the `files` folder of an older backup. Then back up again.
-
 ## Back up on a schedule
 
 nixie puts a copy of its store in a folder every hour, and at once after you forget something. A

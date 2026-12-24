@@ -286,7 +286,8 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
   folder, whether nixie runs or not. The reason is `no-files-folder` when the folder itself isn't
   there, and `files-missing` when the folder lacks files or `NIXIE_FILES_DIR` is unset. A file you
   forget while the backup copies doesn't count.
-- A start with files missing goes on. It never makes an empty folder in place of one that is gone.
+- nixie starts even when files are missing. It never makes an empty folder in place of one that is
+  gone.
 - The health part `files` is a `dependency`. It isn't ready while a file that nixie keeps isn't in
   the files folder. Its reason gives the count and how to put the files back.
 - A scheduled set is staged even when files are missing, so the job can take a forget to the backups

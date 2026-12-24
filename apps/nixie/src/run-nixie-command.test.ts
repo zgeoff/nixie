@@ -1538,7 +1538,15 @@ test('it starts without making an empty files folder in place of one that is gon
   const health = await waitFor(async () => {
     const printed: string[] = [];
 
-    await ctx.run(['health'], {}, { print: (line) => printed.push(line) });
+    await ctx.run(
+      ['health'],
+      {},
+      {
+        print: (line) => {
+          printed.push(line);
+        },
+      },
+    );
 
     const read: unknown = JSON.parse(printed.at(-1) ?? '');
 
@@ -1591,15 +1599,25 @@ test('it refuses a live backup while the files folder lacks a file that nixie ke
   }).toStrictEqual({
     code: 1,
     line: expect.stringMatching(
-      /^refused files-missing: .*kept-files, which NIXIE_FILES_DIR names, lacks 1 of the 2 files that nixie keeps; put the folder back /u,
+      /^refused files-missing: .*kept-files, which NIXIE_FILES_DIR names, lacks 1 of the 2 files that nixie keeps; put the folder back or fix NIXIE_FILES_DIR, or copy the files back from the files folder of an older backup, then back up again$/u,
     ),
     made: [],
   });
 });
 
 test.each([
-  { state: 'is empty', extraEnv: (filesDir: string) => ({ NIXIE_FILES_DIR: filesDir }) },
-  { state: 'is not in NIXIE_FILES_DIR', extraEnv: () => ({}) },
+  {
+    state: 'is empty',
+    extraEnv: (filesDir: string) => ({ NIXIE_FILES_DIR: filesDir }),
+    refusal:
+      /^refused files-missing: .*kept-files, which NIXIE_FILES_DIR names, lacks 1 of the 1 files that nixie keeps; put the folder back or fix NIXIE_FILES_DIR, or copy the files back from the files folder of an older backup, then back up again$/u,
+  },
+  {
+    state: 'is not in NIXIE_FILES_DIR',
+    extraEnv: () => ({}),
+    refusal:
+      /^refused files-missing: nixie keeps 1 files in a folder, and NIXIE_FILES_DIR is unset; set NIXIE_FILES_DIR to the folder nixie start keeps its files in, then back up again$/u,
+  },
 ])(
   'it refuses a backup of a stopped nixie that keeps a file while its files folder $state, and leaves no backup',
   async (row) => {
@@ -1624,7 +1642,7 @@ test.each([
       made: ['saved', 'saved.partial'].filter((name) => existsSync(join(ctx.folder, name))),
     }).toStrictEqual({
       code: 1,
-      lines: [expect.stringMatching(/^refused files-missing: /u)],
+      lines: [expect.stringMatching(row.refusal)],
       made: [],
     });
   },
