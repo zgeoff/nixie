@@ -80,7 +80,7 @@ const SERVERS = toBroughtReach('market');
 
 // What each kind of thread may do, as the app's capabilities table says it.
 const COLUMNS = new Map([
-  ['conversation', [...WORK, ...TRIGGERS, ...WAITS, ...STEERS_TASKS, 'rules.grant-task']],
+  ['conversation', [...WORK, ...TRIGGERS, ...WAITS, ...STEERS_TASKS]],
   [
     'tasks',
     [...WORK, SERVERS, ...TRIGGERS, ...WAITS, 'tasks.send', 'tasks.end', 'kernel.withdraw'],
@@ -215,8 +215,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       hasPrices: () => Promise.resolve(prices.dollarsEach !== null),
       wakeLimit,
       rules: {
-        readProposal: (wired, grant) =>
-          rules.readTaskProposal(wired, { ...grant, actorID: ASSISTANT.id }),
+        offer: (wired, grant) => rules.offerTaskRules(wired, { ...grant, actorID: ASSISTANT.id }),
         takeBack: rules.takeBackTask,
       },
     });
