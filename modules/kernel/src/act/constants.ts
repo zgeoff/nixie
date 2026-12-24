@@ -22,6 +22,9 @@ export const CUT_OFF_REASON =
 // What the assistant reads of an action that a forget came during, in v1's words for a code run.
 export const FORGOTTEN_REASON = 'A forget came during this action, so nixie kept nothing from it.';
 
+// What anyone but the reader who asks for private words reads in place of why an action failed.
+export const PRIVATE_REASON = 'The reason is private.';
+
 // What the record of an action reads when its caller gave up on it while it ran.
 export const CALLED_OFF_REASON =
   'this was called off while it ran, so part of it may have happened';

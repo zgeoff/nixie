@@ -1,4 +1,5 @@
 import { isBegunStop } from './is-begun-stop.ts';
+import { isPutOff } from './is-put-off.ts';
 import type { AnswerResult, Question } from './types.ts';
 
 // How this page's answer to a question ended. failed means the answer got no reply nixie confirmed.
@@ -31,13 +32,14 @@ export interface QuestionCardView {
   readonly isRedrawDue?: true;
 }
 
-// Every question this page showed, in the order it first showed them, then each new one. A card
-// takes a new drawing only once nixie refuses the one it shows as stale or no longer holds its
-// approval, so nothing changes under a press. It stays when its question leaves the list.
+// Every question this page showed, in the order it first showed them, then each new one. A card takes
+// a new drawing only once nixie refuses the one it shows, no longer holds its approval, or a question
+// put off here returns. So nothing changes under a press.
 export function pickQuestionCards(
   open: readonly Question[],
   seen: readonly Question[],
   tracked: readonly TrackedQuestion[],
+  nowMs: number,
 ): QuestionCardView[] {
   const answered = new Map(tracked.map((entry) => [entry.question.id, entry]));
   const waiting = new Map(open.map((question) => [question.id, question]));
@@ -54,6 +56,13 @@ export function pickQuestionCards(
       return { question: pickAskedAgain(drawn, question, entry), outcome: null };
     }
 
+    if (drawn !== undefined && isBack(drawn, entry, nowMs)) {
+      // From the return on, the card keeps the drawing it came back with.
+      const isShown = question.laterUntilMs === drawn.laterUntilMs;
+
+      return { question: isShown ? question : drawn, outcome: null };
+    }
+
     if (entry !== undefined && answer?.kind === 'answered' && !isRetryable(answer.answer)) {
       // A held answer leaves its question open until nixie acts on it.
       return answer.answer.kind === 'held' && drawn === undefined
@@ -63,7 +72,7 @@ export function pickQuestionCards(
 
     if (drawn !== undefined) {
       if (!isRefused(question, entry)) {
-        return { question, outcome: null };
+        return { question: pickPutOffTime(drawn, question), outcome: null };
       }
 
       return pickVersion(drawn) === pickVersion(question)
@@ -101,6 +110,19 @@ function pickAskedAgain(drawn: Question, shown: Question, entry: TrackedQuestion
   return version === pickVersion(entry.question) || version === pickVersion(drawn) ? drawn : shown;
 }
 
+// Whether the question this page put off waits again. Until the list is read after that answer, it
+// still holds the time from before.
+function isBack(drawn: Question, entry: TrackedQuestion | undefined, nowMs: number): boolean {
+  return (
+    entry?.answer.kind === 'answered' &&
+    entry.answer.choice === 'later' &&
+    !isRetryable(entry.answer.answer) &&
+    drawn.laterUntilMs !== null &&
+    drawn.laterUntilMs !== entry.question.laterUntilMs &&
+    !isPutOff(drawn, nowMs)
+  );
+}
+
 // A stale answer, one nixie refused and one that ran nothing leave the question open for another
 // answer, unless nixie stopped it after it may have begun.
 function isRetryable(answer: AnswerResult): boolean {
@@ -119,4 +141,11 @@ function isRefused(shown: Question, entry: TrackedQuestion | undefined): boolean
     entry.answer.answer.kind === 'stale' &&
     pickVersion(entry.question) === pickVersion(shown)
   );
+}
+
+// The drawing on the card, with the time that you put the question off to since, on any device.
+function pickPutOffTime(drawn: Question, shown: Question): Question {
+  return shown.laterUntilMs === drawn.laterUntilMs
+    ? shown
+    : { ...shown, laterUntilMs: drawn.laterUntilMs };
 }

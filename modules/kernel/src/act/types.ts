@@ -13,6 +13,7 @@ import type {
   CauseStopped,
   DescriptionField,
   ForgetResult,
+  Issue,
   JudgedImpact,
   Presence,
 } from '../types.ts';
@@ -197,4 +198,39 @@ export interface ActionView {
   readonly input: ActionInput;
   readonly state: KernelTables['kernel_actions']['state'];
   readonly value: unknown;
+}
+
+type ParsedInput =
+  | { readonly ok: true; readonly value: unknown }
+  | { readonly ok: false; readonly issues: readonly Issue[] };
+
+export type StoredInput =
+  | {
+      readonly kind: 'present';
+      readonly input: unknown;
+      readonly parse: (value: unknown) => ParsedInput;
+    }
+  | { readonly kind: 'erased' }
+
+  // Held, but its operation has gone, so nothing of it can run; only the words it kept show.
+  | { readonly kind: 'gone'; readonly detail: string }
+
+  // Held but unable to run, such as a damaged input.
+  | { readonly kind: 'unreadable'; readonly detail: string };
+
+export interface StoredResult {
+  readonly result: ActionResult;
+
+  // The result with the private words it leaves out, or null when it leaves out none.
+  readonly opened: ActionResult | null;
+}
+
+export type EditedCheck = Extract<
+  ActionResult,
+  { kind: 'invalid' } | { kind: 'refused' } | { kind: 'failed' }
+>;
+
+export interface TouchedSubjects {
+  readonly reads: SubjectRef[];
+  readonly writes: SubjectRef[];
 }

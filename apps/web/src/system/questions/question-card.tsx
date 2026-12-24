@@ -52,6 +52,9 @@ export interface QuestionCardProps {
   readonly isRedrawDue?: boolean;
   readonly onSettled: (question: Question, answer: PageAnswer) => void;
 
+  // whether the time you put the question off to is still ahead
+  readonly isPutOff?: boolean;
+
   // whether the page is answering this card itself, with others
   readonly isBeingAnswered?: boolean;
 
@@ -294,7 +297,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
             {formatTime(question.raisedAtMs)}
           </time>
           .{names.causes.length === 0 ? null : <> It came from {names.causes.join(', then ')}.</>}
-          {question.laterUntilMs === null ? null : (
+          {question.laterUntilMs === null || props.isPutOff !== true ? null : (
             <>
               {' '}
               You put it off until{' '}

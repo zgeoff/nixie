@@ -78,14 +78,18 @@ that line's label alone: the list of questions, a stale answer, activity, its se
 notice. The sentence of a card is always shown, so a feature keeps private words out of it.
 
 A line can turn private while its card waits. From then on the kernel goes by the card as it reads
-now, and activity still shows the words it kept when the action asked. An error that ends an action
-with a private line can quote the line, so the reason it gives is private too.
+now, and activity still shows the words it kept when the action asked. An error in the code of an
+action with a private line can quote the line, so the reason the error gives is private at every
+step, from the check of an edited card to the outside service's reply. An action whose card can't be
+drawn counts as one with a private line. Once the user edited the card, whoever asked can't read the
+reason either, because it can quote what the user typed.
 
 The user opens private words with `kernel.result` and `showPrivate`, and no other operation returns
-them. Each opening is one event, so a feature can tell the assistant when the user last read
-something the assistant kept private. A forgotten action has no words to open, so nothing is noted.
-Only the user's own client may open private words. Marking a line private doesn't guard it from
-someone at the user's unlocked browser.
+them. When an answer runs nothing, the answer's own record keeps the private reason for the user to
+open. nixie's health says only that a reason is private. Each opening is one event, so a feature can
+tell the assistant when the user last read something the assistant kept private. A forgotten action
+has no words to open, so nothing is noted. Only the user's own client may open private words.
+Marking a line private doesn't guard it from someone at the user's unlocked browser.
 
 The rules never judge private words. When an operation names the arguments that hold content, each
 editable private line has to take its edit inside one of them, or the card fails to draw. An

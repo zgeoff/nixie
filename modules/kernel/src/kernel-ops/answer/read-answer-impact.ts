@@ -2,8 +2,10 @@ import { toTagged } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { buildActionOrigin } from '../../act/build-action-origin.ts';
+import { describeError } from '../../act/describe-error.ts';
 import { parseActInput } from '../../act/parse-act-input.ts';
 import { pickEffects } from '../../act/pick-effects.ts';
+import { PrivateReasonError } from '../../act/private-reason-error.ts';
 import type { SubjectRef } from '../../core-tier/types.ts';
 import type { BorrowedImpact, KernelOpsKit, KernelReadTx } from '../../kernel-parts.ts';
 import { buildEditedInput } from '../../questions/decisions/build-edited-input.ts';
@@ -95,15 +97,29 @@ async function readTargetImpact(
     return ANSWER_ONLY;
   }
 
-  const impact = await installed.operation.impact(parsed.value, {
-    ...kit.featureRead(ktx, installed.feature, target.reads),
-    action: buildActionOrigin(kit.context.operations, view),
-  });
+  try {
+    const impact = await installed.operation.impact(parsed.value, {
+      ...kit.featureRead(ktx, installed.feature, target.reads),
+      action: buildActionOrigin(kit.context.operations, view),
+    });
 
-  return {
-    impact,
-    answers: { operation: installed.name, effects: pickEffects(installed, impact) },
-  };
+    return {
+      impact,
+      answers: { operation: installed.name, effects: pickEffects(installed, impact) },
+    };
+  } catch (error) {
+    // The answer fails with this error, and its reply and its record are open to anyone.
+    const isPrivate = await actions.readIsFailurePrivate(ktx, actionID, [input]);
+
+    if (isPrivate) {
+      throw new PrivateReasonError({
+        text: describeError(error),
+        sources: [{ type: 'kernel.action', id: actionID }],
+      });
+    }
+
+    throw error;
+  }
 }
 
 interface EditRequest extends Target {
