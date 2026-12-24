@@ -119,7 +119,7 @@ buildNixieFiles(actors, storage, scrubBytes, { isListening: recordings.isListeni
 // → isOn: isListening, on the upload rule for sound. isOn is built, and nothing sets it yet
 
 // The web entry. NEW: the conversation's module becomes a function with this option
-createConversationModule({ readTakesRecordings }); // exported beside recordingsModule, over recordings.read
+buildConversationModule({ useTakesRecordings }); // exported beside recordingsModule, over recordings.read
 
 // The capabilities table
 'recordings.ask': ['you', ...threads], // and 'calls', once calls are there
@@ -243,9 +243,10 @@ file erases the answer. The question stays, because it is the assistant's own wo
   name. It has the model, the two prices and a field for the key, **Save** and **Disconnect**. It
   also says that a recording the assistant asks about goes to that service.
 - **The composer** belongs to the [conversation](conversation.md). It offers to pick a recording
-  only while something can listen. The app passes it `readTakesRecordings`, because no module
-  imports another. A sound file that you drop or paste without a listener is left out, and the
-  upload refuses one from any other client.
+  only while something can listen. The app passes it the hook `useTakesRecordings`, because no
+  module imports another. The offer comes and goes while the page is open, as you save a key or
+  disconnect it. A sound file that you drop or paste without a listener is left out, and the upload
+  refuses one from any other client.
 - **Voice typing** is a small control beside the composer. It works with no listener and no key:
 
   | The browser's microphone   | The control                                                                            |
