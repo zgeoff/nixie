@@ -51,19 +51,19 @@ export function collectRuleIssues(body: RuleBody, installed: InstalledNames): re
       .filter((host) => !isHostName(host))
       .map(
         (host) =>
-          `it names the host ${host}, and a host has no scheme, port or path, so that name matches no place`,
+          `it names the host ${host}, and ${pickNameFault(host, 'a host has no scheme, port or path')}, so that name matches no place`,
       ),
     ...collectPlaceNames(blocks, 'origin')
       .filter((origin) => !isOriginName(origin))
       .map(
         (origin) =>
-          `it names the origin ${origin}, and an origin is a scheme, a host and a port, such as http://192.168.1.20:11434, so that name matches no site that nixie can contact`,
+          `it names the origin ${origin}, and ${pickNameFault(origin, 'an origin is a scheme, a host and a port, such as http://192.168.1.20:11434')}, so that name matches no site that nixie can contact`,
       ),
     ...collectPlaceNames(blocks, 'payment-frame')
       .filter((frame) => !isOriginName(frame))
       .map(
         (frame) =>
-          `it names the payment frame ${frame}, and a payment frame is https and a host, such as https://pay.example, so that name matches no frame`,
+          `it names the payment frame ${frame}, and ${pickNameFault(frame, 'a payment frame is https and a host, such as https://pay.example')}, so that name matches no frame`,
       ),
   );
 
@@ -114,6 +114,12 @@ function isHostName(name: string): boolean {
       return URL.parse(`https://${host}`)?.hostname === host;
     })
   );
+}
+
+function pickNameFault(name: string, usual: string): string {
+  const isMixed = name.split('.').some((label) => label.includes('*') && /[^ -~]/u.test(label));
+
+  return isMixed ? 'a * can’t share a part of a name with a letter outside ASCII' : usual;
 }
 
 function isOriginName(name: string): boolean {

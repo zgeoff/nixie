@@ -148,6 +148,6 @@ test('it flags a payment frame that is no origin, and never one in capitals or a
     'it names the payment frame https://skim.example/, and a payment frame is https and a host, such as https://pay.example, so that name matches no frame',
     'it names the payment frame skim.example, and a payment frame is https and a host, such as https://pay.example, so that name matches no frame',
     'it names the payment frame https://pay.example@*.skim.example, and a payment frame is https and a host, such as https://pay.example, so that name matches no frame',
-    'it names the payment frame https://*ücher.example, and a payment frame is https and a host, such as https://pay.example, so that name matches no frame',
+    'it names the payment frame https://*ücher.example, and a * can’t share a part of a name with a letter outside ASCII, so that name matches no frame',
   ]);
 });
