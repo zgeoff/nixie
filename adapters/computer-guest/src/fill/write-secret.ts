@@ -6,7 +6,7 @@ type WriteValue = (held: unknown) => unknown;
 
 // It writes through the field's own setter and sends the events that typing sends. A list takes the
 // choice whose value or words match, or the one of the same number, such as 04 for 4.
-const WRITE_FUNCTION = `({ element: el, identity, value, isSecret }) => {
+const WRITE_FUNCTION = `({ element: el, identity, value, hides }) => {
   ${IDENTITY_SCRIPT}
   if (!el.isConnected || el.disabled || el.readOnly || identityOf(el) !== identity) return false;
   let wanted = value;
@@ -20,7 +20,7 @@ const WRITE_FUNCTION = `({ element: el, identity, value, isSecret }) => {
   const kinds = { TEXTAREA: HTMLTextAreaElement, SELECT: HTMLSelectElement, INPUT: HTMLInputElement };
   const kind = kinds[el.tagName];
   if (!kind) return false;
-  if (isSecret) el.setAttribute('${SECRET_ATTRIBUTE}', '');
+  if (hides) el.setAttribute('${SECRET_ATTRIBUTE}', '');
   el.focus();
   Object.getOwnPropertyDescriptor(kind.prototype, 'value').set.call(el, wanted);
   el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: wanted }));
@@ -45,7 +45,7 @@ export async function writeSecret(
       element: guarded.element,
       identity: guarded.identity,
       value,
-      isSecret,
+      hides: isSecret,
     });
 
     return written === true;

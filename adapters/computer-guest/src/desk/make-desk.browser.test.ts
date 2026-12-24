@@ -1,0 +1,260 @@
+import { expect, test } from 'bun:test';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { startTestDesk } from '../test-utils/start-test-desk.ts';
+
+function setupTest() {
+  return startTestDesk({
+    '/': '<title>Seeds</title><h1>Seeds for spring</h1><button onclick="document.title=\'Pressed\'" style="position: fixed; inset: 100px">Press</button>',
+    '/tools': '<title>Tools</title><h1>Tools</h1>',
+    '/list': '<a id="get" href="/list.txt" download>Get the list</a>',
+    '/list.txt': () =>
+      new Response('sow: north bed', {
+        headers: { 'Content-Disposition': 'attachment; filename="list.txt"' },
+      }),
+    '/order': (_request, port) =>
+      new Response(
+        `<!doctype html><title>Order</title><p>Order 41</p><script>window.kept = 1</script><input name="note" value="from the server"><textarea>old words</textarea><iframe src="https://pay.example:${String(port)}/receipt"></iframe>`,
+        { headers: { 'Content-Type': 'text/html; charset=utf-8' } },
+      ),
+    '/receipt': '<p>Paid in full</p><input value="4242">',
+    '/account': '<input type="password" aria-label="Password">',
+  });
+}
+
+test('it takes the picture of the desktop and names the window in front', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open('/');
+
+  const reply = await ctx.ask({ kind: 'screen' });
+
+  expect(reply).toMatchObject({
+    kind: 'screen',
+    picture: { base64: expect.any(String) },
+    front: { kind: 'browser', tab: 't1', page: 1, address: `${ctx.shop}/`, title: 'Seeds' },
+  });
+});
+
+test('it clicks the point and returns the picture with the window in front', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/');
+
+  const reply = await ctx.ask({
+    kind: 'screen-click',
+    x: 600,
+    y: 400,
+    button: 'left',
+    expect: { kind: 'browser', tab: 't1', page: 1, address: page.address },
+  });
+
+  expect(reply).toMatchObject({ kind: 'screen', front: { kind: 'browser', title: 'Pressed' } });
+});
+
+test('it acts on nothing once the page in front is another than the act was decided on', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/');
+
+  await ctx.open('/tools');
+
+  const reply = await ctx.ask({
+    kind: 'screen-click',
+    x: 600,
+    y: 400,
+    button: 'left',
+    expect: { kind: 'browser', tab: 't1', page: 1, address: page.address },
+  });
+
+  expect(reply).toMatchObject({
+    kind: 'stopped',
+    reason: 'moved',
+    mayHaveActed: false,
+    front: { kind: 'browser', tab: 't2' },
+  });
+});
+
+test('it refuses keys that are not one chord', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/');
+
+  const reply = await ctx.ask({
+    kind: 'screen-type',
+    typed: { kind: 'keys', keys: 'ctrl+a then b' },
+    expect: { kind: 'browser', tab: 't1', page: 1, address: page.address },
+  });
+
+  expect(reply).toMatchObject({ kind: 'stopped', reason: 'unknown-keys', mayHaveActed: false });
+});
+
+test('it saves a download among the files, and names a second one apart', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/list');
+
+  const [link] = page.controls;
+
+  const download = {
+    kind: 'download',
+    tab: 't1',
+    page: page.page,
+    control: link?.control ?? '',
+    expect: { role: link?.role ?? '', name: link?.name ?? '', address: link?.address ?? null },
+    maxBytes: 1000,
+  } as const;
+
+  const first = await ctx.ask(download);
+  const second = await ctx.ask(download);
+  const saved = await readFile(join(ctx.files, 'downloads/list-2.txt'), 'utf8');
+
+  expect([first, second]).toMatchObject([
+    { kind: 'downloaded', path: 'downloads/list.txt', bytes: 14 },
+    { kind: 'downloaded', path: 'downloads/list-2.txt', bytes: 14 },
+  ]);
+
+  expect(saved).toBe('sow: north bed');
+});
+
+test('it answers gone for a tab when no browser runs, and starts none', async () => {
+  const ctx = await setupTest();
+  const reply = await ctx.ask({ kind: 'read', tab: 't1', withPicture: false });
+
+  expect(reply).toMatchObject({ kind: 'stopped', reason: 'gone' });
+  expect(ctx.listPages()).toStrictEqual([]);
+});
+
+test('it starts another browser after one ended, and gives no tab an earlier name', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open('/');
+  await ctx.listPages()[0]?.context().close();
+
+  const lost = await ctx.ask({ kind: 'read', tab: 't1', withPicture: false });
+  const page = await ctx.open('/tools');
+
+  expect(lost).toMatchObject({ kind: 'stopped', reason: 'gone' });
+  expect(page.tab).toBe('t2');
+});
+
+test('it hands back each site once, with the tabs and the text of the page in front', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open('/');
+  await ctx.ask({ kind: 'take-over' });
+
+  const other = `https://shed.example:${String(ctx.site.port)}`;
+
+  await ctx.listPages()[0]?.goto(`${other}/tools`);
+  await ctx.listPages()[0]?.goto(`${ctx.shop}/`);
+  await ctx.listPages()[0]?.goto(`${other}/tools`);
+
+  const reply = await ctx.ask({ kind: 'hand-back' });
+
+  expect(reply).toMatchObject({
+    kind: 'handed-back',
+    origins: [ctx.shop, other],
+    tabs: [{ tab: 't1', origin: other }],
+    hasRestarted: false,
+    front: { kind: 'browser', tab: 't1' },
+    text: 'Tools',
+  });
+});
+
+test('it says at a hand-back that the browser ended meanwhile', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open('/');
+  await ctx.ask({ kind: 'take-over' });
+  await ctx.listPages()[0]?.context().close();
+
+  const reply = await ctx.ask({ kind: 'hand-back' });
+
+  expect(reply).toMatchObject({ kind: 'handed-back', hasRestarted: true });
+});
+
+test('it clears the cookies and the storage of a site, a parent domain included, and no other', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open('/');
+
+  const context = ctx.listPages()[0]?.context();
+  const other = `https://shed.example:${String(ctx.site.port)}`;
+
+  await ctx.listPages()[0]?.evaluate("localStorage.setItem('cart', 'full')");
+
+  await context?.addCookies([
+    { name: 'own', value: '1', url: ctx.shop },
+    { name: 'parent', value: '1', domain: '.shop.example', path: '/' },
+    { name: 'other', value: '1', url: other },
+    { name: 'near', value: '1', domain: '.workshop.example', path: '/' },
+  ]);
+
+  const reply = await ctx.ask({ kind: 'clear-sites', origins: [ctx.shop.toUpperCase()] });
+  const cookies = await context?.cookies();
+  const stored = await ctx.listPages()[0]?.evaluate("localStorage.getItem('cart')");
+
+  expect(reply).toStrictEqual({ kind: 'done' });
+  expect(cookies?.map((cookie) => cookie.name).toSorted()).toStrictEqual(['near', 'other']);
+  expect(stored).toBeNull();
+});
+
+test('it saves a page with its frames, and with no script and no value of an input', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/order');
+
+  await ctx.listPages()[0]?.fill('textarea', 'new words');
+
+  const reply = await ctx.ask({ kind: 'save-page', tab: 't1', page: page.page });
+
+  const html = reply.kind === 'file' ? Buffer.from(reply.base64, 'base64').toString('utf8') : '';
+
+  const held = [
+    'Order 41',
+    'Paid in full',
+    'from the server',
+    'old words',
+    'new words',
+    '4242',
+    'window.kept',
+    '<!DOCTYPE html>',
+  ].filter((words) => html.includes(words));
+
+  const isUntouched = await ctx.listPages()[0]?.inputValue('input');
+
+  expect(held).toStrictEqual(['Order 41', 'Paid in full', '<!DOCTYPE html>']);
+  expect(isUntouched).toBe('from the server');
+});
+
+test('it saves nothing of a page that the tab has left', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/order');
+
+  await ctx.ask({ kind: 'navigate', tab: 't1', url: `${ctx.shop}/`, withPicture: false });
+
+  const reply = await ctx.ask({ kind: 'save-page', tab: 't1', page: page.page });
+
+  expect(reply).toMatchObject({ kind: 'stopped', reason: 'changed' });
+});
+
+test('it says where a tab landed, and which fields the page there shows', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/');
+
+  await ctx.ask({ kind: 'navigate', tab: 't1', url: `${ctx.shop}/account`, withPicture: false });
+
+  const reply = await ctx.ask({
+    kind: 'read-landing',
+    tab: 't1',
+    page: page.page,
+    bankOrigins: [],
+    timeLimitMs: 1000,
+  });
+
+  expect(reply).toStrictEqual({
+    kind: 'landing',
+    origin: ctx.shop,
+    address: `${ctx.shop}/account`,
+    hasMoved: true,
+    hasPasswordField: true,
+    hasCardField: false,
+    bankCheck: 'none',
+  });
+});

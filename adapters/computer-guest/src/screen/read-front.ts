@@ -9,7 +9,7 @@ export interface Screen {
   readonly driver: DesktopDriver;
 
   // the browser that runs now, or null when none does
-  readonly getBrowser: () => BrowserState | null;
+  readonly findBrowser: () => BrowserState | null;
 }
 
 const NO_FRONT: Front = { kind: 'other', window: '', title: '' };
@@ -27,7 +27,7 @@ export async function readFront(screen: Screen): Promise<Front> {
 
 export function readTarget(screen: Screen, selection: ScreenSelection): Promise<ScreenTarget> {
   const tabs = new Map(
-    [...(screen.getBrowser()?.tabs ?? [])].map(([id, tab]) => [
+    [...(screen.findBrowser()?.tabs ?? [])].map(([id, tab]) => [
       id,
       {
         page: {
@@ -70,5 +70,5 @@ export async function describeFront(screen: Screen, target: ScreenTarget): Promi
 export function findTab(screen: Screen, target: ScreenTarget): Tab | null {
   const id = target.binding.tab;
 
-  return id === undefined ? null : (screen.getBrowser()?.tabs.get(id) ?? null);
+  return id === undefined ? null : (screen.findBrowser()?.tabs.get(id) ?? null);
 }

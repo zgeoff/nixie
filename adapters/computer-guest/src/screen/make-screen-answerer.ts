@@ -32,7 +32,7 @@ export interface ScreenAnswererOptions extends Screen {
 // gives no picture and takes no act.
 export function makeScreenAnswerer(options: ScreenAnswererOptions): AnswerScreenAsk {
   return async (ask, signal) => {
-    const browser = options.getBrowser();
+    const browser = options.findBrowser();
 
     const isCardShown = await probeCardShown(browser);
 

@@ -43,7 +43,7 @@ const BANK_CHECK_SETTLE_MS = 3000;
 export function makeDesk(options: DeskOptions): Desk {
   const originLog = makeOriginLog();
   const keeper = makeBrowserKeeper({ launch: options.launch, originLog });
-  const screen: Screen = { driver: options.driver, getBrowser: keeper.getCurrent };
+  const screen: Screen = { driver: options.driver, findBrowser: keeper.getCurrent };
 
   const answerScreen = makeScreenAnswerer({
     ...screen,

@@ -1,7 +1,8 @@
 import type { Tab } from './types.ts';
 
-// Whether a field that names a card part holds a value. The script returns a flag and never a value.
-const HOLDS_VALUE_SCRIPT = `(() => [...document.querySelectorAll('input, select')].some((el) =>
+// Whether an input that names a card part holds a value. A list always holds one, and only ever a
+// month or a year. The script returns a flag and never a value.
+const HOLDS_VALUE_SCRIPT = `(() => [...document.querySelectorAll('input')].some((el) =>
   /(?:^|\\s)cc-(?:number|exp|csc)/i.test(el.getAttribute('autocomplete') || '') && el.value !== ''))()`;
 
 // Whether the tab still holds a card that nixie typed, and updates the tab's mark to match. It ends

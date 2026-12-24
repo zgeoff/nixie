@@ -1,10 +1,10 @@
 import type { Tab } from './types.ts';
 
 const CLEAR_SCRIPT = `(() => {
-  for (const el of document.querySelectorAll('input')) {
+  for (const el of document.querySelectorAll('input, select')) {
     if (!/(?:^|\\s)cc-(?:number|exp|csc)/i.test(el.getAttribute('autocomplete') || '')) continue;
-    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
-    setter.call(el, '');
+    if (el.tagName === 'SELECT') el.selectedIndex = 0;
+    else Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, '');
     el.dispatchEvent(new Event('input', { bubbles: true }));
     el.dispatchEvent(new Event('change', { bubbles: true }));
   }

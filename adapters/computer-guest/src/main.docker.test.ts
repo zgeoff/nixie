@@ -279,3 +279,38 @@ test.skipIf(COMPUTER_IMAGE === undefined)(
     });
   },
 );
+
+test.skipIf(COMPUTER_IMAGE === undefined)(
+  'it shows the screen while an ask runs, and ends the ask once it is given up',
+  async () => {
+    const ctx = await startTestComputer();
+
+    const bridge = ctx.openBridge();
+
+    await bridge.greet();
+
+    const slow = bridge.startAsk({
+      kind: 'run',
+      command: 'sleep 30',
+      timeLimitMs: 40_000,
+      maxOutputBytes: 100,
+    });
+
+    bridge.send({ kind: 'watch' });
+
+    await waitFor(() => {
+      const sent = Buffer.concat(bridge.screen).toString('latin1');
+
+      expect(sent).toStartWith('RFB 003');
+    });
+
+    const hasReplied = bridge.messages.some((message) => message.kind === 'reply');
+
+    bridge.send({ kind: 'give-up', id: slow });
+
+    const next = await bridge.ask({ kind: 'read-file', path: 'none.txt', maxBytes: 10 });
+
+    expect(hasReplied).toBe(false);
+    expect(next).toMatchObject({ kind: 'stopped', reason: 'missing' });
+  },
+);

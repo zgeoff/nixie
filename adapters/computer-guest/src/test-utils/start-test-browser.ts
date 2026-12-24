@@ -8,6 +8,7 @@ import { launchBrowser } from '../browser/launch-browser.ts';
 import type { BrowserAsk } from '../browser/make-browser-answerer.ts';
 import { makeBrowserAnswerer } from '../browser/make-browser-answerer.ts';
 import type { BrowserState } from '../browser/types.ts';
+import type { CheckedRequest } from '../daemon/types.ts';
 import { makeLeavingScan } from '../gate/make-leaving-scan.ts';
 import { OWN_ACCOUNT } from '../shell/terminal-account.ts';
 import type { ScannedRequest, TestProxy } from './start-test-proxy.ts';
@@ -17,10 +18,15 @@ import { startTestSite } from './start-test-site.ts';
 
 export interface TestBrowserOptions {
   readonly pages: TestPages;
+
+  // answers for each request while a tab holds a typed value
+  readonly checkRequest?: (request: CheckedRequest) => Promise<string | null>;
   readonly readRule?: (request: ScannedRequest) => string | null | Promise<string | null>;
 }
 
 export interface TestBrowser {
+  // the folder that holds the browser's profile
+  readonly home: string;
   readonly state: BrowserState;
   readonly site: TestSite;
   readonly proxy: TestProxy;
@@ -43,6 +49,8 @@ export async function startTestBrowser(options: TestBrowserOptions): Promise<Tes
   const site = await startTestSite(options.pages);
   const proxy = await startTestProxy(options.readRule);
 
+  const tabs: BrowserState['tabs'] = new Map();
+
   const launched = await launchBrowser({
     home,
     proxyPort: proxy.port,
@@ -51,15 +59,15 @@ export async function startTestBrowser(options: TestBrowserOptions): Promise<Tes
     locale: 'en-NZ',
     display: null,
     scan: makeLeavingScan(proxy.port),
-    hasTypedValue: () => false,
-    checkRequest: () => Promise.resolve(null),
+    hasTypedValue: () => [...tabs.values()].some((tab) => tab.typedOn !== null),
+    checkRequest: options.checkRequest ?? (() => Promise.resolve(null)),
     log: () => {},
     extraArgs: ['--ignore-certificate-errors'],
   });
 
   onTestFinished(() => launched.context.close());
 
-  const state: BrowserState = { ...launched, tabs: new Map(), lastTab: 0, isOpening: false };
+  const state: BrowserState = { ...launched, tabs, lastTab: 0, isOpening: false };
   const saved: { name: string; bytes: Uint8Array }[] = [];
 
   const answerAsk = makeBrowserAnswerer({
@@ -77,6 +85,7 @@ export async function startTestBrowser(options: TestBrowserOptions): Promise<Tes
     answerAsk(ask, signal);
 
   return {
+    home,
     state,
     site,
     proxy,

@@ -141,11 +141,15 @@ async function runFill(tab: Tab, ask: FillAsk, run: FillRun): Promise<FillStop> 
       run.progress.hasTypedCard ||= isCard;
     }
 
+    const hadFilled = run.progress.hasFilled;
+
     run.progress.hasFilled = true;
 
     const isWritten = await writeSecret(typed.guarded, typed.value, typed.isSecret);
 
     if (!isWritten) {
+      run.progress.hasFilled = hadFilled;
+
       return { kind: 'changed', control: typed.guarded.control };
     }
   }

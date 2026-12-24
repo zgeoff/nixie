@@ -9,12 +9,12 @@ const STUB_WINDOW_ID = 'stub-browser';
 // The desktop of the test build, which has no display: one browser window the size of the display,
 // whose page is the newest tab. Pointer and key events go to that page, and the picture is the page's
 // own. It lets every screen tool run where no display exists.
-export function makeStubDriver(tabs: ReadonlyMap<string, { readonly page: Page }>): DesktopDriver {
+export function makeStubDriver(listPages: () => readonly Page[]): DesktopDriver {
   const readPage = (): Page => {
-    const page = [...tabs.values()].at(-1)?.page;
+    const page = listPages().at(-1);
 
     if (page === undefined) {
-      throw new Error('the browser has no tab open');
+      throw new Error('the browser has no page open');
     }
 
     return page;
