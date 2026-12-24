@@ -141,7 +141,9 @@ const remembering = memory({
   readThreadModel: running.readThreadModel, // the model that wrote it
   // The app's words for another feature's record, by (action, subject). The notebook takes the same
   // port, and its page has the type.
-  describeRecord,
+  describeRecord, // (wired, action, subject) => words or null. action is null on a card
+  // Whether a source is a message of yours that the asking thread or your conversation holds
+  probeOwnMessage: (wired, action, messageID) => boolean,
   readTranscript: running.readTranscript, // built: where the thread's transcript opened
   readOwnNotesGrant: tasked.readOwnNotesGrant, // whether a task may write the assistant's own notes
 });
@@ -152,6 +154,7 @@ const remember = makeMemoryContext({
   includesNews: (threadID) => threadID === CONVERSATION_THREAD_ID, // NEW, memory
   // NEW, memory: the actions worth a look for related facts. coding.start is NEW too, coding's
   relatedAfter: ['reminders.set', 'tasks.create', 'coding.start', 'skills.write', 'skills.edit'],
+  conversationThreadID: CONVERSATION_THREAD_ID, // names the thread of a change in the news
   nowMs,
   ownerName,
 });
