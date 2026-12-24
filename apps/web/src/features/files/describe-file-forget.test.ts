@@ -89,6 +89,11 @@ test.each([
   expect(described).toStrictEqual({
     lines: [
       { sentence: 'Each message in which nixie sent it goes too.', items: [] },
+      {
+        sentence:
+          'If a code run read it, the run loses what it printed. The files that the run wrote stay, and may still hold its words.',
+        items: [],
+      },
       { sentence, items: [] },
     ],
   });
@@ -100,7 +105,14 @@ test('it says that the messages which sent a file go with it, when nothing says 
   const described = await ctx.describe('files.file', 'file-0');
 
   expect(described).toStrictEqual({
-    lines: [{ sentence: 'Each message in which nixie sent it goes too.', items: [] }],
+    lines: [
+      { sentence: 'Each message in which nixie sent it goes too.', items: [] },
+      {
+        sentence:
+          'If a code run read it, the run loses what it printed. The files that the run wrote stay, and may still hold its words.',
+        items: [],
+      },
+    ],
   });
 });
 
@@ -108,7 +120,7 @@ test.each([
   [
     'threads.message',
     'msg-1',
-    'The files it brought go too, with each message in which nixie sent one of them:',
+    'The files it brought go too. A message in which nixie sent one of them stays, without the file:',
   ],
   [
     'code.run',

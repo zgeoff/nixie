@@ -265,6 +265,7 @@ export async function applyAction(
     actionID: request.actionID,
     result,
     reads,
+    writes: collectTouched({ reads: [], writes }),
     stored: pickStoredForm(request.installed, result),
     ...(result.kind === 'sending' ? { reach: request.asker.reach } : {}),
   });

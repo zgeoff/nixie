@@ -49,6 +49,9 @@ export interface Settle {
   // Subjects the result came from beyond those it names itself.
   readonly sources?: readonly SubjectRef[];
 
+  // The subjects its apply wrote, so a forget of one takes the input that holds its words.
+  readonly writes?: readonly SubjectRef[];
+
   // Gives the action's key back, though its own result is not a deny that can be lifted.
   readonly freesKey?: true;
 
@@ -92,6 +95,9 @@ export async function writeSettledAs(ktx: KernelWriteTx, settle: Settle): Promis
       state: kept.result.kind,
       reads: reads.map((read) => ({ type: read.type, id: read.id })),
       ...pickClearSources(kept.result, settle.sources ?? []),
+      ...((settle.writes ?? []).length === 0
+        ? {}
+        : { writes: (settle.writes ?? []).map((wrote) => ({ type: wrote.type, id: wrote.id })) }),
       ...('earlierShortID' in kept.result ? pick(kept.result, ['earlierShortID']) : {}),
       ...(isRoutine ? { routine: true } : {}),
       ...(freesKey ? { freesKey: true } : {}),

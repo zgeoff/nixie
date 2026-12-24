@@ -41,6 +41,7 @@ async function describeOneFile(
 
     const sentences = [
       'Each message in which nixie sent it goes too.',
+      'If a code run read it, the run loses what it printed. The files that the run wrote stay, and may still hold its words.',
       ...(madeWith === null ? [] : [`${source} stays.`]),
     ];
 
@@ -92,7 +93,7 @@ async function describeMessageFiles(
 
   const lines = [
     buildLine(
-      'The files it brought go too, with each message in which nixie sent one of them:',
+      'The files it brought go too. A message in which nixie sent one of them stays, without the file:',
       brought,
     ),
     buildLine(

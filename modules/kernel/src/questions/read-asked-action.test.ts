@@ -136,7 +136,7 @@ test('it counts the action as read, so a forget of it erases the result that quo
       kind: 'done',
       actionID: expect.any(String),
       value: {
-        input: { kind: 'forgotten' },
+        input: { kind: 'present', value: { questionID: asked.questionID } },
         card: null,
         result: {
           kind: 'failed',

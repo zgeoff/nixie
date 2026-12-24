@@ -18,8 +18,8 @@ export interface SubjectRef {
 export type SubjectState = 'present' | 'erased' | 'unknown';
 
 // An explicit link from one event to something else, kept as its own row. Its target need not
-// exist in the log. A forget follows 'copies' and 'quotes': a subject whose words the event repeats,
-// such as an action whose result it shows. An expiry follows only 'quotes'.
+// exist in the log. A forget of the target takes a 'copies'. A 'quotes' repeats the target to a model
+// or a thread, and goes with it on an expiry too.
 export interface Reference {
   readonly role: string;
   readonly target: SubjectRef;
@@ -214,15 +214,16 @@ export interface Eraser {
 
 export interface TracedEvent {
   readonly eventID: string;
+  readonly kind: string;
   readonly subject: SubjectRef;
 }
 
-// What a forget of some subjects reaches by recorded links.
+// What a forget of a subject reaches by recorded links.
 export interface CopyTrace {
   // In seq order, those whose words are already gone among them.
   readonly events: readonly TracedEvent[];
 
-  // The subjects given, and each whose every event is reached or already erased.
+  // The subject given, and each whose every event is reached or already erased.
   readonly subjects: readonly SubjectRef[];
 }
 
@@ -311,9 +312,12 @@ export interface EventLog {
     by: Omit<Eraser, 'why'>,
   ) => Promise<EraseResult>;
 
-  // Follows copies, quotes and the events that copies came from, outwards from the subjects. It goes
-  // on from a subject only once every event of it is reached or erased.
-  traceCopies: (tx: ReadTransaction, subjects: readonly SubjectRef[]) => Promise<CopyTrace>;
+  // The subject's events, each copy of the subject, the imported history they were copied from or to,
+  // and what quotes any of those. It never goes on to a copy of a copy.
+  traceCopies: (tx: ReadTransaction, subject: SubjectRef) => Promise<CopyTrace>;
+
+  // What quotes the subject, then what quotes each subject all of whose events do.
+  traceQuotes: (tx: ReadTransaction, subject: SubjectRef) => Promise<CopyTrace>;
 
   // The seq of the log's record of the last forget, or 0 when nothing was ever forgotten.
   readLastForgetSeq: (tx: ReadTransaction) => Promise<number>;

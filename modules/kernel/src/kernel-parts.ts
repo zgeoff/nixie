@@ -471,10 +471,6 @@ export interface Actions {
 
   // Opens no event, so it answers for an action whose record is damaged, where readAction throws.
   readonly readActionFacts: typeof readActionFacts;
-  readonly readIsInputErased: (
-    ktx: KernelReadTx | KernelWriteTx,
-    actionID: ActionID,
-  ) => Promise<boolean>;
 
   // Tells the distribution's hook of a rejection, with what the rules would judge of the action now.
   readonly tellRejected: (

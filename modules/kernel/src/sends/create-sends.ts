@@ -1,6 +1,7 @@
 import { toTagged } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
+import { readIsActionForgotten } from '../act/read-is-action-forgotten.ts';
 import type { SubjectRef, WriteTransaction } from '../core-tier/types.ts';
 import { readHoldFacts } from '../holds/read-holds.ts';
 import { readSendHolds } from '../holds/read-send-holds.ts';
@@ -418,10 +419,11 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
           .execute();
 
         for (const row of cut) {
-          const isForgotten = await context.log.readIsErased(ktx.tx, {
-            type: 'kernel.action',
-            id: row.action_id,
-          });
+          const isForgotten = await readIsActionForgotten(
+            context.log,
+            ktx,
+            toTagged<ActionID>(row.action_id),
+          );
 
           await (isForgotten
             ? writeSendOutcome(ktx, deps, row, {

@@ -35,7 +35,6 @@ import { readActionView } from './read-action-view.ts';
 import { readFoundAction } from './read-found-action.ts';
 import type { FindRequest } from './read-found-action.ts';
 import { readImpact } from './read-impact.ts';
-import { readIsInputErased } from './read-is-input-erased.ts';
 import { readReply } from './read-reply.ts';
 import { readStoredResult } from './read-stored-result.ts';
 import { resumeAction } from './resume-action.ts';
@@ -221,7 +220,6 @@ export function createActions(deps: ActDeps): KernelActions {
     checkPolicy: (ktx, request) => checkPolicy(deps, ktx, request),
     readAction: (ktx, actionID) => readActionView(deps, ktx, actionID),
     readActionFacts: (ktx, actionID) => readActionFacts(ktx, actionID),
-    readIsInputErased: (ktx, actionID) => readIsInputErased(deps.context.log, ktx, actionID),
     tellRejected: (ktx, marks, rejected) =>
       writeAnsweredAsk(deps, ktx, marks, { ...rejected, given: { choice: 'reject' } }),
     featureWriteTx: (ktx, feature, recording) =>

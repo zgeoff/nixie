@@ -404,7 +404,7 @@ async function setupTest() {
           payload: { name: 'cutting' },
         }),
       ),
-    graftCutting: (cuttingID: string, role: 'copies' | 'cause') =>
+    graftCutting: (cuttingID: string, role: 'copies' | 'quotes' | 'cause') =>
       testHost.write(garden, (tx) =>
         tx.append({
           kind: 'garden.cutting-taken',
@@ -715,8 +715,8 @@ test.each([
 });
 
 test.each([
-  { damaged: 'words', seed: seedDamagedPayload, told: {} },
-  { damaged: 'clear fields', seed: seedDamagedClear, told: { mayLeaveQuotes: true } },
+  { damaged: 'words', seed: seedDamagedPayload, started: 'damaged' },
+  { damaged: 'clear fields', seed: seedDamagedClear, started: 'present' },
 ])(
   '#forget withdraws a question that quotes the subject when its action has damaged $damaged',
   async (row) => {
@@ -738,10 +738,9 @@ test.each([
         erasedResults: 1,
         withdrawnQuestions: 1,
         abandonedSends: 0,
-        ...row.told,
       },
       kinds: ['erased'],
-      started: 'erased',
+      started: row.started,
       questions: ['withdrawn'],
     });
   },
@@ -797,8 +796,8 @@ test.each([
 );
 
 test.each([
-  { damaged: 'words', seed: seedDamagedPayload, told: {} },
-  { damaged: 'clear fields', seed: seedDamagedClear, told: { mayLeaveQuotes: true } },
+  { damaged: 'words', seed: seedDamagedPayload, started: 'damaged' },
+  { damaged: 'clear fields', seed: seedDamagedClear, started: 'present' },
 ])('#forget ends the queued send of an action it erases that has damaged $damaged', async (row) => {
   const ctx = await setupTest();
   const planted = await ctx.plantBed('north');
@@ -818,10 +817,9 @@ test.each([
       erasedResults: 1,
       withdrawnQuestions: 0,
       abandonedSends: 1,
-      ...row.told,
     },
     kinds: ['erased'],
-    started: 'erased',
+    started: row.started,
     send: 'abandoned',
   });
 });
@@ -916,27 +914,6 @@ test('#forget asks again with each check of the latest question about a send tri
   expect(open).toStrictEqual([{ actionID, description: 'drawn', probes: ['unknown', 'unknown'] }]);
 });
 
-test('#forget tells that a quote may stay when the record of a send it ends has damaged clear fields', async () => {
-  const ctx = await setupTest();
-  const planted = await ctx.plantBed('north');
-
-  await ctx.order(planted.eventID);
-
-  const queuedEventID = await ctx.readEventID('kernel.send-queued');
-
-  await seedDamagedClear(ctx.store, queuedEventID);
-
-  const result = await ctx.forget(planted.subject.id);
-
-  expect(result).toStrictEqual({
-    erasedEvents: expect.any(Number),
-    erasedResults: 1,
-    withdrawnQuestions: 0,
-    abandonedSends: 1,
-    mayLeaveQuotes: true,
-  });
-});
-
 test('#forget takes over a subject whose dropped event has damaged clear fields', async () => {
   const ctx = await setupTest();
   const planted = await ctx.plantBed('north');
@@ -974,7 +951,7 @@ test('#forget erases the event an erased copy was copied from', async () => {
   });
 });
 
-test('#forget erases each event that records a copy of an erased copy, and leaves one that only cites it', async () => {
+test('#forget leaves a copy of a copy, and what only cites the copy', async () => {
   const ctx = await setupTest();
   const planted = await ctx.plantBed('north');
   const cutting = await ctx.takeCutting(planted.subject.id, []);
@@ -984,8 +961,8 @@ test('#forget erases each event that records a copy of an erased copy, and leave
   const kinds = await ctx.readPayloadKinds([graft.eventID, cited.eventID]);
 
   expect({ result, kinds }).toStrictEqual({
-    result: { erasedEvents: 3, erasedResults: 0, withdrawnQuestions: 0, abandonedSends: 0 },
-    kinds: ['erased', 'present'],
+    result: { erasedEvents: 2, erasedResults: 0, withdrawnQuestions: 0, abandonedSends: 0 },
+    kinds: ['present', 'present'],
   });
 });
 
@@ -1004,7 +981,7 @@ test('#forget leaves each copy of a subject that keeps events the forget did not
   });
 });
 
-test('#forget erases each copy of a subject once the forget erased every event of it', async () => {
+test('#forget erases every event that copies the subject, and leaves a copy of their own subject', async () => {
   const ctx = await setupTest();
   const north = await ctx.plantBed('north');
   const shed = await ctx.plantBed('shed', [north.subject.id]);
@@ -1014,8 +991,8 @@ test('#forget erases each copy of a subject once the forget erased every event o
   const kinds = await ctx.readPayloadKinds([shed.eventID, tool.eventID, copy.eventID]);
 
   expect({ result, kinds }).toStrictEqual({
-    result: { erasedEvents: 4, erasedResults: 0, withdrawnQuestions: 0, abandonedSends: 0 },
-    kinds: ['erased', 'erased', 'erased'],
+    result: { erasedEvents: 3, erasedResults: 0, withdrawnQuestions: 0, abandonedSends: 0 },
+    kinds: ['erased', 'erased', 'present'],
   });
 });
 
@@ -1115,7 +1092,7 @@ test('#forget leaves open a question whose cause names another subject', async (
   expect({ asked: asked.kind, open }).toStrictEqual({ asked: 'asked', open: [expect.any(String)] });
 });
 
-test('#forget erases a held action and the words it keeps, and withdraws its card, when its description read the subject', async () => {
+test('#forget withdraws the card of a held action, and keeps its input, when its description read the subject', async () => {
   const ctx = await setupTest();
   const planted = await ctx.plantBed('north');
   const actionID = await ctx.askToLabel(planted.eventID);
@@ -1125,7 +1102,13 @@ test('#forget erases a held action and the words it keeps, and withdraws its car
 
   expect({ result, started: payloads.started, withdrawn }).toStrictEqual({
     result: { erasedEvents: 2, erasedResults: 1, withdrawnQuestions: 1, abandonedSends: 0 },
-    started: { kind: 'erased', erasedAtMs: 0, why: 'forget' },
+    started: {
+      kind: 'present',
+      payload: {
+        actor: { id: 'owner', label: 'Owner' },
+        input: { eventID: planted.eventID, label: 'shade' },
+      },
+    },
     withdrawn: [
       {
         actionID: expect.any(String),
@@ -1560,7 +1543,13 @@ test('#forget erases a refusal the action drew from the subject', async () => {
   const payloads = await ctx.readActionPayloads(refused.actionID);
 
   expect(payloads).toStrictEqual({
-    started: { kind: 'erased', erasedAtMs: 0, why: 'forget' },
+    started: {
+      kind: 'present',
+      payload: {
+        actor: { id: 'owner', label: 'Owner' },
+        input: { eventID: planted.eventID },
+      },
+    },
     settled: { kind: 'erased', erasedAtMs: 0, why: 'forget' },
   });
 });
@@ -1577,7 +1566,13 @@ test('#forget erases a failure the action drew from the subject', async () => {
   const payloads = await ctx.readActionPayloads(failed.actionID);
 
   expect(payloads).toStrictEqual({
-    started: { kind: 'erased', erasedAtMs: 0, why: 'forget' },
+    started: {
+      kind: 'present',
+      payload: {
+        actor: { id: 'owner', label: 'Owner' },
+        input: { eventID: planted.eventID },
+      },
+    },
     settled: { kind: 'erased', erasedAtMs: 0, why: 'forget' },
   });
 });
@@ -1596,7 +1591,13 @@ test.each(['garden.inspect', 'garden.fence'] as const)(
     const payloads = await ctx.readActionPayloads(failed.actionID);
 
     expect(payloads).toStrictEqual({
-      started: { kind: 'erased', erasedAtMs: 0, why: 'forget' },
+      started: {
+        kind: 'present',
+        payload: {
+          actor: { id: 'owner', label: 'Owner' },
+          input: { eventID: planted.eventID },
+        },
+      },
       settled: { kind: 'erased', erasedAtMs: 0, why: 'forget' },
     });
   },
@@ -1615,28 +1616,6 @@ test('#forget erases the copy of an erased result that the answer which approved
   const settled = await ctx.readSettledPayload(answered);
 
   expect(settled).toStrictEqual({ kind: 'erased', erasedAtMs: 0, why: 'forget' });
-});
-
-test('#forget erases what the user changed on a card drawn from the subject, though its action was denied', async () => {
-  const ctx = await setupTest();
-  const planted = await ctx.plantBed('north');
-
-  await ctx.askToLabel(planted.eventID);
-
-  ctx.denyLabelAtCommit();
-
-  await ctx.approveLabel([{ path: ['label'], value: 'larkspur' }]);
-
-  const before = await ctx.readWords();
-
-  await ctx.forget(planted.subject.id);
-
-  const after = await ctx.readWords();
-
-  expect({
-    before: before.includes('larkspur'),
-    after: after.includes('larkspur'),
-  }).toStrictEqual({ before: true, after: false });
 });
 
 test('#forget keeps the result of an action that an erased one caused and that never read it', async () => {
@@ -1669,24 +1648,6 @@ test('#forget keeps the result of an action that an erased one caused and that n
   });
 });
 
-test.each(['copies', 'quotes'] as const)(
-  '#forget erases a message that only %s a result drawn from the forgotten page',
-  async (role) => {
-    const ctx = await setupTest();
-    const planted = await ctx.plantBed('north');
-    const looked = await ctx.look(planted.eventID, 0);
-    const message = await ctx.keepResult(looked, role);
-    const copy = await ctx.graftCutting(message.subject.id, 'copies');
-    const result = await ctx.forget(planted.subject.id);
-    const kinds = await ctx.readPayloadKinds([message.eventID, copy.eventID]);
-
-    expect({ result, kinds }).toStrictEqual({
-      result: { erasedEvents: 1, erasedResults: 1, withdrawnQuestions: 0, abandonedSends: 0 },
-      kinds: ['erased', 'erased'],
-    });
-  },
-);
-
 test("it keeps the result of an action that read only another action's result", async () => {
   const ctx = await setupTest();
   const planted = await ctx.plantBed('north');
@@ -1705,11 +1666,11 @@ test("it keeps the result of an action that read only another action's result", 
   });
 });
 
-test('#forget reaches a copy whose middle link was dropped', async () => {
+test('#forget reaches a quote whose middle link was dropped', async () => {
   const ctx = await setupTest();
   const planted = await ctx.plantBed('north');
   const cutting = await ctx.takeCutting(planted.subject.id, []);
-  const graft = await ctx.graftCutting(cutting.subject.id, 'copies');
+  const graft = await ctx.graftCutting(cutting.subject.id, 'quotes');
 
   await ctx.dropCutting(cutting.subject.id);
   await ctx.forget(planted.subject.id);
@@ -1808,4 +1769,35 @@ test('it runs one forget once when two retries of it run at the same time', asyn
   const results = await ctx.readResults('kernel.forget');
 
   expect({ second, results }).toStrictEqual({ second: first, results: ['done'] });
+});
+
+test('#forget takes the result of an action that opened the subject, and leaves its input', async () => {
+  const ctx = await setupTest();
+  const planted = await ctx.plantBed('north');
+  const looked = await ctx.look(planted.eventID, 0);
+
+  invariant('actionID' in looked, 'the look is recorded');
+
+  await ctx.forget(planted.subject.id);
+
+  const payloads = await ctx.readActionPayloads(looked.actionID);
+
+  expect({ started: payloads.started?.kind, settled: payloads.settled?.kind }).toStrictEqual({
+    started: 'present',
+    settled: 'erased',
+  });
+});
+
+test('#forget takes what quotes an erased result, and leaves what someone kept a copy of', async () => {
+  const ctx = await setupTest();
+  const planted = await ctx.plantBed('north');
+  const looked = await ctx.look(planted.eventID, 0);
+  const quoted = await ctx.keepResult(looked, 'quotes');
+  const kept = await ctx.keepResult(looked, 'copies');
+
+  await ctx.forget(planted.subject.id);
+
+  const kinds = await ctx.readPayloadKinds([quoted.eventID, kept.eventID]);
+
+  expect(kinds).toStrictEqual(['erased', 'present']);
 });

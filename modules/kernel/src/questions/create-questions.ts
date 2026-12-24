@@ -3,6 +3,7 @@ import { match } from 'ts-pattern';
 import { collectTouched } from '../act/collect-sources.ts';
 import { describeError } from '../act/describe-error.ts';
 import { isUnreadableRecord } from '../act/is-unreadable-record.ts';
+import { readIsActionForgotten } from '../act/read-is-action-forgotten.ts';
 import type { StoredInput } from '../act/types.ts';
 import type { JsonObject, SubjectRef } from '../core-tier/types.ts';
 import { runHeldAnswers } from '../holds/run-held-answers.ts';
@@ -81,7 +82,8 @@ export function createQuestions(context: KernelContext, parts: KernelParts): Que
     answer: (answerer, answer, checkAgain) =>
       answerQuestion({ context, parts }, answerer, answer, { kind: 'now', checkAgain }),
     runHeld: (write, closing) => runHeldAnswers(context, parts, write, closing),
-    withdraw: (ktx, by, erasedEventIDs) => withdrawQuestions(ktx, parts, by, erasedEventIDs),
+    withdraw: (ktx, by, erasedEventIDs) =>
+      withdrawQuestions(ktx, { context, parts }, by, erasedEventIDs),
     withdrawUsing: (ktx, subject, asker) => withdrawUsing(ktx, parts, subject, asker),
     withdrawAsked: (ktx, shortID, asker) => withdrawAsked(ktx, parts, shortID, asker),
     markSeen: (ktx, questionID) => writeSeen(ktx, questionID),
@@ -208,9 +210,14 @@ function buildUndescribed(issues: readonly Issue[]): Description {
   return { sentence: issues.map((issue) => issue.message).join('; '), fields: [] };
 }
 
+interface WithdrawDeps {
+  readonly context: KernelContext;
+  readonly parts: KernelParts;
+}
+
 async function withdrawQuestions(
   ktx: KernelWriteTx,
-  parts: KernelParts,
+  deps: WithdrawDeps,
   by: WithdrawnBy,
   erasedEventIDs: readonly string[],
 ): Promise<number> {
@@ -227,7 +234,7 @@ async function withdrawQuestions(
   for (const row of rows) {
     const actionID = QUESTION_SCHEMAS.actionID.parse(row.action_id);
 
-    const action = await parts().actions.readActionFacts(ktx, actionID);
+    const action = await deps.parts().actions.readActionFacts(ktx, actionID);
 
     const candidate = {
       actionID: row.action_id,
@@ -235,13 +242,13 @@ async function withdrawQuestions(
       reason: row.reason,
       cause: action?.cause ?? [],
       uses: row.uses === null ? [] : QUESTION_SCHEMAS.uses.parse(JSON.parse(row.uses)),
-      inputErased: await parts().actions.readIsInputErased(ktx, actionID),
+      isActionForgotten: await readIsActionForgotten(deps.context.log, ktx, actionID),
       raisedEventErased: erased.has(row.raised_event_id),
       isSendOver: await readIsSendOver(ktx, row.send_id),
     };
 
     if (isWithdrawnBy(by, candidate)) {
-      await closeQuestion(ktx, parts, row, { kind: 'withdrawn', by });
+      await closeQuestion(ktx, deps.parts, row, { kind: 'withdrawn', by });
 
       withdrawn += 1;
     }

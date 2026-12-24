@@ -12,7 +12,7 @@ function setupTest() {
       { type: 'tasks.task', id: 'job-2' },
     ],
     uses: [{ type: 'garden.bed', id: 'bed-3' }],
-    inputErased: false,
+    isActionForgotten: false,
     raisedEventErased: false,
     isSendOver: false,
   };
@@ -40,9 +40,9 @@ test.each([
     expected: false,
   },
   {
-    name: 'a stop when the input was erased',
+    name: 'a stop when the action was forgotten',
     by: { kind: 'stop', cause: { type: 'tasks.run', id: 'run-8' } },
-    overrides: { inputErased: true },
+    overrides: { isActionForgotten: true },
     expected: false,
   },
   {
@@ -70,9 +70,9 @@ test.each([
     expected: true,
   },
   {
-    name: 'a forget that erased the held input',
+    name: 'a forget that took the result of the action',
     by: { kind: 'forget', subject: { type: 'notebook.page', id: 'p-1' } },
-    overrides: { inputErased: true },
+    overrides: { isActionForgotten: true },
     expected: true,
   },
   {
@@ -102,7 +102,7 @@ test.each([
   {
     name: 'a forget that erased the input of a question about an unknown send',
     by: { kind: 'forget', subject: { type: 'tasks.run', id: 'run-7' } },
-    overrides: { reason: 'unknown-send', inputErased: true },
+    overrides: { reason: 'unknown-send', isActionForgotten: true },
     expected: false,
   },
   {

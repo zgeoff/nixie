@@ -44,7 +44,7 @@ async function setupTest() {
       store.withWriteTransaction((tx) => log.dropWords(tx, { type: 'notes.note', id: noteID }, by)),
     trace: async (noteID: string) => {
       const traced = await store.withReadTransaction((tx) =>
-        log.traceCopies(tx, [{ type: 'notes.note', id: noteID }]),
+        log.traceCopies(tx, { type: 'notes.note', id: noteID }),
       );
 
       return {
@@ -55,7 +55,7 @@ async function setupTest() {
   };
 }
 
-test('it reaches a copy, a quote and a copy of the copy', async () => {
+test('it reaches a copy, a quote and a quote of the copy, and leaves a copy of the copy', async () => {
   const ctx = await setupTest();
 
   await ctx.writeNote('source', 'n-1');
@@ -72,6 +72,10 @@ test('it reaches a copy, a quote and a copy of the copy', async () => {
     { role: 'copies', target: { type: 'notes.note', id: 'n-2' } },
   ]);
 
+  await ctx.writeNote('quote-of-copy', 'n-6', [
+    { role: 'quotes', target: { type: 'notes.note', id: 'n-2' } },
+  ]);
+
   await ctx.writeNote('unrelated', 'n-5', [
     { role: 'cause', target: { type: 'notes.note', id: 'n-1' } },
   ]);
@@ -79,8 +83,8 @@ test('it reaches a copy, a quote and a copy of the copy', async () => {
   const traced = await ctx.trace('n-1');
 
   expect(traced).toStrictEqual({
-    events: ['source', 'copy', 'quote', 'copy-of-copy'],
-    subjects: ['n-1', 'n-2', 'n-3', 'n-4'],
+    events: ['source', 'copy', 'quote', 'quote-of-copy'],
+    subjects: ['n-1', 'n-2', 'n-3', 'n-6'],
   });
 });
 
@@ -118,28 +122,7 @@ test('it reaches the imported copies of an event, and none that only share where
   });
 });
 
-test('it reaches the imported copies of an event that is both where a copy came from and a copy', async () => {
-  const ctx = await setupTest();
-
-  const fromOrigin = { role: 'copied-from', target: { type: 'event', id: 'origin' } };
-
-  await ctx.writeNote('quote', 'n-2', [
-    { role: 'quotes', target: { type: 'notes.note', id: 'n-1' } },
-  ]);
-
-  await ctx.writeNote('origin', 'n-3', [
-    { role: 'copied-from', target: { type: 'event', id: 'quote' } },
-  ]);
-
-  await ctx.writeNote('source', 'n-1', [fromOrigin]);
-  await ctx.writeNote('downstream', 'n-4', [fromOrigin]);
-
-  const traced = await ctx.trace('n-1');
-
-  expect(traced.events).toStrictEqual(['quote', 'origin', 'source', 'downstream']);
-});
-
-test('it stops at a subject that keeps an event it does not reach', async () => {
+test('it leaves a quote of a subject that keeps an event it does not reach', async () => {
   const ctx = await setupTest();
 
   await ctx.writeNote('source', 'n-1');
@@ -150,8 +133,8 @@ test('it stops at a subject that keeps an event it does not reach', async () => 
 
   await ctx.writeNote('own-words', 'n-2');
 
-  await ctx.writeNote('copy-of-kept', 'n-3', [
-    { role: 'copies', target: { type: 'notes.note', id: 'n-2' } },
+  await ctx.writeNote('quote-of-kept', 'n-3', [
+    { role: 'quotes', target: { type: 'notes.note', id: 'n-2' } },
   ]);
 
   const traced = await ctx.trace('n-1');
@@ -171,8 +154,8 @@ test.each([
     { role: 'copies', target: { type: 'notes.note', id: 'n-1' } },
   ]);
 
-  await ctx.writeNote('copy-of-copy', 'n-3', [
-    { role: 'copies', target: { type: 'notes.note', id: 'n-2' } },
+  await ctx.writeNote('quote-of-copy', 'n-3', [
+    { role: 'quotes', target: { type: 'notes.note', id: 'n-2' } },
   ]);
 
   await ctx[remove](target);
@@ -180,12 +163,12 @@ test.each([
   const traced = await ctx.trace('n-1');
 
   expect(traced).toStrictEqual({
-    events: ['source', 'copy', 'copy-of-copy'],
+    events: ['source', 'copy', 'quote-of-copy'],
     subjects: ['n-1', 'n-2', 'n-3'],
   });
 });
 
-test('it reaches a damaged record and what copies it', async () => {
+test('it reaches a damaged record and what quotes it', async () => {
   const ctx = await setupTest();
 
   await ctx.writeNote('source', 'n-1');
@@ -194,8 +177,8 @@ test('it reaches a damaged record and what copies it', async () => {
     { role: 'copies', target: { type: 'notes.note', id: 'n-1' } },
   ]);
 
-  await ctx.writeNote('copy-of-copy', 'n-3', [
-    { role: 'copies', target: { type: 'notes.note', id: 'n-2' } },
+  await ctx.writeNote('quote-of-copy', 'n-3', [
+    { role: 'quotes', target: { type: 'notes.note', id: 'n-2' } },
   ]);
 
   await seedDamagedClear(ctx.store, 'copy');
@@ -203,7 +186,7 @@ test('it reaches a damaged record and what copies it', async () => {
   const traced = await ctx.trace('n-1');
 
   expect(traced).toStrictEqual({
-    events: ['source', 'copy', 'copy-of-copy'],
+    events: ['source', 'copy', 'quote-of-copy'],
     subjects: ['n-1', 'n-2', 'n-3'],
   });
 });
