@@ -187,6 +187,7 @@ const tasked = createTasks({
   pickSkills: skilling.pickNamed, // NEW, the skills feature's: checks the names a task is given
   listAccounts, // NEW. The accounts that are on, from each feature that has some
   readPassed: telling.readPassed, // NEW here. Time has built it: the times that went by
+  toToolName, // NEW. The tool that runs an operation, for tasks.questions
   renderCompaction, // NEW here, from instructions: the words that ask for a summary
   otherWork: [coding.readWork], // NEW. Other work that the list shows, such as coding sessions
   wakeLimit: 20,
@@ -256,9 +257,20 @@ What isn't listed here is built, and stays as it is.
 // refuses: not-found, ended, nothing-to-change, over-limit, wait-refused, limits-damaged, and an
 // unknown model or cap
 
-// tasks.list, beside what it gives now
-{ openActions: number; // on each task: how many of its actions are queued or begun
-  otherWork: WorkRow[] } // the rows of each otherWork reader, which owns their shape
+// tasks.list, beside what it gives now. On each task:
+{
+  about: string | null; // the first line of its brief, 200 characters at most
+  startsWhen: string | null; // the trigger in words
+  run: { runID; openedAtMs; startedBy; // as tasks.runs gives it
+    limits: { turns: number | null; dollars: number | null }; // of this task run
+    used: { turns: number; dollars: number } } | null; // the task run that is open
+  waitsFor: { kind: 'card' | 'answer' | 'trigger'; what: string; sinceMs: number | null }[];
+  waitedForBy: { taskID: string; name: string }[]; // the tasks that asked this one
+  openActions: number; // how many of its actions are queued or begun
+  lastActiveAtMs: number;
+}
+// and beside the tasks
+{ otherWork: WorkRow[] } // the rows of each otherWork reader, which owns their shape
 
 // tasks.read
 { taskID }
@@ -266,13 +278,9 @@ What isn't listed here is built, and stays as it is.
 {
   brief: string | null; // null once forgotten
   when: When | null;
-  triggerID: string | null; // what triggers_skip and triggers_postpone take
-  waitsFor: { kind: 'card' | 'answer' | 'trigger'; what: string }[];
-  waitedForBy: { taskID: string; name: string }[]; // the tasks that asked this one
-  lastActiveAtMs: number;
+  actions: string[] | null; // what it was given by name. null: all that a task may use
   limits: { turns: number | null; dollars: number | null; uses: Record<string, number> };
-  used: { turns: number; dollars: number } | null; // of the task run that is open
-  report: 'wake' | 'next-turn' | 'none';
+  reports: 'wake' | 'next-turn' | 'none'; // report is its last report, as in the list
   model: string | null;
   skills: string[] | null; // null: every skill
   accounts: string[];
@@ -296,8 +304,8 @@ type Passed = Omit<PassedTime, 'reason'> & { reason: PassedTime['reason'] | 'hel
   cursor: string | null }
 
 // tasks.notices → the assistant's changes, newest first
-{ changeID; taskID; name; atMs; kind: 'scheduled' | 'changed' | 'removed' | 'undone';
-  startsOn: string | null; // the trigger in words
+{ changeID; taskID; name; isOngoing; atMs; kind: 'scheduled' | 'changed' | 'removed';
+  startsWhen: string | null; // the trigger in words
   nextAtMs: number | null; undo: 'available' | 'undone' | 'changed-since' }[]
 
 // tasks.undo
@@ -369,10 +377,19 @@ A turn that finishes ends the task run, unless one of these holds:
 - a card of its own is open;
 - an ask of its own is open;
 - a message that wakes it hasn't been read;
-- `countWaits` on its thread is above 0. That counts what the task set with `threads.wait`, and
-  leaves out the trigger that starts the task. Today a one-off ends here, and its wait is lost.
+- It is a one-off, and `countWaits` on its thread is above 0. That counts what the task set with
+  `threads.wait`, and leaves out the trigger that starts the task. Today a one-off ends here, and
+  its wait is lost.
 
-A task run that waits holds no slot.
+An ongoing task keeps its thread, so what it set itself to wait for wakes its next task run. Its
+task run ends and reports, because a wait can have no end, and a task run that stayed open for it
+would never report and would miss each start.
+
+A wait of a one-off can have no end too. When the next start finds a task run that waits for nothing
+else, tasks ends that run, sends its report and starts clean.
+
+A task run that waits holds no slot, and the task shows as waiting. `tasks.run-rested` marks it, and
+its next request clears the mark.
 
 A task run that finishes at its limit reports first, and then holds. `pickRunEnd` calls it done
 today. The assistant hears of the limit in a message of its own, because the report doesn't mention
@@ -392,7 +409,8 @@ alone.
 2. The next message from the one asked closes the ask and wakes the task. So does any message from
    you. When the message isn't the answer, the task can ask again.
 3. When the task that was asked ends, is stopped or is forgotten, the ask closes, and the task that
-   asked hears why and wakes.
+   asked hears why and wakes. So it does when the task run of a one-off that was asked ends, because
+   the next start opens a thread that never heard the question.
 
 - A task that asks the same one twice has one ask open. After asking two, it waits for both, and
   still wakes for each.
@@ -436,24 +454,25 @@ await parts.work.begin(tx.wired, threadID, {
 
 ### Stored data
 
-| Event                       | Clear                                               | Sealed                        |
-| --------------------------- | --------------------------------------------------- | ----------------------------- |
-| `tasks.created`, extended   | the model's name, `skills`, `report`, `limits.uses` | as now                        |
-| `tasks.changed`             | which fields, the new limits, model and `report`    | the brief, and `when`'s match |
-| `tasks.asked`               | the task run, and the ID of whoever was asked       |                               |
-| `tasks.ask-closed`          | the same, and why: answered, you wrote, or ended    |                               |
-| `tasks.run-ended`, extended | outcome, turns, dollars                             | the last error, for a failure |
+| Event                       | Clear                                            | Sealed                        |
+| --------------------------- | ------------------------------------------------ | ----------------------------- |
+| `tasks.created`             | all that the task was given                      | the name, the brief, `when`   |
+| `tasks.changed`             | which fields, and all that the task has now      | the same, as they are now     |
+| `tasks.asked`               | the task run, and the ID of whoever was asked    |                               |
+| `tasks.ask-closed`          | the same, and why: answered, you wrote, or ended |                               |
+| `tasks.run-ended`, extended | outcome, turns, dollars                          | the last error, for a failure |
 
-- `tasks_tasks` gains `model`, `skills`, `report` and `limit_uses`. An older task has null in each,
-  which means what leaving the field out means, except for `report`: an older task goes on waking.
-- `tasks_runs` gains `opened_at_ms`, `ended_at_ms`, `limit_uses` and `failure_event_id`. The
-  migration takes both times from the events.
+- `tasks.created` and `tasks.changed` each hold the whole of what the task has from then on, so an
+  undo reads the one event before the change. `tasks_tasks` keeps it as one JSON column, with the ID
+  of the event that holds the words. `tasks_runs` keeps what the task had as each run opened,
+  because a one-off works by that to its end.
+- `tasks_runs` gains `opened_at_ms`, `ended_at_ms`, `last_active_at_ms`, what started the run and
+  `failure_event_id`.
+- The new migration builds both tables again, and reads no older shape of an event.
 - `tasks.message-kept` has the task and the sender in the clear, and seals the words. `tasks_kept`
   has a row for each until a start reads it.
 - `tasks.undone` names the change, and `tasks_changes` has a row for each change: its task, who made
   it, and the event before it.
-- `tasks_tasks` also gains `accounts` and `own_notes`. An older task is held to the accounts that
-  are on when the store upgrades.
 - `tasks_skipped` has a row for each `tasks.skipped` event, with its time and reason. Nothing reads
   that event today. `tasks_waits` keeps the ID of each wait a task has had, so its late times still
   show after the wait is replaced or ends.
@@ -503,8 +522,9 @@ await parts.work.begin(tx.wired, threadID, {
   fails, and the assistant hears why.
 - **You remove the task's model.** The task waits, and says which name is gone. It goes on once the
   name is back or the task has another model.
-- **Your stored limits can't be read.** `tasks.create` is refused, and a start from a trigger fails
-  and says why. Both work again once you set the limits.
+- **Your stored limits can't be read.** `tasks.create`, `tasks.change` and `tasks.raise-limits` are
+  refused. A start from a trigger opens held, as at a limit, and says why. It goes on by itself once
+  you set the limits, so no start is lost.
 - **You forget a task.** It stops first. Its brief, transcripts and reports go, its trigger fires no
   more, and its asks close.
 - **The same create comes twice**, from a replayed script or a second try. With no `when`, it is
