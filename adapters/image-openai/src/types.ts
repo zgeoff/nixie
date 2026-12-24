@@ -2,7 +2,7 @@ import type { FeatureNetwork, SealedSecret } from '@heynixie/kernel';
 import type { Sites } from '@heynixie/secrets';
 
 // These match the provider port of the feature that draws, which an adapter can't import.
-export type ImageSize = '1024x1024' | '1536x1024' | '1024x1536';
+type ImageSize = '1024x1024' | '1536x1024' | '1024x1536';
 
 export interface DrawRequest {
   readonly model: string;

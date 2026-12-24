@@ -51,8 +51,6 @@ interface Subject {
 
 const made = z.object({ imageID: z.string(), fileID: z.string() });
 
-export type ImagesHost = Awaited<ReturnType<typeof startImagesHost>>;
-
 // Images on the real kernel, files and secrets, with 2 providers that a test scripts. main is the
 // default, and both are connected.
 export async function startImagesHost(
