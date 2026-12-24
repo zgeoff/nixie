@@ -202,6 +202,23 @@ services:
   holds one.
 - nixie reads its address from `origin` alone, and trusts no forwarded header.
 
+### The host commands
+
+| Command                                               | What it does                                                    |
+| ----------------------------------------------------- | --------------------------------------------------------------- |
+| `nixie pause`, `nixie resume`                         | Holds everything nixie would start, and lets it go on           |
+| `nixie recovery`                                      | Prints what the last restore cut                                |
+| `nixie task-list`                                     | Prints each open task with its ID, which the next commands take |
+| `nixie task-pause <id>`, `nixie task-resume <id>`     | Holds one task, and lets it go on                               |
+| `nixie task-stop <id>`                                | Ends one task for good                                          |
+| `nixie task-raise <id> [--turns <n>] [--dollars <n>]` | Lets a task that is held at a limit go on, up to the new one    |
+
+- Each runs the operation that the app's button runs, as the host's own actor, so the rules judge it
+  and the activity shows it. One generic rule allows a stop and a raise from the host.
+- The host socket takes the operation's name, and refuses any that isn't behind one of these.
+- v1's `task-restart`, `task-close` and `task-interrupt` stay out, because v2 has no operation for
+  them.
+
 ### The Pulumi component
 
 - It makes a volume claim, an install job, a StatefulSet of one replica, a service, and a backup
