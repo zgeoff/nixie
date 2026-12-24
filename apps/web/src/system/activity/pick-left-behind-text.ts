@@ -1,5 +1,6 @@
 import { CALL_STAYS_TEXT, PROGRAM_STAYS_TEXT } from '../forget/constants.ts';
 import type { WebModule } from '../modules/types.ts';
+import { pickProgramModule } from './pick-program-module.ts';
 import type { ActionRecord } from './types.ts';
 
 const THREAD_SUBJECT_TYPE = 'threads.thread';
@@ -9,7 +10,7 @@ const THREAD_SUBJECT_TYPE = 'threads.thread';
 export function pickLeftBehindText(
   record: Pick<ActionRecord, 'operation' | 'actorID' | 'cause'> | null,
   youID: string,
-  modules: readonly Pick<WebModule, 'programOperations'>[],
+  modules: readonly Pick<WebModule, 'name' | 'programOperations'>[],
 ): string | null {
   if (record === null) {
     return CALL_STAYS_TEXT;
@@ -21,9 +22,7 @@ export function pickLeftBehindText(
     return null;
   }
 
-  const isProgram = modules.some(
-    (module) => module.programOperations?.some((name) => name === record.operation) === true,
-  );
-
-  return isProgram ? PROGRAM_STAYS_TEXT : CALL_STAYS_TEXT;
+  return pickProgramModule(record.operation, modules) === null
+    ? CALL_STAYS_TEXT
+    : PROGRAM_STAYS_TEXT;
 }

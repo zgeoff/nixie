@@ -361,6 +361,47 @@ test.each([
   );
 });
 
+test('it says that the files of a code run may stay when nixie cannot check them', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('kernel.activity', {
+    records: [
+      buildMockActionRecord({
+        id: 'action-1',
+        operation: 'code.run',
+        summary: { sentence: 'Run a program', fields: [] },
+      }),
+    ],
+    nextAfterSeq: 1,
+    nextBeforeSeq: null,
+    hasMore: false,
+    isStoppedEarly: false,
+  });
+
+  const rendered = renderWithRouter(<ActivityPage actionID={null} />, {
+    nixie: ctx.nixie,
+    modules: [
+      {
+        name: 'shed',
+        programOperations: ['code.run'],
+        describeForget: () => Promise.reject(new Error('the shed is locked')),
+      },
+    ],
+  });
+
+  const opener = await rendered.findByRole('button', { name: /^Run a program/u });
+
+  await ctx.user.click(opener);
+
+  const forget = await rendered.findByRole('button', { name: 'Forget' });
+
+  await ctx.user.click(forget);
+
+  await expect(
+    rendered.findByText(/nixie couldn't check what this run wrote/u),
+  ).resolves.toBeInTheDocument();
+});
+
 test('it says nothing of a call when you forget your own action', async () => {
   const ctx = setupTest();
 

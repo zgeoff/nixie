@@ -40,7 +40,7 @@ test.each([
     text: null,
   },
 ])('it says what a forget leaves of $name', (row) => {
-  expect(pickLeftBehindText(row.record, 'you', [{ programOperations: ['code.run'] }])).toBe(
-    row.text,
-  );
+  expect(
+    pickLeftBehindText(row.record, 'you', [{ name: 'files', programOperations: ['code.run'] }]),
+  ).toBe(row.text);
 });

@@ -159,11 +159,12 @@ async function describeCodeRunAction(
   const ran = contents.result;
 
   if (!isMatching({ kind: 'done', value: { kind: 'ran', run: P.string } }, ran)) {
+    const state = isMatching({ isPrivate: true }, ran) ? 'private' : 'gone already';
+
     return {
       lines: [
         {
-          sentence:
-            "nixie can't tell from this row which code run it was, so any file it wrote and any full copy of a long output stay. If it wrote a file, forget that file on the Files page to take the rest.",
+          sentence: `The result of this run is ${state}, so nixie forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a long output. If the run wrote a file, forget that file on the Files page to take those too.`,
           items: [],
         },
       ],

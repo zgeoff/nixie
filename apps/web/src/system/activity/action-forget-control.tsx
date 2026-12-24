@@ -60,9 +60,9 @@ const ACTION_SUBJECT_TYPE = 'kernel.action';
 
 // Waits for what stays, so you read it before you can forget.
 function ActionForgetConfirmation(props: ActionForgetConfirmationProps): ReactNode {
-  const stays = useLeftBehind(props.actionID).data;
+  const left = useLeftBehind(props.actionID).data;
 
-  if (stays === undefined) {
+  if (left === undefined) {
     return <p className={pageStyles.muted}>Loading…</p>;
   }
 
@@ -72,8 +72,9 @@ function ActionForgetConfirmation(props: ActionForgetConfirmationProps): ReactNo
       onClosed={props.onClosed}
       onForgotten={props.onForgotten}
       question="Forget this action for good? nixie erases its record of what the action was given and what came back. An action that has not happened yet never will."
+      ranBy={left.ranBy}
       shownBy="kernel.result"
-      stays={stays}
+      stays={left.stays}
       subject={{ type: ACTION_SUBJECT_TYPE, id: props.actionID }}
     />
   );

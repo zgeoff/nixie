@@ -262,7 +262,7 @@ test('it says that messages may go too when the list names no file of a code run
   });
 });
 
-test.each<{ name: string; result: OutputOf<'kernel.result'>['result'] }>([
+test.each<{ name: string; result: OutputOf<'kernel.result'>['result']; sentence: string }>([
   {
     name: 'is gone',
     result: {
@@ -270,10 +270,14 @@ test.each<{ name: string; result: OutputOf<'kernel.result'>['result'] }>([
       actionID: 'action-1',
       reason: 'the result of this action expired: it is old enough that it was removed',
     },
+    sentence:
+      'The result of this run is gone already, so nixie forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a long output. If the run wrote a file, forget that file on the Files page to take those too.',
   },
   {
     name: 'is private',
     result: { kind: 'done', actionID: 'action-1', value: null, isPrivate: true },
+    sentence:
+      'The result of this run is private, so nixie forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a long output. If the run wrote a file, forget that file on the Files page to take those too.',
   },
 ])(
   'it takes the action alone, and says what stays, when the result of a code run $name',
@@ -284,15 +288,7 @@ test.each<{ name: string; result: OutputOf<'kernel.result'>['result'] }>([
 
     const described = await ctx.describe('kernel.action', 'action-1');
 
-    expect(described).toStrictEqual({
-      lines: [
-        {
-          sentence:
-            "nixie can't tell from this row which code run it was, so any file it wrote and any full copy of a long output stay. If it wrote a file, forget that file on the Files page to take the rest.",
-          items: [],
-        },
-      ],
-    });
+    expect(described).toStrictEqual({ lines: [{ sentence: row.sentence, items: [] }] });
   },
 );
 

@@ -25,6 +25,9 @@ export interface ForgetConfirmationProps {
   // what stays of the subject itself, ahead of the text elsewhere that may repeat it
   readonly stays?: string | null;
 
+  // the module whose program made the subject. When it can't answer, the files may stay.
+  readonly ranBy?: string | null;
+
   // the read that showed the subject, which keeps the forget off while it may be old
   readonly shownBy: OperationName;
   readonly onClosed: () => void;
@@ -55,9 +58,12 @@ export function ForgetConfirmation(props: ForgetConfirmationProps): ReactNode {
         {props.question} {typeof props.stays === 'string' ? `${props.stays} ` : null}
         {REPEATS_KEEP_FORGOTTEN_TEXT} {BACKUPS_KEEP_FORGOTTEN_TEXT}
       </span>
-      <ForgetLines plan={plan} />
+      <ForgetLines plan={plan} ranBy={props.ranBy ?? null} />
       {plan?.call === null ? (
-        <p role="alert">nixie couldn't tell what to forget, so it can't forget this here.</p>
+        <p role="alert">
+          nixie can't forget this, because two of its features each have their own way to do it.
+          Nothing was forgotten. This is a fault in nixie.
+        </p>
       ) : null}
       <button
         disabled={call === null || isCatchingUp || forget.isPending}

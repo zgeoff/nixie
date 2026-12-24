@@ -22,7 +22,7 @@ function setupTest(modules: readonly WebModule[]) {
   return {
     subject,
     calls: stub.calls,
-    open: (late: readonly OperationName[] = []) =>
+    open: (late: readonly OperationName[] = [], ranBy: string | null = null) =>
       render(
         <CatchUpContext value={{ late, addWait: () => () => {}, isWaiting: false }}>
           <ForgetConfirmation
@@ -30,6 +30,7 @@ function setupTest(modules: readonly WebModule[]) {
             onClosed={() => {}}
             onForgotten={() => {}}
             question="Forget this bed for good?"
+            ranBy={ranBy}
             shownBy="files.list"
             subject={subject}
           />
@@ -136,8 +137,30 @@ test('it forgets nothing when two features each give a forget, and says so', asy
   const alert = await rendered.findByRole('alert');
 
   expect(alert).toHaveTextContent(
-    "nixie couldn't tell what to forget, so it can't forget this here.",
+    "nixie can't forget this, because two of its features each have their own way to do it. Nothing was forgotten. This is a fault in nixie.",
   );
 
   expect(rendered.getByRole('button', { name: 'Forget for good' })).toBeDisabled();
+});
+
+test('it says that files may stay when the feature that ran the program could not answer', async () => {
+  const ctx = setupTest([
+    { name: 'seeds', describeForget: () => Promise.reject(new Error('the shed is locked')) },
+    { name: 'tools', describeForget: () => Promise.reject(new Error('the shed is locked')) },
+  ]);
+
+  const rendered = ctx.open([], 'tools');
+
+  await rendered.findByText(
+    "nixie couldn't check what this run wrote, so its files may stay. You can forget them on the Files page.",
+  );
+
+  const notes = rendered.getAllByRole('status').map((note) => note.textContent);
+
+  expect(notes).toStrictEqual([
+    "nixie couldn't check what this run wrote, so its files may stay. You can forget them on the Files page.",
+    "nixie couldn't check seeds for what else this touches. You can still forget it.",
+  ]);
+
+  expect(rendered.getByRole('button', { name: 'Forget for good' })).toBeEnabled();
 });
