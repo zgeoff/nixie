@@ -410,6 +410,52 @@ test('it says that the files of a code run may stay when nixie cannot check them
   ).resolves.toBeInTheDocument();
 });
 
+test('it hands a private result that you opened to the forget, reads it once, and takes it back once you hide it', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('kernel.result', {
+    result: { kind: 'failed', actionID: 'action-1', reason: 'it is private', isPrivate: true },
+    input: { kind: 'private' },
+    card: null,
+  });
+
+  const rendered = renderWithRouter(<ActivityPage actionID={null} />, {
+    nixie: ctx.nixie,
+    modules: [
+      {
+        name: 'shed',
+        describeForget: (_subject, _read, openedResult) =>
+          Promise.resolve({
+            lines: [{ sentence: `Opened: ${JSON.stringify(openedResult)}`, items: [] }],
+          }),
+      },
+    ],
+  });
+
+  const opener = await rendered.findByRole('button', { name: /^Run a program/u });
+
+  await ctx.user.click(opener);
+
+  const forget = await rendered.findByRole('button', { name: 'Forget' });
+
+  await ctx.user.click(forget);
+  await rendered.findByText('Opened: null');
+
+  ctx.stub.updateValue('kernel.result', {
+    result: { kind: 'done', actionID: 'action-1', value: { run: 'run-1' }, isPrivate: true },
+    input: { kind: 'present', value: { program: 'a = 9' } },
+    card: null,
+  });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Show private' }));
+  await rendered.findByText(/^Opened: .*"run":"run-1"/u);
+  await ctx.user.click(rendered.getByRole('button', { name: 'Hide private' }));
+  await rendered.findByText('Opened: null');
+
+  // the row's own read, and the one that you pressed for
+  expect(ctx.countReads()).toBe(2);
+});
+
 test('it says nothing of a call when you forget your own action', async () => {
   const ctx = setupTest();
 

@@ -83,7 +83,11 @@ export function ActionContents(props: ActionContentsProps): ReactNode {
         <>
           <ContentsSection contents={shown.result} title="Result" />
           {read.data.input.kind === 'forgotten' ? null : (
-            <ActionForgetControl actionID={props.actionID} onForgotten={setMayLeaveQuotes} />
+            <ActionForgetControl
+              actionID={props.actionID}
+              onForgotten={setMayLeaveQuotes}
+              openedResult={opened?.result ?? null}
+            />
           )}
           {mayLeaveQuotes ? <p role="status">{DAMAGED_MAY_LEAVE_QUOTES_TEXT}</p> : null}
         </>

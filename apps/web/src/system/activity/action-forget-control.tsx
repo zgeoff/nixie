@@ -5,12 +5,16 @@ import { buildOperationKey } from '../act/build-operation-query.ts';
 import { readAgain } from '../act/read-again.ts';
 import { ForgetConfirmation } from '../forget/forget-confirmation.tsx';
 import { useCatchingUp } from '../live/use-catching-up.ts';
+import type { ActionResult } from '../modules/types.ts';
 import { PRIVATE_WORDS_KEY } from '../private-words/constants.ts';
 import { pageStyles } from '../shell/page-styles.ts';
 import { useLeftBehind } from './use-left-behind.ts';
 
 export interface ActionForgetControlProps {
   readonly actionID: string;
+
+  // null unless you opened the action's private words
+  readonly openedResult: ActionResult;
   readonly onForgotten: (mayLeaveQuotes: boolean) => void;
 }
 
@@ -48,6 +52,7 @@ export function ActionForgetControl(props: ActionForgetControlProps): ReactNode 
         void queryClient.resetQueries({ queryKey: PRIVATE_WORDS_KEY });
         void readAgain(queryClient, buildOperationKey('kernel.activity'));
       }}
+      openedResult={props.openedResult}
     />
   );
 }
@@ -71,6 +76,7 @@ function ActionForgetConfirmation(props: ActionForgetConfirmationProps): ReactNo
       label="Forget this action"
       onClosed={props.onClosed}
       onForgotten={props.onForgotten}
+      openedResult={props.openedResult}
       question="Forget this action for good? nixie erases its record of what the action was given and what came back. An action that has not happened yet never will."
       ranBy={left.ranBy}
       shownBy="kernel.result"
